@@ -3390,6 +3390,27 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- fxgen ---
+  ...(() => {
+    Object.assign(TRIGGER_IN, { "Stripes_v4": "Render", "CircleTexture_v4": "Render" });
+    Object.assign(TRIGGER_OUT, { "CircleTexture_v4": "Next" });
+    return [
+      icCase("fxgen-checker-stripes-grid", "testcard.png", [
+        ["CheckerBoard_v2", { "Blend Mode": "multiply", Amount: 0.7, Square: false, "Num X": 6, "Num Y": 4, Rotate: 0.1, Centered: false }],
+        ["Stripes_v4", { "Blend Mode": "add", Amount: 0.5, Num: 8, Width: 0.3, Rotate: 0.25, Offset: 0.2, Circular: true, r: 0.9, g: 0.2, b: 0.4 }],
+        ["GridTexture_v2", { Amount: 0.35, "Line thickness X": 0.5, "Line thickness Y": 0.6, "Cells X": 12, "Cells Y": 7, Rotate: 0.05, "Offset X": 0.1, "Line red": 0.1, "Line green": 1, "Line Blue": 0.3 }],
+      ]),
+      icCase("fxgen-circle-rect-shapes", "photo.jpg", [
+        ["CircleTexture_v4", { Size: 0.3, Inner: 0.2, "Pos X": 0.2, "Pos Y": -0.1, fallOff: "SmoothStep", "fade Out": 0.3, r: 1, g: 0.5, b: 0.1, a: 1 }],
+        ["RectangleTexture_v5", { Coordinates: "-1-1", Center: true, X: -0.4, Y: 0.3, Width: 0.5, Height: 0.4, Rotate: 20, roundness: 0.3, r: 0.2, g: 0.4, b: 1, Amount: 0.8 }],
+        ["Shapes2d_v2", { Shape: "hexagon", "Offset X": 0.25, "Offset Y": 0.2, fillShape: false, "Line thickness": 3, width: 0.3, height: 0.3, Rotate: 0.2, r: 0.1, g: 1, b: 0.6 }],
+      ]),
+      icCase("fxgen-plasma-wave", null, [
+        ["Plasma_v2", { Width: 8, Height: 6, Mul: 1.5, X: 0.3, Time: 2.5, Greyscale: false, "Offset Time": "None" }],
+        ["Waveform_v3", { Waveform: "Triangle", Amplitude: 0.3, Frequency: 3, "Line Width": 0.08, "Line Glow": 0.05, "Offset Y": 0.4, r: 1, g: 0.9, b: 0.2 }],
+      ]),
+    ];
+  })(),
 ];
 
 // --- text ---

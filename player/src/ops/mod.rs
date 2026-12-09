@@ -36,6 +36,8 @@ mod geomtex;
 mod gltf;
 // --- lights ---
 mod lights;
+// --- fxgen ---
+mod fxgen;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -295,5 +297,14 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- fxgen ---
+    r.insert("Ops.Gl.ImageCompose.CheckerBoard_v2", fxgen::checker_board_v2);
+    r.insert("Ops.Gl.ImageCompose.Stripes_v4", fxgen::stripes_v4);
+    r.insert("Ops.Gl.ImageCompose.GridTexture_v2", fxgen::grid_texture_v2);
+    r.insert("Ops.Gl.ImageCompose.CircleTexture_v4", fxgen::circle_texture_v4);
+    r.insert("Ops.Gl.ImageCompose.RectangleTexture_v5", fxgen::rectangle_texture_v5);
+    r.insert("Ops.Gl.ImageCompose.Shapes2d_v2", fxgen::shapes2d_v2);
+    r.insert("Ops.Gl.ImageCompose.Waveform_v3", fxgen::waveform_v3);
+    r.insert("Ops.Gl.ImageCompose.Plasma_v2", fxgen::plasma_v2);
     r
 }

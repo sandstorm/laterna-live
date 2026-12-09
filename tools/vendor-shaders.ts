@@ -28,6 +28,7 @@ export const VENDORED_OPS = [
   "Ops.Gl.Meshes.GeometryToTexture_v3", "Ops.Gl.Meshes.PointCloudFromTexture",
   "Ops.Gl.Phong.PhongMaterial_v7",
   "Ops.Gl.Textures.TextTexture_v3", "Ops.Gl.Textures.TextTexture_v4", "Ops.Gl.Textures.TextTexture_v5",
+  "Ops.Gl.ImageCompose.CheckerBoard_v2", "Ops.Gl.ImageCompose.Stripes_v4", "Ops.Gl.ImageCompose.GridTexture_v2", "Ops.Gl.ImageCompose.CircleTexture_v4", "Ops.Gl.ImageCompose.RectangleTexture_v5", "Ops.Gl.ImageCompose.Shapes2d_v2", "Ops.Gl.ImageCompose.Waveform_v3", "Ops.Gl.ImageCompose.Plasma_v2",
 ];
 
 const ops = new OpSource(paths.cablesSrc);
