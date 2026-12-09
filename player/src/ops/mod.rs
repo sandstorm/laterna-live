@@ -36,6 +36,8 @@ mod geomtex;
 mod gltf;
 // --- lights ---
 mod lights;
+// --- str ---
+mod strings;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -295,5 +297,13 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- str ---
+    r.insert("Ops.String.NumberToString_v2", strings::number_to_string_v2);
+    r.insert("Ops.String.StringEditor", strings::string_editor);
+    r.insert("Ops.String.Concat_v2", strings::concat_v2);
+    r.insert("Ops.String.ConcatMulti_v2", strings::concat_multi_v2);
+    r.insert("Ops.String.StringNew2Old", strings::string_new2old);
+    r.insert("Ops.String.SwitchStringBoolean", strings::switch_string_boolean);
+    r.insert("Ops.String.StringCompose_v3", strings::string_compose_v3);
     r
 }

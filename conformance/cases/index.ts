@@ -3390,7 +3390,58 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- str ---
+  {
+    // NumberToString_v2 rounding to 2 places, Concat_v2 with a linked number, with new line and
+    // inactive, StringEditor passing its value through; each result drawn as a TextMesh row
+    id: "str-number-concat",
+    covers: ["Ops.String.NumberToString_v2", "Ops.String.Concat_v2", "Ops.String.StringEditor", "Ops.Gl.Meshes.TextMesh_v2"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const num = p.op("Ops.String.NumberToString_v2", { Number: 3.14159, "Decimal Places": 2 });
+      const cat = p.op("Ops.String.Concat_v2", { string2: " px" });
+      p.link(num, "Result", cat, "string1");
+      const ed = p.op("Ops.String.StringEditor", { value: "editor" });
+      const cat2 = p.op("Ops.String.Concat_v2", { string1: "top", "New Line": true });
+      p.link(ed, "Result", cat2, "string2");
+      const off = p.op("Ops.String.Concat_v2", { string1: "only one", Active: false });
+      return strRows(p, [[num, "Result"], [cat, "result"], [cat2, "result"], [off, "result"]]);
+    },
+  },
+  {
+    // ConcatMulti_v2 with spaces (empty inputs skipped), StringCompose_v3 defaults and with a
+    // linked number used twice, legacy StringNew2Old driving the legacy SwitchStringBoolean
+    id: "str-multi-compose",
+    covers: ["Ops.String.ConcatMulti_v2", "Ops.String.StringCompose_v3", "Ops.String.StringNew2Old", "Ops.String.SwitchStringBoolean", "Ops.Gl.Meshes.TextMesh_v2"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const multi = p.op("Ops.String.ConcatMulti_v2", { "string 0": "a", "string 2": "b", "string 3": "c", "add spaces": true });
+      const comp = p.op("Ops.String.StringCompose_v3");
+      const num = p.op("Ops.String.NumberToString_v2", { Number: 7.5 });
+      const comp2 = p.op("Ops.String.StringCompose_v3", { Format: "$a=$b,$b", "String A": "x" });
+      p.link(num, "Result", comp2, "String B");
+      const n2o = p.op("Ops.String.StringNew2Old", { String: "on" });
+      const sw = p.op("Ops.String.SwitchStringBoolean", { True: "switched" });
+      p.link(n2o, "Result", sw, "Boolean");
+      const sw2 = p.op("Ops.String.SwitchStringBoolean");
+      return strRows(p, [[multi, "concat string"], [comp, "Result"], [comp2, "Result"], [sw, "Result"], [sw2, "Result"]]);
+    },
+  },
 ];
+
+/** str: one left-aligned TextMesh_v2 row per [op, out port], top to bottom */
+function strRows(p: PatchBuilder, rows: [string, string][]) {
+  const clear = stage(p);
+  const seq = p.op("Ops.Trigger.Sequence");
+  p.link(clear, "trigger", seq, "exe");
+  rows.forEach(([src, port], i) => {
+    const t = p.op(TRANSFORM, { posX: -0.9, posY: 0.75 - i * 0.38, scale: 0.16 });
+    const text = p.op("Ops.Gl.Meshes.TextMesh_v2", { align: "left", r: 1, g: 0.9 - i * 0.15, b: 0.3 + i * 0.15 });
+    p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", text, "Render");
+    p.link(src, port, text, "Text");
+  });
+  return p.json();
+}
 
 // --- text ---
 /** A texture-only op (values) shown by a FullscreenRectangle (Fit). */
