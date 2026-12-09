@@ -311,5 +311,6 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Anim.SimpleAnim", animops::simple_anim);
     r.insert("Ops.Anim.LFO", animops::lfo);
     r.insert("Ops.Anim.RandomAnim", animops::random_anim);
+    r.insert("Ops.Math.Ease", animops::ease);
     r
 }

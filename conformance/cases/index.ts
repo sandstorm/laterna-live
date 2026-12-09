@@ -3573,6 +3573,33 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // t/5 through Ease (linear; Cubic In with Min 0, Max 1; Expo Out with Min 1, Max 0) moves three
+    // squares along x
+    id: "math2-ease",
+    covers: ["Ops.Math.Ease", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const fifth = p.op("Ops.Math.Divide", { number2: 2.5 });
+      p.link(timer, "Time", fifth, "number1");
+      [{}, { Easing: "Cubic In" }, { Easing: "Expo Out", Min: 1, Max: 0 }].forEach((values, i) => {
+        const ease = p.op("Ops.Math.Ease", values);
+        const s = p.op("Ops.Math.Subtract", { number2: 0.5 });
+        p.link(fifth, "result", ease, "Value").link(ease, "Result", s, "number1");
+        const t = p.op(TRANSFORM, { posY: 0.5 - i * 0.5, scale: 0.15 });
+        const m = material(p, 0.9, 0.4 + i * 0.25, 0.3);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(s, "result", t, "posX");
+      });
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---
