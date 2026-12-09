@@ -90,3 +90,8 @@ run = "node tools/render-prores.ts"
 description = "Play a patch in real time in a window (F fullscreen, Esc quit), e.g. mise r play -- --patch p.json [--fullscreen --display 1]"
 depends = ["player:build"]
 run = "player/target/release/cables-native play"
+
+[tasks."corpus:ops"]
+description = "Per op: how many corpus patches use it and whether the native player supports it (static, no browser); --json for JSON"
+depends = ["corpus:fetch", "player:build"]
+run = "node tools/corpus-ops.ts"
