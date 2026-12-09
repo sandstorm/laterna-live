@@ -3448,6 +3448,49 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // Two Incrementors counted up every frame (Limit 40 rewinding, Limit 70 stopping, Default 5)
+    // move squares along x; RandomNumbers_v2 at index floor(t*2) places a square (X, Y) and an
+    // integer instance (Min 0, Max 2) picks its red level
+    id: "math2-incrementor-randomnumbers",
+    covers: ["Ops.Math.Incrementor", "Ops.Math.RandomNumbers_v2", "Ops.Math.Floor", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const incs = [
+        p.op("Ops.Math.Incrementor", { Limit: true, Length: 40 }),
+        p.op("Ops.Math.Incrementor", { Limit: true, Length: 70, Mode: "Stop at Max", Default: 5 }),
+      ];
+      incs.forEach((inc, i) => {
+        p.link(seq, `trigger ${i}`, inc, "Increment");
+        const d = p.op("Ops.Math.Divide", { number2: 40 });
+        const s = p.op("Ops.Math.Subtract", { number2: 0.8 });
+        p.link(inc, "Value", d, "number1").link(d, "result", s, "number1");
+        const t = p.op(TRANSFORM, { posY: 0.7 - i * 0.4, scale: 0.15 });
+        const m = material(p, 0.4, 0.8 - i * 0.3, 0.3 + i * 0.5);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i + 2}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(s, "result", t, "posX");
+      });
+      const idx = p.op("Ops.Math.Floor");
+      const twice = p.op("Ops.Math.Divide", { number2: 0.5 });
+      p.link(timer, "Time", twice, "number1").link(twice, "result", idx, "Number");
+      const rnd = p.op("Ops.Math.RandomNumbers_v2", { Min: -0.8, Max: 0.8 });
+      const rndInt = p.op("Ops.Math.RandomNumbers_v2", { Min: 0, Max: 2, Integer: true });
+      const half = p.op("Ops.Math.Divide", { number2: 2 });
+      p.link(idx, "Result", rnd, "index").link(idx, "Result", rndInt, "index").link(rndInt, "X", half, "number1");
+      const t = p.op(TRANSFORM, { scale: 0.15 });
+      const m = material(p, 1, 0.9, 0.2);
+      const r = p.op(RECT);
+      p.link(seq, "trigger 4", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.link(rnd, "X", t, "posX").link(rnd, "Y", t, "posY").link(half, "result", m, "r");
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---

@@ -285,9 +285,20 @@ struct RandomNumbers {
     integer: BoolIn,
     arr: Vec<f64>,
     num_values: f64,
+    /// --- math2 --- RandomNumbers_v2: integers span (max - min) + 1
+    int_extra: f64,
+}
+
+// --- math2 ---
+pub fn random_numbers_v2(b: &mut Builder) -> Box<dyn Op> {
+    random_numbers_impl(b, 1.0)
 }
 
 pub fn random_numbers(b: &mut Builder) -> Box<dyn Op> {
+    random_numbers_impl(b, 0.0)
+}
+
+fn random_numbers_impl(b: &mut Builder, int_extra: f64) -> Box<dyn Op> {
     let index = b.in_float("index", 0.0);
     let seed = b.in_float("random seed", 0.0);
     let min = b.in_float("Min", 0.0);
@@ -296,7 +307,7 @@ pub fn random_numbers(b: &mut Builder) -> Box<dyn Op> {
     let integer = BoolIn::new(b, "Integer", false);
     let s = js_round(b.random() * 99999.0);
     b.e.set_num(seed, s);
-    let mut op = RandomNumbers { index, seed, min, max, out, integer, arr: vec![], num_values: 100.0 };
+    let mut op = RandomNumbers { index, seed, min, max, out, integer, arr: vec![], num_values: 100.0, int_extra };
     op.init(b.e);
     Box::new(op)
 }
@@ -310,8 +321,8 @@ impl RandomNumbers {
         let len = if n.is_nan() || n == 0.0 { 300 } else { n as usize };
         self.arr.clear();
         for _ in 0..len {
-            let v = e.seeded_random() * (max - min) + min;
-            self.arr.push(if integer { v.floor() } else { v });
+            let r = e.seeded_random();
+            self.arr.push(if integer { (r * ((max - min) + self.int_extra) + min).floor() } else { r * (max - min) + min });
         }
     }
     fn update(&mut self, e: &mut Engine) {

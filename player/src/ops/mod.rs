@@ -304,5 +304,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Boolean.And", math::bool_and);
     r.insert("Ops.Boolean.Or", math::bool_or);
     r.insert("Ops.Color.HSBtoRGB", math::hsb_to_rgb);
+    r.insert("Ops.Math.Incrementor", math::incrementor);
+    r.insert("Ops.Math.RandomNumbers_v2", logic::random_numbers_v2);
     r
 }
