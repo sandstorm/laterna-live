@@ -36,6 +36,8 @@ mod geomtex;
 mod gltf;
 // --- lights ---
 mod lights;
+// --- fxcolor ---
+mod fxcolor;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -295,5 +297,19 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- fxcolor ---
+    r.insert("Ops.Gl.ImageCompose.Vibrance", |b| imagecompose::effect(b, &fxcolor::VIBRANCE));
+    r.insert("Ops.Gl.ImageCompose.LUTMap", fxcolor::lut_map);
+    r.insert("Ops.Gl.ImageCompose.GammaCorrection_v2", |b| imagecompose::effect(b, &fxcolor::GAMMA_CORRECTION_V2));
+    r.insert("Ops.Gl.ImageCompose.ColorBalance_v2", |b| imagecompose::effect(b, &fxcolor::COLOR_BALANCE_V2));
+    r.insert("Ops.Gl.ImageCompose.Desaturate", |b| imagecompose::effect(b, &fxcolor::DESATURATE));
+    r.insert("Ops.Gl.ImageCompose.Alpha", |b| imagecompose::effect(b, &fxcolor::ALPHA));
+    r.insert("Ops.Gl.ImageCompose.PixelColor", |b| imagecompose::effect(b, &fxcolor::PIXEL_COLOR));
+    r.insert("Ops.Gl.ImageCompose.RgbToHsvTexture", |b| imagecompose::effect(b, &fxcolor::RGB_TO_HSV_TEXTURE));
+    r.insert("Ops.Gl.ImageCompose.ColorChannel_v3", |b| imagecompose::effect(b, &fxcolor::COLOR_CHANNEL_V3));
+    r.insert("Ops.Gl.ImageCompose.Math.ColorMapRange", |b| imagecompose::effect(b, &fxcolor::COLOR_MAP_RANGE));
+    r.insert("Ops.Gl.ImageCompose.Math.RgbTransform_v2", |b| imagecompose::effect(b, &fxcolor::RGB_TRANSFORM_V2));
+    r.insert("Ops.Gl.ImageCompose.Math.RgbMath", |b| imagecompose::effect(b, &fxcolor::RGB_MATH));
+    r.insert("Ops.Gl.ImageCompose.Math.Normalize", |b| imagecompose::effect(b, &fxcolor::NORMALIZE));
     r
 }

@@ -270,11 +270,17 @@ pub struct Effect {
     shader: ShaderId,
 }
 
+impl Effect {
+    pub fn port(&self, name: &str) -> PortId {
+        self.ports[name]
+    }
+}
+
 pub fn effect(b: &mut Builder, spec: &'static Spec) -> Box<dyn Op> {
     Box::new(new_effect(b, spec))
 }
 
-fn new_effect(b: &mut Builder, spec: &'static Spec) -> Effect {
+pub fn new_effect(b: &mut Builder, spec: &'static Spec) -> Effect {
     let mut ports = HashMap::new();
     let mut next = 0;
     for p in spec.ports {

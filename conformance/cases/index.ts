@@ -3390,6 +3390,22 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- fxcolor ---
+  ...((): OpCase[] => {
+    Object.assign(TRIGGER_IN, { "Vibrance": "Render", "Alpha": "Render", "Math.RgbTransform_v2": "Render", "Math.RgbMath": "Render", "Math.Normalize": "Render" });
+    Object.assign(TRIGGER_OUT, { "Vibrance": "Trigger", "Alpha": "Next" });
+    const grad: [string, Record<string, any>][] = [["WaveformGradient_v4", { Mode: "Square", Frequency: 1.5, "Pow factor": 0.75, Rotate: 0.25 }]];
+    return [
+      icCase("fxcolor-vibrance-gamma-balance", "photo.jpg", [["Vibrance", { amount: 3 }], ["GammaCorrection_v2", { "Gamma correction": 1.4, "Multiply texture": 1.2, Amount: 0.8 }], ["ColorBalance_v2", { Tone: "Midtones", r: 3, g: -1, b: 2 }]]),
+      icCase("fxcolor-desaturate-mask", "photo.jpg", [["Desaturate", { amount: 1, "Invert Mask": true }]], { side: grad, sideTo: [[0, "Mask"]] }),
+      icCase("fxcolor-hsv-channel", "testcard.png", [["RgbToHsvTexture", { "Output RGB": "HSB" }], ["ColorChannel_v3", { ChannelR: "B", ChannelG: "R", ChannelB: "1", ChannelA: "1" }]]),
+      icCase("fxcolor-maprange-normalize-alpha", "photo.jpg", [["Math.ColorMapRange", { "Old Min": 0.2, "Old Max": 0.7, "New Min": 0.1, "New Max": 0.9, A: true }], ["Math.Normalize", { Fade: 0.5, Safe: true }], ["Alpha", { Method: "Mul", Amount: 0.5 }]]),
+      icCase("fxcolor-rgbtransform", "photo.jpg", [["Math.RgbTransform_v2", { "Pos X": 0.2, "Scale Y": 0.6, "Rotation Z": 20 }]]),
+      icCase("fxcolor-rgbmath-texture", "photo.jpg", [["Math.RgbMath", { Operation: "c+x", "Multiply Texture": 0.5, "A Active": true }]], { side: grad, sideTo: [[0, "Texture"]] }),
+      icCase("fxcolor-pixelcolor-blend", "photo.jpg", [["PixelColor", { "Pos X": 0.3, "Pos Y": 0.6, Amount: 0.7, "Blend Mode": "multiply" }]], { side: [["WaveformGradient_v4", { Mode: "Sine", Frequency: 0.7 }]], sideTo: [[0, "Source Texture"]] }),
+      icCase("fxcolor-lutmap", "photo.jpg", [["LUTMap", { Amount: 0.8 }]], { side: grad, sideTo: [[0, "LUT Image"]] }),
+    ];
+  })(),
 ];
 
 // --- text ---
