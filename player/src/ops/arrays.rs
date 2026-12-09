@@ -944,3 +944,358 @@ mod arrays2_tests {
         assert!(js_max(1.0, f64::NAN).is_nan());
     }
 }
+
+// --- arr3 ---
+
+/// `arr[i]` of a JS array port value (numbers or strings); None = undefined.
+fn arr3_index(v: &Value, i: f64) -> Option<Value> {
+    if !(i >= 0.0) || i.fract() != 0.0 {
+        return None;
+    }
+    let i = i as usize;
+    match v {
+        Value::Arr(a) => a.get(i).map(|x| Value::Num(*x)),
+        Value::Obj(o) => o.downcast_ref::<StrArray>().and_then(|s| s.0.get(i)).map(|s| Value::Str(s.as_str().into())),
+        _ => None,
+    }
+}
+
+/// JS parseFloat: the longest numeric prefix after leading whitespace.
+fn arr3_parse_float(s: &str) -> f64 {
+    let t = js_trim(s);
+    let body = t.strip_prefix(['+', '-']).unwrap_or(t);
+    let neg = t.starts_with('-');
+    if body.starts_with("Infinity") {
+        return if neg { f64::NEG_INFINITY } else { f64::INFINITY };
+    }
+    for end in (1..=t.len()).rev() {
+        if !t.is_char_boundary(end) {
+            continue;
+        }
+        let p = &t[..end];
+        if !p.ends_with(|c: char| c.is_ascii_digit() || c == '.') {
+            continue;
+        }
+        if let Ok(x) = p.parse::<f64>() {
+            return x;
+        }
+    }
+    f64::NAN
+}
+
+// Ops.Array.ArrayGetNumber ---------------------------------------------------------------------
+
+struct ArrayGetNumber {
+    array: PortId,
+    index: PortId,
+    invalid: PortId,
+    value: PortId,
+    valid: PortId,
+}
+
+pub fn array_get_number(b: &mut Builder) -> Box<dyn Op> {
+    let op = ArrayGetNumber {
+        array: b.in_array("array"),
+        index: b.in_float("index", 0.0),
+        invalid: b.in_float("Value Invalid Index", 0.0),
+        value: b.out_number("value"),
+        valid: b.out_number("Valid Index"),
+    };
+    // outBoolNum("Valid Index", true): booleans as 0/1
+    b.e.set_num(op.valid, 1.0);
+    Box::new(op)
+}
+
+impl Op for ArrayGetNumber {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p != self.array && p != self.index {
+            return;
+        }
+        let arr = e.get(self.array).clone();
+        if matches!(arr, Value::None) {
+            return;
+        }
+        // isNaN(input) ? invalid : parseFloat(input)
+        let num = match arr3_index(&arr, e.num(self.index)) {
+            None => f64::NAN,
+            Some(Value::Num(x)) => x,
+            Some(v) => {
+                if v.num().is_nan() { f64::NAN } else { arr3_parse_float(&v.as_str()) }
+            }
+        };
+        if num.is_nan() {
+            let inv = e.num(self.invalid);
+            e.set_num(self.value, inv);
+            e.set_num(self.valid, 0.0);
+        } else {
+            e.set_num(self.valid, 1.0);
+            e.set_num(self.value, num);
+        }
+    }
+}
+
+// Ops.Array.ArrayGetString ---------------------------------------------------------------------
+
+struct ArrayGetString {
+    array: PortId,
+    index: PortId,
+    result: PortId,
+}
+
+pub fn array_get_string(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(ArrayGetString { array: b.in_array("array"), index: b.in_float("index", 0.0), result: b.out_string("result") })
+}
+
+impl Op for ArrayGetString {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let arr = e.get(self.array).clone();
+        if matches!(arr, Value::None) {
+            return;
+        }
+        // result.set(arr[index]): the raw element (a number stays a number), undefined -> None
+        let v = arr3_index(&arr, e.num(self.index)).unwrap_or(Value::None);
+        e.set(self.result, v);
+    }
+}
+
+// Ops.Array.ArrayChunk -------------------------------------------------------------------------
+
+struct ArrayChunk {
+    arr: PortId,
+    begin: PortId,
+    size: PortId,
+    circular: PortId,
+    out: PortId,
+    out_length: PortId,
+}
+
+pub fn array_chunk(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(ArrayChunk {
+        arr: b.in_array("Input Array"),
+        begin: b.in_float("Begin Index", 0.0),
+        size: b.in_float("Chunk Size", 1.0),
+        circular: b.in_bool("Circular", false),
+        out: b.out_array("Output Array"),
+        out_length: b.out_number("Array length"),
+    })
+}
+
+impl Op for ArrayChunk {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        // JS reuses one output array (setRef); downstream aliasing is not modelled.
+        let arr = e.get(self.arr).clone();
+        let mut begin = e.num(self.begin).floor();
+        let size = e.num(self.size).floor();
+        let circular = e.bool(self.circular);
+        let len = match &arr {
+            Value::Arr(a) => a.len(),
+            Value::Obj(o) => match o.downcast_ref::<StrArray>() {
+                Some(s) => s.0.len(),
+                None => return,
+            },
+            _ => {
+                e.set(self.out, Value::None);
+                return;
+            }
+        } as f64;
+        if begin < 0.0 {
+            begin = 0.0;
+        }
+        if circular && begin >= len {
+            begin %= len;
+        }
+        if !(size >= 1.0) {
+            e.set(self.out, Value::None);
+            return;
+        }
+        let end = size + begin;
+        // Math.min(inArr.length, begin + end) - begin  (sic: begin + end)
+        let mut new_len = js_min(len, begin + end) - begin;
+        if new_len < 0.0 {
+            new_len = 0.0;
+        }
+        new_len = js_min(new_len, size);
+        if new_len.is_nan() {
+            new_len = 0.0;
+        }
+        let (b0, n) = (begin as usize, new_len as usize);
+        let out = match &arr {
+            Value::Arr(a) => Value::Arr(Rc::new((b0..b0 + n).map(|i| a.get(i).copied().unwrap_or(f64::NAN)).collect())),
+            Value::Obj(o) => {
+                let s = o.downcast_ref::<StrArray>().unwrap();
+                Value::Obj(Rc::new(StrArray((b0..b0 + n).map(|i| s.0.get(i).cloned().unwrap_or_default()).collect())))
+            }
+            _ => return,
+        };
+        e.set_num(self.out_length, new_len);
+        e.set(self.out, out);
+    }
+}
+
+// Ops.Array.ArrayBuffer ------------------------------------------------------------------------
+
+struct ArrayBuffer {
+    exec: PortId,
+    val: PortId,
+    next: PortId,
+    out: PortId,
+    out_length: PortId,
+    max_length: PortId,
+    reset: PortId,
+    arr: Vec<f64>,
+}
+
+pub fn array_buffer(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = ArrayBuffer {
+        exec: b.in_trigger("exec"),
+        val: b.in_float("Value", 0.0),
+        next: b.out_trigger("Trigger out"),
+        out: b.out_array("Result"),
+        out_length: b.out_number("Array length"),
+        max_length: b.in_float("Max Length", 100.0),
+        reset: b.in_trigger("Reset"),
+        arr: Vec::new(),
+    };
+    op.do_reset(b.e);
+    Box::new(op)
+}
+
+impl ArrayBuffer {
+    fn do_reset(&mut self, e: &mut Engine) {
+        let n = e.num(self.max_length).floor().abs();
+        let n = if n.is_finite() { n as usize } else { 0 };
+        self.arr = vec![0.0; n];
+        set_array_twice(e, self.out, Value::Arr(Rc::new(self.arr.clone())));
+        e.set_num(self.out_length, 0.0);
+    }
+}
+
+impl Op for ArrayBuffer {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.max_length {
+            self.do_reset(e);
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.reset {
+            self.do_reset(e);
+        } else if p == self.exec {
+            let v = e.num(self.val);
+            // with length 0, arr[-1] = v adds no element
+            if let Some(last) = self.arr.len().checked_sub(1) {
+                self.arr.rotate_left(1);
+                self.arr[last] = v;
+            }
+            e.set(self.out, Value::Arr(Rc::new(self.arr.clone())));
+            e.set_num(self.out_length, self.arr.len() as f64);
+            e.trigger(self.next);
+        }
+    }
+}
+
+// Ops.Array.PointArray.CircularPoints_v2 -------------------------------------------------------
+
+struct CircularPointsV2 {
+    radius: PortId,
+    segments: PortId,
+    percent: PortId,
+    round_offset: PortId,
+    point_rad_offset: PortId,
+    offset: PortId,
+    point_offset: PortId,
+    point_offset_z: PortId,
+    offset_rot: PortId,
+    rotation: PortId,
+    plane: PortId,
+    close: PortId,
+    direction: PortId,
+    out: PortId,
+    out_rot: PortId,
+    out_total: PortId,
+    out_length: PortId,
+}
+
+pub fn circular_points_v2(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = CircularPointsV2 {
+        radius: b.in_float("Radius", 1.0),
+        segments: b.in_float("Round Segments", 40.0),
+        percent: b.in_float("Rounds", 1.0),
+        round_offset: b.in_float("Radius Add Round", 0.0),
+        point_rad_offset: b.in_float("Radius Add Point", 0.0),
+        offset: b.in_float("Offset", 0.0),
+        point_offset: b.in_float("Point Offset XY", 0.0),
+        point_offset_z: b.in_float("Point Offset Z", 0.0),
+        offset_rot: b.in_float("Offset rotation", 0.0),
+        rotation: b.in_float("Rotate", 0.0),
+        plane: b.in_string("Plane", "XY"),
+        close: b.in_bool("Loop", false),
+        direction: b.in_string("Rotation Direction", "Anticlockwise"),
+        out: b.out_array("Points"),
+        out_rot: b.out_array("Rotation"),
+        out_total: b.out_number("Total points"),
+        out_length: b.out_number("Array lengths"),
+    };
+    op.calc(b.e);
+    Box::new(op)
+}
+
+impl CircularPointsV2 {
+    fn calc(&mut self, e: &mut Engine) {
+        let segs = js_max(3.0, e.num(self.segments).floor());
+        let deg = std::f64::consts::PI / 180.0;
+        let offset_rot = e.num(self.offset_rot) * deg;
+        let r = e.num(self.radius);
+        let off_z = e.num(self.point_offset_z);
+        let mul = if e.get(self.direction).as_str() == "Clockwise" { -1.0 } else { 1.0 };
+        let (percent, point_offset, offset) = (e.num(self.percent), e.num(self.point_offset), e.num(self.offset));
+        let (round_off, rot, prad) = (e.num(self.round_offset), e.num(self.rotation), e.num(self.point_rad_offset));
+        let plane = e.get(self.plane).as_str();
+        let mut points = Vec::new();
+        let mut rots = Vec::new();
+        let mut i = 0.0;
+        while i < segs * percent {
+            let progress = i * point_offset + offset;
+            let radius_off = (i / segs).floor() * round_off;
+            let mut a = (360.0 / segs) * (i + progress) * deg;
+            a *= mul;
+            a += rot * deg;
+            let pos_r = r + radius_off + prad * i;
+            let (x, y, z) = (a.cos() * pos_r, a.sin() * pos_r, i * off_z);
+            let d = (a - offset_rot) * (180.0 / std::f64::consts::PI);
+            match plane.as_str() {
+                "XY" => {
+                    rots.extend([0.0, 0.0, d]);
+                    points.extend([x, y, z]);
+                }
+                "XZ" => {
+                    rots.extend([0.0, -d, 0.0]);
+                    points.extend([x, z, y]);
+                }
+                "YZ" => {
+                    rots.extend([d, 0.0, 0.0]);
+                    points.extend([z, x, y]);
+                }
+                _ => {}
+            }
+            i += 1.0;
+        }
+        if e.bool(self.close) {
+            // points[0..3] are undefined on an empty array -> NaN as numbers
+            let p0: Vec<f64> = (0..3).map(|k| points.get(k).copied().unwrap_or(f64::NAN)).collect();
+            let r0: Vec<f64> = (0..3).map(|k| rots.get(k).copied().unwrap_or(f64::NAN)).collect();
+            points.extend(p0);
+            rots.extend(r0);
+        }
+        let n = points.len() as f64;
+        e.set(self.out, Value::Arr(Rc::new(points)));
+        e.set(self.out_rot, Value::Arr(Rc::new(rots)));
+        e.set_num(self.out_total, n / 3.0);
+        e.set_num(self.out_length, n);
+    }
+}
+
+impl Op for CircularPointsV2 {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        self.calc(e);
+    }
+}

@@ -3390,6 +3390,78 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- arr3 ---
+  {
+    // CircularPoints_v2 (8 points, r 0.6) shown as red squares; ArrayChunk (begin 3, size 6 ->
+    // points 1 and 2) as bigger green squares; ArrayGetNumber valid/invalid index and on a string
+    // array; ArrayBuffer of the timer (oldest entry) moving a blue square; ArrayGetString -> TextMesh
+    id: "arr3-arrays",
+    covers: ["Ops.Array.PointArray.CircularPoints_v2", "Ops.Array.ArrayChunk", "Ops.Array.ArrayGetNumber", "Ops.Array.ArrayBuffer", "Ops.Array.ArrayGetString", "Ops.Array.ParseArray_v2", "Ops.Array.Array3GetNumbers", "Ops.Gl.Meshes.TextMesh_v2", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Math.Sum", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const slot = arrays2Slots(p, clear, "trigger");
+      const circ = p.op("Ops.Array.PointArray.CircularPoints_v2", { Radius: 0.6, "Round Segments": 8, Rotate: 10 });
+      const point = (src: string, port: string, index: number, scale: number, rgb: number[]) => {
+        const g = p.op("Ops.Array.Array3GetNumbers", { Index: index });
+        p.link(src, port, g, "Array");
+        const [t] = arrays2Rect(p, slot(), { scale }, rgb);
+        p.link(g, "X", t, "posX").link(g, "Y", t, "posY");
+      };
+      for (let i = 0; i < 8; i++) point(circ, "Points", i, 0.05, [1, 0.3, 0.3]);
+      const chunk = p.op("Ops.Array.ArrayChunk", { "Begin Index": 3, "Chunk Size": 6 });
+      p.link(circ, "Points", chunk, "Input Array");
+      for (let i = 0; i < 2; i++) point(chunk, "Output Array", i, 0.09, [0.3, 1, 0.3]);
+      arrays2Lin(p, [chunk, "Array length"], 0.03, 0, [arrays2Rect(p, slot(), { posX: -1.3, posY: 0.7 }, [0.3, 1, 0.3])[0], "scale"]);
+      arrays2Lin(p, [circ, "Total points"], 0.02, 0, [arrays2Rect(p, slot(), { posX: 1.3, posY: 0.7 }, [1, 0.3, 0.3])[0], "scale"]);
+
+      // ArrayGetNumber: index 1 of the points (y of point 0) -> posY; index 100 -> invalid value 0.4 -> posX
+      const gn = p.op("Ops.Array.ArrayGetNumber", { index: 1 });
+      const gi = p.op("Ops.Array.ArrayGetNumber", { index: 100, "Value Invalid Index": 0.4 });
+      p.link(circ, "Points", gn, "array").link(circ, "Points", gi, "array");
+      const [tn] = arrays2Rect(p, slot(), { posX: -1.1, scale: 0.08 }, [1, 1, 0.3]);
+      p.link(gn, "value", tn, "posY");
+      arrays2Lin(p, [gn, "Valid Index"], 0.1, 0, [tn, "scale"]);
+      const [ti] = arrays2Rect(p, slot(), { posY: -0.85, scale: 0.08 }, [1, 0.3, 1]);
+      p.link(gi, "value", ti, "posX");
+      arrays2Lin(p, [gi, "Valid Index"], 0.1, 0.05, [ti, "scale"]);
+      // strings: isNaN("0.35px") -> invalid, default 0 -> posY of a cyan square; "abc" invalid -> -0.3
+      const strs = p.op("Ops.Array.ParseArray_v2", { text: "0.35px,abc", separator: ",", Numbers: false });
+      const gs0 = p.op("Ops.Array.ArrayGetNumber", { index: 0 });
+      const gs1 = p.op("Ops.Array.ArrayGetNumber", { index: 1, "Value Invalid Index": -0.3 });
+      p.link(strs, "array", gs0, "array").link(strs, "array", gs1, "array");
+      const [ts] = arrays2Rect(p, slot(), { posX: 1.1, scale: 0.08 }, [0.3, 1, 1]);
+      p.link(gs0, "value", ts, "posY");
+      const [ts1] = arrays2Rect(p, slot(), { posX: 1.3, scale: 0.05 }, [0.3, 0.6, 1]);
+      p.link(gs1, "value", ts1, "posY");
+
+      // ArrayBuffer (5 entries) of the timer, exec'd every frame; entry 0 = value 4 frames ago
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const buf = p.op("Ops.Array.ArrayBuffer", { "Max Length": 5 });
+      arrays2Lin(p, [timer, "Time"], 0.5, -0.8, [buf, "Value"]);
+      const [bs, bp] = slot();
+      p.link(bs, bp, buf, "exec");
+      const gb0 = p.op("Ops.Array.ArrayGetNumber", { index: 0 });
+      const gb4 = p.op("Ops.Array.ArrayGetNumber", { index: 4 });
+      p.link(buf, "Result", gb0, "array").link(buf, "Result", gb4, "array");
+      const [tb0] = arrays2Rect(p, slot(), { posY: -0.5, scale: 0.06 }, [0.3, 0.3, 1]);
+      p.link(gb0, "value", tb0, "posX");
+      const [tb4] = arrays2Rect(p, slot(), { posY: -0.6, scale: 0.04 }, [1, 1, 1]);
+      p.link(gb4, "value", tb4, "posX");
+      arrays2Lin(p, [buf, "Array length"], 0.02, 0, [arrays2Rect(p, slot(), { posX: -1.3, posY: -0.7 }, [0.3, 0.3, 1])[0], "scale"]);
+
+      // ArrayGetString: word 1 -> text
+      const words = p.op("Ops.Array.ParseArray_v2", { text: "hund,katze,maus", separator: ",", Numbers: false });
+      const gw = p.op("Ops.Array.ArrayGetString", { index: 1 });
+      p.link(words, "array", gw, "array");
+      const [ws, wp] = slot();
+      const tt = p.op(TRANSFORM, { posY: 0.15, scale: 0.15 });
+      const tm = p.op("Ops.Gl.Meshes.TextMesh_v2", { r: 1, g: 0.8, b: 0.3 });
+      p.link(ws, wp, tt, "render").link(tt, "trigger", tm, "Render").link(gw, "result", tm, "Text");
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---
