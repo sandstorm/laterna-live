@@ -73,5 +73,15 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
         "Ops.Gl.ImageCompose.Wobble_v2" => WOBBLE_V2,
         "Ops.Gl.ImageCompose.ZoomBlur_v2" => ZOOM_BLUR_V2,
     );
+    // --- imagecompose ---
+    effects!(r,
+        "Ops.Gl.ImageCompose.Hue" => HUE,
+        "Ops.Gl.ImageCompose.ClampTexture_v2" => CLAMP_TEXTURE_V2,
+        "Ops.Gl.ImageCompose.Noise.PerlinNoise_v2" => PERLIN_NOISE_V2,
+        "Ops.Gl.ImageCompose.Noise.CellularNoise_v2" => CELLULAR_NOISE_V2,
+    );
+    r.insert("Ops.Gl.ImageCompose.ColorMap_v2", imagecompose::color_map_v2);
+    r.insert("Ops.Gl.ImageCompose.Blur", imagecompose::blur);
+    r.insert("Ops.Gl.ImageCompose.FastBlur_v2", imagecompose::fast_blur_v2);
     r
 }

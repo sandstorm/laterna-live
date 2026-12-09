@@ -578,4 +578,78 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- imagecompose ---
+  icCase("imagecompose-fastblur", "testcard.png", [["FastBlur_v2", {}]]),
+  icCase("imagecompose-fastblur-horizontal-mask", "testcard.png", [["FastBlur_v2", { Passes: 5, direction: "horizontal", Clamp: true, "Mask Invert": true }]], { side: [["WaveformGradient_v4", { Mode: "Square", Frequency: 2, "Pow factor": 0.75 }]], sideTo: [[0, "Mask"]] }),
+  icCase("imagecompose-blur", "testcard.png", [["Blur", { amount: 6 }]]),
+  icCase("imagecompose-blur-slow-vertical-mask", "photo.jpg", [["Blur", { amount: 25, Fast: false, direction: "vertical" }]], { side: [["WaveformGradient_v4", { Mode: "Square", Frequency: 1.5, "Pow factor": 0.75, Rotate: 0.25 }]], sideTo: [[0, "mask"]] }),
+  icCase("imagecompose-hue", "photo.jpg", [["Hue", { hue: 0.33 }]]),
+  icCase("imagecompose-hue-mask-offset", "testcard.png", [["Hue", { hue: 0.5 }]], { side: [["Noise.FBMNoise_v2", { scale: 2 }]], sideTo: [[0, "Mask"], [0, "Offset"]] }),
+  icCase("imagecompose-clamp", "photo.jpg", [["ClampTexture_v2", { "R Min": 0.3, "R Max": 0.6, G: false, "B Min": 0.5 }]]),
+  icCase("imagecompose-clamp-remap-smooth", null, [["WaveformGradient_v4", { Mode: "Sawtooth", Frequency: 2, r: 1, g: 0.6, b: 0.2 }], ["ClampTexture_v2", { Mode: "Remap smooth", "R Min": 0.2, "R Max": 0.5, "G Min": 0.4, "G Max": 0.9, "B Min": 0, "B Max": 0.3, Amount: 0.8 }]]),
+  icCase("imagecompose-clamp-remap-blend", null, [["WaveformGradient_v4", { Mode: "Triangle", Frequency: 3 }], ["ClampTexture_v2", { Mode: "Remap", "R Max": 2, "G Min": 0.5, B: false, "Blend Mode": "multiply", Amount: 0.7 }]]),
+  icCase("imagecompose-colormap", null, [["Noise.FBMNoise_v2", { scale: 3 }], ["ColorMap_v2", { Position: 0.3 }]], { side: [["Noise.PerlinNoise_v2", { Color: "RGB", Scale: 3 }]], sideTo: [[1, "Gradient"]] }),
+  icCase("imagecompose-colormap-channels", "testcard.png", [["ColorMap_v2", { Method: "Channels", Min: 0.2, Max: 0.8, Position: 0.7, "Blend Mode": "add", Amount: 0.6 }]], { gradient: "photo.jpg" }),
+  icCase("imagecompose-colormap-no-gradient", "testcard.png", [["ColorMap_v2", {}], ["Invert_v2", {}]]),
+  { ...icCase("imagecompose-perlin", null, [["Noise.PerlinNoise_v2", {}]], { timer: [0, "Z", 0.5] }), frames: [1, 30, 90] },
+  icCase("imagecompose-perlin-rgb-harmonics", null, [["Noise.PerlinNoise_v2", { Color: "RGB", Harmonics: "3", Scale: 4, X: 0.3, Y: -0.2, Z: 1.5 }]]),
+  icCase("imagecompose-perlin-channel-range-blend", "photo.jpg", [["Noise.PerlinNoise_v2", { Color: "G", Value: "-1-1", Multiply: 1.5, "Blend Mode": "screen", Amount: 0.7, Harmonics: "2" }]]),
+  icCase("imagecompose-perlin-offset-mask", null, [["Noise.PerlinNoise_v2", { Scale: 5, "Offset X": "G", "Offset Multiply": 2 }]], { side: [["WaveformGradient_v4", { Frequency: 2, r: 1, g: 0.5, b: 0 }]], sideTo: [[0, "Offset"], [0, "Mask"]] }),
+  { ...icCase("imagecompose-cellular", null, [["Noise.CellularNoise_v2", {}]], { timer: [0, "Z", 0.5] }), frames: [1, 30, 90] },
+  icCase("imagecompose-cellular-harmonics-tile-blend", "photo.jpg", [["Noise.CellularNoise_v2", { Harmonics: "4", Tileable: true, Scale: 3, X: 0.2, "Blend Mode": "multiply", Amount: 0.8 }]]),
+  icCase("imagecompose-cellular-offset-mask", null, [["Noise.CellularNoise_v2", { Scale: 8, "Offset Z": "G", "Offset Y": "R", "Offset Multiply": 0.5 }]], { side: [["WaveformGradient_v4", { Frequency: 1.5, Rotate: 0.3 }]], sideTo: [[0, "Offset"], [0, "Mask"]] }),
 ];
+
+/**
+ * imagecompose group: MainLoop -> Sequence -> [side ImageCompose (optional, feeds mask/offset
+ * textures)] -> [ImageCompose on `base` image (or empty) -> effect chain] -> FullscreenRectangle.
+ * `sideTo` links the side compose's texture to [effect index, port]; `gradient` links an image
+ * file to the effects' "Gradient" port; `timer` drives [effect index, port, multiplier].
+ */
+function icCase(id: string, base: string | null, effects: [string, Record<string, any>][], extra: {
+  side?: [string, Record<string, any>][]; sideTo?: [number, string][]; gradient?: string; timer?: [number, string, number];
+} = {}): OpCase {
+  const sideOps = extra.side ?? [];
+  return {
+    id,
+    covers: [COMPOSE, FULLSCREEN, ...[...effects, ...sideOps].map(([n]) => IC + n)],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", seq, "exe");
+      const chain = (ic: string, list: [string, Record<string, any>][]) => {
+        let prev = ic, prevOut = "Next";
+        return list.map(([name, values]) => {
+          const op = p.op(IC + name, values);
+          p.link(prev, prevOut, op, TRIGGER_IN[name] ?? "render");
+          prev = op;
+          prevOut = TRIGGER_OUT[name] ?? "trigger";
+          return op;
+        });
+      };
+      let side: string | undefined;
+      if (sideOps.length) {
+        side = p.op(COMPOSE, { Size: "Manual", Width: 320, Height: 180 });
+        p.link(seq, "trigger 0", side, "Render");
+        chain(side, sideOps);
+      }
+      const ic = p.op(COMPOSE, base ? {} : { Size: "Manual", Width: 640, Height: 360 });
+      const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+      p.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", fs, "render").link(ic, "texture_out", fs, "Texture");
+      if (base) p.link(p.op("Ops.Gl.Texture_v3", { File: base }), "Texture", ic, "Base Texture");
+      const ids = chain(ic, effects);
+      for (const [i, port] of extra.sideTo ?? []) p.link(side!, "texture_out", ids[i], port);
+      if (extra.gradient) {
+        const g = p.op("Ops.Gl.Texture_v3", { File: extra.gradient });
+        ids.forEach((id, i) => effects[i][0] === "ColorMap_v2" && p.link(g, "Texture", id, "Gradient"));
+      }
+      if (extra.timer) {
+        const t = p.op("Ops.Anim.Timer_v2");
+        const m = p.op("Ops.Math.Multiply", { number2: extra.timer[2] });
+        p.link(t, "Time", m, "number1").link(m, "result", ids[extra.timer[0]], extra.timer[1]);
+      }
+      return p.json();
+    },
+  };
+}
