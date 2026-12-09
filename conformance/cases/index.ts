@@ -578,4 +578,135 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- gl ---
+  {
+    id: "gl-translate",
+    covers: ["Ops.Gl.Matrix.Translate", "Ops.Gl.Matrix.Scale", RECT, MATERIAL],
+    frames: [1, 30, 60],
+    patch: () => {
+      // left: fixed x/y; right: pushed back in z (smaller); middle: nested translates, the inner
+      // x following a sine of the timer
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const branch = (slot: number, first: string, rgb: [number, number, number]) => {
+        const s = p.op("Ops.Gl.Matrix.Scale", { scale: 0.3 });
+        const m = material(p, ...rgb);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${slot}`, first, "render");
+        return { s, m, r, chain: (last: string) => p.link(last, "trigger", s, "render").link(s, "trigger", m, "render").link(m, "trigger", r, "render") };
+      };
+      const a = p.op("Ops.Gl.Matrix.Translate", { x: -1.2, y: 0.4 });
+      branch(0, a, [1, 0.3, 0.2]).chain(a);
+      const b = p.op("Ops.Gl.Matrix.Translate", { x: 1.2, y: -0.2, z: -1.5 });
+      branch(1, b, [0.2, 0.8, 0.3]).chain(b);
+      const outer = p.op("Ops.Gl.Matrix.Translate", { y: -0.5 });
+      const inner = p.op("Ops.Gl.Matrix.Translate", { z: 0.3 });
+      p.link(outer, "trigger", inner, "render");
+      branch(2, outer, [0.3, 0.5, 1]).chain(inner);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const sine = p.op("Ops.Math.Sine", { frequency: 2, amplitude: 0.8 });
+      p.link(timer, "Time", sine, "value").link(sine, "result", inner, "x");
+      return p.json();
+    },
+  },
+  {
+    id: "gl-rendertotexture-canvas",
+    covers: ["Ops.Gl.RenderToTexture_v3", FULLSCREEN, TRANSFORM, RECT, MATERIAL],
+    frames: [1, 30, 60],
+    patch: () => {
+      // a rotating rectangle right of centre on a clear colour, rendered into a canvas-sized
+      // texture and shown mirrored ("Flip X"), so it must appear left of centre
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.3);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const rtt = p.op("Ops.Gl.RenderToTexture_v3");
+      const inner = p.op("Ops.Gl.ClearColor", { r: 0.6, g: 0.3, b: 0.1, a: 1 });
+      const t = p.op(TRANSFORM, { posX: 0.6, scale: 0.6 });
+      const m = material(p, 0.2, 0.9, 0.9);
+      const r = p.op(RECT);
+      const fs = p.op(FULLSCREEN, { Scale: "Fit", "Flip X": true });
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", rtt, "render").link(seq, "trigger 1", fs, "render");
+      p.link(rtt, "trigger", inner, "render").link(inner, "trigger", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.link(rtt, "texture", fs, "Texture");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mul = p.op("Ops.Math.Multiply", { number2: 90 });
+      p.link(timer, "Time", mul, "number1").link(mul, "result", t, "rotZ");
+      return p.json();
+    },
+  },
+  {
+    id: "gl-rendertotexture-manual",
+    covers: ["Ops.Gl.RenderToTexture_v3", FULLSCREEN, TRANSFORM, CIRCLE, MATERIAL],
+    patch: () => {
+      // left: 64x64 nearest, no auto aspect (the canvas projection squeezes the circle);
+      // right: 200x200 with 4x MSAA and no depth. Both are cleared to transparent black, so the
+      // main clear colour shows around the circles.
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.15, 0.15, 0.15);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const a = p.op("Ops.Gl.RenderToTexture_v3", { Size: "Manual", "texture width": 64, "texture height": 64, "Auto Aspect": false, filter: "nearest", Wrap: "Clamp" });
+      const b = p.op("Ops.Gl.RenderToTexture_v3", { Size: "Manual", "texture width": 200, "texture height": 200, MSAA: "4x", Depth: false });
+      for (const [rtt, rgb] of [[a, [1, 0.8, 0.1]], [b, [0.3, 1, 0.4]]] as [string, [number, number, number]][]) {
+        const t = p.op(TRANSFORM, { posX: 0.2, scale: 0.8 });
+        const m = material(p, ...rgb);
+        const c = p.op(CIRCLE);
+        p.link(rtt, "trigger", t, "render").link(t, "trigger", m, "render").link(m, "trigger", c, "render");
+      }
+      const left = p.op(FULLSCREEN, { Scale: "Fit", Offset: -0.5 });
+      const right = p.op(FULLSCREEN, { Scale: "Fit", Offset: 0.5 });
+      p.link(clear, "trigger", seq, "exe");
+      p.link(seq, "trigger 0", a, "render").link(seq, "trigger 1", b, "render").link(seq, "trigger 2", left, "render").link(seq, "trigger 3", right, "render");
+      p.link(a, "texture", left, "Texture").link(b, "texture", right, "Texture");
+      return p.json();
+    },
+  },
+  {
+    id: "gl-rendertotexture-depthbuffer",
+    covers: ["Ops.Gl.RenderToTexture_v3", FULLSCREEN, TRANSFORM, RECT, CIRCLE, MATERIAL],
+    patch: () => {
+      // the first target only renders a (never shown) rectangle in front; the second copies
+      // its depth ("Depth Buffer" <- "Framebuffer") before drawing a circle further back, so the
+      // shown circle has a rectangular hole where the main clear colour shows through
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.35);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const a = p.op("Ops.Gl.RenderToTexture_v3");
+      const b = p.op("Ops.Gl.RenderToTexture_v3");
+      const ta = p.op(TRANSFORM, { posX: 0.3, posY: 0.1, posZ: 0.5, scale: 0.4 });
+      const ma = material(p, 1, 0, 0);
+      const ra = p.op(RECT);
+      const tb = p.op(TRANSFORM, { scale: 1.2 });
+      const mb = material(p, 0.9, 0.9, 0.3);
+      const cb = p.op(CIRCLE);
+      const fs = p.op(FULLSCREEN);
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", a, "render").link(seq, "trigger 1", b, "render").link(seq, "trigger 2", fs, "render");
+      p.link(a, "trigger", ta, "render").link(ta, "trigger", ma, "render").link(ma, "trigger", ra, "render");
+      p.link(b, "trigger", tb, "render").link(tb, "trigger", mb, "render").link(mb, "trigger", cb, "render");
+      p.link(a, "Framebuffer", b, "Depth Buffer").link(b, "texture", fs, "Texture");
+      return p.json();
+    },
+  },
+  {
+    id: "gl-copytexture",
+    covers: ["Ops.Gl.Textures.CopyTexture_v3", "Ops.Gl.Texture_v3", FULLSCREEN],
+    patch: () => {
+      // left (4:3): flipped in y, red inverted (hidden port, value only); right edge: a
+      // nearest-filtered 24x36 copy of that copy, greyscale by luminance
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.2, 0.25, 0.3);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "photo.jpg", Filter: "linear" });
+      const c1 = p.op("Ops.Gl.Textures.CopyTexture_v3", { "Flip Y": true, "Invert R": true });
+      const c2 = p.op("Ops.Gl.Textures.CopyTexture_v3", { "use original size": false, width: 24, height: 36, filter: "nearest", "Convert Greyscale": "Luminance" });
+      const left = p.op(FULLSCREEN, { Scale: "Fit", Offset: -1 });
+      const right = p.op(FULLSCREEN, { Scale: "Fit", Offset: 1 });
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", c1, "render").link(c1, "trigger", c2, "render");
+      p.link(seq, "trigger 1", left, "render").link(seq, "trigger 2", right, "render");
+      p.link(tex, "Texture", c1, "Texture").link(c1, "texture_out", c2, "Texture");
+      p.link(c1, "texture_out", left, "Texture").link(c2, "texture_out", right, "Texture");
+      return p.json();
+    },
+  },
 ];

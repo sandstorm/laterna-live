@@ -8,6 +8,8 @@ mod meshes;
 mod text;
 mod timeline;
 mod values;
+// --- gl ---
+mod framebuffer;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -73,5 +75,9 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
         "Ops.Gl.ImageCompose.Wobble_v2" => WOBBLE_V2,
         "Ops.Gl.ImageCompose.ZoomBlur_v2" => ZOOM_BLUR_V2,
     );
+    // --- gl ---
+    r.insert("Ops.Gl.Matrix.Translate", graphics::translate);
+    r.insert("Ops.Gl.RenderToTexture_v3", framebuffer::render_to_texture_v3);
+    r.insert("Ops.Gl.Textures.CopyTexture_v3", framebuffer::copy_texture_v3);
     r
 }

@@ -16,6 +16,7 @@ export const VENDORED_OPS = [
   "Ops.Gl.ImageCompose.WaveformGradient_v4", "Ops.Gl.ImageCompose.Noise.FBMNoise_v2", "Ops.Gl.ImageCompose.EdgeDetection_v4",
   "Ops.Gl.ImageCompose.Wobble_v2", "Ops.Gl.ImageCompose.ZoomBlur_v2", "Ops.Gl.ImageCompose.DrawImage_v3",
   "Ops.Gl.Meshes.FullscreenRectangle_v2", "Ops.Gl.Meshes.TextMesh_v2", "Ops.Gl.Textures.TextTexture_v6",
+  "Ops.Gl.Textures.CopyTexture_v3",
 ];
 
 const ops = new OpSource(paths.cablesSrc);
