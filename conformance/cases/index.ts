@@ -3437,6 +3437,48 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // Line: a static diagonal (white) and one whose end point moves with the timer (yellow, Y 2 linked).
+    id: "gl3-line",
+    covers: ["Ops.Gl.Meshes.Line", MATERIAL, TRANSFORM],
+    frames: [2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const m1 = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1 });
+      const l1 = p.op("Ops.Gl.Meshes.Line", { "X 1": -1.5, "Y 1": -0.8, "X 2": 1.2, "Y 2": 0.9, "Z 2": 0 });
+      p.link(seq, "trigger 0", m1, "render").link(m1, "trigger", l1, "Render");
+      const m2 = p.op(MATERIAL, { r: 1, g: 0.8, b: 0.1, a: 1 });
+      const l2 = p.op("Ops.Gl.Meshes.Line", { "X 1": -1.5, "Y 1": 0.5, "X 2": 1.5, "Z 1": 0, "Z 2": 0 });
+      p.link(seq, "trigger 1", m2, "render").link(m2, "trigger", l2, "Render");
+      materialsTimer(p, timer, -1, l2, "Y 2");
+      return p.json();
+    },
+  },
+  {
+    // LinesArray: 12x6 horizontal line rows on xy (left, pivot left), and a logarithmic 8x10 grid on xz tilted (right).
+    id: "gl3-linesarray",
+    covers: ["Ops.Gl.Meshes.LinesArray", MATERIAL, TRANSFORM],
+    frames: [30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const t1 = p.op(TRANSFORM, { posX: -1.6 });
+      const m1 = p.op(MATERIAL, { r: 0.4, g: 1, b: 0.6, a: 1 });
+      const a1 = p.op("Ops.Gl.Meshes.LinesArray", { width: 1.4, height: 1.2, "pivot x": "left", "num columns": 12, "num rows": 6 });
+      p.link(seq, "trigger 0", t1, "render").link(t1, "trigger", m1, "render").link(m1, "trigger", a1, "render");
+      const t2 = p.op(TRANSFORM, { posX: 0.9, rotX: 30 });
+      const m2 = p.op(MATERIAL, { r: 1, g: 0.5, b: 0.3, a: 1 });
+      const a2 = p.op("Ops.Gl.Meshes.LinesArray", { width: 1.4, height: 1.4, axis: "xz", Logarithmic: true, "num columns": 8, "num rows": 10 });
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", a2, "render");
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---

@@ -298,5 +298,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     // --- gl3 ---
     r.insert("Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", materials::vertex_displacement_map_v4);
     r.insert("Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", materials::perlin_area_deform_v4);
+    r.insert("Ops.Gl.Meshes.Line", meshes::line);
+    r.insert("Ops.Gl.Meshes.LinesArray", meshes::lines_array);
     r
 }
