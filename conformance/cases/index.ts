@@ -3390,6 +3390,44 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- fxuv ---
+  ...((): OpCase[] => {
+    const io: Record<string, [string, string]> = { Twirl_v4: ["Render", "Next"], RGBOffset_v2: ["Render", "trigger"] };
+    const fx = (id: string, base: string, effects: [string, Record<string, any>][], textures: [number, string, string][] = []): OpCase => ({
+      id,
+      covers: [COMPOSE, FULLSCREEN, "Ops.Gl.Texture_v3", ...effects.map(([n]) => IC + n)],
+      patch: () => {
+        const p = new PatchBuilder();
+        const loop = p.op(MAINLOOP);
+        const seq = p.op("Ops.Trigger.Sequence");
+        p.link(loop, "trigger", seq, "exe");
+        const ic = p.op(COMPOSE);
+        const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+        p.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", fs, "render").link(ic, "texture_out", fs, "Texture");
+        p.link(p.op("Ops.Gl.Texture_v3", { File: base }), "Texture", ic, "Base Texture");
+        let prev = ic, prevOut = "Next";
+        const ids = effects.map(([name, values]) => {
+          const op = p.op(IC + name, values);
+          p.link(prev, prevOut, op, io[name]?.[0] ?? "render");
+          prev = op;
+          prevOut = io[name]?.[1] ?? "trigger";
+          return op;
+        });
+        for (const [i, port, file] of textures) p.link(p.op("Ops.Gl.Texture_v3", { File: file }), "Texture", ids[i], port);
+        return p.json();
+      },
+    });
+    return [
+      fx("fxuv-flip-bulge-polar", "testcard.png", [["Flip", { X: true }], ["BulgePinch", { Radius: 0.4, Strength: 0.7, "Center X": 0.4 }], ["PolarCoords", { "Radius Inner": 0.2, "Radius Outer": 0.9, Crop: true }]]),
+      fx("fxuv-twirl-mirror", "photo.jpg", [["Twirl_v4", { "Twist amount": 300, Radius: 0.4, "Center X": 0.1, "Center Y": -0.1 }], ["Mirror", { axis: "Y", width: 0.4, offset: 0.1, flip: true }]]),
+      fx("fxuv-repeat-rotate", "testcard.png", [["RepeatTexture_v2", { x: 2, y: 3, Clear: false }], ["RotateTexture_v2", { Rotate: 0.3, Crop: false, "Blend Mode": "average", Amount: 0.8 }]]),
+      fx("fxuv-repeat-mul-rotate-mul", "testcard.png", [["RepeatTexture_v2", { x: 4, y: 2 }], ["RotateTexture_v2", { Rotate: 0.2 }]], [[0, "Multiply", "photo.jpg"], [1, "Multiplier", "photo.jpg"]]),
+      fx("fxuv-skew-scale", "photo.jpg", [["SkewStretchImage_v2", { "Stretch Top": 0.6, "Stretch Left": 1.3, "Stretch Right": 0.8 }], ["ScaleTexture_v3", { "Scale X": 0.7, "Scale Y": 1.2, "offset X": 0.1, "center Y": 0.4, Clear: false }]]),
+      fx("fxuv-scale-mul", "testcard.png", [["ScaleTexture_v3", { "Scale X": 2, "Scale Y": 2 }]], [[0, "Multiplier", "photo.jpg"]]),
+      fx("fxuv-displace-rgboffset", "photo.jpg", [["PixelDisplacement_v4", { "amount X": 0.3, "amount Y": 0.1, Input: "RedGreen", Wrap: "Repeat", "Pixel Mapping": "Repeat" }], ["RGBOffset_v2", { "Red offset X": 0.02, "Blue offset Y": -0.03, "Green amount": 0.8 }]], [[0, "displaceTex", "testcard.png"]]),
+      fx("fxuv-patternlookup-interlace", "photo.jpg", [["PatternLookup_v2", { Parts: 4, Columns: 40, "Atlas Inset": 0.05 }], ["Interlace", { amount: 0.7, "Line Size": 6, "X or Y": true, Displacement: 0.3 }]], [[0, "Atlas", "testcard.png"]]),
+    ];
+  })(),
 ];
 
 // --- text ---

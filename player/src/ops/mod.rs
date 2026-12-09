@@ -36,6 +36,8 @@ mod geomtex;
 mod gltf;
 // --- lights ---
 mod lights;
+// --- fxuv ---
+mod fxuv;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -295,5 +297,14 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- fxuv ---
+    macro_rules! fx { ($( $n:literal => $s:ident ),* $(,)?) => { $( r.insert($n, { fn ctor(b: &mut Builder) -> Box<dyn Op> { imagecompose::effect(b, &fxuv::$s) } ctor }); )* }; }
+    fx!(
+        "Ops.Gl.ImageCompose.Flip" => FLIP, "Ops.Gl.ImageCompose.BulgePinch" => BULGE_PINCH, "Ops.Gl.ImageCompose.PolarCoords" => POLAR_COORDS,
+        "Ops.Gl.ImageCompose.Twirl_v4" => TWIRL_V4, "Ops.Gl.ImageCompose.Mirror" => MIRROR, "Ops.Gl.ImageCompose.RepeatTexture_v2" => REPEAT_TEXTURE_V2,
+        "Ops.Gl.ImageCompose.RotateTexture_v2" => ROTATE_TEXTURE_V2, "Ops.Gl.ImageCompose.SkewStretchImage_v2" => SKEW_STRETCH_IMAGE_V2,
+        "Ops.Gl.ImageCompose.ScaleTexture_v3" => SCALE_TEXTURE_V3, "Ops.Gl.ImageCompose.PixelDisplacement_v4" => PIXEL_DISPLACEMENT_V4,
+        "Ops.Gl.ImageCompose.RGBOffset_v2" => RGB_OFFSET_V2, "Ops.Gl.ImageCompose.PatternLookup_v2" => PATTERN_LOOKUP_V2, "Ops.Gl.ImageCompose.Interlace" => INTERLACE,
+    );
     r
 }
