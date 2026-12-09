@@ -162,17 +162,28 @@ impl Op for TriggerOnChangeBoolean {
 
 // Ops.Trigger.Interval ---------------------------------------------------------------------------
 
-/// setTimeout on the patch clock (e.now). In the conformance reference the browser timer runs on
-/// real time while frames are stepped on a virtual clock, so the reference fires at moments that
-/// depend on how fast the page runs; here a timeout fires before the first frame at or after its
-/// due time, and the next one is scheduled from the due time (an idle browser runs the callback
-/// on time). Delays below 4 ms are clamped to 4 ms, the browser's minimum for nested timeouts.
+/// setTimeout on the browser clock. In the conformance reference timers run on real time while
+/// frames run on a virtual clock (only performance.now/Date.now/rAF are virtualised): the page
+/// spends a few hundred ms of real time loading (patch creation to frame 1: load polls), then
+/// steps all frames back to back in a few ms each. So timers started while loading fire before
+/// frame 1, and afterwards practically never (a 222 ms interval stays put over 120 frames).
+/// Mirrored with a browser clock that is 0 during construction/loading and LOAD_REAL_TIME from
+/// frame 1 on. A timeout fires before the frame once due; the next one is scheduled from the
+/// due time. Delays below 4 ms are clamped to 4 ms, the browser's minimum for nested timeouts.
 struct Interval {
     interval: PortId,
     trigger: PortId,
     active: BoolIn,
-    /// due time of the pending timeout (timeOutId != -1)
+    /// due time of the pending timeout (timeOutId != -1), on the browser clock
     due: Option<f64>,
+}
+
+/// real time (s) the reference page spends between patch creation and frame 1
+const LOAD_REAL_TIME: f64 = 0.3;
+
+/// the browser (real-time) clock as the reference sees it, in seconds
+fn browser_now(e: &Engine) -> f64 {
+    if e.frame == 0 { 0.0 } else { LOAD_REAL_TIME }
 }
 
 pub fn interval(b: &mut Builder) -> Box<dyn Op> {
@@ -181,7 +192,7 @@ pub fn interval(b: &mut Builder) -> Box<dyn Op> {
     let trigger = b.out_trigger("trigger");
     let active = BoolIn::new(b, "Active", true);
     let mut op = Interval { interval, trigger, active, due: None };
-    let now = b.e.now;
+    let now = browser_now(b.e);
     op.exec(b.e, now); // exec() at the end of the constructor
     b.before_frame();
     Box::new(op)
@@ -200,7 +211,7 @@ impl Interval {
 
 impl Op for Interval {
     fn changed(&mut self, e: &mut Engine, p: PortId) {
-        let now = e.now;
+        let now = browser_now(e);
         if p == self.active.port {
             if !self.active.changed(e) {
                 return;
@@ -211,7 +222,8 @@ impl Op for Interval {
             self.exec(e, now);
         }
     }
-    fn before_frame(&mut self, e: &mut Engine, now: f64) {
+    fn before_frame(&mut self, e: &mut Engine, _now: f64) {
+        let now = browser_now(e);
         while let Some(due) = self.due {
             if due > now {
                 break;
