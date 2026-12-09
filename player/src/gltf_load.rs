@@ -1,0 +1,1005 @@
+//! The glTF runtime of Ops.Gl.GLTF.GltfScene_v4 (att_inc_gltf.js, att_inc_node.js,
+//! att_inc_meshGroup.js, att_inc_mesh.js) and the CG.BoundingBox / CG.Geometry helpers it uses.
+//!
+//! The `gltf` crate reads the .glb container and the typed JSON; accessor data, geometry and
+//! node matrices are built the way the JavaScript does it (including its quirks: accessors
+//! without a bufferView are not counted, normalized integer attributes stay raw, bounding boxes
+//! transform only their min/max corners, calcTangentsBitangents uses one shared sdir vector).
+//!
+//! Not ported: Draco (the op shows an error until a Draco op exists; nodes stay empty), skins,
+//! morph targets, animation playback (only the animation lengths are read), the Materials port.
+
+use crate::cgl::{Cgl, Geometry, Mesh};
+use crate::glm::{self, Mat4};
+use gltf::json;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Number.MAX_VALUE
+const MAX_VALUE: f64 = f64::MAX;
+
+// ---------------------------------------------------------------------------------------------
+// CG.BoundingBox
+
+#[derive(Clone, Debug)]
+pub struct BBox {
+    pub max: [f64; 3],
+    pub min: [f64; 3],
+    pub center: [f64; 3],
+    pub size: [f64; 3],
+    max_axis: f64,
+    first: bool,
+}
+
+impl Default for BBox {
+    fn default() -> BBox {
+        BBox { max: [-0.0; 3], min: [0.0; 3], center: [0.0; 3], size: [0.0; 3], max_axis: 0.0, first: true }
+    }
+}
+
+impl BBox {
+    /// new BoundingBox(geom)
+    pub fn from_vertices(v: &[f32]) -> BBox {
+        let mut b = BBox::default();
+        for p in v.chunks_exact(3) {
+            b.apply_pos(p[0] as f64, p[1] as f64, p[2] as f64);
+        }
+        b.calc_center_size();
+        b
+    }
+    /// get maxAxis: `this._maxAxis || 1`
+    pub fn max_axis(&self) -> f64 {
+        if self.max_axis == 0.0 || self.max_axis.is_nan() {
+            1.0
+        } else {
+            self.max_axis
+        }
+    }
+    pub fn apply_pos(&mut self, x: f64, y: f64, z: f64) {
+        for c in [x, y, z] {
+            if c == MAX_VALUE || c == -MAX_VALUE || !c.is_finite() {
+                return; // also utils.isNumeric
+            }
+        }
+        if self.first {
+            self.max = [x, y, z];
+            self.min = [x, y, z];
+            self.first = false;
+            return;
+        }
+        let p = [x, y, z];
+        for i in 0..3 {
+            self.max[i] = js_max(self.max[i], p[i]);
+            self.min[i] = js_min(self.min[i], p[i]);
+        }
+    }
+    pub fn apply_bbox(&mut self, bb: &BBox) {
+        self.apply_pos(bb.max[0], bb.max[1], bb.max[2]);
+        self.apply_pos(bb.min[0], bb.min[1], bb.min[2]);
+        self.calc_center_size();
+    }
+    fn calc_center_size(&mut self) {
+        if self.first {
+            return;
+        }
+        for i in 0..3 {
+            self.size[i] = self.max[i] - self.min[i];
+            self.center[i] = (self.min[i] + self.max[i]) / 2.0;
+        }
+        self.max_axis = js_max(self.size[2], js_max(self.size[0], self.size[1]));
+    }
+    /// copy(): new BoundingBox(this)
+    pub fn copy(&self) -> BBox {
+        let mut b = BBox::default();
+        b.apply_bbox(self);
+        b
+    }
+    /// mulMat4: only the two corners are transformed
+    pub fn mul_mat4(&mut self, m: &Mat4) {
+        if self.first {
+            self.max = [0.0; 3];
+            self.min = [0.0; 3];
+            self.first = false;
+        }
+        self.max = transform_mat4(self.max, m);
+        self.min = transform_mat4(self.min, m);
+        self.calc_center_size();
+    }
+}
+
+/// Math.max / Math.min (NaN wins; +0 > -0)
+fn js_max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a == b {
+        if a.is_sign_negative() { b } else { a }
+    } else {
+        a.max(b)
+    }
+}
+fn js_min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a == b {
+        if a.is_sign_negative() { a } else { b }
+    } else {
+        a.min(b)
+    }
+}
+
+/// vec3.transformMat4 on a plain array (f64)
+fn transform_mat4(a: [f64; 3], m: &Mat4) -> [f64; 3] {
+    let m = m.map(|x| x as f64);
+    let (x, y, z) = (a[0], a[1], a[2]);
+    let mut w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    if w == 0.0 || w.is_nan() {
+        w = 1.0;
+    }
+    [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, (m[2] * x + m[6] * y + m[10] * z + m[14]) / w]
+}
+
+/// mat4.fromQuat
+pub fn from_quat(q: [f32; 4]) -> Mat4 {
+    let [x, y, z, w] = q.map(|v| v as f64);
+    let (x2, y2, z2) = (x + x, y + y, z + z);
+    let (xx, yx, yy) = (x * x2, y * x2, y * y2);
+    let (zx, zy, zz) = (z * x2, z * y2, z * z2);
+    let (wx, wy, wz) = (w * x2, w * y2, w * z2);
+    [
+        1.0 - yy - zz, yx + wz, zx - wy, 0.0,
+        yx - wz, 1.0 - xx - zz, zy + wx, 0.0,
+        zx + wy, zy - wx, 1.0 - xx - yy, 0.0,
+        0.0, 0.0, 0.0, 1.0,
+    ]
+    .map(|v| v as f32)
+}
+
+// ---------------------------------------------------------------------------------------------
+// accessor buffers (parseGltf)
+
+#[derive(Clone)]
+enum AccData {
+    F32(Vec<f32>),
+    U32(Vec<u32>),
+    U16(Vec<u16>),
+    U8(Vec<u8>),
+    I8(Vec<i8>),
+    /// unknown component type (SHORT): the JavaScript pushes null
+    Null,
+}
+
+#[derive(Clone)]
+struct AccBuf {
+    data: AccData,
+    /// dataBuff.cblStride: numComps for 4-byte types, the byte stride for the others
+    cbl_stride: usize,
+}
+
+impl AccBuf {
+    fn floats(&self) -> Vec<f32> {
+        match &self.data {
+            AccData::F32(v) => v.clone(),
+            AccData::U32(v) => v.iter().map(|&x| x as f32).collect(),
+            AccData::U16(v) => v.iter().map(|&x| x as f32).collect(),
+            AccData::U8(v) => v.iter().map(|&x| x as f32).collect(),
+            AccData::I8(v) => v.iter().map(|&x| x as f32).collect(),
+            AccData::Null => vec![],
+        }
+    }
+}
+
+fn num_comps(t: &json::validation::Checked<json::accessor::Type>) -> usize {
+    use json::accessor::Type;
+    match t {
+        json::validation::Checked::Valid(Type::Scalar) => 1,
+        json::validation::Checked::Valid(Type::Vec2) => 2,
+        json::validation::Checked::Valid(Type::Vec3) => 3,
+        json::validation::Checked::Valid(Type::Vec4) => 4,
+        json::validation::Checked::Valid(Type::Mat4) => 16,
+        _ => 0, // console.error("unknown accessor type")
+    }
+}
+
+/// The accessor loop of parseGltf: reads from the BIN chunk with the view's byteStride.
+/// DataView reads out of range throw in the browser (the whole load fails): Err here.
+fn read_accessors(root: &json::Root, bin: &[u8]) -> Result<Vec<AccBuf>, String> {
+    use json::accessor::ComponentType as C;
+    let mut out = vec![];
+    if root.buffer_views.is_empty() {
+        return Ok(out); // `if (views)`
+    }
+    for acc in &root.accessors {
+        let Some(view) = acc.buffer_view.and_then(|v| root.buffer_views.get(v.value())) else { continue };
+        let nc = num_comps(&acc.type_);
+        let num = acc.count.0 as usize * nc;
+        let mut pos = view.byte_offset.map(|o| o.0 as usize).unwrap_or(0) + acc.byte_offset.map(|o| o.0 as usize).unwrap_or(0);
+        let view_stride = view.byte_stride.map(|s| s.0).unwrap_or(0);
+        let ct = match &acc.component_type {
+            json::validation::Checked::Valid(t) => Some(t.0),
+            _ => None,
+        };
+        let size = match ct {
+            Some(C::F32) | Some(C::U32) => 4,
+            Some(C::U16) => 2,
+            Some(C::U8) | Some(C::I8) => 1,
+            _ => 0,
+        };
+        if size == 0 {
+            out.push(AccBuf { data: AccData::Null, cbl_stride: 0 });
+            continue;
+        }
+        let stride = if view_stride == 0 { size } else { view_stride };
+        let mut bytes: Vec<&[u8]> = Vec::with_capacity(num);
+        for j in 0..num {
+            let b = bin.get(pos..pos + size).ok_or_else(|| format!("accessor read out of range at {}", pos))?;
+            bytes.push(b);
+            if stride != size && (j + 1) % nc == 0 {
+                pos = (pos + stride).wrapping_sub(nc * size);
+            }
+            pos += size;
+        }
+        let data = match ct.unwrap() {
+            C::F32 => AccData::F32(bytes.iter().map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()),
+            C::U32 => AccData::U32(bytes.iter().map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()),
+            C::U16 => AccData::U16(bytes.iter().map(|b| u16::from_le_bytes([b[0], b[1]])).collect()),
+            C::U8 => AccData::U8(bytes.iter().map(|b| b[0]).collect()),
+            _ => AccData::I8(bytes.iter().map(|b| b[0] as i8).collect()),
+        };
+        let cbl_stride = if size == 4 { nc } else { stride };
+        out.push(AccBuf { data, cbl_stride });
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// the scene
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum CalcNormals {
+    Auto,
+    /// "Force Smooth", or a value that is == false (old patches saved `false`)
+    ForceSmooth,
+    Never,
+    Other,
+}
+
+#[derive(Clone, Copy)]
+pub struct LoadOptions {
+    /// "Normals Format" X-ZY
+    pub normals_xzy: bool,
+    /// "Vertices Format" XZ-Y
+    pub vertices_xzy: bool,
+    pub calc_normals: CalcNormals,
+}
+
+pub struct Node {
+    pub name: String,
+    pub is_child: bool,
+    pub hidden: bool,
+    pub mat: Mat4,
+    pub abs_mat: Mat4,
+    pub mesh: Option<usize>,
+    pub children: Vec<usize>,
+    pub camera: Option<usize>,
+    translation: Option<[f32; 3]>,
+    rotation: Option<[f32; 4]>,
+    scale: Option<[f32; 3]>,
+}
+
+pub struct MeshGroup {
+    pub name: String,
+    pub prims: Vec<Prim>,
+    pub bounds: BBox,
+}
+
+/// gltfMesh: one primitive
+pub struct Prim {
+    pub geom: Rc<Geometry>,
+    /// geom.vertexColors (COLOR_0), itemSize 4
+    pub vertex_colors: Option<Vec<f32>>,
+    /// glTF primitive mode (4 = TRIANGLES)
+    pub primitive: u32,
+    pub material: Option<usize>,
+    pub bounds: BBox,
+    mesh: Option<Mesh>,
+}
+
+pub struct Gltf {
+    pub json: Rc<json::Root>,
+    pub nodes: Vec<Node>,
+    pub meshes: Vec<MeshGroup>,
+    pub bounds: BBox,
+    /// outPoints (BoundingPoints)
+    pub bounding_points: Vec<f64>,
+    /// maxTimeDict in insertion order (animation name -> last key time)
+    pub max_time: Vec<(String, f64)>,
+    /// Object.keys(uniqueAnimNames)
+    pub anim_names: Vec<String>,
+    /// gltf.time, set by the scene op every frame
+    pub time: f64,
+    /// gltf.loaded (Date.now()): a unique id per load
+    pub loaded: u64,
+    pub version: u32,
+    /// KHR_draco_mesh_compression is used: the op shows an error, nothing is parsed
+    pub needs_draco: bool,
+}
+
+/// Gltf::parse error for a file without the "glTF" magic
+pub const NOT_GLB: &str = "not a glb file";
+
+static LOAD_ID: AtomicU64 = AtomicU64::new(1);
+static UNNAMED: AtomicU64 = AtomicU64::new(0);
+
+impl Gltf {
+    /// parseGltf + the synchronous part of finishLoading (bounds). Only .glb files: the op
+    /// checks for the "glTF" magic and fails otherwise.
+    pub fn parse(bytes: &[u8], opts: LoadOptions) -> Result<Gltf, String> {
+        if bytes.len() < 4 || &bytes[0..4] != b"glTF" {
+            return Err(NOT_GLB.into());
+        }
+        let glb = gltf::Glb::from_slice(bytes).map_err(|e| e.to_string())?;
+        let root: json::Root = json::deserialize::from_slice(&glb.json).map_err(|e| e.to_string())?;
+        let mut g = Gltf {
+            json: Rc::new(root),
+            nodes: vec![],
+            meshes: vec![],
+            bounds: BBox::default(),
+            bounding_points: vec![],
+            max_time: vec![],
+            anim_names: vec![],
+            time: 0.0,
+            loaded: LOAD_ID.fetch_add(1, Ordering::Relaxed),
+            version: glb.header.version,
+            needs_draco: false,
+        };
+        let root = g.json.clone();
+        if root.extensions_used.iter().any(|e| e == "KHR_draco_mesh_compression") {
+            g.needs_draco = true;
+            return Ok(g);
+        }
+        let bin: &[u8] = glb.bin.as_deref().unwrap_or(&[]);
+        let acc = read_accessors(&root, bin)?;
+
+        // meshes (gltfMeshGroup), "unnamed mesh N" counts per load
+        let mut unknown = 0;
+        for m in &root.meshes {
+            let name = m.name.clone().unwrap_or_else(|| {
+                unknown += 1;
+                format!("unnamed mesh {}", unknown - 1)
+            });
+            let mut group = MeshGroup { name, prims: vec![], bounds: BBox::default() };
+            for p in &m.primitives {
+                let prim = build_prim(p, &acc, opts);
+                group.bounds.apply_bbox(&prim.bounds);
+                group.prims.push(prim);
+            }
+            g.meshes.push(group);
+        }
+
+        // nodes
+        let mut is_child = vec![false; root.nodes.len()];
+        for n in &root.nodes {
+            for c in n.children.iter().flatten() {
+                if let Some(f) = is_child.get_mut(c.value()) {
+                    *f = true;
+                }
+            }
+        }
+        for (i, n) in root.nodes.iter().enumerate() {
+            let name = match &n.name {
+                Some(s) if !s.is_empty() => s.clone(),
+                _ if n.mesh.is_some() => "unnamed".into(),
+                _ => format!("unnamed node {}", UNNAMED.fetch_add(1, Ordering::Relaxed)),
+            };
+            let mut node = Node {
+                name,
+                is_child: is_child[i],
+                hidden: false,
+                mat: glm::identity(),
+                abs_mat: glm::identity(),
+                mesh: None,
+                children: n.children.iter().flatten().map(|c| c.value()).collect(),
+                camera: n.camera.map(|c| c.value()),
+                translation: n.translation,
+                rotation: n.rotation.map(|r| r.0),
+                scale: n.scale,
+            };
+            node.update_matrix(n.mesh.map(|m| m.value()), g.meshes.len());
+            g.nodes.push(node);
+        }
+
+        // loadAnims: only the lengths (maxTimeDict) and names; no playback
+        for an in &root.animations {
+            let name = an.name.clone().unwrap_or_else(|| "unknown".into());
+            for ch in &an.channels {
+                let Some(s) = an.samplers.get(ch.sampler.value()) else { continue };
+                let (Some(input), Some(_)) = (acc.get(s.input.value()), acc.get(s.output.value())) else { continue };
+                let input = input.floats();
+                if let Some(&last) = input.last() {
+                    match g.max_time.iter_mut().find(|(n, _)| *n == name) {
+                        Some(e) => e.1 = last as f64,
+                        None => g.max_time.push((name.clone(), last as f64)),
+                    }
+                }
+                if !g.anim_names.contains(&name) {
+                    g.anim_names.push(name.clone());
+                }
+            }
+        }
+
+        // finishLoading: bounds over the root nodes
+        let mut bounds = BBox::default();
+        let mut points = vec![];
+        for i in 0..g.nodes.len() {
+            if !g.nodes[i].is_child {
+                g.calc_bounds(i, None, &mut bounds, &mut points);
+            }
+        }
+        g.bounds = bounds;
+        g.bounding_points = points;
+        Ok(g)
+    }
+
+    /// gltf.getNodes(name)
+    pub fn find_nodes(&self, name: &str) -> Vec<usize> {
+        (0..self.nodes.len()).filter(|&i| self.nodes[i].name == name).collect()
+    }
+
+    fn calc_bounds(&self, i: usize, mat: Option<&Mat4>, bounds: &mut BBox, points: &mut Vec<f64>) {
+        let node = &self.nodes[i];
+        let local = glm::multiply(&mat.copied().unwrap_or(glm::identity()), &node.mat);
+        if let Some(m) = node.mesh {
+            let mut bb = self.meshes[m].bounds.copy();
+            bb.mul_mat4(&local);
+            bounds.apply_bbox(&bb);
+            // `bounds.changed` is true unless max is -MAX_VALUE
+            let or0 = |v: f64| if v.is_nan() || v == 0.0 { 0.0 } else { v };
+            points.extend([bb.min[0], bb.min[1], bb.min[2], bb.max[0], bb.max[1], bb.max[2]].map(or0));
+        }
+        for &c in &node.children {
+            if c < self.nodes.len() {
+                self.calc_bounds(c, Some(&local), bounds, points);
+                let b = bounds.clone();
+                bounds.apply_bbox(&b);
+            }
+        }
+    }
+
+    /// node.unHide() for all nodes
+    pub fn unhide_all(&mut self) {
+        for n in &mut self.nodes {
+            n.hidden = false;
+        }
+    }
+
+    /// node.transform(cgl): applies the node matrix and remembers the absolute one
+    pub fn transform(&mut self, cgl: &mut Cgl, i: usize) {
+        let n = &mut self.nodes[i];
+        cgl.transform_model(&n.mat);
+        n.abs_mat = cgl.m_matrix;
+    }
+
+    /// node.render(cgl, dontTransform, dontDrawMesh, ignoreMaterial, ignoreChilds, drawHidden)
+    pub fn render_node(&mut self, cgl: &mut Cgl, i: usize, dont_transform: bool, dont_draw_mesh: bool, ignore_childs: bool, draw_hidden: bool) {
+        if !dont_transform {
+            cgl.push_model_matrix();
+            self.transform(cgl, i);
+        }
+        let hidden = self.nodes[i].hidden;
+        if !hidden || draw_hidden {
+            if let (Some(m), false) = (self.nodes[i].mesh, dont_draw_mesh) {
+                self.render_mesh_group(cgl, m);
+            }
+        }
+        if !ignore_childs && !hidden {
+            for k in 0..self.nodes[i].children.len() {
+                let c = self.nodes[i].children[k];
+                if c < self.nodes.len() {
+                    self.render_node(cgl, c, dont_transform, dont_draw_mesh, ignore_childs, draw_hidden);
+                }
+            }
+        }
+        if !dont_transform {
+            cgl.pop_model_matrix();
+        }
+    }
+
+    /// gltfMeshGroup.render -> gltfMesh.render with the current shader (no material assigned)
+    fn render_mesh_group(&mut self, cgl: &mut Cgl, m: usize) {
+        for p in &mut self.meshes[m].prims {
+            if p.mesh.is_none() {
+                p.mesh = Some(p.create_mesh(cgl));
+            }
+            if let Some(mesh) = &p.mesh {
+                cgl.draw(mesh);
+            }
+        }
+    }
+
+    pub fn dispose(&mut self, cgl: &Cgl) {
+        for g in &mut self.meshes {
+            for p in &mut g.prims {
+                if let Some(mut m) = p.mesh.take() {
+                    m.dispose(&cgl.gl);
+                }
+            }
+        }
+    }
+}
+
+impl Node {
+    /// updateMatrix: translate, rotate (quaternion), scale; the glTF `matrix` is not used
+    fn update_matrix(&mut self, mesh: Option<usize>, num_meshes: usize) {
+        let mut m = glm::identity();
+        if let Some(t) = self.translation {
+            m = glm::translate(&m, t);
+        }
+        if let Some(r) = self.rotation {
+            m = glm::multiply(&m, &from_quat(r));
+        }
+        if let Some(s) = self.scale {
+            m = glm::scale(&m, s);
+        }
+        self.mat = m;
+        if let Some(i) = mesh {
+            self.mesh = (i < num_meshes).then_some(i);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// gltfMesh: geometry from a primitive
+
+const LINES: u32 = 0x0001;
+
+impl Prim {
+    /// gltfMesh.render: op.patch.cg.createMesh(geom, { glPrimitive })
+    fn create_mesh(&self, cgl: &mut Cgl) -> Mesh {
+        let g = &self.geom;
+        let mut colors = self.vertex_colors.clone();
+        let unindexed;
+        // WebGL index limit: big indexed meshes are drawn from an unindexed copy
+        let g: &Geometry = if g.vertices.len() / 3 > 64000 && !g.indices.is_empty() {
+            let mut w = Work::from_geometry(g, colors.take());
+            w.un_index(false);
+            colors = w.colors.take();
+            unindexed = w.into_geometry();
+            &unindexed
+        } else {
+            g
+        };
+        let mut mesh = Mesh::new(&cgl.gl, g);
+        cgl.state.vao = 0;
+        mesh.prim = match self.primitive {
+            4 => Some(crate::gl::TRIANGLES),
+            1 => Some(LINES),
+            3 => Some(crate::gl::LINE_STRIP),
+            0 => Some(crate::gl::POINTS),
+            _ => None,
+        };
+        if let Some(c) = colors {
+            if let Some(slot) = crate::cgl::attribute_slot("attrVertColor") {
+                mesh.set_vertex_attribute(&cgl.gl, slot, &c, 4);
+                cgl.state.vao = 0;
+            }
+        }
+        mesh
+    }
+}
+
+/// Geometry while it is built: attributes as the JavaScript holds them (`None` = no attribute).
+struct Work {
+    vertices: Vec<f32>,
+    indices: Vec<u32>,
+    normals: Option<Vec<f32>>,
+    /// raw TANGENT data (vec4), stored with itemSize 3 by the geometry setter
+    tangents: Option<Vec<f32>>,
+    bitangents: Option<Vec<f32>>,
+    tex: Option<Vec<f32>>,
+    colors: Option<Vec<f32>>,
+}
+
+/// arr[i] for a typed array read as a number: undefined -> NaN
+fn at(a: &[f32], i: usize) -> f32 {
+    a.get(i).copied().unwrap_or(f32::NAN)
+}
+
+/// one attribute of geom.unIndex()
+fn remap(data: &[f32], size: usize, idx: &[u32]) -> Vec<f32> {
+    let mut out = Vec::with_capacity(idx.len() * size);
+    for &i in idx {
+        for k in 0..size {
+            out.push(at(data, i as usize * size + k));
+        }
+    }
+    out
+}
+
+/// vec3.normalize (stores f32)
+fn normalize(v: [f64; 3]) -> [f32; 3] {
+    let mut len = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+    if len > 0.0 {
+        len = 1.0 / len.sqrt();
+    }
+    [(v[0] * len) as f32, (v[1] * len) as f32, (v[2] * len) as f32]
+}
+
+fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    let (a, b) = (a.map(|x| x as f64), b.map(|x| x as f64));
+    [(a[1] * b[2] - a[2] * b[1]) as f32, (a[2] * b[0] - a[0] * b[2]) as f32, (a[0] * b[1] - a[1] * b[0]) as f32]
+}
+
+fn vec3_at(a: &[f32], i: usize) -> [f32; 3] {
+    [at(a, i * 3), at(a, i * 3 + 1), at(a, i * 3 + 2)]
+}
+
+impl Work {
+    fn from_geometry(g: &Geometry, colors: Option<Vec<f32>>) -> Work {
+        let opt = |v: &Vec<f32>| if v.is_empty() { None } else { Some(v.clone()) };
+        Work {
+            vertices: g.vertices.clone(),
+            indices: g.indices.clone(),
+            normals: Some(g.normals.clone()),
+            tangents: opt(&g.tangents),
+            bitangents: opt(&g.bitangents),
+            tex: opt(&g.tex_coords),
+            colors,
+        }
+    }
+
+    fn into_geometry(self) -> Geometry {
+        Geometry {
+            vertices: self.vertices,
+            indices: self.indices,
+            normals: self.normals.unwrap_or_default(),
+            tangents: self.tangents.unwrap_or_default(),
+            bitangents: self.bitangents.unwrap_or_default(),
+            tex_coords: self.tex.unwrap_or_default(),
+        }
+    }
+
+    /// isIndexed()
+    fn is_indexed(&self) -> bool {
+        self.vertices.is_empty() || !self.indices.is_empty()
+    }
+
+    /// geom.unIndex(false, dontCalcNormals): every attribute remapped with its itemSize
+    fn un_index(&mut self, calc_normals: bool) {
+        let idx = std::mem::take(&mut self.indices);
+        for (a, size) in [(&mut self.tex, 2), (&mut self.normals, 3), (&mut self.tangents, 3), (&mut self.bitangents, 3), (&mut self.colors, 4)] {
+            if let Some(d) = a {
+                *d = remap(d, size, &idx);
+            }
+        }
+        // only whole triangles
+        let tri = idx.len() / 3 * 3;
+        self.vertices = remap(&self.vertices, 3, &idx[..tri]);
+        if calc_normals {
+            // calculateNormals() without options (on the now unindexed vertices)
+            self.calculate_normals(true);
+        }
+    }
+
+    /// geom.calculateNormals({ smooth })
+    fn calculate_normals(&mut self, smooth: bool) {
+        if !smooth {
+            self.un_index(true);
+        }
+        let calc = |t: [[f32; 3]; 3]| -> [f32; 3] {
+            let u = [(t[0][0] - t[1][0]), (t[0][1] - t[1][1]), (t[0][2] - t[1][2])];
+            let v = [(t[0][0] - t[2][0]), (t[0][1] - t[2][1]), (t[0][2] - t[2][2])];
+            let n = cross(u, v);
+            normalize(n.map(|x| x as f64))
+        };
+        let nv = self.vertices.len();
+        if !self.is_indexed() {
+            let mut norms = Vec::with_capacity(nv);
+            for i in (0..nv).step_by(9) {
+                let t = [vec3_at(&self.vertices[i..], 0), vec3_at(&self.vertices[i..], 1), vec3_at(&self.vertices[i..], 2)];
+                let n = calc(t);
+                for _ in 0..3 {
+                    norms.extend(n);
+                }
+            }
+            self.normals = Some(norms);
+        } else {
+            let mut normals = vec![0.0f32; nv];
+            let idx = &self.indices;
+            let tri = idx.len() / 3 * 3;
+            let mut add = |vi: u32, n: [f32; 3]| {
+                for k in 0..3 {
+                    if let Some(x) = normals.get_mut(vi as usize * 3 + k) {
+                        *x = (*x as f64 + n[k] as f64) as f32;
+                    }
+                }
+            };
+            for t in idx[..tri].chunks_exact(3) {
+                let n = calc([vec3_at(&self.vertices, t[0] as usize), vec3_at(&self.vertices, t[1] as usize), vec3_at(&self.vertices, t[2] as usize)]);
+                add(t[0], n);
+                add(t[1], n);
+                add(t[2], n);
+            }
+            for &vi in &idx[..tri] {
+                let v = vec3_at(&normals, vi as usize);
+                let n = normalize(v.map(|x| x as f64));
+                for k in 0..3 {
+                    if let Some(x) = normals.get_mut(vi as usize * 3 + k) {
+                        *x = n[k];
+                    }
+                }
+            }
+            self.normals = Some(normals);
+        }
+    }
+
+    /// geom.calcTangentsBitangents()
+    fn calc_tangents_bitangents(&mut self) {
+        if self.vertices.is_empty() {
+            return;
+        }
+        let normals = self.normals.clone().unwrap_or_default();
+        if normals.is_empty() {
+            return;
+        }
+        if self.tex.as_ref().map(|t| t.is_empty()).unwrap_or(true) {
+            self.tex = Some(vec![0.0; self.vertices.len() / 3 * 2]);
+        }
+        if self.indices.is_empty() || self.indices.len() % 3 != 0 {
+            return;
+        }
+        let vc = self.vertices.len() / 3;
+        let tex = self.tex.as_ref().unwrap();
+        // tempVertices[i] all reference the same sdir vector: the last triangle's value wins
+        let mut used = vec![false; vc];
+        let mut sdir = [0.0f32; 3];
+        for t in self.indices.chunks_exact(3) {
+            let (i1, i2, i3) = (t[0] as usize, t[1] as usize, t[2] as usize);
+            let (v1, v2, v3) = (vec3_at(&self.vertices, i1), vec3_at(&self.vertices, i2), vec3_at(&self.vertices, i3));
+            let w = |i: usize| [at(tex, i * 2) as f64, at(tex, i * 2 + 1) as f64];
+            let (w1, w2, w3) = (w(i1), w(i2), w(i3));
+            let d = |a: f32, b: f32| a as f64 - b as f64;
+            let (x1, x2, y1, y2, z1, z2) = (d(v2[0], v1[0]), d(v3[0], v1[0]), d(v2[1], v1[1]), d(v3[1], v1[1]), d(v2[2], v1[2]), d(v3[2], v1[2]));
+            let (s1, s2, t1, t2) = (w2[0] - w1[0], w3[0] - w1[0], w2[1] - w1[1], w3[1] - w1[1]);
+            let r = 1.0 / (s1 * t2 - s2 * t1);
+            sdir = [((t2 * x1 - t1 * x2) * r) as f32, ((t2 * y1 - t1 * y2) * r) as f32, ((t2 * z1 - t1 * z2) * r) as f32];
+            for i in [i1, i2, i3] {
+                if i < vc {
+                    used[i] = true;
+                }
+            }
+        }
+        let mut tangents = vec![0.0f32; normals.len()];
+        let mut bitangents = vec![0.0f32; normals.len()];
+        for v in 0..vc {
+            if !used[v] {
+                continue;
+            }
+            let n = vec3_at(&normals, v);
+            let dp = n[0] as f64 * sdir[0] as f64 + n[1] as f64 * sdir[1] as f64 + n[2] as f64 * sdir[2] as f64;
+            let t1 = n.map(|x| (x as f64 * dp) as f32);
+            let t2 = [sdir[0] as f64 - t1[0] as f64, sdir[1] as f64 - t1[1] as f64, sdir[2] as f64 - t1[2] as f64].map(|x| x as f32);
+            let tan = normalize(t2.map(|x| x as f64));
+            let bitan = cross(n, tan);
+            for k in 0..3 {
+                if let Some(x) = tangents.get_mut(v * 3 + k) {
+                    *x = tan[k];
+                }
+                if let Some(x) = bitangents.get_mut(v * 3 + k) {
+                    *x = bitan[k];
+                }
+            }
+        }
+        self.tangents = Some(tangents);
+        self.bitangents = Some(bitangents);
+    }
+}
+
+/// gltfMesh constructor + fillGeomAttribs + setGeom
+fn build_prim(p: &json::mesh::Primitive, acc: &[AccBuf], opts: LoadOptions) -> Prim {
+    use json::mesh::Semantic as S;
+    use json::validation::Checked;
+    let primitive = match &p.mode {
+        Checked::Valid(m) => m.as_gl_enum(),
+        _ => 4,
+    };
+    let get = |s: S| -> Option<&AccBuf> {
+        p.attributes.get(&Checked::Valid(s)).and_then(|i| acc.get(i.value()))
+    };
+    let mut w = Work {
+        vertices: get(S::Positions).map(|a| a.floats()).unwrap_or_default(),
+        indices: p.indices.and_then(|i| acc.get(i.value())).map(|a| a.floats().iter().map(|&x| x as u32).collect()).unwrap_or_default(),
+        normals: get(S::Normals).map(|a| a.floats()),
+        tangents: get(S::Tangents).map(|a| a.floats()),
+        bitangents: None,
+        tex: get(S::TexCoords(0)).map(|a| a.floats()),
+        colors: get(S::Colors(0)).map(calc_vertex_colors),
+    };
+
+    // setGeom
+    let normals = w.normals.get_or_insert_with(Vec::new);
+    if opts.normals_xzy {
+        for i in (0..normals.len().saturating_sub(2)).step_by(3) {
+            let t = normals[i + 2];
+            normals[i + 2] = normals[i + 1];
+            normals[i + 1] = -t;
+        }
+    }
+    if opts.vertices_xzy {
+        let v = &mut w.vertices;
+        for i in (0..v.len().saturating_sub(2)).step_by(3) {
+            let t = v[i + 2];
+            v[i + 2] = -v[i + 1];
+            v[i + 1] = t;
+        }
+    }
+    if primitive == 4 {
+        if opts.calc_normals == CalcNormals::ForceSmooth {
+            w.calculate_normals(true);
+        } else if w.normals.as_ref().map(|n| n.is_empty()).unwrap_or(true) && opts.calc_normals == CalcNormals::Auto {
+            w.calculate_normals(false);
+        }
+        // no biTangents yet: convert the vec4 tangents (or none) into tangents + biTangents
+        let mut ok = true;
+        if w.bitangents.as_ref().map(|b| b.is_empty()).unwrap_or(true) {
+            let tangents = w.tangents.clone().unwrap_or_default();
+            if tangents.len() % 4 != 0 {
+                ok = false; // new Float32Array(fraction) throws, caught by setGeom
+            } else {
+                let normals = w.normals.clone().unwrap_or_default();
+                let mut t3 = vec![0.0f32; tangents.len() / 4 * 3];
+                let mut b3 = vec![0.0f32; tangents.len() / 4 * 3];
+                for i in (0..tangents.len()).step_by(4) {
+                    let idx = i / 4 * 3;
+                    let b = cross([at(&normals, idx), at(&normals, idx + 1), at(&normals, idx + 2)], [tangents[i], tangents[i + 1], tangents[i + 2]]);
+                    let tw = tangents[i + 3] as f64;
+                    let b = normalize([b[0] as f64 / tw, b[1] as f64 / tw, b[2] as f64 / tw].map(|x| x as f32 as f64));
+                    b3[idx..idx + 3].copy_from_slice(&b);
+                    t3[idx..idx + 3].copy_from_slice(&tangents[i..i + 3]);
+                }
+                w.tangents = Some(t3);
+                w.bitangents = Some(b3);
+            }
+        }
+        if ok && (w.tangents.as_ref().map(|t| t.is_empty()).unwrap_or(true) || opts.calc_normals != CalcNormals::Never) {
+            w.calc_tangents_bitangents();
+        }
+    }
+    let bounds = BBox::from_vertices(&w.vertices);
+    let colors = w.colors.take();
+    Prim {
+        geom: Rc::new(w.into_geometry()),
+        vertex_colors: colors,
+        primitive,
+        material: p.material.map(|m| m.value()),
+        bounds,
+        mesh: None,
+    }
+}
+
+/// gltfMesh._linearToSrgb
+fn linear_to_srgb(x: f64) -> f64 {
+    if x <= 0.0 {
+        0.0
+    } else if x >= 1.0 {
+        1.0
+    } else if x < 0.0031308 {
+        x * 12.92
+    } else {
+        x.powf(1.0 / 2.2) * 1.055 - 0.055
+    }
+}
+
+/// gltfMesh.calcVertexColors: floats > 1 are divided by 65535, shorts by 65535; other integer
+/// arrays are converted in place (and stay integers); vec3 float colours get alpha 1.
+fn calc_vertex_colors(a: &AccBuf) -> Vec<f32> {
+    let mut v: Vec<f32> = match &a.data {
+        AccData::F32(f) => {
+            let div = f.iter().any(|&x| x > 1.0);
+            f.iter().map(|&x| if div { (x as f64 / 65535.0) as f32 } else { x }).collect()
+        }
+        AccData::U16(s) => s.iter().map(|&x| (x as f64 / 65535.0) as f32).collect(),
+        _ => vec![],
+    };
+    match &a.data {
+        AccData::F32(_) | AccData::U16(_) => {
+            for x in &mut v {
+                *x = linear_to_srgb(*x as f64) as f32;
+            }
+        }
+        // in-place on the integer array: values truncate back to integers
+        AccData::U8(b) => v = b.iter().map(|&x| linear_to_srgb(x as f64).trunc() as f32).collect(),
+        AccData::I8(b) => v = b.iter().map(|&x| linear_to_srgb(x as f64).trunc() as f32).collect(),
+        AccData::U32(b) => v = b.iter().map(|&x| linear_to_srgb(x as f64).trunc() as f32).collect(),
+        AccData::Null => {}
+    }
+    if a.cbl_stride == 3 {
+        let mut c = Vec::with_capacity(v.len() / 3 * 4);
+        for p in v.chunks_exact(3) {
+            c.extend_from_slice(p);
+            c.push(1.0);
+        }
+        v = c;
+    }
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_scene(calc_normals: CalcNormals) -> Gltf {
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../conformance/cases/assets/gltf-test.glb")).unwrap();
+        Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals }).unwrap()
+    }
+
+    #[test]
+    fn nodes_and_hierarchy() {
+        let g = test_scene(CalcNormals::Auto);
+        let names: Vec<&str> = g.nodes.iter().map(|n| n.name.as_str()).collect();
+        assert_eq!(names, ["Root", "Box", "Pyramid", "Tip", "Cam", "Lonely"]);
+        let roots: Vec<bool> = g.nodes.iter().map(|n| !n.is_child).collect();
+        assert_eq!(roots, [true, false, false, false, true, true]);
+        assert_eq!(g.nodes[0].children, [1, 2]);
+        assert_eq!(g.nodes[3].mesh, Some(0));
+        assert_eq!(g.nodes[4].camera, Some(0));
+        assert_eq!(g.version, 2);
+        assert!(g.max_time.is_empty());
+    }
+
+    #[test]
+    fn geometry_from_primitives() {
+        let g = test_scene(CalcNormals::Auto);
+        let bx = &g.meshes[0].prims[0].geom;
+        assert_eq!((bx.vertices.len(), bx.indices.len(), bx.tex_coords.len()), (72, 36, 48));
+        // given normals are kept; calcTangentsBitangents runs anyway ("Auto" != "Never")
+        assert_eq!(&bx.normals[0..3], &[0.0, 0.0, 1.0]);
+        assert_eq!(bx.tangents.len(), 72);
+        // pyramid without normals: unindexed with flat normals (6 triangles)
+        let pyr = &g.meshes[1].prims[0].geom;
+        assert_eq!((pyr.vertices.len(), pyr.indices.len(), pyr.normals.len()), (54, 0, 54));
+        assert_eq!(&pyr.normals[0..3], &[0.0, -1.0, 0.0]);
+        // calcTangentsBitangents filled zero texcoords before giving up on the missing indices
+        assert_eq!((pyr.tex_coords.len(), pyr.tangents.len()), (36, 0));
+        // "Force Smooth": stays indexed, normals averaged over the shared corners
+        let g = test_scene(CalcNormals::ForceSmooth);
+        let pyr = &g.meshes[1].prims[0].geom;
+        assert_eq!((pyr.vertices.len(), pyr.indices.len()), (15, 18));
+        assert!((pyr.normals[13] - 1.0).abs() < 1e-6, "apex normal points up: {:?}", &pyr.normals[12..15]);
+    }
+
+    #[test]
+    fn bounds() {
+        let g = test_scene(CalcNormals::Auto);
+        assert_eq!(g.meshes[0].bounds.min, [-0.5, -0.5, -0.5]);
+        assert_eq!(g.meshes[0].bounds.max, [0.5, 0.5, 0.5]);
+        // one set of corners per node with a mesh
+        assert_eq!(g.bounding_points.len(), 4 * 6);
+        // an untouched box still counts the origin once applied
+        let mut b = BBox::default();
+        b.apply_bbox(&BBox::default());
+        assert_eq!((b.min, b.max), ([0.0; 3], [0.0; 3]));
+        assert_eq!(b.max_axis(), 1.0);
+    }
+
+    /// corpus scan-portrait (only when the gitignored .corpus export is there): uint16 indices,
+    /// "Calc Normals" saved as `false` = smooth normals
+    #[test]
+    fn corpus_scan_portrait() {
+        let Ok(bytes) = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../.corpus/Dyya_Scan-Portrait/61e41f15cdd28a6bf059eea1_AD.glb")) else { return };
+        let g = Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals: CalcNormals::ForceSmooth }).unwrap();
+        assert_eq!(g.nodes.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), ["Polygon Reduction", "AD"]);
+        let geom = &g.meshes[0].prims[0].geom;
+        assert_eq!((geom.vertices.len(), geom.indices.len(), geom.normals.len()), (55805 * 3, 320364, 55805 * 3));
+        assert!(geom.vertices.iter().chain(&geom.normals).all(|v| v.is_finite()));
+        let b = &g.meshes[0].bounds;
+        assert!((b.min[0] - -0.25369739532470705).abs() < 1e-6 && (b.max[1] - 0.2661072313785553).abs() < 1e-6);
+    }
+
+    #[test]
+    fn quaternion_matrix() {
+        assert_eq!(from_quat([0.0, 0.0, 0.0, -1.0]), glm::identity());
+        let h = std::f64::consts::FRAC_PI_4; // 90° about y
+        let p = transform_mat4([1.0, 0.0, 0.0], &from_quat([0.0, h.sin() as f32, 0.0, h.cos() as f32]));
+        assert!(p[0].abs() < 1e-6 && (p[2] + 1.0).abs() < 1e-6, "{:?}", p);
+    }
+}

@@ -28,6 +28,8 @@ mod materials;
 // --- legacy ---
 mod camera;
 mod legacy;
+// --- gltf ---
+mod gltf;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -244,5 +246,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Matrix.OrbitControls", camera::orbit_controls_v1);
     r.insert("Ops.Graphics.TransformView", camera::transform_view);
     r.insert("Ops.Gl.Matrix.TransformView", camera::transform_view);
+    // --- gltf ---
+    r.insert("Ops.Gl.GLTF.GltfScene_v4", gltf::gltf_scene_v4);
+    r.insert("Ops.Gl.GLTF.GltfNode_v2", gltf::gltf_node_v2);
     r
 }

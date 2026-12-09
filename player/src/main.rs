@@ -28,6 +28,7 @@ mod png;
 mod shadermod; // --- materials ---
 mod texture;
 mod window;
+mod gltf_load; // --- gltf ---
 
 use std::collections::HashMap;
 use std::time::Instant;

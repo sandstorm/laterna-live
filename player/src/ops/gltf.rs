@@ -1,0 +1,482 @@
+//! Ops.Gl.GLTF.GltfScene_v4 and Ops.Gl.GLTF.GltfNode_v2. The glTF runtime (parsing, nodes,
+//! meshes, bounds) is in gltf_load.rs.
+//!
+//! cgl.tempData.currentScene (set by the scene op while its children run, read by GltfNode) is a
+//! thread-local here: ops run synchronously on one thread, and the scene restores the previous
+//! value after its "Next" trigger, as the JavaScript does.
+//!
+//! Not ported (see gltf_load.rs): Draco, skins, morph targets, animation playback, the
+//! Materials port (GltfSetMaterial), "Use Material Properties", the "Hide Nodes" string array,
+//! "GLTF Extensions Used" / "Anims" (string arrays). The editor-only parts (Show Structure,
+//! bounds helpers) do nothing.
+
+use crate::cgl::{Geometry, Mesh};
+use crate::engine::{Builder, Engine, Op, PortId, Value};
+use crate::gltf_load::{CalcNormals, Gltf, LoadOptions};
+use crate::glm;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+type Scene = Rc<RefCell<Gltf>>;
+
+thread_local! {
+    /// cgl.tempData.currentScene
+    static CURRENT_SCENE: RefCell<Option<Scene>> = const { RefCell::new(None) };
+}
+
+fn current_scene() -> Option<Scene> {
+    CURRENT_SCENE.with(|c| c.borrow().clone())
+}
+
+fn set_current_scene(s: Option<Scene>) -> Option<Scene> {
+    CURRENT_SCENE.with(|c| std::mem::replace(&mut *c.borrow_mut(), s))
+}
+
+/// The "Calc Normals" switch; old patches saved `false`, which is == false like "Force Smooth".
+fn calc_normals_mode(v: &Value) -> CalcNormals {
+    match v {
+        Value::Str(s) if &**s == "Force Smooth" => CalcNormals::ForceSmooth,
+        Value::Str(s) if &**s == "Auto" => CalcNormals::Auto,
+        Value::Str(s) if &**s == "Never" => CalcNormals::Never,
+        Value::None | Value::Arr(_) | Value::Obj(_) => CalcNormals::Other,
+        _ if v.num() == 0.0 => CalcNormals::ForceSmooth,
+        _ => CalcNormals::Other,
+    }
+}
+
+/// CGL.MESHES.getSimpleCube, drawn when the file could not be loaded
+fn error_cube(e: &mut Engine) -> Mesh {
+    let g = Geometry {
+        vertices: vec![-1., -1., 1., 1., -1., 1., 1., 1., 1., -1., 1., 1., -1., -1., -1., 1., -1., -1., 1., 1., -1., -1., 1., -1., -1., 1., -1., 1., 1., -1., 1., 1., 1., -1., 1., 1., -1., -1., -1., 1., -1., -1., 1., -1., 1., -1., -1., 1., 1., -1., -1., 1., -1., 1., 1., 1., 1., 1., 1., -1., -1., -1., -1., -1., -1., 1., -1., 1., 1., -1., 1., -1.],
+        tex_coords: vec![0., 1., 1., 1., 1., 0., 0., 0., 1., 1., 1., 0., 0., 0., 0., 1., 0., 0., 0., 1., 1., 1., 1., 0., 1., 0., 0., 0., 0., 1., 1., 1., 1., 1., 1., 0., 0., 0., 0., 1., 0., 1., 1., 1., 1., 0., 0., 0.],
+        indices: vec![0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 8, 10, 9, 8, 11, 10, 12, 13, 14, 12, 14, 15, 16, 18, 17, 16, 19, 18, 20, 21, 22, 20, 22, 23],
+        normals: vec![0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0.],
+        tangents: vec![0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1.],
+        bitangents: vec![-1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., 1., 0., 0., -1., 0., 0., -1., 0., 0., -1., 0., 0., -1.],
+    };
+    let m = Mesh::new(&e.cgl.gl, &g);
+    e.cgl.state.vao = 0;
+    m
+}
+
+// Ops.Gl.GLTF.GltfScene_v4 ------------------------------------------------------------------------
+
+struct GltfSceneV4 {
+    data: PortId,
+    file: PortId,
+    render: PortId,
+    camera: PortId,
+    animation: PortId,
+    center: PortId,
+    rescale: PortId,
+    rescale_size: PortId,
+    time_in: PortId,
+    timeline: PortId,
+    looping: PortId,
+    norm_format: PortId,
+    vert_format: PortId,
+    calc_normals: PortId,
+    active: PortId,
+    next_before: PortId,
+    next: PortId,
+    generator: PortId,
+    version: PortId,
+    anim_length: PortId,
+    anim_time: PortId,
+    json_out: PortId,
+    points: PortId,
+    bounds_out: PortId,
+    finished: PortId,
+    loading: PortId,
+
+    gltf: Option<Scene>,
+    finished_loading: bool,
+    loading_error: bool,
+    error_mesh: Option<Mesh>,
+    /// the camera node (gltfCamera)
+    cam: Option<usize>,
+    max_time: f64,
+    last_time: f64,
+    do_center: bool,
+    bounds_center: [f32; 3],
+    /// parsed `data` port: names of hidden nodes
+    hidden_nodes: Vec<String>,
+    ready: bool,
+}
+
+pub fn gltf_scene_v4(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Render");
+    let data = b.in_string("data", "");
+    b.hide(data);
+    let file = b.in_string("glb File", "");
+    let render = b.in_bool("Draw", true);
+    let camera = b.in_string("Camera", "None");
+    let animation = b.in_string("Animation", "");
+    b.in_trigger("Show Structure");
+    let center = b.in_string("Center", "XYZ");
+    let rescale = b.in_bool("Rescale", true);
+    let rescale_size = b.in_float("Rescale Size", 2.5);
+    let time_in = b.in_float("Time", 0.0);
+    let timeline = b.in_bool("Sync to timeline", false);
+    let looping = b.in_bool("Loop", true);
+    let norm_format = b.in_string("Normals Format", "XYZ");
+    let vert_format = b.in_string("Vertices Format", "XYZ");
+    let calc_normals = b.in_string("Calc Normals", "Auto");
+    b.in_object("Materials");
+    b.in_array("Hide Nodes");
+    b.in_bool("Use Material Properties", false);
+    let active = b.in_bool("Active", true);
+    let next_before = b.out_trigger("Render Before");
+    let next = b.out_trigger("Next");
+    let generator = b.out_string("Generator");
+    let version = b.out_number("GLTF Version");
+    b.out_array("GLTF Extensions Used");
+    let anim_length = b.out_number("Anim Length");
+    let anim_time = b.out_number("Anim Time");
+    let json_out = b.out_object("Json");
+    b.out_array("Anims");
+    let points = b.out_array("BoundingPoints");
+    let bounds_out = b.out_object("Bounds");
+    let finished = b.out_trigger("Finished");
+    let loading = b.out_number("Loading");
+    Box::new(GltfSceneV4 {
+        data, file, render, camera, animation, center, rescale, rescale_size, time_in, timeline, looping, norm_format, vert_format, calc_normals, active,
+        next_before, next, generator, version, anim_length, anim_time, json_out, points, bounds_out, finished, loading,
+        gltf: None,
+        finished_loading: false,
+        loading_error: false,
+        error_mesh: None,
+        cam: None,
+        max_time: 0.0,
+        last_time: 0.0,
+        do_center: false,
+        bounds_center: [0.0; 3],
+        hidden_nodes: vec![],
+        ready: false,
+    })
+}
+
+impl GltfSceneV4 {
+    /// loadBin + parseGltf + finishLoading (synchronous; the conformance protocol waits for
+    /// loading before the first frame)
+    fn load(&mut self, e: &mut Engine) {
+        if !e.bool(self.active) {
+            return;
+        }
+        let name = e.get(self.file).as_str();
+        if name.is_empty() || name == "null" {
+            return;
+        }
+        e.set_num(self.loading, 1.0);
+        let opts = LoadOptions {
+            normals_xzy: e.get(self.norm_format).as_str() == "X-ZY",
+            vertices_xzy: e.get(self.vert_format).as_str() == "XZ-Y",
+            calc_normals: calc_normals_mode(e.get(self.calc_normals)),
+        };
+        let parsed = match super::textures::resolve_asset(e, &name) {
+            None => Err(format!("file not found: {}", name)),
+            Some(path) => std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| Gltf::parse(&b, opts)),
+        };
+        if let Some(old) = self.gltf.take() {
+            old.borrow_mut().dispose(&e.cgl);
+        }
+        self.max_time = 0.0;
+        match parsed {
+            Err(err) => {
+                // gltf stays undefined: finishLoading shows the error cube (a file without the
+                // glb magic is no error in the console either)
+                if err != crate::gltf_load::NOT_GLB {
+                    e.log.push(format!("GltfScene_v4 {}: {}", name, err));
+                }
+                self.finished_loading = true;
+                self.loading_error = true;
+                return;
+            }
+            Ok(g) => {
+                if g.needs_draco {
+                    e.log.push(format!("GltfScene_v4 {}: KHR_draco_mesh_compression needs a Draco op (not ported)", name));
+                }
+                e.set_num(self.version, g.version as f64);
+                e.set(self.generator, Value::Str(g.json.asset.generator.clone().unwrap_or_default().into()));
+                e.set(self.json_out, Value::Obj(g.json.clone()));
+                self.gltf = Some(Rc::new(RefCell::new(g)));
+            }
+        }
+        // finishLoading
+        let scene = self.gltf.clone().unwrap();
+        {
+            let g = scene.borrow();
+            e.set(self.bounds_out, Value::Obj(Rc::new(g.bounds.clone())));
+        }
+        self.hide_nodes_from_data();
+        self.set_cam(e);
+        let pts = scene.borrow().bounding_points.clone();
+        e.set(self.points, Value::Arr(Rc::new(pts)));
+        {
+            // render(cgl, false, true, true, false, true, 0): node matrices, nothing drawn
+            let mut g = scene.borrow_mut();
+            for i in 0..g.nodes.len() {
+                if !g.nodes[i].is_child {
+                    g.render_node(&mut e.cgl, i, false, true, false, true);
+                }
+            }
+        }
+        self.update_center(e);
+        self.update_animation(e);
+        e.set_num(self.loading, 0.0);
+        self.finished_loading = true;
+    }
+
+    fn update_center(&mut self, e: &Engine) {
+        let c = e.get(self.center).as_str();
+        self.do_center = c != "None";
+        if let Some(g) = &self.gltf {
+            let g = g.borrow();
+            self.bounds_center = g.bounds.center.map(|v| -v as f32);
+            if c == "XZ" {
+                self.bounds_center[1] = -g.bounds.min[1] as f32;
+            }
+        }
+    }
+
+    fn update_animation(&mut self, e: &mut Engine) {
+        let Some(g) = &self.gltf else { return };
+        let name = e.get(self.animation).as_str();
+        let g = g.borrow();
+        let key = if name.is_empty() { g.max_time.first().map(|(n, _)| n.clone()) } else { Some(name) };
+        let t = key.and_then(|k| g.max_time.iter().find(|(n, _)| *n == k).map(|(_, t)| *t)).unwrap_or(0.0);
+        self.max_time = if t == 0.0 || t.is_nan() { -1.0 } else { t };
+        drop(g);
+        e.set_num(self.anim_length, self.max_time);
+    }
+
+    /// setCam: the node whose name is the "Camera" value (last match wins)
+    fn set_cam(&mut self, e: &Engine) {
+        self.cam = None;
+        let Some(g) = &self.gltf else { return };
+        let name = e.get(self.camera).as_str();
+        for (i, n) in g.borrow().nodes.iter().enumerate() {
+            if n.name == name {
+                self.cam = Some(i);
+            }
+        }
+    }
+
+    /// loadData: the hidden `data` port holds JSON with { hiddenNodes: { name: true } }
+    fn load_data(&mut self, e: &Engine) {
+        let s = e.get(self.data).as_str();
+        self.hidden_nodes.clear();
+        if let Ok(serde_json::Value::Object(o)) = serde_json::from_str::<serde_json::Value>(&s) {
+            if let Some(serde_json::Value::Object(h)) = o.get("hiddenNodes") {
+                self.hidden_nodes = h.keys().cloned().collect();
+            }
+        }
+        self.hide_nodes_from_data();
+    }
+
+    fn hide_nodes_from_data(&mut self) {
+        let Some(g) = &self.gltf else { return };
+        let mut g = g.borrow_mut();
+        g.unhide_all();
+        for name in &self.hidden_nodes {
+            for i in g.find_nodes(name) {
+                g.nodes[i].hidden = true;
+            }
+        }
+    }
+}
+
+impl Op for GltfSceneV4 {
+    fn patch_loaded(&mut self, e: &mut Engine) {
+        self.ready = true;
+        self.load_data(e);
+        self.load(e);
+    }
+
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.data {
+            self.load_data(e);
+        } else if p == self.animation {
+            self.update_animation(e);
+        } else if p == self.center {
+            self.update_center(e);
+        } else if p == self.camera {
+            self.set_cam(e);
+        }
+        if !self.ready {
+            return;
+        }
+        if p == self.file || p == self.vert_format || p == self.calc_normals || p == self.norm_format {
+            self.load(e);
+        } else if p == self.active {
+            if e.bool(self.active) {
+                self.load(e);
+            } else if let Some(g) = self.gltf.take() {
+                g.borrow_mut().dispose(&e.cgl);
+            }
+        }
+    }
+
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        if !self.finished_loading || !e.bool(self.active) {
+            return;
+        }
+        if self.loading_error {
+            if self.error_mesh.is_none() {
+                self.error_mesh = Some(error_cube(e));
+            }
+            e.cgl.draw(self.error_mesh.as_ref().unwrap());
+        }
+        let mut time = if e.bool(self.timeline) { e.timer.time() } else { js_max0(e.num(self.time_in)) };
+        if e.bool(self.looping) {
+            time %= self.max_time;
+            if time < self.last_time {
+                e.trigger(self.finished);
+            }
+        } else if self.max_time > 0.0 && time >= self.max_time {
+            e.trigger(self.finished);
+        }
+        self.last_time = time;
+
+        e.cgl.push_model_matrix();
+        e.set_num(self.anim_time, if time.is_nan() { 0.0 } else { time });
+
+        let scene = self.gltf.clone();
+        if let Some(g) = &scene {
+            if e.bool(self.rescale) {
+                let sc = (e.num(self.rescale_size) / g.borrow().bounds.max_axis()) as f32;
+                e.cgl.scale_model([sc, sc, sc]);
+            }
+            if self.do_center {
+                e.cgl.m_matrix = glm::translate(&e.cgl.m_matrix, self.bounds_center);
+            }
+        }
+
+        let old = set_current_scene(scene.clone());
+        e.trigger(self.next_before);
+
+        let cam = match (&scene, self.cam) {
+            (Some(g), Some(c)) => Some(g.borrow().nodes[c].abs_mat),
+            _ => None,
+        };
+        if let Some(abs) = cam {
+            // gltfCamera.start: only the view matrix changes
+            e.cgl.push_p_matrix();
+            e.cgl.push_view_matrix();
+            e.cgl.set_view(glm::invert(&abs).unwrap_or(glm::identity()));
+        }
+        if let Some(g) = &scene {
+            let mut g = g.borrow_mut();
+            g.time = time;
+            let draw = e.bool(self.render);
+            for i in 0..g.nodes.len() {
+                if !g.nodes[i].is_child {
+                    g.render_node(&mut e.cgl, i, false, !draw, false, false);
+                }
+            }
+        }
+        e.trigger(self.next);
+        set_current_scene(old);
+        e.cgl.pop_model_matrix();
+        if cam.is_some() {
+            e.cgl.pop_p_matrix();
+            e.cgl.pop_view_matrix();
+        }
+    }
+}
+
+/// Math.max(0, v)
+fn js_max0(v: f64) -> f64 {
+    if v.is_nan() { v } else { v.max(0.0) }
+}
+
+// Ops.Gl.GLTF.GltfNode_v2 ---------------------------------------------------------------------------
+
+struct GltfNodeV2 {
+    name: PortId,
+    trans: PortId,
+    draw: PortId,
+    childs: PortId,
+    next: PortId,
+    geom_out: PortId,
+    found: PortId,
+    node: Option<usize>,
+    searched: bool,
+    /// (scene, its load id) the node was looked up in
+    scene: Option<(Scene, u64)>,
+}
+
+pub fn gltf_node_v2(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Render");
+    let name = b.in_string("Node Name", "");
+    let trans = b.in_bool("Transformation", true);
+    let draw = b.in_bool("Draw Mesh", true);
+    let childs = b.in_bool("Draw Childs", true);
+    b.in_bool("Ignore Material", true);
+    b.in_bool("Use Scene Time", true);
+    b.in_float("Time", 0.0);
+    Box::new(GltfNodeV2 {
+        name, trans, draw, childs,
+        next: b.out_trigger("Next"),
+        geom_out: b.out_object("Geometry"),
+        found: b.out_number("Found"),
+        node: None,
+        searched: false,
+        scene: None,
+    })
+}
+
+impl Op for GltfNodeV2 {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.name {
+            e.set(self.geom_out, Value::None);
+            self.node = None;
+            self.searched = false;
+            e.set_num(self.found, 0.0);
+        }
+    }
+
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let Some(scene) = current_scene() else {
+            e.set_num(self.found, 0.0);
+            return;
+        };
+        let loaded = scene.borrow().loaded;
+        if !matches!(&self.scene, Some((s, l)) if Rc::ptr_eq(s, &scene) && *l == loaded) {
+            self.scene = Some((scene.clone(), loaded));
+            self.node = None;
+            self.searched = false;
+        }
+        if self.node.is_none() && !self.searched {
+            self.searched = true;
+            let name = e.get(self.name).as_str();
+            let g = scene.borrow();
+            // nodesByName: a Map filled in node order, the last node of a name wins
+            self.node = g.find_nodes(&name).last().copied();
+            let geom = self.node.and_then(|i| g.nodes[i].mesh).and_then(|m| g.meshes[m].prims.first()).map(|p| p.geom.clone());
+            drop(g);
+            if let Some(n) = self.node {
+                if scene.borrow().nodes[n].mesh.is_some() {
+                    e.set(self.geom_out, geom.map(|g| Value::Obj(g)).unwrap_or(Value::None));
+                }
+            }
+            e.set_num(self.found, if self.node.is_some() { 1.0 } else { 0.0 });
+        }
+        e.cgl.push_model_matrix();
+        let trans = e.bool(self.trans);
+        if let Some(n) = self.node {
+            let mut g = scene.borrow_mut();
+            if trans {
+                e.cgl.push_model_matrix();
+                g.transform(&mut e.cgl, n);
+            }
+            let (draw, childs) = (e.bool(self.draw), e.bool(self.childs));
+            g.render_node(&mut e.cgl, n, !trans, !draw, !childs, true);
+        }
+        e.trigger(self.next);
+        if self.node.is_some() && trans {
+            e.cgl.pop_model_matrix();
+        }
+        e.cgl.pop_model_matrix();
+    }
+}
