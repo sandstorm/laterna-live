@@ -6,6 +6,9 @@
 //!   cables-native render --patch <file> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>]
 //!   cables-native bench  --patch <file> --out <file.json> --width <w> --height <h> --frames <n> [--warmup <n>] [--no-draw]
 //!
+//! Window (real time, F = fullscreen, Esc = quit):
+//!   cables-native play --patch <file> [--assets <dir>] [--width 1920 --height 1080] [--fullscreen] [--display <n>] [--no-vsync]
+//!
 //! Mixer:
 //!   cables-native mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
 
@@ -23,6 +26,7 @@ use output::Output;
 mod ops;
 mod png;
 mod texture;
+mod window;
 
 use std::collections::HashMap;
 use std::time::Instant;
@@ -38,13 +42,14 @@ fn main() {
         Some("render") => render(&flags(&args[2..])),
         Some("bench") => bench(&flags(&args[2..])),
         Some("mix") => mix(&flags(&args[2..])),
+        Some("play") => play(&flags(&args[2..])),
         // diagnostic: decode an image file with the built-in decoders and write it as PNG
         Some("decode-image") => (|| {
             let (src, dst) = (args.get(2).ok_or("decode-image <in> <out.png>")?, args.get(3).ok_or("decode-image <in> <out.png>")?);
             let img = image::decode(&std::fs::read(src).map_err(|e| e.to_string())?)?;
             std::fs::write(dst, png::encode_rgba(img.width, img.height, &img.data)).map_err(|e| e.to_string())
         })(),
-        _ => Err("usage: cables-native list-ops | render ... | bench ... (see PROTOCOL.md)".into()),
+        _ => Err("usage: cables-native list-ops | render ... | bench ... | play ... | mix ... (see PROTOCOL.md)".into()),
     };
     if let Err(e) = result {
         eprintln!("error: {}", e);
@@ -114,6 +119,27 @@ fn load_patch(headless: &gl::Headless, path: &str, assets: Option<&String>) -> R
     });
     let report = e.load(&patch, &ops::registry());
     Ok((e, report))
+}
+
+/// Plays one patch in real time in a window or fullscreen (window.rs).
+fn play(f: &HashMap<String, String>) -> Result<(), String> {
+    let path: String = flag(f, "patch", None)?;
+    let assets = f.get("assets").cloned();
+    let opts = window::Options {
+        width: flag(f, "width", Some(1920))?,
+        height: flag(f, "height", Some(1080))?,
+        fullscreen: f.contains_key("fullscreen"),
+        display: f.get("display").map(|d| d.parse().map_err(|_| format!("bad --display: {}", d))).transpose()?,
+        vsync: !f.contains_key("no-vsync"),
+        title: format!("cables-native — {}", path),
+    };
+    window::run(opts, CLOCK_BASE, Box::new(move |headless| {
+        let (e, report) = load_patch(headless, &path, assets.as_ref())?;
+        if !report.unsupported.is_empty() {
+            eprintln!("warning: unsupported ops: {}", report.unsupported.join(", "));
+        }
+        Ok(e)
+    }))
 }
 
 /// "1,30,60" or "1-180" (inclusive) or a mix of both.

@@ -39,6 +39,8 @@ pub const COMPILE_STATUS: GLenum = 0x8B81;
 pub const LINK_STATUS: GLenum = 0x8B82;
 pub const INFO_LOG_LENGTH: GLenum = 0x8B84;
 pub const FRAMEBUFFER: GLenum = 0x8D40;
+pub const READ_FRAMEBUFFER: GLenum = 0x8CA8;
+pub const DRAW_FRAMEBUFFER: GLenum = 0x8CA9;
 pub const RENDERBUFFER: GLenum = 0x8D41;
 pub const RGBA8: GLenum = 0x8058;
 pub const RGBA: GLenum = 0x1908;
@@ -188,6 +190,7 @@ gl_api! {
     fn Uniform2i(l: GLint, a: GLint, b: GLint);
     fn VertexAttribDivisor(i: GLuint, d: GLuint);
     fn DrawElementsInstanced(mode: GLenum, count: GLsizei, t: GLenum, off: *const c_void, n: GLsizei);
+    fn BlitFramebuffer(sx0: GLint, sy0: GLint, sx1: GLint, sy1: GLint, dx0: GLint, dy0: GLint, dx1: GLint, dy1: GLint, mask: GLenum, filter: GLenum);
 }
 
 impl Gl {
@@ -203,17 +206,60 @@ impl Gl {
 }
 
 /// A GL ES 3 context with an offscreen RGBA8 + depth framebuffer of a fixed size.
+/// Patches always render into `fbo`; a window (see `WindowSurface`) shows it scaled.
 pub struct Headless {
     pub gl: Gl,
     pub width: i32,
     pub height: i32,
     pub fbo: GLuint,
+    egl: Egl,
 }
 
 type EglGetProc = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+type EglCreateWindowSurface = unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void, *const c_int) -> *mut c_void;
+type EglMakeCurrent = unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void, *mut c_void) -> c_uint;
+type EglSwapBuffers = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_uint;
+type EglSwapInterval = unsafe extern "C" fn(*mut c_void, c_int) -> c_uint;
+type EglGetError = unsafe extern "C" fn() -> c_int;
+
+/// What a window surface needs from the EGL setup.
+struct Egl {
+    dpy: *mut c_void,
+    config: *mut c_void,
+    ctx: *mut c_void,
+    create_window_surface: EglCreateWindowSurface,
+    make_current: EglMakeCurrent,
+    swap_buffers: EglSwapBuffers,
+    swap_interval: EglSwapInterval,
+    error: EglGetError,
+}
+
+/// The window system's display, for a context that will draw into windows (Linux: X11).
+/// macOS (ANGLE) and headless use None.
+#[derive(Clone, Copy)]
+pub struct NativeDisplay {
+    pub platform: c_uint,
+    pub display: *mut c_void,
+}
+
+pub const EGL_PLATFORM_X11_KHR: c_uint = 0x31D5;
+
+/// A window's EGL surface. `present` scales the offscreen frame into it (letterboxed) and swaps.
+pub struct WindowSurface {
+    surface: *mut c_void,
+}
 
 impl Headless {
     pub fn new(width: i32, height: i32) -> Result<Headless, String> {
+        Self::create(width, height, None, false)
+    }
+
+    /// A context whose config can also draw into windows.
+    pub fn for_windows(width: i32, height: i32, native: Option<NativeDisplay>) -> Result<Headless, String> {
+        Self::create(width, height, native, true)
+    }
+
+    fn create(width: i32, height: i32, native: Option<NativeDisplay>, windows: bool) -> Result<Headless, String> {
         unsafe {
             let egl = open_lib("CABLES_EGL", &["libEGL.so.1", "libEGL.so", "libEGL.dylib"])?;
             let gles = open_lib("CABLES_GLES", &["libGLESv2.so.2", "libGLESv2.so", "libGLESv2.dylib"])?;
@@ -238,11 +284,28 @@ impl Headless {
             const EGL_NONE: c_int = 0x3038;
             let egl_error: GetError = std::mem::transmute(egl_fn("eglGetError"));
 
-            // Prefer a surfaceless display (no window system needed); fall back to the default display.
+            // Windows: the window system's display if given (X11), else the default display (ANGLE on macOS).
+            // Headless: prefer a surfaceless display (no window system needed); fall back to the default display.
             let mut dpy = std::ptr::null_mut();
             let gpd = egl_fn("eglGetPlatformDisplayEXT");
             if !gpd.is_null() {
-                dpy = std::mem::transmute::<_, GetPlatformDisplay>(gpd)(EGL_PLATFORM_SURFACELESS_MESA, std::ptr::null_mut(), std::ptr::null());
+                let (platform, native_dpy) = match native {
+                    Some(n) => (n.platform, n.display),
+                    None if !windows => (EGL_PLATFORM_SURFACELESS_MESA, std::ptr::null_mut()),
+                    None => (0, std::ptr::null_mut()),
+                };
+                // macOS: ANGLE picks its OpenGL backend (on Apple's deprecated GL) by default; ask for Metal,
+                // which is what Chrome uses and what window surfaces need.
+                if cfg!(target_os = "macos") && native.is_none() {
+                    const EGL_PLATFORM_ANGLE_ANGLE: c_uint = 0x3202;
+                    const EGL_PLATFORM_ANGLE_TYPE_ANGLE: c_int = 0x3203;
+                    const EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE: c_int = 0x3489;
+                    type GetPlatformDisplayExt = unsafe extern "C" fn(c_uint, *mut c_void, *const c_int) -> *mut c_void;
+                    let attrs = [EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE, EGL_NONE];
+                    dpy = std::mem::transmute::<_, GetPlatformDisplayExt>(gpd)(EGL_PLATFORM_ANGLE_ANGLE, std::ptr::null_mut(), attrs.as_ptr());
+                } else if platform != 0 {
+                    dpy = std::mem::transmute::<_, GetPlatformDisplay>(gpd)(platform, native_dpy, std::ptr::null());
+                }
             }
             if dpy.is_null() {
                 dpy = std::mem::transmute::<_, GetDisplay>(egl_fn("eglGetDisplay"))(std::ptr::null_mut());
@@ -252,8 +315,11 @@ impl Headless {
                 return Err(format!("eglInitialize failed (0x{:x})", egl_error()));
             }
             std::mem::transmute::<_, BindApi>(egl_fn("eglBindAPI"))(EGL_OPENGL_ES_API);
-            // EGL_RENDERABLE_TYPE = EGL_OPENGL_ES3_BIT, EGL_SURFACE_TYPE = 0 (no surface needed)
-            let attrs = [0x3040, 0x40, 0x3033, 0, EGL_NONE];
+            // EGL_RENDERABLE_TYPE = EGL_OPENGL_ES3_BIT; EGL_SURFACE_TYPE = 0 (no surface needed) or
+            // EGL_WINDOW_BIT with 8-bit RGBA for windows
+            let headless_attrs = [0x3040, 0x40, 0x3033, 0, EGL_NONE];
+            let window_attrs = [0x3040, 0x40, 0x3033, 0x4, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, EGL_NONE];
+            let attrs: &[c_int] = if windows { &window_attrs } else { &headless_attrs };
             let mut config = std::ptr::null_mut();
             let mut n = 0;
             if std::mem::transmute::<_, ChooseConfig>(egl_fn("eglChooseConfig"))(dpy, attrs.as_ptr(), &mut config, 1, &mut n) == 0 || n == 0 {
@@ -287,8 +353,56 @@ impl Headless {
             if (gl.CheckFramebufferStatus)(FRAMEBUFFER) != FRAMEBUFFER_COMPLETE {
                 return Err("offscreen framebuffer incomplete".into());
             }
-            Ok(Headless { gl, width, height, fbo })
+            let egl = Egl {
+                dpy,
+                config,
+                ctx,
+                create_window_surface: std::mem::transmute(egl_fn("eglCreateWindowSurface")),
+                make_current: std::mem::transmute(egl_fn("eglMakeCurrent")),
+                swap_buffers: std::mem::transmute(egl_fn("eglSwapBuffers")),
+                swap_interval: std::mem::transmute(egl_fn("eglSwapInterval")),
+                error: egl_error,
+            };
+            Ok(Headless { gl, width, height, fbo, egl })
         }
+    }
+
+    /// An EGL surface for a native window (macOS: a CALayer; X11: the Window id) and makes it current.
+    /// `vsync` ties swaps to the display refresh.
+    pub fn create_window_surface(&self, native_window: *mut c_void, vsync: bool) -> Result<WindowSurface, String> {
+        unsafe {
+            let e = &self.egl;
+            let surface = (e.create_window_surface)(e.dpy, e.config, native_window, [0x3038].as_ptr());
+            if surface.is_null() {
+                return Err(format!("eglCreateWindowSurface failed (0x{:x})", (e.error)()));
+            }
+            if (e.make_current)(e.dpy, surface, surface, e.ctx) == 0 {
+                return Err(format!("eglMakeCurrent (window) failed (0x{:x})", (e.error)()));
+            }
+            (e.swap_interval)(e.dpy, vsync as c_int);
+            Ok(WindowSurface { surface })
+        }
+    }
+
+    /// Scales the offscreen frame into the window's `w`×`h` pixels (keeping its aspect, black bars) and swaps.
+    pub fn present(&self, win: &WindowSurface, w: i32, h: i32) -> Result<(), String> {
+        unsafe {
+            let g = &self.gl;
+            let scale = (w as f64 / self.width as f64).min(h as f64 / self.height as f64);
+            let (dw, dh) = ((self.width as f64 * scale).round() as i32, (self.height as f64 * scale).round() as i32);
+            let (dx, dy) = ((w - dw) / 2, (h - dh) / 2);
+            (g.BindFramebuffer)(DRAW_FRAMEBUFFER, 0);
+            (g.Viewport)(0, 0, w, h);
+            (g.ClearColor)(0.0, 0.0, 0.0, 1.0);
+            (g.Clear)(COLOR_BUFFER_BIT);
+            (g.BindFramebuffer)(READ_FRAMEBUFFER, self.fbo);
+            (g.BlitFramebuffer)(0, 0, self.width, self.height, dx, dy, dx + dw, dy + dh, COLOR_BUFFER_BIT, LINEAR as GLenum);
+            (g.BindFramebuffer)(FRAMEBUFFER, self.fbo);
+            if (self.egl.swap_buffers)(self.egl.dpy, win.surface) == 0 {
+                return Err(format!("eglSwapBuffers failed (0x{:x})", (self.egl.error)()));
+            }
+        }
+        Ok(())
     }
 
     pub fn bind_default(&self) {

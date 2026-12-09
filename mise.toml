@@ -85,3 +85,8 @@ run = "node conformance/export-cases.ts"
 description = "Offline render to ProRes 4444 with alpha, e.g. mise run render:prores -- --patch p.json --out clip.mov --key key.mov"
 depends = ["player:build"]
 run = "node tools/render-prores.ts"
+
+[tasks."play"]
+description = "Play a patch in real time in a window (F fullscreen, Esc quit), e.g. mise r play -- --patch p.json [--fullscreen --display 1]"
+depends = ["player:build"]
+run = "player/target/release/cables-native play"
