@@ -2543,6 +2543,102 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- compat ---
+  // old Ops.Gl.TextureEffects.* names used by the cables-daplaya export
+  legacyTexCase("compat-te-scroll-pixeldisplace", [
+    ["DrawImage", { image: "testcard.png" }],
+    ["ScrollTexture", { amountX: 0.25, amountY: 0.1 }],
+    ["PixelDisplacement_v3", { displaceTex: "photo.jpg", "amount X": 0.08, "amount Y": 0.04, Input: "RedGreen", "Zero Displace": "Black" }],
+  ]),
+  legacyTexCase("compat-te-scroll-norepeat-displace-clamp", [
+    ["DrawImage", { image: "photo.jpg" }],
+    ["ScrollTexture", { amountX: -1.5, amountY: 0.8, Repeat: false }],
+    ["PixelDisplacement_v3", { displaceTex: "testcard.png", Wrap: "Clamp", "amount X": 0.3, "amount Y": 0.3, "Blend Mode": "add", Amount: 0.5 }],
+  ]),
+  legacyTexCase("compat-te-chromatic", [["DrawImage", { image: "testcard.png" }], ["ChromaticAberration", { Pixel: 12, "Lens Distort": 0.5 }]]),
+  legacyTexCase("compat-te-chromatic-smooth-mask", [
+    ["DrawImage", { image: "testcard.png" }],
+    ["ChromaticAberration", { Pixel: 20, Smooth: true, Mask: "alpha.png", "Blend Mode": "screen", Amount: 0.8 }],
+  ]),
+  legacyTexCase("compat-te-glitchnoise", [["DrawImage", { image: "photo.jpg" }], ["Noise.GlitchNoise", { Seed: 1.7, strength: 6, "Blend Mode": "lighten" }]]),
+  // Seed keeps its old default (0.5); block sizes as in cables-daplaya
+  legacyTexCase("compat-te-glitchnoise-default-seed", [
+    ["DrawImage", { image: "testcard.png" }],
+    ["Noise.GlitchNoise", { "Block size small x": 39, "Block size small y": 39, "Block size large x": 20 }],
+  ]),
+  // the same v1 ops under their current ImageCompose names, Seed animated
+  imagecompose2Case("compat-ic-chromatic-v1", "photo.jpg", [["ChromaticAberration", { Pixel: 14, "Lens Distort": 0.6, "Blend Mode": "difference", Amount: 0.7 }]]),
+  { ...imagecompose2Case("compat-ic-glitchnoise-v1", "photo.jpg", [["Noise.GlitchNoise", { strength: 6, "Blend Mode": "lighten" }]], { timer: [0, "Seed", 1] }), frames: [1, 30, 60, 90] },
+  {
+    // left: old CablesLogo (textured, Scale animated: rebuilt on every change); right: current
+    // CablesLogo; bottom: the current op's geometry output drawn by RenderGeometry, red
+    id: "compat-cableslogo",
+    covers: ["Ops.Gl.Meshes.CablesLogo", "Ops.Graphics.Meshes.CablesLogo", "Ops.Gl.RenderGeometry", "Ops.Gl.Shader.BasicMaterial"],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.15);
+      const seq = p.op("Ops.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mul = p.op("Ops.Math.Multiply", { number2: 0.5 });
+      const sum = p.op("Ops.Math.Sum", { number2: 0.8 });
+      p.link(timer, "Time", mul, "number1").link(mul, "result", sum, "number1");
+      const t0 = p.op(TRANSFORM, { posX: -0.9, posY: 0.2 });
+      const m0 = p.op("Ops.Gl.Shader.BasicMaterial", { r: 1, g: 1, b: 1 });
+      const logo0 = p.op("Ops.Gl.Meshes.CablesLogo", { Scale: 1.5 });
+      p.link(seq, "trigger 0", t0, "render").link(t0, "trigger", m0, "render").link(m0, "trigger", logo0, "render");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: "testcard.png" }), "Texture", m0, "texture");
+      p.link(sum, "result", logo0, "Scale");
+      const t1 = p.op(TRANSFORM, { posX: 0.9, posY: 0.3, rotZ: 30 });
+      const m1 = material(p, 0.3, 0.8, 1);
+      const logo1 = p.op("Ops.Graphics.Meshes.CablesLogo", { Scale: 1.2 });
+      p.link(seq, "trigger 1", t1, "render").link(t1, "trigger", m1, "render").link(m1, "trigger", logo1, "render");
+      const t2 = p.op(TRANSFORM, { posX: 0, posY: -0.55, scale: 0.6 });
+      const m2 = material(p, 1, 0.2, 0.2);
+      const rg = p.op("Ops.Gl.RenderGeometry");
+      p.link(seq, "trigger 2", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", rg, "render");
+      p.link(logo1, "Geometry", rg, "Geometry");
+      return p.json();
+    },
+  },
+  {
+    // the cables-daplaya setup: material -> [ExplodeDividedMesh -> RenderGeometry(GeometryUnIndex(logo)), logo (Draw off)].
+    // left: v1 (module added to MatCapMaterialNew's shader), explosion centre x moving with time;
+    // right: _v2 (ShaderModifier) on BasicMaterial_v3, Distance growing with time (the current
+    // logo sets its geometry at its first render, after RenderGeometry ran: nothing in frame 1)
+    id: "compat-explode-divided-mesh",
+    covers: ["Ops.Gl.ShaderEffects.ExplodeDividedMesh", "Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2", "Ops.Gl.Shader.MatCapMaterialNew", MATERIAL, "Ops.Gl.Meshes.CablesLogo", "Ops.Graphics.Meshes.CablesLogo", "Ops.Gl.Geometry.GeometryUnIndex", "Ops.Gl.RenderGeometry"],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.1);
+      const seq = p.op("Ops.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const variants = [
+        { logo: "Ops.Gl.Meshes.CablesLogo", explode: "Ops.Gl.ShaderEffects.ExplodeDividedMesh", io: ["render", "trigger"], values: { Distance: 40, Absolute: true, "add z": 0.01, Size: 0.64 }, anim: ["x", 0.4, -0.5] },
+        { logo: "Ops.Graphics.Meshes.CablesLogo", explode: "Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2", io: ["Render", "Next"], values: { Size: 0.5, "mul y": 2, x: 0.2, y: 0.2 }, anim: ["Distance", 8, 1] },
+      ] as const;
+      variants.forEach((v, i) => {
+        const t = p.op(TRANSFORM, { posX: i ? 0.9 : -0.9, scale: 1.2 });
+        // (the old BasicMaterial's shader has no attrVertIndex, so it cannot take this module)
+        const m = i ? material(p, 1, 0.6, 0.2) : p.op("Ops.Gl.Shader.MatCapMaterialNew");
+        if (!i) p.link(p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" }), "Texture", m, "MatCap");
+        const ex = p.op(v.explode, v.values);
+        const rg = p.op("Ops.Gl.RenderGeometry");
+        const un = p.op("Ops.Gl.Geometry.GeometryUnIndex");
+        const logo = p.op(v.logo, { Draw: false });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render");
+        p.link(m, "trigger", ex, v.io[0]).link(ex, v.io[1], rg, "render").link(m, "trigger", logo, "render");
+        p.link(logo, "Geometry", un, "Geometry").link(un, "Result", rg, "Geometry");
+        const mul = p.op("Ops.Math.Multiply", { number2: v.anim[1] });
+        const sum = p.op("Ops.Math.Sum", { number2: v.anim[2] });
+        p.link(timer, "Time", mul, "number1").link(mul, "result", sum, "number1").link(sum, "result", ex, v.anim[0]);
+      });
+      return p.json();
+    },
+  },
 ];
 
 // --- arrays2 ---

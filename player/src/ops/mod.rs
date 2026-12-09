@@ -28,6 +28,8 @@ mod materials;
 // --- legacy ---
 mod camera;
 mod legacy;
+// --- compat ---
+mod shadereffects;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -244,5 +246,17 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Matrix.OrbitControls", camera::orbit_controls_v1);
     r.insert("Ops.Graphics.TransformView", camera::transform_view);
     r.insert("Ops.Gl.Matrix.TransformView", camera::transform_view);
+    // --- compat ---
+    // same ports, defaults and shaders as the ImageCompose ops (code bundled in the cables-daplaya export)
+    r.insert("Ops.Gl.TextureEffects.ScrollTexture", |b| imagecompose::effect(b, &imagecompose::SCROLL_TEXTURE));
+    r.insert("Ops.Gl.TextureEffects.PixelDisplacement_v3", |b| imagecompose::effect(b, &imagecompose::PIXEL_DISPLACEMENT_V3));
+    r.insert("Ops.Gl.ImageCompose.ChromaticAberration", |b| imagecompose::effect(b, &legacy::CHROMATIC_ABERRATION_V1));
+    r.insert("Ops.Gl.TextureEffects.ChromaticAberration", |b| imagecompose::effect(b, &legacy::CHROMATIC_ABERRATION_V1));
+    r.insert("Ops.Gl.ImageCompose.Noise.GlitchNoise", |b| imagecompose::effect(b, &legacy::GLITCH_NOISE_V1));
+    r.insert("Ops.Gl.TextureEffects.Noise.GlitchNoise", |b| imagecompose::effect(b, &legacy::GLITCH_NOISE_V1));
+    r.insert("Ops.Graphics.Meshes.CablesLogo", meshes::cables_logo);
+    r.insert("Ops.Gl.Meshes.CablesLogo", legacy::cables_logo_v1);
+    r.insert("Ops.Gl.ShaderEffects.ExplodeDividedMesh", shadereffects::explode_divided_mesh);
+    r.insert("Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2", shadereffects::explode_divided_mesh_v2);
     r
 }

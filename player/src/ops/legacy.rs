@@ -1247,3 +1247,97 @@ impl Op for CopyTextureV1 {
         e.trigger(self.trigger);
     }
 }
+
+// --- compat ----------------------------------------------------------------------------------
+// Ops.Gl.TextureEffects.ChromaticAberration / Ops.Gl.ImageCompose.ChromaticAberration (v1):
+// the export's code and shader are identical to the checkout's ImageCompose v1. It differs from
+// _v2 only by the old blend library (cgl_blend instead of cgl_blendPixel).
+
+pub static CHROMATIC_ABERRATION_V1: Spec = Spec {
+    name: "chromatic",
+    frag: include_str!("../../shaders/ops/Ops.Gl.ImageCompose.ChromaticAberration/att_chromatic.frag"),
+    ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Pixel", 5.0), P::Float("Lens Distort", 0.0), P::Bool("Smooth", false), P::Texture("Mask"), P::OutTrigger("trigger")],
+    uniforms: &[U::Tex("tex", 0), U::Computed("pixel"), U::Computed("onePixel"), U::Tex("texMask", 1), U::F("amount", "Amount"), U::F("lensDistort", "Lens Distort")],
+    textures: &[(1, "Mask")],
+    blend: Some(("Blend Mode", "Amount", false)),
+    defines: |c, s| {
+        s.toggle_define("SMOOTH", c.bool("Smooth"));
+        s.toggle_define("MASK", c.texture("Mask"));
+    },
+    pre: |c, s| {
+        let w = c.src.width as f64;
+        s.set_uniform("pixel", UniformValue::F1((c.num("Pixel") * (1.0 / w)) as f32));
+        s.set_uniform("onePixel", UniformValue::F1((1.0 / w) as f32));
+        true
+    },
+};
+
+// Ops.Gl.TextureEffects.Noise.GlitchNoise / Ops.Gl.ImageCompose.Noise.GlitchNoise (v1): identical
+// code and shader. Unlike _v2: Seed defaults to 0.5, no alpha mask port, old blend library.
+
+pub static GLITCH_NOISE_V1: Spec = Spec {
+    name: "Ops.Gl.ImageCompose.Noise.GlitchNoise",
+    frag: include_str!("../../shaders/ops/Ops.Gl.ImageCompose.Noise.GlitchNoise/att_glitchnoise.frag"),
+    ports: &[
+        P::Trigger("render"), P::Float("Amount", 1.0), P::Blend("Blend Mode"), P::Float("Seed", 0.5), P::Float("frequency", 1.0),
+        P::Float("strength", 8.0), P::Float("Block size small x", 24.0), P::Float("Block size small y", 9.0), P::Float("Block size large x", 8.0),
+        P::Float("Block size large y", 4.0), P::Float("Scroll X", 0.0), P::Float("Scroll Y", 0.0), P::OutTrigger("trigger"),
+    ],
+    uniforms: &[
+        U::Tex("tex", 0), U::F("amount", "Amount"), U::F("time", "Seed"), U::F("frequency", "frequency"), U::F("strength", "strength"),
+        U::F("blockSizeA", "Block size small x"), U::F("blockSizeB", "Block size small y"), U::F("blockSizeC", "Block size large x"),
+        U::F("blockSizeD", "Block size large y"), U::F("scrollX", "Scroll X"), U::F("scrollY", "Scroll Y"),
+    ],
+    textures: &[],
+    blend: Some(("Blend Mode", "Amount", false)),
+    defines: |_, _| {},
+    pre: no_pre,
+};
+
+// Ops.Gl.Meshes.CablesLogo (v1): same geometry as Ops.Graphics.Meshes.CablesLogo, but built in
+// the constructor and again on every Scale change (so the geometry output is set before the
+// first frame), drawn with the current shader.
+
+struct CablesLogoV1 {
+    scale: PortId,
+    draw: PortId,
+    trigger: PortId,
+    geom_out: PortId,
+    mesh: Option<Mesh>,
+}
+
+pub fn cables_logo_v1(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    let mut op = CablesLogoV1 {
+        scale: b.in_float("Scale", 1.0),
+        draw: b.in_bool("Draw", true),
+        trigger: b.out_trigger("trigger"),
+        geom_out: b.out_object("Geometry"),
+        mesh: None,
+    };
+    op.build(b.e);
+    Box::new(op)
+}
+
+impl CablesLogoV1 {
+    fn build(&mut self, e: &mut Engine) {
+        let g = super::meshes::cables_logo_geometry(e.num(self.scale));
+        // i.set(null); i.set(u)
+        e.set(self.geom_out, Value::Obj(Rc::new(g.clone())));
+        rebuild_mesh(e, &mut self.mesh, &g);
+    }
+}
+
+impl Op for CablesLogoV1 {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.scale {
+            self.build(e);
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        if let (Some(mesh), true) = (&self.mesh, e.bool(self.draw)) {
+            e.cgl.draw(mesh);
+        }
+        e.trigger(self.trigger);
+    }
+}
