@@ -1,0 +1,678 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op1",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op1",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op2",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "aac7f721-208f-411a-adb3-79adae2e471a"
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 30
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "1bbdae06-fbb2-489b-9bcc-36c9d65bd441"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.6
+    },
+    {
+     "name": "rotX",
+     "value": 20
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op6",
+       "objOut": "op1"
+      }
+     ]
+    },
+    {
+     "name": "rotY",
+     "links": [
+      {
+       "portIn": "rotY",
+       "portOut": "result",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Render Mesh",
+     "value": false
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "37b92ba4-cea5-42ae-bf28-a513ca28549c"
+  },
+  {
+   "objName": "Ops.Gl.MeshInstancer_v4",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": 0.18
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Next",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "geom",
+     "links": [
+      {
+       "portIn": "geom",
+       "portOut": "geometry",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "positions",
+     "links": [
+      {
+       "portIn": "positions",
+       "portOut": "Array Out",
+       "objIn": "op9",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "Colors",
+     "links": [
+      {
+       "portIn": "Colors",
+       "portOut": "Array Out",
+       "objIn": "op9",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Rotations",
+     "links": [
+      {
+       "portIn": "Rotations",
+       "portOut": "Array Out",
+       "objIn": "op9",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "Scale Array",
+     "links": [
+      {
+       "portIn": "Scale Array",
+       "portOut": "Array Out",
+       "objIn": "op9",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cb58f461-a0bd-4159-a3cb-5e396198b4e9"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 12
+    },
+    {
+     "name": "Mode",
+     "value": "ABC"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 31
+    },
+    {
+     "name": "Min A",
+     "value": -0.7
+    },
+    {
+     "name": "Max A",
+     "value": 0.7
+    },
+    {
+     "name": "Min B",
+     "value": -0.7
+    },
+    {
+     "name": "Max B",
+     "value": 0.7
+    },
+    {
+     "name": "Min C",
+     "value": -0.7
+    },
+    {
+     "name": "Max C",
+     "value": 0.7
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 12
+    },
+    {
+     "name": "Mode",
+     "value": "ABCD"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 32
+    },
+    {
+     "name": "Min A",
+     "value": 0.2
+    },
+    {
+     "name": "Min B",
+     "value": 0.2
+    },
+    {
+     "name": "Min C",
+     "value": 0.2
+    },
+    {
+     "name": "Min D",
+     "value": 1
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 12
+    },
+    {
+     "name": "Mode",
+     "value": "ABC"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 33
+    },
+    {
+     "name": "Min A",
+     "value": 0
+    },
+    {
+     "name": "Max A",
+     "value": 90
+    },
+    {
+     "name": "Min B",
+     "value": 0
+    },
+    {
+     "name": "Max B",
+     "value": 90
+    },
+    {
+     "name": "Min C",
+     "value": 0
+    },
+    {
+     "name": "Max C",
+     "value": 90
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 12
+    },
+    {
+     "name": "Mode",
+     "value": "ABC"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 34
+    },
+    {
+     "name": "Min A",
+     "value": 0.5
+    },
+    {
+     "name": "Max A",
+     "value": 1.5
+    },
+    {
+     "name": "Min B",
+     "value": 0.5
+    },
+    {
+     "name": "Max B",
+     "value": 1.5
+    },
+    {
+     "name": "Min C",
+     "value": 0.5
+    },
+    {
+     "name": "Max C",
+     "value": 1.5
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 1.2
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op14",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.3
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Render Mesh",
+     "value": false
+    },
+    {
+     "name": "Width",
+     "value": 2
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "37b92ba4-cea5-42ae-bf28-a513ca28549c"
+  },
+  {
+   "objName": "Ops.Gl.MeshInstancer_v4",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": 0.15
+    },
+    {
+     "name": "Limit Instances",
+     "value": true
+    },
+    {
+     "name": "Limit",
+     "value": 4
+    },
+    {
+     "name": "Rotation Type",
+     "value": "Quaternions"
+    },
+    {
+     "name": "Material blend mode",
+     "value": "Add"
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Next",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    },
+    {
+     "name": "geom",
+     "links": [
+      {
+       "portIn": "geom",
+       "portOut": "geometry",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    },
+    {
+     "name": "positions",
+     "links": [
+      {
+       "portIn": "positions",
+       "portOut": "Array",
+       "objIn": "op17",
+       "objOut": "op18"
+      }
+     ]
+    },
+    {
+     "name": "Rotations",
+     "links": [
+      {
+       "portIn": "Rotations",
+       "portOut": "Array Out",
+       "objIn": "op17",
+       "objOut": "op19"
+      }
+     ]
+    },
+    {
+     "name": "Colors",
+     "links": [
+      {
+       "portIn": "Colors",
+       "portOut": "Array Out",
+       "objIn": "op17",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cb58f461-a0bd-4159-a3cb-5e396198b4e9"
+  },
+  {
+   "objName": "Ops.Array.Array_v3",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Array length",
+     "value": 18
+    },
+    {
+     "name": "Mode select",
+     "value": "0-1"
+    }
+   ],
+   "portsOut": [],
+   "opId": "e4d31a46-bf64-42a8-be34-4cbb2bbc2600"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 6
+    },
+    {
+     "name": "Mode",
+     "value": "ABCD"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 35
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 6
+    },
+    {
+     "name": "Mode",
+     "value": "ABCD"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 36
+    },
+    {
+     "name": "Min A",
+     "value": 0
+    },
+    {
+     "name": "Min B",
+     "value": 0
+    },
+    {
+     "name": "Min C",
+     "value": 0
+    },
+    {
+     "name": "Min D",
+     "value": 1
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  }
+ ],
+ "settings": {}
+}

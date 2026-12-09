@@ -8,6 +8,8 @@ export type OpMeta = { id?: string; dependencies?: { type: string; src: string }
 export class OpSource {
   readonly cablesSrc: string;
   #dirs = new Map<string, string>();
+  /** Old op versions that are no longer in the checkout: conformance/legacy-ops/<name>.js */
+  #legacy = new Map<string, string>();
 
   constructor(cablesSrc: string) {
     this.cablesSrc = cablesSrc;
@@ -17,10 +19,22 @@ export class OpSource {
     for (const root of roots) {
       for (const name of readdirSync(root)) if (name.startsWith("Ops.")) this.#dirs.set(name, join(root, name));
     }
+    // ops that public exports still use under names cables no longer has (renamed/removed since),
+    // with the code those exports bundle; the cables checkout wins where a name exists in both.
+    // Two layouts: a folder per op (legacy-ops/<name>/<name>.js, attachments possible) or a single <name>.js.
+    const legacy = join(import.meta.dirname, "..", "legacy-ops");
+    if (existsSync(legacy)) {
+      for (const name of readdirSync(legacy)) {
+        if (!name.startsWith("Ops.")) continue;
+        if (name.endsWith(".js")) {
+          if (!this.#dirs.has(name.slice(0, -3))) this.#legacy.set(name.slice(0, -3), join(legacy, name));
+        } else if (!this.#dirs.has(name)) this.#dirs.set(name, join(legacy, name));
+      }
+    }
   }
 
   has(name: string) {
-    return this.#dirs.has(name);
+    return this.#dirs.has(name) || this.#legacy.has(name);
   }
 
   dir(name: string): string {
@@ -30,6 +44,8 @@ export class OpSource {
   }
 
   meta(name: string): OpMeta {
+    const legacy = this.#legacy.get(name);
+    if (legacy) return { id: /^\/\/ id: (\S+)$/m.exec(readFileSync(legacy, "utf8"))?.[1] };
     const f = join(this.dir(name), name + ".json");
     return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {};
   }
@@ -48,6 +64,8 @@ export class OpSource {
 
   /** One op wrapped as `Ops.X.Y = class extends CABLES.Op {...}` plus its CABLES.OPS entry. */
   opCode(name: string): string {
+    const legacy = this.#legacy.get(name);
+    if (legacy) return this.#legacyOpCode(name, readFileSync(legacy, "utf8"));
     const dir = this.dir(name);
     const meta = this.meta(name);
     const attachments: string[] = [];
@@ -86,6 +104,22 @@ export class OpSource {
       includes, body,
       "}};",
       meta.id ? `CABLES.OPS[${JSON.stringify(meta.id)}]={f:${name},objName:${JSON.stringify(name)}};` : "",
+    ].join("\n");
+  }
+
+  /** An old function-style op (`function(){CABLES.Op.apply(this,arguments); <body>}`) as a class op. */
+  #legacyOpCode(name: string, body: string): string {
+    const parts = name.split(".");
+    let ns = "";
+    for (let i = 2; i < parts.length; i++) {
+      const p = parts.slice(0, i).join(".");
+      ns += `${p}=${p}||{};\n`;
+    }
+    const id = this.meta(name).id;
+    return [
+      ns,
+      `${name}=class extends CABLES.Op{constructor(){super(...arguments);`, body, "}};",
+      id ? `CABLES.OPS[${JSON.stringify(id)}]={f:${name},objName:${JSON.stringify(name)}};` : "",
     ].join("\n");
   }
 

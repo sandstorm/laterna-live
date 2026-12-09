@@ -1,0 +1,374 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Cables.CallBack_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Callback Name",
+     "value": "drawIt"
+    },
+    {
+     "name": "Parameter 1",
+     "value": "x"
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 0",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cfc87cb1-a74b-482f-9fad-e1777cb7ffd4"
+  },
+  {
+   "objName": "Ops.Cables.CallBack_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Callback Name",
+     "value": "missing"
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 1",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cfc87cb1-a74b-482f-9fad-e1777cb7ffd4"
+  },
+  {
+   "objName": "Ops.Cables.Function",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Function Name",
+     "value": "drawIt"
+    }
+   ],
+   "portsOut": [],
+   "opId": "b13d13a2-ab06-4c4c-afa3-5d506ecf327a"
+  },
+  {
+   "objName": "Ops.Trigger.TriggerCounter",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Next",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "e640619f-235c-4543-bbf8-b358e0283180"
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.02
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "timesTriggered",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "1bbdae06-fbb2-489b-9bcc-36c9d65bd441"
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": -1.2
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "c8fb181e-0b03-4b41-9e55-06b6267bc634"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "scale",
+     "value": 0.3
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op7"
+      }
+     ]
+    },
+    {
+     "name": "posX",
+     "links": [
+      {
+       "portIn": "posX",
+       "portOut": "result",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.2
+    },
+    {
+     "name": "g",
+     "value": 0.9
+    },
+    {
+     "name": "b",
+     "value": 0.5
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Cables.Function",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Function Name",
+     "value": "other"
+    }
+   ],
+   "portsOut": [],
+   "opId": "b13d13a2-ab06-4c4c-afa3-5d506ecf327a"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "posY",
+     "value": -0.6
+    },
+    {
+     "name": "scale",
+     "value": 0.3
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  }
+ ],
+ "settings": {}
+}

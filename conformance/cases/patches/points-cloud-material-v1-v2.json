@@ -1,0 +1,742 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op1",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op1",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op2",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.12
+    },
+    {
+     "name": "g",
+     "value": 0.08
+    },
+    {
+     "name": "b",
+     "value": 0.05
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "aac7f721-208f-411a-adb3-79adae2e471a"
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 40
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "1bbdae06-fbb2-489b-9bcc-36c9d65bd441"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -1.1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op6",
+       "objOut": "op1"
+      }
+     ]
+    },
+    {
+     "name": "rotY",
+     "links": [
+      {
+       "portIn": "rotY",
+       "portOut": "result",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.PointMaterial",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "PointSize",
+     "value": 6
+    },
+    {
+     "name": "Random Size",
+     "value": 3
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.7
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "colorizeTexture",
+     "value": true
+    },
+    {
+     "name": "texture Lookup",
+     "value": true
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "texture",
+     "links": [
+      {
+       "portIn": "texture",
+       "portOut": "Texture",
+       "objIn": "op7",
+       "objOut": "op23"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "f86a4a07-00ee-4f68-8839-e02d51d1cd2f"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.PointCloudFromArray",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    },
+    {
+     "name": "Array",
+     "links": [
+      {
+       "portIn": "Array",
+       "portOut": "Array Out",
+       "objIn": "op8",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "0a6d9c6f-6459-45ca-88ad-268a1f7304db"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 80
+    },
+    {
+     "name": "Mode",
+     "value": "ABC"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 21
+    },
+    {
+     "name": "Min A",
+     "value": -0.55
+    },
+    {
+     "name": "Max A",
+     "value": 0.55
+    },
+    {
+     "name": "Min B",
+     "value": -0.7
+    },
+    {
+     "name": "Max B",
+     "value": 0.7
+    },
+    {
+     "name": "Min C",
+     "value": -0.55
+    },
+    {
+     "name": "Max C",
+     "value": 0.55
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op10",
+       "objOut": "op1"
+      }
+     ]
+    },
+    {
+     "name": "rotY",
+     "links": [
+      {
+       "portIn": "rotY",
+       "portOut": "result",
+       "objIn": "op10",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.PointMaterial_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "PointSize",
+     "value": 5
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "e545a244-1593-4fa9-a56b-de2487bccae9"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.PointCloudFromArray",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "Seed",
+     "value": 5
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Array",
+     "links": [
+      {
+       "portIn": "Array",
+       "portOut": "Array Out",
+       "objIn": "op12",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "0a6d9c6f-6459-45ca-88ad-268a1f7304db"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 80
+    },
+    {
+     "name": "Mode",
+     "value": "ABC"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 22
+    },
+    {
+     "name": "Min A",
+     "value": -0.55
+    },
+    {
+     "name": "Max A",
+     "value": 0.55
+    },
+    {
+     "name": "Min B",
+     "value": -0.7
+    },
+    {
+     "name": "Max B",
+     "value": 0.7
+    },
+    {
+     "name": "Min C",
+     "value": -0.55
+    },
+    {
+     "name": "Max C",
+     "value": 0.55
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 1.1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op14",
+       "objOut": "op1"
+      }
+     ]
+    },
+    {
+     "name": "rotY",
+     "links": [
+      {
+       "portIn": "rotY",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.PointMaterial_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "PointSize",
+     "value": 9
+    },
+    {
+     "name": "Random Size",
+     "value": 1
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "Texture Colorize",
+     "links": [
+      {
+       "portIn": "Texture Colorize",
+       "portOut": "Texture",
+       "objIn": "op15",
+       "objOut": "op22"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "e545a244-1593-4fa9-a56b-de2487bccae9"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.PointCloudFromArray",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Scramble Texcoords",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "Array",
+     "links": [
+      {
+       "portIn": "Array",
+       "portOut": "Array Out",
+       "objIn": "op16",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "0a6d9c6f-6459-45ca-88ad-268a1f7304db"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 80
+    },
+    {
+     "name": "Mode",
+     "value": "ABC"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 23
+    },
+    {
+     "name": "Min A",
+     "value": -0.55
+    },
+    {
+     "name": "Max A",
+     "value": 0.55
+    },
+    {
+     "name": "Min B",
+     "value": -0.7
+    },
+    {
+     "name": "Max B",
+     "value": 0.7
+    },
+    {
+     "name": "Min C",
+     "value": -0.55
+    },
+    {
+     "name": "Max C",
+     "value": 0.55
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -1.3
+    },
+    {
+     "name": "posY",
+     "value": 0.75
+    },
+    {
+     "name": "scale",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 3",
+       "objIn": "op18",
+       "objOut": "op1"
+      }
+     ]
+    },
+    {
+     "name": "rotY",
+     "links": [
+      {
+       "portIn": "rotY",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.PointMaterial",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "PointSize",
+     "value": 20
+    },
+    {
+     "name": "Round",
+     "value": false
+    },
+    {
+     "name": "Scale by Distance",
+     "value": true
+    },
+    {
+     "name": "r",
+     "value": 0.3
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "f86a4a07-00ee-4f68-8839-e02d51d1cd2f"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.PointCloudFromArray",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    },
+    {
+     "name": "Array",
+     "links": [
+      {
+       "portIn": "Array",
+       "portOut": "Array Out",
+       "objIn": "op20",
+       "objOut": "op21"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "0a6d9c6f-6459-45ca-88ad-268a1f7304db"
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 80
+    },
+    {
+     "name": "Mode",
+     "value": "ABC"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 24
+    },
+    {
+     "name": "Min A",
+     "value": -0.55
+    },
+    {
+     "name": "Max A",
+     "value": 0.55
+    },
+    {
+     "name": "Min B",
+     "value": -0.7
+    },
+    {
+     "name": "Max B",
+     "value": 0.7
+    },
+    {
+     "name": "Min C",
+     "value": -0.55
+    },
+    {
+     "name": "Max C",
+     "value": 0.55
+    }
+   ],
+   "portsOut": [],
+   "opId": "8a9fa2c6-c229-49a9-9dc8-247001539217"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "testcard.png"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "photo.jpg"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  }
+ ],
+ "settings": {}
+}

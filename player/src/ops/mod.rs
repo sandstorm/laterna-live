@@ -15,6 +15,19 @@ mod arrays;
 // --- gl ---
 mod framebuffer;
 mod math; // --- math ---
+// --- inputs ---
+mod inputs;
+// --- vars ---
+mod vars;
+// --- logic ---
+mod logic;
+// --- points ---
+mod points;
+// --- materials ---
+mod materials;
+// --- legacy ---
+mod camera;
+mod legacy;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -123,5 +136,113 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
     r.insert("Ops.Math.Compare.LessThan", math::less_than);
     r.insert("Ops.Math.Compare.Between", math::between);
+    // --- inputs ---
+    r.insert("Ops.Devices.Mouse.Mouse_v2", inputs::mouse_v2);
+    r.insert("Ops.Devices.Mouse.Mouse_v4", inputs::mouse_v4);
+    r.insert("Ops.Devices.Mouse.MouseButtons", inputs::mouse_buttons);
+    r.insert("Ops.Devices.Keyboard.KeyPressLearn", inputs::key_press_learn);
+    r.insert("Ops.Devices.TouchScreen", inputs::touch_screen);
+    r.insert("Ops.Devices.Mobile.Pinch", inputs::pinch);
+    r.insert("Ops.Sidebar.Sidebar", inputs::sidebar);
+    r.insert("Ops.Sidebar.Group", inputs::group);
+    r.insert("Ops.Sidebar.Button_v2", inputs::button_v2);
+    r.insert("Ops.Sidebar.Slider_v3", inputs::slider_v3);
+    r.insert("Ops.Sidebar.Toggle_v4", inputs::toggle_v4);
+    r.insert("Ops.Sidebar.SideBarSwitch", inputs::sidebar_switch);
+    r.insert("Ops.Sidebar.SidebarText_v3", inputs::sidebar_text_v3);
+    r.insert("Ops.Sidebar.SideBarStyle", inputs::sidebar_style);
+    r.insert("Ops.Html.FullscreenMode", inputs::fullscreen_mode);
+    r.insert("Ops.Html.ScrollPosition", inputs::scroll_position);
+    r.insert("Ops.Gl.Performance", inputs::performance);
+    r.insert("Ops.Gl.SaveScreenShot_v3", inputs::save_screenshot_v3);
+    // --- vars ---
+    r.insert("Ops.Vars.VarSetNumber_v2", vars::var_set_number_v2);
+    r.insert("Ops.Vars.VarGetNumber_v2", vars::var_get_number_v2);
+    r.insert("Ops.Vars.VarSetString_v2", vars::var_set_string_v2);
+    r.insert("Ops.Vars.VarGetString", vars::var_get_string);
+    r.insert("Ops.Vars.VarSetArray", vars::var_set_array);
+    r.insert("Ops.Vars.VarGetArray", vars::var_get_array);
+    r.insert("Ops.Vars.VarGetArray_v2", vars::var_get_array_v2);
+    r.insert("Ops.String.String_v2", vars::string_v2);
+    r.insert("Ops.String.OrString", vars::or_string);
+    r.insert("Ops.Cables.Function", vars::function);
+    r.insert("Ops.Patch.Function", vars::function);
+    r.insert("Ops.Cables.CallBack_v2", vars::callback_v2);
+    r.insert("Ops.Patch.CallBack_v2", vars::callback_v2);
+    r.insert("Ops.Number.Preset", vars::preset);
+    r.insert("Ops.Number.SwitchNumberOnTrigger", vars::switch_number_on_trigger);
+    // --- logic ---
+    r.insert("Ops.Boolean.ToggleBool", logic::toggle_bool);
+    r.insert("Ops.Boolean.ToggleBool_v2", logic::toggle_bool_v2);
+    r.insert("Ops.Boolean.IfFalseThen", logic::if_false_then);
+    r.insert("Ops.Boolean.TriggerOnChangeBoolean", logic::trigger_on_change_boolean);
+    r.insert("Ops.Trigger.Interval", logic::interval);
+    r.insert("Ops.Trigger.TimedSequence", logic::timed_sequence);
+    r.insert("Ops.Math.RandomNumbers", logic::random_numbers);
+    r.insert("Ops.Math.TriggerRandomNumber_v2", logic::trigger_random_number_v2);
+    r.insert("Ops.Color.ColorPalettes", logic::color_palettes);
+    // --- arrays2 ---
+    r.insert("Ops.Array.ArrayMathArray", arrays::array_math_array);
+    r.insert("Ops.Array.ArrayMultiply", arrays::array_multiply);
+    r.insert("Ops.Array.ParseArray_v2", arrays::parse_array_v2);
+    r.insert("Ops.Array.StringToArray_v2", arrays::string_to_array_v2);
+    r.insert("Ops.Array.ArrayToString_v3", arrays::array_to_string_v3);
+    r.insert("Ops.Array.RandomNumbersArray3", arrays::random_numbers_array3);
+    r.insert("Ops.Array.RandomNumbersArray3_v2", arrays::random_numbers_array3_v2);
+    r.insert("Ops.Array.PointArray.PointsSphereRandom", arrays::points_sphere_random);
+    r.insert("Ops.Array.TransformArray3", arrays::transform_array3);
+    r.insert("Ops.Array.Array_v2", arrays::array_v2);
+    // --- points ---
+    r.insert("Ops.Gl.Meshes.PointCloudFromArray", points::point_cloud_from_array);
+    r.insert("Ops.Gl.Meshes.PointCloudFromArray_v2", points::point_cloud_from_array_v2);
+    r.insert("Ops.Gl.Shader.PointMaterial", points::point_material_v1);
+    r.insert("Ops.Gl.Shader.PointMaterial_v2", points::point_material_v2);
+    r.insert("Ops.Gl.Shader.PointMaterial_v6", points::point_material_v6);
+    r.insert("Ops.Gl.MeshInstancer_v2", points::mesh_instancer_v2);
+    r.insert("Ops.Gl.MeshInstancer_v4", points::mesh_instancer_v4);
+    r.insert("Ops.Graphics.Geometry.GeometryUnIndex", points::geometry_unindex);
+    r.insert("Ops.Gl.Geometry.GeometryUnIndex", points::geometry_unindex);
+    r.insert("Ops.Gl.RenderGeometry", points::render_geometry);
+    // --- materials ---
+    r.insert("Ops.Gl.Phong.LambertMaterial", materials::lambert_material);
+    r.insert("Ops.Gl.Phong.LambertMaterial_v2", materials::lambert_material_v2);
+    r.insert("Ops.Gl.Shader.MatCapMaterial", materials::matcap_material);
+    r.insert("Ops.Gl.Shader.MatCapMaterialNew", materials::matcap_material); // old name, same op
+    r.insert("Ops.Gl.Shader.MatCapMaterial_v3", materials::matcap_material_v3);
+    r.insert("Ops.Gl.Shader.WireframeMaterial", materials::wireframe_material);
+    r.insert("Ops.Gl.Textures.ColorTexture", materials::color_texture);
+    r.insert("Ops.Gl.Textures.NoiseTexture", materials::noise_texture);
+    r.insert("Ops.Gl.ShaderEffects.VertexDisplacementMap_v5", materials::vertex_displacement_map_v5);
+    // --- imagecompose2 ---
+    effects!(r,
+        "Ops.Gl.ImageCompose.Clarity" => CLARITY,
+        "Ops.Gl.ImageCompose.ChromaticAberration_v2" => CHROMATIC_ABERRATION_V2,
+        "Ops.Gl.ImageCompose.Noise.GlitchNoise_v2" => GLITCH_NOISE_V2,
+        "Ops.Gl.ImageCompose.PixelDisplacement_v3" => PIXEL_DISPLACEMENT_V3,
+        "Ops.Gl.ImageCompose.ScrollTexture" => SCROLL_TEXTURE,
+    );
+    r.insert("Ops.Gl.ImageCompose.DrawImage_v3", imagecompose::draw_image_v3);
+    r.insert("Ops.Gl.ImageCompose.Fog_v4", imagecompose::fog_v4);
+    r.insert("Ops.Gl.ImageCompose.ImageComposeSnapshot", imagecompose::image_compose_snapshot);
+    // --- legacy ---
+    r.insert("Ops.Gl.TextureEffects.ImageCompose", legacy::image_compose_v1);
+    r.insert("Ops.Gl.TextureEffects.Blur", imagecompose::blur); // same ports and shader as ImageCompose.Blur
+    r.insert("Ops.Gl.TextureEffects.Color", |b| imagecompose::effect(b, &legacy::COLOR_V1));
+    r.insert("Ops.Gl.TextureEffects.Pixelate", |b| imagecompose::effect(b, &legacy::PIXELATE_V1));
+    r.insert("Ops.Gl.TextureEffects.DrawImage", legacy::draw_image_v1);
+    r.insert("Ops.Gl.TextureEffects.DrawImage_v2", legacy::draw_image_v2);
+    r.insert("Ops.Gl.TextureEffects.FastBlur", legacy::fast_blur_v1);
+    r.insert("Ops.Gl.Render2Texture", legacy::render2texture);
+    r.insert("Ops.Gl.Meshes.FullscreenRectangle", legacy::fullscreen_rectangle_v1);
+    r.insert("Ops.Sequence", values::sequence); // same ports as Ops.Trigger.Sequence
+    r.insert("Ops.Gl.Matrix.Transform", graphics::transform); // same ports as Ops.Graphics.Transform
+    r.insert("Ops.Gl.Meshes.Circle", legacy::circle_v1);
+    r.insert("Ops.Gl.Meshes.Cube", legacy::cube_v1);
+    r.insert("Ops.Gl.Shader.BasicMaterial", legacy::basic_material_v1);
+    r.insert("Ops.Gl.Textures.CopyTexture", legacy::copy_texture_v1);
+    r.insert("Ops.Graphics.OrbitControls_v3", camera::orbit_controls_v3);
+    r.insert("Ops.Gl.Matrix.OrbitControls", camera::orbit_controls_v1);
+    r.insert("Ops.Graphics.TransformView", camera::transform_view);
+    r.insert("Ops.Gl.Matrix.TransformView", camera::transform_view);
     r
 }

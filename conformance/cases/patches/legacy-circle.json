@@ -1,0 +1,606 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.15
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "testcard.png"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -1.4
+    },
+    {
+     "name": "posY",
+     "value": 0.5
+    },
+    {
+     "name": "scale",
+     "value": 0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "colorizeTexture",
+     "value": true
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "texture",
+     "links": [
+      {
+       "portIn": "texture",
+       "portOut": "Texture",
+       "objIn": "op6",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "85ae5cfa-5eca-4dd8-8b30-850ac34f7cd5"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.Circle",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "4db917cc-2cef-43f4-83d5-38c4572fe943"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0
+    },
+    {
+     "name": "posY",
+     "value": 0.5
+    },
+    {
+     "name": "scale",
+     "value": 0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "colorizeTexture",
+     "value": true
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "texture",
+     "links": [
+      {
+       "portIn": "texture",
+       "portOut": "Texture",
+       "objIn": "op9",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "85ae5cfa-5eca-4dd8-8b30-850ac34f7cd5"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.Circle",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "mapping",
+     "value": "round"
+    },
+    {
+     "name": "percent",
+     "value": 0.7
+    },
+    {
+     "name": "segments",
+     "value": 7
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "4db917cc-2cef-43f4-83d5-38c4572fe943"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 1.4
+    },
+    {
+     "name": "posY",
+     "value": 0.5
+    },
+    {
+     "name": "scale",
+     "value": 0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op11",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "colorizeTexture",
+     "value": true
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "texture",
+     "links": [
+      {
+       "portIn": "texture",
+       "portOut": "Texture",
+       "objIn": "op12",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "85ae5cfa-5eca-4dd8-8b30-850ac34f7cd5"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.Circle",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "innerRadius",
+     "value": 0.6
+    },
+    {
+     "name": "steps",
+     "value": 3
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "4db917cc-2cef-43f4-83d5-38c4572fe943"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -1.4
+    },
+    {
+     "name": "posY",
+     "value": -0.5
+    },
+    {
+     "name": "scale",
+     "value": 0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 3",
+       "objIn": "op14",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "colorizeTexture",
+     "value": true
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "texture",
+     "links": [
+      {
+       "portIn": "texture",
+       "portOut": "Texture",
+       "objIn": "op15",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "85ae5cfa-5eca-4dd8-8b30-850ac34f7cd5"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.Circle",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "innerRadius",
+     "value": 0.4
+    },
+    {
+     "name": "steps",
+     "value": 4
+    },
+    {
+     "name": "invertSteps",
+     "value": true
+    },
+    {
+     "name": "mapping",
+     "value": "round"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "4db917cc-2cef-43f4-83d5-38c4572fe943"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0
+    },
+    {
+     "name": "posY",
+     "value": -0.5
+    },
+    {
+     "name": "scale",
+     "value": 0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 4",
+       "objIn": "op17",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "colorizeTexture",
+     "value": true
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    },
+    {
+     "name": "texture",
+     "links": [
+      {
+       "portIn": "texture",
+       "portOut": "Texture",
+       "objIn": "op18",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "85ae5cfa-5eca-4dd8-8b30-850ac34f7cd5"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.Circle",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Spline",
+     "value": true
+    },
+    {
+     "name": "segments",
+     "value": 12
+    },
+    {
+     "name": "percent",
+     "value": 0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "4db917cc-2cef-43f4-83d5-38c4572fe943"
+  }
+ ],
+ "settings": {}
+}

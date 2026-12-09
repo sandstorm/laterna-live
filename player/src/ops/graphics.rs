@@ -44,6 +44,7 @@ impl Op for MainLoopV2 {
         e.set_num(self.width, w);
         e.set_num(self.height, h);
         e.cgl.render_start();
+        e.exec_frame_once(); // --- materials: next-frame callbacks (renderStart)
         let transparent = e.bool(self.transparent);
         e.cgl.clear(0.0, 0.0, 0.0, if transparent { 0.0 } else { 1.0 }, true);
         e.trigger(self.trigger);
@@ -282,6 +283,7 @@ impl Op for MainLoopV1 {
         e.set_num(self.width, w);
         e.set_num(self.height, h);
         e.cgl.render_start();
+        e.exec_frame_once(); // --- materials: next-frame callbacks (renderStart)
         if e.bool(self.clear) {
             e.cgl.clear(0.0, 0.0, 0.0, 1.0, true);
         }

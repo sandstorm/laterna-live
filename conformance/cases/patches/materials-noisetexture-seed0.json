@@ -1,0 +1,117 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.2
+    },
+    {
+     "name": "g",
+     "value": 0.2
+    },
+    {
+     "name": "b",
+     "value": 0.9
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Gl.Textures.NoiseTexture",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "Width",
+     "value": 32
+    },
+    {
+     "name": "Height",
+     "value": 18
+    },
+    {
+     "name": "Seed",
+     "value": 0
+    },
+    {
+     "name": "Color",
+     "value": true
+    },
+    {
+     "name": "Pixel Format",
+     "value": "RGBA 32bit float"
+    },
+    {
+     "name": "Channel G",
+     "value": false
+    },
+    {
+     "name": "Min A",
+     "value": 0.5
+    }
+   ],
+   "portsOut": [],
+   "opId": "b781bc6b-b2cf-44fe-80eb-a840e430d27d"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": "Stretch"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op4",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "Texture",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "fb70721a-eac2-4ff5-a5a2-5c59e2393972"
+  }
+ ],
+ "settings": {}
+}

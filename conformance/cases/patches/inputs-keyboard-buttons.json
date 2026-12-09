@@ -1,0 +1,723 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Devices.Keyboard.KeyPressLearn",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "key code",
+     "value": 32
+    }
+   ],
+   "portsOut": [],
+   "opId": "f069c0db-4051-4eae-989e-6ef7953787fd"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.8
+    },
+    {
+     "name": "posY",
+     "value": 0.75
+    },
+    {
+     "name": "scale",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.TextMesh_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.8
+    },
+    {
+     "name": "b",
+     "value": 0.3,
+     "links": [
+      {
+       "portIn": "b",
+       "portOut": "Pressed",
+       "objIn": "op6",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "links": [
+      {
+       "portIn": "Text",
+       "portOut": "Key",
+       "objIn": "op6",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2390f6b3-2122-412e-8c8d-5c2f574e8bd1"
+  },
+  {
+   "objName": "Ops.Devices.Keyboard.KeyPressLearn",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "key code",
+     "value": 70
+    },
+    {
+     "name": "Mod Key",
+     "value": "alt"
+    }
+   ],
+   "portsOut": [],
+   "opId": "f069c0db-4051-4eae-989e-6ef7953787fd"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.8
+    },
+    {
+     "name": "posY",
+     "value": 0.25
+    },
+    {
+     "name": "scale",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.TextMesh_v2",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.8
+    },
+    {
+     "name": "b",
+     "value": 0.3,
+     "links": [
+      {
+       "portIn": "b",
+       "portOut": "Pressed",
+       "objIn": "op9",
+       "objOut": "op7"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "links": [
+      {
+       "portIn": "Text",
+       "portOut": "Key",
+       "objIn": "op9",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2390f6b3-2122-412e-8c8d-5c2f574e8bd1"
+  },
+  {
+   "objName": "Ops.Devices.Keyboard.KeyPressLearn",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "key code",
+     "value": 49
+    }
+   ],
+   "portsOut": [],
+   "opId": "f069c0db-4051-4eae-989e-6ef7953787fd"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.8
+    },
+    {
+     "name": "posY",
+     "value": -0.25
+    },
+    {
+     "name": "scale",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op11",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.TextMesh_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.8
+    },
+    {
+     "name": "b",
+     "value": 0.3,
+     "links": [
+      {
+       "portIn": "b",
+       "portOut": "Pressed",
+       "objIn": "op12",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "links": [
+      {
+       "portIn": "Text",
+       "portOut": "Key",
+       "objIn": "op12",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2390f6b3-2122-412e-8c8d-5c2f574e8bd1"
+  },
+  {
+   "objName": "Ops.Devices.Keyboard.KeyPressLearn",
+   "id": "op13",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f069c0db-4051-4eae-989e-6ef7953787fd"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.8
+    },
+    {
+     "name": "posY",
+     "value": -0.75
+    },
+    {
+     "name": "scale",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 3",
+       "objIn": "op14",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.TextMesh_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.8
+    },
+    {
+     "name": "b",
+     "value": 0.3,
+     "links": [
+      {
+       "portIn": "b",
+       "portOut": "Pressed",
+       "objIn": "op15",
+       "objOut": "op13"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "links": [
+      {
+       "portIn": "Text",
+       "portOut": "Key",
+       "objIn": "op15",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2390f6b3-2122-412e-8c8d-5c2f574e8bd1"
+  },
+  {
+   "objName": "Ops.Devices.Mouse.MouseButtons",
+   "id": "op16",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "c7e5e545-c8a1-4fef-85c2-45422b947f0d"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0.8
+    },
+    {
+     "name": "posY",
+     "value": 0.6
+    },
+    {
+     "name": "scale",
+     "value": 0.25
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 4",
+       "objIn": "op17",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1,
+     "links": [
+      {
+       "portIn": "r",
+       "portOut": "Button pressed Left",
+       "objIn": "op18",
+       "objOut": "op16"
+      }
+     ]
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.6
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0.8
+    },
+    {
+     "name": "posY",
+     "value": 0
+    },
+    {
+     "name": "scale",
+     "value": 0.25
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 5",
+       "objIn": "op20",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1,
+     "links": [
+      {
+       "portIn": "r",
+       "portOut": "Button pressed Middle",
+       "objIn": "op21",
+       "objOut": "op16"
+      }
+     ]
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.6
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op22",
+       "objOut": "op21"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0.8
+    },
+    {
+     "name": "posY",
+     "value": -0.6
+    },
+    {
+     "name": "scale",
+     "value": 0.25
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 6",
+       "objIn": "op23",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1,
+     "links": [
+      {
+       "portIn": "r",
+       "portOut": "Button pressed Right",
+       "objIn": "op24",
+       "objOut": "op16"
+      }
+     ]
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.6
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op24",
+       "objOut": "op23"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op25",
+       "objOut": "op24"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  }
+ ],
+ "settings": {}
+}

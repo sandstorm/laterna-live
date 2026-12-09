@@ -50,10 +50,17 @@ impl Geometry {
 
 /// Fixed attribute slots, bound by name before linking each program.
 /// instMat is a mat4 and takes slots 6..9.
-const ATTRIBUTES: [(&str, GLuint); 11] = [
+/// GLES has 16 slots, so attributes that never meet in one program share a slot: instColor /
+/// instTexCoords (MeshInstancer) with the TextMesh attributes attrTexOffsets / attrTexSize, and
+/// attrBarycentric (wireframe copies) with attrPointSize (point clouds).
+const ATTRIBUTES: [(&str, GLuint); 16] = [
     ("vPosition", 0), ("attrTexCoord", 1), ("attrVertNormal", 2), ("attrVertIndex", 3), ("attrTangent", 4), ("attrBiTangent", 5),
     ("instMat", 6), ("attrTexOffsets", 10), ("attrTexSize", 11), ("attrTexPos", 12), ("instanceIndex", 13),
+    ("instColor", 10), ("instTexCoords", 11), ("attrPointSize", 14), ("attrVertColor", 15),
+    ("attrBarycentric", BARYCENTRIC_SLOT),
 ];
+/// attrBarycentric: set on the unindexed copy of a mesh drawn with a wireframe shader
+const BARYCENTRIC_SLOT: GLuint = 14;
 
 /// Attribute slot for instanced data, by cables attribute name.
 pub fn attribute_slot(name: &str) -> Option<GLuint> {
@@ -67,7 +74,12 @@ pub struct Mesh {
     indexed: bool,
     /// mesh.setNumInstances: 0 = not instanced
     pub instances: i32,
-    instance_buffers: Vec<(GLuint, GLuint)>, // (slot, buffer)
+    instance_buffers: Vec<(GLuint, GLuint)>, // (slot, buffer), also extra per-vertex attributes
+    /// mesh._glPrimitive (e.g. POINTS for point clouds); the shader's glPrimitive wins
+    pub prim: Option<gl::GLenum>,
+    /// the geometry, kept for the unindexed barycentric copy a wireframe shader draws
+    source: Option<Box<Geometry>>,
+    wire: std::cell::RefCell<Option<Box<Mesh>>>,
 }
 
 impl Mesh {
@@ -102,12 +114,42 @@ impl Mesh {
                 buffers.push(b);
             }
             (gl.BindVertexArray)(0);
-            Mesh { vao, buffers, count: if indexed { g.indices.len() as i32 } else { n as i32 }, indexed, instances: 0, instance_buffers: vec![] }
+            Mesh { vao, buffers, count: if indexed { g.indices.len() as i32 } else { n as i32 }, indexed, instances: 0, instance_buffers: vec![], prim: None, source: Some(Box::new(g.clone())), wire: Default::default() }
         }
     }
 
     /// mesh.setAttribute(name, data, itemSize, {instanced: true}); itemSize 16 = mat4
     pub fn set_instanced(&mut self, gl: &Gl, slot: GLuint, data: &[f32], item_size: i32) {
+        self.attribute(gl, slot, data, item_size, 1);
+    }
+
+    /// mesh.setAttribute(name, data, itemSize) for a per-vertex attribute outside the geometry
+    /// basics (vertex colours, point sizes). Empty data disables the slot (the shader then reads
+    /// the default attribute value, as when cables has no such attribute).
+    pub fn set_vertex_attribute(&mut self, gl: &Gl, slot: GLuint, data: &[f32], item_size: i32) {
+        if data.is_empty() {
+            unsafe {
+                (gl.BindVertexArray)(self.vao);
+                (gl.DisableVertexAttribArray)(slot);
+                (gl.BindVertexArray)(0);
+            }
+            return;
+        }
+        self.attribute(gl, slot, data, item_size, 0);
+    }
+
+    /// Number of indices (indexed) or vertices drawn: mesh.setNumIndices / setNumVertices
+    pub fn count(&self) -> i32 {
+        self.count
+    }
+    pub fn set_count(&mut self, n: i32) {
+        self.count = n.max(0);
+    }
+    pub fn indexed(&self) -> bool {
+        self.indexed
+    }
+
+    fn attribute(&mut self, gl: &Gl, slot: GLuint, data: &[f32], item_size: i32, divisor: GLuint) {
         unsafe {
             (gl.BindVertexArray)(self.vao);
             let buf = match self.instance_buffers.iter().find(|(s, _)| *s == slot) {
@@ -128,19 +170,78 @@ impl Mesh {
                 let s = slot + c as GLuint;
                 (gl.EnableVertexAttribArray)(s);
                 (gl.VertexAttribPointer)(s, size, gl::FLOAT, 0, item_size * 4, (c * 16) as *const c_void);
-                (gl.VertexAttribDivisor)(s, 1);
+                (gl.VertexAttribDivisor)(s, divisor);
             }
             (gl.BindVertexArray)(0);
         }
     }
 
     pub fn dispose(&mut self, gl: &Gl) {
+        if let Some(mut w) = self.wire.borrow_mut().take() {
+            w.dispose(gl);
+        }
         unsafe {
             (gl.DeleteBuffers)(self.buffers.len() as i32, self.buffers.as_ptr());
             (gl.DeleteVertexArrays)(1, &self.vao);
         }
         self.buffers.clear();
     }
+
+    /// mesh.render with shader.wireframe: draws an unindexed copy (geom.unIndex(), which
+    /// recalculates flat normals) with attrBarycentric (geom.calcBarycentric()).
+    fn wireframe(&self, gl: &Gl) -> std::cell::Ref<'_, Option<Box<Mesh>>> {
+        if self.wire.borrow().is_none() {
+            if let Some(src) = &self.source {
+                let g = wireframe_geometry(src);
+                let mut m = Mesh::new(gl, &g);
+                m.source = None;
+                // calcBarycentric: vertex k gets component k % 3 set
+                let bary: Vec<f32> = (0..g.vertices.len()).map(|i| if i % 3 == (i / 3) % 3 { 1.0 } else { 0.0 }).collect();
+                unsafe {
+                    (gl.BindVertexArray)(m.vao);
+                    let mut b = 0;
+                    (gl.GenBuffers)(1, &mut b);
+                    (gl.BindBuffer)(gl::ARRAY_BUFFER, b);
+                    (gl.BufferData)(gl::ARRAY_BUFFER, (bary.len() * 4) as isize, bary.as_ptr() as *const c_void, gl::STATIC_DRAW);
+                    (gl.EnableVertexAttribArray)(BARYCENTRIC_SLOT);
+                    (gl.VertexAttribPointer)(BARYCENTRIC_SLOT, 3, gl::FLOAT, 0, 0, std::ptr::null());
+                    (gl.BindVertexArray)(0);
+                    m.buffers.push(b);
+                }
+                *self.wire.borrow_mut() = Some(Box::new(m));
+            }
+        }
+        self.wire.borrow()
+    }
+}
+
+/// CG.Geometry.unIndex() (+ calculateNormals on the unindexed result) for the wireframe copy.
+fn wireframe_geometry(src: &Geometry) -> Geometry {
+    if src.indices.is_empty() {
+        return src.clone();
+    }
+    let n = src.vertices.len() / 3;
+    let pick = |data: &[f32], size: usize| -> Vec<f32> {
+        if data.len() < n * size {
+            return vec![];
+        }
+        src.indices.iter().flat_map(|&i| data[i as usize * size..i as usize * size + size].iter().copied()).collect()
+    };
+    let mut g = Geometry { vertices: pick(&src.vertices, 3), tex_coords: pick(&src.tex_coords, 2), tangents: pick(&src.tangents, 3), bitangents: pick(&src.bitangents, 3), ..Default::default() };
+    // calculateNormals, unindexed: one face normal per triangle, normalize(cross(v0 - v1, v0 - v2))
+    for t in g.vertices.chunks_exact(9) {
+        let u = [t[0] - t[3], t[1] - t[4], t[2] - t[5]];
+        let v = [t[0] - t[6], t[1] - t[7], t[2] - t[8]];
+        let mut nv = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        let len = (nv[0] * nv[0] + nv[1] * nv[1] + nv[2] * nv[2]).sqrt();
+        if len > 0.0 {
+            nv = nv.map(|x| x / len);
+        }
+        for _ in 0..3 {
+            g.normals.extend(nv);
+        }
+    }
+    g
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -160,8 +261,11 @@ pub enum Stage {
     /// `new CGL.Uniform(shader, ...)` without a shader type: set and uploaded, but never
     /// declared by the shader (the source declares it, e.g. `UNI float minR,maxR;`)
     Undeclared,
+    /// addUniformBoth: declared in both stages
+    Both,
 }
 
+#[derive(Clone)]
 pub struct Attribute {
     pub ty: &'static str,
     pub name: &'static str,
@@ -178,6 +282,23 @@ pub enum UniformValue {
     Tex(i32),
     Bool(bool),
     I1(i32),
+    /// "2i": ivec2
+    I2([i32; 2]),
+}
+
+/// A shader module (CGL.Shader.addModule): code injected at a {{MODULE_*}} slot, with `MOD_`
+/// and `{{mod}}` replaced by the module group's prefix. See shadermod.rs.
+#[derive(Clone, Default)]
+pub struct ShaderModule {
+    pub title: String,
+    /// the slot, e.g. "MODULE_VERTEX_POSITION"
+    pub name: String,
+    pub priority: i32,
+    pub prefix: String,
+    pub src_head_vert: String,
+    pub src_body_vert: String,
+    pub src_head_frag: String,
+    pub src_body_frag: String,
 }
 
 pub struct Uniform {
@@ -197,7 +318,10 @@ pub struct Shader {
     attributes: Vec<Attribute>,
     defines: Vec<(String, String)>,
     pub uniforms: Vec<Uniform>,
-    pub prim: gl::GLenum,
+    /// shader.glPrimitive: overrides the mesh primitive when set (PointMaterial: POINTS)
+    pub prim: Option<gl::GLenum>,
+    /// bumped on every compile (shader.lastCompile)
+    pub compile_count: u64,
     program: Option<GLuint>,
     needs_compile: bool,
     locs: [GLint; 4], // projMatrix, viewMatrix, modelMatrix, normalMatrix
@@ -207,6 +331,15 @@ pub struct Shader {
     v_state: u64,
     loc_cam_pos: GLint,
     pub compile_error: Option<String>,
+    // --- materials: modules, texture stack, wireframe ---
+    /// injected modules (shader._modules), in insertion order
+    mods: Vec<ShaderModule>,
+    /// shader.pushTexture stack: (uniform name, texture); bound to units 0.. on bind
+    textures: Vec<(String, std::rc::Rc<crate::texture::Texture>)>,
+    /// shader.wireframe: meshes draw an unindexed copy with attrBarycentric
+    pub wireframe: bool,
+    /// bumped on every change that needs a recompile (stands in for shader.lastCompile)
+    pub version: u64,
 }
 
 pub type ShaderId = usize;
@@ -222,7 +355,8 @@ impl Shader {
             attributes: vec![],
             defines: vec![],
             uniforms: vec![],
-            prim: gl::TRIANGLES,
+            prim: None,
+            compile_count: 0,
             program: None,
             needs_compile: true,
             locs: [-1; 4],
@@ -231,17 +365,83 @@ impl Shader {
             v_state: u64::MAX,
             loc_cam_pos: -1,
             compile_error: None,
+            mods: vec![],
+            textures: vec![],
+            wireframe: false,
+            version: 0,
         }
+    }
+
+    // --- materials: shader copies, modules, texture stack ------------------------------------
+
+    /// setWhyCompile: the next bind recompiles
+    fn set_why_compile(&mut self) {
+        self.needs_compile = true;
+        self.version += 1;
+    }
+
+    /// shader.copy(): same sources, modules, defines, attributes and uniforms (values copied)
+    pub fn copy(&self) -> Shader {
+        let mut s = Shader::new(&format!("{} copy", self.name), &self.vert, &self.frag);
+        s.modules = self.modules.clone();
+        s.mods = self.mods.clone();
+        s.defines = self.defines.clone();
+        s.attributes = self.attributes.clone();
+        s.prim = self.prim;
+        s.wireframe = self.wireframe;
+        for u in &self.uniforms {
+            s.add_uniform(u.stage, &u.name, u.value.clone());
+        }
+        s
+    }
+
+    /// shader.addModule(mod): prefix already resolved by the caller (ShaderModifier)
+    pub fn add_module(&mut self, m: ShaderModule) {
+        self.mods.push(m);
+        self.set_why_compile();
+    }
+
+    pub fn has_uniform(&self, name: &str) -> bool {
+        self.uniforms.iter().any(|u| u.name == name)
+    }
+
+    pub fn uniform_value(&self, name: &str) -> Option<&UniformValue> {
+        self.uniforms.iter().find(|u| u.name == name).map(|u| &u.value)
+    }
+
+    /// shader.removeUniform(name)
+    pub fn remove_uniform(&mut self, name: &str) {
+        self.uniforms.retain(|u| u.name != name);
+        self.set_why_compile();
+    }
+
+    pub fn has_define(&self, name: &str) -> bool {
+        self.defines.iter().any(|(n, _)| n == name)
+    }
+
+    /// shader.pushTexture(uniform, tex): bound to unit <stack index> when the shader binds
+    pub fn push_texture(&mut self, uniform: &str, tex: std::rc::Rc<crate::texture::Texture>) {
+        self.textures.push((uniform.into(), tex));
+    }
+
+    /// shader.popTextures()
+    pub fn pop_textures(&mut self) {
+        self.textures.clear();
+    }
+
+    /// the texture stack, as copyUniformValues copies it into a modified copy
+    pub fn texture_stack(&self) -> Vec<(String, std::rc::Rc<crate::texture::Texture>)> {
+        self.textures.clone()
     }
 
     pub fn add_attribute(&mut self, ty: &'static str, name: &'static str, name_frag: Option<&'static str>) {
         self.attributes.push(Attribute { ty, name, name_frag });
-        self.needs_compile = true;
+        self.set_why_compile();
     }
 
     pub fn add_uniform(&mut self, stage: Stage, name: &str, value: UniformValue) {
         self.uniforms.push(Uniform { name: name.into(), stage, value, loc: -1, uploaded: None });
-        self.needs_compile = true;
+        self.set_why_compile();
     }
 
     pub fn set_uniform(&mut self, name: &str, value: UniformValue) {
@@ -254,10 +454,10 @@ impl Shader {
         let has = self.defines.iter().any(|(n, _)| n == name);
         if on && !has {
             self.defines.push((name.into(), String::new()));
-            self.needs_compile = true;
+            self.set_why_compile();
         } else if !on && has {
             self.defines.retain(|(n, _)| n != name);
-            self.needs_compile = true;
+            self.set_why_compile();
         }
     }
 
@@ -270,6 +470,7 @@ impl Shader {
             UniformValue::Tex(_) => "sampler2D",
             UniformValue::Bool(_) => "bool",
             UniformValue::I1(_) => "int",
+            UniformValue::I2(_) => "ivec2",
         }
     }
 
@@ -278,17 +479,30 @@ impl Shader {
         if let Some(d) = self.defines.iter_mut().find(|(n, _)| n == name) {
             if d.1 != value {
                 d.1 = value.into();
-                self.needs_compile = true;
+                self.set_why_compile();
             }
         } else {
             self.defines.push((name.into(), value.into()));
-            self.needs_compile = true;
+            self.set_why_compile();
         }
+    }
+
+    /// shader.removeModule for every module with this prefix (one module group)
+    pub fn remove_modules(&mut self, prefix: &str) {
+        let n = self.mods.len();
+        self.mods.retain(|m| m.prefix != prefix);
+        if self.mods.len() != n {
+            self.set_why_compile();
+        }
+    }
+
+    pub fn needs_compile(&self) -> bool {
+        self.needs_compile
     }
 
     pub fn set_modules(&mut self, modules: &[&str]) {
         self.modules = modules.iter().map(|m| m.to_string()).collect();
-        self.needs_compile = true;
+        self.set_why_compile();
     }
 
     /// Final GLSL ES 3.00 sources, assembled like CGL.Shader.compile().
@@ -309,13 +523,24 @@ impl Shader {
                 defines += &format!("#define {} {}{}", k, v, nl);
             }
         }
+        // compile(): hasTextureUniforms() adds HAS_TEXTURES (some ops also define it themselves)
+        if self.uniforms.iter().any(|u| matches!(u.value, UniformValue::Tex(_))) && !self.has_define("HAS_TEXTURES") {
+            defines += "#define HAS_TEXTURES\n";
+        }
         let mut uni_v = String::from("\n// cgl generated\n");
         let mut uni_f = String::from("\n// cgl generated\n");
-        for u in self.uniforms.iter().filter(|u| u.stage != Stage::Undeclared) {
+        for (i, u) in self.uniforms.iter().enumerate().filter(|(_, u)| u.stage != Stage::Undeclared) {
+            // compile() drops all but the last uniform of a name
+            if self.uniforms[i + 1..].iter().any(|o| o.name == u.name) {
+                continue;
+            }
             let decl = format!("UNI {} {}", Self::glsl_type(&u.value), u.name);
-            let src = if u.stage == Stage::Frag { &self.frag } else { &self.vert };
-            if !src.contains(&decl) && !src.contains(&format!("uniform {} {}", Self::glsl_type(&u.value), u.name)) {
-                if u.stage == Stage::Frag { uni_f += &format!("{};\n", decl) } else { uni_v += &format!("{};\n", decl) }
+            let raw = format!("uniform {} {}", Self::glsl_type(&u.value), u.name);
+            if u.stage != Stage::Vert && !self.frag.contains(&decl) && !self.frag.contains(&raw) {
+                uni_f += &format!("{};\n", decl);
+            }
+            if u.stage != Stage::Frag && !self.vert.contains(&decl) && !self.vert.contains(&raw) {
+                uni_v += &format!("{};\n", decl);
             }
         }
         vs = vs + &defines + &uni_v + "\n// -- \n" + &self.vert;
@@ -331,10 +556,33 @@ impl Shader {
                 head_f += &format!("#define ATTRIB_{}\nIN {} {};\n", nf, a.ty, nf);
             }
         }
-        for (i, m) in self.modules.iter().enumerate() {
-            let body = if i == 0 { first_body.as_str() } else { "" };
-            vs = vs.replacen(&format!("{{{{{}}}}}", m), body, 1);
-            fs = fs.replacen(&format!("{{{{{}}}}}", m), "", 1);
+        // modules sorted by priority (stable, like Array.sort), injected slot by slot
+        let mut mods: Vec<&ShaderModule> = self.mods.iter().collect();
+        mods.sort_by_key(|m| m.priority);
+        for (i, slot) in self.modules.iter().enumerate() {
+            let mut body_v = if i == 0 { first_body.clone() } else { String::new() };
+            let mut body_f = String::new();
+            for (j, m) in mods.iter().enumerate().filter(|(_, m)| &m.name == slot) {
+                let head = format!("\n//---- MOD: group:{}: idx:{} - prfx:{} - {} ------\n", m.prefix.trim_start_matches("mod").trim_end_matches('_'), j, m.prefix, m.title);
+                head_v += &head;
+                head_f += &head;
+                let title = format!("\n\n//---- MOD: {} / {} ------\n", m.title, m.priority);
+                body_v += &title;
+                body_f += &title;
+                head_v += &m.src_head_vert;
+                head_f += &m.src_head_frag;
+                body_v += &m.src_body_vert;
+                body_f += &m.src_body_frag;
+                head_v += "\n//---- end mod ------\n";
+                head_f += "\n//---- end mod ------\n";
+                body_v += "\n//---- end mod ------\n";
+                body_f += "\n//---- end mod ------\n";
+                for s in [&mut body_v, &mut body_f, &mut head_v, &mut head_f] {
+                    *s = s.replace("{{mod}}", &m.prefix).replace("MOD_", &m.prefix);
+                }
+            }
+            vs = vs.replacen(&format!("{{{{{}}}}}", slot), &body_v, 1);
+            fs = fs.replacen(&format!("{{{{{}}}}}", slot), &body_f, 1);
         }
         vs = vs.replacen("{{MODULES_HEAD}}", &head_v, 1);
         fs = fs.replacen("{{MODULES_HEAD}}", &head_f, 1);
@@ -348,6 +596,7 @@ impl Shader {
     }
 
     fn compile(&mut self, gl: &Gl, cache: &mut ProgramCache) {
+        self.compile_count += 1;
         let (vs, fs) = self.assemble();
         // Many ops build identical shaders (e.g. one BasicMaterial per object). Like the
         // browser's program cache, link each distinct source pair only once.
@@ -453,6 +702,7 @@ impl Shader {
                     UniformValue::F4(c) => (gl.Uniform4f)(u.loc, c[0], c[1], c[2], c[3]),
                     UniformValue::Tex(i) | UniformValue::I1(i) => (gl.Uniform1i)(u.loc, i),
                     UniformValue::Bool(b) => (gl.Uniform1i)(u.loc, b as i32),
+                    UniformValue::I2(c) => (gl.Uniform2i)(u.loc, c[0], c[1]),
                 }
                 u.uploaded = Some(u.value.clone());
             }
@@ -478,6 +728,15 @@ impl Shader {
             if self.loc_cam_pos >= 0 {
                 let inv = glm::invert(v).unwrap_or(glm::identity());
                 (gl.Uniform3f)(self.loc_cam_pos, inv[12], inv[13], inv[14]);
+            }
+            // _bindTextures: unit i for stack entry i. The sampler value is only set here, so
+            // (as in cables) it is uploaded with the next bind.
+            for (i, (name, tex)) in self.textures.iter().enumerate() {
+                if let Some(u) = self.uniforms.iter_mut().find(|u| &u.name == name) {
+                    u.value = UniformValue::Tex(i as i32);
+                }
+                (gl.ActiveTexture)(gl::TEXTURE0 + i as u32);
+                (gl.BindTexture)(gl::TEXTURE_2D, tex.tex);
             }
         }
         true
@@ -697,6 +956,17 @@ impl Cgl {
         }
     }
 
+    /// end of cgl.renderStart (after the next-frame callbacks): unbind all texture slots
+    pub fn reset_texture_units(&self) {
+        unsafe {
+            for i in 0..16 {
+                (self.gl.ActiveTexture)(gl::TEXTURE0 + i);
+                (self.gl.BindTexture)(gl::TEXTURE_2D, 0);
+            }
+            (self.gl.ActiveTexture)(gl::TEXTURE0);
+        }
+    }
+
     /// CGL.Texture.getEmptyTexture: 8x8 transparent black, nearest, repeat
     pub fn empty_texture(&mut self) -> std::rc::Rc<crate::texture::Texture> {
         if self.empty_texture.is_none() {
@@ -837,7 +1107,18 @@ impl Cgl {
         if !ok {
             return;
         }
-        let prim = shader.prim;
+        let prim = shader.prim.or(mesh.prim).unwrap_or(gl::TRIANGLES);
+        // shader.wireframe: draw the unindexed copy with barycentric coordinates
+        let wire;
+        let mesh = if shader.wireframe && mesh.instances == 0 {
+            if mesh.wire.borrow().is_none() {
+                self.state.vao = 0; // building it binds VAOs
+            }
+            wire = mesh.wireframe(&self.gl);
+            wire.as_deref().unwrap_or(mesh)
+        } else {
+            mesh
+        };
         unsafe {
             if self.state.vao != mesh.vao {
                 (self.gl.BindVertexArray)(mesh.vao);
@@ -845,11 +1126,27 @@ impl Cgl {
             }
             if mesh.instances > 0 && mesh.indexed {
                 (self.gl.DrawElementsInstanced)(prim, mesh.count, gl::UNSIGNED_INT, std::ptr::null(), mesh.instances);
+            } else if mesh.instances > 0 {
+                (self.gl.DrawArraysInstanced)(prim, 0, mesh.count, mesh.instances);
             } else if mesh.indexed {
                 (self.gl.DrawElements)(prim, mesh.count, gl::UNSIGNED_INT, std::ptr::null());
             } else {
                 (self.gl.DrawArrays)(prim, 0, mesh.count);
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shader modules (shader.addModule); CGL.ShaderModifier is in shadermod.rs
+
+impl Cgl {
+    /// shader.compile() outside of a draw (ShaderModifier compiles the original before copying)
+    pub fn compile_shader(&mut self, id: ShaderId) {
+        let s = &mut self.shaders[id];
+        s.compile(&self.gl, &mut self.programs);
+        if let Some(e) = s.compile_error.take() {
+            self.errors.push(e);
         }
     }
 }

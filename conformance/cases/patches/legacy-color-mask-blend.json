@@ -1,0 +1,196 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Gl.TextureEffects.ImageCompose",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "Background Alpha",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "5c04608d-1e42-4e36-be00-1be4a81fc309"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": "Stretch"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op4",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "255bd15b-cc91-4a12-9b4e-53c710cbb282"
+  },
+  {
+   "objName": "Ops.Gl.TextureEffects.DrawImage",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "image",
+     "links": [
+      {
+       "portIn": "image",
+       "portOut": "Texture",
+       "objIn": "op5",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "8248b866-9492-48c8-897d-3097c6fe6fe8"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "photo.jpg"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  },
+  {
+   "objName": "Ops.Gl.TextureEffects.Color",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Blend Mode",
+     "value": "multiply"
+    },
+    {
+     "name": "Amount",
+     "value": 0.8
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.4
+    },
+    {
+     "name": "b",
+     "value": 0.1
+    },
+    {
+     "name": "Mask Invert",
+     "value": true
+    },
+    {
+     "name": "Mask",
+     "links": [
+      {
+       "portIn": "Mask",
+       "portOut": "Texture",
+       "objIn": "op7",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "c0acfc80-16f9-4f17-978d-bad650f3ed1c"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "testcard.png"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  }
+ ],
+ "settings": {}
+}

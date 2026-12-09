@@ -17,6 +17,7 @@ pub type GLboolean = u8;
 pub const COLOR_BUFFER_BIT: GLenum = 0x4000;
 pub const DEPTH_BUFFER_BIT: GLenum = 0x0100;
 pub const TRIANGLES: GLenum = 0x0004;
+pub const POINTS: GLenum = 0x0000;
 pub const LINE_STRIP: GLenum = 0x0003;
 pub const DEPTH_TEST: GLenum = 0x0B71;
 pub const CULL_FACE: GLenum = 0x0B44;
@@ -198,6 +199,7 @@ gl_api! {
     fn RenderbufferStorageMultisample(t: GLenum, samples: GLsizei, fmt: GLenum, w: GLsizei, h: GLsizei);
     fn DeleteRenderbuffers(n: GLsizei, r: *const GLuint);
     fn GetIntegerv(p: GLenum, out: *mut GLint);
+    fn DrawArraysInstanced(mode: GLenum, first: GLint, count: GLsizei, n: GLsizei);
 }
 
 impl Gl {

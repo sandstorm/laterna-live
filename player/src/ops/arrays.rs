@@ -202,3 +202,745 @@ impl Op for Array3GetNumbers {
         }
     }
 }
+
+// --- arrays2 -------------------------------------------------------------------------------------
+//
+// Ops.Array.ArrayMathArray, ArrayMultiply, ParseArray_v2, RandomNumbersArray3(_v2) and
+// TransformArray3 were renamed or removed in cables after the public exports that use them were
+// made; they are ported from the code bundled in those exports (conformance/legacy-ops holds the
+// same code for the reference runtime).
+
+/// A JavaScript array of strings (StringToArray / ParseArray with "Numbers" off). Array ports
+/// carry it as `Value::Obj`; `Value::Arr` only holds numbers.
+pub struct StrArray(pub Vec<String>);
+
+/// JavaScript WhiteSpace + LineTerminator (what `\s` and String.prototype.trim strip).
+fn js_space(c: char) -> bool {
+    matches!(c, '\u{9}'..='\u{d}' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
+}
+
+fn js_trim(s: &str) -> &str {
+    s.trim_matches(js_space)
+}
+
+/// Number(string) (StringToNumber): trimmed, "" -> 0, 0x/0o/0b integers, [+-]Infinity, decimal
+/// literals; anything else is NaN.
+pub fn js_number(s: &str) -> f64 {
+    let s = js_trim(s);
+    if s.is_empty() {
+        return 0.0;
+    }
+    for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
+        if let Some(digits) = s.strip_prefix(prefix) {
+            if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+                return f64::NAN;
+            }
+            return digits.chars().fold(0.0, |acc, c| acc * radix as f64 + c.to_digit(radix).unwrap() as f64);
+        }
+    }
+    let unsigned = s.strip_prefix(['+', '-']).unwrap_or(s);
+    if unsigned == "Infinity" {
+        return if s.starts_with('-') { f64::NEG_INFINITY } else { f64::INFINITY };
+    }
+    // StrUnsignedDecimalLiteral: digits [. digits] | . digits, optional exponent
+    let b = unsigned.as_bytes();
+    let int_digits = b.iter().take_while(|c| c.is_ascii_digit()).count();
+    let mut i = int_digits;
+    let mut frac_digits = 0;
+    if b.get(i) == Some(&b'.') {
+        i += 1;
+        frac_digits = b[i..].iter().take_while(|c| c.is_ascii_digit()).count();
+        i += frac_digits;
+    }
+    if int_digits + frac_digits == 0 {
+        return f64::NAN;
+    }
+    if matches!(b.get(i), Some(b'e' | b'E')) {
+        i += 1;
+        if matches!(b.get(i), Some(b'+' | b'-')) {
+            i += 1;
+        }
+        let exp_digits = b[i..].iter().take_while(|c| c.is_ascii_digit()).count();
+        if exp_digits == 0 {
+            return f64::NAN;
+        }
+        i += exp_digits;
+    }
+    if i != b.len() {
+        return f64::NAN;
+    }
+    s.parse().unwrap_or(f64::NAN)
+}
+
+/// Number.prototype.toString() (radix 10): shortest round-trip digits, plain notation for
+/// decimal exponents in [-7, 21), exponential otherwise.
+pub fn js_number_to_string(x: f64) -> String {
+    if x.is_nan() {
+        return "NaN".into();
+    }
+    if x == 0.0 {
+        return "0".into(); // -0 too
+    }
+    if x.is_infinite() {
+        return if x > 0.0 { "Infinity" } else { "-Infinity" }.into();
+    }
+    let sign = if x < 0.0 { "-" } else { "" };
+    // Rust's {:e} prints the shortest round-trip digits: "d.ddde-7"
+    let sci = format!("{:e}", x.abs());
+    let (mantissa, exp) = sci.split_once('e').unwrap();
+    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let k = digits.len() as i32;
+    let n = exp.parse::<i32>().unwrap() + 1; // position of the decimal point
+    let body = if k <= n && n <= 21 {
+        digits.clone() + &"0".repeat((n - k) as usize)
+    } else if 0 < n && n <= 21 {
+        format!("{}.{}", &digits[..n as usize], &digits[n as usize..])
+    } else if -6 < n && n <= 0 {
+        format!("0.{}{}", "0".repeat((-n) as usize), digits)
+    } else {
+        let e = n - 1;
+        let es = if e >= 0 { format!("+{e}") } else { e.to_string() };
+        if k == 1 { format!("{digits}e{es}") } else { format!("{}.{}e{es}", &digits[..1], &digits[1..]) }
+    };
+    format!("{sign}{body}")
+}
+
+/// String.prototype.split(sep) with a string separator; an empty one splits into characters
+/// (UTF-16 code units in JavaScript: differs only for characters outside the BMP).
+fn js_split(s: &str, sep: &str) -> Vec<String> {
+    if sep.is_empty() {
+        return s.chars().map(String::from).collect();
+    }
+    s.split(sep).map(String::from).collect()
+}
+
+/// Math.min / Math.max: NaN wins; -0 is smaller than +0.
+fn js_min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a == b {
+        if a.is_sign_negative() { a } else { b }
+    } else {
+        a.min(b)
+    }
+}
+fn js_max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a == b {
+        if a.is_sign_positive() { a } else { b }
+    } else {
+        a.max(b)
+    }
+}
+
+/// Math.round: halves round towards +Infinity.
+fn js_round(x: f64) -> f64 {
+    if !x.is_finite() {
+        return x;
+    }
+    let f = x.floor();
+    if x - f >= 0.5 { f + 1.0 } else { f }
+}
+
+/// Iterations of `for (i = 0; i < n; i++)` with a possibly fractional / NaN bound.
+fn js_loop_count(n: f64) -> usize {
+    if n > 0.0 { n.ceil().min(u32::MAX as f64) as usize } else { 0 }
+}
+
+/// `out.set(null); out.set(arr);`
+fn set_array_twice(e: &mut Engine, out: PortId, v: Value) {
+    e.set(out, Value::None);
+    e.set(out, v);
+}
+
+// Ops.Array.ArrayMathArray (legacy) -------------------------------------------------------------
+
+struct ArrayMathArray {
+    a: PortId,
+    b: PortId,
+    func: PortId,
+    out: PortId,
+    out_length: PortId,
+    /// index into ["+", "-", "*", "/", "%", "min", "max"]; kept when the switch holds an unknown value
+    mode: u8,
+}
+
+pub fn array_math_array(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = ArrayMathArray {
+        a: b.in_array("array 0"),
+        b: b.in_array("array 1"),
+        func: b.in_string("Math function", "+"),
+        out: b.out_array("Array result"),
+        out_length: b.out_number("Array length"),
+        mode: 0,
+    };
+    op.update(b.e);
+    Box::new(op)
+}
+
+impl ArrayMathArray {
+    fn update(&mut self, e: &mut Engine) {
+        // JS empties its result array in place first (l.length = 0), also when nothing is set
+        // below; that aliasing is not modelled (downstream ops keep the last array they got).
+        let (a, b) = match (e.get(self.a), e.get(self.b)) {
+            (Value::Arr(a), Value::Arr(b)) => (a.clone(), b.clone()),
+            (Value::None, _) | (_, Value::None) => {
+                e.set_num(self.out_length, 0.0);
+                return;
+            }
+            _ => return, // string arrays (StrArray): not supported
+        };
+        if a.len() != b.len() {
+            return; // ui error "Arrays do not have the same length !"
+        }
+        let f: fn(f64, f64) -> f64 = match self.mode {
+            0 => |x, y| x + y,
+            1 => |x, y| x - y,
+            2 => |x, y| x * y,
+            3 => |x, y| x / y,
+            4 => |x, y| x % y,
+            5 => js_min,
+            _ => js_max,
+        };
+        let r: Vec<f64> = a.iter().zip(b.iter()).map(|(&x, &y)| f(x, y)).collect();
+        let n = r.len() as f64;
+        e.set(self.out, Value::None);
+        e.set_num(self.out_length, n);
+        e.set(self.out, Value::Arr(Rc::new(r)));
+    }
+}
+
+impl Op for ArrayMathArray {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.func {
+            let f = e.get(self.func).as_str();
+            if let Some(i) = ["+", "-", "*", "/", "%", "min", "max"].iter().position(|m| *m == f) {
+                self.mode = i as u8;
+            }
+        }
+        self.update(e);
+    }
+}
+
+// Ops.Array.ArrayMultiply (legacy) --------------------------------------------------------------
+
+struct ArrayMultiply {
+    arr: PortId,
+    value: PortId,
+    out: PortId,
+}
+
+pub fn array_multiply(b: &mut Builder) -> Box<dyn Op> {
+    let op = ArrayMultiply { arr: b.in_array("In"), value: b.in_float("Value", 1.0), out: b.out_array("Result") };
+    b.e.set(op.out, Value::Arr(Rc::new(vec![])));
+    Box::new(op)
+}
+
+impl Op for ArrayMultiply {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let Value::Arr(arr) = e.get(self.arr).clone() else { return };
+        let mul = e.num(self.value);
+        set_array_twice(e, self.out, Value::Arr(Rc::new(arr.iter().map(|x| x * mul).collect())));
+    }
+}
+
+// Ops.Array.ParseArray_v2 (legacy) and Ops.Array.StringToArray_v2 ----------------------------------
+
+struct StringToArray {
+    text: PortId,
+    separator: PortId,
+    numbers: PortId,
+    /// StringToArray_v2 only
+    trim: Option<PortId>,
+    split_lines: Option<PortId>,
+    arr: PortId,
+    parsed: PortId,
+    len: PortId,
+}
+
+pub fn parse_array_v2(b: &mut Builder) -> Box<dyn Op> {
+    let text = b.in_string("text", "1,2,3");
+    let separator = b.in_string("separator", ",");
+    let numbers = b.in_bool("Numbers", true);
+    let parsed = b.out_trigger("Parsed");
+    let arr = b.out_array("array");
+    let len = b.out_number("length");
+    let mut op = StringToArray { text, separator, numbers, trim: None, split_lines: None, arr, parsed, len };
+    op.parse(b.e);
+    Box::new(op)
+}
+
+pub fn string_to_array_v2(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = StringToArray {
+        text: b.in_string("text", "1,2,3"),
+        separator: b.in_string("separator", ","),
+        numbers: b.in_bool("Numbers", true),
+        trim: Some(b.in_bool("Trim", true)),
+        split_lines: Some(b.in_bool("Split Lines", false)),
+        arr: b.out_array("array"),
+        parsed: b.out_trigger("Parsed"),
+        len: b.out_number("length"),
+    };
+    op.parse(b.e);
+    Box::new(op)
+}
+
+impl StringToArray {
+    fn parse(&mut self, e: &mut Engine) {
+        if !e.bool(self.text) {
+            set_array_twice(e, self.arr, Value::Arr(Rc::new(vec![])));
+            e.set_num(self.len, 0.0);
+            return;
+        }
+        let v2 = self.trim.is_some();
+        let trim = self.trim.is_some_and(|p| e.bool(p));
+        let mut text = e.get(self.text).as_str();
+        if trim {
+            text = js_trim(&text).to_string();
+        }
+        let mut sep = e.get(self.separator).as_str();
+        if v2 && sep == "\\n" {
+            sep = "\n".into();
+        }
+        if self.split_lines.is_some_and(|p| e.bool(p)) {
+            sep = "\n".into();
+        }
+        let mut r = js_split(&text, &sep);
+        if r.last().is_some_and(|s| s.is_empty()) {
+            r.pop();
+        }
+        e.set_num(self.len, r.len() as f64);
+        if trim {
+            for s in &mut r {
+                *s = js_trim(s).to_string();
+            }
+        }
+        let v = if e.bool(self.numbers) {
+            Value::Arr(Rc::new(r.iter().map(|s| js_number(s)).collect()))
+        } else {
+            Value::Obj(Rc::new(StrArray(r)))
+        };
+        if v2 {
+            e.set(self.arr, v); // setRef
+        } else {
+            set_array_twice(e, self.arr, v);
+        }
+        e.trigger(self.parsed);
+    }
+}
+
+impl Op for StringToArray {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        self.parse(e); // every in port parses
+    }
+}
+
+// Ops.Array.ArrayToString_v3 ------------------------------------------------------------------------
+
+struct ArrayToStringV3 {
+    arr: PortId,
+    separator: PortId,
+    prefix: PortId,
+    new_line: PortId,
+    out: PortId,
+}
+
+pub fn array_to_string_v3(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(ArrayToStringV3 {
+        arr: b.in_array("Array"),
+        separator: b.in_string("Seperator", ","),
+        prefix: b.in_string("Prefix", ""),
+        new_line: b.in_bool("New Line", false),
+        out: b.out_string("Result"),
+    })
+}
+
+impl Op for ArrayToStringV3 {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let prefix = e.get(self.prefix).as_str();
+        let mut sep = e.get(self.separator).as_str();
+        if e.bool(self.new_line) {
+            sep.push('\n');
+        }
+        sep += &prefix;
+        // Array.prototype.join; undefined/null elements (NaN here) would print "" in JavaScript
+        let items: Option<Vec<String>> = match e.get(self.arr) {
+            Value::Arr(a) => Some(a.iter().map(|&x| js_number_to_string(x)).collect()),
+            Value::Obj(o) => o.downcast_ref::<StrArray>().map(|s| s.0.clone()),
+            _ => None,
+        };
+        let result = items.map_or(String::new(), |items| prefix + &items.join(&sep));
+        e.set(self.out, Value::Str(result.into()));
+    }
+}
+
+// Ops.Array.RandomNumbersArray3 / RandomNumbersArray3_v2 (legacy) ------------------------------------
+
+struct RandomNumbersArray3 {
+    num_values: PortId,
+    min: PortId,
+    max: PortId,
+    seed: PortId,
+    closed: PortId,
+    integer: PortId,
+    values: PortId,
+    out_total: PortId,
+    out_length: PortId,
+    v2: bool,
+}
+
+fn random_numbers_array3_new(b: &mut Builder, v2: bool) -> Box<dyn Op> {
+    let mut op = RandomNumbersArray3 {
+        num_values: b.in_float("numValues", 100.0),
+        min: b.in_float("Min", -1.0),
+        max: b.in_float("Max", 1.0),
+        seed: b.in_float("random seed", 0.0),
+        closed: b.in_bool("Last == First", false),
+        integer: b.in_bool("Integer", false),
+        values: b.out_array("values"),
+        out_total: b.out_number("Total points"),
+        out_length: b.out_number("Array length"),
+        v2,
+    };
+    op.init(b.e);
+    Box::new(op)
+}
+
+pub fn random_numbers_array3(b: &mut Builder) -> Box<dyn Op> {
+    random_numbers_array3_new(b, false)
+}
+
+pub fn random_numbers_array3_v2(b: &mut Builder) -> Box<dyn Op> {
+    random_numbers_array3_new(b, true)
+}
+
+impl RandomNumbersArray3 {
+    fn init(&mut self, e: &mut Engine) {
+        e.random_seed = e.num(self.seed);
+        let integer = e.bool(self.integer);
+        let len = (3.0 * e.num(self.num_values)).abs().floor();
+        if !len.is_finite() {
+            return; // arr.length = NaN throws in JavaScript
+        }
+        let len = len as usize;
+        if self.v2 && len == 0 {
+            e.set(self.values, Value::None);
+            e.set_num(self.out_total, 0.0);
+            e.set_num(self.out_length, 0.0);
+            return;
+        }
+        let (min, max) = (e.num(self.min), e.num(self.max));
+        // triples are written while i < length, so a length that is no multiple of 3 grows the array
+        let mut arr = Vec::with_capacity(len + 2);
+        for _ in (0..len).step_by(3) {
+            for _ in 0..3 {
+                let r = e.seeded_random();
+                arr.push(match (integer, self.v2) {
+                    (false, _) => r * (max - min) + min,
+                    (true, false) => (r * (max - min) + min).floor(),
+                    (true, true) => (r * ((max - min) + 1.0) + min).floor(),
+                });
+            }
+        }
+        if e.bool(self.closed) && len > 3 {
+            for i in 0..3 {
+                arr[len - 3 + i] = arr[i];
+            }
+        }
+        set_array_twice(e, self.values, Value::Arr(Rc::new(arr)));
+        e.set_num(self.out_total, len as f64 / 3.0);
+        e.set_num(self.out_length, len as f64);
+    }
+}
+
+impl Op for RandomNumbersArray3 {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        self.init(e);
+    }
+    fn link_changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.values {
+            self.init(e); // values.onLinkChanged = init
+        }
+    }
+}
+
+// Ops.Array.PointArray.PointsSphereRandom ------------------------------------------------------------
+
+struct PointsSphereRandom {
+    num: PortId,
+    size: PortId,
+    seed: PortId,
+    dist_rand: PortId,
+    distrib: PortId,
+    out: PortId,
+    out_total: PortId,
+    out_length: PortId,
+}
+
+pub fn points_sphere_random(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = PointsSphereRandom {
+        num: b.in_float("Amount of points", 100.0),
+        size: b.in_float("Sphere size", 1.0),
+        seed: b.in_float("Random seed", 0.0),
+        dist_rand: b.in_float("Random distance from sphere", 0.0),
+        distrib: b.in_string("Distribution", "Uniform"),
+        out: b.out_array("Array out"),
+        out_total: b.out_number("Total points"),
+        out_length: b.out_number("Array length"),
+    };
+    b.e.set(op.out, Value::Arr(Rc::new(vec![])));
+    op.generate(b.e);
+    Box::new(op)
+}
+
+impl PointsSphereRandom {
+    fn generate(&mut self, e: &mut Engine) {
+        let num = e.num(self.num);
+        let len = js_round(num) * 3.0;
+        if len.is_nan() {
+            return; // verts.length = NaN throws in JavaScript
+        }
+        let mut verts = vec![f64::NAN; len.max(0.0) as usize];
+        e.random_seed = e.num(self.seed);
+        // quat.create / vec3.create are Float32Arrays: every store rounds to f32
+        let mut q = [0f32; 4];
+        let mut v = [0f32; 3];
+        let dist = match e.get(self.distrib).as_str().as_str() {
+            "Poles" => 1,
+            "Half" => 2,
+            _ => 0,
+        };
+        let d_rand = e.num(self.dist_rand);
+        let size = e.num(self.size);
+        for i in 0..js_loop_count(num) {
+            for c in q.iter_mut() {
+                let r = e.seeded_random();
+                *c = if dist == 0 { r * 2.0 - 1.0 } else { r } as f32;
+            }
+            // quat.normalize (vec4.normalize)
+            let [x, y, z, w] = q.map(|c| c as f64);
+            let mut l = x * x + y * y + z * z + w * w;
+            if l > 0.0 {
+                l = 1.0 / l.sqrt();
+            }
+            q = [(x * l) as f32, (y * l) as f32, (z * l) as f32, (w * l) as f32];
+
+            v[0] = if dist != 2 && i % 2 == 0 { -size } else { size } as f32;
+            v[1] = 0.0;
+            v[2] = 0.0;
+            if d_rand != 0.0 {
+                v[0] = (v[0] as f64 - e.random.next() * d_rand) as f32; // Math.random()
+            }
+            v = transform_quat(v, q);
+            if verts.len() < i * 3 + 3 {
+                verts.resize(i * 3 + 3, f64::NAN);
+            }
+            for k in 0..3 {
+                verts[i * 3 + k] = v[k] as f64;
+            }
+        }
+        let n = verts.len() as f64;
+        set_array_twice(e, self.out, Value::Arr(Rc::new(verts)));
+        e.set_num(self.out_total, n / 3.0);
+        e.set_num(self.out_length, n);
+    }
+}
+
+/// gl-matrix vec3.transformQuat (Float32Array in and out, f64 arithmetic)
+fn transform_quat(a: [f32; 3], q: [f32; 4]) -> [f32; 3] {
+    let [qx, qy, qz, qw] = q.map(|c| c as f64);
+    let [vx, vy, vz] = a.map(|c| c as f64);
+    let mut tx = qy * vz - qz * vy;
+    let mut ty = qz * vx - qx * vz;
+    let mut tz = qx * vy - qy * vx;
+    tx += tx;
+    ty += ty;
+    tz += tz;
+    [
+        (vx + qw * tx + qy * tz - qz * ty) as f32,
+        (vy + qw * ty + qz * tx - qx * tz) as f32,
+        (vz + qw * tz + qx * ty - qy * tx) as f32,
+    ]
+}
+
+impl Op for PointsSphereRandom {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        self.generate(e);
+    }
+    fn link_changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.out {
+            self.generate(e); // outArray.onLinkChanged = generate
+        }
+    }
+}
+
+// Ops.Array.TransformArray3 (legacy) -----------------------------------------------------------------
+
+struct TransformArray3 {
+    arr: PortId,
+    translate: [PortId; 3],
+    scale: [PortId; 3],
+    rotate: [PortId; 3],
+    next: PortId,
+    out: PortId,
+    needs_calc: bool,
+}
+
+pub fn transform_array3(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Transform");
+    Box::new(TransformArray3 {
+        arr: b.in_array("Array"),
+        translate: [b.in_float("Translate X", 0.0), b.in_float("Translate Y", 0.0), b.in_float("Translate Z", 0.0)],
+        scale: [b.in_float("Scale X", 1.0), b.in_float("Scale Y", 1.0), b.in_float("Scale Z", 1.0)],
+        rotate: [b.in_float("Rotation X", 0.0), b.in_float("Rotation Y", 0.0), b.in_float("Rotation Z", 0.0)],
+        next: b.out_trigger("Next"),
+        out: b.out_array("Result"),
+        needs_calc: true,
+    })
+}
+
+/// gl-matrix vec3.rotateX/Y/Z around the origin (the op passes a zero vec3), f32 in and out.
+fn rotate_axis(a: [f32; 3], axis: usize, rad: f64) -> [f32; 3] {
+    let [x, y, z] = a.map(|c| c as f64);
+    let (s, c) = (rad.sin(), rad.cos());
+    let r = match axis {
+        0 => [x, y * c - z * s, y * s + z * c],
+        1 => [z * s + x * c, y, z * c - x * s],
+        _ => [x * c - y * s, x * s + y * c, z],
+    };
+    r.map(|v| (v + 0.0) as f32) // out = r + origin
+}
+
+impl Op for TransformArray3 {
+    fn changed(&mut self, _e: &mut Engine, _p: PortId) {
+        self.needs_calc = true;
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let Value::Arr(arr) = e.get(self.arr).clone() else {
+            e.set(self.out, Value::None);
+            return;
+        };
+        if self.needs_calc {
+            let n = |p: PortId| e.num(p);
+            let (t, s) = (self.translate.map(n), self.scale.map(n));
+            let rot = self.rotate.map(|p| n(p) * crate::glm::DEG2RAD);
+            let mut m = Vec::with_capacity(arr.len() + 2);
+            for i in (0..arr.len()).step_by(3) {
+                // e[i + k] is undefined (NaN) past the end of a length that is no multiple of 3
+                let comp = |k: usize| arr.get(i + k).copied().unwrap_or(f64::NAN) * s[k] + t[k];
+                // vec3.set into a Float32Array, then rotateX, rotateY, rotateZ (always, also by 0)
+                let mut h = [comp(0) as f32, comp(1) as f32, comp(2) as f32];
+                for (axis, &rad) in rot.iter().enumerate() {
+                    h = rotate_axis(h, axis, rad);
+                }
+                m.extend(h.map(|c| c as f64));
+            }
+            self.needs_calc = false;
+            set_array_twice(e, self.out, Value::Arr(Rc::new(m)));
+        }
+        e.trigger(self.next);
+    }
+}
+
+// Ops.Array.Array_v2 ----------------------------------------------------------------------------------
+
+struct ArrayV2 {
+    length: PortId,
+    mode: PortId,
+    default_value: PortId,
+    out: PortId,
+    out_length: PortId,
+    /// selectIndex: 0 Number, 1 "1,2,3,4", 2 "0-1", 3 "1-0"; kept for unknown values
+    select: u8,
+}
+
+pub fn array_v2(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = ArrayV2 {
+        length: b.in_float("Array length", 10.0),
+        mode: b.in_string("Mode select", "Number"),
+        default_value: b.in_float("Default Value", 0.0),
+        out: b.out_array("Array"),
+        out_length: b.out_number("Array length out"),
+        select: 0,
+    };
+    op.on_filter_change(b.e);
+    op.reset(b.e);
+    Box::new(op)
+}
+
+impl ArrayV2 {
+    fn on_filter_change(&mut self, e: &mut Engine) {
+        let mode = e.get(self.mode).as_str();
+        if let Some(i) = ["Number", "1,2,3,4", "0-1", "1-0"].iter().position(|m| *m == mode) {
+            self.select = i as u8;
+        }
+        self.reset(e);
+    }
+
+    fn reset(&mut self, e: &mut Engine) {
+        let len = e.num(self.length);
+        let value = e.num(self.default_value);
+        let idx = (0..js_loop_count(len)).map(|i| i as f64);
+        let arr: Vec<f64> = match self.select {
+            0 => idx.map(|_| value).collect(),
+            1 => idx.collect(),
+            2 => idx.map(|i| i / len).collect(),
+            _ => idx.map(|i| 1.0 - i / len).collect(),
+        };
+        let n = arr.len() as f64;
+        e.set(self.out, Value::Arr(Rc::new(arr))); // setRef
+        e.set_num(self.out_length, n);
+    }
+}
+
+impl Op for ArrayV2 {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.mode {
+            self.on_filter_change(e);
+        } else if p == self.default_value || p == self.length {
+            self.reset(e);
+        }
+    }
+}
+
+#[cfg(test)]
+mod arrays2_tests {
+    use super::*;
+
+    #[test]
+    fn number_to_string_matches_javascript() {
+        for (x, s) in [
+            (0.0, "0"), (-0.0, "0"), (1.0, "1"), (-1.5, "-1.5"), (0.1 + 0.2, "0.30000000000000004"), (100.0, "100"),
+            (1e21, "1e+21"), (1e20, "100000000000000000000"), (123456789012345680000.0, "123456789012345680000"),
+            (0.000001, "0.000001"), (0.0000001, "1e-7"), (1.5e-7, "1.5e-7"), (2.5e25, "2.5e+25"), (f64::NAN, "NaN"),
+            (f64::INFINITY, "Infinity"), (f64::NEG_INFINITY, "-Infinity"), (0.123, "0.123"), (12.5, "12.5"),
+        ] {
+            assert_eq!(js_number_to_string(x), s, "{x}");
+        }
+    }
+
+    #[test]
+    fn number_from_string_matches_javascript() {
+        let nan = |s: &str| js_number(s).is_nan();
+        assert_eq!(js_number(" 12 "), 12.0);
+        assert_eq!(js_number(""), 0.0);
+        assert_eq!(js_number("\n"), 0.0);
+        assert_eq!(js_number(".5"), 0.5);
+        assert_eq!(js_number("5."), 5.0);
+        assert_eq!(js_number("-1e3"), -1000.0);
+        assert_eq!(js_number("0x1F"), 31.0);
+        assert_eq!(js_number("-Infinity"), f64::NEG_INFINITY);
+        assert!(nan("inf") && nan("NaN") && nan("1,5") && nan("-0x1") && nan("e5") && nan("1e") && nan("hund") && nan("."));
+    }
+
+    #[test]
+    fn split_and_trim_match_javascript() {
+        assert_eq!(js_split("a,b,", ","), ["a", "b", ""]);
+        assert_eq!(js_split("abc", ""), ["a", "b", "c"]);
+        assert_eq!(js_trim("\u{feff} x\u{a0}\n"), "x");
+        assert_eq!(js_trim("\u{85}x"), "\u{85}x"); // NEL is not JavaScript whitespace
+        assert_eq!(js_min(0.0, -0.0).to_bits(), (-0.0f64).to_bits());
+        assert!(js_max(1.0, f64::NAN).is_nan());
+    }
+}
