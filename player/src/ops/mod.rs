@@ -8,6 +8,7 @@ mod meshes;
 mod text;
 mod timeline;
 mod values;
+mod arrays;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -73,5 +74,9 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
         "Ops.Gl.ImageCompose.Wobble_v2" => WOBBLE_V2,
         "Ops.Gl.ImageCompose.ZoomBlur_v2" => ZOOM_BLUR_V2,
     );
+    // --- arrays ---
+    r.insert("Ops.Array.Array_v3", arrays::array_v3);
+    r.insert("Ops.Array.RandomNumbersArray_v4", arrays::random_numbers_array_v4);
+    r.insert("Ops.Array.Array3GetNumbers", arrays::array3_get_numbers);
     r
 }

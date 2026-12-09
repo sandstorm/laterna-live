@@ -578,4 +578,99 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- arrays ---
+  {
+    id: "arrays-array-getnumbers",
+    covers: ["Ops.Array.Array_v3", "Ops.Array.Array3GetNumbers", "Ops.Number.Integer", "Ops.Anim.Timer_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 20, 40, 70, 100],
+    patch: () => {
+      const p = new PatchBuilder();
+      // background colour: "0-1" mode, 9 values, reversed -> [1, .875, ...]; index 1 -> .625 .5 .375
+      const a0 = p.op("Ops.Array.Array_v3", { "Array length": 9, "Mode select": "0-1", Reverse: true });
+      const g0 = p.op("Ops.Array.Array3GetNumbers", { Index: 1 });
+      const clear = stage(p);
+      p.link(a0, "Array", g0, "Array").link(g0, "X", clear, "r").link(g0, "Y", clear, "g").link(g0, "Z", clear, "b");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const rect = (slot: number, r: number, g: number, b: number, values: Record<string, number> = {}) => {
+        const t = p.op(TRANSFORM, values);
+        const m = material(p, r, g, b);
+        const q = p.op(RECT);
+        p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", q, "render");
+        return t;
+      };
+      // "Number" mode: every value is the default value 0.3 -> pos (0.3, 0.3), scale 0.3
+      const a1 = p.op("Ops.Array.Array_v3", { "Array length": 6, "Default Value": 0.3 });
+      const g1 = p.op("Ops.Array.Array3GetNumbers");
+      const t1 = rect(0, 0.9, 0.2, 0.2);
+      p.link(a1, "Array", g1, "Array").link(g1, "X", t1, "posX").link(g1, "Y", t1, "posY").link(g1, "Z", t1, "scale");
+      // "Array length out" (6) * 0.05 -> scale 0.3 of a blue square on the left
+      const lenMul = p.op("Ops.Math.Multiply", { number2: 0.05 });
+      const t2 = rect(1, 0.2, 0.3, 0.9, { posX: -0.9 });
+      p.link(a1, "Array length out", lenMul, "number1").link(lenMul, "result", t2, "scale");
+      // "1,2,3,4" mode [0..6]; index = floor(time * 2), clamped to the last triple [4, 5, 6]
+      const a2 = p.op("Ops.Array.Array_v3", { "Array length": 7, "Mode select": "1,2,3,4" });
+      const g2 = p.op("Ops.Array.Array3GetNumbers");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const tm = p.op("Ops.Math.Multiply", { number2: 2 });
+      const int = p.op("Ops.Number.Integer");
+      p.link(timer, "Time", tm, "number1").link(tm, "result", int, "Integer").link(int, "Number out", g2, "Index");
+      const mx = p.op("Ops.Math.Multiply", { number2: -0.2 });
+      const my = p.op("Ops.Math.Multiply", { number2: -0.1 });
+      const ms = p.op("Ops.Math.Multiply", { number2: 0.05 });
+      const t3 = rect(2, 0.2, 0.9, 0.3);
+      p.link(a2, "Array", g2, "Array").link(g2, "X", mx, "number1").link(g2, "Y", my, "number1").link(g2, "Z", ms, "number1");
+      p.link(mx, "result", t3, "posX").link(my, "result", t3, "posY").link(ms, "result", t3, "scale");
+      return p.json();
+    },
+  },
+  {
+    id: "arrays-random-numbers",
+    covers: ["Ops.Array.RandomNumbersArray_v4", "Ops.Array.Array3GetNumbers", "Ops.Number.Integer", "Ops.Anim.Timer_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 20, 40, 70, 100],
+    patch: () => {
+      const p = new PatchBuilder();
+      // seed 0: Math.seededRandom seeds itself from Math.random (keeps the LCG in step)
+      const r0 = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 6, "Min A": 0, "Max A": 1 });
+      const g0 = p.op("Ops.Array.Array3GetNumbers", { Index: 1 });
+      const clear = stage(p);
+      p.link(r0, "Array Out", g0, "Array").link(g0, "X", clear, "r").link(g0, "Y", clear, "g").link(g0, "Z", clear, "b");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const rect = (slot: number, values: Record<string, number> = {}) => {
+        const t = p.op(TRANSFORM, values);
+        const m = material(p, 1, 1, 1);
+        const q = p.op(RECT);
+        p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", q, "render");
+        return [t, m];
+      };
+      // ABC tuples (x, y, scale) with a fixed seed; the shown tuple steps with the timer
+      const r1 = p.op("Ops.Array.RandomNumbersArray_v4", {
+        "Num Values": 5, Mode: "ABC", "Random Seed ": 7, "Last == First": true,
+        "Min A": -1.5, "Max A": 1.5, "Min B": -0.8, "Max B": 0.8, "Min C": 0.05, "Max C": 0.3,
+      });
+      const g1 = p.op("Ops.Array.Array3GetNumbers");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const tm = p.op("Ops.Math.Multiply", { number2: 2.5 });
+      const int = p.op("Ops.Number.Integer");
+      p.link(timer, "Time", tm, "number1").link(tm, "result", int, "Integer").link(int, "Number out", g1, "Index");
+      const [t1] = rect(0);
+      p.link(r1, "Array Out", g1, "Array").link(g1, "X", t1, "posX").link(g1, "Y", t1, "posY").link(g1, "Z", t1, "scale");
+      // ABCD integers in [0, 1] as colours; "Chunks Amount" (3) * 0.1 sets the scale.
+      // Last == First with 4 components writes one element past the end (13 values).
+      const r2 = p.op("Ops.Array.RandomNumbersArray_v4", {
+        "Num Values": 3, Mode: "ABCD", "Random Seed ": 2, Integer: true, "Last == First": true,
+        "Min A": 0, "Max A": 1, "Min B": 0, "Max B": 1, "Min C": 0, "Max C": 1, "Min D": 0, "Max D": 1,
+      });
+      const chunks = p.op("Ops.Math.Multiply", { number2: 0.1 });
+      const [t2, m2] = rect(1, { posX: -1.2, posY: 0.5 });
+      const g2 = p.op("Ops.Array.Array3GetNumbers", { Index: 1 });
+      p.link(r2, "Chunks Amount", chunks, "number1").link(chunks, "result", t2, "scale");
+      p.link(r2, "Array Out", g2, "Array").link(g2, "X", m2, "r").link(g2, "Y", m2, "g").link(g2, "Z", m2, "b");
+      const [, m3] = rect(2, { posX: 1.2, posY: 0.5, scale: 0.3 });
+      const g3 = p.op("Ops.Array.Array3GetNumbers", { Index: 4 });
+      p.link(r2, "Array Out", g3, "Array").link(g3, "X", m3, "r").link(g3, "Y", m3, "g").link(g3, "Z", m3, "b");
+      return p.json();
+    },
+  },
 ];
