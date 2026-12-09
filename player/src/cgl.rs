@@ -248,10 +248,12 @@ fn wireframe_geometry(src: &Geometry) -> Geometry {
 // Shaders
 
 /// CGL shader library snippets (generated from cables by tools/vendor-shaders.ts).
-const SHADER_LIBS: [(&str, &str); 3] = [
+const SHADER_LIBS: [(&str, &str); 4] = [
     ("CGL.BLENDMODES3", include_str!("../shaders/lib/blendmodes3.glsl")),
     ("CGL.BLENDMODES", include_str!("../shaders/lib/blendmodes.glsl")),
     ("CGL.LUMINANCE", include_str!("../shaders/lib/luminance.glsl")),
+    // cgl_shader_lib.js "CGL.RANDOM_OLD"
+    ("CGL.RANDOM_OLD", "\nfloat cgl_random(vec2 co)\n{\n    return fract(sin(dot(co.xy ,vec2(12.9898,4.1414))) * 432758.5453);\n}\nvec3 cgl_random3(vec2 co)\n{\n    return vec3( cgl_random(co),cgl_random(co+0.5711),cgl_random(co+1.5711));\n}"),
 ];
 
 #[derive(Clone, Copy, PartialEq)]
