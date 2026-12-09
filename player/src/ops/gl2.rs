@@ -21,6 +21,55 @@ impl Op for ClearDepth {
     }
 }
 
+// Ops.Gl.CanvasInfo ------------------------------------------------------------------------------
+// The native canvas has pixel density 1 (as MainLoop_v2), so Display and CSS units agree. Canvas
+// element outputs stay empty.
+
+struct CanvasInfo {
+    width: PortId,
+    height: PortId,
+    pixel_ratio: PortId,
+    aspect: PortId,
+    landscape: PortId,
+}
+
+pub fn canvas_info(b: &mut Builder) -> Box<dyn Op> {
+    let width = b.out_number("width");
+    let height = b.out_number("height");
+    b.in_string("Pixel Unit", "Display");
+    let mut op = CanvasInfo {
+        width,
+        height,
+        pixel_ratio: b.out_number("Pixel Ratio"),
+        aspect: b.out_number("Aspect Ratio"),
+        landscape: b.out_number("Landscape"),
+    };
+    b.out_object("Canvas");
+    b.out_object("Canvas Parent");
+    op.update(b.e);
+    Box::new(op)
+}
+
+impl CanvasInfo {
+    fn update(&mut self, e: &mut Engine) {
+        let (w, h) = (e.cgl.width as f64, e.cgl.height as f64);
+        e.set_num(self.height, h);
+        e.set_num(self.width, w);
+        e.set_num(self.pixel_ratio, 1.0);
+        e.set_num(self.aspect, w / h);
+        e.set_num(self.landscape, if w > h { 1.0 } else { 0.0 });
+    }
+}
+
+impl Op for CanvasInfo {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        self.update(e);
+    }
+    fn patch_loaded(&mut self, e: &mut Engine) {
+        self.update(e); // cgl "resize": the canvas size is final once the patch is loaded
+    }
+}
+
 // Ops.Gl.Textures.SwitchTextures_v2 --------------------------------------------------------------
 // The default texture is the empty (transparent) texture; the opaque temp texture used when
 // "Default Texture Transparent" is off is not ported and falls back to the empty texture too.

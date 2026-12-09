@@ -3430,6 +3430,24 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // CanvasInfo (640x360): Aspect Ratio 1.78 drives the rectangle width, Landscape (1) its green,
+    // height/1000 (0.36) its height and Pixel Ratio (1) its blue.
+    id: "gl2-canvasinfo",
+    covers: ["Ops.Gl.CanvasInfo", "Ops.Math.Multiply", MATERIAL, RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const info = p.op("Ops.Gl.CanvasInfo");
+      const m = material(p, 0.9, 0, 0);
+      const scale = p.op("Ops.Math.Multiply", { number2: 0.001 });
+      const rect = p.op(RECT);
+      p.link(info, "Aspect Ratio", rect, "width").link(info, "Landscape", m, "g").link(info, "Pixel Ratio", m, "b");
+      p.link(info, "height", scale, "number1").link(scale, "result", rect, "height");
+      p.link(clear, "trigger", m, "render").link(m, "trigger", rect, "render");
+      return p.json();
+    },
+  },
 ];
 
 function gl2DepthPair(p: PatchBuilder, seq: string, slot: number, x: number, clearDepth: boolean) {

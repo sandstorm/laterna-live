@@ -300,5 +300,6 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     // --- gl2 ---
     r.insert("Ops.Gl.ClearDepth", gl2::clear_depth);
     r.insert("Ops.Gl.Textures.SwitchTextures_v2", gl2::switch_textures_v2);
+    r.insert("Ops.Gl.CanvasInfo", gl2::canvas_info);
     r
 }
