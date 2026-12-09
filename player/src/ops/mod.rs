@@ -8,6 +8,13 @@ mod meshes;
 mod text;
 mod timeline;
 mod values;
+// --- anim ---
+mod animops;
+mod triggers; // --- trigger ---
+mod arrays;
+// --- gl ---
+mod framebuffer;
+mod math; // --- math ---
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -73,5 +80,48 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
         "Ops.Gl.ImageCompose.Wobble_v2" => WOBBLE_V2,
         "Ops.Gl.ImageCompose.ZoomBlur_v2" => ZOOM_BLUR_V2,
     );
+    // --- anim ---
+    r.insert("Ops.Anim.SineAnim", animops::sine_anim);
+    r.insert("Ops.Anim.LFO_v4", animops::lfo_v4);
+    r.insert("Ops.Anim.Smooth", animops::smooth);
+    r.insert("Ops.Anim.RandomAnim_v2", animops::random_anim_v2);
+    r.insert("Ops.Anim.SimpleAnim_v2", animops::simple_anim_v2);
+    r.insert("Ops.Anim.BoolAnim", animops::bool_anim);
+    r.insert("Ops.Anim.AnimNumber", animops::anim_number);
+    // --- trigger ---
+    r.insert("Ops.Trigger.Repeat_v2", triggers::repeat_v2);
+    r.insert("Ops.Trigger.TriggerCounter", triggers::trigger_counter);
+    r.insert("Ops.Trigger.GateTrigger", triggers::gate_trigger);
+    r.insert("Ops.Trigger.TriggerOnce", triggers::trigger_once);
+    r.insert("Ops.Boolean.TriggerChangedTrue", triggers::trigger_changed_true);
+    r.insert("Ops.Boolean.TriggerChangedFalse", triggers::trigger_changed_false);
+    r.insert("Ops.Boolean.IfTrueThen_v2", triggers::if_true_then_v2);
+    // --- arrays ---
+    r.insert("Ops.Array.Array_v3", arrays::array_v3);
+    r.insert("Ops.Array.RandomNumbersArray_v4", arrays::random_numbers_array_v4);
+    r.insert("Ops.Array.Array3GetNumbers", arrays::array3_get_numbers);
+    // --- imagecompose ---
+    effects!(r,
+        "Ops.Gl.ImageCompose.Hue" => HUE,
+        "Ops.Gl.ImageCompose.ClampTexture_v2" => CLAMP_TEXTURE_V2,
+        "Ops.Gl.ImageCompose.Noise.PerlinNoise_v2" => PERLIN_NOISE_V2,
+        "Ops.Gl.ImageCompose.Noise.CellularNoise_v2" => CELLULAR_NOISE_V2,
+    );
+    r.insert("Ops.Gl.ImageCompose.ColorMap_v2", imagecompose::color_map_v2);
+    r.insert("Ops.Gl.ImageCompose.Blur", imagecompose::blur);
+    r.insert("Ops.Gl.ImageCompose.FastBlur_v2", imagecompose::fast_blur_v2);
+    // --- gl ---
+    r.insert("Ops.Gl.Matrix.Translate", graphics::translate);
+    r.insert("Ops.Gl.RenderToTexture_v3", framebuffer::render_to_texture_v3);
+    r.insert("Ops.Gl.Textures.CopyTexture_v3", framebuffer::copy_texture_v3);
+    // --- math ---
+    r.insert("Ops.Math.MapRange", math::map_range);
+    r.insert("Ops.Math.Round", math::round);
+    r.insert("Ops.Math.Clamp", math::clamp);
+    r.insert("Ops.Math.Divide", math::divide);
+    r.insert("Ops.Math.Subtract", math::subtract);
+    r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
+    r.insert("Ops.Math.Compare.LessThan", math::less_than);
+    r.insert("Ops.Math.Compare.Between", math::between);
     r
 }

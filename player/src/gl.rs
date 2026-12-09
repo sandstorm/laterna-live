@@ -67,6 +67,10 @@ pub const HALF_FLOAT: GLenum = 0x140B;
 pub const UNPACK_ALIGNMENT: GLenum = 0x0CF5;
 pub const CLAMP_TO_EDGE: GLint = 0x812F;
 pub const RENDERER: GLenum = 0x1F01;
+pub const DEPTH_ATTACHMENT: GLenum = 0x8D00;
+pub const DEPTH_COMPONENT: GLenum = 0x1902;
+pub const DEPTH_COMPONENT32F: GLenum = 0x8CAC;
+pub const MAX_SAMPLES: GLenum = 0x8D57;
 
 extern "C" {
     fn dlopen(file: *const c_char, flag: c_int) -> *mut c_void;
@@ -191,6 +195,9 @@ gl_api! {
     fn VertexAttribDivisor(i: GLuint, d: GLuint);
     fn DrawElementsInstanced(mode: GLenum, count: GLsizei, t: GLenum, off: *const c_void, n: GLsizei);
     fn BlitFramebuffer(sx0: GLint, sy0: GLint, sx1: GLint, sy1: GLint, dx0: GLint, dy0: GLint, dx1: GLint, dy1: GLint, mask: GLenum, filter: GLenum);
+    fn RenderbufferStorageMultisample(t: GLenum, samples: GLsizei, fmt: GLenum, w: GLsizei, h: GLsizei);
+    fn DeleteRenderbuffers(n: GLsizei, r: *const GLuint);
+    fn GetIntegerv(p: GLenum, out: *mut GLint);
 }
 
 impl Gl {

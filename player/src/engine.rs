@@ -138,6 +138,8 @@ pub struct Engine {
     pub timer: crate::anim::Timer,
     /// ports with keyframe animation, in the order cables registers their per-frame update
     pub animated: Vec<AnimatedPort>,
+    /// Math.randomSeed: global state of Math.seededRandom (extendjs.js), shared by all ops
+    pub random_seed: f64,
 }
 
 pub struct AnimatedPort {
@@ -212,6 +214,9 @@ impl<'a> Builder<'a> {
     pub fn out_array(&mut self, name: &str) -> PortId {
         self.port(name, Dir::Out, Kind::Array, Value::None)
     }
+    pub fn in_array(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::In, Kind::Array, Value::None)
+    }
     /// Run `anim_frame` every frame (op.patch.addOnAnimFrame).
     pub fn anim_frame(&mut self) {
         if !self.e.anim_ops.contains(&self.op) {
@@ -230,7 +235,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![] }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0 }
     }
 
     // -- values ---------------------------------------------------------------------------------
@@ -256,6 +261,15 @@ impl Engine {
             Some(t) => Value::Obj(t),
             None => Value::None,
         });
+    }
+    /// Math.seededRandom() (extendjs.js): LCG on Math.randomSeed; a seed of 0 is first replaced
+    /// by Math.random() * 999.
+    pub fn seeded_random(&mut self) -> f64 {
+        if self.random_seed == 0.0 {
+            self.random_seed = self.random.next() * 999.0;
+        }
+        self.random_seed = (self.random_seed * 9301.0 + 49297.0) % 233280.0;
+        self.random_seed / 233280.0
     }
     pub fn is_linked(&self, p: PortId) -> bool {
         !self.ports[p].links.is_empty()
