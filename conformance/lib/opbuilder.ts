@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-export type OpMeta = { id?: string; dependencies?: { type: string; src: string }[] };
+export type OpMeta = { id?: string; dependencies?: { type: string; src: string }[]; coreLibs?: string[] };
 
 export class OpSource {
   readonly cablesSrc: string;
@@ -53,7 +53,12 @@ export class OpSource {
   /** URLs (under the /cables mount) of the corelibs these ops depend on, e.g. cgl_copytexture. */
   corelibUrls(names: string[]): string[] {
     const libs = new Set<string>();
-    for (const n of names) for (const d of this.meta(n).dependencies ?? []) if (d.type === "corelib") libs.add(d.src);
+    for (const n of names) {
+      const meta = this.meta(n);
+      for (const d of meta.dependencies ?? []) if (d.type === "corelib") libs.add(d.src);
+      // current op metas list them as coreLibs; "cgl" is loaded by the runtime page itself
+      for (const lib of meta.coreLibs ?? []) if (lib !== "cgl") libs.add(lib);
+    }
     const urls: string[] = [];
     for (const lib of libs) {
       const entry = ["index.js", lib + ".js"].find((e) => existsSync(join(this.cablesSrc, "corelibs", lib, e)));
