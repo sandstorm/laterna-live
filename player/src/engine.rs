@@ -1,0 +1,453 @@
+//! The patch graph: ops, ports, links and the per-frame loop.
+//! Semantics follow cables core (core_patch.js, core_port.js, core_link.js):
+//!  - setting a port only does something when the value changed (arrays always count as changed)
+//!  - an out port pushes its value through all links immediately, which runs onChange on the
+//!    receiving ops synchronously
+//!  - triggers call the linked in-ports in link order, synchronously
+//!  - every frame runs onAnimFrame on registered ops, in registration (op creation) order
+
+use crate::cgl::Cgl;
+use serde_json::Value as Json;
+use std::any::Any;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+pub type OpId = usize;
+pub type PortId = usize;
+
+#[derive(Clone)]
+pub enum Value {
+    None,
+    Num(f64),
+    Bool(bool),
+    Str(Rc<str>),
+    Arr(Rc<Vec<f64>>),
+    Obj(Rc<dyn Any>),
+}
+
+impl Value {
+    /// Number as JavaScript would coerce it in arithmetic.
+    pub fn num(&self) -> f64 {
+        match self {
+            Value::Num(n) => *n,
+            Value::Bool(b) => *b as i32 as f64,
+            Value::Str(s) => s.trim().parse().unwrap_or(f64::NAN),
+            Value::None => 0.0,
+            _ => f64::NAN,
+        }
+    }
+    /// JavaScript truthiness.
+    pub fn truthy(&self) -> bool {
+        match self {
+            Value::Num(n) => *n != 0.0 && !n.is_nan(),
+            Value::Bool(b) => *b,
+            Value::Str(s) => !s.is_empty(),
+            Value::None => false,
+            _ => true,
+        }
+    }
+    pub fn as_str(&self) -> String {
+        match self {
+            Value::Str(s) => s.to_string(),
+            Value::Num(n) => format!("{}", n),
+            Value::Bool(b) => format!("{}", b),
+            _ => String::new(),
+        }
+    }
+    /// JavaScript `!==` for the value kinds cables ports carry.
+    fn differs(&self, other: &Value) -> bool {
+        match (self, other) {
+            (Value::Num(a), Value::Num(b)) => a != b || a.is_nan(),
+            (Value::Bool(a), Value::Bool(b)) => a != b,
+            (Value::Str(a), Value::Str(b)) => a != b,
+            (Value::None, Value::None) => false,
+            (Value::Obj(a), Value::Obj(b)) => !Rc::ptr_eq(a, b),
+            _ => true,
+        }
+    }
+    pub fn from_json(j: &Json) -> Value {
+        match j {
+            Json::Number(n) => Value::Num(n.as_f64().unwrap_or(f64::NAN)),
+            Json::Bool(b) => Value::Bool(*b),
+            Json::String(s) => Value::Str(s.as_str().into()),
+            Json::Array(a) => Value::Arr(Rc::new(a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect())),
+            _ => Value::None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind {
+    Value,
+    Trigger,
+    Object,
+    Array,
+    String,
+    Texture,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Dir {
+    In,
+    Out,
+}
+
+pub struct Port {
+    pub op: OpId,
+    pub name: String,
+    pub dir: Dir,
+    pub kind: Kind,
+    pub value: Value,
+    pub links: Vec<PortId>,
+    /// uiAttribs.hidePort: Link.canLink refuses hidden ports, so links to them are dropped
+    pub hidden: bool,
+}
+
+/// An op implementation. Ports are created by its constructor through `Builder`.
+pub trait Op {
+    fn changed(&mut self, _e: &mut Engine, _port: PortId) {}
+    fn triggered(&mut self, _e: &mut Engine, _port: PortId) {}
+    fn anim_frame(&mut self, _e: &mut Engine, _time: f64) {}
+    /// after the whole patch is created and linked (assets load here)
+    fn patch_loaded(&mut self, _e: &mut Engine) {}
+}
+
+pub type Constructor = fn(&mut Builder) -> Box<dyn Op>;
+
+pub struct OpSlot {
+    pub name: String,
+    pub id: String,
+    pub ports: Vec<PortId>,
+    pub imp: Option<Box<dyn Op>>,
+    pub supported: bool,
+}
+
+pub struct Engine {
+    pub ops: Vec<OpSlot>,
+    pub ports: Vec<Port>,
+    pub anim_ops: Vec<OpId>,
+    pub cgl: Cgl,
+    /// Seconds on the patch clock (performance.now based, like CABLES.Timer).
+    pub now: f64,
+    pub frame: u64,
+    pub log: Vec<String>,
+    pub random: Lcg,
+    /// where patch assets (textures, ...) are looked up
+    pub assets_dir: Option<std::path::PathBuf>,
+    /// patch.timer: the timeline clock that drives animated ports
+    pub timer: crate::anim::Timer,
+    /// ports with keyframe animation, in the order cables registers their per-frame update
+    pub animated: Vec<AnimatedPort>,
+}
+
+pub struct AnimatedPort {
+    pub port: PortId,
+    pub anim: crate::anim::Anim,
+    /// value the last change event was fired for (Port.#oldAnimVal)
+    last_fired: Option<f64>,
+}
+
+/// performance.now() readings the reference page takes before the patch constructor starts
+/// its timer (11 x 0.1 µs, see PROTOCOL.md); keeps key boundaries on the same side.
+pub const TIMER_START_EPS: f64 = 11.0 * 1e-7 / 1000.0;
+
+/// Math.random replacement used by the conformance protocol (same LCG as the reference page).
+pub struct Lcg(u32);
+impl Lcg {
+    pub fn new(seed: u32) -> Lcg {
+        Lcg(seed)
+    }
+    pub fn next(&mut self) -> f64 {
+        self.0 = self.0.wrapping_mul(1664525).wrapping_add(1013904223);
+        self.0 as f64 / 4294967296.0
+    }
+}
+
+pub struct Builder<'a> {
+    pub e: &'a mut Engine,
+    pub op: OpId,
+}
+
+impl<'a> Builder<'a> {
+    fn port(&mut self, name: &str, dir: Dir, kind: Kind, value: Value) -> PortId {
+        let id = self.e.ports.len();
+        self.e.ports.push(Port { op: self.op, name: name.into(), dir, kind, value, links: vec![], hidden: false });
+        self.e.ops[self.op].ports.push(id);
+        id
+    }
+    pub fn in_float(&mut self, name: &str, v: f64) -> PortId {
+        self.port(name, Dir::In, Kind::Value, Value::Num(v))
+    }
+    pub fn in_bool(&mut self, name: &str, v: bool) -> PortId {
+        self.port(name, Dir::In, Kind::Value, Value::Bool(v))
+    }
+    pub fn in_string(&mut self, name: &str, v: &str) -> PortId {
+        self.port(name, Dir::In, Kind::String, Value::Str(v.into()))
+    }
+    pub fn in_trigger(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::In, Kind::Trigger, Value::None)
+    }
+    pub fn in_object(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::In, Kind::Object, Value::None)
+    }
+    pub fn out_trigger(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::Out, Kind::Trigger, Value::None)
+    }
+    pub fn out_number(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::Out, Kind::Value, Value::Num(0.0))
+    }
+    pub fn out_object(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::Out, Kind::Object, Value::None)
+    }
+    pub fn in_texture(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::In, Kind::Texture, Value::None)
+    }
+    pub fn out_texture(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::Out, Kind::Texture, Value::None)
+    }
+    /// port.setUiAttribs({ hidePort: true })
+    pub fn hide(&mut self, p: PortId) {
+        self.e.ports[p].hidden = true;
+    }
+    pub fn out_array(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::Out, Kind::Array, Value::None)
+    }
+    /// Run `anim_frame` every frame (op.patch.addOnAnimFrame).
+    pub fn anim_frame(&mut self) {
+        if !self.e.anim_ops.contains(&self.op) {
+            self.e.anim_ops.push(self.op);
+        }
+    }
+    pub fn random(&mut self) -> f64 {
+        self.e.random.next()
+    }
+}
+
+pub struct LoadReport {
+    pub unsupported: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+impl Engine {
+    pub fn new(cgl: Cgl) -> Engine {
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![] }
+    }
+
+    // -- values ---------------------------------------------------------------------------------
+
+    pub fn get(&self, p: PortId) -> &Value {
+        &self.ports[p].value
+    }
+    pub fn num(&self, p: PortId) -> f64 {
+        self.ports[p].value.num()
+    }
+    pub fn bool(&self, p: PortId) -> bool {
+        self.ports[p].value.truthy()
+    }
+    /// A texture carried by a port (CGL.Texture), if any.
+    pub fn texture(&self, p: PortId) -> Option<Rc<crate::texture::Texture>> {
+        match &self.ports[p].value {
+            Value::Obj(o) => o.clone().downcast::<crate::texture::Texture>().ok(),
+            _ => None,
+        }
+    }
+    pub fn set_texture(&mut self, p: PortId, t: Option<Rc<crate::texture::Texture>>) {
+        self.set(p, match t {
+            Some(t) => Value::Obj(t),
+            None => Value::None,
+        });
+    }
+    pub fn is_linked(&self, p: PortId) -> bool {
+        !self.ports[p].links.is_empty()
+    }
+
+    /// port.set(v)
+    pub fn set(&mut self, p: PortId, v: Value) {
+        let port = &self.ports[p];
+        if !(v.differs(&port.value) || port.kind == Kind::Array || port.kind == Kind::Texture) {
+            return;
+        }
+        self.ports[p].value = v;
+        let (dir, op) = (self.ports[p].dir, self.ports[p].op);
+        if dir == Dir::In {
+            self.with_op(op, |o, e| o.changed(e, p));
+        } else {
+            for i in 0..self.ports[p].links.len() {
+                let target = self.ports[p].links[i];
+                let v = self.ports[p].value.clone();
+                if self.ports[target].kind != Kind::Trigger {
+                    self.set(target, v);
+                }
+            }
+        }
+    }
+
+    pub fn set_num(&mut self, p: PortId, v: f64) {
+        self.set(p, Value::Num(v));
+    }
+
+    /// outTrigger.trigger()
+    pub fn trigger(&mut self, p: PortId) {
+        for i in 0..self.ports[p].links.len() {
+            let target = self.ports[p].links[i];
+            let op = self.ports[target].op;
+            self.with_op(op, |o, e| o.triggered(e, target));
+        }
+    }
+
+    /// Takes the op out of its slot while it runs, so it can call back into the engine.
+    fn with_op(&mut self, op: OpId, f: impl FnOnce(&mut dyn Op, &mut Engine)) {
+        if let Some(mut imp) = self.ops[op].imp.take() {
+            f(imp.as_mut(), self);
+            self.ops[op].imp = Some(imp);
+        }
+    }
+
+    // -- loading --------------------------------------------------------------------------------
+
+    pub fn find_port(&self, op: OpId, name: &str) -> Option<PortId> {
+        self.ops[op].ports.iter().copied().find(|&p| self.ports[p].name == name)
+    }
+
+    /// Patch.deSerialize: create ops in file order and set their in-port values, then links.
+    pub fn load(&mut self, patch: &Json, registry: &HashMap<&'static str, Constructor>) -> LoadReport {
+        let mut report = LoadReport { unsupported: vec![], warnings: vec![] };
+        let mut by_id: HashMap<String, OpId> = HashMap::new();
+        let ops = patch.get("ops").and_then(|o| o.as_array()).map(|v| v.as_slice()).unwrap_or(&[]);
+
+        // Keep Math.random in step with the JavaScript runtime: deSerialize starts a loading
+        // task whose id is a v4 uuid, which draws 31 random numbers before any op exists.
+        // (Found by the material-random-default op case.)
+        for _ in 0..31 {
+            self.random.next();
+        }
+        // new Patch(): this.timer.play()
+        self.timer.play_at(self.now + TIMER_START_EPS);
+
+        for o in ops {
+            let name = o.get("objName").and_then(|v| v.as_str()).unwrap_or("?").to_string();
+            let id = o.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let op = self.ops.len();
+            self.ops.push(OpSlot { name: name.clone(), id: id.clone(), ports: vec![], imp: None, supported: false });
+            by_id.insert(id, op);
+            if let Some(ctor) = registry.get(name.as_str()) {
+                let imp = ctor(&mut Builder { e: self, op });
+                self.ops[op].imp = Some(imp);
+                self.ops[op].supported = true;
+            } else if !report.unsupported.contains(&name) {
+                report.unsupported.push(name.clone());
+            }
+            for pin in o.get("portsIn").and_then(|p| p.as_array()).map(|v| v.as_slice()).unwrap_or(&[]) {
+                let (Some(pname), Some(v)) = (pin.get("name").and_then(|n| n.as_str()), pin.get("value")) else { continue };
+                if let Some(p) = self.find_port(op, pname) {
+                    if self.ports[p].kind != Kind::Object && self.ports[p].kind != Kind::Texture {
+                        self.set(p, Value::from_json(v));
+                    }
+                }
+            }
+            // port.deSerializeSettings: keyframe animation
+            for pin in o.get("portsIn").and_then(|p| p.as_array()).map(|v| v.as_slice()).unwrap_or(&[]) {
+                let Some(pname) = pin.get("name").and_then(|n| n.as_str()) else { continue };
+                let animated = pin.get("animated").map(|a| a.as_bool().unwrap_or(false) || a.as_f64().unwrap_or(0.0) != 0.0).unwrap_or(false);
+                let anim_json = pin.get("anim").filter(|a| a.is_object());
+                if !animated && anim_json.is_none() {
+                    continue;
+                }
+                let Some(p) = self.find_port(op, pname) else { continue };
+                let mut anim = anim_json.map(crate::anim::Anim::from_json).unwrap_or_default();
+                if anim.keys.is_empty() {
+                    // setAnimated(true) on a port without keys keys its current value at t=0
+                    anim.set_value(0.0, self.ports[p].value.num());
+                }
+                if animated {
+                    self.animated.push(AnimatedPort { port: p, anim, last_fired: None });
+                }
+            }
+        }
+
+        let mut links = vec![];
+        for o in ops {
+            for side in ["portsIn", "portsOut"] {
+                for port in o.get(side).and_then(|p| p.as_array()).map(|v| v.as_slice()).unwrap_or(&[]) {
+                    for l in port.get("links").and_then(|l| l.as_array()).map(|v| v.as_slice()).unwrap_or(&[]) {
+                        let s = |k: &str| l.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+                        links.push((s("objOut"), s("portOut"), s("objIn"), s("portIn")));
+                    }
+                }
+            }
+        }
+        links.dedup();
+        for (obj_out, port_out, obj_in, port_in) in links {
+            let (Some(&a), Some(&b)) = (by_id.get(&obj_out), by_id.get(&obj_in)) else { continue };
+            let pa = self.find_port(a, &port_out).or_else(|| self.placeholder_port(a, &port_out, Dir::Out));
+            let pb = self.find_port(b, &port_in).or_else(|| self.placeholder_port(b, &port_in, Dir::In));
+            let (Some(pa), Some(pb)) = (pa, pb) else {
+                report.warnings.push(format!("link {}.{} -> {}.{}: port not found", self.ops[a].name, port_out, self.ops[b].name, port_in));
+                continue;
+            };
+            if self.ports[pa].links.contains(&pb) {
+                continue;
+            }
+            if self.ports[pa].hidden || self.ports[pb].hidden {
+                report.warnings.push(format!("link {}.{} -> {}.{}: hidden port, not linked (as in cables)", self.ops[a].name, port_out, self.ops[b].name, port_in));
+                continue;
+            }
+            self.ports[pa].links.push(pb);
+            self.ports[pb].links.push(pa);
+            // new Link(): the in-port takes the current out value
+            if self.ports[pa].kind != Kind::Trigger {
+                let v = self.ports[pa].value.clone();
+                self.set(pb, v);
+            }
+        }
+        for op in 0..self.ops.len() {
+            self.with_op(op, |o, e| o.patch_loaded(e));
+        }
+        report
+    }
+
+    /// Unsupported ops get ports on demand so the rest of the graph still links up.
+    fn placeholder_port(&mut self, op: OpId, name: &str, dir: Dir) -> Option<PortId> {
+        if self.ops[op].supported {
+            return None;
+        }
+        let id = self.ports.len();
+        self.ports.push(Port { op, name: name.into(), dir, kind: Kind::Value, value: Value::None, links: vec![], hidden: false });
+        self.ops[op].ports.push(id);
+        Some(id)
+    }
+
+    // -- frame loop -----------------------------------------------------------------------------
+
+    /// patch.exec() for one frame at `now` seconds on the patch clock.
+    pub fn frame(&mut self, now: f64) {
+        self.now = now;
+        self.frame += 1;
+        // patch.updateAnims: timer.update(rAF timestamp); onAnimFrame ops get the timeline time
+        self.timer.update(now);
+        let time = self.timer.time();
+        // Animated ports evaluate lazily on port.get(), so every read this frame sees the value
+        // at the current timeline time...
+        let t = self.timer.time();
+        for i in 0..self.animated.len() {
+            let v = self.animated[i].anim.value_at(t);
+            let p = self.animated[i].port;
+            self.ports[p].value = Value::Num(v);
+        }
+        for i in 0..self.anim_ops.len() {
+            let op = self.anim_ops[i];
+            self.with_op(op, |o, e| o.anim_frame(e, time));
+        }
+        // ...and the change event follows on EVENT_RENDER_FRAME, after the frame was rendered
+        // (Port.updateAnim). Ops that cache a value in onChange see it one frame late, as in cables.
+        for i in 0..self.animated.len() {
+            let p = self.animated[i].port;
+            let v = self.ports[p].value.num();
+            if self.animated[i].last_fired != Some(v) {
+                self.animated[i].last_fired = Some(v);
+                let op = self.ports[p].op;
+                self.with_op(op, |o, e| o.changed(e, p));
+            }
+        }
+    }
+}

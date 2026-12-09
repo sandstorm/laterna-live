@@ -1,0 +1,5 @@
+/.deps/
+/.corpus/
+/out/
+/player/target/
+/player/Cargo.lock

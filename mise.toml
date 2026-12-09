@@ -1,0 +1,72 @@
+[tools]
+node = "22"     # runs the TypeScript conformance harness directly (no npm packages)
+rust = "stable" # builds the native player
+
+[env]
+CHROME = "google-chrome" # any Chrome/Chromium binary with WebGL 2
+
+[tasks."deps"]
+description = "Fetch the pinned cables, cables_dev and gl-matrix checkouts into .deps"
+run = "node conformance/fetch.ts deps"
+
+[tasks."corpus:fetch"]
+description = "Fetch the public example patches listed in corpus/exports.json into .corpus"
+run = "node conformance/fetch.ts corpus"
+
+[tasks."player:build"]
+description = "Build the native player (release)"
+dir = "player"
+run = "cargo build --release"
+
+[tasks."reference"]
+description = "Render reference frames with the original cables runtime in headless Chrome"
+depends = ["deps", "corpus:fetch"]
+run = "node conformance/reference.ts"
+
+[tasks."native"]
+description = "Render the same cases with the native player"
+depends = ["player:build"]
+run = "node conformance/native.ts"
+
+[tasks."report"]
+description = "Compare native against reference and write out/report/index.html"
+run = "node conformance/report.ts"
+
+[tasks."conformance"]
+description = "Everything: references, native renders, report"
+run = [
+  "mise run reference",
+  "mise run native",
+  "mise run report",
+]
+
+[tasks."conformance:mixer"]
+description = "Check the native cross-dissolve against single-patch renders (and write a demo video)"
+depends = ["player:build"]
+run = "node conformance/mixer.ts --video"
+
+[tasks."bench"]
+description = "Frame times: original cables runtime vs native player (stress patches + fully supported corpus patches)"
+depends = ["deps", "player:build"]
+run = [
+  "node conformance/bench.ts",
+  "node conformance/bench.ts --no-draw",
+]
+
+[tasks."cases:export"]
+description = "Write the op cases and stress patches as plain cables patch files into conformance/cases/patches"
+run = "node conformance/export-cases.ts"
+
+[tasks."conformance:ops"]
+description = "Only the generated op cases (fast loop while porting ops)"
+depends = ["deps", "player:build"]
+run = [
+  "node conformance/reference.ts --suite ops",
+  "node conformance/native.ts --suite ops",
+  "node conformance/report.ts",
+]
+
+[tasks."render:prores"]
+description = "Offline render to ProRes 4444 with alpha, e.g. mise run render:prores -- --patch p.json --out clip.mov --key key.mov"
+depends = ["player:build"]
+run = "node tools/render-prores.ts"

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script>window.CABLES = window.CABLES || {}; window.CGL = window.CGL || {};</script>
+<script type="importmap">
+{ "imports": {
+  "cables": "/cables/core/index.js",
+  "cables-shared-client": "/shared/client/index.js",
+  "/shared/buildwatcher.js": "/static/buildwatcher_stub.js",
+  "gl-matrix": "/glm/index.js",
+  "talker.js/dist/common_js/talker.min.js": "/static/talker_stub.js"
+} }
+</script>
+</head><body>
+<canvas id="glcanvas"></canvas>
+<script type="module">
+// Loads the current cables runtime from source, in the same order the bundles load:
+// gl-matrix globals, cables core (window.CABLES), shared client, then the cg/cgl corelibs.
+const glm = await import("gl-matrix");
+for (const k of Object.keys(glm)) window[k] = glm[k];
+const shared = await import("cables-shared-client");
+const core = await import("cables");
+window.CABLES = Object.assign(window.CABLES || {}, core.default || {}, core);
+window.CABLES.SHARED = shared;
+await import("/cables/corelibs/cgl/index.js");
+window.Ops = window.Ops || {};
+window.__runtimeReady = true;
+</script>
+</body></html>

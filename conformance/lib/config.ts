@@ -1,0 +1,21 @@
+// Paths, overridable through environment variables (mise.toml sets the defaults).
+import { resolve } from "node:path";
+
+const root = resolve(import.meta.dirname, "..", "..");
+const env = (k: string, d: string) => resolve(root, process.env[k] ?? d);
+
+export const paths = {
+  root,
+  /** cables repo, `src` folder: core, corelibs and ops */
+  cablesSrc: env("CABLES_SRC", ".deps/cables/src"),
+  /** cables_dev repo, `shared` folder: cables-shared-client */
+  cablesShared: env("CABLES_SHARED", ".deps/cables_dev/shared"),
+  /** gl-matrix repo, `src` folder */
+  glMatrixSrc: env("GLMATRIX_SRC", ".deps/gl-matrix/src"),
+  corpusManifest: env("CORPUS_MANIFEST", "corpus/exports.json"),
+  corpusDir: env("CORPUS_DIR", ".corpus"),
+  cases: resolve(root, "conformance", "cases"),
+  static: resolve(root, "conformance", "static"),
+  out: env("CONFORMANCE_OUT", "out"),
+  player: env("PLAYER", "player/target/release/cables-native"),
+};

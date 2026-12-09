@@ -1,0 +1,142 @@
+// Reference renderer: runs a patch in headless Chrome with the original cables JavaScript
+// runtime and writes PNG frames under the frame protocol (lib/protocol.ts).
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { Chrome } from "./chrome.ts";
+import { paths } from "./config.ts";
+import { OpSource } from "./opbuilder.ts";
+import { FPS, PAGE_INIT_SCRIPT } from "./protocol.ts";
+import { StaticServer, type Mount } from "./server.ts";
+
+/** A public cables export: its bundled runtime is the reference for that patch. */
+export type ExportCase = { kind: "export"; id: string; dir: string; entry: string; extraMounts?: Record<string, string> };
+/** A generated patch, run on the current cables runtime from the git checkout. */
+export type SourceCase = { kind: "source"; id: string; patch: object; ops: string[]; assetsDir?: string; frames?: number[] };
+
+export type ReferenceResult = {
+  id: string;
+  loaded: boolean;
+  loadSeconds: number;
+  loadFrames: number;
+  frames: Record<number, string>;
+  opsUsed: string[];
+  build: unknown;
+  errors: string[];
+  bench?: BenchResult;
+};
+
+const LOAD_TIMEOUT_MS = 20000;
+const STABLE_POLLS = 10;
+const STALL_MS = 1000;
+
+let opSource: OpSource | null = null;
+
+export type BenchResult = { cpuMs: number[]; totalMs: number[]; ops: number; loadMs: number; renderer: string };
+
+export async function renderReference(c: ExportCase | SourceCase, outDir: string, width: number, height: number, frames: number[], bench?: { frames: number; warmup: number; noDraw?: boolean }): Promise<ReferenceResult> {
+  mkdirSync(outDir, { recursive: true });
+  const mounts: Mount[] = [{ prefix: "/static", dir: paths.static }];
+  let entry: string;
+  if (c.kind === "export") {
+    mounts.push({ prefix: "/patch", dir: c.dir });
+    for (const [prefix, rel] of Object.entries(c.extraMounts ?? {})) mounts.push({ prefix: "/patch/" + prefix, dir: resolve(c.dir, rel) });
+    entry = "/patch/" + c.entry;
+  } else {
+    mounts.push({ prefix: "/cables", dir: paths.cablesSrc }, { prefix: "/shared", dir: paths.cablesShared }, { prefix: "/glm", dir: paths.glMatrixSrc });
+    if (c.assetsDir) mounts.push({ prefix: "/assets", dir: c.assetsDir });
+    entry = "/static/runtime_src.html";
+  }
+
+  const server = new StaticServer(mounts);
+  const base = await server.start();
+  const chrome = await Chrome.launch();
+  const started = Date.now();
+  const result: ReferenceResult = { id: c.id, loaded: false, loadSeconds: 0, loadFrames: 0, frames: {}, opsUsed: [], build: null, errors: [] };
+  try {
+    const page = await chrome.newPage(width, height);
+    await page.addInitScript(PAGE_INIT_SCRIPT);
+    await page.goto(base + entry);
+
+    if (c.kind === "source") {
+      await waitFor(() => page.eval<boolean>("!!window.__runtimeReady"), "cables runtime did not load");
+      opSource ??= new OpSource(paths.cablesSrc);
+      await page.call("async (libs) => { for (const l of libs) await import(l); }", opSource.corelibUrls(c.ops));
+      await page.eval(opSource.bundle(c.ops));
+      const created = Date.now();
+      await page.call(`(patch) => {
+        CABLES.patch = new CABLES.Patch({ patch, glCanvasId: "glcanvas", glCanvasResizeToWindow: true, prefixAssetPath: "/assets/", silent: true });
+      }`, c.patch);
+      result.loadSeconds = (Date.now() - created) / 1000; // patch creation only
+    }
+
+    // Assets load while the clock stands still at t=0. No frames are rendered while loading,
+    // except for patches whose loaders only make progress inside frames (some glTF/texture
+    // ops): if loading stalls, frames at t=0 are run and counted in `loadFrames`.
+    let stable = 0;
+    let lastProgress = -1;
+    let lastChange = Date.now();
+    while (Date.now() - started < LOAD_TIMEOUT_MS && stable < STABLE_POLLS) {
+      const progress = await page.eval<number>("window.__conf.progress()");
+      stable = progress >= 1 ? stable + 1 : 0;
+      if (progress !== lastProgress) { lastProgress = progress; lastChange = Date.now(); }
+      if (progress < 1 && Date.now() - lastChange > STALL_MS) {
+        await page.eval("window.__conf.step(0)");
+        result.loadFrames++;
+      }
+      await sleep(30);
+    }
+    result.loaded = stable >= STABLE_POLLS;
+    if (c.kind === "export") result.loadSeconds = (Date.now() - started) / 1000;
+
+    if (bench) {
+      const loadMs = result.loadSeconds * 1000;
+      // Diagnostic: measure the patch graph alone, without draw calls (same switch as the native --no-draw).
+      if (bench.noDraw) await page.eval("CGL.Mesh.prototype.render = function () {}");
+      const r = await page.eval<Omit<BenchResult, "loadMs" | "renderer">>(`window.__conf.bench(${bench.frames}, ${bench.warmup})`);
+      const renderer = await page.eval<string>(`(() => { const gl = window.__conf.patch().cgl.gl; const d = gl.getExtension("WEBGL_debug_renderer_info"); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : ""; })()`);
+      result.bench = { ...r, loadMs, renderer };
+    }
+    const last = bench ? 0 : Math.max(...frames);
+    for (let k = 1; k <= last; k++) {
+      await page.eval(`window.__conf.step(${(k * 1000) / FPS})`);
+      if (frames.includes(k)) {
+        const url = await page.eval<string | null>("window.__conf.capture()");
+        if (url) {
+          const name = frameName(k);
+          writeFileSync(join(outDir, name), Buffer.from(url.split(",", 2)[1], "base64"));
+          result.frames[k] = name;
+        }
+      }
+    }
+    // Debugging aid: CONF_DEBUG_EVAL="<js expression>" prints its value after the last frame.
+    if (process.env.CONF_DEBUG_EVAL) console.log("debug:", JSON.stringify(await page.eval(process.env.CONF_DEBUG_EVAL)));
+    result.opsUsed = await page.eval<string[]>("window.__conf.opsUsed()");
+    result.build = await page.eval("window.CABLES && CABLES.build ? CABLES.build : null");
+    if (c.kind === "export") {
+      const json = await page.eval<string | null>("window.__conf.patchJson()");
+      if (json) writeFileSync(join(outDir, "patch.json"), json);
+    } else {
+      writeFileSync(join(outDir, "patch.json"), JSON.stringify(c.patch));
+    }
+    result.errors = [...(await page.eval<string[]>("window.__conf.errors")), ...page.log];
+  } catch (e) {
+    result.errors.push(String(e));
+  } finally {
+    await chrome.close();
+    await server.stop();
+  }
+  writeFileSync(join(outDir, "meta.json"), JSON.stringify(result, null, 1));
+  return result;
+}
+
+export const frameName = (k: number) => `frame_${String(k).padStart(4, "0")}.png`;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(cond: () => Promise<boolean>, message: string, ms = 20000) {
+  const t0 = Date.now();
+  while (!(await cond())) {
+    if (Date.now() - t0 > ms) throw new Error(message);
+    await sleep(50);
+  }
+}

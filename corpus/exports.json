@@ -1,0 +1,62 @@
+[
+ {
+  "id": "embedding-basic",
+  "repo": "https://github.com/cables-gl/cables-embedding",
+  "path": "patch",
+  "entry": "index.html",
+  "commit": "bc31a2f997c6c7f4deb14bc8448e8afa9eb0fa3d"
+ },
+ {
+  "id": "embedding-transparent",
+  "repo": "https://github.com/cables-gl/cables-embedding",
+  "path": "example_transparent",
+  "entry": "iframecontent.html",
+  "commit": "bc31a2f997c6c7f4deb14bc8448e8afa9eb0fa3d"
+ },
+ {
+  "id": "embedding-vars-getset",
+  "repo": "https://github.com/cables-gl/cables-embedding",
+  "path": "example_vars_getset",
+  "entry": "index.html",
+  "commit": "bc31a2f997c6c7f4deb14bc8448e8afa9eb0fa3d"
+ },
+ {
+  "id": "embedding-triggerfunctions",
+  "repo": "https://github.com/cables-gl/cables-embedding",
+  "path": "example_triggerfunctions",
+  "entry": "index.html",
+  "commit": "bc31a2f997c6c7f4deb14bc8448e8afa9eb0fa3d"
+ },
+ {
+  "id": "embedding-vars-preinit",
+  "repo": "https://github.com/cables-gl/cables-embedding",
+  "path": "example_vars_preinit",
+  "entry": "index.html",
+  "commit": "bc31a2f997c6c7f4deb14bc8448e8afa9eb0fa3d"
+ },
+ {
+  "id": "daplaya-default",
+  "repo": "https://github.com/cables-gl/cables-daplaya",
+  "path": "src/patches/default",
+  "entry": "index.html",
+  "commit": "04370cc5a54b7ba58ad8225ef4ea3f631d3c2071"
+ },
+ {
+  "id": "phonegap-skeleton",
+  "repo": "https://github.com/cables-gl/cables-phonegap-skeleton",
+  "path": "www",
+  "entry": "index.html",
+  "commit": "396ab1218600c870110959fb6943bf5670304d8a"
+ },
+ {
+  "id": "scan-portrait",
+  "repo": "https://github.com/Dyya/Scan-Portrait",
+  "path": ".",
+  "entry": "index.html",
+  "extra_mounts": {
+   "assets": "."
+  },
+  "note": "repo stores the .glb next to index.html instead of assets/",
+  "commit": "653fa964a67129bb3199601bb3bc4840672bd159"
+ }
+]
