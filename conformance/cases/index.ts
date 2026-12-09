@@ -3390,7 +3390,48 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- fxkey ---
+  fxkeyCase("fxkey-chroma-alphamask", "testcard.png", [["ChromaKeyAlpha", { R: 1, G: 1, B: 1, WeightMul: 0.5 }], ["AlphaMask_v2", { method: "green", Method: "Mul", Invert: true, Amount: 0.8 }, { image: "photo.jpg" }]]),
+  fxkeyCase("fxkey-round-modulo", "photo.jpg", [["Math.Round", { Multiplier: 4, Amount: 0.9 }], ["TexMathModulo", { modulo: 0.6, Amount: 0.8, "Blend Mode": "add" }]]),
+  fxkeyCase("fxkey-lumakey-compare", "testcard.png", [["LumaKey_v3", { "Black White": true, Invert: true, "Threshold low ": 0.3, "Threshold high": 0.8 }], ["Math.TexMathCompare", { Comparison: "<", Result: "0,pass", Number: 0.5, "A Active": true }]]),
+  fxkeyCase("fxkey-mix", "testcard.png", [["Mix", { Fade: 0.3 }, { "Texture 1": "photo.jpg", "Texture 2": "alpha.png" }]]),
+  fxkeyCase("fxkey-texture-difference", "testcard.png", [["TextureDifference_v2", { Threshold: 0.1 }, { "Texture 1": "testcard.png", "Texture 2": "photo.jpg" }]]),
+  fxkeyCase("fxkey-pixel-difference", "photo.jpg", [["PixelDifference", { Strength: 8, Step: 2, Blue: "Vertical Luminance", "Green Flip": true }]]),
+  fxkeyCase("fxkey-float32-to-rgbe", "photo.jpg", [["Float32ToRgbeTexture", {}]]),
+  fxkeyCase("fxkey-rgbe-to-float32", "testcard.png", [["Math.RgbeToFloat32Texture", {}]]),
+  fxkeyCase("fxkey-depth-texture", "photo.jpg", [["DepthTexture_v2", { farplane: 5, nearplane: 0.5, Amount: 0.7, "Blend Mode": "multiply" }, { image: "testcard.png" }]]),
+  fxkeyCase("fxkey-depth-focus", "testcard.png", [["DepthTextureFocus_v2", { Focus: 0.4, Width: 0.3, farplane: 2, Invert: true }, { "Depth Texture": "photo.jpg" }]]),
 ];
+
+// --- fxkey ---
+const FXKEY_IN: Record<string, string> = { ChromaKeyAlpha: "Render", Mix: "Render", "Math.TexMathCompare": "Render" };
+const FXKEY_OUT: Record<string, string> = { ChromaKeyAlpha: "Next", "TextureDifference_v2": "Next" };
+/** ImageCompose_v4 over a texture file with a chain of effects; the third tuple entry links texture files to ports. */
+function fxkeyCase(id: string, base: string, effects: [string, Record<string, any>, Record<string, string>?][]): OpCase {
+  return {
+    id,
+    covers: [COMPOSE, FULLSCREEN, "Ops.Gl.Texture_v3", ...effects.map(([n]) => IC + n)],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", seq, "exe");
+      const ic = p.op(COMPOSE);
+      const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+      p.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", fs, "render").link(ic, "texture_out", fs, "Texture");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: base }), "Texture", ic, "Base Texture");
+      let prev = ic, prevOut = "Next";
+      for (const [name, values, textures] of effects) {
+        const op = p.op(IC + name, values);
+        p.link(prev, prevOut, op, FXKEY_IN[name] ?? "render");
+        for (const [port, file] of Object.entries(textures ?? {})) p.link(p.op("Ops.Gl.Texture_v3", { File: file }), "Texture", op, port);
+        prev = op;
+        prevOut = FXKEY_OUT[name] ?? "trigger";
+      }
+      return p.json();
+    },
+  };
+}
 
 // --- text ---
 /** A texture-only op (values) shown by a FullscreenRectangle (Fit). */

@@ -28,7 +28,7 @@ export const VENDORED_OPS = [
   "Ops.Gl.Meshes.GeometryToTexture_v3", "Ops.Gl.Meshes.PointCloudFromTexture",
   "Ops.Gl.Phong.PhongMaterial_v7",
   "Ops.Gl.Textures.TextTexture_v3", "Ops.Gl.Textures.TextTexture_v4", "Ops.Gl.Textures.TextTexture_v5",
-];
+  "Ops.Gl.ImageCompose.ChromaKeyAlpha", "Ops.Gl.ImageCompose.LumaKey_v3", "Ops.Gl.ImageCompose.AlphaMask_v2", "Ops.Gl.ImageCompose.Mix", "Ops.Gl.ImageCompose.TextureDifference_v2", "Ops.Gl.ImageCompose.PixelDifference", "Ops.Gl.ImageCompose.Math.Round", "Ops.Gl.ImageCompose.TexMathModulo", "Ops.Gl.ImageCompose.Math.TexMathCompare", "Ops.Gl.ImageCompose.Float32ToRgbeTexture", "Ops.Gl.ImageCompose.Math.RgbeToFloat32Texture", "Ops.Gl.ImageCompose.DepthTexture_v2", "Ops.Gl.ImageCompose.DepthTextureFocus_v2", ];
 
 const ops = new OpSource(paths.cablesSrc);
 const out = join(paths.root, "player", "shaders");

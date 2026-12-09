@@ -36,6 +36,8 @@ mod geomtex;
 mod gltf;
 // --- lights ---
 mod lights;
+// --- fxkey ---
+mod fxkey;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -295,5 +297,26 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- fxkey ---
+    macro_rules! fxkey {
+        ($( $name:literal => $spec:ident ),* $(,)?) => {
+            $( r.insert($name, { fn ctor(b: &mut Builder) -> Box<dyn Op> { imagecompose::effect(b, &fxkey::$spec) } ctor }); )*
+        };
+    }
+    fxkey!(
+        "Ops.Gl.ImageCompose.ChromaKeyAlpha" => CHROMA_KEY_ALPHA,
+        "Ops.Gl.ImageCompose.LumaKey_v3" => LUMA_KEY_V3,
+        "Ops.Gl.ImageCompose.AlphaMask_v2" => ALPHA_MASK_V2,
+        "Ops.Gl.ImageCompose.Mix" => MIX,
+        "Ops.Gl.ImageCompose.TextureDifference_v2" => TEXTURE_DIFFERENCE_V2,
+        "Ops.Gl.ImageCompose.PixelDifference" => PIXEL_DIFFERENCE,
+        "Ops.Gl.ImageCompose.Math.Round" => MATH_ROUND,
+        "Ops.Gl.ImageCompose.TexMathModulo" => TEX_MATH_MODULO,
+        "Ops.Gl.ImageCompose.Math.TexMathCompare" => TEX_MATH_COMPARE,
+        "Ops.Gl.ImageCompose.Float32ToRgbeTexture" => FLOAT32_TO_RGBE,
+        "Ops.Gl.ImageCompose.Math.RgbeToFloat32Texture" => RGBE_TO_FLOAT32,
+        "Ops.Gl.ImageCompose.DepthTexture_v2" => DEPTH_TEXTURE_V2,
+        "Ops.Gl.ImageCompose.DepthTextureFocus_v2" => DEPTH_TEXTURE_FOCUS_V2,
+    );
     r
 }
