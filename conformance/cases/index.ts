@@ -3390,7 +3390,65 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- gl2 ---
+  {
+    // A red cube in front, then a larger green cube behind it. Left: drawn directly, the red cube
+    // hides the middle of the green one (depth test). Right: ClearDepth before the green cube, so
+    // it is drawn over the red one.
+    id: "gl2-cleardepth",
+    covers: ["Ops.Gl.ClearDepth", CUBE, TRANSFORM],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      gl2DepthPair(p, seq, 0, -0.9, false);
+      gl2DepthPair(p, seq, 2, 0.9, true);
+      return p.json();
+    },
+  },
+  {
+    // SwitchTextures_v2 shown with FullscreenRectangle: num 20 (out of range) falls back to texture0,
+    // blue over the whole canvas; num 1 picks the pink texture1 as a centred square (Fit); num 7 (Offset 1) has no
+    // texture linked and gets the empty transparent texture, so the right square stays blue.
+    id: "gl2-switchtextures",
+    covers: ["Ops.Gl.Textures.SwitchTextures_v2", "Ops.Gl.Textures.ColorTexture", FULLSCREEN],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.5, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const blue = p.op("Ops.Gl.Textures.ColorTexture", { r: 0.1, g: 0.2, b: 0.9, a: 1 });
+      const pink = p.op("Ops.Gl.Textures.ColorTexture", { r: 0.9, g: 0.3, b: 0.6, a: 1 });
+      const views: [number, Record<string, any>][] = [[20, { Scale: "Stretch" }], [1, { Scale: "Fit", Offset: 0 }], [7, { Scale: "Fit", Offset: 1 }]];
+      views.forEach(([num, view], i) => {
+        const sw = p.op("Ops.Gl.Textures.SwitchTextures_v2", { num });
+        p.link(blue, "texture_out", sw, "texture0").link(pink, "texture_out", sw, "texture1");
+        const rect = p.op(FULLSCREEN, view);
+        p.link(seq, `trigger ${i}`, sw, "exec").link(sw, "Next", rect, "render").link(sw, "texture", rect, "Texture");
+      });
+      return p.json();
+    },
+  },
 ];
+
+function gl2DepthPair(p: PatchBuilder, seq: string, slot: number, x: number, clearDepth: boolean) {
+  const front = p.op(TRANSFORM, { posX: x, posZ: 0.5, scale: 0.5 });
+  const red = material(p, 1, 0.2, 0.2);
+  const cubeFront = p.op(CUBE);
+  p.link(seq, `trigger ${slot}`, front, "render").link(front, "trigger", red, "render").link(red, "trigger", cubeFront, "Render");
+  const back = p.op(TRANSFORM, { posX: x, posZ: -0.5, scale: 0.8, rotY: 30, rotX: 20 });
+  const green = material(p, 0.2, 0.9, 0.3);
+  const cubeBack = p.op(CUBE);
+  let from = seq, port = `trigger ${slot + 1}`;
+  if (clearDepth) {
+    const cd = p.op("Ops.Gl.ClearDepth");
+    p.link(seq, port, cd, "render");
+    from = cd;
+    port = "trigger";
+  }
+  p.link(from, port, back, "render").link(back, "trigger", green, "render").link(green, "trigger", cubeBack, "Render");
+}
 
 // --- text ---
 /** A texture-only op (values) shown by a FullscreenRectangle (Fit). */

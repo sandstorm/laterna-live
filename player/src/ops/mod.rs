@@ -36,6 +36,8 @@ mod geomtex;
 mod gltf;
 // --- lights ---
 mod lights;
+// --- gl2 ---
+mod gl2;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -295,5 +297,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- gl2 ---
+    r.insert("Ops.Gl.ClearDepth", gl2::clear_depth);
+    r.insert("Ops.Gl.Textures.SwitchTextures_v2", gl2::switch_textures_v2);
     r
 }
