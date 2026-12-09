@@ -75,7 +75,20 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
     if (c.kind === "source") {
       await waitFor(() => page.eval<boolean>("!!window.__runtimeReady"), "cables runtime did not load");
       opSource ??= new OpSource(paths.cablesSrc);
-      await page.call("async (libs) => { for (const l of libs) await import(l); }", opSource.corelibUrls(c.ops));
+      // like the cables corelib build (webpack.config.corelibs.js): exports are assigned to CABLES,
+      // or to the upper-cased prefix for "<ns>_<name>" libs (cgl_copytexture -> CGL)
+      await page.call(`async (libs) => {
+        for (const l of libs) {
+          const name = l.split("/")[3], parts = name.split("_");
+          const ns = parts.length > 1 ? parts.slice(0, -1).join(".").toUpperCase() : "CABLES";
+          try {
+            const m = await import(l);
+            let target = window;
+            for (const k of ns.split(".")) target = target[k] = target[k] || {};
+            for (const k of Object.keys(m)) if (k !== "default") target[k] = m[k];
+          } catch (e) { console.error("corelib " + name + ": " + e); }
+        }
+      }`, opSource.corelibUrls(c.ops));
       await page.eval(opSource.bundle(c.ops));
       const created = Date.now();
       await page.call(`(patch) => {
