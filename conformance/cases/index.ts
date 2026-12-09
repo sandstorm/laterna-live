@@ -1181,6 +1181,210 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- materials ---
+  {
+    // LambertMaterial with its default light (5,5,5): a spinning cube, a tilted cube whose red is
+    // driven by the timer, and two back-facing rectangles, the right one Double Sided
+    id: "materials-lambert",
+    covers: ["Ops.Gl.Phong.LambertMaterial", CUBE, RECT, TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.15, 0.15, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const LAMBERT: MaterialsOp = ["Ops.Gl.Phong.LambertMaterial", "execute", "next"];
+      const a = materialsObject(p, seq, 0, { posX: -0.9, posY: 0.2, rotX: 25, scale: 0.6 }, LAMBERT, { "diffuse r": 0.9, "diffuse g": 0.5, "diffuse b": 0.1 }, CUBE);
+      materialsTimer(p, timer, 60, a.transform, "rotY");
+      const b = materialsObject(p, seq, 1, { posX: 0.9, posY: 0.2, rotX: -30, rotY: 40, scale: 0.6 }, LAMBERT, { "diffuse g": 0.6, "diffuse b": 1 }, CUBE);
+      materialsTimer(p, timer, 0.6, b.material, "diffuse r");
+      materialsObject(p, seq, 2, { posX: -0.4, posY: -0.75, rotY: 180, scale: 0.4 }, LAMBERT, { "diffuse r": 0.3, "diffuse g": 0.9, "diffuse b": 0.3 }, RECT);
+      materialsObject(p, seq, 3, { posX: 0.4, posY: -0.75, rotY: 180, scale: 0.4 }, LAMBERT, { "diffuse r": 0.3, "diffuse g": 0.9, "diffuse b": 0.3, "Double Sided": true }, RECT);
+      return p.json();
+    },
+  },
+  {
+    // LambertMaterial_v2 with the default light at the camera: a spinning cube, a cube with a
+    // colourised NoiseTexture as diffuse texture, and a rectangle with the alpha from a timer
+    id: "materials-lambert-v2",
+    covers: ["Ops.Gl.Phong.LambertMaterial_v2", "Ops.Gl.Textures.NoiseTexture", CUBE, RECT, TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.2, 0.15, 0.15);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const LAMBERT2: MaterialsOp = ["Ops.Gl.Phong.LambertMaterial_v2", "Execute", "next"];
+      const a = materialsObject(p, seq, 0, { posX: -1, rotX: 30, scale: 0.6 }, LAMBERT2, { "Diffuse R": 1, "Diffuse G": 0.8, "Diffuse B": 0.2 }, CUBE);
+      materialsTimer(p, timer, 45, a.transform, "rotY");
+      const b = materialsObject(p, seq, 1, { rotX: -20, rotY: 35, scale: 0.6 }, LAMBERT2, { "Diffuse R": 0.5, "Diffuse G": 1, "Diffuse B": 1, "Colorize Texture": true }, CUBE);
+      const noise = p.op("Ops.Gl.Textures.NoiseTexture", { Width: 8, Height: 8, Color: true, Seed: 4 });
+      p.link(noise, "Texture", b.material, "Diffuse Texture");
+      materialsTimer(p, timer, 30, b.transform, "rotZ");
+      const c = materialsObject(p, seq, 2, { posX: 1.05, scale: 0.5 }, LAMBERT2, { "Diffuse R": 0.2, "Diffuse G": 0.5, "Diffuse B": 1 }, RECT);
+      materialsTimer(p, timer, 0.5, c.material, "Diffuse A");
+      return p.json();
+    },
+  },
+  {
+    // MatCapMaterial (saved as MatCapMaterialNew by older patches): the default matcap on a
+    // spinning cube; a photo as matcap, tinted, with a repeated diffuse texture and timer opacity
+    id: "materials-matcap",
+    covers: ["Ops.Gl.Shader.MatCapMaterial", "Ops.Gl.Texture_v3", CUBE, TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.3, 0.3, 0.35);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const MATCAP: MaterialsOp = ["Ops.Gl.Shader.MatCapMaterial", "render", "trigger"];
+      const a = materialsObject(p, seq, 0, { posX: -0.8, rotX: 30, scale: 0.7 }, MATCAP, {}, CUBE);
+      materialsTimer(p, timer, 50, a.transform, "rotY");
+      const b = materialsObject(p, seq, 1, { posX: 0.8, rotX: -25, scale: 0.7 }, MATCAP, { g: 0.8, b: 0.6, "Repeat X": 2, "Offset Y": 0.25 }, CUBE);
+      materialsTimer(p, timer, 40, b.transform, "rotY");
+      materialsTimer(p, timer, 0.5, b.material, "Opacity");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" }), "Texture", b.material, "MatCap");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: "testcard.png" }), "Texture", b.material, "Diffuse");
+      return p.json();
+    },
+  },
+  {
+    // MatCapMaterial_v3: default matcap (spinning cube), a ColorTexture as matcap, and the photo
+    // as matcap with a diffuse texture and Double Sided on a back-facing rectangle
+    id: "materials-matcap-v3",
+    covers: ["Ops.Gl.Shader.MatCapMaterial_v3", "Ops.Gl.Textures.ColorTexture", "Ops.Gl.Texture_v3", CUBE, RECT, TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.25, 0.2, 0.3);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const MATCAP3: MaterialsOp = ["Ops.Gl.Shader.MatCapMaterial_v3", "Render", "Next"];
+      const a = materialsObject(p, seq, 0, { posX: -1, rotX: 30, scale: 0.6 }, MATCAP3, {}, CUBE);
+      materialsTimer(p, timer, 50, a.transform, "rotY");
+      const b = materialsObject(p, seq, 1, { rotX: -25, rotY: 30, scale: 0.6 }, MATCAP3, { r: 0.9 }, CUBE);
+      p.link(p.op("Ops.Gl.Textures.ColorTexture", { r: 0.2, g: 0.7, b: 0.4, a: 1 }), "texture_out", b.material, "MatCap");
+      const c = materialsObject(p, seq, 2, { posX: 1.05, rotY: 160, scale: 0.6 }, MATCAP3, { "Double Sided": true, "Repeat Y": 2 }, RECT);
+      materialsTimer(p, timer, 40, c.transform, "rotX");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" }), "Texture", c.material, "MatCap");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: "testcard.png" }), "Texture", c.material, "Diffuse");
+      return p.json();
+    },
+  },
+  {
+    // WireframeMaterial: a filled wireframe cube (spinning), a 4x3 rectangle grid with lines only
+    // (width from the timer) and a cube without depth testing
+    id: "materials-wireframe",
+    covers: ["Ops.Gl.Shader.WireframeMaterial", CUBE, RECT, TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.2, 0.3);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const WIRE: MaterialsOp = ["Ops.Gl.Shader.WireframeMaterial", "render", "trigger"];
+      const colors = { "diffuse r": 1, "diffuse g": 0.9, "diffuse b": 0.3, "Fill R": 0.1, "Fill G": 0.1, "Fill B": 0.4 };
+      const a = materialsObject(p, seq, 0, { posX: -1, rotX: 30, scale: 0.6 }, WIRE, { ...colors, width: 0.5 }, CUBE);
+      materialsTimer(p, timer, 40, a.transform, "rotY");
+      const b = materialsObject(p, seq, 1, { scale: 0.8 }, WIRE, { ...colors, fill: false }, RECT, { "num columns": 4, "num rows": 3 });
+      materialsTimer(p, timer, 0.6, b.material, "width");
+      const c = materialsObject(p, seq, 2, { posX: 1, rotX: -20, rotY: 30, scale: 0.6 }, WIRE, { ...colors, fill: false, "enable depth testing": false, width: 1, opacity: 0.8 }, CUBE);
+      materialsTimer(p, timer, 30, c.transform, "rotZ");
+      return p.json();
+    },
+  },
+  {
+    // ColorTexture shown with FullscreenRectangle: left its red follows the timer (from 1.0 on it
+    // becomes a float texture), right a half-transparent colour
+    id: "materials-colortexture",
+    covers: ["Ops.Gl.Textures.ColorTexture", FULLSCREEN],
+    frames: [1, 2, 30, 60, 90, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.5, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const left = p.op("Ops.Gl.Textures.ColorTexture", { g: 0.3, b: 0.8, a: 1 });
+      materialsTimer(p, timer, 0.6, left, "r");
+      const right = p.op("Ops.Gl.Textures.ColorTexture", { r: 0.9, g: 0.2, b: 0.4, a: 0.5 });
+      const fl = p.op(FULLSCREEN, { Scale: "Stretch" });
+      const fr = p.op(FULLSCREEN, { Scale: "Fit", Offset: 1 });
+      p.link(seq, "trigger 0", fl, "render").link(seq, "trigger 1", fr, "render");
+      p.link(left, "texture_out", fl, "Texture").link(right, "texture_out", fr, "Texture");
+      return p.json();
+    },
+  },
+  {
+    // NoiseTexture shown with FullscreenRectangle (Fit): left 20x30 grey 8 bit, right 20x30
+    // colour 32 bit float with ranges, blue channel off and integer values off
+    id: "materials-noisetexture",
+    covers: ["Ops.Gl.Textures.NoiseTexture", FULLSCREEN],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.5, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const grey = p.op("Ops.Gl.Textures.NoiseTexture", { Width: 20, Height: 30, Seed: 3 });
+      const color = p.op("Ops.Gl.Textures.NoiseTexture", {
+        Width: 20, Height: 30, Seed: 7, Color: true, "Pixel Format": "RGBA 32bit float",
+        "Min R": 0.2, "Max R": 0.8, "Min G": 0.5, "Max G": 1, "Channel B": false, "Min A": 1, "Max A": 1,
+      });
+      const fl = p.op(FULLSCREEN, { Scale: "Fit", Offset: -1 });
+      const fr = p.op(FULLSCREEN, { Scale: "Fit", Offset: 1 });
+      p.link(seq, "trigger 0", fl, "render").link(seq, "trigger 1", fr, "render");
+      p.link(grey, "Texture", fl, "Texture").link(color, "Texture", fr, "Texture");
+      return p.json();
+    },
+  },
+  {
+    // NoiseTexture with Seed 0 (seeded from Math.random), colour, 32 bit float, nearest: the
+    // settings of the scan-portrait corpus patch; green channel off, alpha 0.5..1
+    id: "materials-noisetexture-seed0",
+    covers: ["Ops.Gl.Textures.NoiseTexture", FULLSCREEN],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.2, 0.2, 0.9);
+      const noise = p.op("Ops.Gl.Textures.NoiseTexture", { Width: 32, Height: 18, Seed: 0, Color: true, "Pixel Format": "RGBA 32bit float", "Channel G": false, "Min A": 0.5 });
+      const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+      p.link(clear, "trigger", fs, "render").link(noise, "Texture", fs, "Texture");
+      return p.json();
+    },
+  },
+  {
+    // VertexDisplacementMap_v5 on 30x30 rectangles, the photo as height map. Left: BasicMaterial,
+    // mode "+" along Y, colourised, extrude from the timer. Right: LambertMaterial_v2 tilted back,
+    // along the normals, inverted red channel, Calc Normals. The texture is pushed after the bind,
+    // so frame 1 renders without it (as in cables).
+    id: "materials-vertexdisplacement",
+    covers: ["Ops.Gl.ShaderEffects.VertexDisplacementMap_v5", "Ops.Gl.Phong.LambertMaterial_v2", MATERIAL, "Ops.Gl.Texture_v3", RECT, TRANSFORM],
+    frames: [1, 2, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const photo = p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" });
+      p.link(clear, "trigger", seq, "exe");
+      const grid = { "num columns": 30, "num rows": 30 };
+      const a = materialsDisplaced(p, seq, 0, { posX: -0.85, posY: -0.2, scale: 0.9 }, [MATERIAL, "render", "trigger"], { r: 0.9, g: 0.9, b: 1, a: 1 },
+        { Mode: "+", Axis: "Y", colorize: true, "Colorize Min": 0.3, "Colorize Max": 1 }, grid);
+      p.link(photo, "Texture", a.displace, "Texture");
+      materialsTimer(p, timer, 0.4, a.displace, "Extrude");
+      const b = materialsDisplaced(p, seq, 1, { posX: 0.85, rotX: -55, scale: 0.9 }, ["Ops.Gl.Phong.LambertMaterial_v2", "Execute", "next"], { "Diffuse R": 1, "Diffuse G": 0.7, "Diffuse B": 0.4 },
+        { Mode: "Norm", Extrude: 0.25, Channel: "R", Range: "1-0", "Calc Normals": true, Scale: 1.5, "Offset X": 0.1 }, grid);
+      p.link(photo, "Texture", b.displace, "Texture");
+      materialsTimer(p, timer, 30, b.transform, "rotZ");
+      return p.json();
+    },
+  },
 ];
 
 // --- anim ---
@@ -1255,4 +1459,33 @@ function icCase(id: string, base: string | null, effects: [string, Record<string
       return p.json();
     },
   };
+}
+
+// --- materials ---
+/** [objName, trigger in, trigger out] of a material op */
+type MaterialsOp = [string, string, string];
+
+/** Sequence `slot` -> Transform -> material -> mesh. Returns the Transform and material ids. */
+function materialsObject(p: PatchBuilder, seq: string, slot: number, transform: Record<string, number>, [name, inPort, outPort]: MaterialsOp, values: Record<string, any>, mesh: string, meshValues: Record<string, any> = {}) {
+  const t = p.op(TRANSFORM, transform);
+  const m = p.op(name, values);
+  const g = p.op(mesh, meshValues);
+  p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, inPort).link(m, outPort, g, mesh === CUBE ? "Render" : "render");
+  return { transform: t, material: m };
+}
+
+/** Sequence `slot` -> Transform -> material -> VertexDisplacementMap_v5 -> Rectangle. */
+function materialsDisplaced(p: PatchBuilder, seq: string, slot: number, transform: Record<string, number>, [name, inPort, outPort]: MaterialsOp, values: Record<string, any>, displace: Record<string, any>, rect: Record<string, any>) {
+  const t = p.op(TRANSFORM, transform);
+  const m = p.op(name, values);
+  const d = p.op("Ops.Gl.ShaderEffects.VertexDisplacementMap_v5", displace);
+  const g = p.op(RECT, rect);
+  p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, inPort).link(m, outPort, d, "Render").link(d, "trigger", g, "render");
+  return { transform: t, material: m, displace: d };
+}
+
+/** Timer -> Multiply(factor) -> op.port */
+function materialsTimer(p: PatchBuilder, timer: string, factor: number, op: string, port: string) {
+  const m = p.op("Ops.Math.Multiply", { number2: factor });
+  p.link(timer, "Time", m, "number1").link(m, "result", op, port);
 }

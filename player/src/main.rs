@@ -25,6 +25,7 @@ mod output;
 use output::Output;
 mod ops;
 mod png;
+mod shadermod; // --- materials ---
 mod texture;
 mod window;
 

@@ -110,6 +110,8 @@ pub trait Op {
     fn anim_frame(&mut self, _e: &mut Engine, _time: f64) {}
     /// after the whole patch is created and linked (assets load here)
     fn patch_loaded(&mut self, _e: &mut Engine) {}
+    /// cgl.addNextFrameOnceCallback: runs in the next renderStart (see Engine::add_next_frame_once)
+    fn frame_once(&mut self, _e: &mut Engine) {}
 }
 
 pub type Constructor = fn(&mut Builder) -> Box<dyn Op>;
@@ -140,6 +142,8 @@ pub struct Engine {
     pub animated: Vec<AnimatedPort>,
     /// Math.randomSeed: global state of Math.seededRandom (extendjs.js), shared by all ops
     pub random_seed: f64,
+    /// cgl._onetimeCallbacks: ops whose frame_once runs at the next renderStart
+    pub frame_once: Vec<OpId>,
 }
 
 pub struct AnimatedPort {
@@ -235,7 +239,26 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0 }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, frame_once: vec![] }
+    }
+
+    /// cgl.addNextFrameOnceCallback(cb): queue `op`'s frame_once once (already queued: no-op)
+    pub fn add_next_frame_once(&mut self, op: OpId) {
+        if !self.frame_once.contains(&op) {
+            self.frame_once.push(op);
+        }
+    }
+
+    /// cgl._execOneTimeCallbacks, called by the main loop right after renderStart
+    pub fn exec_frame_once(&mut self) {
+        let mut i = 0;
+        while i < self.frame_once.len() {
+            let op = self.frame_once[i];
+            self.with_op(op, |o, e| o.frame_once(e));
+            i += 1;
+        }
+        self.frame_once.clear();
+        self.cgl.reset_texture_units();
     }
 
     // -- values ---------------------------------------------------------------------------------
