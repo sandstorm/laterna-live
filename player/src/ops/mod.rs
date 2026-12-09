@@ -303,5 +303,6 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     );
     r.insert("Ops.Gl.TextureEffects.DrawImage_v3", legacy::draw_image_v3_texfx);
     r.insert("Ops.Gl.TextureEffects.Levels", |b| imagecompose::effect(b, &legacy::LEVELS_V1));
+    r.insert("Ops.Gl.TextureEffects.Kaleidoscope", |b| imagecompose::effect(b, &legacy::KALEIDOSCOPE_V1));
     r
 }

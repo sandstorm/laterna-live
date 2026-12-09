@@ -3397,6 +3397,8 @@ export const cases: OpCase[] = [
   teOldName(imagecompose2Case("te-texfx-drawimage-transform", "photo.jpg", [["DrawImage_v3", { blendMode: "lighten", amount: 0.85, Transform: true, "Scale X": 2, "Scale Y": 2, "Position X": -0.35, "Position Y": 0.1, Rotation: 15, "Clip Repeat": true }]], { textures: [[0, "Image", "testcard.png"]] }), "DrawImage_v3"),
   // Levels v1 writes alpha 1; the waveform chain is opaque, so the pixels equal the Levels_v2 case
   teOldName(imageCase("te-texfx-levels", [["WaveformGradient_v4", { Frequency: 6, Rotate: 0.2, r: 1, g: 0.6, b: 0.2 }], ["Invert_v2", { "Invert G": false }], ["Levels_v2", { "In Min": 0.1, Midpoint: 0.4, "Out Max": 0.9 }]]), "Levels_v2", "Levels"),
+  // Kaleidoscope v1 (no aspect correction, mirrored wrap) on fbm noise
+  teOldName(imageCase("te-texfx-kaleidoscope", [["Noise.FBMNoise_v2", { scale: 1.5 }], ["Kaleidoscope_v2", { Sides: 6, Angle: 0.2 }]]), "Kaleidoscope_v2", "Kaleidoscope"),
 ];
 
 // --- text ---
