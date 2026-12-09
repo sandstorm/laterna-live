@@ -439,12 +439,25 @@ struct RandomAnimV2 {
     anim: Anim,
     ease: u32,
     needs_reinit: bool,
+    /// --- math2 --- old Ops.Anim.RandomAnim: seeded ("random seed" + counter * 100), no pause key when 0
+    seed: Option<PortId>,
+    counter: f64,
+}
+
+// --- math2 ---
+pub fn random_anim(b: &mut Builder) -> Box<dyn Op> {
+    random_anim_impl(b, true)
 }
 
 pub fn random_anim_v2(b: &mut Builder) -> Box<dyn Op> {
+    random_anim_impl(b, false)
+}
+
+fn random_anim_impl(b: &mut Builder, v1: bool) -> Box<dyn Op> {
     let exe = b.in_trigger("exe");
     let min = b.in_float("min", 0.0);
     let max = b.in_float("max", 1.0);
+    let seed = if v1 { Some(b.in_float("random seed", 0.0)) } else { None };
     let duration = b.in_float("duration", 0.5);
     let pause = b.in_float("pause between", 0.0);
     let next = b.out_trigger("Next");
@@ -452,15 +465,19 @@ pub fn random_anim_v2(b: &mut Builder) -> Box<dyn Op> {
     let looped = b.out_trigger("Looped");
     let anim = new_anim(b);
     let easing = easing_port(b);
-    Box::new(RandomAnimV2 { exe, min, max, duration, pause, next, result, looped, easing, anim, ease: easing::LINEAR, needs_reinit: true })
+    Box::new(RandomAnimV2 { exe, min, max, duration, pause, next, result, looped, easing, anim, ease: easing::LINEAR, needs_reinit: true, seed, counter: 0.0 })
 }
 
 impl RandomAnimV2 {
     fn get_random(&self, e: &mut Engine) -> f64 {
         let min = e.num(self.min);
-        e.random.next() * (e.num(self.max) - min) + min
+        let r = if self.seed.is_some() { e.seeded_random() } else { e.random.next() };
+        r * (e.num(self.max) - min) + min
     }
     fn reinit(&mut self, e: &mut Engine) {
+        if let Some(seed) = self.seed {
+            e.random_seed = e.num(seed) + self.counter * 100.0;
+        }
         let v = self.get_random(e);
         self.init(e, v);
         self.needs_reinit = false;
@@ -470,7 +487,9 @@ impl RandomAnimV2 {
         let now = e.now;
         let pause = e.num(self.pause);
         set_key(&mut self.anim, now, v, self.ease);
-        set_key(&mut self.anim, now + pause, v, self.ease);
+        if self.seed.is_none() || pause != 0.0 {
+            set_key(&mut self.anim, now + pause, v, self.ease);
+        }
         let r = self.get_random(e);
         set_key(&mut self.anim, e.num(self.duration) + now + pause, r, self.ease);
     }
@@ -481,7 +500,7 @@ impl Op for RandomAnimV2 {
         if p == self.easing {
             self.ease = easing_from_string(&e.get(self.easing).as_str());
             self.reinit(e);
-        } else if p == self.min || p == self.max || p == self.pause || p == self.duration {
+        } else if p == self.min || p == self.max || p == self.pause || p == self.duration || Some(p) == self.seed {
             self.needs_reinit = true;
         }
     }
@@ -495,6 +514,7 @@ impl Op for RandomAnimV2 {
         let t = e.now;
         let v = self.anim.value_at(t);
         if has_ended(&self.anim, t) {
+            self.counter += 1.0;
             self.anim.keys.clear();
             self.init(e, v);
             e.trigger(self.looped);
@@ -525,9 +545,20 @@ struct SimpleAnimV2 {
     resetted: bool,
     /// easing the keys were last set to (-1: none yet)
     current_easing: i64,
+    /// --- math2 --- old Ops.Anim.SimpleAnim: looping leaves key 2 alone, finished also fires while looping
+    v1: bool,
+}
+
+// --- math2 ---
+pub fn simple_anim(b: &mut Builder) -> Box<dyn Op> {
+    simple_anim_impl(b, true)
 }
 
 pub fn simple_anim_v2(b: &mut Builder) -> Box<dyn Op> {
+    simple_anim_impl(b, false)
+}
+
+fn simple_anim_impl(b: &mut Builder, v1: bool) -> Box<dyn Op> {
     let exe = b.in_trigger("exe");
     let reset = b.in_trigger("reset");
     let rewind = b.in_trigger("rewind");
@@ -542,7 +573,7 @@ pub fn simple_anim_v2(b: &mut Builder) -> Box<dyn Op> {
     let finished_trigger = b.out_trigger("Finished Trigger");
     let anim = new_anim(b);
     let easing = easing_port(b);
-    let mut op = SimpleAnimV2 { exe, reset, rewind, start, end, duration, looping, wait_for_reset, next, result, finished, finished_trigger, easing, anim, ease: easing::LINEAR, resetted: false, current_easing: -1 };
+    let mut op = SimpleAnimV2 { exe, reset, rewind, start, end, duration, looping, wait_for_reset, next, result, finished, finished_trigger, easing, anim, ease: easing::LINEAR, resetted: false, current_easing: -1, v1 };
     op.init(b.e);
     Box::new(op)
 }
@@ -562,10 +593,13 @@ impl SimpleAnimV2 {
         k[0].value = e.num(self.start);
         k[1].time = e.num(self.duration) + now;
         k[1].value = e.num(self.end);
-        k[2].time = k[1].time;
-        k[2].value = k[1].value;
+        let keep2 = self.v1 && e.bool(self.looping);
+        if !keep2 {
+            k[2].time = k[1].time;
+            k[2].value = k[1].value;
+        }
         if set_easing {
-            for key in k.iter_mut() {
+            for key in k.iter_mut().take(if keep2 { 2 } else { 3 }) {
                 key.easing = self.ease;
             }
         }
@@ -605,7 +639,7 @@ impl Op for SimpleAnimV2 {
             let t = e.now;
             let v = self.anim.value_at(t);
             e.set_num(self.result, v);
-            if has_ended(&self.anim, t) && !e.bool(self.looping) {
+            if has_ended(&self.anim, t) && (self.v1 || !e.bool(self.looping)) {
                 if !e.bool(self.finished) {
                     e.trigger(self.finished_trigger);
                 }
@@ -787,5 +821,103 @@ impl Op for AnimNumber {
         let v = self.value_at(e, e.now);
         e.set_num(self.result, v);
         e.trigger(self.next);
+    }
+}
+
+// --- math2 ---
+// Ops.Math.Ease: a two-key anim (min,min) -> (max,max) evaluated at Value
+
+struct Ease {
+    val: PortId,
+    min: PortId,
+    max: PortId,
+    result: PortId,
+    easing: PortId,
+    anim: Anim,
+}
+
+pub fn ease(b: &mut Builder) -> Box<dyn Op> {
+    let val = b.in_float("Value", 0.0);
+    let min = b.in_float("Min", 0.0);
+    let max = b.in_float("Max", 1.0);
+    let result = b.out_number("Result");
+    let mut anim = new_anim(b);
+    let easing = b.in_string("Easing", "linear"); // anim.createPort(op, "Easing", ..)
+    set_key(&mut anim, 0.0, 0.0, easing::LINEAR);
+    set_key(&mut anim, 1.0, 1.0, easing::LINEAR);
+    Box::new(Ease { val, min, max, result, easing, anim })
+}
+
+impl Ease {
+    fn update_min_max(&mut self, e: &mut Engine) {
+        let (a, b) = (e.num(self.min), e.num(self.max));
+        let (lo, hi) = (a.min(b), a.max(b));
+        let k = &mut self.anim.keys;
+        k[0].time = lo;
+        k[0].value = lo;
+        k[1].time = hi;
+        k[1].value = hi;
+    }
+}
+
+impl Op for Ease {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.easing {
+            self.anim.keys[0].easing = easing_from_string(&e.get(self.easing).as_str());
+        } else if p == self.min || p == self.max {
+            self.update_min_max(e);
+        } else if p == self.val {
+            let v = self.anim.value_at(e.num(self.val));
+            e.set_num(self.result, v);
+        }
+    }
+    fn patch_loaded(&mut self, e: &mut Engine) {
+        self.update_min_max(e);
+    }
+}
+
+// Ops.Anim.LFO (v1): only a Time change recomputes; Type picks the handler for the next change
+
+struct Lfo {
+    time: PortId,
+    wave: PortId,
+    phase: PortId,
+    amplitude: PortId,
+    result: PortId,
+}
+
+pub fn lfo(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(Lfo {
+        time: b.in_float("Time", 0.0),
+        wave: b.in_string("Type", "sine"),
+        phase: b.in_float("Phase", 0.0),
+        amplitude: b.in_float("Amplitude", 1.0),
+        result: b.out_number("Result"),
+    })
+}
+
+impl Op for Lfo {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p != self.time {
+            return;
+        }
+        let t = e.num(self.time) + e.num(self.phase);
+        let v = match e.get(self.wave).as_str().as_str() {
+            "sine" => (t * std::f64::consts::PI - std::f64::consts::FRAC_PI_2).sin(),
+            "ramp up" => (((t + 1.0) * 0.5) % 1.0 - 0.5) * 2.0,
+            "ramp down" => (t % 1.0 - 0.5) * -2.0,
+            "block" => {
+                if (t + 0.5) % 2.0 <= 1.0 { -1.0 } else { 1.0 }
+            }
+            "triangle" => {
+                let mut v = t % 2.0;
+                if v > 1.0 {
+                    v = 2.0 - v;
+                }
+                (v - 0.5) * 2.0
+            }
+            _ => return, // no handler set
+        };
+        e.set_num(self.result, v * e.num(self.amplitude));
     }
 }
