@@ -295,5 +295,20 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- trig ---
+    r.insert("Ops.Trigger.TriggerSend", triggers::trigger_send);
+    r.insert("Ops.Trigger.TriggerReceive", triggers::trigger_receive);
+    r.insert("Ops.Trigger.TriggerButton", triggers::trigger_button);
+    r.insert("Ops.Trigger.TriggerExtender", triggers::trigger_extender);
+    r.insert("Ops.Trigger.TriggerString", triggers::trigger_string);
+    r.insert("Ops.Trigger.TriggerNumber", triggers::trigger_number);
+    r.insert("Ops.Trigger.IfEqualsThen", triggers::if_equals_then);
+    r.insert("Ops.Trigger.TriggerOnChangeString", triggers::trigger_on_change_string);
+    r.insert("Ops.Value.TriggerOnChangeNumber", triggers::trigger_on_change_number);
+    r.insert("Ops.Trigger.DelayedTrigger", triggers::delayed_trigger);
+    r.insert("Ops.Ui.Area", triggers::ui_area);
+    r.insert("Ops.Ui.VizTexture", triggers::ui_viz_texture);
+    r.insert("Ops.Ui.VizNumber", triggers::ui_viz_number);
+    r.insert("Ops.Ui.Comment_v2", triggers::ui_comment_v2);
     r
 }

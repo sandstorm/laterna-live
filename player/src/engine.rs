@@ -173,6 +173,9 @@ pub struct Engine {
     pub frame_once: Vec<OpId>,
     // --- timeline ---
     pub timeline: TimelineState,
+    // --- trig ---
+    /// patch.namedTriggers: name -> receiving ops (Ops.Trigger.TriggerReceive), in registration order
+    pub named_triggers: HashMap<String, Vec<OpId>>,
 }
 
 /// Patch variables (core_variable.js PatchVariable, patch.setVarValue/getVar) and the
@@ -355,7 +358,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default() }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
     }
 
     /// cgl.addNextFrameOnceCallback(cb): queue `op`'s frame_once once (already queued: no-op)
@@ -854,5 +857,33 @@ impl Engine {
     /// patch.updateAnimMaxTime(): the last key time over all port anims (at least 0)
     pub fn anim_max_time(&self) -> f64 {
         self.animated.iter().map(|a| a.anim.length()).fold(self.timeline.inactive_anim_max, f64::max).max(0.0)
+    }
+}
+
+// --- trig ---
+impl Engine {
+    /// patch.namedTriggers[name] = patch.namedTriggers[name] || []
+    pub fn named_trigger_ensure(&mut self, name: &str) {
+        self.named_triggers.entry(name.to_string()).or_default();
+    }
+    /// Remove `op`'s callback from patch.namedTriggers[name] (splice of indexOf).
+    pub fn named_trigger_remove(&mut self, name: &str, op: OpId) {
+        if let Some(list) = self.named_triggers.get_mut(name) {
+            if let Some(i) = list.iter().position(|&o| o == op) {
+                list.remove(i);
+            }
+        }
+    }
+    /// Push `op`'s callback onto patch.namedTriggers[name].
+    pub fn named_trigger_add(&mut self, name: &str, op: OpId) {
+        self.named_triggers.entry(name.to_string()).or_default().push(op);
+    }
+    /// Call every callback in patch.namedTriggers[name] (`Op::called`); false when the name is unknown.
+    pub fn fire_named_trigger(&mut self, name: &str) -> bool {
+        let Some(list) = self.named_triggers.get(name) else { return false };
+        for op in list.clone() {
+            self.with_op(op, |o, e| o.called(e, &Value::None));
+        }
+        true
     }
 }
