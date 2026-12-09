@@ -3390,6 +3390,32 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- gl3 ---
+  {
+    // VertexDisplacementMap_v4 (same ports as v5; normal is the normalized Sobel gradient added to norm).
+    // Left: BasicMaterial, "+" along Y, colourised. Right: LambertMaterial_v2 tilted back, along normals, Calc Normals.
+    id: "gl3-vertexdisplacement-v4",
+    covers: ["Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", "Ops.Gl.Phong.LambertMaterial_v2", MATERIAL, "Ops.Gl.Texture_v3", RECT, TRANSFORM],
+    frames: [2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const photo = p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" });
+      p.link(clear, "trigger", seq, "exe");
+      const grid = { "num columns": 30, "num rows": 30 };
+      const a = gl3Displaced(p, seq, 0, { posX: -0.85, posY: -0.2, scale: 0.9 }, [MATERIAL, "render", "trigger"], { r: 0.9, g: 0.9, b: 1, a: 1 },
+        { Mode: "+", Axis: "Y", colorize: true, "Colorize Min": 0.3, "Colorize Max": 1 }, grid);
+      p.link(photo, "Texture", a.displace, "Texture");
+      materialsTimer(p, timer, 0.4, a.displace, "Extrude");
+      const b = gl3Displaced(p, seq, 1, { posX: 0.85, rotX: -55, scale: 0.9 }, ["Ops.Gl.Phong.LambertMaterial_v2", "Execute", "next"], { "Diffuse R": 1, "Diffuse G": 0.7, "Diffuse B": 0.4 },
+        { Mode: "Norm", Extrude: 0.25, Channel: "R", "Calc Normals": true, Scale: 1.5 }, grid);
+      p.link(photo, "Texture", b.displace, "Texture");
+      materialsTimer(p, timer, 30, b.transform, "rotZ");
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---
@@ -3867,4 +3893,15 @@ function lightsMarker(p: PatchBuilder, seq: string, light: string, [r, g, b]: nu
   const m = material(p, r, g, b);
   const rect = p.op(RECT, { width: 0.06, height: 0.06 });
   p.link(seq, "trigger 1", t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+}
+
+// --- gl3 ---
+/** Sequence `slot` -> Transform -> material -> VertexDisplacementMap_v4 -> Rectangle. */
+function gl3Displaced(p: PatchBuilder, seq: string, slot: number, transform: Record<string, number>, [name, inPort, outPort]: MaterialsOp, values: Record<string, any>, displace: Record<string, any>, rect: Record<string, any>) {
+  const t = p.op(TRANSFORM, transform);
+  const m = p.op(name, values);
+  const d = p.op("Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", displace);
+  const g = p.op(RECT, rect);
+  p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, inPort).link(m, outPort, d, "Render").link(d, "trigger", g, "render");
+  return { transform: t, material: m, displace: d };
 }

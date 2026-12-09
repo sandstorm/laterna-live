@@ -986,6 +986,16 @@ const VDM_HEAD_FRAG: &str = "\nIN vec3 MOD_displHeightMapColor;\nvec3 MOD_map(ve
 const VDM_BODY_FRAG: &str = "\n#ifdef MOD_HEIGHTMAP_COLORIZE\n   col.rgb*=MOD_map( MOD_displHeightMapColor, 0.0,1.0 , MOD_colorizeMin,MOD_colorizeMax);\n#endif\n#ifdef MOD_DISPLACE_REMOVE_ZERO\n   if(MOD_displHeightMapColor.r==0.0)discard;\n#endif\n";
 
 pub fn vertex_displacement_map_v5(b: &mut Builder) -> Box<dyn Op> {
+    vertex_displacement_map(b, "Ops.Gl.ShaderEffects.VertexDisplacementMap_v5", include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v5/att_vertdisplace_head.vert"), include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v5/att_vertdisplace_body.vert"))
+}
+
+// --- gl3 ---
+/// v4: same ports and logic as v5, only the attachments differ (normalized Sobel normal, added to norm).
+pub fn vertex_displacement_map_v4(b: &mut Builder) -> Box<dyn Op> {
+    vertex_displacement_map(b, "Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v4/att_vertdisplace_head.vert"), include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v4/att_vertdisplace_body.vert"))
+}
+
+fn vertex_displacement_map(b: &mut Builder, title: &str, head_vert: &str, body_vert: &str) -> Box<dyn Op> {
     b.in_trigger("Render");
     let extrude = b.in_float("Extrude", 0.5);
     let mode = b.in_string("Mode", "Norm");
@@ -1006,13 +1016,13 @@ pub fn vertex_displacement_map_v5(b: &mut Builder) -> Box<dyn Op> {
     let colorize_max = b.in_float("Colorize Max", 1.0);
     let next = b.out_trigger("trigger");
 
-    let title = "Ops.Gl.ShaderEffects.VertexDisplacementMap_v5".to_string();
+    let title = title.to_string();
     let mut m = ShaderModifier::new();
     m.add_module(ModuleDef {
         title: title.clone(),
         name: "MODULE_VERTEX_POSITION",
-        src_head_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v5/att_vertdisplace_head.vert").into(),
-        src_body_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v5/att_vertdisplace_body.vert").into(),
+        src_head_vert: head_vert.into(),
+        src_body_vert: body_vert.into(),
         ..Default::default()
     });
     m.add_module(ModuleDef { title, name: "MODULE_COLOR", src_head_frag: VDM_HEAD_FRAG.into(), src_body_frag: VDM_BODY_FRAG.into(), ..Default::default() });

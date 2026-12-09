@@ -295,5 +295,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- gl3 ---
+    r.insert("Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", materials::vertex_displacement_map_v4);
     r
 }
