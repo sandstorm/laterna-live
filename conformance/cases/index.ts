@@ -2599,94 +2599,6 @@ export const cases: OpCase[] = [
       const rg = p.op("Ops.Gl.RenderGeometry");
       p.link(seq, "trigger 2", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", rg, "render");
       p.link(logo1, "Geometry", rg, "Geometry");
-  // --- geomtex ---
-  {
-    // Cube_v2 geometry (width pulsing with the timer) -> GeometryToTexture_v3 (vertex positions,
-    // RGBA32F) -> PointCloudFromTexture under PointMaterial_v6, turning; the position texture
-    // itself is shown on a quad (top left), its "Total Vertices" sets the quad's width
-    id: "geomtex-cube-positions",
-    covers: ["Ops.Gl.Meshes.GeometryToTexture_v3", "Ops.Gl.Meshes.PointCloudFromTexture", CUBE, "Ops.Gl.Shader.PointMaterial_v6", "Ops.Gl.Shader.BasicMaterial", RECT, TRANSFORM],
-    frames: [1, 30, 60, 90],
-    patch: () => {
-      const p = new PatchBuilder();
-      const seq = p.op("Ops.Trigger.Sequence");
-      p.link(stage(p, 0.05, 0.06, 0.1), "trigger", seq, "exe");
-      const timer = p.op("Ops.Anim.Timer_v2");
-      const cube = p.op(CUBE, { "Render Mesh": false, Height: 0.8, Length: 0.6 });
-      p.link(geomtexLin(p, [timer, "Time"], 0.4, 0.4), "result", cube, "Width");
-      const g2t = p.op("Ops.Gl.Meshes.GeometryToTexture_v3");
-      p.link(seq, "trigger 0", cube, "Render").link(seq, "trigger 1", g2t, "Render").link(cube, "geometry", g2t, "Geometry");
-      const t = p.op(TRANSFORM, { rotX: 25 });
-      p.link(geomtexLin(p, [timer, "Time"], 30, 10), "result", t, "rotY");
-      const m = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 14, r: 1, g: 0.8, b: 0.2 });
-      const cloud = p.op("Ops.Gl.Meshes.PointCloudFromTexture");
-      p.link(seq, "trigger 2", t, "render").link(t, "trigger", m, "render").link(m, "trigger", cloud, "render");
-      p.link(g2t, "Texture", cloud, "Texture");
-      // the texture on a quad
-      const tq = p.op(TRANSFORM, { posX: -1.3, posY: 0.55, scale: 0.6 });
-      const mq = p.op("Ops.Gl.Shader.BasicMaterial", { r: 1, g: 1, b: 1, a: 1 });
-      const rq = p.op(RECT, { height: 1 });
-      p.link(seq, "trigger 3", tq, "render").link(tq, "trigger", mq, "render").link(mq, "trigger", rq, "render");
-      p.link(g2t, "Texture", mq, "texture").link(geomtexLin(p, [g2t, "Total Vertices"], 0.05, 0), "result", rq, "width");
-  // --- lights ---
-  {
-    // PointLight_v5 (orange-red, under a Transform posY -0.2) swinging left/right over a Phong
-    // backdrop, a Phong cube and a LambertMaterial_v2 cube; a yellow marker sits at its World Position
-    id: "lights-point",
-    covers: ["Ops.Gl.Phong.PointLight_v5", "Ops.Gl.Phong.PhongMaterial_v7", "Ops.Gl.Phong.LambertMaterial_v2", CUBE, RECT, TRANSFORM, "Ops.Math.Sine"],
-    frames: [1, 30, 60, 90],
-    patch: () => {
-      const p = new PatchBuilder();
-      const clear = stage(p, 0.05, 0.05, 0.08);
-      const timer = p.op("Ops.Anim.Timer_v2");
-      const t = p.op(TRANSFORM, { posY: -0.2 });
-      const light = p.op("Ops.Gl.Phong.PointLight_v5", { R: 1, G: 0.45, B: 0.2, Y: 0.5, Z: 0.9, Radius: 4, Intensity: 1.5 });
-      const top = p.op("Ops.Trigger.Sequence");
-      p.link(clear, "trigger", top, "exe").link(top, "trigger 0", t, "render").link(t, "trigger", light, "Trigger In");
-      lightsSine(p, timer, 1.2, 2, light, "X");
-      const seq = p.op("Ops.Trigger.Sequence");
-      p.link(light, "Trigger Out", seq, "exe");
-      lightsObjects(p, seq, [
-        [{ posZ: -0.6, scale: 4 }, LIGHTS_PHONG, { R: 0.9, G: 0.9, B: 0.9 }, RECT],
-        [{ posX: -0.6, rotX: 30, rotY: 40, scale: 0.5 }, LIGHTS_PHONG, { R: 1, G: 1, B: 1, Shininess: 30, "Specular Amount": 1 }, CUBE],
-        [{ posX: 0.6, rotX: 30, rotY: -40, scale: 0.5 }, LIGHTS_LAMBERT, { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 }, CUBE],
-      ]);
-      lightsMarker(p, top, light, [1, 1, 0]);
-  // --- text ---
-  {
-    // Width (widest line x Scale x Scale Text) places the green marker at the right end of the
-    // left-aligned text; Scale Text is animated, so the marker has to follow every frame
-    id: "text-mesh-v3-width",
-    covers: ["Ops.Gl.Meshes.TextMesh_v3", TRANSFORM, MATERIAL, RECT],
-    frames: [1, 30, 60],
-    patch: () => {
-      const p = new PatchBuilder();
-      const clear = stage(p, 0.1, 0.1, 0.2);
-      const seq = p.op("Ops.Trigger.Sequence");
-      const outer = p.op(TRANSFORM, { posX: -1.5, posY: 0.4, scale: 0.35 });
-      const text = p.op("Ops.Gl.Meshes.TextMesh_v3", { Text: "Width v3\nlonger line two", align: "left", "vertical align": "Top", Scale: 1.5, r: 1, g: 0.8, b: 0.4 });
-      p.animate(text, "Scale Text", [[0, 0.5], [2, 1.1]]);
-      const marker = p.op(TRANSFORM, { posY: 0.5 });
-      const m = material(p, 0.2, 1, 0.3);
-      const r = p.op(RECT, { width: 0.15, height: 3 });
-      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", outer, "render").link(outer, "trigger", text, "Render");
-      p.link(text, "Next", marker, "render").link(marker, "trigger", m, "render").link(m, "trigger", r, "render");
-      p.link(text, "Width", marker, "posX");
-  // --- timeline ---
-  {
-    id: "timeline-frame-config",
-    covers: ["Ops.TimeLine.TimelineConfig", "Ops.TimeLine.TimeLineFrame_v2", TRANSFORM, RECT, MATERIAL],
-    frames: [1, 15, 30, 45, 60, 90, 120],
-    patch: () => {
-      // TimelineConfig sets 4 fps: the frame number steps every 0.25 s and moves the rect in steps
-      const p = new PatchBuilder();
-      const clear = stage(p);
-      const seq = p.op("Ops.Trigger.Sequence");
-      p.link(clear, "trigger", seq, "exe");
-      p.op("Ops.TimeLine.TimelineConfig", { FPS: 4 });
-      const frame = p.op("Ops.TimeLine.TimeLineFrame_v2");
-      const t = animRect(p, seq, 0, { scale: 0.25 }, [1, 0.6, 0.2]);
-      timelineLinear(p, frame, "time", t, "posX", 0.35, -1.6);
       return p.json();
     },
   },
@@ -2723,6 +2635,43 @@ export const cases: OpCase[] = [
         const mul = p.op("Ops.Math.Multiply", { number2: v.anim[1] });
         const sum = p.op("Ops.Math.Sum", { number2: v.anim[2] });
         p.link(timer, "Time", mul, "number1").link(mul, "result", sum, "number1").link(sum, "result", ex, v.anim[0]);
+      });
+      return p.json();
+    },
+  },
+  // --- geomtex ---
+  {
+    // Cube_v2 geometry (width pulsing with the timer) -> GeometryToTexture_v3 (vertex positions,
+    // RGBA32F) -> PointCloudFromTexture under PointMaterial_v6, turning; the position texture
+    // itself is shown on a quad (top left), its "Total Vertices" sets the quad's width
+    id: "geomtex-cube-positions",
+    covers: ["Ops.Gl.Meshes.GeometryToTexture_v3", "Ops.Gl.Meshes.PointCloudFromTexture", CUBE, "Ops.Gl.Shader.PointMaterial_v6", "Ops.Gl.Shader.BasicMaterial", RECT, TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p, 0.05, 0.06, 0.1), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const cube = p.op(CUBE, { "Render Mesh": false, Height: 0.8, Length: 0.6 });
+      p.link(geomtexLin(p, [timer, "Time"], 0.4, 0.4), "result", cube, "Width");
+      const g2t = p.op("Ops.Gl.Meshes.GeometryToTexture_v3");
+      p.link(seq, "trigger 0", cube, "Render").link(seq, "trigger 1", g2t, "Render").link(cube, "geometry", g2t, "Geometry");
+      const t = p.op(TRANSFORM, { rotX: 25 });
+      p.link(geomtexLin(p, [timer, "Time"], 30, 10), "result", t, "rotY");
+      const m = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 14, r: 1, g: 0.8, b: 0.2 });
+      const cloud = p.op("Ops.Gl.Meshes.PointCloudFromTexture");
+      p.link(seq, "trigger 2", t, "render").link(t, "trigger", m, "render").link(m, "trigger", cloud, "render");
+      p.link(g2t, "Texture", cloud, "Texture");
+      // the texture on a quad
+      const tq = p.op(TRANSFORM, { posX: -1.3, posY: 0.55, scale: 0.6 });
+      const mq = p.op("Ops.Gl.Shader.BasicMaterial", { r: 1, g: 1, b: 1, a: 1 });
+      const rq = p.op(RECT, { height: 1 });
+      p.link(seq, "trigger 3", tq, "render").link(tq, "trigger", mq, "render").link(mq, "trigger", rq, "render");
+      p.link(g2t, "Texture", mq, "texture").link(geomtexLin(p, [g2t, "Total Vertices"], 0.05, 0), "result", rq, "width");
+      return p.json();
+    },
+  },
+  {
     // A random sphere point cloud's geometry (PointCloudFromArray_v2, drawn out of view) into
     // GeometryToTexture_v3 with Random order + Rescale (left: "Num Points" grows with the timer,
     // so the order shows), and as TexCoords in a manual 16x16 RGBA16F texture drawn flat (XY,
@@ -2757,27 +2706,6 @@ export const cases: OpCase[] = [
       const cloud2 = p.op("Ops.Gl.Meshes.PointCloudFromTexture", { Axis: "XY", Normalize: true });
       p.link(seq, "trigger 4", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", cloud2, "render");
       p.link(g2tc, "Texture", cloud2, "Texture").link(g2t, "Texture", cloud2, "Point Size");
-    id: "timeline-frame-value-frames",
-    covers: ["Ops.TimeLine.TimeLineFrame_v2", "Ops.TimeLine.TimelineValue", TRANSFORM, RECT, MATERIAL],
-    // MainLoop renders before TimeLineFrame_v2 updates, so frame k shows frame number
-    // round((k - 1) / 2): k odd keeps clear of the .5 rounding boundary
-    frames: [1, 21, 31, 45, 61, 75, 91, 121],
-    patch: () => {
-      // no TimelineConfig: frames at 30 fps. One rect follows the frame number, one a TimelineValue
-      // curve read in frames (Unit "Frames", keys in seconds), which drops when the anim has finished.
-      const p = new PatchBuilder();
-      const clear = stage(p);
-      const seq = p.op("Ops.Trigger.Sequence");
-      p.link(clear, "trigger", seq, "exe");
-      const frame = p.op("Ops.TimeLine.TimeLineFrame_v2");
-      const value = p.op("Ops.TimeLine.TimelineValue", { Unit: "Frames" });
-      p.animate(value, "Value", [[0.1, -1.4, EASE.cubicInOut], [0.8, 1.4, EASE.bounceOut], [1.4, 0.2]]);
-      p.link(frame, "time", value, "Time");
-      const t1 = animRect(p, seq, 0, { posY: 0.45, scale: 0.2 }, [0.3, 0.8, 1]);
-      timelineLinear(p, frame, "time", t1, "posX", 0.045, -1.6);
-      const t2 = animRect(p, seq, 1, { scale: 0.2 }, [1, 0.4, 0.5]);
-      p.link(value, "Result", t2, "posX");
-      timelineLinear(p, value, "Anim Finished", t2, "posY", -0.6, -0.1);
       return p.json();
     },
   },
@@ -2815,6 +2743,9 @@ export const cases: OpCase[] = [
         p.link(seq, `trigger ${2 + i * 2}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", cloud, "render");
         p.link(rot, "result", t, "rotY").link(g2t, "Texture", cloud, "Texture");
       });
+      return p.json();
+    },
+  },
   // --- gltf ---
   {
     // GltfScene_v4 with defaults (Center XYZ, Rescale 2.5 -> 1.6 here) under LambertMaterial_v2:
@@ -2833,16 +2764,6 @@ export const cases: OpCase[] = [
       const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, "Rescale Size": 1.6, "Sync to timeline": true });
       p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "Execute").link(mat, "next", scene, "Render");
       gltfMarker(p, seq, 1, scene, "Anim Time", "posX", 1.5, -0.75, { posY: -0.75 });
-    id: "text-texture-v5-mesh",
-    covers: ["Ops.Gl.Textures.TextTexture_v5"],
-    patch: () => {
-      const p = new PatchBuilder();
-      const clear = stage(p, 0.2, 0.3, 0.4);
-      const t = p.op("Ops.Gl.Textures.TextTexture_v5", {
-        text: "cables\nnative v5 Ag", fontSize: 120, "Letter Spacing": 3, "Line Height Add": 4, "Padding Y Top": 12,
-        r: 1, g: 0.9, b: 0.2, "background R": 0.1, "background B": 0.3, "Scale Mesh": 0.6,
-      });
-      p.link(clear, "trigger", t, "Render");
       return p.json();
     },
   },
@@ -2908,6 +2829,75 @@ export const cases: OpCase[] = [
         const fc = p.op(CUBE, { Width: 0.25, Height: 0.25, Length: 0.25 });
         p.link(seq, `trigger ${i + 1}`, ft, "render").link(ft, "trigger", fm, "render").link(fm, "trigger", fc, "Render").link(ids[i], "Found", ft, "scale");
       }
+      return p.json();
+    },
+  },
+  {
+    // The glTF camera node "Cam" as view (frame 1 still uses the matrix from loading, without the
+    // rescale), Center None, and the hidden `data` port hiding the "Lonely" node. The timer moves
+    // the whole scene, camera included: from frame 2 on the image stays the same.
+    id: "gltf-camera",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.Phong.LambertMaterial_v2", TRANSFORM],
+    frames: [1, 2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const t = p.op(TRANSFORM, {});
+      gltfTimer(p, timer, 0.3, t, "posX");
+      const mat = p.op("Ops.Gl.Phong.LambertMaterial_v2", { "Diffuse R": 0.9, "Diffuse G": 0.9, "Diffuse B": 0.5 });
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, Camera: "Cam", Center: "None", data: JSON.stringify({ hiddenNodes: { Lonely: true } }) });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "Execute").link(mat, "next", scene, "Render");
+      return p.json();
+    },
+  },
+  {
+    // A file that is not a .glb (parseGltf finds no "glTF" magic): the error cube with the current
+    // shader; "Next" still runs.
+    id: "gltf-scene-error",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", MATERIAL, TRANSFORM, CUBE],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const t = p.op(TRANSFORM, { scale: 0.4, rotX: 30 });
+      gltfTimer(p, timer, 40, t, "rotY");
+      const mat = p.op(MATERIAL, { r: 1, g: 0.3, b: 0.3, a: 1 });
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": "photo.jpg" });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "render").link(mat, "trigger", scene, "Render");
+      const nt = p.op(TRANSFORM, { posX: 3 });
+      const nc = p.op(CUBE, {});
+      p.link(scene, "Next", nt, "render").link(nt, "trigger", nc, "Render");
+      return p.json();
+    },
+  },
+  // --- lights ---
+  {
+    // PointLight_v5 (orange-red, under a Transform posY -0.2) swinging left/right over a Phong
+    // backdrop, a Phong cube and a LambertMaterial_v2 cube; a yellow marker sits at its World Position
+    id: "lights-point",
+    covers: ["Ops.Gl.Phong.PointLight_v5", "Ops.Gl.Phong.PhongMaterial_v7", "Ops.Gl.Phong.LambertMaterial_v2", CUBE, RECT, TRANSFORM, "Ops.Math.Sine"],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.08);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const t = p.op(TRANSFORM, { posY: -0.2 });
+      const light = p.op("Ops.Gl.Phong.PointLight_v5", { R: 1, G: 0.45, B: 0.2, Y: 0.5, Z: 0.9, Radius: 4, Intensity: 1.5 });
+      const top = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", top, "exe").link(top, "trigger 0", t, "render").link(t, "trigger", light, "Trigger In");
+      lightsSine(p, timer, 1.2, 2, light, "X");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(light, "Trigger Out", seq, "exe");
+      lightsObjects(p, seq, [
+        [{ posZ: -0.6, scale: 4 }, LIGHTS_PHONG, { R: 0.9, G: 0.9, B: 0.9 }, RECT],
+        [{ posX: -0.6, rotX: 30, rotY: 40, scale: 0.5 }, LIGHTS_PHONG, { R: 1, G: 1, B: 1, Shininess: 30, "Specular Amount": 1 }, CUBE],
+        [{ posX: 0.6, rotX: 30, rotY: -40, scale: 0.5 }, LIGHTS_LAMBERT, { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 }, CUBE],
+      ]);
+      lightsMarker(p, top, light, [1, 1, 0]);
+      return p.json();
+    },
+  },
+  {
     // DirectionalLight_v5 (light blue, white specular) whose direction swings over time, with
     // AmbientLight_v4 (dim red) below it: Phong and Lambert cubes spinning in front of a Phong backdrop
     id: "lights-directional-ambient",
@@ -2930,20 +2920,6 @@ export const cases: OpCase[] = [
       ]);
       materialsTimer(p, timer, 40, a.transform, "rotY");
       materialsTimer(p, timer, -40, b.transform, "rotY");
-    id: "text-texture-v5-manual-wrap",
-    covers: ["Ops.Gl.Textures.TextTexture_v5", FULLSCREEN],
-    patch: () => {
-      const p = new PatchBuilder();
-      const clear = stage(p, 0.3, 0.1, 0.2);
-      const seq = p.op("Ops.Trigger.Sequence");
-      const t = p.op("Ops.Gl.Textures.TextTexture_v5", {
-        text: "A longer sentence that wraps across several lines of a manual width texture.",
-        "Draw Mesh": false, Size: "Manual", Width: 500, "Auto Height": false, Height: 320, "Vertical align": "Bottom",
-        align: "right", font: "Times New Roman", fontSize: 44, "background G": 0.4, "background A": 0.6, "Show Debug": true,
-      });
-      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
-      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", t, "Render").link(seq, "trigger 1", fs, "render");
-      p.link(t, "texture", fs, "Texture");
       return p.json();
     },
   },
@@ -2970,19 +2946,6 @@ export const cases: OpCase[] = [
         [{ posX: 1, posZ: -0.5, scale: 2 }, LIGHTS_LAMBERT, { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 }, RECT],
       ]);
       lightsMarker(p, top, spot, [0, 1, 0]);
-    id: "text-texture-v4-maximize",
-    covers: ["Ops.Gl.Textures.TextTexture_v4", TRANSFORM],
-    patch: () => {
-      const p = new PatchBuilder();
-      const clear = stage(p, 0.15, 0.2, 0.15);
-      const seq = p.op("Ops.Trigger.Sequence");
-      const t1 = p.op(TRANSFORM, { posY: 0.5, scale: 0.4 });
-      const a = p.op("Ops.Gl.Textures.TextTexture_v4", { text: "Maximize v4\nsecond line", align: "center", r: 1, g: 0.6, b: 0.2 });
-      const t2 = p.op(TRANSFORM, { posY: -0.4, scale: 0.4 });
-      const b = p.op("Ops.Gl.Textures.TextTexture_v4", { text: "Hard Edges bold", weight: "bold", "Hard Edges": true, align: "right", "vertical align": "bottom", "texture height": 96, r: 0.4, g: 0.8, b: 1 });
-      p.link(clear, "trigger", seq, "exe");
-      p.link(seq, "trigger 0", t1, "render").link(t1, "trigger", a, "Render");
-      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", b, "Render");
       return p.json();
     },
   },
@@ -3024,59 +2987,10 @@ export const cases: OpCase[] = [
       const [d] = lightsObjects(p, s3, [[{ posX: 0.5, posY: -0.45, rotX: 30, rotY: 30, scale: 0.4 }, LIGHTS_LAMBERT, { "Diffuse R": 0.9, "Diffuse G": 0.9, "Diffuse B": 0.9 }, CUBE]]);
       materialsTimer(p, timer, 30, c.transform, "rotZ");
       materialsTimer(p, timer, 30, d.transform, "rotZ");
-    id: "text-texture-v4-wrap-debug",
-    covers: ["Ops.Gl.Textures.TextTexture_v4", FULLSCREEN],
-    patch: () => {
-      const p = new PatchBuilder();
-      const clear = stage(p, 0.1, 0.1, 0.3);
-      const seq = p.op("Ops.Trigger.Sequence");
-      const t = p.op("Ops.Gl.Textures.TextTexture_v4", {
-        text: "Words wrap at the texture width, the line limit cuts the rest of this rather long text off after the third line of it",
-        "Maximize Size": false, fontSize: 40, "Line Height": 1.3, "Vertical Offset": 0.2, "Limit Lines": 3,
-        "texture width": 600, "texture height": 300, align: "right", "vertical align": "top", "Show Debug": true,
-        "Draw Mesh": false, r: 0.9, g: 0.9, b: 0.5, Opacity: 0.8,
-      });
-      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
-      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", t, "Render").link(seq, "trigger 1", fs, "render");
-      p.link(t, "texture", fs, "Texture");
       return p.json();
     },
   },
   {
-    // The glTF camera node "Cam" as view (frame 1 still uses the matrix from loading, without the
-    // rescale), Center None, and the hidden `data` port hiding the "Lonely" node. The timer moves
-    // the whole scene, camera included: from frame 2 on the image stays the same.
-    id: "gltf-camera",
-    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.Phong.LambertMaterial_v2", TRANSFORM],
-    frames: [1, 2, 30, 60],
-    patch: () => {
-      const p = new PatchBuilder();
-      const { seq, timer } = gltfStage(p);
-      const t = p.op(TRANSFORM, {});
-      gltfTimer(p, timer, 0.3, t, "posX");
-      const mat = p.op("Ops.Gl.Phong.LambertMaterial_v2", { "Diffuse R": 0.9, "Diffuse G": 0.9, "Diffuse B": 0.5 });
-      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, Camera: "Cam", Center: "None", data: JSON.stringify({ hiddenNodes: { Lonely: true } }) });
-      p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "Execute").link(mat, "next", scene, "Render");
-      return p.json();
-    },
-  },
-  {
-    // A file that is not a .glb (parseGltf finds no "glTF" magic): the error cube with the current
-    // shader; "Next" still runs.
-    id: "gltf-scene-error",
-    covers: ["Ops.Gl.GLTF.GltfScene_v4", MATERIAL, TRANSFORM, CUBE],
-    frames: [1, 30],
-    patch: () => {
-      const p = new PatchBuilder();
-      const { seq, timer } = gltfStage(p);
-      const t = p.op(TRANSFORM, { scale: 0.4, rotX: 30 });
-      gltfTimer(p, timer, 40, t, "rotY");
-      const mat = p.op(MATERIAL, { r: 1, g: 0.3, b: 0.3, a: 1 });
-      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": "photo.jpg" });
-      p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "render").link(mat, "trigger", scene, "Render");
-      const nt = p.op(TRANSFORM, { posX: 3 });
-      const nc = p.op(CUBE, {});
-      p.link(scene, "Next", nt, "render").link(nt, "trigger", nc, "Render");
     // PhongMaterial_v7 options under one white point light: the four specular models (top row),
     // energy conservation, falloff mode B, Oren-Nayar, emissive colour with timer intensity,
     // fresnel and a double-sided back-facing rectangle (bottom row)
@@ -3106,6 +3020,101 @@ export const cases: OpCase[] = [
         [{ posX: 1.1, posY: -0.4, rotY: 160, scale: 0.4 }, LIGHTS_PHONG, { R: 0.9, G: 0.8, B: 0.2, "Double Sided Material": true }, RECT],
       ]);
       materialsTimer(p, timer, 0.6, objs[6].material, "Color Intensity");
+      return p.json();
+    },
+  },
+  // --- text ---
+  {
+    // Width (widest line x Scale x Scale Text) places the green marker at the right end of the
+    // left-aligned text; Scale Text is animated, so the marker has to follow every frame
+    id: "text-mesh-v3-width",
+    covers: ["Ops.Gl.Meshes.TextMesh_v3", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const outer = p.op(TRANSFORM, { posX: -1.5, posY: 0.4, scale: 0.35 });
+      const text = p.op("Ops.Gl.Meshes.TextMesh_v3", { Text: "Width v3\nlonger line two", align: "left", "vertical align": "Top", Scale: 1.5, r: 1, g: 0.8, b: 0.4 });
+      p.animate(text, "Scale Text", [[0, 0.5], [2, 1.1]]);
+      const marker = p.op(TRANSFORM, { posY: 0.5 });
+      const m = material(p, 0.2, 1, 0.3);
+      const r = p.op(RECT, { width: 0.15, height: 3 });
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", outer, "render").link(outer, "trigger", text, "Render");
+      p.link(text, "Next", marker, "render").link(marker, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.link(text, "Width", marker, "posX");
+      return p.json();
+    },
+  },
+  {
+    id: "text-texture-v5-mesh",
+    covers: ["Ops.Gl.Textures.TextTexture_v5"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.2, 0.3, 0.4);
+      const t = p.op("Ops.Gl.Textures.TextTexture_v5", {
+        text: "cables\nnative v5 Ag", fontSize: 120, "Letter Spacing": 3, "Line Height Add": 4, "Padding Y Top": 12,
+        r: 1, g: 0.9, b: 0.2, "background R": 0.1, "background B": 0.3, "Scale Mesh": 0.6,
+      });
+      p.link(clear, "trigger", t, "Render");
+      return p.json();
+    },
+  },
+  {
+    id: "text-texture-v5-manual-wrap",
+    covers: ["Ops.Gl.Textures.TextTexture_v5", FULLSCREEN],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.3, 0.1, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const t = p.op("Ops.Gl.Textures.TextTexture_v5", {
+        text: "A longer sentence that wraps across several lines of a manual width texture.",
+        "Draw Mesh": false, Size: "Manual", Width: 500, "Auto Height": false, Height: 320, "Vertical align": "Bottom",
+        align: "right", font: "Times New Roman", fontSize: 44, "background G": 0.4, "background A": 0.6, "Show Debug": true,
+      });
+      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", t, "Render").link(seq, "trigger 1", fs, "render");
+      p.link(t, "texture", fs, "Texture");
+      return p.json();
+    },
+  },
+  {
+    id: "text-texture-v4-maximize",
+    covers: ["Ops.Gl.Textures.TextTexture_v4", TRANSFORM],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.15, 0.2, 0.15);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const t1 = p.op(TRANSFORM, { posY: 0.5, scale: 0.4 });
+      const a = p.op("Ops.Gl.Textures.TextTexture_v4", { text: "Maximize v4\nsecond line", align: "center", r: 1, g: 0.6, b: 0.2 });
+      const t2 = p.op(TRANSFORM, { posY: -0.4, scale: 0.4 });
+      const b = p.op("Ops.Gl.Textures.TextTexture_v4", { text: "Hard Edges bold", weight: "bold", "Hard Edges": true, align: "right", "vertical align": "bottom", "texture height": 96, r: 0.4, g: 0.8, b: 1 });
+      p.link(clear, "trigger", seq, "exe");
+      p.link(seq, "trigger 0", t1, "render").link(t1, "trigger", a, "Render");
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", b, "Render");
+      return p.json();
+    },
+  },
+  {
+    id: "text-texture-v4-wrap-debug",
+    covers: ["Ops.Gl.Textures.TextTexture_v4", FULLSCREEN],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.3);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const t = p.op("Ops.Gl.Textures.TextTexture_v4", {
+        text: "Words wrap at the texture width, the line limit cuts the rest of this rather long text off after the third line of it",
+        "Maximize Size": false, fontSize: 40, "Line Height": 1.3, "Vertical Offset": 0.2, "Limit Lines": 3,
+        "texture width": 600, "texture height": 300, align: "right", "vertical align": "top", "Show Debug": true,
+        "Draw Mesh": false, r: 0.9, g: 0.9, b: 0.5, Opacity: 0.8,
+      });
+      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", t, "Render").link(seq, "trigger 1", fs, "render");
+      p.link(t, "texture", fs, "Texture");
+      return p.json();
+    },
+  },
+  {
     // the first op keeps its random default colour (Math.random at construction)
     id: "text-texture-v3",
     covers: ["Ops.Gl.Textures.TextTexture_v3", TRANSFORM],
@@ -3156,6 +3165,53 @@ export const cases: OpCase[] = [
       p.link(seq, "trigger 2", marker, "render").link(marker, "trigger", m, "render").link(m, "trigger", r, "render");
       p.link(ff2, "Loaded", loaded, "number1");
       p.link(loaded, "result", marker, "posX");
+      return p.json();
+    },
+  },
+  // --- timeline ---
+  {
+    id: "timeline-frame-config",
+    covers: ["Ops.TimeLine.TimelineConfig", "Ops.TimeLine.TimeLineFrame_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 15, 30, 45, 60, 90, 120],
+    patch: () => {
+      // TimelineConfig sets 4 fps: the frame number steps every 0.25 s and moves the rect in steps
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      p.op("Ops.TimeLine.TimelineConfig", { FPS: 4 });
+      const frame = p.op("Ops.TimeLine.TimeLineFrame_v2");
+      const t = animRect(p, seq, 0, { scale: 0.25 }, [1, 0.6, 0.2]);
+      timelineLinear(p, frame, "time", t, "posX", 0.35, -1.6);
+      return p.json();
+    },
+  },
+  {
+    id: "timeline-frame-value-frames",
+    covers: ["Ops.TimeLine.TimeLineFrame_v2", "Ops.TimeLine.TimelineValue", TRANSFORM, RECT, MATERIAL],
+    // MainLoop renders before TimeLineFrame_v2 updates, so frame k shows frame number
+    // round((k - 1) / 2): k odd keeps clear of the .5 rounding boundary
+    frames: [1, 21, 31, 45, 61, 75, 91, 121],
+    patch: () => {
+      // no TimelineConfig: frames at 30 fps. One rect follows the frame number, one a TimelineValue
+      // curve read in frames (Unit "Frames", keys in seconds), which drops when the anim has finished.
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const frame = p.op("Ops.TimeLine.TimeLineFrame_v2");
+      const value = p.op("Ops.TimeLine.TimelineValue", { Unit: "Frames" });
+      p.animate(value, "Value", [[0.1, -1.4, EASE.cubicInOut], [0.8, 1.4, EASE.bounceOut], [1.4, 0.2]]);
+      p.link(frame, "time", value, "Time");
+      const t1 = animRect(p, seq, 0, { posY: 0.45, scale: 0.2 }, [0.3, 0.8, 1]);
+      timelineLinear(p, frame, "time", t1, "posX", 0.045, -1.6);
+      const t2 = animRect(p, seq, 1, { scale: 0.2 }, [1, 0.4, 0.5]);
+      p.link(value, "Result", t2, "posX");
+      timelineLinear(p, value, "Anim Finished", t2, "posY", -0.6, -0.1);
+      return p.json();
+    },
+  },
+  {
     id: "timeline-length-rewind",
     covers: ["Ops.TimeLine.TimeLineLength", "Ops.TimeLine.TimeLineRewind", "Ops.TimeLine.TimeLineTime", "Ops.Math.Compare.GreaterThan", "Ops.Boolean.IfTrueThen_v2", TRANSFORM, RECT, MATERIAL],
     frames: [1, 30, 55, 56, 57, 58, 90, 112, 113, 114, 115, 120],
@@ -3351,6 +3407,8 @@ function textFullscreenCase(id: string, op: string, values: Record<string, any>)
       return p.json();
     },
   };
+}
+
 // --- timeline ---
 /** `to`.`port` = `from`.`out` * mul + add */
 function timelineLinear(p: PatchBuilder, from: string, out: string, to: string, port: string, mul: number, add: number) {
@@ -3756,6 +3814,8 @@ function geomtexLin(p: PatchBuilder, [op, port]: [string, string], mul: number, 
   const s = p.op("Ops.Math.Sum", { number2: add });
   p.link(op, port, m, "number1").link(m, "result", s, "number1");
   return s;
+}
+
 // --- gltf ---
 /** the self-made scene of the gltf-* cases (tools/gltf-test-asset.ts) */
 const GLTF_FILE = "gltf-test.glb";
@@ -3783,6 +3843,8 @@ function gltfMarker(p: PatchBuilder, seq: string, slot: number, from: string, ou
   const c = p.op("Ops.Graphics.Meshes.Cube_v2", { Width: 0.15, Height: 0.15, Length: 0.15 });
   p.link(from, out, m, "number1").link(m, "result", s, "number1").link(s, "result", t, port);
   p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", mat, "render").link(mat, "trigger", c, "Render");
+}
+
 // --- lights ---
 const LIGHTS_PHONG: MaterialsOp = ["Ops.Gl.Phong.PhongMaterial_v7", "Trigger In", "Trigger Out"];
 const LIGHTS_LAMBERT: MaterialsOp = ["Ops.Gl.Phong.LambertMaterial_v2", "Execute", "next"];
