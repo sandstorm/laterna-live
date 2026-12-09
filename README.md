@@ -39,17 +39,23 @@ To add an op: port it to `player/src/ops/`, register it in `ops/mod.rs`, add a c
 
 ## Status (9 December 2026)
 
-**Op cases: 43. 39 match, pixel-identical or within rounding on Mesa llvmpipe; 4 are close.**
-On macOS (Apple GPU, ANGLE on Metal): 40 match, 3 close (the TextTexture cases, glyph hinting).
-51 op types are ported:
+**Op cases: 82. On macOS (Apple GPU, ANGLE on Metal): 78 match, 4 close** (the three TextTexture cases, glyph hinting;
+RandomAnim_v2, a few Math.random values differ, motion matches). The first 43 cases on Mesa llvmpipe: 39 match, 4 close.
+86 op types are ported:
 
 - **Core:** MainLoop (v1 and v2), ClearColor, Transform, Scale, BasicMaterial_v3.
 - **Meshes:** Rectangle_v4, Circle_v4, Cube_v2, FullscreenRectangle_v2.
-- **Values and logic:** Timer_v2, Sum, Multiply, Sine, Modulo, Abs, Equals, Not, Integer, Number, Sequence.
+- **Values and logic:** Timer_v2, Sum, Multiply, Sine, Modulo, Abs, Equals, Not, Integer, Number, Sequence;
+  MapRange, Round, Clamp, Divide, Subtract, GreaterThan, LessThan, Between.
+- **Animation:** SineAnim, LFO_v4, Smooth, RandomAnim_v2, SimpleAnim_v2, BoolAnim, AnimNumber.
+- **Triggers:** Repeat_v2, TriggerCounter, GateTrigger, TriggerOnce, TriggerChangedTrue/False, IfTrueThen_v2.
+- **Arrays:** Array_v3, RandomNumbersArray_v4 (cables seeded random), Array3GetNumbers.
+- **GL:** Matrix.Translate, RenderToTexture_v3 (with depth buffer), Textures.CopyTexture_v3.
 - **Textures:** Texture_v2 and Texture_v3 (PNG and JPEG via the zune crates).
 - **Text:** TextMesh_v2 (shared glyph atlas per font) and TextTexture_v6 (auto/manual size, word wrap, weights, letter spacing, padding). Fonts are found by family name in the system font folders, with Chrome-like fallbacks (Arial → Liberation Sans/Arimo …), and rasterized with ab_glyph.
 - **Timeline:** keyframe-animated ports (all 27 cables easings, cubic splines, loop off/repeat/mirror/offset) driven by the patch timer, plus TimeLineTime, TimeLinePlayer, TimeLinePlay, TimeLineSetTime, TimeLineLoop, TimeLineOverwrite, TimelineValue, AutoPlay.
-- **Image composition:** ImageCompose_v4 and 16 effects: Color, Invert, Levels, BrightnessContrast, RgbMultiply, Pixelate, Posterize, BarrelDistortion, Vignette, Twirl, Kaleidoscope, WaveformGradient, FBMNoise, EdgeDetection, Wobble, ZoomBlur.
+- **Image composition:** ImageCompose_v4 and 23 effects: Color, Invert, Levels, BrightnessContrast, RgbMultiply, Pixelate, Posterize, BarrelDistortion, Vignette, Twirl, Kaleidoscope, WaveformGradient, FBMNoise, EdgeDetection, Wobble, ZoomBlur, FastBlur_v2, Blur, Hue, ClampTexture_v2, ColorMap_v2, PerlinNoise_v2, CellularNoise_v2.
+- **Window:** `cables-native play` (`mise r play -- --patch p.json`): real time, window or fullscreen on a chosen display, vsync; renders at a fixed size and scales into the window.
 
 Close cases: EdgeDetection on noise (SSIM 0.983; edge detection amplifies tiny float differences between GL drivers) and the three TextTexture cases (SSIM 0.96–0.99). Text layout and metrics match Chrome exactly; Chrome rasterizes canvas text with FreeType's slight hinting, ab_glyph doesn't hint, so glyph edges differ by a fraction of a pixel. TextMesh renders its atlas at ~360 px and minifies it, so those cases match.
 

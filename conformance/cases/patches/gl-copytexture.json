@@ -1,0 +1,246 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.2
+    },
+    {
+     "name": "g",
+     "value": 0.25
+    },
+    {
+     "name": "b",
+     "value": 0.3
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "photo.jpg"
+    },
+    {
+     "name": "Filter",
+     "value": "linear"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  },
+  {
+   "objName": "Ops.Gl.Textures.CopyTexture_v3",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Flip Y",
+     "value": true
+    },
+    {
+     "name": "Invert R",
+     "value": true
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "Texture",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "25d77a01-ccfe-4b2e-b3c3-a09a8a018d0c"
+  },
+  {
+   "objName": "Ops.Gl.Textures.CopyTexture_v3",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "use original size",
+     "value": false
+    },
+    {
+     "name": "width",
+     "value": 24
+    },
+    {
+     "name": "height",
+     "value": 36
+    },
+    {
+     "name": "filter",
+     "value": "nearest"
+    },
+    {
+     "name": "Convert Greyscale",
+     "value": "Luminance"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "25d77a01-ccfe-4b2e-b3c3-a09a8a018d0c"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": "Fit"
+    },
+    {
+     "name": "Offset",
+     "value": -1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op7",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op7",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "fb70721a-eac2-4ff5-a5a2-5c59e2393972"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": "Fit"
+    },
+    {
+     "name": "Offset",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op8",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "fb70721a-eac2-4ff5-a5a2-5c59e2393972"
+  }
+ ],
+ "settings": {}
+}

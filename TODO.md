@@ -20,21 +20,22 @@ registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise
 Current versions in the cables checkout (`.deps/cables/src/ops/base/<Op>/`):
 
 Math / logic / trigger (cheap, high frequency):
-- [ ] Ops.Math.MapRange, Round, Clamp, Divide, Subtract, Compare.GreaterThan / LessThan / Between
-- [ ] Ops.Anim.SineAnim, LFO_v4, Smooth, RandomAnim_v2, SimpleAnim_v2, BoolAnim, AnimNumber
-- [ ] Ops.Trigger.Repeat_v2, TriggerCounter, GateTrigger, TriggerOnce
-- [ ] Ops.Boolean.TriggerChangedTrue / TriggerChangedFalse, IfTrueThen_v2
+- [x] Ops.Math.MapRange, Round, Clamp, Divide, Subtract, Compare.GreaterThan / LessThan / Between
+- [x] Ops.Anim.SineAnim, LFO_v4, Smooth, RandomAnim_v2, SimpleAnim_v2, BoolAnim, AnimNumber
+- [x] Ops.Trigger.Repeat_v2, TriggerCounter, GateTrigger, TriggerOnce
+- [x] Ops.Boolean.TriggerChangedTrue / TriggerChangedFalse, IfTrueThen_v2
 - [ ] Ops.Color.ColorPalettes
-- [ ] Ops.Gl.Matrix.Translate, OrbitControls (latest version; headless = default view, no mouse)
+- [ ] OrbitControls (Translate done) (latest version; headless = default view, no mouse)
 
 Rendering:
-- [ ] Ops.Gl.RenderToTexture_v3 (framebuffer pass; cgl has FBO stacks already)
-- [ ] ImageCompose effects via the generic `Effect` Spec in `ops/imagecompose.rs`: FastBlur_v2, Blur, DrawImage_v3,
-      Hue, ClampTexture_v2, Clarity, ColorMap_v2, PerlinNoise_v2, CellularNoise_v2 … (most are 1 shader + a few uniforms)
-- [ ] Ops.Gl.Textures.CopyTexture_v3
+- [x] Ops.Gl.RenderToTexture_v3 (framebuffer pass; cgl has FBO stacks already)
+- [ ] More ImageCompose effects (done: FastBlur_v2, Blur, Hue, ClampTexture_v2, ColorMap_v2, Perlin/CellularNoise_v2): DrawImage_v3,
+      Clarity … (most are 1 shader + a few uniforms)
+- [x] Ops.Gl.Textures.CopyTexture_v3
 - [ ] Ops.Gl.Phong.LambertMaterial_v2 + lights; Phong materials
 - [ ] Shader modules / ShaderEffects (inject code into materials via {{MODULE_*}}; cgl.rs Shader already has the module slots)
-- [ ] Arrays: Array_v3, RandomNumbersArray_v4 (cables seeded random!), Array3GetNumbers, array math
+- [x] Arrays: Array_v3, RandomNumbersArray_v4, Array3GetNumbers
+- [ ] Array math
 - [ ] Ops.Gl.Meshes.PointCloudFromArray_v2 + Ops.Gl.Shader.PointMaterial_v6
 - [ ] Ops.Gl.MeshInstancer_v4 (instancing support exists now: `Mesh::set_instanced`, divisor attributes)
 - [ ] glTF (Ops.Gl.GLTF.*) — consider the `gltf` crate
@@ -57,7 +58,7 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 
 ## 3. Outputs (need hardware, documented in README "Live outputs")
 
-- [ ] Window / fullscreen on a chosen display (winit + EGL/ANGLE surface, vsync, present thread)
+- [x] Window / fullscreen on a chosen display (`play`: winit + EGL/ANGLE surface, vsync). Later: own present thread, Wayland
 - [ ] Fill + key on two HDMI outputs (same frame; alpha as grey on the second)
 - [ ] Syphon (macOS) — zero-copy needs Metal (ANGLE-Metal IOSurface or wgpu)
 - [ ] Blackmagic DeckLink: 1 channel fill-only, or 2 channels fill + key; async PBO readback, scheduled playback
