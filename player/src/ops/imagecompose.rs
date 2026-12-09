@@ -217,6 +217,10 @@ pub enum U {
     Computed(&'static str),
 }
 
+/// `Spec::textures` port name that binds the effect's current source texture to a slot
+/// (for ops that put the source on a unit other than 0).
+pub const SRC: &str = "#src";
+
 pub struct Spec {
     pub name: &'static str,
     pub frag: &'static str,
@@ -360,7 +364,9 @@ impl Op for Effect {
             e.cgl.effect_bind();
             e.cgl.set_texture(0, src.tex);
             for (slot, port) in self.spec.textures {
-                if let Some(t) = e.texture(self.ports[port]) {
+                if *port == SRC {
+                    e.cgl.set_texture(*slot, src.tex);
+                } else if let Some(t) = e.texture(self.ports[port]) {
                     e.cgl.set_texture(*slot, t.tex);
                 }
             }
