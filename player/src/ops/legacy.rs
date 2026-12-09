@@ -1341,3 +1341,38 @@ impl Op for CablesLogoV1 {
         e.trigger(self.trigger);
     }
 }
+
+// --- te ---
+// Ops.Gl.TextureEffects.DrawImage_v3: same op id, ports and shaders as Ops.Gl.ImageCompose.DrawImage_v3; the old
+// version additionally does `Mask Src.set("alpha channel")` right after creating the port (before onChange is set).
+pub fn draw_image_v3_texfx(b: &mut Builder) -> Box<dyn Op> {
+    let op = super::imagecompose::draw_image_v3(b);
+    if let Some(p) = b.e.find_port(b.op, "Mask Src") {
+        b.e.ports[p].value = Value::Str("alpha channel".into());
+    }
+    op
+}
+
+// Ops.Gl.TextureEffects.Levels (v1): Levels_v2 ports and uniforms, inline shader writing alpha 1
+pub static LEVELS_V1: Spec = Spec {
+    name: "",
+    frag: legacy_shader!("Ops.Gl.TextureEffects.Levels", "levels.frag"),
+    ports: &[P::Trigger("Render"), P::Float("In Min", 0.0), P::Float("Midpoint", 0.5), P::Float("In Max", 1.0), P::Float("Out Min", 0.0), P::Float("Out Max", 1.0), P::OutTrigger("Next")],
+    uniforms: &[U::F("inMin", "In Min"), U::F("midPoint", "Midpoint"), U::F("inMax", "In Max"), U::F("outMin", "Out Min"), U::F("outMax", "Out Max"), U::Tex("tex", 0)],
+    textures: &[],
+    blend: None,
+    defines: |_, _| {},
+    pre: no_pre,
+};
+
+// Ops.Gl.TextureEffects.Kaleidoscope (v1): Kaleidoscope_v2 without "Aspect Ratio"; inline shader
+pub static KALEIDOSCOPE_V1: Spec = Spec {
+    name: "",
+    frag: legacy_shader!("Ops.Gl.TextureEffects.Kaleidoscope", "kaleidoscope.frag"),
+    ports: &[P::Trigger("Render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Sides", 10.0), P::Float("Angle", 0.0), P::Float("Slide X", 0.0), P::Float("Slide Y", 0.0), P::Float("Center X", 0.5), P::Float("Center Y", 0.5), P::OutTrigger("Next")],
+    uniforms: &[U::F("sides", "Sides"), U::F("angle", "Angle"), U::F("slidex", "Slide X"), U::F("slidey", "Slide Y"), U::F("centerX", "Center X"), U::F("centerY", "Center Y"), U::F("amount", "Amount"), U::Tex("tex", 0)],
+    textures: &[],
+    blend: Some(("Blend Mode", "Amount", false)),
+    defines: |_, _| {},
+    pre: no_pre,
+};
