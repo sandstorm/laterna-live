@@ -295,5 +295,15 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- vars2 ---
+    r.insert("Ops.Vars.VarGetObject_v2", vars::var_get_object_v2);
+    r.insert("Ops.Vars.VarSetObject_v2", vars::var_set_object_v2);
+    r.insert("Ops.Vars.VarSetArray_v2", vars::var_set_array_v2);
+    r.insert("Ops.Vars.VarGetTexture_v2", vars::var_get_texture_v2);
+    r.insert("Ops.Vars.VarSetTexture_v2", vars::var_set_texture_v2);
+    r.insert("Ops.Json.ParseObject_v2", vars::parse_object_v2);
+    r.insert("Ops.Json.ObjectGetNumber_v2", vars::object_get_number_v2);
+    r.insert("Ops.Json.ObjectGetObject_v2", vars::object_get_object_v2);
+    r.insert("Ops.Json.ObjectGetString", vars::object_get_string);
     r
 }
