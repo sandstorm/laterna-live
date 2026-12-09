@@ -16,6 +16,8 @@ ab_glyph = "0.2.32"
 ttf-parser = "0.25"   # font family names for font lookup
 winit = "0.30"
 raw-window-handle = "0.6"
+# gltf
+gltf = { version = "1.4.1", default-features = false, features = ["names"] } # GltfScene: .glb container + typed glTF JSON
 
 [profile.release]
 opt-level = 3

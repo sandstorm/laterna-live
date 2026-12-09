@@ -32,6 +32,8 @@ mod legacy;
 mod shadereffects;
 // --- geomtex ---
 mod geomtex;
+// --- gltf ---
+mod gltf;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -263,5 +265,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     // --- geomtex ---
     r.insert("Ops.Gl.Meshes.GeometryToTexture_v3", geomtex::geometry_to_texture_v3);
     r.insert("Ops.Gl.Meshes.PointCloudFromTexture", geomtex::point_cloud_from_texture);
+    // --- gltf ---
+    r.insert("Ops.Gl.GLTF.GltfScene_v4", gltf::gltf_scene_v4);
+    r.insert("Ops.Gl.GLTF.GltfNode_v2", gltf::gltf_node_v2);
     r
 }

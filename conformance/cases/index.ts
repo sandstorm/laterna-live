@@ -2735,6 +2735,127 @@ export const cases: OpCase[] = [
         p.link(seq, `trigger ${2 + i * 2}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", cloud, "render");
         p.link(rot, "result", t, "rotY").link(g2t, "Texture", cloud, "Texture");
       });
+  // --- gltf ---
+  {
+    // GltfScene_v4 with defaults (Center XYZ, Rescale 2.5 -> 1.6 here) under LambertMaterial_v2:
+    // the node hierarchy (Root -> Box, Pyramid -> Tip; Lonely, Cam), given normals (Box, the
+    // unindexed Strip) and calculated flat ones (Pyramid). "Anim Time" with the timeline synced and
+    // no animations is time % -1 (the fractional seconds): it moves the small white cube.
+    id: "gltf-scene",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.Phong.LambertMaterial_v2", TRANSFORM, CUBE],
+    frames: [1, 30, 45, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const t = p.op(TRANSFORM, { rotX: 20 });
+      gltfTimer(p, timer, 40, t, "rotY");
+      const mat = p.op("Ops.Gl.Phong.LambertMaterial_v2", { "Diffuse R": 1, "Diffuse G": 0.75, "Diffuse B": 0.4 });
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, "Rescale Size": 1.6, "Sync to timeline": true });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "Execute").link(mat, "next", scene, "Render");
+      gltfMarker(p, seq, 1, scene, "Anim Time", "posX", 1.5, -0.75, { posY: -0.75 });
+      return p.json();
+    },
+  },
+  {
+    // Options: Center XZ (the bounds' minimum y at 0), no rescale, Calc Normals "Force Smooth"
+    // (smooth over the pyramid's 5 shared vertices), Vertices Format XZ-Y. "Render Before" draws a cube in the
+    // scene's centered space (1 above its origin) before the nodes.
+    id: "gltf-scene-options",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.Phong.LambertMaterial_v2", TRANSFORM, CUBE],
+    frames: [1, 40, 80],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const t = p.op(TRANSFORM, { posY: -0.6, rotX: 15, scale: 0.5 });
+      gltfTimer(p, timer, 30, t, "rotY");
+      const mat = p.op("Ops.Gl.Phong.LambertMaterial_v2", { "Diffuse R": 0.5, "Diffuse G": 0.9, "Diffuse B": 1 });
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, Center: "XZ", Rescale: false, "Calc Normals": "Force Smooth", "Vertices Format": "XZ-Y" });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "Execute").link(mat, "next", scene, "Render");
+      const before = p.op(MATERIAL, { r: 1, g: 0.2, b: 0.6, a: 1 });
+      const cube = p.op(CUBE, { Width: 0.3, Height: 0.3, Length: 0.3 });
+      const bt = p.op(TRANSFORM, { posX: -0.6, posY: 1 });
+      p.link(scene, "Render Before", bt, "render").link(bt, "trigger", before, "render").link(before, "trigger", cube, "Render");
+      return p.json();
+    },
+  },
+  {
+    // GltfNode_v2 under a hidden scene (Draw off): "Pyramid" with Transformation (its matrix is
+    // applied twice, as in cables) and without its child; "Box" without Transformation but with
+    // its children; the Box geometry output drawn by RenderGeometry; "Found" scales two cubes (a
+    // missing node: 0, invisible; Box: 1).
+    id: "gltf-node",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.GLTF.GltfNode_v2", "Ops.Gl.RenderGeometry", MATERIAL, TRANSFORM, CUBE],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const t = p.op(TRANSFORM, { rotX: 25 });
+      gltfTimer(p, timer, 35, t, "rotY");
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, Draw: false, "Rescale Size": 1.4 });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", scene, "Render");
+      const s2 = p.op("Ops.Trigger.Sequence");
+      p.link(scene, "Next", s2, "exe");
+      const nodes: [string, Record<string, any>, number[]][] = [
+        ["Pyramid", { "Draw Childs": false }, [0.3, 0.5, 1]],
+        ["Box", { Transformation: false }, [1, 0.6, 0.2]],
+        ["Nope", {}, [1, 1, 1]],
+      ];
+      const ids = nodes.map(([name, values, c], i) => {
+        const m = p.op(MATERIAL, { r: c[0], g: c[1], b: c[2], a: 1 });
+        const n = p.op("Ops.Gl.GLTF.GltfNode_v2", { "Node Name": name, ...values });
+        p.link(s2, `trigger ${i}`, m, "render").link(m, "trigger", n, "Render");
+        return n;
+      });
+      // the Box geometry, drawn again 0.9 below
+      const gm = p.op(MATERIAL, { r: 0.2, g: 1, b: 0.4, a: 1 });
+      const gt = p.op(TRANSFORM, { posY: -0.9 });
+      const rg = p.op("Ops.Gl.RenderGeometry");
+      p.link(ids[1], "Next", gt, "render").link(gt, "trigger", gm, "render").link(gm, "trigger", rg, "render").link(ids[1], "Geometry", rg, "Geometry");
+      // Found -> scale of a cube (Nope: 0, Box: 1)
+      for (const [i, x] of [[2, -1.3], [1, 1.3]]) {
+        const ft = p.op(TRANSFORM, { posX: x, posY: 0.7 });
+        const fm = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1 });
+        const fc = p.op(CUBE, { Width: 0.25, Height: 0.25, Length: 0.25 });
+        p.link(seq, `trigger ${i + 1}`, ft, "render").link(ft, "trigger", fm, "render").link(fm, "trigger", fc, "Render").link(ids[i], "Found", ft, "scale");
+      }
+      return p.json();
+    },
+  },
+  {
+    // The glTF camera node "Cam" as view (frame 1 still uses the matrix from loading, without the
+    // rescale), Center None, and the hidden `data` port hiding the "Lonely" node. The timer moves
+    // the whole scene, camera included: from frame 2 on the image stays the same.
+    id: "gltf-camera",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.Phong.LambertMaterial_v2", TRANSFORM],
+    frames: [1, 2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const t = p.op(TRANSFORM, {});
+      gltfTimer(p, timer, 0.3, t, "posX");
+      const mat = p.op("Ops.Gl.Phong.LambertMaterial_v2", { "Diffuse R": 0.9, "Diffuse G": 0.9, "Diffuse B": 0.5 });
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, Camera: "Cam", Center: "None", data: JSON.stringify({ hiddenNodes: { Lonely: true } }) });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "Execute").link(mat, "next", scene, "Render");
+      return p.json();
+    },
+  },
+  {
+    // A file that is not a .glb (parseGltf finds no "glTF" magic): the error cube with the current
+    // shader; "Next" still runs.
+    id: "gltf-scene-error",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", MATERIAL, TRANSFORM, CUBE],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const t = p.op(TRANSFORM, { scale: 0.4, rotX: 30 });
+      gltfTimer(p, timer, 40, t, "rotY");
+      const mat = p.op(MATERIAL, { r: 1, g: 0.3, b: 0.3, a: 1 });
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": "photo.jpg" });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "render").link(mat, "trigger", scene, "Render");
+      const nt = p.op(TRANSFORM, { posX: 3 });
+      const nc = p.op(CUBE, {});
+      p.link(scene, "Next", nt, "render").link(nt, "trigger", nc, "Render");
       return p.json();
     },
   },
@@ -3131,4 +3252,31 @@ function geomtexLin(p: PatchBuilder, [op, port]: [string, string], mul: number, 
   const s = p.op("Ops.Math.Sum", { number2: add });
   p.link(op, port, m, "number1").link(m, "result", s, "number1");
   return s;
+// --- gltf ---
+/** the self-made scene of the gltf-* cases (tools/gltf-test-asset.ts) */
+const GLTF_FILE = "gltf-test.glb";
+
+/** MainLoop -> ClearColor -> Sequence, plus a Timer for the cases' animation */
+function gltfStage(p: PatchBuilder) {
+  const clear = stage(p, 0.12, 0.12, 0.16);
+  const seq = p.op("Ops.Trigger.Sequence");
+  p.link(clear, "trigger", seq, "exe");
+  return { seq, timer: p.op("Ops.Anim.Timer_v2") };
+}
+
+/** port <- timer * factor */
+function gltfTimer(p: PatchBuilder, timer: string, factor: number, op: string, port: string) {
+  const m = p.op("Ops.Math.Multiply", { number2: factor });
+  p.link(timer, "Time", m, "number1").link(m, "result", op, port);
+}
+
+/** a small white cube on sequence slot `slot`, `port` of its Transform <- out * mul + add */
+function gltfMarker(p: PatchBuilder, seq: string, slot: number, from: string, out: string, port: string, mul: number, add: number, values: Record<string, number>) {
+  const m = p.op("Ops.Math.Multiply", { number2: mul });
+  const s = p.op("Ops.Math.Sum", { number2: add });
+  const t = p.op("Ops.Graphics.Transform", values);
+  const mat = p.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 1 });
+  const c = p.op("Ops.Graphics.Meshes.Cube_v2", { Width: 0.15, Height: 0.15, Length: 0.15 });
+  p.link(from, out, m, "number1").link(m, "result", s, "number1").link(s, "result", t, port);
+  p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", mat, "render").link(mat, "trigger", c, "Render");
 }
