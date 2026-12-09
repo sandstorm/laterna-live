@@ -437,6 +437,8 @@ struct PhongMaterialV7 {
     update_env_later: bool,
     old_count: i64,
     default_uniform: bool,
+    /// PhongMaterial_v6 (gl3): same op, older ambient snippet
+    v6: bool,
 }
 
 /// which optional uniforms exist (the JS keeps CGL.Uniform objects or null)
@@ -457,6 +459,16 @@ struct Uniforms {
 }
 
 pub fn phong_material_v7(b: &mut Builder) -> Box<dyn Op> {
+    phong_material(b, false)
+}
+
+// --- gl3 ---
+/// Ops.Gl.Phong.PhongMaterial_v6: identical ports and logic; only the ambient snippet differs.
+pub fn phong_material_v6(b: &mut Builder) -> Box<dyn Op> {
+    phong_material(b, true)
+}
+
+fn phong_material(b: &mut Builder, v6: bool) -> Box<dyn Op> {
     b.in_trigger("Trigger In");
     let r = b.random();
     let r = b.in_float("R", r);
@@ -559,6 +571,7 @@ pub fn phong_material_v7(b: &mut Builder) -> Box<dyn Op> {
         update_env_later: false,
         old_count: 0,
         default_uniform: false,
+        v6,
     };
     // updateDiffuseTexture() .. updateLuminanceMaskTexture()
     for i in [0, 1, 2, 3, 6, 4, 5] {
@@ -736,7 +749,12 @@ impl PhongMaterialV7 {
         let mut body = String::new();
         for (i, ty) in types.iter().enumerate() {
             head += &phong_head(i);
-            body += &phong_body(i, ty);
+            if self.v6 && *ty == "ambient" {
+                // --- gl3 --- v6: the ambient light is not multiplied by baseColor
+                body += &include_str!("../../shaders/ops/Ops.Gl.Phong.PhongMaterial_v6/att_snippet_body_ambient.frag").replace("{{LIGHT_INDEX}}", &i.to_string());
+            } else {
+                body += &phong_body(i, ty);
+            }
         }
         let frag = PHONG_FRAG.replace("{{PHONG_FRAGMENT_HEAD}}", &head).replace("{{PHONG_FRAGMENT_BODY}}", &body);
         let s = self.s(e);

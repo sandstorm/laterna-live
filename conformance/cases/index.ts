@@ -3479,6 +3479,32 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // PhongMaterial_v6 under a directional light and a strong green AmbientLight_v4: v6's ambient term is not
+    // multiplied by the material colour, so the red cube's shadow side turns green (v7: dark).
+    id: "gl3-phong-v6",
+    covers: ["Ops.Gl.Phong.PhongMaterial_v6", "Ops.Gl.Phong.DirectionalLight_v5", "Ops.Gl.Phong.AmbientLight_v4", CUBE, RECT, TRANSFORM],
+    frames: [2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.05);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const dir = p.op("Ops.Gl.Phong.DirectionalLight_v5", { X: 1, Y: 1, Z: 1, R: 1, G: 1, B: 1, "Specular R": 1, "Specular G": 1, "Specular B": 1 });
+      const amb = p.op("Ops.Gl.Phong.AmbientLight_v4", { R: 0.1, G: 0.6, B: 0.2, Intensity: 0.6 });
+      p.link(clear, "trigger", dir, "Trigger In").link(dir, "Trigger Out", amb, "Trigger In");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(amb, "Trigger Out", seq, "exe");
+      const phong: MaterialsOp = ["Ops.Gl.Phong.PhongMaterial_v6", "Trigger In", "Trigger Out"];
+      const [, a, b] = lightsObjects(p, seq, [
+        [{ posZ: -0.6, scale: 4 }, phong, { R: 0.5, G: 0.5, B: 0.8 }, RECT],
+        [{ posX: -0.6, rotX: 25, scale: 0.55 }, phong, { R: 1, G: 0.1, B: 0.1, Shininess: 20, "Specular Amount": 1 }, CUBE],
+        [{ posX: 0.6, rotX: 25, scale: 0.55 }, LIGHTS_PHONG, { R: 1, G: 0.1, B: 0.1, Shininess: 20, "Specular Amount": 1 }, CUBE],
+      ]);
+      materialsTimer(p, timer, 40, a.transform, "rotY");
+      materialsTimer(p, timer, -40, b.transform, "rotY");
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---

@@ -28,7 +28,7 @@ export const VENDORED_OPS = [
   "Ops.Gl.Meshes.GeometryToTexture_v3", "Ops.Gl.Meshes.PointCloudFromTexture",
   "Ops.Gl.Phong.PhongMaterial_v7",
   "Ops.Gl.Textures.TextTexture_v3", "Ops.Gl.Textures.TextTexture_v4", "Ops.Gl.Textures.TextTexture_v5",
-  "Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", "Ops.Gl.ShaderEffects.PerlinAreaDeform_v4",
+  "Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", "Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", "Ops.Gl.Phong.PhongMaterial_v6",
 ];
 
 const ops = new OpSource(paths.cablesSrc);

@@ -300,5 +300,6 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", materials::perlin_area_deform_v4);
     r.insert("Ops.Gl.Meshes.Line", meshes::line);
     r.insert("Ops.Gl.Meshes.LinesArray", meshes::lines_array);
+    r.insert("Ops.Gl.Phong.PhongMaterial_v6", lights::phong_material_v6);
     r
 }
