@@ -295,5 +295,11 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- te ---
+    // old namespace, same op id and identical export code (ports, logic, shader) as the ImageCompose ports
+    effects!(r,
+        "Ops.Gl.TextureEffects.Hue" => HUE,
+        "Ops.Gl.TextureEffects.EdgeDetection_v4" => EDGE_DETECTION_V4,
+    );
     r
 }

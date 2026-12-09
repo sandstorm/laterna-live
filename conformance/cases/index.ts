@@ -3390,6 +3390,10 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- te ---
+  // old-namespace ops (Ops.Gl.TextureEffects.*) aliased to the ImageCompose ports: same cases, renamed
+  teOldName(icCase("te-texfx-hue", "photo.jpg", [["Hue", { hue: 0.33 }]]), "Hue"),
+  teOldName(imageCase("te-texfx-edges", [["Noise.FBMNoise_v2", { scale: 3 }], ["EdgeDetection_v4", { Strength: 6, Width: 0.3 }], ["BarrelDistortion_v3", { Intensity: 60 }]]), "EdgeDetection_v4"),
 ];
 
 // --- text ---
@@ -3867,4 +3871,11 @@ function lightsMarker(p: PatchBuilder, seq: string, light: string, [r, g, b]: nu
   const m = material(p, r, g, b);
   const rect = p.op(RECT, { width: 0.06, height: 0.06 });
   p.link(seq, "trigger 1", t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+}
+
+// --- te ---
+// a case with the ImageCompose op `name` replaced by its old Ops.Gl.TextureEffects namespace twin
+function teOldName(c: OpCase, name: string): OpCase {
+  const swap = (v: string) => (v === IC + name ? "Ops.Gl.TextureEffects." + name : v);
+  return { ...c, covers: c.covers.map(swap), patch: () => JSON.parse(JSON.stringify(c.patch()).replaceAll(JSON.stringify(IC + name), JSON.stringify("Ops.Gl.TextureEffects." + name))) };
 }
