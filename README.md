@@ -15,6 +15,7 @@ The editor UI stays in the browser. The player loads the same patch JSON that ca
 mise run deps            # cables, cables_dev, gl-matrix at pinned commits -> .deps/
 mise run corpus:fetch    # public example patches -> .corpus/
 mise run conformance     # reference frames, native frames, report -> out/report/index.html
+                         # steps: conformance:reference / :native / :report; all take --suite ops|corpus, --only <id>
 mise run bench           # frame times, JS vs native -> out/bench/results.html
 mise run conformance:mixer   # cross-dissolve check + out/mixer/demo.mp4
 ```
@@ -33,7 +34,7 @@ Two suites, both run on the original runtime ("old") and the native player ("new
 Both runtimes follow the same frame protocol: a virtual clock, seeded `Math.random` and fixed frames (see [PROTOCOL.md](PROTOCOL.md)). The report scores each frame with SSIM and the share of pixels that differ.
 Any player that implements the CLI contract in PROTOCOL.md can be measured, so a C++ or Zig player could be compared against the same references.
 
-To add an op: port it to `player/src/ops/`, register it in `ops/mod.rs`, add a case to `conformance/cases/index.ts`, then run `mise run conformance:ops`.
+To add an op: port it to `player/src/ops/`, register it in `ops/mod.rs`, add a case to `conformance/cases/index.ts`, then run `mise r conformance --suite ops`.
 
 ## Status (9 December 2026)
 

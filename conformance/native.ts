@@ -26,7 +26,7 @@ for (const suite of (args.suite ?? [...SUITES]) as Suite[]) {
     if (args.only && c.id !== args.only) continue;
     const patch = join(paths.out, "reference", suite, c.id, "patch.json");
     if (!existsSync(patch)) {
-      console.log(`skip ${suite}/${c.id}: no reference yet (run: mise run reference)`);
+      console.log(`skip ${suite}/${c.id}: no reference yet (run: mise r conformance:reference)`);
       continue;
     }
     const out = join(paths.out, "native", suite, c.id);

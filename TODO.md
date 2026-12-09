@@ -1,13 +1,13 @@
 # TODO
 
 Ordered by value for running real-world patches. Each op port = Rust op in `player/src/ops/`,
-registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise run conformance:ops`.
+registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise r conformance --suite ops`.
 
 ## 0. First steps on your machine
 
 - [ ] `cargo build --release` in `player/` with network access → generates `Cargo.lock` (not shipped, see HANDOFF.md).
 - [ ] `mise run deps` (clones cables, cables_dev, gl-matrix at pinned commits into `.deps/`), `mise run corpus:fetch`.
-- [ ] `mise run conformance:ops` → expect 43 cases: 39 match, 4 close. On a real GPU the numbers can shift slightly
+- [ ] `mise r conformance --suite ops` → expect 43 cases: 39 match, 4 close. On a real GPU the numbers can shift slightly
       (references are rendered by Chrome on the same machine, so they should still match).
 - [ ] macOS: set `CABLES_EGL` / `CABLES_GLES` to ANGLE's `libEGL.dylib` / `libGLESv2.dylib` (e.g. from a Chrome
       or Electron app bundle, or build ANGLE). Linux: Mesa EGL works out of the box.
@@ -85,4 +85,4 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 ## 6. Housekeeping
 
 - [ ] Remove the `CONF_DEBUG_EVAL` hook from `conformance/lib/reference.ts` when no longer needed (or keep, it's opt-in)
-- [ ] CI: GitHub Actions on Linux with Mesa llvmpipe + Chrome, run `mise run conformance:ops`
+- [ ] CI: GitHub Actions on Linux with Mesa llvmpipe + Chrome, run `mise r conformance --suite ops`

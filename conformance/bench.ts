@@ -11,7 +11,7 @@ import { parseArgs } from "node:util";
 import { STRESS_SIZES, stressPatch } from "./cases/stress.ts";
 import { paths } from "./lib/config.ts";
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from "./lib/protocol.ts";
-import { renderReference, type BenchResult, type ExportCase, type SourceCase } from "./lib/reference.ts";
+import { closeReferenceBrowser, renderReference, type BenchResult, type ExportCase, type SourceCase } from "./lib/reference.ts";
 import { corpusCases } from "./lib/suites.ts";
 
 const { values: args } = parseArgs({
@@ -97,3 +97,4 @@ CPU = running the patch and issuing GL calls; total = CPU plus waiting for the G
 <table><tr><th>Patch</th><th>Ops</th><th>JS CPU</th><th>Native CPU</th><th>Speedup</th><th>JS total</th><th>Native total</th><th>Speedup</th><th>JS load</th><th>Native load</th></tr>${body}</table>
 </body></html>`;
 }
+await closeReferenceBrowser();

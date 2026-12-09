@@ -1,7 +1,7 @@
 //! OpenGL ES 3 through EGL, loaded at runtime with dlopen (no build-time GL dependency).
 //!
-//! Linux: Mesa's libEGL/libGLESv2. macOS: point CABLES_EGL / CABLES_GLES at ANGLE's
-//! libEGL.dylib / libGLESv2.dylib (Metal backend). The headless path renders into an
+//! Linux: Mesa's libEGL/libGLESv2. macOS: ANGLE's libEGL.dylib / libGLESv2.dylib (Metal backend),
+//! bundled next to the binary (see open_lib); CABLES_EGL / CABLES_GLES override. The headless path renders into an
 //! offscreen framebuffer; a windowed fullscreen path would only swap the surface.
 #![allow(non_snake_case, clippy::too_many_arguments)]
 
@@ -75,8 +75,21 @@ fn cstr(s: &str) -> CString {
     CString::new(s).unwrap()
 }
 
+/// Search order: `$env`, then next to the executable (bundled ANGLE on macOS: same folder,
+/// the parent for `cargo test` binaries in target/*/deps, ../Frameworks in an app bundle),
+/// then the system library path.
 unsafe fn open_lib(env: &str, candidates: &[&str]) -> Result<*mut c_void, String> {
-    let mut names: Vec<String> = std::env::var(env).ok().into_iter().collect();
+    let mut names: Vec<String> = std::env::var(env).ok().filter(|s| !s.is_empty()).into_iter().collect();
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf())) {
+        for sub in [".", "..", "../Frameworks"] {
+            for c in candidates {
+                let p = dir.join(sub).join(c);
+                if p.exists() {
+                    names.push(p.to_string_lossy().into_owned());
+                }
+            }
+        }
+    }
     names.extend(candidates.iter().map(|s| s.to_string()));
     for n in &names {
         let h = dlopen(cstr(n).as_ptr(), 2 /* RTLD_NOW */);

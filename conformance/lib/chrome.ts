@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CHROME_FLAGS = [
-  "--headless=new", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
+  "--headless=new", "--use-mock-keychain", "--password-store=basic", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
   "--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-default-apps",
   "--ignore-gpu-blocklist", "--mute-audio", "--autoplay-policy=no-user-gesture-required",
   // Frames are stepped by hand; keep Chrome from throttling a page it thinks is hidden.
@@ -64,15 +64,23 @@ export class Chrome {
     return new Promise((resolve, reject) => this.#pending.set(id, { resolve, reject }));
   }
 
-  on(fn: (method: string, params: any, sessionId?: string) => void) {
+  /** Returns a function that removes the listener. */
+  on(fn: (method: string, params: any, sessionId?: string) => void): () => void {
     this.#listeners.push(fn);
+    return () => { this.#listeners = this.#listeners.filter((l) => l !== fn); };
   }
 
+  get alive() {
+    return this.#proc.exitCode === null && this.#proc.signalCode === null;
+  }
+
+  /** A page in its own browser context (fresh cache, storage and cookies), so pages don't share state. */
   async newPage(width: number, height: number): Promise<Page> {
-    const { targetId } = await this.send("Target.createTarget", { url: "about:blank" });
+    const { browserContextId } = await this.send("Target.createBrowserContext", { disposeOnDetach: true });
+    const { targetId } = await this.send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await this.send("Target.attachToTarget", { targetId, flatten: true });
-    const page = new Page(this, sessionId);
-    this.on((method, params, sid) => { if (sid === sessionId) page.handleEvent(method, params); });
+    const page = new Page(this, sessionId, browserContextId);
+    page.unlisten = this.on((method, params, sid) => { if (sid === sessionId) page.handleEvent(method, params); });
     await page.send("Page.enable");
     await page.send("Runtime.enable");
     await page.send("Network.enable");
@@ -94,12 +102,21 @@ export class Chrome {
 export class Page {
   #chrome: Chrome;
   #session: string;
+  #context: string;
   #loadWaiters: (() => void)[] = [];
+  unlisten = () => {};
   log: string[] = [];
 
-  constructor(chrome: Chrome, session: string) {
+  constructor(chrome: Chrome, session: string, context: string) {
     this.#chrome = chrome;
     this.#session = session;
+    this.#context = context;
+  }
+
+  /** Closes the page and drops its browser context. */
+  async close() {
+    this.unlisten();
+    await this.#chrome.send("Target.disposeBrowserContext", { browserContextId: this.#context });
   }
 
   send(method: string, params: object = {}) {
@@ -112,7 +129,7 @@ export class Page {
       this.log.push("console.error: " + params.args.map((a: any) => a.value ?? a.description ?? "").join(" ").slice(0, 400));
     } else if (method === "Runtime.exceptionThrown") {
       this.log.push("exception: " + (params.exceptionDetails.exception?.description ?? params.exceptionDetails.text).slice(0, 400));
-    } else if (method === "Network.responseReceived" && params.response.status >= 400) {
+    } else if (method === "Network.responseReceived" && params.response.status >= 400 && !params.response.url.endsWith("/favicon.ico")) {
       this.log.push(`http ${params.response.status}: ${params.response.url}`);
     }
   }

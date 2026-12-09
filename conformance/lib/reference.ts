@@ -2,7 +2,7 @@
 // runtime and writes PNG frames under the frame protocol (lib/protocol.ts).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { Chrome } from "./chrome.ts";
+import { Chrome, type Page } from "./chrome.ts";
 import { paths } from "./config.ts";
 import { OpSource } from "./opbuilder.ts";
 import { FPS, PAGE_INIT_SCRIPT } from "./protocol.ts";
@@ -31,6 +31,21 @@ const STALL_MS = 1000;
 
 let opSource: OpSource | null = null;
 
+// One Chrome for all cases of a run (each case gets its own browser context). Started on first
+// use, restarted if it died; callers end the run with closeReferenceBrowser().
+let chrome: Chrome | null = null;
+
+async function browser(): Promise<Chrome> {
+  if (chrome && !chrome.alive) chrome = null;
+  chrome ??= await Chrome.launch();
+  return chrome;
+}
+
+export async function closeReferenceBrowser() {
+  await chrome?.close();
+  chrome = null;
+}
+
 export type BenchResult = { cpuMs: number[]; totalMs: number[]; ops: number; loadMs: number; renderer: string };
 
 export async function renderReference(c: ExportCase | SourceCase, outDir: string, width: number, height: number, frames: number[], bench?: { frames: number; warmup: number; noDraw?: boolean }): Promise<ReferenceResult> {
@@ -49,11 +64,11 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
 
   const server = new StaticServer(mounts);
   const base = await server.start();
-  const chrome = await Chrome.launch();
   const started = Date.now();
   const result: ReferenceResult = { id: c.id, loaded: false, loadSeconds: 0, loadFrames: 0, frames: {}, opsUsed: [], build: null, errors: [] };
+  let opened: Page | null = null;
   try {
-    const page = await chrome.newPage(width, height);
+    const page = (opened = await (await browser()).newPage(width, height));
     await page.addInitScript(PAGE_INIT_SCRIPT);
     await page.goto(base + entry);
 
@@ -122,7 +137,9 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
   } catch (e) {
     result.errors.push(String(e));
   } finally {
-    await chrome.close();
+    // A page that doesn't close in time (hung script, lost GPU) takes the browser with it; the next case starts a new one.
+    const closed = opened && (await Promise.race([opened.close().then(() => true, () => false), sleep(5000).then(() => false)]));
+    if (!closed) await closeReferenceBrowser();
     await server.stop();
   }
   writeFileSync(join(outDir, "meta.json"), JSON.stringify(result, null, 1));

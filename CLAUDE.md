@@ -20,8 +20,8 @@ HANDOFF.md (decisions, history, gotchas), PROTOCOL.md (frame protocol + player C
 ```sh
 mise run deps                 # .deps/: cables, cables_dev, gl-matrix at pinned commits
 mise run player:build         # cargo build --release in player/
-mise run conformance:ops      # op cases only: reference (Chrome) + native + report  (the fast loop)
-mise run conformance          # op cases + corpus
+mise r conformance --suite ops   # op cases only: reference (Chrome) + native + report  (the fast loop)
+mise run conformance          # op cases + corpus; steps: conformance:reference|native|report, --only <id>
 mise run bench                # JS vs native frame times (needs a GPU machine to mean anything)
 node conformance/reference.ts --suite ops --only <case-id>   # one case, reference side
 node conformance/native.ts    --suite ops --only <case-id>   # one case, native side

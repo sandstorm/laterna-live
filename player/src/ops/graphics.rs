@@ -175,7 +175,7 @@ pub fn basic_material_v3(b: &mut Builder) -> Box<dyn Op> {
     b.in_trigger("render");
     let trigger = b.out_trigger("trigger");
     b.out_object("shader");
-    let mut s = Shader::new("basicmaterial", include_str!("../../shaders/basicmaterial.vert"), include_str!("../../shaders/basicmaterial.frag"));
+    let mut s = Shader::new("basicmaterial", include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial_v3/att_basicmaterial.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial_v3/att_basicmaterial.frag"));
     s.add_attribute("vec3", "vPosition", None);
     s.add_attribute("vec2", "attrTexCoord", None);
     s.add_attribute("vec3", "attrVertNormal", Some("norm"));

@@ -3,10 +3,11 @@ node = "22"     # runs the TypeScript conformance harness directly (no npm packa
 rust = "stable" # builds the native player
 
 [env]
-CHROME = "google-chrome" # any Chrome/Chromium binary with WebGL 2
+# pinned Chrome for Testing from `mise run deps` (conformance/fetch.ts)
+CHROME = "{{config_root}}/.deps/chrome/chrome"
 
 [tasks."deps"]
-description = "Fetch the pinned cables, cables_dev and gl-matrix checkouts into .deps"
+description = "Fetch pinned deps into .deps: cables, cables_dev, gl-matrix, Chrome for Testing, ANGLE (macOS)"
 run = "node conformance/fetch.ts deps"
 
 [tasks."corpus:fetch"]
@@ -14,31 +15,54 @@ description = "Fetch the public example patches listed in corpus/exports.json in
 run = "node conformance/fetch.ts corpus"
 
 [tasks."player:build"]
-description = "Build the native player (release)"
+description = "Build the native player (release); copies ANGLE from .deps/angle next to the binary when present (macOS)"
 dir = "player"
-run = "cargo build --release"
+run = [
+  "cargo build --release",
+  "[ ! -d ../.deps/angle ] || cp ../.deps/angle/libEGL.dylib ../.deps/angle/libGLESv2.dylib target/release/",
+]
 
-[tasks."reference"]
-description = "Render reference frames with the original cables runtime in headless Chrome"
-depends = ["deps", "corpus:fetch"]
-run = "node conformance/reference.ts"
-
-[tasks."native"]
-description = "Render the same cases with the native player"
-depends = ["player:build"]
-run = "node conformance/native.ts"
-
-[tasks."report"]
-description = "Compare native against reference and write out/report/index.html"
-run = "node conformance/report.ts"
+# Conformance: the same cases rendered by the original cables runtime (Chrome) and the native
+# player, then compared. Steps take --suite ops|corpus and --only <id>, e.g.
+#   mise r conformance --suite ops          the fast loop while porting ops
+#   mise r conformance:reference --only clearcolor
 
 [tasks."conformance"]
-description = "Everything: references, native renders, report"
+description = "Everything: reference frames, native frames, report -> out/report/index.html"
+depends = ["deps", "corpus:fetch", "player:build"]
+usage = '''
+flag "--suite <suite>" var=#true help="ops or corpus; repeatable (default: both)"
+flag "--only <id>" help="a single case id"
+flag "--force" help="render references even when they are up to date"
+'''
 run = [
-  "mise run reference",
-  "mise run native",
-  "mise run report",
+  "node conformance/reference.ts{% for s in usage.suite | default(value=[]) %} --suite {{s}}{% endfor %}{% if usage.only %} --only {{usage.only}}{% endif %}{% if usage.force %} --force{% endif %}",
+  "node conformance/native.ts{% for s in usage.suite | default(value=[]) %} --suite {{s}}{% endfor %}{% if usage.only %} --only {{usage.only}}{% endif %}",
+  "node conformance/report.ts",
 ]
+
+[tasks."conformance:reference"]
+description = "Render reference frames with the original cables runtime in headless Chrome"
+depends = ["deps", "corpus:fetch"]
+usage = '''
+flag "--suite <suite>" var=#true help="ops or corpus; repeatable (default: both)"
+flag "--only <id>" help="a single case id"
+flag "--force" help="render references even when they are up to date"
+'''
+run = "node conformance/reference.ts{% for s in usage.suite | default(value=[]) %} --suite {{s}}{% endfor %}{% if usage.only %} --only {{usage.only}}{% endif %}{% if usage.force %} --force{% endif %}"
+
+[tasks."conformance:native"]
+description = "Render the same cases with the native player"
+depends = ["player:build"]
+usage = '''
+flag "--suite <suite>" var=#true help="ops or corpus; repeatable (default: both)"
+flag "--only <id>" help="a single case id"
+'''
+run = "node conformance/native.ts{% for s in usage.suite | default(value=[]) %} --suite {{s}}{% endfor %}{% if usage.only %} --only {{usage.only}}{% endif %}"
+
+[tasks."conformance:report"]
+description = "Compare native against reference and write out/report/index.html"
+run = "node conformance/report.ts"
 
 [tasks."conformance:mixer"]
 description = "Check the native cross-dissolve against single-patch renders (and write a demo video)"
@@ -56,15 +80,6 @@ run = [
 [tasks."cases:export"]
 description = "Write the op cases and stress patches as plain cables patch files into conformance/cases/patches"
 run = "node conformance/export-cases.ts"
-
-[tasks."conformance:ops"]
-description = "Only the generated op cases (fast loop while porting ops)"
-depends = ["deps", "player:build"]
-run = [
-  "node conformance/reference.ts --suite ops",
-  "node conformance/native.ts --suite ops",
-  "node conformance/report.ts",
-]
 
 [tasks."render:prores"]
 description = "Offline render to ProRes 4444 with alpha, e.g. mise run render:prores -- --patch p.json --out clip.mov --key key.mov"

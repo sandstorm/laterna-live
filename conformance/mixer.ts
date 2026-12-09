@@ -13,7 +13,7 @@ const player = paths.player;
 const dir = join(paths.out, "mixer");
 const patchA = join(paths.out, "reference", "ops", "rectangle-basicmaterial", "patch.json");
 const patchB = join(paths.out, "reference", "ops", "circle", "patch.json");
-if (!existsSync(patchA) || !existsSync(patchB)) throw new Error("run the op references first (mise run reference)");
+if (!existsSync(patchA) || !existsSync(patchB)) throw new Error("run the op references first (mise r conformance:reference --suite ops)");
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
 
