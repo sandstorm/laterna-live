@@ -3491,6 +3491,35 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // ToggleNumber (Use Value 1 = t > 2) jumps a square between x -0.8 and 0.6; NumberSwitchBoolean
+    // (Boolean = t < 3) picks the second square's x between 0.5 and -0.5 and its value -0.5 is
+    // only sent once the boolean changes
+    id: "math2-toggle-switch-number",
+    covers: ["Ops.Value.ToggleNumber", "Ops.Value.NumberSwitchBoolean", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const gt = p.op("Ops.Math.Compare.GreaterThan", { number2: 2 });
+      const lt = p.op("Ops.Math.Compare.LessThan", { number2: 3 });
+      p.link(timer, "Time", gt, "number1").link(timer, "Time", lt, "number1");
+      const toggle = p.op("Ops.Value.ToggleNumber", { "Value 0": -0.8, "Value 1": 0.6 });
+      const sw = p.op("Ops.Value.NumberSwitchBoolean", { "Value true": 0.5, "Value false": -0.5 });
+      p.link(gt, "result", toggle, "Use Value 1").link(lt, "result", sw, "Boolean");
+      [[toggle, "Out Value"], [sw, "Result"]].forEach(([op, out], i) => {
+        const t = p.op(TRANSFORM, { posY: 0.4 - i * 0.8, scale: 0.25 });
+        const m = material(p, 0.9 - i * 0.6, 0.5, 0.2 + i * 0.7);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(op, out, t, "posX");
+      });
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---
