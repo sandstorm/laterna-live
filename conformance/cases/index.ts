@@ -3448,6 +3448,36 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // Camera: a perspective camera at eye (3, 2, 4) looking at the origin, panned 10 degrees and
+    // trucked 0.5, draws an orange cube with a blue rectangle at x 1.5; an orthogonal camera
+    // (fov 28 -> +-2 units wide) seen from above-front draws the same pair over it.
+    id: "gl2-camera",
+    covers: ["Ops.Gl.Matrix.Camera", CUBE, RECT, MATERIAL, TRANSFORM],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const cams: Record<string, any>[] = [
+        { "eye X": 3, "eye Y": 2, "eye Z": 6, pan: 10, truck: 1.5 },
+        { "projection mode": "ortogonal", fov: 28, "eye X": 2.5, "eye Y": 3, "eye Z": 3, "center X": 2.5 },
+      ];
+      cams.forEach((values, i) => {
+        const cam = p.op("Ops.Gl.Matrix.Camera", values);
+        const inner = p.op("Ops.Trigger.Sequence");
+        const m1 = material(p, 0.9, 0.5, 0.2 + i * 0.6);
+        const cube = p.op(CUBE);
+        const m2 = material(p, 0.2, 0.6, 1);
+        const t = p.op(TRANSFORM, { posX: 1.5 });
+        const rect = p.op(RECT);
+        p.link(seq, `trigger ${i}`, cam, "render").link(cam, "trigger", inner, "exe");
+        p.link(inner, "trigger 0", m1, "render").link(m1, "trigger", cube, "Render");
+        p.link(inner, "trigger 1", t, "render").link(t, "trigger", m2, "render").link(m2, "trigger", rect, "render");
+      });
+      return p.json();
+    },
+  },
 ];
 
 function gl2DepthPair(p: PatchBuilder, seq: string, slot: number, x: number, clearDepth: boolean) {
