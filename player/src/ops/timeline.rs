@@ -1,6 +1,8 @@
 //! Timeline ops: read and control the patch timer (patch.timer) that drives animated ports.
 
-use crate::engine::{Builder, Engine, Op, PortId};
+use crate::engine::{AnimRef, Builder, Engine, Op, PortId, Value};
+use std::any::Any;
+use std::rc::Rc;
 
 // Ops.TimeLine.TimeLineTime --------------------------------------------------------------------
 
@@ -59,14 +61,14 @@ impl Op for TimeLinePlayer {
         if p == self.play {
             e.timer.play();
             let t = e.num(self.set_time);
-            e.timer.set_time(t);
+            e.timeline_set_time(t);
             e.set_num(self.out_set_time, t);
             e.trigger(self.out_play);
         } else if p == self.pause {
             e.timer.pause();
             e.trigger(self.out_pause);
         } else if p == self.rewind {
-            e.timer.set_time(0.0);
+            e.timeline_set_time(0.0);
             e.trigger(self.out_rewind);
         }
     }
@@ -98,10 +100,8 @@ impl Op for TimeLinePlay {
             e.timer.play();
         } else if p == self.pause {
             e.timer.pause();
-        } else if e.timer.is_playing() {
-            e.timer.pause();
         } else {
-            e.timer.play();
+            e.timer.toggle_play();
         }
         e.trigger(self.next);
     }
@@ -122,7 +122,7 @@ pub fn time_line_set_time(b: &mut Builder) -> Box<dyn Op> {
 impl Op for TimeLineSetTime {
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
         let t = e.num(self.time);
-        e.timer.set_time(if t.is_nan() { 0.0 } else { t });
+        e.timeline_set_time(if t.is_nan() { 0.0 } else { t });
         e.trigger(self.next);
     }
 }
@@ -153,7 +153,7 @@ pub fn time_line_loop(b: &mut Builder) -> Box<dyn Op> {
 impl Op for TimeLineLoop {
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
         if e.timer.time() > e.num(self.duration) {
-            e.timer.set_time(0.0);
+            e.timeline_set_time(0.0);
         }
         e.trigger(self.trigger);
     }
@@ -173,8 +173,8 @@ pub fn time_line_overwrite(b: &mut Builder) -> Box<dyn Op> {
 
 impl Op for TimeLineOverwrite {
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
-        // Animated ports downstream were already evaluated for this frame (they read lazily in
-        // cables, but only once per frame), so this only affects ops that read the timer.
+        // Animated ports downstream that were not read yet in this frame evaluate at the
+        // overwritten time (Engine::update_op_anims); port.get() caches once per frame.
         e.timer.overwrite = e.num(self.time);
         e.trigger(self.next);
         e.timer.overwrite = -1.0;
@@ -193,14 +193,16 @@ struct TimelineValue {
 }
 
 pub fn timeline_value(b: &mut Builder) -> Box<dyn Op> {
-    Box::new(TimelineValue {
+    let op = TimelineValue {
         time: b.in_float("Time", 0.0),
         value: b.in_float("Value", 0.0),
         unit: b.in_string("Unit", "Seconds"),
         result: b.out_number("Result"),
         arr: b.out_array("Anim Array"),
         ended: b.out_number("Anim Finished"),
-    })
+    };
+    b.animated(op.value); // animVal.setAnimated(true)
+    Box::new(op)
 }
 
 impl TimelineValue {
@@ -209,9 +211,9 @@ impl TimelineValue {
         if e.get(self.unit).as_str() == "Frames" {
             t /= 30.0;
         }
-        let Some(a) = e.animated.iter_mut().find(|a| a.port == self.value) else { return };
-        let v = a.anim.value_at(t);
-        let ended = a.anim.keys.last().map(|k| k.time <= t).unwrap_or(true);
+        let Some(i) = e.anim_slot(self.value) else { return };
+        let v = e.anim_value(i, t);
+        let ended = e.animated[i].anim.has_ended(t);
         e.set_num(self.ended, if ended { 1.0 } else { 0.0 });
         e.set_num(self.result, v);
     }
@@ -221,12 +223,267 @@ impl Op for TimelineValue {
     fn patch_loaded(&mut self, e: &mut Engine) {
         if let Some(a) = e.animated.iter().find(|a| a.port == self.value) {
             let arr: Vec<f64> = a.anim.keys.iter().flat_map(|k| [k.time, k.value]).collect();
-            e.set(self.arr, crate::engine::Value::Arr(std::rc::Rc::new(arr)));
+            e.set(self.arr, Value::Arr(Rc::new(arr)));
         }
     }
     fn changed(&mut self, e: &mut Engine, p: PortId) {
         if p == self.time || p == self.value {
             self.update(e);
         }
+    }
+}
+
+// Ops.TimeLine.TimeLineFrame_v2 ----------------------------------------------------------------
+
+struct TimeLineFrameV2 {
+    time: PortId,
+}
+
+pub fn time_line_frame_v2(b: &mut Builder) -> Box<dyn Op> {
+    let time = b.out_number("time");
+    b.anim_frame();
+    Box::new(TimeLineFrameV2 { time })
+}
+
+impl Op for TimeLineFrameV2 {
+    fn anim_frame(&mut self, e: &mut Engine, t: f64) {
+        // fps = CABLES.timelineConfig ? CABLES.timelineConfig.fps : 30; Math.round(time * fps)
+        let fps = e.timeline.fps.unwrap_or(30.0);
+        e.set_num(self.time, (t * fps + 0.5).floor());
+    }
+}
+
+// Ops.TimeLine.TimeLineLength ------------------------------------------------------------------
+
+struct TimeLineLength {
+    length: PortId,
+}
+
+pub fn time_line_length(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("update");
+    let op = TimeLineLength { length: b.out_number("Length") };
+    op.update(b.e);
+    Box::new(op)
+}
+
+impl TimeLineLength {
+    /// patch.updateAnimMaxTime(); outLength.set(patch.animMaxTime). The anims don't change after
+    /// loading here, so EVENT_ANIM_MAXTIME_CHANGE never follows.
+    fn update(&self, e: &mut Engine) {
+        let t = e.anim_max_time();
+        e.set_num(self.length, t);
+    }
+}
+
+impl Op for TimeLineLength {
+    fn values_set(&mut self, e: &mut Engine) {
+        self.update(e);
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        self.update(e);
+    }
+}
+
+// Ops.TimeLine.TimeLineRewind ------------------------------------------------------------------
+
+struct TimeLineRewind {
+    next: PortId,
+}
+
+pub fn time_line_rewind(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("exe");
+    Box::new(TimeLineRewind { next: b.out_trigger("Next") })
+}
+
+impl Op for TimeLineRewind {
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        e.timeline_set_time(0.0);
+        e.trigger(self.next);
+    }
+}
+
+// Ops.TimeLine.TimeLineTogglePlay --------------------------------------------------------------
+
+struct TimeLineTogglePlay {
+    play: PortId,
+    /// the port's value as cables holds it (bools are stored as 0/1), for its change check
+    last: f64,
+}
+
+pub fn time_line_toggle_play(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(TimeLineTogglePlay { play: b.in_bool("Play", false), last: 0.0 })
+}
+
+impl Op for TimeLineTogglePlay {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let v = e.num(self.play);
+        if v == self.last {
+            return;
+        }
+        self.last = v;
+        if e.bool(self.play) {
+            e.timer.play();
+        } else {
+            e.timer.pause();
+        }
+    }
+}
+
+// Ops.TimeLine.TimelineConfig ------------------------------------------------------------------
+
+struct TimelineConfig {
+    fps: PortId,
+    fade: PortId,
+}
+
+pub fn timeline_config(b: &mut Builder) -> Box<dyn Op> {
+    let fps = b.in_float("FPS", 30.0);
+    b.in_bool("Restrict to frames", true);
+    let fade = b.in_bool("Fade in Frames", true);
+    b.out_number("Duration Seconds"); // never set
+    Box::new(TimelineConfig { fps, fade })
+}
+
+impl Op for TimelineConfig {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        // CABLES.timelineConfig.fps (fadeInFrames/restrictToFrames are only read by the editor)
+        if p == self.fps || p == self.fade {
+            e.timeline.fps = Some(e.num(self.fps));
+        }
+    }
+}
+
+// Ops.TimeLine.GotoFrame -----------------------------------------------------------------------
+
+struct GotoFrame {
+    frame: PortId,
+}
+
+pub fn goto_frame(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(GotoFrame { frame: b.in_float("Frame", 0.0) })
+}
+
+impl Op for GotoFrame {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let f = e.num(self.frame);
+        e.timeline_set_time(f / 30.0);
+    }
+}
+
+// Ops.TimeLine.Anim ----------------------------------------------------------------------------
+
+const LOOP_NAMES: [&str; 4] = ["Off", "Repeat", "Mirror", "Offset"];
+
+/// An animated "Value" port whose Anim is the op's output; with "Clip" on it is also stored in
+/// the patch variable "_clip<name>", which EASING_CLIP keys play (Engine::anim_value).
+struct AnimOp {
+    value: PortId,
+    looping: PortId,
+    clip: PortId,
+    clip_name: PortId,
+    out_anim: PortId,
+    out_length_loop: PortId,
+    out_length: PortId,
+    anim: Rc<dyn Any>,
+    loop_changed: bool,
+    /// setTimeout(update, 500) after a clip name change
+    due: Option<f64>,
+}
+
+pub fn anim(b: &mut Builder) -> Box<dyn Op> {
+    let value = b.in_float("Value", 0.0);
+    let looping = b.in_string("loop", LOOP_NAMES[0]);
+    let clip = b.in_bool("Clip", false);
+    let clip_name = b.in_string("Clip Name", "");
+    let out_anim = b.out_object("Anim");
+    let out_length_loop = b.out_number("Loop Length");
+    let out_length = b.out_number("Length");
+    b.animated(value);
+    let anim: Rc<dyn Any> = Rc::new(AnimRef(value));
+    let mut op = AnimOp { value, looping, clip, clip_name, out_anim, out_length_loop, out_length, anim, loop_changed: false, due: None };
+    op.update(b.e); // updateUi()
+    b.before_frame();
+    Box::new(op)
+}
+
+impl AnimOp {
+    fn update(&mut self, e: &mut Engine) {
+        e.set(self.out_anim, Value::Obj(self.anim.clone()));
+        if e.bool(self.clip) {
+            let name = format!("_clip{}", e.get(self.clip_name).as_str());
+            e.set_var_value(&name, Value::Obj(self.anim.clone()));
+        }
+        let (len_loop, len) = match e.anim_slot(self.value).map(|i| &e.animated[i].anim) {
+            Some(a) if !a.keys.is_empty() => (a.length_loop(), a.length()),
+            _ => (0.0, 0.0),
+        };
+        e.set_num(self.out_length_loop, len_loop);
+        e.set_num(self.out_length, len);
+    }
+
+    /// animVal.anim.setLoop(loopstr.indexOf(inloop.get())); -1 (unknown name) loops like Repeat
+    fn apply_loop(&self, e: &mut Engine) {
+        let mode = e.get(self.looping).as_str();
+        let l = LOOP_NAMES.iter().position(|n| *n == mode).map(|i| i as u32).unwrap_or(crate::anim::LOOP_REPEAT);
+        if let Some(i) = e.anim_slot(self.value) {
+            e.animated[i].anim.looping = l;
+        }
+    }
+}
+
+impl Op for AnimOp {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.value || p == self.clip {
+            self.update(e);
+        } else if p == self.clip_name {
+            self.due = Some(e.now + 0.5);
+        } else if p == self.looping {
+            self.loop_changed = true;
+            self.apply_loop(e);
+        }
+    }
+    /// the patch file's anim (loaded after all port values here) comes before the loop port in
+    /// cables, so a changed loop port wins
+    fn values_set(&mut self, e: &mut Engine) {
+        if self.loop_changed {
+            self.apply_loop(e);
+        }
+    }
+    fn before_frame(&mut self, e: &mut Engine, now: f64) {
+        if self.due.is_some_and(|d| d <= now) {
+            self.due = None;
+            self.update(e);
+        }
+    }
+}
+
+// Ops.TimeLine.AnimGetValue --------------------------------------------------------------------
+
+struct AnimGetValue {
+    anim: PortId,
+    time: PortId,
+    value: PortId,
+    loop_index: PortId,
+}
+
+pub fn anim_get_value(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(AnimGetValue { anim: b.in_object("Anim"), time: b.in_float("Time", 0.0), value: b.out_number("Value"), loop_index: b.out_number("Loop") })
+}
+
+impl Op for AnimGetValue {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        // inAnim.get() || new CABLES.Anim(): an empty anim plays 0
+        let t = e.num(self.time);
+        let slot = match e.get(self.anim) {
+            Value::Obj(o) => o.downcast_ref::<AnimRef>().map(|r| r.0),
+            _ => None,
+        }
+        .and_then(|p| e.anim_slot(p));
+        let (v, l) = match slot {
+            Some(i) => (e.anim_value(i, t), e.animated[i].anim.loop_index(t)),
+            None => (0.0, 0.0),
+        };
+        e.set_num(self.value, v);
+        e.set_num(self.loop_index, l);
     }
 }

@@ -2543,7 +2543,243 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- timeline ---
+  {
+    id: "timeline-frame-config",
+    covers: ["Ops.TimeLine.TimelineConfig", "Ops.TimeLine.TimeLineFrame_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 15, 30, 45, 60, 90, 120],
+    patch: () => {
+      // TimelineConfig sets 4 fps: the frame number steps every 0.25 s and moves the rect in steps
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      p.op("Ops.TimeLine.TimelineConfig", { FPS: 4 });
+      const frame = p.op("Ops.TimeLine.TimeLineFrame_v2");
+      const t = animRect(p, seq, 0, { scale: 0.25 }, [1, 0.6, 0.2]);
+      timelineLinear(p, frame, "time", t, "posX", 0.35, -1.6);
+      return p.json();
+    },
+  },
+  {
+    id: "timeline-frame-value-frames",
+    covers: ["Ops.TimeLine.TimeLineFrame_v2", "Ops.TimeLine.TimelineValue", TRANSFORM, RECT, MATERIAL],
+    // MainLoop renders before TimeLineFrame_v2 updates, so frame k shows frame number
+    // round((k - 1) / 2): k odd keeps clear of the .5 rounding boundary
+    frames: [1, 21, 31, 45, 61, 75, 91, 121],
+    patch: () => {
+      // no TimelineConfig: frames at 30 fps. One rect follows the frame number, one a TimelineValue
+      // curve read in frames (Unit "Frames", keys in seconds), which drops when the anim has finished.
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const frame = p.op("Ops.TimeLine.TimeLineFrame_v2");
+      const value = p.op("Ops.TimeLine.TimelineValue", { Unit: "Frames" });
+      p.animate(value, "Value", [[0.1, -1.4, EASE.cubicInOut], [0.8, 1.4, EASE.bounceOut], [1.4, 0.2]]);
+      p.link(frame, "time", value, "Time");
+      const t1 = animRect(p, seq, 0, { posY: 0.45, scale: 0.2 }, [0.3, 0.8, 1]);
+      timelineLinear(p, frame, "time", t1, "posX", 0.045, -1.6);
+      const t2 = animRect(p, seq, 1, { scale: 0.2 }, [1, 0.4, 0.5]);
+      p.link(value, "Result", t2, "posX");
+      timelineLinear(p, value, "Anim Finished", t2, "posY", -0.6, -0.1);
+      return p.json();
+    },
+  },
+  {
+    id: "timeline-length-rewind",
+    covers: ["Ops.TimeLine.TimeLineLength", "Ops.TimeLine.TimeLineRewind", "Ops.TimeLine.TimeLineTime", "Ops.Math.Compare.GreaterThan", "Ops.Boolean.IfTrueThen_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 30, 55, 56, 57, 58, 90, 112, 113, 114, 115, 120],
+    patch: () => {
+      // the timeline rewinds once its time passes the last key (TimeLineLength = 0.91 s, off the
+      // 1/60 s frame grid). The rewind runs in the render chain before the animated transform,
+      // which already shows time 0 in that frame; the length itself sets the second rect's x.
+      // TimeLineTime updates after the render, so the rewind comes one frame late and repeats once.
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const len = p.op("Ops.TimeLine.TimeLineLength");
+      const time = p.op("Ops.TimeLine.TimeLineTime");
+      const gt = p.op("Ops.Math.Compare.GreaterThan");
+      p.link(time, "time", gt, "number1").link(len, "Length", gt, "number2");
+      const ift = p.op("Ops.Boolean.IfTrueThen_v2");
+      const rewind = p.op("Ops.TimeLine.TimeLineRewind");
+      p.link(gt, "result", ift, "boolean").link(seq, "trigger 0", ift, "exe").link(ift, "then", rewind, "exe");
+      const t = p.op(TRANSFORM, { posY: 0.4, scale: 0.25 });
+      const m = material(p, 1, 0.5, 0.2);
+      const r = p.op(RECT);
+      p.link(seq, "trigger 1", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.animate(t, "posX", [[0, -1.5, EASE.sinInOut], [0.91, 1.5]]);
+      p.animate(m, "g", [[0, 0.1], [0.6, 1]]);
+      const t2 = animRect(p, seq, 2, { posY: -0.4, scale: 0.2 }, [0.4, 0.7, 1]);
+      timelineLinear(p, len, "Length", t2, "posX", 2, -1);
+      return p.json();
+    },
+  },
+  {
+    id: "timeline-settime",
+    covers: ["Ops.TimeLine.TimeLineSetTime", "Ops.TimeLine.TimeLineTime", "Ops.Anim.Timer_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 30, 60, 90, 120],
+    patch: () => {
+      // every frame the render chain sets the timeline to a quarter of the Timer's time before
+      // the animated transform (which shows that time in the same frame); TimeLineTime gets the
+      // time at the frame's start (last set time + 1/60), one frame late as it runs after MainLoop
+      const p = new PatchBuilder();
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const quarter = p.op("Ops.Math.Multiply", { number2: 0.25 });
+      const set = p.op("Ops.TimeLine.TimeLineSetTime");
+      p.link(timer, "Time", quarter, "number1").link(quarter, "result", set, "Time");
+      const t = p.op(TRANSFORM, { posY: 0.4, scale: 0.25 });
+      const m = material(p, 1, 0.8, 0.3);
+      const r = p.op(RECT);
+      p.link(seq, "trigger 0", set, "Update").link(set, "Next", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.animate(t, "posX", [[0, -1.5], [0.5, 1.5]]);
+      const time = p.op("Ops.TimeLine.TimeLineTime");
+      const t2 = animRect(p, seq, 1, { posY: -0.4, scale: 0.2 }, [0.3, 0.9, 0.5]);
+      timelineLinear(p, time, "time", t2, "posX", 6, -1.5);
+      return p.json();
+    },
+  },
+  {
+    id: "timeline-gotoframe",
+    covers: ["Ops.TimeLine.GotoFrame", "Ops.TimeLine.TimeLineTime", "Ops.Anim.Timer_v2", "Ops.Math.Round", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 10, 20, 30, 45, 60, 90, 120],
+    patch: () => {
+      // GotoFrame jumps the timeline to round(timer * 7.3) / 30 s whenever that frame number
+      // changes; the timeline runs at normal speed in between
+      const p = new PatchBuilder();
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mul = p.op("Ops.Math.Multiply", { number2: 7.3 });
+      const round = p.op("Ops.Math.Round");
+      const goto = p.op("Ops.TimeLine.GotoFrame");
+      p.link(timer, "Time", mul, "number1").link(mul, "result", round, "number").link(round, "result", goto, "Frame");
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const t = animRect(p, seq, 0, { posY: 0.4, scale: 0.25 }, [0.9, 0.3, 0.8]);
+      p.animate(t, "posX", [[0, -1.5, EASE.quartOut], [0.8, 1.5]]);
+      const time = p.op("Ops.TimeLine.TimeLineTime");
+      const t2 = animRect(p, seq, 1, { posY: -0.4, scale: 0.2 }, [0.3, 0.9, 0.5]);
+      timelineLinear(p, time, "time", t2, "posX", 4, -1.5);
+      return p.json();
+    },
+  },
+  {
+    id: "timeline-play-pause-triggers",
+    covers: ["Ops.TimeLine.TimeLinePlay", "Ops.TimeLine.AutoPlay", "Ops.Boolean.TriggerChangedTrue", "Ops.Anim.Timer_v2", "Ops.Math.Compare.GreaterThan", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 20, 30, 45, 60, 70, 80, 90, 100, 120],
+    patch: () => {
+      // a free-running Timer pauses the timeline at 0.41 s, plays it at 1.01 s and toggles it
+      // (pause) at 1.51 s; one rect has an animated x, one follows TimeLineTime
+      const p = new PatchBuilder();
+      p.op("Ops.TimeLine.AutoPlay");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const play = p.op("Ops.TimeLine.TimeLinePlay");
+      for (const [at, port] of [[0.41, "Pause"], [1.01, "Play"], [1.51, "Toggle"]] as const) {
+        const gt = p.op("Ops.Math.Compare.GreaterThan", { number2: at });
+        const edge = p.op("Ops.Boolean.TriggerChangedTrue");
+        p.link(timer, "Time", gt, "number1").link(gt, "result", edge, "Value").link(edge, "Next", play, port);
+      }
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const t = animRect(p, seq, 0, { posY: 0.4, scale: 0.25 }, [1, 0.5, 0.2]);
+      p.animate(t, "posX", [[0, -1.5], [1.2, 1.5]]);
+      const time = p.op("Ops.TimeLine.TimeLineTime");
+      const t2 = animRect(p, seq, 1, { posY: -0.4, scale: 0.2 }, [0.3, 0.6, 1]);
+      timelineLinear(p, time, "time", t2, "posX", 2.5, -1.5);
+      return p.json();
+    },
+  },
+  {
+    id: "timeline-toggleplay",
+    covers: ["Ops.TimeLine.TimeLineTogglePlay", "Ops.Anim.Timer_v2", "Ops.Math.Modulo", "Ops.Math.Compare.LessThan", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 20, 30, 45, 55, 70, 90, 105, 120],
+    patch: () => {
+      // the timeline plays while (timer mod 0.83) < 0.41 and is paused otherwise
+      const p = new PatchBuilder();
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mod = p.op("Ops.Math.Modulo", { number2: 0.83 });
+      const lt = p.op("Ops.Math.Compare.LessThan", { number2: 0.41 });
+      const toggle = p.op("Ops.TimeLine.TimeLineTogglePlay");
+      p.link(timer, "Time", mod, "number1").link(mod, "result", lt, "number1").link(lt, "result", toggle, "Play");
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const t = animRect(p, seq, 0, { posY: 0.4, scale: 0.25 }, [0.9, 0.9, 0.3]);
+      p.animate(t, "posX", [[0, -1.5], [0.9, 1.5]]);
+      const time = p.op("Ops.TimeLine.TimeLineTime");
+      const t2 = animRect(p, seq, 1, { posY: -0.4, scale: 0.2 }, [0.3, 0.6, 1]);
+      timelineLinear(p, time, "time", t2, "posX", 3, -1.5);
+      return p.json();
+    },
+  },
+  {
+    id: "timeline-anim-getvalue",
+    covers: ["Ops.TimeLine.Anim", "Ops.TimeLine.AnimGetValue", "Ops.TimeLine.TimeLineTime", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 2, 30, 60, 90, 120],
+    patch: () => {
+      // an Anim op (mirror loop) sampled by AnimGetValue at 1.5x the timeline time: value -> x,
+      // loop index -> y; the anim's Length and Loop Length place two small rects
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const anim = p.op("Ops.TimeLine.Anim", { Value: 0, loop: "Mirror" });
+      p.animate(anim, "Value", [[0.2, -1.2, EASE.cubicInOut], [0.7, 1.2]]);
+      const time = p.op("Ops.TimeLine.TimeLineTime");
+      const speed = p.op("Ops.Math.Multiply", { number2: 1.5 });
+      const get = p.op("Ops.TimeLine.AnimGetValue");
+      p.link(time, "time", speed, "number1").link(speed, "result", get, "Time").link(anim, "Anim", get, "Anim");
+      const t = animRect(p, seq, 0, { scale: 0.2 }, [1, 0.6, 0.2]);
+      p.link(get, "Value", t, "posX");
+      timelineLinear(p, get, "Loop", t, "posY", 0.15, -0.6);
+      const t2 = animRect(p, seq, 1, { posY: 0.8, scale: 0.1 }, [0.3, 0.9, 0.5]);
+      timelineLinear(p, anim, "Length", t2, "posX", 2, -1.5);
+      const t3 = animRect(p, seq, 2, { posY: 0.6, scale: 0.1 }, [0.3, 0.6, 1]);
+      timelineLinear(p, anim, "Loop Length", t3, "posX", 2, -1.5);
+      return p.json();
+    },
+  },
+  {
+    id: "timeline-anim-clip",
+    covers: ["Ops.TimeLine.Anim", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 15, 30, 45, 60, 90, 110, 130],
+    patch: () => {
+      // the Anim op is stored as clip "_clipwave"; a transform's clip key (easing 28) plays it
+      // stretched over the key's 2 s. A clip key naming a missing clip holds its value.
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const wave = p.op("Ops.TimeLine.Anim", { Value: 0, "Clip Name": "wave", Clip: true });
+      p.animate(wave, "Value", [[0, -1.5, EASE.sinInOut], [0.5, 1.5, EASE.sinInOut], [1, -0.5]]);
+      const t1 = animRect(p, seq, 0, { posY: 0.4, scale: 0.2 }, [1, 0.5, 0.2]);
+      p.animate(t1, "posX", [timelineClipKey(0, 0.3, "_clipwave"), [2, 1.2]]);
+      const t2 = animRect(p, seq, 1, { posY: -0.4, scale: 0.2 }, [0.3, 0.6, 1]);
+      p.animate(t2, "posX", [timelineClipKey(0, 0.3, "_clipnope"), [1.5, -1.2]]);
+      return p.json();
+    },
+  },
 ];
+
+// --- timeline ---
+/** `to`.`port` = `from`.`out` * mul + add */
+function timelineLinear(p: PatchBuilder, from: string, out: string, to: string, port: string, mul: number, add: number) {
+  const m = p.op("Ops.Math.Multiply", { number2: mul });
+  const s = p.op("Ops.Math.Sum", { number2: add });
+  p.link(from, out, m, "number1").link(m, "result", s, "number1").link(s, "result", to, port);
+}
+
+/** A keyframe with EASING_CLIP (28) that plays the Anim in patch variable `clipId` until the next key. */
+function timelineClipKey(t: number, v: number, clipId: string) {
+  const key = { t, v, e: 28, clipId };
+  return key;
+}
 
 // --- arrays2 ---
 /** Unlimited Sequence slots below `from`.`port`: each call returns the next [sequence, "trigger n"]. */

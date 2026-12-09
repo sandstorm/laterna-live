@@ -261,7 +261,7 @@ impl Op for TimedSequence {
             e.set_num(self.current_key_time, time - time_off);
             if e.bool(self.overwrite_time) {
                 // timer.overwriteTime: seen by ops that read the timer while the triggers run
-                // (animated ports were evaluated for this frame already, see TimeLineOverwrite)
+                // and by animated ports not read yet in this frame (see TimeLineOverwrite)
                 e.timer.overwrite = e.num(self.current_key_time);
             }
         }

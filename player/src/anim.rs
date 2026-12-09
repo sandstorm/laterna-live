@@ -32,7 +32,8 @@ pub mod easing {
     pub const QUINT_IN: u32 = 25;
     pub const QUINT_OUT: u32 = 26;
     pub const QUINT_INOUT: u32 = 27;
-    /// a key that plays another animation ("clip"); evaluated as absolute here
+    /// a key that plays another animation ("clip", found by variable name: Key::clip_id);
+    /// absolute when the clip can't be found
     pub const CLIP: u32 = 28;
 }
 
@@ -50,11 +51,13 @@ pub struct Key {
     pub cp2: Option<[f64; 2]>,
     /// sampled curve for CUBICSPLINE (AnimKey.bezAn), built on first use
     bez: Option<Box<Anim>>,
+    /// AnimKey.clipId: the patch variable holding the Anim an EASING_CLIP key plays
+    pub clip_id: Option<String>,
 }
 
 impl Key {
     pub fn new(time: f64, value: f64, easing: u32) -> Key {
-        Key { time, value, easing: known_easing(easing), cp1: None, cp2: None, bez: None }
+        Key { time, value, easing: known_easing(easing), cp1: None, cp2: None, bez: None, clip_id: None }
     }
 }
 
@@ -107,6 +110,8 @@ impl Anim {
                 key.cp1 = pair(k.get("cp1"));
                 key.cp2 = pair(k.get("cp2"));
             }
+            // AnimKey.set: "if (obj.clipId) this.clipId = obj.clipId"
+            key.clip_id = k.get("clipId").and_then(|c| c.as_str()).filter(|c| !c.is_empty()).map(String::from);
             a.keys.push(key);
         }
         a.sort();
@@ -130,7 +135,7 @@ impl Anim {
         self.sort();
     }
 
-    fn length_loop(&self) -> f64 {
+    pub fn length_loop(&self) -> f64 {
         if self.keys.len() < 2 { 0.0 } else { self.keys[self.keys.len() - 1].time - self.keys[0].time }
     }
 
@@ -154,8 +159,32 @@ impl Anim {
         index
     }
 
-    /// Anim.getValue(time)
+    /// Anim.getValue(time); EASING_CLIP keys hold their value (see `value_at_with`)
     pub fn value_at(&mut self, time: f64) -> f64 {
+        self.value_at_with(time, &mut |_, _| None)
+    }
+
+    /// Anim.getLength(): time of the last key (0 without keys)
+    pub fn length(&self) -> f64 {
+        self.keys.last().map(|k| k.time).unwrap_or(0.0)
+    }
+    /// Anim.getLoopIndex(time)
+    pub fn loop_index(&self, time: f64) -> f64 {
+        if self.keys.len() < 2 { 0.0 } else { (time - self.keys[0].time) / self.length_loop() }
+    }
+    /// Anim.hasEnded(time)
+    pub fn has_ended(&self, time: f64) -> bool {
+        self.keys.last().map(|k| k.time <= time).unwrap_or(true)
+    }
+    /// some EASING_CLIP key names a clip
+    pub fn has_clips(&self) -> bool {
+        self.keys.iter().any(|k| k.easing == easing::CLIP && k.clip_id.is_some())
+    }
+
+    /// Anim.getValue(time). `clip(clip_id, perc)` returns what an EASING_CLIP key's clip plays
+    /// `perc` of the way to the next key (clip.getValue(perc * clip.getLength())), or None when
+    /// the variable holds no Anim; the key then holds its value (easeAbsolute).
+    pub fn value_at_with(&mut self, time: f64, clip: &mut dyn FnMut(&str, f64) -> Option<f64>) -> f64 {
         let n = self.keys.len();
         if n == 0 {
             return 0.0;
@@ -187,6 +216,13 @@ impl Anim {
             return self.keys[n - 1].value;
         }
         let perc = (time - self.keys[index].time) / (self.keys[index + 1].time - self.keys[index].time);
+        if self.keys[index].easing == easing::CLIP {
+            if let Some(id) = self.keys[index].clip_id.clone() {
+                if let Some(v) = clip(&id, perc) {
+                    return v;
+                }
+            }
+        }
         ease(&mut self.keys, index, perc) + val_add
     }
 }
@@ -405,6 +441,10 @@ impl Timer {
         self.ts = now;
         self.play();
     }
+    /// timer.togglePlay()
+    pub fn toggle_play(&mut self) {
+        if self.paused { self.play() } else { self.pause() }
+    }
     pub fn pause(&mut self) {
         self.time_offset = self.current;
         self.paused = true;
@@ -455,6 +495,19 @@ mod tests {
     fn absolute_holds() {
         let mut a = anim(&[(0.0, 5.0, easing::ABSOLUTE), (1.0, 9.0, 0)], LOOP_OFF);
         assert_eq!(a.value_at(0.99), 5.0);
+    }
+
+    #[test]
+    fn clip_keys() {
+        let mut a = anim(&[(1.0, 5.0, easing::CLIP), (3.0, 9.0, 0)], LOOP_OFF);
+        a.keys[0].clip_id = Some("_clipx".into());
+        // the clip plays over the key's span; without one the key holds its value
+        assert_eq!(a.value_at_with(2.5, &mut |id, perc| (id == "_clipx").then_some(perc * 10.0)), 7.5);
+        assert_eq!(a.value_at_with(2.5, &mut |_, _| None), 5.0);
+        assert_eq!(a.value_at(2.5), 5.0);
+        assert_eq!(a.loop_index(2.0), 0.5);
+        assert_eq!(a.length(), 3.0);
+        assert!(a.has_ended(3.0) && !a.has_ended(2.9));
     }
 
     #[test]
