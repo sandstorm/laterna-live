@@ -1181,6 +1181,211 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- inputs ---
+  {
+    // Mouse_v2 without a mouse: x/y start at the canvas centre in pixels (320, 180), unscaled by
+    // multiply. normalize=true on load resets them to (-1, -1) * the multiply set so far: before
+    // multiply in port order -> (-1, -1); after it -> (-0.5, -0.5).
+    id: "inputs-mouse-v2",
+    covers: ["Ops.Devices.Mouse.Mouse_v2", RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const mice = [
+        [p.op("Ops.Devices.Mouse.Mouse_v2"), 0.003, 0.004],
+        [p.op("Ops.Devices.Mouse.Mouse_v2", { normalize: true, multiply: 0.5 }), 0.8, 0.8],
+        [p.op("Ops.Devices.Mouse.Mouse_v2", { multiply: 0.5, normalize: true }), -1.6, 0.8],
+      ] as const;
+      mice.forEach(([mouse, fx, fy], i) => {
+        const { t, m } = inputsShape(p, seq, i, { scale: 0.25 }, [[1, 0.2, 0.2], [0.2, 1, 0.2], [0.2, 0.4, 1]][i]);
+        inputsScaled(p, mouse, "x", fx, t, "posX");
+        inputsScaled(p, mouse, "y", fy, t, "posY");
+        p.link(mouse, "button down", m, "b");
+      });
+      // mouseOver / button stay 0: the small square at the origin is magenta (g = 0)
+      const { t, m } = inputsShape(p, seq, 3, { scale: 0.1 }, [1, 1, 1]);
+      p.link(mice[0][0], "mouseOver", m, "g").link(mice[0][0], "button", t, "posX");
+      return p.json();
+    },
+  },
+  {
+    // Mouse_v4 sets its start position when the patch values are loaded, per coordinate mode:
+    // -1 to 1 -> (0, 0), 0 to 1 -> (0.5, 0.5), Pixel and Pixel Display -> canvas centre (320, 180)
+    id: "inputs-mouse-v4",
+    covers: ["Ops.Devices.Mouse.Mouse_v4", RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const modes: [Record<string, any>, number, number, number[]][] = [
+        [{}, 1, 1, [1, 1, 1]],
+        [{ Coordinates: "0 to 1" }, 1.6, 1.2, [1, 0.3, 0.3]],
+        [{ Coordinates: "Pixel", Area: "Canvas" }, 0.003, 0.004, [0.3, 1, 0.3]],
+        [{ Coordinates: "Pixel Display", "flip y": false }, -0.003, -0.004, [0.3, 0.5, 1]],
+      ];
+      modes.forEach(([values, fx, fy, color], i) => {
+        const mouse = p.op("Ops.Devices.Mouse.Mouse_v4", values);
+        const { t, m } = inputsShape(p, seq, i, { scale: 0.25 }, color);
+        inputsScaled(p, mouse, "x", fx, t, "posX");
+        inputsScaled(p, mouse, "y", fy, t, "posY");
+        p.link(mouse, "Button is down", t, "posZ").link(mouse, "Mouse is hovering", m, "b");
+      });
+      return p.json();
+    },
+  },
+  {
+    // KeyPressLearn shows its key name ("Space", "Alt-F", "1"; "" when no key code is set, so
+    // the last text is empty); MouseButtons' pressed flags stay 0 (the squares stay dark blue)
+    id: "inputs-keyboard-buttons",
+    covers: ["Ops.Devices.Keyboard.KeyPressLearn", "Ops.Devices.Mouse.MouseButtons", "Ops.Gl.Meshes.TextMesh_v2"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const keys = [{ "key code": 32 }, { "key code": 70, "Mod Key": "alt" }, { "key code": 49 }, {}];
+      keys.forEach((values, i) => {
+        const key = p.op("Ops.Devices.Keyboard.KeyPressLearn", values);
+        const t = p.op(TRANSFORM, { posX: -0.8, posY: 0.75 - i * 0.5, scale: 0.4 });
+        const text = p.op("Ops.Gl.Meshes.TextMesh_v2", { r: 1, g: 0.8, b: 0.3 });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", text, "Render");
+        p.link(key, "Key", text, "Text").link(key, "Pressed", text, "b");
+      });
+      const buttons = p.op("Ops.Devices.Mouse.MouseButtons");
+      ["Left", "Middle", "Right"].forEach((side, i) => {
+        const { m } = inputsShape(p, seq, 4 + i, { posX: 0.8, posY: 0.6 - i * 0.6, scale: 0.25 }, [0.1, 0.1, 0.6]);
+        p.link(buttons, `Button pressed ${side}`, m, "r");
+      });
+      return p.json();
+    },
+  },
+  {
+    // TouchScreen without touches: all zero ("Touched" is false); Pinch's Scale starts at 1
+    // (drives a Matrix.Scale), Delta at 0
+    id: "inputs-touch-pinch",
+    covers: ["Ops.Devices.TouchScreen", "Ops.Devices.Mobile.Pinch", "Ops.Gl.Matrix.Scale"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const touch = p.op("Ops.Devices.TouchScreen", { Active: false, "Normalize Coordinates": true });
+      const a = inputsShape(p, seq, 0, { posX: -0.8, scale: 0.3 }, [0.2, 0.6, 1]);
+      p.link(touch, "Touched", a.m, "r").link(touch, "Fingers", a.t, "posY").link(touch, "Finger 1 X", a.m, "g").link(touch, "Finger 2 Force", a.t, "posZ");
+      const pinch = p.op("Ops.Devices.Mobile.Pinch", { "Min Scale": -0.1, "Max Scale": 9, Limit: false });
+      const t = p.op(TRANSFORM, { posX: 0.6 });
+      const scale = p.op("Ops.Gl.Matrix.Scale", { scale: 0.1 });
+      const m = material(p, 1, 0.5, 0.1);
+      const rect = p.op(RECT, { width: 0.6, height: 0.6 });
+      p.link(seq, "trigger 1", t, "render").link(t, "trigger", scale, "render").link(scale, "trigger", m, "render").link(m, "trigger", rect, "render");
+      p.link(pinch, "Scale", scale, "scale").link(pinch, "Delta", t, "posY");
+      return p.json();
+    },
+  },
+  {
+    // Sidebar ops without clicks: Slider results after load (Input/Default/clamping order),
+    // Toggle values and the Toggled triggers fired by op.init, SideBarSwitch index/string from
+    // its Default once Names arrive, Sidebar "Opened" (minimized or not), Button never pressed.
+    id: "inputs-sidebar",
+    covers: ["Ops.Sidebar.Sidebar", "Ops.Sidebar.Group", "Ops.Sidebar.Slider_v3", "Ops.Sidebar.Toggle_v4", "Ops.Sidebar.SideBarSwitch", "Ops.Sidebar.SidebarText_v3", "Ops.Sidebar.SideBarStyle", "Ops.Sidebar.Button_v2", "Ops.Trigger.TriggerCounter"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const bar = p.op("Ops.Sidebar.Sidebar", { Title: "test" });
+      const barMin = p.op("Ops.Sidebar.Sidebar", { "Default Minimized": true, Side: true });
+      const group = p.op("Ops.Sidebar.Group", { Text: "Values" });
+      p.link(bar, "childs", group, "link");
+      const sliders = [
+        p.op("Ops.Sidebar.Slider_v3", { Text: "A", Max: 500, Step: 1, Input: 0, Default: 200 }), // 200
+        p.op("Ops.Sidebar.Slider_v3", { Text: "B", Max: 1, Input: 2, Default: 2 }), // 2 (unclamped)
+        p.op("Ops.Sidebar.Slider_v3", { Text: "C", Max: 1, Input: 0, Default: 2 }), // 1
+        p.op("Ops.Sidebar.Slider_v3"), // 0.5
+      ];
+      p.link(group, "childs", sliders[0], "link");
+      for (let i = 1; i < sliders.length; i++) p.link(sliders[i - 1], "childs", sliders[i], "link");
+      const factors = [0.004, 0.4, 0.4, 0.4];
+      sliders.forEach((s, i) => {
+        const { t } = inputsShape(p, seq, i, { posX: -1.5 + i * 0.4, scale: 0.15 }, [0.9, 0.9, 0.9]);
+        inputsScaled(p, s, "Result", factors[i], t, "posY");
+      });
+      const toggles = [
+        p.op("Ops.Sidebar.Toggle_v4"), // value 0, toggled twice
+        p.op("Ops.Sidebar.Toggle_v4", { Input: true, Default: true }), // value 1, toggled once
+        p.op("Ops.Sidebar.Toggle_v4", { Input: false, Default: true }), // value 1, toggled twice
+      ];
+      p.link(group, "next", toggles[0], "link").link(toggles[0], "childs", toggles[1], "link").link(toggles[1], "childs", toggles[2], "link");
+      toggles.forEach((tg, i) => {
+        const { t, m } = inputsShape(p, seq, 4 + i, { posX: 0.2 + i * 0.4, scale: 0.15 }, [0.2, 0.2, 1]);
+        const count = p.op("Ops.Trigger.TriggerCounter");
+        p.link(tg, "Value", m, "r").link(tg, "Toggled", count, "exe");
+        inputsScaled(p, count, "timesTriggered", 0.3, t, "posY");
+      });
+      const sw = p.op("Ops.Sidebar.SideBarSwitch", { Text: "Mode", Input: 1, Default: 2 });
+      const names = p.op("Ops.Array.Array_v3", { "Array length": 4, "Mode select": "1,2,3,4" });
+      p.link(toggles[2], "childs", sw, "link").link(names, "Array", sw, "Names");
+      const swShape = inputsShape(p, seq, 7, { posX: 1.5, scale: 0.15 }, [1, 0.6, 0.1]);
+      inputsScaled(p, sw, "Index", 0.3, swShape.t, "posY");
+      const tt = p.op(TRANSFORM, { posX: 1.5, posY: -0.5, scale: 0.4 });
+      const text = p.op("Ops.Gl.Meshes.TextMesh_v2", { r: 1, g: 0.6, b: 0.1 });
+      p.link(seq, "trigger 8", tt, "render").link(tt, "trigger", text, "Render").link(sw, "String", text, "Text");
+      const label = p.op("Ops.Sidebar.SidebarText_v3", { Text: "info" });
+      const style = p.op("Ops.Sidebar.SideBarStyle", { Width: 252 });
+      const button = p.op("Ops.Sidebar.Button_v2", { Text: "Press" });
+      p.link(sw, "childs", label, "link").link(label, "childs", style, "link").link(style, "childs", button, "link");
+      const pressed = p.op("Ops.Trigger.TriggerCounter");
+      p.link(button, "Pressed Trigger", pressed, "exe");
+      const open = inputsShape(p, seq, 9, { posX: -0.5, posY: -0.8, scale: 0.15 }, [0.2, 0.2, 0.2]);
+      p.link(bar, "Opfened", open.m, "g").link(pressed, "timesTriggered", open.t, "posZ");
+      const closed = inputsShape(p, seq, 10, { posX: 0.5, posY: -0.8, scale: 0.15 }, [0.2, 0.2, 0.2]);
+      p.link(barMin, "Opfened", closed.m, "g");
+      return p.json();
+    },
+  },
+  {
+    // Performance passes its trigger on and counts FPS on the (virtual) Date.now clock: 0 until
+    // frame 61, then 61 (frames 1-61), then 60. Inactive it stays 0 but still renders its
+    // children. FullscreenMode: supported, not fullscreen; ScrollPosition 0; SaveScreenShot
+    // never triggered.
+    id: "inputs-html-performance",
+    covers: ["Ops.Gl.Performance", "Ops.Html.FullscreenMode", "Ops.Html.ScrollPosition", "Ops.Gl.SaveScreenShot_v3"],
+    frames: [1, 60, 61, 90, 121, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const perf = p.op("Ops.Gl.Performance", { Visible: false });
+      const clear = p.op("Ops.Gl.ClearColor", { r: 0.1, g: 0.1, b: 0.1, a: 1 });
+      p.link(loop, "trigger", perf, "exe").link(perf, "childs", clear, "render");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const fpsShape = inputsShape(p, seq, 0, { posX: -0.6, scale: 0.2 }, [0.2, 1, 0.4]);
+      const sub = p.op("Ops.Math.Subtract", { number2: 30 });
+      p.link(perf, "FPS", sub, "number1");
+      inputsScaled(p, sub, "result", 0.04, fpsShape.t, "posX");
+      inputsScaled(p, perf, "FPS", 0.01, fpsShape.t, "posY");
+      const idle = p.op("Ops.Gl.Performance", { Active: false });
+      const idleShape = inputsShape(p, null, 0, { posY: -0.7, scale: 0.2 }, [1, 0.3, 0.3]);
+      p.link(seq, "trigger 1", idle, "exe").link(idle, "childs", idleShape.t, "render");
+      inputsScaled(p, idle, "FPS", 0.02, idleShape.t, "posX");
+      const fs = p.op("Ops.Html.FullscreenMode", { Element: "Document" });
+      const scroll = p.op("Ops.Html.ScrollPosition");
+      const shot = p.op("Ops.Gl.SaveScreenShot_v3", { Filename: "shot" });
+      const done = p.op("Ops.Trigger.TriggerCounter");
+      p.link(shot, "Finished", done, "exe");
+      const info = inputsShape(p, seq, 2, { posX: -1.2, posY: 0.6, scale: 0.2 }, [0.1, 0.1, 0.8]);
+      p.link(fs, "Supported", info.m, "g").link(fs, "Is Fullscreen", info.m, "r");
+      const left = p.op("Ops.Math.Sum", { number2: -1.2 });
+      const top = p.op("Ops.Math.Sum", { number2: 0.6 });
+      p.link(scroll, "left", left, "number1").link(left, "result", info.t, "posX");
+      p.link(scroll, "top", top, "number1").link(top, "result", info.t, "posY");
+      p.link(done, "timesTriggered", info.t, "posZ");
+      return p.json();
+    },
+  },
 ];
 
 // --- anim ---
@@ -1255,4 +1460,21 @@ function icCase(id: string, base: string | null, effects: [string, Record<string
       return p.json();
     },
   };
+}
+
+// --- inputs ---
+/** Transform -> BasicMaterial -> Rectangle, rendered from `seq`/`slot` (not linked when seq is null). */
+function inputsShape(p: PatchBuilder, seq: string | null, slot: number, transform: Record<string, number>, [r, g, b]: number[]) {
+  const t = p.op(TRANSFORM, transform);
+  const m = material(p, r, g, b);
+  const rect = p.op(RECT);
+  if (seq) p.link(seq, `trigger ${slot}`, t, "render");
+  p.link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+  return { t, m };
+}
+
+/** from.port * factor -> to.inPort */
+function inputsScaled(p: PatchBuilder, from: string, port: string, factor: number, to: string, inPort: string) {
+  const mul = p.op("Ops.Math.Multiply", { number2: factor });
+  p.link(from, port, mul, "number1").link(mul, "result", to, inPort);
 }

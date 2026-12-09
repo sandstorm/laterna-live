@@ -15,6 +15,8 @@ mod arrays;
 // --- gl ---
 mod framebuffer;
 mod math; // --- math ---
+// --- inputs ---
+mod inputs;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -123,5 +125,24 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
     r.insert("Ops.Math.Compare.LessThan", math::less_than);
     r.insert("Ops.Math.Compare.Between", math::between);
+    // --- inputs ---
+    r.insert("Ops.Devices.Mouse.Mouse_v2", inputs::mouse_v2);
+    r.insert("Ops.Devices.Mouse.Mouse_v4", inputs::mouse_v4);
+    r.insert("Ops.Devices.Mouse.MouseButtons", inputs::mouse_buttons);
+    r.insert("Ops.Devices.Keyboard.KeyPressLearn", inputs::key_press_learn);
+    r.insert("Ops.Devices.TouchScreen", inputs::touch_screen);
+    r.insert("Ops.Devices.Mobile.Pinch", inputs::pinch);
+    r.insert("Ops.Sidebar.Sidebar", inputs::sidebar);
+    r.insert("Ops.Sidebar.Group", inputs::group);
+    r.insert("Ops.Sidebar.Button_v2", inputs::button_v2);
+    r.insert("Ops.Sidebar.Slider_v3", inputs::slider_v3);
+    r.insert("Ops.Sidebar.Toggle_v4", inputs::toggle_v4);
+    r.insert("Ops.Sidebar.SideBarSwitch", inputs::sidebar_switch);
+    r.insert("Ops.Sidebar.SidebarText_v3", inputs::sidebar_text_v3);
+    r.insert("Ops.Sidebar.SideBarStyle", inputs::sidebar_style);
+    r.insert("Ops.Html.FullscreenMode", inputs::fullscreen_mode);
+    r.insert("Ops.Html.ScrollPosition", inputs::scroll_position);
+    r.insert("Ops.Gl.Performance", inputs::performance);
+    r.insert("Ops.Gl.SaveScreenShot_v3", inputs::save_screenshot_v3);
     r
 }

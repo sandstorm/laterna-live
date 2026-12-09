@@ -110,6 +110,10 @@ pub trait Op {
     fn anim_frame(&mut self, _e: &mut Engine, _time: f64) {}
     /// after the whole patch is created and linked (assets load here)
     fn patch_loaded(&mut self, _e: &mut Engine) {}
+    /// op.on("loadedValueSet"): every op of the patch is created and has its values, no links yet
+    fn values_set(&mut self, _e: &mut Engine) {}
+    /// op.init: runs after every op's onLoaded (`patch_loaded`)
+    fn init(&mut self, _e: &mut Engine) {}
 }
 
 pub type Constructor = fn(&mut Builder) -> Box<dyn Op>;
@@ -379,6 +383,11 @@ impl Engine {
             }
         }
 
+        // Patch.EVENT_VALUESSET, emitted for all ops before the links are created
+        for op in 0..self.ops.len() {
+            self.with_op(op, |o, e| o.values_set(e));
+        }
+
         let mut links = vec![];
         for o in ops {
             for side in ["portsIn", "portsOut"] {
@@ -416,6 +425,9 @@ impl Engine {
         }
         for op in 0..self.ops.len() {
             self.with_op(op, |o, e| o.patch_loaded(e));
+        }
+        for op in 0..self.ops.len() {
+            self.with_op(op, |o, e| o.init(e));
         }
         report
     }
