@@ -15,6 +15,8 @@ mod arrays;
 // --- gl ---
 mod framebuffer;
 mod math; // --- math ---
+// --- points ---
+mod points;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -123,5 +125,16 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
     r.insert("Ops.Math.Compare.LessThan", math::less_than);
     r.insert("Ops.Math.Compare.Between", math::between);
+    // --- points ---
+    r.insert("Ops.Gl.Meshes.PointCloudFromArray", points::point_cloud_from_array);
+    r.insert("Ops.Gl.Meshes.PointCloudFromArray_v2", points::point_cloud_from_array_v2);
+    r.insert("Ops.Gl.Shader.PointMaterial", points::point_material_v1);
+    r.insert("Ops.Gl.Shader.PointMaterial_v2", points::point_material_v2);
+    r.insert("Ops.Gl.Shader.PointMaterial_v6", points::point_material_v6);
+    r.insert("Ops.Gl.MeshInstancer_v2", points::mesh_instancer_v2);
+    r.insert("Ops.Gl.MeshInstancer_v4", points::mesh_instancer_v4);
+    r.insert("Ops.Graphics.Geometry.GeometryUnIndex", points::geometry_unindex);
+    r.insert("Ops.Gl.Geometry.GeometryUnIndex", points::geometry_unindex);
+    r.insert("Ops.Gl.RenderGeometry", points::render_geometry);
     r
 }

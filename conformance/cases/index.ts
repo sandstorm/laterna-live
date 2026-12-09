@@ -1181,7 +1181,208 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- points ---
+  {
+    // PointCloudFromArray_v2 under PointMaterial_v6: "Num Points" grows with the timer (0 = all);
+    // a second cloud with vertex colours, square pixel-sized points; a third scaled by distance
+    id: "points-cloud-material-v6",
+    covers: ["Ops.Gl.Meshes.PointCloudFromArray_v2", "Ops.Gl.Shader.PointMaterial_v6", "Ops.Array.RandomNumbersArray_v4", TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p, 0.05, 0.05, 0.12), "trigger", seq, "exe");
+      const pos = pointsRandom(p, 150, 11, [1.0, 0.8, 0.3]);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mul = p.op("Ops.Math.Multiply", { number2: 50 });
+      const int = p.op("Ops.Number.Integer");
+      p.link(timer, "Time", mul, "number1").link(mul, "result", int, "Integer");
+      const t0 = p.op(TRANSFORM, { posX: -0.75 });
+      const m0 = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 7, "Random Size": 2, r: 1, g: 0.6, b: 0.1 });
+      const c0 = p.op("Ops.Gl.Meshes.PointCloudFromArray_v2", { Seed: 3 });
+      p.link(seq, "trigger 0", t0, "render").link(t0, "trigger", m0, "render").link(m0, "trigger", c0, "exe");
+      p.link(pos, "Array Out", c0, "Array").link(int, "Number out", c0, "Num Points");
+      // vertex colours, squares, size in pixels
+      const cols = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 60, Mode: "ABCD", "Random Seed ": 4, "Min A": 0, "Min B": 0, "Min C": 0, "Min D": 1 });
+      const pos1 = pointsRandom(p, 60, 12, [0.6, 0.8, 0.3]);
+      const t1 = p.op(TRANSFORM, { posX: 0.9, posY: 0.35, scale: 0.6 });
+      const m1 = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 9, "Size in Pixels": true, Round: false, "Vertex Colors": true, r: 1, g: 1, b: 1 });
+      const c1 = p.op("Ops.Gl.Meshes.PointCloudFromArray_v2");
+      p.link(seq, "trigger 1", t1, "render").link(t1, "trigger", m1, "render").link(m1, "trigger", c1, "exe");
+      p.link(pos1, "Array Out", c1, "Array").link(cols, "Array Out", c1, "Vertex Colors");
+      // scaled by distance, round antialiased, half transparent
+      const pos2 = pointsRandom(p, 40, 13, [0.6, 0.3, 1.0]);
+      const t2 = p.op(TRANSFORM, { posX: 0.9, posY: -0.5, rotX: 30 });
+      const m2 = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 12, "Scale by Distance": true, "Round Antialias": true, r: 0.3, g: 0.9, b: 1, a: 0.7 });
+      const c2 = p.op("Ops.Gl.Meshes.PointCloudFromArray_v2");
+      p.link(seq, "trigger 2", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", c2, "exe");
+      p.link(pos2, "Array Out", c2, "Array");
+      return p.json();
+    },
+  },
+  {
+    // The corpus combination: PointCloudFromArray (v1) under PointMaterial (v1), PointMaterial_v2
+    // (default random colour, size by vertex index + texcoord) and PointMaterial_v2 colourised by a
+    // texture (randomized lookup) with explicit texture coordinates turned off (Scramble off)
+    id: "points-cloud-material-v1-v2",
+    covers: ["Ops.Gl.Meshes.PointCloudFromArray", "Ops.Gl.Shader.PointMaterial", "Ops.Gl.Shader.PointMaterial_v2", "Ops.Gl.Texture_v3", TRANSFORM],
+    frames: [1, 40, 80],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p, 0.12, 0.08, 0.05), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const rot = p.op("Ops.Math.Multiply", { number2: 40 });
+      p.link(timer, "Time", rot, "number1");
+      const cloud = (slot: number, material: string, values: Record<string, any>, transform: Record<string, number>, seed: number, cloudValues: Record<string, any> = {}) => {
+        const t = p.op(TRANSFORM, transform);
+        const m = p.op(material, values);
+        const c = p.op("Ops.Gl.Meshes.PointCloudFromArray", cloudValues);
+        p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", c, "exe");
+        p.link(pointsRandom(p, 80, seed, [0.55, 0.7, 0.55]), "Array Out", c, "Array").link(rot, "result", t, "rotY");
+        return m;
+      };
+      // v1 with a texture looked up at the (random) texture coordinates, colourised
+      const m0 = cloud(0, "Ops.Gl.Shader.PointMaterial", { PointSize: 6, "Random Size": 3, r: 1, g: 0.7, b: 1, colorizeTexture: true, "texture Lookup": true }, { posX: -1.1 }, 21);
+      cloud(1, "Ops.Gl.Shader.PointMaterial_v2", { PointSize: 5 }, { posX: 0 }, 22, { Seed: 5 });
+      const m = cloud(2, "Ops.Gl.Shader.PointMaterial_v2", { PointSize: 9, "Random Size": 1, r: 1, g: 1, b: 1 }, { posX: 1.1 }, 23, { "Scramble Texcoords": false });
+      // v1 without texture: squares scaled by distance
+      cloud(3, "Ops.Gl.Shader.PointMaterial", { PointSize: 20, Round: false, "Scale by Distance": true, r: 0.3, g: 1, b: 0.4 }, { posX: -1.3, posY: 0.75, scale: 0.4 }, 24);
+      // textures last: their creation must not shift the default colours' random draws
+      p.link(p.op("Ops.Gl.Texture_v3", { File: "testcard.png" }), "Texture", m, "Texture Colorize");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" }), "Texture", m0, "texture");
+      return p.json();
+    },
+  },
+  {
+    // MeshInstancer_v4 on a cube's geometry: random positions, colours (multiplied), Euler
+    // rotations, per-instance scales; the whole set turns with the timer. A second instancer
+    // limits to 4 instances, rotates by quaternions and adds the colours.
+    id: "points-instancer-v4",
+    covers: ["Ops.Gl.MeshInstancer_v4", CUBE, MATERIAL, "Ops.Array.RandomNumbersArray_v4", TRANSFORM],
+    frames: [1, 45, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const rot = p.op("Ops.Math.Multiply", { number2: 30 });
+      p.link(timer, "Time", rot, "number1");
+      const t = p.op(TRANSFORM, { posX: -0.6, rotX: 20 });
+      const m = material(p, 1, 1, 1);
+      const cube = p.op(CUBE, { "Render Mesh": false });
+      const inst = p.op("Ops.Gl.MeshInstancer_v4", { Scale: 0.18 });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", m, "render").link(m, "trigger", cube, "Render");
+      p.link(cube, "Next", inst, "exe").link(cube, "geometry", inst, "geom").link(rot, "result", t, "rotY");
+      p.link(pointsRandom(p, 12, 31, [0.7, 0.7, 0.7]), "Array Out", inst, "positions");
+      const cols = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 12, Mode: "ABCD", "Random Seed ": 32, "Min A": 0.2, "Min B": 0.2, "Min C": 0.2, "Min D": 1 });
+      const rots = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 12, Mode: "ABC", "Random Seed ": 33, "Min A": 0, "Max A": 90, "Min B": 0, "Max B": 90, "Min C": 0, "Max C": 90 });
+      const scales = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 12, Mode: "ABC", "Random Seed ": 34, "Min A": 0.5, "Max A": 1.5, "Min B": 0.5, "Max B": 1.5, "Min C": 0.5, "Max C": 1.5 });
+      p.link(cols, "Array Out", inst, "Colors").link(rots, "Array Out", inst, "Rotations").link(scales, "Array Out", inst, "Scale Array");
+      // limited, quaternion rotations, additive colours on a dark material
+      const t2 = p.op(TRANSFORM, { posX: 1.2 });
+      const m2 = material(p, 0.1, 0.1, 0.3);
+      const cube2 = p.op(CUBE, { "Render Mesh": false, Width: 2 });
+      const inst2 = p.op("Ops.Gl.MeshInstancer_v4", { Scale: 0.15, "Limit Instances": true, Limit: 4, "Rotation Type": "Quaternions", "Material blend mode": "Add" });
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", cube2, "Render");
+      p.link(cube2, "Next", inst2, "exe").link(cube2, "geometry", inst2, "geom");
+      const pos2 = p.op("Ops.Array.Array_v3", { "Array length": 18, "Mode select": "0-1" });
+      const quats = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 6, Mode: "ABCD", "Random Seed ": 35 });
+      const cols2 = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 6, Mode: "ABCD", "Random Seed ": 36, "Min A": 0, "Min B": 0, "Min C": 0, "Min D": 1 });
+      p.link(pos2, "Array", inst2, "positions").link(quats, "Array Out", inst2, "Rotations").link(cols2, "Array Out", inst2, "Colors");
+      return p.json();
+    },
+  },
+  {
+    // MeshInstancer_v2 (corpus: phonegap-skeleton) on a cube: positions, Scale 0.1, scale array;
+    // a second one limited to 3 instances with rotations; instances of a point cloud's geometry
+    // under PointMaterial_v6 (instanced points, v4)
+    id: "points-instancer-v2",
+    covers: ["Ops.Gl.MeshInstancer_v2", "Ops.Gl.MeshInstancer_v4", "Ops.Gl.Meshes.PointCloudFromArray_v2", "Ops.Gl.Shader.PointMaterial_v6", CUBE, MATERIAL, TRANSFORM],
+    frames: [1, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p, 0.15, 0.15, 0.15), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const rot = p.op("Ops.Math.Multiply", { number2: 45 });
+      p.link(timer, "Time", rot, "number1");
+      const t = p.op(TRANSFORM, { posX: -1.1 });
+      const m = material(p, 0.9, 0.4, 0.2);
+      const cube = p.op(CUBE, { "Render Mesh": false });
+      const inst = p.op("Ops.Gl.MeshInstancer_v2", { Scale: 0.1 });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", m, "render").link(m, "trigger", cube, "Render");
+      p.link(cube, "Next", inst, "exe").link(cube, "geometry", inst, "geom").link(rot, "result", t, "rotX");
+      p.link(pointsRandom(p, 20, 41, [0.5, 0.8, 0.5]), "Array Out", inst, "positions");
+      const scales = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 20, Mode: "ABC", "Random Seed ": 42, "Min A": 0.5, "Max A": 2, "Min B": 0.5, "Max B": 2, "Min C": 0.5, "Max C": 2 });
+      p.link(scales, "Array Out", inst, "Scale Array");
+      const t2 = p.op(TRANSFORM, { posY: -0.2 });
+      const m2 = material(p, 0.2, 0.8, 0.4);
+      const cube2 = p.op(CUBE, { "Render Mesh": false });
+      const inst2 = p.op("Ops.Gl.MeshInstancer_v2", { Scale: 0.3, "Limit Instances": true, Limit: 3 });
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", cube2, "Render");
+      p.link(cube2, "Next", inst2, "exe").link(cube2, "geometry", inst2, "geom");
+      p.link(p.op("Ops.Array.Array_v3", { "Array length": 15, "Mode select": "0-1" }), "Array", inst2, "positions");
+      const rots = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 5, Mode: "ABC", "Random Seed ": 43, "Min A": 0, "Max A": 180, "Min B": 0, "Max B": 180, "Min C": 0, "Max C": 180 });
+      p.link(rots, "Array Out", inst2, "Rotations");
+      // instanced point cloud
+      const t3 = p.op(TRANSFORM, { posX: 1.1, posY: -0.4 });
+      const m3 = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 5, r: 1, g: 1, b: 0.3 });
+      const cloud = p.op("Ops.Gl.Meshes.PointCloudFromArray_v2");
+      const inst3 = p.op("Ops.Gl.MeshInstancer_v4", { Scale: 0.5 });
+      p.link(seq, "trigger 2", t3, "render").link(t3, "trigger", m3, "render").link(m3, "trigger", cloud, "exe");
+      p.link(pointsRandom(p, 30, 44, [0.4, 0.4, 0.4]), "Array Out", cloud, "Array");
+      p.link(cloud, "Trigger out", inst3, "exe").link(cloud, "Geometry", inst3, "geom");
+      p.link(p.op("Ops.Array.Array_v3", { "Array length": 9, "Mode select": "0-1" }), "Array", inst3, "positions");
+      return p.json();
+    },
+  },
+  {
+    // Cube geometry -> GeometryUnIndex -> RenderGeometry: drawn as triangles (BasicMaterial) and as
+    // points (PointMaterial_v6, random size by vertex index: 36 unindexed vertices); a point
+    // cloud's geometry rendered through RenderGeometry without vertex numbers
+    id: "points-render-geometry",
+    covers: ["Ops.Gl.RenderGeometry", "Ops.Graphics.Geometry.GeometryUnIndex", "Ops.Gl.Meshes.PointCloudFromArray_v2", "Ops.Gl.Shader.PointMaterial_v6", CUBE, MATERIAL, TRANSFORM],
+    frames: [1, 50, 100],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p, 0.08, 0.1, 0.08), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const rot = p.op("Ops.Math.Multiply", { number2: 35 });
+      p.link(timer, "Time", rot, "number1");
+      const cube = p.op(CUBE, { "Render Mesh": false, Width: 0.8, Height: 0.6, Length: 0.7 });
+      p.link(seq, "trigger 0", cube, "Render");
+      const un = p.op("Ops.Graphics.Geometry.GeometryUnIndex");
+      p.link(cube, "geometry", un, "Geometry");
+      const draw = (slot: number, mat: string, transform: Record<string, number>, rg: Record<string, any> = {}) => {
+        const t = p.op(TRANSFORM, transform);
+        const r = p.op("Ops.Gl.RenderGeometry", rg);
+        p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", mat, "render").link(mat, "trigger", r, "render").link(un, "Result", r, "Geometry");
+        p.link(rot, "result", t, "rotY");
+      };
+      draw(1, material(p, 0.4, 0.6, 1), { posX: -1, rotX: 25 });
+      draw(2, p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 10, "Random Size": 3, r: 1, g: 0.3, b: 0.5 }), { posX: 0.1, rotX: 25 });
+      // point cloud geometry rendered twice: by the cloud op and by RenderGeometry (no vertex numbers)
+      const t = p.op(TRANSFORM, { posX: 1.2, posY: 0.3 });
+      const m = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 6, "Random Size": 2, r: 0.9, g: 0.9, b: 0.2 });
+      const cloud = p.op("Ops.Gl.Meshes.PointCloudFromArray_v2", { "Num Points": 10 });
+      const below = p.op("Ops.Gl.Matrix.Translate", { y: -0.8 });
+      const r = p.op("Ops.Gl.RenderGeometry", { "Vertex Numbers": false });
+      p.link(seq, "trigger 3", t, "render").link(t, "trigger", m, "render").link(m, "trigger", cloud, "exe");
+      p.link(cloud, "Trigger out", below, "render").link(below, "trigger", r, "render").link(cloud, "Geometry", r, "Geometry");
+      p.link(pointsRandom(p, 30, 51, [0.5, 0.3, 0.3]), "Array Out", cloud, "Array");
+      return p.json();
+    },
+  },
 ];
+
+/** RandomNumbersArray_v4 in ABC mode: `n` points with a fixed seed in +-extent. */
+function pointsRandom(p: PatchBuilder, n: number, seed: number, [x, y, z]: number[]) {
+  return p.op("Ops.Array.RandomNumbersArray_v4", {
+    "Num Values": n, Mode: "ABC", "Random Seed ": seed, "Min A": -x, "Max A": x, "Min B": -y, "Max B": y, "Min C": -z, "Max C": z,
+  });
+}
 
 // --- anim ---
 /** Sequence trigger `slot` -> Transform -> BasicMaterial -> Rectangle. Returns the Transform id. */

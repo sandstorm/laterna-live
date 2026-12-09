@@ -284,6 +284,7 @@ struct CubeV2 {
     center: PortId,
     sides: [PortId; 6], // Top, Bottom, Left, Right, Front, Back
     trigger: PortId,
+    geom_out: PortId,
     mesh: Option<Mesh>,
     dirty: bool,
 }
@@ -299,7 +300,7 @@ pub fn cube_v2(b: &mut Builder) -> Box<dyn Op> {
     b.in_float("Bias", 0.0);
     b.in_bool("Flip X", true);
     let sides = [b.in_bool("Top", true), b.in_bool("Bottom", true), b.in_bool("Left", true), b.in_bool("Right", true), b.in_bool("Front", true), b.in_bool("Back", true)];
-    Box::new(CubeV2 { draw, size: [width, height, len], center, sides, trigger: b.out_trigger("Next"), mesh: { b.out_object("geometry"); None }, dirty: true })
+    Box::new(CubeV2 { draw, size: [width, height, len], center, sides, trigger: b.out_trigger("Next"), geom_out: b.out_object("geometry"), mesh: None, dirty: true })
 }
 
 impl CubeV2 {
@@ -347,6 +348,8 @@ impl CubeV2 {
         } else {
             rebuild_mesh(e, &mut self.mesh, &g);
         }
+        // geomOut.setRef(geom)
+        e.set(self.geom_out, crate::engine::Value::Obj(std::rc::Rc::new(g)));
         self.dirty = false;
     }
 }
