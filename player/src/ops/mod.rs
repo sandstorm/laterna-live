@@ -301,5 +301,6 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Array.ArrayChunk", arrays::array_chunk);
     r.insert("Ops.Array.ArrayBuffer", arrays::array_buffer);
     r.insert("Ops.Array.PointArray.CircularPoints_v2", arrays::circular_points_v2);
+    r.insert("Ops.Array.ArrayMath", arrays::array_math);
     r
 }

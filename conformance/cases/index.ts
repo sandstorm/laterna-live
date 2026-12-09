@@ -3396,7 +3396,7 @@ export const cases: OpCase[] = [
     // points 1 and 2) as bigger green squares; ArrayGetNumber valid/invalid index and on a string
     // array; ArrayBuffer of the timer (oldest entry) moving a blue square; ArrayGetString -> TextMesh
     id: "arr3-arrays",
-    covers: ["Ops.Array.PointArray.CircularPoints_v2", "Ops.Array.ArrayChunk", "Ops.Array.ArrayGetNumber", "Ops.Array.ArrayBuffer", "Ops.Array.ArrayGetString", "Ops.Array.ParseArray_v2", "Ops.Array.Array3GetNumbers", "Ops.Gl.Meshes.TextMesh_v2", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Math.Sum", TRANSFORM, RECT, MATERIAL],
+    covers: ["Ops.Array.PointArray.CircularPoints_v2", "Ops.Array.ArrayChunk", "Ops.Array.ArrayMath", "Ops.Array.ArrayGetNumber", "Ops.Array.ArrayBuffer", "Ops.Array.ArrayGetString", "Ops.Array.ParseArray_v2", "Ops.Array.Array3GetNumbers", "Ops.Gl.Meshes.TextMesh_v2", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Math.Sum", TRANSFORM, RECT, MATERIAL],
     frames: [1, 30, 60, 90],
     patch: () => {
       const p = new PatchBuilder();
@@ -3413,6 +3413,13 @@ export const cases: OpCase[] = [
       const chunk = p.op("Ops.Array.ArrayChunk", { "Begin Index": 3, "Chunk Size": 6 });
       p.link(circ, "Points", chunk, "Input Array");
       for (let i = 0; i < 2; i++) point(chunk, "Output Array", i, 0.09, [0.3, 1, 0.3]);
+      // ArrayMath (legacy): points * 0.5 -> an inner ring of 3 orange squares; "min" 0.2 -> point 1 clamped to (0.2, 0.2) (grey)
+      const half = p.op("Ops.Array.ArrayMath", { "Number for math": 0.5, "Math function": "*" });
+      p.link(circ, "Points", half, "array 0");
+      for (const i of [0, 3, 6]) point(half, "Array result", i, 0.04, [1, 0.6, 0.2]);
+      const mn = p.op("Ops.Array.ArrayMath", { "Number for math": 0.2, "Math function": "min" });
+      p.link(circ, "Points", mn, "array 0");
+      point(mn, "Array result", 1, 0.04, [0.8, 0.8, 0.8]);
       arrays2Lin(p, [chunk, "Array length"], 0.03, 0, [arrays2Rect(p, slot(), { posX: -1.3, posY: 0.7 }, [0.3, 1, 0.3])[0], "scale"]);
       arrays2Lin(p, [circ, "Total points"], 0.02, 0, [arrays2Rect(p, slot(), { posX: 1.3, posY: 0.7 }, [1, 0.3, 0.3])[0], "scale"]);
 
