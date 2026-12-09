@@ -28,6 +28,8 @@ mod materials;
 // --- legacy ---
 mod camera;
 mod legacy;
+// --- geomtex ---
+mod geomtex;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -244,5 +246,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Matrix.OrbitControls", camera::orbit_controls_v1);
     r.insert("Ops.Graphics.TransformView", camera::transform_view);
     r.insert("Ops.Gl.Matrix.TransformView", camera::transform_view);
+    // --- geomtex ---
+    r.insert("Ops.Gl.Meshes.GeometryToTexture_v3", geomtex::geometry_to_texture_v3);
+    r.insert("Ops.Gl.Meshes.PointCloudFromTexture", geomtex::point_cloud_from_texture);
     r
 }
