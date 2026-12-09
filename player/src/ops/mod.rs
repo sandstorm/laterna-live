@@ -8,6 +8,7 @@ mod meshes;
 mod text;
 mod timeline;
 mod values;
+mod math; // --- math ---
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -73,5 +74,14 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
         "Ops.Gl.ImageCompose.Wobble_v2" => WOBBLE_V2,
         "Ops.Gl.ImageCompose.ZoomBlur_v2" => ZOOM_BLUR_V2,
     );
+    // --- math ---
+    r.insert("Ops.Math.MapRange", math::map_range);
+    r.insert("Ops.Math.Round", math::round);
+    r.insert("Ops.Math.Clamp", math::clamp);
+    r.insert("Ops.Math.Divide", math::divide);
+    r.insert("Ops.Math.Subtract", math::subtract);
+    r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
+    r.insert("Ops.Math.Compare.LessThan", math::less_than);
+    r.insert("Ops.Math.Compare.Between", math::between);
     r
 }
