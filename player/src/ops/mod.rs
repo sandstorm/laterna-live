@@ -34,6 +34,8 @@ mod shadereffects;
 mod geomtex;
 // --- gltf ---
 mod gltf;
+// --- lights ---
+mod lights;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -268,5 +270,12 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     // --- gltf ---
     r.insert("Ops.Gl.GLTF.GltfScene_v4", gltf::gltf_scene_v4);
     r.insert("Ops.Gl.GLTF.GltfNode_v2", gltf::gltf_node_v2);
+    // --- lights ---
+    r.insert("Ops.Gl.Phong.PointLight_v5", lights::point_light_v5);
+    r.insert("Ops.Gl.Phong.DirectionalLight_v5", lights::directional_light_v5);
+    r.insert("Ops.Gl.Phong.SpotLight_v5", lights::spot_light_v5);
+    r.insert("Ops.Gl.Phong.AmbientLight_v4", lights::ambient_light_v4);
+    r.insert("Ops.Gl.Phong.ResetLights", lights::reset_lights);
+    r.insert("Ops.Gl.Phong.PhongMaterial_v7", lights::phong_material_v7);
     r
 }

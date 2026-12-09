@@ -1,4 +1,4 @@
-//! Materials and their inputs: Ops.Gl.Phong.LambertMaterial (+ _v2, with the default light),
+//! Materials and their inputs: Ops.Gl.Phong.LambertMaterial (+ _v2, with the light stack),
 //! Ops.Gl.Shader.MatCapMaterial (old name MatCapMaterialNew, + _v3), Ops.Gl.Shader.WireframeMaterial,
 //! Ops.Gl.Textures.ColorTexture, Ops.Gl.Textures.NoiseTexture and the shader module
 //! Ops.Gl.ShaderEffects.VertexDisplacementMap_v5.
@@ -117,6 +117,11 @@ struct LambertMaterialV2 {
     next: PortId,
     shader: ShaderId,
     has_diffuse_uniform: bool,
+    // --- lights ---
+    /// oldCount: lights the shader was built for (-1 after the default light)
+    old_count: i64,
+    /// defaultUniform != null
+    default_uniform: bool,
 }
 
 pub fn lambert_material_v2(b: &mut Builder) -> Box<dyn Op> {
@@ -141,7 +146,7 @@ pub fn lambert_material_v2(b: &mut Builder) -> Box<dyn Op> {
     // MAX_LIGHTS: 16 unless the GPU only has 64 fragment uniform vectors
     s.define("MAX_LIGHTS", "16");
     let shader = b.e.cgl.add_shader(s);
-    Box::new(LambertMaterialV2 { rgba, double_sided, diffuse, colorize, next, shader, has_diffuse_uniform: false })
+    Box::new(LambertMaterialV2 { rgba, double_sided, diffuse, colorize, next, shader, has_diffuse_uniform: false, old_count: 0, default_uniform: false })
 }
 
 impl LambertMaterialV2 {
@@ -163,18 +168,81 @@ impl LambertMaterialV2 {
         }
     }
 
+    // --- lights ---
+    /// updateLights(): the light stack, or DEFAULT_LIGHTSTACK[0] at the camera position without one
+    fn update_lights(&mut self, e: &mut Engine) {
+        if e.cgl.light_stack.is_empty() {
+            self.default_light(e);
+            self.old_count = -1;
+        } else {
+            self.default_uniform = false;
+            let stack = e.cgl.light_stack.clone();
+            let s = &mut e.cgl.shaders[self.shader];
+            // compareLights: uniforms and HAS_<TYPE> defines are only rebuilt when the count changes
+            if stack.len() as i64 != self.old_count {
+                Self::create_uniforms(s, &stack);
+                self.old_count = stack.len() as i64;
+                s.define("NUM_LIGHTS", &stack.len().max(1).to_string());
+            }
+            // setUniforms
+            for (i, l) in stack.iter().enumerate() {
+                let n = |f: &str| format!("lights[{}].{}", i, f);
+                if let Some(p) = l.position {
+                    s.set_uniform(&n("position"), UniformValue::F3(p));
+                }
+                s.set_uniform(&n("color"), UniformValue::F3(l.color));
+                // intensity, attenuation (undefined: unused), falloff, radius
+                s.set_uniform(&n("lightProperties"), UniformValue::F4([l.intensity, 0.0, l.falloff, l.radius]));
+                s.set_uniform(&n("conePointAt"), UniformValue::F3(l.cone_point_at));
+                s.set_uniform(&n("spotProperties"), UniformValue::F3([l.cos_cone_angle, l.cos_cone_angle_inner.unwrap_or(0.0), l.spot_exponent]));
+                // [Number(castLight) (NaN -> 0 for ambient lights), LIGHT_TYPES[type]]
+                s.set_uniform(&n("castLightType"), UniformValue::I2([l.cast_light.map_or(0, |c| c as i32), Self::light_type(l.ty)]));
+            }
+        }
+    }
+
+    fn light_type(ty: &str) -> i32 {
+        match ty {
+            "ambient" => 0,
+            "point" => 1,
+            "directional" => 2,
+            _ => 3,
+        }
+    }
+
+    /// createUniforms(lightStack): new uniforms (initial values) for up to MAX_LIGHTS lights
+    fn create_uniforms(s: &mut Shader, stack: &[crate::cgl::Light]) {
+        let mut has = [false; 4]; // directional, spot, ambient, point
+        for (i, l) in stack.iter().enumerate() {
+            if i == 16 {
+                return; // (returns before the defines are toggled)
+            }
+            has[["directional", "spot", "ambient", "point"].iter().position(|t| *t == l.ty).unwrap_or(3)] = true;
+            Self::new_light_uniforms(s, i);
+        }
+        for (k, on) in ["DIRECTIONAL", "SPOT", "AMBIENT", "POINT"].iter().zip(has) {
+            s.toggle_define(&format!("HAS_{}", k), on);
+        }
+    }
+
+    fn new_light_uniforms(s: &mut Shader, i: usize) {
+        let n = |f: &str| format!("lights[{}].{}", i, f);
+        s.set_or_add_uniform(&n("color"), UniformValue::F3([1.0, 1.0, 1.0]));
+        s.set_or_add_uniform(&n("position"), UniformValue::F3([0.0, 11.0, 0.0]));
+        s.set_or_add_uniform(&n("lightProperties"), UniformValue::F4([1.0, 1.0, 1.0, 1.0]));
+        s.set_or_add_uniform(&n("conePointAt"), UniformValue::F3([0.0; 3]));
+        s.set_or_add_uniform(&n("spotProperties"), UniformValue::F3([0.0; 3]));
+        s.set_or_add_uniform(&n("castLightType"), UniformValue::I2([0, 0]));
+    }
+
     /// updateLights() without a light stack: DEFAULT_LIGHTSTACK[0] at the camera position
     fn default_light(&mut self, e: &mut Engine) {
         let inv = glm::invert(&e.cgl.v_matrix).unwrap_or(glm::identity());
         let s = &mut e.cgl.shaders[self.shader];
-        if !s.has_uniform("lights[0].position") {
+        if !self.default_uniform {
             // createDefaultUniform
-            s.add_uniform(Stage::Undeclared, "lights[0].color", UniformValue::F3([1.0, 1.0, 1.0]));
-            s.add_uniform(Stage::Undeclared, "lights[0].position", UniformValue::F3([0.0, 11.0, 0.0]));
-            s.add_uniform(Stage::Undeclared, "lights[0].lightProperties", UniformValue::F4([1.0, 1.0, 1.0, 1.0]));
-            s.add_uniform(Stage::Undeclared, "lights[0].conePointAt", UniformValue::F3([0.0; 3]));
-            s.add_uniform(Stage::Undeclared, "lights[0].spotProperties", UniformValue::F3([0.0; 3]));
-            s.add_uniform(Stage::Undeclared, "lights[0].castLightType", UniformValue::I2([0, 0]));
+            Self::new_light_uniforms(s, 0);
+            self.default_uniform = true;
         }
         // setDefaultUniform: the default light has no color / cone (setValue(undefined) is ignored)
         s.define("NUM_LIGHTS", "1");
@@ -204,7 +272,7 @@ impl Op for LambertMaterialV2 {
     }
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
         e.cgl.shaders[self.shader].pop_textures();
-        self.default_light(e);
+        self.update_lights(e);
         if let (Some(t), true) = (e.texture(self.diffuse), self.has_diffuse_uniform) {
             e.cgl.shaders[self.shader].push_texture("texDiffuse", t);
         }

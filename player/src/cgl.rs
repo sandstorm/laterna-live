@@ -505,6 +505,24 @@ impl Shader {
         self.set_why_compile();
     }
 
+    // --- lights ---
+    /// shader.setSource(vert, frag): new sources, recompiled on the next bind
+    pub fn set_source(&mut self, vert: &str, frag: &str) {
+        self.vert = vert.into();
+        self.frag = frag.into();
+        self.set_why_compile();
+    }
+
+    /// `new CGL.Uniform(shader, type, name, value)` for a name that may already exist: the
+    /// newest uniform of a name is the one that ends up on the program, so this replaces the value.
+    pub fn set_or_add_uniform(&mut self, name: &str, value: UniformValue) {
+        if self.has_uniform(name) {
+            self.set_uniform(name, value);
+        } else {
+            self.add_uniform(Stage::Undeclared, name, value);
+        }
+    }
+
     /// Final GLSL ES 3.00 sources, assembled like CGL.Shader.compile().
     pub fn assemble(&self) -> (String, String) {
         let nl = "\n";
@@ -792,6 +810,30 @@ pub struct Cgl {
     pub current_effect: Option<std::rc::Rc<std::cell::RefCell<crate::texture::TextureEffect>>>,
     effect_mesh: Option<Mesh>,
     empty_texture: Option<std::rc::Rc<crate::texture::Texture>>,
+    // --- lights ---
+    /// cgl.tempData.lightStack: light ops push while their children run, materials read it
+    pub light_stack: Vec<Light>,
+}
+
+// --- lights ---
+/// A light on cgl.tempData.lightStack (CGL.Light, or AmbientLight's own Light object), as the
+/// materials read it. `None` stands for a JS `undefined`/`null` field (uniform setValue ignores it).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Light {
+    /// "ambient", "point", "directional" or "spot"
+    pub ty: &'static str,
+    pub color: [f32; 3],
+    pub specular: [f32; 3],
+    pub position: Option<[f32; 3]>,
+    pub intensity: f32,
+    pub falloff: f32,
+    pub radius: f32,
+    pub cos_cone_angle: f32,
+    pub cos_cone_angle_inner: Option<f32>,
+    pub spot_exponent: f32,
+    pub cone_point_at: [f32; 3],
+    /// light.castLight (undefined on ambient lights)
+    pub cast_light: Option<bool>,
 }
 
 impl Cgl {
@@ -824,6 +866,7 @@ impl Cgl {
             current_effect: None,
             effect_mesh: None,
             empty_texture: None,
+            light_stack: vec![], // --- lights ---
         };
         let default_frag = "\nIN vec2 texCoord;\n{{MODULES_HEAD}}\nvoid main()\n{\n    vec4 col=vec4(0.5,0.5,0.5,1.0);\n    {{MODULE_COLOR}}\n    outColor = col;\n}";
         c.simple_shader = c.add_shader(Shader::new("simpleshader", include_str!("../shaders/default.vert"), default_frag));

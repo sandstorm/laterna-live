@@ -2628,6 +2628,30 @@ export const cases: OpCase[] = [
       const rq = p.op(RECT, { height: 1 });
       p.link(seq, "trigger 3", tq, "render").link(tq, "trigger", mq, "render").link(mq, "trigger", rq, "render");
       p.link(g2t, "Texture", mq, "texture").link(geomtexLin(p, [g2t, "Total Vertices"], 0.05, 0), "result", rq, "width");
+  // --- lights ---
+  {
+    // PointLight_v5 (orange-red, under a Transform posY -0.2) swinging left/right over a Phong
+    // backdrop, a Phong cube and a LambertMaterial_v2 cube; a yellow marker sits at its World Position
+    id: "lights-point",
+    covers: ["Ops.Gl.Phong.PointLight_v5", "Ops.Gl.Phong.PhongMaterial_v7", "Ops.Gl.Phong.LambertMaterial_v2", CUBE, RECT, TRANSFORM, "Ops.Math.Sine"],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.08);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const t = p.op(TRANSFORM, { posY: -0.2 });
+      const light = p.op("Ops.Gl.Phong.PointLight_v5", { R: 1, G: 0.45, B: 0.2, Y: 0.5, Z: 0.9, Radius: 4, Intensity: 1.5 });
+      const top = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", top, "exe").link(top, "trigger 0", t, "render").link(t, "trigger", light, "Trigger In");
+      lightsSine(p, timer, 1.2, 2, light, "X");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(light, "Trigger Out", seq, "exe");
+      lightsObjects(p, seq, [
+        [{ posZ: -0.6, scale: 4 }, LIGHTS_PHONG, { R: 0.9, G: 0.9, B: 0.9 }, RECT],
+        [{ posX: -0.6, rotX: 30, rotY: 40, scale: 0.5 }, LIGHTS_PHONG, { R: 1, G: 1, B: 1, Shininess: 30, "Specular Amount": 1 }, CUBE],
+        [{ posX: 0.6, rotX: 30, rotY: -40, scale: 0.5 }, LIGHTS_LAMBERT, { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 }, CUBE],
+      ]);
+      lightsMarker(p, top, light, [1, 1, 0]);
       return p.json();
     },
   },
@@ -2818,6 +2842,95 @@ export const cases: OpCase[] = [
         const fc = p.op(CUBE, { Width: 0.25, Height: 0.25, Length: 0.25 });
         p.link(seq, `trigger ${i + 1}`, ft, "render").link(ft, "trigger", fm, "render").link(fm, "trigger", fc, "Render").link(ids[i], "Found", ft, "scale");
       }
+    // DirectionalLight_v5 (light blue, white specular) whose direction swings over time, with
+    // AmbientLight_v4 (dim red) below it: Phong and Lambert cubes spinning in front of a Phong backdrop
+    id: "lights-directional-ambient",
+    covers: ["Ops.Gl.Phong.DirectionalLight_v5", "Ops.Gl.Phong.AmbientLight_v4", "Ops.Gl.Phong.PhongMaterial_v7", "Ops.Gl.Phong.LambertMaterial_v2", CUBE, RECT, TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.05);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const dir = p.op("Ops.Gl.Phong.DirectionalLight_v5", { X: 1, Y: 1, Z: 1, R: 0.5, G: 0.7, B: 1, "Specular R": 1, "Specular G": 1, "Specular B": 1 });
+      const amb = p.op("Ops.Gl.Phong.AmbientLight_v4", { R: 0.35, G: 0.1, B: 0.05, Intensity: 0.8 });
+      p.link(clear, "trigger", dir, "Trigger In").link(dir, "Trigger Out", amb, "Trigger In");
+      lightsSine(p, timer, 1.5, 1.5, dir, "X");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(amb, "Trigger Out", seq, "exe");
+      const [, a, b] = lightsObjects(p, seq, [
+        [{ posZ: -0.6, scale: 4 }, LIGHTS_PHONG, { R: 0.6, G: 0.6, B: 0.6 }, RECT],
+        [{ posX: -0.6, rotX: 25, scale: 0.55 }, LIGHTS_PHONG, { R: 0.9, G: 0.9, B: 0.9, Shininess: 20, "Specular Amount": 1 }, CUBE],
+        [{ posX: 0.6, rotX: 25, scale: 0.55 }, LIGHTS_LAMBERT, { "Diffuse R": 0.9, "Diffuse G": 0.9, "Diffuse B": 0.9 }, CUBE],
+      ]);
+      materialsTimer(p, timer, 40, a.transform, "rotY");
+      materialsTimer(p, timer, -40, b.transform, "rotY");
+      return p.json();
+    },
+  },
+  {
+    // SpotLight_v5 (warm, under a Transform posX 0.2) aiming at a point that moves along X: the
+    // cone shows on a Phong backdrop (left half) and a LambertMaterial_v2 backdrop (right half); a
+    // green marker at its World Position
+    id: "lights-spot",
+    covers: ["Ops.Gl.Phong.SpotLight_v5", "Ops.Gl.Phong.PhongMaterial_v7", "Ops.Gl.Phong.LambertMaterial_v2", RECT, TRANSFORM, "Ops.Math.Sine"],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.08);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const t = p.op(TRANSFORM, { posX: 0.2 });
+      const spot = p.op("Ops.Gl.Phong.SpotLight_v5", { X: 0, Y: 0.2, Z: 1.2, "Point At Z": -0.5, R: 1, G: 0.8, B: 0.4, Intensity: 5, "Cone Angle": 150, "Inner Cone Angle": 90 });
+      const top = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", top, "exe").link(top, "trigger 0", t, "render").link(t, "trigger", spot, "Trigger In");
+      lightsSine(p, timer, 0.9, 2, spot, "Point At X");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(spot, "Trigger Out", seq, "exe");
+      lightsObjects(p, seq, [
+        [{ posX: -1, posZ: -0.5, scale: 2 }, LIGHTS_PHONG, { R: 1, G: 1, B: 1, "Specular Amount": 0.2 }, RECT],
+        [{ posX: 1, posZ: -0.5, scale: 2 }, LIGHTS_LAMBERT, { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 }, RECT],
+      ]);
+      lightsMarker(p, top, spot, [0, 1, 0]);
+      return p.json();
+    },
+  },
+  {
+    // Several lights: ambient (dim) -> red point light left -> green point light right, then a
+    // blue directional light that is added only after 1 s (the light count changes, so the
+    // materials rebuild their shaders). Top: Phong and Lambert cubes lit by all of them. Bottom:
+    // ResetLights on (default light only) with a Phong cube, ResetLights off with a Lambert cube.
+    id: "lights-multi-reset",
+    covers: ["Ops.Gl.Phong.PointLight_v5", "Ops.Gl.Phong.DirectionalLight_v5", "Ops.Gl.Phong.AmbientLight_v4", "Ops.Gl.Phong.ResetLights", "Ops.Gl.Phong.PhongMaterial_v7", "Ops.Gl.Phong.LambertMaterial_v2", CUBE, TRANSFORM, "Ops.Boolean.IfTrueThen_v2"],
+    frames: [1, 30, 61, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.08, 0.08, 0.08);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const amb = p.op("Ops.Gl.Phong.AmbientLight_v4", { R: 0.15, G: 0.15, B: 0.15 });
+      const red = p.op("Ops.Gl.Phong.PointLight_v5", { X: -1.2, Y: 0.6, Z: 0.8, R: 1, G: 0.1, B: 0.1, Radius: 5 });
+      const green = p.op("Ops.Gl.Phong.PointLight_v5", { X: 1.2, Y: 0.6, Z: 0.8, R: 0.1, G: 1, B: 0.1, Radius: 5 });
+      const gt = p.op("Ops.Math.Compare.GreaterThan", { number2: 1 });
+      const iff = p.op("Ops.Boolean.IfTrueThen_v2");
+      const blue = p.op("Ops.Gl.Phong.DirectionalLight_v5", { X: 0, Y: -1, Z: 0.5, R: 0.2, G: 0.3, B: 1, "Specular R": 0.5, "Specular G": 0.5, "Specular B": 1 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", amb, "Trigger In").link(amb, "Trigger Out", red, "Trigger In").link(red, "Trigger Out", green, "Trigger In");
+      p.link(green, "Trigger Out", iff, "exe").link(timer, "Time", gt, "number1").link(gt, "result", iff, "boolean");
+      p.link(iff, "then", blue, "Trigger In").link(blue, "Trigger Out", seq, "exe").link(iff, "else", seq, "exe");
+      const [a, b] = lightsObjects(p, seq, [
+        [{ posX: -0.5, posY: 0.35, rotX: 30, scale: 0.45 }, LIGHTS_PHONG, { R: 1, G: 1, B: 1, Shininess: 25, "Specular Amount": 0.8 }, CUBE],
+        [{ posX: 0.5, posY: 0.35, rotX: 30, scale: 0.45 }, LIGHTS_LAMBERT, { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 }, CUBE],
+      ]);
+      materialsTimer(p, timer, 35, a.transform, "rotY");
+      materialsTimer(p, timer, -35, b.transform, "rotY");
+      const resetOn = p.op("Ops.Gl.Phong.ResetLights");
+      const resetOff = p.op("Ops.Gl.Phong.ResetLights", { "Reset Lights": false });
+      p.link(seq, "trigger 2", resetOn, "Trigger In").link(seq, "trigger 3", resetOff, "Trigger In");
+      const s2 = p.op("Ops.Trigger.Sequence");
+      const s3 = p.op("Ops.Trigger.Sequence");
+      p.link(resetOn, "Trigger Out", s2, "exe").link(resetOff, "Trigger Out", s3, "exe");
+      const [c] = lightsObjects(p, s2, [[{ posX: -0.5, posY: -0.45, rotX: 30, rotY: 30, scale: 0.4 }, LIGHTS_PHONG, { R: 0.9, G: 0.9, B: 0.9 }, CUBE]]);
+      const [d] = lightsObjects(p, s3, [[{ posX: 0.5, posY: -0.45, rotX: 30, rotY: 30, scale: 0.4 }, LIGHTS_LAMBERT, { "Diffuse R": 0.9, "Diffuse G": 0.9, "Diffuse B": 0.9 }, CUBE]]);
+      materialsTimer(p, timer, 30, c.transform, "rotZ");
+      materialsTimer(p, timer, 30, d.transform, "rotZ");
       return p.json();
     },
   },
@@ -2856,6 +2969,35 @@ export const cases: OpCase[] = [
       const nt = p.op(TRANSFORM, { posX: 3 });
       const nc = p.op(CUBE, {});
       p.link(scene, "Next", nt, "render").link(nt, "trigger", nc, "Render");
+    // PhongMaterial_v7 options under one white point light: the four specular models (top row),
+    // energy conservation, falloff mode B, Oren-Nayar, emissive colour with timer intensity,
+    // fresnel and a double-sided back-facing rectangle (bottom row)
+    id: "lights-phong-options",
+    covers: ["Ops.Gl.Phong.PhongMaterial_v7", "Ops.Gl.Phong.PointLight_v5", CUBE, RECT, TRANSFORM],
+    frames: [1, 45, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.12);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const light = p.op("Ops.Gl.Phong.PointLight_v5", { X: 0.3, Y: 1, Z: 1.5, R: 1, G: 1, B: 1, Radius: 8 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", light, "Trigger In").link(light, "Trigger Out", seq, "exe");
+      const spec = { R: 0.15, G: 0.2, B: 0.5, Shininess: 8, "Specular Amount": 1 };
+      const cube = (x: number, y: number) => ({ posX: x, posY: y, rotX: 25, rotY: 35, scale: 0.32 });
+      const plane = (x: number) => ({ posX: x, posY: 0.35, rotX: -15, scale: 0.6 });
+      // (a saved "Blinn" equals the port default: no onChange, the shader keeps SPECULAR_PHONG)
+      const objs = lightsObjects(p, seq, [
+        [plane(-1.05), LIGHTS_PHONG, { ...spec, "Specular Model": "Phong" }, RECT],
+        [plane(-0.35), LIGHTS_PHONG, { ...spec, "Specular Model": "Blinn" }, RECT],
+        [plane(0.35), LIGHTS_PHONG, { ...spec, "Specular Model": "Gauss" }, RECT],
+        [plane(1.05), LIGHTS_PHONG, { ...spec, "Specular Model": "Schlick" }, RECT],
+        [cube(-1.15, -0.4), LIGHTS_PHONG, { ...spec, "Energy Conservation": true, "Falloff Mode": "B" }, CUBE],
+        [cube(-0.6, -0.4), LIGHTS_PHONG, { R: 0.8, G: 0.6, B: 0.4, Enable: true, Roughness: 0.9 }, CUBE],
+        [cube(-0.05, -0.4), LIGHTS_PHONG, { R: 0.2, G: 0.2, B: 0.2, "Emissive Active": true, "Emissive R": 1, "Emissive G": 0.2, "Emissive B": 0.6 }, CUBE],
+        [cube(0.5, -0.4), LIGHTS_PHONG, { R: 0.2, G: 0.3, B: 0.2, Active: true, "Fresnel Intensity": 1, "Fresnel Exponent": 2, "Fresnel G": 0.5, "Fresnel B": 0.2 }, CUBE],
+        [{ posX: 1.1, posY: -0.4, rotY: 160, scale: 0.4 }, LIGHTS_PHONG, { R: 0.9, G: 0.8, B: 0.2, "Double Sided Material": true }, RECT],
+      ]);
+      materialsTimer(p, timer, 0.6, objs[6].material, "Color Intensity");
       return p.json();
     },
   },
@@ -3279,4 +3421,26 @@ function gltfMarker(p: PatchBuilder, seq: string, slot: number, from: string, ou
   const c = p.op("Ops.Graphics.Meshes.Cube_v2", { Width: 0.15, Height: 0.15, Length: 0.15 });
   p.link(from, out, m, "number1").link(m, "result", s, "number1").link(s, "result", t, port);
   p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", mat, "render").link(mat, "trigger", c, "Render");
+// --- lights ---
+const LIGHTS_PHONG: MaterialsOp = ["Ops.Gl.Phong.PhongMaterial_v7", "Trigger In", "Trigger Out"];
+const LIGHTS_LAMBERT: MaterialsOp = ["Ops.Gl.Phong.LambertMaterial_v2", "Execute", "next"];
+
+/** One materialsObject per entry, on Sequence slots 0.. of `seq`. */
+function lightsObjects(p: PatchBuilder, seq: string, objects: [Record<string, number>, MaterialsOp, Record<string, any>, string][]) {
+  return objects.map(([transform, mat, values, mesh], i) => materialsObject(p, seq, i, transform, mat, values, mesh));
+}
+
+/** Timer -> Sine(frequency, amplitude) -> op.port */
+function lightsSine(p: PatchBuilder, timer: string, amplitude: number, frequency: number, op: string, port: string) {
+  const s = p.op("Ops.Math.Sine", { amplitude, frequency });
+  p.link(timer, "Time", s, "value").link(s, "result", op, port);
+}
+
+/** A small BasicMaterial square at a light's World Position X/Y/Z, drawn from `seq` "trigger 1". */
+function lightsMarker(p: PatchBuilder, seq: string, light: string, [r, g, b]: number[]) {
+  const t = p.op(TRANSFORM);
+  for (const a of ["X", "Y", "Z"]) p.link(light, `World Position ${a}`, t, `pos${a}`);
+  const m = material(p, r, g, b);
+  const rect = p.op(RECT, { width: 0.06, height: 0.06 });
+  p.link(seq, "trigger 1", t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
 }
