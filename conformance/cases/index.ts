@@ -3390,6 +3390,8 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- fxfilter ---
+  ...fxfilterCases(),
 ];
 
 // --- text ---
@@ -3867,4 +3869,19 @@ function lightsMarker(p: PatchBuilder, seq: string, light: string, [r, g, b]: nu
   const m = material(p, r, g, b);
   const rect = p.op(RECT, { width: 0.06, height: 0.06 });
   p.link(seq, "trigger 1", t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+}
+
+
+// --- fxfilter ---
+function fxfilterCases(): OpCase[] {
+  Object.assign(TRIGGER_IN, { Sharpen: "Render", Dither_v2: "Render" });
+  Object.assign(TRIGGER_OUT, { Sharpen: "Trigger", Dither_v2: "Trigger", RoundCorners: "next" });
+  return [
+    icCase("fxfilter-sharpen-denoise", "photo.jpg", [["Sharpen", { amount: 1 }], ["Denoise", { Exponent: 0.3 }]]),
+    icCase("fxfilter-emboss", "testcard.png", [["Emboss", { Strength: 2, Clear: false }]]),
+    icCase("fxfilter-tonormalmap", "photo.jpg", [["ToNormalMap_v2", { Strength: 2, "Step Multiplier": 2 }]]),
+    icCase("fxfilter-fxaa-dither-roundcorners", "testcard.png", [["FXAA", { span: "16" }], ["Dither_v2", { threshold: 0.5, strength: 3, Amount: 0.8 }], ["RoundCorners", { radius: 0.3, r: 1, g: 0.2, b: 0.1 }]]),
+    icCase("fxfilter-flares-border", "photo.jpg", [["PseudoLensFlares", { "Num Ghosts": 5, Dispersal: 0.4 }], ["Border_v2", { width: 0.08, r: 1, g: 0.5, b: 0, Smooth: true, "Side B": 0.5 }]]),
+    icCase("fxfilter-lens-scratches-dirt", "photo.jpg", [["LensScratches_v2", { scale: 6, Layers: 3, "Blend Mode": "add", Amount: 0.7 }], ["LensDirt_v2", { Zoom: 4, Iterations: 40, Seed: 3, "Blend Mode": "screen", Amount: 0.6 }]]),
+  ];
 }
