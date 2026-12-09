@@ -3390,6 +3390,96 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- trig ---
+  {
+    // TriggerButton -> TriggerSend "a": both TriggerReceive "a" draw (green left, yellow middle),
+    // Send's Next -> TriggerExtender draws the blue square right. TriggerReceive "b" has no sender
+    // (red, never drawn). Ui ops (Area, Comment_v2) are present and draw nothing.
+    id: "trig-named-triggers",
+    covers: ["Ops.Trigger.TriggerSend", "Ops.Trigger.TriggerReceive", "Ops.Trigger.TriggerButton", "Ops.Trigger.TriggerExtender", "Ops.Ui.Area", "Ops.Ui.Comment_v2", RECT],
+    frames: [1, 10],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      p.op("Ops.Ui.Area", { Title: "area" });
+      p.op("Ops.Ui.Comment_v2", { title: "hello", text: "comment" });
+      const recA = p.op("Ops.Trigger.TriggerReceive", { "Named Trigger": "a" });
+      const recB = p.op("Ops.Trigger.TriggerReceive", { "Named Trigger": "b" });
+      const btn = p.op("Ops.Trigger.TriggerButton");
+      const send = p.op("Ops.Trigger.TriggerSend", { "Named Trigger": "a" });
+      const recA2 = p.op("Ops.Trigger.TriggerReceive", { "Named Trigger": "a" });
+      const ext = p.op("Ops.Trigger.TriggerExtender");
+      p.link(clear, "trigger", btn, "Trigger").link(btn, "Next", send, "Trigger").link(send, "Next", ext, "Execute");
+      const a = logicRect(p, null, 0, { posX: -0.6, scale: 0.3 }, [0.2, 0.9, 0.3]);
+      const a2 = logicRect(p, null, 0, { posX: 0, scale: 0.3 }, [0.9, 0.9, 0.2]);
+      const b = logicRect(p, null, 0, { posY: 0.6, scale: 0.3 }, [1, 0, 0]);
+      const e = logicRect(p, null, 0, { posX: 0.6, scale: 0.3 }, [0.2, 0.4, 1]);
+      p.link(recA, "Triggered", a.t, "render").link(recA2, "Triggered", a2.t, "render").link(recB, "Triggered", b.t, "render").link(ext, "Next", e.t, "render");
+      return p.json();
+    },
+  },
+  {
+    // Left: TriggerNumber copies 0.8 on trigger -> square posY (and through VizNumber to green).
+    // Middle: IfEqualsThen (toggle == 1): green square (then) / magenta square (else), toggle flips
+    // every 20 frames. Right: TriggerOnChangeNumber on the toggle counts changes (square size).
+    // Bottom: TriggerString "x" -> TriggerOnChangeString fires once (count 1 -> small square).
+    id: "trig-value-ops",
+    covers: ["Ops.Trigger.TriggerNumber", "Ops.Trigger.IfEqualsThen", "Ops.Value.TriggerOnChangeNumber", "Ops.Trigger.TriggerString", "Ops.Trigger.TriggerOnChangeString", "Ops.Ui.VizNumber", "Ops.Trigger.TriggerCounter", RECT],
+    frames: [1, 19, 20, 40, 65],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const toggle = frameToggle(p, seq, "trigger 0");
+      // TriggerNumber
+      const tn = p.op("Ops.Trigger.TriggerNumber", { Number: 0.8 });
+      const viz = p.op("Ops.Ui.VizNumber");
+      const left = logicRect(p, null, 0, { posX: -0.6, scale: 0.2 }, [0.3, 0, 0.3]);
+      p.link(seq, "trigger 1", tn, "Set").link(tn, "Next", left.t, "render").link(tn, "Out Value", left.t, "posY");
+      p.link(tn, "Out Value", viz, "Number").link(viz, "Result", left.m, "g");
+      // IfEqualsThen
+      const ife = p.op("Ops.Trigger.IfEqualsThen", { "Value 2": 1 });
+      p.link(toggle, "result", ife, "Value 1").link(seq, "trigger 2", ife, "exe");
+      const th = logicRect(p, null, 0, { posX: 0, posY: 0.3, scale: 0.2 }, [0.2, 0.9, 0.3]);
+      const el = logicRect(p, null, 0, { posX: 0, posY: -0.3, scale: 0.2 }, [0.9, 0.2, 0.9]);
+      p.link(ife, "then", th.t, "render").link(ife, "else", el.t, "render");
+      // TriggerOnChangeNumber -> counter
+      const ocn = p.op("Ops.Value.TriggerOnChangeNumber");
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      p.link(toggle, "result", ocn, "Value").link(ocn, "Next", cnt, "exe");
+      logicCountRect(p, seq, 3, cnt, "timesTriggered", 0.6, 0.3, [0.2, 0.6, 1]);
+      // TriggerString -> TriggerOnChangeString -> counter
+      const ts = p.op("Ops.Trigger.TriggerString", { String: "x" });
+      const ocs = p.op("Ops.Trigger.TriggerOnChangeString");
+      const cnt2 = p.op("Ops.Trigger.TriggerCounter");
+      p.link(seq, "trigger 4", ts, "Trigger").link(ts, "Result", ocs, "String").link(ocs, "Changed", cnt2, "exe");
+      logicCountRect(p, seq, 5, cnt2, "timesTriggered", 0.6, -0.5, [1, 0.6, 0.2]);
+      return p.json();
+    },
+  },
+  {
+    // DelayedTrigger (delay 0.5 s) fired once at the start (TriggerOnce): "Delaying" makes the left
+    // square red while waiting; its "next" fires TriggerOnce #2 which turns the right square green.
+    id: "trig-delayed",
+    covers: ["Ops.Trigger.DelayedTrigger", "Ops.Trigger.TriggerOnce", "Ops.Ui.VizTexture", RECT],
+    frames: [1, 10, 20, 40, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      p.op("Ops.Ui.VizTexture");
+      const once = p.op("Ops.Trigger.TriggerOnce");
+      const dt = p.op("Ops.Trigger.DelayedTrigger", { delay: 0.5 });
+      const once2 = p.op("Ops.Trigger.TriggerOnce");
+      p.link(seq, "trigger 0", once, "Exec").link(once, "Next", dt, "exe").link(dt, "next", once2, "Exec");
+      const l = logicRect(p, seq, 1, { posX: -0.5, scale: 0.4 }, [0.2, 0.2, 0.2]);
+      const r = logicRect(p, seq, 2, { posX: 0.5, scale: 0.4 }, [0.2, 0.2, 0.2]);
+      p.link(dt, "Delaying", l.m, "r").link(once2, "Was Triggered", r.m, "g");
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---
