@@ -578,4 +578,105 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- math ---
+  {
+    // three circles move along x, each mapped from the timer by a differently configured MapRange:
+    // clamped linear, reversed input + smoothstep, unclamped reversed output + smootherstep
+    id: "math-maprange",
+    covers: ["Ops.Math.MapRange", TRANSFORM, CIRCLE],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const maps = [
+        { "old min": 0, "old max": 2, "new min": -1.5, "new max": 1.5 },
+        { "old min": 2.2, "old max": 0, "new min": -1, "new max": 1, Easing: "Smoothstep" },
+        { "old min": 0.5, "old max": 1.5, "new min": 1.5, "new max": -1.5, Easing: "Smootherstep", Clamp: false },
+      ];
+      maps.forEach((values, i) => {
+        const map = p.op("Ops.Math.MapRange", values);
+        const t = p.op(TRANSFORM, { posY: 0.6 - i * 0.6, scale: 0.2 });
+        const m = material(p, 1 - i * 0.3, 0.4 + i * 0.25, 0.3 + i * 0.3);
+        const c = p.op(CIRCLE);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", c, "render");
+        p.link(timer, "Time", map, "value").link(map, "result", t, "posX");
+      });
+      return p.json();
+    },
+  },
+  {
+    // Round (1 decimal) -> Subtract steps a square along x; Clamp scales a second square and
+    // Clamp with "ignore outside values" holds its last in-range value as green; Divide drives red;
+    // an unlinked Clamp keeps its result 0 (no exec in the constructor) and drives blue
+    id: "math-round-clamp-divide-subtract",
+    covers: ["Ops.Math.Round", "Ops.Math.Subtract", "Ops.Math.Clamp", "Ops.Math.Divide", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+
+      const round = p.op("Ops.Math.Round", { "Decimal Places": 1 });
+      const sub = p.op("Ops.Math.Subtract", { number2: 1.2 });
+      const t1 = p.op(TRANSFORM, { posY: 0.5, scale: 0.3 });
+      const m1 = material(p, 0.9, 0.8, 0.2);
+      const r1 = p.op(RECT);
+      p.link(seq, "trigger 0", t1, "render").link(t1, "trigger", m1, "render").link(m1, "trigger", r1, "render");
+      p.link(timer, "Time", round, "number").link(round, "result", sub, "number1").link(sub, "result", t1, "posX");
+
+      const clamp = p.op("Ops.Math.Clamp", { min: 0.3, max: 1.2 });
+      const ignore = p.op("Ops.Math.Clamp", { min: 0.5, max: 1.5, "ignore outside values": true });
+      const div = p.op("Ops.Math.Divide", { number2: 2.5 });
+      const idle = p.op("Ops.Math.Clamp");
+      const t2 = p.op(TRANSFORM, { posY: -0.4 });
+      const m2 = material(p, 0.5, 0.5, 0.5);
+      const r2 = p.op(RECT);
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", r2, "render");
+      p.link(timer, "Time", clamp, "val").link(clamp, "result", t2, "scale");
+      p.link(timer, "Time", ignore, "val").link(ignore, "result", m2, "g");
+      p.link(timer, "Time", div, "number1").link(div, "result", m2, "r");
+      p.link(idle, "result", m2, "b");
+      return p.json();
+    },
+  },
+  {
+    // GreaterThan / LessThan / Between on the timer switch three squares' colours; a GreaterThan
+    // with constant inputs (set on load) and a default Between (exec in the constructor) light the
+    // fourth square red and green
+    id: "math-compare",
+    covers: ["Ops.Math.Compare.GreaterThan", "Ops.Math.Compare.LessThan", "Ops.Math.Compare.Between", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const cmps = [
+        p.op("Ops.Math.Compare.GreaterThan", { number2: 1.25 }),
+        p.op("Ops.Math.Compare.LessThan", { number2: 0.75 }),
+        p.op("Ops.Math.Compare.Between", { number1: 1.8, number2: 0.6 }),
+      ];
+      cmps.forEach((cmp, i) => {
+        const t = p.op(TRANSFORM, { posX: -1.2 + i * 0.8, scale: 0.3 });
+        const m = material(p, 0.2, 0.2, 0.9);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(timer, "Time", cmp, cmp === cmps[2] ? "value" : "number1").link(cmp, "result", m, "g");
+      });
+      const gt = p.op("Ops.Math.Compare.GreaterThan", { number1: 2, number2: 1 });
+      const btw = p.op("Ops.Math.Compare.Between");
+      const t = p.op(TRANSFORM, { posX: 1.2, scale: 0.3 });
+      const m = material(p, 0, 0, 0.1);
+      const r = p.op(RECT);
+      p.link(seq, "trigger 3", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.link(gt, "result", m, "r").link(btw, "result", m, "g");
+      return p.json();
+    },
+  },
 ];
