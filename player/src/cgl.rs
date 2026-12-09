@@ -157,6 +157,9 @@ const SHADER_LIBS: [(&str, &str); 3] = [
 pub enum Stage {
     Frag,
     Vert,
+    /// `new CGL.Uniform(shader, ...)` without a shader type: set and uploaded, but never
+    /// declared by the shader (the source declares it, e.g. `UNI float minR,maxR;`)
+    Undeclared,
 }
 
 pub struct Attribute {
@@ -308,7 +311,7 @@ impl Shader {
         }
         let mut uni_v = String::from("\n// cgl generated\n");
         let mut uni_f = String::from("\n// cgl generated\n");
-        for u in &self.uniforms {
+        for u in self.uniforms.iter().filter(|u| u.stage != Stage::Undeclared) {
             let decl = format!("UNI {} {}", Self::glsl_type(&u.value), u.name);
             let src = if u.stage == Stage::Frag { &self.frag } else { &self.vert };
             if !src.contains(&decl) && !src.contains(&format!("uniform {} {}", Self::glsl_type(&u.value), u.name)) {

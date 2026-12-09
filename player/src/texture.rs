@@ -24,6 +24,8 @@ pub enum PixelFormat {
     Rgba8,
     Rgba16F,
     Rgba32F,
+    /// PFORMATSTR_DEPTH (depth textures of framebuffers): DEPTH_COMPONENT32F
+    Depth32F,
 }
 
 impl PixelFormat {
@@ -58,16 +60,17 @@ impl Texture {
             (g.GenTextures)(1, &mut tex);
             (g.BindTexture)(gl::TEXTURE_2D, tex);
             (g.PixelStorei)(gl::UNPACK_ALIGNMENT, 1);
-            let (ifmt, ty) = match format {
-                PixelFormat::Rgba8 => (gl::RGBA8, gl::UNSIGNED_BYTE),
-                PixelFormat::Rgba16F => (gl::RGBA16F, gl::HALF_FLOAT),
-                PixelFormat::Rgba32F => (gl::RGBA32F, gl::FLOAT),
+            let (ifmt, fmt, ty) = match format {
+                PixelFormat::Rgba8 => (gl::RGBA8, gl::RGBA, gl::UNSIGNED_BYTE),
+                PixelFormat::Rgba16F => (gl::RGBA16F, gl::RGBA, gl::HALF_FLOAT),
+                PixelFormat::Rgba32F => (gl::RGBA32F, gl::RGBA, gl::FLOAT),
+                PixelFormat::Depth32F => (gl::DEPTH_COMPONENT32F, gl::DEPTH_COMPONENT, gl::FLOAT),
             };
             let ptr = match (data, format) {
                 (Some(d), PixelFormat::Rgba8) => d.as_ptr() as *const c_void,
                 _ => std::ptr::null(),
             };
-            (g.TexImage2D)(gl::TEXTURE_2D, 0, ifmt as i32, width, height, 0, gl::RGBA, ty, ptr);
+            (g.TexImage2D)(gl::TEXTURE_2D, 0, ifmt as i32, width, height, 0, fmt, ty, ptr);
         }
         let t = Texture { gl: *g, tex, width, height, filter, wrap, format };
         t.apply_params();

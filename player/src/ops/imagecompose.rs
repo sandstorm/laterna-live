@@ -252,6 +252,10 @@ impl Ctx<'_> {
     pub fn linked(&self, name: &str) -> bool {
         self.e.is_linked(self.ports[name])
     }
+    /// port.get() of a texture port is truthy
+    pub fn texture(&self, name: &str) -> bool {
+        self.e.texture(self.ports[name]).is_some()
+    }
 }
 
 fn no_defines(_: &Ctx, _: &mut Shader) {}
@@ -267,6 +271,10 @@ pub struct Effect {
 }
 
 pub fn effect(b: &mut Builder, spec: &'static Spec) -> Box<dyn Op> {
+    Box::new(new_effect(b, spec))
+}
+
+fn new_effect(b: &mut Builder, spec: &'static Spec) -> Effect {
     let mut ports = HashMap::new();
     let mut next = 0;
     for p in spec.ports {
@@ -283,16 +291,18 @@ pub fn effect(b: &mut Builder, spec: &'static Spec) -> Box<dyn Op> {
         }
     }
     let mut s = Shader::new(spec.name, DEFAULT_VERT, spec.frag);
+    // effect ops create plain `new CGL.Uniform(shader, ...)`: the fragment source declares them
+    let st = Stage::Undeclared;
     for u in spec.uniforms {
         match u {
-            U::F(name, _) | U::Computed(name) => s.add_uniform(Stage::Frag, name, UniformValue::F1(0.0)),
-            U::F3(name, _) => s.add_uniform(Stage::Frag, name, UniformValue::F3([0.0; 3])),
-            U::Bool(name, _) => s.add_uniform(Stage::Frag, name, UniformValue::Bool(false)),
-            U::Tex(name, slot) => s.add_uniform(Stage::Frag, name, UniformValue::Tex(*slot)),
+            U::F(name, _) | U::Computed(name) => s.add_uniform(st, name, UniformValue::F1(0.0)),
+            U::F3(name, _) => s.add_uniform(st, name, UniformValue::F3([0.0; 3])),
+            U::Bool(name, _) => s.add_uniform(st, name, UniformValue::Bool(false)),
+            U::Tex(name, slot) => s.add_uniform(st, name, UniformValue::Tex(*slot)),
         }
     }
     let shader = b.e.cgl.add_shader(s);
-    Box::new(Effect { spec, ports, next, shader })
+    Effect { spec, ports, next, shader }
 }
 
 /// TextureEffect.onChangeBlendSelect
@@ -708,5 +718,298 @@ impl Op for FullscreenRectangleV2 {
             e.cgl.pop_viewport();
         }
         e.trigger(self.trigger);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hue, ClampTexture_v2, ColorMap_v2, Noise.PerlinNoise_v2, Noise.CellularNoise_v2, Blur,
+// FastBlur_v2
+
+pub static HUE: Spec = Spec {
+    name: "Ops.Gl.ImageCompose.Hue",
+    frag: frag!("Ops.Gl.ImageCompose.Hue", "att_hue.frag"),
+    ports: &[P::Trigger("render"), P::Float("hue", 1.0), P::Texture("Mask"), P::Texture("Offset"), P::OutTrigger("trigger")],
+    uniforms: &[U::Tex("tex", 0), U::Tex("texMask", 1), U::Tex("texOffset", 2), U::F("hue", "hue")],
+    textures: &[(1, "Mask"), (2, "Offset")],
+    blend: None,
+    defines: |c, s| {
+        // CGL.Shader defines HAS_TEXTURES when the shader has sampler uniforms
+        s.define("HAS_TEXTURES", "");
+        s.toggle_define("TEX_MASK", c.texture("Mask"));
+        s.toggle_define("TEX_OFFSET", c.texture("Offset"));
+    },
+    pre: no_pre,
+};
+
+pub static CLAMP_TEXTURE_V2: Spec = Spec {
+    name: "Ops.Gl.ImageCompose.ClampTexture_v2",
+    frag: frag!("Ops.Gl.ImageCompose.ClampTexture_v2", "att_clampShader.frag"),
+    ports: &[
+        P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Str("Mode", "Clamp"),
+        P::Bool("R", true), P::Float("R Min", 0.0), P::Float("R Max", 1.0),
+        P::Bool("G", true), P::Float("G Min", 0.0), P::Float("G Max", 1.0),
+        P::Bool("B", true), P::Float("B Min", 0.0), P::Float("B Max", 1.0),
+        P::OutTrigger("trigger"),
+    ],
+    uniforms: &[U::Tex("tex", 0), U::F("amount", "Amount"), U::F("minR", "R Min"), U::F("maxR", "R Max"), U::F("minG", "G Min"), U::F("maxG", "G Max"), U::F("minB", "B Min"), U::F("maxB", "B Max")],
+    textures: &[],
+    blend: Some(("Blend Mode", "Amount", false)),
+    defines: |c, s| {
+        s.toggle_define("CLAMP_R", c.bool("R"));
+        s.toggle_define("CLAMP_G", c.bool("G"));
+        s.toggle_define("CLAMP_B", c.bool("B"));
+        let m = c.str("Mode");
+        s.toggle_define("CLAMP", m == "Clamp");
+        s.toggle_define("REMAP", m == "Remap");
+        s.toggle_define("REMAP_SMOOTH", m == "Remap smooth");
+    },
+    pre: no_pre,
+};
+
+pub static COLOR_MAP_V2: Spec = Spec {
+    name: "Ops.Gl.ImageCompose.ColorMap_v2",
+    frag: frag!("Ops.Gl.ImageCompose.ColorMap_v2", "att_colormap.frag"),
+    ports: &[P::Trigger("render"), P::OutTrigger("trigger"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Texture("Gradient"), P::Str("Method", "Luminance"), P::Float("Min", 0.0), P::Float("Max", 1.0), P::Float("Position", 0.5)],
+    uniforms: &[U::Tex("tex", 0), U::Tex("gradient", 1), U::F("pos", "Position"), U::F("vmin", "Min"), U::F("vmax", "Max"), U::F("amount", "Amount")],
+    textures: &[(1, "Gradient")],
+    blend: Some(("Blend Mode", "Amount", false)),
+    defines: |c, s| {
+        let m = c.str("Method");
+        s.toggle_define("METH_LUMI", m == "Luminance");
+        s.toggle_define("METH_CHANNELS", m == "Channels");
+    },
+    pre: no_pre,
+};
+
+/// ColorMap_v2 returns before triggering on when no gradient texture is set.
+struct ColorMapV2(Effect);
+
+pub fn color_map_v2(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(ColorMapV2(new_effect(b, &COLOR_MAP_V2)))
+}
+
+impl Op for ColorMapV2 {
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if e.cgl.current_effect.is_none() || e.texture(self.0.ports["Gradient"]).is_none() {
+            return;
+        }
+        self.0.triggered(e, p);
+    }
+}
+
+fn offset_map_defines(c: &Ctx, s: &mut Shader) {
+    s.toggle_define("HAS_TEX_OFFSETMAP", c.texture("Offset"));
+    s.toggle_define("HAS_TEX_MASK", c.texture("Mask"));
+    for axis in ["X", "Y", "Z"] {
+        let v = c.str(&format!("Offset {axis}"));
+        for ch in ["R", "G", "B"] {
+            s.toggle_define(&format!("OFFSET_{axis}_{ch}"), v == ch);
+        }
+    }
+}
+
+/// inSwitch("Harmonics", ["1".."5"]): the uniform takes parseFloat of the selection
+fn harmonics(c: &Ctx) -> f32 {
+    c.num("Harmonics") as f32
+}
+
+pub static PERLIN_NOISE_V2: Spec = Spec {
+    name: "perlinnoise",
+    frag: frag!("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", "att_perlinnoise3d.frag"),
+    ports: &[
+        P::Trigger("render"), P::Texture("Mask"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Str("Color", "Mono"),
+        P::Float("Scale", 8.0), P::Float("Multiply", 1.0), P::Str("Value", "0-1"), P::Str("Harmonics", "1"),
+        P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Z", 0.0), P::OutTrigger("trigger"),
+        P::Texture("Offset"), P::Float("Offset Multiply", 1.0), P::Str("Offset X", "None"), P::Str("Offset Y", "None"), P::Str("Offset Z", "R"),
+    ],
+    uniforms: &[
+        U::Tex("tex", 0), U::Tex("texOffsetZ", 1), U::Tex("texMask", 2), U::F("z", "Z"), U::F("x", "X"), U::F("y", "Y"), U::F("scale", "Scale"),
+        U::F("amount", "Amount"), U::F("rangeMul", "Multiply"), U::F("offMul", "Offset Multiply"), U::Computed("aspect"), U::Computed("harmonics"),
+    ],
+    textures: &[(1, "Offset"), (2, "Mask")],
+    blend: Some(("Blend Mode", "Amount", true)),
+    defines: |c, s| {
+        let m = c.str("Color");
+        s.toggle_define("NO_CHANNEL_R", m == "G" || m == "B");
+        s.toggle_define("NO_CHANNEL_G", m == "R" || m == "B");
+        s.toggle_define("NO_CHANNEL_B", m == "R" || m == "G");
+        offset_map_defines(c, s);
+        s.toggle_define("RANGE_MIN1", c.str("Value") == "-1-1");
+        s.toggle_define("RGB", m == "RGB");
+        s.toggle_define("HARMONICS", harmonics(c) > 1.0);
+    },
+    pre: |c, s| {
+        s.set_uniform("aspect", UniformValue::F1(c.aspect));
+        s.set_uniform("harmonics", UniformValue::F1(harmonics(c)));
+        true
+    },
+};
+
+pub static CELLULAR_NOISE_V2: Spec = Spec {
+    name: "Ops.Gl.ImageCompose.Noise.CellularNoise_v2",
+    frag: frag!("Ops.Gl.ImageCompose.Noise.CellularNoise_v2", "att_cellularnoise3d.frag"),
+    ports: &[
+        P::Trigger("render"), P::Texture("Mask"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0),
+        P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Z", 0.0), P::Float("Scale", 5.0), P::Str("Harmonics", "1"), P::Bool("Tileable", false),
+        P::OutTrigger("trigger"),
+        P::Texture("Offset"), P::Float("Offset Multiply", 1.0), P::Str("Offset X", "None"), P::Str("Offset Y", "None"), P::Str("Offset Z", "R"),
+    ],
+    uniforms: &[
+        U::Tex("tex", 0), U::Tex("texOffsetZ", 1), U::Tex("texMask", 2), U::F("amount", "Amount"), U::F("z", "Z"), U::F("x", "X"), U::F("y", "Y"),
+        U::F("scale", "Scale"), U::F("offMul", "Offset Multiply"), U::Computed("aspect"), U::Computed("harmonics"),
+    ],
+    textures: &[(1, "Offset"), (2, "Mask")],
+    blend: Some(("Blend Mode", "Amount", true)),
+    defines: |c, s| {
+        s.toggle_define("DO_TILEABLE", c.bool("Tileable"));
+        offset_map_defines(c, s);
+    },
+    pre: |c, s| {
+        s.set_uniform("aspect", UniformValue::F1(c.aspect));
+        s.set_uniform("harmonics", UniformValue::F1(harmonics(c)));
+        true
+    },
+};
+
+/// direction switch ("both" / "horizontal" / "vertical") -> (vertical pass, horizontal pass)
+fn blur_passes(dir: &str) -> (bool, bool) {
+    match dir {
+        "horizontal" => (false, true),
+        "vertical" => (true, false),
+        _ => (true, true),
+    }
+}
+
+// Ops.Gl.ImageCompose.Blur
+
+struct Blur {
+    amount: PortId,
+    direction: PortId,
+    fast: PortId,
+    mask: PortId,
+    next: PortId,
+    shader: ShaderId,
+}
+
+pub fn blur(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    let next = b.out_trigger("trigger");
+    let amount = b.in_float("amount", 10.0); // inFloat("amount") followed by amount.set(10)
+    let direction = b.in_string("direction", "both");
+    let fast = b.in_bool("Fast", true);
+    let mut s = Shader::new("blur", DEFAULT_VERT, frag!("Ops.Gl.ImageCompose.Blur", "att_blur.frag"));
+    for (name, v) in [("tex", UniformValue::Tex(0)), ("dirX", UniformValue::F1(0.0)), ("dirY", UniformValue::F1(0.0)), ("width", UniformValue::F1(0.0)), ("height", UniformValue::F1(0.0)), ("amount", UniformValue::F1(10.0)), ("imageMask", UniformValue::Tex(1))] {
+        s.add_uniform(Stage::Undeclared, name, v);
+    }
+    let shader = b.e.cgl.add_shader(s);
+    let mask = b.in_texture("mask");
+    Box::new(Blur { amount, direction, fast, mask, next, shader })
+}
+
+impl Op for Blur {
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let Some(fx) = e.cgl.current_effect.clone() else { return };
+        let mask = e.texture(self.mask);
+        let src = fx.borrow().current_source();
+        let (fast, amount) = (e.bool(self.fast), e.num(self.amount) as f32);
+        {
+            let s = &mut e.cgl.shaders[self.shader];
+            s.toggle_define("FASTBLUR", fast);
+            s.toggle_define("HAS_MASK", mask.is_some());
+            s.set_uniform("amount", UniformValue::F1(amount));
+            s.set_uniform("width", UniformValue::F1(src.width as f32));
+            s.set_uniform("height", UniformValue::F1(src.height as f32));
+        }
+        let (vertical, horizontal) = blur_passes(&e.get(self.direction).as_str());
+        e.cgl.push_shader(self.shader);
+        for (on, dir) in [(vertical, [0.0, 1.0]), (horizontal, [1.0, 0.0])] {
+            if !on {
+                continue;
+            }
+            e.cgl.effect_bind();
+            let src = fx.borrow().current_source();
+            e.cgl.set_texture(0, src.tex);
+            if let Some(m) = &mask {
+                e.cgl.set_texture(1, m.tex);
+            }
+            let s = &mut e.cgl.shaders[self.shader];
+            s.set_uniform("dirX", UniformValue::F1(dir[0]));
+            s.set_uniform("dirY", UniformValue::F1(dir[1]));
+            e.cgl.effect_finish();
+        }
+        e.cgl.pop_shader();
+        e.trigger(self.next);
+    }
+}
+
+// Ops.Gl.ImageCompose.FastBlur_v2
+
+struct FastBlurV2 {
+    passes: PortId,
+    clamp: PortId,
+    direction: PortId,
+    mask: PortId,
+    mask_invert: PortId,
+    next: PortId,
+    shader: ShaderId,
+}
+
+pub fn fast_blur_v2(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    let next = b.out_trigger("trigger");
+    let passes = b.in_float("Passes", 3.0);
+    let clamp = b.in_bool("Clamp", false);
+    let direction = b.in_string("direction", "both");
+    let mask = b.in_texture("Mask");
+    let mask_invert = b.in_bool("Mask Invert", false);
+    let mut s = Shader::new("fastblur", frag!("Ops.Gl.ImageCompose.FastBlur_v2", "att_blur.vert"), frag!("Ops.Gl.ImageCompose.FastBlur_v2", "att_blur.frag"));
+    for (name, v) in [("tex", UniformValue::Tex(0)), ("dirX", UniformValue::F1(0.0)), ("dirY", UniformValue::F1(0.0)), ("width", UniformValue::F1(0.0)), ("height", UniformValue::F1(0.0)), ("pass", UniformValue::F1(0.0)), ("amount", UniformValue::F1(3.0)), ("texMask", UniformValue::Tex(1))] {
+        s.add_uniform(Stage::Undeclared, name, v);
+    }
+    let shader = b.e.cgl.add_shader(s);
+    Box::new(FastBlurV2 { passes, clamp, direction, mask, mask_invert, next, shader })
+}
+
+impl Op for FastBlurV2 {
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let Some(fx) = e.cgl.current_effect.clone() else { return };
+        let src = fx.borrow().current_source();
+        let num_passes = e.num(self.passes);
+        let mask = e.texture(self.mask);
+        {
+            let (linked, clamp, inv) = (e.is_linked(self.mask), e.bool(self.clamp), e.bool(self.mask_invert));
+            let s = &mut e.cgl.shaders[self.shader];
+            s.toggle_define("CLAMP", clamp);
+            s.toggle_define("USE_MASK", linked);
+            s.toggle_define("MASK_INVERT", inv);
+            s.set_uniform("width", UniformValue::F1(src.width as f32));
+            s.set_uniform("height", UniformValue::F1(src.height as f32));
+            s.set_uniform("amount", UniformValue::F1(num_passes as f32));
+        }
+        if let Some(m) = &mask {
+            e.cgl.set_texture(1, m.tex);
+        }
+        let (vertical, horizontal) = blur_passes(&e.get(self.direction).as_str());
+        let mut i = 0.0;
+        while i < num_passes {
+            e.cgl.push_shader(self.shader);
+            e.cgl.shaders[self.shader].set_uniform("pass", UniformValue::F1((i / num_passes) as f32));
+            let step = (1.0 + i * i) as f32;
+            for (on, dir) in [(vertical, [0.0, step]), (horizontal, [step, 0.0])] {
+                if !on {
+                    continue;
+                }
+                e.cgl.effect_bind();
+                let src = fx.borrow().current_source();
+                e.cgl.set_texture(0, src.tex);
+                let s = &mut e.cgl.shaders[self.shader];
+                s.set_uniform("dirX", UniformValue::F1(dir[0]));
+                s.set_uniform("dirY", UniformValue::F1(dir[1]));
+                e.cgl.effect_finish();
+            }
+            e.cgl.pop_shader();
+            i += 1.0;
+        }
+        e.trigger(self.next);
     }
 }
