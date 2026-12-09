@@ -110,6 +110,8 @@ pub trait Op {
     fn anim_frame(&mut self, _e: &mut Engine, _time: f64) {}
     /// after the whole patch is created and linked (assets load here)
     fn patch_loaded(&mut self, _e: &mut Engine) {}
+    /// port.onLinkChanged: a link to `port` (one of this op's ports) was added
+    fn link_changed(&mut self, _e: &mut Engine, _port: PortId) {}
 }
 
 pub type Constructor = fn(&mut Builder) -> Box<dyn Op>;
@@ -216,6 +218,10 @@ impl<'a> Builder<'a> {
     }
     pub fn in_array(&mut self, name: &str) -> PortId {
         self.port(name, Dir::In, Kind::Array, Value::None)
+    }
+    /// op.outString(name): starts as ""
+    pub fn out_string(&mut self, name: &str) -> PortId {
+        self.port(name, Dir::Out, Kind::String, Value::Str("".into()))
     }
     /// Run `anim_frame` every frame (op.patch.addOnAnimFrame).
     pub fn anim_frame(&mut self) {
@@ -408,6 +414,11 @@ impl Engine {
             }
             self.ports[pa].links.push(pb);
             self.ports[pb].links.push(pa);
+            // Link.link: p1 (the in-port) then p2 (the out-port) run onLinkChanged
+            for p in [pb, pa] {
+                let op = self.ports[p].op;
+                self.with_op(op, |o, e| o.link_changed(e, p));
+            }
             // new Link(): the in-port takes the current out value
             if self.ports[pa].kind != Kind::Trigger {
                 let v = self.ports[pa].value.clone();

@@ -1181,7 +1181,237 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- arrays2 ---
+  {
+    // Array_v2 (all modes) -> ArrayMultiply (timer-driven) -> ArrayMathArray with every function:
+    // one square per function, triple [X, Y, Z] -> posY, red, scale. ClearColor shows max(1-0, 0.25).
+    // Bottom row: "Array length" of a valid result (big), of mismatched lengths and of a missing
+    // input (both 0: invisible), and Array_v2 "Array length out" (3).
+    id: "arrays2-array-math",
+    covers: ["Ops.Array.Array_v2", "Ops.Array.ArrayMultiply", "Ops.Array.ArrayMathArray", "Ops.Array.Array3GetNumbers", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Math.Sum", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 40, 80, 120, 160],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const slot = arrays2Slots(p, clear, "trigger");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const tm = p.op("Ops.Math.Multiply", { number2: 0.08 });
+      p.link(timer, "Time", tm, "number1");
+      const count = p.op("Ops.Array.Array_v2", { "Array length": 6, "Mode select": "1,2,3,4" });
+      const down = p.op("Ops.Array.Array_v2", { "Mode select": "1-0", "Array length": 6 });
+      const flat = p.op("Ops.Array.Array_v2", { "Array length": 6, "Default Value": 0.25 });
+      const up3 = p.op("Ops.Array.Array_v2", { "Mode select": "0-1", "Array length": 3 });
+      const mul = p.op("Ops.Array.ArrayMultiply");
+      p.link(count, "Array", mul, "In").link(tm, "result", mul, "Value");
+      ["+", "-", "*", "/", "%", "min", "max"].forEach((fn, i) => {
+        const m = p.op("Ops.Array.ArrayMathArray", { "Math function": fn });
+        p.link(mul, "Result", m, "array 0").link(down, "Array", m, "array 1");
+        const g = p.op("Ops.Array.Array3GetNumbers", { Index: fn === "/" ? 0 : 1 });
+        p.link(m, "Array result", g, "Array");
+        const [t, mat] = arrays2Rect(p, slot(), { posX: -1.35 + i * 0.45 }, [0, 0.6, 0.3]);
+        arrays2Lin(p, [g, "X"], 0.6, -0.3, [t, "posY"]);
+        p.link(g, "Y", mat, "r");
+        arrays2Lin(p, [g, "Z"], 0.2, 0.08, [t, "scale"]);
+        if (fn === "+") arrays2Lin(p, [m, "Array length"], 0.05, 0, [arrays2Rect(p, slot(), { posX: -1.2, posY: -0.65 }, [1, 1, 1])[0], "scale"]);
+      });
+      const max = p.op("Ops.Array.ArrayMathArray", { "Math function": "max" });
+      p.link(down, "Array", max, "array 0").link(flat, "Array", max, "array 1");
+      const gc = p.op("Ops.Array.Array3GetNumbers", { Index: 1 });
+      p.link(max, "Array result", gc, "Array");
+      arrays2Lin(p, [gc, "X"], 0.3, 0, [clear, "r"]);
+      arrays2Lin(p, [gc, "Y"], 0.3, 0, [clear, "g"]);
+      arrays2Lin(p, [gc, "Z"], 0.3, 0, [clear, "b"]);
+      const mismatch = p.op("Ops.Array.ArrayMathArray");
+      p.link(mul, "Result", mismatch, "array 0").link(up3, "Array", mismatch, "array 1");
+      arrays2Lin(p, [mismatch, "Array length"], 0.05, 0.02, [arrays2Rect(p, slot(), { posX: -0.4, posY: -0.65 }, [1, 0.2, 0.2])[0], "scale"]);
+      const missing = p.op("Ops.Array.ArrayMathArray", { "Math function": "*" });
+      p.link(flat, "Array", missing, "array 0");
+      arrays2Lin(p, [missing, "Array length"], 0.05, 0.02, [arrays2Rect(p, slot(), { posX: 0.4, posY: -0.65 }, [0.2, 1, 0.2])[0], "scale"]);
+      arrays2Lin(p, [up3, "Array length out"], 0.05, 0, [arrays2Rect(p, slot(), { posX: 1.2, posY: -0.65 }, [0.3, 0.3, 1])[0], "scale"]);
+      return p.json();
+    },
+  },
+  {
+    // RandomNumbersArray3 (seed 0: seeds from Math.random, and every link of "values" regenerates
+    // it) as white points, TransformArray3 of it (scale, translate, timer rotation) as orange points;
+    // integer + Last == First variants of RandomNumbersArray3 / _v2 (fractional count: 7 values,
+    // array grows to 9) as small grids; lengths and an empty _v2 drive the top-left squares.
+    id: "arrays2-random-transform",
+    covers: ["Ops.Array.RandomNumbersArray3", "Ops.Array.RandomNumbersArray3_v2", "Ops.Array.TransformArray3", "Ops.Array.Array3GetNumbers", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Math.Sum", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 40, 80, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const slot = arrays2Slots(p, clear, "trigger");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const r1 = p.op("Ops.Array.RandomNumbersArray3", { numValues: 4, Min: -1, Max: 1 });
+      const tr = p.op("Ops.Array.TransformArray3", { "Scale X": 0.8, "Scale Y": 0.8, "Translate Y": 0.1 });
+      const [trSeq, trSlot] = slot();
+      p.link(trSeq, trSlot, tr, "Transform").link(r1, "values", tr, "Array");
+      arrays2Lin(p, [timer, "Time"], 40, 0, [tr, "Rotation Z"]);
+      for (let i = 0; i < 4; i++) {
+        for (const [src, port, rgb] of [[r1, "values", [1, 1, 1]], [tr, "Result", [1, 0.5, 0]]] as const) {
+          const g = p.op("Ops.Array.Array3GetNumbers", { Index: i });
+          p.link(src, port, g, "Array");
+          const [t, m] = arrays2Rect(p, slot(), { scale: 0.06 }, [...rgb]);
+          arrays2Lin(p, [g, "X"], 1.2, 0, [t, "posX"]);
+          arrays2Lin(p, [g, "Y"], 0.7, 0, [t, "posY"]);
+          arrays2Lin(p, [g, "Z"], 0.5, 0.5, [m, "b"]);
+        }
+      }
+      const r2 = p.op("Ops.Array.RandomNumbersArray3", { numValues: 3, Min: 0, Max: 3, "random seed": 5, Integer: true, "Last == First": true });
+      const r3 = p.op("Ops.Array.RandomNumbersArray3_v2", { numValues: 2.5, Min: 0, Max: 1, "random seed": 11, Integer: true, "Last == First": true });
+      for (const [src, x0, rgb] of [[r2, 0.9, [0.3, 1, 0.3]], [r3, -1.3, [0.3, 0.5, 1]]] as const) {
+        for (let i = 0; i < 3; i++) {
+          const g = p.op("Ops.Array.Array3GetNumbers", { Index: i });
+          p.link(src, "values", g, "Array");
+          const [t] = arrays2Rect(p, slot(), {}, [...rgb]);
+          arrays2Lin(p, [g, "X"], 0.25, x0, [t, "posX"]);
+          arrays2Lin(p, [g, "Y"], 0.25, -0.6, [t, "posY"]);
+          arrays2Lin(p, [g, "Z"], 0.04, 0.05, [t, "scale"]);
+        }
+      }
+      arrays2Lin(p, [r3, "Array length"], 0.02, 0, [arrays2Rect(p, slot(), { posX: -1.3, posY: 0.6 }, [1, 1, 0])[0], "scale"]);
+      arrays2Lin(p, [r3, "Total points"], 0.05, 0, [arrays2Rect(p, slot(), { posX: -0.9, posY: 0.6 }, [0, 1, 1])[0], "scale"]);
+      const r4 = p.op("Ops.Array.RandomNumbersArray3_v2", { numValues: 0 });
+      arrays2Lin(p, [r4, "Total points"], 0.1, 0.05, [arrays2Rect(p, slot(), { posX: -0.5, posY: 0.6 }, [1, 0, 1])[0], "scale"]);
+      return p.json();
+    },
+  },
+  {
+    // PointsSphereRandom: Uniform (seeded), Poles (seed 0 + random distance: Math.random, and a
+    // regeneration per link of the output), Half (fractional amount: 6 points) with the shown
+    // index stepping on the timer; lengths drive the corner squares
+    id: "arrays2-points-sphere",
+    covers: ["Ops.Array.PointArray.PointsSphereRandom", "Ops.Array.Array3GetNumbers", "Ops.Anim.Timer_v2", "Ops.Number.Integer", "Ops.Math.Multiply", "Ops.Math.Sum", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const slot = arrays2Slots(p, clear, "trigger");
+      const s1 = p.op("Ops.Array.PointArray.PointsSphereRandom", { "Amount of points": 8, "Sphere size": 0.6, "Random seed": 3 });
+      const s2 = p.op("Ops.Array.PointArray.PointsSphereRandom", { "Amount of points": 6, "Sphere size": 0.5, "Random distance from sphere": 0.3, Distribution: "Poles" });
+      const s3 = p.op("Ops.Array.PointArray.PointsSphereRandom", { "Amount of points": 5.4, "Sphere size": 0.4, "Random seed": 369374.23, Distribution: "Half" });
+      const show = (src: string, index: number | [string, string], x0: number, rgb: number[]) => {
+        const g = p.op("Ops.Array.Array3GetNumbers", typeof index === "number" ? { Index: index } : {});
+        p.link(src, "Array out", g, "Array");
+        if (typeof index !== "number") p.link(index[0], index[1], g, "Index");
+        const [t, m] = arrays2Rect(p, slot(), { scale: 0.05 }, rgb);
+        arrays2Lin(p, [g, "X"], 1, x0, [t, "posX"]);
+        p.link(g, "Y", t, "posY");
+        arrays2Lin(p, [g, "Z"], 1, 0.5, [m, "b"]);
+      };
+      for (let i = 0; i < 8; i++) show(s1, i, -0.8, [1, 0.3, 0.3]);
+      for (let i = 0; i < 6; i++) show(s2, i, 0.8, [0.3, 1, 0.3]);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const int = p.op("Ops.Number.Integer");
+      arrays2Lin(p, [timer, "Time"], 3, 0, [int, "Integer"]);
+      show(s3, [int, "Number out"], 0, [1, 1, 0.3]);
+      arrays2Lin(p, [s3, "Array length"], 0.01, 0, [arrays2Rect(p, slot(), { posX: -1.35, posY: 0.7 }, [1, 1, 1])[0], "scale"]);
+      arrays2Lin(p, [s3, "Total points"], 0.02, 0, [arrays2Rect(p, slot(), { posX: 1.35, posY: 0.7 }, [0.3, 0.3, 1])[0], "scale"]);
+      return p.json();
+    },
+  },
+  {
+    // StringToArray_v2 (trim, split lines, custom and "\n" separators) and ParseArray_v2 parse
+    // number triples shown as squares; string arrays (Numbers off) are joined by ArrayToString_v3
+    // into TextMeshes (new line / prefix); a timer-driven number array goes ArrayToString ->
+    // StringToArray and back to a square (text shown at the bottom); a TriggerCounter on its
+    // "Parsed" moves the white marker.
+    id: "arrays2-string-arrays",
+    covers: ["Ops.Array.StringToArray_v2", "Ops.Array.ParseArray_v2", "Ops.Array.ArrayToString_v3", "Ops.Array.Array_v2", "Ops.Array.ArrayMultiply", "Ops.Array.Array3GetNumbers", "Ops.Gl.Meshes.TextMesh_v2", "Ops.Trigger.TriggerCounter", "Ops.Anim.Timer_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const slot = arrays2Slots(p, clear, "trigger");
+      const triple = (src: string, rgb: number[], scaleAdd = 0) => {
+        const g = p.op("Ops.Array.Array3GetNumbers");
+        p.link(src, "array", g, "Array");
+        const [t] = arrays2Rect(p, slot(), {}, rgb);
+        p.link(g, "X", t, "posX").link(g, "Y", t, "posY");
+        arrays2Lin(p, [g, "Z"], 1, scaleAdd, [t, "scale"]);
+        return g;
+      };
+      const text = (str: [string, string], values: Record<string, number>, rgb: number[]) => {
+        const [seq, s] = slot();
+        const t = p.op(TRANSFORM, values);
+        const tm = p.op("Ops.Gl.Meshes.TextMesh_v2", { r: rgb[0], g: rgb[1], b: rgb[2] });
+        p.link(seq, s, t, "render").link(t, "trigger", tm, "Render").link(str[0], str[1], tm, "Text");
+      };
+      triple(p.op("Ops.Array.StringToArray_v2", { text: " 0.5, -0.25 ,\n0.2," }), [1, 0.3, 0.3]);
+      triple(p.op("Ops.Array.StringToArray_v2", { text: "-0.9\n0.3\n0.15\n", "Split Lines": true }), [0.3, 1, 0.3]);
+      triple(p.op("Ops.Array.StringToArray_v2", { text: "1.2|-0.2|1e-1", separator: "|" }), [0.3, 0.3, 1]);
+      triple(p.op("Ops.Array.StringToArray_v2", { text: "-0.4\n-0.3\n0x0", separator: "\\n", Trim: false }), [1, 1, 0.3], 0.12);
+      triple(p.op("Ops.Array.ParseArray_v2", { text: "0.6;-0.45;;", separator: ";" }), [1, 0.3, 1], 0.1);
+      const p3 = p.op("Ops.Array.ParseArray_v2");
+      arrays2Lin(p, [p3, "length"], 0.03, 0, [arrays2Rect(p, slot(), { posX: 1.3, posY: -0.4 }, [0.3, 1, 1])[0], "scale"]);
+
+      const words = p.op("Ops.Array.ParseArray_v2", { text: "hund,katze,maus", separator: ",", Numbers: false });
+      const wordsStr = p.op("Ops.Array.ArrayToString_v3", { Seperator: "", "New Line": true });
+      p.link(words, "array", wordsStr, "Array");
+      text([wordsStr, "Result"], { posX: -1.0, posY: 0.7, scale: 0.12 }, [1, 0.8, 0.3]);
+      const nums = p.op("Ops.Array.StringToArray_v2", { text: "1,\n2,\n3,\n4,\n5,", Numbers: false });
+      const numsStr = p.op("Ops.Array.ArrayToString_v3", { Seperator: "-", Prefix: "<" });
+      p.link(nums, "array", numsStr, "Array");
+      text([numsStr, "Result"], { posX: 0.7, posY: 0.7, scale: 0.12 }, [0.6, 0.9, 1]);
+
+      const counter = p.op("Ops.Trigger.TriggerCounter");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const quarters = p.op("Ops.Array.Array_v2", { "Array length": 4, "Mode select": "0-1" });
+      const mul = p.op("Ops.Array.ArrayMultiply");
+      p.link(quarters, "Array", mul, "In");
+      arrays2Lin(p, [timer, "Time"], 0.37, 0.4, [mul, "Value"]);
+      const str = p.op("Ops.Array.ArrayToString_v3", { Seperator: ";" });
+      const back = p.op("Ops.Array.StringToArray_v2", { separator: ";" });
+      p.link(mul, "Result", str, "Array").link(str, "Result", back, "text").link(back, "Parsed", counter, "exe");
+      text([str, "Result"], { posY: -0.75, scale: 0.07 }, [1, 1, 1]);
+      const g = p.op("Ops.Array.Array3GetNumbers", { Index: 1 });
+      p.link(back, "array", g, "Array");
+      const [t] = arrays2Rect(p, slot(), {}, [0.9, 0.5, 0.1]);
+      arrays2Lin(p, [g, "X"], 1, 0.3, [t, "posX"]);
+      arrays2Lin(p, [g, "Y"], 1, -0.6, [t, "posY"]);
+      arrays2Lin(p, [g, "Z"], 0.2, 0, [t, "scale"]);
+      arrays2Lin(p, [counter, "timesTriggered"], 0.01, -1.4, [arrays2Rect(p, slot(), { posY: -0.45, scale: 0.04 }, [1, 1, 1])[0], "posX"]);
+      return p.json();
+    },
+  },
 ];
+
+// --- arrays2 ---
+/** Unlimited Sequence slots below `from`.`port`: each call returns the next [sequence, "trigger n"]. */
+function arrays2Slots(p: PatchBuilder, from: string, port: string): () => [string, string] {
+  let seq = "";
+  let used = 15;
+  return () => {
+    if (used === 15) {
+      const s = p.op("Ops.Trigger.Sequence");
+      if (seq) p.link(seq, "trigger 15", s, "exe");
+      else p.link(from, port, s, "exe");
+      seq = s;
+      used = 0;
+    }
+    return [seq, `trigger ${used++}`];
+  };
+}
+
+/** Transform -> BasicMaterial -> Rectangle on a slot. Returns [transform, material]. */
+function arrays2Rect(p: PatchBuilder, [seq, s]: [string, string], transform: Record<string, number>, [r, g, b]: number[]): [string, string] {
+  const t = p.op(TRANSFORM, { scale: 0.1, ...transform });
+  const m = material(p, r, g, b);
+  const rect = p.op(RECT);
+  p.link(seq, s, t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+  return [t, m];
+}
+
+/** from * mul + add (Multiply, then Sum when add != 0) into `to`. */
+function arrays2Lin(p: PatchBuilder, [op, port]: [string, string], mul: number, add: number, [to, toPort]: [string, string]) {
+  const m = p.op("Ops.Math.Multiply", { number2: mul });
+  p.link(op, port, m, "number1");
+  if (!add) return void p.link(m, "result", to, toPort);
+  const s = p.op("Ops.Math.Sum", { number2: add });
+  p.link(m, "result", s, "number1").link(s, "result", to, toPort);
+}
 
 // --- anim ---
 /** Sequence trigger `slot` -> Transform -> BasicMaterial -> Rectangle. Returns the Transform id. */

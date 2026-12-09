@@ -123,5 +123,16 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
     r.insert("Ops.Math.Compare.LessThan", math::less_than);
     r.insert("Ops.Math.Compare.Between", math::between);
+    // --- arrays2 ---
+    r.insert("Ops.Array.ArrayMathArray", arrays::array_math_array);
+    r.insert("Ops.Array.ArrayMultiply", arrays::array_multiply);
+    r.insert("Ops.Array.ParseArray_v2", arrays::parse_array_v2);
+    r.insert("Ops.Array.StringToArray_v2", arrays::string_to_array_v2);
+    r.insert("Ops.Array.ArrayToString_v3", arrays::array_to_string_v3);
+    r.insert("Ops.Array.RandomNumbersArray3", arrays::random_numbers_array3);
+    r.insert("Ops.Array.RandomNumbersArray3_v2", arrays::random_numbers_array3_v2);
+    r.insert("Ops.Array.PointArray.PointsSphereRandom", arrays::points_sphere_random);
+    r.insert("Ops.Array.TransformArray3", arrays::transform_array3);
+    r.insert("Ops.Array.Array_v2", arrays::array_v2);
     r
 }

@@ -17,6 +17,12 @@ export class OpSource {
     for (const root of roots) {
       for (const name of readdirSync(root)) if (name.startsWith("Ops.")) this.#dirs.set(name, join(root, name));
     }
+    // ops that public exports still use under names cables no longer has (renamed/removed since),
+    // with the code those exports bundle; the cables checkout wins where a name exists in both
+    const legacy = join(import.meta.dirname, "..", "legacy-ops");
+    if (existsSync(legacy)) {
+      for (const name of readdirSync(legacy)) if (name.startsWith("Ops.") && !this.#dirs.has(name)) this.#dirs.set(name, join(legacy, name));
+    }
   }
 
   has(name: string) {
