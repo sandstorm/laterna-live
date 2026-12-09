@@ -3553,6 +3553,26 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // two seeded old RandomAnims (seed 7, duration 1; seed 3, duration 0.7 with 0.4 pause) move a
+    // square along x and y between -0.8 and 0.8
+    id: "math2-randomanim",
+    covers: ["Ops.Anim.RandomAnim", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const ax = p.op("Ops.Anim.RandomAnim", { min: -0.8, max: 0.8, "random seed": 7, duration: 1 });
+      const ay = p.op("Ops.Anim.RandomAnim", { min: -0.8, max: 0.8, "random seed": 3, duration: 0.7, "pause between": 0.4 });
+      const t = p.op(TRANSFORM, { scale: 0.2 });
+      const m = material(p, 0.3, 0.8, 1);
+      const r = p.op(RECT);
+      p.link(clear, "trigger", ax, "exe").link(ax, "Next", ay, "exe").link(ay, "Next", t, "render");
+      p.link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.link(ax, "result", t, "posX").link(ay, "result", t, "posY");
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---
