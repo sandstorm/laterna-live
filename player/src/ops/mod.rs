@@ -8,6 +8,8 @@ mod meshes;
 mod text;
 mod timeline;
 mod values;
+// --- anim ---
+mod animops;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -73,5 +75,13 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
         "Ops.Gl.ImageCompose.Wobble_v2" => WOBBLE_V2,
         "Ops.Gl.ImageCompose.ZoomBlur_v2" => ZOOM_BLUR_V2,
     );
+    // --- anim ---
+    r.insert("Ops.Anim.SineAnim", animops::sine_anim);
+    r.insert("Ops.Anim.LFO_v4", animops::lfo_v4);
+    r.insert("Ops.Anim.Smooth", animops::smooth);
+    r.insert("Ops.Anim.RandomAnim_v2", animops::random_anim_v2);
+    r.insert("Ops.Anim.SimpleAnim_v2", animops::simple_anim_v2);
+    r.insert("Ops.Anim.BoolAnim", animops::bool_anim);
+    r.insert("Ops.Anim.AnimNumber", animops::anim_number);
     r
 }

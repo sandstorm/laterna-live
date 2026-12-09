@@ -578,4 +578,167 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- anim ---
+  {
+    id: "anim-sineanim",
+    covers: ["Ops.Anim.SineAnim", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 20, 45, 90],
+    patch: () => {
+      // sine on x, cosine (phase, frequency) on y; the second runs from the first's trigger
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const s1 = p.op("Ops.Anim.SineAnim", { frequency: 2.3, amplitude: 1.2 });
+      const s2 = p.op("Ops.Anim.SineAnim", { Mode: "Cosine", frequency: 3.1, phase: 0.5, amplitude: 0.6 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", s1, "exe").link(s1, "Trigger out", s2, "exe").link(s2, "Trigger out", seq, "exe");
+      p.link(s1, "result", animRect(p, seq, 0, { posY: 0.5 }, [1, 0.4, 0.2]), "posX");
+      p.link(s2, "result", animRect(p, seq, 1, { posX: -0.8 }, [0.2, 0.8, 1]), "posY");
+      return p.json();
+    },
+  },
+  {
+    id: "anim-lfo-v4",
+    covers: ["Ops.Anim.LFO_v4", "Ops.Anim.Timer_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 25, 50, 77, 110],
+    patch: () => {
+      // one column per waveform / timer mode; each LFO drives its rectangle's y
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.08);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2", { Speed: 0.8 });
+      const lfos: Record<string, any>[] = [
+        { Frequency: 0.7 },
+        { Waveform: "triangle", Frequency: 1.3, "Range Min": -0.5, "Range Max": 0.9 },
+        { Waveform: "square", "Pulse Width": 0.3, Frequency: 1.1 },
+        { Waveform: "random", Seed: 3, Frequency: 2.2 },
+        { Waveform: "smooth random", Seed: 7, Frequency: 1.6, Phase: 0.25 },
+        { Waveform: "ramp up", Timer: "Timeline", Frequency: 0.9 },
+        { Waveform: "ramp down", Timer: "Time Input", Frequency: 1.5 },
+        { Play: 0, Phase: 0.3 },
+      ];
+      lfos.forEach((v, i) => {
+        const l = p.op("Ops.Anim.LFO_v4", v);
+        if (v.Timer === "Time Input") p.link(timer, "Time", l, "Time");
+        p.link(l, "Result", animRect(p, seq, i, { posX: -1.5 + i * 0.42, scale: 0.1 }, [0.3 + i * 0.09, 0.9 - i * 0.08, 0.4]), "posY");
+        if (i === 1) p.link(l, "Cycle Position", animRect(p, seq, 8, { posY: -0.85, scale: 0.06 }, [1, 1, 1]), "posX");
+      });
+      return p.json();
+    },
+  },
+  {
+    id: "anim-smooth",
+    covers: ["Ops.Anim.Smooth", "Ops.Number.Number", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 10, 31, 40, 60, 77, 90, 120],
+    patch: () => {
+      // a stepping target (middle row); the rows above/below follow it through Smooth
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const n = p.op("Ops.Number.Number");
+      p.animate(n, "value", [[0, -0.8, EASE.absolute], [0.51, 0.8, EASE.absolute], [1.27, -0.3, EASE.absolute]]);
+      const s1 = p.op("Ops.Anim.Smooth", { "Inc factor": 6 });
+      const s2 = p.op("Ops.Anim.Smooth", { "Separate inc/dec": 1, "Inc factor": 12, "Dec factor": 2.5 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", s1, "Update").link(s1, "Next", s2, "Update").link(s2, "Next", seq, "exe");
+      p.link(n, "result", s1, "Value").link(n, "result", s2, "Value");
+      p.link(n, "result", animRect(p, seq, 0, { posY: 0, scale: 0.15 }, [1, 1, 1]), "posX");
+      p.link(s1, "Result", animRect(p, seq, 1, { posY: 0.45, scale: 0.15 }, [1, 0.5, 0.2]), "posX");
+      p.link(s2, "Result", animRect(p, seq, 2, { posY: -0.45, scale: 0.15 }, [0.2, 0.7, 1]), "posX");
+      return p.json();
+    },
+  },
+  {
+    id: "anim-randomanim-v2",
+    covers: ["Ops.Anim.RandomAnim_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 20, 40, 70, 100, 120],
+    patch: () => {
+      // random x, random y with pause and easing, random scale with bounce
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const r1 = p.op("Ops.Anim.RandomAnim_v2", { min: -1.2, max: 1.2, duration: 0.37 });
+      const r2 = p.op("Ops.Anim.RandomAnim_v2", { min: -0.7, max: 0.7, duration: 0.43, "pause between": 0.21, easing: "Cubic In Out" });
+      const r3 = p.op("Ops.Anim.RandomAnim_v2", { min: 0.05, max: 0.4, duration: 0.29, easing: "Bounce Out" });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", r1, "exe").link(r1, "Next", r2, "exe").link(r2, "Next", r3, "exe").link(r3, "Next", seq, "exe");
+      p.link(r1, "result", animRect(p, seq, 0, { posY: 0.3, scale: 0.15 }, [1, 0.4, 0.2]), "posX");
+      p.link(r2, "result", animRect(p, seq, 1, { posX: 0.6, scale: 0.15 }, [0.2, 0.8, 1]), "posY");
+      p.link(r3, "result", animRect(p, seq, 2, { posX: -0.6, posY: -0.3 }, [0.9, 0.9, 0.3]), "scale");
+      return p.json();
+    },
+  },
+  {
+    id: "anim-simpleanim-v2",
+    covers: ["Ops.Anim.SimpleAnim_v2", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 20, 40, 50, 55, 60, 90, 120],
+    patch: () => {
+      // top: one-shot with easing (a white square appears once it finished); middle: looping;
+      // bottom: waits for a reset that never comes, so it stays at start
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const a1 = p.op("Ops.Anim.SimpleAnim_v2", { "Wait for Reset": 0, start: -1.2, end: 1.2, duration: 0.83, easing: "Bounce Out" });
+      const a2 = p.op("Ops.Anim.SimpleAnim_v2", { "Wait for Reset": 0, loop: 1, start: -0.5, end: 0.5, duration: 0.47 });
+      const a3 = p.op("Ops.Anim.SimpleAnim_v2", { start: 0.3, end: -1, duration: 0.2 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", a1, "exe").link(a1, "Next", a2, "exe").link(a2, "Next", a3, "exe").link(a3, "Next", seq, "exe");
+      p.link(a1, "result", animRect(p, seq, 0, { posY: 0.4, scale: 0.15 }, [1, 0.4, 0.2]), "posX");
+      p.link(a1, "finished", animRect(p, seq, 1, { posX: 1.2, posY: -0.8 }, [1, 1, 1]), "scale");
+      p.link(a2, "result", animRect(p, seq, 2, { scale: 0.15 }, [0.2, 0.8, 1]), "posX");
+      p.link(a3, "result", animRect(p, seq, 3, { posY: -0.4, scale: 0.15 }, [0.9, 0.9, 0.3]), "posX");
+      return p.json();
+    },
+  },
+  {
+    id: "anim-boolanim",
+    covers: ["Ops.Anim.BoolAnim", "Ops.Number.Number", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 20, 33, 45, 60, 80, 85, 100, 120],
+    patch: () => {
+      // a bool toggled by the timeline (false, true at 0.53 s, false at 1.31 s), animated three ways
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const n = p.op("Ops.Number.Number");
+      p.animate(n, "value", [[0, 0, EASE.absolute], [0.53, 1, EASE.absolute], [1.31, 0, EASE.absolute]]);
+      const b1 = p.op("Ops.Anim.BoolAnim", { duration: 0.4, "value false": -1, "value true": 1 });
+      const b2 = p.op("Ops.Anim.BoolAnim", { Direction: "Only True", duration: 0.3, easing: "Expo Out", "value false": -0.8, "value true": 0.8 });
+      const b3 = p.op("Ops.Anim.BoolAnim", { Direction: "Only False", duration: 0.6, easing: "smoothstep", "value false": -0.9, "value true": 0.9 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", b1, "exe").link(b1, "trigger", b2, "exe").link(b2, "trigger", b3, "exe").link(b3, "trigger", seq, "exe");
+      for (const b of [b1, b2, b3]) p.link(n, "result", b, "bool");
+      p.link(b1, "value", animRect(p, seq, 0, { posY: 0.4, scale: 0.15 }, [1, 0.4, 0.2]), "posX");
+      p.link(b1, "finished", animRect(p, seq, 1, { posX: 1.2, posY: -0.8 }, [1, 1, 1]), "scale");
+      p.link(b2, "value", animRect(p, seq, 2, { scale: 0.15 }, [0.2, 0.8, 1]), "posX");
+      p.link(b3, "value", animRect(p, seq, 3, { posY: -0.4, scale: 0.15 }, [0.9, 0.9, 0.3]), "posX");
+      return p.json();
+    },
+  },
+  {
+    id: "anim-animnumber",
+    covers: ["Ops.Anim.AnimNumber", "Ops.Number.Number", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 20, 38, 50, 70, 86, 100, 120],
+    patch: () => {
+      // a stepping value (middle row) eased by AnimNumber, linear and elastic
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const n = p.op("Ops.Number.Number");
+      p.animate(n, "value", [[0, -0.6, EASE.absolute], [0.61, 0.7, EASE.absolute], [1.41, -0.2, EASE.absolute]]);
+      const a1 = p.op("Ops.Anim.AnimNumber");
+      const a2 = p.op("Ops.Anim.AnimNumber", { duration: 0.9, easing: "Elastic Out" });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", a1, "exe").link(a1, "Next", a2, "exe").link(a2, "Next", seq, "exe");
+      p.link(n, "result", a1, "Value").link(n, "result", a2, "Value");
+      p.link(n, "result", animRect(p, seq, 0, { scale: 0.15 }, [1, 1, 1]), "posX");
+      p.link(a1, "result", animRect(p, seq, 1, { posY: 0.4, scale: 0.15 }, [1, 0.4, 0.2]), "posX");
+      p.link(a2, "result", animRect(p, seq, 2, { posY: -0.4, scale: 0.15 }, [0.2, 0.8, 1]), "posX");
+      return p.json();
+    },
+  },
 ];
+
+// --- anim ---
+/** Sequence trigger `slot` -> Transform -> BasicMaterial -> Rectangle. Returns the Transform id. */
+function animRect(p: PatchBuilder, seq: string, slot: number, transform: Record<string, number>, [r, g, b]: number[]) {
+  const t = p.op(TRANSFORM, transform);
+  const m = material(p, r, g, b);
+  const rect = p.op(RECT);
+  p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+  return t;
+}
