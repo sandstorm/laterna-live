@@ -15,6 +15,8 @@ mod arrays;
 // --- gl ---
 mod framebuffer;
 mod math; // --- math ---
+// --- logic ---
+mod logic;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -123,5 +125,15 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
     r.insert("Ops.Math.Compare.LessThan", math::less_than);
     r.insert("Ops.Math.Compare.Between", math::between);
+    // --- logic ---
+    r.insert("Ops.Boolean.ToggleBool", logic::toggle_bool);
+    r.insert("Ops.Boolean.ToggleBool_v2", logic::toggle_bool_v2);
+    r.insert("Ops.Boolean.IfFalseThen", logic::if_false_then);
+    r.insert("Ops.Boolean.TriggerOnChangeBoolean", logic::trigger_on_change_boolean);
+    r.insert("Ops.Trigger.Interval", logic::interval);
+    r.insert("Ops.Trigger.TimedSequence", logic::timed_sequence);
+    r.insert("Ops.Math.RandomNumbers", logic::random_numbers);
+    r.insert("Ops.Math.TriggerRandomNumber_v2", logic::trigger_random_number_v2);
+    r.insert("Ops.Color.ColorPalettes", logic::color_palettes);
     r
 }

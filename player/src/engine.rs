@@ -110,6 +110,11 @@ pub trait Op {
     fn anim_frame(&mut self, _e: &mut Engine, _time: f64) {}
     /// after the whole patch is created and linked (assets load here)
     fn patch_loaded(&mut self, _e: &mut Engine) {}
+    /// op.onLoadedValueSet: after all ops of the patch got their port values, before links
+    fn values_set(&mut self, _e: &mut Engine) {}
+    /// work due before the frame at `now` (registered with Builder::before_frame): browser timers
+    /// (setTimeout fires between animation frames) and cgl.addNextFrameOnceCallback
+    fn before_frame(&mut self, _e: &mut Engine, _now: f64) {}
 }
 
 pub type Constructor = fn(&mut Builder) -> Box<dyn Op>;
@@ -140,6 +145,8 @@ pub struct Engine {
     pub animated: Vec<AnimatedPort>,
     /// Math.randomSeed: global state of Math.seededRandom (extendjs.js), shared by all ops
     pub random_seed: f64,
+    /// ops with Op::before_frame work (timers, next-frame callbacks), in registration order
+    pub before_frame_ops: Vec<OpId>,
 }
 
 pub struct AnimatedPort {
@@ -226,6 +233,12 @@ impl<'a> Builder<'a> {
     pub fn random(&mut self) -> f64 {
         self.e.random.next()
     }
+    /// Run `before_frame` before every frame (setTimeout, addNextFrameOnceCallback).
+    pub fn before_frame(&mut self) {
+        if !self.e.before_frame_ops.contains(&self.op) {
+            self.e.before_frame_ops.push(self.op);
+        }
+    }
 }
 
 pub struct LoadReport {
@@ -235,7 +248,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0 }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, before_frame_ops: vec![] }
     }
 
     // -- values ---------------------------------------------------------------------------------
@@ -379,6 +392,11 @@ impl Engine {
             }
         }
 
+        // op.onLoadedValueSet
+        for op in 0..self.ops.len() {
+            self.with_op(op, |o, e| o.values_set(e));
+        }
+
         let mut links = vec![];
         for o in ops {
             for side in ["portsIn", "portsOut"] {
@@ -437,6 +455,11 @@ impl Engine {
     pub fn frame(&mut self, now: f64) {
         self.now = now;
         self.frame += 1;
+        // browser timers and next-frame callbacks, before the frame (requestAnimationFrame)
+        for i in 0..self.before_frame_ops.len() {
+            let op = self.before_frame_ops[i];
+            self.with_op(op, |o, e| o.before_frame(e, now));
+        }
         // patch.updateAnims: timer.update(rAF timestamp); onAnimFrame ops get the timeline time
         self.timer.update(now);
         let time = self.timer.time();

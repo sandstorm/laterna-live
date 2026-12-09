@@ -1181,6 +1181,209 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- logic ---
+  {
+    // a frame counter -> Modulo 30 -> IfFalseThen toggles both ToggleBools on frames 30, 60, 90,
+    // 120; Modulo 45 -> IfFalseThen resets ToggleBool (Default false) on frames 45 and 90.
+    // Top row: ToggleBool (green) and ToggleBool_v2 (Default true, blue-green), then the count
+    // of its Next triggers as size. Middle: TriggerOnChangeBoolean on ToggleBool_v2, True / False
+    // counts as size. Bottom: an IfFalseThen without exe link on ToggleBool, then / else counts.
+    id: "logic-bool-toggles",
+    covers: ["Ops.Boolean.ToggleBool", "Ops.Boolean.ToggleBool_v2", "Ops.Boolean.IfFalseThen", "Ops.Boolean.TriggerOnChangeBoolean", "Ops.Trigger.TriggerCounter", RECT],
+    frames: [1, 30, 45, 60, 90, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      p.link(seq, "trigger 0", cnt, "exe");
+      const every = (n: number, slot: string) => {
+        const mod = p.op("Ops.Math.Modulo", { number2: n });
+        const ift = p.op("Ops.Boolean.IfFalseThen");
+        p.link(cnt, "timesTriggered", mod, "number1").link(mod, "result", ift, "Boolean").link(seq, slot, ift, "Exe");
+        return ift;
+      };
+      const toggle = every(30, "trigger 1");
+      const reset = every(45, "trigger 2");
+      const tb1 = p.op("Ops.Boolean.ToggleBool", { Default: false });
+      const tb2 = p.op("Ops.Boolean.ToggleBool_v2", { Default: true });
+      p.link(toggle, "then", tb1, "trigger").link(toggle, "then", tb2, "trigger").link(reset, "then", tb1, "reset");
+      const next = p.op("Ops.Trigger.TriggerCounter");
+      p.link(tb2, "Next", next, "exe");
+      const chg = p.op("Ops.Boolean.TriggerOnChangeBoolean");
+      const cT = p.op("Ops.Trigger.TriggerCounter");
+      const cF = p.op("Ops.Trigger.TriggerCounter");
+      p.link(tb2, "result", chg, "Value").link(chg, "True", cT, "exe").link(chg, "False", cF, "exe");
+      const ifu = p.op("Ops.Boolean.IfFalseThen");
+      const cuT = p.op("Ops.Trigger.TriggerCounter");
+      const cuE = p.op("Ops.Trigger.TriggerCounter");
+      p.link(tb1, "result", ifu, "Boolean").link(ifu, "then", cuT, "exe").link(ifu, "else", cuE, "exe");
+
+      const r1 = logicRect(p, seq, 3, { posX: -1.2, posY: 0.6, scale: 0.35 }, [1, 0, 0.2]);
+      p.link(tb1, "result", r1.m, "g");
+      const r2 = logicRect(p, seq, 4, { posX: -0.4, posY: 0.6, scale: 0.35 }, [0.2, 0, 1]);
+      p.link(tb2, "result", r2.m, "g");
+      let slot = 5;
+      for (const [c, x, y, rgb] of [[next, 0.4, 0.6, [1, 1, 1]], [cT, -1.2, 0, [0.3, 1, 0.3]], [cF, -0.4, 0, [1, 0.3, 0.3]], [cuT, -1.2, -0.6, [1, 0.8, 0.2]], [cuE, -0.4, -0.6, [0.2, 0.8, 1]]] as [string, number, number, number[]][]) {
+        logicCountRect(p, seq, slot++, c, "timesTriggered", x, y, rgb);
+      }
+      return p.json();
+    },
+  },
+  {
+    // Interval timers run on the browser clock (real time in the reference, while frames run on
+    // a virtual clock). Left: Active false in the patch, then switched on by a link -> a 10 ms
+    // timer that has fired before frame 1 in both runtimes (the reference spends >300 ms
+    // loading) -> TriggerOnce lights it green. Right: inactive, never fires (stays dark).
+    id: "logic-interval",
+    covers: ["Ops.Trigger.Interval", "Ops.Trigger.TriggerOnce", RECT],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const on = p.op("Ops.Number.Number", { value: 1 });
+      const a = p.op("Ops.Trigger.Interval", { interval: 10, Active: false });
+      const b = p.op("Ops.Trigger.Interval", { interval: 10, Active: false });
+      p.link(on, "result", a, "Active");
+      [a, b].forEach((iv, i) => {
+        const once = p.op("Ops.Trigger.TriggerOnce");
+        const r = logicRect(p, seq, i, { posX: -0.6 + i * 1.2, scale: 0.5 }, [0.2, 0, 0.2]);
+        p.link(iv, "trigger", once, "Exec").link(once, "Was Triggered", r.m, "g");
+      });
+      return p.json();
+    },
+  },
+  {
+    // Top row: TimedSequence with current = 2 x Timer time picks one of four squares (triggers
+    // 0-3); a white bar (triggerAlways) moves with "Current". Bottom row: current keyframed
+    // (absolute easing) to 0/1/2/3 at 0/0.55/1.05/1.55 s, with overwriteTime; the picked square
+    // is scaled by currentKeyTime (time since that key).
+    id: "logic-timedsequence",
+    covers: ["Ops.Trigger.TimedSequence", "Ops.Anim.Timer_v2", RECT],
+    frames: [1, 20, 40, 60, 80, 100, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mul = p.op("Ops.Math.Multiply", { number2: 2 });
+      const ts1 = p.op("Ops.Trigger.TimedSequence");
+      const ts2 = p.op("Ops.Trigger.TimedSequence", { overwriteTime: true });
+      p.animate(ts2, "current", [[0, 0, EASE.absolute], [0.55, 1, EASE.absolute], [1.05, 2, EASE.absolute], [1.55, 3, EASE.absolute]]);
+      p.link(timer, "Time", mul, "number1").link(mul, "result", ts1, "current");
+      p.link(seq, "trigger 0", ts1, "exe").link(seq, "trigger 1", ts2, "exe");
+      const colors = [[1, 0.3, 0.3], [0.3, 1, 0.3], [0.3, 0.3, 1], [1, 1, 0.3]];
+      const ckt = p.op("Ops.Math.Sum", { number2: 0.15 });
+      p.link(ts2, "currentKeyTime", ckt, "number1");
+      for (let i = 0; i < 4; i++) {
+        const top = logicRect(p, null, 0, { posX: -1.2 + i * 0.8, posY: 0.5, scale: 0.3 }, colors[i]);
+        p.link(ts1, `trigger ${i}`, top.t, "render");
+        const bottom = logicRect(p, null, 0, { posX: -1.2 + i * 0.8, posY: -0.4 }, colors[i]);
+        p.link(ts2, `trigger ${i}`, bottom.t, "render").link(ckt, "result", bottom.t, "scale");
+      }
+      const bar = logicRect(p, null, 0, { posY: 0.05, scale: 0.08 }, [1, 1, 1]);
+      const barX = p.op("Ops.Math.Multiply", { number2: 0.8 });
+      const barX0 = p.op("Ops.Math.Sum", { number2: -1.2 });
+      p.link(ts1, "triggerAlways", bar.t, "render").link(ts1, "Current", barX, "number1").link(barX, "result", barX0, "number1").link(barX0, "result", bar.t, "posX");
+      return p.json();
+    },
+  },
+  {
+    // Seeded RandomNumbers (deterministic): a square coloured by X/Y/Z (seed 17710, 0.4-0.7, the
+    // corpus values) and a small square placed by X/Y (seed 5, -0.9..0.9), both indexed by
+    // floor(frame / 30); three rows of small squares placed by integer values 0-3 (seed 42)
+    // indexed by the frame number, which passes the initial 100 values at frame 100.
+    id: "logic-randomnumbers",
+    covers: ["Ops.Math.RandomNumbers", "Ops.Trigger.TriggerCounter", RECT],
+    frames: [1, 30, 60, 90, 105, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      p.link(seq, "trigger 0", cnt, "exe");
+      const slow = p.op("Ops.Math.Multiply", { number2: 1 / 30 });
+      const idx = p.op("Ops.Number.Integer");
+      p.link(cnt, "timesTriggered", slow, "number1").link(slow, "result", idx, "Integer");
+      const r1 = p.op("Ops.Math.RandomNumbers", { "random seed": 17710, Min: 0.4, Max: 0.7 });
+      const r2 = p.op("Ops.Math.RandomNumbers", { "random seed": 5, Min: -0.9, Max: 0.9 });
+      const r3 = p.op("Ops.Math.RandomNumbers", { "random seed": 42, Min: 0, Max: 4, Integer: true });
+      p.link(idx, "Number out", r1, "index").link(idx, "Number out", r2, "index").link(cnt, "timesTriggered", r3, "index");
+      const a = logicRect(p, seq, 1, { posX: -1.1, posY: 0.4, scale: 0.6 }, [0, 0, 0]);
+      p.link(r1, "X", a.m, "r").link(r1, "Y", a.m, "g").link(r1, "Z", a.m, "b");
+      const b = logicRect(p, seq, 2, { scale: 0.15 }, [1, 0.6, 0.1]);
+      p.link(r2, "X", b.t, "posX").link(r2, "Y", b.t, "posY");
+      (["X", "Y", "Z"] as const).forEach((port, i) => {
+        const c = logicRect(p, seq, 3 + i, { posY: -0.4 - i * 0.2, scale: 0.08 }, [0.3, 0.9, 1]);
+        const x = p.op("Ops.Math.Multiply", { number2: 0.4 });
+        p.link(r3, port, x, "number1").link(x, "result", c.t, "posX");
+      });
+      return p.json();
+    },
+  },
+  {
+    // TriggerRandomNumber_v2 on frames 30/60/90/120 (Modulo + IfFalseThen): one value in -1.2..1.2
+    // moves a square along x, an integer 0-3 without consecutive duplicates moves one along y.
+    // Math.random based: matches the reference only while both draw in the same order.
+    id: "logic-triggerrandomnumber",
+    covers: ["Ops.Math.TriggerRandomNumber_v2", "Ops.Boolean.IfFalseThen", RECT],
+    frames: [1, 30, 60, 90, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      const mod = p.op("Ops.Math.Modulo", { number2: 30 });
+      const ift = p.op("Ops.Boolean.IfFalseThen");
+      p.link(seq, "trigger 0", cnt, "exe").link(cnt, "timesTriggered", mod, "number1").link(mod, "result", ift, "Boolean").link(seq, "trigger 1", ift, "Exe");
+      const t1 = p.op("Ops.Math.TriggerRandomNumber_v2", { min: -1.2, max: 1.2 });
+      const t2 = p.op("Ops.Math.TriggerRandomNumber_v2", { min: 0, max: 3, Integer: true, "No consecutive duplicates": true });
+      p.link(ift, "then", t1, "Generate").link(ift, "then", t2, "Generate");
+      const a = logicRect(p, seq, 2, { posY: 0.5, scale: 0.3 }, [1, 0.4, 0.2]);
+      p.link(t1, "result", a.t, "posX");
+      const b = logicRect(p, seq, 3, { posX: -1.2, scale: 0.2 }, [0.2, 0.6, 1]);
+      const y = p.op("Ops.Math.Multiply", { number2: 0.3 });
+      const y0 = p.op("Ops.Math.Sum", { number2: -0.8 });
+      p.link(t2, "result", y, "number1").link(y, "result", y0, "number1").link(y0, "result", b.t, "posY");
+      return p.json();
+    },
+  },
+  {
+    // ColorPalettes: left, palette 10 + floor(frame / 30), nearest; right, index 999 (out of
+    // range -> palette 0) smoothed (linear filter across the 5 colour columns). The clear colour
+    // is colour 2 of the left palette, read from "Color Array". The counter changes the index
+    // while frame 30 renders: palette and clear colour both switch on frame 31 (next-frame build).
+    id: "logic-colorpalettes",
+    covers: ["Ops.Color.ColorPalettes", FULLSCREEN, "Ops.Array.Array3GetNumbers", "Ops.Gl.ClearColor"],
+    frames: [1, 30, 31, 60, 90, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      const slow = p.op("Ops.Math.Multiply", { number2: 1 / 30 });
+      const int = p.op("Ops.Number.Integer");
+      const plus = p.op("Ops.Math.Sum", { number2: 10 });
+      p.link(seq, "trigger 0", cnt, "exe").link(cnt, "timesTriggered", slow, "number1").link(slow, "result", int, "Integer").link(int, "Number out", plus, "number1");
+      const left = p.op("Ops.Color.ColorPalettes");
+      const right = p.op("Ops.Color.ColorPalettes", { Index: 999, Smooth: true });
+      p.link(plus, "result", left, "Index");
+      const fl = p.op(FULLSCREEN, { Scale: "Fit", Offset: -1 });
+      const fr = p.op(FULLSCREEN, { Scale: "Fit", Offset: 1 });
+      p.link(seq, "trigger 1", fl, "render").link(seq, "trigger 2", fr, "render");
+      p.link(left, "Texture", fl, "Texture").link(right, "Texture", fr, "Texture");
+      const get = p.op("Ops.Array.Array3GetNumbers", { Index: 2 });
+      p.link(left, "Color Array", get, "Array").link(get, "X", clear, "r").link(get, "Y", clear, "g").link(get, "Z", clear, "b");
+      return p.json();
+    },
+  },
 ];
 
 // --- anim ---
@@ -1255,4 +1458,23 @@ function icCase(id: string, base: string | null, effects: [string, Record<string
       return p.json();
     },
   };
+}
+
+// --- logic ---
+/** [Sequence `slot` ->] Transform -> BasicMaterial -> Rectangle; seq null leaves the Transform unlinked. */
+function logicRect(p: PatchBuilder, seq: string | null, slot: number, transform: Record<string, number>, [r, g, b]: number[]) {
+  const t = p.op(TRANSFORM, transform);
+  const m = material(p, r, g, b);
+  const rect = p.op(RECT);
+  if (seq) p.link(seq, `trigger ${slot}`, t, "render");
+  p.link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+  return { t, m };
+}
+
+/** A square at (x, y) whose size shows a count: scale = 0.05 + 0.1 * op.port. */
+function logicCountRect(p: PatchBuilder, seq: string, slot: number, op: string, port: string, x: number, y: number, rgb: number[]) {
+  const { t } = logicRect(p, seq, slot, { posX: x, posY: y }, rgb);
+  const mul = p.op("Ops.Math.Multiply", { number2: 0.1 });
+  const sum = p.op("Ops.Math.Sum", { number2: 0.05 });
+  p.link(op, port, mul, "number1").link(mul, "result", sum, "number1").link(sum, "result", t, "scale");
 }
