@@ -3390,6 +3390,482 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- arr3 ---
+  {
+    // CircularPoints_v2 (8 points, r 0.6) shown as red squares; ArrayChunk (begin 3, size 6 ->
+    // points 1 and 2) as bigger green squares; ArrayGetNumber valid/invalid index and on a string
+    // array; ArrayBuffer of the timer (oldest entry) moving a blue square; ArrayGetString -> TextMesh
+    id: "arr3-arrays",
+    covers: ["Ops.Array.PointArray.CircularPoints_v2", "Ops.Array.ArrayChunk", "Ops.Array.ArrayMath", "Ops.Array.ArrayGetNumber", "Ops.Array.ArrayBuffer", "Ops.Array.ArrayGetString", "Ops.Array.ParseArray_v2", "Ops.Array.Array3GetNumbers", "Ops.Gl.Meshes.TextMesh_v2", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Math.Sum", TRANSFORM, RECT, MATERIAL],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const slot = arrays2Slots(p, clear, "trigger");
+      const circ = p.op("Ops.Array.PointArray.CircularPoints_v2", { Radius: 0.6, "Round Segments": 8, Rotate: 10 });
+      const point = (src: string, port: string, index: number, scale: number, rgb: number[]) => {
+        const g = p.op("Ops.Array.Array3GetNumbers", { Index: index });
+        p.link(src, port, g, "Array");
+        const [t] = arrays2Rect(p, slot(), { scale }, rgb);
+        p.link(g, "X", t, "posX").link(g, "Y", t, "posY");
+      };
+      for (let i = 0; i < 8; i++) point(circ, "Points", i, 0.05, [1, 0.3, 0.3]);
+      const chunk = p.op("Ops.Array.ArrayChunk", { "Begin Index": 3, "Chunk Size": 6 });
+      p.link(circ, "Points", chunk, "Input Array");
+      for (let i = 0; i < 2; i++) point(chunk, "Output Array", i, 0.09, [0.3, 1, 0.3]);
+      // ArrayMath (legacy): points * 0.5 -> an inner ring of 3 orange squares; "min" 0.2 -> point 1 clamped to (0.2, 0.2) (grey)
+      const half = p.op("Ops.Array.ArrayMath", { "Number for math": 0.5, "Math function": "*" });
+      p.link(circ, "Points", half, "array 0");
+      for (const i of [0, 3, 6]) point(half, "Array result", i, 0.04, [1, 0.6, 0.2]);
+      const mn = p.op("Ops.Array.ArrayMath", { "Number for math": 0.2, "Math function": "min" });
+      p.link(circ, "Points", mn, "array 0");
+      point(mn, "Array result", 1, 0.04, [0.8, 0.8, 0.8]);
+      arrays2Lin(p, [chunk, "Array length"], 0.03, 0, [arrays2Rect(p, slot(), { posX: -1.3, posY: 0.7 }, [0.3, 1, 0.3])[0], "scale"]);
+      arrays2Lin(p, [circ, "Total points"], 0.02, 0, [arrays2Rect(p, slot(), { posX: 1.3, posY: 0.7 }, [1, 0.3, 0.3])[0], "scale"]);
+
+      // ArrayGetNumber: index 1 of the points (y of point 0) -> posY; index 100 -> invalid value 0.4 -> posX
+      const gn = p.op("Ops.Array.ArrayGetNumber", { index: 1 });
+      const gi = p.op("Ops.Array.ArrayGetNumber", { index: 100, "Value Invalid Index": 0.4 });
+      p.link(circ, "Points", gn, "array").link(circ, "Points", gi, "array");
+      const [tn] = arrays2Rect(p, slot(), { posX: -1.1, scale: 0.08 }, [1, 1, 0.3]);
+      p.link(gn, "value", tn, "posY");
+      arrays2Lin(p, [gn, "Valid Index"], 0.1, 0, [tn, "scale"]);
+      const [ti] = arrays2Rect(p, slot(), { posY: -0.85, scale: 0.08 }, [1, 0.3, 1]);
+      p.link(gi, "value", ti, "posX");
+      arrays2Lin(p, [gi, "Valid Index"], 0.1, 0.05, [ti, "scale"]);
+      // strings: isNaN("0.35px") -> invalid, default 0 -> posY of a cyan square; "abc" invalid -> -0.3
+      const strs = p.op("Ops.Array.ParseArray_v2", { text: "0.35px,abc", separator: ",", Numbers: false });
+      const gs0 = p.op("Ops.Array.ArrayGetNumber", { index: 0 });
+      const gs1 = p.op("Ops.Array.ArrayGetNumber", { index: 1, "Value Invalid Index": -0.3 });
+      p.link(strs, "array", gs0, "array").link(strs, "array", gs1, "array");
+      const [ts] = arrays2Rect(p, slot(), { posX: 1.1, scale: 0.08 }, [0.3, 1, 1]);
+      p.link(gs0, "value", ts, "posY");
+      const [ts1] = arrays2Rect(p, slot(), { posX: 1.3, scale: 0.05 }, [0.3, 0.6, 1]);
+      p.link(gs1, "value", ts1, "posY");
+
+      // ArrayBuffer (5 entries) of the timer, exec'd every frame; entry 0 = value 4 frames ago
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const buf = p.op("Ops.Array.ArrayBuffer", { "Max Length": 5 });
+      arrays2Lin(p, [timer, "Time"], 0.5, -0.8, [buf, "Value"]);
+      const [bs, bp] = slot();
+      p.link(bs, bp, buf, "exec");
+      const gb0 = p.op("Ops.Array.ArrayGetNumber", { index: 0 });
+      const gb4 = p.op("Ops.Array.ArrayGetNumber", { index: 4 });
+      p.link(buf, "Result", gb0, "array").link(buf, "Result", gb4, "array");
+      const [tb0] = arrays2Rect(p, slot(), { posY: -0.5, scale: 0.06 }, [0.3, 0.3, 1]);
+      p.link(gb0, "value", tb0, "posX");
+      const [tb4] = arrays2Rect(p, slot(), { posY: -0.6, scale: 0.04 }, [1, 1, 1]);
+      p.link(gb4, "value", tb4, "posX");
+      arrays2Lin(p, [buf, "Array length"], 0.02, 0, [arrays2Rect(p, slot(), { posX: -1.3, posY: -0.7 }, [0.3, 0.3, 1])[0], "scale"]);
+
+      // ArrayGetString: word 1 -> text
+      const words = p.op("Ops.Array.ParseArray_v2", { text: "hund,katze,maus", separator: ",", Numbers: false });
+      const gw = p.op("Ops.Array.ArrayGetString", { index: 1 });
+      p.link(words, "array", gw, "array");
+      const [ws, wp] = slot();
+      const tt = p.op(TRANSFORM, { posY: 0.15, scale: 0.15 });
+      const tm = p.op("Ops.Gl.Meshes.TextMesh_v2", { r: 1, g: 0.8, b: 0.3 });
+      p.link(ws, wp, tt, "render").link(tt, "trigger", tm, "Render").link(gw, "result", tm, "Text");
+      return p.json();
+    },
+  },
+  // --- math2 ---
+  {
+    // t/4 from the timer moves five squares along x through OneMinus, FlipSign, Floor(t)/4,
+    // Max(.., 0.5) and Min_v3(.., 0.8); And(t>1.5, t<3.5) drives green and Or(t>4, t<1) red of a
+    // sixth square; HSBtoRGB(hue t/4) colours a wide bar
+    id: "math2-unary-minmax-bool-hsb",
+    covers: ["Ops.Math.OneMinus", "Ops.Math.FlipSign", "Ops.Math.Floor", "Ops.Math.Max", "Ops.Math.Min_v3", "Ops.Boolean.And", "Ops.Boolean.Or", "Ops.Color.HSBtoRGB", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const quarter = p.op("Ops.Math.Divide", { number2: 4 });
+      p.link(timer, "Time", quarter, "number1");
+      const floor = p.op("Ops.Math.Floor");
+      const floorQ = p.op("Ops.Math.Divide", { number2: 4 });
+      p.link(timer, "Time", floor, "Number").link(floor, "Result", floorQ, "number1");
+      const movers: [string, string, string][] = [
+        [p.op("Ops.Math.OneMinus"), "Value", "Result"],
+        [p.op("Ops.Math.FlipSign"), "Value", "Result"],
+        [floorQ, "", "result"],
+        [p.op("Ops.Math.Max", { Maximum: 0.5 }), "value", "result"],
+        [p.op("Ops.Math.Min_v3", { "Value 2": 0.8 }), "Value 1", "result"],
+      ];
+      movers.forEach(([op, inp, out], i) => {
+        if (inp) p.link(quarter, "result", op, inp);
+        const t = p.op(TRANSFORM, { posY: 0.85 - i * 0.3, scale: 0.12 });
+        const m = material(p, 0.3 + i * 0.15, 0.8 - i * 0.1, 0.4);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(op, out, t, "posX");
+      });
+      const gt15 = p.op("Ops.Math.Compare.GreaterThan", { number2: 1.5 });
+      const lt35 = p.op("Ops.Math.Compare.LessThan", { number2: 3.5 });
+      const gt4 = p.op("Ops.Math.Compare.GreaterThan", { number2: 4 });
+      const lt1 = p.op("Ops.Math.Compare.LessThan", { number2: 1 });
+      for (const c of [gt15, lt35, gt4, lt1]) p.link(timer, "Time", c, "number1");
+      const and = p.op("Ops.Boolean.And");
+      const or = p.op("Ops.Boolean.Or");
+      p.link(gt15, "result", and, "bool 1").link(lt35, "result", and, "bool 2");
+      p.link(gt4, "result", or, "bool 1").link(lt1, "result", or, "bool 3");
+      const tb = p.op(TRANSFORM, { posX: -1, posY: -0.65, scale: 0.2 });
+      const mb = material(p, 0, 0, 0.3);
+      const rb = p.op(RECT);
+      p.link(seq, "trigger 5", tb, "render").link(tb, "trigger", mb, "render").link(mb, "trigger", rb, "render");
+      p.link(and, "result", mb, "g").link(or, "result", mb, "r");
+      const hsb = p.op("Ops.Color.HSBtoRGB", { Saturation: 0.8 });
+      p.link(quarter, "result", hsb, "Hue");
+      const th = p.op(TRANSFORM, { posX: 0.5, posY: -0.65, scale: 0.2 });
+      const mh = material(p, 1, 1, 1);
+      const rh = p.op(RECT, { width: 4 });
+      p.link(seq, "trigger 6", th, "render").link(th, "trigger", mh, "render").link(mh, "trigger", rh, "render");
+      p.link(hsb, "R", mh, "r").link(hsb, "G", mh, "g").link(hsb, "B", mh, "b");
+      return p.json();
+    },
+  },
+  {
+    // Two Incrementors counted up every frame (Limit 40 rewinding, Limit 70 stopping, Default 5)
+    // move squares along x; RandomNumbers_v2 at index floor(t*2) places a square (X, Y) and an
+    // integer instance (Min 0, Max 2) picks its red level
+    id: "math2-incrementor-randomnumbers",
+    covers: ["Ops.Math.Incrementor", "Ops.Math.RandomNumbers_v2", "Ops.Math.Floor", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const incs = [
+        p.op("Ops.Math.Incrementor", { Limit: true, Length: 40 }),
+        p.op("Ops.Math.Incrementor", { Limit: true, Length: 70, Mode: "Stop at Max", Default: 5 }),
+      ];
+      incs.forEach((inc, i) => {
+        p.link(seq, `trigger ${i}`, inc, "Increment");
+        const d = p.op("Ops.Math.Divide", { number2: 40 });
+        const s = p.op("Ops.Math.Subtract", { number2: 0.8 });
+        p.link(inc, "Value", d, "number1").link(d, "result", s, "number1");
+        const t = p.op(TRANSFORM, { posY: 0.7 - i * 0.4, scale: 0.15 });
+        const m = material(p, 0.4, 0.8 - i * 0.3, 0.3 + i * 0.5);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i + 2}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(s, "result", t, "posX");
+      });
+      const idx = p.op("Ops.Math.Floor");
+      const twice = p.op("Ops.Math.Divide", { number2: 0.5 });
+      p.link(timer, "Time", twice, "number1").link(twice, "result", idx, "Number");
+      const rnd = p.op("Ops.Math.RandomNumbers_v2", { Min: -0.8, Max: 0.8 });
+      const rndInt = p.op("Ops.Math.RandomNumbers_v2", { Min: 0, Max: 2, Integer: true });
+      const half = p.op("Ops.Math.Divide", { number2: 2 });
+      p.link(idx, "Result", rnd, "index").link(idx, "Result", rndInt, "index").link(rndInt, "X", half, "number1");
+      const t = p.op(TRANSFORM, { scale: 0.15 });
+      const m = material(p, 1, 0.9, 0.2);
+      const r = p.op(RECT);
+      p.link(seq, "trigger 4", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.link(rnd, "X", t, "posX").link(rnd, "Y", t, "posY").link(half, "result", m, "r");
+      return p.json();
+    },
+  },
+  {
+    // ToggleNumber (Use Value 1 = t > 2) jumps a square between x -0.8 and 0.6; NumberSwitchBoolean
+    // (Boolean = t < 3) picks the second square's x between 0.5 and -0.5 and its value -0.5 is
+    // only sent once the boolean changes
+    id: "math2-toggle-switch-number",
+    covers: ["Ops.Value.ToggleNumber", "Ops.Value.NumberSwitchBoolean", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const gt = p.op("Ops.Math.Compare.GreaterThan", { number2: 2 });
+      const lt = p.op("Ops.Math.Compare.LessThan", { number2: 3 });
+      p.link(timer, "Time", gt, "number1").link(timer, "Time", lt, "number1");
+      const toggle = p.op("Ops.Value.ToggleNumber", { "Value 0": -0.8, "Value 1": 0.6 });
+      const sw = p.op("Ops.Value.NumberSwitchBoolean", { "Value true": 0.5, "Value false": -0.5 });
+      p.link(gt, "result", toggle, "Use Value 1").link(lt, "result", sw, "Boolean");
+      [[toggle, "Out Value"], [sw, "Result"]].forEach(([op, out], i) => {
+        const t = p.op(TRANSFORM, { posY: 0.4 - i * 0.8, scale: 0.25 });
+        const m = material(p, 0.9 - i * 0.6, 0.5, 0.2 + i * 0.7);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(op, out, t, "posX");
+      });
+      return p.json();
+    },
+  },
+  {
+    // five old LFOs (sine, triangle, ramp up, ramp down, block; amplitude 0.6, the last with
+    // phase 0.3) on the timer move a column of squares up and down; two old SimpleAnims (no wait
+    // for reset, duration 3, one looping) move a bar along x
+    id: "math2-lfo-simpleanim",
+    covers: ["Ops.Anim.LFO", "Ops.Anim.SimpleAnim", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      ["sine", "triangle", "ramp up", "ramp down", "block"].forEach((Type, i) => {
+        const lfo = p.op("Ops.Anim.LFO", { Type, Amplitude: 0.6, Phase: i === 4 ? 0.3 : 0 });
+        p.link(timer, "Time", lfo, "Time");
+        const t = p.op(TRANSFORM, { posX: -1.2 + i * 0.45, scale: 0.12 });
+        const m = material(p, 0.3 + i * 0.15, 0.9 - i * 0.15, 0.5);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(lfo, "Result", t, "posY");
+      });
+      [false, true].forEach((loop, i) => {
+        const anim = p.op("Ops.Anim.SimpleAnim", { start: -1, end: 1, duration: 3, loop, "Wait for Reset": false });
+        const t = p.op(TRANSFORM, { posX: 0, posY: 0.5 - i, scale: 0.1 });
+        const m = material(p, 1, 0.6, 0.2 + i * 0.6);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i + 5}`, anim, "exe").link(anim, "Next", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(anim, "result", t, "posX");
+      });
+      return p.json();
+    },
+  },
+  {
+    // two seeded old RandomAnims (seed 7, duration 1; seed 3, duration 0.7 with 0.4 pause) move a
+    // square along x and y between -0.8 and 0.8
+    id: "math2-randomanim",
+    covers: ["Ops.Anim.RandomAnim", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const ax = p.op("Ops.Anim.RandomAnim", { min: -0.8, max: 0.8, "random seed": 7, duration: 1 });
+      const ay = p.op("Ops.Anim.RandomAnim", { min: -0.8, max: 0.8, "random seed": 3, duration: 0.7, "pause between": 0.4 });
+      const t = p.op(TRANSFORM, { scale: 0.2 });
+      const m = material(p, 0.3, 0.8, 1);
+      const r = p.op(RECT);
+      p.link(clear, "trigger", ax, "exe").link(ax, "Next", ay, "exe").link(ay, "Next", t, "render");
+      p.link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.link(ax, "result", t, "posX").link(ay, "result", t, "posY");
+      return p.json();
+    },
+  },
+  {
+    // t/5 through Ease (linear; Cubic In with Min 0, Max 1; Expo Out with Min 1, Max 0) moves three
+    // squares along x
+    id: "math2-ease",
+    covers: ["Ops.Math.Ease", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const fifth = p.op("Ops.Math.Divide", { number2: 2.5 });
+      p.link(timer, "Time", fifth, "number1");
+      [{}, { Easing: "Cubic In" }, { Easing: "Expo Out", Min: 1, Max: 0 }].forEach((values, i) => {
+        const ease = p.op("Ops.Math.Ease", values);
+        const s = p.op("Ops.Math.Subtract", { number2: 0.5 });
+        p.link(fifth, "result", ease, "Value").link(ease, "Result", s, "number1");
+        const t = p.op(TRANSFORM, { posY: 0.5 - i * 0.5, scale: 0.15 });
+        const m = material(p, 0.9, 0.4 + i * 0.25, 0.3);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(s, "result", t, "posX");
+      });
+      return p.json();
+    },
+  },
+  // --- trig ---
+  {
+    // TriggerButton -> TriggerSend "a": both TriggerReceive "a" draw (green left, yellow middle),
+    // Send's Next -> TriggerExtender draws the blue square right. TriggerReceive "b" has no sender
+    // (red, never drawn). Ui ops (Area, Comment_v2) are present and draw nothing.
+    id: "trig-named-triggers",
+    covers: ["Ops.Trigger.TriggerSend", "Ops.Trigger.TriggerReceive", "Ops.Trigger.TriggerButton", "Ops.Trigger.TriggerExtender", "Ops.Ui.Area", "Ops.Ui.Comment_v2", RECT],
+    frames: [1, 10],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      p.op("Ops.Ui.Area", { Title: "area" });
+      p.op("Ops.Ui.Comment_v2", { title: "hello", text: "comment" });
+      const recA = p.op("Ops.Trigger.TriggerReceive", { "Named Trigger": "a" });
+      const recB = p.op("Ops.Trigger.TriggerReceive", { "Named Trigger": "b" });
+      const btn = p.op("Ops.Trigger.TriggerButton");
+      const send = p.op("Ops.Trigger.TriggerSend", { "Named Trigger": "a" });
+      const recA2 = p.op("Ops.Trigger.TriggerReceive", { "Named Trigger": "a" });
+      const ext = p.op("Ops.Trigger.TriggerExtender");
+      p.link(clear, "trigger", btn, "Trigger").link(btn, "Next", send, "Trigger").link(send, "Next", ext, "Execute");
+      const a = logicRect(p, null, 0, { posX: -0.6, scale: 0.3 }, [0.2, 0.9, 0.3]);
+      const a2 = logicRect(p, null, 0, { posX: 0, scale: 0.3 }, [0.9, 0.9, 0.2]);
+      const b = logicRect(p, null, 0, { posY: 0.6, scale: 0.3 }, [1, 0, 0]);
+      const e = logicRect(p, null, 0, { posX: 0.6, scale: 0.3 }, [0.2, 0.4, 1]);
+      p.link(recA, "Triggered", a.t, "render").link(recA2, "Triggered", a2.t, "render").link(recB, "Triggered", b.t, "render").link(ext, "Next", e.t, "render");
+      return p.json();
+    },
+  },
+  {
+    // Left: TriggerNumber copies 0.8 on trigger -> square posY (and through VizNumber to green).
+    // Middle: IfEqualsThen (toggle == 1): green square (then) / magenta square (else), toggle flips
+    // every 20 frames. Right: TriggerOnChangeNumber on the toggle counts changes (square size).
+    // Bottom: TriggerString "x" -> TriggerOnChangeString fires once (count 1 -> small square).
+    id: "trig-value-ops",
+    covers: ["Ops.Trigger.TriggerNumber", "Ops.Trigger.IfEqualsThen", "Ops.Value.TriggerOnChangeNumber", "Ops.Trigger.TriggerString", "Ops.Trigger.TriggerOnChangeString", "Ops.Ui.VizNumber", "Ops.Trigger.TriggerCounter", RECT],
+    frames: [1, 19, 20, 40, 65],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const toggle = frameToggle(p, seq, "trigger 0");
+      // TriggerNumber
+      const tn = p.op("Ops.Trigger.TriggerNumber", { Number: 0.8 });
+      const viz = p.op("Ops.Ui.VizNumber");
+      const left = logicRect(p, null, 0, { posX: -0.6, scale: 0.2 }, [0.3, 0, 0.3]);
+      p.link(seq, "trigger 1", tn, "Set").link(tn, "Next", left.t, "render").link(tn, "Out Value", left.t, "posY");
+      p.link(tn, "Out Value", viz, "Number").link(viz, "Result", left.m, "g");
+      // IfEqualsThen
+      const ife = p.op("Ops.Trigger.IfEqualsThen", { "Value 2": 1 });
+      p.link(toggle, "result", ife, "Value 1").link(seq, "trigger 2", ife, "exe");
+      const th = logicRect(p, null, 0, { posX: 0, posY: 0.3, scale: 0.2 }, [0.2, 0.9, 0.3]);
+      const el = logicRect(p, null, 0, { posX: 0, posY: -0.3, scale: 0.2 }, [0.9, 0.2, 0.9]);
+      p.link(ife, "then", th.t, "render").link(ife, "else", el.t, "render");
+      // TriggerOnChangeNumber -> counter
+      const ocn = p.op("Ops.Value.TriggerOnChangeNumber");
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      p.link(toggle, "result", ocn, "Value").link(ocn, "Next", cnt, "exe");
+      logicCountRect(p, seq, 3, cnt, "timesTriggered", 0.6, 0.3, [0.2, 0.6, 1]);
+      // TriggerString -> TriggerOnChangeString -> counter
+      const ts = p.op("Ops.Trigger.TriggerString", { String: "x" });
+      const ocs = p.op("Ops.Trigger.TriggerOnChangeString");
+      const cnt2 = p.op("Ops.Trigger.TriggerCounter");
+      p.link(seq, "trigger 4", ts, "Trigger").link(ts, "Result", ocs, "String").link(ocs, "Changed", cnt2, "exe");
+      logicCountRect(p, seq, 5, cnt2, "timesTriggered", 0.6, -0.5, [1, 0.6, 0.2]);
+      return p.json();
+    },
+  },
+  {
+    // DelayedTrigger (delay 0.5 s) fired once at the start (TriggerOnce): "Delaying" makes the left
+    // square red while waiting; its "next" fires TriggerOnce #2 which turns the right square green.
+    id: "trig-delayed",
+    covers: ["Ops.Trigger.DelayedTrigger", "Ops.Trigger.TriggerOnce", "Ops.Ui.VizTexture", RECT],
+    frames: [1, 10, 20, 40, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      p.op("Ops.Ui.VizTexture");
+      const once = p.op("Ops.Trigger.TriggerOnce");
+      const dt = p.op("Ops.Trigger.DelayedTrigger", { delay: 0.5 });
+      const once2 = p.op("Ops.Trigger.TriggerOnce");
+      p.link(seq, "trigger 0", once, "Exec").link(once, "Next", dt, "exe").link(dt, "next", once2, "Exec");
+      const l = logicRect(p, seq, 1, { posX: -0.5, scale: 0.4 }, [0.2, 0.2, 0.2]);
+      const r = logicRect(p, seq, 2, { posX: 0.5, scale: 0.4 }, [0.2, 0.2, 0.2]);
+      p.link(dt, "Delaying", l.m, "r").link(once2, "Was Triggered", r.m, "g");
+      return p.json();
+    },
+  },
+  // --- vars2 ---
+  {
+    // a parsed JSON object through VarSetObject_v2/VarGetObject_v2 (getter created first): square 1
+    // at x=-0.5, scale from the string "0.3", green from nested.g (ObjectGetObject_v2), blue from
+    // Found of a missing key (0); square 2 at x=nested.x, blue from Found of "x" (1); the string
+    // "name" (ObjectGetString) as text
+    id: "vars2-object-json",
+    covers: ["Ops.Vars.VarSetObject_v2", "Ops.Vars.VarGetObject_v2", "Ops.Json.ParseObject_v2", "Ops.Json.ObjectGetNumber_v2", "Ops.Json.ObjectGetObject_v2", "Ops.Json.ObjectGetString", RECT, "Ops.Gl.Meshes.TextMesh_v2"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const get = p.op("Ops.Vars.VarGetObject_v2", { Variable: "obj" });
+      const parse = p.op("Ops.Json.ParseObject_v2", { "JSON String": '{"x":-0.5,"size":"0.3","nested":{"g":0.8,"x":0.6},"name":"json text"}' });
+      const set = p.op("Ops.Vars.VarSetObject_v2", { Variable: "obj" });
+      p.link(parse, "Result", set, "Value");
+      const num = (from: string, port: string, key: string) => {
+        const o = p.op("Ops.Json.ObjectGetNumber_v2", { Key: key });
+        p.link(from, port, o, "Data");
+        return o;
+      };
+      const nested = p.op("Ops.Json.ObjectGetObject_v2", { Key: "nested" });
+      p.link(get, "Value", nested, "Object");
+      const r1 = varsRect(p, seq, 0, { posY: 0.45 }, [0.9, 0.2, 0.9]);
+      p.link(num(get, "Value", "x"), "Result", r1.transform, "posX");
+      p.link(num(get, "Value", "size"), "Result", r1.transform, "scale");
+      p.link(num(nested, "Result", "g"), "Result", r1.material, "g");
+      p.link(num(get, "Value", "missing"), "Found", r1.material, "b");
+      const r2 = varsRect(p, seq, 1, { posY: 0.45, scale: 0.2 }, [0.9, 0.5, 0.1]);
+      p.link(num(nested, "Result", "x"), "Result", r2.transform, "posX");
+      p.link(num(get, "Value", "x"), "Found", r2.material, "b");
+      const str = p.op("Ops.Json.ObjectGetString", { Key: "name" });
+      p.link(get, "Value", str, "data");
+      const t = p.op(TRANSFORM, { posY: -0.5, scale: 0.35 });
+      const text = p.op("Ops.Gl.Meshes.TextMesh_v2", { r: 1, g: 0.9, b: 0.3 });
+      p.link(seq, "trigger 2", t, "render").link(t, "trigger", text, "Render");
+      p.link(str, "Result", text, "Text");
+      return p.json();
+    },
+  },
+  {
+    // a random array (seed steps with the timer) through VarSetArray_v2, read by VarGetArray_v2
+    // (created before the setter); two squares placed by entries 0 and 1
+    id: "vars2-array-v2",
+    covers: ["Ops.Vars.VarSetArray_v2", "Ops.Vars.VarGetArray_v2", "Ops.Array.RandomNumbersArray_v4", "Ops.Array.Array3GetNumbers"],
+    frames: [1, 40, 80, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const get = p.op("Ops.Vars.VarGetArray_v2", { Variable: "pts" });
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mul = p.op("Ops.Math.Multiply", { number2: 1.5 });
+      const int = p.op("Ops.Number.Integer");
+      const rnd = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 4, Mode: "ABC", "Min A": 0, "Min B": 0, "Min C": 0 });
+      const set = p.op("Ops.Vars.VarSetArray_v2", { Variable: "pts" });
+      p.link(timer, "Time", mul, "number1").link(mul, "result", int, "Integer").link(int, "Number out", rnd, "Random Seed ");
+      p.link(rnd, "Array Out", set, "Value");
+      [0, 1].forEach((i) => {
+        const pick = p.op("Ops.Array.Array3GetNumbers", { Index: i });
+        const sx = p.op("Ops.Math.Multiply", { number2: 2 });
+        const sy = p.op("Ops.Math.Multiply", { number2: 1.4 });
+        const ox = p.op("Ops.Math.Sum", { number2: -1 });
+        const oy = p.op("Ops.Math.Sum", { number2: -0.7 });
+        const r = varsRect(p, seq, i, { scale: 0.25 }, i ? [0.3, 0.5, 1] : [1, 0.4, 0.2]);
+        p.link(get, "Value", pick, "Array");
+        p.link(pick, "X", sx, "number1").link(sx, "result", ox, "number1").link(ox, "result", r.transform, "posX");
+        p.link(pick, "Y", sy, "number1").link(sy, "result", oy, "number1").link(oy, "result", r.transform, "posY");
+        p.link(pick, "Z", r.material, "g");
+      });
+      return p.json();
+    },
+  },
+  {
+    // ColorTexture (red follows the timer) through VarSetTexture_v2 / VarGetTexture_v2 (getter
+    // created first), shown with FullscreenRectangle (Fit); an unknown texture variable on the right
+    id: "vars2-texture",
+    covers: ["Ops.Vars.VarSetTexture_v2", "Ops.Vars.VarGetTexture_v2", "Ops.Gl.Textures.ColorTexture", FULLSCREEN],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.2, 0.4);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const get = p.op("Ops.Vars.VarGetTexture_v2", { Variable: "tex" });
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const tex = p.op("Ops.Gl.Textures.ColorTexture", { g: 0.6, b: 0.2, a: 1 });
+      p.link(timer, "Time", tex, "r");
+      const set = p.op("Ops.Vars.VarSetTexture_v2", { Variable: "tex" });
+      p.link(tex, "texture_out", set, "Value");
+      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
+      p.link(seq, "trigger 0", fs, "render").link(get, "Value", fs, "Texture");
+      return p.json();
+    },
+  },
   // --- fxcolor ---
   ...((): OpCase[] => {
     Object.assign(TRIGGER_IN, { "Vibrance": "Render", "Alpha": "Render", "Math.RgbTransform_v2": "Render", "Math.RgbMath": "Render", "Math.Normalize": "Render" });
@@ -3406,7 +3882,413 @@ export const cases: OpCase[] = [
       icCase("fxcolor-lutmap", "photo.jpg", [["LUTMap", { Amount: 0.8 }]], { side: grad, sideTo: [[0, "LUT Image"]] }),
     ];
   })(),
+  // --- fxfilter ---
+  ...fxfilterCases(),
+  // --- fxgen ---
+  ...(() => {
+    Object.assign(TRIGGER_IN, { "Stripes_v4": "Render", "CircleTexture_v4": "Render" });
+    Object.assign(TRIGGER_OUT, { "CircleTexture_v4": "Next" });
+    return [
+      icCase("fxgen-checker-stripes-grid", "testcard.png", [
+        ["CheckerBoard_v2", { "Blend Mode": "multiply", Amount: 0.7, Square: false, "Num X": 6, "Num Y": 4, Rotate: 0.1, Centered: false }],
+        ["Stripes_v4", { "Blend Mode": "add", Amount: 0.5, Num: 8, Width: 0.3, Rotate: 0.25, Offset: 0.2, Circular: true, r: 0.9, g: 0.2, b: 0.4 }],
+        ["GridTexture_v2", { Amount: 0.35, "Line thickness X": 0.5, "Line thickness Y": 0.6, "Cells X": 12, "Cells Y": 7, Rotate: 0.05, "Offset X": 0.1, "Line red": 0.1, "Line green": 1, "Line Blue": 0.3 }],
+      ]),
+      icCase("fxgen-circle-rect-shapes", "photo.jpg", [
+        ["CircleTexture_v4", { Size: 0.3, Inner: 0.2, "Pos X": 0.2, "Pos Y": -0.1, fallOff: "SmoothStep", "fade Out": 0.3, r: 1, g: 0.5, b: 0.1, a: 1 }],
+        ["RectangleTexture_v5", { Coordinates: "-1-1", Center: true, X: -0.4, Y: 0.3, Width: 0.5, Height: 0.4, Rotate: 20, roundness: 0.3, r: 0.2, g: 0.4, b: 1, Amount: 0.8 }],
+        ["Shapes2d_v2", { Shape: "hexagon", "Offset X": 0.25, "Offset Y": 0.2, fillShape: false, "Line thickness": 3, width: 0.3, height: 0.3, Rotate: 0.2, r: 0.1, g: 1, b: 0.6 }],
+      ]),
+      icCase("fxgen-plasma-wave", null, [
+        ["Plasma_v2", { Width: 8, Height: 6, Mul: 1.5, X: 0.3, Time: 2.5, Greyscale: false, "Offset Time": "None" }],
+        ["Waveform_v3", { Waveform: "Triangle", Amplitude: 0.3, Frequency: 3, "Line Width": 0.08, "Line Glow": 0.05, "Offset Y": 0.4, r: 1, g: 0.9, b: 0.2 }],
+      ]),
+    ];
+  })(),
+  // --- fxkey ---
+  fxkeyCase("fxkey-chroma-alphamask", "testcard.png", [["ChromaKeyAlpha", { R: 1, G: 1, B: 1, WeightMul: 0.5 }], ["AlphaMask_v2", { method: "green", Method: "Mul", Invert: true, Amount: 0.8 }, { image: "photo.jpg" }]]),
+  fxkeyCase("fxkey-round-modulo", "photo.jpg", [["Math.Round", { Multiplier: 4, Amount: 0.9 }], ["TexMathModulo", { modulo: 0.6, Amount: 0.8, "Blend Mode": "add" }]]),
+  fxkeyCase("fxkey-lumakey-compare", "testcard.png", [["LumaKey_v3", { "Black White": true, Invert: true, "Threshold low ": 0.3, "Threshold high": 0.8 }], ["Math.TexMathCompare", { Comparison: "<", Result: "0,pass", Number: 0.5, "A Active": true }]]),
+  fxkeyCase("fxkey-mix", "testcard.png", [["Mix", { Fade: 0.3 }, { "Texture 1": "photo.jpg", "Texture 2": "alpha.png" }]]),
+  fxkeyCase("fxkey-texture-difference", "testcard.png", [["TextureDifference_v2", { Threshold: 0.1 }, { "Texture 1": "testcard.png", "Texture 2": "photo.jpg" }]]),
+  fxkeyCase("fxkey-pixel-difference", "photo.jpg", [["PixelDifference", { Strength: 8, Step: 2, Blue: "Vertical Luminance", "Green Flip": true }]]),
+  fxkeyCase("fxkey-float32-to-rgbe", "photo.jpg", [["Float32ToRgbeTexture", {}]]),
+  fxkeyCase("fxkey-rgbe-to-float32", "testcard.png", [["Math.RgbeToFloat32Texture", {}]]),
+  fxkeyCase("fxkey-depth-texture", "photo.jpg", [["DepthTexture_v2", { farplane: 5, nearplane: 0.5, Amount: 0.7, "Blend Mode": "multiply" }, { image: "testcard.png" }]]),
+  fxkeyCase("fxkey-depth-focus", "testcard.png", [["DepthTextureFocus_v2", { Focus: 0.4, Width: 0.3, farplane: 2, Invert: true }, { "Depth Texture": "photo.jpg" }]]),
+  // --- fxnoise ---
+  fxnoiseCase("fxnoise-tri-value-grain", "photo.jpg", [
+    ["TriangleNoise_v2", { scale: 6, angle: 30, Add: 0.2, "Blend Mode": "multiply", Amount: 0.8 }, "Render", "Next"],
+    ["ValueNoise_v2", { Scale: 12, X: 0.3, Z: 0.5, "Blend Mode": "add", Amount: 0.4 }, "render", "trigger"],
+    ["Grain", { Animated: false, Amount: 0.5, Variance: 0.7, Mean: 0.1 }, "Render", "Next"],
+  ]),
+  fxnoiseCase("fxnoise-polka-gabor", "testcard.png", [
+    ["GaborNoise", { Channels: "RGB", Phase: 2.5, Scale: 6, X: 0.2, Amount: 0.35, "Blend Mode": "screen" }, "Render", "Next"],
+    ["PolkaDotNoise_v2", { Scale: 8, Threshold: 0.4, "Radius Low": 0.1, "Blend Mode": "multiply" }, "Render", "Next"],
+  ]),
+  fxnoiseCase("fxnoise-hex-shard-voronoise", "photo.jpg", [
+    ["HexagonNoise_v2", { RGB: true, Scale: 6, Seed: 1.3, Amount: 0.6, "Blend Mode": "difference" }, "Render", "Next"],
+    ["Shardnoise", { Harmonics: "3", Scale: 5, Round: true, Amount: 0.5, "Blend Mode": "overlay" }, "Render", "Next"],
+    ["Voronoise_v2", { Num: 12, seed: 2, "Draw Isolines": true, "Draw Center": 0.3, Fill: "Gradient", Amount: 0.6 }, "Render", "Trigger"],
+  ]),
+  fxnoiseCase("fxnoise-pixel-simplex", "testcard.png", [
+    ["PixelNoise_v3", { RGB: true, "Num X": 16, "Num Y": 9, Seed: 3, Centered: true, Amount: 0.5 }, "Render", "Next"],
+    ["SimplexNoise_v2", { Harmonics: "3", scale: 4, x: 0.5, time: 1.2, Amount: 0.6, "Blend Mode": "add" }, "render", "trigger"],
+  ]),
+  fxnoiseCase("fxnoise-layer-worley", "photo.jpg", [
+    ["LayerNoise_v3", { mode: "logarithmic", RGBA: true, scale: 4, layers: 4, factor: 0.5, Amount: 0.6 }, "render", "trigger"],
+    ["WorleyNoise_v2", { Scale: 4, Harmonics: "2", RangeA: 0.2, RangeB: 0.6, Amount: 0.6, "Blend Mode": "lighten" }, "render", "trigger"],
+  ]),
+  // --- fxuv ---
+  ...((): OpCase[] => {
+    const io: Record<string, [string, string]> = { Twirl_v4: ["Render", "Next"], RGBOffset_v2: ["Render", "trigger"] };
+    const fx = (id: string, base: string, effects: [string, Record<string, any>][], textures: [number, string, string][] = []): OpCase => ({
+      id,
+      covers: [COMPOSE, FULLSCREEN, "Ops.Gl.Texture_v3", ...effects.map(([n]) => IC + n)],
+      patch: () => {
+        const p = new PatchBuilder();
+        const loop = p.op(MAINLOOP);
+        const seq = p.op("Ops.Trigger.Sequence");
+        p.link(loop, "trigger", seq, "exe");
+        const ic = p.op(COMPOSE);
+        const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+        p.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", fs, "render").link(ic, "texture_out", fs, "Texture");
+        p.link(p.op("Ops.Gl.Texture_v3", { File: base }), "Texture", ic, "Base Texture");
+        let prev = ic, prevOut = "Next";
+        const ids = effects.map(([name, values]) => {
+          const op = p.op(IC + name, values);
+          p.link(prev, prevOut, op, io[name]?.[0] ?? "render");
+          prev = op;
+          prevOut = io[name]?.[1] ?? "trigger";
+          return op;
+        });
+        for (const [i, port, file] of textures) p.link(p.op("Ops.Gl.Texture_v3", { File: file }), "Texture", ids[i], port);
+        return p.json();
+      },
+    });
+    return [
+      fx("fxuv-flip-bulge-polar", "testcard.png", [["Flip", { X: true }], ["BulgePinch", { Radius: 0.4, Strength: 0.7, "Center X": 0.4 }], ["PolarCoords", { "Radius Inner": 0.2, "Radius Outer": 0.9, Crop: true }]]),
+      fx("fxuv-twirl-mirror", "photo.jpg", [["Twirl_v4", { "Twist amount": 300, Radius: 0.4, "Center X": 0.1, "Center Y": -0.1 }], ["Mirror", { axis: "Y", width: 0.4, offset: 0.1, flip: true }]]),
+      fx("fxuv-repeat-rotate", "testcard.png", [["RepeatTexture_v2", { x: 2, y: 3, Clear: false }], ["RotateTexture_v2", { Rotate: 0.3, Crop: false, "Blend Mode": "average", Amount: 0.8 }]]),
+      fx("fxuv-repeat-mul-rotate-mul", "testcard.png", [["RepeatTexture_v2", { x: 4, y: 2 }], ["RotateTexture_v2", { Rotate: 0.2 }]], [[0, "Multiply", "photo.jpg"], [1, "Multiplier", "photo.jpg"]]),
+      fx("fxuv-skew-scale", "photo.jpg", [["SkewStretchImage_v2", { "Stretch Top": 0.6, "Stretch Left": 1.3, "Stretch Right": 0.8 }], ["ScaleTexture_v3", { "Scale X": 0.7, "Scale Y": 1.2, "offset X": 0.1, "center Y": 0.4, Clear: false }]]),
+      fx("fxuv-scale-mul", "testcard.png", [["ScaleTexture_v3", { "Scale X": 2, "Scale Y": 2 }]], [[0, "Multiplier", "photo.jpg"]]),
+      fx("fxuv-displace-rgboffset", "photo.jpg", [["PixelDisplacement_v4", { "amount X": 0.3, "amount Y": 0.1, Input: "RedGreen", Wrap: "Repeat", "Pixel Mapping": "Repeat" }], ["RGBOffset_v2", { "Red offset X": 0.02, "Blue offset Y": -0.03, "Green amount": 0.8 }]], [[0, "displaceTex", "testcard.png"]]),
+      fx("fxuv-patternlookup-interlace", "photo.jpg", [["PatternLookup_v2", { Parts: 4, Columns: 40, "Atlas Inset": 0.05 }], ["Interlace", { amount: 0.7, "Line Size": 6, "X or Y": true, Displacement: 0.3 }]], [[0, "Atlas", "testcard.png"]]),
+    ];
+  })(),
+  // --- gl2 ---
+  {
+    // A red cube in front, then a larger green cube behind it. Left: drawn directly, the red cube
+    // hides the middle of the green one (depth test). Right: ClearDepth before the green cube, so
+    // it is drawn over the red one.
+    id: "gl2-cleardepth",
+    covers: ["Ops.Gl.ClearDepth", CUBE, TRANSFORM],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      gl2DepthPair(p, seq, 0, -0.9, false);
+      gl2DepthPair(p, seq, 2, 0.9, true);
+      return p.json();
+    },
+  },
+  {
+    // SwitchTextures_v2 shown with FullscreenRectangle: num 20 (out of range) falls back to texture0,
+    // blue over the whole canvas; num 1 picks the pink texture1 as a centred square (Fit); num 7 (Offset 1) has no
+    // texture linked and gets the empty transparent texture, so the right square stays blue.
+    id: "gl2-switchtextures",
+    covers: ["Ops.Gl.Textures.SwitchTextures_v2", "Ops.Gl.Textures.ColorTexture", FULLSCREEN],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.5, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const blue = p.op("Ops.Gl.Textures.ColorTexture", { r: 0.1, g: 0.2, b: 0.9, a: 1 });
+      const pink = p.op("Ops.Gl.Textures.ColorTexture", { r: 0.9, g: 0.3, b: 0.6, a: 1 });
+      const views: [number, Record<string, any>][] = [[20, { Scale: "Stretch" }], [1, { Scale: "Fit", Offset: 0 }], [7, { Scale: "Fit", Offset: 1 }]];
+      views.forEach(([num, view], i) => {
+        const sw = p.op("Ops.Gl.Textures.SwitchTextures_v2", { num });
+        p.link(blue, "texture_out", sw, "texture0").link(pink, "texture_out", sw, "texture1");
+        const rect = p.op(FULLSCREEN, view);
+        p.link(seq, `trigger ${i}`, sw, "exec").link(sw, "Next", rect, "render").link(sw, "texture", rect, "Texture");
+      });
+      return p.json();
+    },
+  },
+  {
+    // CanvasInfo (640x360): Aspect Ratio 1.78 drives the rectangle width, Landscape (1) its green,
+    // height/1000 (0.36) its height and Pixel Ratio (1) its blue.
+    id: "gl2-canvasinfo",
+    covers: ["Ops.Gl.CanvasInfo", "Ops.Math.Multiply", MATERIAL, RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const info = p.op("Ops.Gl.CanvasInfo");
+      const m = material(p, 0.9, 0, 0);
+      const scale = p.op("Ops.Math.Multiply", { number2: 0.001 });
+      const rect = p.op(RECT);
+      p.link(info, "Aspect Ratio", rect, "width").link(info, "Landscape", m, "g").link(info, "Pixel Ratio", m, "b");
+      p.link(info, "height", scale, "number1").link(scale, "result", rect, "height");
+      p.link(clear, "trigger", m, "render").link(m, "trigger", rect, "render");
+      return p.json();
+    },
+  },
+  {
+    // Camera: a perspective camera at eye (3, 2, 4) looking at the origin, panned 10 degrees and
+    // trucked 0.5, draws an orange cube with a blue rectangle at x 1.5; an orthogonal camera
+    // (fov 28 -> +-2 units wide) seen from above-front draws the same pair over it.
+    id: "gl2-camera",
+    covers: ["Ops.Gl.Matrix.Camera", CUBE, RECT, MATERIAL, TRANSFORM],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const cams: Record<string, any>[] = [
+        { "eye X": 3, "eye Y": 2, "eye Z": 6, pan: 10, truck: 1.5 },
+        { "projection mode": "ortogonal", fov: 28, "eye X": 2.5, "eye Y": 3, "eye Z": 3, "center X": 2.5 },
+      ];
+      cams.forEach((values, i) => {
+        const cam = p.op("Ops.Gl.Matrix.Camera", values);
+        const inner = p.op("Ops.Trigger.Sequence");
+        const m1 = material(p, 0.9, 0.5, 0.2 + i * 0.6);
+        const cube = p.op(CUBE);
+        const m2 = material(p, 0.2, 0.6, 1);
+        const t = p.op(TRANSFORM, { posX: 1.5 });
+        const rect = p.op(RECT);
+        p.link(seq, `trigger ${i}`, cam, "render").link(cam, "trigger", inner, "exe");
+        p.link(inner, "trigger 0", m1, "render").link(m1, "trigger", cube, "Render");
+        p.link(inner, "trigger 1", t, "render").link(t, "trigger", m2, "render").link(m2, "trigger", rect, "render");
+      });
+      return p.json();
+    },
+  },
+  // --- gl3 ---
+  {
+    // VertexDisplacementMap_v4 (same ports as v5; normal is the normalized Sobel gradient added to norm).
+    // Left: BasicMaterial, "+" along Y, colourised. Right: LambertMaterial_v2 tilted back, along normals, Calc Normals.
+    id: "gl3-vertexdisplacement-v4",
+    covers: ["Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", "Ops.Gl.Phong.LambertMaterial_v2", MATERIAL, "Ops.Gl.Texture_v3", RECT, TRANSFORM],
+    frames: [2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const photo = p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" });
+      p.link(clear, "trigger", seq, "exe");
+      const grid = { "num columns": 30, "num rows": 30 };
+      const a = gl3Displaced(p, seq, 0, { posX: -0.85, posY: -0.2, scale: 0.9 }, [MATERIAL, "render", "trigger"], { r: 0.9, g: 0.9, b: 1, a: 1 },
+        { Mode: "+", Axis: "Y", colorize: true, "Colorize Min": 0.3, "Colorize Max": 1 }, grid);
+      p.link(photo, "Texture", a.displace, "Texture");
+      materialsTimer(p, timer, 0.4, a.displace, "Extrude");
+      const b = gl3Displaced(p, seq, 1, { posX: 0.85, rotX: -55, scale: 0.9 }, ["Ops.Gl.Phong.LambertMaterial_v2", "Execute", "next"], { "Diffuse R": 1, "Diffuse G": 0.7, "Diffuse B": 0.4 },
+        { Mode: "Norm", Extrude: 0.25, Channel: "R", "Calc Normals": true, Scale: 1.5 }, grid);
+      p.link(photo, "Texture", b.displace, "Texture");
+      materialsTimer(p, timer, 30, b.transform, "rotZ");
+      return p.json();
+    },
+  },
+  {
+    // PerlinAreaDeform_v4 on 40x40 rectangles. Left: BasicMaterial, "Add Z" bump around (0.3, 0.2), Scroll X from
+    // the timer, seen tilted back. Right: LambertMaterial_v2, "Add XYZ" with Calc Normals, Strength 0.4.
+    id: "gl3-perlinareadeform-v4",
+    covers: ["Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", "Ops.Gl.Phong.LambertMaterial_v2", MATERIAL, RECT, TRANSFORM],
+    frames: [2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const grid = { "num columns": 40, "num rows": 40 };
+      const a = gl3Deformed(p, seq, 0, { posX: -0.85, rotX: -50, scale: 0.9 }, [MATERIAL, "render", "trigger"], { r: 0.6, g: 0.9, b: 1, a: 1 },
+        { Output: "Add Z", x: 0.3, y: 0.2, Size: 0.8, Strength: 0.5, Scale: 3 }, grid);
+      materialsTimer(p, timer, 0.5, a.deform, "Scroll X");
+      gl3Deformed(p, seq, 1, { posX: 0.85, rotX: -50, scale: 0.9 }, ["Ops.Gl.Phong.LambertMaterial_v2", "Execute", "next"], { "Diffuse R": 1, "Diffuse G": 0.7, "Diffuse B": 0.4 },
+        { Output: "Add XYZ", "Calc Normals": true, Size: 1, Strength: 0.4, Scale: 2, Falloff: 0.8 }, grid);
+      return p.json();
+    },
+  },
+  {
+    // Line: a static diagonal (white) and one whose end point moves with the timer (yellow, Y 2 linked).
+    id: "gl3-line",
+    covers: ["Ops.Gl.Meshes.Line", MATERIAL, TRANSFORM],
+    frames: [2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const m1 = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1 });
+      const l1 = p.op("Ops.Gl.Meshes.Line", { "X 1": -1.5, "Y 1": -0.8, "X 2": 1.2, "Y 2": 0.9, "Z 2": 0 });
+      p.link(seq, "trigger 0", m1, "render").link(m1, "trigger", l1, "Render");
+      const m2 = p.op(MATERIAL, { r: 1, g: 0.8, b: 0.1, a: 1 });
+      const l2 = p.op("Ops.Gl.Meshes.Line", { "X 1": -1.5, "Y 1": 0.5, "X 2": 1.5, "Z 1": 0, "Z 2": 0 });
+      p.link(seq, "trigger 1", m2, "render").link(m2, "trigger", l2, "Render");
+      materialsTimer(p, timer, -1, l2, "Y 2");
+      return p.json();
+    },
+  },
+  {
+    // LinesArray: 12x6 horizontal line rows on xy (left, pivot left), and a logarithmic 8x10 grid on xz tilted (right).
+    id: "gl3-linesarray",
+    covers: ["Ops.Gl.Meshes.LinesArray", MATERIAL, TRANSFORM],
+    frames: [30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const t1 = p.op(TRANSFORM, { posX: -1.6 });
+      const m1 = p.op(MATERIAL, { r: 0.4, g: 1, b: 0.6, a: 1 });
+      const a1 = p.op("Ops.Gl.Meshes.LinesArray", { width: 1.4, height: 1.2, "pivot x": "left", "num columns": 12, "num rows": 6 });
+      p.link(seq, "trigger 0", t1, "render").link(t1, "trigger", m1, "render").link(m1, "trigger", a1, "render");
+      const t2 = p.op(TRANSFORM, { posX: 0.9, rotX: 30 });
+      const m2 = p.op(MATERIAL, { r: 1, g: 0.5, b: 0.3, a: 1 });
+      const a2 = p.op("Ops.Gl.Meshes.LinesArray", { width: 1.4, height: 1.4, axis: "xz", Logarithmic: true, "num columns": 8, "num rows": 10 });
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", a2, "render");
+      return p.json();
+    },
+  },
+  {
+    // PhongMaterial_v6 under a directional light and a strong green AmbientLight_v4: v6's ambient term is not
+    // multiplied by the material colour, so the red cube's shadow side turns green (v7: dark).
+    id: "gl3-phong-v6",
+    covers: ["Ops.Gl.Phong.PhongMaterial_v6", "Ops.Gl.Phong.DirectionalLight_v5", "Ops.Gl.Phong.AmbientLight_v4", CUBE, RECT, TRANSFORM],
+    frames: [2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.05);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const dir = p.op("Ops.Gl.Phong.DirectionalLight_v5", { X: 1, Y: 1, Z: 1, R: 1, G: 1, B: 1, "Specular R": 1, "Specular G": 1, "Specular B": 1 });
+      const amb = p.op("Ops.Gl.Phong.AmbientLight_v4", { R: 0.1, G: 0.6, B: 0.2, Intensity: 0.6 });
+      p.link(clear, "trigger", dir, "Trigger In").link(dir, "Trigger Out", amb, "Trigger In");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(amb, "Trigger Out", seq, "exe");
+      const phong: MaterialsOp = ["Ops.Gl.Phong.PhongMaterial_v6", "Trigger In", "Trigger Out"];
+      const [, a, b] = lightsObjects(p, seq, [
+        [{ posZ: -0.6, scale: 4 }, phong, { R: 0.5, G: 0.5, B: 0.8 }, RECT],
+        [{ posX: -0.6, rotX: 25, scale: 0.55 }, phong, { R: 1, G: 0.1, B: 0.1, Shininess: 20, "Specular Amount": 1 }, CUBE],
+        [{ posX: 0.6, rotX: 25, scale: 0.55 }, LIGHTS_PHONG, { R: 1, G: 0.1, B: 0.1, Shininess: 20, "Specular Amount": 1 }, CUBE],
+      ]);
+      materialsTimer(p, timer, 40, a.transform, "rotY");
+      materialsTimer(p, timer, -40, b.transform, "rotY");
+      return p.json();
+    },
+  },
+  // --- str ---
+  {
+    // NumberToString_v2 rounding to 2 places, Concat_v2 with a linked number, with new line and
+    // inactive, StringEditor passing its value through; each result drawn as a TextMesh row
+    id: "str-number-concat",
+    covers: ["Ops.String.NumberToString_v2", "Ops.String.Concat_v2", "Ops.String.StringEditor", "Ops.Gl.Meshes.TextMesh_v2"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const num = p.op("Ops.String.NumberToString_v2", { Number: 3.14159, "Decimal Places": 2 });
+      const cat = p.op("Ops.String.Concat_v2", { string2: " px" });
+      p.link(num, "Result", cat, "string1");
+      const ed = p.op("Ops.String.StringEditor", { value: "editor" });
+      const cat2 = p.op("Ops.String.Concat_v2", { string1: "top", "New Line": true });
+      p.link(ed, "Result", cat2, "string2");
+      const off = p.op("Ops.String.Concat_v2", { string1: "only one", Active: false });
+      return strRows(p, [[num, "Result"], [cat, "result"], [cat2, "result"], [off, "result"]]);
+    },
+  },
+  {
+    // ConcatMulti_v2 with spaces (empty inputs skipped), StringCompose_v3 defaults and with a
+    // linked number used twice, legacy StringNew2Old driving the legacy SwitchStringBoolean
+    id: "str-multi-compose",
+    covers: ["Ops.String.ConcatMulti_v2", "Ops.String.StringCompose_v3", "Ops.String.StringNew2Old", "Ops.String.SwitchStringBoolean", "Ops.Gl.Meshes.TextMesh_v2"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const multi = p.op("Ops.String.ConcatMulti_v2", { "string 0": "a", "string 2": "b", "string 3": "c", "add spaces": true });
+      const comp = p.op("Ops.String.StringCompose_v3");
+      const num = p.op("Ops.String.NumberToString_v2", { Number: 7.5 });
+      const comp2 = p.op("Ops.String.StringCompose_v3", { Format: "$a=$b,$b", "String A": "x" });
+      p.link(num, "Result", comp2, "String B");
+      const n2o = p.op("Ops.String.StringNew2Old", { String: "on" });
+      const sw = p.op("Ops.String.SwitchStringBoolean", { True: "switched" });
+      p.link(n2o, "Result", sw, "Boolean");
+      const sw2 = p.op("Ops.String.SwitchStringBoolean");
+      return strRows(p, [[multi, "concat string"], [comp, "Result"], [comp2, "Result"], [sw, "Result"], [sw2, "Result"]]);
+    },
+  },
+  // --- te ---
+  // old-namespace ops (Ops.Gl.TextureEffects.*) aliased to the ImageCompose ports: same cases, renamed
+  teOldName(icCase("te-texfx-hue", "photo.jpg", [["Hue", { hue: 0.33 }]]), "Hue"),
+  teOldName(imageCase("te-texfx-edges", [["Noise.FBMNoise_v2", { scale: 3 }], ["EdgeDetection_v4", { Strength: 6, Width: 0.3 }], ["BarrelDistortion_v3", { Intensity: 60 }]]), "EdgeDetection_v4"),
+  teOldName(imagecompose2Case("te-texfx-drawimage-transform", "photo.jpg", [["DrawImage_v3", { blendMode: "lighten", amount: 0.85, Transform: true, "Scale X": 2, "Scale Y": 2, "Position X": -0.35, "Position Y": 0.1, Rotation: 15, "Clip Repeat": true }]], { textures: [[0, "Image", "testcard.png"]] }), "DrawImage_v3"),
+  // Levels v1 writes alpha 1; the waveform chain is opaque, so the pixels equal the Levels_v2 case
+  teOldName(imageCase("te-texfx-levels", [["WaveformGradient_v4", { Frequency: 6, Rotate: 0.2, r: 1, g: 0.6, b: 0.2 }], ["Invert_v2", { "Invert G": false }], ["Levels_v2", { "In Min": 0.1, Midpoint: 0.4, "Out Max": 0.9 }]]), "Levels_v2", "Levels"),
+  // Kaleidoscope v1 (no aspect correction, mirrored wrap) on fbm noise
+  teOldName(imageCase("te-texfx-kaleidoscope", [["Noise.FBMNoise_v2", { scale: 1.5 }], ["Kaleidoscope_v2", { Sides: 6, Angle: 0.2 }]]), "Kaleidoscope_v2", "Kaleidoscope"),
 ];
+
+// --- fxkey ---
+const FXKEY_IN: Record<string, string> = { ChromaKeyAlpha: "Render", Mix: "Render", "Math.TexMathCompare": "Render" };
+const FXKEY_OUT: Record<string, string> = { ChromaKeyAlpha: "Next", "TextureDifference_v2": "Next" };
+/** ImageCompose_v4 over a texture file with a chain of effects; the third tuple entry links texture files to ports. */
+function fxkeyCase(id: string, base: string, effects: [string, Record<string, any>, Record<string, string>?][]): OpCase {
+  return {
+    id,
+    covers: [COMPOSE, FULLSCREEN, "Ops.Gl.Texture_v3", ...effects.map(([n]) => IC + n)],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", seq, "exe");
+      const ic = p.op(COMPOSE);
+      const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+      p.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", fs, "render").link(ic, "texture_out", fs, "Texture");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: base }), "Texture", ic, "Base Texture");
+      let prev = ic, prevOut = "Next";
+      for (const [name, values, textures] of effects) {
+        const op = p.op(IC + name, values);
+        p.link(prev, prevOut, op, FXKEY_IN[name] ?? "render");
+        for (const [port, file] of Object.entries(textures ?? {})) p.link(p.op("Ops.Gl.Texture_v3", { File: file }), "Texture", op, port);
+        prev = op;
+        prevOut = FXKEY_OUT[name] ?? "trigger";
+      }
+      return p.json();
+    },
+  };
+}
+
+function gl2DepthPair(p: PatchBuilder, seq: string, slot: number, x: number, clearDepth: boolean) {
+  const front = p.op(TRANSFORM, { posX: x, posZ: 0.5, scale: 0.5 });
+  const red = material(p, 1, 0.2, 0.2);
+  const cubeFront = p.op(CUBE);
+  p.link(seq, `trigger ${slot}`, front, "render").link(front, "trigger", red, "render").link(red, "trigger", cubeFront, "Render");
+  const back = p.op(TRANSFORM, { posX: x, posZ: -0.5, scale: 0.8, rotY: 30, rotX: 20 });
+  const green = material(p, 0.2, 0.9, 0.3);
+  const cubeBack = p.op(CUBE);
+  let from = seq, port = `trigger ${slot + 1}`;
+  if (clearDepth) {
+    const cd = p.op("Ops.Gl.ClearDepth");
+    p.link(seq, port, cd, "render");
+    from = cd;
+    port = "trigger";
+  }
+  p.link(from, port, back, "render").link(back, "trigger", green, "render").link(green, "trigger", cubeBack, "Render");
+}
+
+/** str: one left-aligned TextMesh_v2 row per [op, out port], top to bottom */
+function strRows(p: PatchBuilder, rows: [string, string][]) {
+  const clear = stage(p);
+  const seq = p.op("Ops.Trigger.Sequence");
+  p.link(clear, "trigger", seq, "exe");
+  rows.forEach(([src, port], i) => {
+    const t = p.op(TRANSFORM, { posX: -0.9, posY: 0.75 - i * 0.38, scale: 0.16 });
+    const text = p.op("Ops.Gl.Meshes.TextMesh_v2", { align: "left", r: 1, g: 0.9 - i * 0.15, b: 0.3 + i * 0.15 });
+    p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", text, "Render");
+    p.link(src, port, text, "Text");
+  });
+  return p.json();
+}
 
 // --- text ---
 /** A texture-only op (values) shown by a FullscreenRectangle (Fit). */
@@ -3883,4 +4765,76 @@ function lightsMarker(p: PatchBuilder, seq: string, light: string, [r, g, b]: nu
   const m = material(p, r, g, b);
   const rect = p.op(RECT, { width: 0.06, height: 0.06 });
   p.link(seq, "trigger 1", t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+}
+
+
+// --- fxfilter ---
+function fxfilterCases(): OpCase[] {
+  Object.assign(TRIGGER_IN, { Sharpen: "Render", Dither_v2: "Render" });
+  Object.assign(TRIGGER_OUT, { Sharpen: "Trigger", Dither_v2: "Trigger", RoundCorners: "next", OnePassBlur: "Next" });
+  return [
+    icCase("fxfilter-sharpen-denoise", "photo.jpg", [["Sharpen", { amount: 1 }], ["Denoise", { Exponent: 0.3 }]]),
+    icCase("fxfilter-onepassblur", "photo.jpg", [["OnePassBlur", { Radius: 12, "Blend Mode": "normal", Amount: 0.9 }]]),
+    icCase("fxfilter-emboss", "testcard.png", [["Emboss", { Strength: 2, Clear: false }]]),
+    icCase("fxfilter-tonormalmap", "photo.jpg", [["ToNormalMap_v2", { Strength: 2, "Step Multiplier": 2 }]]),
+    icCase("fxfilter-fxaa-dither-roundcorners", "testcard.png", [["FXAA", { span: "16" }], ["Dither_v2", { threshold: 0.5, strength: 3, Amount: 0.8 }], ["RoundCorners", { radius: 0.3, r: 1, g: 0.2, b: 0.1 }]]),
+    icCase("fxfilter-flares-border", "photo.jpg", [["PseudoLensFlares", { "Num Ghosts": 5, Dispersal: 0.4 }], ["Border_v2", { width: 0.08, r: 1, g: 0.5, b: 0, Smooth: true, "Side B": 0.5 }]]),
+    icCase("fxfilter-lens-scratches-dirt", "photo.jpg", [["LensScratches_v2", { scale: 6, Layers: 3, "Blend Mode": "add", Amount: 0.7 }], ["LensDirt_v2", { Zoom: 4, Iterations: 40, Seed: 3, "Blend Mode": "screen", Amount: 0.6 }]]),
+  ];
+}
+
+// --- fxnoise ---
+/** MainLoop -> Sequence -> [ImageCompose on `base` -> chain of Noise.* effects ([name, values, in, out])] -> FullscreenRectangle. */
+function fxnoiseCase(id: string, base: string, effects: [string, Record<string, any>, string, string][]): OpCase {
+  return {
+    id,
+    covers: [COMPOSE, FULLSCREEN, "Ops.Gl.Texture_v3", ...effects.map(([n]) => IC + "Noise." + n)],
+    frames: [1, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", seq, "exe");
+      const ic = p.op(COMPOSE);
+      const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+      p.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", fs, "render").link(ic, "texture_out", fs, "Texture");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: base }), "Texture", ic, "Base Texture");
+      let prev = ic, prevOut = "Next";
+      for (const [name, values, inp, out] of effects) {
+        const op = p.op(IC + "Noise." + name, values);
+        p.link(prev, prevOut, op, inp);
+        prev = op;
+        prevOut = out;
+      }
+      return p.json();
+    },
+  };
+}
+
+// --- gl3 ---
+/** Sequence `slot` -> Transform -> material -> VertexDisplacementMap_v4 -> Rectangle. */
+function gl3Displaced(p: PatchBuilder, seq: string, slot: number, transform: Record<string, number>, [name, inPort, outPort]: MaterialsOp, values: Record<string, any>, displace: Record<string, any>, rect: Record<string, any>) {
+  const t = p.op(TRANSFORM, transform);
+  const m = p.op(name, values);
+  const d = p.op("Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", displace);
+  const g = p.op(RECT, rect);
+  p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, inPort).link(m, outPort, d, "Render").link(d, "trigger", g, "render");
+  return { transform: t, material: m, displace: d };
+}
+
+/** Sequence `slot` -> Transform -> material -> PerlinAreaDeform_v4 -> Rectangle. */
+function gl3Deformed(p: PatchBuilder, seq: string, slot: number, transform: Record<string, number>, [name, inPort, outPort]: MaterialsOp, values: Record<string, any>, deform: Record<string, any>, rect: Record<string, any>) {
+  const t = p.op(TRANSFORM, transform);
+  const m = p.op(name, values);
+  const d = p.op("Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", deform);
+  const g = p.op(RECT, rect);
+  p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, inPort).link(m, outPort, d, "render").link(d, "trigger", g, "render");
+  return { transform: t, material: m, deform: d };
+}
+
+// --- te ---
+// a case with the ImageCompose op `name` replaced by its old Ops.Gl.TextureEffects namespace twin
+function teOldName(c: OpCase, name: string, oldName = name): OpCase {
+  const swap = (v: string) => (v === IC + name ? "Ops.Gl.TextureEffects." + oldName : v);
+  return { ...c, covers: c.covers.map(swap), patch: () => JSON.parse(JSON.stringify(c.patch()).replaceAll(JSON.stringify(IC + name), JSON.stringify("Ops.Gl.TextureEffects." + oldName))) };
 }

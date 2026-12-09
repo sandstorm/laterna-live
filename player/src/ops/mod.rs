@@ -38,6 +38,20 @@ mod gltf;
 mod lights;
 // --- fxcolor ---
 mod fxcolor;
+// --- fxfilter ---
+mod fxfilter;
+// --- fxgen ---
+mod fxgen;
+// --- fxkey ---
+mod fxkey;
+// --- fxnoise ---
+mod fxnoise;
+// --- fxuv ---
+mod fxuv;
+// --- gl2 ---
+mod gl2;
+// --- str ---
+mod strings;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -311,5 +325,147 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ImageCompose.Math.RgbTransform_v2", |b| imagecompose::effect(b, &fxcolor::RGB_TRANSFORM_V2));
     r.insert("Ops.Gl.ImageCompose.Math.RgbMath", |b| imagecompose::effect(b, &fxcolor::RGB_MATH));
     r.insert("Ops.Gl.ImageCompose.Math.Normalize", |b| imagecompose::effect(b, &fxcolor::NORMALIZE));
+    // --- fxfilter ---
+    r.insert("Ops.Gl.ImageCompose.Sharpen", fxfilter::sharpen);
+    r.insert("Ops.Gl.ImageCompose.Denoise", fxfilter::denoise);
+    r.insert("Ops.Gl.ImageCompose.Emboss", fxfilter::emboss);
+    r.insert("Ops.Gl.ImageCompose.ToNormalMap_v2", fxfilter::to_normal_map_v2);
+    r.insert("Ops.Gl.ImageCompose.FXAA", fxfilter::fxaa);
+    r.insert("Ops.Gl.ImageCompose.Dither_v2", fxfilter::dither_v2);
+    r.insert("Ops.Gl.ImageCompose.RoundCorners", fxfilter::round_corners);
+    r.insert("Ops.Gl.ImageCompose.Border_v2", fxfilter::border_v2);
+    r.insert("Ops.Gl.ImageCompose.PseudoLensFlares", fxfilter::pseudo_lens_flares);
+    r.insert("Ops.Gl.ImageCompose.LensScratches_v2", fxfilter::lens_scratches_v2);
+    r.insert("Ops.Gl.ImageCompose.LensDirt_v2", fxfilter::lens_dirt_v2);
+    r.insert("Ops.Gl.ImageCompose.OnePassBlur", fxfilter::one_pass_blur);
+    // --- fxgen ---
+    r.insert("Ops.Gl.ImageCompose.CheckerBoard_v2", fxgen::checker_board_v2);
+    r.insert("Ops.Gl.ImageCompose.Stripes_v4", fxgen::stripes_v4);
+    r.insert("Ops.Gl.ImageCompose.GridTexture_v2", fxgen::grid_texture_v2);
+    r.insert("Ops.Gl.ImageCompose.CircleTexture_v4", fxgen::circle_texture_v4);
+    r.insert("Ops.Gl.ImageCompose.RectangleTexture_v5", fxgen::rectangle_texture_v5);
+    r.insert("Ops.Gl.ImageCompose.Shapes2d_v2", fxgen::shapes2d_v2);
+    r.insert("Ops.Gl.ImageCompose.Waveform_v3", fxgen::waveform_v3);
+    r.insert("Ops.Gl.ImageCompose.Plasma_v2", fxgen::plasma_v2);
+    // --- fxkey ---
+    macro_rules! fxkey {
+        ($( $name:literal => $spec:ident ),* $(,)?) => {
+            $( r.insert($name, { fn ctor(b: &mut Builder) -> Box<dyn Op> { imagecompose::effect(b, &fxkey::$spec) } ctor }); )*
+        };
+    }
+    fxkey!(
+        "Ops.Gl.ImageCompose.ChromaKeyAlpha" => CHROMA_KEY_ALPHA,
+        "Ops.Gl.ImageCompose.LumaKey_v3" => LUMA_KEY_V3,
+        "Ops.Gl.ImageCompose.AlphaMask_v2" => ALPHA_MASK_V2,
+        "Ops.Gl.ImageCompose.Mix" => MIX,
+        "Ops.Gl.ImageCompose.TextureDifference_v2" => TEXTURE_DIFFERENCE_V2,
+        "Ops.Gl.ImageCompose.PixelDifference" => PIXEL_DIFFERENCE,
+        "Ops.Gl.ImageCompose.Math.Round" => MATH_ROUND,
+        "Ops.Gl.ImageCompose.TexMathModulo" => TEX_MATH_MODULO,
+        "Ops.Gl.ImageCompose.Math.TexMathCompare" => TEX_MATH_COMPARE,
+        "Ops.Gl.ImageCompose.Float32ToRgbeTexture" => FLOAT32_TO_RGBE,
+        "Ops.Gl.ImageCompose.Math.RgbeToFloat32Texture" => RGBE_TO_FLOAT32,
+        "Ops.Gl.ImageCompose.DepthTexture_v2" => DEPTH_TEXTURE_V2,
+        "Ops.Gl.ImageCompose.DepthTextureFocus_v2" => DEPTH_TEXTURE_FOCUS_V2,
+    );
+    // --- fxnoise ---
+    r.insert("Ops.Gl.ImageCompose.Noise.TriangleNoise_v2", |b| imagecompose::effect(b, &fxnoise::TRIANGLE_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.ValueNoise_v2", |b| imagecompose::effect(b, &fxnoise::VALUE_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.Grain", |b| imagecompose::effect(b, &fxnoise::GRAIN));
+    r.insert("Ops.Gl.ImageCompose.Noise.PolkaDotNoise_v2", |b| imagecompose::effect(b, &fxnoise::POLKA_DOT_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.GaborNoise", |b| imagecompose::effect(b, &fxnoise::GABOR_NOISE));
+    r.insert("Ops.Gl.ImageCompose.Noise.HexagonNoise_v2", |b| imagecompose::effect(b, &fxnoise::HEXAGON_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.Shardnoise", |b| imagecompose::effect(b, &fxnoise::SHARDNOISE));
+    r.insert("Ops.Gl.ImageCompose.Noise.Voronoise_v2", |b| imagecompose::effect(b, &fxnoise::VORONOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.PixelNoise_v3", |b| imagecompose::effect(b, &fxnoise::PIXEL_NOISE_V3));
+    r.insert("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", |b| imagecompose::effect(b, &fxnoise::SIMPLEX_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.LayerNoise_v3", |b| imagecompose::effect(b, &fxnoise::LAYER_NOISE_V3));
+    r.insert("Ops.Gl.ImageCompose.Noise.WorleyNoise_v2", |b| imagecompose::effect(b, &fxnoise::WORLEY_NOISE_V2));
+    // --- fxuv ---
+    macro_rules! fx { ($( $n:literal => $s:ident ),* $(,)?) => { $( r.insert($n, { fn ctor(b: &mut Builder) -> Box<dyn Op> { imagecompose::effect(b, &fxuv::$s) } ctor }); )* }; }
+    fx!(
+        "Ops.Gl.ImageCompose.Flip" => FLIP, "Ops.Gl.ImageCompose.BulgePinch" => BULGE_PINCH, "Ops.Gl.ImageCompose.PolarCoords" => POLAR_COORDS,
+        "Ops.Gl.ImageCompose.Twirl_v4" => TWIRL_V4, "Ops.Gl.ImageCompose.Mirror" => MIRROR, "Ops.Gl.ImageCompose.RepeatTexture_v2" => REPEAT_TEXTURE_V2,
+        "Ops.Gl.ImageCompose.RotateTexture_v2" => ROTATE_TEXTURE_V2, "Ops.Gl.ImageCompose.SkewStretchImage_v2" => SKEW_STRETCH_IMAGE_V2,
+        "Ops.Gl.ImageCompose.ScaleTexture_v3" => SCALE_TEXTURE_V3, "Ops.Gl.ImageCompose.PixelDisplacement_v4" => PIXEL_DISPLACEMENT_V4,
+        "Ops.Gl.ImageCompose.RGBOffset_v2" => RGB_OFFSET_V2, "Ops.Gl.ImageCompose.PatternLookup_v2" => PATTERN_LOOKUP_V2, "Ops.Gl.ImageCompose.Interlace" => INTERLACE,
+    );
+    // --- arr3 ---
+    r.insert("Ops.Array.ArrayGetNumber", arrays::array_get_number);
+    r.insert("Ops.Array.ArrayGetString", arrays::array_get_string);
+    r.insert("Ops.Array.ArrayChunk", arrays::array_chunk);
+    r.insert("Ops.Array.ArrayBuffer", arrays::array_buffer);
+    r.insert("Ops.Array.PointArray.CircularPoints_v2", arrays::circular_points_v2);
+    r.insert("Ops.Array.ArrayMath", arrays::array_math);
+    // --- gl2 ---
+    r.insert("Ops.Gl.ClearDepth", gl2::clear_depth);
+    r.insert("Ops.Gl.Textures.SwitchTextures_v2", gl2::switch_textures_v2);
+    r.insert("Ops.Gl.CanvasInfo", gl2::canvas_info);
+    r.insert("Ops.Gl.Matrix.Camera", gl2::camera);
+    // --- gl3 ---
+    r.insert("Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", materials::vertex_displacement_map_v4);
+    r.insert("Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", materials::perlin_area_deform_v4);
+    r.insert("Ops.Gl.Meshes.Line", meshes::line);
+    r.insert("Ops.Gl.Meshes.LinesArray", meshes::lines_array);
+    r.insert("Ops.Gl.Phong.PhongMaterial_v6", lights::phong_material_v6);
+    // --- math2 ---
+    r.insert("Ops.Math.OneMinus", math::one_minus);
+    r.insert("Ops.Math.FlipSign", math::flip_sign);
+    r.insert("Ops.Math.Floor", math::floor);
+    r.insert("Ops.Math.Max", math::max);
+    r.insert("Ops.Math.Min_v3", math::min_v3);
+    r.insert("Ops.Boolean.And", math::bool_and);
+    r.insert("Ops.Boolean.Or", math::bool_or);
+    r.insert("Ops.Color.HSBtoRGB", math::hsb_to_rgb);
+    r.insert("Ops.Math.Incrementor", math::incrementor);
+    r.insert("Ops.Math.RandomNumbers_v2", logic::random_numbers_v2);
+    r.insert("Ops.Value.ToggleNumber", math::toggle_number);
+    r.insert("Ops.Value.NumberSwitchBoolean", math::number_switch_boolean);
+    r.insert("Ops.Anim.SimpleAnim", animops::simple_anim);
+    r.insert("Ops.Anim.LFO", animops::lfo);
+    r.insert("Ops.Anim.RandomAnim", animops::random_anim);
+    r.insert("Ops.Math.Ease", animops::ease);
+    // --- str ---
+    r.insert("Ops.String.NumberToString_v2", strings::number_to_string_v2);
+    r.insert("Ops.String.StringEditor", strings::string_editor);
+    r.insert("Ops.String.Concat_v2", strings::concat_v2);
+    r.insert("Ops.String.ConcatMulti_v2", strings::concat_multi_v2);
+    r.insert("Ops.String.StringNew2Old", strings::string_new2old);
+    r.insert("Ops.String.SwitchStringBoolean", strings::switch_string_boolean);
+    r.insert("Ops.String.StringCompose_v3", strings::string_compose_v3);
+    // --- te ---
+    // old namespace, same op id and identical export code (ports, logic, shader) as the ImageCompose ports
+    effects!(r,
+        "Ops.Gl.TextureEffects.Hue" => HUE,
+        "Ops.Gl.TextureEffects.EdgeDetection_v4" => EDGE_DETECTION_V4,
+    );
+    r.insert("Ops.Gl.TextureEffects.DrawImage_v3", legacy::draw_image_v3_texfx);
+    r.insert("Ops.Gl.TextureEffects.Levels", |b| imagecompose::effect(b, &legacy::LEVELS_V1));
+    r.insert("Ops.Gl.TextureEffects.Kaleidoscope", |b| imagecompose::effect(b, &legacy::KALEIDOSCOPE_V1));
+    // --- trig ---
+    r.insert("Ops.Trigger.TriggerSend", triggers::trigger_send);
+    r.insert("Ops.Trigger.TriggerReceive", triggers::trigger_receive);
+    r.insert("Ops.Trigger.TriggerButton", triggers::trigger_button);
+    r.insert("Ops.Trigger.TriggerExtender", triggers::trigger_extender);
+    r.insert("Ops.Trigger.TriggerString", triggers::trigger_string);
+    r.insert("Ops.Trigger.TriggerNumber", triggers::trigger_number);
+    r.insert("Ops.Trigger.IfEqualsThen", triggers::if_equals_then);
+    r.insert("Ops.Trigger.TriggerOnChangeString", triggers::trigger_on_change_string);
+    r.insert("Ops.Value.TriggerOnChangeNumber", triggers::trigger_on_change_number);
+    r.insert("Ops.Trigger.DelayedTrigger", triggers::delayed_trigger);
+    r.insert("Ops.Ui.Area", triggers::ui_area);
+    r.insert("Ops.Ui.VizTexture", triggers::ui_viz_texture);
+    r.insert("Ops.Ui.VizNumber", triggers::ui_viz_number);
+    r.insert("Ops.Ui.Comment_v2", triggers::ui_comment_v2);
+    // --- vars2 ---
+    r.insert("Ops.Vars.VarGetObject_v2", vars::var_get_object_v2);
+    r.insert("Ops.Vars.VarSetObject_v2", vars::var_set_object_v2);
+    r.insert("Ops.Vars.VarSetArray_v2", vars::var_set_array_v2);
+    r.insert("Ops.Vars.VarGetTexture_v2", vars::var_get_texture_v2);
+    r.insert("Ops.Vars.VarSetTexture_v2", vars::var_set_texture_v2);
+    r.insert("Ops.Json.ParseObject_v2", vars::parse_object_v2);
+    r.insert("Ops.Json.ObjectGetNumber_v2", vars::object_get_number_v2);
+    r.insert("Ops.Json.ObjectGetObject_v2", vars::object_get_object_v2);
+    r.insert("Ops.Json.ObjectGetString", vars::object_get_string);
     r
 }
