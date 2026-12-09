@@ -2599,6 +2599,35 @@ export const cases: OpCase[] = [
       const rg = p.op("Ops.Gl.RenderGeometry");
       p.link(seq, "trigger 2", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", rg, "render");
       p.link(logo1, "Geometry", rg, "Geometry");
+  // --- geomtex ---
+  {
+    // Cube_v2 geometry (width pulsing with the timer) -> GeometryToTexture_v3 (vertex positions,
+    // RGBA32F) -> PointCloudFromTexture under PointMaterial_v6, turning; the position texture
+    // itself is shown on a quad (top left), its "Total Vertices" sets the quad's width
+    id: "geomtex-cube-positions",
+    covers: ["Ops.Gl.Meshes.GeometryToTexture_v3", "Ops.Gl.Meshes.PointCloudFromTexture", CUBE, "Ops.Gl.Shader.PointMaterial_v6", "Ops.Gl.Shader.BasicMaterial", RECT, TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p, 0.05, 0.06, 0.1), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const cube = p.op(CUBE, { "Render Mesh": false, Height: 0.8, Length: 0.6 });
+      p.link(geomtexLin(p, [timer, "Time"], 0.4, 0.4), "result", cube, "Width");
+      const g2t = p.op("Ops.Gl.Meshes.GeometryToTexture_v3");
+      p.link(seq, "trigger 0", cube, "Render").link(seq, "trigger 1", g2t, "Render").link(cube, "geometry", g2t, "Geometry");
+      const t = p.op(TRANSFORM, { rotX: 25 });
+      p.link(geomtexLin(p, [timer, "Time"], 30, 10), "result", t, "rotY");
+      const m = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 14, r: 1, g: 0.8, b: 0.2 });
+      const cloud = p.op("Ops.Gl.Meshes.PointCloudFromTexture");
+      p.link(seq, "trigger 2", t, "render").link(t, "trigger", m, "render").link(m, "trigger", cloud, "render");
+      p.link(g2t, "Texture", cloud, "Texture");
+      // the texture on a quad
+      const tq = p.op(TRANSFORM, { posX: -1.3, posY: 0.55, scale: 0.6 });
+      const mq = p.op("Ops.Gl.Shader.BasicMaterial", { r: 1, g: 1, b: 1, a: 1 });
+      const rq = p.op(RECT, { height: 1 });
+      p.link(seq, "trigger 3", tq, "render").link(tq, "trigger", mq, "render").link(mq, "trigger", rq, "render");
+      p.link(g2t, "Texture", mq, "texture").link(geomtexLin(p, [g2t, "Total Vertices"], 0.05, 0), "result", rq, "width");
       return p.json();
     },
   },
@@ -2635,6 +2664,76 @@ export const cases: OpCase[] = [
         const mul = p.op("Ops.Math.Multiply", { number2: v.anim[1] });
         const sum = p.op("Ops.Math.Sum", { number2: v.anim[2] });
         p.link(timer, "Time", mul, "number1").link(mul, "result", sum, "number1").link(sum, "result", ex, v.anim[0]);
+    // A random sphere point cloud's geometry (PointCloudFromArray_v2, drawn out of view) into
+    // GeometryToTexture_v3 with Random order + Rescale (left: "Num Points" grows with the timer,
+    // so the order shows), and as TexCoords in a manual 16x16 RGBA16F texture drawn flat (XY,
+    // Normalize) on the right, with the position texture as "Point Size" texture
+    id: "geomtex-sphere-order-texcoords",
+    covers: ["Ops.Gl.Meshes.GeometryToTexture_v3", "Ops.Gl.Meshes.PointCloudFromTexture", "Ops.Gl.Meshes.PointCloudFromArray_v2", "Ops.Array.PointArray.PointsSphereRandom", "Ops.Gl.Shader.PointMaterial_v6", TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p, 0.08, 0.05, 0.05), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const sphere = p.op("Ops.Array.PointArray.PointsSphereRandom", { "Amount of points": 150, "Random seed": 7, "Sphere size": 3 });
+      const away = p.op(TRANSFORM, { posZ: 50 });
+      const src = p.op("Ops.Gl.Meshes.PointCloudFromArray_v2", { Seed: 2 });
+      p.link(seq, "trigger 0", away, "render").link(away, "trigger", src, "exe").link(sphere, "Array out", src, "Array");
+      const g2t = p.op("Ops.Gl.Meshes.GeometryToTexture_v3", { Order: "Random", Resize: "Rescale", "New Size": 1.2 });
+      p.link(seq, "trigger 1", g2t, "Render").link(src, "Geometry", g2t, "Geometry");
+      const t = p.op(TRANSFORM, { posX: -0.8, rotX: 20 });
+      p.link(geomtexLin(p, [timer, "Time"], 25, 0), "result", t, "rotY");
+      const m = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 10, r: 0.3, g: 0.9, b: 1 });
+      const cloud = p.op("Ops.Gl.Meshes.PointCloudFromTexture");
+      p.link(seq, "trigger 2", t, "render").link(t, "trigger", m, "render").link(m, "trigger", cloud, "render");
+      p.link(g2t, "Texture", cloud, "Texture");
+      const num = p.op("Ops.Number.Integer");
+      p.link(geomtexLin(p, [timer, "Time"], 60, 5), "result", num, "Integer").link(num, "Number out", cloud, "Num Points");
+      // texture coordinates, flat
+      const g2tc = p.op("Ops.Gl.Meshes.GeometryToTexture_v3", { Content: "TexCoords", Size: "Manual", "Tex Width": 16, "Pixel Format": "RGBA 16bit float", "Continously Update": false });
+      p.link(seq, "trigger 3", g2tc, "Render").link(src, "Geometry", g2tc, "Geometry");
+      const t2 = p.op(TRANSFORM, { posX: 0.9, scale: 0.7 });
+      const m2 = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 6, r: 1, g: 0.5, b: 0.8 });
+      const cloud2 = p.op("Ops.Gl.Meshes.PointCloudFromTexture", { Axis: "XY", Normalize: true });
+      p.link(seq, "trigger 4", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", cloud2, "render");
+      p.link(g2tc, "Texture", cloud2, "Texture").link(g2t, "Texture", cloud2, "Point Size");
+      return p.json();
+    },
+  },
+  {
+    // GeometryToTexture_v3 contents: cube normals sorted by "Vertex Z" (left, Ignore Alpha 0 off),
+    // and "Texture Color" (testcard corner colours at the cube's texture coordinates, nearest + clamp: a
+    // vertex shader lookup of a mipmapped texture is LOD-dependent) used as positions
+    // (middle, Normalize); a third writes the cube positions in "Vertex Y" order (vertex i goes to
+    // texel sorted[i], so the first 12 texels are not the 12 lowest vertices) with a linear
+    // filter and draws the first 12 points (right)
+    id: "geomtex-normals-texcolor",
+    covers: ["Ops.Gl.Meshes.GeometryToTexture_v3", "Ops.Gl.Meshes.PointCloudFromTexture", CUBE, "Ops.Gl.Texture_v3", "Ops.Gl.Shader.PointMaterial_v6", TRANSFORM],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p, 0.04, 0.08, 0.05), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const rot = geomtexLin(p, [timer, "Time"], 40, 15);
+      const cube = p.op(CUBE, { "Render Mesh": false });
+      p.link(seq, "trigger 0", cube, "Render");
+      const contents: [string, Record<string, any>, Record<string, any>, Record<string, number>, number[]][] = [
+        ["Normals", { Order: "Vertex Z" }, { "Ignore Alpha 0": false }, { posX: -1.1, scale: 0.5 }, [1, 0.4, 0.3]],
+        ["Texture Color", {}, { Normalize: true }, { posX: 0, scale: 0.6 }, [0.5, 1, 0.5]],
+        ["Vertex Pos", { Order: "Vertex Y", filter: "linear" }, { "Num Points": 12 }, { posX: 1.1, scale: 1 }, [0.5, 0.6, 1]],
+      ];
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png", Filter: "nearest", Wrap: "clamp to edge" });
+      contents.forEach(([content, g2tValues, cloudValues, tr, [r, g, b]], i) => {
+        const g2t = p.op("Ops.Gl.Meshes.GeometryToTexture_v3", { Content: content, ...g2tValues });
+        p.link(seq, `trigger ${1 + i * 2}`, g2t, "Render").link(cube, "geometry", g2t, "Geometry");
+        if (content == "Texture Color") p.link(tex, "Texture", g2t, "Color Texture");
+        const t = p.op(TRANSFORM, { rotX: 30, ...tr });
+        const m = p.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 12, r, g, b });
+        const cloud = p.op("Ops.Gl.Meshes.PointCloudFromTexture", cloudValues);
+        p.link(seq, `trigger ${2 + i * 2}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", cloud, "render");
+        p.link(rot, "result", t, "rotY").link(g2t, "Texture", cloud, "Texture");
       });
       return p.json();
     },
@@ -3023,4 +3122,13 @@ function imagecompose2SnapshotCase(id: string): OpCase {
       return p.json();
     },
   };
+}
+
+// --- geomtex ---
+/** Ops.Math.Multiply + Ops.Math.Sum: src * mul + add; returns the Sum op (port "result"). */
+function geomtexLin(p: PatchBuilder, [op, port]: [string, string], mul: number, add: number) {
+  const m = p.op("Ops.Math.Multiply", { number2: mul });
+  const s = p.op("Ops.Math.Sum", { number2: add });
+  p.link(op, port, m, "number1").link(m, "result", s, "number1");
+  return s;
 }

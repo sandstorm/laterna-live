@@ -25,6 +25,7 @@ export const VENDORED_OPS = [
   "Ops.Gl.ImageCompose.Clarity", "Ops.Gl.ImageCompose.Fog_v4", "Ops.Gl.ImageCompose.ChromaticAberration_v2", "Ops.Gl.ImageCompose.Noise.GlitchNoise_v2", "Ops.Gl.ImageCompose.PixelDisplacement_v3", "Ops.Gl.ImageCompose.ScrollTexture",
   "Ops.Gl.Shader.BasicMaterial", "Ops.Gl.Meshes.FullscreenRectangle", "Ops.Gl.Textures.CopyTexture",
   "Ops.Gl.ImageCompose.ChromaticAberration", "Ops.Gl.ImageCompose.Noise.GlitchNoise", "Ops.Gl.ShaderEffects.ExplodeDividedMesh", "Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2",
+  "Ops.Gl.Meshes.GeometryToTexture_v3", "Ops.Gl.Meshes.PointCloudFromTexture",
 ];
 
 const ops = new OpSource(paths.cablesSrc);

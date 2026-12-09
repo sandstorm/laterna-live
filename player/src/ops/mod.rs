@@ -30,6 +30,8 @@ mod camera;
 mod legacy;
 // --- compat ---
 mod shadereffects;
+// --- geomtex ---
+mod geomtex;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -258,5 +260,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Meshes.CablesLogo", legacy::cables_logo_v1);
     r.insert("Ops.Gl.ShaderEffects.ExplodeDividedMesh", shadereffects::explode_divided_mesh);
     r.insert("Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2", shadereffects::explode_divided_mesh_v2);
+    // --- geomtex ---
+    r.insert("Ops.Gl.Meshes.GeometryToTexture_v3", geomtex::geometry_to_texture_v3);
+    r.insert("Ops.Gl.Meshes.PointCloudFromTexture", geomtex::point_cloud_from_texture);
     r
 }
