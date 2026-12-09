@@ -3390,6 +3390,103 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- vars2 ---
+  {
+    // a parsed JSON object through VarSetObject_v2/VarGetObject_v2 (getter created first): square 1
+    // at x=-0.5, scale from the string "0.3", green from nested.g (ObjectGetObject_v2), blue from
+    // Found of a missing key (0); square 2 at x=nested.x, blue from Found of "x" (1); the string
+    // "name" (ObjectGetString) as text
+    id: "vars2-object-json",
+    covers: ["Ops.Vars.VarSetObject_v2", "Ops.Vars.VarGetObject_v2", "Ops.Json.ParseObject_v2", "Ops.Json.ObjectGetNumber_v2", "Ops.Json.ObjectGetObject_v2", "Ops.Json.ObjectGetString", RECT, "Ops.Gl.Meshes.TextMesh_v2"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const get = p.op("Ops.Vars.VarGetObject_v2", { Variable: "obj" });
+      const parse = p.op("Ops.Json.ParseObject_v2", { "JSON String": '{"x":-0.5,"size":"0.3","nested":{"g":0.8,"x":0.6},"name":"json text"}' });
+      const set = p.op("Ops.Vars.VarSetObject_v2", { Variable: "obj" });
+      p.link(parse, "Result", set, "Value");
+      const num = (from: string, port: string, key: string) => {
+        const o = p.op("Ops.Json.ObjectGetNumber_v2", { Key: key });
+        p.link(from, port, o, "Data");
+        return o;
+      };
+      const nested = p.op("Ops.Json.ObjectGetObject_v2", { Key: "nested" });
+      p.link(get, "Value", nested, "Object");
+      const r1 = varsRect(p, seq, 0, { posY: 0.45 }, [0.9, 0.2, 0.9]);
+      p.link(num(get, "Value", "x"), "Result", r1.transform, "posX");
+      p.link(num(get, "Value", "size"), "Result", r1.transform, "scale");
+      p.link(num(nested, "Result", "g"), "Result", r1.material, "g");
+      p.link(num(get, "Value", "missing"), "Found", r1.material, "b");
+      const r2 = varsRect(p, seq, 1, { posY: 0.45, scale: 0.2 }, [0.9, 0.5, 0.1]);
+      p.link(num(nested, "Result", "x"), "Result", r2.transform, "posX");
+      p.link(num(get, "Value", "x"), "Found", r2.material, "b");
+      const str = p.op("Ops.Json.ObjectGetString", { Key: "name" });
+      p.link(get, "Value", str, "data");
+      const t = p.op(TRANSFORM, { posY: -0.5, scale: 0.35 });
+      const text = p.op("Ops.Gl.Meshes.TextMesh_v2", { r: 1, g: 0.9, b: 0.3 });
+      p.link(seq, "trigger 2", t, "render").link(t, "trigger", text, "Render");
+      p.link(str, "Result", text, "Text");
+      return p.json();
+    },
+  },
+  {
+    // a random array (seed steps with the timer) through VarSetArray_v2, read by VarGetArray_v2
+    // (created before the setter); two squares placed by entries 0 and 1
+    id: "vars2-array-v2",
+    covers: ["Ops.Vars.VarSetArray_v2", "Ops.Vars.VarGetArray_v2", "Ops.Array.RandomNumbersArray_v4", "Ops.Array.Array3GetNumbers"],
+    frames: [1, 40, 80, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const get = p.op("Ops.Vars.VarGetArray_v2", { Variable: "pts" });
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mul = p.op("Ops.Math.Multiply", { number2: 1.5 });
+      const int = p.op("Ops.Number.Integer");
+      const rnd = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 4, Mode: "ABC", "Min A": 0, "Min B": 0, "Min C": 0 });
+      const set = p.op("Ops.Vars.VarSetArray_v2", { Variable: "pts" });
+      p.link(timer, "Time", mul, "number1").link(mul, "result", int, "Integer").link(int, "Number out", rnd, "Random Seed ");
+      p.link(rnd, "Array Out", set, "Value");
+      [0, 1].forEach((i) => {
+        const pick = p.op("Ops.Array.Array3GetNumbers", { Index: i });
+        const sx = p.op("Ops.Math.Multiply", { number2: 2 });
+        const sy = p.op("Ops.Math.Multiply", { number2: 1.4 });
+        const ox = p.op("Ops.Math.Sum", { number2: -1 });
+        const oy = p.op("Ops.Math.Sum", { number2: -0.7 });
+        const r = varsRect(p, seq, i, { scale: 0.25 }, i ? [0.3, 0.5, 1] : [1, 0.4, 0.2]);
+        p.link(get, "Value", pick, "Array");
+        p.link(pick, "X", sx, "number1").link(sx, "result", ox, "number1").link(ox, "result", r.transform, "posX");
+        p.link(pick, "Y", sy, "number1").link(sy, "result", oy, "number1").link(oy, "result", r.transform, "posY");
+        p.link(pick, "Z", r.material, "g");
+      });
+      return p.json();
+    },
+  },
+  {
+    // ColorTexture (red follows the timer) through VarSetTexture_v2 / VarGetTexture_v2 (getter
+    // created first), shown with FullscreenRectangle (Fit); an unknown texture variable on the right
+    id: "vars2-texture",
+    covers: ["Ops.Vars.VarSetTexture_v2", "Ops.Vars.VarGetTexture_v2", "Ops.Gl.Textures.ColorTexture", FULLSCREEN],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.2, 0.4);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const get = p.op("Ops.Vars.VarGetTexture_v2", { Variable: "tex" });
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const tex = p.op("Ops.Gl.Textures.ColorTexture", { g: 0.6, b: 0.2, a: 1 });
+      p.link(timer, "Time", tex, "r");
+      const set = p.op("Ops.Vars.VarSetTexture_v2", { Variable: "tex" });
+      p.link(tex, "texture_out", set, "Value");
+      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
+      p.link(seq, "trigger 0", fs, "render").link(get, "Value", fs, "Texture");
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---
