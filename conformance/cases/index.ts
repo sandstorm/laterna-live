@@ -3394,6 +3394,7 @@ export const cases: OpCase[] = [
   // old-namespace ops (Ops.Gl.TextureEffects.*) aliased to the ImageCompose ports: same cases, renamed
   teOldName(icCase("te-texfx-hue", "photo.jpg", [["Hue", { hue: 0.33 }]]), "Hue"),
   teOldName(imageCase("te-texfx-edges", [["Noise.FBMNoise_v2", { scale: 3 }], ["EdgeDetection_v4", { Strength: 6, Width: 0.3 }], ["BarrelDistortion_v3", { Intensity: 60 }]]), "EdgeDetection_v4"),
+  teOldName(imagecompose2Case("te-texfx-drawimage-transform", "photo.jpg", [["DrawImage_v3", { blendMode: "lighten", amount: 0.85, Transform: true, "Scale X": 2, "Scale Y": 2, "Position X": -0.35, "Position Y": 0.1, Rotation: 15, "Clip Repeat": true }]], { textures: [[0, "Image", "testcard.png"]] }), "DrawImage_v3"),
 ];
 
 // --- text ---

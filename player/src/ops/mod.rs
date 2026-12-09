@@ -301,5 +301,6 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
         "Ops.Gl.TextureEffects.Hue" => HUE,
         "Ops.Gl.TextureEffects.EdgeDetection_v4" => EDGE_DETECTION_V4,
     );
+    r.insert("Ops.Gl.TextureEffects.DrawImage_v3", legacy::draw_image_v3_texfx);
     r
 }
