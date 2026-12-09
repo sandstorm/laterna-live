@@ -1,0 +1,220 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Anim.RandomAnim",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "min",
+     "value": -0.8
+    },
+    {
+     "name": "max",
+     "value": 0.8
+    },
+    {
+     "name": "random seed",
+     "value": 7
+    },
+    {
+     "name": "duration",
+     "value": 1
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2d2e5f0e-b69f-4789-9a48-1ee6ade5049a"
+  },
+  {
+   "objName": "Ops.Anim.RandomAnim",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "min",
+     "value": -0.8
+    },
+    {
+     "name": "max",
+     "value": 0.8
+    },
+    {
+     "name": "random seed",
+     "value": 3
+    },
+    {
+     "name": "duration",
+     "value": 0.7
+    },
+    {
+     "name": "pause between",
+     "value": 0.4
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Next",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2d2e5f0e-b69f-4789-9a48-1ee6ade5049a"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "scale",
+     "value": 0.2
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "posX",
+     "links": [
+      {
+       "portIn": "posX",
+       "portOut": "result",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "posY",
+     "links": [
+      {
+       "portIn": "posY",
+       "portOut": "result",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.3
+    },
+    {
+     "name": "g",
+     "value": 0.8
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  }
+ ],
+ "settings": {}
+}

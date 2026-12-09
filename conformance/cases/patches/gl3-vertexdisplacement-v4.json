@@ -1,0 +1,435 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "aac7f721-208f-411a-adb3-79adae2e471a"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "photo.jpg"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.85
+    },
+    {
+     "name": "posY",
+     "value": -0.2
+    },
+    {
+     "name": "scale",
+     "value": 0.9
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.9
+    },
+    {
+     "name": "g",
+     "value": 0.9
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Gl.ShaderEffects.VertexDisplacementMap_v4",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Mode",
+     "value": "+"
+    },
+    {
+     "name": "Axis",
+     "value": "Y"
+    },
+    {
+     "name": "colorize",
+     "value": true
+    },
+    {
+     "name": "Colorize Min",
+     "value": 0.3
+    },
+    {
+     "name": "Colorize Max",
+     "value": 1
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "Texture",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Extrude",
+     "links": [
+      {
+       "portIn": "Extrude",
+       "portOut": "result",
+       "objIn": "op8",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ed36e5ad-457b-4ac6-a929-11b66951cb6c"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "num columns",
+     "value": 30
+    },
+    {
+     "name": "num rows",
+     "value": 30
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.4
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op10",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "1bbdae06-fbb2-489b-9bcc-36c9d65bd441"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0.85
+    },
+    {
+     "name": "rotX",
+     "value": -55
+    },
+    {
+     "name": "scale",
+     "value": 0.9
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op11",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "rotZ",
+     "links": [
+      {
+       "portIn": "rotZ",
+       "portOut": "result",
+       "objIn": "op11",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.LambertMaterial_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "Diffuse R",
+     "value": 1
+    },
+    {
+     "name": "Diffuse G",
+     "value": 0.7
+    },
+    {
+     "name": "Diffuse B",
+     "value": 0.4
+    },
+    {
+     "name": "Execute",
+     "links": [
+      {
+       "portIn": "Execute",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "d69316f1-bde9-4645-8280-c635a8982e0d"
+  },
+  {
+   "objName": "Ops.Gl.ShaderEffects.VertexDisplacementMap_v4",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Mode",
+     "value": "Norm"
+    },
+    {
+     "name": "Extrude",
+     "value": 0.25
+    },
+    {
+     "name": "Channel",
+     "value": "R"
+    },
+    {
+     "name": "Calc Normals",
+     "value": true
+    },
+    {
+     "name": "Scale",
+     "value": 1.5
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "next",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "Texture",
+       "objIn": "op13",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ed36e5ad-457b-4ac6-a929-11b66951cb6c"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "num columns",
+     "value": 30
+    },
+    {
+     "name": "num rows",
+     "value": 30
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 30
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op15",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "1bbdae06-fbb2-489b-9bcc-36c9d65bd441"
+  }
+ ],
+ "settings": {}
+}

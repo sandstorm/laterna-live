@@ -1,0 +1,296 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 1",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "Base Texture",
+     "links": [
+      {
+       "portIn": "Base Texture",
+       "portOut": "Texture",
+       "objIn": "op3",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "17212e2b-d692-464c-8f8d-2d511dd3410a"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": "Stretch"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op4",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "fb70721a-eac2-4ff5-a5a2-5c59e2393972"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "photo.jpg"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.CircleTexture_v4",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Size",
+     "value": 0.3
+    },
+    {
+     "name": "Inner",
+     "value": 0.2
+    },
+    {
+     "name": "Pos X",
+     "value": 0.2
+    },
+    {
+     "name": "Pos Y",
+     "value": -0.1
+    },
+    {
+     "name": "fallOff",
+     "value": "SmoothStep"
+    },
+    {
+     "name": "fade Out",
+     "value": 0.3
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.5
+    },
+    {
+     "name": "b",
+     "value": 0.1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9738c421-1ee0-42bf-be0b-f4a481385fbf"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.RectangleTexture_v5",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Coordinates",
+     "value": "-1-1"
+    },
+    {
+     "name": "Center",
+     "value": true
+    },
+    {
+     "name": "X",
+     "value": -0.4
+    },
+    {
+     "name": "Y",
+     "value": 0.3
+    },
+    {
+     "name": "Width",
+     "value": 0.5
+    },
+    {
+     "name": "Height",
+     "value": 0.4
+    },
+    {
+     "name": "Rotate",
+     "value": 20
+    },
+    {
+     "name": "roundness",
+     "value": 0.3
+    },
+    {
+     "name": "r",
+     "value": 0.2
+    },
+    {
+     "name": "g",
+     "value": 0.4
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "Amount",
+     "value": 0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "078d420b-a16c-4a0a-8add-89cb1b0af711"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Shapes2d_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Shape",
+     "value": "hexagon"
+    },
+    {
+     "name": "Offset X",
+     "value": 0.25
+    },
+    {
+     "name": "Offset Y",
+     "value": 0.2
+    },
+    {
+     "name": "fillShape",
+     "value": false
+    },
+    {
+     "name": "Line thickness",
+     "value": 3
+    },
+    {
+     "name": "width",
+     "value": 0.3
+    },
+    {
+     "name": "height",
+     "value": 0.3
+    },
+    {
+     "name": "Rotate",
+     "value": 0.2
+    },
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 0.6
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "1b81100b-7c09-4171-ae82-8865b905720e"
+  }
+ ],
+ "settings": {}
+}

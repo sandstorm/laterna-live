@@ -1,0 +1,200 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 0",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "Base Texture",
+     "links": [
+      {
+       "portIn": "Base Texture",
+       "portOut": "Texture",
+       "objIn": "op3",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "17212e2b-d692-464c-8f8d-2d511dd3410a"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": "Stretch"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op4",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "fb70721a-eac2-4ff5-a5a2-5c59e2393972"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "testcard.png"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ChromaKeyAlpha",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 1
+    },
+    {
+     "name": "G",
+     "value": 1
+    },
+    {
+     "name": "B",
+     "value": 1
+    },
+    {
+     "name": "WeightMul",
+     "value": 0.5
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "5614f8a5-7267-4ed6-9cf9-b4a3c7531f7d"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.AlphaMask_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "method",
+     "value": "green"
+    },
+    {
+     "name": "Method",
+     "value": "Mul"
+    },
+    {
+     "name": "Invert",
+     "value": true
+    },
+    {
+     "name": "Amount",
+     "value": 0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "image",
+     "links": [
+      {
+       "portIn": "image",
+       "portOut": "Texture",
+       "objIn": "op7",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a971aaa4-565f-47cf-8a4f-61a3a4378183"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "photo.jpg"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  }
+ ],
+ "settings": {}
+}

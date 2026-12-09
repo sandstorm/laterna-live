@@ -1,0 +1,220 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 0",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "Base Texture",
+     "links": [
+      {
+       "portIn": "Base Texture",
+       "portOut": "Texture",
+       "objIn": "op3",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "17212e2b-d692-464c-8f8d-2d511dd3410a"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": "Stretch"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op4",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "fb70721a-eac2-4ff5-a5a2-5c59e2393972"
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "photo.jpg"
+    }
+   ],
+   "portsOut": [],
+   "opId": "3ba958d8-b290-4142-baef-6895aaf216da"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Noise.TriangleNoise_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "scale",
+     "value": 6
+    },
+    {
+     "name": "angle",
+     "value": 30
+    },
+    {
+     "name": "Add",
+     "value": 0.2
+    },
+    {
+     "name": "Blend Mode",
+     "value": "multiply"
+    },
+    {
+     "name": "Amount",
+     "value": 0.8
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9e634336-cb44-40ca-b06b-90063e4324a2"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Noise.ValueNoise_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": 12
+    },
+    {
+     "name": "X",
+     "value": 0.3
+    },
+    {
+     "name": "Z",
+     "value": 0.5
+    },
+    {
+     "name": "Blend Mode",
+     "value": "add"
+    },
+    {
+     "name": "Amount",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "d2748c53-9ac1-4cd7-8176-66d3eb5d1bb6"
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Noise.Grain",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Animated",
+     "value": false
+    },
+    {
+     "name": "Amount",
+     "value": 0.5
+    },
+    {
+     "name": "Variance",
+     "value": 0.7
+    },
+    {
+     "name": "Mean",
+     "value": 0.1
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "92300f75-b96f-4872-9b1b-d2a49519ecad"
+  }
+ ],
+ "settings": {}
+}

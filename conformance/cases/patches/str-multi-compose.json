@@ -1,0 +1,560 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.String.ConcatMulti_v2",
+   "id": "op1",
+   "portsIn": [
+    {
+     "name": "string 0",
+     "value": "a"
+    },
+    {
+     "name": "string 2",
+     "value": "b"
+    },
+    {
+     "name": "string 3",
+     "value": "c"
+    },
+    {
+     "name": "add spaces",
+     "value": true
+    }
+   ],
+   "portsOut": [],
+   "opId": "bc110e48-812d-489d-b1b3-b09c644c6982"
+  },
+  {
+   "objName": "Ops.String.StringCompose_v3",
+   "id": "op2",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "6afea9f4-728d-4f3c-9e75-62ddc1448bf0"
+  },
+  {
+   "objName": "Ops.String.NumberToString_v2",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "Number",
+     "value": 7.5
+    }
+   ],
+   "portsOut": [],
+   "opId": "5c6d375a-82db-4366-8013-93f56b4061a9"
+  },
+  {
+   "objName": "Ops.String.StringCompose_v3",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Format",
+     "value": "$a=$b,$b"
+    },
+    {
+     "name": "String A",
+     "value": "x"
+    },
+    {
+     "name": "String B",
+     "links": [
+      {
+       "portIn": "String B",
+       "portOut": "Result",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "6afea9f4-728d-4f3c-9e75-62ddc1448bf0"
+  },
+  {
+   "objName": "Ops.String.StringNew2Old",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "String",
+     "value": "on"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.String.SwitchStringBoolean",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "True",
+     "value": "switched"
+    },
+    {
+     "name": "Boolean",
+     "links": [
+      {
+       "portIn": "Boolean",
+       "portOut": "Result",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.String.SwitchStringBoolean",
+   "id": "op7",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op8",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.9
+    },
+    {
+     "name": "posY",
+     "value": 0.75
+    },
+    {
+     "name": "scale",
+     "value": 0.16
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.TextMesh_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "align",
+     "value": "left"
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.9
+    },
+    {
+     "name": "b",
+     "value": 0.3
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "links": [
+      {
+       "portIn": "Text",
+       "portOut": "concat string",
+       "objIn": "op12",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2390f6b3-2122-412e-8c8d-5c2f574e8bd1"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.9
+    },
+    {
+     "name": "posY",
+     "value": 0.37
+    },
+    {
+     "name": "scale",
+     "value": 0.16
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op13",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.TextMesh_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "align",
+     "value": "left"
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.75
+    },
+    {
+     "name": "b",
+     "value": 0.44999999999999996
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "links": [
+      {
+       "portIn": "Text",
+       "portOut": "Result",
+       "objIn": "op14",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2390f6b3-2122-412e-8c8d-5c2f574e8bd1"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.9
+    },
+    {
+     "name": "posY",
+     "value": -0.010000000000000009
+    },
+    {
+     "name": "scale",
+     "value": 0.16
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op15",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.TextMesh_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "align",
+     "value": "left"
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.6000000000000001
+    },
+    {
+     "name": "b",
+     "value": 0.6
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "links": [
+      {
+       "portIn": "Text",
+       "portOut": "Result",
+       "objIn": "op16",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2390f6b3-2122-412e-8c8d-5c2f574e8bd1"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.9
+    },
+    {
+     "name": "posY",
+     "value": -0.3900000000000001
+    },
+    {
+     "name": "scale",
+     "value": 0.16
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 3",
+       "objIn": "op17",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.TextMesh_v2",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "align",
+     "value": "left"
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.45000000000000007
+    },
+    {
+     "name": "b",
+     "value": 0.75
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "links": [
+      {
+       "portIn": "Text",
+       "portOut": "Result",
+       "objIn": "op18",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2390f6b3-2122-412e-8c8d-5c2f574e8bd1"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.9
+    },
+    {
+     "name": "posY",
+     "value": -0.77
+    },
+    {
+     "name": "scale",
+     "value": 0.16
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 4",
+       "objIn": "op19",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.TextMesh_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "align",
+     "value": "left"
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.30000000000000004
+    },
+    {
+     "name": "b",
+     "value": 0.8999999999999999
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "links": [
+      {
+       "portIn": "Text",
+       "portOut": "Result",
+       "objIn": "op20",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2390f6b3-2122-412e-8c8d-5c2f574e8bd1"
+  }
+ ],
+ "settings": {}
+}
