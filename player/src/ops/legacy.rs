@@ -720,6 +720,7 @@ struct CircleV1 {
     spline: PortId,
     draw: PortId,
     trigger: PortId,
+    geom_out: PortId,
     mesh: Option<Mesh>,
     dirty: bool,
 }
@@ -737,10 +738,8 @@ pub fn circle_v1(b: &mut Builder) -> Box<dyn Op> {
         spline: b.in_bool("Spline", false),
         draw: b.in_bool("Draw", true),
         trigger: b.out_trigger("trigger"),
-        mesh: {
-            b.out_object("geometry");
-            None
-        },
+        geom_out: b.out_object("geometry"),
+        mesh: None,
         dirty: true,
     })
 }
@@ -846,6 +845,8 @@ impl CircleV1 {
             g.tangents = tangents;
             g.bitangents = bitangents;
         }
+        // geometry.set(null); geometry.set(geom): consumers see a new object on every rebuild
+        e.set(self.geom_out, Value::Obj(Rc::new(g.clone())));
         if g.vertices.is_empty() {
             return; // the mesh is not rebuilt and the op stays dirty
         }
@@ -891,6 +892,7 @@ struct CubeV1 {
     active: PortId,
     mapping: PortId,
     trigger: PortId,
+    geom_out: PortId,
     mesh: Option<Mesh>,
     dirty: bool,
 }
@@ -904,10 +906,8 @@ pub fn cube_v1(b: &mut Builder) -> Box<dyn Op> {
         active: b.in_bool("Active", true),
         mapping: b.in_string("Mapping", "Default"),
         trigger: b.out_trigger("trigger"),
-        mesh: {
-            b.out_object("geometry");
-            None
-        },
+        geom_out: b.out_object("geometry"),
+        mesh: None,
         dirty: true,
     })
 }
@@ -953,6 +953,7 @@ impl CubeV1 {
             indices: vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23],
         };
         rebuild_mesh(e, &mut self.mesh, &g);
+        e.set(self.geom_out, Value::Obj(Rc::new(g)));
         self.dirty = false;
     }
 }

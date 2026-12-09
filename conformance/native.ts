@@ -5,7 +5,7 @@
 //   <player> list-ops
 //   <player> render --patch <file> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>]
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { paths } from "./lib/config.ts";
@@ -32,7 +32,9 @@ for (const suite of (args.suite ?? [...SUITES]) as Suite[]) {
     const out = join(paths.out, "native", suite, c.id);
     rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
-    const cmd = ["render", "--patch", patch, "--out", out, "--width", String(DEFAULT_WIDTH), "--height", String(DEFAULT_HEIGHT), "--frames", ((c.kind === "source" && c.frames) || DEFAULT_FRAMES).join(",")];
+    // Exports size their own canvas (index.html CSS): render at whatever size the reference captured.
+    const [width, height] = referenceSize(join(paths.out, "reference", suite, c.id)) ?? [DEFAULT_WIDTH, DEFAULT_HEIGHT];
+    const cmd = ["render", "--patch", patch, "--out", out, "--width", String(width), "--height", String(height), "--frames", ((c.kind === "source" && c.frames) || DEFAULT_FRAMES).join(",")];
     if (c.kind === "export") cmd.push("--assets", c.dir);
     else if (c.assetsDir) cmd.push("--assets", c.assetsDir);
     const t0 = performance.now();
@@ -41,4 +43,12 @@ for (const suite of (args.suite ?? [...SUITES]) as Suite[]) {
     writeFileSync(join(out, "run.json"), JSON.stringify({ command: [player, ...cmd], exitCode: run.status, signal: run.signal, seconds, stdout: run.stdout, stderr: run.stderr }, null, 1));
     console.log(`${run.status === 0 ? "ok  " : "FAIL"} ${suite}/${c.id}  ${seconds.toFixed(2)}s${run.status === 0 ? "" : "  " + (run.stderr || run.signal || "").trim().split("\n").pop()}`);
   }
+}
+
+/** Width and height of the first reference frame (PNG IHDR), if there is one. */
+function referenceSize(dir: string): [number, number] | null {
+  const png = readdirSync(dir).find((f) => /^frame_\d+\.png$/.test(f));
+  if (!png) return null;
+  const b = readFileSync(join(dir, png));
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
 }
