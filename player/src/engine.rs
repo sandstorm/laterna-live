@@ -31,7 +31,11 @@ impl Value {
         match self {
             Value::Num(n) => *n,
             Value::Bool(b) => *b as i32 as f64,
-            Value::Str(s) => s.trim().parse().unwrap_or(f64::NAN),
+            // Number(" ") === 0
+            Value::Str(s) => {
+                let t = s.trim();
+                if t.is_empty() { 0.0 } else { t.parse().unwrap_or(f64::NAN) }
+            }
             Value::None => 0.0,
             _ => f64::NAN,
         }
@@ -55,7 +59,7 @@ impl Value {
         }
     }
     /// JavaScript `!==` for the value kinds cables ports carry.
-    fn differs(&self, other: &Value) -> bool {
+    pub fn differs(&self, other: &Value) -> bool {
         match (self, other) {
             (Value::Num(a), Value::Num(b)) => a != b || a.is_nan(),
             (Value::Bool(a), Value::Bool(b)) => a != b,
@@ -101,6 +105,8 @@ pub struct Port {
     pub links: Vec<PortId>,
     /// uiAttribs.hidePort: Link.canLink refuses hidden ports, so links to them are dropped
     pub hidden: bool,
+    /// port.changeAlways: set() runs onChange even when the value did not change
+    pub change_always: bool,
 }
 
 /// An op implementation. Ports are created by its constructor through `Builder`.
@@ -110,6 +116,14 @@ pub trait Op {
     fn anim_frame(&mut self, _e: &mut Engine, _time: f64) {}
     /// after the whole patch is created and linked (assets load here)
     fn patch_loaded(&mut self, _e: &mut Engine) {}
+    /// op.init: after links, before port variables are bound (Patch.deSerialize)
+    fn init(&mut self, _e: &mut Engine) {}
+    /// a "change" listener this op registered on a patch variable (`Engine::var_on`) fired
+    fn var_changed(&mut self, _e: &mut Engine, _listener: u64, _v: &Value) {}
+    /// patch event "variablesChanged" (a variable was created), see `Builder::on_variables_changed`
+    fn variables_changed(&mut self, _e: &mut Engine) {}
+    /// this op's function in patch.config was called (`Engine::call_function`)
+    fn called(&mut self, _e: &mut Engine, _args: &Value) {}
 }
 
 pub type Constructor = fn(&mut Builder) -> Box<dyn Op>;
@@ -140,6 +154,43 @@ pub struct Engine {
     pub animated: Vec<AnimatedPort>,
     /// Math.randomSeed: global state of Math.seededRandom (extendjs.js), shared by all ops
     pub random_seed: f64,
+    /// patch variables (patch._variables), see `set_var_value`
+    pub vars: Vars,
+    /// patch.config entries that hold functions (Ops.Cables.Function): name -> op
+    pub functions: HashMap<String, OpId>,
+}
+
+/// Patch variables (core_variable.js PatchVariable, patch.setVarValue/getVar) and the
+/// "variablesChanged" patch event.
+#[derive(Default)]
+pub struct Vars {
+    list: Vec<PatchVar>,
+    index: HashMap<String, usize>,
+    /// ops listening to "variablesChanged", in registration order
+    changed_listeners: Vec<OpId>,
+    next_listener: u64,
+}
+
+struct PatchVar {
+    value: Value,
+    /// "change" listeners in registration order: (listener id, target)
+    listeners: Vec<(u64, VarListener)>,
+}
+
+#[derive(Clone, Copy)]
+pub enum VarListener {
+    /// calls `Op::var_changed` with the listener id
+    Op(OpId),
+    /// port.setVariable: the port is set to every new value
+    Port(PortId),
+}
+
+/// The key JavaScript uses for `patch._variables[name]` (object keys are strings: 0 -> "0").
+pub fn var_key(v: &Value) -> String {
+    match v {
+        Value::None => "null".into(),
+        _ => v.as_str(),
+    }
 }
 
 pub struct AnimatedPort {
@@ -172,10 +223,7 @@ pub struct Builder<'a> {
 
 impl<'a> Builder<'a> {
     fn port(&mut self, name: &str, dir: Dir, kind: Kind, value: Value) -> PortId {
-        let id = self.e.ports.len();
-        self.e.ports.push(Port { op: self.op, name: name.into(), dir, kind, value, links: vec![], hidden: false });
-        self.e.ops[self.op].ports.push(id);
-        id
+        self.e.add_port(self.op, name, dir, kind, value)
     }
     pub fn in_float(&mut self, name: &str, v: f64) -> PortId {
         self.port(name, Dir::In, Kind::Value, Value::Num(v))
@@ -226,6 +274,14 @@ impl<'a> Builder<'a> {
     pub fn random(&mut self) -> f64 {
         self.e.random.next()
     }
+    /// port.changeAlways = true
+    pub fn change_always(&mut self, p: PortId) {
+        self.e.ports[p].change_always = true;
+    }
+    /// op.patch.addEventListener("variablesChanged", ...): calls `Op::variables_changed`
+    pub fn on_variables_changed(&mut self) {
+        self.e.vars.changed_listeners.push(self.op);
+    }
 }
 
 pub struct LoadReport {
@@ -235,7 +291,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0 }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, vars: Vars::default(), functions: HashMap::new() }
     }
 
     // -- values ---------------------------------------------------------------------------------
@@ -278,7 +334,7 @@ impl Engine {
     /// port.set(v)
     pub fn set(&mut self, p: PortId, v: Value) {
         let port = &self.ports[p];
-        if !(v.differs(&port.value) || port.kind == Kind::Array || port.kind == Kind::Texture) {
+        if !(v.differs(&port.value) || port.change_always || port.kind == Kind::Array || port.kind == Kind::Texture) {
             return;
         }
         self.ports[p].value = v;
@@ -309,6 +365,103 @@ impl Engine {
         }
     }
 
+    /// port.forceChange(): run the owning op's onChange without a value change (in-ports only;
+    /// cables ops don't put onChange on out-ports)
+    pub fn force_change(&mut self, p: PortId) {
+        if self.ports[p].dir == Dir::In {
+            let op = self.ports[p].op;
+            self.with_op(op, |o, e| o.changed(e, p));
+        }
+    }
+
+    /// op.addInPort/addOutPort, also after construction (ops that create ports dynamically).
+    pub fn add_port(&mut self, op: OpId, name: &str, dir: Dir, kind: Kind, value: Value) -> PortId {
+        let id = self.ports.len();
+        self.ports.push(Port { op, name: name.into(), dir, kind, value, links: vec![], hidden: false, change_always: false });
+        self.ops[op].ports.push(id);
+        id
+    }
+
+    // -- patch variables and functions (core_patch.js setVarValue/getVar, core_variable.js) -----
+
+    /// patch.getVar(name): the variable's index
+    pub fn get_var(&self, name: &str) -> Option<usize> {
+        self.vars.index.get(name).copied()
+    }
+    pub fn var_value(&self, var: usize) -> &Value {
+        &self.vars.list[var].value
+    }
+    /// patch.setVarValue(name, v): sets an existing variable, or creates it (its constructor's
+    /// change event has no listeners yet) and emits "variablesChanged".
+    pub fn set_var_value(&mut self, name: &str, v: Value) -> usize {
+        if let Some(i) = self.get_var(name) {
+            self.var_set(i, v);
+            return i;
+        }
+        let i = self.vars.list.len();
+        self.vars.list.push(PatchVar { value: v, listeners: vec![] });
+        self.vars.index.insert(name.to_string(), i);
+        // emitEvent walks the live listener list
+        let mut k = 0;
+        while k < self.vars.changed_listeners.len() {
+            let op = self.vars.changed_listeners[k];
+            self.with_op(op, |o, e| o.variables_changed(e));
+            k += 1;
+        }
+        i
+    }
+    /// variable.setValue(v): stores and emits "change" to all listeners (no change check).
+    pub fn var_set(&mut self, var: usize, v: Value) {
+        self.vars.list[var].value = v.clone();
+        // live list, as emitEvent: a listener removed during the walk shifts the rest
+        let mut k = 0;
+        while k < self.vars.list[var].listeners.len() {
+            let (id, target) = self.vars.list[var].listeners[k];
+            match target {
+                VarListener::Op(op) => self.with_op(op, |o, e| o.var_changed(e, id, &v)),
+                VarListener::Port(p) => {
+                    if self.ports[p].kind == Kind::Object || self.ports[p].kind == Kind::Texture {
+                        self.set(p, Value::None);
+                    }
+                    self.set(p, v.clone());
+                }
+            }
+            k += 1;
+        }
+    }
+    /// variable.on("change", ...): returns the listener id for `var_off`
+    pub fn var_on(&mut self, var: usize, target: VarListener) -> u64 {
+        self.vars.next_listener += 1;
+        let id = self.vars.next_listener;
+        self.vars.list[var].listeners.push((id, target));
+        id
+    }
+    /// variable.off(listener); unknown ids are ignored (cables only warns)
+    pub fn var_off(&mut self, id: u64) {
+        for v in &mut self.vars.list {
+            v.listeners.retain(|(l, _)| *l != id);
+        }
+    }
+    /// port.setVariable(name), as op.initVarPorts runs it after loading
+    fn bind_port_variable(&mut self, p: PortId, name: &str) {
+        self.animated.retain(|a| a.port != p); // setAnimated(false)
+        let Some(var) = self.get_var(name) else { return };
+        self.var_on(var, VarListener::Port(p));
+        let v = self.var_value(var).clone();
+        self.set(p, v);
+        self.force_change(p);
+    }
+    /// patch.config[name] = fn
+    pub fn set_function(&mut self, name: &str, op: OpId) {
+        self.functions.insert(name.to_string(), op);
+    }
+    /// patch.config[name](args), if it exists
+    pub fn call_function(&mut self, name: &str, args: &Value) -> bool {
+        let Some(&op) = self.functions.get(name) else { return false };
+        self.with_op(op, |o, e| o.called(e, args));
+        true
+    }
+
     /// Takes the op out of its slot while it runs, so it can call back into the engine.
     fn with_op(&mut self, op: OpId, f: impl FnOnce(&mut dyn Op, &mut Engine)) {
         if let Some(mut imp) = self.ops[op].imp.take() {
@@ -327,6 +480,7 @@ impl Engine {
     pub fn load(&mut self, patch: &Json, registry: &HashMap<&'static str, Constructor>) -> LoadReport {
         let mut report = LoadReport { unsupported: vec![], warnings: vec![] };
         let mut by_id: HashMap<String, OpId> = HashMap::new();
+        let mut port_vars: Vec<(PortId, String)> = vec![];
         let ops = patch.get("ops").and_then(|o| o.as_array()).map(|v| v.as_slice()).unwrap_or(&[]);
 
         // Keep Math.random in step with the JavaScript runtime: deSerialize starts a loading
@@ -359,9 +513,12 @@ impl Engine {
                     }
                 }
             }
-            // port.deSerializeSettings: keyframe animation
+            // port.deSerializeSettings: keyframe animation, useVariable
             for pin in o.get("portsIn").and_then(|p| p.as_array()).map(|v| v.as_slice()).unwrap_or(&[]) {
                 let Some(pname) = pin.get("name").and_then(|n| n.as_str()) else { continue };
+                if let (Some(var), Some(p)) = (pin.get("useVariable").and_then(|v| v.as_str()).filter(|v| !v.is_empty()), self.find_port(op, pname)) {
+                    port_vars.push((p, var.to_string()));
+                }
                 let animated = pin.get("animated").map(|a| a.as_bool().unwrap_or(false) || a.as_f64().unwrap_or(0.0) != 0.0).unwrap_or(false);
                 let anim_json = pin.get("anim").filter(|a| a.is_object());
                 if !animated && anim_json.is_none() {
@@ -414,6 +571,14 @@ impl Engine {
                 self.set(pb, v);
             }
         }
+        // op.init(), then op.initVarPorts() (each op's ports in creation order)
+        for op in 0..self.ops.len() {
+            self.with_op(op, |o, e| o.init(e));
+        }
+        port_vars.sort_by_key(|&(p, _)| (self.ports[p].op, self.ops[self.ports[p].op].ports.iter().position(|&q| q == p)));
+        for (p, name) in port_vars {
+            self.bind_port_variable(p, &name);
+        }
         for op in 0..self.ops.len() {
             self.with_op(op, |o, e| o.patch_loaded(e));
         }
@@ -426,7 +591,7 @@ impl Engine {
             return None;
         }
         let id = self.ports.len();
-        self.ports.push(Port { op, name: name.into(), dir, kind: Kind::Value, value: Value::None, links: vec![], hidden: false });
+        self.ports.push(Port { op, name: name.into(), dir, kind: Kind::Value, value: Value::None, links: vec![], hidden: false, change_always: false });
         self.ops[op].ports.push(id);
         Some(id)
     }

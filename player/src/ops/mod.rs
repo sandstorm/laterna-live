@@ -15,6 +15,8 @@ mod arrays;
 // --- gl ---
 mod framebuffer;
 mod math; // --- math ---
+// --- vars ---
+mod vars;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -123,5 +125,21 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
     r.insert("Ops.Math.Compare.LessThan", math::less_than);
     r.insert("Ops.Math.Compare.Between", math::between);
+    // --- vars ---
+    r.insert("Ops.Vars.VarSetNumber_v2", vars::var_set_number_v2);
+    r.insert("Ops.Vars.VarGetNumber_v2", vars::var_get_number_v2);
+    r.insert("Ops.Vars.VarSetString_v2", vars::var_set_string_v2);
+    r.insert("Ops.Vars.VarGetString", vars::var_get_string);
+    r.insert("Ops.Vars.VarSetArray", vars::var_set_array);
+    r.insert("Ops.Vars.VarGetArray", vars::var_get_array);
+    r.insert("Ops.Vars.VarGetArray_v2", vars::var_get_array_v2);
+    r.insert("Ops.String.String_v2", vars::string_v2);
+    r.insert("Ops.String.OrString", vars::or_string);
+    r.insert("Ops.Cables.Function", vars::function);
+    r.insert("Ops.Patch.Function", vars::function);
+    r.insert("Ops.Cables.CallBack_v2", vars::callback_v2);
+    r.insert("Ops.Patch.CallBack_v2", vars::callback_v2);
+    r.insert("Ops.Number.Preset", vars::preset);
+    r.insert("Ops.Number.SwitchNumberOnTrigger", vars::switch_number_on_trigger);
     r
 }

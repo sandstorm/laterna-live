@@ -1181,6 +1181,200 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- vars ---
+  {
+    // a Sine of the timer goes through the variable "wave" to a square's x; a VarGet created
+    // before its VarSet (bound in op.init) scales a second square from the constant "size"; a
+    // VarGet of an unknown variable outputs 0 (blue stays off)
+    id: "vars-number-getset",
+    covers: ["Ops.Vars.VarSetNumber_v2", "Ops.Vars.VarGetNumber_v2", RECT],
+    frames: [1, 30, 60, 90, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const getSize = p.op("Ops.Vars.VarGetNumber_v2", { Variable: "size" });
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const sine = p.op("Ops.Math.Sine", { frequency: 2 });
+      const setWave = p.op("Ops.Vars.VarSetNumber_v2", { Variable: "wave" });
+      p.op("Ops.Vars.VarSetNumber_v2", { Value: 0.45, Variable: "size" });
+      p.link(timer, "Time", sine, "value").link(sine, "result", setWave, "Value");
+      const getWave = p.op("Ops.Vars.VarGetNumber_v2", { Variable: "wave" });
+      const unknown = p.op("Ops.Vars.VarGetNumber_v2", { Variable: "nothing" });
+      const t1 = varsRect(p, seq, 0, { posY: 0.4, scale: 0.3 }, [0.9, 0.6, 0.1]);
+      p.link(getWave, "Value", t1.transform, "posX").link(unknown, "Value", t1.material, "b");
+      const t2 = varsRect(p, seq, 1, { posY: -0.5 }, [0.2, 0.8, 0.4]);
+      p.link(getSize, "Value", t2.transform, "scale");
+      return p.json();
+    },
+  },
+  {
+    // strings through variables: a constant string, a String_v2 linked into a VarSetString, and
+    // OrString picking its second input because an unknown VarGetString outputs 0
+    id: "vars-string-or",
+    covers: ["Ops.Vars.VarSetString_v2", "Ops.Vars.VarGetString", "Ops.String.String_v2", "Ops.String.OrString", "Ops.Gl.Meshes.TextMesh_v2"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      p.op("Ops.Vars.VarSetString_v2", { Value: "hello vars", Variable: "msg" });
+      const str = p.op("Ops.String.String_v2", { value: "from String_v2" });
+      const set2 = p.op("Ops.Vars.VarSetString_v2", { Variable: "msg2" });
+      p.link(str, "String", set2, "Value");
+      const get1 = p.op("Ops.Vars.VarGetString", { Variable: "msg" });
+      const get2 = p.op("Ops.Vars.VarGetString", { Variable: "msg2" });
+      const unknown = p.op("Ops.Vars.VarGetString", { Variable: "missing" });
+      const fallback = p.op("Ops.String.String_v2", { value: "or fallback" });
+      const or = p.op("Ops.String.OrString");
+      p.link(unknown, "Value", or, "String 1").link(fallback, "String", or, "String 2");
+      [get1, get2, or].forEach((src, i) => {
+        const t = p.op(TRANSFORM, { posY: 0.6 - i * 0.6, scale: 0.35 });
+        const text = p.op("Ops.Gl.Meshes.TextMesh_v2", { r: 1, g: 0.9 - i * 0.3, b: 0.3 + i * 0.3 });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", text, "Render");
+        p.link(src, i == 2 ? "Result" : "Value", text, "Text");
+      });
+      return p.json();
+    },
+  },
+  {
+    // an array through VarSetArray: read back by VarGetArray (v1) and VarGetArray_v2 (created
+    // before the setter), two squares placed by its entries; the random seed steps with the timer
+    id: "vars-array-getset",
+    covers: ["Ops.Vars.VarSetArray", "Ops.Vars.VarGetArray", "Ops.Vars.VarGetArray_v2", "Ops.Array.RandomNumbersArray_v4", "Ops.Array.Array3GetNumbers"],
+    frames: [1, 40, 80, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const getV2 = p.op("Ops.Vars.VarGetArray_v2", { Variable: "points" });
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mul = p.op("Ops.Math.Multiply", { number2: 1.5 });
+      const int = p.op("Ops.Number.Integer");
+      const rnd = p.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 4, Mode: "ABC", "Min A": 0, "Min B": 0, "Min C": 0 });
+      const set = p.op("Ops.Vars.VarSetArray", { Variable: "points" });
+      p.link(timer, "Time", mul, "number1").link(mul, "result", int, "Integer").link(int, "Number out", rnd, "Random Seed ");
+      p.link(rnd, "Array Out", set, "Array");
+      const getV1 = p.op("Ops.Vars.VarGetArray", { Variable: "points" });
+      [getV1, getV2].forEach((get, i) => {
+        const pick = p.op("Ops.Array.Array3GetNumbers", { Index: i + 1 });
+        const sx = p.op("Ops.Math.Multiply", { number2: 2 });
+        const sy = p.op("Ops.Math.Multiply", { number2: 1.4 });
+        const ox = p.op("Ops.Math.Sum", { number2: -1 });
+        const oy = p.op("Ops.Math.Sum", { number2: -0.7 });
+        const r = varsRect(p, seq, i, { scale: 0.25 }, i ? [0.3, 0.5, 1] : [1, 0.4, 0.2]);
+        p.link(get, i ? "Value" : "Array", pick, "Array");
+        p.link(pick, "X", sx, "number1").link(sx, "result", ox, "number1").link(ox, "result", r.transform, "posX");
+        p.link(pick, "Y", sy, "number1").link(sy, "result", oy, "number1").link(oy, "result", r.transform, "posY");
+        p.link(pick, "Z", r.material, "g");
+      });
+      return p.json();
+    },
+  },
+  {
+    // CallBack_v2 calls the patch function registered by Ops.Cables.Function every frame: its Next
+    // renders a square that a TriggerCounter moves right; a callback to an unknown name does
+    // nothing, and a function nobody calls never draws its red square
+    id: "vars-function-callback",
+    covers: ["Ops.Cables.Function", "Ops.Cables.CallBack_v2", RECT],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const call = p.op("Ops.Cables.CallBack_v2", { "Callback Name": "drawIt", "Parameter 1": "x" });
+      const miss = p.op("Ops.Cables.CallBack_v2", { "Callback Name": "missing" });
+      p.link(seq, "trigger 0", call, "exe").link(seq, "trigger 1", miss, "exe");
+      const fn = p.op("Ops.Cables.Function", { "Function Name": "drawIt" });
+      const counter = p.op("Ops.Trigger.TriggerCounter");
+      const mul = p.op("Ops.Math.Multiply", { number2: 0.02 });
+      const sub = p.op("Ops.Math.Sum", { number2: -1.2 });
+      p.link(fn, "Next", counter, "exe").link(counter, "timesTriggered", mul, "number1").link(mul, "result", sub, "number1");
+      const r = varsRect(p, null, 0, { scale: 0.3 }, [0.2, 0.9, 0.5]);
+      p.link(counter, "trigger", r.transform, "render").link(sub, "result", r.transform, "posX");
+      const idle = p.op("Ops.Cables.Function", { "Function Name": "other" });
+      const r2 = varsRect(p, null, 0, { posY: -0.6, scale: 0.3 }, [1, 0, 0]);
+      p.link(idle, "Next", r2.transform, "render");
+      return p.json();
+    },
+  },
+  {
+    // SwitchNumberOnTrigger: outputs start as the empty Default Value (0 for the transforms);
+    // the timer crossing 0.75 s fires "Trigger 2", crossing 1.75 s fires "Trigger 1". Value moves
+    // one square along x, Last Value the other along y
+    id: "vars-switch-number-on-trigger",
+    covers: ["Ops.Number.SwitchNumberOnTrigger", "Ops.Boolean.TriggerChangedTrue", RECT],
+    frames: [1, 30, 75, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const sw = p.op("Ops.Number.SwitchNumberOnTrigger", { "Value 1": -0.8, "Value 2": 0.7, "Value 3": 3 });
+      const timer = p.op("Ops.Anim.Timer_v2");
+      [[0.75, "Trigger 2"], [1.75, "Trigger 1"]].forEach(([at, port]) => {
+        const gt = p.op("Ops.Math.Compare.GreaterThan", { number2: at });
+        const edge = p.op("Ops.Boolean.TriggerChangedTrue");
+        p.link(timer, "Time", gt, "number1").link(gt, "result", edge, "Value").link(edge, "Next", sw, port as string);
+      });
+      const a = varsRect(p, seq, 0, { posY: 0.5, scale: 0.25 }, [0.9, 0.8, 0.2]);
+      const b = varsRect(p, seq, 1, { posX: -1, scale: 0.25 }, [0.3, 0.6, 1]);
+      p.link(sw, "Value", a.transform, "posX").link(sw, "Last Value", b.transform, "posY");
+      return p.json();
+    },
+  },
+  {
+    // Ops.Number.Preset: "Preset" selects a set and writes its values into the preset variables;
+    // a Transform port bound to one of them (useVariable) and a VarGet read them. A second Preset
+    // cross-fades between two sets with Fade from the timer, a third interpolates "a-b" by a
+    // fractional Preset A from the timer
+    id: "vars-preset",
+    covers: ["Ops.Number.Preset", "Ops.Vars.VarGetNumber_v2", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const half = p.op("Ops.Math.Multiply", { number2: 0.5 });
+      p.link(timer, "Time", half, "number1");
+      const sets = (names: string[], rows: number[][]) => rows.map((row, i) => ({ name: names[i], values: Object.fromEntries(row.map((v, k) => [`.preset_v${k}_${names.join("")}`, v])) }));
+      const presetOp = (names: string[], rows: number[][], values: Record<string, any>) => {
+        const keys = Object.keys(sets(names, rows)[0].values);
+        return [p.op("Ops.Number.Preset", {
+          data: JSON.stringify(keys.map((varname, k) => ({ varname, title: `Value ${k}`, type: 0 }))),
+          sets: JSON.stringify(sets(names, rows)),
+          presetid: "vars" + names.join(""),
+          ...values,
+        }), keys] as const;
+      };
+      // fixed preset "two": x = 0.8 bound to Transform.posX, scale 0.35 through a VarGet
+      const [, keysA] = presetOp(["one", "two"], [[-0.8, 0.2], [0.8, 0.35]], { Interpolation: "None", Preset: "two" });
+      const a = varsRect(p, seq, 0, { posY: 0.55 }, [0.9, 0.7, 0.1]);
+      varsUseVariable(p, a.transform, "posX", keysA[0]);
+      const getScale = p.op("Ops.Vars.VarGetNumber_v2", { Variable: keysA[1] });
+      p.link(getScale, "Value", a.transform, "scale");
+      // xfade between sets 0 and 1 by the timer (fade = t / 2)
+      const [xf, keysB] = presetOp(["a", "b"], [[-1.2, 0.1], [1.2, 0.9]], { Interpolation: "xfade", "Preset A": 0, "Preset B": 1 });
+      p.link(half, "result", xf, "Fade");
+      const b = varsRect(p, seq, 1, { scale: 0.25 }, [0.2, 0.8, 0.4]);
+      const bx = p.op("Ops.Vars.VarGetNumber_v2", { Variable: keysB[0] });
+      p.link(bx, "Value", b.transform, "posX");
+      varsUseVariable(p, b.material, "b", keysB[1]);
+      // a-b over three sets with Preset A = t / 2
+      const [ab, keysC] = presetOp(["p", "q", "r"], [[-1, 0.15], [0, 0.4], [1, 0.15]], { Interpolation: "a-b" });
+      p.link(half, "result", ab, "Preset A");
+      const c = varsRect(p, seq, 2, { posY: -0.55 }, [0.4, 0.5, 1]);
+      const cx = p.op("Ops.Vars.VarGetNumber_v2", { Variable: keysC[0] });
+      const cs = p.op("Ops.Vars.VarGetNumber_v2", { Variable: keysC[1] });
+      p.link(cx, "Value", c.transform, "posX").link(cs, "Value", c.transform, "scale");
+      return p.json();
+    },
+  },
 ];
 
 // --- anim ---
@@ -1255,4 +1449,23 @@ function icCase(id: string, base: string | null, effects: [string, Record<string
       return p.json();
     },
   };
+}
+
+// --- vars ---
+/** Transform -> BasicMaterial -> Rectangle, rendered from Sequence `seq` slot `slot` (unlinked when seq is null). */
+function varsRect(p: PatchBuilder, seq: string | null, slot: number, transform: Record<string, number>, [r, g, b]: number[]) {
+  const t = p.op(TRANSFORM, transform);
+  const m = material(p, r, g, b);
+  const rect = p.op(RECT);
+  if (seq) p.link(seq, `trigger ${slot}`, t, "render");
+  p.link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+  return { transform: t, material: m };
+}
+
+/** Bind an input port to a patch variable, as cables saves it (port.useVariable). */
+function varsUseVariable(p: PatchBuilder, opId: string, port: string, varName: string) {
+  const op = p.ops.find((o) => o.id === opId)!;
+  let entry: any = op.portsIn.find((x) => x.name === port);
+  if (!entry) op.portsIn.push((entry = { name: port }));
+  entry.useVariable = varName;
 }

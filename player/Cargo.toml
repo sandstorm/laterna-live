@@ -6,6 +6,7 @@ edition = "2021"
 [dependencies]
 # patch files
 serde_json = "1"
+serde = "1"           # Ops.Number.Preset: JSON objects with keys in document order
 # image decoding (PNG, JPEG)
 zune-core = "0.5"
 zune-jpeg = "0.5.15"
