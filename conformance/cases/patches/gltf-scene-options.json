@@ -1,0 +1,301 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.12
+    },
+    {
+     "name": "g",
+     "value": 0.12
+    },
+    {
+     "name": "b",
+     "value": 0.16
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "aac7f721-208f-411a-adb3-79adae2e471a"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "posY",
+     "value": -0.6
+    },
+    {
+     "name": "rotX",
+     "value": 15
+    },
+    {
+     "name": "scale",
+     "value": 0.5
+    },
+    {
+     "name": "rotY",
+     "links": [
+      {
+       "portIn": "rotY",
+       "portOut": "result",
+       "objIn": "op5",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 30
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op6",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "1bbdae06-fbb2-489b-9bcc-36c9d65bd441"
+  },
+  {
+   "objName": "Ops.Gl.Phong.LambertMaterial_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Diffuse R",
+     "value": 0.5
+    },
+    {
+     "name": "Diffuse G",
+     "value": 0.9
+    },
+    {
+     "name": "Diffuse B",
+     "value": 1
+    },
+    {
+     "name": "Execute",
+     "links": [
+      {
+       "portIn": "Execute",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "d69316f1-bde9-4645-8280-c635a8982e0d"
+  },
+  {
+   "objName": "Ops.Gl.GLTF.GltfScene_v4",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "glb File",
+     "value": "gltf-test.glb"
+    },
+    {
+     "name": "Center",
+     "value": "XZ"
+    },
+    {
+     "name": "Rescale",
+     "value": false
+    },
+    {
+     "name": "Calc Normals",
+     "value": "Force Smooth"
+    },
+    {
+     "name": "Vertices Format",
+     "value": "XZ-Y"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "next",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "c9cbb226-46f7-4ca6-8dab-a9d0bdca4331"
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.2
+    },
+    {
+     "name": "b",
+     "value": 0.6
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op9",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "ec55d252-3843-41b1-b731-0482dbd9e72b"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Width",
+     "value": 0.3
+    },
+    {
+     "name": "Height",
+     "value": 0.3
+    },
+    {
+     "name": "Length",
+     "value": 0.3
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "37b92ba4-cea5-42ae-bf28-a513ca28549c"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.6
+    },
+    {
+     "name": "posY",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Render Before",
+       "objIn": "op11",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  }
+ ],
+ "settings": {}
+}

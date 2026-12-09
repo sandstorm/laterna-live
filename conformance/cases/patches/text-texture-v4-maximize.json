@@ -1,0 +1,214 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.15
+    },
+    {
+     "name": "g",
+     "value": 0.2
+    },
+    {
+     "name": "b",
+     "value": 0.15
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "posY",
+     "value": 0.5
+    },
+    {
+     "name": "scale",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Textures.TextTexture_v4",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "text",
+     "value": "Maximize v4\nsecond line"
+    },
+    {
+     "name": "align",
+     "value": "center"
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.6
+    },
+    {
+     "name": "b",
+     "value": 0.2
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "afab973f-c9ac-47fd-914c-70b42af5c5d4"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "posY",
+     "value": -0.4
+    },
+    {
+     "name": "scale",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Textures.TextTexture_v4",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "text",
+     "value": "Hard Edges bold"
+    },
+    {
+     "name": "weight",
+     "value": "bold"
+    },
+    {
+     "name": "Hard Edges",
+     "value": true
+    },
+    {
+     "name": "align",
+     "value": "right"
+    },
+    {
+     "name": "vertical align",
+     "value": "bottom"
+    },
+    {
+     "name": "texture height",
+     "value": 96
+    },
+    {
+     "name": "r",
+     "value": 0.4
+    },
+    {
+     "name": "g",
+     "value": 0.8
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "afab973f-c9ac-47fd-914c-70b42af5c5d4"
+  }
+ ],
+ "settings": {}
+}

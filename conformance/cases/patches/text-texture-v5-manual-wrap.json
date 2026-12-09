@@ -1,0 +1,171 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.3
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.2
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Gl.Textures.TextTexture_v5",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "text",
+     "value": "A longer sentence that wraps across several lines of a manual width texture."
+    },
+    {
+     "name": "Draw Mesh",
+     "value": false
+    },
+    {
+     "name": "Size",
+     "value": "Manual"
+    },
+    {
+     "name": "Width",
+     "value": 500
+    },
+    {
+     "name": "Auto Height",
+     "value": false
+    },
+    {
+     "name": "Height",
+     "value": 320
+    },
+    {
+     "name": "Vertical align",
+     "value": "Bottom"
+    },
+    {
+     "name": "align",
+     "value": "right"
+    },
+    {
+     "name": "font",
+     "value": "Times New Roman"
+    },
+    {
+     "name": "fontSize",
+     "value": 44
+    },
+    {
+     "name": "background G",
+     "value": 0.4
+    },
+    {
+     "name": "background A",
+     "value": 0.6
+    },
+    {
+     "name": "Show Debug",
+     "value": true
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 0",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "2066e539-1959-404f-ab5d-66ba7f50ac1c"
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": "Fit"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "fb70721a-eac2-4ff5-a5a2-5c59e2393972"
+  }
+ ],
+ "settings": {}
+}

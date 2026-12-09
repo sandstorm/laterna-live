@@ -1,0 +1,1047 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "f1029550-d877-42da-9b1e-63a5163a0350"
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.1
+    },
+    {
+     "name": "g",
+     "value": 0.1
+    },
+    {
+     "name": "b",
+     "value": 0.12
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "19b441eb-9f63-4f35-ba08-b87841517c4d"
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op3",
+   "portsIn": [],
+   "portsOut": [],
+   "opId": "aac7f721-208f-411a-adb3-79adae2e471a"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PointLight_v5",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "X",
+     "value": 0.3
+    },
+    {
+     "name": "Y",
+     "value": 1
+    },
+    {
+     "name": "Z",
+     "value": 1.5
+    },
+    {
+     "name": "R",
+     "value": 1
+    },
+    {
+     "name": "G",
+     "value": 1
+    },
+    {
+     "name": "B",
+     "value": 1
+    },
+    {
+     "name": "Radius",
+     "value": 8
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op4",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "54e5d3f5-e3f4-4381-990d-d5e32b9a2d39"
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Trigger Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "a466bc1f-06e9-4595-8849-bffb9fe22f99"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -1.05
+    },
+    {
+     "name": "posY",
+     "value": 0.35
+    },
+    {
+     "name": "rotX",
+     "value": -15
+    },
+    {
+     "name": "scale",
+     "value": 0.6
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PhongMaterial_v7",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 0.15
+    },
+    {
+     "name": "G",
+     "value": 0.2
+    },
+    {
+     "name": "B",
+     "value": 0.5
+    },
+    {
+     "name": "Shininess",
+     "value": 8
+    },
+    {
+     "name": "Specular Amount",
+     "value": 1
+    },
+    {
+     "name": "Specular Model",
+     "value": "Phong"
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9abea4a5-3c67-4d9e-a867-ea2604445e74"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Trigger Out",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.35
+    },
+    {
+     "name": "posY",
+     "value": 0.35
+    },
+    {
+     "name": "rotX",
+     "value": -15
+    },
+    {
+     "name": "scale",
+     "value": 0.6
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PhongMaterial_v7",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 0.15
+    },
+    {
+     "name": "G",
+     "value": 0.2
+    },
+    {
+     "name": "B",
+     "value": 0.5
+    },
+    {
+     "name": "Shininess",
+     "value": 8
+    },
+    {
+     "name": "Specular Amount",
+     "value": 1
+    },
+    {
+     "name": "Specular Model",
+     "value": "Blinn"
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9abea4a5-3c67-4d9e-a867-ea2604445e74"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Trigger Out",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0.35
+    },
+    {
+     "name": "posY",
+     "value": 0.35
+    },
+    {
+     "name": "rotX",
+     "value": -15
+    },
+    {
+     "name": "scale",
+     "value": 0.6
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op12",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PhongMaterial_v7",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 0.15
+    },
+    {
+     "name": "G",
+     "value": 0.2
+    },
+    {
+     "name": "B",
+     "value": 0.5
+    },
+    {
+     "name": "Shininess",
+     "value": 8
+    },
+    {
+     "name": "Specular Amount",
+     "value": 1
+    },
+    {
+     "name": "Specular Model",
+     "value": "Gauss"
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9abea4a5-3c67-4d9e-a867-ea2604445e74"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Trigger Out",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 1.05
+    },
+    {
+     "name": "posY",
+     "value": 0.35
+    },
+    {
+     "name": "rotX",
+     "value": -15
+    },
+    {
+     "name": "scale",
+     "value": 0.6
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 3",
+       "objIn": "op15",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PhongMaterial_v7",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 0.15
+    },
+    {
+     "name": "G",
+     "value": 0.2
+    },
+    {
+     "name": "B",
+     "value": 0.5
+    },
+    {
+     "name": "Shininess",
+     "value": 8
+    },
+    {
+     "name": "Specular Amount",
+     "value": 1
+    },
+    {
+     "name": "Specular Model",
+     "value": "Schlick"
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9abea4a5-3c67-4d9e-a867-ea2604445e74"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Trigger Out",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -1.15
+    },
+    {
+     "name": "posY",
+     "value": -0.4
+    },
+    {
+     "name": "rotX",
+     "value": 25
+    },
+    {
+     "name": "rotY",
+     "value": 35
+    },
+    {
+     "name": "scale",
+     "value": 0.32
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 4",
+       "objIn": "op18",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PhongMaterial_v7",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 0.15
+    },
+    {
+     "name": "G",
+     "value": 0.2
+    },
+    {
+     "name": "B",
+     "value": 0.5
+    },
+    {
+     "name": "Shininess",
+     "value": 8
+    },
+    {
+     "name": "Specular Amount",
+     "value": 1
+    },
+    {
+     "name": "Energy Conservation",
+     "value": true
+    },
+    {
+     "name": "Falloff Mode",
+     "value": "B"
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9abea4a5-3c67-4d9e-a867-ea2604445e74"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Trigger Out",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "37b92ba4-cea5-42ae-bf28-a513ca28549c"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.6
+    },
+    {
+     "name": "posY",
+     "value": -0.4
+    },
+    {
+     "name": "rotX",
+     "value": 25
+    },
+    {
+     "name": "rotY",
+     "value": 35
+    },
+    {
+     "name": "scale",
+     "value": 0.32
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 5",
+       "objIn": "op21",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PhongMaterial_v7",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 0.8
+    },
+    {
+     "name": "G",
+     "value": 0.6
+    },
+    {
+     "name": "B",
+     "value": 0.4
+    },
+    {
+     "name": "Enable",
+     "value": true
+    },
+    {
+     "name": "Roughness",
+     "value": 0.9
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op22",
+       "objOut": "op21"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9abea4a5-3c67-4d9e-a867-ea2604445e74"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Trigger Out",
+       "objIn": "op23",
+       "objOut": "op22"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "37b92ba4-cea5-42ae-bf28-a513ca28549c"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.05
+    },
+    {
+     "name": "posY",
+     "value": -0.4
+    },
+    {
+     "name": "rotX",
+     "value": 25
+    },
+    {
+     "name": "rotY",
+     "value": 35
+    },
+    {
+     "name": "scale",
+     "value": 0.32
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 6",
+       "objIn": "op24",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PhongMaterial_v7",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 0.2
+    },
+    {
+     "name": "G",
+     "value": 0.2
+    },
+    {
+     "name": "B",
+     "value": 0.2
+    },
+    {
+     "name": "Emissive Active",
+     "value": true
+    },
+    {
+     "name": "Emissive R",
+     "value": 1
+    },
+    {
+     "name": "Emissive G",
+     "value": 0.2
+    },
+    {
+     "name": "Emissive B",
+     "value": 0.6
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op25",
+       "objOut": "op24"
+      }
+     ]
+    },
+    {
+     "name": "Color Intensity",
+     "links": [
+      {
+       "portIn": "Color Intensity",
+       "portOut": "result",
+       "objIn": "op25",
+       "objOut": "op33"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9abea4a5-3c67-4d9e-a867-ea2604445e74"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Trigger Out",
+       "objIn": "op26",
+       "objOut": "op25"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "37b92ba4-cea5-42ae-bf28-a513ca28549c"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0.5
+    },
+    {
+     "name": "posY",
+     "value": -0.4
+    },
+    {
+     "name": "rotX",
+     "value": 25
+    },
+    {
+     "name": "rotY",
+     "value": 35
+    },
+    {
+     "name": "scale",
+     "value": 0.32
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 7",
+       "objIn": "op27",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PhongMaterial_v7",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 0.2
+    },
+    {
+     "name": "G",
+     "value": 0.3
+    },
+    {
+     "name": "B",
+     "value": 0.2
+    },
+    {
+     "name": "Active",
+     "value": true
+    },
+    {
+     "name": "Fresnel Intensity",
+     "value": 1
+    },
+    {
+     "name": "Fresnel Exponent",
+     "value": 2
+    },
+    {
+     "name": "Fresnel G",
+     "value": 0.5
+    },
+    {
+     "name": "Fresnel B",
+     "value": 0.2
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op28",
+       "objOut": "op27"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9abea4a5-3c67-4d9e-a867-ea2604445e74"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op29",
+   "portsIn": [
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Trigger Out",
+       "objIn": "op29",
+       "objOut": "op28"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "37b92ba4-cea5-42ae-bf28-a513ca28549c"
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 1.1
+    },
+    {
+     "name": "posY",
+     "value": -0.4
+    },
+    {
+     "name": "rotY",
+     "value": 160
+    },
+    {
+     "name": "scale",
+     "value": 0.4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 8",
+       "objIn": "op30",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "650baeb1-db2d-4781-9af6-ab4e9d4277be"
+  },
+  {
+   "objName": "Ops.Gl.Phong.PhongMaterial_v7",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "R",
+     "value": 0.9
+    },
+    {
+     "name": "G",
+     "value": 0.8
+    },
+    {
+     "name": "B",
+     "value": 0.2
+    },
+    {
+     "name": "Double Sided Material",
+     "value": true
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger",
+       "objIn": "op31",
+       "objOut": "op30"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "9abea4a5-3c67-4d9e-a867-ea2604445e74"
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Trigger Out",
+       "objIn": "op32",
+       "objOut": "op31"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "cc8c3ede-7103-410b-849f-a645793cab39"
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op33",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.6
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op33",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "opId": "1bbdae06-fbb2-489b-9bcc-36c9d65bd441"
+  }
+ ],
+ "settings": {}
+}
