@@ -20,6 +20,7 @@ export const VENDORED_OPS = [
   "Ops.Gl.ImageCompose.FastBlur_v2", "Ops.Gl.ImageCompose.Blur", "Ops.Gl.ImageCompose.Hue", "Ops.Gl.ImageCompose.ClampTexture_v2",
   "Ops.Gl.ImageCompose.ColorMap_v2", "Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", "Ops.Gl.ImageCompose.Noise.CellularNoise_v2",
   "Ops.Gl.Textures.CopyTexture_v3",
+  "Ops.Gl.Shader.BasicMaterial", "Ops.Gl.Meshes.FullscreenRectangle", "Ops.Gl.Textures.CopyTexture",
 ];
 
 const ops = new OpSource(paths.cablesSrc);

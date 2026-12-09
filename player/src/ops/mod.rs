@@ -15,6 +15,9 @@ mod arrays;
 // --- gl ---
 mod framebuffer;
 mod math; // --- math ---
+// --- legacy ---
+mod camera;
+mod legacy;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -123,5 +126,25 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
     r.insert("Ops.Math.Compare.LessThan", math::less_than);
     r.insert("Ops.Math.Compare.Between", math::between);
+    // --- legacy ---
+    r.insert("Ops.Gl.TextureEffects.ImageCompose", legacy::image_compose_v1);
+    r.insert("Ops.Gl.TextureEffects.Blur", imagecompose::blur); // same ports and shader as ImageCompose.Blur
+    r.insert("Ops.Gl.TextureEffects.Color", |b| imagecompose::effect(b, &legacy::COLOR_V1));
+    r.insert("Ops.Gl.TextureEffects.Pixelate", |b| imagecompose::effect(b, &legacy::PIXELATE_V1));
+    r.insert("Ops.Gl.TextureEffects.DrawImage", legacy::draw_image_v1);
+    r.insert("Ops.Gl.TextureEffects.DrawImage_v2", legacy::draw_image_v2);
+    r.insert("Ops.Gl.TextureEffects.FastBlur", legacy::fast_blur_v1);
+    r.insert("Ops.Gl.Render2Texture", legacy::render2texture);
+    r.insert("Ops.Gl.Meshes.FullscreenRectangle", legacy::fullscreen_rectangle_v1);
+    r.insert("Ops.Sequence", values::sequence); // same ports as Ops.Trigger.Sequence
+    r.insert("Ops.Gl.Matrix.Transform", graphics::transform); // same ports as Ops.Graphics.Transform
+    r.insert("Ops.Gl.Meshes.Circle", legacy::circle_v1);
+    r.insert("Ops.Gl.Meshes.Cube", legacy::cube_v1);
+    r.insert("Ops.Gl.Shader.BasicMaterial", legacy::basic_material_v1);
+    r.insert("Ops.Gl.Textures.CopyTexture", legacy::copy_texture_v1);
+    r.insert("Ops.Graphics.OrbitControls_v3", camera::orbit_controls_v3);
+    r.insert("Ops.Gl.Matrix.OrbitControls", camera::orbit_controls_v1);
+    r.insert("Ops.Graphics.TransformView", camera::transform_view);
+    r.insert("Ops.Gl.Matrix.TransformView", camera::transform_view);
     r
 }

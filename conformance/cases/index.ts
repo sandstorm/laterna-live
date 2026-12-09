@@ -1181,7 +1181,220 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- legacy ---
+  legacyTexCase("legacy-imagecompose-drawimage-pixelate", [["DrawImage", { image: "photo.jpg" }], ["Pixelate", { width: 48, height: 27 }]]),
+  legacyTexCase("legacy-imagecompose-size-nearest", [["DrawImage", { image: "testcard.png" }]], { "use viewport size": false, width: 96, height: 54, filter: "nearest" }),
+  legacyTexCase("legacy-color-drawimage-transform", [
+    ["Color", { r: 0.15, g: 0.35, b: 0.7 }],
+    ["DrawImage", { image: "testcard.png", amount: 0.8, scale: 1.6, "pos x": 0.15, "pos y": -0.1, rotate: 25, "flip y": true }],
+  ]),
+  legacyTexCase("legacy-color-mask-blend", [
+    ["DrawImage", { image: "photo.jpg" }],
+    ["Color", { "Blend Mode": "multiply", Amount: 0.8, r: 1, g: 0.4, b: 0.1, Mask: "testcard.png", "Mask Invert": true }],
+  ]),
+  legacyTexCase("legacy-drawimage-v2-aspect-transform", [
+    ["Color", { r: 0.8, g: 0.75, b: 0.2 }],
+    ["DrawImage_v2", { image: "photo.jpg", "Aspect Ratio": true, "Stretch Axis": "Y", Position: 0.3, Crop: true, Transform: true, "Scale X": 0.8, "Scale Y": 1.1, "Position X": 0.1, Rotation: 12, amount: 0.9 }],
+  ]),
+  legacyTexCase("legacy-drawimage-v2-add-alpha", [
+    ["DrawImage_v2", { image: "photo.jpg" }],
+    ["DrawImage_v2", { image: "testcard.png", blendMode: "add", imageAlpha: "alpha.png", alphaSrc: "luminance", "flip x": true, "Clip Repeat": true }],
+  ]),
+  legacyTexCase("legacy-blur", [["DrawImage", { image: "testcard.png" }], ["Blur", { amount: 4 }]]),
+  legacyTexCase("legacy-fastblur", [["DrawImage", { image: "testcard.png" }], ["FastBlur", { amount: 3, direction: "horizontal" }]]),
+  {
+    id: "legacy-render2texture-copytexture",
+    covers: ["Ops.Gl.Render2Texture", "Ops.Gl.Textures.CopyTexture", "Ops.Gl.Matrix.Transform", "Ops.Gl.Shader.BasicMaterial", "Ops.Gl.Meshes.Cube", "Ops.Gl.Meshes.FullscreenRectangle", "Ops.Sequence"],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Sequence");
+      p.link(loop, "trigger", seq, "exe");
+      // left: R2T at canvas size, right: R2T 256x256 with auto aspect; both copied and shown
+      const r2t = p.op("Ops.Gl.Render2Texture");
+      const r2t2 = p.op("Ops.Gl.Render2Texture", { "use viewport size": false, "texture width": 256, "texture height": 256, "Auto Aspect": true, filter: "nearest", MSAA: "4x" });
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const rot = p.op("Ops.Math.Multiply", { number2: 90 });
+      p.link(timer, "Time", rot, "number1");
+      for (const [i, r] of [r2t, r2t2].entries()) {
+        p.link(seq, `trigger ${i}`, r, "render");
+        const clear = p.op("Ops.Gl.ClearColor", { r: 0.1 + i * 0.3, g: 0.2, b: 0.3 });
+        const t = p.op("Ops.Gl.Matrix.Transform", { rotX: 20, posZ: -1, scale: 0.8 - i * 0.2 });
+        const m = p.op("Ops.Gl.Shader.BasicMaterial", { r: 0.9, g: 0.5 + i * 0.4, b: 0.1 });
+        const c = p.op("Ops.Gl.Meshes.Cube", { width: 1.2, height: 0.6, length: 0.9 });
+        p.link(r, "trigger", clear, "render").link(clear, "trigger", t, "render").link(t, "trigger", m, "render").link(m, "trigger", c, "render");
+        p.link(rot, "result", t, "rotY");
+      }
+      const copy = p.op("Ops.Gl.Textures.CopyTexture");
+      const copy2 = p.op("Ops.Gl.Textures.CopyTexture", { "use original size": false, width: 128, height: 128, filter: "nearest" });
+      p.link(seq, "trigger 2", copy, "render").link(r2t, "texture", copy, "Texture");
+      p.link(seq, "trigger 3", copy2, "render").link(r2t2, "texture", copy2, "Texture");
+      // the two copies on textured rectangles, left and right
+      for (const [i, cp] of [copy, copy2].entries()) {
+        const t = p.op(TRANSFORM, { posX: -0.9 + i * 1.8, scale: 1.4 });
+        const m = p.op("Ops.Gl.Shader.BasicMaterial", { r: 1, g: 1, b: 1 });
+        const rect = p.op(RECT, { width: 1, height: i ? 1 : 0.5625 });
+        p.link(seq, `trigger ${4 + i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render").link(cp, "texture_out", m, "texture");
+      }
+      return p.json();
+    },
+  },
+  {
+    id: "legacy-fullscreenrect-fit-flip",
+    covers: ["Ops.Gl.Meshes.FullscreenRectangle", "Ops.Gl.Textures.CopyTexture"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.3, 0.1, 0.1);
+      const seq = p.op("Ops.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const copy = p.op("Ops.Gl.Textures.CopyTexture", { "Convert Greyscale": "Luminance", "Invert A": false });
+      const fs = p.op("Ops.Gl.Meshes.FullscreenRectangle", { "Flip X": true });
+      p.link(seq, "trigger 3", copy, "render").link(tex, "Texture", copy, "Texture");
+      p.link(seq, "trigger 4", fs, "render").link(copy, "texture_out", fs, "Texture");
+      return p.json();
+    },
+  },
+  {
+    id: "legacy-circle",
+    covers: ["Ops.Gl.Meshes.Circle", "Ops.Gl.Shader.BasicMaterial"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.15);
+      const seq = p.op("Ops.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const variants: Record<string, any>[] = [
+        {},
+        { mapping: "round", percent: 0.7, segments: 7 },
+        { innerRadius: 0.6, steps: 3 },
+        { innerRadius: 0.4, steps: 4, invertSteps: true, mapping: "round" },
+        { Spline: true, segments: 12, percent: 0.8 },
+      ];
+      variants.forEach((v, i) => {
+        const t = p.op(TRANSFORM, { posX: -1.4 + (i % 3) * 1.4, posY: i < 3 ? 0.5 : -0.5, scale: 0.8 });
+        const m = p.op("Ops.Gl.Shader.BasicMaterial", { r: 1, g: 1, b: 1, colorizeTexture: true });
+        const c = p.op("Ops.Gl.Meshes.Circle", v);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", c, "render").link(tex, "Texture", m, "texture");
+      });
+      return p.json();
+    },
+  },
+  {
+    id: "legacy-cube-mapping",
+    covers: ["Ops.Gl.Meshes.Cube", "Ops.Gl.Shader.BasicMaterial", "Ops.Gl.Matrix.Transform"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.15, 0.15, 0.15);
+      const seq = p.op("Ops.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const variants: Record<string, any>[] = [{}, { Mapping: "Cube" }, { Mapping: "Cube Biased", center: false, width: 0.6 }];
+      variants.forEach((v, i) => {
+        const t = p.op("Ops.Gl.Matrix.Transform", { posX: -1.3 + i * 1.3, rotX: 30, rotY: 35, scale: 0.7 });
+        const m = p.op("Ops.Gl.Shader.BasicMaterial", { r: 1, g: 0.8, b: 0.8, "diffuseRepeatX": 2, "Tex Offset Y": 0.25 });
+        const c = p.op("Ops.Gl.Meshes.Cube", v);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", c, "render").link(tex, "Texture", m, "texture");
+      });
+      return p.json();
+    },
+  },
+  legacyOrbitCase("legacy-orbitcontrols-v3", "Ops.Graphics.OrbitControls_v3", { "initial radius": 3, "initial axis y": 0.65, "initial axis x": 0.1, Smoothness: 4 }),
+  legacyOrbitCase("legacy-orbitcontrols-v3-limits", "Ops.Graphics.OrbitControls_v3", { "initial radius": 0.5, "min distance": 2.5, "max rot y": 45, "initial axis y": 0.8, "initial axis x": 0.7, Identity: false }),
+  legacyOrbitCase("legacy-orbitcontrols-v1", "Ops.Gl.Matrix.OrbitControls", { "initial radius": 2.5, mul: 1.2, "initial axis y": 0.4, "initial axis x": 0.15 }),
+  {
+    id: "legacy-transformview",
+    covers: ["Ops.Graphics.TransformView", "Ops.Gl.Matrix.TransformView"],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.12, 0.1);
+      const seq = p.op("Ops.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const rot = p.op("Ops.Math.Multiply", { number2: 40 });
+      p.link(timer, "Time", rot, "number1");
+      const tv = p.op("Ops.Graphics.TransformView", { posX: 0.5, posZ: -1, rotZ: 20, scale: 0.8 });
+      const tv2 = p.op("Ops.Gl.Matrix.TransformView", { posY: -0.4, posZ: -0.5, rotX: 15 });
+      p.link(rot, "result", tv2, "rotY");
+      for (const [i, v] of [tv, tv2].entries()) {
+        const m = material(p, 0.9 - i * 0.6, 0.4, 0.2 + i * 0.6);
+        const mesh = p.op(i ? CUBE : RECT, i ? { Width: 0.5, Height: 0.5, Length: 0.5 } : {});
+        const t = p.op(TRANSFORM, { posX: i ? 0.8 : -0.6 });
+        p.link(seq, `trigger ${i}`, v, "render").link(v, "trigger", t, "render").link(t, "trigger", m, "render").link(m, "trigger", mesh, i ? "Render" : "render");
+      }
+      return p.json();
+    },
+  },
 ];
+
+// --- legacy ---
+function legacyTe(name: string) { return "Ops.Gl.TextureEffects." + name; }
+
+/**
+ * Old image composition: MainLoop -> Ops.Sequence -> [TextureEffects.ImageCompose -> effect chain]
+ * then [Meshes.FullscreenRectangle showing it]. Effect port values that name an image file
+ * ("photo.jpg") are linked from an Ops.Gl.Texture_v3 instead.
+ */
+function legacyTexCase(id: string, effects: [string, Record<string, any>][], compose: Record<string, any> = {}): OpCase {
+  return {
+    id,
+    covers: [legacyTe("ImageCompose"), "Ops.Gl.Meshes.FullscreenRectangle", "Ops.Sequence", ...effects.map(([n]) => legacyTe(n))],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Sequence");
+      const ic = p.op(legacyTe("ImageCompose"), { "Background Alpha": 1, ...compose });
+      const fs = p.op("Ops.Gl.Meshes.FullscreenRectangle", { Scale: "Stretch" });
+      p.link(loop, "trigger", seq, "exe").link(seq, "trigger 0", ic, "render").link(seq, "trigger 1", fs, "render").link(ic, "texture_out", fs, "Texture");
+      let prev = ic;
+      for (const [name, values] of effects) {
+        const plain = Object.fromEntries(Object.entries(values).filter(([, v]) => !(typeof v === "string" && /\.(png|jpg)$/.test(v))));
+        const op = p.op(legacyTe(name), plain);
+        for (const [port, v] of Object.entries(values)) {
+          if (typeof v === "string" && /\.(png|jpg)$/.test(v)) p.link(p.op("Ops.Gl.Texture_v3", { File: v }), "Texture", op, port);
+        }
+        p.link(prev, "trigger", op, "render");
+        prev = op;
+      }
+      return p.json();
+    },
+  };
+}
+
+/** Orbit controls (no pointer input: the initial view) over a few cubes and a floor; Rot X / Rot Y / radius tint the clear colour. */
+function legacyOrbitCase(id: string, orbit: string, values: Record<string, any>): OpCase {
+  return {
+    id,
+    covers: [orbit],
+    frames: [1, 2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const clear = p.op("Ops.Gl.ClearColor", { g: 0.1, a: 1 });
+      const o = p.op(orbit, values);
+      const seq = p.op("Ops.Sequence");
+      p.link(loop, "trigger", clear, "render").link(clear, "trigger", o, "render").link(o, "trigger", seq, "exe");
+      for (const [port, out, k] of [["r", "Rot X", 1 / 360], ["b", "Rot Y", 1 / 180], ["g", "radius", 0.1]] as const) {
+        const m = p.op("Ops.Math.Multiply", { number2: k });
+        p.link(o, out, m, "number1").link(m, "result", clear, port);
+      }
+      const shapes: [number, number, number, number][] = [[0, 0, 0, 0.5], [0.8, 0, 0, 0.3], [0, 0.8, 0, 0.3], [0, 0, 0.8, 0.3]];
+      shapes.forEach(([x, y, z, s], i) => {
+        const t = p.op(TRANSFORM, { posX: x, posY: y, posZ: z, scale: s });
+        const m = material(p, x ? 1 : 0.3, y ? 1 : 0.3, z ? 1 : 0.3);
+        const c = p.op(CUBE);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", c, "Render");
+      });
+      const floor = p.op(TRANSFORM, { posY: -0.3, rotX: 90, scale: 3 });
+      const fm = material(p, 0.4, 0.4, 0.45);
+      const rect = p.op(RECT);
+      p.link(seq, "trigger 4", floor, "render").link(floor, "trigger", fm, "render").link(fm, "trigger", rect, "render");
+      return p.json();
+    },
+  };
+}
 
 // --- anim ---
 /** Sequence trigger `slot` -> Transform -> BasicMaterial -> Rectangle. Returns the Transform id. */
