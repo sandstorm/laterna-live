@@ -123,5 +123,16 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Math.Compare.GreaterThan", math::greater_than);
     r.insert("Ops.Math.Compare.LessThan", math::less_than);
     r.insert("Ops.Math.Compare.Between", math::between);
+    // --- imagecompose2 ---
+    effects!(r,
+        "Ops.Gl.ImageCompose.Clarity" => CLARITY,
+        "Ops.Gl.ImageCompose.ChromaticAberration_v2" => CHROMATIC_ABERRATION_V2,
+        "Ops.Gl.ImageCompose.Noise.GlitchNoise_v2" => GLITCH_NOISE_V2,
+        "Ops.Gl.ImageCompose.PixelDisplacement_v3" => PIXEL_DISPLACEMENT_V3,
+        "Ops.Gl.ImageCompose.ScrollTexture" => SCROLL_TEXTURE,
+    );
+    r.insert("Ops.Gl.ImageCompose.DrawImage_v3", imagecompose::draw_image_v3);
+    r.insert("Ops.Gl.ImageCompose.Fog_v4", imagecompose::fog_v4);
+    r.insert("Ops.Gl.ImageCompose.ImageComposeSnapshot", imagecompose::image_compose_snapshot);
     r
 }

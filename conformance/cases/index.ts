@@ -1181,6 +1181,27 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- imagecompose2 ---
+  // DrawImage_v3: the testcard drawn at half size, rotated, clipped (Clip Repeat), lightened onto the photo
+  imagecompose2Case("imagecompose2-drawimage-transform", "photo.jpg", [["DrawImage_v3", { blendMode: "lighten", amount: 0.85, Transform: true, "Scale X": 2, "Scale Y": 2, "Position X": -0.35, "Position Y": 0.1, Rotation: 15, "Clip Repeat": true }]], { textures: [[0, "Image", "testcard.png"]] }),
+  // DrawImage_v3: alpha.png with aspect correction (Y axis, cropped, flipped) and the photo's luminance as mask
+  imagecompose2Case("imagecompose2-drawimage-aspect-mask", "testcard.png", [["DrawImage_v3", { "Aspect Ratio": true, "Stretch Axis": "Y", Position: 0.25, Crop: true, "flip x": true, "Invert alpha channel": true }]], { textures: [[0, "Image", "alpha.png"], [0, "Mask", "photo.jpg"]] }),
+  // DrawImage_v3: premultiplied, alpha source removed, base alpha kept; Image driven to half amount
+  imagecompose2Case("imagecompose2-drawimage-premul-blend", "photo.jpg", [["DrawImage_v3", { blendMode: "difference", amount: 0.7, Premultiplied: true, removeAlphaSrc: true, "Alpha Mask": true, "Aspect Ratio": true, Position: 0.5, "flip y": true }]], { textures: [[0, "Image", "alpha.png"]] }),
+  imagecompose2Case("imagecompose2-clarity", "photo.jpg", [["Clarity", { amount: 1.5 }], ["Clarity", { amount: -0.4 }]]),
+  imagecompose2FogCase("imagecompose2-fog", { "Fog Start": 1, "Fog End": 6, nearplane: 0.1, farplane: 1000, "Fog R": 0.36, "Fog G": 0.6, "Fog B": 0.98, "Ignore Infinity": true }),
+  imagecompose2FogCase("imagecompose2-fog-gradient-blend", { "Fog Start": 2, "Fog End": 9, "Fog Density": 0.8, nearplane: 0.1, farplane: 1000, "Ignore Infinity": true, blendMode: "multiply", Amount: 0.9 }, "testcard.png"),
+  imagecompose2Case("imagecompose2-chromatic", "photo.jpg", [["ChromaticAberration_v2", { Pixel: 14, "Lens Distort": 0.6 }]]),
+  imagecompose2Case("imagecompose2-chromatic-smooth-mask", "testcard.png", [["ChromaticAberration_v2", { Pixel: 20, Smooth: true, "Blend Mode": "screen", Amount: 0.8 }]], { textures: [[0, "Mask", "alpha.png"]] }),
+  { ...imagecompose2Case("imagecompose2-glitchnoise", "photo.jpg", [["Noise.GlitchNoise_v2", { strength: 6, "Blend Mode": "lighten" }]], { timer: [0, "Seed", 1] }), frames: [1, 30, 60, 90] },
+  { ...imagecompose2Case("imagecompose2-glitchnoise-blocks-mask", "testcard.png", [["Noise.GlitchNoise_v2", { Seed: 2.37, frequency: 3, strength: 12, "Block size small x": 40, "Block size small y": 20, "Block size large x": 3, "Block size large y": 6, "Scroll X": 0.3, "Scroll Y": 0.1, "Blend Mode": "add", Amount: 0.6, "Alpha Mask": "On" }]], { timer: [0, "Scroll Y", 0.2] }), frames: [1, 45] },
+  imagecompose2Case("imagecompose2-pixeldisplace", "photo.jpg", [["PixelDisplacement_v3", { "amount X": 0.3, "amount Y": 0.15 }]], { textures: [[0, "displaceTex", "testcard.png"]] }),
+  imagecompose2Case("imagecompose2-pixeldisplace-redgreen-repeat", "testcard.png", [["PixelDisplacement_v3", { Input: "RedGreen", Wrap: "Repeat", "Zero Displace": "Black", "amount X": 0.5, "amount Y": -0.4, "Blend Mode": "average" }]], { textures: [[0, "displaceTex", "photo.jpg"]] }),
+  imagecompose2Case("imagecompose2-pixeldisplace-blue-clamp", "photo.jpg", [["PixelDisplacement_v3", { Input: "Blue", Wrap: "Clamp", "amount X": 0.6, "amount Y": 0.6 }]], { textures: [[0, "displaceTex", "alpha.png"]] }),
+  { ...imagecompose2Case("imagecompose2-scroll", "photo.jpg", [["ScrollTexture", { amountY: 0.25 }]], { timer: [0, "amountX", 0.2] }), frames: [1, 60, 120] },
+  // Repeat off: the offset is scaled by 0.1 and the uncovered edge is transparent; the Mask defines MASK, which the shader ignores
+  imagecompose2Case("imagecompose2-scroll-norepeat-mask", "testcard.png", [["ScrollTexture", { amountX: 1.5, amountY: -2, Repeat: false }]], { textures: [[0, "Mask", "alpha.png"]] }),
+  imagecompose2SnapshotCase("imagecompose2-snapshot"),
 ];
 
 // --- anim ---
@@ -1252,6 +1273,123 @@ function icCase(id: string, base: string | null, effects: [string, Record<string
         const m = p.op("Ops.Math.Multiply", { number2: extra.timer[2] });
         p.link(t, "Time", m, "number1").link(m, "result", ids[extra.timer[0]], extra.timer[1]);
       }
+      return p.json();
+    },
+  };
+}
+
+// --- imagecompose2 ---
+const IMAGECOMPOSE2_IN: Record<string, string> = { Clarity: "Render", ImageComposeSnapshot: "Update" };
+const IMAGECOMPOSE2_OUT: Record<string, string> = { Clarity: "Trigger" };
+
+/**
+ * MainLoop -> Sequence -> [ImageCompose on `base` (Texture_v3) -> effect chain] -> FullscreenRectangle.
+ * `textures` links image files to [effect index, port]; `timer` drives [effect index, port, multiplier].
+ */
+function imagecompose2Case(id: string, base: string, effects: [string, Record<string, any>][], extra: {
+  textures?: [number, string, string][]; timer?: [number, string, number];
+} = {}): OpCase {
+  return {
+    id,
+    covers: [COMPOSE, FULLSCREEN, "Ops.Gl.Texture_v3", ...effects.map(([n]) => IC + n)],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", seq, "exe");
+      const ic = p.op(COMPOSE);
+      const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+      p.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", fs, "render").link(ic, "texture_out", fs, "Texture");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: base }), "Texture", ic, "Base Texture");
+      const ids = imagecompose2Chain(p, ic, "Next", effects);
+      for (const [i, port, file] of extra.textures ?? []) p.link(p.op("Ops.Gl.Texture_v3", { File: file }), "Texture", ids[i], port);
+      if (extra.timer) {
+        const t = p.op("Ops.Anim.Timer_v2");
+        const m = p.op("Ops.Math.Multiply", { number2: extra.timer[2] });
+        p.link(t, "Time", m, "number1").link(m, "result", ids[extra.timer[0]], extra.timer[1]);
+      }
+      return p.json();
+    },
+  };
+}
+
+function imagecompose2Chain(p: PatchBuilder, prev: string, prevOut: string, effects: [string, Record<string, any>][]) {
+  return effects.map(([name, values]) => {
+    const op = p.op(IC + name, values);
+    p.link(prev, prevOut, op, IMAGECOMPOSE2_IN[name] ?? "render");
+    prev = op;
+    prevOut = IMAGECOMPOSE2_OUT[name] ?? "trigger";
+    return op;
+  });
+}
+
+/**
+ * Three cubes at different depths rendered into a RenderToTexture_v3 (with depth); an ImageCompose
+ * on its colour texture runs Fog_v4 with the depth texture. `gradient` links an image as Gradient Texture.
+ * The cubes rotate and Fog End follows the timer, so the fog changes per frame.
+ */
+function imagecompose2FogCase(id: string, fog: Record<string, any>, gradient?: string): OpCase {
+  return {
+    id,
+    covers: [COMPOSE, FULLSCREEN, IC + "Fog_v4", "Ops.Gl.RenderToTexture_v3", CUBE, TRANSFORM, MATERIAL],
+    frames: [1, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", seq, "exe");
+      const rtt = p.op("Ops.Gl.RenderToTexture_v3");
+      const clear = p.op("Ops.Gl.ClearColor", { r: 0.8, g: 0.5, b: 0.3, a: 1 });
+      const inner = p.op("Ops.Trigger.Sequence");
+      p.link(seq, "trigger 0", rtt, "render").link(rtt, "trigger", clear, "render").link(clear, "trigger", inner, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const rot = p.op("Ops.Math.Multiply", { number2: 40 });
+      p.link(timer, "Time", rot, "number1");
+      const cubes: [number, number, [number, number, number]][] = [[-0.9, 0.5, [1, 0.2, 0.2]], [0, -1.5, [0.2, 1, 0.3]], [0.9, -3.5, [0.9, 0.9, 1]]];
+      cubes.forEach(([x, z, rgb], i) => {
+        const t = p.op(TRANSFORM, { posX: x * (2 - z) / 2, posZ: z, rotX: 20 });
+        const m = material(p, ...rgb);
+        const c = p.op(CUBE, { Width: 0.8, Height: 0.8, Length: 0.8 });
+        p.link(inner, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", c, "Render");
+        p.link(rot, "result", t, "rotY");
+      });
+      const ic = p.op(COMPOSE);
+      const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+      p.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", fs, "render").link(ic, "texture_out", fs, "Texture");
+      p.link(rtt, "texture", ic, "Base Texture");
+      const fogOp = p.op(IC + "Fog_v4", fog);
+      p.link(ic, "Next", fogOp, "render").link(rtt, "textureDepth", fogOp, "Depth Texture");
+      if (gradient) p.link(p.op("Ops.Gl.Texture_v3", { File: gradient }), "Texture", fogOp, "Gradient Texture");
+      const end = p.op("Ops.Math.Sum", { number2: fog["Fog End"] ?? 8 });
+      p.link(timer, "Time", end, "number1").link(end, "result", fogOp, "Fog End");
+      return p.json();
+    },
+  };
+}
+
+/**
+ * ImageCompose A (photo -> Invert -> ImageComposeSnapshot -> RgbMultiply red) and ImageCompose B on
+ * A's result, which draws the snapshot (the untinted inverted photo) at half size with DrawImage_v3.
+ */
+function imagecompose2SnapshotCase(id: string): OpCase {
+  return {
+    id,
+    covers: [COMPOSE, FULLSCREEN, IC + "ImageComposeSnapshot", IC + "Invert_v2", IC + "RgbMultiply", IC + "DrawImage_v3"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", seq, "exe");
+      const a = p.op(COMPOSE);
+      p.link(seq, "trigger 0", a, "Render");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" }), "Texture", a, "Base Texture");
+      const [, snap] = imagecompose2Chain(p, a, "Next", [["Invert_v2", {}], ["ImageComposeSnapshot", {}], ["RgbMultiply", { r: 1, g: 0.25, b: 0.25 }]]);
+      const b = p.op(COMPOSE);
+      p.link(seq, "trigger 1", b, "Render").link(a, "texture_out", b, "Base Texture");
+      const [draw] = imagecompose2Chain(p, b, "Next", [["DrawImage_v3", { Transform: true, "Scale X": 2, "Scale Y": 2, "Position X": -0.25, "Position Y": -0.25, "Clip Repeat": true }]]);
+      p.link(snap, "Texture", draw, "Image");
+      const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+      p.link(seq, "trigger 2", fs, "render").link(b, "texture_out", fs, "Texture");
       return p.json();
     },
   };

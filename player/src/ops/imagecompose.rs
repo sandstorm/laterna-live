@@ -1013,3 +1013,321 @@ impl Op for FastBlurV2 {
         e.trigger(self.next);
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// imagecompose2: DrawImage_v3, Clarity, Fog_v4, ChromaticAberration_v2, Noise.GlitchNoise_v2,
+// PixelDisplacement_v3, ScrollTexture, ImageComposeSnapshot
+
+/// An effect whose shader uses the op's own vertex shader instead of the default one.
+fn new_effect_with_vert(b: &mut Builder, spec: &'static Spec, vert: &str) -> Effect {
+    let fx = new_effect(b, spec);
+    let old = std::mem::replace(&mut b.e.cgl.shaders[fx.shader], Shader::new("", "", ""));
+    let mut s = Shader::new(spec.name, vert, spec.frag);
+    s.uniforms = old.uniforms;
+    b.e.cgl.shaders[fx.shader] = s;
+    fx
+}
+
+pub static DRAW_IMAGE_V3: Spec = Spec {
+    name: "drawimage",
+    frag: frag!("Ops.Gl.ImageCompose.DrawImage_v3", "att_drawimage.frag"),
+    ports: &[
+        P::Trigger("render"), P::Blend("blendMode"), P::Float("amount", 1.0), P::Texture("Image"), P::Bool("Premultiplied", false),
+        P::Bool("Alpha Mask", false), P::Bool("removeAlphaSrc", false), P::Texture("Mask"), P::Str("Mask Src", "luminance"),
+        P::Bool("Invert alpha channel", false), P::Bool("Aspect Ratio", false), P::Str("Stretch Axis", "X"), P::Float("Position", 0.0),
+        P::Bool("Crop", false), P::OutTrigger("trigger"), P::Bool("flip x", false), P::Bool("flip y", false), P::Bool("Transform", false),
+        P::Float("Scale X", 1.0), P::Float("Scale Y", 1.0), P::Float("Position X", 0.0), P::Float("Position Y", 0.0), P::Float("Rotation", 0.0),
+        P::Bool("Clip Repeat", false),
+    ],
+    uniforms: &[
+        U::Tex("tex", 0), U::Tex("image", 1), U::Tex("imageAlpha", 2), U::Computed("aspectTex"), U::F("aspectPos", "Position"),
+        U::F("scaleX", "Scale X"), U::F("scaleY", "Scale Y"), U::F("posX", "Position X"), U::F("posY", "Position Y"), U::F("rotate", "Rotation"),
+        U::F("amount", "amount"),
+    ],
+    textures: &[(1, "Image"), (2, "Mask")],
+    blend: Some(("blendMode", "amount", false)),
+    defines: |c, s| {
+        // CGL.Shader defines HAS_TEXTURES when the shader has sampler uniforms
+        s.define("HAS_TEXTURES", "");
+        s.toggle_define("TEX_TRANSFORM", c.bool("Transform"));
+        // updateAspectRatio: the axis / crop defines are set whether or not "Aspect Ratio" is on
+        s.toggle_define("ASPECT_RATIO", c.bool("Aspect Ratio"));
+        s.toggle_define("ASPECT_CROP", c.bool("Crop"));
+        let axis = c.str("Stretch Axis");
+        s.toggle_define("ASPECT_AXIS_X", axis == "X");
+        s.toggle_define("ASPECT_AXIS_Y", axis == "Y");
+        s.toggle_define("REMOVE_ALPHA_SRC", c.bool("removeAlphaSrc"));
+        s.toggle_define("ALPHA_MASK", c.bool("Alpha Mask"));
+        s.toggle_define("CLIP_REPEAT", c.bool("Clip Repeat"));
+        s.toggle_define("HAS_TEXTUREALPHA", c.texture("Mask"));
+        s.toggle_define("TEX_FLIP_X", c.bool("flip x"));
+        s.toggle_define("TEX_FLIP_Y", c.bool("flip y"));
+        s.toggle_define("INVERT_ALPHA", c.bool("Invert alpha channel"));
+        let src = c.str("Mask Src");
+        s.toggle_define("ALPHA_FROM_LUMINANCE", src == "luminance");
+        // the JavaScript op compares with "luminance_inv", which the dropdown never yields
+        s.toggle_define("ALPHA_FROM_INV_UMINANCE", src == "luminance_inv");
+        s.toggle_define("PREMUL", c.bool("Premultiplied"));
+    },
+    pre: |c, s| {
+        let Some(img) = c.e.texture(c.ports["Image"]) else { return false };
+        if c.num("amount") <= 0.0 {
+            return false;
+        }
+        // 1 / (effect width / height) * (image width / height)
+        let asp = 1.0 / c.aspect as f64 * (img.width as f64 / img.height as f64);
+        s.set_uniform("aspectTex", UniformValue::F1(asp as f32));
+        true
+    },
+};
+
+/// DrawImage_v3 draws with cgl.pushBlendMode(BLEND_NONE): blending off for its pass.
+struct DrawImageV3(Effect);
+
+pub fn draw_image_v3(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(DrawImageV3(new_effect_with_vert(b, &DRAW_IMAGE_V3, frag!("Ops.Gl.ImageCompose.DrawImage_v3", "att_drawimage.vert"))))
+}
+
+impl Op for DrawImageV3 {
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        e.cgl.push_blend(false);
+        self.0.triggered(e, p);
+        e.cgl.pop_blend();
+    }
+}
+
+pub static CLARITY: Spec = Spec {
+    name: "Ops.Gl.ImageCompose.Clarity",
+    frag: frag!("Ops.Gl.ImageCompose.Clarity", "att_clarity.frag"),
+    ports: &[P::Trigger("Render"), P::OutTrigger("Trigger"), P::Float("amount", 0.5)],
+    uniforms: &[U::Tex("tex", 0), U::F("amount", "amount")],
+    textures: &[],
+    blend: None,
+    defines: no_defines,
+    pre: no_pre,
+};
+
+pub static FOG_V4: Spec = Spec {
+    name: "Fog",
+    frag: frag!("Ops.Gl.ImageCompose.Fog_v4", "att_fog.frag"),
+    ports: &[
+        P::Trigger("render"), P::Blend("blendMode"), P::Float("Amount", 1.0), P::Texture("Depth Texture"), P::Texture("Gradient Texture"),
+        P::Texture("Background Texture"), P::Float("Fog Start", 1.0), P::Float("Fog End", 8.0), P::Float("Fog Density", 1.0),
+        P::Bool("Ignore Infinity", false), P::Float("nearplane", 0.1), P::Float("farplane", 20.0),
+        P::Float("Fog R", 0.6), P::Float("Fog G", 0.6), P::Float("Fog B", 0.6), P::Float("Fog A", 1.0), P::OutTrigger("trigger"),
+    ],
+    uniforms: &[
+        U::F("inAmount", "Amount"), U::Tex("tex", 0), U::Tex("texDepth", 1), U::Tex("texGradient", 2), U::Tex("texBg", 3),
+        U::F("farPlane", "farplane"), U::F("nearPlane", "nearplane"), U::Computed("aspectRatio"), U::Computed("inFogColor"),
+        U::F("inFogDensity", "Fog Density"), U::F("inFogStart", "Fog Start"), U::F("inFogEnd", "Fog End"),
+    ],
+    textures: &[(1, "Depth Texture"), (2, "Gradient Texture"), (3, "Background Texture")],
+    blend: Some(("blendMode", "Amount", false)),
+    defines: no_defines,
+    pre: |c, s| {
+        if !c.texture("Depth Texture") {
+            return false;
+        }
+        s.set_uniform("aspectRatio", UniformValue::F1((c.src.height as f64 / c.src.width as f64) as f32));
+        s.set_uniform("inFogColor", UniformValue::F4(["Fog R", "Fog G", "Fog B", "Fog A"].map(|p| c.num(p) as f32)));
+        true
+    },
+};
+
+/// Fog_v4 only updates its defines (background / gradient texture, Ignore Infinity) on a render
+/// after one of its two colour textures changed (the flag is never reset).
+struct FogV4 {
+    fx: Effect,
+    textures_changed: bool,
+}
+
+pub fn fog_v4(b: &mut Builder) -> Box<dyn Op> {
+    let fx = new_effect_with_vert(b, &FOG_V4, frag!("Ops.Gl.ImageCompose.Fog_v4", "att_fog.vert"));
+    Box::new(FogV4 { fx, textures_changed: false })
+}
+
+impl Op for FogV4 {
+    fn changed(&mut self, _e: &mut Engine, p: PortId) {
+        if p == self.fx.ports["Gradient Texture"] || p == self.fx.ports["Background Texture"] {
+            self.textures_changed = true;
+        }
+    }
+
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if e.cgl.current_effect.is_none() {
+            return;
+        }
+        if self.textures_changed {
+            let bg = e.texture(self.fx.ports["Background Texture"]).is_some();
+            let inf = e.bool(self.fx.ports["Ignore Infinity"]);
+            let grad = e.texture(self.fx.ports["Gradient Texture"]).is_some();
+            let s = &mut e.cgl.shaders[self.fx.shader];
+            s.toggle_define("HAS_BG_TEX", bg);
+            s.toggle_define("IGNORE_INF", inf);
+            s.toggle_define("HAS_GRADIENT_TEX", grad);
+        }
+        self.fx.triggered(e, p);
+    }
+}
+
+pub static CHROMATIC_ABERRATION_V2: Spec = Spec {
+    name: "chromatic",
+    frag: frag!("Ops.Gl.ImageCompose.ChromaticAberration_v2", "att_chromatic.frag"),
+    ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Pixel", 5.0), P::Float("Lens Distort", 0.0), P::Bool("Smooth", false), P::Texture("Mask"), P::OutTrigger("trigger")],
+    uniforms: &[U::Tex("tex", 0), U::Computed("pixel"), U::Computed("onePixel"), U::Tex("texMask", 1), U::F("amount", "Amount"), U::F("lensDistort", "Lens Distort")],
+    textures: &[(1, "Mask")],
+    blend: Some(("Blend Mode", "Amount", false)),
+    defines: |c, s| {
+        s.toggle_define("SMOOTH", c.bool("Smooth"));
+        s.toggle_define("MASK", c.texture("Mask"));
+    },
+    pre: |c, s| {
+        let w = c.src.width as f64;
+        s.set_uniform("pixel", UniformValue::F1((c.num("Pixel") * (1.0 / w)) as f32));
+        s.set_uniform("onePixel", UniformValue::F1((1.0 / w) as f32));
+        true
+    },
+};
+
+pub static GLITCH_NOISE_V2: Spec = Spec {
+    name: "Ops.Gl.ImageCompose.Noise.GlitchNoise_v2",
+    frag: frag!("Ops.Gl.ImageCompose.Noise.GlitchNoise_v2", "att_glitchnoise.frag"),
+    ports: &[
+        P::Trigger("render"), P::Float("Amount", 1.0), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Seed", 0.0), P::Float("frequency", 1.0),
+        P::Float("strength", 8.0), P::Float("Block size small x", 24.0), P::Float("Block size small y", 9.0), P::Float("Block size large x", 8.0),
+        P::Float("Block size large y", 4.0), P::Float("Scroll X", 0.0), P::Float("Scroll Y", 0.0), P::OutTrigger("trigger"),
+    ],
+    uniforms: &[
+        U::Tex("tex", 0), U::F("amount", "Amount"), U::F("time", "Seed"), U::F("frequency", "frequency"), U::F("strength", "strength"),
+        U::F("blockSizeA", "Block size small x"), U::F("blockSizeB", "Block size small y"), U::F("blockSizeC", "Block size large x"),
+        U::F("blockSizeD", "Block size large y"), U::F("scrollX", "Scroll X"), U::F("scrollY", "Scroll Y"),
+    ],
+    textures: &[],
+    blend: Some(("Blend Mode", "Amount", true)),
+    defines: no_defines,
+    pre: no_pre,
+};
+
+pub static PIXEL_DISPLACEMENT_V3: Spec = Spec {
+    name: "Ops.Gl.ImageCompose.PixelDisplacement_v3",
+    frag: frag!("Ops.Gl.ImageCompose.PixelDisplacement_v3", "att_pixeldisplace3.frag"),
+    ports: &[
+        P::Trigger("render"), P::Texture("displaceTex"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("amount X", 0.2),
+        P::Float("amount Y", 0.2), P::Str("Wrap", "Mirror"), P::Str("Input", "Luminance"), P::Str("Zero Displace", "Grey"), P::OutTrigger("trigger"),
+    ],
+    uniforms: &[U::Tex("tex", 0), U::Tex("displaceTex", 1), U::F("amountX", "amount X"), U::F("amountY", "amount Y"), U::F("amount", "Amount")],
+    textures: &[(1, "displaceTex")],
+    blend: Some(("Blend Mode", "Amount", false)),
+    defines: |c, s| {
+        // updateZero / updateWrap / updateInput: remove a fixed list, define "<PREFIX>_" + value.
+        // updateInput does not remove INPUT_GREEN / INPUT_BLUE, so those stay once set.
+        for (prefix, port, removed) in [
+            ("ZERO_", "Zero Displace", &["ZERO_BLACK", "ZERO_GREY"][..]),
+            ("WRAP_", "Wrap", &["WRAP_CLAMP", "WRAP_REPEAT", "WRAP_MIRROR"][..]),
+            ("INPUT_", "Input", &["INPUT_LUMINANCE", "INPUT_REDGREEN", "INPUT_RED"][..]),
+        ] {
+            let def = format!("{prefix}{}", c.str(port).to_uppercase());
+            for r in removed {
+                if *r != def {
+                    s.toggle_define(r, false);
+                }
+            }
+            s.toggle_define(&def, true);
+        }
+    },
+    pre: no_pre,
+};
+
+pub static SCROLL_TEXTURE: Spec = Spec {
+    name: "Ops.Gl.ImageCompose.ScrollTexture",
+    frag: frag!("Ops.Gl.ImageCompose.ScrollTexture", "att_scroll.frag"),
+    ports: &[P::Trigger("render"), P::OutTrigger("trigger"), P::Float("amountX", 0.0), P::Float("amountY", 0.0), P::Texture("Mask"), P::Bool("Repeat", true)],
+    uniforms: &[U::Tex("tex", 0), U::F("amountX", "amountX"), U::F("amountY", "amountY"), U::Tex("texMask", 1)],
+    textures: &[(1, "Mask")],
+    blend: None,
+    defines: |c, s| {
+        s.toggle_define("NO_REPEAT", !c.bool("Repeat"));
+        // the op defines MASK, the shader checks HAS_MASK: the mask has no effect in cables
+        s.toggle_define("MASK", c.texture("Mask"));
+    },
+    pre: no_pre,
+};
+
+// Ops.Gl.ImageCompose.ImageComposeSnapshot: copies the current image of the surrounding
+// ImageCompose (CGL.CopyTexture "textureThief") and outputs it.
+
+struct ImageComposeSnapshot {
+    next: PortId,
+    out_tex: PortId,
+    shader: ShaderId,
+    mesh: Option<crate::cgl::Mesh>,
+    fb: Option<super::framebuffer::Framebuffer2>,
+    settings: Option<(PixelFormat, Wrap, Filter)>,
+}
+
+pub fn image_compose_snapshot(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Update");
+    let next = b.out_trigger("trigger");
+    let out_tex = b.out_texture("Texture");
+    // CopyTexture's default shaders (one render buffer)
+    let vert = "\nIN vec3 vPosition;\nIN vec2 attrTexCoord;\nOUT vec2 texCoord;\nvoid main()\n{\n   texCoord=attrTexCoord;\n   gl_Position = vec4(vPosition,  1.0);\n}";
+    let frag = "\nIN vec2 texCoord;\nUNI sampler2D tex0;\n\nvoid main()\n{\n    outColor= texture(tex0,texCoord);\n\n}";
+    let mut s = Shader::new("corelib copytexture textureThief", vert, frag);
+    for (i, name) in ["tex", "tex1", "tex2", "tex3"].into_iter().enumerate() {
+        s.add_uniform(Stage::Undeclared, name, UniformValue::Tex(i as i32));
+    }
+    let shader = b.e.cgl.add_shader(s);
+    Box::new(ImageComposeSnapshot { next, out_tex, shader, mesh: None, fb: None, settings: None })
+}
+
+impl Op for ImageComposeSnapshot {
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let Some(fx) = e.cgl.current_effect.clone() else { return };
+        e.cgl.effect_end();
+        let src = fx.borrow().current_source();
+        let want = (src.format, src.wrap, src.filter);
+        if self.settings != Some(want) {
+            self.fb = None; // new CGL.CopyTexture
+            self.settings = Some(want);
+        }
+        let empty = e.cgl.empty_texture();
+        e.set_texture(self.out_tex, Some(empty));
+
+        // CopyTexture.copy(tx)
+        let (w, h) = (src.width, src.height);
+        match &mut self.fb {
+            Some(fb) => {
+                let (w, h) = (if w <= 0 { 8 } else { w }, if h <= 0 { 8 } else { h });
+                if fb.width != w || fb.height != h {
+                    fb.set_size(w, h);
+                }
+            }
+            None => self.fb = Some(super::framebuffer::Framebuffer2::new(&e.cgl.gl, w, h, src.format, 0, src.filter, src.wrap, true, true)),
+        }
+        if self.mesh.is_none() {
+            // MESHES.getSimpleRect
+            let g = crate::cgl::Geometry {
+                vertices: vec![1.0, 1.0, 0.0, -1.0, 1.0, 0.0, 1.0, -1.0, 0.0, -1.0, -1.0, 0.0],
+                tex_coords: vec![1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0],
+                normals: vec![0.0; 12],
+                indices: vec![0, 1, 2, 2, 1, 3],
+                ..Default::default()
+            };
+            self.mesh = Some(crate::cgl::Mesh::new(&e.cgl.gl, &g));
+            e.cgl.state.vao = 0;
+        }
+        let fb = self.fb.as_ref().unwrap();
+        fb.render_start(e);
+        e.cgl.set_texture(0, src.tex);
+        e.cgl.push_shader(self.shader);
+        e.cgl.draw(self.mesh.as_ref().unwrap());
+        e.cgl.pop_shader();
+        fb.render_end(e);
+        let color = fb.color.clone();
+        e.set_texture(self.out_tex, Some(color));
+
+        let target = fx.borrow().current_target();
+        e.cgl.effect_begin(target.width, target.height);
+        e.trigger(self.next);
+    }
+}
