@@ -16,6 +16,8 @@ ab_glyph = "0.2.32"
 ttf-parser = "0.25"   # font family names for font lookup
 winit = "0.30"
 raw-window-handle = "0.6"
+# text
+zune-inflate = { version = "0.2", default-features = false, features = ["zlib", "std"] }   # WOFF 1 table decompression (Ops.Html.FontFile)
 
 [profile.release]
 opt-level = 3
