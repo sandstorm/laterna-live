@@ -578,4 +578,117 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- trigger ---
+  {
+    id: "trigger-repeat",
+    covers: ["Ops.Trigger.Repeat_v2", "Ops.Trigger.Sequence", "Ops.Math.Multiply", "Ops.Math.Sum", TRANSFORM, MATERIAL, RECT],
+    patch: () => {
+      // two rows of overlapping squares, x and red from the repeat index: the forward row draws
+      // index 4 last (on top, right), the backward row (Repeats 4.5 -> 4) draws index 0 last (on top, left)
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      ([["Forward", 5, 0.45], ["Backward", 4.5, -0.45]] as const).forEach(([dir, n, y], i) => {
+        const rep = p.op("Ops.Trigger.Repeat_v2", { Repeats: n, Direction: dir });
+        const mx = p.op("Ops.Math.Multiply", { number2: 0.3 });
+        const sx = p.op("Ops.Math.Sum", { number2: -0.6 });
+        const mc = p.op("Ops.Math.Multiply", { number2: 0.25 });
+        const t = p.op(TRANSFORM, { posY: y, scale: 0.4 });
+        const m = material(p, 0, 0.4, 0.8 - i * 0.5);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, rep, "Execute").link(rep, "Next", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(rep, "index", mx, "number1").link(mx, "result", sx, "number1").link(sx, "result", t, "posX");
+        p.link(rep, "index", mc, "number1").link(mc, "result", m, "r");
+      });
+      return p.json();
+    },
+  },
+  {
+    id: "trigger-changed-counter",
+    covers: ["Ops.Trigger.TriggerCounter", "Ops.Boolean.TriggerChangedTrue", "Ops.Boolean.TriggerChangedFalse", "Ops.Number.Integer", "Ops.Math.Modulo"],
+    frames: [1, 19, 20, 21, 39, 40, 45, 60, 80, 100],
+    patch: () => {
+      // a frame counter makes a bool that is true for frames 20-39, 60-79, ...;
+      // red x = rising edges, blue x = falling edges, green x = frames since the last rising edge (reset)
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const toggle = frameToggle(p, seq, "trigger 0");
+      const up = p.op("Ops.Boolean.TriggerChangedTrue");
+      const down = p.op("Ops.Boolean.TriggerChangedFalse");
+      p.link(toggle, "result", up, "Value").link(toggle, "result", down, "Value");
+      const cntUp = p.op("Ops.Trigger.TriggerCounter");
+      const cntDown = p.op("Ops.Trigger.TriggerCounter");
+      const cntSince = p.op("Ops.Trigger.TriggerCounter");
+      p.link(up, "Next", cntUp, "exe").link(down, "Next", cntDown, "exe").link(up, "Next", cntSince, "reset");
+      const bar = (y: number, rgb: [number, number, number], count: string, step: number) => {
+        const t = p.op(TRANSFORM, { posY: y, scale: 0.2 });
+        const mx = p.op("Ops.Math.Multiply", { number2: step });
+        const sx = p.op("Ops.Math.Sum", { number2: -1.2 });
+        const m = material(p, ...rgb);
+        const r = p.op(RECT);
+        p.link(count, "timesTriggered", mx, "number1").link(mx, "result", sx, "number1").link(sx, "result", t, "posX");
+        p.link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        return t;
+      };
+      p.link(seq, "trigger 1", bar(0.5, [1, 0.2, 0.2], cntUp, 0.4), "render");
+      p.link(seq, "trigger 2", bar(-0.5, [0.2, 0.4, 1], cntDown, 0.4), "render");
+      // the counter itself passes the trigger on to its bar
+      p.link(seq, "trigger 3", cntSince, "exe").link(cntSince, "trigger", bar(0, [0.2, 1, 0.3], cntSince, 0.04), "render");
+      return p.json();
+    },
+  },
+  {
+    id: "trigger-once-gate-if",
+    covers: ["Ops.Trigger.TriggerOnce", "Ops.Trigger.GateTrigger", "Ops.Boolean.IfTrueThen_v2", "Ops.Boolean.TriggerChangedFalse", "Ops.Trigger.TriggerCounter"],
+    frames: [1, 19, 20, 39, 40, 60, 80],
+    patch: () => {
+      // bool true for frames 20-39, 60-79: it gates TriggerOnce (reset on the falling edge), whose
+      // count moves the top square and whose "Was Triggered" turns it yellow; IfTrueThen draws a green
+      // square (then) or a magenta circle (else)
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const toggle = frameToggle(p, seq, "trigger 0");
+      const gate = p.op("Ops.Trigger.GateTrigger");
+      const once = p.op("Ops.Trigger.TriggerOnce");
+      const down = p.op("Ops.Boolean.TriggerChangedFalse");
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      p.link(toggle, "result", gate, "Pass Through").link(toggle, "result", down, "Value");
+      p.link(seq, "trigger 1", gate, "Execute").link(gate, "Trigger out", once, "Exec").link(down, "Next", once, "Reset");
+      p.link(once, "Next", cnt, "exe");
+      const t = p.op(TRANSFORM, { posY: 0.5, scale: 0.3 });
+      const mx = p.op("Ops.Math.Multiply", { number2: 0.4 });
+      const sx = p.op("Ops.Math.Sum", { number2: -0.8 });
+      const m = material(p, 1, 0, 0);
+      const r = p.op(RECT);
+      p.link(cnt, "timesTriggered", mx, "number1").link(mx, "result", sx, "number1").link(sx, "result", t, "posX");
+      p.link(once, "Was Triggered", m, "g");
+      p.link(seq, "trigger 2", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      const iff = p.op("Ops.Boolean.IfTrueThen_v2");
+      p.link(toggle, "result", iff, "boolean").link(seq, "trigger 3", iff, "exe");
+      const tThen = p.op(TRANSFORM, { posX: -0.5, posY: -0.4, scale: 0.4 });
+      const mThen = material(p, 0.2, 0.9, 0.3);
+      const rThen = p.op(RECT);
+      const tElse = p.op(TRANSFORM, { posX: 0.5, posY: -0.4, scale: 0.4 });
+      const mElse = material(p, 0.9, 0.2, 0.9);
+      const cElse = p.op(CIRCLE, { radius: 0.5 });
+      p.link(iff, "then", tThen, "render").link(tThen, "trigger", mThen, "render").link(mThen, "trigger", rThen, "render");
+      p.link(iff, "else", tElse, "render").link(tElse, "trigger", mElse, "render").link(mElse, "trigger", cElse, "render");
+      return p.json();
+    },
+  },
 ];
+
+/** A TriggerCounter on `seq`/`slot` counting frames, -> floor(n / 20) % 2: 1 for frames 20-39, 60-79, ... Returns the Modulo op. */
+function frameToggle(p: PatchBuilder, seq: string, slot: string) {
+  const clock = p.op("Ops.Trigger.TriggerCounter");
+  const div = p.op("Ops.Math.Multiply", { number2: 0.05 });
+  const int = p.op("Ops.Number.Integer");
+  const mod = p.op("Ops.Math.Modulo", { number1: 0, number2: 2 });
+  p.link(seq, slot, clock, "exe").link(clock, "timesTriggered", div, "number1").link(div, "result", int, "Integer").link(int, "Number out", mod, "number1");
+  return mod;
+}

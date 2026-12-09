@@ -8,6 +8,7 @@ mod meshes;
 mod text;
 mod timeline;
 mod values;
+mod triggers; // --- trigger ---
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -73,5 +74,13 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
         "Ops.Gl.ImageCompose.Wobble_v2" => WOBBLE_V2,
         "Ops.Gl.ImageCompose.ZoomBlur_v2" => ZOOM_BLUR_V2,
     );
+    // --- trigger ---
+    r.insert("Ops.Trigger.Repeat_v2", triggers::repeat_v2);
+    r.insert("Ops.Trigger.TriggerCounter", triggers::trigger_counter);
+    r.insert("Ops.Trigger.GateTrigger", triggers::gate_trigger);
+    r.insert("Ops.Trigger.TriggerOnce", triggers::trigger_once);
+    r.insert("Ops.Boolean.TriggerChangedTrue", triggers::trigger_changed_true);
+    r.insert("Ops.Boolean.TriggerChangedFalse", triggers::trigger_changed_false);
+    r.insert("Ops.Boolean.IfTrueThen_v2", triggers::if_true_then_v2);
     r
 }
