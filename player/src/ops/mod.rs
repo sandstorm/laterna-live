@@ -277,5 +277,14 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Phong.AmbientLight_v4", lights::ambient_light_v4);
     r.insert("Ops.Gl.Phong.ResetLights", lights::reset_lights);
     r.insert("Ops.Gl.Phong.PhongMaterial_v7", lights::phong_material_v7);
+    // --- text ---
+    r.insert("Ops.Gl.Meshes.TextMesh_v3", text::text_mesh_v3);
+    r.insert("Ops.Gl.Textures.TextTexture", text::text_texture_v1);
+    r.insert("Ops.Gl.Textures.TextTexture_v2", text::text_texture_v2);
+    r.insert("Ops.Gl.Textures.TextTexture_v3", text::text_texture_v3);
+    r.insert("Ops.Gl.Textures.TextTexture_v4", text::text_texture_v4);
+    r.insert("Ops.Gl.Textures.TextTexture_v5", text::text_texture_v5);
+    r.insert("Ops.Html.FontFile", text::font_file);
+    r.insert("Ops.Html.FontFile_v2", text::font_file_v2);
     r
 }

@@ -139,6 +139,7 @@ dependencies = [
  "ttf-parser",
  "winit",
  "zune-core",
+ "zune-inflate",
  "zune-jpeg",
  "zune-png",
 ]

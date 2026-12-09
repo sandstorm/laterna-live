@@ -18,6 +18,8 @@ winit = "0.30"
 raw-window-handle = "0.6"
 # gltf
 gltf = { version = "1.4.1", default-features = false, features = ["names"] } # GltfScene: .glb container + typed glTF JSON
+# text
+zune-inflate = { version = "0.2", default-features = false, features = ["zlib", "std"] }   # WOFF 1 table decompression (Ops.Html.FontFile)
 
 [profile.release]
 opt-level = 3

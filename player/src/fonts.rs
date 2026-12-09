@@ -40,7 +40,10 @@ impl std::ops::Deref for LoadedFont {
 
 impl LoadedFont {
     fn load(path: &Path) -> Option<LoadedFont> {
-        let data = std::fs::read(path).ok()?;
+        Self::from_data(std::fs::read(path).ok()?)
+    }
+
+    fn from_data(data: Vec<u8>) -> Option<LoadedFont> {
         let face = ttf_parser::Face::parse(&data, 0).ok()?;
         let (ascent, descent) = (face.ascender() as f32, -(face.descender() as f32));
         let typo_ascent = face.typographic_ascender().map(|v| v as f32).unwrap_or(ascent);
@@ -78,6 +81,12 @@ pub struct FontDb {
     scanned: bool,
     /// fonts registered by patches (FontFile ops) or the --assets folder
     pub extra_dirs: Vec<PathBuf>,
+    // --- text ---
+    /// document.fonts FontFace entries added by Ops.Html.FontFile: (css family, lowercase) -> font.
+    /// They win over system fonts of the same name.
+    registered: Vec<(String, std::rc::Rc<LoadedFont>)>,
+    /// bumped whenever a FontFace is added or removed (the "fontLoaded" patch event)
+    pub version: u64,
 }
 
 /// CSS font-weight keyword or number
@@ -152,6 +161,12 @@ impl FontDb {
             }
         }
         candidates.extend(ALIASES[2].1.iter().map(|s| s.to_string())); // sans-serif as last resort
+        // --- text --- FontFace entries (document.fonts) before system fonts
+        if let Some((_, f)) = candidates.iter().find_map(|c| self.registered.iter().find(|(n, _)| n == c)) {
+            let font = Some(f.clone());
+            self.loaded.insert(key, font.clone());
+            return font;
+        }
         let face = candidates.iter().find_map(|c| {
             self.faces
                 .iter()
@@ -166,6 +181,109 @@ impl FontDb {
     pub fn get(&mut self, css_family: &str) -> Option<std::rc::Rc<LoadedFont>> {
         self.get_weight(css_family, 400)
     }
+
+    // --- text ---
+    /// document.fonts.add(new FontFace(family, url)): the file (.ttf/.otf/.woff) becomes
+    /// available under `family`, whatever names the font itself carries.
+    pub fn register(&mut self, family: &str, path: &Path) -> Result<(), String> {
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {}", path.display(), e))?;
+        let sfnt = decode_font_file(&bytes)?;
+        let font = LoadedFont::from_data(sfnt).ok_or_else(|| format!("{}: not a font", path.display()))?;
+        let fam = family.trim().to_lowercase();
+        self.registered.retain(|(n, _)| *n != fam);
+        self.registered.push((fam, std::rc::Rc::new(font)));
+        self.loaded.clear();
+        self.version += 1;
+        Ok(())
+    }
+
+    /// document.fonts.delete(fontFace)
+    pub fn unregister(&mut self, family: &str) {
+        let fam = family.trim().to_lowercase();
+        let n = self.registered.len();
+        self.registered.retain(|(f, _)| *f != fam);
+        if self.registered.len() != n {
+            self.loaded.clear();
+            self.version += 1;
+        }
+    }
+}
+
+// --- text ---
+/// A font file as the browser's FontFace accepts it, as plain sfnt (TrueType/OpenType) data.
+/// WOFF 1 is unpacked (zlib per table); WOFF 2 needs Brotli plus the glyf/loca transforms and
+/// is not supported.
+pub fn decode_font_file(b: &[u8]) -> Result<Vec<u8>, String> {
+    let be32 = |o: usize| -> Result<u32, String> {
+        b.get(o..o + 4).map(|s| u32::from_be_bytes([s[0], s[1], s[2], s[3]])).ok_or_else(|| "truncated font file".to_string())
+    };
+    match b.get(0..4) {
+        Some(b"wOFF") => {}
+        Some(b"wOF2") => return Err("WOFF2 fonts are not supported".into()),
+        Some(_) => return Ok(b.to_vec()),
+        None => return Err("empty font file".into()),
+    }
+    let flavor = be32(4)?;
+    let num = (be32(12)? >> 16) as usize;
+    let mut tables = vec![];
+    for i in 0..num {
+        let d = 44 + i * 20;
+        let (tag, off, comp, orig, sum) = (be32(d)?, be32(d + 4)? as usize, be32(d + 8)? as usize, be32(d + 12)? as usize, be32(d + 16)?);
+        let src = b.get(off..off + comp).ok_or("truncated WOFF table")?;
+        let data = if comp < orig {
+            zune_inflate::DeflateDecoder::new(src).decode_zlib().map_err(|e| format!("WOFF table: {:?}", e))?
+        } else {
+            src.to_vec()
+        };
+        if data.len() != orig {
+            return Err("WOFF table has the wrong size".into());
+        }
+        tables.push((tag, sum, data));
+    }
+    // sfnt offset table + table records, tables 4-byte aligned
+    let mut sel = 0u16;
+    while (2u32 << sel) <= num as u32 {
+        sel += 1;
+    }
+    let range = (1u16 << sel) * 16;
+    let mut out = Vec::new();
+    out.extend(flavor.to_be_bytes());
+    out.extend((num as u16).to_be_bytes());
+    out.extend(range.to_be_bytes());
+    out.extend(sel.to_be_bytes());
+    out.extend(((num as u16) * 16 - range).to_be_bytes());
+    let mut off = 12 + 16 * num;
+    for (tag, sum, data) in &tables {
+        out.extend(tag.to_be_bytes());
+        out.extend(sum.to_be_bytes());
+        out.extend((off as u32).to_be_bytes());
+        out.extend((data.len() as u32).to_be_bytes());
+        off += data.len().div_ceil(4) * 4;
+    }
+    for (_, _, data) in &tables {
+        out.extend(data);
+        out.resize(out.len().div_ceil(4) * 4, 0);
+    }
+    Ok(out)
+}
+
+/// Ink extent of `text` (union of the glyph outline boxes) as (above, below) the alphabetic
+/// baseline in px: TextMetrics actualBoundingBoxAscent/Descent with textBaseline "alphabetic".
+/// (0, 0) when no glyph has an outline.
+pub fn ink_extent(f: &LoadedFont, font_size: f32, text: &str) -> (f32, f32) {
+    let s = font_size / f.upem;
+    let (mut top, mut bottom) = (f32::NEG_INFINITY, f32::INFINITY);
+    for c in text.chars() {
+        if let Some(o) = f.font.outline(f.font.glyph_id(c)) {
+            // ab_glyph keeps the font-unit box with min.y = yMax, max.y = yMin
+            top = top.max(o.bounds.min.y);
+            bottom = bottom.min(o.bounds.max.y);
+        }
+    }
+    if top == f32::NEG_INFINITY {
+        return (0.0, 0.0);
+    }
+    (top * s, -bottom * s)
 }
 
 /// CSS font-size (em) to ab_glyph's scale (ascent - descent height).
@@ -209,5 +327,31 @@ pub fn fill_text_spaced(font: &FontVec, font_size: f32, text: &str, letter_spaci
                 }
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // --- text ---
+    #[test]
+    fn woff_decodes_to_a_parsable_sfnt() {
+        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../conformance/cases/assets/OpenSans-Regular.woff");
+        let sfnt = decode_font_file(&std::fs::read(&p).unwrap()).unwrap();
+        let face = ttf_parser::Face::parse(&sfnt, 0).unwrap();
+        let names: Vec<String> = face.names().into_iter().filter(|n| n.is_unicode()).filter_map(|n| n.to_string().map(|s| format!("{}: {}", n.name_id, s))).collect();
+        println!("{}", names.join("\n"));
+        assert!(names.iter().any(|n| n.contains("Open Sans")));
+        assert!(face.glyph_index('A').is_some());
+        assert!(decode_font_file(b"wOF2....").is_err());
+
+        let mut db = FontDb::default();
+        db.register("My Font", &p).unwrap();
+        assert_eq!(db.version, 1);
+        let f = db.get("\"My Font\"").unwrap();
+        assert!(measure(&f, 100.0, "cables") > 100.0);
+        db.unregister("my font");
+        assert_eq!(db.version, 2);
     }
 }

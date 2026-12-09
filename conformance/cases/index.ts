@@ -2652,6 +2652,26 @@ export const cases: OpCase[] = [
         [{ posX: 0.6, rotX: 30, rotY: -40, scale: 0.5 }, LIGHTS_LAMBERT, { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 }, CUBE],
       ]);
       lightsMarker(p, top, light, [1, 1, 0]);
+  // --- text ---
+  {
+    // Width (widest line x Scale x Scale Text) places the green marker at the right end of the
+    // left-aligned text; Scale Text is animated, so the marker has to follow every frame
+    id: "text-mesh-v3-width",
+    covers: ["Ops.Gl.Meshes.TextMesh_v3", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const outer = p.op(TRANSFORM, { posX: -1.5, posY: 0.4, scale: 0.35 });
+      const text = p.op("Ops.Gl.Meshes.TextMesh_v3", { Text: "Width v3\nlonger line two", align: "left", "vertical align": "Top", Scale: 1.5, r: 1, g: 0.8, b: 0.4 });
+      p.animate(text, "Scale Text", [[0, 0.5], [2, 1.1]]);
+      const marker = p.op(TRANSFORM, { posY: 0.5 });
+      const m = material(p, 0.2, 1, 0.3);
+      const r = p.op(RECT, { width: 0.15, height: 3 });
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", outer, "render").link(outer, "trigger", text, "Render");
+      p.link(text, "Next", marker, "render").link(marker, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.link(text, "Width", marker, "posX");
       return p.json();
     },
   },
@@ -2777,6 +2797,16 @@ export const cases: OpCase[] = [
       const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, "Rescale Size": 1.6, "Sync to timeline": true });
       p.link(seq, "trigger 0", t, "render").link(t, "trigger", mat, "Execute").link(mat, "next", scene, "Render");
       gltfMarker(p, seq, 1, scene, "Anim Time", "posX", 1.5, -0.75, { posY: -0.75 });
+    id: "text-texture-v5-mesh",
+    covers: ["Ops.Gl.Textures.TextTexture_v5"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.2, 0.3, 0.4);
+      const t = p.op("Ops.Gl.Textures.TextTexture_v5", {
+        text: "cables\nnative v5 Ag", fontSize: 120, "Letter Spacing": 3, "Line Height Add": 4, "Padding Y Top": 12,
+        r: 1, g: 0.9, b: 0.2, "background R": 0.1, "background B": 0.3, "Scale Mesh": 0.6,
+      });
+      p.link(clear, "trigger", t, "Render");
       return p.json();
     },
   },
@@ -2864,6 +2894,20 @@ export const cases: OpCase[] = [
       ]);
       materialsTimer(p, timer, 40, a.transform, "rotY");
       materialsTimer(p, timer, -40, b.transform, "rotY");
+    id: "text-texture-v5-manual-wrap",
+    covers: ["Ops.Gl.Textures.TextTexture_v5", FULLSCREEN],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.3, 0.1, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const t = p.op("Ops.Gl.Textures.TextTexture_v5", {
+        text: "A longer sentence that wraps across several lines of a manual width texture.",
+        "Draw Mesh": false, Size: "Manual", Width: 500, "Auto Height": false, Height: 320, "Vertical align": "Bottom",
+        align: "right", font: "Times New Roman", fontSize: 44, "background G": 0.4, "background A": 0.6, "Show Debug": true,
+      });
+      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", t, "Render").link(seq, "trigger 1", fs, "render");
+      p.link(t, "texture", fs, "Texture");
       return p.json();
     },
   },
@@ -2890,6 +2934,19 @@ export const cases: OpCase[] = [
         [{ posX: 1, posZ: -0.5, scale: 2 }, LIGHTS_LAMBERT, { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 }, RECT],
       ]);
       lightsMarker(p, top, spot, [0, 1, 0]);
+    id: "text-texture-v4-maximize",
+    covers: ["Ops.Gl.Textures.TextTexture_v4", TRANSFORM],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.15, 0.2, 0.15);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const t1 = p.op(TRANSFORM, { posY: 0.5, scale: 0.4 });
+      const a = p.op("Ops.Gl.Textures.TextTexture_v4", { text: "Maximize v4\nsecond line", align: "center", r: 1, g: 0.6, b: 0.2 });
+      const t2 = p.op(TRANSFORM, { posY: -0.4, scale: 0.4 });
+      const b = p.op("Ops.Gl.Textures.TextTexture_v4", { text: "Hard Edges bold", weight: "bold", "Hard Edges": true, align: "right", "vertical align": "bottom", "texture height": 96, r: 0.4, g: 0.8, b: 1 });
+      p.link(clear, "trigger", seq, "exe");
+      p.link(seq, "trigger 0", t1, "render").link(t1, "trigger", a, "Render");
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", b, "Render");
       return p.json();
     },
   },
@@ -2931,6 +2988,21 @@ export const cases: OpCase[] = [
       const [d] = lightsObjects(p, s3, [[{ posX: 0.5, posY: -0.45, rotX: 30, rotY: 30, scale: 0.4 }, LIGHTS_LAMBERT, { "Diffuse R": 0.9, "Diffuse G": 0.9, "Diffuse B": 0.9 }, CUBE]]);
       materialsTimer(p, timer, 30, c.transform, "rotZ");
       materialsTimer(p, timer, 30, d.transform, "rotZ");
+    id: "text-texture-v4-wrap-debug",
+    covers: ["Ops.Gl.Textures.TextTexture_v4", FULLSCREEN],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.3);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const t = p.op("Ops.Gl.Textures.TextTexture_v4", {
+        text: "Words wrap at the texture width, the line limit cuts the rest of this rather long text off after the third line of it",
+        "Maximize Size": false, fontSize: 40, "Line Height": 1.3, "Vertical Offset": 0.2, "Limit Lines": 3,
+        "texture width": 600, "texture height": 300, align: "right", "vertical align": "top", "Show Debug": true,
+        "Draw Mesh": false, r: 0.9, g: 0.9, b: 0.5, Opacity: 0.8,
+      });
+      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", t, "Render").link(seq, "trigger 1", fs, "render");
+      p.link(t, "texture", fs, "Texture");
       return p.json();
     },
   },
@@ -2998,10 +3070,77 @@ export const cases: OpCase[] = [
         [{ posX: 1.1, posY: -0.4, rotY: 160, scale: 0.4 }, LIGHTS_PHONG, { R: 0.9, G: 0.8, B: 0.2, "Double Sided Material": true }, RECT],
       ]);
       materialsTimer(p, timer, 0.6, objs[6].material, "Color Intensity");
+    // the first op keeps its random default colour (Math.random at construction)
+    id: "text-texture-v3",
+    covers: ["Ops.Gl.Textures.TextTexture_v3", TRANSFORM],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.12, 0.12, 0.12);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const t1 = p.op(TRANSFORM, { posY: 0.5, scale: 0.4 });
+      const a = p.op("Ops.Gl.Textures.TextTexture_v3", { text: "TextTexture v3" });
+      const t2 = p.op(TRANSFORM, { posY: -0.45, scale: 0.4 });
+      const b = p.op("Ops.Gl.Textures.TextTexture_v3", {
+        text: "no maximize, border and bottom aligned words", "Maximize Size": false, fontSize: 36, border: 6,
+        "vertical align": "bottom", align: "left", "texture width": 400, "texture height": 160, "Hard Edges": true,
+        r: 0.3, g: 1, b: 0.6, Opacity: 0.9,
+      });
+      p.link(clear, "trigger", seq, "exe");
+      p.link(seq, "trigger 0", t1, "render").link(t1, "trigger", a, "Render");
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", b, "Render");
+      return p.json();
+    },
+  },
+  // texture-only first versions (no render port), shown with a fullscreen rectangle
+  textFullscreenCase("text-texture-v2", "Ops.Gl.Textures.TextTexture_v2", { text: "version two<br>top left", border: 8, "vertical align": "top", align: "left", fontSize: 60, "texture height": 256 }),
+  textFullscreenCase("text-texture-v1", "Ops.Gl.Textures.TextTexture", { text: "v1\nmax", "Maximize Size": true, "texture width": 256, "texture height": 256, align: "right", "vertical align": "bottom" }),
+  {
+    // FontFile_v2 and FontFile register Open Sans (WOFF) under new family names; a TextTexture_v6
+    // and a TextMesh_v3 draw with them. FontFile_v2's Loaded moves the red marker from the centre to the right.
+    id: "text-fontfile-woff",
+    covers: ["Ops.Html.FontFile_v2", "Ops.Html.FontFile", "Ops.Gl.Textures.TextTexture_v6", "Ops.Gl.Meshes.TextMesh_v3"],
+    frames: [10, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.15, 0.2);
+      const ff2 = p.op("Ops.Html.FontFile_v2", { file: "OpenSans-Regular.woff", family: "Open Sans Test" });
+      p.op("Ops.Html.FontFile", { file: "OpenSans-Light.woff", family: "OSLight" });
+      const seq = p.op("Ops.Trigger.Sequence");
+      const t1 = p.op(TRANSFORM, { posY: 0.45 });
+      const tt = p.op("Ops.Gl.Textures.TextTexture_v6", { text: "Open Sans (woff) Qg", font: "Open Sans Test", fontSize: 90, "Scale Mesh": 0.22, "background A": 0 });
+      const t2 = p.op(TRANSFORM, { posY: -0.3, scale: 0.3 });
+      const tm = p.op("Ops.Gl.Meshes.TextMesh_v3", { Text: "Light family Rg", Font: "OSLight", r: 0.6, g: 1, b: 0.8 });
+      const marker = p.op(TRANSFORM, { posY: -0.85, scale: 0.15 });
+      const loaded = p.op("Ops.Math.Multiply", { number2: 1.2 });
+      const m = material(p, 1, 0.3, 0.3);
+      const r = p.op(RECT);
+      p.link(clear, "trigger", seq, "exe");
+      p.link(seq, "trigger 0", t1, "render").link(t1, "trigger", tt, "Render");
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", tm, "Render");
+      p.link(seq, "trigger 2", marker, "render").link(marker, "trigger", m, "render").link(m, "trigger", r, "render");
+      p.link(ff2, "Loaded", loaded, "number1");
+      p.link(loaded, "result", marker, "posX");
       return p.json();
     },
   },
 ];
+
+// --- text ---
+/** A texture-only op (values) shown by a FullscreenRectangle (Fit). */
+function textFullscreenCase(id: string, op: string, values: Record<string, any>): OpCase {
+  return {
+    id,
+    covers: [op, FULLSCREEN],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.25, 0.1, 0.1);
+      const t = p.op(op, values);
+      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
+      p.link(clear, "trigger", fs, "render").link(t, "texture", fs, "Texture");
+      return p.json();
+    },
+  };
+}
 
 // --- arrays2 ---
 /** Unlimited Sequence slots below `from`.`port`: each call returns the next [sequence, "trigger n"]. */
