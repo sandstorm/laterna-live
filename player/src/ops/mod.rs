@@ -309,5 +309,6 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ImageCompose.PseudoLensFlares", fxfilter::pseudo_lens_flares);
     r.insert("Ops.Gl.ImageCompose.LensScratches_v2", fxfilter::lens_scratches_v2);
     r.insert("Ops.Gl.ImageCompose.LensDirt_v2", fxfilter::lens_dirt_v2);
+    r.insert("Ops.Gl.ImageCompose.OnePassBlur", fxfilter::one_pass_blur);
     r
 }

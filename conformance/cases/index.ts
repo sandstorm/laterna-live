@@ -3875,9 +3875,10 @@ function lightsMarker(p: PatchBuilder, seq: string, light: string, [r, g, b]: nu
 // --- fxfilter ---
 function fxfilterCases(): OpCase[] {
   Object.assign(TRIGGER_IN, { Sharpen: "Render", Dither_v2: "Render" });
-  Object.assign(TRIGGER_OUT, { Sharpen: "Trigger", Dither_v2: "Trigger", RoundCorners: "next" });
+  Object.assign(TRIGGER_OUT, { Sharpen: "Trigger", Dither_v2: "Trigger", RoundCorners: "next", OnePassBlur: "Next" });
   return [
     icCase("fxfilter-sharpen-denoise", "photo.jpg", [["Sharpen", { amount: 1 }], ["Denoise", { Exponent: 0.3 }]]),
+    icCase("fxfilter-onepassblur", "photo.jpg", [["OnePassBlur", { Radius: 12, "Blend Mode": "normal", Amount: 0.9 }]]),
     icCase("fxfilter-emboss", "testcard.png", [["Emboss", { Strength: 2, Clear: false }]]),
     icCase("fxfilter-tonormalmap", "photo.jpg", [["ToNormalMap_v2", { Strength: 2, "Step Multiplier": 2 }]]),
     icCase("fxfilter-fxaa-dither-roundcorners", "testcard.png", [["FXAA", { span: "16" }], ["Dither_v2", { threshold: 0.5, strength: 3, Amount: 0.8 }], ["RoundCorners", { radius: 0.3, r: 1, g: 0.2, b: 0.1 }]]),
