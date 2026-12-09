@@ -951,6 +951,8 @@ struct TextTextureV5 {
     /// the initial `new CGL.Texture(cgl)` (clamp to edge) is still in use
     tex_initial: bool,
     font_version: u64,
+    /// fontImage canvas size (starts 2x2); a refresh that changes it calls reSize mid-refresh (canvas cleared, ctx state reset)
+    canvas_size: (f64, f64),
 }
 
 pub fn text_texture_v5(b: &mut Builder) -> Box<dyn Op> {
@@ -996,7 +998,7 @@ pub fn text_texture_v5(b: &mut Builder) -> Box<dyn Op> {
         draw_mesh, mesh_scale, size_mode, man_width, man_height, auto_height, text, auto_breaks, font, weight, font_size,
         align, valign, letter_spacing, line_height_add, pad_top, pad_bottom, pad_x, filter, wrap, aniso, cache, debug, rgba, bg,
         next, out_ratio, texture_out, out_aspect, out_lines, shader, mesh: None, needs_refresh: true,
-        tex_fresh: true, tex_null: false, tex_initial: true, font_version: 0,
+        tex_fresh: true, tex_null: false, tex_initial: true, font_version: 0, canvas_size: (2.0, 2.0),
     })
 }
 
@@ -1057,11 +1059,21 @@ impl TextTextureV5 {
             _ => pad_y,
         };
         let mut c = Canvas::new(w.max(1.0) as usize, h.max(1.0) as usize);
-        let bg = css_rgba(n(self.bg[0]), n(self.bg[1]), n(self.bg[2]), n(self.bg[3]));
-        c.fill_rect(0.0, 0.0, c.w as f32, c.h as f32, bg);
+        // reSize() mid-refresh when the size changed: the canvas is cleared and the context state reset
+        // (font "10px sans-serif", fillStyle black, textAlign start, textBaseline alphabetic, no letter spacing);
+        // needsRefresh stays true so the next frame draws it properly
+        let resized = self.canvas_size != (w, h);
+        self.canvas_size = (w, h);
+        if resized {
+            self.needs_refresh = true;
+        } else {
+            let bg = css_rgba(n(self.bg[0]), n(self.bg[1]), n(self.bg[2]), n(self.bg[3]));
+            c.fill_rect(0.0, 0.0, c.w as f32, c.h as f32, bg);
+        }
         let fg = css_rgba(n(self.rgba[0]), n(self.rgba[1]), n(self.rgba[2]), n(self.rgba[3]));
         let align = e.get(self.align).as_str();
         let dbg = e.bool(self.debug);
+        let reset_font = if resized { canvas_font(e, "sans-serif", "normal") } else { None };
         for l in &lines {
             let mut posx = match align.as_str() {
                 "center" => c.w as f64 / 2.0,
@@ -1071,7 +1083,11 @@ impl TextTextureV5 {
             if manual {
                 posx += ls as f64;
             }
-            if let Some(f) = &font {
+            if resized {
+                if let Some(f) = &reset_font {
+                    c.fill_text(f, 10.0, 0.0, l, posx as f32, posy as f32, "left", [0.0, 0.0, 0.0, 1.0]);
+                }
+            } else if let Some(f) = &font {
                 let top = f.top_baseline(font_size);
                 c.fill_text(f, font_size, ls, l, posx as f32, posy as f32 + top, &align, fg);
             }
