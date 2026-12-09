@@ -50,5 +50,8 @@ function referenceSize(dir: string): [number, number] | null {
   const png = readdirSync(dir).find((f) => /^frame_\d+\.png$/.test(f));
   if (!png) return null;
   const b = readFileSync(join(dir, png));
-  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  // signature + IHDR; anything shorter is not a usable frame
+  if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47) return null;
+  const size: [number, number] = [b.readUInt32BE(16), b.readUInt32BE(20)];
+  return size[0] > 0 && size[1] > 0 ? size : null;
 }

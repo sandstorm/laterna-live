@@ -1,6 +1,6 @@
 // Reference renderer: runs a patch in headless Chrome with the original cables JavaScript
 // runtime and writes PNG frames under the frame protocol (lib/protocol.ts).
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Chrome, type Page } from "./chrome.ts";
 import { paths } from "./config.ts";
@@ -116,10 +116,14 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
       await page.eval(`window.__conf.step(${(k * 1000) / FPS})`);
       if (frames.includes(k)) {
         const url = await page.eval<string | null>("window.__conf.capture()");
-        if (url) {
+        const png = url ? Buffer.from(url.split(",", 2)[1] ?? "", "base64") : null;
+        if (png && png.length > 0) {
           const name = frameName(k);
-          writeFileSync(join(outDir, name), Buffer.from(url.split(",", 2)[1], "base64"));
+          writeFileSync(join(outDir, name), png);
           result.frames[k] = name;
+        } else if (url) {
+          // a 0x0 canvas gives "data:," (e.g. the patch never started)
+          result.errors.push(`frame ${k}: empty capture (canvas has no size)`);
         }
       }
     }
@@ -130,6 +134,13 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
     if (c.kind === "export") {
       const json = await page.eval<string | null>("window.__conf.patchJson()");
       if (json) writeFileSync(join(outDir, "patch.json"), json);
+      else {
+        // exports that load the patch from a file: new CABLES.Patch({ patchFile: "js/<name>.json" })
+        const file = await page.eval<string | null>("(window.__conf.patch() && window.__conf.patch().config.patchFile) || null");
+        const src = file ? join(c.dir, decodeURIComponent(file.replace(/^\.?\//, "").split("?")[0])) : null;
+        if (src && existsSync(src)) copyFileSync(src, join(outDir, "patch.json"));
+        else result.errors.push(`no patch JSON (exportedPatch missing, patchFile: ${file})`);
+      }
     } else {
       writeFileSync(join(outDir, "patch.json"), JSON.stringify(c.patch));
     }
