@@ -3397,8 +3397,8 @@ export const cases: OpCase[] = [
     ["Grain", { Animated: false, Amount: 0.5, Variance: 0.7, Mean: 0.1 }, "Render", "Next"],
   ]),
   fxnoiseCase("fxnoise-polka-gabor", "testcard.png", [
+    ["GaborNoise", { Channels: "RGB", Phase: 2.5, Scale: 6, X: 0.2, Amount: 0.35, "Blend Mode": "screen" }, "Render", "Next"],
     ["PolkaDotNoise_v2", { Scale: 8, Threshold: 0.4, "Radius Low": 0.1, "Blend Mode": "multiply" }, "Render", "Next"],
-    ["GaborNoise", { Channels: "RGB", Phase: 2.5, Scale: 6, X: 0.2, Amount: 0.5, "Blend Mode": "screen" }, "Render", "Next"],
   ]),
   fxnoiseCase("fxnoise-hex-shard-voronoise", "photo.jpg", [
     ["HexagonNoise_v2", { RGB: true, Scale: 6, Seed: 1.3, Amount: 0.6, "Blend Mode": "difference" }, "Render", "Next"],
@@ -3410,7 +3410,7 @@ export const cases: OpCase[] = [
     ["SimplexNoise_v2", { Harmonics: "3", scale: 4, x: 0.5, time: 1.2, Amount: 0.6, "Blend Mode": "add" }, "render", "trigger"],
   ]),
   fxnoiseCase("fxnoise-layer-worley", "photo.jpg", [
-    ["LayerNoise_v3", { mode: "linear", RGBA: true, scale: 4, layers: 4, Amount: 0.6, "Blend Mode": "multiply" }, "render", "trigger"],
+    ["LayerNoise_v3", { mode: "logarithmic", RGBA: true, scale: 4, layers: 4, factor: 0.5, Amount: 0.6 }, "render", "trigger"],
     ["WorleyNoise_v2", { Scale: 4, Harmonics: "2", RangeA: 0.2, RangeB: 0.6, Amount: 0.6, "Blend Mode": "lighten" }, "render", "trigger"],
   ]),
 ];
