@@ -171,6 +171,8 @@ pub struct Engine {
     pub before_frame_ops: Vec<OpId>,
     /// cgl._onetimeCallbacks: ops whose frame_once runs at the next renderStart
     pub frame_once: Vec<OpId>,
+    // --- timeline ---
+    pub timeline: TimelineState,
 }
 
 /// Patch variables (core_variable.js PatchVariable, patch.setVarValue/getVar) and the
@@ -211,7 +213,34 @@ pub struct AnimatedPort {
     pub anim: crate::anim::Anim,
     /// value the last change event was fired for (Port.#oldAnimVal)
     last_fired: Option<f64>,
+    // --- timeline ---
+    /// frame in which the port was read (port.get() caches per frameNum; see Engine::get_anim)
+    read_frame: u64,
+    /// (frame, timeline time) the stored value was evaluated at
+    eval: (u64, f64),
 }
+
+// --- timeline ---
+impl AnimatedPort {
+    fn new(port: PortId, anim: crate::anim::Anim) -> AnimatedPort {
+        AnimatedPort { port, anim, last_fired: None, read_frame: u64::MAX, eval: (u64::MAX, 0.0) }
+    }
+}
+
+/// Timeline state beyond patch.timer.
+#[derive(Default)]
+pub struct TimelineState {
+    /// op -> indices into Engine::animated (Op.updateAnims); rebuilt when None
+    anim_index: Option<HashMap<OpId, Vec<usize>>>,
+    /// CABLES.timelineConfig.fps (Ops.TimeLine.TimelineConfig); None = no config (30 fps)
+    pub fps: Option<f64>,
+    /// last key time of anims on ports that are not animated (they count for patch.animMaxTime)
+    pub inactive_anim_max: f64,
+}
+
+/// An Anim carried by an object port or a patch variable (Ops.TimeLine.Anim's "Anim" output):
+/// the animated port whose anim it is.
+pub struct AnimRef(pub PortId);
 
 /// performance.now() readings the reference page takes before the patch constructor starts
 /// its timer (11 x 0.1 µs, see PROTOCOL.md); keeps key boundaries on the same side.
@@ -307,6 +336,18 @@ impl<'a> Builder<'a> {
     }
 }
 
+// --- timeline ---
+impl<'a> Builder<'a> {
+    /// port.setAnimated(true) in an op constructor: keys the port's current value at t=0; a
+    /// keyframe animation in the patch file replaces the keys (Anim.deserialize with clear)
+    pub fn animated(&mut self, p: PortId) {
+        let mut anim = crate::anim::Anim::default();
+        anim.set_value(0.0, self.e.ports[p].value.num());
+        self.e.animated.push(AnimatedPort::new(p, anim));
+        self.e.timeline.anim_index = None;
+    }
+}
+
 pub struct LoadReport {
     pub unsupported: Vec<String>,
     pub warnings: Vec<String>,
@@ -314,7 +355,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![] }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default() }
     }
 
     /// cgl.addNextFrameOnceCallback(cb): queue `op`'s frame_once once (already queued: no-op)
@@ -403,6 +444,10 @@ impl Engine {
         for i in 0..self.ports[p].links.len() {
             let target = self.ports[p].links[i];
             let op = self.ports[target].op;
+            // --- timeline --- port._onTriggered: "if (op.hasAnimPort) op.updateAnims()"
+            if !self.animated.is_empty() {
+                self.update_op_anims(op);
+            }
             self.with_op(op, |o, e| o.triggered(e, target));
         }
     }
@@ -487,6 +532,7 @@ impl Engine {
     /// port.setVariable(name), as op.initVarPorts runs it after loading
     fn bind_port_variable(&mut self, p: PortId, name: &str) {
         self.animated.retain(|a| a.port != p); // setAnimated(false)
+        self.timeline.anim_index = None; // --- timeline ---
         let Some(var) = self.get_var(name) else { return };
         self.var_on(var, VarListener::Port(p));
         let v = self.var_value(var).clone();
@@ -567,13 +613,30 @@ impl Engine {
                     continue;
                 }
                 let Some(p) = self.find_port(op, pname) else { continue };
+                // --- timeline --- animated by its op's constructor (Builder::animated): the file's
+                // keys replace the constructor's
+                if let Some(i) = self.animated.iter().position(|a| a.port == p) {
+                    if let Some(j) = anim_json {
+                        let looping = self.animated[i].anim.looping;
+                        self.animated[i].anim = crate::anim::Anim::from_json(j);
+                        // Anim.deserialize: "if (obj.loop) this.loop = obj.loop"
+                        if self.animated[i].anim.looping == 0 {
+                            self.animated[i].anim.looping = looping;
+                        }
+                    }
+                    continue;
+                }
                 let mut anim = anim_json.map(crate::anim::Anim::from_json).unwrap_or_default();
                 if anim.keys.is_empty() {
                     // setAnimated(true) on a port without keys keys its current value at t=0
                     anim.set_value(0.0, self.ports[p].value.num());
                 }
                 if animated {
-                    self.animated.push(AnimatedPort { port: p, anim, last_fired: None });
+                    self.animated.push(AnimatedPort::new(p, anim));
+                    self.timeline.anim_index = None; // --- timeline ---
+                } else {
+                    // --- timeline --- port.anim without animation still counts for animMaxTime
+                    self.timeline.inactive_anim_max = self.timeline.inactive_anim_max.max(anim.length());
                 }
             }
         }
@@ -667,9 +730,12 @@ impl Engine {
         // at the current timeline time...
         let t = self.timer.time();
         for i in 0..self.animated.len() {
-            let v = self.animated[i].anim.value_at(t);
-            let p = self.animated[i].port;
-            self.ports[p].value = Value::Num(v);
+            // --- timeline --- read before the timer update (a browser timer triggered its op):
+            // the value stays cached for this frame, as port.get() caches per frameNum
+            if self.animated[i].read_frame == self.frame {
+                continue;
+            }
+            self.eval_anim(i, t);
         }
         for i in 0..self.anim_ops.len() {
             let op = self.anim_ops[i];
@@ -686,5 +752,107 @@ impl Engine {
                 self.with_op(op, |o, e| o.changed(e, p));
             }
         }
+    }
+}
+
+// --- timeline ---
+// Animated ports evaluate lazily in cables (port.get(): once per frame, at the timer time of the
+// first read). Engine::frame evaluates them all after the timer update; a port is evaluated again
+// when its op is triggered (op.updateAnims) or the timeline is moved (`timeline_set_time`) before
+// it was read in this frame, so ops that seek the timer or overwrite its time affect the rest of
+// the frame like in cables.
+impl Engine {
+    /// stores the port's anim value at timeline time `t`
+    fn eval_anim(&mut self, i: usize, t: f64) -> f64 {
+        let v = self.anim_value(i, t);
+        let p = self.animated[i].port;
+        self.ports[p].value = Value::Num(v);
+        self.animated[i].eval = (self.frame, t);
+        v
+    }
+
+    /// Anim.getValue(t) of `animated[i]`, playing clip keys (EASING_CLIP) from patch variables
+    pub fn anim_value(&mut self, i: usize, t: f64) -> f64 {
+        if !self.animated[i].anim.has_clips() {
+            return self.animated[i].anim.value_at(t);
+        }
+        // taken out while it runs: a clip plays another animated port's anim
+        let mut anim = std::mem::take(&mut self.animated[i].anim);
+        let v = anim.value_at_with(t, &mut |id, perc| self.clip_value(id, perc));
+        self.animated[i].anim = anim;
+        v
+    }
+
+    /// key.clip = patch.getVar(key.clipId).getValue(); clip.getValue(perc * clip.getLength())
+    fn clip_value(&mut self, id: &str, perc: f64) -> Option<f64> {
+        let var = self.get_var(id)?;
+        let port = match self.var_value(var) {
+            Value::Obj(o) => o.downcast_ref::<AnimRef>()?.0,
+            _ => return None,
+        };
+        let j = self.anim_slot(port)?;
+        let len = self.animated[j].anim.length();
+        Some(self.anim_value(j, perc * len))
+    }
+
+    /// index into `animated` of an animated port
+    pub fn anim_slot(&self, port: PortId) -> Option<usize> {
+        self.animated.iter().position(|a| a.port == port)
+    }
+
+    /// op.updateAnims(): port.updateAnim() for each animated in-port of the op, in port order
+    pub fn update_op_anims(&mut self, op: OpId) {
+        if self.timeline.anim_index.is_none() {
+            let mut index: HashMap<OpId, Vec<usize>> = HashMap::new();
+            for (i, a) in self.animated.iter().enumerate() {
+                index.entry(self.ports[a.port].op).or_default().push(i);
+            }
+            for list in index.values_mut() {
+                list.sort_by_key(|&i| {
+                    let p = self.animated[i].port;
+                    self.ops[self.ports[p].op].ports.iter().position(|&q| q == p)
+                });
+            }
+            self.timeline.anim_index = Some(index);
+        }
+        let Some(list) = self.timeline.anim_index.as_ref().and_then(|m| m.get(&op)).cloned() else { return };
+        for i in list {
+            self.get_anim(i);
+            // updateAnim: change event when the value differs from the one last fired
+            let p = self.animated[i].port;
+            let v = self.ports[p].value.num();
+            if self.animated[i].last_fired != Some(v) {
+                self.animated[i].last_fired = Some(v);
+                self.with_op(op, |o, e| o.changed(e, p));
+            }
+        }
+    }
+
+    /// port.get() on an animated port: the first read in a frame evaluates at the timer time
+    pub fn get_anim(&mut self, i: usize) -> f64 {
+        if self.animated[i].read_frame != self.frame {
+            self.animated[i].read_frame = self.frame;
+            let t = self.timer.time();
+            if self.animated[i].eval != (self.frame, t) {
+                return self.eval_anim(i, t);
+            }
+        }
+        self.ports[self.animated[i].port].value.num()
+    }
+
+    /// timer.setTime(t); animated ports not read yet in this frame see the new time
+    pub fn timeline_set_time(&mut self, t: f64) {
+        self.timer.set_time(t);
+        let t = self.timer.time();
+        for i in 0..self.animated.len() {
+            if self.animated[i].read_frame != self.frame {
+                self.eval_anim(i, t);
+            }
+        }
+    }
+
+    /// patch.updateAnimMaxTime(): the last key time over all port anims (at least 0)
+    pub fn anim_max_time(&self) -> f64 {
+        self.animated.iter().map(|a| a.anim.length()).fold(self.timeline.inactive_anim_max, f64::max).max(0.0)
     }
 }

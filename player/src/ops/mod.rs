@@ -286,5 +286,14 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Textures.TextTexture_v5", text::text_texture_v5);
     r.insert("Ops.Html.FontFile", text::font_file);
     r.insert("Ops.Html.FontFile_v2", text::font_file_v2);
+    // --- timeline ---
+    r.insert("Ops.TimeLine.TimeLineFrame_v2", timeline::time_line_frame_v2);
+    r.insert("Ops.TimeLine.TimeLineLength", timeline::time_line_length);
+    r.insert("Ops.TimeLine.TimeLineRewind", timeline::time_line_rewind);
+    r.insert("Ops.TimeLine.TimeLineTogglePlay", timeline::time_line_toggle_play);
+    r.insert("Ops.TimeLine.TimelineConfig", timeline::timeline_config);
+    r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
+    r.insert("Ops.TimeLine.Anim", timeline::anim);
+    r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
     r
 }
