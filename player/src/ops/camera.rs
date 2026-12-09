@@ -18,7 +18,7 @@ fn f32v(v: V3) -> V3 {
 }
 
 /// mat4.lookAt (gl-matrix)
-fn look_at(eye: V3, center: V3, up: V3) -> Mat4 {
+pub(super) fn look_at(eye: V3, center: V3, up: V3) -> Mat4 {
     let [ex, ey, ez] = eye;
     let [ux, uy, uz] = up;
     let [cx, cy, cz] = center;
