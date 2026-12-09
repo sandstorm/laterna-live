@@ -58,5 +58,132 @@
   },
   "note": "repo stores the .glb next to index.html instead of assets/",
   "commit": "653fa964a67129bb3199601bb3bc4840672bd159"
+ },
+ {
+  "id": "fxhash-boilerplate",
+  "repo": "https://github.com/somaticbits/fxhash-cables-boilerplate",
+  "path": ".",
+  "entry": "index.html",
+  "extra_mounts": {
+   "js": "project/public"
+  },
+  "note": "root index.html (fxhash snippet + CABLES.Patch) loads js/patch.js; the export itself lives in project/public",
+  "commit": "27fc37583f682e19403193e69597539253db054b"
+ },
+ {
+  "id": "realtime-shader-wall",
+  "repo": "https://github.com/vihanpereraux/Realtime-Shader-Wall",
+  "path": ".",
+  "entry": "index.html",
+  "commit": "bb30872ec156a6a69697796b53770f9e0bee46c8"
+ },
+ {
+  "id": "memory-traces-app",
+  "repo": "https://github.com/janovehennig/memory-traces-app",
+  "path": ".",
+  "entry": "index.html",
+  "commit": "64743686269d9af0219500cb202b5541e48d82f6"
+ },
+ {
+  "id": "lightpaint-live",
+  "repo": "https://github.com/positlabs/lightpaint-live-cables",
+  "path": "build",
+  "entry": "index.html",
+  "commit": "276f7bc21dabedeced6fb6113439d49260f9934e"
+ },
+ {
+  "id": "echospace",
+  "repo": "https://github.com/athrane/echospace",
+  "path": ".",
+  "entry": "index.html",
+  "commit": "a2feea09eef0c8351b1e9f039ad4abfa1964c1d4"
+ },
+ {
+  "id": "emeritus",
+  "repo": "https://github.com/athrane/emeritus",
+  "path": ".",
+  "entry": "index.html",
+  "commit": "34ae0096dc5284fdfef345cee02040cf3e39257f"
+ },
+ {
+  "id": "cables-react",
+  "repo": "https://github.com/cables-gl/cables_react",
+  "path": "public/patch",
+  "entry": "index.html",
+  "commit": "d633b062e532609c26ae9a3bfae337a8893f9e3d"
+ },
+ {
+  "id": "oscillating-wave",
+  "repo": "https://github.com/izzy-u/oscillating-wave-with-cables",
+  "path": ".",
+  "entry": "index.html",
+  "extra_mounts": {
+   "js": "."
+  },
+  "note": "repo stores patch.js next to index.html instead of js/",
+  "commit": "04d4a4f6610ff15f8c099c79ace4d0a9c9bf2265"
+ },
+ {
+  "id": "kaleido",
+  "repo": "https://github.com/faktis/kaleido",
+  "path": ".",
+  "entry": "index.html",
+  "commit": "f56f0c70e12384164ebe868cb90518c2d794bb98"
+ },
+ {
+  "id": "phobia-poster",
+  "repo": "https://github.com/vihanpereraux/Phobia-Live-WebGL-Poster",
+  "path": ".",
+  "entry": "index.html",
+  "commit": "acf0fef29f449a19ebecba5d1681ac8d06715900"
+ },
+ {
+  "id": "drumcode-scene3",
+  "repo": "https://github.com/vihanpereraux/drumcode-records-landing",
+  "path": "cables-download/cables_drumcode-records-scene3",
+  "entry": "index.html",
+  "commit": "825de7e8a0195b294d2936e5b4431aa56f5bc8b1"
+ },
+ {
+  "id": "cem-tracer",
+  "repo": "https://github.com/chrsmlls333/cem-cablesgl-patches",
+  "path": "patches/tracer",
+  "entry": "index.html",
+  "commit": "d1f55c268ff5592b588f8065840a42e7dae48a49"
+ },
+ {
+  "id": "sabrif-cablesgl",
+  "repo": "https://github.com/sabrif31/cablesGL",
+  "path": "patch",
+  "entry": "index.html",
+  "commit": "bed36c0a7e0dccd2148b61c4c46c714d7a64788f"
+ },
+ {
+  "id": "random-clusters-orbit",
+  "repo": "https://github.com/Felixr91/cablesGL-random-clusters-orbit-controls",
+  "path": ".",
+  "entry": "index.html",
+  "commit": "232d4ddec7281c6ecffd87c7b92713fc981545f5"
+ },
+ {
+  "id": "kaleidoscope-maxipe",
+  "repo": "https://github.com/maxipehtml/kaleidoscopecablesgl",
+  "path": ".",
+  "entry": "index.html",
+  "commit": "55431b2c2df52dde185765d6a30756babe5f7832"
+ },
+ {
+  "id": "ayb-button",
+  "repo": "https://github.com/tob-har/AYB-cables",
+  "path": "button",
+  "entry": "index.html",
+  "commit": "f9d936ef2fd6bd34a2d8382dc19301d49329bee6"
+ },
+ {
+  "id": "ayb-drawer",
+  "repo": "https://github.com/tob-har/AYB-cables",
+  "path": "AYB-drawer-MQTT-client-120721",
+  "entry": "index.html",
+  "commit": "f9d936ef2fd6bd34a2d8382dc19301d49329bee6"
  }
 ]
