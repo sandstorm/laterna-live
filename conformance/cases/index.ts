@@ -3395,6 +3395,8 @@ export const cases: OpCase[] = [
   teOldName(icCase("te-texfx-hue", "photo.jpg", [["Hue", { hue: 0.33 }]]), "Hue"),
   teOldName(imageCase("te-texfx-edges", [["Noise.FBMNoise_v2", { scale: 3 }], ["EdgeDetection_v4", { Strength: 6, Width: 0.3 }], ["BarrelDistortion_v3", { Intensity: 60 }]]), "EdgeDetection_v4"),
   teOldName(imagecompose2Case("te-texfx-drawimage-transform", "photo.jpg", [["DrawImage_v3", { blendMode: "lighten", amount: 0.85, Transform: true, "Scale X": 2, "Scale Y": 2, "Position X": -0.35, "Position Y": 0.1, Rotation: 15, "Clip Repeat": true }]], { textures: [[0, "Image", "testcard.png"]] }), "DrawImage_v3"),
+  // Levels v1 writes alpha 1; the waveform chain is opaque, so the pixels equal the Levels_v2 case
+  teOldName(imageCase("te-texfx-levels", [["WaveformGradient_v4", { Frequency: 6, Rotate: 0.2, r: 1, g: 0.6, b: 0.2 }], ["Invert_v2", { "Invert G": false }], ["Levels_v2", { "In Min": 0.1, Midpoint: 0.4, "Out Max": 0.9 }]]), "Levels_v2", "Levels"),
 ];
 
 // --- text ---
@@ -3876,7 +3878,7 @@ function lightsMarker(p: PatchBuilder, seq: string, light: string, [r, g, b]: nu
 
 // --- te ---
 // a case with the ImageCompose op `name` replaced by its old Ops.Gl.TextureEffects namespace twin
-function teOldName(c: OpCase, name: string): OpCase {
-  const swap = (v: string) => (v === IC + name ? "Ops.Gl.TextureEffects." + name : v);
-  return { ...c, covers: c.covers.map(swap), patch: () => JSON.parse(JSON.stringify(c.patch()).replaceAll(JSON.stringify(IC + name), JSON.stringify("Ops.Gl.TextureEffects." + name))) };
+function teOldName(c: OpCase, name: string, oldName = name): OpCase {
+  const swap = (v: string) => (v === IC + name ? "Ops.Gl.TextureEffects." + oldName : v);
+  return { ...c, covers: c.covers.map(swap), patch: () => JSON.parse(JSON.stringify(c.patch()).replaceAll(JSON.stringify(IC + name), JSON.stringify("Ops.Gl.TextureEffects." + oldName))) };
 }
