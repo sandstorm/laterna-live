@@ -308,5 +308,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Math.RandomNumbers_v2", logic::random_numbers_v2);
     r.insert("Ops.Value.ToggleNumber", math::toggle_number);
     r.insert("Ops.Value.NumberSwitchBoolean", math::number_switch_boolean);
+    r.insert("Ops.Anim.SimpleAnim", animops::simple_anim);
+    r.insert("Ops.Anim.LFO", animops::lfo);
     r
 }

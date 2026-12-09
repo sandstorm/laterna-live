@@ -3520,6 +3520,39 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // five old LFOs (sine, triangle, ramp up, ramp down, block; amplitude 0.6, the last with
+    // phase 0.3) on the timer move a column of squares up and down; two old SimpleAnims (no wait
+    // for reset, duration 3, one looping) move a bar along x
+    id: "math2-lfo-simpleanim",
+    covers: ["Ops.Anim.LFO", "Ops.Anim.SimpleAnim", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      ["sine", "triangle", "ramp up", "ramp down", "block"].forEach((Type, i) => {
+        const lfo = p.op("Ops.Anim.LFO", { Type, Amplitude: 0.6, Phase: i === 4 ? 0.3 : 0 });
+        p.link(timer, "Time", lfo, "Time");
+        const t = p.op(TRANSFORM, { posX: -1.2 + i * 0.45, scale: 0.12 });
+        const m = material(p, 0.3 + i * 0.15, 0.9 - i * 0.15, 0.5);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(lfo, "Result", t, "posY");
+      });
+      [false, true].forEach((loop, i) => {
+        const anim = p.op("Ops.Anim.SimpleAnim", { start: -1, end: 1, duration: 3, loop, "Wait for Reset": false });
+        const t = p.op(TRANSFORM, { posX: 0, posY: 0.5 - i, scale: 0.1 });
+        const m = material(p, 1, 0.6, 0.2 + i * 0.6);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i + 5}`, anim, "exe").link(anim, "Next", t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(anim, "result", t, "posX");
+      });
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---

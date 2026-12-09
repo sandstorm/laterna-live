@@ -525,9 +525,20 @@ struct SimpleAnimV2 {
     resetted: bool,
     /// easing the keys were last set to (-1: none yet)
     current_easing: i64,
+    /// --- math2 --- old Ops.Anim.SimpleAnim: looping leaves key 2 alone, finished also fires while looping
+    v1: bool,
+}
+
+// --- math2 ---
+pub fn simple_anim(b: &mut Builder) -> Box<dyn Op> {
+    simple_anim_impl(b, true)
 }
 
 pub fn simple_anim_v2(b: &mut Builder) -> Box<dyn Op> {
+    simple_anim_impl(b, false)
+}
+
+fn simple_anim_impl(b: &mut Builder, v1: bool) -> Box<dyn Op> {
     let exe = b.in_trigger("exe");
     let reset = b.in_trigger("reset");
     let rewind = b.in_trigger("rewind");
@@ -542,7 +553,7 @@ pub fn simple_anim_v2(b: &mut Builder) -> Box<dyn Op> {
     let finished_trigger = b.out_trigger("Finished Trigger");
     let anim = new_anim(b);
     let easing = easing_port(b);
-    let mut op = SimpleAnimV2 { exe, reset, rewind, start, end, duration, looping, wait_for_reset, next, result, finished, finished_trigger, easing, anim, ease: easing::LINEAR, resetted: false, current_easing: -1 };
+    let mut op = SimpleAnimV2 { exe, reset, rewind, start, end, duration, looping, wait_for_reset, next, result, finished, finished_trigger, easing, anim, ease: easing::LINEAR, resetted: false, current_easing: -1, v1 };
     op.init(b.e);
     Box::new(op)
 }
@@ -562,10 +573,13 @@ impl SimpleAnimV2 {
         k[0].value = e.num(self.start);
         k[1].time = e.num(self.duration) + now;
         k[1].value = e.num(self.end);
-        k[2].time = k[1].time;
-        k[2].value = k[1].value;
+        let keep2 = self.v1 && e.bool(self.looping);
+        if !keep2 {
+            k[2].time = k[1].time;
+            k[2].value = k[1].value;
+        }
         if set_easing {
-            for key in k.iter_mut() {
+            for key in k.iter_mut().take(if keep2 { 2 } else { 3 }) {
                 key.easing = self.ease;
             }
         }
@@ -605,7 +619,7 @@ impl Op for SimpleAnimV2 {
             let t = e.now;
             let v = self.anim.value_at(t);
             e.set_num(self.result, v);
-            if has_ended(&self.anim, t) && !e.bool(self.looping) {
+            if has_ended(&self.anim, t) && (self.v1 || !e.bool(self.looping)) {
                 if !e.bool(self.finished) {
                     e.trigger(self.finished_trigger);
                 }
@@ -787,5 +801,52 @@ impl Op for AnimNumber {
         let v = self.value_at(e, e.now);
         e.set_num(self.result, v);
         e.trigger(self.next);
+    }
+}
+
+// --- math2 ---
+// Ops.Anim.LFO (v1): only a Time change recomputes; Type picks the handler for the next change
+
+struct Lfo {
+    time: PortId,
+    wave: PortId,
+    phase: PortId,
+    amplitude: PortId,
+    result: PortId,
+}
+
+pub fn lfo(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(Lfo {
+        time: b.in_float("Time", 0.0),
+        wave: b.in_string("Type", "sine"),
+        phase: b.in_float("Phase", 0.0),
+        amplitude: b.in_float("Amplitude", 1.0),
+        result: b.out_number("Result"),
+    })
+}
+
+impl Op for Lfo {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p != self.time {
+            return;
+        }
+        let t = e.num(self.time) + e.num(self.phase);
+        let v = match e.get(self.wave).as_str().as_str() {
+            "sine" => (t * std::f64::consts::PI - std::f64::consts::FRAC_PI_2).sin(),
+            "ramp up" => (((t + 1.0) * 0.5) % 1.0 - 0.5) * 2.0,
+            "ramp down" => (t % 1.0 - 0.5) * -2.0,
+            "block" => {
+                if (t + 0.5) % 2.0 <= 1.0 { -1.0 } else { 1.0 }
+            }
+            "triangle" => {
+                let mut v = t % 2.0;
+                if v > 1.0 {
+                    v = 2.0 - v;
+                }
+                (v - 0.5) * 2.0
+            }
+            _ => return, // no handler set
+        };
+        e.set_num(self.result, v * e.num(self.amplitude));
     }
 }
