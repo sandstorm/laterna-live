@@ -3390,6 +3390,29 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- fxnoise ---
+  fxnoiseCase("fxnoise-tri-value-grain", "photo.jpg", [
+    ["TriangleNoise_v2", { scale: 6, angle: 30, Add: 0.2, "Blend Mode": "multiply", Amount: 0.8 }, "Render", "Next"],
+    ["ValueNoise_v2", { Scale: 12, X: 0.3, Z: 0.5, "Blend Mode": "add", Amount: 0.4 }, "render", "trigger"],
+    ["Grain", { Animated: false, Amount: 0.5, Variance: 0.7, Mean: 0.1 }, "Render", "Next"],
+  ]),
+  fxnoiseCase("fxnoise-polka-gabor", "testcard.png", [
+    ["PolkaDotNoise_v2", { Scale: 8, Threshold: 0.4, "Radius Low": 0.1, "Blend Mode": "multiply" }, "Render", "Next"],
+    ["GaborNoise", { Channels: "RGB", Phase: 2.5, Scale: 6, X: 0.2, Amount: 0.5, "Blend Mode": "screen" }, "Render", "Next"],
+  ]),
+  fxnoiseCase("fxnoise-hex-shard-voronoise", "photo.jpg", [
+    ["HexagonNoise_v2", { RGB: true, Scale: 6, Seed: 1.3, Amount: 0.6, "Blend Mode": "difference" }, "Render", "Next"],
+    ["Shardnoise", { Harmonics: "3", Scale: 5, Round: true, Amount: 0.5, "Blend Mode": "overlay" }, "Render", "Next"],
+    ["Voronoise_v2", { Num: 12, seed: 2, "Draw Isolines": true, "Draw Center": 0.3, Fill: "Gradient", Amount: 0.6 }, "Render", "Trigger"],
+  ]),
+  fxnoiseCase("fxnoise-pixel-simplex", "testcard.png", [
+    ["PixelNoise_v3", { RGB: true, "Num X": 16, "Num Y": 9, Seed: 3, Centered: true, Amount: 0.5 }, "Render", "Next"],
+    ["SimplexNoise_v2", { Harmonics: "3", scale: 4, x: 0.5, time: 1.2, Amount: 0.6, "Blend Mode": "add" }, "render", "trigger"],
+  ]),
+  fxnoiseCase("fxnoise-layer-worley", "photo.jpg", [
+    ["LayerNoise_v3", { mode: "linear", RGBA: true, scale: 4, layers: 4, Amount: 0.6, "Blend Mode": "multiply" }, "render", "trigger"],
+    ["WorleyNoise_v2", { Scale: 4, Harmonics: "2", RangeA: 0.2, RangeB: 0.6, Amount: 0.6, "Blend Mode": "lighten" }, "render", "trigger"],
+  ]),
 ];
 
 // --- text ---
@@ -3867,4 +3890,32 @@ function lightsMarker(p: PatchBuilder, seq: string, light: string, [r, g, b]: nu
   const m = material(p, r, g, b);
   const rect = p.op(RECT, { width: 0.06, height: 0.06 });
   p.link(seq, "trigger 1", t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+}
+
+// --- fxnoise ---
+/** MainLoop -> Sequence -> [ImageCompose on `base` -> chain of Noise.* effects ([name, values, in, out])] -> FullscreenRectangle. */
+function fxnoiseCase(id: string, base: string, effects: [string, Record<string, any>, string, string][]): OpCase {
+  return {
+    id,
+    covers: [COMPOSE, FULLSCREEN, "Ops.Gl.Texture_v3", ...effects.map(([n]) => IC + "Noise." + n)],
+    frames: [1, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", seq, "exe");
+      const ic = p.op(COMPOSE);
+      const fs = p.op(FULLSCREEN, { Scale: "Stretch" });
+      p.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", fs, "render").link(ic, "texture_out", fs, "Texture");
+      p.link(p.op("Ops.Gl.Texture_v3", { File: base }), "Texture", ic, "Base Texture");
+      let prev = ic, prevOut = "Next";
+      for (const [name, values, inp, out] of effects) {
+        const op = p.op(IC + "Noise." + name, values);
+        p.link(prev, prevOut, op, inp);
+        prev = op;
+        prevOut = out;
+      }
+      return p.json();
+    },
+  };
 }

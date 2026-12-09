@@ -36,6 +36,8 @@ mod geomtex;
 mod gltf;
 // --- lights ---
 mod lights;
+// --- fxnoise ---
+mod fxnoise;
 
 use crate::engine::{Builder, Constructor, Op};
 
@@ -295,5 +297,18 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- fxnoise ---
+    r.insert("Ops.Gl.ImageCompose.Noise.TriangleNoise_v2", |b| imagecompose::effect(b, &fxnoise::TRIANGLE_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.ValueNoise_v2", |b| imagecompose::effect(b, &fxnoise::VALUE_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.Grain", |b| imagecompose::effect(b, &fxnoise::GRAIN));
+    r.insert("Ops.Gl.ImageCompose.Noise.PolkaDotNoise_v2", |b| imagecompose::effect(b, &fxnoise::POLKA_DOT_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.GaborNoise", |b| imagecompose::effect(b, &fxnoise::GABOR_NOISE));
+    r.insert("Ops.Gl.ImageCompose.Noise.HexagonNoise_v2", |b| imagecompose::effect(b, &fxnoise::HEXAGON_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.Shardnoise", |b| imagecompose::effect(b, &fxnoise::SHARDNOISE));
+    r.insert("Ops.Gl.ImageCompose.Noise.Voronoise_v2", |b| imagecompose::effect(b, &fxnoise::VORONOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.PixelNoise_v3", |b| imagecompose::effect(b, &fxnoise::PIXEL_NOISE_V3));
+    r.insert("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", |b| imagecompose::effect(b, &fxnoise::SIMPLEX_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.LayerNoise_v3", |b| imagecompose::effect(b, &fxnoise::LAYER_NOISE_V3));
+    r.insert("Ops.Gl.ImageCompose.Noise.WorleyNoise_v2", |b| imagecompose::effect(b, &fxnoise::WORLEY_NOISE_V2));
     r
 }
