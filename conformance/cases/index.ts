@@ -3416,6 +3416,27 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // PerlinAreaDeform_v4 on 40x40 rectangles. Left: BasicMaterial, "Add Z" bump around (0.3, 0.2), Scroll X from
+    // the timer, seen tilted back. Right: LambertMaterial_v2, "Add XYZ" with Calc Normals, Strength 0.4.
+    id: "gl3-perlinareadeform-v4",
+    covers: ["Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", "Ops.Gl.Phong.LambertMaterial_v2", MATERIAL, RECT, TRANSFORM],
+    frames: [2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.1);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const grid = { "num columns": 40, "num rows": 40 };
+      const a = gl3Deformed(p, seq, 0, { posX: -0.85, rotX: -50, scale: 0.9 }, [MATERIAL, "render", "trigger"], { r: 0.6, g: 0.9, b: 1, a: 1 },
+        { Output: "Add Z", x: 0.3, y: 0.2, Size: 0.8, Strength: 0.5, Scale: 3 }, grid);
+      materialsTimer(p, timer, 0.5, a.deform, "Scroll X");
+      gl3Deformed(p, seq, 1, { posX: 0.85, rotX: -50, scale: 0.9 }, ["Ops.Gl.Phong.LambertMaterial_v2", "Execute", "next"], { "Diffuse R": 1, "Diffuse G": 0.7, "Diffuse B": 0.4 },
+        { Output: "Add XYZ", "Calc Normals": true, Size: 1, Strength: 0.4, Scale: 2, Falloff: 0.8 }, grid);
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---
@@ -3904,4 +3925,14 @@ function gl3Displaced(p: PatchBuilder, seq: string, slot: number, transform: Rec
   const g = p.op(RECT, rect);
   p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, inPort).link(m, outPort, d, "Render").link(d, "trigger", g, "render");
   return { transform: t, material: m, displace: d };
+}
+
+/** Sequence `slot` -> Transform -> material -> PerlinAreaDeform_v4 -> Rectangle. */
+function gl3Deformed(p: PatchBuilder, seq: string, slot: number, transform: Record<string, number>, [name, inPort, outPort]: MaterialsOp, values: Record<string, any>, deform: Record<string, any>, rect: Record<string, any>) {
+  const t = p.op(TRANSFORM, transform);
+  const m = p.op(name, values);
+  const d = p.op("Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", deform);
+  const g = p.op(RECT, rect);
+  p.link(seq, `trigger ${slot}`, t, "render").link(t, "trigger", m, inPort).link(m, outPort, d, "render").link(d, "trigger", g, "render");
+  return { transform: t, material: m, deform: d };
 }
