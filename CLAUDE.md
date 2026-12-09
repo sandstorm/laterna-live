@@ -60,6 +60,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 
 ## Repo state notes
 
-- Cargo.lock is intentionally absent (built offline against local crate clones). Generate it with network access.
+- `player/Cargo.lock` is committed. `mise run deps` also pins Chrome for Testing (reference browser) and, on macOS,
+  ANGLE (`.deps/angle`); `player:build` copies ANGLE next to the binary, where `gl.rs` looks first.
 - `out/` holds generated references/reports (not needed; regenerate).
 - The original shaders in `player/shaders/` are copied unchanged from cables (MIT).

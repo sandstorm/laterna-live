@@ -26,7 +26,9 @@ and what is known to be imperfect.
 - **Same patch JSON as cables** (what the editor saves/exports). The editor stays in the browser.
 - **CGL port, not a WebGL emulator**: `cgl.rs` mirrors CGL (matrix stacks, CGL.Shader assembly with module
   placeholders, blend/depth/framebuffer stacks), so op shaders from cables are used unchanged.
-- **GL via dlopen** of EGL + GLES3 (`gl.rs`): Mesa on Linux; ANGLE (Metal) on macOS via `CABLES_EGL`/`CABLES_GLES`.
+- **GL via dlopen** of EGL + GLES3 (`gl.rs`): Mesa on Linux; ANGLE (Metal) on macOS: a pinned prebuilt from
+  kivy/angle-builder (`conformance/fetch.ts`; Chromium ≥ 151 links ANGLE statically, so Chrome/Electron can't supply
+  it), copied next to the binary; `CABLES_EGL`/`CABLES_GLES` override.
   Headless uses EGL surfaceless + an FBO. A windowed output will need a window surface (winit + EGL/ANGLE).
 - **Reference = current cables from git**, loaded as native ES modules in headless Chrome via a small static server
   that wraps shader text as modules (no webpack). Driven over the DevTools protocol with Node's WebSocket.
@@ -51,7 +53,7 @@ and what is known to be imperfect.
 The VM couldn't reach crates.io but could reach GitHub, so crates were cloned from GitHub into `/home/claude/vendor`
 and wired with `[patch.crates-io]` in `~/.cargo/config.toml` (sandbox only, not shipped). `player/Cargo.toml` lists
 normal crates.io versions: serde_json 1, zune-core 0.5, zune-jpeg 0.5.15, zune-png 0.5.2, ab_glyph 0.2.32,
-ttf-parser 0.25. On a normal machine `cargo build` just works; the lock file is generated then.
+ttf-parser 0.25. `player/Cargo.lock` has since been generated with network access and is committed.
 If a version doesn't resolve, bump to the latest compatible release — APIs used are small (see `image.rs`, `png.rs`,
 `fonts.rs`).
 

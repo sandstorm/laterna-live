@@ -20,8 +20,9 @@ mise run bench           # frame times, JS vs native -> out/bench/results.html
 mise run conformance:mixer   # cross-dissolve check + out/mixer/demo.mp4
 ```
 
-Requirements: Node 22, Rust (stable), Chrome or Chromium (set `CHROME`), and OpenGL ES 3 through EGL.
-On macOS, point `CABLES_EGL` / `CABLES_GLES` at ANGLE's `libEGL.dylib` / `libGLESv2.dylib`.
+Requirements: Node 22 and Rust (stable), both via mise. `mise run deps` pins the rest: Chrome for Testing for the
+reference side (`CHROME` overrides it), and on macOS a prebuilt ANGLE (Metal) for the player's EGL/GLES 3, which
+`player:build` copies next to the binary. Linux uses Mesa's EGL. `CABLES_EGL` / `CABLES_GLES` override the library paths.
 
 ## How conformance works
 
@@ -39,6 +40,7 @@ To add an op: port it to `player/src/ops/`, register it in `ops/mod.rs`, add a c
 ## Status (9 December 2026)
 
 **Op cases: 43. 39 match, pixel-identical or within rounding on Mesa llvmpipe; 4 are close.**
+On macOS (Apple GPU, ANGLE on Metal): 40 match, 3 close (the TextTexture cases, glyph hinting).
 51 op types are ported:
 
 - **Core:** MainLoop (v1 and v2), ClearColor, Transform, Scale, BasicMaterial_v3.
@@ -126,7 +128,7 @@ All three need hardware or SDKs that weren't available where this was built, so 
 ## Dependencies
 
 Crates, all from crates.io: `serde_json` (patch files), `zune-png` / `zune-jpeg` / `zune-core` (image decode, PNG encode), `ab_glyph` + `ttf-parser` (fonts). GL/EGL are loaded with `dlopen` at runtime, no bindings crate.
-`Cargo.lock` is not shipped: the sandbox this was built in had no crates.io access and resolved crates from local git clones. Run `cargo build --release` once with network access to generate it.
+`player/Cargo.lock` is committed.
 
 ## Layout
 

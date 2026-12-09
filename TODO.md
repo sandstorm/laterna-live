@@ -5,12 +5,11 @@ registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise
 
 ## 0. First steps on your machine
 
-- [ ] `cargo build --release` in `player/` with network access → generates `Cargo.lock` (not shipped, see HANDOFF.md).
-- [ ] `mise run deps` (clones cables, cables_dev, gl-matrix at pinned commits into `.deps/`), `mise run corpus:fetch`.
-- [ ] `mise r conformance --suite ops` → expect 43 cases: 39 match, 4 close. On a real GPU the numbers can shift slightly
-      (references are rendered by Chrome on the same machine, so they should still match).
-- [ ] macOS: set `CABLES_EGL` / `CABLES_GLES` to ANGLE's `libEGL.dylib` / `libGLESv2.dylib` (e.g. from a Chrome
-      or Electron app bundle, or build ANGLE). Linux: Mesa EGL works out of the box.
+- [x] `cargo build --release` in `player/` with network access → `Cargo.lock` generated and committed.
+- [x] `mise run deps` (clones cables, cables_dev, gl-matrix at pinned commits into `.deps/`), `mise run corpus:fetch`.
+- [x] `mise r conformance --suite ops` → macOS (Apple GPU, ANGLE/Metal): 43 cases, 40 match, 3 close (TextTexture).
+- [x] macOS ANGLE: pinned prebuilt (kivy/angle-builder) fetched by `mise run deps`, copied next to the binary by
+      `player:build`. Linux: Mesa EGL works out of the box.
 - [ ] `mise run bench` on the target machine with a GPU — the VM numbers in README are software GL only.
 - [ ] Try your own patches: export from cables, then
       `cables-native render --patch patch.json --out out/ --frames 1-120 --assets <export dir>`; the report.json
