@@ -295,5 +295,14 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.TimeLine.GotoFrame", timeline::goto_frame);
     r.insert("Ops.TimeLine.Anim", timeline::anim);
     r.insert("Ops.TimeLine.AnimGetValue", timeline::anim_get_value);
+    // --- math2 ---
+    r.insert("Ops.Math.OneMinus", math::one_minus);
+    r.insert("Ops.Math.FlipSign", math::flip_sign);
+    r.insert("Ops.Math.Floor", math::floor);
+    r.insert("Ops.Math.Max", math::max);
+    r.insert("Ops.Math.Min_v3", math::min_v3);
+    r.insert("Ops.Boolean.And", math::bool_and);
+    r.insert("Ops.Boolean.Or", math::bool_or);
+    r.insert("Ops.Color.HSBtoRGB", math::hsb_to_rgb);
     r
 }

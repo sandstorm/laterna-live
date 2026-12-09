@@ -245,6 +245,133 @@ impl Op for Between {
     }
 }
 
+// --- math2 ---
+
+/// One float input -> one number output through f; `init` runs update() in the constructor.
+struct Unary {
+    v: PortId,
+    out: PortId,
+    f: fn(f64) -> f64,
+}
+
+impl Op for Unary {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let v = (self.f)(e.num(self.v));
+        e.set_num(self.out, v);
+    }
+}
+
+fn unary(b: &mut Builder, names: [&str; 2], d: f64, init: bool, f: fn(f64) -> f64) -> Box<dyn Op> {
+    let mut op = Unary { v: b.in_float(names[0], d), out: b.out_number(names[1]), f };
+    if init {
+        op.changed(b.e, 0);
+    }
+    Box::new(op)
+}
+
+pub fn one_minus(b: &mut Builder) -> Box<dyn Op> {
+    unary(b, ["Value", "Result"], 0.0, true, |x| 1.0 - x)
+}
+
+pub fn flip_sign(b: &mut Builder) -> Box<dyn Op> {
+    unary(b, ["Value", "Result"], 1.0, true, |x| -x)
+}
+
+pub fn floor(b: &mut Builder) -> Box<dyn Op> {
+    unary(b, ["Number", "Result"], 0.0, false, f64::floor)
+}
+
+pub fn max(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = Binary {
+        a: b.in_float("value", 1.0),
+        b: b.in_float("Maximum", 1.0),
+        out: b.out_number("result"),
+        f: |x, y| {
+            let v = js_max(x, y);
+            if v.is_nan() { None } else { Some(v) }
+        },
+    };
+    op.changed(b.e, 0);
+    Box::new(op)
+}
+
+pub fn min_v3(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = Binary { a: b.in_float("Value 1", 1.0), b: b.in_float("Value 2", 2.0), out: b.out_number("result"), f: |x, y| Some(js_min(x, y)) };
+    op.changed(b.e, 0);
+    Box::new(op)
+}
+
+// Ops.Boolean.And / Or: no exec in the constructor
+
+struct BoolOp {
+    ins: Vec<PortId>,
+    out: PortId,
+    and: bool,
+}
+
+impl Op for BoolOp {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let v = if self.and { self.ins.iter().all(|&p| e.bool(p)) } else { self.ins.iter().any(|&p| e.bool(p)) };
+        e.set_num(self.out, bool_num(v));
+    }
+}
+
+pub fn bool_and(b: &mut Builder) -> Box<dyn Op> {
+    let ins = (1..=2).map(|i| b.in_bool(&format!("bool {i}"), false)).collect();
+    Box::new(BoolOp { ins, out: b.out_number("result"), and: true })
+}
+
+pub fn bool_or(b: &mut Builder) -> Box<dyn Op> {
+    let ins = (1..=10).map(|i| b.in_bool(&format!("bool {i}"), false)).collect();
+    Box::new(BoolOp { ins, out: b.out_number("result"), and: false })
+}
+
+// Ops.Color.HSBtoRGB
+
+struct HsbToRgb {
+    h: PortId,
+    s: PortId,
+    bri: PortId,
+    out: [PortId; 3],
+}
+
+pub fn hsb_to_rgb(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = HsbToRgb {
+        h: b.in_float("Hue", 0.0),
+        s: b.in_float("Saturation", 1.0),
+        bri: b.in_float("Brightness", 1.0),
+        out: [b.out_number("R"), b.out_number("G"), b.out_number("B")],
+    };
+    op.changed(b.e, 0);
+    Box::new(op)
+}
+
+impl Op for HsbToRgb {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let h = e.num(self.h);
+        let hue = h - h.floor();
+        let sat = e.num(self.s).clamp(0.0, 1.0);
+        let bri = e.num(self.bri);
+        let sector = hue * 6.0;
+        let index = sector.floor();
+        let fr = sector - index;
+        let p = bri * (1.0 - sat);
+        let q = bri * (1.0 - fr * sat);
+        let t = bri * (1.0 - (1.0 - fr) * sat);
+        let rgb = match index as i64 {
+            1 => [q, bri, p],
+            2 => [p, bri, t],
+            3 => [p, q, bri],
+            4 => [t, p, bri],
+            5 => [bri, p, q],
+            _ => [bri, t, p],
+        };
+        for (o, v) in self.out.iter().zip(rgb) {
+            e.set_num(*o, v);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

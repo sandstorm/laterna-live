@@ -3390,6 +3390,64 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- math2 ---
+  {
+    // t/4 from the timer moves five squares along x through OneMinus, FlipSign, Floor(t)/4,
+    // Max(.., 0.5) and Min_v3(.., 0.8); And(t>1.5, t<3.5) drives green and Or(t>4, t<1) red of a
+    // sixth square; HSBtoRGB(hue t/4) colours a wide bar
+    id: "math2-unary-minmax-bool-hsb",
+    covers: ["Ops.Math.OneMinus", "Ops.Math.FlipSign", "Ops.Math.Floor", "Ops.Math.Max", "Ops.Math.Min_v3", "Ops.Boolean.And", "Ops.Boolean.Or", "Ops.Color.HSBtoRGB", RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const quarter = p.op("Ops.Math.Divide", { number2: 4 });
+      p.link(timer, "Time", quarter, "number1");
+      const floor = p.op("Ops.Math.Floor");
+      const floorQ = p.op("Ops.Math.Divide", { number2: 4 });
+      p.link(timer, "Time", floor, "Number").link(floor, "Result", floorQ, "number1");
+      const movers: [string, string, string][] = [
+        [p.op("Ops.Math.OneMinus"), "Value", "Result"],
+        [p.op("Ops.Math.FlipSign"), "Value", "Result"],
+        [floorQ, "", "result"],
+        [p.op("Ops.Math.Max", { Maximum: 0.5 }), "value", "result"],
+        [p.op("Ops.Math.Min_v3", { "Value 2": 0.8 }), "Value 1", "result"],
+      ];
+      movers.forEach(([op, inp, out], i) => {
+        if (inp) p.link(quarter, "result", op, inp);
+        const t = p.op(TRANSFORM, { posY: 0.85 - i * 0.3, scale: 0.12 });
+        const m = material(p, 0.3 + i * 0.15, 0.8 - i * 0.1, 0.4);
+        const r = p.op(RECT);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(op, out, t, "posX");
+      });
+      const gt15 = p.op("Ops.Math.Compare.GreaterThan", { number2: 1.5 });
+      const lt35 = p.op("Ops.Math.Compare.LessThan", { number2: 3.5 });
+      const gt4 = p.op("Ops.Math.Compare.GreaterThan", { number2: 4 });
+      const lt1 = p.op("Ops.Math.Compare.LessThan", { number2: 1 });
+      for (const c of [gt15, lt35, gt4, lt1]) p.link(timer, "Time", c, "number1");
+      const and = p.op("Ops.Boolean.And");
+      const or = p.op("Ops.Boolean.Or");
+      p.link(gt15, "result", and, "bool 1").link(lt35, "result", and, "bool 2");
+      p.link(gt4, "result", or, "bool 1").link(lt1, "result", or, "bool 3");
+      const tb = p.op(TRANSFORM, { posX: -1, posY: -0.65, scale: 0.2 });
+      const mb = material(p, 0, 0, 0.3);
+      const rb = p.op(RECT);
+      p.link(seq, "trigger 5", tb, "render").link(tb, "trigger", mb, "render").link(mb, "trigger", rb, "render");
+      p.link(and, "result", mb, "g").link(or, "result", mb, "r");
+      const hsb = p.op("Ops.Color.HSBtoRGB", { Saturation: 0.8 });
+      p.link(quarter, "result", hsb, "Hue");
+      const th = p.op(TRANSFORM, { posX: 0.5, posY: -0.65, scale: 0.2 });
+      const mh = material(p, 1, 1, 1);
+      const rh = p.op(RECT, { width: 4 });
+      p.link(seq, "trigger 6", th, "render").link(th, "trigger", mh, "render").link(mh, "trigger", rh, "render");
+      p.link(hsb, "R", mh, "r").link(hsb, "G", mh, "g").link(hsb, "B", mh, "b");
+      return p.json();
+    },
+  },
 ];
 
 // --- text ---
