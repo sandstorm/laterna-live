@@ -37,7 +37,13 @@ Any player that implements the CLI contract in PROTOCOL.md can be measured, so a
 
 To add an op: port it to `player/src/ops/`, register it in `ops/mod.rs`, add a case to `conformance/cases/index.ts`, then run `mise r conformance --suite ops`.
 
-## Status (9 December 2026)
+## Status (10 December 2026)
+
+**Latest run (macOS, ANGLE on Metal):** 261 op cases: 231 match, 23 close, 6 differ, 1 missing; 364 op types registered.
+Corpus: 25 patches, 12 with every op supported, 241 of 532 op types in use ported; 8 match, 4 close.
+Round 5 added Ops.Math.Math, Mouse_v3, BasicMaterial_v2, RandomCluster, ImageCompose Gradient_v2 and Noise.Noise_v2
+(with the `CGL.RANDOM_TEX` shader lib), and Ops.Gl.Meshes.Rectangle_v4 (old name); their 5 `r5-*` cases still need references.
+The sections below are the history of earlier rounds.
 
 **Op cases: 82. On macOS (Apple GPU, ANGLE on Metal): 78 match, 4 close** (the three TextTexture cases, glyph hinting;
 RandomAnim_v2, a few Math.random values differ, motion matches). The first 43 cases on Mesa llvmpipe: 39 match, 4 close.

@@ -60,8 +60,8 @@ function composePatch(effects: [string, Record<string, any>][], compose: Record<
   return p.json();
 }
 
-const TRIGGER_IN: Record<string, string> = { "Levels_v2": "Render", "Vignette_v3": "Render", "Twirl_v2": "Render", "Posterize_v2": "Render", "Kaleidoscope_v2": "Render", "EdgeDetection_v4": "Render", "Wobble_v2": "Render" };
-const TRIGGER_OUT: Record<string, string> = { "Levels_v2": "Next", "BarrelDistortion_v3": "Trigger", "Vignette_v3": "Trigger", "Twirl_v2": "Next", "Posterize_v2": "Trigger", "Kaleidoscope_v2": "Next", "EdgeDetection_v4": "Trigger", "Wobble_v2": "Trigger" };
+const TRIGGER_IN: Record<string, string> = { "Gradient_v2": "Render", "Noise.Noise_v2": "Render", "Levels_v2": "Render", "Vignette_v3": "Render", "Twirl_v2": "Render", "Posterize_v2": "Render", "Kaleidoscope_v2": "Render", "EdgeDetection_v4": "Render", "Wobble_v2": "Render" };
+const TRIGGER_OUT: Record<string, string> = { "Gradient_v2": "Next", "Noise.Noise_v2": "Next", "Levels_v2": "Next", "BarrelDistortion_v3": "Trigger", "Vignette_v3": "Trigger", "Twirl_v2": "Next", "Posterize_v2": "Trigger", "Kaleidoscope_v2": "Next", "EdgeDetection_v4": "Trigger", "Wobble_v2": "Trigger" };
 
 const imageCase = (id: string, effects: [string, Record<string, any>][], extra: { compose?: Record<string, any>; fullscreen?: Record<string, any>; timer?: [number, string, number] } = {}): OpCase => ({
   id,
@@ -4226,6 +4226,121 @@ export const cases: OpCase[] = [
   teOldName(imageCase("te-texfx-levels", [["WaveformGradient_v4", { Frequency: 6, Rotate: 0.2, r: 1, g: 0.6, b: 0.2 }], ["Invert_v2", { "Invert G": false }], ["Levels_v2", { "In Min": 0.1, Midpoint: 0.4, "Out Max": 0.9 }]]), "Levels_v2", "Levels"),
   // Kaleidoscope v1 (no aspect correction, mirrored wrap) on fbm noise
   teOldName(imageCase("te-texfx-kaleidoscope", [["Noise.FBMNoise_v2", { scale: 1.5 }], ["Kaleidoscope_v2", { Sides: 6, Angle: 0.2 }]]), "Kaleidoscope_v2", "Kaleidoscope"),
+  // --- r5: corpus ops ---
+  // Gradient_v2 radial, then a default-colour one (Math.random defaults), Oklab mix; Noise_v2 static
+  // multiply and RGB/threshold/normalize (CGL.RANDOM_TEX: the random texture is built on first use
+  // from Math.random, so the second gradient's defaults must come from the same stream position)
+  imageCase("r5-gradient-noise", [
+    ["Gradient_v2", { Type: "Radial", Pos: 0.4, r: 1, g: 0.2, b: 0.1, r2: 0.1, g2: 0.6, b2: 1, r3: 0.05, g3: 0.05, b3: 0.2 }],
+    ["Noise.Noise_v2", { "Blend Mode": "multiply", Amount: 0.5, Animated: false }],
+    ["Gradient_v2", { Type: "Y", "color space": "OklabG", Smoothstep: false, "Blend Mode": "average", Amount: 0.6, Width: 1.5 }],
+    ["Noise.Noise_v2", { "Blend Mode": "add", Amount: 0.3, RGB: true, Threshold: 0.7, Normalize: true }],
+  ]),
+  {
+    // Ops.Math.Math in every mode, each result moves one square (x) and scales it (y = mode result * 0.1)
+    id: "r5-math-modes",
+    covers: ["Ops.Math.Math", MATERIAL, RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const modes = ["+", "-", "*", "/", "%", "min", "max", "bogus"];
+      const timer = p.op("Ops.Anim.Timer_v2");
+      modes.forEach((mode, i) => {
+        const m = p.op("Ops.Math.Math", { "number 0": 2.5 + i * 0.25, "number 1": 1.5, "math mode": mode });
+        if (i === 2) p.link(timer, "Time", m, "number 1");
+        const { t } = inputsShape(p, null, i, { posX: -0.85 + i * 0.24, scale: 0.12 }, [0.3 + i * 0.09, 0.8 - i * 0.08, 0.5]);
+        p.link(seq, `trigger ${i}`, t, "render");
+        inputsScaled(p, m, "result", 0.12, t, "posY");
+      });
+      return p.json();
+    },
+  },
+  {
+    // Mouse_v3 start positions per coordinate mode (as inputs-mouse-v4)
+    id: "r5-mouse-v3",
+    covers: ["Ops.Devices.Mouse.Mouse_v3", RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const modes: [Record<string, any>, number, number, number[]][] = [
+        [{}, 1, 1, [1, 1, 1]],
+        [{ Coordinates: "0 to 1" }, 1.6, 1.2, [1, 0.3, 0.3]],
+        [{ Coordinates: "Pixel", Area: "Canvas" }, 0.003, 0.004, [0.3, 1, 0.3]],
+        [{ Coordinates: "Pixel Display", "flip y": false }, -0.003, -0.004, [0.3, 0.5, 1]],
+      ];
+      modes.forEach(([values, fx, fy, color], i) => {
+        const mouse = p.op("Ops.Devices.Mouse.Mouse_v3", values);
+        const { t, m } = inputsShape(p, seq, i, { scale: 0.25 }, color);
+        inputsScaled(p, mouse, "x", fx, t, "posX");
+        inputsScaled(p, mouse, "y", fy, t, "posY");
+        p.link(mouse, "Button is down", t, "posZ").link(mouse, "Mouse is hovering", m, "b");
+      });
+      return p.json();
+    },
+  },
+  {
+    // BasicMaterial_v2: random default colour, plain colour, diffuse texture with repeat/offset +
+    // colorize, opacity texture (R channel, discard), opacity texture only (luminance)
+    id: "r5-basicmaterial-v2",
+    covers: ["Ops.Gl.Shader.BasicMaterial_v2", "Ops.Gl.Meshes.Rectangle_v4", "Ops.Gl.Texture_v3"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.15, 0.1, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const photo = p.op("Ops.Gl.Texture_v3", { File: "photo.jpg", Filter: "linear" });
+      const card = p.op("Ops.Gl.Texture_v3", { File: "testcard.png", Filter: "nearest" });
+      const mats: [Record<string, any>, string[]][] = [
+        [{}, []],
+        [{ r: 0.9, g: 0.5, b: 0.1, a: 0.8 }, []],
+        [{ r: 1, g: 0.6, b: 0.6, colorizeTexture: true, diffuseRepeatX: 2, diffuseRepeatY: 1.5, "Tex Offset X": 0.2, "Tex Offset Y": 0.1 }, ["texture"]],
+        [{ r: 0.2, g: 0.9, b: 0.9, "Alpha Mask Source": "R", "Discard Transparent Pixels": true }, ["texture", "textureOpacity"]],
+        [{ r: 1, g: 1, b: 0.3 }, ["textureOpacity"]],
+        [{ r: 0.5, g: 0.5, b: 1, "Alpha Mask Source": "A", "Opacity TexCoords Transform": true, diffuseRepeatX: 3 }, ["textureOpacity"]],
+      ];
+      mats.forEach(([values, texs], i) => {
+        const t = p.op(TRANSFORM, { posX: -0.66 + (i % 3) * 0.66, posY: i < 3 ? 0.45 : -0.45, scale: 0.38 });
+        const m = p.op("Ops.Gl.Shader.BasicMaterial_v2", values);
+        const rect = p.op("Ops.Gl.Meshes.Rectangle_v4", { width: 1.6 });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+        if (texs.includes("texture")) p.link(photo, "Texture", m, "texture");
+        if (texs.includes("textureOpacity")) p.link(card, "Texture", m, "textureOpacity");
+      });
+      return p.json();
+    },
+  },
+  {
+    // RandomCluster: seeded positions/rotations (round, scaled area), rnd colours each square,
+    // Scroll X driven by the timer wraps x; a second cluster with the default seed and no rotation
+    id: "r5-randomcluster",
+    covers: ["Ops.Gl.RandomCluster", "Ops.Gl.Shader.BasicMaterial_v2", RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const clusters: Record<string, any>[] = [
+        { num: 40, "random seed": 3, round: true, size: 1.8, scaleX: 1, scaleY: 0.8, scaleZ: 0.1, "Rotate X": 0, "Rotate Y": 0, "Rotate Z": 0.5 },
+        { num: 12, size: 1.6, scaleZ: 0, "Rotate X": 0, "Rotate Y": 0, "Rotate Z": 0 },
+      ];
+      clusters.forEach((values, i) => {
+        const rc = p.op("Ops.Gl.RandomCluster", values);
+        const s = p.op("Ops.Gl.Matrix.Scale", { scale: 0.08 });
+        const m = p.op("Ops.Gl.Shader.BasicMaterial_v2", { r: 0.9, g: 0.4 + i * 0.4, b: 0.2 });
+        const rect = p.op(RECT);
+        p.link(seq, `trigger ${i}`, rc, "exe").link(rc, "trigger", s, "render").link(s, "trigger", m, "render").link(m, "trigger", rect, "render");
+        p.link(rc, "rnd", m, "b");
+        if (i === 1) p.link(timer, "Time", rc, "Scroll X");
+      });
+      return p.json();
+    },
+    frames: [1, 30, 90],
+  },
 ];
 
 // --- fxkey ---

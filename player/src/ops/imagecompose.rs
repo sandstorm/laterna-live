@@ -311,6 +311,9 @@ pub fn new_effect(b: &mut Builder, spec: &'static Spec) -> Effect {
             U::Tex(name, slot) => s.add_uniform(st, name, UniformValue::Tex(*slot)),
         }
     }
+    if spec.frag.contains("{{CGL.RANDOM_TEX}}") {
+        s.add_uniform(st, "CGLRNDTEX", UniformValue::Tex(7)); // the lib's initUniforms
+    }
     let shader = b.e.cgl.add_shader(s);
     Effect { spec, ports, next, shader }
 }
@@ -369,6 +372,10 @@ impl Op for Effect {
                 } else if let Some(t) = e.texture(self.ports[port]) {
                     e.cgl.set_texture(*slot, t.tex);
                 }
+            }
+            if self.spec.frag.contains("{{CGL.RANDOM_TEX}}") {
+                let t = e.random_texture(); // the lib's onBind
+                e.cgl.set_texture(7, t.tex);
             }
             e.cgl.effect_finish();
             e.cgl.pop_shader();

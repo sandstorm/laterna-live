@@ -67,6 +67,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.MainLoop_v2", graphics::main_loop_v2);
     r.insert("Ops.Gl.MainLoop", graphics::main_loop_v1);
     r.insert("Ops.Math.Modulo", values::modulo);
+    r.insert("Ops.Math.Math", math::math);
     r.insert("Ops.Math.Abs", values::abs);
     r.insert("Ops.Math.Compare.Equals", values::equals);
     r.insert("Ops.Number.Integer", values::integer);
@@ -76,7 +77,10 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Graphics.Transform", graphics::transform);
     r.insert("Ops.Gl.Matrix.Scale", graphics::scale);
     r.insert("Ops.Gl.Shader.BasicMaterial_v3", graphics::basic_material_v3);
+    r.insert("Ops.Gl.Shader.BasicMaterial_v2", graphics::basic_material_v2);
+    r.insert("Ops.Gl.RandomCluster", graphics::random_cluster);
     r.insert("Ops.Graphics.Meshes.Rectangle_v4", meshes::rectangle_v4);
+    r.insert("Ops.Gl.Meshes.Rectangle_v4", meshes::rectangle_v4); // same op before the Graphics namespace
     r.insert("Ops.Graphics.Meshes.Circle_v4", meshes::circle_v4);
     r.insert("Ops.Graphics.Meshes.Cube_v2", meshes::cube_v2);
     r.insert("Ops.Anim.Timer_v2", values::timer_v2);
@@ -163,6 +167,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     // --- inputs ---
     r.insert("Ops.Devices.Mouse.Mouse_v2", inputs::mouse_v2);
     r.insert("Ops.Devices.Mouse.Mouse_v4", inputs::mouse_v4);
+    r.insert("Ops.Devices.Mouse.Mouse_v3", inputs::mouse_v3);
     r.insert("Ops.Devices.Mouse.MouseButtons", inputs::mouse_buttons);
     r.insert("Ops.Devices.Keyboard.KeyPressLearn", inputs::key_press_learn);
     r.insert("Ops.Devices.TouchScreen", inputs::touch_screen);
@@ -345,6 +350,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ImageCompose.CircleTexture_v4", fxgen::circle_texture_v4);
     r.insert("Ops.Gl.ImageCompose.RectangleTexture_v5", fxgen::rectangle_texture_v5);
     r.insert("Ops.Gl.ImageCompose.Shapes2d_v2", fxgen::shapes2d_v2);
+    r.insert("Ops.Gl.ImageCompose.Gradient_v2", fxgen::gradient_v2);
     r.insert("Ops.Gl.ImageCompose.Waveform_v3", fxgen::waveform_v3);
     r.insert("Ops.Gl.ImageCompose.Plasma_v2", fxgen::plasma_v2);
     // --- fxkey ---
@@ -381,6 +387,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", |b| imagecompose::effect(b, &fxnoise::SIMPLEX_NOISE_V2));
     r.insert("Ops.Gl.ImageCompose.Noise.LayerNoise_v3", |b| imagecompose::effect(b, &fxnoise::LAYER_NOISE_V3));
     r.insert("Ops.Gl.ImageCompose.Noise.WorleyNoise_v2", |b| imagecompose::effect(b, &fxnoise::WORLEY_NOISE_V2));
+    r.insert("Ops.Gl.ImageCompose.Noise.Noise_v2", |b| imagecompose::effect(b, &fxnoise::NOISE_V2));
     // --- fxuv ---
     macro_rules! fx { ($( $n:literal => $s:ident ),* $(,)?) => { $( r.insert($n, { fn ctor(b: &mut Builder) -> Box<dyn Op> { imagecompose::effect(b, &fxuv::$s) } ctor }); )* }; }
     fx!(

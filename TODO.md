@@ -80,7 +80,19 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Texture GL objects: check Drop deletes textures (TextTexture recreates on every refresh)
 - [ ] Glyph hinting: TextTexture is "close" not "match" because Chrome uses FreeType slight hinting. Options:
       accept, or use a FreeType binding crate on Linux only.
-- [ ] Corpus: 8 public exports all "differ" — mostly unsupported/old ops; see report for per-patch op lists.
+- [ ] Corpus: see report for per-patch op lists. Remaining "differ" with every op supported:
+  - embedding-basic: old bundled runtimes give every Port (and every CGL.Texture) a v4 uuid (`this.id=O()`,
+    31 Math.random draws each); the current runtime doesn't. Seed-0 `Math.seededRandom` ops therefore start at a
+    different stream position. Matching needs an "old runtime" mode (count ports/textures created before the op).
+  - drumcode-scene3: frames 30+ match at SSIM ~0.97, frame 1 shows the scene before assets/env are applied
+    (native) while the reference is fully loaded — check what the reference waits for on frame 1.
+  - oscillating-wave: visually the same; SSIM ~0.8 from thin line rasterization (LinesArray).
+- [ ] Next corpus ops by frequency: ImageCompose_v2/v3 (Ops.Gl.TextureEffects.*), Ops.Gl.Meshes.Rectangle_v2 /
+      Cube_v2 / Sphere_v2 (several bundled variants with different defaults), MathExpression (JS expression with
+      `with(Math)`: needs a small expression evaluator), DepthTest, AspectRatio, Html/WebAudio/MQTT ops (headless
+      defaults only).
+- [ ] CGL.RANDOM_TEX is wired for ImageCompose effects only (imagecompose.rs); materials using it would need the
+      same unit-7 bind.
 
 ## 6. Housekeeping
 

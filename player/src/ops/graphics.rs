@@ -188,6 +188,96 @@ impl Op for Translate {
     }
 }
 
+// Ops.Gl.Shader.BasicMaterial_v2 -----------------------------------------------------------------
+
+struct BasicMaterialV2 {
+    trigger: PortId,
+    rgba: [PortId; 4],
+    texture: PortId,
+    colorize: PortId,
+    opacity: PortId,
+    mask_source: PortId,
+    alpha_tc: PortId,
+    discard: PortId,
+    repeat_offset: [PortId; 4],
+    billboard: PortId,
+    shader: ShaderId,
+}
+
+pub fn basic_material_v2(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    let trigger = b.out_trigger("trigger");
+    b.out_object("shader");
+    let mut s = Shader::new("basicmaterialnew", include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial_v2/att_basicmaterial.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial_v2/att_basicmaterial.frag"));
+    s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
+    // default colour: Math.random() for r, g, b in port order
+    let (r, g, bl) = (b.random(), b.random(), b.random());
+    let rgba = [b.in_float("r", r), b.in_float("g", g), b.in_float("b", bl), b.in_float("a", 1.0)];
+    s.add_uniform(Stage::Undeclared, "color", UniformValue::F4([0.0; 4]));
+    let texture = b.in_texture("texture");
+    let colorize = b.in_bool("colorizeTexture", false);
+    let opacity = b.in_texture("textureOpacity");
+    let mask_source = b.in_string("Alpha Mask Source", "Luminance");
+    let alpha_tc = b.in_bool("Opacity TexCoords Transform", false);
+    let discard = b.in_bool("Discard Transparent Pixels", false);
+    let repeat_offset = [b.in_float("diffuseRepeatX", 1.0), b.in_float("diffuseRepeatY", 1.0), b.in_float("Tex Offset X", 0.0), b.in_float("Tex Offset Y", 0.0)];
+    for name in ["diffuseRepeatX", "diffuseRepeatY", "texOffsetX", "texOffsetY"] {
+        s.add_uniform(Stage::Undeclared, name, UniformValue::F1(0.0));
+    }
+    let billboard = b.in_bool("billboard", false);
+    let shader = b.e.cgl.add_shader(s);
+    Box::new(BasicMaterialV2 { trigger, rgba, texture, colorize, opacity, mask_source, alpha_tc, discard, repeat_offset, billboard, shader })
+}
+
+impl Op for BasicMaterialV2 {
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let c = self.rgba.map(|p| e.num(p) as f32);
+        let t = self.repeat_offset.map(|p| e.num(p) as f32);
+        let (tex, opac) = (e.texture(self.texture), e.texture(self.opacity));
+        let mask = e.get(self.mask_source).as_str();
+        let defines = [
+            ("HAS_TEXTURE_DIFFUSE", tex.is_some()),
+            ("HAS_TEXTURE_OPACITY", opac.is_some()),
+            ("ALPHA_MASK_ALPHA", mask == "A"),
+            ("ALPHA_MASK_LUMI", mask == "Luminance"),
+            ("ALPHA_MASK_R", mask == "R"),
+            ("ALPHA_MASK_G", mask == "G"),
+            ("ALPHA_MASK_B", mask == "B"),
+            ("COLORIZE_TEXTURE", e.bool(self.colorize)),
+            ("DISCARDTRANS", e.bool(self.discard)),
+            ("TRANSFORMALPHATEXCOORDS", e.bool(self.alpha_tc)),
+            ("BILLBOARD", e.bool(self.billboard)),
+        ];
+        let s = &mut e.cgl.shaders[self.shader];
+        s.set_uniform("color", UniformValue::F4(c));
+        for (name, v) in [("diffuseRepeatX", t[0]), ("diffuseRepeatY", t[1]), ("texOffsetX", t[2]), ("texOffsetY", t[3])] {
+            s.set_uniform(name, UniformValue::F1(v));
+        }
+        for (d, on) in defines {
+            s.toggle_define(d, on);
+        }
+        // texture uniforms exist while a texture is set (updateDiffuseTexture / updateOpacity)
+        for (name, slot, on) in [("texDiffuse", 0, tex.is_some()), ("texOpacity", 1, opac.is_some())] {
+            let has = s.uniforms.iter().any(|u| u.name == name);
+            if on && !has {
+                s.add_uniform(Stage::Undeclared, name, UniformValue::Tex(slot));
+            } else if !on && has {
+                s.remove_uniform(name);
+            }
+        }
+        s.pop_textures();
+        if let Some(t) = tex {
+            s.push_texture("texDiffuse", t);
+        }
+        if let Some(t) = opac {
+            s.push_texture("texOpacity", t);
+        }
+        e.cgl.push_shader(self.shader);
+        e.trigger(self.trigger);
+        e.cgl.pop_shader();
+    }
+}
+
 // Ops.Gl.Shader.BasicMaterial_v3 -----------------------------------------------------------------
 
 struct BasicMaterialV3 {
@@ -297,6 +387,129 @@ impl Op for MainLoopV1 {
                 (g.Clear)(gl::COLOR_BUFFER_BIT);
                 (g.ColorMask)(1, 1, 1, 1);
             }
+        }
+    }
+}
+
+// Ops.Gl.RandomCluster ---------------------------------------------------------------------------
+
+struct RandomCluster {
+    num: PortId,
+    seed: PortId,
+    round: PortId,
+    size: PortId,
+    scale: [PortId; 3],
+    trigger: PortId,
+    idx: PortId,
+    rnd: PortId,
+    rot: [PortId; 3],
+    scroll_x: PortId,
+    /// vec3.fromValues: Float32Array
+    randoms: Vec<[f32; 3]>,
+    orig: Vec<[f32; 3]>,
+    rots: Vec<[f32; 3]>,
+    floats: Vec<f64>,
+}
+
+pub fn random_cluster(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("exe");
+    let num = b.in_float("num", 0.0);
+    let mut op = RandomCluster {
+        num,
+        seed: b.in_float("random seed", 1.5),
+        round: b.in_bool("round", false),
+        size: b.in_float("size", 10.0),
+        scale: [b.in_float("scaleX", 1.0), b.in_float("scaleY", 1.0), b.in_float("scaleZ", 1.0)],
+        trigger: b.out_trigger("trigger"),
+        idx: b.out_number("index"),
+        rnd: b.out_number("rnd"),
+        rot: [b.in_float("Rotate X", 1.0), b.in_float("Rotate Y", 1.0), b.in_float("Rotate Z", 1.0)],
+        scroll_x: b.in_float("Scroll X", 0.0),
+        randoms: vec![],
+        orig: vec![],
+        rots: vec![],
+        floats: vec![],
+    };
+    // num.set(100) after the onChange handlers are assigned: runs reset()
+    b.e.set_num(num, 100.0);
+    op.reset(b.e);
+    Box::new(op)
+}
+
+impl RandomCluster {
+    fn random_pos(&self, e: &mut Engine) -> [f32; 3] {
+        let size = e.num(self.size);
+        let mut v = [0f32; 3];
+        for (i, s) in self.scale.iter().enumerate() {
+            let s = e.num(*s);
+            v[i] = (s * (e.seeded_random() - 0.5) * size) as f32;
+        }
+        v
+    }
+    fn reset(&mut self, e: &mut Engine) {
+        self.randoms.clear();
+        self.rots.clear();
+        self.floats.clear();
+        self.orig.clear();
+        e.random_seed = e.num(self.seed);
+        let make_round = e.bool(self.round);
+        let size = e.num(self.size);
+        let deg2rad = std::f64::consts::PI / 180.0;
+        let mut i = 0.0;
+        while i < e.num(self.num) {
+            let f = e.seeded_random();
+            self.floats.push(f);
+            let mut v = self.random_pos(e);
+            let len = |v: &[f32; 3]| (v.iter().map(|x| (*x as f64) * (*x as f64)).sum::<f64>()).sqrt();
+            if make_round && size > 0.0 {
+                while len(&v) > size / 2.0 {
+                    v = self.random_pos(e);
+                }
+            }
+            self.orig.push(v);
+            self.randoms.push(v);
+            let mut r = [0f32; 3];
+            for (k, p) in self.rot.iter().enumerate() {
+                r[k] = (e.seeded_random() * 360.0 * deg2rad * e.num(*p)) as f32;
+            }
+            self.rots.push(r);
+            i += 1.0;
+        }
+    }
+}
+
+impl Op for RandomCluster {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p != self.scroll_x {
+            self.reset(e);
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let scroll = e.num(self.scroll_x);
+        if scroll != 0.0 {
+            let size = e.num(self.size);
+            for i in 0..self.orig.len() {
+                let x = self.orig[i][0] as f64 + scroll;
+                self.randoms[i][0] = ((x as f32 as f64) % size - size / 2.0) as f32;
+            }
+        }
+        for i in 0..self.randoms.len() {
+            e.cgl.push_model_matrix();
+            e.cgl.m_matrix = glm::translate(&e.cgl.m_matrix, self.randoms[i]);
+            let [rx, ry, rz] = self.rots[i];
+            if rx != 0.0 {
+                e.cgl.m_matrix = glm::rotate_x(&e.cgl.m_matrix, rx as f64);
+            }
+            if ry != 0.0 {
+                e.cgl.m_matrix = glm::rotate_y(&e.cgl.m_matrix, ry as f64);
+            }
+            if rz != 0.0 {
+                e.cgl.m_matrix = glm::rotate_z(&e.cgl.m_matrix, rz as f64);
+            }
+            e.set_num(self.idx, i as f64);
+            e.set_num(self.rnd, self.floats[i]);
+            e.trigger(self.trigger);
+            e.cgl.pop_model_matrix();
         }
     }
 }

@@ -248,10 +248,12 @@ fn wireframe_geometry(src: &Geometry) -> Geometry {
 // Shaders
 
 /// CGL shader library snippets (generated from cables by tools/vendor-shaders.ts).
-const SHADER_LIBS: [(&str, &str); 4] = [
+const SHADER_LIBS: [(&str, &str); 5] = [
     ("CGL.BLENDMODES3", include_str!("../shaders/lib/blendmodes3.glsl")),
     ("CGL.BLENDMODES", include_str!("../shaders/lib/blendmodes.glsl")),
     ("CGL.LUMINANCE", include_str!("../shaders/lib/luminance.glsl")),
+    // cgl_shader_lib.js "CGL.RANDOM_TEX" (the texture is bound to unit 7 by the ops that use it)
+    ("CGL.RANDOM_TEX", "\nUNI sampler2D CGLRNDTEX;\nfloat cgl_random(vec2 co)\n{\n    return texture(CGLRNDTEX,co*5711.0).r;\n}\nvec3 cgl_random3(vec2 co)\n{\n    return texture(CGLRNDTEX,co*5711.0).rgb;\n}"),
     // cgl_shader_lib.js "CGL.RANDOM_OLD"
     ("CGL.RANDOM_OLD", "\nfloat cgl_random(vec2 co)\n{\n    return fract(sin(dot(co.xy ,vec2(12.9898,4.1414))) * 432758.5453);\n}\nvec3 cgl_random3(vec2 co)\n{\n    return vec3( cgl_random(co),cgl_random(co+0.5711),cgl_random(co+1.5711));\n}"),
 ];
@@ -812,6 +814,8 @@ pub struct Cgl {
     pub current_effect: Option<std::rc::Rc<std::cell::RefCell<crate::texture::TextureEffect>>>,
     effect_mesh: Option<Mesh>,
     empty_texture: Option<std::rc::Rc<crate::texture::Texture>>,
+    /// Texture.getRandomTexture (cgl.randomTexture): created by Engine::random_texture
+    pub random_texture: Option<std::rc::Rc<crate::texture::Texture>>,
     // --- lights ---
     /// cgl.tempData.lightStack: light ops push while their children run, materials read it
     pub light_stack: Vec<Light>,
@@ -868,6 +872,7 @@ impl Cgl {
             current_effect: None,
             effect_mesh: None,
             empty_texture: None,
+            random_texture: None,
             light_stack: vec![], // --- lights ---
         };
         let default_frag = "\nIN vec2 texCoord;\n{{MODULES_HEAD}}\nvoid main()\n{\n    vec4 col=vec4(0.5,0.5,0.5,1.0);\n    {{MODULE_COLOR}}\n    outColor = col;\n}";

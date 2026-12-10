@@ -192,6 +192,26 @@ pub fn mouse_v4(b: &mut Builder) -> Box<dyn Op> {
     Box::new(MouseV4 { coords, x, y, normalize: 1 })
 }
 
+// Ops.Devices.Mouse.Mouse_v3: same headless behaviour as v4 (onStart on loadedValueSet), fewer ports
+pub fn mouse_v3(b: &mut Builder) -> Box<dyn Op> {
+    let coords = b.in_string("Coordinates", "-1 to 1");
+    b.in_string("Area", "Canvas");
+    b.in_bool("flip y", true);
+    b.in_bool("right click prevent default", true);
+    b.in_bool("Touch support", true);
+    b.in_bool("Passive Events", false);
+    b.in_bool("Active", true);
+    let x = b.out_number("x");
+    let y = b.out_number("y");
+    b.out_trigger("click");
+    b.out_trigger("click right");
+    out_bool_num(b, "Button is down", false);
+    out_bool_num(b, "Mouse is hovering", false);
+    b.out_number("Movement X");
+    b.out_number("Movement Y");
+    Box::new(MouseV4 { coords, x, y, normalize: 1 })
+}
+
 impl Op for MouseV4 {
     fn changed(&mut self, e: &mut Engine, p: PortId) {
         if p == self.coords {

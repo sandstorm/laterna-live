@@ -16,7 +16,7 @@ export const VENDORED_OPS = [
   "Ops.Gl.ImageCompose.Twirl_v2", "Ops.Gl.ImageCompose.Posterize_v2", "Ops.Gl.ImageCompose.Kaleidoscope_v2",
   "Ops.Gl.ImageCompose.WaveformGradient_v4", "Ops.Gl.ImageCompose.Noise.FBMNoise_v2", "Ops.Gl.ImageCompose.EdgeDetection_v4",
   "Ops.Gl.ImageCompose.Wobble_v2", "Ops.Gl.ImageCompose.ZoomBlur_v2", "Ops.Gl.ImageCompose.DrawImage_v3",
-  "Ops.Gl.Shader.BasicMaterial_v3", "Ops.Gl.Meshes.FullscreenRectangle_v2", "Ops.Gl.Meshes.TextMesh_v2", "Ops.Gl.Textures.TextTexture_v6",
+  "Ops.Gl.Shader.BasicMaterial_v3", "Ops.Gl.Shader.BasicMaterial_v2", "Ops.Gl.ImageCompose.Gradient_v2", "Ops.Gl.Meshes.FullscreenRectangle_v2", "Ops.Gl.Meshes.TextMesh_v2", "Ops.Gl.Textures.TextTexture_v6",
   "Ops.Gl.ImageCompose.FastBlur_v2", "Ops.Gl.ImageCompose.Blur", "Ops.Gl.ImageCompose.Hue", "Ops.Gl.ImageCompose.ClampTexture_v2",
   "Ops.Gl.ImageCompose.ColorMap_v2", "Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", "Ops.Gl.ImageCompose.Noise.CellularNoise_v2",
   "Ops.Gl.Textures.CopyTexture_v3",

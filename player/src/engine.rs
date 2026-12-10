@@ -404,6 +404,24 @@ impl Engine {
             None => Value::None,
         });
     }
+    /// Texture.getRandomTexture(cgl): created on first use from 256*256*3 Math.random() draws
+    /// (getDefaultTextureData "randomUInt"), nearest + repeat.
+    pub fn random_texture(&mut self) -> Rc<crate::texture::Texture> {
+        if let Some(t) = &self.cgl.random_texture {
+            return t.clone();
+        }
+        use crate::texture::{Filter, PixelFormat, Texture, Wrap};
+        const SIZE: usize = 256;
+        let mut data = vec![255u8; SIZE * SIZE * 4];
+        for px in data.chunks_exact_mut(4) {
+            for c in &mut px[..3] {
+                *c = (self.random.next() * 255.0) as u8; // Uint8Array store truncates
+            }
+        }
+        let t = Texture::new(&self.cgl.gl, SIZE as i32, SIZE as i32, Filter::Nearest, Wrap::Repeat, PixelFormat::Rgba8, Some(&data));
+        self.cgl.random_texture = Some(t.clone());
+        t
+    }
     /// Math.seededRandom() (extendjs.js): LCG on Math.randomSeed; a seed of 0 is first replaced
     /// by Math.random() * 999.
     pub fn seeded_random(&mut self) -> f64 {
