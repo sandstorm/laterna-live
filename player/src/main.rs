@@ -63,6 +63,16 @@ fn main() {
         Some("syphon-list") => syphon_list(),
         Some("decklink-list") => decklink_list(),
         Some("decklink-setup") => decklink_setup(&flags(&args[2..])),
+        // shell completion (mise tasks): one "<device>:<mode>" per line, nothing without driver/devices
+        Some("decklink-specs") => {
+            #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+            if decklink::driver_version().is_some() {
+                for s in decklink::specs() {
+                    println!("{}", s);
+                }
+            }
+            Ok(())
+        }
         Some("syphon-grab") => syphon_grab(&flags(&args[2..])),
         // diagnostic: decode an image file with the built-in decoders and write it as PNG
         Some("decode-image") => (|| {
@@ -172,10 +182,13 @@ fn play(f: &HashMap<String, String>) -> Result<(), String> {
 fn live_outputs(f: &HashMap<String, String>) -> Result<Vec<Box<dyn Output>>, String> {
     #[allow(unused_mut)] // only pushed to with the syphon / decklink features
     let mut outputs: Vec<Box<dyn Output>> = vec![];
-    for spec in f.get("decklink").map(|s| s.split(['\n', ',']).filter(|s| !s.trim().is_empty()).collect::<Vec<_>>()).unwrap_or_default() {
-        let spec = spec.trim();
-        #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-        outputs.push(Box::new(decklink::DeckLinkOutput::open(spec)?));
+    let specs: Vec<&str> = f.get("decklink").map(|s| s.split(['\n', ',']).map(|s| s.trim()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
+    #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+    for o in decklink::DeckLinkOutput::open_all(&specs)? {
+        outputs.push(Box::new(o));
+    }
+    #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
+    for spec in specs {
         #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
         return Err(format!("--decklink {}: built without the \"decklink\" feature", spec));
     }
@@ -291,6 +304,7 @@ fn decklink_list() -> Result<(), String> {
         Some(v) => {
             println!("Desktop Video {}", v);
             print!("{}", decklink::list());
+            decklink_setup::print_card();
             Ok(())
         }
     }

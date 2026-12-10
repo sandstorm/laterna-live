@@ -1,6 +1,6 @@
 //! Blackmagic DeckLink output (SDI/HDMI playout) through native/decklink_shim.cpp.
 //!
-//! `--decklink <device>[:<mode>][:fill|key|fillkey|internal]`, repeatable:
+//! `--decklink <device>[:<mode>][:fill|key|fillkey|internal][:psf]`, repeatable (psf: 1080p as segmented frames instead of true progressive):
 //!   device   index or part of the display name (see `decklink-list`)
 //!   mode     DeckLink mode name ("1080p50", "2160p25", "1080i59.94") or four-character code ("Hp50"); default 1080p50
 //!   fill     colour only (default; alpha ignored by the card)
@@ -23,8 +23,9 @@ extern "C" {
     fn cn_dl_driver_version() -> *mut c_char;
     fn cn_dl_list() -> *mut c_char;
     fn cn_dl_output_open(
-        selector: *const c_char, mode: *const c_char, keying: c_int, preroll: c_int, err: *mut c_char, errlen: c_int,
-        width: *mut c_long, height: *mut c_long, duration: *mut i64, scale: *mut i64,
+        selector: *const c_char, mode: *const c_char, keying: c_int, psf: c_int, preroll: c_int, group: c_int, leader: c_int,
+        err: *mut c_char, errlen: c_int, width: *mut c_long, height: *mut c_long, duration: *mut i64, scale: *mut i64,
+        grouped: *mut c_int,
     ) -> *mut c_void;
     fn cn_dl_output_frame(h: *mut c_void, src: *const u8, stride: c_long, bottom_up: c_int, key_only: c_int) -> c_int;
     fn cn_dl_output_stats(h: *mut c_void, completed: *mut u64, late: *mut u64, dropped: *mut u64);
@@ -49,6 +50,20 @@ pub fn list() -> String {
     take_string(unsafe { cn_dl_list() })
 }
 
+/// "<device>:<mode>" for every device and output mode (shell completion of --decklink).
+pub fn specs() -> Vec<String> {
+    let mut out = vec![];
+    let mut dev = None;
+    for line in list().lines() {
+        if let Some((i, _)) = line.split_once(": ").filter(|_| !line.starts_with(' ')) {
+            dev = Some(i.to_string());
+        } else if let (Some(d), Some(mode)) = (&dev, line.split_whitespace().next()) {
+            out.push(format!("{}:{}", d, mode));
+        }
+    }
+    out
+}
+
 pub struct DeckLinkOutput {
     handle: *mut c_void,
     name: String,
@@ -57,18 +72,54 @@ pub struct DeckLinkOutput {
     height: i32,
     fps: f64,
     readback: Option<PboReadback>,
+    grouped: bool,
 }
 
 impl DeckLinkOutput {
     /// Opens the output described by a `--decklink` value.
     pub fn open(spec: &str) -> Result<DeckLinkOutput, String> {
+        Self::open_grouped(spec, 0, false)
+    }
+
+    /// Opens several outputs; without a keyer they share a playback group and start on the same frame (devices
+    /// of one card; others start one after another).
+    pub fn open_all(specs: &[&str]) -> Result<Vec<DeckLinkOutput>, String> {
+        let group = if specs.len() > 1 { 1 } else { 0 };
+        let mut outs = vec![];
+        for (i, spec) in specs.iter().enumerate() {
+            let o = Self::open_grouped(spec, group, i == 0)?;
+            if group > 0 && !o.grouped && !spec.contains("fillkey") && !spec.contains("internal") {
+                eprintln!("warning: --decklink {}: no synchronized start on this device; outputs may be a frame apart", spec);
+            }
+            outs.push(o);
+        }
+        Ok(outs)
+    }
+
+    fn open_grouped(spec: &str, group: c_int, leader: bool) -> Result<DeckLinkOutput, String> {
+        // right after another player stopped (Ctrl+C), the driver may hold the output for a moment
+        let mut tries = 0;
+        loop {
+            match Self::open_once(spec, group, leader) {
+                Err(e) if e.contains("in use") && tries < 10 => {
+                    tries += 1;
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+                r => return r,
+            }
+        }
+    }
+
+    fn open_once(spec: &str, group: c_int, leader: bool) -> Result<DeckLinkOutput, String> {
         let mut parts = spec.split(':');
         let device = parts.next().filter(|s| !s.is_empty()).unwrap_or("0");
         let mut mode = "1080p50";
         let mut kind = "fill";
+        let mut psf = 0;
         for p in parts {
             match p {
                 "fill" | "key" | "fillkey" | "internal" => kind = p,
+                "psf" => psf = 1,
                 "" => {}
                 m => mode = m,
             }
@@ -80,9 +131,12 @@ impl DeckLinkOutput {
         };
         let (c_dev, c_mode) = (CString::new(device).map_err(|e| e.to_string())?, CString::new(mode).map_err(|e| e.to_string())?);
         let mut err = vec![0 as c_char; 512];
-        let (mut w, mut h, mut dur, mut scale) = (0 as c_long, 0 as c_long, 0i64, 0i64);
+        let (mut w, mut h, mut dur, mut scale, mut grouped) = (0 as c_long, 0 as c_long, 0i64, 0i64, 0 as c_int);
         let handle = unsafe {
-            cn_dl_output_open(c_dev.as_ptr(), c_mode.as_ptr(), keying, 3, err.as_mut_ptr(), err.len() as c_int, &mut w, &mut h, &mut dur, &mut scale)
+            cn_dl_output_open(
+                c_dev.as_ptr(), c_mode.as_ptr(), keying, psf, 3, group, leader as c_int, err.as_mut_ptr(), err.len() as c_int,
+                &mut w, &mut h, &mut dur, &mut scale, &mut grouped,
+            )
         };
         if handle.is_null() {
             let msg = unsafe { CStr::from_ptr(err.as_ptr()) }.to_string_lossy().into_owned();
@@ -96,6 +150,7 @@ impl DeckLinkOutput {
             height: h as i32,
             fps: if dur > 0 { scale as f64 / dur as f64 } else { 0.0 },
             readback: None,
+            grouped: grouped != 0,
         })
     }
 }

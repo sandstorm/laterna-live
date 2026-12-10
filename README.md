@@ -139,7 +139,7 @@ Colour is premultiplied by default, as cables blends it; `--alpha straight` un-p
   `cables-native syphon-grab --server "<name>" --out frame.png`. Colours go out as the patch rendered them (WebGL
   canvas semantics, premultiplied alpha).
 
-- **Blackmagic DeckLink (macOS, Linux):** `play --decklink <device>[:<mode>][:fill|key|fillkey|internal]`, repeatable;
+- **Blackmagic DeckLink (macOS, Linux):** `play --decklink <device>[:<mode>][:fill|key|fillkey|internal][:psf]`, repeatable (1080p goes out as true progressive; `:psf` sends segmented frames for equipment that needs them);
   `cables-native decklink-list` shows devices and modes (e.g. `--decklink 0:1080p50`, or a part of the device name).
   The render size follows the mode. Frames are read back asynchronously (ring of 3 pixel-pack buffers, 2 frames of
   latency, no GPU stall) and scheduled as 8-bit BGRA after 3 frames of preroll; the card's queue blocks the loop, so

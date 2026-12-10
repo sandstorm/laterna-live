@@ -1,6 +1,7 @@
 [tools]
 node = "22"     # runs the TypeScript conformance harness directly (no npm packages)
 rust = "stable" # builds the native player
+usage = "6.12.1" # shell completion of task flags (mise completion zsh|bash|fish)
 
 [env]
 # pinned Chrome for Testing from `mise run deps` (conformance/fetch.ts)
@@ -9,6 +10,100 @@ CHROME = "{{config_root}}/.deps/chrome/chrome"
 [tasks."deps"]
 description = "Fetch pinned deps into .deps: cables, cables_dev, gl-matrix, Chrome for Testing, ANGLE (macOS)"
 run = "node conformance/fetch.ts deps"
+
+# ---- the player -------------------------------------------------------------------------------------------
+# Tab completion: install mise's shell completion once (`mise completion zsh > …`, see mise docs), then
+# `mise r player:play --<Tab>`, `--patch <Tab>` (files), `--decklink <Tab>` (devices + modes of the card).
+
+[tasks."player"]
+description = "Run the player binary with any arguments: mise r player -- <command> [args] (see player/src/main.rs)"
+depends = ["player:build"]
+quiet = true
+run = "player/target/release/cables-native"
+
+[tasks."player:play"]
+description = "Play a patch in real time: window, fullscreen, Syphon, DeckLink"
+depends = ["player:build"]
+quiet = true
+usage = '''
+flag "--patch <file>" default="conformance/cases/patches/decklink-alpha-test.json" help="patch JSON (exported from cables, or conformance/cases/patches/*.json); default: a fill + key test patch with alpha"
+flag "--assets <dir>" help="folder with the patch's files (default: next to the patch)"
+flag "--width <px>" help="render width (default 1920, or the DeckLink mode)"
+flag "--height <px>" help="render height (default 1080, or the DeckLink mode)"
+flag "--fullscreen" help="borderless fullscreen (F toggles, Esc quits)"
+flag "--display <n>" help="display index for the window / fullscreen"
+flag "--no-vsync"
+flag "--no-window" help="outputs only (Syphon / DeckLink); DeckLink paces the patch"
+flag "--fps <n>" help="frame rate with --no-window and no DeckLink (default 60)"
+flag "--seconds <s>" help="stop after this long"
+flag "--syphon <name>" help="publish as Syphon server (macOS)"
+flag "--decklink <spec>" help="<device>:<mode>[:fill|key|fillkey|internal][:psf], several separated by commas; see decklink:setup"
+complete "spec" run="player/target/release/cables-native decklink-specs 2>/dev/null"
+'''
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+args=(play --patch "$usage_patch")
+for f in assets width height display fps seconds syphon decklink; do
+  v="usage_$f"; [ -n "${!v:-}" ] && args+=("--$f" "${!v}")
+done
+for f in fullscreen no_vsync no_window; do
+  v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
+done
+exec player/target/release/cables-native "${args[@]}"
+'''
+
+[tasks."syphon:list"]
+description = "List the Syphon servers on this Mac"
+depends = ["player:build"]
+quiet = true
+run = "player/target/release/cables-native syphon-list"
+
+[tasks."syphon:grab"]
+description = "Grab one frame from a Syphon server as PNG (checks --syphon from a second terminal)"
+depends = ["player:build"]
+quiet = true
+usage = '''
+flag "--server <name>" help="server name or app/name (default: the first)"
+flag "--out <file>" required=#true help="PNG to write"
+'''
+run = 'player/target/release/cables-native syphon-grab --server "${usage_server:-}" --out "$usage_out"'
+
+[tasks."syphon:vendor"]
+description = "Update the vendored Syphon core (player/vendor/syphon) to a commit: mise r syphon:vendor -- <commit>"
+run = "node tools/syphon-vendor.ts"
+
+[tasks."decklink:list"]
+description = "DeckLink devices, keying support and output modes"
+depends = ["player:build"]
+quiet = true
+run = "player/target/release/cables-native decklink-list"
+
+[tasks."decklink:setup"]
+description = "Wizard: reads the card's configuration, asks what to output, shows what to connect where, test pattern"
+depends = ["player:build"]
+quiet = true
+usage = '''
+flag "--goal <goal>" help="skip the question" {
+  choices "synced" "separate" "fill"
+}
+flag "--mode <mode>" help="video mode, e.g. 1080p50"
+flag "--test <0|1>" help="0 = skip the test pattern (connectors expected, not checked)"
+flag "--yes" help="accept a profile switch"
+flag "--simulate <card>" help="no hardware: try the wizard with a simulated card" {
+  choices "duo2-4dhd" "duo2-2dfd" "none"
+}
+'''
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+args=(decklink-setup)
+for f in goal mode test simulate; do
+  v="usage_$f"; [ -n "${!v:-}" ] && args+=("--$f" "${!v}")
+done
+[ "${usage_yes:-false}" = true ] && args+=(--yes)
+exec player/target/release/cables-native "${args[@]}"
+'''
 
 [tasks."decklink:sdk"]
 description = "Vendor the DeckLink SDK headers into player/vendor/decklink (explains the manual download; checks + extracts the zip from .deps/decklink-sdk)"

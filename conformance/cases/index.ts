@@ -250,6 +250,38 @@ export const cases: OpCase[] = [
     },
   },
   {
+    // The fill + key test patch (default of `mise r player:play`, printed by decklink:setup): transparent
+    // background; a lower third with a 60 % bar, an opaque box and text; alpha steps 100 / 50 / 25 %; a circle moving
+    // left and right (fill and key must move together).
+    id: "decklink-alpha-test",
+    covers: [MAINLOOP, "Ops.Gl.ClearColor", MATERIAL, RECT, CIRCLE, TRANSFORM, "Ops.Gl.Meshes.TextMesh_v2", "Ops.Anim.SineAnim"],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP, { Transparent: true });
+      const clear = p.op("Ops.Gl.ClearColor", { r: 0, g: 0, b: 0, a: 0 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", clear, "render").link(clear, "trigger", seq, "exe");
+      const shape = (from: [string, string], mesh: string, size: Record<string, number>, at: Record<string, number>, [r, g, b, a]: number[]) => {
+        const t = p.op(TRANSFORM, at);
+        const m = p.op(MATERIAL, { r, g, b, a });
+        p.link(from[0], from[1], t, "render").link(t, "trigger", m, "render").link(m, "trigger", p.op(mesh, size), "render");
+        return t;
+      };
+      shape([seq, "trigger 0"], RECT, { width: 3.2, height: 0.4 }, { posY: -0.7 }, [0.05, 0.08, 0.15, 0.6]);
+      shape([seq, "trigger 1"], RECT, { width: 0.4, height: 0.4 }, { posX: -1.4, posY: -0.7 }, [1, 0.55, 0, 1]);
+      const tt = p.op(TRANSFORM, { posX: -1.1, posY: -0.7, scale: 0.22 });
+      const text = p.op("Ops.Gl.Meshes.TextMesh_v2", { Text: "cables native - fill + key", align: "left", r: 1, g: 1, b: 1 });
+      p.link(seq, "trigger 2", tt, "render").link(tt, "trigger", text, "Render");
+      [1, 0.5, 0.25].forEach((a, i) => shape([seq, `trigger ${3 + i}`], RECT, { width: 0.35, height: 0.35 }, { posX: -1.4 + i * 0.45, posY: 0.75 }, [1, 1, 1, a]));
+      const sine = p.op("Ops.Anim.SineAnim", { frequency: 1, amplitude: 1.2 });
+      p.link(seq, "trigger 6", sine, "exe");
+      const circle = shape([sine, "Trigger out"], CIRCLE, { radius: 0.18, segments: 48 }, { posY: 0.15 }, [0.2, 0.8, 1, 1]);
+      p.link(sine, "result", circle, "posX");
+      return p.json();
+    },
+  },
+  {
     // BasicMaterial's default colour is Math.random(): with a seeded random, the native player
     // must draw random numbers in exactly the same order as the JavaScript ops.
     id: "material-random-default",

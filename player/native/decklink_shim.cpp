@@ -6,6 +6,7 @@
 // and cn_dl_output_frame blocks while the card's queue is full, so the card's clock paces the render loop.
 
 #include "DeckLinkAPI.h"
+#include "DeckLinkAPIConfiguration.h"
 
 #include <atomic>
 #include <chrono>
@@ -63,12 +64,21 @@ static std::string lower(std::string s) {
 }
 
 /// The devices in iterator order (each AddRef'd; caller releases).
+static bool supports(IDeckLinkOutput *o, BMDDisplayMode mode, BMDPixelFormat fmt) {
+    bool ok = false;
+    BMDDisplayMode actual = bmdModeUnknown;
+    if (o->DoesSupportVideoMode(bmdVideoConnectionUnspecified, mode, fmt, bmdNoVideoOutputConversion,
+                                bmdSupportedVideoModeDefault, &actual, &ok) != S_OK)
+        return false;
+    return ok;
+}
+
 static std::vector<IDeckLink *> devices() {
     std::vector<IDeckLink *> out;
     IDeckLinkIterator *it = CreateDeckLinkIteratorInstance();
     if (!it) return out;
     IDeckLink *d = nullptr;
-    while (it->Next(&d) == S_OK) out.push_back(d);
+    while (it->Next(&d) == S_OK && d) out.push_back(d);
     it->Release();
     return out;
 }
@@ -124,22 +134,20 @@ char *cn_dl_list(void) {
         out += "\n";
         if (can_out) {
             IDeckLinkDisplayModeIterator *mi = nullptr;
-            if (o->GetDisplayModeIterator(&mi) == S_OK) {
+            if (o->GetDisplayModeIterator(&mi) == S_OK && mi) {
                 IDeckLinkDisplayMode *m = nullptr;
-                while (mi->Next(&m) == S_OK) {
+                while (mi->Next(&m) == S_OK && m) {
                     DLString s = nullptr;
                     std::string name = m->GetName(&s) == S_OK ? to_std(s) : "?";
                     BMDTimeValue dur = 0;
                     BMDTimeScale scale = 0;
                     m->GetFrameRate(&dur, &scale);
-                    bool bgra = false;
-                    BMDDisplayMode actual = bmdModeUnknown;
-                    o->DoesSupportVideoMode(bmdVideoConnectionUnspecified, m->GetDisplayMode(), bmdFormat8BitBGRA,
-                                            bmdNoVideoOutputConversion, bmdSupportedVideoModeDefault, &actual, &bgra);
+                    bool bgra = supports(o, m->GetDisplayMode(), bmdFormat8BitBGRA);
+                    bool yuv = !bgra && supports(o, m->GetDisplayMode(), bmdFormat8BitYUV);
                     char line[256];
                     snprintf(line, sizeof line, "    %-14s %-4s %5ldx%-5ld %8.3f fps%s\n", name.c_str(),
                              fourcc(m->GetDisplayMode()).c_str(), m->GetWidth(), m->GetHeight(),
-                             dur ? (double)scale / (double)dur : 0.0, bgra ? "" : "  (no 8-bit BGRA)");
+                             dur ? (double)scale / (double)dur : 0.0, bgra ? "" : yuv ? "  (YUV only: no keying)" : "  (not supported)");
                     out += line;
                     m->Release();
                 }
@@ -188,6 +196,12 @@ struct DLOutput {
     BMDTimeValue duration = 0;
     BMDTimeScale scale = 0;
     int preroll = 3;
+    BMDPixelFormat format = bmdFormat8BitBGRA; // or bmdFormat8BitYUV (2vuy) where the mode has no BGRA
+    // playback group (SDK "SynchronizedPlayback"): every member enables output with the group flag; only the
+    // leader starts playback, which starts all members on the same frame
+    int64_t group = 0;
+    bool leader = true;
+    bool rec601 = false;                       // SD modes
     int64_t scheduled = 0;
     bool started = false;
 
@@ -197,6 +211,35 @@ struct DLOutput {
     uint64_t completed = 0, late = 0, dropped = 0;
     bool stopped = false;
 };
+
+/// One row of BGRA (premultiplied, full range) to 8-bit 4:2:2 YUV "2vuy" (Cb Y0 Cr Y1), limited range, Rec. 709
+/// (Rec. 601 for SD). key: the alpha as luma, no chroma. Fixed-point coefficients x 2^16.
+static void bgra_row_to_2vuy(const uint8_t *s, uint8_t *d, long width, bool key, bool rec601) {
+    // Y = 16 + 219/255 (kr R + kg G + kb B); Cb, Cr = 128 + 224/255 (...)
+    const int32_t yr = rec601 ? 16829 : 11966, yg = rec601 ? 33039 : 40254, yb = rec601 ? 6416 : 4064;
+    const int32_t ur = rec601 ? -9714 : -6596, ug = rec601 ? -19070 : -22189, ub = 28784;
+    const int32_t vr = 28784, vg = rec601 ? -24103 : -26145, vb = rec601 ? -4681 : -2639;
+    for (long x = 0; x + 1 < width; x += 2) {
+        const uint8_t *p0 = s + x * 4, *p1 = p0 + 4;
+        if (key) {
+            d[x * 2] = 128;
+            d[x * 2 + 1] = (uint8_t)(16 + (p0[3] * 219 + 127) / 255);
+            d[x * 2 + 2] = 128;
+            d[x * 2 + 3] = (uint8_t)(16 + (p1[3] * 219 + 127) / 255);
+            continue;
+        }
+        int32_t b0 = p0[0], g0 = p0[1], r0 = p0[2], b1 = p1[0], g1 = p1[1], r1 = p1[2];
+        int32_t y0 = 16 + ((yr * r0 + yg * g0 + yb * b0 + 32768) >> 16);
+        int32_t y1 = 16 + ((yr * r1 + yg * g1 + yb * b1 + 32768) >> 16);
+        int32_t r = (r0 + r1) / 2, g = (g0 + g1) / 2, b = (b0 + b1) / 2;
+        int32_t u = 128 + ((ur * r + ug * g + ub * b + 32768) >> 16);
+        int32_t v = 128 + ((vr * r + vg * g + vb * b + 32768) >> 16);
+        d[x * 2] = (uint8_t)u;
+        d[x * 2 + 1] = (uint8_t)y0;
+        d[x * 2 + 2] = (uint8_t)v;
+        d[x * 2 + 3] = (uint8_t)y1;
+    }
+}
 
 HRESULT Completion::ScheduledFrameCompleted(IDeckLinkVideoFrame *frame, BMDOutputFrameCompletionResult result) {
     std::lock_guard<std::mutex> g(owner->lock);
@@ -219,7 +262,7 @@ HRESULT Completion::ScheduledPlaybackHasStopped() {
 
 static void close_output(DLOutput *o) {
     if (o->output) {
-        if (o->started) {
+        if (o->started || o->group) {
             BMDTimeValue actual = 0;
             o->output->StopScheduledPlayback(0, &actual, 0);
             std::unique_lock<std::mutex> g(o->lock);
@@ -243,9 +286,11 @@ extern "C" {
 
 /// Opens device `selector` (index, or a part of its display name) for scheduled playback in `mode` (DeckLink mode
 /// name like "1080p50", or its four-character code like "Hp50"). keying: 0 off, 1 external (fill + key on two
-/// connectors), 2 internal. Returns NULL and an error message on failure.
-void *cn_dl_output_open(const char *selector, const char *mode, int keying, int preroll, char *err, int errlen,
-                        long *width, long *height, int64_t *duration, int64_t *scale) {
+/// connectors), 2 internal. group > 0: synchronized start with the other outputs of that group (the first one
+/// opened is the leader); *grouped tells whether the device supports it. Returns NULL and an error message on failure.
+void *cn_dl_output_open(const char *selector, const char *mode, int keying, int psf, int preroll, int group, int leader,
+                        char *err, int errlen, long *width, long *height, int64_t *duration, int64_t *scale,
+                        int *grouped) {
     char *ver = cn_dl_driver_version();
     bool driver = ver[0] != 0;
     free(ver);
@@ -309,14 +354,20 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
     found->GetFrameRate(&o->duration, &o->scale);
     found->Release();
 
-    bool supported = false;
-    BMDDisplayMode actual = bmdModeUnknown;
-    o->output->DoesSupportVideoMode(bmdVideoConnectionUnspecified, dm, bmdFormat8BitBGRA, bmdNoVideoOutputConversion,
-                                    bmdSupportedVideoModeDefault, &actual, &supported);
-    if (!supported) {
-        set_err(err, errlen, dev_name + ": mode " + want + " with 8-bit BGRA is not supported");
-        close_output(o);
-        return nullptr;
+    o->rec601 = o->height < 720;
+    if (!supports(o->output, dm, bmdFormat8BitBGRA)) {
+        if (keying) {
+            set_err(err, errlen, dev_name + ": in " + want + " the card takes only YUV, and keying needs BGRA. Use an " +
+                                     "interlaced or lower mode (e.g. 1080i50), or fill + key on two outputs (:fill and :key)");
+            close_output(o);
+            return nullptr;
+        }
+        if (!supports(o->output, dm, bmdFormat8BitYUV)) {
+            set_err(err, errlen, dev_name + ": mode " + want + " is not supported for output (see decklink-list)");
+            close_output(o);
+            return nullptr;
+        }
+        o->format = bmdFormat8BitYUV;
     }
     if (keying) {
         bool ok = attr_flag(o->device, keying == 1 ? BMDDeckLinkSupportsExternalKeying : BMDDeckLinkSupportsInternalKeying);
@@ -328,7 +379,30 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
             return nullptr;
         }
     }
-    if (o->output->EnableVideoOutput(dm, bmdVideoOutputFlagDefault) != S_OK) {
+    // 1080p as true progressive, or as PsF (each frame as two segments, looks like 1080i on the wire). The card
+    // keeps this setting (Desktop Video Setup "1080p HD and 2K"), so set it explicitly every time.
+    {
+        IDeckLinkConfiguration *cfg = nullptr;
+        if (o->device->QueryInterface(IID_IDeckLinkConfiguration, (void **)&cfg) == S_OK && cfg) {
+            cfg->SetFlag(bmdDeckLinkConfigOutput1080pAsPsF, psf != 0);
+            cfg->Release();
+        }
+    }
+    BMDVideoOutputFlags out_flags = bmdVideoOutputFlagDefault;
+    *grouped = 0;
+    if (group > 0 && !keying && attr_flag(o->device, BMDDeckLinkSupportsSynchronizeToPlaybackGroup)) {
+        IDeckLinkConfiguration *cfg = nullptr;
+        if (o->device->QueryInterface(IID_IDeckLinkConfiguration, (void **)&cfg) == S_OK && cfg) {
+            if (cfg->SetInt(bmdDeckLinkConfigPlaybackGroup, group) == S_OK) {
+                out_flags = (BMDVideoOutputFlags)(out_flags | bmdVideoOutputSynchronizeToPlaybackGroup);
+                o->group = group;
+                o->leader = leader != 0;
+                *grouped = 1;
+            }
+            cfg->Release();
+        }
+    }
+    if (o->output->EnableVideoOutput(dm, out_flags) != S_OK) {
         set_err(err, errlen, dev_name + ": could not enable video output (in use by another application?)");
         close_output(o);
         return nullptr;
@@ -337,10 +411,13 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
         o->keyer->Enable(keying == 1);
         o->keyer->SetLevel(255);
     }
-    int32_t row_bytes = (int32_t)o->width * 4;
+    int32_t row_bytes = 0;
+    if (o->output->RowBytesForPixelFormat(o->format, (int32_t)o->width, &row_bytes) != S_OK || row_bytes <= 0) {
+        row_bytes = (int32_t)o->width * (o->format == bmdFormat8BitBGRA ? 4 : 2);
+    }
     for (int i = 0; i < o->preroll + 2; i++) {
         IDeckLinkMutableVideoFrame *f = nullptr;
-        if (o->output->CreateVideoFrame((int32_t)o->width, (int32_t)o->height, row_bytes, bmdFormat8BitBGRA,
+        if (o->output->CreateVideoFrame((int32_t)o->width, (int32_t)o->height, row_bytes, o->format,
                                         bmdFrameFlagDefault, &f) != S_OK) {
             set_err(err, errlen, dev_name + ": could not allocate video frames");
             close_output(o);
@@ -375,11 +452,20 @@ int cn_dl_output_frame(void *handle, const uint8_t *src, long stride, int bottom
     void *bytes = nullptr;
     buf->StartAccess(bmdBufferAccessWrite);
     buf->GetBytes(&bytes);
+    if (!bytes) {
+        buf->EndAccess(bmdBufferAccessWrite);
+        buf->Release();
+        std::lock_guard<std::mutex> g(o->lock);
+        o->free_frames.push_back(f);
+        return 2;
+    }
     long dst_stride = f->GetRowBytes();
     for (long y = 0; y < o->height; y++) {
         const uint8_t *s = src + (bottom_up ? (o->height - 1 - y) : y) * stride;
         uint8_t *d = (uint8_t *)bytes + y * dst_stride;
-        if (!key_only) {
+        if (o->format == bmdFormat8BitYUV) {
+            bgra_row_to_2vuy(s, d, o->width, key_only != 0, o->rec601);
+        } else if (!key_only) {
             memcpy(d, s, (size_t)o->width * 4);
         } else {
             for (long x = 0; x < o->width; x++) {
@@ -399,7 +485,10 @@ int cn_dl_output_frame(void *handle, const uint8_t *src, long stride, int bottom
         return 3;
     }
     o->scheduled++;
-    if (!o->started && o->scheduled >= o->preroll) {
+    // The render loop schedules the outputs one after another each frame, so the leader waits one frame longer:
+    // by then every member has its preroll queued. Members never start themselves.
+    int start_at = o->group ? o->preroll + 1 : o->preroll;
+    if (!o->started && o->leader && o->scheduled >= start_at) {
         if (o->output->StartScheduledPlayback(0, o->scale, 1.0) != S_OK) return 4;
         o->started = true;
     }
