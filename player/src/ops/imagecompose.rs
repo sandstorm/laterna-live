@@ -34,7 +34,10 @@ struct ImageComposeV4 {
     filter: PortId,
     wrap: PortId,
     format: PortId,
-    clear: PortId,
+    /// None for v3 (no Clear port: always clears)
+    clear: Option<PortId>,
+    /// v3: "Auto" without an input texture follows the viewport (v4: the canvas)
+    v3: bool,
     rgba: [PortId; 4],
     next: PortId,
     tex_out: PortId,
@@ -62,7 +65,33 @@ pub fn image_compose_v4(b: &mut Builder) -> Box<dyn Op> {
     let next = b.out_trigger("Next");
     let tex_out = b.out_texture("texture_out");
     Box::new(ImageComposeV4 {
-        in_tex, uv_tex, size, width, height, filter, wrap, format, clear, rgba, next, tex_out,
+        in_tex, uv_tex, size, width, height, filter, wrap, format, clear: Some(clear), v3: false, rgba, next, tex_out,
+        out_ratio: b.out_number("Aspect Ratio"),
+        out_w: b.out_number("Texture Width"),
+        out_h: b.out_number("Texture Height"),
+        effect: None,
+        tex: None,
+        copy_shader: None,
+    })
+}
+
+/// Ops.Gl.ImageCompose.ImageCompose_v3 (exports: Ops.Gl.TextureEffects.ImageCompose_v3): v4
+/// without Anisotropic and Clear; "Auto" without an input texture uses the viewport size.
+pub fn image_compose_v3(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Render");
+    let in_tex = b.in_texture("Base Texture");
+    let uv_tex = b.in_texture("UV Texture");
+    let size = b.in_string("Size", "Auto");
+    let width = b.in_float("Width", 640.0);
+    let height = b.in_float("Height", 480.0);
+    let filter = b.in_string("Filter", "linear");
+    let wrap = b.in_string("Wrap", "repeat");
+    let format = b.in_string("Pixel Format", "RGBA 8bit ubyte");
+    let rgba = [b.in_float("R", 0.0), b.in_float("G", 0.0), b.in_float("B", 0.0), b.in_float("A", 0.0)];
+    let next = b.out_trigger("Next");
+    let tex_out = b.out_texture("texture_out");
+    Box::new(ImageComposeV4 {
+        in_tex, uv_tex, size, width, height, filter, wrap, format, clear: None, v3: true, rgba, next, tex_out,
         out_ratio: b.out_number("Aspect Ratio"),
         out_w: b.out_number("Texture Width"),
         out_h: b.out_number("Texture Height"),
@@ -85,7 +114,8 @@ impl ImageComposeV4 {
         let input = e.texture(self.in_tex);
         let (w, h) = match (mode.as_str(), &input) {
             ("Auto", Some(t)) => (t.width, t.height),
-            ("Auto", None) | ("Canvas", _) => (e.cgl.width as i32, e.cgl.height as i32),
+            ("Auto", None) if self.v3 => (e.cgl.viewport[2], e.cgl.viewport[3]),
+            ("Auto", None) | ("Canvas", _) if !self.v3 => (e.cgl.width as i32, e.cgl.height as i32),
             _ => (e.num(self.width).ceil() as i32, e.num(self.height).ceil() as i32),
         };
         (w.max(1), h.max(1))
@@ -147,7 +177,8 @@ impl Op for ImageComposeV4 {
         }
         let cs = self.copy_shader.unwrap();
         let bg_color = self.rgba.map(|p| e.num(p) as f32);
-        let use_tex = e.is_linked(self.in_tex) || !e.bool(self.clear);
+        let no_clear = self.clear.is_some_and(|c| !e.bool(c));
+        let use_tex = e.is_linked(self.in_tex) || no_clear;
         let use_uv = e.is_linked(self.uv_tex);
         {
             let s = &mut e.cgl.shaders[cs];
@@ -156,7 +187,7 @@ impl Op for ImageComposeV4 {
             s.toggle_define("USE_UVTEX", use_uv);
         }
         let prev_out = e.texture(self.tex_out);
-        let keep_previous = input.is_none() && !e.bool(self.clear) && prev_out.is_some();
+        let keep_previous = input.is_none() && no_clear && prev_out.is_some();
         if keep_previous {
             let tgt = effect.borrow().current_target();
             if Rc::ptr_eq(prev_out.as_ref().unwrap(), &tgt) {

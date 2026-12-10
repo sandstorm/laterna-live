@@ -806,6 +806,8 @@ pub struct Cgl {
     pub viewport: [i32; 4],
     viewport_stack: Vec<[i32; 4]>,
     depth_test_stack: Vec<bool>,
+    depth_write_stack: Vec<bool>,
+    depth_func_stack: Vec<gl::GLenum>,
     blend_mode_stack: Vec<bool>,
     pub fonts: crate::fonts::FontDb,
     blend_stack: Vec<bool>,
@@ -816,6 +818,7 @@ pub struct Cgl {
     empty_texture: Option<std::rc::Rc<crate::texture::Texture>>,
     /// Texture.getRandomTexture (cgl.randomTexture): created by Engine::random_texture
     pub random_texture: Option<std::rc::Rc<crate::texture::Texture>>,
+    black_texture: Option<std::rc::Rc<crate::texture::Texture>>,
     // --- lights ---
     /// cgl.tempData.lightStack: light ops push while their children run, materials read it
     pub light_stack: Vec<Light>,
@@ -865,6 +868,8 @@ impl Cgl {
             viewport: [0, 0, width, height],
             viewport_stack: vec![],
             depth_test_stack: vec![],
+            depth_write_stack: vec![],
+            depth_func_stack: vec![],
             blend_mode_stack: vec![],
             fonts: Default::default(),
             blend_stack: vec![],
@@ -873,6 +878,7 @@ impl Cgl {
             effect_mesh: None,
             empty_texture: None,
             random_texture: None,
+            black_texture: None,
             light_stack: vec![], // --- lights ---
         };
         let default_frag = "\nIN vec2 texCoord;\n{{MODULES_HEAD}}\nvoid main()\n{\n    vec4 col=vec4(0.5,0.5,0.5,1.0);\n    {{MODULE_COLOR}}\n    outColor = col;\n}";
@@ -918,6 +924,8 @@ impl Cgl {
         self.viewport = [0, 0, self.width as i32, self.height as i32];
         self.viewport_stack.clear();
         self.depth_test_stack = vec![true];
+        self.depth_write_stack = vec![true];
+        self.depth_func_stack = vec![gl::LEQUAL];
         self.blend_stack = vec![true];
         self.blend_mode_stack = vec![false];
         self.fb_stack = vec![self.target_fbo];
@@ -947,6 +955,26 @@ impl Cgl {
         self.depth_test_stack.pop();
         let on = *self.depth_test_stack.last().unwrap_or(&true);
         unsafe { if on { (self.gl.Enable)(gl::DEPTH_TEST) } else { (self.gl.Disable)(gl::DEPTH_TEST) } }
+    }
+    /// cgl.pushDepthWrite: gl.depthMask
+    pub fn push_depth_write(&mut self, on: bool) {
+        self.depth_write_stack.push(on);
+        unsafe { (self.gl.DepthMask)(on as u8) };
+    }
+    pub fn pop_depth_write(&mut self) {
+        self.depth_write_stack.pop();
+        let on = *self.depth_write_stack.last().unwrap_or(&true);
+        unsafe { (self.gl.DepthMask)(on as u8) };
+    }
+    /// cgl.pushDepthFunc: gl.depthFunc
+    pub fn push_depth_func(&mut self, f: gl::GLenum) {
+        self.depth_func_stack.push(f);
+        unsafe { (self.gl.DepthFunc)(f) };
+    }
+    pub fn pop_depth_func(&mut self) {
+        self.depth_func_stack.pop();
+        let f = *self.depth_func_stack.last().unwrap_or(&gl::LEQUAL);
+        unsafe { (self.gl.DepthFunc)(f) };
     }
     /// cgl.pushBlendMode(BLEND_NORMAL, premultiplied)
     pub fn push_blend_mode_normal(&mut self, premultiplied: bool) {
@@ -1015,6 +1043,16 @@ impl Cgl {
             }
             (self.gl.ActiveTexture)(gl::TEXTURE0);
         }
+    }
+
+    /// CGL.Texture.getBlackTexture: 8x8 opaque black, nearest, repeat
+    pub fn black_texture(&mut self) -> std::rc::Rc<crate::texture::Texture> {
+        if self.black_texture.is_none() {
+            use crate::texture::*;
+            let px: Vec<u8> = (0..8 * 8).flat_map(|_| [0, 0, 0, 255]).collect();
+            self.black_texture = Some(Texture::new(&self.gl, 8, 8, Filter::Nearest, Wrap::Repeat, PixelFormat::Rgba8, Some(&px)));
+        }
+        self.black_texture.clone().unwrap()
     }
 
     /// CGL.Texture.getEmptyTexture: 8x8 transparent black, nearest, repeat

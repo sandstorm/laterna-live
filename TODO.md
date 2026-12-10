@@ -87,10 +87,16 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
   - drumcode-scene3: frames 30+ match at SSIM ~0.97, frame 1 shows the scene before assets/env are applied
     (native) while the reference is fully loaded — check what the reference waits for on frame 1.
   - oscillating-wave: visually the same; SSIM ~0.8 from thin line rasterization (LinesArray).
-- [ ] Next corpus ops by frequency: ImageCompose_v2/v3 (Ops.Gl.TextureEffects.*), Ops.Gl.Meshes.Rectangle_v2 /
-      Cube_v2 / Sphere_v2 (several bundled variants with different defaults), MathExpression (JS expression with
-      `with(Math)`: needs a small expression evaluator), DepthTest, AspectRatio, Html/WebAudio/MQTT ops (headless
-      defaults only).
+- [x] Round 5b: ImageCompose_v2/v3 (both namespaces), Rectangle_v2, Sphere_v2, Cube_v2 (old name), MathExpression
+      (own evaluator for the `with(Math)` expression subset), DepthTest (both names), AspectRatio, old-name
+      BrightnessContrast / Twirl_v4 / Noise_v2, WebP textures (image-webp; exports ship WebP named .jpg).
+- [ ] Old switch ports: old runtimes give every inSwitch/inValueSelect a linkable "<name> index" port; kaleido links
+      EdgeDetection_v4."Blend Mode index", cem-tracer Mouse_v3."Area index". Needs the switch options per port
+      (Builder::in_switch with the value list) so a linked index can select the value.
+- [ ] phobia-poster (every op supported now): the reference stays black (clear colour only) while native shows the
+      star cluster and the sphere. Suspect the old OrbitControls camera (initial radius 0.05, inside the sphere) —
+      check in Chrome with CONF_DEBUG_EVAL (e.g. the view matrix) before changing anything.
+- [ ] Next corpus ops: Html/WebAudio/MQTT/Sidebar ops (headless defaults), Array ops used by ayb-* and cem-tracer.
 - [ ] CGL.RANDOM_TEX is wired for ImageCompose effects only (imagecompose.rs); materials using it would need the
       same unit-7 bind.
 

@@ -40,9 +40,11 @@ To add an op: port it to `player/src/ops/`, register it in `ops/mod.rs`, add a c
 ## Status (10 December 2026)
 
 **Latest run (macOS, ANGLE on Metal):** 261 op cases: 231 match, 23 close, 6 differ, 1 missing; 364 op types registered.
-Corpus: 25 patches, 12 with every op supported, 241 of 532 op types in use ported; 8 match, 4 close.
+Corpus: 25 patches, 13 with every op supported, 253 of 532 op types in use ported; 7 match, 4 close (phobia-poster
+was a blank-vs-blank match; see TODO).
 Round 5 added Ops.Math.Math, Mouse_v3, BasicMaterial_v2, RandomCluster, ImageCompose Gradient_v2 and Noise.Noise_v2
-(with the `CGL.RANDOM_TEX` shader lib), and Ops.Gl.Meshes.Rectangle_v4 (old name); their 5 `r5-*` cases still need references.
+(with the `CGL.RANDOM_TEX` shader lib), and Ops.Gl.Meshes.Rectangle_v4 (old name); then ImageCompose_v2/v3, Rectangle_v2, Sphere_v2, MathExpression,
+DepthTest, AspectRatio and WebP textures; the 12 `r5-*` cases still need references.
 The sections below are the history of earlier rounds.
 
 **Op cases: 82. On macOS (Apple GPU, ANGLE on Metal): 78 match, 4 close** (the three TextTexture cases, glyph hinting;
@@ -57,7 +59,7 @@ RandomAnim_v2, a few Math.random values differ, motion matches). The first 43 ca
 - **Triggers:** Repeat_v2, TriggerCounter, GateTrigger, TriggerOnce, TriggerChangedTrue/False, IfTrueThen_v2.
 - **Arrays:** Array_v3, RandomNumbersArray_v4 (cables seeded random), Array3GetNumbers.
 - **GL:** Matrix.Translate, RenderToTexture_v3 (with depth buffer), Textures.CopyTexture_v3.
-- **Textures:** Texture_v2 and Texture_v3 (PNG and JPEG via the zune crates).
+- **Textures:** Texture_v2 and Texture_v3 (PNG and JPEG via the zune crates, WebP via image-webp; format sniffed from the content).
 - **Text:** TextMesh_v2 (shared glyph atlas per font) and TextTexture_v6 (auto/manual size, word wrap, weights, letter spacing, padding). Fonts are found by family name in the system font folders, with Chrome-like fallbacks (Arial → Liberation Sans/Arimo …), and rasterized with ab_glyph.
 - **Timeline:** keyframe-animated ports (all 27 cables easings, cubic splines, loop off/repeat/mirror/offset) driven by the patch timer, plus TimeLineTime, TimeLinePlayer, TimeLinePlay, TimeLineSetTime, TimeLineLoop, TimeLineOverwrite, TimelineValue, AutoPlay.
 - **Image composition:** ImageCompose_v4 and 23 effects: Color, Invert, Levels, BrightnessContrast, RgbMultiply, Pixelate, Posterize, BarrelDistortion, Vignette, Twirl, Kaleidoscope, WaveformGradient, FBMNoise, EdgeDetection, Wobble, ZoomBlur, FastBlur_v2, Blur, Hue, ClampTexture_v2, ColorMap_v2, PerlinNoise_v2, CellularNoise_v2.

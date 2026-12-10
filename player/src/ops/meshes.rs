@@ -134,6 +134,206 @@ impl Op for RectangleV4 {
     }
 }
 
+// Ops.Gl.Meshes.Rectangle_v2 (old op, in exports only): geometry at the port size, no scale matrix -
+
+struct RectangleV2 {
+    width: PortId,
+    height: PortId,
+    pivot: [PortId; 2],
+    grid: [PortId; 2],
+    axis: PortId,
+    active: PortId,
+    trigger: PortId,
+    geom_out: PortId,
+    mesh: Option<Mesh>,
+    dirty: bool,
+}
+
+pub fn rectangle_v2(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    let trigger = b.out_trigger("trigger");
+    let op = RectangleV2 {
+        width: b.in_float("width", 1.0),
+        height: b.in_float("height", 1.0),
+        // inSwitch without default, then .set("center") / .set("xy") in the constructor
+        pivot: [b.in_string("pivot x", "center"), b.in_string("pivot y", "center")],
+        grid: [b.in_float("num columns", 1.0), b.in_float("num rows", 1.0)],
+        axis: b.in_string("axis", "xy"),
+        active: b.in_bool("Active", true),
+        trigger,
+        geom_out: b.out_object("geometry"),
+        mesh: None,
+        dirty: true,
+    };
+    Box::new(op)
+}
+
+impl RectangleV2 {
+    fn rebuild(&mut self, e: &mut Engine) {
+        let xz = e.get(self.axis).as_str() == "xz";
+        let (w, h) = (e.num(self.width), e.num(self.height));
+        let x = match e.get(self.pivot[0]).as_str().as_str() { "right" => -w / 2.0, "left" => w / 2.0, _ => 0.0 };
+        let y = match e.get(self.pivot[1]).as_str().as_str() { "top" => -h / 2.0, "bottom" => h / 2.0, _ => 0.0 };
+        let rows = super::math::js_round(e.num(self.grid[1])).max(1.0) as usize;
+        let cols = super::math::js_round(e.num(self.grid[0])).max(1.0) as usize;
+        let (sc, sr) = (w / cols as f64, h / rows as f64);
+        let mut g = Geometry::default();
+        for r in 0..=rows {
+            for c in 0..=cols {
+                let vx = (c as f64 * sc - w / 2.0 + x) as f32;
+                let vy = (r as f64 * sr - h / 2.0 + y) as f32;
+                if xz { g.vertices.extend([vx, 0.0, vy]) } else { g.vertices.extend([vx, vy, 0.0]) }
+                g.tex_coords.extend([(c as f64 / cols as f64) as f32, (1.0 - r as f64 / rows as f64) as f32]);
+                if xz {
+                    g.normals.extend([0.0, 1.0, 0.0]);
+                    g.tangents.extend([1.0, 0.0, 0.0]);
+                    g.bitangents.extend([0.0, 0.0, 1.0]);
+                } else {
+                    g.normals.extend([0.0, 0.0, 1.0]);
+                    g.tangents.extend([-1.0, 0.0, 0.0]);
+                    g.bitangents.extend([0.0, -1.0, 0.0]);
+                }
+            }
+        }
+        for c in 0..cols {
+            for r in 0..rows {
+                let ind = (c + (cols + 1) * r) as u32;
+                let (v1, v2, v3, v4) = (ind, ind + 1, ind + cols as u32 + 1, ind + 1 + cols as u32 + 1);
+                g.indices.extend([v1, v3, v2, v2, v3, v4]);
+            }
+        }
+        rebuild_mesh(e, &mut self.mesh, &g);
+        let _ = self.geom_out;
+        self.dirty = false;
+    }
+}
+
+impl Op for RectangleV2 {
+    fn changed(&mut self, _e: &mut Engine, p: PortId) {
+        if p != self.active {
+            self.dirty = true;
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        if e.cgl.current_effect.is_some() {
+            return; // checkOpNotInTextureEffect
+        }
+        if self.dirty {
+            self.rebuild(e);
+        }
+        if let Some(mesh) = &self.mesh {
+            if e.bool(self.active) {
+                e.cgl.draw(mesh);
+            }
+        }
+        e.trigger(self.trigger);
+    }
+}
+
+// Ops.Graphics.Meshes.Sphere_v2 (exports: Ops.Gl.Meshes.Sphere_v2) --------------------------------
+
+struct SphereV2 {
+    radius: PortId,
+    stacks: PortId,
+    slices: PortId,
+    limit: PortId,
+    draw: PortId,
+    trigger: PortId,
+    mesh: Option<Mesh>,
+    dirty: bool,
+}
+
+pub fn sphere_v2(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    let op = SphereV2 {
+        radius: b.in_float("radius", 0.5),
+        stacks: b.in_float("stacks", 32.0),
+        slices: b.in_float("slices", 32.0),
+        limit: b.in_float("Filloffset", 1.0),
+        draw: b.in_bool("Render", true),
+        trigger: b.out_trigger("trigger"),
+        mesh: None,
+        dirty: true,
+    };
+    b.out_object("geometry");
+    Box::new(op)
+}
+
+/// vec3.cross + vec3.normalize on Float32Array vectors (gl-matrix): double maths, f32 stores
+fn cross_f32(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    let (a, b) = (a.map(|v| v as f64), b.map(|v| v as f64));
+    [(a[1] * b[2] - a[2] * b[1]) as f32, (a[2] * b[0] - a[0] * b[2]) as f32, (a[0] * b[1] - a[1] * b[0]) as f32]
+}
+fn normalize_f32(a: [f32; 3]) -> [f32; 3] {
+    let len = a.iter().map(|v| (*v as f64) * (*v as f64)).sum::<f64>();
+    if len > 0.0 {
+        let inv = 1.0 / len.sqrt();
+        a.map(|v| (v as f64 * inv) as f32)
+    } else {
+        a
+    }
+}
+
+impl SphereV2 {
+    fn rebuild(&mut self, e: &mut Engine) {
+        let tau = std::f64::consts::PI * 2.0;
+        let stacks = e.num(self.stacks).max(2.0).ceil();
+        let slices = e.num(self.slices).max(3.0).ceil();
+        let limit = (e.num(self.limit) * stacks).max(1.0).min(stacks);
+        let radius = e.num(self.radius);
+        let (ns, nl) = (stacks as usize, slices as usize);
+        let mut g = Geometry::default();
+        let mut o: u32 = 0;
+        for i in 0..=ns {
+            let v = (i as f64 / stacks - 0.5) * std::f64::consts::PI;
+            let (y, a) = (v.sin(), v.cos());
+            for j in (0..=nl).rev() {
+                let u = (j as f64 / slices) * tau;
+                let (x, z) = (u.cos() * a, u.sin() * a);
+                g.vertices.extend([(x * radius) as f32, (y * radius) as f32, (z * radius) as f32]);
+                g.tex_coords.extend([(j as f64 / slices) as f32, (i as f64 / (stacks + 1.0)) as f32]);
+                let d = (x * x + y * y + z * z).sqrt();
+                let n = [(x / d) as f32, (y / d) as f32, (z / d) as f32];
+                g.normals.extend(n);
+                let t = if y == d { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+                let tan = normalize_f32(cross_f32(n, t));
+                g.tangents.extend(tan);
+                g.bitangents.extend(cross_f32(tan, n));
+            }
+            if i == 0 || i as f64 > limit {
+                continue;
+            }
+            let s = nl as u32;
+            for _ in 0..nl {
+                g.indices.extend([o, o + 1, o + s + 1, o + 1, o + s + 2, o + s + 1]);
+                o += 1;
+            }
+            o += 1;
+        }
+        rebuild_mesh(e, &mut self.mesh, &g);
+        self.dirty = false;
+    }
+}
+
+impl Op for SphereV2 {
+    fn changed(&mut self, _e: &mut Engine, p: PortId) {
+        if p != self.draw {
+            self.dirty = true;
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        if self.dirty {
+            self.rebuild(e);
+        }
+        if e.bool(self.draw) {
+            if let Some(mesh) = &self.mesh {
+                e.cgl.draw(mesh);
+            }
+        }
+        e.trigger(self.trigger);
+    }
+}
+
 // Ops.Graphics.Meshes.Circle_v4 ------------------------------------------------------------------
 
 struct CircleV4 {

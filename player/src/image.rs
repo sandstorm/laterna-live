@@ -1,4 +1,5 @@
-//! Image decoding via the zune crates (zune-png, zune-jpeg).
+//! Image decoding via the zune crates (zune-png, zune-jpeg) and image-webp. The format comes from the
+//! file content, as in the browser (exports ship WebP files named .jpg).
 //! Output is RGBA8, top row first, straight alpha (what the browser hands WebGL with
 //! premultiplyAlpha "none" and imageOrientation "none").
 
@@ -18,8 +19,10 @@ pub fn decode(bytes: &[u8]) -> Result<Rgba, String> {
         png(bytes)
     } else if bytes.starts_with(&[0xFF, 0xD8]) {
         jpeg(bytes)
+    } else if bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        webp(bytes)
     } else {
-        Err("unsupported image format (PNG and JPEG are supported)".into())
+        Err("unsupported image format (PNG, JPEG and WebP are supported)".into())
     }
 }
 
@@ -53,4 +56,26 @@ fn png(bytes: &[u8]) -> Result<Rgba, String> {
         return Err(format!("png: unexpected buffer size {} for {}x{}", data.len(), w, h));
     }
     Ok(Rgba { width: w as u32, height: h as u32, data })
+}
+
+fn webp(bytes: &[u8]) -> Result<Rgba, String> {
+    let mut d = image_webp::WebPDecoder::new(std::io::Cursor::new(bytes)).map_err(|e| format!("webp: {e}"))?;
+    let (w, h) = d.dimensions();
+    let mut buf = vec![0u8; d.output_buffer_size().ok_or("webp: image too large")?];
+    d.read_image(&mut buf).map_err(|e| format!("webp: {e}"))?;
+    let data = if d.has_alpha() { buf } else { buf.chunks(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect() };
+    Ok(Rgba { width: w, height: h, data })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn webp_named_jpg_from_the_corpus() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../.corpus/vihanpereraux_Phobia-Live-WebGL-Poster/assets/gradient.jpg");
+        let Ok(bytes) = std::fs::read(path) else { return }; // corpus not fetched
+        let img = super::decode(&bytes).unwrap();
+        assert_eq!((img.width, img.height), (600, 337));
+        assert_eq!(img.data.len(), 600 * 337 * 4);
+        assert!(img.data.chunks(4).all(|p| p[3] == 255));
+    }
 }

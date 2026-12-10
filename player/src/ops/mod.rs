@@ -68,6 +68,10 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.MainLoop", graphics::main_loop_v1);
     r.insert("Ops.Math.Modulo", values::modulo);
     r.insert("Ops.Math.Math", math::math);
+    r.insert("Ops.Math.MathExpression", math::math_expression);
+    r.insert("Ops.Graphics.DepthTest", graphics::depth_test);
+    r.insert("Ops.Gl.DepthTest", graphics::depth_test);
+    r.insert("Ops.Gl.AspectRatio", legacy::aspect_ratio);
     r.insert("Ops.Math.Abs", values::abs);
     r.insert("Ops.Math.Compare.Equals", values::equals);
     r.insert("Ops.Number.Integer", values::integer);
@@ -81,6 +85,11 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.RandomCluster", graphics::random_cluster);
     r.insert("Ops.Graphics.Meshes.Rectangle_v4", meshes::rectangle_v4);
     r.insert("Ops.Gl.Meshes.Rectangle_v4", meshes::rectangle_v4); // same op before the Graphics namespace
+    r.insert("Ops.Gl.Meshes.Rectangle_v2", meshes::rectangle_v2);
+    r.insert("Ops.Graphics.Meshes.Sphere_v2", meshes::sphere_v2);
+    r.insert("Ops.Gl.Meshes.Sphere_v2", meshes::sphere_v2); // same op before the Graphics namespace
+    // old Cube_v2: same geometry with Bias 0 (all corpus uses); its tangents differ (front -X instead of +Y)
+    r.insert("Ops.Gl.Meshes.Cube_v2", meshes::cube_v2);
     r.insert("Ops.Graphics.Meshes.Circle_v4", meshes::circle_v4);
     r.insert("Ops.Graphics.Meshes.Cube_v2", meshes::cube_v2);
     r.insert("Ops.Anim.Timer_v2", values::timer_v2);
@@ -255,6 +264,10 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ImageCompose.ImageComposeSnapshot", imagecompose::image_compose_snapshot);
     // --- legacy ---
     r.insert("Ops.Gl.TextureEffects.ImageCompose", legacy::image_compose_v1);
+    r.insert("Ops.Gl.ImageCompose.ImageCompose_v2", legacy::image_compose_v2);
+    r.insert("Ops.Gl.TextureEffects.ImageCompose_v2", legacy::image_compose_v2);
+    r.insert("Ops.Gl.ImageCompose.ImageCompose_v3", imagecompose::image_compose_v3);
+    r.insert("Ops.Gl.TextureEffects.ImageCompose_v3", imagecompose::image_compose_v3);
     r.insert("Ops.Gl.TextureEffects.Blur", imagecompose::blur); // same ports and shader as ImageCompose.Blur
     r.insert("Ops.Gl.TextureEffects.Color", |b| imagecompose::effect(b, &legacy::COLOR_V1));
     r.insert("Ops.Gl.TextureEffects.Pixelate", |b| imagecompose::effect(b, &legacy::PIXELATE_V1));
@@ -445,7 +458,10 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     effects!(r,
         "Ops.Gl.TextureEffects.Hue" => HUE,
         "Ops.Gl.TextureEffects.EdgeDetection_v4" => EDGE_DETECTION_V4,
+        "Ops.Gl.TextureEffects.BrightnessContrast" => BRIGHTNESS_CONTRAST,
     );
+    r.insert("Ops.Gl.TextureEffects.Twirl_v4", |b| imagecompose::effect(b, &fxuv::TWIRL_V4));
+    r.insert("Ops.Gl.TextureEffects.Noise.Noise_v2", |b| imagecompose::effect(b, &fxnoise::NOISE_V2));
     r.insert("Ops.Gl.TextureEffects.DrawImage_v3", legacy::draw_image_v3_texfx);
     r.insert("Ops.Gl.TextureEffects.Levels", |b| imagecompose::effect(b, &legacy::LEVELS_V1));
     r.insert("Ops.Gl.TextureEffects.Kaleidoscope", |b| imagecompose::effect(b, &legacy::KALEIDOSCOPE_V1));

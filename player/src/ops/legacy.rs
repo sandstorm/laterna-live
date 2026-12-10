@@ -212,6 +212,114 @@ impl Op for ImageComposeV1 {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Ops.Gl.ImageCompose.ImageCompose_v2 (exports: Ops.Gl.TextureEffects.ImageCompose_v2)
+// The effect starts on CGL.Texture.getBlackTexture (getEmptyTexture when Transparent); there is
+// no background pass, so the first effect reads the 8x8 black/empty texture.
+
+struct ImageComposeV2 {
+    use_vp: PortId,
+    width: PortId,
+    height: PortId,
+    filter: PortId,
+    wrap: PortId,
+    hdr: PortId,
+    transparent: PortId,
+    next: PortId,
+    tex_out: PortId,
+    out_ratio: PortId,
+    effect: Option<Rc<RefCell<TextureEffect>>>,
+    tex: Option<Rc<Texture>>,
+    reinit: bool,
+}
+
+pub fn image_compose_v2(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Render");
+    let use_vp = b.in_bool("Use viewport size", true);
+    let width = b.in_float("Width", 640.0);
+    let height = b.in_float("Height", 480.0);
+    let filter = b.in_string("Filter", "linear");
+    let wrap = b.in_string("Wrap", "repeat");
+    let hdr = b.in_bool("HDR", false);
+    let transparent = b.in_bool("Transparent", false);
+    let next = b.out_trigger("Next");
+    let tex_out = b.out_texture("texture_out");
+    let out_ratio = b.out_number("Aspect Ratio");
+    let empty = b.e.cgl.empty_texture();
+    b.e.ports[tex_out].value = Value::Obj(empty);
+    Box::new(ImageComposeV2 { use_vp, width, height, filter, wrap, hdr, transparent, next, tex_out, out_ratio, effect: None, tex: None, reinit: true })
+}
+
+impl ImageComposeV2 {
+    fn init(&mut self, e: &mut Engine) {
+        let fix = |x: f64| if x.ceil() <= 0.0 || x.is_nan() { 8 } else { x.ceil() as i32 };
+        let (w, h) = (fix(e.num(self.width)), fix(e.num(self.height)));
+        let filter = filter_of(&e.get(self.filter).as_str(), Filter::Linear);
+        let wrap = wrap_of(&e.get(self.wrap).as_str(), Wrap::Repeat);
+        let tex = Texture::new(&e.cgl.gl, w, h, filter, wrap, hdr_format(e.bool(self.hdr)), None);
+        let mut fx = TextureEffect::new(&e.cgl.gl);
+        fx.set_source_texture(tex.clone());
+        self.effect = Some(Rc::new(RefCell::new(fx)));
+        self.tex = Some(tex);
+        let empty = e.cgl.empty_texture();
+        e.set_texture(self.tex_out, Some(empty));
+        self.reinit = false;
+    }
+
+    fn update_resolution(&mut self, e: &mut Engine) {
+        if self.effect.is_none() {
+            self.init(e);
+        }
+        let (w, h) = if e.bool(self.use_vp) {
+            (e.cgl.viewport[2], e.cgl.viewport[3])
+        } else {
+            (e.num(self.width).ceil() as i32, e.num(self.height).ceil() as i32)
+        };
+        e.set_num(self.out_ratio, w as f64 / h as f64);
+        let t = self.tex.clone().unwrap();
+        if (w != t.width || h != t.height) && w != 0 && h != 0 {
+            let tex = Texture::new(&e.cgl.gl, w, h, t.filter, t.wrap, t.format, None);
+            self.effect.as_ref().unwrap().borrow_mut().set_source_texture(tex.clone());
+            self.tex = Some(tex.clone());
+            let empty = e.cgl.empty_texture();
+            e.set_texture(self.tex_out, Some(empty));
+            e.set_texture(self.tex_out, Some(tex));
+        }
+    }
+}
+
+impl Op for ImageComposeV2 {
+    fn changed(&mut self, _e: &mut Engine, p: PortId) {
+        if p == self.filter || p == self.wrap || p == self.hdr {
+            self.reinit = true;
+        }
+    }
+
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        if self.effect.is_none() || self.reinit {
+            self.init(e);
+        }
+        e.cgl.push_blend(false);
+        self.update_resolution(e);
+        let effect = self.effect.clone().unwrap();
+        let old = e.cgl.current_effect.replace(effect.clone());
+        let bg = if e.bool(self.transparent) { e.cgl.empty_texture() } else { e.cgl.black_texture() };
+        {
+            let mut fx = effect.borrow_mut();
+            fx.set_source_texture(self.tex.clone().unwrap());
+            fx.start(Some(bg));
+        }
+        let target = effect.borrow().current_target();
+        e.cgl.effect_begin(target.width, target.height);
+        e.trigger(self.next);
+        let result = effect.borrow().current_source();
+        e.set_texture(self.tex_out, Some(result));
+        e.cgl.effect_end();
+        e.cgl.pop_blend();
+        e.cgl.current_effect = old;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Ops.Gl.TextureEffects.Color and .Pixelate (old blend lib, uniforms declared by the shaders)
 
 fn no_pre(_: &super::imagecompose::Ctx, _: &mut Shader) -> bool {
@@ -1376,3 +1484,87 @@ pub static KALEIDOSCOPE_V1: Spec = Spec {
     defines: |_, _| {},
     pre: no_pre,
 };
+
+// ---------------------------------------------------------------------------------------------
+// Ops.Gl.AspectRatio (old op, in exports only): letterboxes the viewport to an aspect ratio and
+// sets a 45° (radians, as cables passes it) perspective for the children.
+
+const ASPECT_RATIOS: [(&str, f64); 10] = [
+    ("1:2", 1.0 / 2.0), ("1", 1.0), ("5:4", 5.0 / 4.0), ("4:3", 4.0 / 3.0), ("3:2", 3.0 / 2.0), ("11:8", 11.0 / 8.0),
+    ("16:9", 16.0 / 9.0), ("2:1", 2.0), ("21:9", 21.0 / 9.0), ("custom", 0.0),
+];
+
+struct AspectRatio {
+    trigger: PortId,
+    out_w: PortId,
+    out_h: PortId,
+    ratio: PortId,
+    custom: PortId,
+    use_vp: PortId,
+    tex_w: PortId,
+    tex_h: PortId,
+    aspect: f64,
+}
+
+pub fn aspect_ratio(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    let mut op = AspectRatio {
+        trigger: b.out_trigger("trigger"),
+        out_w: b.out_number("Width"),
+        out_h: b.out_number("Height"),
+        ratio: b.in_string("Aspect Ratio", "1:2"),
+        custom: b.in_float("Custom", 1.777777),
+        use_vp: b.in_bool("use viewport size", true),
+        tex_w: b.in_float("texture width", 512.0),
+        tex_h: b.in_float("texture height", 512.0),
+        aspect: 1.0,
+    };
+    op.update_ratio(b.e);
+    Box::new(op)
+}
+
+impl AspectRatio {
+    fn update_ratio(&mut self, e: &Engine) {
+        let sel = e.get(self.ratio).as_str();
+        if sel == "custom" {
+            self.aspect = e.num(self.custom).abs();
+        } else if let Some((_, v)) = ASPECT_RATIOS.iter().find(|(t, _)| *t == sel) {
+            self.aspect = *v;
+        }
+    }
+}
+
+impl Op for AspectRatio {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.ratio || p == self.custom {
+            self.update_ratio(e);
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let (mut cw, mut ch) = (e.cgl.width as f64, e.cgl.height as f64);
+        if !e.bool(self.use_vp) {
+            cw = e.num(self.tex_w);
+            ch = e.num(self.tex_h);
+        }
+        let h = self.aspect;
+        let (mut w, mut vh) = (ch * h, ch);
+        let (mut x, mut y) = (0.0, 0.0);
+        if w > cw {
+            w = cw;
+            vh = cw / h;
+        }
+        if w < cw {
+            x = (cw - w) / 2.0;
+        }
+        if vh < ch {
+            y = (ch - vh) / 2.0;
+        }
+        let (w, vh, x, y) = (w.ceil(), vh.ceil(), x.ceil(), y.ceil());
+        e.set_num(self.out_w, w);
+        e.set_num(self.out_h, vh);
+        e.cgl.push_viewport(x as i32, y as i32, w as i32, vh as i32);
+        e.cgl.set_projection(glm::perspective(45.0, h, 0.1, 1100.0));
+        e.trigger(self.trigger);
+        e.cgl.pop_viewport();
+    }
+}

@@ -4341,7 +4341,145 @@ export const cases: OpCase[] = [
     },
     frames: [1, 30, 90],
   },
+  // ImageCompose_v2 starts on the black texture (Transparent: the empty one), no background pass
+  r5ComposeCase("r5-imagecompose-v2", "ImageCompose_v2", {}, [["Gradient_v2", { Type: "XY", Amount: 0.7, r: 1, g: 0.5, b: 0, r2: 0, g2: 0.4, b2: 1, r3: 1, g3: 1, b3: 1 }], ["Noise.Noise_v2", { "Blend Mode": "multiply", Amount: 0.4, Animated: false }]]),
+  r5ComposeCase("r5-imagecompose-v2-transparent", "ImageCompose_v2", { Transparent: true, "Use viewport size": false, Width: 200, Height: 120, Filter: "nearest" }, [["Gradient_v2", { Type: "Radial", Amount: 0.8, "Blend Mode": "normal", r: 1, g: 1, b: 0.2, r2: 0.9, g2: 0.1, b2: 0.3, r3: 0.1, g3: 0.1, b3: 0.4 }]]),
+  // ImageCompose_v3: background colour (Auto = viewport size), and the photo as base texture
+  r5ComposeCase("r5-imagecompose-v3", "ImageCompose_v3", { R: 0.1, G: 0.3, B: 0.5, A: 1 }, [["Gradient_v2", { Type: "Y", "Blend Mode": "screen", Amount: 0.6, r: 0, g: 0, b: 0, r2: 1, g2: 0.3, b2: 0.3, r3: 1, g3: 1, b3: 0.6 }]]),
+  r5ComposeCase("r5-imagecompose-v3-base", "ImageCompose_v3", { Wrap: "clamp to edge" }, [["Gradient_v2", { Type: "Radial", "Blend Mode": "multiply", Amount: 1, r: 1, g: 1, b: 1, r2: 0.8, g2: 0.6, b2: 0.4, r3: 0.1, g3: 0.05, b3: 0.1 }]], "photo.jpg"),
+  {
+    // old mesh versions: Rectangle_v2 (pivots, grid, xz axis) textured with BasicMaterial_v2,
+    // Sphere_v2 under MatCap (full, partly filled via Filloffset), spinning from the timer
+    id: "r5-meshes-old",
+    covers: ["Ops.Gl.Meshes.Rectangle_v2", "Ops.Graphics.Meshes.Sphere_v2", "Ops.Gl.Shader.BasicMaterial_v2", "Ops.Gl.Shader.MatCapMaterial_v3", TRANSFORM],
+    frames: [1, 30, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.2, 0.2, 0.25);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const photo = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const rects: [Record<string, number>, Record<string, any>][] = [
+        [{ posX: -1.1, posY: 0.45, scale: 0.5 }, { width: 1.6, height: 1, "pivot x": "left", "pivot y": "top" }],
+        [{ posX: -0.2, posY: 0.45, scale: 0.5 }, { width: 1.2, height: 0.9, "num columns": 3, "num rows": 2 }],
+        [{ posX: -0.65, posY: -0.45, rotX: 60, scale: 0.5 }, { width: 1.4, height: 1.2, axis: "xz", "pivot x": "right" }],
+      ];
+      rects.forEach(([tr, values], i) => {
+        const t = p.op(TRANSFORM, tr);
+        const m = p.op("Ops.Gl.Shader.BasicMaterial_v2", { r: 1, g: 1, b: 1 });
+        const r = p.op("Ops.Gl.Meshes.Rectangle_v2", values);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(photo, "Texture", m, "texture");
+      });
+      const spheres: [Record<string, number>, Record<string, any>][] = [
+        [{ posX: 0.75, posY: 0.4, rotX: 20 }, { radius: 0.35, stacks: 16, slices: 24 }],
+        [{ posX: 0.75, posY: -0.45, rotX: -30 }, { radius: 0.4, Filloffset: 0.6 }],
+      ];
+      spheres.forEach(([tr, values], i) => {
+        const t = p.op(TRANSFORM, tr);
+        const m = p.op("Ops.Gl.Shader.MatCapMaterial_v3", { r: 0.9, g: 0.7, b: 0.5 });
+        const s = p.op("Ops.Graphics.Meshes.Sphere_v2", values);
+        p.link(seq, `trigger ${3 + i}`, t, "render").link(t, "trigger", m, "Render").link(m, "Next", s, "render");
+        const mul = p.op("Ops.Math.Multiply", { number2: 60 });
+        p.link(timer, "Time", mul, "number1").link(mul, "result", t, "rotY");
+      });
+      return p.json();
+    },
+  },
+  {
+    // MathExpression: the default, corpus-style expressions, ternary/Math functions, an empty
+    // expression (0), an invalid one (keeps the previous result, Valid 0) and an unknown name
+    id: "r5-mathexpression",
+    covers: ["Ops.Math.MathExpression", MATERIAL, RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const exprs: [string, Record<string, number>][] = [
+        ["a*(b+c+d)", { A: 0.2 }],
+        ["a*5-5", { A: 0.9 }],
+        ["sin(a*PI)*b + Math.max(c, d) / 10", { A: 0.25, B: 0.5, C: 1, D: 2 }],
+        ["a > 0.5 ? b : -b", { A: 0.7, B: 0.4 }],
+        ["2**3**0.5 % 1.5 - abs(-a)", { A: 0.3 }],
+        ["", {}],
+        ["a +* 2", { A: 1 }],
+        ["foo(a)", { A: 1 }],
+      ];
+      exprs.forEach(([Expression, values], i) => {
+        const m = p.op("Ops.Math.MathExpression", { Expression, ...values });
+        if (i === 2) p.link(timer, "Time", m, "A");
+        const { t, m: mat } = inputsShape(p, null, i, { posX: -0.85 + i * 0.24, scale: 0.12 }, [0.4, 0.6 + i * 0.05, 0.9]);
+        p.link(seq, `trigger ${i}`, t, "render");
+        inputsScaled(p, m, "Result", 0.1, t, "posY");
+        p.link(m, "Expression Valid", mat, "r");
+      });
+      return p.json();
+    },
+  },
+  {
+    // AspectRatio letterboxes the viewport (4:3, then custom 2.5 with a fixed texture size) and sets
+    // its own perspective; DepthTest (current and old name) with greater / always and no depth writes
+    id: "r5-aspectratio-depthtest",
+    covers: ["Ops.Gl.AspectRatio", "Ops.Graphics.DepthTest", MATERIAL, RECT, TRANSFORM],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.05);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const ar1 = p.op("Ops.Gl.AspectRatio", { "Aspect Ratio": "4:3" });
+      const ar2 = p.op("Ops.Gl.AspectRatio", { "Aspect Ratio": "custom", Custom: 2.5, "use viewport size": false, "texture width": 600, "texture height": 300 });
+      [ar1, ar2].forEach((ar, i) => {
+        const t = p.op(TRANSFORM, { posZ: 0.3 * i });
+        const m = material(p, 0.3 + 0.4 * i, 0.4, 0.8 - 0.4 * i);
+        const rect = p.op(RECT, { width: 1.6 - 0.6 * i, height: 1.2 - 0.4 * i });
+        p.link(seq, `trigger ${i}`, ar, "render").link(ar, "trigger", t, "render").link(t, "trigger", m, "render").link(m, "trigger", rect, "render");
+        const w = p.op("Ops.Math.Multiply", { number2: 0.001 });
+        p.link(ar, "Width", w, "number1").link(w, "result", t, "posX");
+      });
+      // depth: a near red square, then a far green one drawn with "greater" (shows only where it is
+      // behind), then a blue one with depth writes off and "always"
+      const dt1 = p.op("Ops.Graphics.DepthTest", { "Depth Test Method": "greater" });
+      const dt2 = p.op("Ops.Graphics.DepthTest", { "Depth Test Method": "always", "Write to depth buffer": false });
+      const near = inputsShape(p, seq, 2, { posX: 0.5, posY: -0.3, posZ: 0.3, scale: 0.5 }, [1, 0.2, 0.2]);
+      const farT = p.op(TRANSFORM, { posX: 0.7, posY: -0.4, posZ: -0.2, scale: 0.5 });
+      const farM = material(p, 0.2, 1, 0.3);
+      p.link(seq, "trigger 3", dt1, "Render").link(dt1, "Next", farT, "render").link(farT, "trigger", farM, "render").link(farM, "trigger", p.op(RECT), "render");
+      const bT = p.op(TRANSFORM, { posX: 0.9, posY: -0.2, posZ: -0.5, scale: 0.3 });
+      const bM = material(p, 0.2, 0.4, 1);
+      p.link(seq, "trigger 4", dt2, "Render").link(dt2, "Next", bT, "render").link(bT, "trigger", bM, "render").link(bM, "trigger", p.op(RECT), "render");
+      void near;
+      return p.json();
+    },
+  },
 ];
+
+/** MainLoop -> Sequence -> [old ImageCompose version -> effects] then FullscreenRectangle showing it. */
+function r5ComposeCase(id: string, version: string, compose: Record<string, any>, effects: [string, Record<string, any>][], baseTexture?: string): OpCase {
+  return {
+    id,
+    covers: [IC + version, FULLSCREEN, ...effects.map(([n]) => IC + n)],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const ic = p.op(IC + version, compose);
+      const fs = p.op(FULLSCREEN);
+      p.link(loop, "trigger", seq, "exe").link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", fs, "render");
+      if (baseTexture) p.link(p.op("Ops.Gl.Texture_v3", { File: baseTexture }), "Texture", ic, "Base Texture");
+      let prev = ic;
+      for (const [name, values] of effects) {
+        const id2 = p.op(IC + name, values);
+        p.link(prev, "Next", id2, TRIGGER_IN[name] ?? "render");
+        prev = id2;
+      }
+      p.link(ic, "texture_out", fs, "Texture");
+      return p.json();
+    },
+  };
+}
 
 // --- fxkey ---
 const FXKEY_IN: Record<string, string> = { ChromaKeyAlpha: "Render", Mix: "Render", "Math.TexMathCompare": "Render" };

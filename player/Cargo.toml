@@ -11,6 +11,7 @@ serde = "1"           # Ops.Number.Preset: JSON objects with keys in document or
 zune-core = "0.5"
 zune-jpeg = "0.5.15"
 zune-png = "0.5.2"
+image-webp = "0.2"   # WebP (exports ship WebP files named .jpg; the browser sniffs the content)
 # font loading + glyph rasterization for the text ops
 ab_glyph = "0.2.32"
 ttf-parser = "0.25"   # font family names for font lookup
