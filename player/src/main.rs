@@ -8,6 +8,15 @@
 //!
 //! Window (real time, F = fullscreen, Esc = quit):
 //!   cables-native play --patch <file> [--assets <dir>] [--width 1920 --height 1080] [--fullscreen] [--display <n>] [--no-vsync]
+//!                      [--syphon <server name>] [--decklink <device>[:<mode>][:fill|key|fillkey|internal]]...
+//!                      [--no-window [--fps 60] [--seconds <s>]]
+//!
+//! DeckLink: cables-native decklink-list | decklink-setup [--simulate duo2-4dhd|duo2-2dfd|none] (wizard)
+//! (--decklink may also hold several specs separated by commas)
+//!
+//! Syphon (macOS) diagnostics:
+//!   cables-native syphon-list
+//!   cables-native syphon-grab [--server <name | app/name>] --out <file.png> [--timeout <s>]
 //!
 //! Mixer:
 //!   cables-native mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
@@ -21,6 +30,12 @@ mod glm;
 mod image;
 mod mixer;
 mod output;
+#[cfg(all(target_os = "macos", feature = "syphon"))]
+mod syphon;
+#[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+mod decklink;
+#[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+mod decklink_setup;
 
 use output::Output;
 mod ops;
@@ -45,6 +60,10 @@ fn main() {
         Some("bench") => bench(&flags(&args[2..])),
         Some("mix") => mix(&flags(&args[2..])),
         Some("play") => play(&flags(&args[2..])),
+        Some("syphon-list") => syphon_list(),
+        Some("decklink-list") => decklink_list(),
+        Some("decklink-setup") => decklink_setup(&flags(&args[2..])),
+        Some("syphon-grab") => syphon_grab(&flags(&args[2..])),
         // diagnostic: decode an image file with the built-in decoders and write it as PNG
         Some("decode-image") => (|| {
             let (src, dst) = (args.get(2).ok_or("decode-image <in> <out.png>")?, args.get(3).ok_or("decode-image <in> <out.png>")?);
@@ -127,21 +146,179 @@ fn load_patch(headless: &gl::Headless, path: &str, assets: Option<&String>) -> R
 fn play(f: &HashMap<String, String>) -> Result<(), String> {
     let path: String = flag(f, "patch", None)?;
     let assets = f.get("assets").cloned();
+    let outputs = live_outputs(f)?;
+    if f.contains_key("no-window") {
+        return play_headless(f, &path, assets.as_ref(), outputs);
+    }
+    let (width, height) = render_size(f, &outputs)?;
     let opts = window::Options {
-        width: flag(f, "width", Some(1920))?,
-        height: flag(f, "height", Some(1080))?,
+        width,
+        height,
         fullscreen: f.contains_key("fullscreen"),
         display: f.get("display").map(|d| d.parse().map_err(|_| format!("bad --display: {}", d))).transpose()?,
         vsync: !f.contains_key("no-vsync"),
         title: format!("cables-native — {}", path),
     };
-    window::run(opts, CLOCK_BASE, Box::new(move |headless| {
+    window::run(opts, CLOCK_BASE, outputs, Box::new(move |headless| {
         let (e, report) = load_patch(headless, &path, assets.as_ref())?;
         if !report.unsupported.is_empty() {
             eprintln!("warning: unsupported ops: {}", report.unsupported.join(", "));
         }
         Ok(e)
     }))
+}
+
+/// The outputs `play` feeds besides its window: --syphon <name>, --decklink <spec> (repeatable).
+fn live_outputs(f: &HashMap<String, String>) -> Result<Vec<Box<dyn Output>>, String> {
+    #[allow(unused_mut)] // only pushed to with the syphon / decklink features
+    let mut outputs: Vec<Box<dyn Output>> = vec![];
+    for spec in f.get("decklink").map(|s| s.split(['\n', ',']).filter(|s| !s.trim().is_empty()).collect::<Vec<_>>()).unwrap_or_default() {
+        let spec = spec.trim();
+        #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+        outputs.push(Box::new(decklink::DeckLinkOutput::open(spec)?));
+        #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
+        return Err(format!("--decklink {}: built without the \"decklink\" feature", spec));
+    }
+    if let Some(name) = f.get("syphon") {
+        #[cfg(all(target_os = "macos", feature = "syphon"))]
+        outputs.push(Box::new(syphon::SyphonServer::new(if name.is_empty() { "cables-native" } else { name })?));
+        #[cfg(not(all(target_os = "macos", feature = "syphon")))]
+        return Err(format!("--syphon {}: Syphon needs macOS and the \"syphon\" feature", name));
+    }
+    Ok(outputs)
+}
+
+/// --width/--height, or the size an output needs (a DeckLink mode), or 1920x1080.
+fn render_size(f: &HashMap<String, String>, outputs: &[Box<dyn Output>]) -> Result<(i32, i32), String> {
+    let mut sizes = outputs.iter().filter_map(|o| o.size());
+    let needed = sizes.next();
+    if let Some(other) = sizes.find(|s| Some(*s) != needed) {
+        return Err(format!("outputs need different frame sizes: {:?} and {:?}", needed.unwrap(), other));
+    }
+    let (dw, dh) = needed.unwrap_or((1920, 1080));
+    Ok((flag(f, "width", Some(dw))?, flag(f, "height", Some(dh))?))
+}
+
+/// `play --no-window`: real time without a window, for outputs only (Syphon, DeckLink).
+/// A DeckLink output paces the loop with the card's clock (patch time = frame / mode rate); otherwise frames are
+/// paced by the system clock at --fps. --seconds stops after that long.
+fn play_headless(f: &HashMap<String, String>, path: &str, assets: Option<&String>, mut outputs: Vec<Box<dyn Output>>) -> Result<(), String> {
+    let (width, height) = render_size(f, &outputs)?;
+    let clocked = outputs.iter().find_map(|o| o.frame_rate());
+    let fps: f64 = match clocked {
+        Some(r) => r,
+        None => flag(f, "fps", Some(60.0))?,
+    };
+    let seconds: Option<f64> = f.get("seconds").map(|s| s.parse().map_err(|_| format!("bad --seconds: {}", s))).transpose()?;
+    if outputs.is_empty() {
+        return Err("--no-window needs an output (--syphon <name>, --decklink <device>)".into());
+    }
+    let headless = gl::Headless::new(width, height)?;
+    eprintln!("renderer: {}", headless.gl.string(gl::RENDERER));
+    let (mut e, report) = load_patch(&headless, path, assets)?;
+    if !report.unsupported.is_empty() {
+        eprintln!("warning: unsupported ops: {}", report.unsupported.join(", "));
+    }
+    e.cgl.target_fbo = headless.fbo;
+    let start = Instant::now();
+    let mut result = Ok(());
+    for k in 1u64.. {
+        // the card's clock: frame k is shown at k / rate (scheduled back to back); else the system clock
+        let elapsed = if clocked.is_some() { (k - 1) as f64 / fps } else { start.elapsed().as_secs_f64() };
+        if seconds.is_some_and(|s| elapsed >= s) {
+            break;
+        }
+        e.frame(CLOCK_BASE + elapsed);
+        if let Some(err) = outputs.iter_mut().find_map(|o| o.present(&headless, k).err()) {
+            result = Err(err);
+            break;
+        }
+        #[cfg(all(target_os = "macos", feature = "syphon"))]
+        syphon::pump(0.0);
+        let next = k as f64 / fps;
+        let now = start.elapsed().as_secs_f64();
+        if clocked.is_none() && next > now {
+            std::thread::sleep(std::time::Duration::from_secs_f64(next - now));
+        }
+    }
+    for o in outputs.iter_mut() {
+        o.close(&headless);
+    }
+    result
+}
+
+#[cfg(all(target_os = "macos", feature = "syphon"))]
+fn syphon_list() -> Result<(), String> {
+    syphon::pump(1.0); // discovery answers arrive as notifications
+    for (app, name, uuid) in syphon::list() {
+        println!("{}\t{}\t{}", app, name, uuid);
+    }
+    Ok(())
+}
+
+/// Connects to a Syphon server and writes its next frame as PNG (checks --syphon from another process).
+#[cfg(all(target_os = "macos", feature = "syphon"))]
+fn syphon_grab(f: &HashMap<String, String>) -> Result<(), String> {
+    let out: String = flag(f, "out", None)?;
+    let server = f.get("server").cloned().unwrap_or_default();
+    let timeout: f64 = flag(f, "timeout", Some(5.0))?;
+    let start = Instant::now();
+    let client = loop {
+        syphon::pump(0.1);
+        if let Some(c) = syphon::SyphonClient::connect(&server) {
+            break c;
+        }
+        if start.elapsed().as_secs_f64() > timeout {
+            return Err(format!("no Syphon server matching \"{}\"", server));
+        }
+    };
+    while !client.has_new_frame() {
+        syphon::pump(0.02);
+        if start.elapsed().as_secs_f64() > timeout {
+            return Err("Syphon server sent no frame".into());
+        }
+    }
+    let (w, h, rgba) = client.read_rgba().ok_or("Syphon server has no surface")?;
+    std::fs::write(&out, png::encode_rgba(w, h, &rgba)).map_err(|e| format!("{}: {}", out, e))?;
+    eprintln!("{}x{} -> {}", w, h, out);
+    Ok(())
+}
+
+#[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+fn decklink_list() -> Result<(), String> {
+    match decklink::driver_version() {
+        None => Err("no DeckLink driver: install Blackmagic Desktop Video".into()),
+        Some(v) => {
+            println!("Desktop Video {}", v);
+            print!("{}", decklink::list());
+            Ok(())
+        }
+    }
+}
+
+#[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
+fn decklink_list() -> Result<(), String> {
+    Err("built without the \"decklink\" feature".into())
+}
+
+#[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+fn decklink_setup(f: &HashMap<String, String>) -> Result<(), String> {
+    decklink_setup::run(f)
+}
+
+#[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
+fn decklink_setup(_f: &HashMap<String, String>) -> Result<(), String> {
+    decklink_list()
+}
+
+#[cfg(not(all(target_os = "macos", feature = "syphon")))]
+fn syphon_list() -> Result<(), String> {
+    Err("Syphon needs macOS and the \"syphon\" feature".into())
+}
+
+#[cfg(not(all(target_os = "macos", feature = "syphon")))]
+fn syphon_grab(_f: &HashMap<String, String>) -> Result<(), String> {
+    syphon_list()
 }
 
 /// "1,30,60" or "1-180" (inclusive) or a mix of both.
@@ -198,10 +375,7 @@ fn mix(f: &HashMap<String, String>) -> Result<(), String> {
     for k in 1..=last {
         xf.apply(&mut m, k as f64 / FPS);
         m.frame(&headless.gl, CLOCK_BASE, FPS, headless.fbo, width, height);
-        if frames.contains(&k) {
-            let px = headless.read_rgba();
-            sink.present(&output::Frame { index: k, width: width as u32, height: height as u32, rgba: &px })?;
-        }
+        sink.present(&headless, k)?;
     }
     if !unsupported.is_empty() {
         eprintln!("warning: unsupported ops: {}", unsupported.join(", "));
@@ -219,10 +393,7 @@ fn render(f: &HashMap<String, String>) -> Result<(), String> {
     let mut sink = output::PngSequence { dir: out.clone(), frames: frames.clone() };
     for k in 1..=last {
         e.frame(CLOCK_BASE + k as f64 / FPS);
-        if frames.contains(&k) {
-            let px = headless.read_rgba();
-            sink.present(&output::Frame { index: k, width: headless.width as u32, height: headless.height as u32, rgba: &px })?;
-        }
+        sink.present(&headless, k)?;
     }
     let mut errors = e.log.clone();
     errors.extend(e.cgl.errors.iter().cloned());

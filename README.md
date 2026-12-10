@@ -126,22 +126,43 @@ This renders the patch with the native player and encodes ProRes 4444 with an al
 The patch needs a transparent MainLoop (`Transparent` on), or alpha is 1 everywhere.
 Colour is premultiplied by default, as cables blends it; `--alpha straight` un-premultiplies it. Which one your keyer expects is a setting on the hardware side.
 
-## Live outputs: not built yet
+## Live outputs
 
-The player currently renders headless to PNG files. The output interface (`player/src/output.rs`) is meant for:
+`play` feeds every output in `player/src/output.rs` after each frame; `--no-window` runs them without a window
+(paced at `--fps`, `--seconds` to stop).
 
-- **Window / HDMI:** a borderless fullscreen window on a chosen display, with vsync and its own present thread.
-- **Syphon (macOS):** texture sharing. Zero-copy needs the Metal backend (ANGLE on Metal, or wgpu).
-- **Two displays, fill + key:** the same frame on two HDMI outputs, colour on one and alpha as grey on the other, for external keyers.
-- **Blackmagic DeckLink:** SDI/HDMI playout with asynchronous pixel readback and scheduled playback. Two modes: one channel, fill only; or two channels, fill + key from alpha.
+- **Window / HDMI:** `play [--fullscreen] [--display <n>]`, a window or borderless fullscreen on a chosen display.
+- **Syphon (macOS):** `play --syphon "<name>"` publishes every frame as a Syphon server. The frame is blitted on the
+  GPU into the server's IOSurface (ANGLE `EGL_ANGLE_iosurface_client_buffer`), no pixel readback. The Syphon core is
+  vendored in `player/vendor/syphon` (BSD-2-Clause) and compiled by `build.rs` with the `cc` crate (feature
+  `syphon`, on by default; no Xcode needed). Check it from a second process: `cables-native syphon-list`,
+  `cables-native syphon-grab --server "<name>" --out frame.png`. Colours go out as the patch rendered them (WebGL
+  canvas semantics, premultiplied alpha).
 
-Every alpha mode needs the patch rendered with a transparent MainLoop, and the compositor has to keep alpha. It currently forces alpha to 1, and that becomes a per-output option.
+- **Blackmagic DeckLink (macOS, Linux):** `play --decklink <device>[:<mode>][:fill|key|fillkey|internal]`, repeatable;
+  `cables-native decklink-list` shows devices and modes (e.g. `--decklink 0:1080p50`, or a part of the device name).
+  The render size follows the mode. Frames are read back asynchronously (ring of 3 pixel-pack buffers, 2 frames of
+  latency, no GPU stall) and scheduled as 8-bit BGRA after 3 frames of preroll; the card's queue blocks the loop, so
+  with `--no-window` the card's clock paces the patch. Alpha:
+  - `fill` (default): colour only.
+  - `key`: alpha as grey. `--decklink A:1080p50:fill --decklink B:1080p50:key` = fill + key on two outputs (in sync
+    only when the outputs are genlocked).
+  - `fillkey`: the card's external keyer, fill and key on its two connectors from one frame (devices/profiles with
+    external keying, see `decklink-list`). `internal`: the card's internal keyer.
+  The SDK headers are vendored in `player/vendor/decklink` (`mise run decklink:sdk` updates them); the driver
+  (Desktop Video) is loaded at run time, and without it `--decklink` reports that. Feature `decklink`, on by default.
 
-All three need hardware or SDKs that weren't available where this was built, so they have to be developed and tested on the target machine.
+Still to build:
+
+- **Two displays, fill + key:** the same frame on two HDMI outputs, colour on one and alpha as grey on the other, for
+  external keyers.
+
+Alpha outputs need the patch rendered with a transparent MainLoop; the mixer still forces alpha to 1 (per-output
+option to do).
 
 ## Dependencies
 
-Crates, all from crates.io: `serde_json` (patch files), `zune-png` / `zune-jpeg` / `zune-core` (image decode, PNG encode), `ab_glyph` + `ttf-parser` (fonts). GL/EGL are loaded with `dlopen` at runtime, no bindings crate.
+Crates, all from crates.io: `serde_json` (patch files), `zune-png` / `zune-jpeg` / `zune-core` (image decode, PNG encode), `image-webp`, `cc` (build: vendored Syphon core, DeckLink shim), `ab_glyph` + `ttf-parser` (fonts). GL/EGL are loaded with `dlopen` at runtime, no bindings crate.
 `player/Cargo.lock` is committed.
 
 ## Layout

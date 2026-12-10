@@ -60,8 +60,22 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 
 - [x] Window / fullscreen on a chosen display (`play`: winit + EGL/ANGLE surface, vsync). Later: own present thread, Wayland
 - [ ] Fill + key on two HDMI outputs (same frame; alpha as grey on the second)
-- [ ] Syphon (macOS) — zero-copy needs Metal (ANGLE-Metal IOSurface or wgpu)
-- [ ] Blackmagic DeckLink: 1 channel fill-only, or 2 channels fill + key; async PBO readback, scheduled playback
+- [x] Syphon output (macOS): `play --syphon <name>`, IOSurface shared with ANGLE, vendored Syphon core.
+- [ ] Syphon: verify on the machine (the agent sandbox blocks distributed notifications / Mach ports):
+      `play --no-window --syphon t --seconds 10` + `syphon-grab --server t --out f.png`, then a real client
+      (Syphoner, Resolume, OBS). `glFinish` before publish stalls the CPU each frame; use a sync object if it shows.
+- [ ] Inputs (after outputs): Ops.Gl.Textures.WebcamTexture mapped to a Syphon client (`SyphonClient` exists; bind
+      its IOSurface as a texture like the server side) or a DeckLink input, chosen by CLI flag.
+- [x] DeckLink SDK 16.6 headers vendored in player/vendor/decklink (`mise run decklink:sdk` guides the download,
+      checks and extracts; only the include folders, EULA clause 0.1).
+- [x] DeckLink output (`play --decklink`, `decklink-list`): C++ shim over DeckLinkAPIDispatch, scheduled playback of
+      8-bit BGRA, PBO readback, fill / key-as-grey / external + internal keyer. Not tested with hardware yet (the agent
+      sandbox shows no devices): run `decklink-list`, then `play --no-window --decklink 0:1080p50` and check the
+      "late / dropped" line printed on exit.
+- [ ] DeckLink: 10-bit YUV (v210) output (GPU conversion pass) instead of BGRA, if the card's conversion costs
+      quality or time; audio is not handled.
+- [ ] DeckLink with a window (`play --decklink` without --no-window): the window loop uses the system clock while the
+      card blocks presents; fine for previews, use --no-window for playout.
 - [ ] Compositor alpha: currently forced to 1; make it per-output
 - [ ] ProRes 4444 + alpha offline render exists (`tools/render-prores.ts`)
 

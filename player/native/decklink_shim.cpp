@@ -1,0 +1,536 @@
+// C ABI over the DeckLink SDK (player/vendor/decklink) for player/src/decklink.rs. Compiled by build.rs with
+// DeckLinkAPIDispatch.cpp, which loads the Desktop Video driver at run time (macOS: DeckLinkAPI.framework,
+// Linux: libDeckLinkAPI.so); without a driver every call reports that instead of failing to start.
+//
+// Output = scheduled playback of 8-bit BGRA frames: a small pool of DeckLink frames, a few frames of preroll,
+// and cn_dl_output_frame blocks while the card's queue is full, so the card's clock paces the render loop.
+
+#include "DeckLinkAPI.h"
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+// ---- platform strings ---------------------------------------------------------------------------------
+
+#ifdef __APPLE__
+typedef CFStringRef DLString;
+static std::string to_std(DLString s) {
+    if (!s) return "";
+    char buf[512];
+    std::string out = CFStringGetCString(s, buf, sizeof buf, kCFStringEncodingUTF8) ? buf : "";
+    CFRelease(s);
+    return out;
+}
+#else
+typedef const char *DLString;
+static std::string to_std(DLString s) {
+    if (!s) return "";
+    std::string out = s;
+    free((void *)s);
+    return out;
+}
+#endif
+
+static bool same_iid(REFIID a, REFIID b) { return memcmp(&a, &b, sizeof(REFIID)) == 0; }
+
+#ifdef __APPLE__
+static REFIID iid_unknown() { return CFUUIDGetUUIDBytes(IUnknownUUID); }
+#else
+static REFIID iid_unknown() { return IID_IUnknown; }
+#endif
+
+static void set_err(char *err, int len, const std::string &msg) {
+    if (err && len > 0) snprintf(err, (size_t)len, "%s", msg.c_str());
+}
+
+static std::string fourcc(uint32_t v) {
+    char s[5] = {(char)(v >> 24), (char)(v >> 16), (char)(v >> 8), (char)v, 0};
+    return s;
+}
+
+static std::string lower(std::string s) {
+    for (auto &c : s) c = (char)tolower((unsigned char)c);
+    return s;
+}
+
+/// The devices in iterator order (each AddRef'd; caller releases).
+static std::vector<IDeckLink *> devices() {
+    std::vector<IDeckLink *> out;
+    IDeckLinkIterator *it = CreateDeckLinkIteratorInstance();
+    if (!it) return out;
+    IDeckLink *d = nullptr;
+    while (it->Next(&d) == S_OK) out.push_back(d);
+    it->Release();
+    return out;
+}
+
+static std::string device_name(IDeckLink *d) {
+    std::string name;
+    IDeckLinkProfileAttributes *attr = nullptr;
+    if (d->QueryInterface(IID_IDeckLinkProfileAttributes, (void **)&attr) == S_OK) {
+        DLString s = nullptr;
+        if (attr->GetString(BMDDeckLinkDisplayName, &s) == S_OK) name = to_std(s);
+        attr->Release();
+    }
+    return name;
+}
+
+static bool attr_flag(IDeckLink *d, BMDDeckLinkAttributeID id) {
+    bool v = false;
+    IDeckLinkProfileAttributes *attr = nullptr;
+    if (d->QueryInterface(IID_IDeckLinkProfileAttributes, (void **)&attr) == S_OK) {
+        if (attr->GetFlag(id, &v) != S_OK) v = false;
+        attr->Release();
+    }
+    return v;
+}
+
+extern "C" {
+
+void cn_dl_free(void *p) { free(p); }
+
+/// The driver's API version ("16.6"), or empty when no Desktop Video driver is installed.
+char *cn_dl_driver_version(void) {
+    std::string v;
+    if (IDeckLinkAPIInformation *info = CreateDeckLinkAPIInformationInstance()) {
+        DLString s = nullptr;
+        if (info->GetString(BMDDeckLinkAPIVersion, &s) == S_OK) v = to_std(s);
+        info->Release();
+    }
+    return strdup(v.c_str());
+}
+
+/// Human-readable list of devices with their output modes (malloc'd; free with cn_dl_free).
+char *cn_dl_list(void) {
+    std::string out;
+    std::vector<IDeckLink *> devs = devices();
+    for (size_t i = 0; i < devs.size(); i++) {
+        IDeckLink *d = devs[i];
+        IDeckLinkOutput *o = nullptr;
+        bool can_out = d->QueryInterface(IID_IDeckLinkOutput, (void **)&o) == S_OK;
+        out += std::to_string(i) + ": " + device_name(d);
+        out += can_out ? "" : "  (no output)";
+        if (attr_flag(d, BMDDeckLinkSupportsExternalKeying)) out += "  [external keying]";
+        if (attr_flag(d, BMDDeckLinkSupportsInternalKeying)) out += "  [internal keying]";
+        out += "\n";
+        if (can_out) {
+            IDeckLinkDisplayModeIterator *mi = nullptr;
+            if (o->GetDisplayModeIterator(&mi) == S_OK) {
+                IDeckLinkDisplayMode *m = nullptr;
+                while (mi->Next(&m) == S_OK) {
+                    DLString s = nullptr;
+                    std::string name = m->GetName(&s) == S_OK ? to_std(s) : "?";
+                    BMDTimeValue dur = 0;
+                    BMDTimeScale scale = 0;
+                    m->GetFrameRate(&dur, &scale);
+                    bool bgra = false;
+                    BMDDisplayMode actual = bmdModeUnknown;
+                    o->DoesSupportVideoMode(bmdVideoConnectionUnspecified, m->GetDisplayMode(), bmdFormat8BitBGRA,
+                                            bmdNoVideoOutputConversion, bmdSupportedVideoModeDefault, &actual, &bgra);
+                    char line[256];
+                    snprintf(line, sizeof line, "    %-14s %-4s %5ldx%-5ld %8.3f fps%s\n", name.c_str(),
+                             fourcc(m->GetDisplayMode()).c_str(), m->GetWidth(), m->GetHeight(),
+                             dur ? (double)scale / (double)dur : 0.0, bgra ? "" : "  (no 8-bit BGRA)");
+                    out += line;
+                    m->Release();
+                }
+                mi->Release();
+            }
+            o->Release();
+        }
+        d->Release();
+    }
+    return strdup(out.c_str());
+}
+
+} // extern "C"
+
+// ---- output -------------------------------------------------------------------------------------------------
+
+struct DLOutput;
+
+class Completion : public IDeckLinkVideoOutputCallback {
+public:
+    explicit Completion(DLOutput *o) : owner(o) {}
+    HRESULT ScheduledFrameCompleted(IDeckLinkVideoFrame *frame, BMDOutputFrameCompletionResult result) override;
+    HRESULT ScheduledPlaybackHasStopped() override;
+    HRESULT QueryInterface(REFIID iid, LPVOID *ppv) override {
+        if (same_iid(iid, iid_unknown()) || same_iid(iid, IID_IDeckLinkVideoOutputCallback)) {
+            *ppv = this;
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG AddRef() override { return ++refs; }
+    ULONG Release() override { return --refs; } // owned by DLOutput
+private:
+    DLOutput *owner;
+    std::atomic<ULONG> refs{1};
+};
+
+struct DLOutput {
+    IDeckLink *device = nullptr;
+    IDeckLinkOutput *output = nullptr;
+    IDeckLinkKeyer *keyer = nullptr;
+    Completion *callback = nullptr;
+    long width = 0, height = 0;
+    BMDTimeValue duration = 0;
+    BMDTimeScale scale = 0;
+    int preroll = 3;
+    int64_t scheduled = 0;
+    bool started = false;
+
+    std::mutex lock;
+    std::condition_variable cv;
+    std::vector<IDeckLinkMutableVideoFrame *> all, free_frames;
+    uint64_t completed = 0, late = 0, dropped = 0;
+    bool stopped = false;
+};
+
+HRESULT Completion::ScheduledFrameCompleted(IDeckLinkVideoFrame *frame, BMDOutputFrameCompletionResult result) {
+    std::lock_guard<std::mutex> g(owner->lock);
+    owner->completed++;
+    if (result == bmdOutputFrameDisplayedLate) owner->late++;
+    if (result == bmdOutputFrameDropped) owner->dropped++;
+    for (IDeckLinkMutableVideoFrame *f : owner->all) {
+        if ((IDeckLinkVideoFrame *)f == frame) owner->free_frames.push_back(f);
+    }
+    owner->cv.notify_all();
+    return S_OK;
+}
+
+HRESULT Completion::ScheduledPlaybackHasStopped() {
+    std::lock_guard<std::mutex> g(owner->lock);
+    owner->stopped = true;
+    owner->cv.notify_all();
+    return S_OK;
+}
+
+static void close_output(DLOutput *o) {
+    if (o->output) {
+        if (o->started) {
+            BMDTimeValue actual = 0;
+            o->output->StopScheduledPlayback(0, &actual, 0);
+            std::unique_lock<std::mutex> g(o->lock);
+            o->cv.wait_for(g, std::chrono::seconds(1), [o] { return o->stopped; });
+        }
+        o->output->SetScheduledFrameCompletionCallback(nullptr);
+        o->output->DisableVideoOutput();
+    }
+    if (o->keyer) {
+        o->keyer->Disable();
+        o->keyer->Release();
+    }
+    for (IDeckLinkMutableVideoFrame *f : o->all) f->Release();
+    if (o->output) o->output->Release();
+    if (o->device) o->device->Release();
+    delete o->callback;
+    delete o;
+}
+
+extern "C" {
+
+/// Opens device `selector` (index, or a part of its display name) for scheduled playback in `mode` (DeckLink mode
+/// name like "1080p50", or its four-character code like "Hp50"). keying: 0 off, 1 external (fill + key on two
+/// connectors), 2 internal. Returns NULL and an error message on failure.
+void *cn_dl_output_open(const char *selector, const char *mode, int keying, int preroll, char *err, int errlen,
+                        long *width, long *height, int64_t *duration, int64_t *scale) {
+    char *ver = cn_dl_driver_version();
+    bool driver = ver[0] != 0;
+    free(ver);
+    if (!driver) {
+        set_err(err, errlen, "no DeckLink driver: install Blackmagic Desktop Video");
+        return nullptr;
+    }
+    DLOutput *o = new DLOutput();
+    o->preroll = preroll > 0 ? preroll : 3;
+    std::vector<IDeckLink *> devs = devices();
+    std::string sel = selector ? selector : "0";
+    char *end = nullptr;
+    long index = strtol(sel.c_str(), &end, 10);
+    bool by_index = !sel.empty() && end && *end == 0;
+    for (size_t i = 0; i < devs.size(); i++) {
+        if (!o->device && (by_index ? (long)i == index : lower(device_name(devs[i])).find(lower(sel)) != std::string::npos)) {
+            o->device = devs[i];
+        } else {
+            devs[i]->Release();
+        }
+    }
+    if (!o->device) {
+        set_err(err, errlen, "no DeckLink device \"" + sel + "\" (" + std::to_string(devs.size()) + " found; see decklink-list)");
+        close_output(o);
+        return nullptr;
+    }
+    std::string dev_name = device_name(o->device);
+    if (o->device->QueryInterface(IID_IDeckLinkOutput, (void **)&o->output) != S_OK) {
+        o->output = nullptr;
+        set_err(err, errlen, dev_name + ": no video output (check the device profile in Desktop Video Setup)");
+        close_output(o);
+        return nullptr;
+    }
+
+    // display mode by name or four-character code
+    IDeckLinkDisplayMode *found = nullptr;
+    std::string want = lower(mode && *mode ? mode : "1080p50"), names;
+    IDeckLinkDisplayModeIterator *mi = nullptr;
+    if (o->output->GetDisplayModeIterator(&mi) == S_OK) {
+        IDeckLinkDisplayMode *m = nullptr;
+        while (mi->Next(&m) == S_OK) {
+            DLString s = nullptr;
+            std::string name = m->GetName(&s) == S_OK ? to_std(s) : "";
+            if (!found && (lower(name) == want || lower(fourcc(m->GetDisplayMode())) == want)) {
+                found = m;
+            } else {
+                names += (names.empty() ? "" : ", ") + name;
+                m->Release();
+            }
+        }
+        mi->Release();
+    }
+    if (!found) {
+        set_err(err, errlen, dev_name + ": no output mode \"" + want + "\" (" + names + ")");
+        close_output(o);
+        return nullptr;
+    }
+    BMDDisplayMode dm = found->GetDisplayMode();
+    o->width = found->GetWidth();
+    o->height = found->GetHeight();
+    found->GetFrameRate(&o->duration, &o->scale);
+    found->Release();
+
+    bool supported = false;
+    BMDDisplayMode actual = bmdModeUnknown;
+    o->output->DoesSupportVideoMode(bmdVideoConnectionUnspecified, dm, bmdFormat8BitBGRA, bmdNoVideoOutputConversion,
+                                    bmdSupportedVideoModeDefault, &actual, &supported);
+    if (!supported) {
+        set_err(err, errlen, dev_name + ": mode " + want + " with 8-bit BGRA is not supported");
+        close_output(o);
+        return nullptr;
+    }
+    if (keying) {
+        bool ok = attr_flag(o->device, keying == 1 ? BMDDeckLinkSupportsExternalKeying : BMDDeckLinkSupportsInternalKeying);
+        if (!ok || o->device->QueryInterface(IID_IDeckLinkKeyer, (void **)&o->keyer) != S_OK) {
+            o->keyer = nullptr;
+            set_err(err, errlen, dev_name + std::string(": no ") + (keying == 1 ? "external" : "internal") +
+                                     " keying (the device profile may need to be changed in Desktop Video Setup)");
+            close_output(o);
+            return nullptr;
+        }
+    }
+    if (o->output->EnableVideoOutput(dm, bmdVideoOutputFlagDefault) != S_OK) {
+        set_err(err, errlen, dev_name + ": could not enable video output (in use by another application?)");
+        close_output(o);
+        return nullptr;
+    }
+    if (o->keyer) {
+        o->keyer->Enable(keying == 1);
+        o->keyer->SetLevel(255);
+    }
+    int32_t row_bytes = (int32_t)o->width * 4;
+    for (int i = 0; i < o->preroll + 2; i++) {
+        IDeckLinkMutableVideoFrame *f = nullptr;
+        if (o->output->CreateVideoFrame((int32_t)o->width, (int32_t)o->height, row_bytes, bmdFormat8BitBGRA,
+                                        bmdFrameFlagDefault, &f) != S_OK) {
+            set_err(err, errlen, dev_name + ": could not allocate video frames");
+            close_output(o);
+            return nullptr;
+        }
+        o->all.push_back(f);
+        o->free_frames.push_back(f);
+    }
+    o->callback = new Completion(o);
+    o->output->SetScheduledFrameCompletionCallback(o->callback);
+    *width = o->width;
+    *height = o->height;
+    *duration = o->duration;
+    *scale = o->scale;
+    return o;
+}
+
+/// Schedules one frame. `src` is BGRA rows `stride` bytes apart; bottom_up = GL row order. key_only writes the
+/// alpha as grey (fill+key on two separate outputs). Blocks until the card has room. Returns 0 on success.
+int cn_dl_output_frame(void *handle, const uint8_t *src, long stride, int bottom_up, int key_only) {
+    DLOutput *o = (DLOutput *)handle;
+    IDeckLinkMutableVideoFrame *f = nullptr;
+    {
+        std::unique_lock<std::mutex> g(o->lock);
+        o->cv.wait_for(g, std::chrono::seconds(2), [o] { return !o->free_frames.empty(); });
+        if (o->free_frames.empty()) return 1; // the card stopped taking frames
+        f = o->free_frames.back();
+        o->free_frames.pop_back();
+    }
+    IDeckLinkVideoBuffer *buf = nullptr;
+    if (f->QueryInterface(IID_IDeckLinkVideoBuffer, (void **)&buf) != S_OK) return 2;
+    void *bytes = nullptr;
+    buf->StartAccess(bmdBufferAccessWrite);
+    buf->GetBytes(&bytes);
+    long dst_stride = f->GetRowBytes();
+    for (long y = 0; y < o->height; y++) {
+        const uint8_t *s = src + (bottom_up ? (o->height - 1 - y) : y) * stride;
+        uint8_t *d = (uint8_t *)bytes + y * dst_stride;
+        if (!key_only) {
+            memcpy(d, s, (size_t)o->width * 4);
+        } else {
+            for (long x = 0; x < o->width; x++) {
+                uint8_t a = s[x * 4 + 3];
+                d[x * 4] = a;
+                d[x * 4 + 1] = a;
+                d[x * 4 + 2] = a;
+                d[x * 4 + 3] = 255;
+            }
+        }
+    }
+    buf->EndAccess(bmdBufferAccessWrite);
+    buf->Release();
+    if (o->output->ScheduleVideoFrame(f, o->scheduled * o->duration, o->duration, o->scale) != S_OK) {
+        std::lock_guard<std::mutex> g(o->lock);
+        o->free_frames.push_back(f);
+        return 3;
+    }
+    o->scheduled++;
+    if (!o->started && o->scheduled >= o->preroll) {
+        if (o->output->StartScheduledPlayback(0, o->scale, 1.0) != S_OK) return 4;
+        o->started = true;
+    }
+    return 0;
+}
+
+void cn_dl_output_stats(void *handle, uint64_t *completed, uint64_t *late, uint64_t *dropped) {
+    DLOutput *o = (DLOutput *)handle;
+    std::lock_guard<std::mutex> g(o->lock);
+    *completed = o->completed;
+    *late = o->late;
+    *dropped = o->dropped;
+}
+
+void cn_dl_output_close(void *handle) { close_output((DLOutput *)handle); }
+
+} // extern "C"
+
+// ---- configuration (decklink-setup) --------------------------------------------------------------------
+
+static int64_t attr_int(IDeckLink *d, BMDDeckLinkAttributeID id, int64_t fallback) {
+    int64_t v = fallback;
+    IDeckLinkProfileAttributes *attr = nullptr;
+    if (d->QueryInterface(IID_IDeckLinkProfileAttributes, (void **)&attr) == S_OK) {
+        if (attr->GetInt(id, &v) != S_OK) v = fallback;
+        attr->Release();
+    }
+    return v;
+}
+
+static std::string model_name(IDeckLink *d) {
+    std::string name;
+    IDeckLinkProfileAttributes *attr = nullptr;
+    if (d->QueryInterface(IID_IDeckLinkProfileAttributes, (void **)&attr) == S_OK) {
+        DLString s = nullptr;
+        if (attr->GetString(BMDDeckLinkModelName, &s) == S_OK) name = to_std(s);
+        attr->Release();
+    }
+    return name;
+}
+
+static int64_t profile_id(IDeckLinkProfile *p) {
+    int64_t v = 0;
+    IDeckLinkProfileAttributes *attr = nullptr;
+    if (p->QueryInterface(IID_IDeckLinkProfileAttributes, (void **)&attr) == S_OK) {
+        if (attr->GetInt(BMDDeckLinkProfileID, &v) != S_OK) v = 0;
+        attr->Release();
+    }
+    return v;
+}
+
+extern "C" {
+
+/// Tab-separated lines (malloc'd, free with cn_dl_free):
+///   device  index  display name  model  sub-device index  sub-devices  duplex  profile  ext-key  int-key  playback  persistent id
+///   profile index  profile id  active
+/// Four-character codes as text (duplex "dxfu"/"dxha"/…, profile "4dhd"/"2dfd"/…).
+char *cn_dl_describe(void) {
+    std::string out;
+    std::vector<IDeckLink *> devs = devices();
+    for (size_t i = 0; i < devs.size(); i++) {
+        IDeckLink *d = devs[i];
+        int64_t io = attr_int(d, BMDDeckLinkVideoIOSupport, 0);
+        out += "device\t" + std::to_string(i) + "\t" + device_name(d) + "\t" + model_name(d) + "\t" +
+               std::to_string(attr_int(d, BMDDeckLinkSubDeviceIndex, 0)) + "\t" +
+               std::to_string(attr_int(d, BMDDeckLinkNumberOfSubDevices, 1)) + "\t" +
+               fourcc((uint32_t)attr_int(d, BMDDeckLinkDuplex, 0)) + "\t" +
+               fourcc((uint32_t)attr_int(d, BMDDeckLinkProfileID, 0)) + "\t" +
+               (attr_flag(d, BMDDeckLinkSupportsExternalKeying) ? "1" : "0") + "\t" +
+               (attr_flag(d, BMDDeckLinkSupportsInternalKeying) ? "1" : "0") + "\t" +
+               ((io & bmdDeviceSupportsPlayback) ? "1" : "0") + "\t" +
+               std::to_string(attr_int(d, BMDDeckLinkPersistentID, 0)) + "\n";
+        IDeckLinkProfileManager *pm = nullptr;
+        if (d->QueryInterface(IID_IDeckLinkProfileManager, (void **)&pm) == S_OK) {
+            IDeckLinkProfileIterator *it = nullptr;
+            if (pm->GetProfiles(&it) == S_OK) {
+                IDeckLinkProfile *p = nullptr;
+                while (it->Next(&p) == S_OK) {
+                    bool active = false;
+                    p->IsActive(&active);
+                    out += "profile\t" + std::to_string(i) + "\t" + fourcc((uint32_t)profile_id(p)) + "\t" + (active ? "1" : "0") + "\n";
+                    p->Release();
+                }
+                it->Release();
+            }
+            pm->Release();
+        }
+        d->Release();
+    }
+    return strdup(out.c_str());
+}
+
+/// Activates profile `id` (four-character code, e.g. "2dfd") on device `index`; this changes the card for every
+/// application. Waits up to 5 s for the switch. Returns 0 on success.
+int cn_dl_set_profile(int index, const char *id, char *err, int errlen) {
+    std::vector<IDeckLink *> devs = devices();
+    if (index < 0 || (size_t)index >= devs.size()) {
+        for (IDeckLink *d : devs) d->Release();
+        set_err(err, errlen, "no such device");
+        return 1;
+    }
+    uint32_t want = ((uint32_t)(unsigned char)id[0] << 24) | ((uint32_t)(unsigned char)id[1] << 16) |
+                    ((uint32_t)(unsigned char)id[2] << 8) | (uint32_t)(unsigned char)id[3];
+    IDeckLinkProfileManager *pm = nullptr;
+    int rc = 2;
+    if (devs[index]->QueryInterface(IID_IDeckLinkProfileManager, (void **)&pm) == S_OK) {
+        IDeckLinkProfile *p = nullptr;
+        if (pm->GetProfile((BMDProfileID)want, &p) == S_OK) {
+            if (p->SetActive() == S_OK) {
+                for (int t = 0; t < 50; t++) {
+                    bool active = false;
+                    if (p->IsActive(&active) == S_OK && active) {
+                        rc = 0;
+                        break;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                }
+                if (rc) set_err(err, errlen, "the card did not switch within 5 s (is another application using it?)");
+            } else {
+                set_err(err, errlen, "the driver refused the profile change (stop other applications using the card)");
+            }
+            p->Release();
+        } else {
+            set_err(err, errlen, std::string("the device has no profile ") + id);
+        }
+        pm->Release();
+    } else {
+        set_err(err, errlen, "the device has no profiles");
+    }
+    for (IDeckLink *d : devs) d->Release();
+    return rc;
+}
+
+} // extern "C"

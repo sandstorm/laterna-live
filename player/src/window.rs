@@ -18,6 +18,7 @@ use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::engine::Engine;
 use crate::gl::{Headless, NativeDisplay, WindowSurface};
+use crate::output::Output;
 
 pub struct Options {
     pub width: i32,
@@ -32,10 +33,11 @@ pub struct Options {
 /// Builds the patch engine once the GL context exists.
 pub type LoadEngine = Box<dyn Fn(&Headless) -> Result<Engine, String>>;
 
-pub fn run(opts: Options, clock_base: f64, load: LoadEngine) -> Result<(), String> {
+/// `outputs` get every frame too (Syphon, …), before it is shown in the window.
+pub fn run(opts: Options, clock_base: f64, outputs: Vec<Box<dyn Output>>, load: LoadEngine) -> Result<(), String> {
     let event_loop = event_loop()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut app = App { opts, clock_base, load, running: None, error: None };
+    let mut app = App { opts, clock_base, outputs, load, running: None, error: None };
     event_loop.run_app(&mut app).map_err(|e| e.to_string())?;
     app.error.map_or(Ok(()), Err)
 }
@@ -54,6 +56,7 @@ fn event_loop() -> Result<EventLoop<()>, String> {
 struct App {
     opts: Options,
     clock_base: f64,
+    outputs: Vec<Box<dyn Output>>,
     load: LoadEngine,
     running: Option<Running>,
     error: Option<String>,
@@ -67,6 +70,7 @@ struct Running {
     window: Window,
     monitor: Option<MonitorHandle>,
     start: Instant,
+    frame: u64,
 }
 
 impl App {
@@ -94,7 +98,7 @@ impl App {
         let mut engine = (self.load)(&gl)?;
         engine.cgl.target_fbo = gl.fbo;
         gl.bind_default();
-        Ok(Running { engine, surface, gl, window, monitor, start: Instant::now() })
+        Ok(Running { engine, surface, gl, window, monitor, start: Instant::now(), frame: 0 })
     }
 
     fn fail(&mut self, el: &ActiveEventLoop, e: String) {
@@ -131,6 +135,10 @@ impl ApplicationHandler for App {
             }
             WindowEvent::RedrawRequested => {
                 r.engine.frame(self.clock_base + r.start.elapsed().as_secs_f64());
+                r.frame += 1;
+                if let Some(e) = self.outputs.iter_mut().find_map(|o| o.present(&r.gl, r.frame).err()) {
+                    return self.fail(el, e);
+                }
                 let size = r.window.inner_size();
                 if let Err(e) = r.gl.present(&r.surface, size.width as i32, size.height as i32) {
                     self.fail(el, e);
@@ -148,6 +156,9 @@ impl ApplicationHandler for App {
 
     fn exiting(&mut self, _el: &ActiveEventLoop) {
         if let Some(r) = &self.running {
+            for o in self.outputs.iter_mut() {
+                o.close(&r.gl);
+            }
             let mut errors = r.engine.log.clone();
             errors.extend(r.engine.cgl.errors.iter().cloned());
             for e in errors.iter().take(20) {

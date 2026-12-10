@@ -52,6 +52,7 @@ pub const DRAW_FRAMEBUFFER: GLenum = 0x8CA9;
 pub const RENDERBUFFER: GLenum = 0x8D41;
 pub const RGBA8: GLenum = 0x8058;
 pub const RGBA: GLenum = 0x1908;
+pub const EXTENSIONS: GLenum = 0x1F03;
 pub const DEPTH24_STENCIL8: GLenum = 0x88F0;
 pub const COLOR_ATTACHMENT0: GLenum = 0x8CE0;
 pub const DEPTH_STENCIL_ATTACHMENT: GLenum = 0x821A;
@@ -187,8 +188,11 @@ gl_api! {
     fn FramebufferRenderbuffer(t: GLenum, att: GLenum, rt: GLenum, r: GLuint);
     fn CheckFramebufferStatus(t: GLenum) -> GLenum;
     fn ReadPixels(x: GLint, y: GLint, w: GLsizei, h: GLsizei, fmt: GLenum, t: GLenum, out: *mut c_void);
+    fn MapBufferRange(t: GLenum, offset: isize, len: isize, access: GLenum) -> *mut c_void;
+    fn UnmapBuffer(t: GLenum) -> GLboolean;
     fn PixelStorei(p: GLenum, v: GLint);
     fn Finish();
+    fn Flush();
     fn GenTextures(n: GLsizei, out: *mut GLuint);
     fn BindTexture(t: GLenum, tex: GLuint);
     fn TexImage2D(t: GLenum, level: GLint, ifmt: GLint, w: GLsizei, h: GLsizei, border: GLint, fmt: GLenum, ty: GLenum, data: *const c_void);
@@ -240,6 +244,8 @@ type EglGetError = unsafe extern "C" fn() -> c_int;
 
 /// What a window surface needs from the EGL setup.
 struct Egl {
+    lib: *mut c_void,
+    get_proc: EglGetProc,
     dpy: *mut c_void,
     config: *mut c_void,
     ctx: *mut c_void,
@@ -370,6 +376,8 @@ impl Headless {
                 return Err("offscreen framebuffer incomplete".into());
             }
             let egl = Egl {
+                lib: egl,
+                get_proc,
                 dpy,
                 config,
                 ctx,
@@ -439,5 +447,28 @@ impl Headless {
             flipped[y * w * 4..(y + 1) * w * 4].copy_from_slice(&px[(h - 1 - y) * w * 4..(h - y) * w * 4]);
         }
         flipped
+    }
+}
+
+impl Headless {
+    /// An EGL function by name (core or extension), null when missing.
+    pub fn egl_proc(&self, name: &str) -> *mut c_void {
+        unsafe {
+            let p = dlsym(self.egl.lib, cstr(name).as_ptr());
+            if p.is_null() { (self.egl.get_proc)(cstr(name).as_ptr()) } else { p }
+        }
+    }
+
+    pub fn egl_display(&self) -> *mut c_void {
+        self.egl.dpy
+    }
+
+    pub fn egl_error(&self) -> c_int {
+        unsafe { (self.egl.error)() }
+    }
+
+    /// Makes the context current again without a surface (after another surface was current).
+    pub fn make_current_surfaceless(&self) -> bool {
+        unsafe { (self.egl.make_current)(self.egl.dpy, std::ptr::null_mut(), std::ptr::null_mut(), self.egl.ctx) != 0 }
     }
 }

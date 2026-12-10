@@ -10,6 +10,10 @@ CHROME = "{{config_root}}/.deps/chrome/chrome"
 description = "Fetch pinned deps into .deps: cables, cables_dev, gl-matrix, Chrome for Testing, ANGLE (macOS)"
 run = "node conformance/fetch.ts deps"
 
+[tasks."decklink:sdk"]
+description = "Vendor the DeckLink SDK headers into player/vendor/decklink (explains the manual download; checks + extracts the zip from .deps/decklink-sdk)"
+run = "node tools/decklink-sdk.ts"
+
 [tasks."corpus:fetch"]
 description = "Fetch the public example patches listed in corpus/exports.json into .corpus"
 run = "node conformance/fetch.ts corpus"

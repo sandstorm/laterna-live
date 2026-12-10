@@ -2,6 +2,14 @@
 name = "cables-native"
 version = "0.1.0"
 edition = "2021"
+build = "build.rs"
+
+[features]
+default = ["syphon", "decklink"]
+# macOS: Syphon server (output) and client (input), from the vendored core in vendor/syphon
+syphon = []
+# macOS + Linux: Blackmagic DeckLink output; headers vendored in vendor/decklink, driver (Desktop Video) loaded at run time
+decklink = []
 
 [dependencies]
 # patch files
@@ -21,6 +29,9 @@ raw-window-handle = "0.6"
 gltf = { version = "1.4.1", default-features = false, features = ["names"] } # GltfScene: .glb container + typed glTF JSON
 # text
 zune-inflate = { version = "0.2", default-features = false, features = ["zlib", "std"] }   # WOFF 1 table decompression (Ops.Html.FontFile)
+
+[build-dependencies]
+cc = "1"   # compiles the vendored Syphon core (macOS) and, later, the DeckLink shim
 
 [profile.release]
 opt-level = 3

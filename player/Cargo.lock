@@ -137,6 +137,7 @@ name = "cables-native"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
+ "cc",
  "gltf",
  "image-webp",
  "objc2 0.6.5",
