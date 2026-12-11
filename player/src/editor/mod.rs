@@ -1,0 +1,666 @@
+//! The cables editor, served by the switcher (`live --edit`): a browser page with cables' own editor UI
+//! (cables_ui, built by `mise run editor:setup` into .deps/editor) in an iframe, editing the patches in
+//! the show folder. The page (host.html) answers the editor's TalkerAPI commands the way cables
+//! standalone's ElectronEditor does, by POSTing them here; this module is the file-based backend
+//! (cables_electron's electron_api.js, reduced to patches: no project ops, no op development).
+//!
+//! Routes:
+//!   /                         list of the show's patches
+//!   /edit/<patch>             the editor for one patch (host.html)
+//!   /ui/...                   cables_ui's dist folder
+//!   /api/ops/ops.core.js      every core op (ops.rs), /api/op/<name or id>.js one op
+//!   /api/corelib/<name>       cables corelibs
+//!   /patch/<patch>/<file>     the patch's assets (the editor's prefixAssetPath)
+//!   POST /api/talker/<cmd>?patch=<patch>   TalkerAPI commands
+//!
+//! Saving writes `<patch>/patch.json` (with objName on every op, which the native player loads by) and
+//! reports the patch name on the `saved` channel, so the switcher reloads it.
+
+pub mod ops;
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
+
+use serde_json::{json, Value};
+use tiny_http::{Header, Method, Request, Response, Server};
+
+use ops::OpCatalog;
+
+const HOST_HTML: &str = include_str!("host.html");
+
+/// Where the built editor and the cables checkout are.
+pub struct EditorDeps {
+    /// cables_ui/dist
+    pub ui_dist: PathBuf,
+    /// cables/src (ops)
+    pub cables_src: PathBuf,
+    /// cables/build/corelibs
+    pub corelibs: PathBuf,
+    /// talker.js UMD build for host.html
+    pub talker: PathBuf,
+}
+
+impl EditorDeps {
+    /// Finds `.deps` in the working directory or above it (the player runs from the repo or player/).
+    pub fn find() -> Result<EditorDeps, String> {
+        let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+        for dir in cwd.ancestors() {
+            let deps = dir.join(".deps");
+            let editor = deps.join("editor");
+            if editor.join("cables_ui").join("dist").join("index.html").is_file() {
+                return Ok(EditorDeps {
+                    ui_dist: editor.join("cables_ui").join("dist"),
+                    cables_src: editor.join("cables").join("src"),
+                    corelibs: editor.join("cables").join("build").join("corelibs"),
+                    talker: editor.join("shared").join("client").join("node_modules").join("talker.js").join("dist").join("umd").join("talker.min.js"),
+                });
+            }
+        }
+        Err("the cables editor is not built: run `mise run editor:setup` (builds .deps/editor)".into())
+    }
+}
+
+pub struct Editor {
+    pub url: String,
+    /// names (show subfolders) of patches saved from the editor
+    pub saved: Receiver<String>,
+}
+
+struct Ctx {
+    root: PathBuf,
+    deps: EditorDeps,
+    ops: OpCatalog,
+    core_bundle: String,
+    saved: Sender<String>,
+    settings: std::sync::Mutex<Value>,
+}
+
+/// Starts the editor server on `addr` (e.g. "127.0.0.1:8600") for the patches in `root`.
+pub fn start(addr: &str, root: &Path, native_ops: HashSet<String>) -> Result<Editor, String> {
+    let deps = EditorDeps::find()?;
+    let ops = OpCatalog::load(&deps.cables_src, native_ops)?;
+    let core_bundle = ops.core_bundle();
+    let server = Server::http(addr).map_err(|e| format!("editor: {}: {}", addr, e))?;
+    let url = format!("http://{}", server.server_addr().to_ip().map(|a| a.to_string()).unwrap_or_else(|| addr.to_string()));
+    let (tx, rx) = channel();
+    let ctx = Arc::new(Ctx { root: root.to_path_buf(), deps, ops, core_bundle, saved: tx, settings: std::sync::Mutex::new(json!({})) });
+    let server = Arc::new(server);
+    for _ in 0..4 {
+        let (server, ctx) = (server.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            for req in server.incoming_requests() {
+                handle(&ctx, req);
+            }
+        });
+    }
+    Ok(Editor { url, saved: rx })
+}
+
+fn header(k: &str, v: &str) -> Header {
+    Header::from_bytes(k.as_bytes(), v.as_bytes()).unwrap()
+}
+
+fn mime(path: &str) -> &'static str {
+    match path.rsplit('.').next().unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "application/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "glb" => "model/gltf-binary",
+        "wasm" => "application/wasm",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "mp4" => "video/mp4",
+        _ => "application/octet-stream",
+    }
+}
+
+fn text(req: Request, status: u16, ctype: &str, body: impl Into<Vec<u8>>) {
+    let r = Response::from_data(body.into()).with_status_code(status).with_header(header("Content-Type", ctype)).with_header(header("Cache-Control", "no-cache"));
+    let _ = req.respond(r);
+}
+
+fn not_found(req: Request) {
+    text(req, 404, "text/plain", "not found");
+}
+
+/// A file below `base`; None when `rel` leaves it.
+fn safe_join(base: &Path, rel: &str) -> Option<PathBuf> {
+    let mut p = base.to_path_buf();
+    for part in rel.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => return None,
+            s => p.push(percent_decode(s)),
+        }
+    }
+    Some(p)
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or(""), 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(if b[i] == b'+' { b' ' } else { b[i] });
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn file(req: Request, path: Option<PathBuf>) {
+    match path.filter(|p| p.is_file()).and_then(|p| std::fs::read(&p).ok().map(|d| (p, d))) {
+        Some((p, data)) => {
+            let m = mime(&p.to_string_lossy());
+            text(req, 200, m, data);
+        }
+        None => not_found(req),
+    }
+}
+
+fn query<'a>(url: &'a str, key: &str) -> Option<String> {
+    let q = url.split_once('?')?.1;
+    q.split('&').find_map(|kv| {
+        let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
+        (k == key).then(|| percent_decode(v))
+    })
+}
+
+fn handle(ctx: &Ctx, mut req: Request) {
+    let url = req.url().to_string();
+    let path = url.split(['?', '#']).next().unwrap_or("").to_string();
+    let method = req.method().clone();
+    if method == Method::Post {
+        if let Some(cmd) = path.strip_prefix("/api/talker/") {
+            let mut body = String::new();
+            let _ = req.as_reader().read_to_string(&mut body);
+            let data: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+            let patch = query(&url, "patch").unwrap_or_default();
+            let r = talker(ctx, &percent_decode(cmd), &patch, data);
+            return text(req, 200, "application/json", r.to_string());
+        }
+        return not_found(req);
+    }
+    if path == "/" {
+        return text(req, 200, "text/html; charset=utf-8", index_page(ctx));
+    }
+    if let Some(name) = path.strip_prefix("/edit/") {
+        let name = percent_decode(name.trim_end_matches('/'));
+        if patch_dir(ctx, &name).is_none() {
+            return not_found(req);
+        }
+        let page = HOST_HTML
+            .replace("__TITLE__", &html_escape(&name))
+            .replace("__PATCH__", &json!(name).to_string())
+            .replace("__CONFIG__", &editor_config(ctx, &name).to_string());
+        return text(req, 200, "text/html; charset=utf-8", page);
+    }
+    if path == "/host/talker.js" {
+        return file(req, Some(ctx.deps.talker.clone()));
+    }
+    if let Some(rel) = path.strip_prefix("/ui/") {
+        return file(req, safe_join(&ctx.deps.ui_dist, rel));
+    }
+    if path == "/api/ops/ops.core.js" {
+        return text(req, 200, "application/javascript; charset=utf-8", ctx.core_bundle.clone());
+    }
+    if path.starts_with("/api/ops/code/") {
+        // project/team/extension op code: patches here use core ops only
+        return text(req, 200, "application/javascript; charset=utf-8", "");
+    }
+    if let Some(name) = path.strip_prefix("/api/op/layout/") {
+        let _ = name;
+        return text(req, 200, "image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    }
+    if let Some(ident) = path.strip_prefix("/api/op/") {
+        let ident = percent_decode(ident.trim_end_matches(".js"));
+        return match ctx.ops.resolve(&ident).and_then(|n| ctx.ops.op_code(&n)) {
+            Some(code) => text(req, 200, "application/javascript; charset=utf-8", code),
+            None => not_found(req),
+        };
+    }
+    if let Some(name) = path.strip_prefix("/api/corelib/") {
+        let name = percent_decode(name.trim_end_matches(".js"));
+        return file(req, safe_join(&ctx.deps.corelibs, &format!("{}.js", name)));
+    }
+    if path == "/api/changelog.json" {
+        return text(req, 200, "application/json", json!({"items": [], "ts": 0}).to_string());
+    }
+    if let Some(rest) = path.strip_prefix("/patch/") {
+        let (name, file_rel) = rest.split_once('/').unwrap_or((rest, ""));
+        let Some(dir) = patch_dir(ctx, &percent_decode(name)) else { return not_found(req) };
+        // cables asks for "/assets/<file>" style paths too: the patch folder is its asset folder
+        let rel = file_rel.strip_prefix("assets/").filter(|r| !dir.join("assets").exists() && !r.is_empty()).unwrap_or(file_rel);
+        return file(req, safe_join(&dir, rel));
+    }
+    if path == "/favicon.ico" {
+        return file(req, Some(ctx.deps.ui_dist.join("favicon").join("favicon.ico")));
+    }
+    not_found(req)
+}
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// The show's patches: subfolders of the root with a patch.json
+fn patch_names(ctx: &Ctx) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(&ctx.root)
+        .map(|rd| rd.flatten().filter(|e| e.path().join("patch.json").is_file()).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    v.sort_by_key(|s| s.to_lowercase());
+    v
+}
+
+fn patch_dir(ctx: &Ctx, name: &str) -> Option<PathBuf> {
+    if name.is_empty() || name.contains('/') || name.contains("..") {
+        return None;
+    }
+    let d = ctx.root.join(name);
+    d.join("patch.json").is_file().then_some(d)
+}
+
+fn index_page(ctx: &Ctx) -> String {
+    let items: String = patch_names(ctx)
+        .iter()
+        .map(|n| format!("<li><a href=\"/edit/{0}\">{1}</a></li>", n.replace(' ', "%20"), html_escape(n)))
+        .collect();
+    format!(
+        "<!DOCTYPE html><html><head><meta charset=utf-8><title>cables editor · {root}</title><style>\
+         body{{font:15px/1.5 system-ui,sans-serif;background:#1d1d1d;color:#ddd;margin:2em}}a{{color:#f0d164}}li{{margin:.3em 0}}</style></head>\
+         <body><h1>{root}</h1><p>Open a patch in the cables editor. Saving reloads it in the switcher.</p><ul>{items}</ul></body></html>",
+        root = html_escape(&ctx.root.display().to_string()),
+        items = items
+    )
+}
+
+fn user() -> Value {
+    json!({"_id": "local", "id": "local", "username": "local", "usernameLowercase": "local", "isAdmin": false, "isStaff": false, "isPremium": false})
+}
+
+fn build_info(ctx: &Ctx) -> Value {
+    let read = |p: PathBuf| std::fs::read_to_string(p).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).unwrap_or(json!({}));
+    let ui = read(ctx.deps.ui_dist.join("buildinfo.json"));
+    let core = read(ctx.deps.cables_src.parent().unwrap_or(Path::new(".")).join("build").join("buildinfo.json"));
+    json!({"ui": ui, "core": core, "api": {}})
+}
+
+/// EditorParams.config (see cables_electron's electron_editor.js); urlCables/urlSandbox are filled in by
+/// host.html with its own origin.
+fn editor_config(ctx: &Ctx, name: &str) -> Value {
+    json!({
+        "isTrustedPatch": true,
+        "user": user(),
+        "usersettings": {"settings": ctx.settings.lock().unwrap().clone()},
+        "isDevEnv": false,
+        "env": "local",
+        "patchId": name,
+        "patchVersion": "",
+        "socketcluster": {},
+        "remoteClient": false,
+        "buildInfo": build_info(ctx),
+        "patchConfig": {
+            "allowEdit": true,
+            "prefixAssetPath": format!("/patch/{}/", name),
+        }
+    })
+}
+
+fn ok(data: Value) -> Value {
+    // electron_api.success(msg, data, raw=true): the data itself, flagged
+    match data {
+        Value::Object(mut m) => {
+            m.insert("success".into(), json!(true));
+            Value::Object(m)
+        }
+        other => other,
+    }
+}
+
+fn ok_wrapped(data: Value) -> Value {
+    json!({"success": true, "msg": "OK", "code": 200, "data": data})
+}
+
+fn err(msg: &str, level: &str) -> Value {
+    json!({"error": true, "msg": msg, "level": level})
+}
+
+fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
+    match cmd {
+        "getPatch" => get_patch(ctx, patch),
+        "savePatch" => save_patch(ctx, patch, &data),
+        "getOpDocsAll" => ok(json!({
+            "opDocs": ctx.ops.all_docs(),
+            "extensions": [],
+            "teamNamespaces": [],
+            "libs": [],
+            "coreLibs": [],
+        })),
+        "getOpDocs" => {
+            let ident = data.get("opIdentifier").and_then(|v| v.as_str()).or(data.as_str()).unwrap_or("");
+            match ctx.ops.resolve(ident) {
+                Some(name) => {
+                    let base = ops::name_without_version(&name).to_string();
+                    let mut docs: Vec<Value> = vec![];
+                    if let Some(d) = ctx.ops.doc(&name) {
+                        docs.push(d);
+                    }
+                    for other in ctx.ops.id_to_name.values().filter(|n| **n != name && ops::name_without_version(n) == base) {
+                        if let Some(d) = ctx.ops.doc(other) {
+                            docs.push(d);
+                        }
+                    }
+                    ok(json!({"opDocs": docs, "content": "No docs yet..."}))
+                }
+                None => err(&format!("Could not find op: {}", ident), "warn"),
+            }
+        }
+        "getOpInfo" => {
+            let ident = data.get("opName").and_then(|v| v.as_str()).unwrap_or("");
+            let name = ctx.ops.resolve(ident).unwrap_or_else(|| ident.to_string());
+            let mut warns = vec![];
+            if ctx.ops.has(&name) && !ctx.ops.is_native(&name) {
+                warns.push(json!({"type": "native", "id": "", "text": "not supported by the native player (cables-native): it renders nothing for this op"}));
+            }
+            ok(json!({"warns": warns, "attachmentFiles": ctx.ops.attachment_files(&name)}))
+        }
+        "getOpCode" => {
+            let ident = data.get("opId").or(data.get("opname")).and_then(|v| v.as_str()).unwrap_or("");
+            let name = ctx.ops.resolve(ident).unwrap_or_else(|| ident.to_string());
+            let code = ctx.ops.source(&name).unwrap_or_else(|| "//empty file...".into());
+            ok(json!({"name": name, "id": data.get("opId").cloned().unwrap_or(Value::Null), "code": code}))
+        }
+        "opAttachmentGet" => {
+            let ident = data.get("opname").and_then(|v| v.as_str()).unwrap_or("");
+            let name = ctx.ops.resolve(ident).unwrap_or_default();
+            let att = data.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            ok(json!({"content": ctx.ops.attachment(&name, att).unwrap_or_default()}))
+        }
+        "getAllProjectOps" | "getRecentPatches" | "getPatchlistPatches" => json!([]),
+        "getCollectionOpDocs" => ok(json!({"opDocs": []})),
+        "getFilelist" => file_list(ctx, patch, &data),
+        "checkProjectUpdated" => ok(json!({"updated": null, "updatedByUser": "local", "buildInfo": build_info(ctx), "maintenance": false, "disallowSave": false})),
+        "getChangelog" => ok(json!({"items": [], "ts": 0})),
+        "getBuildInfo" => ok(build_info(ctx)),
+        "saveUserSettings" => {
+            if let Some(s) = data.get("settings") {
+                *ctx.settings.lock().unwrap() = s.clone();
+            }
+            ok(json!({}))
+        }
+        "getPatchSummary" => ok_wrapped(json!({"title": patch, "allowEdit": true})),
+        "checkNumAssetPatches" => ok(json!({"countPatches": 0, "countOps": 0})),
+        "errorReport" | "opSaveLayout" | "toggleFav" | "setProjectName" => ok(json!({})),
+        _ => {
+            eprintln!("editor: no handler for {}", cmd);
+            err(&format!("not available in the switcher's editor: {}", cmd), "info")
+        }
+    }
+}
+
+fn read_patch(ctx: &Ctx, name: &str) -> Result<(PathBuf, Value), String> {
+    let dir = patch_dir(ctx, name).ok_or(format!("no such patch: {}", name))?;
+    let f = dir.join("patch.json");
+    let src = std::fs::read_to_string(&f).map_err(|e| format!("{}: {}", f.display(), e))?;
+    let v: Value = serde_json::from_str(&src).map_err(|e| format!("{}: {}", f.display(), e))?;
+    Ok((f, v))
+}
+
+fn get_patch(ctx: &Ctx, name: &str) -> Value {
+    let (file, mut patch) = match read_patch(ctx, name) {
+        Ok(p) => p,
+        Err(e) => return err(&e, "error"),
+    };
+    // the editor looks ops up by id: patches written by PatchBuilder only name them
+    if let Some(ops) = patch.get_mut("ops").and_then(|o| o.as_array_mut()) {
+        for op in ops.iter_mut() {
+            if op.get("opId").is_none() {
+                if let Some(id) = op.get("objName").and_then(|n| n.as_str()).and_then(|n| ctx.ops.id_of(n)) {
+                    op["opId"] = json!(id);
+                }
+            }
+        }
+    }
+    let updated = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
+    let mut project = json!({
+        "_id": name, "shortId": name, "name": name, "description": "",
+        "userId": "local", "cachedUsername": "local", "created": updated, "updated": updated,
+        "visibility": "private", "ops": [], "settings": {"licence": "none"},
+        "userList": [user()], "teams": [], "log": [], "tags": [],
+    });
+    if let Value::Object(m) = patch {
+        for (k, v) in m {
+            project[k] = v;
+        }
+    }
+    project["allowEdit"] = json!(true);
+    project["summary"] = json!({"title": name, "allowEdit": true});
+    ok(project)
+}
+
+fn save_patch(ctx: &Ctx, name: &str, data: &Value) -> Value {
+    let (file, mut patch) = match read_patch(ctx, name) {
+        Ok(p) => p,
+        Err(e) => return err(&e, "error"),
+    };
+    // the editor sends the patch deflated (pako): dataB64 from host.html, or plain ops
+    let q: Value = if let Some(b64) = data.get("dataB64").and_then(|v| v.as_str()) {
+        let Some(bytes) = base64_decode(b64) else { return err("savePatch: bad base64", "error") };
+        let inflated = match zune_inflate::DeflateDecoder::new(&bytes).decode_zlib() {
+            Ok(d) => d,
+            Err(e) => return err(&format!("savePatch: inflate: {:?}", e), "error"),
+        };
+        match serde_json::from_slice(&inflated) {
+            Ok(v) => v,
+            Err(e) => return err(&format!("savePatch: {}", e), "error"),
+        }
+    } else {
+        data.clone()
+    };
+    let Some(ops) = q.get("ops").and_then(|o| o.as_array()) else { return err("savePatch: no ops", "error") };
+    let mut ops = ops.clone();
+    // filter imported (blueprint) ops like cables does; name every op for the native player
+    ops.retain(|op| op.get("storage").and_then(|s| s.get("blueprint")).is_none());
+    for op in ops.iter_mut() {
+        if let Some(name) = op.get("opId").and_then(|i| i.as_str()).and_then(|i| ctx.ops.resolve(i)) {
+            op["objName"] = json!(name);
+        }
+    }
+    patch["ops"] = json!(ops);
+    if let Some(ui) = q.get("ui") {
+        patch["ui"] = ui.clone();
+    }
+    let out = match serde_json::to_string_pretty(&patch) {
+        Ok(s) => s,
+        Err(e) => return err(&e.to_string(), "error"),
+    };
+    // write + rename: the switcher (and a --watch player) never read a half-written file
+    let tmp = file.with_extension("json.saving");
+    if let Err(e) = std::fs::write(&tmp, out).and_then(|_| std::fs::rename(&tmp, &file)) {
+        return err(&format!("{}: {}", file.display(), e), "error");
+    }
+    let _ = ctx.saved.send(name.to_string());
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    ok(json!({"msg": "PROJECT_SAVED", "updated": now, "updatedByUser": "local"}))
+}
+
+/// The patch folder's files, in the shape of cables' files_util.getFileInfo list.
+fn file_list(ctx: &Ctx, name: &str, data: &Value) -> Value {
+    if data.get("source").and_then(|s| s.as_str()) != Some("patch") {
+        return json!([]);
+    }
+    let Some(dir) = patch_dir(ctx, name) else { return json!([]) };
+    let mut out = vec![];
+    let mut stack = vec![dir.clone()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            let p = e.path();
+            let fname = e.file_name().to_string_lossy().into_owned();
+            if fname.starts_with('.') || fname == "patch.json" {
+                continue;
+            }
+            if p.is_dir() {
+                stack.push(p);
+                continue;
+            }
+            let rel = p.strip_prefix(&dir).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+            let ext = fname.rsplit('.').next().unwrap_or("").to_lowercase();
+            let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+            out.push(json!({
+                "d": false, "n": fname, "t": file_type(&ext), "p": rel, "type": file_type(&ext),
+                "updated": "", "date": "", "s": size, "size": size, "isReference": false, "isLibraryFile": false,
+            }));
+        }
+    }
+    json!(out)
+}
+
+fn file_type(ext: &str) -> &'static str {
+    match ext {
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg" => "image",
+        "mp3" | "wav" | "ogg" | "m4a" => "audio",
+        "mp4" | "webm" | "mov" => "video",
+        "glb" | "gltf" | "obj" => "3d json",
+        "ttf" | "otf" | "woff" | "woff2" => "font",
+        "json" => "json",
+        "txt" | "md" | "csv" | "frag" | "vert" | "glsl" => "textfile",
+        _ => "unknown",
+    }
+}
+
+fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    let val = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            _ => return None,
+        } as u32)
+    };
+    let bytes: Vec<u8> = s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=').collect();
+    let mut out = Vec::with_capacity(bytes.len() * 3 / 4);
+    for chunk in bytes.chunks(4) {
+        let mut n = 0u32;
+        for (i, c) in chunk.iter().enumerate() {
+            n |= val(*c)? << (18 - 6 * i);
+        }
+        out.push((n >> 16) as u8);
+        if chunk.len() > 2 {
+            out.push((n >> 8) as u8);
+        }
+        if chunk.len() > 3 {
+            out.push(n as u8);
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_roundtrip() {
+        for s in [&b""[..], b"a", b"ab", b"abc", b"abcd", b"\x00\xff\x10"] {
+            assert_eq!(base64_decode(&ops::base64(s)).unwrap(), s);
+        }
+    }
+
+    /// zlib stream with one stored (uncompressed) block, as pako would wrap data
+    fn zlib_stored(data: &[u8]) -> Vec<u8> {
+        let mut out = vec![0x78, 0x01, 0x01];
+        let n = data.len() as u16;
+        out.extend_from_slice(&n.to_le_bytes());
+        out.extend_from_slice(&(!n).to_le_bytes());
+        out.extend_from_slice(data);
+        let (mut a, mut b) = (1u32, 0u32);
+        for &x in data {
+            a = (a + x as u32) % 65521;
+            b = (b + a) % 65521;
+        }
+        out.extend_from_slice(&((b << 16) | a).to_be_bytes());
+        out
+    }
+
+    /// Needs the built editor (.deps/editor): skipped without it.
+    fn ctx(root: &Path) -> Option<(Ctx, Receiver<String>)> {
+        let deps = EditorDeps::find().ok()?;
+        let native = crate::ops::registry().keys().map(|k| k.to_string()).collect();
+        let ops = OpCatalog::load(&deps.cables_src, native).unwrap();
+        let (tx, rx) = channel();
+        Some((Ctx { root: root.to_path_buf(), deps, ops, core_bundle: String::new(), saved: tx, settings: std::sync::Mutex::new(json!({})) }, rx))
+    }
+
+    #[test]
+    fn patch_roundtrip() {
+        let root = std::env::temp_dir().join(format!("cables-editor-test-{}", std::process::id()));
+        let dir = root.join("scene");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("patch.json"), r#"{"ops":[{"id":"op1","objName":"Ops.Math.Sum","portsIn":[{"name":"number1","value":2}]}],"settings":{}}"#).unwrap();
+        let Some((ctx, saved)) = ctx(&root) else { return eprintln!("editor not built, skipped") };
+        assert!(ctx.ops.len() > 1000, "{} ops", ctx.ops.len());
+
+        // getPatch: the editor finds ops by id
+        let p = get_patch(&ctx, "scene");
+        let sum_id = ctx.ops.id_of("Ops.Math.Sum").unwrap();
+        assert_eq!(p["ops"][0]["opId"], json!(sum_id));
+        assert_eq!(p["success"], json!(true));
+        assert!(get_patch(&ctx, "../x").get("error").is_some());
+
+        // savePatch: deflated ops from the editor (opId only) come back with objName for the native player
+        let q = json!({"ops": [{"id": "op1", "opId": sum_id, "portsIn": [{"name": "number1", "value": 5}]}], "ui": {"zoom": 1}});
+        let b64 = ops::base64(&zlib_stored(q.to_string().as_bytes()));
+        let r = save_patch(&ctx, "scene", &json!({"dataB64": b64}));
+        assert_eq!(r["msg"], json!("PROJECT_SAVED"), "{}", r);
+        assert_eq!(saved.try_recv().unwrap(), "scene");
+        let written: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("patch.json")).unwrap()).unwrap();
+        assert_eq!(written["ops"][0]["objName"], json!("Ops.Math.Sum"));
+        assert_eq!(written["ops"][0]["portsIn"][0]["value"], json!(5));
+        assert_eq!(written["settings"], json!({}));
+
+        // docs and op info
+        let docs = talker(&ctx, "getOpDocsAll", "scene", json!({}));
+        let all = docs["opDocs"].as_array().unwrap();
+        assert!(all.iter().any(|d| d["name"] == json!("Ops.Math.Sum") && d["nativeSupport"] == json!(true)));
+        assert!(!all.iter().any(|d| d["name"] == json!("Ops.Gl.Texture")), "old versions are not listed");
+        let info = talker(&ctx, "getOpInfo", "scene", json!({"opName": "Ops.Math.Sum"}));
+        assert_eq!(info["warns"], json!([]));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// CABLES_EDITOR_DUMP=<file> cargo test dump_core_bundle -- --ignored: writes ops.core.js to check it with node --check
+    #[test]
+    #[ignore]
+    fn dump_core_bundle() {
+        let Some((ctx, _)) = ctx(Path::new(".")) else { return };
+        std::fs::write(std::env::var("CABLES_EDITOR_DUMP").unwrap(), ctx.ops.core_bundle()).unwrap();
+    }
+
+    #[test]
+    fn paths_stay_inside() {
+        assert!(safe_join(Path::new("/x"), "a/../../etc").is_none());
+        assert_eq!(safe_join(Path::new("/x"), "a/b%20c.png").unwrap(), PathBuf::from("/x/a/b c.png"));
+        assert_eq!(query("/a?patch=my%20show&x=1", "patch").as_deref(), Some("my show"));
+    }
+}

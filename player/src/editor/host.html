@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>__TITLE__ · cables editor</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #222; overflow: hidden; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+</style>
+<script src="/host/talker.js"></script>
+</head>
+<body>
+<iframe id="editorIframe" allow="autoplay; microphone; midi; fullscreen"></iframe>
+<script>
+// The parent page of the cables editor (cables_ui in the iframe). It answers the editor's TalkerAPI
+// commands like cables standalone's ElectronEditor does, sending them to the switcher's HTTP API.
+"use strict";
+const PATCH = __PATCH__;          // patch folder, relative to the show root
+const CONFIG = __CONFIG__;        // editor config (EditorParams.config)
+CONFIG.urlCables = CONFIG.urlSandbox = location.origin;
+
+const frame = document.getElementById("editorIframe");
+const Talker = window.talker.default || window.talker;
+const talker = new Talker(frame.contentWindow, "*");
+const callbacks = {};
+let cbCount = 0;
+
+function send(cmd, data, cb) {
+  const payload = { cmd, data };
+  if (cb) { payload.cb = ++cbCount; callbacks[cbCount] = cb; }
+  talker.send("cables", payload);
+}
+
+// typed arrays (the deflated patch on save) do not survive JSON: send them as base64
+function jsonable(data) {
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    const out = {};
+    for (const [k, v] of Object.entries(data)) {
+      if (v instanceof Uint8Array || v instanceof ArrayBuffer) {
+        const bytes = v instanceof ArrayBuffer ? new Uint8Array(v) : v;
+        let s = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        out[k + "B64"] = btoa(s);
+      } else out[k] = v;
+    }
+    return out;
+  }
+  return data;
+}
+
+async function api(cmd, data) {
+  const res = await fetch("/api/talker/" + encodeURIComponent(cmd) + "?patch=" + encodeURIComponent(PATCH), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(jsonable(data) ?? null),
+  });
+  const r = await res.json();
+  return r;
+}
+
+const local = {
+  // the config the editor starts with; the callback gets it as its first argument (as in ElectronEditor)
+  requestPatchData: (data, next) => next(CONFIG),
+  updatePatchName: (data, next) => next(null, data),
+  reload: () => document.location.reload(),
+  setIconSaved: (data, next) => { document.title = document.title.replace(/^\* /, ""); next(null, {}); },
+  setIconUnsaved: (data, next) => { if (!document.title.startsWith("* ")) document.title = "* " + document.title; next(null, {}); },
+  gotoPatch: (data, next) => { location.href = "/"; next(null, {}); },
+};
+
+talker.onMessage = async (msg) => {
+  const d = msg.data;
+  if (!d || !d.cmd) return;
+  if (d.cmd === "callback") {
+    if (callbacks[d.cb]) { callbacks[d.cb](d.error, d.response); delete callbacks[d.cb]; }
+    return;
+  }
+  const next = (error, response) => talker.send("cables", { cmd: "callback", cb: d.cb, response, error });
+  if (local[d.cmd]) return local[d.cmd](d.data, next);
+  try {
+    const r = await api(d.cmd, d.data);
+    const error = r && r.error ? r : null;
+    if (error && error.level !== "info") send("logError", { level: error.level || "error", message: error.msg || String(error) });
+    next(error, r);
+  } catch (e) {
+    send("logError", { level: "error", message: d.cmd + ": " + e });
+    next({ error: true, msg: String(e) }, null);
+  }
+};
+
+// the switcher reports reloads; the editor shows them as a notification
+let src = "/ui/index.html" + location.search + location.hash;
+frame.src = src;
+window.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "hashchange") history.replaceState(null, "", e.data.data || "#");
+});
+</script>
+</body>
+</html>

@@ -199,6 +199,22 @@ each round); any operator key ends it. `--demo "0.5:snap 1:space 2:3 2.5:c 3:b 4
 instead (seconds:key; `snap` writes the multiview to `--snap <dir>`). With `--no-window --seconds 6` this
 is the switcher's test without a display.
 
+### Editing patches: the cables editor in the switcher
+
+```sh
+mise run editor:setup      # once: fetches cables_dev, cables, cables_ui (pinned) into .deps/editor and runs their npm build
+mise r player:play --folder shows/neoscon       # the switcher; prints "editor: http://127.0.0.1:8600"
+```
+
+The switcher serves cables' own editor (cables_ui, the same UI as cables.gl and cables standalone) as a local
+browser page, no Electron and no Node at show time: open http://127.0.0.1:8600, pick a patch, edit, save. The
+backend (`player/src/editor`) answers the editor's TalkerAPI commands from the show folder, like cables standalone
+does from its project files: `patch.json` is read and written in place (with `objName` on every op, which the
+native player loads by), op docs and op code come from the pinned cables checkout, the patch folder is the asset
+folder. Saving reloads the patch on PVW (with `--edit-pgm` also when it is on air). The op panel warns about ops the
+native player does not have. `--edit <port>` moves it, `--no-edit` turns it off. Custom JS ops and op development
+are not part of it (the patches here use core ops only).
+
 ## Offline render: ProRes 4444 with alpha
 
 ```sh

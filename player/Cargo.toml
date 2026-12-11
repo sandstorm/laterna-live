@@ -11,7 +11,7 @@ syphon = []
 # macOS + Linux: Blackmagic DeckLink output; headers vendored in vendor/decklink, driver (Desktop Video) loaded at run time
 decklink = ["dep:ratatui"]
 # live: the switcher (terminal UI + multiview window)
-live = ["dep:ratatui", "dep:libc"]
+live = ["dep:ratatui", "dep:libc", "dep:tiny_http"]
 
 [dependencies]
 # patch files
@@ -37,6 +37,7 @@ ratatui = { version = "0.30.2", optional = true, default-features = false, featu
 cpal = "0.15"
 libc = { version = "0.2", optional = true } # live: stderr into the terminal UI's log
 rustfft = "6"
+tiny_http = { version = "0.12", optional = true } # live: the cables editor (browser page) served by the switcher
 
 [build-dependencies]
 cc = "1"   # compiles the vendored Syphon core (macOS) and, later, the DeckLink shim

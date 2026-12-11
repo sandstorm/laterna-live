@@ -38,6 +38,8 @@ mod glm;
 mod image;
 mod mixer;
 #[cfg(feature = "live")]
+mod editor;
+#[cfg(feature = "live")]
 mod live;
 mod output;
 #[cfg(all(target_os = "macos", feature = "syphon"))]
@@ -241,6 +243,17 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             seconds: f.get("seconds").map(|s| s.parse().map_err(|_| format!("bad --seconds: {}", s))).transpose()?,
             no_window: f.contains_key("no-window"),
             fps: flag(f, "fps", Some(60.0))?,
+            // the editor is on by default: --edit <port or host:port>, --no-edit
+            edit: if f.contains_key("no-edit") {
+                None
+            } else {
+                Some(match f.get("edit").map(|s| s.as_str()) {
+                    None | Some("" | "true") => "127.0.0.1:8600".to_string(),
+                    Some(a) if a.contains(':') => a.to_string(),
+                    Some(p) => format!("127.0.0.1:{}", p),
+                })
+            },
+            edit_pgm: f.contains_key("edit-pgm"),
         };
         live::run(opts, outputs)
     }

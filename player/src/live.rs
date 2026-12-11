@@ -66,6 +66,10 @@ pub struct Options {
     /// --no-window: outputs only, frames paced at `fps`
     pub no_window: bool,
     pub fps: f64,
+    /// the cables editor (browser page) on this address; None = off (--no-edit)
+    pub edit: Option<String>,
+    /// --edit-pgm: a patch saved in the editor also reloads when it is on air (else only on preview)
+    pub edit_pgm: bool,
 }
 
 pub enum Demo {
@@ -218,6 +222,7 @@ struct App {
     snaps: usize,
     running: Option<Running>,
     error: Option<String>,
+    editor: Option<crate::editor::Editor>,
 }
 
 pub fn run(mut opts: Options, outputs: Vec<Box<dyn Output>>) -> Result<(), String> {
@@ -263,7 +268,18 @@ pub fn run(mut opts: Options, outputs: Vec<Box<dyn Output>>) -> Result<(), Strin
         snaps: 0,
         running: None,
         error: None,
+        editor: None,
     };
+    if let Some(addr) = app.opts.edit.clone() {
+        let native = crate::ops::registry().keys().map(|k| k.to_string()).collect();
+        match crate::editor::start(&addr, &app.opts.folder, native) {
+            Ok(ed) => {
+                app.say(format!("editor: {}  (open in a browser; saving reloads the patch on PVW)", ed.url));
+                app.editor = Some(ed);
+            }
+            Err(e) => app.say(format!("editor off: {}", e)),
+        }
+    }
     if no_window {
         app.tui = Tui::start(log);
         let r = app.run_headless();
@@ -407,6 +423,41 @@ impl App {
                 self.entries[i].note = Some(err);
                 None
             }
+        }
+    }
+
+    /// A patch saved in the editor: reloaded where it is on preview (and on air with --edit-pgm), from its
+    /// first frame; elsewhere the next cue loads the new file anyway.
+    fn reload_saved(&mut self, r: &mut Running, name: &str) {
+        if !self.entries.iter().any(|e| e.name == name) {
+            if let Ok(v) = scan(&self.opts.folder) {
+                self.entries = v;
+            }
+        }
+        let Some(i) = self.entries.iter().position(|e| e.name == name) else { return };
+        let on_pvw = r.pvw.as_ref().is_some_and(|s| s.name == name);
+        let on_pgm = r.pgm.as_ref().is_some_and(|s| s.name == name);
+        if on_pgm && !self.opts.edit_pgm {
+            self.say(format!("saved {} (on air: not reloaded; cue it again, or run with --edit-pgm)", name));
+        } else if on_pgm && self.auto.is_none() {
+            if let Some(mut s) = self.load(r, i) {
+                s.held = false;
+                s.start = Instant::now();
+                if let Some(old) = r.pgm.replace(s) {
+                    old.dispose(&r.gl.gl);
+                }
+                self.say(format!("saved {}: reloaded on air", name));
+            }
+        }
+        if on_pvw && self.auto.is_none() {
+            if let Some(s) = self.load(r, i) {
+                if let Some(old) = r.pvw.replace(s) {
+                    old.dispose(&r.gl.gl);
+                }
+                self.say(format!("saved {}: reloaded on preview", name));
+            }
+        } else if !on_pgm {
+            self.say(format!("saved {}", name));
         }
     }
 
@@ -664,6 +715,11 @@ impl App {
         }
         for a in keys {
             self.act(&mut r, a);
+        }
+        // patches saved in the editor
+        let saved: Vec<String> = self.editor.as_ref().map(|e| e.saved.try_iter().collect()).unwrap_or_default();
+        for name in saved {
+            self.reload_saved(&mut r, &name);
         }
         // demo: the show or the script
         if let Some(a) = self.show_step(&r, now) {

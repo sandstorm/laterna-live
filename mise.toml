@@ -11,6 +11,10 @@ CHROME = "{{config_root}}/.deps/chrome/chrome"
 description = "Fetch pinned deps into .deps: cables, cables_dev, gl-matrix, Chrome for Testing, ANGLE (macOS)"
 run = "node conformance/fetch.ts deps"
 
+[tasks."editor:setup"]
+description = "Fetch and build the cables editor (cables_ui) into .deps/editor; the live switcher serves it (npm build of cables' own repos, once)"
+run = "node tools/editor/setup.ts"
+
 # ---- the player -------------------------------------------------------------------------------------------
 # Tab completion: install mise's shell completion once (`mise completion zsh > …`, see mise docs), then
 # `mise r player:play --<Tab>`, `--patch <Tab>` (files), `--decklink <Tab>` (devices + modes of the card).
