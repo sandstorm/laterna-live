@@ -629,15 +629,19 @@ impl App {
             };
             let mut top = mh;
             let mut tiles = vec![];
+            let mut labels = vec![];
             for (i, b) in r.buses.iter().enumerate() {
                 let (w, h) = (b.h.frames.width, b.h.frames.height);
                 let th = tile_h(w, h);
                 let y = top - th;
                 top = y;
-                let (auto, has_pvw) = {
+                let (auto, has_pvw, reloaded) = {
                     let v = b.h.view.lock().unwrap();
-                    (v.mix.is_some(), v.pvw.is_some())
+                    (v.mix.is_some(), v.pvw.is_some(), v.reloaded.is_some_and(|t| t.elapsed().as_secs_f64() < RELOADED_SECS))
                 };
+                if reloaded && has_pvw {
+                    labels.push((STRIPE + 3 + 6, y + th - 3 - 6));
+                }
                 let bw = 3;
                 rect(0, y, STRIPE, th, if i == active && r.buses.len() > 1 { [0.95, 0.8, 0.1] } else { [0.08, 0.08, 0.08] });
                 let pvw_tally = if auto { [0.85, 0.1, 0.1] } else if has_pvw { [0.1, 0.75, 0.2] } else { [0.25, 0.25, 0.25] };
@@ -658,6 +662,13 @@ impl App {
                 (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, src);
                 (g.BlitFramebuffer)(0, 0, w, h, x0, y0, x1, y1, gl::COLOR_BUFFER_BIT, gl::LINEAR as u32);
             }
+            // RELOADED on a PVW a save just reloaded (top left of the tile)
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, r.multiview.fbo);
+            (g.Enable)(gl::SCISSOR_TEST);
+            for (x, top) in labels {
+                pixel_text(&rect, "RELOADED", x, top, 3, [0.1, 0.45, 0.95], [1.0, 1.0, 1.0]);
+            }
+            (g.Disable)(gl::SCISSOR_TEST);
             // the multiview is opaque: transparent program parts (keys, FTB) show as black
             (g.BindFramebuffer)(gl::FRAMEBUFFER, r.multiview.fbo);
             (g.ColorMask)(0, 0, 0, 1);
@@ -725,6 +736,35 @@ impl App {
 /// The multiview tile height for a w × h bus.
 fn tile_h(w: i32, h: i32) -> i32 {
     ((TILE_W as i64 * h as i64) / w.max(1) as i64) as i32
+}
+
+/// How long the multiview shows RELOADED on a preview.
+const RELOADED_SECS: f64 = 3.0;
+
+/// Text in a 5×7 pixel font of rects (scale: pixel size), on a box; `top` is the top edge (GL y up).
+fn pixel_text(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), text: &str, x: i32, top: i32, scale: i32, bg: [f32; 3], fg: [f32; 3]) {
+    let pad = 2 * scale;
+    let n = text.chars().count() as i32;
+    rect(x, top - 7 * scale - 2 * pad, n * 6 * scale - scale + 2 * pad, 7 * scale + 2 * pad, bg);
+    for (k, c) in text.chars().enumerate() {
+        let rows: [u8; 7] = match c {
+            'R' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
+            'E' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
+            'L' => [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
+            'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+            'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
+            'D' => [0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110],
+            _ => [0; 7],
+        };
+        let gx = x + pad + k as i32 * 6 * scale;
+        for (row, bits) in rows.iter().enumerate() {
+            for col in 0..5 {
+                if bits & (1 << (4 - col)) != 0 {
+                    rect(gx + col * scale, top - pad - (row as i32 + 1) * scale, scale, scale, fg);
+                }
+            }
+        }
+    }
 }
 
 fn wrap_texture(g: &gl::Gl, tex: GLuint) -> Result<GLuint, String> {

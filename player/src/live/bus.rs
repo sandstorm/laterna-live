@@ -58,6 +58,8 @@ pub struct BusView {
     pub restart: bool,
     pub demo: bool,
     pub fps: f64,
+    /// when a save in the editor last reloaded the patch on PVW (the multiview shows RELOADED for a while)
+    pub reloaded: Option<Instant>,
     /// the bus stopped (an output failed): why
     pub error: Option<String>,
 }
@@ -195,6 +197,8 @@ struct Source {
     start: Instant,
     /// restart at take: holds its first frame until taken
     held: bool,
+    /// saved in the editor while on air and not reloaded there: reloaded once it is back on PVW
+    stale: bool,
     ms: f64,
     logged: usize,
 }
@@ -241,6 +245,8 @@ struct Bus {
     /// restart at take: the patch that just went off air moved to PVW mid-run; it is loaded again (to hold its
     /// first frame) after the frame of the take is out
     rearm_pvw: bool,
+    /// see BusView::reloaded
+    reloaded_at: Option<Instant>,
     show: Option<Show>,
     started: Instant,
     log: Log,
@@ -287,6 +293,7 @@ impl Bus {
             rate: s.rate,
             restart_at_take: s.restart_at_take,
             rearm_pvw: false,
+            reloaded_at: None,
             show: s.demo.then_some(Show { next: 1.0, phase: 0, takes: 0 }),
             started: Instant::now(),
             log,
@@ -388,6 +395,7 @@ impl Bus {
         v.restart = self.restart_at_take;
         v.demo = self.show.is_some();
         v.fps = self.fps;
+        v.reloaded = self.reloaded_at;
     }
 
     fn load(&mut self, i: usize) -> Option<Source> {
@@ -408,7 +416,7 @@ impl Bus {
                 let name = e.name.clone();
                 self.say(format!("loaded {} ({:.0} ms){}", name, t.elapsed().as_secs_f64() * 1000.0, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default()));
                 self.entries[i].note = note;
-                let mut s = Source { name, engine, target, start: Instant::now(), held: self.restart_at_take, ms: 0.0, logged: 0 };
+                let mut s = Source { name, engine, target, start: Instant::now(), held: self.restart_at_take, stale: false, ms: 0.0, logged: 0 };
                 s.render(); // the first frame (held sources keep it)
                 Some(s)
             }
@@ -473,7 +481,7 @@ impl Bus {
         }
         std::mem::swap(&mut self.pgm, &mut self.pvw);
         self.auto = None;
-        self.rearm_pvw = self.restart_at_take && self.pvw.is_some();
+        self.rearm_pvw = self.pvw.as_ref().is_some_and(|s| self.restart_at_take || s.stale);
         let name = |s: &Option<Source>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
         self.say(format!("on air: {} (preview: {})", name(&self.pgm), name(&self.pvw)));
     }
@@ -492,9 +500,12 @@ impl Bus {
         let Some(i) = self.entries.iter().position(|e| e.name == name) else { return };
         let on_pvw = self.pvw.as_ref().is_some_and(|s| s.name == name);
         let on_pgm = self.pgm.as_ref().is_some_and(|s| s.name == name);
-        if on_pgm && !pgm_too {
-            self.say(format!("saved {} (on air: not reloaded; \"reload on air\" in the control page turns that on)", name));
-        } else if on_pgm && self.auto.is_none() {
+        if on_pgm && (!pgm_too || self.auto.is_some()) {
+            if let Some(s) = self.pgm.as_mut() {
+                s.stale = true;
+            }
+            self.say(format!("saved {} (on air: not reloaded now, but when it goes back to preview)", name));
+        } else if on_pgm {
             if let Some(mut s) = self.load(i) {
                 s.held = false;
                 s.start = Instant::now();
@@ -509,6 +520,7 @@ impl Bus {
                 if let Some(old) = self.pvw.replace(s) {
                     old.dispose(&self.gl.gl);
                 }
+                self.reloaded_at = Some(Instant::now());
                 self.say(format!("saved {}: reloaded on preview", name));
             }
         } else if !on_pgm {
@@ -706,8 +718,14 @@ impl Bus {
         st.seq += 1;
         drop(st);
         if std::mem::take(&mut self.rearm_pvw) && self.auto.is_none() {
+            let stale = self.pvw.as_ref().is_some_and(|s| s.stale);
             if let Some(i) = self.pvw.as_ref().and_then(|s| self.entries.iter().position(|e| e.name == s.name)) {
                 self.reload_pvw(i);
+                if stale {
+                    self.reloaded_at = Some(Instant::now());
+                    let name = self.entries[i].name.clone();
+                    self.say(format!("{}: saved while on air, reloaded on preview", name));
+                }
             }
         }
         Ok(())
