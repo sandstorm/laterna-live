@@ -212,7 +212,8 @@ fn play(f: &HashMap<String, String>) -> Result<(), String> {
     }))
 }
 
-/// `live`: the switcher (live/): one bus from --folder, or the buses of --show <dir>/show.json.
+/// `live`: the switcher (live/): one bus from --folder, or the buses of --show <dir>/show.json (without show.json:
+/// one bus of <dir>, like --folder).
 fn live(f: &HashMap<String, String>) -> Result<(), String> {
     #[cfg(feature = "live")]
     {
@@ -222,7 +223,13 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             let _ = audio::SPEC.set(spec.clone());
         }
         let display = f.get("display").map(|d| d.parse().map_err(|_| format!("bad --display: {}", d))).transpose()?;
-        let (root, buses) = match (f.get("show"), f.get("folder")) {
+        // --show on a folder without show.json (one subfolder per patch) is --folder
+        let show_is_folder = f.get("show").is_some_and(|d| !std::path::Path::new(d).join("show.json").exists());
+        let (show, folder) = match (f.get("show"), f.get("folder")) {
+            (Some(d), None) if show_is_folder => (None, Some(d)),
+            o => o,
+        };
+        let (root, buses) = match (show, folder) {
             (Some(dir), None) => {
                 let root = std::path::PathBuf::from(dir);
                 (root.clone(), read_show(&root)?)

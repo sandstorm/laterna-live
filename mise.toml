@@ -33,7 +33,7 @@ usage = '''
 flag "--patch <file>" default="conformance/cases/patches/decklink-alpha-test.json" help="patch JSON (exported from cables, or conformance/cases/patches/*.json); default: a fill + key test patch with alpha"
 flag "--assets <dir>" help="folder with the patch's files (default: next to the patch)"
 flag "--folder <dir>" help="live switcher over this folder: one subfolder per patch, each with its patch.json + assets; operated from the printed web address"
-flag "--show <dir>" help="live switcher with the buses of <dir>/show.json (e.g. LED over HDMI + overlays over DeckLink)"
+flag "--show <dir>" help="live switcher with the buses of <dir>/show.json (e.g. LED over HDMI + overlays over DeckLink); a folder without show.json is one bus, like --folder"
 flag "--web <addr>" help="switcher: the control page on [host:]port (default 0.0.0.0:8600)"
 flag "--pin <n>" help="switcher: the control page's PIN, remembered for later starts (default: the remembered one, or a random one the first time; printed with the address)"
 flag "--no-web" help="switcher: no control page (and no editor)"
