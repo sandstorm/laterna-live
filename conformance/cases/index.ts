@@ -4244,6 +4244,27 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // Camera_v2 inside a Camera (eye 0,0,5 rolled 20 degrees): with Identity (default) the outer view matrix is
+    // dropped, without it the two multiply. Left half: Identity on, right: off (different eye/tilt each).
+    id: "gl2-camera-v2",
+    covers: ["Ops.Gl.Matrix.Camera_v2", "Ops.Gl.Matrix.Camera", CUBE, MATERIAL, TRANSFORM],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const outer = p.op("Ops.Gl.Matrix.Camera", { roll: 20 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", outer, "render").link(outer, "trigger", seq, "exe");
+      [true, false].forEach((identity, i) => {
+        const cam = p.op("Ops.Gl.Matrix.Camera_v2", { Identity: identity, "eye X": 2 - i * 4, "eye Y": 2, "eye Z": 5, tilt: 5 * i, fov: 40 });
+        const t = p.op(TRANSFORM, { posX: -1.2 + i * 2.4 });
+        const m = material(p, 0.9, 0.5 + i * 0.3, 0.2 + i * 0.6);
+        const cube = p.op(CUBE);
+        p.link(seq, `trigger ${i}`, cam, "render").link(cam, "trigger", t, "render").link(t, "trigger", m, "render").link(m, "trigger", cube, "Render");
+      });
+      return p.json();
+    },
+  },
   // --- gl3 ---
   {
     // VertexDisplacementMap_v4 (same ports as v5; normal is the normalized Sobel gradient added to norm).

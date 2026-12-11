@@ -89,11 +89,22 @@ struct Camera {
     out_aspect: PortId,
     move_matrix: glm::Mat4,
     dirty: bool,
+    /// Camera_v2: "Identity" resets the view matrix first
+    identity: Option<PortId>,
 }
 
 pub fn camera(b: &mut Builder) -> Box<dyn Op> {
+    camera_impl(b, false)
+}
+
+pub fn camera_v2(b: &mut Builder) -> Box<dyn Op> {
+    camera_impl(b, true)
+}
+
+fn camera_impl(b: &mut Builder, v2: bool) -> Box<dyn Op> {
     b.in_trigger("render");
     let trigger = b.out_trigger("trigger");
+    let identity = v2.then(|| b.in_bool("Identity", true));
     let mode = b.in_string("projection mode", "prespective");
     let near = b.in_float("frustum near", 0.01);
     let far = b.in_float("frustum far", 5000.0);
@@ -106,7 +117,7 @@ pub fn camera(b: &mut Builder) -> Box<dyn Op> {
     let rot = [b.in_float("tilt", 0.0), b.in_float("pan", 0.0), b.in_float("roll", 0.0)];
     let out_aspect = b.out_number("Aspect");
     b.out_array("Look At Array");
-    Box::new(Camera { trigger, mode, near, far, fov, auto_aspect, aspect, eye, center, pos, rot, out_aspect, move_matrix: glm::identity(), dirty: true })
+    Box::new(Camera { trigger, mode, near, far, fov, auto_aspect, aspect, eye, center, pos, rot, out_aspect, move_matrix: glm::identity(), dirty: true, identity })
 }
 
 impl Op for Camera {
@@ -124,6 +135,9 @@ impl Op for Camera {
         };
         e.set_num(self.out_aspect, asp);
         e.cgl.push_view_matrix();
+        if self.identity.is_some_and(|p| e.bool(p)) {
+            e.cgl.v_matrix = glm::identity();
+        }
         if self.dirty {
             let mut m = glm::identity();
             let pos = self.pos.map(|p| e.num(p));

@@ -437,6 +437,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Textures.SwitchTextures_v2", gl2::switch_textures_v2);
     r.insert("Ops.Gl.CanvasInfo", gl2::canvas_info);
     r.insert("Ops.Gl.Matrix.Camera", gl2::camera);
+    r.insert("Ops.Gl.Matrix.Camera_v2", gl2::camera_v2);
     r.insert("Ops.Gl.Orthogonal_v2", gl2::orthogonal_v2);
     r.insert("Ops.Gl.LayerSequence", gl2::layer_sequence);
     r.insert("Ops.Gl.ImageCompose.MultiDrawImage", imagecompose::multi_draw_image);
