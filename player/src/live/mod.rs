@@ -67,13 +67,13 @@ pub struct Options {
     pub fps: f64,
     /// the web page (control surface + editor) on this address; None = off (--no-web)
     pub web: Option<String>,
-    /// --pin; else a random one
+    /// --pin (remembered); else the remembered one, or a random one the first time
     pub pin: Option<String>,
     /// the editor in the web page (--no-edit turns it off)
     pub edit: bool,
     /// a patch saved in the editor also reloads when it is on air (default; --no-edit-pgm: only on preview)
     pub edit_pgm: bool,
-    /// --on-top: the multiview window floats above other windows (T toggles)
+    /// the multiview window floats above other windows (default; --no-on-top; T toggles)
     pub on_top: bool,
 }
 
@@ -342,7 +342,7 @@ impl App {
                 edit_root: editor.is_some().then(|| self.opts.root.clone()),
                 switches: self.switches.clone(),
             });
-            let pin = self.opts.pin.clone().unwrap_or_else(web::random_pin);
+            let pin = web::persistent_pin(self.opts.pin.clone());
             let (tx, rx) = channel();
             match web::start(&addr, pin.clone(), editor, shared, tx) {
                 Ok((url, port)) => {
@@ -381,14 +381,22 @@ impl App {
     }
 
     fn open_windows(&mut self, el: &ActiveEventLoop) -> Result<(), String> {
-        let mv_window = el
-            .create_window(
-                Window::default_attributes()
-                    .with_title("cables-native live — multiview")
-                    .with_inner_size(LogicalSize::new(960.0, 540.0))
-                    .with_window_level(if self.switches.on_top.load(Ordering::Relaxed) { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal }),
-            )
-            .map_err(|e| e.to_string())?;
+        let attrs = Window::default_attributes()
+            .with_title("cables-native live — multiview")
+            .with_inner_size(LogicalSize::new(960.0, 540.0))
+            .with_window_level(if self.switches.on_top.load(Ordering::Relaxed) { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
+        // no title bar: the picture fills the window, which still moves (drag anywhere) and resizes (edges)
+        #[cfg(target_os = "macos")]
+        let attrs = {
+            use winit::platform::macos::WindowAttributesExtMacOS;
+            attrs
+                .with_titlebar_transparent(true)
+                .with_title_hidden(true)
+                .with_fullsize_content_view(true)
+                .with_titlebar_buttons_hidden(true)
+                .with_movable_by_window_background(true)
+        };
+        let mv_window = el.create_window(attrs).map_err(|e| e.to_string())?;
         let gl = Headless::for_windows(16, 16, crate::window::native_display(&mv_window)?)?;
         let mv_surface = gl.create_window_surface(crate::window::native_window(&mv_window)?, self.opts.vsync)?;
         self.init(gl, Some((mv_surface, mv_window)), Some(el))

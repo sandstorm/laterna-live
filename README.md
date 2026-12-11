@@ -201,15 +201,16 @@ Every field besides name / folder / window is one of the output flags (`decklink
 OpenGL backend (no Metal, e.g. software rendering) contexts used from several threads break, so there the threads
 take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
 
-**Operating it: the web page.** The switcher prints `control: http://<lan address>:8600/?pin=1234`: open it in a
-browser or on an iPad (the PIN is in the address and kept in a cookie; `--pin` fixes it, `--web <port|host:port>`
-moves it, `--no-web` turns it off). One row per bus (tap to make it active), a PROGRAM row (tap: straight on air)
+**Operating it: the web page.** The switcher prints `control: http://<name>.local:8600/?pin=1234` (and the same
+with the LAN address): open it in a browser or on an iPad and bookmark it. The PIN is in the address, kept in a
+cookie, and the same on every start: a random one the first time, remembered in `~/.config/cables-native/switcher-pin`;
+`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per bus (tap to make it active), a PROGRAM row (tap: straight on air)
 and a PREVIEW row (tap: cue) of the active bus's patches with their screenshots, CUT / AUTO / FTB, the rate,
 restart at take, demo, the output window, and the log. Tally only: the picture is on the show machine, where the
-multiview window has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
+multiview window (above other windows, no title bar: drag it anywhere to move it) has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
 the left). Keys in the windows act on the active bus: Tab next bus, ↑↓ select, Enter or 1-9 cue, Ctrl+1-9 straight
 on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first frame until
-taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, T multiview always on top (`--on-top` at start; also in the control page), Q twice to quit. The
+taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, T multiview always on top (on by default, `--no-on-top`; also in the control page), Q twice to quit. The
 terminal shows the log; Ctrl+C quits.
 
 Demo mode: `--demo` runs a looping show on every bus (cue next, AUTO, every third take a CUT, FTB after each

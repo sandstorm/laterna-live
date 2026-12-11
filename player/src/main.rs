@@ -21,7 +21,7 @@
 //! Live switcher (ATEM-style: PVW / PGM, CUT, AUTO, FTB; web control page + multiview window, see live/):
 //!   cables-native live --folder <dir with one subfolder per patch> | --show <dir with show.json>
 //!                      [--rate 1.0] [--restart-at-take] [--demo [<script>]] [--snap <dir>] [--seconds <s>]
-//!                      [--no-window [--fps 60]] [--web <[host:]port> | --no-web] [--pin <n>] [--no-edit] [--no-edit-pgm] [--on-top]
+//!                      [--no-window [--fps 60]] [--web <[host:]port> | --no-web] [--pin <n>] [--no-edit] [--no-edit-pgm] [--no-on-top]
 //!                      [--output-window | --fullscreen [--display n]]  (--folder; else the output window opens with O)
 //!                      [--width --height --no-vsync --syphon --decklink as for play]  (--folder; show.json per bus)
 //!
@@ -266,7 +266,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             pin: f.get("pin").filter(|p| !p.is_empty()).cloned(),
             edit: !f.contains_key("no-edit"),
             edit_pgm: !f.contains_key("no-edit-pgm"),
-            on_top: f.contains_key("on-top"),
+            on_top: !f.contains_key("no-on-top"),
         };
         live::run(opts)
     }

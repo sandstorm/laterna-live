@@ -58,7 +58,14 @@ pub fn start(addr: &str, pin: String, editor: Option<Backend>, shared: Arc<Share
             }
         });
     }
-    Ok((format!("http://{}:{}/?pin={}", host, port, pin), port))
+    let mut url = format!("http://{}:{}/?pin={}", host, port, pin);
+    if host != "127.0.0.1" {
+        if let Some(name) = local_name() {
+            // the name stays when the LAN address changes (DHCP): the one to bookmark
+            url = format!("http://{}:{}/?pin={}   or   {}", name, port, pin, url);
+        }
+    }
+    Ok((url, port))
 }
 
 /// The address other devices reach this machine at (the interface of the default route; nothing is sent).
@@ -66,6 +73,37 @@ fn lan_ip() -> Option<String> {
     let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     s.connect("192.0.2.1:9").ok()?;
     Some(s.local_addr().ok()?.ip().to_string())
+}
+
+/// This machine's name on the LAN (Bonjour / mDNS: "<name>.local").
+fn local_name() -> Option<String> {
+    let mut buf = [0u8; 256];
+    if unsafe { libc::gethostname(buf.as_mut_ptr() as *mut libc::c_char, buf.len()) } != 0 {
+        return None;
+    }
+    let n = std::ffi::CStr::from_bytes_until_nul(&buf).ok()?.to_str().ok()?.trim().to_string();
+    if n.is_empty() || n == "localhost" {
+        return None;
+    }
+    Some(if n.contains('.') { n } else { format!("{}.local", n) })
+}
+
+/// The PIN, the same on every start so a bookmark keeps working: `--pin` (and remembered), else the remembered
+/// one, else a new random one (remembered). Kept in ~/.config/cables-native/switcher-pin.
+pub fn persistent_pin(cli: Option<String>) -> String {
+    let file = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .map(|d| d.join("cables-native").join("switcher-pin"));
+    let saved = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let pin = cli.or_else(|| saved.clone()).unwrap_or_else(random_pin);
+    if let (Some(f), true) = (&file, saved.as_ref() != Some(&pin)) {
+        let _ = f.parent().map(std::fs::create_dir_all);
+        if let Err(e) = std::fs::write(f, &pin) {
+            eprintln!("web: could not remember the PIN in {}: {}", f.display(), e);
+        }
+    }
+    pin
 }
 
 /// A 4-digit PIN from the clock.
