@@ -66,6 +66,8 @@ pub const COMPILE_STATUS: GLenum = 0x8B81;
 pub const LINK_STATUS: GLenum = 0x8B82;
 pub const INFO_LOG_LENGTH: GLenum = 0x8B84;
 pub const FRAMEBUFFER: GLenum = 0x8D40;
+pub const SYNC_GPU_COMMANDS_COMPLETE: GLenum = 0x9117;
+pub const TIMEOUT_IGNORED: u64 = u64::MAX;
 pub const READ_FRAMEBUFFER: GLenum = 0x8CA8;
 pub const DRAW_FRAMEBUFFER: GLenum = 0x8CA9;
 pub const RENDERBUFFER: GLenum = 0x8D41;
@@ -237,6 +239,9 @@ gl_api! {
     fn CopyTexImage2D(t: GLenum, level: GLint, ifmt: GLenum, x: GLint, y: GLint, w: GLsizei, h: GLsizei, border: GLint);
     fn GetIntegerv(p: GLenum, out: *mut GLint);
     fn DrawArraysInstanced(mode: GLenum, first: GLint, count: GLsizei, n: GLsizei);
+    fn FenceSync(condition: GLenum, flags: GLuint) -> *mut c_void;
+    fn WaitSync(sync: *mut c_void, flags: GLuint, timeout: u64);
+    fn DeleteSync(sync: *mut c_void);
 }
 
 impl Gl {
@@ -258,6 +263,8 @@ pub struct Headless {
     pub width: i32,
     pub height: i32,
     pub fbo: GLuint,
+    /// the offscreen framebuffer's color and depth renderbuffers (shared objects: `destroy` deletes them)
+    renderbuffers: [GLuint; 2],
     egl: Egl,
 }
 
@@ -339,6 +346,9 @@ pub const EGL_PLATFORM_X11_KHR: c_uint = 0x31D5;
 pub struct WindowSurface {
     surface: *mut c_void,
 }
+// an EGL surface handle: used by one thread at a time (a bus presents its output window from its thread)
+unsafe impl Send for WindowSurface {}
+unsafe impl Sync for WindowSurface {}
 
 impl Headless {
     pub fn new(width: i32, height: i32) -> Result<Headless, String> {
@@ -429,7 +439,7 @@ impl Headless {
                 let p = sym(gles, name);
                 if p.is_null() { get_proc(cstr(name).as_ptr()) } else { p }
             })?;
-            let fbo = offscreen_fbo(&gl, width, height)?;
+            let (fbo, renderbuffers) = offscreen_fbo(&gl, width, height)?;
             let egl = Egl {
                 lib: egl,
                 get_proc,
@@ -442,7 +452,7 @@ impl Headless {
                 swap_interval: std::mem::transmute(egl_fn("eglSwapInterval")),
                 error: egl_error,
             };
-            Ok(Headless { gl, width, height, fbo, egl })
+            Ok(Headless { gl, width, height, fbo, renderbuffers, egl })
         }
     }
 
@@ -475,8 +485,8 @@ impl Headless {
                 let p = dlsym(gles, cstr(name).as_ptr());
                 if p.is_null() { (e.get_proc)(cstr(name).as_ptr()) } else { p }
             })?;
-            let fbo = offscreen_fbo(&gl, width, height)?;
-            Ok(Headless { gl, width, height, fbo, egl: Egl { ctx, ..e } })
+            let (fbo, renderbuffers) = offscreen_fbo(&gl, width, height)?;
+            Ok(Headless { gl, width, height, fbo, renderbuffers, egl: Egl { ctx, ..e } })
         }
     }
 
@@ -580,6 +590,23 @@ impl Headless {
         Some(GlTurn { egl: self.egl, _lock: g })
     }
 
+    /// Frees the offscreen framebuffer and the context (a shared one that is done: a live source). The context
+    /// must be current on this thread; nothing is current afterwards.
+    pub fn destroy(self) {
+        unsafe {
+            (self.gl.DeleteFramebuffers)(1, &self.fbo);
+            (self.gl.DeleteRenderbuffers)(2, self.renderbuffers.as_ptr());
+            (self.gl.Finish)();
+            let e = self.egl;
+            (e.make_current)(e.dpy, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+            type DestroyContext = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_uint;
+            let p = self.egl_proc("eglDestroyContext");
+            if !p.is_null() {
+                std::mem::transmute::<_, DestroyContext>(p)(e.dpy, e.ctx);
+            }
+        }
+    }
+
     /// Unbinds this thread's context (the end of a turn).
     pub fn release_current(&self) {
         unsafe { (self.egl.make_current)(self.egl.dpy, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) };
@@ -591,7 +618,7 @@ impl Headless {
 }
 
 /// The offscreen RGBA8 + depth framebuffer every context renders into.
-fn offscreen_fbo(gl: &Gl, width: i32, height: i32) -> Result<GLuint, String> {
+fn offscreen_fbo(gl: &Gl, width: i32, height: i32) -> Result<(GLuint, [GLuint; 2]), String> {
     unsafe {
         let (mut fbo, mut color, mut depth) = (0, 0, 0);
         (gl.GenFramebuffers)(1, &mut fbo);
@@ -607,7 +634,7 @@ fn offscreen_fbo(gl: &Gl, width: i32, height: i32) -> Result<GLuint, String> {
         if (gl.CheckFramebufferStatus)(FRAMEBUFFER) != FRAMEBUFFER_COMPLETE {
             return Err("offscreen framebuffer incomplete".into());
         }
-        Ok(fbo)
+        Ok((fbo, [color, depth]))
     }
 }
 

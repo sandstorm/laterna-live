@@ -1,5 +1,6 @@
 //! One switcher bus on its own thread: its patches (a folder), PGM and PVW, AUTO / CUT / FTB, the demo show,
-//! its outputs (DeckLink, Syphon) and its own GL context. The context shares textures with the UI thread's:
+//! its outputs (DeckLink, Syphon) and its own GL context. Every patch renders on a thread of its own
+//! (source.rs): loading one never stalls the program; the bus mixes the newest frames. The context shares textures with the UI thread's:
 //! every frame the bus copies the program and the preview into one of three texture slots and publishes it,
 //! and the UI thread shows the newest slot in the multiview and the bus's output window. So a bus that loads
 //! a patch (or renders a heavy one) stalls only itself.
@@ -7,14 +8,15 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use crate::engine::Engine;
-use crate::gl::{self, GLuint, Headless, ShareGroup};
+use crate::gl::{self, GLuint, Headless, ShareGroup, WindowSurface};
 use crate::mixer::{Mixer, RenderTarget};
 use crate::output::Output;
 
+use super::source::{Retired, Source, Status};
 use super::Action;
 
 /// What a bus is: a name, a folder of patches and the flags its outputs are made from
@@ -35,12 +37,37 @@ pub struct BusSettings {
     pub restart_at_take: bool,
     pub demo: bool,
     pub fps: f64,
+    /// swaps of the output window wait for the display (and pace the bus)
+    pub vsync: bool,
+}
+
+/// A bus's output window (HDMI): made by the UI thread (windows live there), presented by the bus thread, so
+/// the program reaches the display at the bus's pace whatever the UI does.
+pub struct OutSurface {
+    pub surface: WindowSurface,
+    /// the window's size in pixels (w << 32 | h), kept current by the UI thread
+    size: AtomicU64,
+}
+
+impl OutSurface {
+    pub fn new(surface: WindowSurface) -> OutSurface {
+        OutSurface { surface, size: AtomicU64::new(0) }
+    }
+    pub fn set_size(&self, w: u32, h: u32) {
+        self.size.store((w as u64) << 32 | h as u64, Ordering::Relaxed);
+    }
+    fn size(&self) -> (i32, i32) {
+        let v = self.size.load(Ordering::Relaxed);
+        ((v >> 32) as i32, (v & 0xffff_ffff) as i32)
+    }
 }
 
 pub enum Cmd {
     Act(Action),
     /// a patch of this bus was saved in the editor
     Saved(String),
+    /// the output window shown (presented by the bus from now on) or hidden (None)
+    Window(Option<Arc<OutSurface>>),
     Quit,
 }
 
@@ -60,6 +87,12 @@ pub struct BusView {
     pub fps: f64,
     /// when a save in the editor last reloaded the patch on PVW (the multiview shows RELOADED for a while)
     pub reloaded: Option<Instant>,
+    /// patches loading (in the background)
+    pub loading: Vec<String>,
+    /// frames that came later than 1.5 frame periods (since start)
+    pub late: u64,
+    /// the longest frame interval of the last second, ms
+    pub worst_ms: f64,
     /// the bus stopped (an output failed): why
     pub error: Option<String>,
 }
@@ -189,43 +222,29 @@ fn scan(folder: &Path) -> Result<Vec<Entry>, String> {
     Ok(v)
 }
 
-/// A loaded patch rendering into its own target.
-struct Source {
-    name: String,
-    engine: Engine,
-    target: RenderTarget,
-    start: Instant,
-    /// restart at take: holds its first frame until taken
-    held: bool,
-    /// saved in the editor while on air and not reloaded there: reloaded once it is back on PVW
-    stale: bool,
-    ms: f64,
-    logged: usize,
-}
-
-impl Source {
-    fn render(&mut self) {
-        let t = Instant::now();
-        self.engine.loading = false;
-        self.engine.fps_limit_slack_ms = 1.0;
-        self.engine.frame(crate::CLOCK_BASE + self.start.elapsed().as_secs_f64());
-        self.ms = t.elapsed().as_secs_f64() * 1000.0;
-    }
-    fn dispose(self, g: &gl::Gl) {
-        self.target.delete(g);
-    }
-}
-
 struct Show {
     next: f64,
     phase: u8,
     takes: usize,
 }
 
+/// Where a patch that is loading goes once it is ready.
+#[derive(Clone, Copy, PartialEq)]
+enum Dest {
+    /// preview; `reloaded`: a save reloaded it (the multiview says so)
+    Pvw { reloaded: bool },
+    /// straight on air (hot cut, a save reloading the patch on air)
+    Pgm,
+}
+
 /// Field order = drop order: sources and targets before the context.
 struct Bus {
     pgm: Option<Source>,
     pvw: Option<Source>,
+    /// patches loading on their threads, and where they go
+    loading: Vec<(Source, Dest)>,
+    retired: Retired,
+    group: ShareGroup,
     mixer: Mixer,
     /// (fbo, program target, preview target) per slot, made in this context
     slots: Vec<(RenderTarget, RenderTarget)>,
@@ -242,9 +261,6 @@ struct Bus {
     ftb: f64,
     rate: f64,
     restart_at_take: bool,
-    /// restart at take: the patch that just went off air moved to PVW mid-run; it is loaded again (to hold its
-    /// first frame) after the frame of the take is out
-    rearm_pvw: bool,
     /// see BusView::reloaded
     reloaded_at: Option<Instant>,
     show: Option<Show>,
@@ -257,6 +273,17 @@ struct Bus {
     /// target when no output clocks the bus
     fps_cfg: f64,
     frame: u64,
+    /// an output (DeckLink) clocks the bus
+    clocked: bool,
+    window: Option<Arc<OutSurface>>,
+    vsync: bool,
+    /// how long the last swap of the output window took (long: it waited for the display)
+    swap_ms: f64,
+    late: u64,
+    worst_ms: f64,
+    /// the last frame's parts, ms: commands (patch loads start here), waiting for the sources' frames, mix +
+    /// outputs, output window swap, the copy for the UI
+    parts: [f64; 5],
 }
 
 impl Bus {
@@ -265,6 +292,7 @@ impl Bus {
         // the outputs first: a DeckLink mode decides the frame size
         let (outputs, (width, height)) = make_outputs(&spec.flags)?;
         let gl = Headless::new_shared(&group, width, height)?;
+        let group = gl.share_group();
         let mixer = Mixer::new(&gl.gl)?;
         let mut slots = vec![];
         for _ in 0..SLOTS {
@@ -273,10 +301,14 @@ impl Bus {
         let textures = [0, 1, 2].map(|i| (slots[i].0.texture, slots[i].1.texture));
         unsafe { (gl.gl.Finish)() };
         let frames = Arc::new(Frames { width, height, textures, state: Mutex::new(SlotState::default()) });
+        let clocked = outputs.iter().any(|o| o.frame_rate().is_some());
         let fps = outputs.iter().find_map(|o| o.frame_rate()).unwrap_or(s.fps);
         let mut b = Bus {
             pgm: None,
             pvw: None,
+            loading: vec![],
+            retired: Retired::default(),
+            group,
             mixer,
             slots,
             frames,
@@ -292,7 +324,6 @@ impl Bus {
             ftb: 0.0,
             rate: s.rate,
             restart_at_take: s.restart_at_take,
-            rearm_pvw: false,
             reloaded_at: None,
             show: s.demo.then_some(Show { next: 1.0, phase: 0, takes: 0 }),
             started: Instant::now(),
@@ -302,6 +333,13 @@ impl Bus {
             fps: 0.0,
             fps_cfg: fps,
             frame: 0,
+            clocked,
+            window: None,
+            vsync: s.vsync,
+            swap_ms: 0.0,
+            late: 0,
+            worst_ms: 0.0,
+            parts: [0.0; 5],
         };
         b.say(format!("{}x{} on {}", width, height, b.gl.gl.string(gl::RENDERER)));
         // as on a switcher after power-up: black on program, the first source on preview
@@ -314,13 +352,16 @@ impl Bus {
     }
 
     fn run(&mut self, rx: Receiver<Cmd>) {
-        let clocked = self.outputs.iter().any(|o| o.frame_rate().is_some());
-        let start = Instant::now();
         let mut fps_count = 0;
         let mut fps_since = Instant::now();
         let mut last = Instant::now();
-        'run: for k in 1u64.. {
+        let mut next = Instant::now();
+        let mut worst = 0.0f64;
+        let mut late_second = 0;
+        let mut worst_parts = [0.0; 5];
+        'run: loop {
             let guard = self.gl.turn();
+            let t_cmds = Instant::now();
             for c in rx.try_iter() {
                 match c {
                     Cmd::Act(a) => {
@@ -331,15 +372,37 @@ impl Bus {
                         self.act(a)
                     }
                     Cmd::Saved(name) => self.reload_saved(&name),
+                    Cmd::Window(w) => {
+                        if w.is_none() {
+                            // the window's surface is no longer this context's
+                            self.gl.make_current_surfaceless();
+                        }
+                        self.window = w;
+                    }
                     Cmd::Quit => break 'run,
                 }
             }
             if let Some(a) = self.show_step() {
                 self.act(a);
             }
+            let cmds_ms = t_cmds.elapsed().as_secs_f64() * 1000.0;
             let dt = last.elapsed().as_secs_f64();
             last = Instant::now();
+            // stutter: a frame later than 1.5 periods (after the first second: loading the first patch)
+            let period = 1.0 / self.fps_cfg.max(1.0);
+            if self.frame > 0 {
+                if dt > worst {
+                    // the interval that ends here holds the previous frame's work
+                    worst_parts = self.parts;
+                }
+                worst = worst.max(dt);
+                if dt > 1.5 * period && self.started.elapsed().as_secs_f64() > 1.0 {
+                    self.late += 1;
+                    late_second += 1;
+                }
+            }
             let res = self.frame(dt);
+            self.parts[0] = cmds_ms;
             drop(guard);
             if let Err(e) = res {
                 self.say(format!("stopped: {}", e));
@@ -358,20 +421,49 @@ impl Bus {
                 self.fps = fps_count as f64 / el;
                 fps_count = 0;
                 fps_since = Instant::now();
+                self.worst_ms = worst * 1000.0;
+                if late_second > 0 {
+                    let p = worst_parts;
+                    self.say(format!(
+                        "{} late frame{} in the last second ({:.0} fps; the longest {:.0} ms, the frame before it: commands {:.0}, waiting for the patches' frames {:.0}, mix + outputs {:.0}, output window {:.0}, copy for the multiview {:.0} ms)",
+                        late_second,
+                        if late_second == 1 { "" } else { "s" },
+                        self.fps,
+                        worst * 1000.0,
+                        p[0],
+                        p[1],
+                        p[2],
+                        p[3],
+                        p[4]
+                    ));
+                }
+                worst = 0.0;
+                late_second = 0;
             }
             self.publish_view();
-            let next = k as f64 / self.fps_cfg;
-            let now = start.elapsed().as_secs_f64();
-            if !clocked && next > now {
-                std::thread::sleep(std::time::Duration::from_secs_f64(next - now));
+            // pacing: DeckLink's clock, or the output window's vsync (its swap waited), else the frame rate
+            let vsynced = self.window.is_some() && self.vsync && !self.clocked && self.swap_ms > 2.0;
+            if self.clocked || vsynced {
+                next = Instant::now();
+            } else {
+                next += Duration::from_secs_f64(period);
+                let now = Instant::now();
+                if next > now {
+                    std::thread::sleep(next - now);
+                } else if now - next > Duration::from_secs_f64(period) {
+                    // too far behind: start over instead of rushing frames
+                    next = now;
+                }
             }
         }
+        // the sources first (their threads need GL turns to free their objects), then this context's
+        drop(self.pgm.take());
+        drop(self.pvw.take());
+        self.loading.clear();
+        self.retired.join_all();
         let _turn = self.gl.turn();
         for o in self.outputs.iter_mut() {
             o.close(&self.gl);
-        }
-        for s in [self.pgm.take(), self.pvw.take()].into_iter().flatten() {
-            s.dispose(&self.gl.gl);
         }
         for (a, b) in self.slots.drain(..) {
             a.delete(&self.gl.gl);
@@ -386,8 +478,9 @@ impl Bus {
             v.entries = self.entries.iter().map(|e| (e.name.clone(), e.note.clone())).collect();
         }
         v.sel = self.sel;
-        v.pgm = self.pgm.as_ref().map(|s| (s.name.clone(), s.ms));
-        v.pvw = self.pvw.as_ref().map(|s| (s.name.clone(), s.ms, s.held));
+        v.pgm = self.pgm.as_ref().map(|s| (s.name.clone(), s.ms()));
+        v.pvw = self.pvw.as_ref().map(|s| (s.name.clone(), s.ms(), s.held()));
+        v.loading = self.loading.iter().map(|(s, _)| s.name.clone()).collect();
         v.mix = mix;
         v.rate = self.rate;
         v.ftb = self.ftb;
@@ -396,39 +489,83 @@ impl Bus {
         v.demo = self.show.is_some();
         v.fps = self.fps;
         v.reloaded = self.reloaded_at;
+        v.late = self.late;
+        v.worst_ms = self.worst_ms;
     }
 
-    fn load(&mut self, i: usize) -> Option<Source> {
+    /// Starts loading patch `i` on its own thread, for `dest` (replacing a load for the same place).
+    fn load(&mut self, i: usize, dest: Dest) {
         let e = &self.entries[i];
-        let t = Instant::now();
-        let path = e.patch.to_string_lossy().into_owned();
-        match crate::load_patch(&self.gl, &path, None) {
-            Ok((mut engine, report)) => {
-                let target = match RenderTarget::new(&self.gl.gl, self.width, self.height) {
-                    Ok(t) => t,
-                    Err(err) => {
-                        self.say(format!("{}: {}", e.name, err));
-                        return None;
-                    }
-                };
-                engine.cgl.target_fbo = target.fbo;
-                let note = (!report.unsupported.is_empty()).then(|| format!("unsupported: {}", report.unsupported.join(", ")));
-                let name = e.name.clone();
-                self.say(format!("loaded {} ({:.0} ms){}", name, t.elapsed().as_secs_f64() * 1000.0, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default()));
-                self.entries[i].note = note;
-                let mut s = Source { name, engine, target, start: Instant::now(), held: self.restart_at_take, stale: false, ms: 0.0, logged: 0 };
-                s.render(); // the first frame (held sources keep it)
-                Some(s)
+        let held = self.restart_at_take && matches!(dest, Dest::Pvw { .. });
+        let to_pvw = matches!(dest, Dest::Pvw { .. });
+        for k in (0..self.loading.len()).rev() {
+            if matches!(self.loading[k].1, Dest::Pvw { .. }) == to_pvw {
+                let (old, _) = self.loading.remove(k);
+                self.retired.add(old);
             }
-            Err(err) => {
-                self.say(format!("{}: {}", e.name, err));
-                self.entries[i].note = Some(err);
-                None
-            }
+        }
+        match Source::spawn(e.name.clone(), e.patch.to_string_lossy().into_owned(), self.group, (self.width, self.height), held, self.log.clone(), self.tag.clone()) {
+            Ok(s) => self.loading.push((s, dest)),
+            Err(err) => self.say(format!("{}: {}", e.name, err)),
         }
     }
 
-    /// Preview bus: the patch replaces what is cued (not during AUTO, the cued patch is going on air).
+    /// Loads that finished: to their place (a PVW one waits while AUTO takes the preview on air).
+    fn land(&mut self) {
+        let mut k = 0;
+        while k < self.loading.len() {
+            let status = self.loading[k].0.status();
+            if status == Status::Loading || (status == Status::Ready && self.auto.is_some()) {
+                k += 1;
+                continue;
+            }
+            let (s, dest) = self.loading.remove(k);
+            let i = self.entries.iter().position(|e| e.name == s.name);
+            if let Status::Failed(err) = status {
+                self.say(format!("{}: {}", s.name, err));
+                if let Some(i) = i {
+                    self.entries[i].note = Some(err);
+                }
+                self.retired.add(s);
+                continue;
+            }
+            if let Some(i) = i {
+                self.entries[i].note = s.note();
+            }
+            match dest {
+                Dest::Pvw { reloaded } => {
+                    if self.pgm.as_ref().is_some_and(|p| p.name == s.name) {
+                        // went on air meanwhile
+                        self.retired.add(s);
+                        continue;
+                    }
+                    if reloaded {
+                        self.reloaded_at = Some(Instant::now());
+                    }
+                    if let Some(old) = self.pvw.replace(s) {
+                        self.retired.add(old);
+                    }
+                }
+                Dest::Pgm => {
+                    s.start();
+                    let name = s.name.clone();
+                    if let Some(old) = self.pgm.replace(s) {
+                        self.retired.add(old);
+                    }
+                    if self.pvw.as_ref().is_some_and(|p| p.name == name) {
+                        // the same patch was on preview: it is on air now
+                        if let Some(old) = self.pvw.take() {
+                            self.retired.add(old);
+                        }
+                    }
+                    self.say(format!("on air: {}", name));
+                }
+            }
+        }
+        self.retired.reap();
+    }
+
+    /// Preview bus: the patch replaces what is cued once it is loaded (not during AUTO, the cued patch is going on air).
     fn cue(&mut self, i: usize) {
         if i >= self.entries.len() {
             return;
@@ -440,17 +577,13 @@ impl Bus {
         if self.pgm.as_ref().is_some_and(|s| s.name == name) {
             return self.say(format!("{} is on air", name));
         }
-        if self.pvw.as_ref().is_some_and(|s| s.name == name) {
+        if self.pvw.as_ref().is_some_and(|s| s.name == name) || self.loading.iter().any(|(s, d)| s.name == name && matches!(d, Dest::Pvw { .. })) {
             return;
         }
-        if let Some(s) = self.load(i) {
-            if let Some(old) = self.pvw.replace(s) {
-                old.dispose(&self.gl.gl);
-            }
-        }
+        self.load(i, Dest::Pvw { reloaded: false });
     }
 
-    /// Program bus: patch `i` straight on air (a hot cut). PVW stays, unless `i` is the cued patch: then it is a CUT.
+    /// Program bus: patch `i` straight on air (a hot cut, once loaded). PVW stays, unless `i` is the cued patch: then it is a CUT.
     fn program(&mut self, i: usize) {
         let name = self.entries[i].name.clone();
         if self.auto.is_some() {
@@ -463,27 +596,30 @@ impl Bus {
             self.say("CUT");
             return self.swap();
         }
-        if let Some(mut s) = self.load(i) {
-            s.held = false;
-            s.start = Instant::now();
-            if let Some(old) = self.pgm.replace(s) {
-                old.dispose(&self.gl.gl);
-            }
-            self.say(format!("on air: {} (program bus)", name));
-        }
+        self.load(i, Dest::Pgm);
     }
 
-    /// The take: PVW becomes PGM; a held source starts its time now.
+    /// The take: PVW becomes PGM; a held source starts its time now.    /// The take: PVW becomes PGM; a held source starts its time now.
     fn swap(&mut self) {
-        if let Some(s) = self.pvw.as_mut().filter(|s| s.held) {
-            s.held = false;
-            s.start = Instant::now();
+        if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
+            s.start();
         }
         std::mem::swap(&mut self.pgm, &mut self.pvw);
         self.auto = None;
-        self.rearm_pvw = self.pvw.as_ref().is_some_and(|s| self.restart_at_take || s.stale);
         let name = |s: &Option<Source>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
         self.say(format!("on air: {} (preview: {})", name(&self.pgm), name(&self.pvw)));
+        // the patch that went off air ran on: restart at take (or a save while it was on air) loads it again,
+        // in the background; it replaces the running one on PVW once it is ready (unless something was cued)
+        let rearm = self.pvw.as_ref().filter(|s| self.restart_at_take || s.stale).map(|s| (s.name.clone(), s.stale));
+        if let Some((name, stale)) = rearm {
+            let cued = self.loading.iter().any(|(_, d)| matches!(d, Dest::Pvw { .. }));
+            if let (Some(i), false) = (self.entries.iter().position(|e| e.name == name), cued) {
+                if stale {
+                    self.say(format!("{}: saved while on air, reloading on preview", name));
+                }
+                self.load(i, Dest::Pvw { reloaded: stale });
+            }
+        }
     }
 
     /// A patch saved in the editor: reloaded where it is on preview (and on air when `pgm_too`).
@@ -506,23 +642,12 @@ impl Bus {
             }
             self.say(format!("saved {} (on air: not reloaded now, but when it goes back to preview)", name));
         } else if on_pgm {
-            if let Some(mut s) = self.load(i) {
-                s.held = false;
-                s.start = Instant::now();
-                if let Some(old) = self.pgm.replace(s) {
-                    old.dispose(&self.gl.gl);
-                }
-                self.say(format!("saved {}: reloaded on air", name));
-            }
+            self.say(format!("saved {}: reloading on air", name));
+            self.load(i, Dest::Pgm);
         }
         if on_pvw && self.auto.is_none() {
-            if let Some(s) = self.load(i) {
-                if let Some(old) = self.pvw.replace(s) {
-                    old.dispose(&self.gl.gl);
-                }
-                self.reloaded_at = Some(Instant::now());
-                self.say(format!("saved {}: reloaded on preview", name));
-            }
+            self.say(format!("saved {}: reloading on preview", name));
+            self.load(i, Dest::Pvw { reloaded: true });
         } else if !on_pgm {
             self.say(format!("saved {}", name));
         }
@@ -558,9 +683,8 @@ impl Bus {
                     if self.rate <= 0.0 {
                         self.swap();
                     } else {
-                        if let Some(s) = self.pvw.as_mut().filter(|s| s.held) {
-                            s.held = false;
-                            s.start = Instant::now();
+                        if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
+                            s.start();
                         }
                         self.say(format!("AUTO {:.2} s", self.rate));
                         self.auto = Some(Instant::now());
@@ -578,10 +702,9 @@ impl Bus {
                 if let Some(i) = self.pvw.as_ref().and_then(|s| self.entries.iter().position(|e| e.name == s.name)) {
                     if self.restart_at_take && self.auto.is_none() {
                         // the cued patch has been running: load it again to hold its first frame
-                        self.reload_pvw(i);
-                    } else if let Some(s) = self.pvw.as_mut().filter(|s| s.held) {
-                        s.held = false;
-                        s.start = Instant::now();
+                        self.load(i, Dest::Pvw { reloaded: false });
+                    } else if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
+                        s.start();
                     }
                 }
             }
@@ -663,36 +786,54 @@ impl Bus {
         let ftb_step = if self.rate <= 0.0 { 1.0 } else { dt / self.rate };
         self.ftb = if self.ftb_on { (self.ftb + ftb_step).min(1.0) } else { (self.ftb - ftb_step).max(0.0) };
 
-        let mut lines = vec![];
-        for s in [self.pgm.as_mut(), self.pvw.as_mut()].into_iter().flatten() {
-            if !s.held {
-                s.render();
-            }
-            if s.engine.log.len() > s.logged {
-                lines.extend(s.engine.log[s.logged..].iter().map(|l| format!("{}: {}", s.name, l)));
-                s.logged = s.engine.log.len();
-            }
+        let t0 = Instant::now();
+        // finished loads to their place; the sources render their next frame meanwhile (on their threads)
+        self.land();
+        self.frame += 1;
+        // the program first: when the bus falls behind, the preview renders only every 4th frame (not during
+        // AUTO: then it is going on air)
+        let period = 1.0 / self.fps_cfg.max(1.0);
+        let pvw_due = self.auto.is_some() || dt <= 1.25 * period || self.frame % 4 == 0;
+        if let Some(s) = &self.pgm {
+            s.tick(self.frame);
         }
-        for l in lines {
-            self.say(l);
+        if let (Some(s), true) = (&self.pvw, pvw_due) {
+            s.tick(self.frame);
         }
-        // program: PGM * (1 - mix) + PVW * mix, then FTB
+        // their newest frames: program = PGM * (1 - mix) + PVW * mix, then FTB
         let g = &self.gl.gl;
+        let pgm_tex = self.pgm.as_ref().and_then(|s| s.acquire(g));
+        let pvw_tex = self.pvw.as_ref().and_then(|s| s.acquire(g));
+        let t_acq = t0.elapsed().as_secs_f64() * 1000.0;
         let keep = (1.0 - self.ftb) as f32;
         let mut layers = vec![];
-        if let Some(s) = &self.pgm {
-            layers.push((s.target.texture, (1.0 - mix) as f32 * keep));
+        if let Some(t) = pgm_tex {
+            layers.push((t, (1.0 - mix) as f32 * keep));
         }
-        if let (Some(s), true) = (&self.pvw, self.auto.is_some()) {
-            layers.push((s.target.texture, mix as f32 * keep));
+        if let (Some(t), true) = (pvw_tex, self.auto.is_some()) {
+            layers.push((t, mix as f32 * keep));
         }
         let (w, h) = (self.width, self.height);
         self.mixer.weighted_sum(g, self.gl.fbo, w, h, &layers);
-        self.frame += 1;
+        let mut res = Ok(());
         for o in self.outputs.iter_mut() {
-            o.present(&self.gl, self.frame)?;
+            res = o.present(&self.gl, self.frame);
+            if res.is_err() {
+                break;
+            }
+        }
+        let t_out = t0.elapsed().as_secs_f64() * 1000.0;
+        // the output window (HDMI): with vsync (unless DeckLink clocks the bus) the swap paces the bus
+        if let (Some(win), true) = (&self.window, res.is_ok()) {
+            let (ww, wh) = win.size();
+            if ww > 0 && wh > 0 {
+                let t = Instant::now();
+                res = self.gl.present_from(&win.surface, ww, wh, self.gl.fbo, w, h, Some(self.vsync && !self.clocked));
+                self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
+            }
         }
 
+        let t_win = t0.elapsed().as_secs_f64() * 1000.0;
         // the slot for the UI: one that is neither the newest nor being read
         let slot = {
             let st = self.frames.state.lock().unwrap();
@@ -703,40 +844,24 @@ impl Bus {
             (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, self.gl.fbo);
             (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, pgm_t.fbo);
             (g.BlitFramebuffer)(0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST as u32);
-            if let Some(s) = &self.pvw {
-                (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, s.target.fbo);
-                (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, pvw_t.fbo);
-                (g.BlitFramebuffer)(0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST as u32);
-            }
+        }
+        if let Some(t) = pvw_tex {
+            self.mixer.weighted_sum(g, pvw_t.fbo, w, h, &[(t, 1.0)]);
+        }
+        unsafe {
             (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo);
-            // the other context reads these textures: they must be complete first
+            // the other context reads these textures (and the sources may write theirs again): complete first
             (g.Finish)();
+        }
+        for src in [&self.pgm, &self.pvw].into_iter().flatten() {
+            src.release();
         }
         let mut st = self.frames.state.lock().unwrap();
         st.latest = Some(slot);
-        st.has_pvw[slot] = self.pvw.is_some();
+        st.has_pvw[slot] = pvw_tex.is_some();
         st.seq += 1;
-        drop(st);
-        if std::mem::take(&mut self.rearm_pvw) && self.auto.is_none() {
-            let stale = self.pvw.as_ref().is_some_and(|s| s.stale);
-            if let Some(i) = self.pvw.as_ref().and_then(|s| self.entries.iter().position(|e| e.name == s.name)) {
-                self.reload_pvw(i);
-                if stale {
-                    self.reloaded_at = Some(Instant::now());
-                    let name = self.entries[i].name.clone();
-                    self.say(format!("{}: saved while on air, reloaded on preview", name));
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Patch `i` (the one on PVW) loaded again: a fresh start, holding its first frame when restart at take is on.
-    fn reload_pvw(&mut self, i: usize) {
-        if let Some(s) = self.load(i) {
-            if let Some(old) = self.pvw.replace(s) {
-                old.dispose(&self.gl.gl);
-            }
-        }
+        let t_end = t0.elapsed().as_secs_f64() * 1000.0;
+        self.parts = [0.0, t_acq, t_out - t_acq, t_win - t_out, t_end - t_win];
+        res
     }
 }

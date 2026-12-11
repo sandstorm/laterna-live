@@ -25,9 +25,11 @@
 //! multiview to `--snap <dir>`/snap_N.png). `--seconds` quits after that long. Together with `--no-window` this
 //! is the switcher's test.
 //!
-//! Patches load on their bus's thread: cueing one stalls only that bus.
+//! Every patch renders on its own thread (source.rs): loading one never stalls a program; each bus presents its
+//! outputs, its output window included, from its own thread.
 
 pub mod bus;
+mod source;
 mod web;
 
 use std::collections::VecDeque;
@@ -167,7 +169,8 @@ struct UiBus {
 }
 
 struct OutWin {
-    surface: WindowSurface,
+    /// presented by the bus thread while visible
+    surface: Arc<bus::OutSurface>,
     window: Window,
     visible: bool,
 }
@@ -297,6 +300,7 @@ impl App {
                 restart_at_take: self.opts.restart_at_take,
                 demo: matches!(self.opts.demo, Demo::Show),
                 fps: spec.flags.get("fps").and_then(|f| f.parse().ok()).unwrap_or(self.opts.fps),
+                vsync: self.opts.vsync,
             };
             let name = spec.name.clone();
             let h = bus::start(spec, group, settings, self.opts.make_outputs, self.log.clone(), multi).map_err(|e| format!("bus {}: {}", name, e))?;
@@ -409,6 +413,7 @@ impl App {
         let Some(b) = r.buses.get_mut(i) else { return Ok(()) };
         if !open {
             if let Some(o) = &mut b.out {
+                b.h.send(Cmd::Window(None));
                 o.window.set_fullscreen(None);
                 o.window.set_visible(false);
                 o.visible = false;
@@ -427,9 +432,12 @@ impl App {
                 .map_err(|e| e.to_string())?;
             let surface = {
                 let _turn = r.gl.turn();
-                r.gl.create_window_surface(crate::window::native_window(&window)?, vsync)?
+                let s = r.gl.create_window_surface(crate::window::native_window(&window)?, vsync)?;
+                // the bus thread makes it current with its context
+                r.gl.make_current_surfaceless();
+                s
             };
-            b.out = Some(OutWin { surface, window, visible: false });
+            b.out = Some(OutWin { surface: Arc::new(bus::OutSurface::new(surface)), window, visible: false });
         }
         let o = b.out.as_mut().unwrap();
         o.window.set_visible(true);
@@ -437,6 +445,11 @@ impl App {
             o.window.set_fullscreen(Some(Fullscreen::Borderless(b.monitor.clone())));
         }
         o.window.set_cursor_visible(!fullscreen);
+        let size = o.window.inner_size();
+        o.surface.set_size(size.width, size.height);
+        if !o.visible {
+            b.h.send(Cmd::Window(Some(o.surface.clone())));
+        }
         o.visible = true;
         Ok(())
     }
@@ -678,21 +691,17 @@ impl App {
             (g.BindFramebuffer)(gl::FRAMEBUFFER, r.gl.fbo);
         }
 
-        // the output windows, then the multiview window; the first swap waits for vsync
-        let mut res = Ok(());
-        let mut synced = false;
+        // the output windows are presented by their buses (their size from here); the multiview here
         for b in &r.buses {
-            if let (Some(o), Some((pgm, _))) = (&b.out, b.cur) {
-                if o.visible && res.is_ok() {
-                    let size = o.window.inner_size();
-                    res = r.gl.present_from(&o.surface, size.width as i32, size.height as i32, pgm, b.h.frames.width, b.h.frames.height, Some(vsync && !synced));
-                    synced = true;
-                }
+            if let Some(o) = b.out.as_ref().filter(|o| o.visible) {
+                let size = o.window.inner_size();
+                o.surface.set_size(size.width, size.height);
             }
         }
-        if let (Some((surface, window)), true) = (&r.mv_window, res.is_ok()) {
+        let mut res = Ok(());
+        if let Some((surface, window)) = &r.mv_window {
             let size = window.inner_size();
-            res = r.gl.present_from(surface, size.width as i32, size.height as i32, r.multiview.fbo, mw, mh, Some(vsync && !synced));
+            res = r.gl.present_from(surface, size.width as i32, size.height as i32, r.multiview.fbo, mw, mh, Some(vsync));
         }
         if snap {
             self.snap();

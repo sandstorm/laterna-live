@@ -117,11 +117,11 @@ function el(tag, cls, text) {
 
 function renderBuses(s) {
   const box = $("buses");
-  box.hidden = s.buses.length < 2;
+  box.hidden = s.buses.length < 1;
   box.replaceChildren(...s.buses.map((b, i) => {
     const d = el("button", "bus" + (i === s.active ? " active" : ""));
     const head = el("div");
-    head.append(el("span", "name", b.name), el("span", "meta", `${b.size[0]}×${b.size[1]} · ${b.fps.toFixed(0)} fps`));
+    head.append(el("span", "name", b.name), el("span", "meta", `${b.size[0]}×${b.size[1]} · ${b.fps.toFixed(0)} fps · longest ${b.worstMs.toFixed(0)} ms`));
     const t = el("div", "tally");
     const pgm = el("span"); pgm.append(el("span", "tag pgm", "PGM"), " " + (b.pgm?.name ?? "black"));
     const pvw = el("span"); pvw.append(el("span", "tag " + (b.mix !== null && b.mix !== undefined ? "pgm" : "pvw"), "PVW"), " " + (b.pvw?.name ?? "black"));
@@ -129,6 +129,8 @@ function renderBuses(s) {
     if (b.mix != null) t.append(el("span", "tag pgm", `AUTO ${Math.round(b.mix * 100)}%`));
     if (b.ftbOn || b.ftb > 0) t.append(el("span", "tag pgm", `FTB ${Math.round(b.ftb * 100)}%`));
     if (b.demo) t.append(el("span", "tag warn", "DEMO"));
+    for (const n of b.loading ?? []) t.append(el("span", "tag warn", "loading " + n));
+    if (b.late > 0) t.append(el("span", "tag warn", `${b.late} late frames`));
     d.append(head, t);
     if (b.error) d.append(el("div", "err", "stopped: " + b.error));
     d.onclick = () => act("bus", i, i);

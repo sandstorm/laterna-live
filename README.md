@@ -197,7 +197,16 @@ render thread (its own GL context, sharing textures with the UI thread), e.g. th
 ```
 
 Every field besides name / folder / window is one of the output flags (`decklink`, `syphon`, `width`, `height`,
-`fps`); `window` opens that bus's output window at start. Loading a patch stalls only its own bus. On ANGLE's
+`fps`); `window` opens that bus's output window at start.
+
+**Smooth program output.** Every patch renders on a thread (and GL context) of its own; the bus only mixes the
+newest frames (GPU fences, no CPU waits) and presents its outputs, the output window (HDMI) included, from its own
+thread: with vsync the display paces the bus, with DeckLink the card does, else `fps`. So cueing, a hot cut, a
+save in the editor or restart at take load in the background (the old patch stays until the new one is ready)
+and never stop the program, and the multiview / web page cannot hold it up. When the bus falls behind, the
+preview renders only every 4th frame (not during AUTO). Late frames (over 1.5 frame periods) are counted on the
+web page (bus tile: fps, longest frame) and logged once a second with where the time went (waiting for the
+patches' frames, mix + outputs, the output window's swap, the copy for the multiview). On ANGLE's
 OpenGL backend (no Metal, e.g. software rendering) contexts used from several threads break, so there the threads
 take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
 

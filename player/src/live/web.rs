@@ -228,7 +228,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "restart": v.restart,
-                "demo": v.demo, "fps": v.fps, "error": v.error,
+                "demo": v.demo, "fps": v.fps, "error": v.error, "late": v.late, "worstMs": v.worst_ms, "loading": v.loading,
             })
         })
         .collect();
