@@ -1,0 +1,100 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op2",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float resX;\nUNI float resY;\nUNI float time;\nUNI float bpm;\n{{MODULES_HEAD}}\n\n// Shadertoy's inputs; time in beats at 60 bpm is Shadertoy's own speed\n#define iResolution vec3(resX, resY, 1.0)\n#define fragCoord (texCoord * vec2(resX, resY))\n#define fragColor outColor\n#define iTime (time * bpm / 60.0)\n\n// Source: https://www.shadertoy.com/view/4dcyW7\n#define tri(t, scale, shift) ( abs(t * 2. - 1.) - shift ) * (scale)\n\nfloat smin( float a, float b, float k )\n{\n    float h = clamp( 0.5+0.5*(b-a)/k, 0.0, 1.0 );\n    return mix( b, a, h ) - k*h*(1.0-h);\n}\n\nvoid main()\n{\n    vec2 R = iResolution.xy,\n    uv = ( fragCoord - .5* R ) / R.y + .5;\n\n    // sun\n    float dist = length(uv-vec2(0.5,0.5));\n    float divisions = 6.0;\n    float divisionsShift= 0.5;\n\n    float pattern = tri(fract(( uv.y + 0.5)* 20.0), 2.0/  divisions, divisionsShift)- (-uv.y + 0.26) * 0.85;\n    float sunOutline = smoothstep( 0.0,-0.015, max( dist - 0.315, -pattern)) ;\n\n    vec3 c = sunOutline * mix(vec3( 4.0, 0.0, 0.2), vec3(1.0, 1.1, 0.0), uv.y);\n\n    // glow\n    float glow = max(0.0, 1.0 - dist * 1.25);\n    glow = min(glow * glow * glow, 0.325);\n    c += glow * vec3(1.5, 0.3, (sin(iTime)+ 1.0)) * 1.1;\n\n\n    vec2 ground;\n\n    vec2 planeuv = uv;\n    /* ground in progress\n       planeuv.x =  (planeuv.x - 0.5) * (-planeuv.y) + 0.5;\n       //    planeuv.y *= planeuv.y;\n\n       planeuv.y += (iTime  ) * 0.13;\n       ground.x = tri(fract(( planeuv.x + 0.5)* 10.0), 1.0/10.0, 0.0);\n       ground.y = tri(fract(( planeuv.y + 0.5)* 10.0), 1.0/10.0, 0.0);\n\n       float groud_lines = smin(ground.x,ground.y, 0.015);\n          float ground_glow = smin(ground.x,ground.y, 0.06);\n\n       float ground_line_color =  smoothstep( 0.01,-0.01, groud_lines);\n       float ground_color =  smoothstep( 0.08,-0.0, ground_glow);\n       c = vec3(1.5,2,1) * ground_line_color + vec3(0.1,0.2,0.4) *ground_color;*/\n    fragColor = vec4(c,1.0);\n}\n"
+    },
+    {
+     "name": "bpm",
+     "value": 88
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op1"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op3",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op4",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op5",
+   "portsIn": [],
+   "portsOut": []
+  }
+ ],
+ "settings": {}
+}

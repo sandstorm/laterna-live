@@ -38,7 +38,7 @@ flag "--web <addr>" help="switcher: the control page on [host:]port (default 0.0
 flag "--pin <n>" help="switcher: the control page's PIN, remembered for later starts (default: the remembered one, or a random one the first time; printed with the address)"
 flag "--no-web" help="switcher: no control page (and no editor)"
 flag "--no-on-top" help="switcher: the multiview window as a normal window (default: above other windows; T toggles)"
-flag "--demo" help="live switcher in demo mode (a looping show; any key ends it); without --folder on a demo folder made from conformance cases (out/live-demo)"
+flag "--demo" help="live switcher in demo mode (a looping show; any key ends it); without --folder on shows/neoscon"
 flag "--script <keys>" help="switcher demo script instead of the show, e.g. '0.5:snap 1:space 3:3 3.5:c 4:b' (seconds:key, once)"
 flag "--snap <dir>" help="switcher: where snap (script) / P (key) writes the multiview PNG"
 flag "--rate <s>" help="switcher: AUTO / FTB duration in seconds (default 1)"
@@ -65,8 +65,7 @@ set -euo pipefail
 folder="${usage_folder:-}"
 show="${usage_show:-}"
 if [ -z "$folder" ] && [ -z "$show" ] && { [ "${usage_demo:-false}" = true ] || [ -n "${usage_script:-}" ]; }; then
-  node tools/live-demo.ts >/dev/null
-  folder=out/live-demo
+  folder=shows/neoscon
 fi
 if [ -n "$folder" ] || [ -n "$show" ]; then
   if [ -n "$show" ]; then args=(live --show "$show"); else args=(live --folder "$folder"); fi
@@ -177,6 +176,10 @@ exec player/target/release/cables-native "${args[@]}"
 [tasks."decklink:sdk"]
 description = "Vendor the DeckLink SDK headers into player/vendor/decklink (explains the manual download; checks + extracts the zip from .deps/decklink-sdk)"
 run = "node tools/decklink-sdk.ts"
+
+[tasks."show:neoscon"]
+description = "Regenerate shows/neoscon (LED wall scenes: tixy formulas + Shadertoy projects) from the openrndr show; [<openrndr-neosconviz dir>] [<out dir>]"
+run = "node tools/neoscon-show.ts"
 
 [tasks."corpus:fetch"]
 description = "Fetch the public example patches listed in corpus/exports.json into .corpus"

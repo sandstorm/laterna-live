@@ -138,6 +138,17 @@ impl Texture {
         unsafe { (g.BindTexture)(gl::TEXTURE_2D, 0) };
     }
 
+    /// Re-uploads RGBA f32 pixels of the same size into a float texture (initFromData on an existing texture).
+    pub fn upload_f32(&self, rgba: &[f32]) {
+        let g = &self.gl;
+        unsafe {
+            (g.BindTexture)(gl::TEXTURE_2D, self.tex);
+            (g.PixelStorei)(gl::UNPACK_ALIGNMENT, 1);
+            (g.TexSubImage2D)(gl::TEXTURE_2D, 0, 0, 0, self.width, self.height, gl::RGBA, gl::FLOAT, rgba.as_ptr() as *const c_void);
+            (g.BindTexture)(gl::TEXTURE_2D, 0);
+        }
+    }
+
     /// Texture._setFilter (texture must be bound)
     fn apply_params(&self) {
         let g = &self.gl;

@@ -6334,6 +6334,38 @@ export const cases: OpCase[] = [
     },
   },
   {
+    // ArrayToTexture_v2 from number arrays, each texture on a square (2x2 grid). Top left: MONO 4x2 float, linear,
+    // from ArrayMerge_v3 of a 0..1 array and a byte array mapped to 0..1 (the audio texture of the neoscon Shadertoy
+    // scenes). Top right: RGB "Square" 8 bit, values past 0..1 wrap like a Uint8Array store. Bottom left: RGBA "Row"
+    // with alpha. Bottom right: MONO Fill Up 4x4 float, flipped, mirrored repeat.
+    id: "array-to-texture-v2",
+    covers: ["Ops.Gl.ArrayToTexture_v2", "Ops.Array.ArrayMerge_v3", "Ops.Array.MapRangeArray", "Ops.Array.StringToArray_v3", MATERIAL, TRANSFORM, RECT, "Ops.Trigger.Sequence"],
+    frames: [1, 3],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      const arr = (text: string) => p.op("Ops.Array.StringToArray_v3", { text });
+      const panel = (slot: number, x: number, y: number, tex: Record<string, any>, src: [string, string]) => {
+        const t = p.op(TRANSFORM, { posX: x, posY: y });
+        const a2t = p.op("Ops.Gl.ArrayToTexture_v2", tex);
+        const m = material(p, 1, 1, 1);
+        const r = p.op(RECT, { width: 0.9, height: 0.9 });
+        p.link(seq, "trigger " + slot, t, "render").link(t, "trigger", a2t, "Update").link(a2t, "Next", m, "render").link(m, "trigger", r, "render");
+        p.link(src[0], src[1], a2t, "array").link(a2t, "Texture out", m, "texture");
+      };
+      const bytes = p.op("Ops.Array.MapRangeArray", { "old min": 0, "old max": 255, "new min": 0, "new max": 1 });
+      p.link(arr("0,64,128,255"), "array", bytes, "array");
+      const merge = p.op("Ops.Array.ArrayMerge_v3");
+      p.link(arr("0,0.25,0.5,1"), "array", merge, "Array 0").link(bytes, "result", merge, "Array 2");
+      panel(0, -0.5, 0.5, { "Source Structure": "MONO", width: 4, height: 2, Filter: "linear", Wrap: "clamp to edge" }, [merge, "Result"]);
+      panel(1, 0.5, 0.5, { "Source Structure": "RGB", Size: "Square", "Pixel Format": "RGBA 8bit ubyte" }, [arr("1,0,0,0,1,0,1.5,-0.2,0.5,0.2,0.4"), "array"]);
+      panel(2, -0.5, -0.5, { Size: "Row", "Pixel Format": "RGBA 8bit ubyte" }, [arr("1,0.5,0,1,0,0.5,1,0.4,1,1,1,0"), "array"]);
+      panel(3, 0.5, -0.5, { "Source Structure": "MONO", width: 4, height: 4, "Fill Up": true, Flip: true, Wrap: "mirrored repeat" }, [arr("0.1,0.9,0.4"), "array"]);
+      return p.json();
+    },
+  },
+  {
     // ValidTexture: unlinked with the "Stripes" default (cables' temp texture), unlinked with "Empty",
     // linked to an image; "Is Valid" adds to the scale of each square.
     id: "gl-validtexture",

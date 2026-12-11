@@ -601,6 +601,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Array.ArrayPack3", arrays::array_pack3);
     r.insert("Ops.Array.ArrayUnpack3", arrays::array_unpack3);
     r.insert("Ops.Array.MapRangeArray", arrays::map_range_array);
+    r.insert("Ops.Array.ArrayMerge_v3", arrays::array_merge_v3);
+    r.insert("Ops.Gl.ArrayToTexture_v2", arrays::array_to_texture_v2);
     r.insert("Ops.Ui.Routing.RouteObject", triggers::ui_route_object);
     r.insert("Ops.Ui.VizLogger", triggers::ui_viz_logger);
     r.insert("Ops.Color.HexToRGB_v2", logic::hex_to_rgb_v2);

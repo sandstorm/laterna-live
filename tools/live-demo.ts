@@ -1,6 +1,6 @@
 // Writes out/live-demo/: a folder for `cables-native live` (one subfolder per patch, each with its patch.json
-// and the assets it names), made from a few conformance cases. Used by `mise r player:play --demo` when no --folder
-// is given.
+// and the assets it names), made from a few conformance cases (glTF, PBR, textures): a switcher test with
+// heavier patches than shows/neoscon (`mise r player:play --folder out/live-demo`).
 //   node tools/live-demo.ts [<out dir>]
 import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

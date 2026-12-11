@@ -42,6 +42,8 @@ To add an op: port it to `player/src/ops/`, register it in `ops/mod.rs`, add a c
 ## Status (10 December 2026)
 
 **Latest run (macOS, ANGLE on Metal):** 261 op cases: 231 match, 23 close, 6 differ, 1 missing; 364 op types registered.
+Since then: Gl.ArrayToTexture_v2 and Array.ArrayMerge_v3 (for the Shadertoy audio texture of shows/neoscon; case
+array-to-texture-v2, reference pending); 449 op types registered.
 Corpus: 25 patches, 13 with every op supported, 253 of 532 op types in use ported; 7 match, 4 close (phobia-poster
 was a blank-vs-blank match; see TODO).
 Round 5 added Ops.Math.Math, Mouse_v3, BasicMaterial_v2, RandomCluster, ImageCompose Gradient_v2 and Noise.Noise_v2
@@ -178,8 +180,15 @@ The incoming patch is loaded ahead of time, and its clock starts when it becomes
 cables-native live --folder shows/x [--decklink ... | --syphon name] [--rate 1.0]   # one bus
 cables-native live --show shows/neoscon                                              # the buses of show.json
 mise r player:play --folder shows/x | --show shows/neoscon                           # the same through mise
-mise r player:play --demo               # demo show on out/live-demo (a few conformance patches)
+mise r player:play --demo               # demo show on shows/neoscon
 ```
+
+`shows/neoscon` holds the LED wall scenes ported from the openrndr show (openrndr-neosconviz; `mise r show:neoscon`
+regenerates it): the 11 tixy formulas and the 5 Shadertoy projects that need no input, each a cables patch
+(MainLoop → CustomShader_v2 → FullscreenRectangle_v2) whose bpm, colours and `param1` are ports on the shader op, to
+change in the editor. Not ported yet: the 10 Shadertoy projects that read the microphone as a texture (needs
+`Ops.WebAudio.AnalyzerTexture_v2`), shade1/shade2 (audio level and beat onset tinting the tixy colours), kaleidoscope,
+mirror, smoke, the logo/text/video layers.
 
 Switches between the patches in a folder (one subfolder per patch, holding its `patch.json` and assets) like a
 Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
