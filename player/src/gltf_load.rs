@@ -279,7 +279,32 @@ pub struct LoadOptions {
     pub gpu_instancing: bool,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum AnimPath {
+    Translation,
+    Rotation,
+    Scale,
+    Weights,
+}
+
+/// the Anims of one channel (one per component) and their defaultEasing
+#[derive(Clone)]
+pub struct AnimTrack {
+    pub anims: Vec<crate::anim::Anim>,
+    pub easing: u32,
+}
+
 pub struct Node {
+    /// _animActions: name -> (path, track); the tracks played (_animTrans/_animRot/_animScale/animWeights)
+    anim_actions: Vec<(String, Vec<(AnimPath, AnimTrack)>)>,
+    anim_trans: Option<AnimTrack>,
+    anim_rot: Option<AnimTrack>,
+    anim_scale: Option<AnimTrack>,
+    pub anim_weights: Option<AnimTrack>,
+    /// node.weights (from animWeights at the last transform)
+    pub weights: Vec<f64>,
+    /// _animMat (None without animation): modelMatLocal
+    pub anim_mat: Option<Mat4>,
     pub name: String,
     pub is_child: bool,
     pub hidden: bool,
@@ -502,6 +527,13 @@ impl Gltf {
                 _ => format!("unnamed node {}", UNNAMED.fetch_add(1, Ordering::Relaxed)),
             };
             let mut node = Node {
+                anim_actions: vec![],
+                anim_trans: None,
+                anim_rot: None,
+                anim_scale: None,
+                anim_weights: None,
+                weights: vec![],
+                anim_mat: None,
                 name,
                 is_child: is_child[i],
                 hidden: false,
@@ -521,13 +553,48 @@ impl Gltf {
             g.nodes.push(node);
         }
 
-        // loadAnims: only the lengths (maxTimeDict) and names; no playback
+        // loadAnims: one Anim per component and channel, set on the node (setAnim); the lengths (maxTimeDict)
         for an in &root.animations {
-            let name = an.name.clone().unwrap_or_else(|| "unknown".into());
+            let name = an.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| "unknown".into());
             for ch in &an.channels {
                 let Some(s) = an.samplers.get(ch.sampler.value()) else { continue };
-                let (Some(input), Some(_)) = (acc.get(s.input.value()), acc.get(s.output.value())) else { continue };
+                let (Some(input), Some(output)) = (acc.get(s.input.value()), acc.get(s.output.value())) else { continue };
                 let input = input.floats();
+                let output = output.floats();
+                let out_type = root.accessors.get(s.output.value()).map(|a| num_comps(&a.type_)).unwrap_or(1);
+                let is_scalar = root.accessors.get(s.output.value()).is_some_and(|a| matches!(a.type_, json::validation::Checked::Valid(json::accessor::Type::Scalar)));
+                // SCALAR (morph weights): numComps = bufferOut.length / bufferIn.length
+                let nc = if is_scalar { if input.is_empty() { 0 } else { output.len() / input.len() } } else { out_type };
+                let ease = match s.interpolation {
+                    json::validation::Checked::Valid(json::animation::Interpolation::Step) => crate::anim::easing::ABSOLUTE,
+                    json::validation::Checked::Valid(json::animation::Interpolation::CubicSpline) => crate::anim::easing::CUBICSPLINE,
+                    _ => crate::anim::easing::LINEAR,
+                };
+                let mut anims: Vec<crate::anim::Anim> = (0..nc).map(|_| crate::anim::Anim::default()).collect();
+                let out = |i: usize| output.get(i).map_or(f64::NAN, |&v| v as f64);
+                // no key at time 0: the first value (index k, also for cubic splines) at 0
+                if input.first().is_some_and(|&t| t != 0.0) {
+                    for (k, a) in anims.iter_mut().enumerate() {
+                        a.push_key(0.0, out(k), ease);
+                    }
+                }
+                for (j, &t) in input.iter().enumerate() {
+                    for (k, a) in anims.iter_mut().enumerate() {
+                        // cubic spline: [inTangent, value, outTangent]; the tangents are not used by the easing
+                        let v = if ease == crate::anim::easing::CUBICSPLINE { out(j * nc * 3 + k + nc) } else { out(j * nc + k) };
+                        a.push_key(t as f64, v, ease);
+                    }
+                }
+                let path = match ch.target.path {
+                    json::validation::Checked::Valid(json::animation::Property::Translation) => Some(AnimPath::Translation),
+                    json::validation::Checked::Valid(json::animation::Property::Rotation) => Some(AnimPath::Rotation),
+                    json::validation::Checked::Valid(json::animation::Property::Scale) => Some(AnimPath::Scale),
+                    json::validation::Checked::Valid(json::animation::Property::MorphTargetWeights) => Some(AnimPath::Weights),
+                    _ => None,
+                };
+                if let (Some(node), Some(path)) = (g.nodes.get_mut(ch.target.node.value()), path) {
+                    node.set_anim(path, &name, AnimTrack { anims, easing: ease });
+                }
                 if let Some(&last) = input.last() {
                     match g.max_time.iter_mut().find(|(n, _)| *n == name) {
                         Some(e) => e.1 = last as f64,
@@ -595,11 +662,60 @@ impl Gltf {
         }
     }
 
-    /// node.transform(cgl): applies the node matrix and remembers the absolute one
+    /// node.transform(cgl): applies the node matrix, or the animated one at gltf.time, and remembers
+    /// the absolute one
     pub fn transform(&mut self, cgl: &mut Cgl, i: usize) {
+        let t = self.time;
+        self.transform_at(cgl, i, t);
+    }
+
+    /// node.transform(cgl, _time)
+    pub fn transform_at(&mut self, cgl: &mut Cgl, i: usize, time: f64) {
         let n = &mut self.nodes[i];
-        cgl.transform_model(&n.mat);
+        if n.anim_trans.is_none() && n.anim_rot.is_none() && n.anim_scale.is_none() {
+            cgl.transform_model(&n.mat);
+            n.anim_mat = None;
+        } else {
+            let mut m = glm::identity();
+            if let Some(tr) = n.anim_trans.as_mut() {
+                let v = [0, 1, 2].map(|k| tr.anims.get_mut(k).map_or(f64::NAN, |a| a.value_at(time)) as f32);
+                m = glm::translate(&m, v);
+            } else if let Some(t) = n.translation {
+                m = glm::translate(&m, t);
+            }
+            if let Some(rt) = n.anim_rot.as_mut() {
+                let q = if rt.easing == crate::anim::easing::ABSOLUTE {
+                    [0, 1, 2, 3].map(|k| rt.anims.get_mut(k).map_or(f64::NAN, |a| a.value_at(time)) as f32)
+                } else {
+                    slerp_quaternion(time, &mut rt.anims)
+                };
+                m = glm::multiply(&m, &from_quat(q));
+            } else if let Some(r) = n.rotation {
+                m = glm::multiply(&m, &from_quat(r));
+            }
+            if let Some(sc) = n.anim_scale.as_mut() {
+                let v = [0, 1, 2].map(|k| sc.anims.get_mut(k).map_or(f64::NAN, |a| a.value_at(time)) as f32);
+                m = glm::scale(&m, v);
+            } else if let Some(s) = n.scale {
+                m = glm::scale(&m, s);
+            }
+            cgl.transform_model(&m);
+            n.anim_mat = Some(m);
+        }
+        if let Some(w) = n.anim_weights.as_mut() {
+            n.weights.resize(w.anims.len(), 0.0);
+            for (k, a) in w.anims.iter_mut().enumerate() {
+                n.weights[k] = a.value_at(time);
+            }
+        }
         n.abs_mat = cgl.m_matrix;
+    }
+
+    /// setAnimAction(name) on every node (updateAnimation)
+    pub fn set_anim_action(&mut self, name: &str) {
+        for n in &mut self.nodes {
+            n.set_anim_action(name);
+        }
     }
 
     /// node.render(cgl, dontTransform, dontDrawMesh, ignoreMaterial, ignoreChilds, drawHidden)
@@ -1126,7 +1242,83 @@ impl GltfMaterial {
     }
 }
 
+/// Anim.slerpQuaternion(time, q, x, y, z, w): slerp between the keys around `time` of the x anim
+/// (perc not clamped: before the first key it extrapolates)
+fn slerp_quaternion(time: f64, anims: &mut [crate::anim::Anim]) -> [f32; 4] {
+    if anims.len() < 4 || anims[0].keys.is_empty() {
+        return [f32::NAN; 4];
+    }
+    let i1 = anims[0].key_index(time);
+    let mut i2 = i1 + 1;
+    if i2 >= anims[0].keys.len() {
+        i2 = anims[0].keys.len() - 1;
+    }
+    let at = |anims: &[crate::anim::Anim], i: usize| [0, 1, 2, 3].map(|k| anims[k].keys.get(i).map_or(f64::NAN, |key| key.value) as f32);
+    if i1 == i2 {
+        return at(anims, i1);
+    }
+    let (t1, t2) = (anims[0].keys[i1].time, anims[0].keys[i2].time);
+    let perc = (time - t1) / (t2 - t1);
+    quat_slerp(at(anims, i1), at(anims, i2), perc)
+}
+
+/// gl-matrix quat.slerp (Float32Array in and out, math in doubles)
+fn quat_slerp(a: [f32; 4], b: [f32; 4], t: f64) -> [f32; 4] {
+    let a = a.map(|v| v as f64);
+    let mut b = b.map(|v| v as f64);
+    let mut cosom = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    if cosom < 0.0 {
+        cosom = -cosom;
+        b = b.map(|v| -v);
+    }
+    let (s0, s1) = if 1.0 - cosom > 0.000001 {
+        let omega = cosom.acos();
+        let sinom = omega.sin();
+        (((1.0 - t) * omega).sin() / sinom, (t * omega).sin() / sinom)
+    } else {
+        (1.0 - t, t)
+    };
+    [0, 1, 2, 3].map(|k| (s0 * a[k] + s1 * b[k]) as f32)
+}
+
 impl Node {
+    /// setAnim(path, name, anims): stored under the action name and played at once
+    fn set_anim(&mut self, path: AnimPath, name: &str, track: AnimTrack) {
+        let idx = match self.anim_actions.iter().position(|(n, _)| n == name) {
+            Some(i) => i,
+            None => {
+                self.anim_actions.push((name.to_string(), vec![]));
+                self.anim_actions.len() - 1
+            }
+        };
+        let paths = &mut self.anim_actions[idx].1;
+        match paths.iter_mut().find(|(p, _)| *p == path) {
+            Some(e) => e.1 = track.clone(),
+            None => paths.push((path, track.clone())),
+        }
+        self.play_track(path, track);
+    }
+
+    fn play_track(&mut self, path: AnimPath, track: AnimTrack) {
+        match path {
+            AnimPath::Translation => self.anim_trans = Some(track),
+            AnimPath::Rotation => self.anim_rot = Some(track),
+            AnimPath::Scale => self.anim_scale = Some(track),
+            AnimPath::Weights => self.anim_weights = Some(track),
+        }
+    }
+
+    /// setAnimAction(name): an empty or unknown name keeps what plays
+    fn set_anim_action(&mut self, name: &str) {
+        if name.is_empty() {
+            return;
+        }
+        let Some((_, paths)) = self.anim_actions.iter().find(|(n, _)| n == name) else { return };
+        for (p, t) in paths.clone() {
+            self.play_track(p, t);
+        }
+    }
+
     /// updateMatrix: translate, rotate (quaternion), scale; the glTF `matrix` is not used
     fn update_matrix(&mut self, mesh: Option<usize>, num_meshes: usize) {
         let mut m = glm::identity();

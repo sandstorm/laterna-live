@@ -380,6 +380,7 @@ impl GltfSceneV4 {
     fn update_animation(&mut self, e: &mut Engine) {
         let Some(g) = &self.gltf else { return };
         let name = e.get(self.animation).as_str();
+        g.borrow_mut().set_anim_action(&name);
         let g = g.borrow();
         let key = if name.is_empty() { g.max_time.first().map(|(n, _)| n.clone()) } else { Some(name) };
         let t = key.and_then(|k| g.max_time.iter().find(|(n, _)| *n == k).map(|(_, t)| *t)).unwrap_or(0.0);

@@ -139,7 +139,13 @@ impl Anim {
         if self.keys.len() < 2 { 0.0 } else { self.keys[self.keys.len() - 1].time - self.keys[0].time }
     }
 
-    fn key_index(&mut self, time: f64) -> usize {
+    /// Anim.setValue in batchMode: a new key with the given easing, appended (no merge, no sort)
+    pub fn push_key(&mut self, time: f64, value: f64, easing: u32) {
+        self.keys.push(Key::new(time, value, easing));
+    }
+
+    /// Anim.getKeyIndex(time)
+    pub fn key_index(&mut self, time: f64) -> usize {
         let mut index = 0;
         let mut start = 0;
         if self.cached_index != 0 && self.keys.len() > self.cached_index && time >= self.keys[self.cached_index].time {

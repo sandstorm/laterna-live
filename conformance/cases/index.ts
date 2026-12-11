@@ -3285,6 +3285,27 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // glTF node animations (gltf-animated.glb), synced to the timeline: "Spinner" rotation (LINEAR,
+    // slerp), "Mover" translation (STEP), "Pulse" scale (CUBICSPLINE from 0.5 s; cables puts the first
+    // in-tangent at 0). Top: GltfScene_v4 without an animation name (the tracks loaded last play: the
+    // Spinner moves by "Alt"; Loop over "Main"'s 2 s). Bottom: GltfScene_v5 with Animation "Alt" (only
+    // the Spinner's translation changes; Loop over 3 s). Both under PbrMaterial_v3 (glTF colours).
+    id: "gltf-animation",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.GLTF.GltfScene_v5", "Ops.Gl.Pbr.PbrMaterial_v3", TRANSFORM],
+    frames: [1, 45, 100, 170],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq } = gltfStage(p);
+      [["Ops.Gl.GLTF.GltfScene_v4", 0.45, { "Use Material Properties": true }], ["Ops.Gl.GLTF.GltfScene_v5", -0.75, { Animation: "Alt" }]].forEach(([op, y, values], i) => {
+        const t = p.op(TRANSFORM, { posY: y as number, rotX: 15, scale: 0.5 });
+        const m = p.op("Ops.Gl.Pbr.PbrMaterial_v3");
+        const sc = p.op(op as string, { "glb File": "gltf-animated.glb", Rescale: false, Center: "None", "Sync to timeline": true, ...(values as object) });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "Next", sc, "Render");
+      });
+      return p.json();
+    },
+  },
   // --- pbr ---
   {
     // PbrMaterial (v1) without lights or environment: the default point light at the camera
