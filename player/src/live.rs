@@ -15,6 +15,7 @@
 //! reaches the program only from terminals that report it (kitty keyboard protocol: kitty, WezTerm, iTerm2 with
 //! CSI u, ...); macOS Terminal sends nothing for it. In the windows it always works.
 //!   R: restart at take (the cued patch holds its first frame and starts running when taken)
+//!   E: the selected patch in the editor (browser; also the edit label at the end of each row)
 //!   D: demo on/off   S: rescan the folder   O: output window   F: its fullscreen   Q twice: quit
 //! `--no-window` runs without the two windows (outputs: Syphon, DeckLink, --snap), paced at --fps.
 //!
@@ -99,6 +100,8 @@ enum Action {
     Down,
     Cue,
     CueIndex(usize),
+    /// open the patch in the editor (browser); None = the selected one
+    Edit(Option<usize>),
     /// program bus: this patch straight on air
     Program(usize),
     Auto,
@@ -529,6 +532,21 @@ impl App {
             Action::Up => self.sel = (self.sel + n - 1) % n.max(1),
             Action::Down => self.sel = (self.sel + 1) % n.max(1),
             Action::Cue => self.cue(r, self.sel),
+            Action::Edit(i) => {
+                let i = i.unwrap_or(self.sel);
+                match (&self.editor, self.entries.get(i)) {
+                    (Some(ed), Some(e)) => {
+                        let url = format!("{}/edit/{}", ed.url, e.name.replace(' ', "%20"));
+                        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+                        match std::process::Command::new(opener).arg(&url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn() {
+                            Ok(_) => self.say(format!("editor: {}", url)),
+                            Err(err) => self.say(format!("editor: {} ({}: {})", url, opener, err)),
+                        }
+                    }
+                    (None, _) => self.say("editor off (--no-edit, or not built: mise run editor:setup)"),
+                    _ => {}
+                }
+            }
             Action::CueIndex(i) => {
                 if i < n {
                     self.sel = i;
@@ -878,6 +896,7 @@ impl App {
         let mix = self.auto.map(|t| (t.elapsed().as_secs_f64() / self.opts.rate.max(1e-6)).min(1.0));
         let status = Status {
             folder: self.opts.folder.display().to_string(),
+            editor: self.editor.as_ref().map(|e| e.url.clone()),
             entries: self.entries.iter().map(|e| (e.name.clone(), e.note.clone())).collect(),
             sel: self.sel,
             pgm: r.pgm.as_ref().map(|s| (s.name.clone(), s.ms)),
@@ -984,6 +1003,7 @@ fn char_action(c: char) -> Option<Action> {
         'd' => Action::Demo,
         'p' => Action::Snap,
         'q' => Action::Quit,
+        'e' => Action::Edit(None),
         'k' => Action::Up,
         'j' => Action::Down,
         d @ '1'..='9' => Action::CueIndex(d as usize - '1' as usize),
@@ -1015,8 +1035,12 @@ struct Hits {
     list: ratatui::layout::Rect,
     offset: usize,
     entries: usize,
+    /// rows end in an edit label
+    edit: bool,
     buttons: Vec<(ratatui::layout::Rect, Action)>,
 }
+
+const EDIT_LABEL: &str = " edit ";
 
 impl Hits {
     fn at(&self, col: u16, row: u16, ctrl: bool) -> Option<Action> {
@@ -1027,6 +1051,9 @@ impl Hits {
         if inside(&self.list) {
             let i = (row - self.list.y) as usize + self.offset;
             if i < self.entries {
+                if self.edit && col + EDIT_LABEL.len() as u16 >= self.list.x + self.list.width {
+                    return Some(Action::Edit(Some(i)));
+                }
                 return Some(if ctrl { Action::Program(i) } else { Action::CueIndex(i) });
             }
         }
@@ -1121,6 +1148,8 @@ impl Drop for Tui {
 
 struct Status {
     folder: String,
+    /// the editor's address, when it runs
+    editor: Option<String>,
     entries: Vec<(String, Option<String>)>,
     sel: usize,
     pgm: Option<(String, f64)>,
@@ -1173,11 +1202,29 @@ fn draw(f: &mut ratatui::Frame, s: &Status, log: &[String]) -> Hits {
             if let Some(n) = note {
                 spans.push(Span::styled(format!("  {}", n), Style::new().fg(Color::Yellow)));
             }
+            if s.editor.is_some() {
+                // right-aligned in the row (the highlight symbol takes 2 columns)
+                let used: usize = spans.iter().map(|sp| sp.content.chars().count()).sum();
+                let room = (list_area.width as usize).saturating_sub(4 + used + EDIT_LABEL.len());
+                if room == 0 {
+                    // a long note: cut it so the label stays at the end
+                    if let Some(last) = spans.last_mut().filter(|_| note.is_some()) {
+                        let keep = last.content.chars().count().saturating_sub(4 + used + EDIT_LABEL.len() - list_area.width as usize + 1);
+                        last.content = last.content.chars().take(keep).collect::<String>().into();
+                    }
+                }
+                let used: usize = spans.iter().map(|sp| sp.content.chars().count()).sum();
+                spans.push(Span::raw(" ".repeat((list_area.width as usize).saturating_sub(4 + used + EDIT_LABEL.len()))));
+                spans.push(Span::styled(EDIT_LABEL, Style::new().fg(Color::Black).bg(Color::Yellow)));
+            }
             ListItem::new(Line::from(spans))
         })
         .collect();
     let list = List::new(items)
-        .block(Block::bordered().title(format!(" {} ", s.folder)))
+        .block(Block::bordered().title(match &s.editor {
+            Some(url) => Line::from(vec![Span::raw(format!(" {} ", s.folder)), Span::styled(format!(" editor {} ", url), Style::new().fg(Color::Yellow))]),
+            None => Line::from(format!(" {} ", s.folder)),
+        }))
         .highlight_style(Style::new().add_modifier(Modifier::REVERSED))
         .highlight_symbol("▶ ");
     let mut state = ListState::default().with_selected(Some(s.sel));
@@ -1186,6 +1233,7 @@ fn draw(f: &mut ratatui::Frame, s: &Status, log: &[String]) -> Hits {
         list: ratatui::layout::Rect::new(list_area.x + 1, list_area.y + 1, list_area.width.saturating_sub(2), list_area.height.saturating_sub(2)),
         offset: state.offset(),
         entries: s.entries.len(),
+        edit: s.editor.is_some(),
         buttons: vec![],
     };
     // the buttons, lit like on the panel
@@ -1238,7 +1286,7 @@ fn draw(f: &mut ratatui::Frame, s: &Status, log: &[String]) -> Hits {
     let tail: Vec<Line> = log.iter().rev().take(log_h as usize).rev().map(|l| Line::from(l.as_str())).collect();
     f.render_widget(Paragraph::new(tail).block(Block::bordered().title(" log ")), log_area);
     f.render_widget(
-        Paragraph::new(" ↑↓ select  ⏎/1-9/click cue  ctrl+1-9/ctrl+click on air  space AUTO  c CUT  b FTB  +/- rate  r restart at take  d demo  p snap  s rescan  o output  f fullscreen  q quit").style(dim),
+        Paragraph::new(" ↑↓ select  ⏎/1-9/click cue  ctrl+1-9/ctrl+click on air  space AUTO  c CUT  b FTB  +/- rate  r restart at take  e edit  d demo  p snap  s rescan  o output  f fullscreen  q quit").style(dim),
         keys,
     );
     hits

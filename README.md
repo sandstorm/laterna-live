@@ -187,7 +187,7 @@ sits at the output machine: a terminal UI lists the patches with PGM/PVW tally, 
 multiview window shows PVW (green tally) next to PGM (red).
 Keys (terminal and both windows): ↑↓ select, Enter or 1-9 cue (preview bus), Ctrl+1-9 straight on air
 (program bus, a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first
-frame until taken), D demo, P snapshot, S rescan, O output window, F its fullscreen, Q twice to quit. In the
+frame until taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, Q twice to quit. In the
 terminal: click a patch to cue it, Ctrl+click to put it on air, click the CUT / AUTO / FTB buttons (Ctrl+digit
 needs a terminal with the kitty keyboard protocol: kitty, WezTerm, iTerm2 with CSI u; not macOS Terminal).
 By default only the switcher opens (terminal UI + multiview); the output window opens with O, or at start with
@@ -207,7 +207,8 @@ mise r player:play --folder shows/neoscon       # the switcher; prints "editor: 
 ```
 
 The switcher serves cables' own editor (cables_ui, the same UI as cables.gl and cables standalone) as a local
-browser page, no Electron and no Node at show time: open http://127.0.0.1:8600, pick a patch, edit, save. The
+browser page, no Electron and no Node at show time: the switcher shows its address above the patch list; E or
+a click on a row's `edit` label opens that patch in the browser (or open http://127.0.0.1:8600 and pick one). The
 backend (`player/src/editor`) answers the editor's TalkerAPI commands from the show folder, like cables standalone
 does from its project files: `patch.json` is read and written in place (with `objName` on every op, which the
 native player loads by), op docs and op code come from the pinned cables checkout, the patch folder is the asset
