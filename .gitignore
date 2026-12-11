@@ -1,4 +1,6 @@
-/.deps/
-/.corpus/
+/.deps
+/.corpus
 /out/
 /player/target/
+# agent worktree (CLAUDE.md "Where the agent works")
+/.worktrees/

@@ -19,6 +19,16 @@ HANDOFF.md (decisions, history, gotchas), PROTOCOL.md (frame protocol + player C
 - Targets: macOS + Linux, fullscreen/HDMI output, Syphon, Blackmagic DeckLink (1ch fill, or 2ch fill+key),
   fill+key on two HDMI outputs, ProRes 4444 with alpha for BMD players. Mixer cross-dissolves between patches.
 
+## Where the agent works
+
+The owner runs conformance from the main checkout at any time, so it must never see a half-done change. The agent
+edits, builds and tests in the git worktree `.worktrees/agent` (branch `agent`; `.deps` and `.corpus` are symlinks to
+the main checkout's), commits there, and brings a finished, tested unit into `main` with a fast-forward merge
+(`git -C <main checkout> merge --ff-only agent`). It never edits files in the main checkout directly.
+If the worktree is missing: `git worktree add .worktrees/agent agent` (or `-b agent main`), then
+`ln -s ../../.deps .deps && ln -s ../../.corpus .corpus` inside it. Native renders for checks go to the scratchpad;
+`node conformance/native.ts` / `report.ts` against the owner's references run in the main checkout after the merge.
+
 ## Commands
 
 ```sh
