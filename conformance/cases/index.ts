@@ -3331,6 +3331,27 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // Skins (GltfSkin): gltf-skin.glb (tools/gltf-skin-asset.ts), a square tube on two joints "Root" / "Bend"
+    // with animation "Swing" (rotations, LINEAR) synced to the timeline: bone matrices (joint absMat *
+    // inverse bind matrix) as a mat4[] uniform, JOINTS_0 as UNSIGNED_BYTE. Left GltfScene_v4, right
+    // GltfScene_v5, each under PbrMaterial_v3 and a Transform (the joints carry it, the skinned mesh draws
+    // with an identity model matrix).
+    id: "gltf-skin",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.GLTF.GltfScene_v5", "Ops.Gl.Pbr.PbrMaterial_v3", TRANSFORM],
+    frames: [1, 30, 60, 100, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq } = gltfStage(p);
+      ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.GLTF.GltfScene_v5"].forEach((op, i) => {
+        const t = p.op(TRANSFORM, { posX: i ? 0.8 : -0.8, posY: -0.9, rotY: 25, scale: 0.8 });
+        const m = p.op("Ops.Gl.Pbr.PbrMaterial_v3");
+        const sc = p.op(op, { "glb File": "gltf-skin.glb", Rescale: false, Center: "None", "Sync to timeline": true });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "Next", sc, "Render");
+      });
+      return p.json();
+    },
+  },
   // --- pbr ---
   {
     // PbrMaterial (v1) without lights or environment: the default point light at the camera

@@ -95,7 +95,9 @@ glTF node animations (v4/v5): translation/rotation/scale tracks as cables Anims 
 STEP, CUBICSPLINE), "Animation" selects an action, case gltf-animation, asset gltf-animated.glb (tools/gltf-animated-asset.ts).
 Morph targets (v4 and v5 texture layouts, animated weights; v5 without weights draws the plain mesh, where
 cables' shader would not compile; open: a second v4 node sharing the morphed mesh without weights of its own
-is not drawn in the browser but is drawn here, so the case hides it): case gltf-morph-targets, asset gltf-morph.glb (tools/gltf-morph-asset.ts). Skins are not ported yet.
+is not drawn in the browser but is drawn here, so the case hides it): case gltf-morph-targets, asset gltf-morph.glb (tools/gltf-morph-asset.ts).
+Skins (GltfSkin: joint absMat * inverse bind matrix per bone, mat4[] uniform, identity model matrix while
+the mesh draws): case gltf-skin, asset gltf-skin.glb (tools/gltf-skin-asset.ts).
 
 The sections below are the history of earlier rounds.
 

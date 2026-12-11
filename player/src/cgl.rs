@@ -53,11 +53,13 @@ impl Geometry {
 /// GLES has 16 slots, so attributes that never meet in one program share a slot: instColor /
 /// instTexCoords (MeshInstancer) with the TextMesh attributes attrTexOffsets / attrTexSize, and
 /// attrBarycentric (wireframe copies) with attrPointSize (point clouds).
-const ATTRIBUTES: [(&str, GLuint); 16] = [
+/// attrWeights / attrJoints (glTF skins) share 11 / 12 with the TextMesh attributes.
+const ATTRIBUTES: [(&str, GLuint); 18] = [
     ("vPosition", 0), ("attrTexCoord", 1), ("attrVertNormal", 2), ("attrVertIndex", 3), ("attrTangent", 4), ("attrBiTangent", 5),
     ("instMat", 6), ("attrTexOffsets", 10), ("attrTexSize", 11), ("attrTexPos", 12), ("instanceIndex", 13),
     ("instColor", 10), ("instTexCoords", 11), ("attrPointSize", 14), ("attrVertColor", 15),
     ("attrBarycentric", BARYCENTRIC_SLOT),
+    ("attrWeights", 11), ("attrJoints", 12),
 ];
 /// attrBarycentric: set on the unindexed copy of a mesh drawn with a wireframe shader
 const BARYCENTRIC_SLOT: GLuint = 14;
@@ -297,6 +299,8 @@ pub enum UniformValue {
     I2([i32; 2]),
     /// "f[]": float array (declared by the shader source itself)
     FArr(Vec<f32>),
+    /// "m4[]": mat4 array, 16 floats each (declared by the shader source itself)
+    M4Arr(Vec<f32>),
 }
 
 /// A shader module (CGL.Shader.addModule): code injected at a {{MODULE_*}} slot, with `MOD_`
@@ -527,6 +531,7 @@ impl Shader {
             UniformValue::I1(_) => "int",
             UniformValue::I2(_) => "ivec2",
             UniformValue::FArr(_) => "float",
+            UniformValue::M4Arr(_) => "mat4",
         }
     }
 
@@ -780,6 +785,11 @@ impl Shader {
                     UniformValue::FArr(v) => {
                         if !v.is_empty() {
                             (gl.Uniform1fv)(u.loc, v.len() as i32, v.as_ptr())
+                        }
+                    }
+                    UniformValue::M4Arr(v) => {
+                        if v.len() >= 16 {
+                            (gl.UniformMatrix4fv)(u.loc, (v.len() / 16) as i32, 0, v.as_ptr())
                         }
                     }
                 }

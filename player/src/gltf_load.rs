@@ -6,9 +6,9 @@
 //! without a bufferView are not counted, normalized integer attributes stay raw, bounding boxes
 //! transform only their min/max corners, calcTangentsBitangents uses one shared sdir vector).
 //!
-//! Morph targets (GltfTargetsRenderer: a float texture of the targets, a "gltftarget" module) and node
-//! animations (cables Anims per component) are ported. Not ported: Draco (the op shows an error until a
-//! Draco op exists; nodes stay empty), skins.
+//! Morph targets (GltfTargetsRenderer: a float texture of the targets, a "gltftarget" module), skins
+//! (GltfSkin: bone matrices as a mat4[] uniform) and node animations (cables Anims per component) are
+//! ported. Not ported: Draco (the op shows an error until a Draco op exists; nodes stay empty).
 
 use crate::cgl::{Cgl, Geometry, Mesh, UniformValue};
 use crate::glm::{self, Mat4};
@@ -296,6 +296,9 @@ pub struct AnimTrack {
 }
 
 pub struct Node {
+    /// node.skin and its GltfSkin modifier (skinRenderer)
+    skin: Option<usize>,
+    skin_mod: Option<crate::shadermod::ShaderModifier>,
     /// _animActions: name -> (path, track); the tracks played (_animTrans/_animRot/_animScale/animWeights)
     anim_actions: Vec<(String, Vec<(AnimPath, AnimTrack)>)>,
     anim_trans: Option<AnimTrack>,
@@ -346,6 +349,9 @@ pub struct Prim {
     morph: Option<Box<Morph>>,
     /// gltfMesh.weights: the node's animated weights, kept from the last render that had them
     weights: Option<Vec<f64>>,
+    /// JOINTS_0 / WEIGHTS_0 as geometry attributes attrJoints / attrWeights (raw values, 4 per vertex)
+    joints: Option<Vec<f32>>,
+    skin_weights: Option<Vec<f32>>,
     /// _matDiffuseColor (baseColorFactor), _matPbrMetalness, _matPbrRoughness (null: None)
     pub mat_diffuse: Option<[f32; 4]>,
     pub mat_metal: Option<f32>,
@@ -398,6 +404,8 @@ pub struct Gltf {
     pub white_tex: Option<Rc<crate::texture::Texture>>,
     /// GltfInstancer.mod
     inst_mod: Option<crate::shadermod::ShaderModifier>,
+    /// json.skins: joint node indices and the inverse bind matrices (accBuffers, 16 per joint)
+    skins: Vec<(Vec<usize>, Vec<f32>)>,
     pub normal_tex: Option<Rc<crate::texture::Texture>>,
 }
 
@@ -473,6 +481,7 @@ impl Gltf {
             textures: vec![],
             white_tex: None,
             inst_mod: None,
+            skins: vec![],
             normal_tex: None,
         };
         if let Ok(raw) = serde_json::from_slice::<serde_json::Value>(&glb.json) {
@@ -532,6 +541,8 @@ impl Gltf {
                 _ => format!("unnamed node {}", UNNAMED.fetch_add(1, Ordering::Relaxed)),
             };
             let mut node = Node {
+                skin: n.skin.map(|s| s.value()).filter(|&s| s < root.skins.len()),
+                skin_mod: None,
                 anim_actions: vec![],
                 anim_trans: None,
                 anim_rot: None,
@@ -556,6 +567,11 @@ impl Gltf {
             };
             node.update_matrix(n.mesh.map(|m| m.value()), g.meshes.len());
             g.nodes.push(node);
+        }
+
+        for s in &root.skins {
+            let inv = s.inverse_bind_matrices.and_then(|i| acc.get(i.value())).map(|a| a.floats()).unwrap_or_default();
+            g.skins.push((s.joints.iter().map(|j| j.value()).collect(), inv));
         }
 
         // loadAnims: one Anim per component and channel, set on the node (setAnim); the lengths (maxTimeDict)
@@ -728,6 +744,9 @@ impl Gltf {
     pub fn render_node(&mut self, cgl: &mut Cgl, i: usize, dont_transform: bool, dont_draw_mesh: bool, ignore_material: bool, ignore_childs: bool, draw_hidden: bool) {
         if !dont_transform {
             cgl.push_model_matrix();
+        }
+        // "if (!dontTransform || this.skinRenderer) this.transform(cgl, _time)"
+        if !dont_transform || self.nodes[i].skin.is_some() {
             self.transform(cgl, i);
         }
         if self.v5 && self.nodes[i].needs_sort {
@@ -745,11 +764,12 @@ impl Gltf {
             if let (Some(m), false) = (self.nodes[i].mesh, dont_draw_mesh) {
                 // node.weights exist once animWeights played
                 let weights = self.nodes[i].anim_weights.as_ref().map(|_| self.nodes[i].weights.clone());
+                let skin = self.nodes[i].skin.map(|_| i);
                 if self.v5 {
                     let inst = self.nodes[i].instancer.clone().map(|v| (i, v));
-                    self.render_mesh_group_v5(cgl, m, ignore_material, inst, weights);
+                    self.render_mesh_group_v5(cgl, m, ignore_material, inst, weights, skin);
                 } else {
-                    self.render_mesh_group(cgl, m, ignore_material, weights);
+                    self.render_mesh_group(cgl, m, ignore_material, weights, skin);
                 }
             }
         }
@@ -768,7 +788,7 @@ impl Gltf {
 
     /// gltfMesh.render (v5): the material's shader from gltf.shaders, or with "Use Material Properties"
     /// the GltfMaterial bound to the current shader's materialPropUniforms around the draw
-    fn render_mesh_group_v5(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool, inst: Option<(usize, Rc<Vec<f32>>)>, weights: Option<Vec<f64>>) {
+    fn render_mesh_group_v5(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool, inst: Option<(usize, Rc<Vec<f32>>)>, weights: Option<Vec<f64>>, skin: Option<usize>) {
         for k in 0..self.meshes[m].prims.len() {
             let p = &mut self.meshes[m].prims[k];
             if p.mesh.is_none() {
@@ -779,6 +799,9 @@ impl Gltf {
             let use_mat = !ignore_material && assigned.is_some();
             if let (true, Some(s)) = (use_mat, assigned) {
                 cgl.push_shader(s);
+            }
+            if let Some(n) = skin {
+                self.skin_start(cgl, n);
             }
             // GltfInstancer.renderStart / reset: the instance matrices go onto the mesh when another
             // instancer (or none) used it last; the "gltfinstancer" module multiplies mMatrix by instMat
@@ -839,9 +862,52 @@ impl Gltf {
             if morphed {
                 self.meshes[m].prims[k].morph_finish(cgl);
             }
+            if let Some(n) = skin {
+                self.skin_finish(cgl, n);
+            }
             if use_mat {
                 cgl.pop_shader();
             }
+        }
+    }
+
+    /// GltfSkin.renderStart: bone matrices (joint node's last absolute matrix * inverse bind matrix) on
+    /// the node's "skin" module, identity model matrix while the mesh draws
+    fn skin_start(&mut self, cgl: &mut Cgl, n: usize) {
+        let Some(si) = self.nodes[n].skin else { return };
+        let (joints, inv) = &self.skins[si];
+        let mut mats = vec![0.0f32; joints.len() * 16];
+        for (i, &j) in joints.iter().enumerate() {
+            let ib: Mat4 = std::array::from_fn(|k| inv.get(i * 16 + k).copied().unwrap_or(f32::NAN));
+            let abs = self.nodes.get(j).map_or(glm::identity(), |nd| nd.abs_mat);
+            mats[i * 16..i * 16 + 16].copy_from_slice(&glm::multiply(&abs, &ib));
+        }
+        let num = joints.len();
+        let md = self.nodes[n].skin_mod.get_or_insert_with(|| {
+            let mut m = crate::shadermod::ShaderModifier::new();
+            m.add_module(crate::shadermod::ModuleDef {
+                title: "skin".into(),
+                name: "MODULE_VERTEX_POSITION",
+                priority: -2,
+                src_head_vert: include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v4/att_skin_head.vert").into(),
+                src_body_vert: include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v4/att_skin.vert").into(),
+                ..Default::default()
+            });
+            m.add_uniform(crate::cgl::Stage::Undeclared, "MOD_boneMats", UniformValue::M4Arr(vec![]));
+            m
+        });
+        md.set_uniform(cgl, "MOD_boneMats", UniformValue::M4Arr(mats));
+        md.define("SKIN_NUM_BONES", &num.to_string());
+        md.bind(cgl);
+        cgl.push_model_matrix();
+        cgl.m_matrix = glm::identity();
+    }
+
+    /// GltfSkin.renderFinish
+    fn skin_finish(&mut self, cgl: &mut Cgl, n: usize) {
+        cgl.pop_model_matrix();
+        if let Some(md) = self.nodes[n].skin_mod.as_mut() {
+            md.unbind(cgl);
         }
     }
 
@@ -1019,12 +1085,13 @@ impl Gltf {
 
     /// gltfMeshGroup.render -> gltfMesh.render (v4): the material's shader from gltf.shaders, or with
     /// "Use Material Properties" the glTF colour/metalness/roughness on the current shader's uniforms
-    fn render_mesh_group(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool, weights: Option<Vec<f64>>) {
+    fn render_mesh_group(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool, weights: Option<Vec<f64>>, skin: Option<usize>) {
         if self.v5 {
-            return self.render_mesh_group_v5(cgl, m, ignore_material, None, weights);
+            return self.render_mesh_group_v5(cgl, m, ignore_material, None, weights, skin);
         }
         let use_props = self.use_mat_props;
-        for p in &mut self.meshes[m].prims {
+        for k in 0..self.meshes[m].prims.len() {
+            let p = &mut self.meshes[m].prims[k];
             if p.mesh.is_none() {
                 p.mesh = Some(p.create_mesh(cgl));
             }
@@ -1033,6 +1100,11 @@ impl Gltf {
             if let (true, Some(s)) = (use_mat, assigned) {
                 cgl.push_shader(s);
             }
+            // meshGroup: skinRenderer.renderStart after the material shader, before gltfMesh.render
+            if let Some(n) = skin {
+                self.skin_start(cgl, n);
+            }
+            let p = &mut self.meshes[m].prims[k];
             let cur = cgl.current_shader();
             let [diff_u, metal_u, rough_u] = cgl.shaders[cur].gltf_props;
             if assigned.is_none() && use_props {
@@ -1088,6 +1160,9 @@ impl Gltf {
                 if let (Some(u), Some(o)) = (rough_u, p.orig_rough) {
                     s.set_uniform(u, UniformValue::F1(o));
                 }
+            }
+            if let Some(n) = skin {
+                self.skin_finish(cgl, n);
             }
             if use_mat {
                 cgl.pop_shader();
@@ -1481,6 +1556,12 @@ impl Prim {
                 cgl.state.vao = 0;
             }
         }
+        for (name, data) in [("attrJoints", &self.joints), ("attrWeights", &self.skin_weights)] {
+            if let Some(d) = data {
+                mesh.set_vertex_attribute(&cgl.gl, crate::cgl::attribute_slot(name).unwrap(), d, 4);
+                cgl.state.vao = 0;
+            }
+        }
         if self.morph.is_some() {
             // mesh.addVertexNumbers
             let nums: Vec<f32> = (0..g.vertices.len() / 3).map(|i| i as f32).collect();
@@ -1852,6 +1933,8 @@ fn build_prim(p: &json::mesh::Primitive, acc: &[AccBuf], opts: LoadOptions) -> P
         inst_key: None,
         morph: morph_data(p, acc, opts.v5),
         weights: None,
+        joints: p.attributes.get(&json::validation::Checked::Valid(json::mesh::Semantic::Joints(0))).and_then(|i| acc.get(i.value())).map(|a| a.floats()),
+        skin_weights: p.attributes.get(&json::validation::Checked::Valid(json::mesh::Semantic::Weights(0))).and_then(|i| acc.get(i.value())).map(|a| a.floats()),
         mat_diffuse: None,
         mat_metal: None,
         mat_rough: None,
