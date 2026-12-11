@@ -22,12 +22,18 @@ quiet = true
 run = "player/target/release/cables-native"
 
 [tasks."player:play"]
-description = "Play a patch in real time: window, fullscreen, Syphon, DeckLink"
+description = "Play a patch in real time (window, fullscreen, Syphon, DeckLink); --folder / --demo: the live switcher (ATEM-style PVW/PGM, CUT, AUTO, FTB)"
 depends = ["player:build"]
 quiet = true
 usage = '''
 flag "--patch <file>" default="conformance/cases/patches/decklink-alpha-test.json" help="patch JSON (exported from cables, or conformance/cases/patches/*.json); default: a fill + key test patch with alpha"
 flag "--assets <dir>" help="folder with the patch's files (default: next to the patch)"
+flag "--folder <dir>" help="live switcher over this folder: one subfolder per patch, each with its patch.json + assets (keys: 1-9 cue, space AUTO, c CUT, b FTB, q q quit)"
+flag "--demo" help="live switcher in demo mode (a looping show; any key ends it); without --folder on a demo folder made from conformance cases (out/live-demo)"
+flag "--script <keys>" help="switcher demo script instead of the show, e.g. '0.5:snap 1:space 3:3 3.5:c 4:b' (seconds:key, once)"
+flag "--snap <dir>" help="switcher: where snap (script) / P (key) writes the multiview PNG"
+flag "--rate <s>" help="switcher: AUTO / FTB duration in seconds (default 1)"
+flag "--restart-at-take" help="switcher: cued patches hold their first frame and start when taken"
 flag "--width <px>" help="render width (default 1920, or the DeckLink mode)"
 flag "--height <px>" help="render height (default 1080, or the DeckLink mode)"
 flag "--fullscreen" help="borderless fullscreen (F toggles, Esc quits)"
@@ -46,6 +52,23 @@ complete "spec" run="player/target/release/cables-native decklink-specs 2>/dev/n
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
+folder="${usage_folder:-}"
+if [ -z "$folder" ] && { [ "${usage_demo:-false}" = true ] || [ -n "${usage_script:-}" ]; }; then
+  node tools/live-demo.ts >/dev/null
+  folder=out/live-demo
+fi
+if [ -n "$folder" ]; then
+  args=(live --folder "$folder")
+  for f in snap rate width height display fps seconds syphon decklink audio_in; do
+    v="usage_$f"; [ -n "${!v:-}" ] && args+=("--${f//_/-}" "${!v}")
+  done
+  for f in fullscreen no_vsync no_window restart_at_take; do
+    v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
+  done
+  if [ -n "${usage_script:-}" ]; then args+=(--demo "$usage_script")
+  elif [ "${usage_demo:-false}" = true ]; then args+=(--demo); fi
+  exec player/target/release/cables-native "${args[@]}"
+fi
 args=(play --patch "$usage_patch")
 for f in assets width height display fps seconds syphon decklink audio_in control; do
   v="usage_$f"; [ -n "${!v:-}" ] && args+=("--${f//_/-}" "${!v}")
@@ -53,49 +76,6 @@ done
 for f in fullscreen no_vsync no_window watch; do
   v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
 done
-exec player/target/release/cables-native "${args[@]}"
-'''
-
-[tasks."player:live"]
-description = "Live switcher (ATEM-style PVW/PGM, CUT, AUTO, FTB) over a folder of patches; without --folder: a demo folder from conformance cases"
-depends = ["player:build"]
-quiet = true
-usage = '''
-flag "--folder <dir>" help="one subfolder per patch, each with its patch.json + assets (default: out/live-demo, made by tools/live-demo.ts)"
-flag "--demo" help="demo mode: the switcher runs a looping show through the folder; any key ends it (D toggles)"
-flag "--script <keys>" help="demo script instead of the show, e.g. '0.5:snap 1:space 3:3 3.5:c 4:b' (seconds:key, once)"
-flag "--snap <dir>" help="where snap (script) / P (key) writes the multiview PNG"
-flag "--rate <s>" help="AUTO / FTB duration in seconds (default 1)"
-flag "--restart-at-take" help="cued patches hold their first frame and start when taken"
-flag "--width <px>" help="render width (default 1920, or the DeckLink mode)"
-flag "--height <px>" help="render height (default 1080, or the DeckLink mode)"
-flag "--fullscreen" help="output window borderless fullscreen (F toggles)"
-flag "--display <n>" help="display index for the output window"
-flag "--no-vsync"
-flag "--no-window" help="no windows: outputs (Syphon / DeckLink) or --snap only"
-flag "--fps <n>" help="frame rate with --no-window and no DeckLink (default 60)"
-flag "--seconds <s>" help="quit after this long"
-flag "--syphon <name>" help="publish the program as Syphon server (macOS)"
-flag "--decklink <spec>" help="<device>:<mode>[:fill|key|fillkey|internal][:psf], several separated by commas; see decklink:setup"
-complete "spec" run="player/target/release/cables-native decklink-specs 2>/dev/null"
-'''
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-folder="${usage_folder:-}"
-if [ -z "$folder" ]; then
-  node tools/live-demo.ts >/dev/null
-  folder=out/live-demo
-fi
-args=(live --folder "$folder")
-for f in snap rate width height display fps seconds syphon decklink; do
-  v="usage_$f"; [ -n "${!v:-}" ] && args+=("--${f//_/-}" "${!v}")
-done
-for f in fullscreen no_vsync no_window restart_at_take; do
-  v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
-done
-if [ -n "${usage_script:-}" ]; then args+=(--demo "$usage_script")
-elif [ "${usage_demo:-false}" = true ]; then args+=(--demo); fi
 exec player/target/release/cables-native "${args[@]}"
 '''
 

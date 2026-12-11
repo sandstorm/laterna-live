@@ -176,6 +176,8 @@ The incoming patch is loaded ahead of time, and its clock starts when it becomes
 
 ```sh
 cables-native live --folder shows/ --fullscreen --display 1 [--decklink ... | --syphon name] [--rate 1.0]
+mise r player:play --folder shows/      # the same through mise
+mise r player:play --demo               # demo show on out/live-demo (a few conformance patches)
 ```
 
 Switches between the patches in a folder (one subfolder per patch, holding its `patch.json` and assets) like a
