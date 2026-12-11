@@ -21,9 +21,12 @@
 //   fragCoord / fragColor / iResolution / iTime are defines over the cables shader's inputs. The microphone ones
 //   get Shadertoy's audio texture as iChannel0: 512 x 2, row 0 the spectrum, row 1 the waveform (WebAudio analyser
 //   bytes, fftSize 1024, like Shadertoy). "new max" of the two MapRangeArrays is the gain.
+// - keys (for the switcher's downstream keys): the logo and text layers, each an image drawn per square panel by a
+//   shader (size, position in the panel, which panel: 0 = all, opacity) on a transparent MainLoop_v2, so the
+//   switcher keys it by its alpha. Images and the font come from the openrndr repo (copied next to the patch).
 // - post: openrndr's MirrorShader (the middle of 3 panels on all three) and KaleidoscopeShader (segments around the
 //   centre of a square panel; on the wall every panel shows the middle panel's kaleidoscope).
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { PatchBuilder } from "../conformance/lib/patch.ts";
@@ -252,6 +255,84 @@ ${code.trim()}
 `;
 }
 
+// ---- keys ------------------------------------------------------------------------------------------------------
+
+const PANEL_IMAGE = `IN vec2 texCoord;
+UNI sampler2D tex;
+UNI float resX;
+UNI float resY;
+UNI float texW;
+UNI float texH;
+UNI float size;
+UNI float posX;
+UNI float posY;
+UNI float panel;
+UNI float opacity;
+{{MODULES_HEAD}}
+
+// the image in a box of \`size\` (of the panel height) at (posX, posY) of a square panel (as wide as the output is high);
+// panel 0: on every panel, 1, 2, 3: on that one only; transparent around it
+void main()
+{
+    float pw = resY;
+    float px = texCoord.x * resX;
+    float idx = floor(px / pw);
+    vec4 col = vec4(0.0);
+    if (panel < 0.5 || abs(idx - (panel - 1.0)) < 0.5)
+    {
+        // y up (FullscreenRectangle's texCoord runs top-down; the scenes are turned back by their post pass)
+        vec2 local = vec2(px - idx * pw, (1.0 - texCoord.y) * resY) / pw;
+        float aspect = texW / max(texH, 1e-6);
+        vec2 box = aspect >= 1.0 ? vec2(size, size / aspect) : vec2(size * aspect, size);
+        vec2 uv = (local - vec2(posX, posY)) / box + 0.5;
+        if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) col = texture(tex, uv);
+    }
+    col.a *= opacity;
+    {{MODULE_COLOR}}
+    outColor = col;
+}
+`;
+
+/** [folder name, files to copy (openrndr name -> patch folder name), patch] */
+type Key = [string, [string, string][], () => unknown];
+
+function keyPatch(image: (p: PatchBuilder, shader: string) => string | null, values: Uniforms): unknown {
+  const p = new PatchBuilder();
+  const loop = p.op("Ops.Gl.MainLoop_v2", { Transparent: true });
+  const seq = p.op("Ops.Trigger.Sequence");
+  const canvas = p.op("Ops.Gl.CanvasInfo");
+  const shader = p.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": PANEL_IMAGE, texW: 1, texH: 1, panel: 0, opacity: 1, ...values });
+  const rect = p.op("Ops.Gl.Meshes.FullscreenRectangle_v2");
+  p.link(loop, "trigger", seq, "exe").link(seq, "trigger 1", shader, "render").link(shader, "trigger", rect, "render");
+  p.link(canvas, "width", shader, "resX").link(canvas, "height", shader, "resY");
+  const pre = image(p, shader);
+  if (pre) p.link(seq, "trigger 0", pre, "Render");
+  return p.json();
+}
+
+function logo(file: string, size: number): () => unknown {
+  return () => keyPatch((p, shader) => {
+    const t = p.op("Ops.Gl.Texture_v3", { File: file, Filter: "mipmap", Wrap: "clamp to edge" });
+    p.link(t, "Texture", shader, "tex").link(t, "Width", shader, "texW").link(t, "Height", shader, "texH");
+    return null;
+  }, { size, posX: 0.5, posY: 0.5 });
+}
+
+const KEYS: Key[] = [
+  ["key-logo-neoscon", [["neos_conference_negative_light@2x.png.png", "neoscon.png"]], logo("neoscon.png", 0.8)],
+  ["key-logo-sandstorm", [["Sandstorm_Logo_2024_white.png", "sandstorm.png"]], logo("sandstorm.png", 0.8)],
+  ["key-logo-passcreator", [["passcreator_logo_white.png", "passcreator.png"]], logo("passcreator.png", 0.8)],
+  // openrndr's text layer: the text in Source Code Pro Bold, centred on every panel
+  ["key-text", [["SourceCodePro-Bold.otf", "SourceCodePro-Bold.otf"]], () => keyPatch((p, shader) => {
+    p.op("Ops.Html.FontFile_v2", { file: "SourceCodePro-Bold.otf", family: "SourceCodePro" });
+    const t = p.op("Ops.Gl.Textures.TextTexture_v6", {
+      text: "NEOSCON", "Draw Mesh": false, font: "SourceCodePro", weight: "bold", fontSize: 100, "background A": 0, filter: "mipmap",
+    });
+    p.link(t, "texture", shader, "tex").link(t, "Aspect", shader, "texW");
+    return t;
+  }, { size: 0.9, posX: 0.5, posY: 0.55 })],
+];
+
 // ---- write -----------------------------------------------------------------------------------------------------
 
 type Scene = [string, string, Uniforms, Kind];
@@ -261,10 +342,19 @@ const scenes: Scene[] = [
   ...SHADERTOY_AUDIO.map(([name, dir, fixes]): Scene => [name, shadertoyFrag(dir, fixes, true), { bpm: BPM }, "audio"]),
 ];
 
+// layout.json (the control page's columns: order and stars) is the operator's: kept
+const layout = existsSync(join(out, "layout.json")) ? readFileSync(join(out, "layout.json")) : null;
 rmSync(out, { recursive: true, force: true });
 scenes.forEach(([name, frag, values, kind], i) => {
   const dir = join(out, `${String(i + 1).padStart(2, "0")}-${name}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "patch.json"), JSON.stringify(patch(frag, values, kind), null, 1) + "\n");
 });
-console.log(`wrote ${scenes.length} scenes to ${out}`);
+KEYS.forEach(([name, files, make], i) => {
+  const dir = join(out, `${String(scenes.length + i + 1).padStart(2, "0")}-${name}`);
+  mkdirSync(dir, { recursive: true });
+  for (const [from, to] of files) copyFileSync(join(src, from), join(dir, to));
+  writeFileSync(join(dir, "patch.json"), JSON.stringify(make(), null, 1) + "\n");
+});
+if (layout) writeFileSync(join(out, "layout.json"), layout);
+console.log(`wrote ${scenes.length} scenes and ${KEYS.length} keys to ${out}`);

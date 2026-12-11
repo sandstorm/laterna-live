@@ -189,8 +189,10 @@ Shadertoy's 512×2 audio texture: AudioInput_v3 → AudioAnalyzer_v2 → ArrayTo
 renders into a texture (RenderToTexture_v3 → CustomShader_v2 → FullscreenRectangle_v2) and a "post" shader draws it
 with openrndr's mirror (the middle panel on all three) and kaleidoscope (`segments`, 0 = off). bpm, colours, `param1`
 and the audio sensitivities are ports on the scene's shader op; the tixy colours follow the sound like in openrndr
-(shade1: level around 100 Hz, shade2: beat onset). Run with `--audio-in` to choose the input. Not ported yet: smoke
-(the fluid simulation, a multipass feedback) and the logo/text/video layers (they become sources of the downstream keyers).
+(shade1: level around 100 Hz, shade2: beat onset). Run with `--audio-in` to choose the input. The `key-*` patches are the
+logo and text layers as sources for the downstream keys (transparent MainLoop_v2; an image per 256 px panel with ports
+for size, position, panel and opacity; the text in Source Code Pro Bold, `text` on its TextTexture_v6). Not ported
+yet: smoke (the fluid simulation, a multipass feedback) and the video layer (no video op in the player yet).
 
 Switches between the patches in a folder (one subfolder per patch, holding its `patch.json` and assets) like a
 Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
