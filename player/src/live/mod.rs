@@ -131,6 +131,16 @@ pub enum Action {
     OnTop,
     /// saving in the editor reloads the patch on air too, or not
     ReloadPgm,
+    /// downstream key k: patch i as its source
+    DskSource(usize, usize),
+    /// downstream key k on / off air at once
+    DskCut(usize),
+    /// downstream key k fades on / off (its own rate)
+    DskAuto(usize),
+    /// downstream key k goes on / off with the next CUT or AUTO
+    DskTie(usize),
+    /// downstream key k's rate: +0.25 s (true) or -0.25 s
+    DskRate(usize, bool),
 }
 
 /// Switcher-wide switches, also shown and toggled in the web page.
@@ -345,7 +355,7 @@ impl App {
                 (None, None)
             };
             let shared = Arc::new(web::Shared {
-                buses: buses.iter().map(|b| web::BusInfo { name: b.h.name.clone(), edit_prefix: b.prefix.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone() }).collect(),
+                buses: buses.iter().map(|b| web::BusInfo { name: b.h.name.clone(), edit_prefix: b.prefix.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone(), folder: b.h.folder.clone() }).collect(),
                 active: self.active.clone(),
                 log: self.log.clone(),
                 edit_root: editor.is_some().then(|| self.opts.root.clone()),
@@ -600,6 +610,7 @@ impl App {
                 "down" => Some(Action::Down),
                 "tab" => Some(Action::NextBus),
                 k if k.starts_with("ctrl+") => k[5..].parse::<usize>().ok().filter(|d| (1..=9).contains(d)).map(|d| Action::Program(d - 1)),
+                k if k.starts_with("dsk") => dsk_word(k),
                 k => k.chars().next().and_then(char_action),
             };
             if let Some(a) = a {
@@ -886,6 +897,19 @@ fn window_key(k: &Key, ctrl: bool) -> Option<Action> {
     })
 }
 
+/// A downstream key in a --demo script: dsk1-src-4 (patch 4 as DSK 1's source), dsk1-cut, dsk1-auto, dsk2-tie.
+fn dsk_word(w: &str) -> Option<Action> {
+    let mut p = w.strip_prefix("dsk")?.split('-');
+    let k = p.next()?.parse::<usize>().ok().filter(|k| *k >= 1)? - 1;
+    Some(match (p.next()?, p.next()) {
+        ("src", Some(i)) => Action::DskSource(k, i.parse::<usize>().ok().filter(|i| *i >= 1)? - 1),
+        ("cut", None) => Action::DskCut(k),
+        ("auto", None) => Action::DskAuto(k),
+        ("tie", None) => Action::DskTie(k),
+        _ => return None,
+    })
+}
+
 fn char_action(c: char) -> Option<Action> {
     Some(match c.to_ascii_lowercase() {
         ' ' => Action::Auto,
@@ -917,5 +941,16 @@ mod tests {
         assert_eq!(s, vec![(0.5, "2".to_string()), (1.0, "space".to_string()), (2.0, "snap".to_string())]);
         assert!(super::parse_script("1-space").is_err());
         assert!(super::parse_script("x:space").is_err());
+    }
+
+    #[test]
+    fn dsk_words() {
+        use super::{dsk_word, Action};
+        assert_eq!(dsk_word("dsk1-src-4"), Some(Action::DskSource(0, 3)));
+        assert_eq!(dsk_word("dsk2-auto"), Some(Action::DskAuto(1)));
+        assert_eq!(dsk_word("dsk1-tie"), Some(Action::DskTie(0)));
+        assert_eq!(dsk_word("dsk0-cut"), None);
+        assert_eq!(dsk_word("dsk1-src-0"), None);
+        assert_eq!(dsk_word("dsk1-cut-2"), None);
     }
 }

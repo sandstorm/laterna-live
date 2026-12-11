@@ -3,6 +3,10 @@
 //! its own (source.rs): loading one never stalls the program; the bus mixes the newest frames and presents them.
 //! The context shares textures with the UI thread's: every frame the bus copies the program and the preview into
 //! one of three texture slots and publishes it, and the UI thread shows the newest slot in the multiview.
+//!
+//! Two downstream keys (DSK) lie over the program, after the PGM/PVW mix: any patch of the bus, keyed by its
+//! alpha (premultiplied), each with ON AIR (cut), AUTO (a fade at its own rate) and TIE (it goes on or off with
+//! the next CUT / AUTO). FTB fades them too. The preview shows the DSKs that will be on after the next take.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -84,6 +88,21 @@ pub enum Cmd {
     Quit,
 }
 
+pub const DSKS: usize = 2;
+
+/// What the UI shows of a downstream key.
+#[derive(Clone, Default)]
+pub struct DskView {
+    /// its patch
+    pub src: Option<String>,
+    /// on air (or fading on)
+    pub on: bool,
+    /// 0..1 now
+    pub level: f64,
+    pub tie: bool,
+    pub rate: f64,
+}
+
 /// What the UI shows of a bus (the bus thread writes it every frame).
 #[derive(Clone, Default)]
 pub struct BusView {
@@ -108,6 +127,7 @@ pub struct BusView {
     pub worst_ms: f64,
     /// the bus stopped (an output failed): why
     pub error: Option<String>,
+    pub dsks: Vec<DskView>,
 }
 
 /// The bus's frames for the UI: triple-buffered (slots.rs; the slot's flag: it has a preview).
@@ -224,12 +244,70 @@ enum Dest {
     Pvw { reloaded: bool },
     /// straight on air (hot cut, a save reloading the patch on air)
     Pgm,
+    /// the source of downstream key k
+    Dsk(usize),
+}
+
+impl Dest {
+    /// a new load for the same place replaces the pending one
+    fn same_place(self, o: Dest) -> bool {
+        match (self, o) {
+            (Dest::Pvw { .. }, Dest::Pvw { .. }) | (Dest::Pgm, Dest::Pgm) => true,
+            (Dest::Dsk(a), Dest::Dsk(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+/// A downstream key.
+struct Dsk {
+    src: Option<Source>,
+    /// on air, or the state a running fade ends in
+    on: bool,
+    level: f64,
+    /// (start, from, to, seconds)
+    fade: Option<(Instant, f64, f64, f64)>,
+    tie: bool,
+    rate: f64,
+}
+
+impl Default for Dsk {
+    fn default() -> Dsk {
+        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0 }
+    }
+}
+
+impl Dsk {
+    fn cut(&mut self) {
+        self.fade = None;
+        self.on = !self.on;
+        self.level = if self.on { 1.0 } else { 0.0 };
+    }
+    fn auto(&mut self, secs: f64) {
+        if secs <= 0.0 {
+            return self.cut();
+        }
+        self.on = !self.on;
+        self.fade = Some((Instant::now(), self.level, if self.on { 1.0 } else { 0.0 }, secs));
+    }
+    fn step(&mut self) {
+        if let Some((t, from, to, secs)) = self.fade {
+            let p = t.elapsed().as_secs_f64() / secs;
+            if p >= 1.0 {
+                self.level = to;
+                self.fade = None;
+            } else {
+                self.level = from + (to - from) * p;
+            }
+        }
+    }
 }
 
 /// Field order = drop order: sources and targets before the context.
 struct Bus {
     pgm: Option<Source>,
     pvw: Option<Source>,
+    dsks: [Dsk; DSKS],
     /// patches loading on their threads, and where they go
     loading: Vec<(Source, Dest)>,
     retired: Retired,
@@ -295,6 +373,7 @@ impl Bus {
         let mut b = Bus {
             pgm: None,
             pvw: None,
+            dsks: Default::default(),
             loading: vec![],
             retired: Retired::default(),
             group,
@@ -448,6 +527,9 @@ impl Bus {
         // the sources first (their threads need GL turns to free their objects), then this context's
         drop(self.pgm.take());
         drop(self.pvw.take());
+        for d in self.dsks.iter_mut() {
+            drop(d.src.take());
+        }
         self.loading.clear();
         self.retired.join_all();
         let _turn = self.gl.turn();
@@ -481,15 +563,15 @@ impl Bus {
         v.reloaded = self.reloaded_at;
         v.late = self.late;
         v.worst_ms = self.worst_ms;
+        v.dsks = self.dsks.iter().map(|d| DskView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.on, level: d.level, tie: d.tie, rate: d.rate }).collect();
     }
 
     /// Starts loading patch `i` on its own thread, for `dest` (replacing a load for the same place).
     fn load(&mut self, i: usize, dest: Dest) {
         let e = &self.entries[i];
         let held = self.restart_at_take && matches!(dest, Dest::Pvw { .. });
-        let to_pvw = matches!(dest, Dest::Pvw { .. });
         for k in (0..self.loading.len()).rev() {
-            if matches!(self.loading[k].1, Dest::Pvw { .. }) == to_pvw {
+            if self.loading[k].1.same_place(dest) {
                 let (old, _) = self.loading.remove(k);
                 self.retired.add(old);
             }
@@ -505,7 +587,7 @@ impl Bus {
         let mut k = 0;
         while k < self.loading.len() {
             let status = self.loading[k].0.status();
-            if status == Status::Loading || (status == Status::Ready && self.auto.is_some()) {
+            if status == Status::Loading || (status == Status::Ready && self.auto.is_some() && !matches!(self.loading[k].1, Dest::Dsk(_))) {
                 k += 1;
                 continue;
             }
@@ -550,6 +632,14 @@ impl Bus {
                     }
                     self.say(format!("on air: {}", name));
                 }
+                Dest::Dsk(k) => {
+                    s.start();
+                    let name = s.name.clone();
+                    if let Some(old) = self.dsks[k].src.replace(s) {
+                        self.retired.add(old);
+                    }
+                    self.say(format!("DSK{}: {}", k + 1, name));
+                }
             }
         }
         self.retired.reap();
@@ -584,6 +674,7 @@ impl Bus {
         }
         if self.pvw.as_ref().is_some_and(|s| s.name == name) {
             self.say("CUT");
+            self.cut_tied();
             return self.swap();
         }
         self.load(i, Dest::Pgm);
@@ -624,6 +715,12 @@ impl Bus {
             }
         }
         let Some(i) = self.entries.iter().position(|e| e.name == name) else { return };
+        for k in 0..DSKS {
+            if self.dsks[k].src.as_ref().is_some_and(|s| s.name == name) {
+                self.say(format!("saved {}: reloading on DSK{}", name, k + 1));
+                self.load(i, Dest::Dsk(k));
+            }
+        }
         let on_pvw = self.pvw.as_ref().is_some_and(|s| s.name == name);
         let on_pgm = self.pgm.as_ref().is_some_and(|s| s.name == name);
         if on_pgm && (!pgm_too || self.auto.is_some()) {
@@ -638,7 +735,7 @@ impl Bus {
         if on_pvw && self.auto.is_none() {
             self.say(format!("saved {}: reloading on preview", name));
             self.load(i, Dest::Pvw { reloaded: true });
-        } else if !on_pgm {
+        } else if !on_pgm && !self.dsks.iter().any(|d| d.src.as_ref().is_some_and(|s| s.name == name)) {
             self.say(format!("saved {}", name));
         }
     }
@@ -663,23 +760,66 @@ impl Bus {
                 }
             }
             Action::Cut => {
-                if self.pvw.is_some() || self.auto.is_some() {
+                if self.auto.is_some() {
+                    // the running AUTO ends at once (its tied keys too)
                     self.say("CUT");
+                    for d in self.dsks.iter_mut().filter(|d| d.tie && d.fade.is_some()) {
+                        d.fade = None;
+                        d.level = if d.on { 1.0 } else { 0.0 };
+                    }
                     self.swap();
+                } else if self.pvw.is_some() || self.tied() {
+                    self.say("CUT");
+                    self.cut_tied();
+                    if self.pvw.is_some() {
+                        self.swap();
+                    }
                 }
             }
             Action::Auto => {
-                if self.auto.is_none() && self.pvw.is_some() {
+                if self.auto.is_none() && (self.pvw.is_some() || self.tied()) {
                     if self.rate <= 0.0 {
-                        self.swap();
-                    } else {
-                        if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
-                            s.start();
+                        self.cut_tied();
+                        if self.pvw.is_some() {
+                            self.swap();
                         }
+                    } else {
                         self.say(format!("AUTO {:.2} s", self.rate));
-                        self.auto = Some(Instant::now());
+                        let rate = self.rate;
+                        for d in self.dsks.iter_mut().filter(|d| d.tie) {
+                            d.auto(rate);
+                        }
+                        if self.pvw.is_some() {
+                            if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
+                                s.start();
+                            }
+                            self.auto = Some(Instant::now());
+                        }
                     }
                 }
+            }
+            Action::DskSource(k, i) if k < DSKS && i < n => {
+                let name = &self.entries[i].name;
+                let same = self.dsks[k].src.as_ref().is_some_and(|s| &s.name == name);
+                if !same && !self.loading.iter().any(|(s, d)| *d == Dest::Dsk(k) && &s.name == name) {
+                    self.load(i, Dest::Dsk(k));
+                }
+            }
+            Action::DskCut(k) if k < DSKS => {
+                self.dsks[k].cut();
+                self.say(format!("DSK{} {}", k + 1, if self.dsks[k].on { "on air" } else { "off" }));
+            }
+            Action::DskAuto(k) if k < DSKS => {
+                let d = &mut self.dsks[k];
+                if d.fade.is_none() {
+                    d.auto(d.rate);
+                    self.say(format!("DSK{} AUTO {:.2} s ({})", k + 1, self.dsks[k].rate, if self.dsks[k].on { "on" } else { "off" }));
+                }
+            }
+            Action::DskTie(k) if k < DSKS => self.dsks[k].tie = !self.dsks[k].tie,
+            Action::DskRate(k, up) if k < DSKS => {
+                let d = &mut self.dsks[k];
+                d.rate = if up { (d.rate + 0.25).min(10.0) } else { (d.rate - 0.25).max(0.0) };
             }
             Action::Ftb => {
                 self.ftb_on = !self.ftb_on;
@@ -717,6 +857,18 @@ impl Bus {
             }
             // UI actions
             _ => {}
+        }
+    }
+
+    /// A downstream key is tied to the next take.
+    fn tied(&self) -> bool {
+        self.dsks.iter().any(|d| d.tie)
+    }
+
+    /// A CUT: the tied downstream keys go on or off with it.
+    fn cut_tied(&mut self) {
+        for d in self.dsks.iter_mut().filter(|d| d.tie) {
+            d.cut();
         }
     }
 
@@ -773,6 +925,9 @@ impl Bus {
                 mix = 0.0;
             }
         }
+        for d in self.dsks.iter_mut() {
+            d.step();
+        }
         let ftb_step = if self.rate <= 0.0 { 1.0 } else { dt / self.rate };
         self.ftb = if self.ftb_on { (self.ftb + ftb_step).min(1.0) } else { (self.ftb - ftb_step).max(0.0) };
 
@@ -790,10 +945,14 @@ impl Bus {
         if let (Some(s), true) = (&self.pvw, pvw_due) {
             s.tick(self.frame);
         }
+        for s in self.dsks.iter().filter_map(|d| d.src.as_ref()) {
+            s.tick(self.frame);
+        }
         // their newest frames: program = PGM * (1 - mix) + PVW * mix, then FTB
         let g = &self.gl.gl;
         let pgm_tex = self.pgm.as_ref().and_then(|s| s.acquire(g));
         let pvw_tex = self.pvw.as_ref().and_then(|s| s.acquire(g));
+        let dsk_tex: Vec<Option<GLuint>> = self.dsks.iter().map(|d| d.src.as_ref().and_then(|s| s.acquire(g))).collect();
         let t_acq = t0.elapsed().as_secs_f64() * 1000.0;
         let keep = (1.0 - self.ftb) as f32;
         let mut layers = vec![];
@@ -805,6 +964,9 @@ impl Bus {
         }
         let (w, h) = (self.width, self.height);
         self.mixer.weighted_sum(g, self.gl.fbo, w, h, &layers);
+        // the downstream keys over it
+        let keys: Vec<(GLuint, f32)> = self.dsks.iter().zip(&dsk_tex).filter_map(|(d, t)| Some((((*t)?), d.level as f32 * keep))).collect();
+        self.mixer.over(g, self.gl.fbo, w, h, &keys);
         let mut res = Ok(());
         for o in self.outputs.iter_mut() {
             res = o.present(&self.gl, self.frame);
@@ -835,10 +997,13 @@ impl Bus {
         }
         if let Some(t) = pvw_tex {
             self.mixer.weighted_sum(g, pvw_t.fbo, w, h, &[(t, 1.0)]);
+            // what the next take shows: the keys that stay on, and the tied ones switched
+            let after: Vec<(GLuint, f32)> = self.dsks.iter().zip(&dsk_tex).filter(|(d, _)| d.on != d.tie).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
+            self.mixer.over(g, pvw_t.fbo, w, h, &after);
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
         // fences, no glFinish: the UI's GPU waits for this frame, the sources' GPUs for these reads
-        for src in [&self.pgm, &self.pvw].into_iter().flatten() {
+        for src in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
             src.release(g);
         }
         self.frames.slots.publish(g, slot, pvw_tex.is_some());

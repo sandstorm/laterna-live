@@ -4,7 +4,9 @@
 //!
 //!   /                 control surface
 //!   GET  /api/state   buses, patches, tally, log (the page polls it)
-//!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}
+//!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (DSK actions: "dsk": 0 or 1)
+//!   POST /api/layout  {"bus": 0, "layout": {"order": [...], "scene": [...], "key": [...]}}: the page's columns
+//!                     (order, starred scenes and keys), saved as <bus folder>/layout.json
 //!   /edit, /edit/...  the editor (editor::Backend), /patch/... patch files (thumbnails)
 
 use std::path::PathBuf;
@@ -28,6 +30,21 @@ pub struct BusInfo {
     pub edit_prefix: String,
     pub size: (i32, i32),
     pub view: Arc<Mutex<BusView>>,
+    /// the bus folder (layout.json)
+    pub folder: PathBuf,
+}
+
+const LAYOUT: &str = "layout.json";
+
+/// The page's columns for a bus: {order, scene, key} (patch names), or null.
+fn read_layout(folder: &std::path::Path) -> Value {
+    std::fs::read_to_string(folder.join(LAYOUT)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v.is_object()).unwrap_or(Value::Null)
+}
+
+/// Keeps the three name lists only.
+fn clean_layout(v: &Value) -> Option<Value> {
+    let list = |k: &str| -> Option<Vec<String>> { v.get(k)?.as_array()?.iter().map(|x| x.as_str().map(String::from)).collect() };
+    Some(json!({"order": list("order")?, "scene": list("scene")?, "key": list("key")?}))
 }
 
 pub struct Shared {
@@ -153,12 +170,28 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
         let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
         let bus = v.get("bus").and_then(|b| b.as_u64()).map(|b| b as usize);
         let index = v.get("index").and_then(|b| b.as_u64()).map(|b| b as usize);
-        let r = match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index) {
+        let dsk = v.get("dsk").and_then(|b| b.as_u64()).map(|b| b as usize);
+        let r = match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index, dsk) {
             Some(a) => {
                 let _ = acts.send((bus, a));
                 json!({"ok": true})
             }
             None => json!({"ok": false, "error": "unknown action"}),
+        };
+        let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
+        return;
+    }
+    if path == "/api/layout" && *req.method() == Method::Post {
+        let mut body = String::new();
+        let _ = req.as_reader().read_to_string(&mut body);
+        let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+        let bus = v.get("bus").and_then(|b| b.as_u64()).and_then(|b| shared.buses.get(b as usize));
+        let r = match (bus, v.get("layout").and_then(clean_layout)) {
+            (Some(b), Some(l)) => match std::fs::write(b.folder.join(LAYOUT), serde_json::to_string_pretty(&l).unwrap_or_default() + "\n") {
+                Ok(()) => json!({"ok": true}),
+                Err(e) => json!({"ok": false, "error": e.to_string()}),
+            },
+            _ => json!({"ok": false, "error": "bus and layout {order, scene, key} needed"}),
         };
         let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
         return;
@@ -179,7 +212,18 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
     editor::not_found(req);
 }
 
-fn parse_action(s: &str, index: Option<usize>) -> Option<Action> {
+fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>) -> Option<Action> {
+    if let Some(k) = dsk {
+        return Some(match (s, index) {
+            ("dsksource", Some(i)) => Action::DskSource(k, i),
+            ("dskcut", _) => Action::DskCut(k),
+            ("dskauto", _) => Action::DskAuto(k),
+            ("dsktie", _) => Action::DskTie(k),
+            ("dskrate+", _) => Action::DskRate(k, true),
+            ("dskrate-", _) => Action::DskRate(k, false),
+            _ => return None,
+        });
+    }
     Some(match (s, index) {
         ("cue", Some(i)) => Action::CueIndex(i),
         ("program", Some(i)) => Action::Program(i),
@@ -229,6 +273,8 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "restart": v.restart,
                 "demo": v.demo, "fps": v.fps, "error": v.error, "late": v.late, "worstMs": v.worst_ms, "loading": v.loading,
+                "dsks": v.dsks.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
+                "layout": read_layout(&b.folder),
             })
         })
         .collect();
@@ -246,21 +292,25 @@ mod tests {
 
     #[test]
     fn actions_from_the_page() {
-        assert_eq!(parse_action("cue", Some(2)), Some(Action::CueIndex(2)));
-        assert_eq!(parse_action("program", Some(0)), Some(Action::Program(0)));
-        assert_eq!(parse_action("bus", Some(1)), Some(Action::SelectBus(1)));
-        assert_eq!(parse_action("auto", None), Some(Action::Auto));
-        assert_eq!(parse_action("ontop", None), Some(Action::OnTop));
-        assert_eq!(parse_action("reloadpgm", None), Some(Action::ReloadPgm));
-        assert_eq!(parse_action("cue", None), None, "cue needs an index");
-        assert_eq!(parse_action("quit", None), None, "the page cannot quit the switcher");
+        assert_eq!(parse_action("cue", Some(2), None), Some(Action::CueIndex(2)));
+        assert_eq!(parse_action("program", Some(0), None), Some(Action::Program(0)));
+        assert_eq!(parse_action("bus", Some(1), None), Some(Action::SelectBus(1)));
+        assert_eq!(parse_action("auto", None, None), Some(Action::Auto));
+        assert_eq!(parse_action("ontop", None, None), Some(Action::OnTop));
+        assert_eq!(parse_action("reloadpgm", None, None), Some(Action::ReloadPgm));
+        assert_eq!(parse_action("cue", None, None), None, "cue needs an index");
+        assert_eq!(parse_action("quit", None, None), None, "the page cannot quit the switcher");
+        assert_eq!(parse_action("dsksource", Some(3), Some(1)), Some(Action::DskSource(1, 3)));
+        assert_eq!(parse_action("dskauto", None, Some(0)), Some(Action::DskAuto(0)));
+        assert_eq!(parse_action("dskrate-", None, Some(0)), Some(Action::DskRate(0, false)));
+        assert_eq!(parse_action("cut", None, Some(0)), None, "a DSK action needs a DSK name");
     }
 
     #[test]
     fn state_lists_buses_and_tally() {
         let view = Arc::new(Mutex::new(BusView { entries: vec![("a b".into(), None)], pgm: Some(("a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
         let shared = Shared {
-            buses: vec![BusInfo { name: "LED".into(), edit_prefix: "led".into(), size: (768, 256), view }],
+            buses: vec![BusInfo { name: "LED".into(), edit_prefix: "led".into(), size: (768, 256), view, folder: PathBuf::from("/nonexistent") }],
             active: Arc::new(AtomicUsize::new(0)),
             log: Arc::new(Mutex::new(Default::default())),
             edit_root: None,
@@ -271,6 +321,9 @@ mod tests {
         assert_eq!(s["buses"][0]["entries"][0]["edit"], "/edit/led/a%20b");
         assert_eq!(s["buses"][0]["size"], json!([768, 256]));
         assert_eq!(s["reloadPgm"], false);
+        assert_eq!(s["buses"][0]["layout"], Value::Null);
+        assert_eq!(clean_layout(&json!({"order": ["a"], "scene": [], "key": ["a"], "x": 1})), Some(json!({"order": ["a"], "scene": [], "key": ["a"]})));
+        assert_eq!(clean_layout(&json!({"order": [1], "scene": [], "key": []})), None);
         shared.switches.reload_pgm.store(true, Ordering::Relaxed);
         assert_eq!(state(&shared, true)["reloadPgm"], true);
     }

@@ -224,9 +224,13 @@ take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
 **Operating it: the web page.** The switcher prints `control: http://<name>.local:8600/?pin=1234` (and the same
 with the LAN address): open it in a browser or on an iPad and bookmark it. The PIN is in the address, kept in a
 cookie, and the same on every start: a random one the first time, remembered in `~/.config/cables-native/switcher-pin`;
-`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per bus (tap to make it active), a PROGRAM row (tap: straight on air)
-and a PREVIEW row (tap: cue) of the active bus's patches with their screenshots, CUT / AUTO / FTB, the rate,
-restart at take, demo, the output window, and the log. Tally only: the picture is on the show machine, where the
+`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per bus (tap to make it active), then a grid of the active bus's patches:
+one column per patch, rows DSK1 / DSK2 (tap: the key's source), PREVIEW (tap: cue) and PROGRAM (tap: straight on
+air), so a patch's buttons stay in its column; beside it CUT / AUTO / FTB, the rate, the two DSKs, restart at take,
+demo, the output window, and the log. **setup** orders the columns (drag, or ◀ ▶) and stars them: ★ scene shows the
+patch's PREVIEW/PROGRAM buttons, ★ key its DSK buttons; without **show all** only starred columns (and whatever is on
+air, cued or keyed) are shown, with empty cells where a row is not starred. Order and stars are saved per bus in
+`<bus folder>/layout.json`; show all is remembered per browser. Tally only: the picture is on the show machine, where the
 multiview window (above other windows, no title bar: drag it anywhere to move it) has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
 the left). Keys in the windows act on the active bus: Tab next bus, ↑↓ select, Enter or 1-9 cue, Ctrl+1-9 straight
 on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first frame until
@@ -236,7 +240,14 @@ terminal shows the log; Ctrl+C quits.
 Demo mode: `--demo` runs a looping show on every bus (cue next, AUTO, every third take a CUT, FTB after each
 round); any operator action on a bus ends it there. `--demo "0.5:snap 1:space 2:3 2.5:c 3:b 3.5:tab 4:snap"` plays
 that script once instead (seconds:key; `snap` writes the multiview to `--snap <dir>`). With `--no-window --seconds 6`
-this is the switcher's test without a display.
+this is the switcher's test without a display. Downstream keys in a script: `dsk1-src-4` (patch 4 as DSK 1's source),
+`dsk1-cut`, `dsk1-auto`, `dsk2-tie`.
+
+**Downstream keys (DSK 1, 2).** Any patch of the bus can be a key: it lies over the program after the PREVIEW/PROGRAM
+mix, keyed by its alpha (cables' MainLoop with **Transparent** on; what it draws over the transparent clear is the
+key). ON AIR cuts it on or off, AUTO fades it at its own rate (− / +), TIE takes it on or off with the next CUT or AUTO
+(fading with the transition). FTB fades the keys too. The preview shows the program as the next take leaves it: the
+keys that stay on, the tied ones switched. A key patch runs on its own thread like the others and reloads on save.
 
 ### Editing patches: the cables editor in the switcher
 

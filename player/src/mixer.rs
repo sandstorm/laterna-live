@@ -190,6 +190,36 @@ impl Mixer {
         }
     }
 
+    /// Lays each texture * weight over what `fbo` holds (premultiplied alpha: dst * (1 - alpha) + src), alpha
+    /// included, so a key over a fill + key output stays keyed. The switcher's downstream keys.
+    pub fn over(&self, g: &Gl, fbo: GLuint, width: i32, height: i32, layers: &[(GLuint, f32)]) {
+        unsafe {
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+            (g.Viewport)(0, 0, width, height);
+            (g.Disable)(gl::DEPTH_TEST);
+            (g.Disable)(gl::CULL_FACE);
+            (g.Disable)(gl::SCISSOR_TEST);
+            (g.ColorMask)(1, 1, 1, 1);
+            (g.Enable)(gl::BLEND);
+            (g.BlendEquationSeparate)(gl::FUNC_ADD, gl::FUNC_ADD);
+            (g.BlendFuncSeparate)(gl::ONE, gl::ONE_MINUS_SRC_ALPHA, gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
+            (g.UseProgram)(self.weighted);
+            (g.BindVertexArray)(self.vao);
+            (g.ActiveTexture)(gl::TEXTURE0);
+            (g.Uniform1i)(self.loc_wtex, 0);
+            for &(tex, w) in layers {
+                if w <= 0.0 {
+                    continue;
+                }
+                (g.BindTexture)(gl::TEXTURE_2D, tex);
+                (g.Uniform1f)(self.loc_weight, w);
+                (g.DrawArrays)(gl::TRIANGLES, 0, 3);
+            }
+            (g.BindVertexArray)(0);
+            (g.Disable)(gl::BLEND);
+        }
+    }
+
     pub fn add_layer(&mut self, mut engine: Engine, width: i32, height: i32) -> Result<usize, String> {
         let target = RenderTarget::new(&engine.cgl.gl, width, height)?;
         engine.cgl.target_fbo = target.fbo;
