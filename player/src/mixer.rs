@@ -13,6 +13,7 @@ use std::ffi::CString;
 pub struct RenderTarget {
     pub fbo: GLuint,
     pub texture: GLuint,
+    depth: GLuint,
 }
 
 impl RenderTarget {
@@ -35,7 +36,15 @@ impl RenderTarget {
             if (g.CheckFramebufferStatus)(gl::FRAMEBUFFER) != gl::FRAMEBUFFER_COMPLETE {
                 return Err("layer framebuffer incomplete".into());
             }
-            Ok(RenderTarget { fbo, texture: tex })
+            Ok(RenderTarget { fbo, texture: tex, depth })
+        }
+    }
+
+    pub fn delete(&self, g: &Gl) {
+        unsafe {
+            (g.DeleteFramebuffers)(1, &self.fbo);
+            (g.DeleteTextures)(1, &self.texture);
+            (g.DeleteRenderbuffers)(1, &self.depth);
         }
     }
 }
@@ -71,6 +80,10 @@ pub struct Mixer {
     vao: GLuint,
     loc_tex: i32,
     loc_opacity: i32,
+    /// add_weighted: rgba * weight, added (blend ONE, ONE)
+    weighted: GLuint,
+    loc_wtex: i32,
+    loc_weight: i32,
 }
 
 const VERT: &str = "#version 300 es
@@ -92,6 +105,16 @@ void main() {
     outColor = vec4(texture(tex, uv).rgb, opacity);
 }";
 
+const FRAG_WEIGHTED: &str = "#version 300 es
+precision highp float;
+uniform sampler2D tex;
+uniform float weight;
+in vec2 uv;
+out vec4 outColor;
+void main() {
+    outColor = texture(tex, uv) * weight;
+}";
+
 impl Mixer {
     pub fn new(g: &Gl) -> Result<Mixer, String> {
         unsafe {
@@ -110,14 +133,60 @@ impl Mixer {
                 }
                 Ok(s)
             };
-            let p = (g.CreateProgram)();
-            (g.AttachShader)(p, compile(gl::VERTEX_SHADER, VERT)?);
-            (g.AttachShader)(p, compile(gl::FRAGMENT_SHADER, FRAG)?);
-            (g.LinkProgram)(p);
+            let link = |frag: &str| -> Result<GLuint, String> {
+                let p = (g.CreateProgram)();
+                (g.AttachShader)(p, compile(gl::VERTEX_SHADER, VERT)?);
+                (g.AttachShader)(p, compile(gl::FRAGMENT_SHADER, frag)?);
+                (g.LinkProgram)(p);
+                Ok(p)
+            };
+            let p = link(FRAG)?;
+            let w = link(FRAG_WEIGHTED)?;
             let mut vao = 0;
             (g.GenVertexArrays)(1, &mut vao);
-            let loc = |n: &str| (g.GetUniformLocation)(p, CString::new(n).unwrap().as_ptr());
-            Ok(Mixer { layers: vec![], program: p, vao, loc_tex: loc("tex"), loc_opacity: loc("opacity") })
+            let loc = |p: GLuint, n: &str| (g.GetUniformLocation)(p, CString::new(n).unwrap().as_ptr());
+            Ok(Mixer {
+                layers: vec![],
+                program: p,
+                vao,
+                loc_tex: loc(p, "tex"),
+                loc_opacity: loc(p, "opacity"),
+                weighted: w,
+                loc_wtex: loc(w, "tex"),
+                loc_weight: loc(w, "weight"),
+            })
+        }
+    }
+
+    /// Clears `fbo` to transparent black, then adds each texture * weight (all four channels, so alpha
+    /// dissolves too: a fill + key output keys the mix).
+    pub fn weighted_sum(&self, g: &Gl, fbo: GLuint, width: i32, height: i32, layers: &[(GLuint, f32)]) {
+        unsafe {
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+            (g.Viewport)(0, 0, width, height);
+            (g.Disable)(gl::DEPTH_TEST);
+            (g.Disable)(gl::CULL_FACE);
+            (g.Disable)(gl::SCISSOR_TEST);
+            (g.ColorMask)(1, 1, 1, 1);
+            (g.ClearColor)(0.0, 0.0, 0.0, 0.0);
+            (g.Clear)(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
+            (g.Enable)(gl::BLEND);
+            (g.BlendEquationSeparate)(gl::FUNC_ADD, gl::FUNC_ADD);
+            (g.BlendFuncSeparate)(gl::ONE, gl::ONE, gl::ONE, gl::ONE);
+            (g.UseProgram)(self.weighted);
+            (g.BindVertexArray)(self.vao);
+            (g.ActiveTexture)(gl::TEXTURE0);
+            (g.Uniform1i)(self.loc_wtex, 0);
+            for &(tex, w) in layers {
+                if w <= 0.0 {
+                    continue;
+                }
+                (g.BindTexture)(gl::TEXTURE_2D, tex);
+                (g.Uniform1f)(self.loc_weight, w);
+                (g.DrawArrays)(gl::TRIANGLES, 0, 3);
+            }
+            (g.BindVertexArray)(0);
+            (g.Disable)(gl::BLEND);
         }
     }
 

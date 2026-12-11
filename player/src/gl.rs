@@ -22,6 +22,7 @@ pub const LINE_STRIP: GLenum = 0x0003;
 pub const DEPTH_TEST: GLenum = 0x0B71;
 pub const CULL_FACE: GLenum = 0x0B44;
 pub const BLEND: GLenum = 0x0BE2;
+pub const SCISSOR_TEST: GLenum = 0x0C11;
 pub const BACK: GLenum = 0x0405;
 pub const FRONT: GLenum = 0x0404;
 pub const FRONT_AND_BACK: GLenum = 0x0408;
@@ -158,6 +159,7 @@ gl_api! {
     fn GetString(name: GLenum) -> *const u8;
     fn GetError() -> GLenum;
     fn Viewport(x: GLint, y: GLint, w: GLsizei, h: GLsizei);
+    fn Scissor(x: GLint, y: GLint, w: GLsizei, h: GLsizei);
     fn ClearColor(r: GLfloat, g: GLfloat, b: GLfloat, a: GLfloat);
     fn Clear(mask: GLenum);
     fn ColorMask(r: GLboolean, g: GLboolean, b: GLboolean, a: GLboolean);
@@ -434,17 +436,27 @@ impl Headless {
 
     /// Scales the offscreen frame into the window's `w`×`h` pixels (keeping its aspect, black bars) and swaps.
     pub fn present(&self, win: &WindowSurface, w: i32, h: i32) -> Result<(), String> {
+        self.present_from(win, w, h, self.fbo, self.width, self.height)
+    }
+
+    /// `present` from any framebuffer of `src_w`×`src_h`; makes the window's surface current first, so
+    /// several windows can share the context.
+    pub fn present_from(&self, win: &WindowSurface, w: i32, h: i32, src: GLuint, src_w: i32, src_h: i32) -> Result<(), String> {
         unsafe {
+            let e = &self.egl;
+            if (e.make_current)(e.dpy, win.surface, win.surface, e.ctx) == 0 {
+                return Err(format!("eglMakeCurrent (window) failed (0x{:x})", (e.error)()));
+            }
             let g = &self.gl;
-            let scale = (w as f64 / self.width as f64).min(h as f64 / self.height as f64);
-            let (dw, dh) = ((self.width as f64 * scale).round() as i32, (self.height as f64 * scale).round() as i32);
+            let scale = (w as f64 / src_w as f64).min(h as f64 / src_h as f64);
+            let (dw, dh) = ((src_w as f64 * scale).round() as i32, (src_h as f64 * scale).round() as i32);
             let (dx, dy) = ((w - dw) / 2, (h - dh) / 2);
             (g.BindFramebuffer)(DRAW_FRAMEBUFFER, 0);
             (g.Viewport)(0, 0, w, h);
             (g.ClearColor)(0.0, 0.0, 0.0, 1.0);
             (g.Clear)(COLOR_BUFFER_BIT);
-            (g.BindFramebuffer)(READ_FRAMEBUFFER, self.fbo);
-            (g.BlitFramebuffer)(0, 0, self.width, self.height, dx, dy, dx + dw, dy + dh, COLOR_BUFFER_BIT, LINEAR as GLenum);
+            (g.BindFramebuffer)(READ_FRAMEBUFFER, src);
+            (g.BlitFramebuffer)(0, 0, src_w, src_h, dx, dy, dx + dw, dy + dh, COLOR_BUFFER_BIT, LINEAR as GLenum);
             (g.BindFramebuffer)(FRAMEBUFFER, self.fbo);
             if (self.egl.swap_buffers)(self.egl.dpy, win.surface) == 0 {
                 return Err(format!("eglSwapBuffers failed (0x{:x})", (self.egl.error)()));

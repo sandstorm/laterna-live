@@ -5,11 +5,13 @@ edition = "2021"
 build = "build.rs"
 
 [features]
-default = ["syphon", "decklink"]
+default = ["syphon", "decklink", "live"]
 # macOS: Syphon server (output) and client (input), from the vendored core in vendor/syphon
 syphon = []
 # macOS + Linux: Blackmagic DeckLink output; headers vendored in vendor/decklink, driver (Desktop Video) loaded at run time
 decklink = ["dep:ratatui"]
+# live: the switcher (terminal UI + multiview window)
+live = ["dep:ratatui", "dep:libc"]
 
 [dependencies]
 # patch files
@@ -33,6 +35,7 @@ gltf = { version = "1.4.1", default-features = false, features = ["names"] } # G
 zune-inflate = { version = "0.2", default-features = false, features = ["zlib", "std"] }   # WOFF 1 table decompression (Ops.Html.FontFile)
 ratatui = { version = "0.30.2", optional = true, default-features = false, features = ["crossterm"] } # decklink-setup wizard
 cpal = "0.15"
+libc = { version = "0.2", optional = true } # live: stderr into the terminal UI's log
 rustfft = "6"
 
 [build-dependencies]

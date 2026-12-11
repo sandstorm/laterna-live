@@ -172,6 +172,27 @@ cables-native mix --patch a.json --patch b.json --fade 2.0:1.5 --curve smooth --
 Each patch runs as a layer with its own engine, clock and offscreen texture, all on one GL context. A compositor blends the layers onto the output.
 The incoming patch is loaded ahead of time, and its clock starts when it becomes visible. `conformance/mixer.ts` checks that the result equals A before the fade, B after it, and A·(1−t) + B·t in between (max error 0.5/255).
 
+## Live switcher (ATEM-style)
+
+```sh
+cables-native live --folder shows/ --fullscreen --display 1 [--decklink ... | --syphon name] [--rate 1.0]
+```
+
+Switches between the patches in a folder (one subfolder per patch, holding its `patch.json` and assets) like a
+Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
+afterwards the old program sits in PVW), **FTB** (fades the program, and with it the key, to black). The operator
+sits at the output machine: a terminal UI lists the patches with PGM/PVW tally, rate, FTB and render times; a
+multiview window shows PVW (green tally) next to PGM (red); the output window goes fullscreen on `--display`.
+Keys (terminal and both windows): ↑↓ select, Enter or 1-9 cue, Space AUTO, C CUT, B FTB, +/- rate,
+R restart at take (the cued patch holds its first frame until taken), D demo, P snapshot, S rescan,
+F fullscreen, Q twice to quit. Loading a patch happens on the render thread, so cueing stalls the output
+for the load time.
+
+Demo mode: `--demo` runs a looping show through the folder (cue next, AUTO, every third take a CUT, FTB after
+each round); any operator key ends it. `--demo "0.5:snap 1:space 2:3 2.5:c 3:b 4:snap"` plays that script once
+instead (seconds:key; `snap` writes the multiview to `--snap <dir>`). With `--no-window --seconds 6` this
+is the switcher's test without a display.
+
 ## Offline render: ProRes 4444 with alpha
 
 ```sh

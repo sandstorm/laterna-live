@@ -18,6 +18,11 @@
 //!   cables-native syphon-list
 //!   cables-native syphon-grab [--server <name | app/name>] --out <file.png> [--timeout <s>]
 //!
+//! Live switcher (ATEM-style: PVW / PGM, CUT, AUTO, FTB; terminal UI + multiview window, see live.rs):
+//!   cables-native live --folder <dir with one subfolder per patch> [--rate 1.0] [--restart-at-take]
+//!                      [--demo [<script>]] [--snap <dir>] [--seconds <s>] [--no-window [--fps 60]]
+//!                      [--width --height --fullscreen --display --no-vsync --syphon --decklink as for play]
+//!
 //! Mixer:
 //!   cables-native mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
 
@@ -31,6 +36,8 @@ mod fonts;
 mod glm;
 mod image;
 mod mixer;
+#[cfg(feature = "live")]
+mod live;
 mod output;
 #[cfg(all(target_os = "macos", feature = "syphon"))]
 mod syphon;
@@ -63,6 +70,7 @@ fn main() {
         Some("bench") => bench(&flags(&args[2..])),
         Some("mix") => mix(&flags(&args[2..])),
         Some("play") => play(&flags(&args[2..])),
+        Some("live") => live(&flags(&args[2..])),
         Some("syphon-list") => syphon_list(),
         Some("decklink-list") => decklink_list(),
         Some("decklink-setup") => decklink_setup(&flags(&args[2..])),
@@ -83,7 +91,7 @@ fn main() {
             let img = image::decode(&std::fs::read(src).map_err(|e| e.to_string())?)?;
             std::fs::write(dst, png::encode_rgba(img.width, img.height, &img.data)).map_err(|e| e.to_string())
         })(),
-        _ => Err("usage: cables-native list-ops | render ... | bench ... | play ... | mix ... (see PROTOCOL.md)".into()),
+        _ => Err("usage: cables-native list-ops | render ... | bench ... | play ... | live ... | mix ... (see PROTOCOL.md)".into()),
     };
     if let Err(e) = result {
         eprintln!("error: {}", e);
@@ -198,6 +206,47 @@ fn play(f: &HashMap<String, String>) -> Result<(), String> {
         }
         Ok(e)
     }))
+}
+
+/// `live`: the switcher over a folder of patches (live.rs).
+fn live(f: &HashMap<String, String>) -> Result<(), String> {
+    #[cfg(feature = "live")]
+    {
+        let folder: String = flag(f, "folder", None)?;
+        seed_random(f, true)?;
+        audio::LIVE.store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(spec) = f.get("audio-in") {
+            let _ = audio::SPEC.set(spec.clone());
+        }
+        let outputs = live_outputs(f)?;
+        let (width, height) = render_size(f, &outputs)?;
+        let opts = live::Options {
+            folder: folder.into(),
+            width,
+            height,
+            fullscreen: f.contains_key("fullscreen"),
+            display: f.get("display").map(|d| d.parse().map_err(|_| format!("bad --display: {}", d))).transpose()?,
+            vsync: !f.contains_key("no-vsync"),
+            rate: flag(f, "rate", Some(1.0))?,
+            restart_at_take: f.contains_key("restart-at-take"),
+            // --demo: the built-in show; --demo "<script>": that script
+            demo: match f.get("demo").map(|s| s.as_str()) {
+                None => live::Demo::Off,
+                Some("" | "true") => live::Demo::Show,
+                Some(script) => live::Demo::Script(live::parse_script(script)?),
+            },
+            snap_dir: f.get("snap").map(std::path::PathBuf::from),
+            seconds: f.get("seconds").map(|s| s.parse().map_err(|_| format!("bad --seconds: {}", s))).transpose()?,
+            no_window: f.contains_key("no-window"),
+            fps: flag(f, "fps", Some(60.0))?,
+        };
+        live::run(opts, outputs)
+    }
+    #[cfg(not(feature = "live"))]
+    {
+        let _ = f;
+        Err("live: built without the \"live\" feature".into())
+    }
 }
 
 /// --control [host:port]: live control from a browser (bridge/native-bridge.js); a bare flag = 127.0.0.1:9123

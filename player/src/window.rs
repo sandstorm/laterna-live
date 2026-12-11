@@ -77,13 +77,13 @@ pub fn run(opts: Options, clock_base: f64, outputs: Vec<Box<dyn Output>>, load: 
 }
 
 #[cfg(target_os = "linux")]
-fn event_loop() -> Result<EventLoop<()>, String> {
+pub(crate) fn event_loop() -> Result<EventLoop<()>, String> {
     use winit::platform::x11::EventLoopBuilderExtX11;
     EventLoop::builder().with_x11().build().map_err(|e| e.to_string())
 }
 
 #[cfg(not(target_os = "linux"))]
-fn event_loop() -> Result<EventLoop<()>, String> {
+pub(crate) fn event_loop() -> Result<EventLoop<()>, String> {
     EventLoop::new().map_err(|e| e.to_string())
 }
 
@@ -225,7 +225,7 @@ impl ApplicationHandler for App {
     }
 }
 
-fn native_display(window: &Window) -> Result<Option<NativeDisplay>, String> {
+pub(crate) fn native_display(window: &Window) -> Result<Option<NativeDisplay>, String> {
     let handle = window.display_handle().map_err(|e| e.to_string())?;
     Ok(match handle.as_raw() {
         RawDisplayHandle::Xlib(d) => Some(NativeDisplay {
@@ -236,7 +236,7 @@ fn native_display(window: &Window) -> Result<Option<NativeDisplay>, String> {
     })
 }
 
-fn native_window(window: &Window) -> Result<*mut c_void, String> {
+pub(crate) fn native_window(window: &Window) -> Result<*mut c_void, String> {
     let handle = window.window_handle().map_err(|e| e.to_string())?;
     match handle.as_raw() {
         #[cfg(target_os = "macos")]

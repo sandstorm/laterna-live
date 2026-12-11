@@ -226,6 +226,7 @@ dependencies = [
  "cpal",
  "gltf",
  "image-webp",
+ "libc",
  "moxcms",
  "objc2 0.6.5",
  "ratatui",
