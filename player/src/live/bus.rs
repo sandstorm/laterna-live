@@ -569,7 +569,12 @@ impl Bus {
     /// Starts loading patch `i` on its own thread, for `dest` (replacing a load for the same place).
     fn load(&mut self, i: usize, dest: Dest) {
         let e = &self.entries[i];
-        let held = self.restart_at_take && matches!(dest, Dest::Pvw { .. });
+        // a key that is off waits at its first frame: it starts when it goes on air (its animation plays from the start)
+        let held = match dest {
+            Dest::Pvw { .. } => self.restart_at_take,
+            Dest::Dsk(k) => !self.dsks[k].on,
+            Dest::Pgm => false,
+        };
         for k in (0..self.loading.len()).rev() {
             if self.loading[k].1.same_place(dest) {
                 let (old, _) = self.loading.remove(k);
@@ -633,7 +638,15 @@ impl Bus {
                     self.say(format!("on air: {}", name));
                 }
                 Dest::Dsk(k) => {
-                    s.start();
+                    let d = &self.dsks[k];
+                    if d.on && d.src.as_ref().is_some_and(|o| o.name == s.name && !o.held()) {
+                        // went on air while its fresh copy loaded: the running one stays
+                        self.retired.add(s);
+                        continue;
+                    }
+                    if d.on {
+                        s.start();
+                    }
                     let name = s.name.clone();
                     if let Some(old) = self.dsks[k].src.replace(s) {
                         self.retired.add(old);
@@ -680,7 +693,7 @@ impl Bus {
         self.load(i, Dest::Pgm);
     }
 
-    /// The take: PVW becomes PGM; a held source starts its time now.    /// The take: PVW becomes PGM; a held source starts its time now.
+    /// The take: PVW becomes PGM; a held source starts its time now.
     fn swap(&mut self) {
         if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
             s.start();
@@ -927,6 +940,21 @@ impl Bus {
         }
         for d in self.dsks.iter_mut() {
             d.step();
+            // on air: a key waiting at its first frame starts now
+            if let Some(s) = d.src.as_ref().filter(|s| d.on && s.held()) {
+                s.start();
+            }
+        }
+        // off air (faded out): a key that ran is loaded again, waiting at its first frame for the next time
+        for k in 0..DSKS {
+            let d = &self.dsks[k];
+            let ran = d.src.as_ref().filter(|s| !d.on && d.fade.is_none() && !s.held()).map(|s| s.name.clone());
+            if let Some(name) = ran {
+                let reloading = self.loading.iter().any(|(_, dest)| *dest == Dest::Dsk(k));
+                if let (Some(i), false) = (self.entries.iter().position(|e| e.name == name), reloading) {
+                    self.load(i, Dest::Dsk(k));
+                }
+            }
         }
         let ftb_step = if self.rate <= 0.0 { 1.0 } else { dt / self.rate };
         self.ftb = if self.ftb_on { (self.ftb + ftb_step).min(1.0) } else { (self.ftb - ftb_step).max(0.0) };

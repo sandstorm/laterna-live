@@ -559,6 +559,7 @@ impl App {
 
     fn snap(&mut self) {
         let Some(dir) = self.opts.snap_dir.clone() else { return self.say("snap: no --snap <dir>") };
+        let _ = std::fs::create_dir_all(&dir);
         let Some(r) = &self.running else { return };
         let (mw, mh) = r.mv_size;
         let g = &r.gl.gl;

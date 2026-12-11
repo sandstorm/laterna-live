@@ -272,6 +272,7 @@ UNI float posX;
 UNI float posY;
 UNI float panel;
 UNI float opacity;
+UNI float lumaKey;
 {{MODULES_HEAD}}
 
 // the image in a box of \`size\` (of the panel height) at (posX, posY) of a square panel (as wide as the output is high);
@@ -291,6 +292,8 @@ void main()
         vec2 uv = (local - vec2(posX, posY)) / box + 0.5;
         if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) col = texture(tex, uv);
     }
+    // an opaque image (video) keyed by its brightness
+    if (lumaKey > 0.5) { float l = max(col.r, max(col.g, col.b)); col = vec4(l > 0.0 ? col.rgb / l : col.rgb, l * col.a); }
     col.a *= opacity;
     {{MODULE_COLOR}}
     outColor = col;
@@ -300,7 +303,8 @@ void main()
 /** [folder name, files to copy (openrndr name -> patch folder name), patch] */
 type Key = [string, [string, string][], () => unknown];
 
-function keyPatch(image: (p: PatchBuilder, shader: string) => string | null, values: Uniforms): unknown {
+/** image: makes the texture source, returns the op (and its trigger port, default "Render") to run first each frame */
+function keyPatch(image: (p: PatchBuilder, shader: string) => string | [string, string] | null, values: Uniforms): unknown {
   const p = new PatchBuilder();
   const loop = p.op("Ops.Gl.MainLoop_v2", { Transparent: true });
   const seq = p.op("Ops.Trigger.Sequence");
@@ -310,7 +314,10 @@ function keyPatch(image: (p: PatchBuilder, shader: string) => string | null, val
   p.link(loop, "trigger", seq, "exe").link(seq, "trigger 1", shader, "render").link(shader, "trigger", rect, "render");
   p.link(canvas, "width", shader, "resX").link(canvas, "height", shader, "resY");
   const pre = image(p, shader);
-  if (pre) p.link(seq, "trigger 0", pre, "Render");
+  if (pre) {
+    const [op, port] = typeof pre === "string" ? [pre, "Render"] : pre;
+    p.link(seq, "trigger 0", op, port);
+  }
   return p.json();
 }
 
@@ -410,6 +417,12 @@ const KEYS: Key[] = [
     p.link(t, "texture", shader, "tex").link(t, "Aspect", shader, "texW");
     return t;
   }, { size: 0.9, posX: 0.5, posY: 0.55 })],
+  // openrndr's video layer: DROP.mov (a white splash on black) looping on every panel, keyed by its brightness
+  ["key-video-drop", [["DROP.mov", "DROP.mov"]], () => keyPatch((p, shader) => {
+    const v = p.op("Ops.Gl.Textures.VideoTexture_v4", { file: "DROP.mov", play: true, loop: true });
+    p.link(v, "texture", shader, "tex").link(v, "Width", shader, "texW").link(v, "Height", shader, "texH");
+    return [v, "Update"];
+  }, { size: 1, posX: 0.5, posY: 0.5, lumaKey: 1 })],
 ];
 
 // ---- write -----------------------------------------------------------------------------------------------------
