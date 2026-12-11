@@ -112,6 +112,15 @@ impl ShaderModifier {
         }
     }
 
+    /// setUniformValue exactly as cables: only the shader copies that exist get the value; a copy made
+    /// later starts from the uniform's original value
+    pub fn set_uniform_copies(&mut self, cgl: &mut Cgl, name: &str, value: UniformValue) {
+        let p = self.prefixed(name);
+        for c in &self.copies {
+            cgl.shaders[c.copy].set_uniform(&p, value.clone());
+        }
+    }
+
     /// define(name, value)
     pub fn define(&mut self, name: &str, value: &str) {
         match self.defines.iter_mut().find(|(n, _)| n == name) {

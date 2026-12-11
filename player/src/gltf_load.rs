@@ -896,7 +896,8 @@ impl Gltf {
             m.add_uniform(crate::cgl::Stage::Undeclared, "MOD_boneMats", UniformValue::M4Arr(vec![]));
             m
         });
-        md.set_uniform(cgl, "MOD_boneMats", UniformValue::M4Arr(mats));
+        // set before bind: the first draw with a material (frame 1) gets the empty array, collapsing the mesh
+        md.set_uniform_copies(cgl, "MOD_boneMats", UniformValue::M4Arr(mats));
         md.define("SKIN_NUM_BONES", &num.to_string());
         md.bind(cgl);
         cgl.push_model_matrix();
