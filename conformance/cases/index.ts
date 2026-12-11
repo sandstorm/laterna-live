@@ -2818,7 +2818,7 @@ export const cases: OpCase[] = [
     // right: _v2 (ShaderModifier) on BasicMaterial_v3, Distance growing with time (the current
     // logo sets its geometry at its first render, after RenderGeometry ran: nothing in frame 1)
     id: "compat-explode-divided-mesh",
-    covers: ["Ops.Gl.ShaderEffects.ExplodeDividedMesh", "Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2", "Ops.Gl.Shader.MatCapMaterialNew", MATERIAL, "Ops.Gl.Meshes.CablesLogo", "Ops.Graphics.Meshes.CablesLogo", "Ops.Gl.Geometry.GeometryUnIndex", "Ops.Gl.RenderGeometry"],
+    covers: ["Ops.Gl.ShaderEffects.ExplodeDividedMesh", "Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2", "Ops.Gl.Shader.MatCapMaterialNew", MATERIAL, "Ops.Gl.Meshes.CablesLogo", "Ops.Graphics.Meshes.CablesLogo", "Ops.Graphics.Geometry.GeometryUnIndex", "Ops.Gl.RenderGeometry"],
     frames: [1, 30, 60, 90],
     patch: () => {
       const p = new PatchBuilder();
@@ -2837,7 +2837,7 @@ export const cases: OpCase[] = [
         if (!i) p.link(p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" }), "Texture", m, "MatCap");
         const ex = p.op(v.explode, v.values);
         const rg = p.op("Ops.Gl.RenderGeometry");
-        const un = p.op("Ops.Gl.Geometry.GeometryUnIndex");
+        const un = p.op("Ops.Graphics.Geometry.GeometryUnIndex");
         const logo = p.op(v.logo, { Draw: false });
         p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render");
         p.link(m, "trigger", ex, v.io[0]).link(ex, v.io[1], rg, "render").link(m, "trigger", logo, "render");
