@@ -209,7 +209,7 @@ restart at take, demo, the output window, and the log. Tally only: the picture i
 multiview window has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
 the left). Keys in the windows act on the active bus: Tab next bus, ↑↓ select, Enter or 1-9 cue, Ctrl+1-9 straight
 on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first frame until
-taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, T multiview always on top (`--on-top` at start), Q twice to quit. The
+taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, T multiview always on top (`--on-top` at start; also in the control page), Q twice to quit. The
 terminal shows the log; Ctrl+C quits.
 
 Demo mode: `--demo` runs a looping show on every bus (cue next, AUTO, every third take a CUT, FTB after each
@@ -230,8 +230,8 @@ opens that patch (or open `/edit` and pick one). The backend (`player/src/editor
 commands from the show folder, like cables standalone does from its project files: `patch.json` is read and
 written in place (with `objName` on every op, which the native player loads by), op docs and op code come from the
 pinned cables checkout, the patch folder is the asset folder, a screenshot saved in the editor becomes the patch's
-picture in the control page. Saving reloads the patch on PVW of its bus (with `--edit-pgm` also when it is on
-air). The op panel warns about ops the native player does not have. `--no-edit` turns the editor off. Custom JS
+picture in the control page. Saving reloads the patch on its bus, on PVW and also when it is on air ("reload on air after save" in the
+control page turns the latter off; `--no-edit-pgm` starts with it off). The op panel warns about ops the native player does not have. `--no-edit` turns the editor off. Custom JS
 ops and op development are not part of it (the patches here use core ops only).
 
 ## Offline render: ProRes 4444 with alpha

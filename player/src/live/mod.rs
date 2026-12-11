@@ -71,7 +71,7 @@ pub struct Options {
     pub pin: Option<String>,
     /// the editor in the web page (--no-edit turns it off)
     pub edit: bool,
-    /// --edit-pgm: a patch saved in the editor also reloads when it is on air (else only on preview)
+    /// a patch saved in the editor also reloads when it is on air (default; --no-edit-pgm: only on preview)
     pub edit_pgm: bool,
     /// --on-top: the multiview window floats above other windows (T toggles)
     pub on_top: bool,
@@ -126,6 +126,19 @@ pub enum Action {
     SelectBus(usize),
     /// the multiview window above other windows, or not
     OnTop,
+    /// saving in the editor reloads the patch on air too, or not
+    ReloadPgm,
+}
+
+/// Switcher-wide switches, also shown and toggled in the web page.
+#[derive(Default)]
+pub struct Switches {
+    /// a patch saved in the editor reloads on air too (else only on PVW)
+    pub reload_pgm: AtomicBool,
+    /// the multiview window floats above other windows
+    pub on_top: AtomicBool,
+    /// there is a multiview window (not --no-window)
+    pub multiview: AtomicBool,
 }
 
 /// Ctrl+C: quit cleanly (outputs closed); a second one ends the process at once.
@@ -170,6 +183,7 @@ struct Running {
 
 struct App {
     opts: Options,
+    switches: Arc<Switches>,
     specs: Vec<BusSpec>,
     log: bus::Log,
     active: Arc<AtomicUsize>,
@@ -207,8 +221,13 @@ pub fn run(mut opts: Options) -> Result<(), String> {
     };
     let specs = std::mem::take(&mut opts.buses);
     let no_window = opts.no_window;
+    let switches = Arc::new(Switches::default());
+    switches.reload_pgm.store(opts.edit_pgm, Ordering::Relaxed);
+    switches.on_top.store(opts.on_top, Ordering::Relaxed);
+    switches.multiview.store(!no_window, Ordering::Relaxed);
     let mut app = App {
         opts,
+        switches,
         specs,
         log: Arc::new(Mutex::new(VecDeque::new())),
         active: Arc::new(AtomicUsize::new(0)),
@@ -321,6 +340,7 @@ impl App {
                 active: self.active.clone(),
                 log: self.log.clone(),
                 edit_root: editor.is_some().then(|| self.opts.root.clone()),
+                switches: self.switches.clone(),
             });
             let pin = self.opts.pin.clone().unwrap_or_else(web::random_pin);
             let (tx, rx) = channel();
@@ -366,7 +386,7 @@ impl App {
                 Window::default_attributes()
                     .with_title("cables-native live — multiview")
                     .with_inner_size(LogicalSize::new(960.0, 540.0))
-                    .with_window_level(if self.opts.on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal }),
+                    .with_window_level(if self.switches.on_top.load(Ordering::Relaxed) { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal }),
             )
             .map_err(|e| e.to_string())?;
         let gl = Headless::for_windows(16, 16, crate::window::native_display(&mv_window)?)?;
@@ -442,11 +462,15 @@ impl App {
             }
             Action::Snap => self.snap_pending = true,
             Action::OnTop => {
-                self.opts.on_top = !self.opts.on_top;
+                let on = !self.switches.on_top.fetch_xor(true, Ordering::Relaxed);
                 if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
-                    w.set_window_level(if self.opts.on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
+                    w.set_window_level(if on { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
                 }
-                self.say(if self.opts.on_top { "multiview: always on top" } else { "multiview: normal window" });
+                self.say(if on { "multiview: always on top" } else { "multiview: normal window" });
+            }
+            Action::ReloadPgm => {
+                let on = !self.switches.reload_pgm.fetch_xor(true, Ordering::Relaxed);
+                self.say(if on { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
             }
             Action::OutputWindow => {
                 let open = self.running.as_ref().and_then(|r| r.buses[i].out.as_ref()).is_some_and(|o| o.visible);
@@ -493,7 +517,7 @@ impl App {
         let Some(r) = &self.running else { return };
         let (prefix, patch) = name.rsplit_once('/').unwrap_or(("", name));
         if let Some(b) = r.buses.iter().find(|b| b.prefix == prefix) {
-            b.h.send(Cmd::Saved(if self.opts.edit_pgm { format!("pgm:{}", patch) } else { patch.to_string() }));
+            b.h.send(Cmd::Saved(if self.switches.reload_pgm.load(Ordering::Relaxed) { format!("pgm:{}", patch) } else { patch.to_string() }));
         }
     }
 

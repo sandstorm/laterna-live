@@ -493,7 +493,7 @@ impl Bus {
         let on_pvw = self.pvw.as_ref().is_some_and(|s| s.name == name);
         let on_pgm = self.pgm.as_ref().is_some_and(|s| s.name == name);
         if on_pgm && !pgm_too {
-            self.say(format!("saved {} (on air: not reloaded; cue it again, or run with --edit-pgm)", name));
+            self.say(format!("saved {} (on air: not reloaded; \"reload on air\" in the control page turns that on)", name));
         } else if on_pgm && self.auto.is_none() {
             if let Some(mut s) = self.load(i) {
                 s.held = false;

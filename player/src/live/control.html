@@ -84,6 +84,8 @@ button:active { filter: brightness(1.3); }
     <div class="bar"><div id="ftbbar"></div></div>
     <button class="toggle" id="restart">restart at take</button>
     <button class="toggle" id="demo">demo</button>
+    <button class="toggle" id="reloadpgm">reload on air after save</button>
+    <button class="toggle" id="ontop">multiview on top</button>
     <div class="small">
       <button id="output">output window</button>
       <button id="fullscreen">fullscreen</button>
@@ -177,6 +179,10 @@ function render(s) {
   $("rate").textContent = `${b.rate.toFixed(2)} s`;
   $("restart").classList.toggle("on", b.restart);
   $("demo").classList.toggle("on", b.demo);
+  $("reloadpgm").classList.toggle("on", s.reloadPgm);
+  $("reloadpgm").hidden = !s.editor;
+  $("ontop").classList.toggle("on", s.onTop);
+  $("ontop").hidden = !s.multiview;
   const log = $("log");
   const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
   const text = s.log.join("\n");
@@ -203,6 +209,8 @@ $("ftb").onclick = () => act("ftb");
 $("ratedn").onclick = () => act("rate-");
 $("rateup").onclick = () => act("rate+");
 $("restart").onclick = () => act("restart");
+$("reloadpgm").onclick = () => act("reloadpgm");
+$("ontop").onclick = () => act("ontop");
 $("demo").onclick = () => act("demo");
 $("output").onclick = () => act("output");
 $("fullscreen").onclick = () => act("fullscreen");

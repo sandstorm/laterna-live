@@ -36,6 +36,7 @@ pub struct Shared {
     pub log: Log,
     /// the editor's root (thumbnails: <root>/<prefix>/<patch>/screenshot.png)
     pub edit_root: Option<PathBuf>,
+    pub switches: Arc<super::Switches>,
 }
 
 /// (bus, action) from the page; bus None = the active one
@@ -157,6 +158,8 @@ fn parse_action(s: &str, index: Option<usize>) -> Option<Action> {
         ("output", _) => Action::OutputWindow,
         ("fullscreen", _) => Action::Fullscreen,
         ("snap", _) => Action::Snap,
+        ("ontop", _) => Action::OnTop,
+        ("reloadpgm", _) => Action::ReloadPgm,
         _ => return None,
     })
 }
@@ -192,7 +195,11 @@ fn state(shared: &Shared, editor: bool) -> Value {
         })
         .collect();
     let log: Vec<String> = shared.log.lock().unwrap().iter().rev().take(40).rev().cloned().collect();
-    json!({"buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor})
+    let sw = &shared.switches;
+    json!({
+        "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
+        "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
+    })
 }
 
 #[cfg(test)]
@@ -205,6 +212,8 @@ mod tests {
         assert_eq!(parse_action("program", Some(0)), Some(Action::Program(0)));
         assert_eq!(parse_action("bus", Some(1)), Some(Action::SelectBus(1)));
         assert_eq!(parse_action("auto", None), Some(Action::Auto));
+        assert_eq!(parse_action("ontop", None), Some(Action::OnTop));
+        assert_eq!(parse_action("reloadpgm", None), Some(Action::ReloadPgm));
         assert_eq!(parse_action("cue", None), None, "cue needs an index");
         assert_eq!(parse_action("quit", None), None, "the page cannot quit the switcher");
     }
@@ -217,10 +226,14 @@ mod tests {
             active: Arc::new(AtomicUsize::new(0)),
             log: Arc::new(Mutex::new(Default::default())),
             edit_root: None,
+            switches: Default::default(),
         };
         let s = state(&shared, true);
         assert_eq!(s["buses"][0]["pgm"]["name"], "a b");
         assert_eq!(s["buses"][0]["entries"][0]["edit"], "/edit/led/a%20b");
         assert_eq!(s["buses"][0]["size"], json!([768, 256]));
+        assert_eq!(s["reloadPgm"], false);
+        shared.switches.reload_pgm.store(true, Ordering::Relaxed);
+        assert_eq!(state(&shared, true)["reloadPgm"], true);
     }
 }
