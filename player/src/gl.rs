@@ -436,16 +436,20 @@ impl Headless {
 
     /// Scales the offscreen frame into the window's `w`×`h` pixels (keeping its aspect, black bars) and swaps.
     pub fn present(&self, win: &WindowSurface, w: i32, h: i32) -> Result<(), String> {
-        self.present_from(win, w, h, self.fbo, self.width, self.height)
+        self.present_from(win, w, h, self.fbo, self.width, self.height, None)
     }
 
     /// `present` from any framebuffer of `src_w`×`src_h`; makes the window's surface current first, so
-    /// several windows can share the context.
-    pub fn present_from(&self, win: &WindowSurface, w: i32, h: i32, src: GLuint, src_w: i32, src_h: i32) -> Result<(), String> {
+    /// several windows can share the context. `vsync`: sets the surface's swap interval first (which window
+    /// paces the loop can change).
+    pub fn present_from(&self, win: &WindowSurface, w: i32, h: i32, src: GLuint, src_w: i32, src_h: i32, vsync: Option<bool>) -> Result<(), String> {
         unsafe {
             let e = &self.egl;
             if (e.make_current)(e.dpy, win.surface, win.surface, e.ctx) == 0 {
                 return Err(format!("eglMakeCurrent (window) failed (0x{:x})", (e.error)()));
+            }
+            if let Some(v) = vsync {
+                (e.swap_interval)(e.dpy, v as c_int);
             }
             let g = &self.gl;
             let scale = (w as f64 / src_w as f64).min(h as f64 / src_h as f64);

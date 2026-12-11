@@ -34,6 +34,7 @@ flag "--script <keys>" help="switcher demo script instead of the show, e.g. '0.5
 flag "--snap <dir>" help="switcher: where snap (script) / P (key) writes the multiview PNG"
 flag "--rate <s>" help="switcher: AUTO / FTB duration in seconds (default 1)"
 flag "--restart-at-take" help="switcher: cued patches hold their first frame and start when taken"
+flag "--output-window" help="switcher: open the output window at start (else O opens it; --fullscreen opens it fullscreen)"
 flag "--width <px>" help="render width (default 1920, or the DeckLink mode)"
 flag "--height <px>" help="render height (default 1080, or the DeckLink mode)"
 flag "--fullscreen" help="borderless fullscreen (F toggles, Esc quits)"
@@ -62,7 +63,7 @@ if [ -n "$folder" ]; then
   for f in snap rate width height display fps seconds syphon decklink audio_in; do
     v="usage_$f"; [ -n "${!v:-}" ] && args+=("--${f//_/-}" "${!v}")
   done
-  for f in fullscreen no_vsync no_window restart_at_take; do
+  for f in fullscreen output_window no_vsync no_window restart_at_take; do
     v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
   done
   if [ -n "${usage_script:-}" ]; then args+=(--demo "$usage_script")

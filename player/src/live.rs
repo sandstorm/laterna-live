@@ -5,17 +5,23 @@
 //! CUT swaps them at once, AUTO dissolves PVW over PGM at the transition rate and then swaps them (the old
 //! program sits in PVW afterwards, as on an ATEM), FTB fades the program to black (and its key to transparent).
 //!
-//! Screens: the output window (fullscreen on `--display`), a multiview window (PVW left with a green tally,
-//! PGM right with a red one) and a terminal UI with the patch list. Keys work in all three:
-//!   ↑/↓ select   Enter or 1-9: cue to PVW   Space: AUTO   C: CUT   B: FTB   +/-: rate
+//! Screens: the switcher, i.e. a multiview window (PVW left with a green tally, PGM right with a red one) and a
+//! terminal UI with the patch list. The output window is the operator's decision: O opens / hides it, F makes
+//! it fullscreen on the display it is on (drag it there first); `--fullscreen` [`--display n`] or
+//! `--output-window` open it at start. Keys work in the terminal and in both windows:
+//!   ↑/↓ select   Enter or 1-9: cue to PVW (preview bus)   Ctrl+1-9: straight to PGM (program bus, a hot cut;
+//!   PVW stays)   Space: AUTO   C: CUT   B: FTB   +/-: rate
+//! Mouse in the terminal: click a patch to cue it, Ctrl+click to put it on air, click CUT / AUTO / FTB. Ctrl+digit
+//! reaches the program only from terminals that report it (kitty keyboard protocol: kitty, WezTerm, iTerm2 with
+//! CSI u, ...); macOS Terminal sends nothing for it. In the windows it always works.
 //!   R: restart at take (the cued patch holds its first frame and starts running when taken)
-//!   D: demo on/off   S: rescan the folder   F: output window fullscreen   Q twice: quit
+//!   D: demo on/off   S: rescan the folder   O: output window   F: its fullscreen   Q twice: quit
 //! `--no-window` runs without the two windows (outputs: Syphon, DeckLink, --snap), paced at --fps.
 //!
 //! Demo mode (`--demo`): the switcher operates itself, looping through the folder: cue the next patch, AUTO
 //! (every third take a CUT), hold, and after each round an FTB and back. Any key the operator presses ends it
 //! (D starts it again). `--demo "<script>"` plays a fixed script instead, once: "0.5:2 1:space 2.2:snap 3:b"
-//! presses those keys at those seconds (names: space, enter, up, down, or the key's character; `snap` writes
+//! presses those keys at those seconds (names: space, enter, up, down, ctrl+1..9, or the key's character; `snap` writes
 //! the multiview, PVW | PGM, to `--snap <dir>`/snap_N.png). `--seconds` quits after that long. Together with
 //! `--no-window` this is the switcher's test.
 //!
@@ -45,6 +51,8 @@ pub struct Options {
     pub width: i32,
     pub height: i32,
     pub fullscreen: bool,
+    /// --output-window: open the output window (windowed) at start
+    pub output_window: bool,
     /// output window display (index into the system's list); None = primary
     pub display: Option<usize>,
     pub vsync: bool,
@@ -87,6 +95,8 @@ enum Action {
     Down,
     Cue,
     CueIndex(usize),
+    /// program bus: this patch straight on air
+    Program(usize),
     Auto,
     Cut,
     Ftb,
@@ -95,6 +105,7 @@ enum Action {
     Restart,
     Rescan,
     Fullscreen,
+    OutputWindow,
     Demo,
     Snap,
     Quit,
@@ -147,10 +158,12 @@ impl Source {
 }
 
 struct Windows {
-    out_surface: WindowSurface,
     mv_surface: WindowSurface,
-    out_window: Window,
     mv_window: Window,
+    /// the output window, made on first open; closing hides it
+    out: Option<(WindowSurface, Window)>,
+    out_visible: bool,
+    /// --display, for the fullscreen at start
     monitor: Option<MonitorHandle>,
 }
 
@@ -192,6 +205,10 @@ struct App {
     tui: Option<Tui>,
     /// keys from the windows (operator)
     pending: Vec<Action>,
+    /// Ctrl held in a window (ModifiersChanged)
+    ctrl: bool,
+    /// output window: open (Some(true)) / hide (Some(false)) at the next chance (needs the event loop)
+    want_output: Option<(bool, bool)>,
     fps: f64,
     fps_count: u32,
     fps_since: Instant,
@@ -235,6 +252,8 @@ pub fn run(mut opts: Options, outputs: Vec<Box<dyn Output>>) -> Result<(), Strin
         log: log.clone(),
         tui: None,
         pending: vec![],
+        ctrl: false,
+        want_output: None,
         fps: 0.0,
         fps_count: 0,
         fps_since: Instant::now(),
@@ -314,25 +333,51 @@ impl App {
             Some(i) => Some(el.available_monitors().nth(i).ok_or(format!("--display {}: no such display", i))?),
             None => el.primary_monitor().or_else(|| el.available_monitors().next()),
         };
-        let (w, h) = (self.opts.width as f64, self.opts.height as f64);
-        let fit = monitor.as_ref().map_or(1.0, |m| {
-            let s = m.size().to_logical::<f64>(m.scale_factor());
-            (s.width * 0.6 / w).min(s.height * 0.6 / h).min(1.0)
-        });
-        let mut attrs = Window::default_attributes().with_title("cables-native live — PGM").with_inner_size(LogicalSize::new(w * fit, h * fit));
-        if self.opts.fullscreen {
-            attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(monitor.clone())));
-        }
-        let out_window = el.create_window(attrs).map_err(|e| e.to_string())?;
-        out_window.set_cursor_visible(!self.opts.fullscreen);
         let mv_window = el
             .create_window(Window::default_attributes().with_title("cables-native live — PVW | PGM").with_inner_size(LogicalSize::new(960.0, 270.0)))
             .map_err(|e| e.to_string())?;
-        let gl = Headless::for_windows(self.opts.width, self.opts.height, crate::window::native_display(&out_window)?)?;
-        let out_surface = gl.create_window_surface(crate::window::native_window(&out_window)?, self.opts.vsync)?;
-        // the output's vsync paces the loop; the multiview swaps without waiting
-        let mv_surface = gl.create_window_surface(crate::window::native_window(&mv_window)?, false)?;
-        self.init(gl, Some(Windows { out_surface, mv_surface, out_window, mv_window, monitor }))
+        let gl = Headless::for_windows(self.opts.width, self.opts.height, crate::window::native_display(&mv_window)?)?;
+        let mv_surface = gl.create_window_surface(crate::window::native_window(&mv_window)?, self.opts.vsync)?;
+        self.init(gl, Some(Windows { mv_surface, mv_window, out: None, out_visible: false, monitor }))?;
+        if self.opts.fullscreen || self.opts.output_window {
+            self.want_output = Some((true, self.opts.fullscreen));
+        }
+        Ok(())
+    }
+
+    /// Opens (first time: creates) or hides the output window. Fullscreen goes to --display, else the primary.
+    fn set_output(&mut self, el: &ActiveEventLoop, open: bool, fullscreen: bool) -> Result<(), String> {
+        let (w, h) = (self.opts.width as f64, self.opts.height as f64);
+        let Some(r) = self.running.as_mut() else { return Ok(()) };
+        let Some(win) = r.windows.as_mut() else { return Ok(()) };
+        if !open {
+            if let Some((_, ow)) = &win.out {
+                ow.set_fullscreen(None);
+                ow.set_visible(false);
+            }
+            win.out_visible = false;
+            return Ok(());
+        }
+        if win.out.is_none() {
+            let m = win.monitor.clone().or_else(|| el.primary_monitor());
+            let fit = m.as_ref().map_or(1.0, |m| {
+                let s = m.size().to_logical::<f64>(m.scale_factor());
+                (s.width * 0.5 / w).min(s.height * 0.5 / h).min(1.0)
+            });
+            let ow = el
+                .create_window(Window::default_attributes().with_title("cables-native live — output").with_inner_size(LogicalSize::new(w * fit, h * fit)))
+                .map_err(|e| e.to_string())?;
+            let surface = r.gl.create_window_surface(crate::window::native_window(&ow)?, self.opts.vsync)?;
+            win.out = Some((surface, ow));
+        }
+        let (_, ow) = win.out.as_ref().unwrap();
+        ow.set_visible(true);
+        if fullscreen {
+            ow.set_fullscreen(Some(Fullscreen::Borderless(win.monitor.clone())));
+        }
+        ow.set_cursor_visible(!fullscreen);
+        win.out_visible = true;
+        Ok(())
     }
 
     fn load(&mut self, r: &Running, i: usize) -> Option<Source> {
@@ -388,6 +433,30 @@ impl App {
         }
     }
 
+    /// Program bus: patch `i` straight on air (a hot cut; it loads first if it is not cued). PVW stays as it
+    /// is, unless `i` is the cued patch: then it is a CUT.
+    fn program(&mut self, r: &mut Running, i: usize) {
+        let name = self.entries[i].name.clone();
+        if self.auto.is_some() {
+            return self.say("AUTO in progress");
+        }
+        if r.pgm.as_ref().is_some_and(|s| s.name == name) {
+            return;
+        }
+        if r.pvw.as_ref().is_some_and(|s| s.name == name) {
+            self.say("CUT");
+            return self.swap(r);
+        }
+        if let Some(mut s) = self.load(r, i) {
+            s.held = false;
+            s.start = Instant::now();
+            if let Some(old) = r.pgm.replace(s) {
+                old.dispose(&r.gl.gl);
+            }
+            self.say(format!("on air: {} (program bus)", name));
+        }
+    }
+
     /// The take: PVW becomes PGM; a held source starts its time now.
     fn swap(&mut self, r: &mut Running) {
         if let Some(s) = r.pvw.as_mut().filter(|s| s.held) {
@@ -413,6 +482,12 @@ impl App {
                 if i < n {
                     self.sel = i;
                     self.cue(r, i);
+                }
+            }
+            Action::Program(i) => {
+                if i < n {
+                    self.sel = i;
+                    self.program(r, i);
                 }
             }
             Action::Cut => {
@@ -466,11 +541,22 @@ impl App {
                 }
                 Err(e) => self.say(e),
             },
+            Action::OutputWindow => {
+                if let Some(w) = &r.windows {
+                    self.want_output = Some((!w.out_visible, false));
+                }
+            }
             Action::Fullscreen => {
                 if let Some(w) = &r.windows {
-                    let full = w.out_window.fullscreen().is_none();
-                    w.out_window.set_fullscreen(full.then(|| Fullscreen::Borderless(w.monitor.clone())));
-                    w.out_window.set_cursor_visible(!full);
+                    match (&w.out, w.out_visible) {
+                        // fullscreen on the display the window is on now (the operator dragged it there)
+                        (Some((_, ow)), true) => {
+                            let full = ow.fullscreen().is_none();
+                            ow.set_fullscreen(full.then(|| Fullscreen::Borderless(ow.current_monitor())));
+                            ow.set_cursor_visible(!full);
+                        }
+                        _ => self.want_output = Some((true, true)),
+                    }
                 }
             }
             Action::Demo => {
@@ -565,7 +651,12 @@ impl App {
         // operator keys (they end the demo, except D itself)
         let mut keys = std::mem::take(&mut self.pending);
         if let Some(t) = &self.tui {
-            keys.extend(t.keys.try_iter());
+            for input in t.input.try_iter() {
+                keys.extend(match input {
+                    Input::Key(a) => Some(a),
+                    Input::Click { col, row, ctrl } => t.hits.at(col, row, ctrl),
+                });
+            }
         }
         if self.show.is_some() && keys.iter().any(|a| *a != Action::Demo) {
             self.show = None;
@@ -590,6 +681,7 @@ impl App {
                 "enter" => Some(Action::Cue),
                 "up" => Some(Action::Up),
                 "down" => Some(Action::Down),
+                k if k.starts_with("ctrl+") => k[5..].parse::<usize>().ok().filter(|d| (1..=9).contains(d)).map(|d| Action::Program(d - 1)),
                 k => k.chars().next().and_then(char_action),
             };
             if let Some(a) = a {
@@ -684,11 +776,15 @@ impl App {
 
         let mut res = Ok(());
         if let Some(win) = &r.windows {
-            let size = win.out_window.inner_size();
-            res = r.gl.present_from(&win.out_surface, size.width as i32, size.height as i32, r.gl.fbo, w, h);
+            // the output window's vsync paces the loop while it is open, else the multiview's
+            let out_open = win.out_visible && win.out.is_some();
+            if let (Some((surface, ow)), true) = (&win.out, out_open) {
+                let size = ow.inner_size();
+                res = r.gl.present_from(surface, size.width as i32, size.height as i32, r.gl.fbo, w, h, Some(self.opts.vsync));
+            }
             if res.is_ok() {
                 let size = win.mv_window.inner_size();
-                res = r.gl.present_from(&win.mv_surface, size.width as i32, size.height as i32, r.multiview.fbo, mw, mh);
+                res = r.gl.present_from(&win.mv_surface, size.width as i32, size.height as i32, r.multiview.fbo, mw, mh, Some(self.opts.vsync && !out_open));
             }
         }
 
@@ -741,7 +837,9 @@ impl App {
             quit_armed: self.quit_armed.is_some(),
         };
         let log: Vec<String> = self.log.lock().unwrap().iter().cloned().collect();
-        let _ = tui.term.draw(|f| draw(f, &status, &log));
+        let mut hits = Hits::default();
+        let _ = tui.term.draw(|f| hits = draw(f, &status, &log));
+        tui.hits = hits;
     }
 }
 
@@ -757,16 +855,20 @@ impl ApplicationHandler for App {
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        let Some(out_id) = self.running.as_ref().and_then(|r| r.windows.as_ref()).map(|w| w.out_window.id()) else { return };
+        let Some((mv_id, out_id)) = self.running.as_ref().and_then(|r| r.windows.as_ref()).map(|w| (w.mv_window.id(), w.out.as_ref().map(|o| o.1.id()))) else {
+            return;
+        };
         match event {
-            // closing a window is a quit request like Q (confirmed by a second one)
+            // closing the output window hides it; closing the multiview is a quit request like Q
+            WindowEvent::CloseRequested if Some(id) == out_id => self.want_output = Some((false, false)),
             WindowEvent::CloseRequested => self.pending.push(Action::Quit),
+            WindowEvent::ModifiersChanged(m) => self.ctrl = m.state().control_key() || m.state().super_key(),
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
-                if let Some(a) = window_key(&logical_key) {
+                if let Some(a) = window_key(&logical_key, self.ctrl) {
                     self.pending.push(a);
                 }
             }
-            WindowEvent::RedrawRequested if id == out_id => {
+            WindowEvent::RedrawRequested if id == mv_id => {
                 self.step();
                 if self.quit {
                     el.exit();
@@ -776,9 +878,15 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn about_to_wait(&mut self, _el: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        if let Some((open, full)) = self.want_output.take() {
+            match self.set_output(el, open, full) {
+                Ok(()) => self.say(if open { "output window open" } else { "output window hidden" }),
+                Err(e) => self.say(format!("output window: {}", e)),
+            }
+        }
         if let Some(w) = self.running.as_ref().and_then(|r| r.windows.as_ref()) {
-            w.out_window.request_redraw();
+            w.mv_window.request_redraw();
         }
     }
 
@@ -787,13 +895,21 @@ impl ApplicationHandler for App {
     }
 }
 
-fn window_key(k: &Key) -> Option<Action> {
+/// `ctrl`: Ctrl (or Cmd) held, Ctrl+digit is the program bus
+fn window_key(k: &Key, ctrl: bool) -> Option<Action> {
     Some(match k.as_ref() {
         Key::Named(NamedKey::ArrowUp) => Action::Up,
         Key::Named(NamedKey::ArrowDown) => Action::Down,
         Key::Named(NamedKey::Enter) => Action::Cue,
         Key::Named(NamedKey::Space) => Action::Auto,
-        Key::Character(c) => return char_action(c.chars().next()?),
+        Key::Character(c) => {
+            let c = c.chars().next()?;
+            return match (ctrl, c) {
+                (true, d @ '1'..='9') => Some(Action::Program(d as usize - '1' as usize)),
+                (true, _) => None,
+                (false, c) => char_action(c),
+            };
+        }
         _ => return None,
     })
 }
@@ -808,6 +924,7 @@ fn char_action(c: char) -> Option<Action> {
         'r' => Action::Restart,
         's' => Action::Rescan,
         'f' => Action::Fullscreen,
+        'o' => Action::OutputWindow,
         'd' => Action::Demo,
         'p' => Action::Snap,
         'q' => Action::Quit,
@@ -824,8 +941,41 @@ fn char_action(c: char) -> Option<Action> {
 /// ratatui in the terminal; stderr goes into the log pane while it runs (restored on exit and on panic).
 struct Tui {
     term: ratatui::DefaultTerminal,
-    keys: Receiver<Action>,
+    input: Receiver<Input>,
+    /// where the last frame put the clickable things
+    hits: Hits,
     saved_stderr: i32,
+    enhanced_keys: bool,
+}
+
+enum Input {
+    Key(Action),
+    Click { col: u16, row: u16, ctrl: bool },
+}
+
+#[derive(Default)]
+struct Hits {
+    /// the list's inner area and its scroll offset
+    list: ratatui::layout::Rect,
+    offset: usize,
+    entries: usize,
+    buttons: Vec<(ratatui::layout::Rect, Action)>,
+}
+
+impl Hits {
+    fn at(&self, col: u16, row: u16, ctrl: bool) -> Option<Action> {
+        let inside = |r: &ratatui::layout::Rect| col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height;
+        if let Some((_, a)) = self.buttons.iter().find(|(r, _)| inside(r)) {
+            return Some(*a);
+        }
+        if inside(&self.list) {
+            let i = (row - self.list.y) as usize + self.offset;
+            if i < self.entries {
+                return Some(if ctrl { Action::Program(i) } else { Action::CueIndex(i) });
+            }
+        }
+        None
+    }
 }
 
 impl Tui {
@@ -836,6 +986,11 @@ impl Tui {
             return None;
         }
         let term = ratatui::init();
+        use ratatui::crossterm::{event as ev, execute, terminal};
+        let _ = execute!(std::io::stdout(), ev::EnableMouseCapture);
+        // Ctrl+digit is only reported with the kitty keyboard protocol
+        let enhanced_keys = terminal::supports_keyboard_enhancement().unwrap_or(false)
+            && execute!(std::io::stdout(), ev::PushKeyboardEnhancementFlags(ev::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)).is_ok();
         let saved_stderr = unsafe { libc::dup(2) };
         let mut fds = [0i32; 2];
         if unsafe { libc::pipe(fds.as_mut_ptr()) } == 0 {
@@ -858,36 +1013,52 @@ impl Tui {
             unsafe { libc::dup2(saved_stderr, 2) };
             prev(info);
         }));
-        let (tx, keys) = channel();
+        let (tx, input) = channel();
         std::thread::spawn(move || {
-            use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
+            use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind};
             while let Ok(ev) = event::read() {
-                let Event::Key(k) = ev else { continue };
-                if k.kind != KeyEventKind::Press {
-                    continue;
-                }
-                let a = match k.code {
-                    KeyCode::Up => Some(Action::Up),
-                    KeyCode::Down => Some(Action::Down),
-                    KeyCode::Enter => Some(Action::Cue),
-                    KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => Some(Action::Quit),
-                    KeyCode::Char(c) => char_action(c),
+                let i = match ev {
+                    Event::Key(k) if k.kind == KeyEventKind::Press => {
+                        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+                        match k.code {
+                            KeyCode::Up => Some(Action::Up),
+                            KeyCode::Down => Some(Action::Down),
+                            KeyCode::Enter => Some(Action::Cue),
+                            KeyCode::Char('c') if ctrl => Some(Action::Quit),
+                            KeyCode::Char(d @ '1'..='9') if ctrl => Some(Action::Program(d as usize - '1' as usize)),
+                            KeyCode::Char(_) if ctrl => None,
+                            KeyCode::Char(c) => char_action(c),
+                            _ => None,
+                        }
+                        .map(Input::Key)
+                    }
+                    Event::Mouse(m) => match m.kind {
+                        MouseEventKind::Down(MouseButton::Left) => Some(Input::Click { col: m.column, row: m.row, ctrl: m.modifiers.contains(KeyModifiers::CONTROL) }),
+                        MouseEventKind::ScrollUp => Some(Input::Key(Action::Up)),
+                        MouseEventKind::ScrollDown => Some(Input::Key(Action::Down)),
+                        _ => None,
+                    },
                     _ => None,
                 };
-                if let Some(a) = a {
-                    if tx.send(a).is_err() {
+                if let Some(i) = i {
+                    if tx.send(i).is_err() {
                         break;
                     }
                 }
             }
         });
-        Some(Tui { term, keys, saved_stderr })
+        Some(Tui { term, input, hits: Hits::default(), saved_stderr, enhanced_keys })
     }
 }
 
 impl Drop for Tui {
     fn drop(&mut self) {
         unsafe { libc::dup2(self.saved_stderr, 2) };
+        use ratatui::crossterm::{event as ev, execute};
+        if self.enhanced_keys {
+            let _ = execute!(std::io::stdout(), ev::PopKeyboardEnhancementFlags);
+        }
+        let _ = execute!(std::io::stdout(), ev::DisableMouseCapture);
         ratatui::restore();
     }
 }
@@ -909,7 +1080,7 @@ struct Status {
     quit_armed: bool,
 }
 
-fn draw(f: &mut ratatui::Frame, s: &Status, log: &[String]) {
+fn draw(f: &mut ratatui::Frame, s: &Status, log: &[String]) -> Hits {
     use ratatui::layout::{Constraint, Layout};
     use ratatui::style::{Color, Modifier, Style};
     use ratatui::text::{Line, Span};
@@ -921,7 +1092,9 @@ fn draw(f: &mut ratatui::Frame, s: &Status, log: &[String]) {
     let dim = Style::new().add_modifier(Modifier::DIM);
     let log_h = (f.area().height / 4).clamp(3, 10);
     let [main, log_area, keys] = Layout::vertical([Constraint::Min(6), Constraint::Length(log_h + 2), Constraint::Length(1)]).areas(f.area());
-    let [list_area, status_area] = Layout::horizontal([Constraint::Percentage(55), Constraint::Percentage(45)]).areas(main);
+    let [list_area, right] = Layout::horizontal([Constraint::Percentage(55), Constraint::Percentage(45)]).areas(main);
+    let [buttons_area, status_area] = Layout::vertical([Constraint::Length(3), Constraint::Min(0)]).areas(right);
+    let button_areas: [ratatui::layout::Rect; 3] = Layout::horizontal([Constraint::Ratio(1, 3); 3]).areas(buttons_area);
 
     let on_air = |n: &str| s.pgm.as_ref().is_some_and(|p| p.0 == n);
     let cued = |n: &str| s.pvw.as_ref().is_some_and(|p| p.0 == n);
@@ -953,6 +1126,22 @@ fn draw(f: &mut ratatui::Frame, s: &Status, log: &[String]) {
         .highlight_symbol("▶ ");
     let mut state = ListState::default().with_selected(Some(s.sel));
     f.render_stateful_widget(list, list_area, &mut state);
+    let mut hits = Hits {
+        list: ratatui::layout::Rect::new(list_area.x + 1, list_area.y + 1, list_area.width.saturating_sub(2), list_area.height.saturating_sub(2)),
+        offset: state.offset(),
+        entries: s.entries.len(),
+        buttons: vec![],
+    };
+    // the buttons, lit like on the panel
+    let buttons = [
+        ("CUT", Action::Cut, Style::new()),
+        ("AUTO", Action::Auto, if s.mix.is_some() { red } else { Style::new() }),
+        ("FTB", Action::Ftb, if s.ftb_on || s.ftb > 0.0 { red } else { Style::new() }),
+    ];
+    for ((label, action, style), area) in buttons.into_iter().zip(button_areas) {
+        f.render_widget(Paragraph::new(Line::from(Span::styled(format!(" {} ", label), style.add_modifier(Modifier::BOLD))).centered()).block(Block::bordered()), area);
+        hits.buttons.push((area, action));
+    }
 
     let bar = |p: f64, n: usize| {
         let k = (p.clamp(0.0, 1.0) * n as f64).round() as usize;
@@ -993,9 +1182,10 @@ fn draw(f: &mut ratatui::Frame, s: &Status, log: &[String]) {
     let tail: Vec<Line> = log.iter().rev().take(log_h as usize).rev().map(|l| Line::from(l.as_str())).collect();
     f.render_widget(Paragraph::new(tail).block(Block::bordered().title(" log ")), log_area);
     f.render_widget(
-        Paragraph::new(" ↑↓ select  ⏎/1-9 cue  space AUTO  c CUT  b FTB  +/- rate  r restart at take  d demo  p snap  s rescan  f fullscreen  q quit").style(dim),
+        Paragraph::new(" ↑↓ select  ⏎/1-9/click cue  ctrl+1-9/ctrl+click on air  space AUTO  c CUT  b FTB  +/- rate  r restart at take  d demo  p snap  s rescan  o output  f fullscreen  q quit").style(dim),
         keys,
     );
+    hits
 }
 
 #[cfg(test)]

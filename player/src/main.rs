@@ -21,6 +21,7 @@
 //! Live switcher (ATEM-style: PVW / PGM, CUT, AUTO, FTB; terminal UI + multiview window, see live.rs):
 //!   cables-native live --folder <dir with one subfolder per patch> [--rate 1.0] [--restart-at-take]
 //!                      [--demo [<script>]] [--snap <dir>] [--seconds <s>] [--no-window [--fps 60]]
+//!                      [--output-window | --fullscreen [--display n]]  (else the output window opens with O)
 //!                      [--width --height --fullscreen --display --no-vsync --syphon --decklink as for play]
 //!
 //! Mixer:
@@ -225,6 +226,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             width,
             height,
             fullscreen: f.contains_key("fullscreen"),
+            output_window: f.contains_key("output-window"),
             display: f.get("display").map(|d| d.parse().map_err(|_| format!("bad --display: {}", d))).transpose()?,
             vsync: !f.contains_key("no-vsync"),
             rate: flag(f, "rate", Some(1.0))?,

@@ -184,10 +184,14 @@ Switches between the patches in a folder (one subfolder per patch, holding its `
 Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
 afterwards the old program sits in PVW), **FTB** (fades the program, and with it the key, to black). The operator
 sits at the output machine: a terminal UI lists the patches with PGM/PVW tally, rate, FTB and render times; a
-multiview window shows PVW (green tally) next to PGM (red); the output window goes fullscreen on `--display`.
-Keys (terminal and both windows): ↑↓ select, Enter or 1-9 cue, Space AUTO, C CUT, B FTB, +/- rate,
-R restart at take (the cued patch holds its first frame until taken), D demo, P snapshot, S rescan,
-F fullscreen, Q twice to quit. Loading a patch happens on the render thread, so cueing stalls the output
+multiview window shows PVW (green tally) next to PGM (red).
+Keys (terminal and both windows): ↑↓ select, Enter or 1-9 cue (preview bus), Ctrl+1-9 straight on air
+(program bus, a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first
+frame until taken), D demo, P snapshot, S rescan, O output window, F its fullscreen, Q twice to quit. In the
+terminal: click a patch to cue it, Ctrl+click to put it on air, click the CUT / AUTO / FTB buttons (Ctrl+digit
+needs a terminal with the kitty keyboard protocol: kitty, WezTerm, iTerm2 with CSI u; not macOS Terminal).
+By default only the switcher opens (terminal UI + multiview); the output window opens with O, or at start with
+`--output-window` / `--fullscreen --display n`. Loading a patch happens on the render thread, so cueing stalls the output
 for the load time.
 
 Demo mode: `--demo` runs a looping show through the folder (cue next, AUTO, every third take a CUT, FTB after
