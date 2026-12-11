@@ -55,6 +55,8 @@ mod ops;
 mod png;
 mod shadermod; // --- materials ---
 mod texture;
+#[cfg(feature = "video")]
+mod video;
 mod window;
 mod gltf_load; // --- gltf ---
 

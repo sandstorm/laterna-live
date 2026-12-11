@@ -113,6 +113,23 @@ export const PAGE_INIT_SCRIPT = String.raw`
     T.__confHooked = true;
   };
 
+  // <video> elements (VideoTexture ops play them on the wall clock): loading waits until each one with a source
+  // can play through and is playing (or failed); one that got no source within a second does not count.
+  const videos = [];
+  const createElement = Document.prototype.createElement;
+  Document.prototype.createElement = function (name, ...rest) {
+    const el = createElement.call(this, name, ...rest);
+    if (String(name).toLowerCase() === "video") {
+      const v = { el, created: realNow(), can: false, playing: false, error: false };
+      el.addEventListener("canplaythrough", () => { v.can = true; });
+      el.addEventListener("playing", () => { v.playing = true; });
+      el.addEventListener("error", () => { v.error = true; });
+      videos.push(v);
+    }
+    return el;
+  };
+  const videosReady = () => videos.every((v) => v.error || (v.can && v.playing) || (!v.el.getAttribute("src") && realNow() - v.created > 1000));
+
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, attrs) {
     if (String(type).startsWith("webgl")) attrs = { ...(attrs || {}), preserveDrawingBuffer: true, antialias: false };
@@ -138,7 +155,9 @@ export const PAGE_INIT_SCRIPT = String.raw`
     progress() {
       const p = this.patch();
       if (!p) return -1;
-      try { return p.loading && p.loading.getProgress ? p.loading.getProgress() : 1; } catch (e) { return 1; }
+      let progress = 1;
+      try { progress = p.loading && p.loading.getProgress ? p.loading.getProgress() : 1; } catch (e) { progress = 1; }
+      return videosReady() ? progress : Math.min(progress, 0.99);
     },
     capture() {
       const p = this.patch();

@@ -9,7 +9,7 @@ Both runtimes render the same patch under the same rules, so frames can be compa
 |---|---|
 | Canvas | 640 × 360, device pixel ratio 1, no antialiasing |
 | Clock | Virtual. It starts at 10 s (some ops treat a zero clock as "not started"). Frame *k* runs at 10 s + *k*/60 s. |
-| Loading | The clock stands at 10 s while assets load, and no frames run. If loading stalls, the reference runs frames at that time and records how many in `loadFrames`. |
+| Loading | The clock stands at 10 s while assets load, and no frames run. If loading stalls, the reference runs frames at that time and records how many in `loadFrames`. Loading also waits until every `<video>` element with a source can play through and is playing. The reference plays videos on the wall clock, so only clips that look the same at every time compare; the native player plays them on the patch clock. |
 | Captured frames | 1, 30, 60, 120 |
 | `performance.now()` | In the reference, it increases by 0.1 µs per call within a frame and resets each frame. Some ops divide by measured durations, and a frozen clock turns those into Infinity/NaN. |
 | `Math.random()` | LCG, `seed = seed * 1664525 + 1013904223 (mod 2³²)`, returns `seed / 2³²`, seed 1234567. Only ops draw from it: the runtime's own ids (`helper.uuid`, made by meshes, textures, geometries, anims, loading tasks) use a separate generator on the reference page, and so do cables' random textures (`Texture.getDefaultTextureData("random…")`: a fresh LCG of the same kind seeded 2345678 for each texture), so a native player only has to draw where op code calls `Math.random`, in the same order. Outside conformance renders (`play`) a player may seed from the clock, like a browser. |

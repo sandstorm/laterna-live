@@ -411,6 +411,21 @@ export const cases: OpCase[] = [
     },
   },
   {
+    // a still clip (every frame the testcard): the reference plays the <video> on the wall clock, so only a
+    // clip that looks the same at every time compares; VP9 4:2:0, BT.709 limited range
+    id: "video-texture-v4-still",
+    covers: ["Ops.Gl.Textures.VideoTexture_v4", FULLSCREEN],
+    frames: [30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.2, 0.25, 0.3);
+      const video = p.op("Ops.Gl.Textures.VideoTexture_v4", { file: "still.webm", play: true });
+      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
+      p.link(clear, "trigger", video, "Update").link(video, "Next", fs, "render").link(video, "texture", fs, "Texture");
+      return p.json();
+    },
+  },
+  {
     id: "texture-png-compose",
     covers: ["Ops.Gl.Texture_v3", COMPOSE, IC + "Invert_v2"],
     patch: () => {

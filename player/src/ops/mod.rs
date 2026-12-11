@@ -9,6 +9,8 @@ mod customshader;
 mod multiport;
 mod geomops;
 mod webaudio;
+#[cfg(feature = "video")]
+mod video;
 mod mathx;
 mod imagecompose;
 mod textures;
@@ -539,6 +541,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Graphics.Meshes.Sphere_v3", meshes::sphere_v3);
     r.insert("Ops.Gl.Meshes.Sphere_v3", meshes::sphere_v3); // the same code before the Graphics namespace (export-only)
     r.insert("Ops.Vars.VarTriggerNumber", vars::var_trigger_number);
+    #[cfg(feature = "video")]
+    r.insert("Ops.Gl.Textures.VideoTexture_v4", video::video_texture_v4);
     r.insert("Ops.WebAudio.AudioInput_v3", webaudio::audio_input_v3);
     r.insert("Ops.WebAudio.AudioInput_v2", webaudio::audio_input_v2);
     r.insert("Ops.WebAudio.Gain", webaudio::gain);

@@ -24,6 +24,8 @@ mise run conformance:mixer   # cross-dissolve check + out/mixer/demo.mp4
 Requirements: Node 22 and Rust (stable), both via mise. `mise run deps` pins the rest: Chrome for Testing for the
 reference side (`CHROME` overrides it), and on macOS a prebuilt ANGLE (Metal) for the player's EGL/GLES 3, which
 `player:build` copies next to the binary. Linux uses Mesa's EGL. `CABLES_EGL` / `CABLES_GLES` override the library paths.
+Video files (VideoTexture_v4) are decoded with the system's FFmpeg (macOS `brew install ffmpeg`, Linux the `libav*-dev`
+packages); `cargo build --no-default-features --features syphon,decklink,live` builds without it.
 
 ## How conformance works
 
@@ -43,7 +45,8 @@ To add an op: port it to `player/src/ops/`, register it in `ops/mod.rs`, add a c
 
 **Latest run (macOS, ANGLE on Metal):** 261 op cases: 231 match, 23 close, 6 differ, 1 missing; 364 op types registered.
 Since then: Gl.ArrayToTexture_v2 and Array.ArrayMerge_v3 (for the Shadertoy audio texture of shows/neoscon; case
-array-to-texture-v2: match, SSIM 1); 449 op types registered.
+array-to-texture-v2: match, SSIM 1); Gl.Textures.VideoTexture_v4 (FFmpeg; case video-texture-v4-still, reference
+pending); 450 op types registered.
 Corpus: 25 patches, 13 with every op supported, 253 of 532 op types in use ported; 7 match, 4 close (phobia-poster
 was a blank-vs-blank match; see TODO).
 Round 5 added Ops.Math.Math, Mouse_v3, BasicMaterial_v2, RandomCluster, ImageCompose Gradient_v2 and Noise.Noise_v2
