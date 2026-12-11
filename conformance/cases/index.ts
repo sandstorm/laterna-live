@@ -3240,6 +3240,31 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // GltfScene_v5 with EXT_mesh_gpu_instancing (gltf-instanced.glb): a ring of 10 boxes (translation,
+    // unnormalized rotation, scale), a column of 4 quads (translation only) and the ring's box drawn once
+    // more without instances. Left under PbrMaterial_v3 (the material binds to the instancer's shader
+    // copy), right with "Use GPU Instancing" off under LambertMaterial_v2 (one of each; the bounds, and
+    // with them "Rescale", cover the instances only when instancing is on).
+    id: "gltf-v5-instancing",
+    covers: ["Ops.Gl.GLTF.GltfScene_v5", "Ops.Gl.Pbr.PbrMaterial_v3", "Ops.Gl.Phong.LambertMaterial_v2", TRANSFORM],
+    frames: [1, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const t0 = p.op(TRANSFORM, { posX: -0.8, rotX: 25 });
+      gltfTimer(p, timer, 30, t0, "rotY");
+      const pbr = p.op("Ops.Gl.Pbr.PbrMaterial_v3");
+      const s0 = p.op("Ops.Gl.GLTF.GltfScene_v5", { "glb File": "gltf-instanced.glb", "Rescale Size": 1.1 });
+      p.link(seq, "trigger 0", t0, "render").link(t0, "trigger", pbr, "render").link(pbr, "Next", s0, "Render");
+      const t1 = p.op(TRANSFORM, { posX: 1.2, rotX: 25 });
+      gltfTimer(p, timer, -30, t1, "rotY");
+      const lam = p.op("Ops.Gl.Phong.LambertMaterial_v2", { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 });
+      const s1 = p.op("Ops.Gl.GLTF.GltfScene_v5", { "glb File": "gltf-instanced.glb", "Rescale Size": 0.9, "Use GPU Instancing": false });
+      p.link(seq, "trigger 1", t1, "render").link(t1, "trigger", lam, "Execute").link(lam, "next", s1, "Render");
+      return p.json();
+    },
+  },
   // --- pbr ---
   {
     // PbrMaterial (v1) without lights or environment: the default point light at the camera

@@ -113,6 +113,7 @@ struct GltfSceneV4 {
 struct V5Ports {
     use_mat_tex_props: PortId,
     set_gl_states: PortId,
+    gpu_instancing: PortId,
     loaded: PortId,
 }
 
@@ -196,7 +197,7 @@ pub fn gltf_scene_v5(b: &mut Builder) -> Box<dyn Op> {
     let use_mat_props = b.in_bool("Use Material Properties", true);
     let use_mat_tex_props = b.in_bool("Use Material Textures", true);
     let set_gl_states = b.in_bool("Set gl states", false);
-    b.in_bool("Use GPU Instancing", true);
+    let gpu_instancing = b.in_bool("Use GPU Instancing", true);
     b.in_string("Free Memory", "None");
     let active = b.in_bool("Active", true);
     let next_before = b.out_trigger("Render Before");
@@ -229,7 +230,7 @@ pub fn gltf_scene_v5(b: &mut Builder) -> Box<dyn Op> {
         hidden_nodes: vec![],
         ready: false,
         needs_mat_update: true,
-        v5: Some(V5Ports { use_mat_tex_props, set_gl_states, loaded }),
+        v5: Some(V5Ports { use_mat_tex_props, set_gl_states, gpu_instancing, loaded }),
     })
 }
 
@@ -245,7 +246,7 @@ impl GltfSceneV4 {
             return;
         }
         e.set_num(self.loading, 1.0);
-        let opts = LoadOptions { v5: self.v5.is_some(), set_gl_states: self.v5.is_some_and(|v| e.bool(v.set_gl_states)),
+        let opts = LoadOptions { v5: self.v5.is_some(), set_gl_states: self.v5.is_some_and(|v| e.bool(v.set_gl_states)), gpu_instancing: self.v5.is_some_and(|v| e.bool(v.gpu_instancing)),
             normals_xzy: e.get(self.norm_format).as_str() == "X-ZY",
             vertices_xzy: e.get(self.vert_format).as_str() == "XZ-Y",
             calc_normals: calc_normals_mode(e.get(self.calc_normals)),

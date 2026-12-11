@@ -431,6 +431,8 @@ impl Shader {
         for u in &self.uniforms {
             s.add_uniform(u.stage, &u.name, u.value.clone());
         }
+        // materialPropUniforms are copied (uniformColorDiffuse and friends are not)
+        s.mat_props = self.mat_props.clone();
         s
     }
 

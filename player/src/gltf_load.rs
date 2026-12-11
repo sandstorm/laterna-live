@@ -275,6 +275,8 @@ pub struct LoadOptions {
     pub v5: bool,
     /// v5 "Set gl states" (read by GltfMaterial's constructor)
     pub set_gl_states: bool,
+    /// v5 "Use GPU Instancing" (read when the nodes are made)
+    pub gpu_instancing: bool,
 }
 
 pub struct Node {
@@ -286,6 +288,8 @@ pub struct Node {
     pub mesh: Option<usize>,
     pub children: Vec<usize>,
     pub camera: Option<usize>,
+    /// v5 GltfInstancer: EXT_mesh_gpu_instancing matrices (16 floats each)
+    pub instancer: Option<Rc<Vec<f32>>>,
     translation: Option<[f32; 3]>,
     rotation: Option<[f32; 4]>,
     scale: Option<[f32; 3]>,
@@ -307,6 +311,8 @@ pub struct Prim {
     pub material: Option<usize>,
     pub bounds: BBox,
     mesh: Option<Mesh>,
+    /// mesh._gltfInstancer: the node whose instances the mesh holds
+    inst_key: Option<usize>,
     /// _matDiffuseColor (baseColorFactor), _matPbrMetalness, _matPbrRoughness (null: None)
     pub mat_diffuse: Option<[f32; 4]>,
     pub mat_metal: Option<f32>,
@@ -357,6 +363,8 @@ pub struct Gltf {
     pub textures: Vec<Option<Rc<crate::texture::Texture>>>,
     /// whiteTex, neutralNormalTex (CGL.Texture.getColorTexture: 8x8, nearest, the bytes as given)
     pub white_tex: Option<Rc<crate::texture::Texture>>,
+    /// GltfInstancer.mod
+    inst_mod: Option<crate::shadermod::ShaderModifier>,
     pub normal_tex: Option<Rc<crate::texture::Texture>>,
 }
 
@@ -431,6 +439,7 @@ impl Gltf {
             texture_requests: vec![],
             textures: vec![],
             white_tex: None,
+            inst_mod: None,
             normal_tex: None,
         };
         if let Ok(raw) = serde_json::from_slice::<serde_json::Value>(&glb.json) {
@@ -498,6 +507,7 @@ impl Gltf {
                 mesh: None,
                 children: n.children.iter().flatten().map(|c| c.value()).collect(),
                 camera: n.camera.map(|c| c.value()),
+                instancer: if opts.v5 { instance_matrices(&g.raw_json, i, &acc).filter(|_| opts.gpu_instancing) } else { None },
                 translation: n.translation,
                 rotation: n.rotation.map(|r| r.0),
                 scale: n.scale,
@@ -547,12 +557,22 @@ impl Gltf {
         let node = &self.nodes[i];
         let local = glm::multiply(&mat.copied().unwrap_or(glm::identity()), &node.mat);
         if let Some(m) = node.mesh {
-            let mut bb = self.meshes[m].bounds.copy();
-            bb.mul_mat4(&local);
-            bounds.apply_bbox(&bb);
-            // `bounds.changed` is true unless max is -MAX_VALUE
-            let or0 = |v: f64| if v.is_nan() || v == 0.0 { 0.0 } else { v };
-            points.extend([bb.min[0], bb.min[1], bb.min[2], bb.max[0], bb.max[1], bb.max[2]].map(or0));
+            // v5: one box per instance (localMat * instance matrix)
+            let num = node.instancer.as_ref().map_or(1, |v| v.len() / 16);
+            for k in 0..num {
+                let mut bb = self.meshes[m].bounds.copy();
+                match &node.instancer {
+                    Some(v) => {
+                        let im: Mat4 = v[k * 16..k * 16 + 16].try_into().unwrap();
+                        bb.mul_mat4(&glm::multiply(&local, &im));
+                    }
+                    None => bb.mul_mat4(&local),
+                }
+                bounds.apply_bbox(&bb);
+                // `bounds.changed` is true unless max is -MAX_VALUE
+                let or0 = |v: f64| if v.is_nan() || v == 0.0 { 0.0 } else { v };
+                points.extend([bb.min[0], bb.min[1], bb.min[2], bb.max[0], bb.max[1], bb.max[2]].map(or0));
+            }
         }
         for &c in &node.children {
             if c < self.nodes.len() {
@@ -587,7 +607,12 @@ impl Gltf {
         let hidden = self.nodes[i].hidden;
         if !hidden || draw_hidden {
             if let (Some(m), false) = (self.nodes[i].mesh, dont_draw_mesh) {
-                self.render_mesh_group(cgl, m, ignore_material);
+                if self.v5 {
+                    let inst = self.nodes[i].instancer.clone().map(|v| (i, v));
+                    self.render_mesh_group_v5(cgl, m, ignore_material, inst);
+                } else {
+                    self.render_mesh_group(cgl, m, ignore_material);
+                }
             }
         }
         if !ignore_childs && !hidden {
@@ -605,7 +630,7 @@ impl Gltf {
 
     /// gltfMesh.render (v5): the material's shader from gltf.shaders, or with "Use Material Properties"
     /// the GltfMaterial bound to the current shader's materialPropUniforms around the draw
-    fn render_mesh_group_v5(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool) {
+    fn render_mesh_group_v5(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool, inst: Option<(usize, Rc<Vec<f32>>)>) {
         for k in 0..self.meshes[m].prims.len() {
             let p = &mut self.meshes[m].prims[k];
             if p.mesh.is_none() {
@@ -617,6 +642,42 @@ impl Gltf {
             if let (true, Some(s)) = (use_mat, assigned) {
                 cgl.push_shader(s);
             }
+            // GltfInstancer.renderStart / reset: the instance matrices go onto the mesh when another
+            // instancer (or none) used it last; the "gltfinstancer" module multiplies mMatrix by instMat
+            let p = &mut self.meshes[m].prims[k];
+            let key = inst.as_ref().map(|(n, _)| *n);
+            if p.inst_key != key {
+                if let Some(mesh) = p.mesh.as_mut() {
+                    match &inst {
+                        Some((_, mats)) => {
+                            mesh.set_instanced(&cgl.gl, crate::cgl::attribute_slot("instMat").unwrap(), mats, 16);
+                            set_num_instances(cgl, mesh, (mats.len() / 16) as i32);
+                            p.inst_key = key;
+                        }
+                        // reset() only acts on a mesh an instancer used
+                        None if p.inst_key.is_some() => {
+                            set_num_instances(cgl, mesh, 0);
+                            p.inst_key = None;
+                        }
+                        None => {}
+                    }
+                }
+            }
+            if inst.is_some() {
+                let md = self.inst_mod.get_or_insert_with(|| {
+                    let mut md = crate::shadermod::ShaderModifier::new();
+                    md.add_module(crate::shadermod::ModuleDef {
+                        title: "gltfinstancer".into(),
+                        name: "MODULE_VERTEX_POSITION",
+                        priority: -2,
+                        src_head_vert: "IN mat4 instMat;\n".into(),
+                        src_body_vert: "mMatrix*=instMat;\n".into(),
+                        ..Default::default()
+                    });
+                    md
+                });
+                md.bind(cgl);
+            }
             let bind = self.use_mat_props && assigned.is_none() && mat.is_some_and(|i| i < self.materials.len());
             let cur = cgl.current_shader();
             if bind {
@@ -627,6 +688,11 @@ impl Gltf {
             }
             if bind {
                 self.unbind_material(cgl, mat.unwrap(), cur);
+            }
+            if inst.is_some() {
+                if let Some(md) = self.inst_mod.as_mut() {
+                    md.unbind(cgl);
+                }
             }
             if use_mat {
                 cgl.pop_shader();
@@ -810,7 +876,7 @@ impl Gltf {
     /// "Use Material Properties" the glTF colour/metalness/roughness on the current shader's uniforms
     fn render_mesh_group(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool) {
         if self.v5 {
-            return self.render_mesh_group_v5(cgl, m, ignore_material);
+            return self.render_mesh_group_v5(cgl, m, ignore_material, None);
         }
         let use_props = self.use_mat_props;
         for p in &mut self.meshes[m].prims {
@@ -886,6 +952,45 @@ impl Gltf {
             }
         }
     }
+}
+
+/// mesh.setNumInstances(n): instanceIndex 0..n when the count changes
+fn set_num_instances(cgl: &mut Cgl, mesh: &mut Mesh, n: i32) {
+    if mesh.instances != n {
+        mesh.instances = n;
+        let idx: Vec<f32> = (0..n).map(|i| i as f32).collect();
+        mesh.set_instanced(&cgl.gl, crate::cgl::attribute_slot("instanceIndex").unwrap(), &idx, 1);
+    }
+    cgl.state.vao = 0;
+}
+
+/// gltfNode's EXT_mesh_gpu_instancing: a matrix per instance from TRANSLATION / ROTATION / SCALE
+/// (raw accessor values; the count of the first attribute). None without instances.
+fn instance_matrices(raw: &serde_json::Value, node: usize, acc: &[AccBuf]) -> Option<Rc<Vec<f32>>> {
+    let attr = raw.get("nodes")?.get(node)?.get("extensions")?.get("EXT_mesh_gpu_instancing")?.get("attributes")?.as_object()?;
+    let get = |k: &str| attr.get(k).and_then(|v| v.as_u64()).and_then(|i| acc.get(i as usize)).map(|a| a.floats());
+    let (t, r, s) = (get("TRANSLATION"), get("ROTATION"), get("SCALE"));
+    let first = attr.values().next()?.as_u64()? as usize;
+    let num = raw.get("accessors")?.get(first)?.get("count")?.as_u64()? as usize;
+    if num == 0 {
+        return None;
+    }
+    let at = |v: &Option<Vec<f32>>, i: usize, d: f32| v.as_ref().map_or(d, |v| v.get(i).copied().unwrap_or(f32::NAN));
+    let mut out = Vec::with_capacity(num * 16);
+    for i in 0..num {
+        let tr = [at(&t, i * 3, 0.0), at(&t, i * 3 + 1, 0.0), at(&t, i * 3 + 2, 0.0)];
+        // quat.normalize (from_quat expects a unit quaternion)
+        let mut q = if r.is_some() { [at(&r, i * 4, 0.0), at(&r, i * 4 + 1, 0.0), at(&r, i * 4 + 2, 0.0), at(&r, i * 4 + 3, 1.0)] } else { [0.0, 0.0, 0.0, 1.0] };
+        let len = q.iter().map(|v| v * v).sum::<f32>();
+        if len > 0.0 {
+            q = q.map(|v| v / len.sqrt());
+        }
+        let sc = [at(&s, i * 3, 1.0), at(&s, i * 3 + 1, 1.0), at(&s, i * 3 + 2, 1.0)];
+        // mat4.fromRotationTranslationScale = T * R * S
+        let m = glm::scale(&glm::multiply(&glm::translate(&glm::identity(), tr), &from_quat(q)), sc);
+        out.extend_from_slice(&m);
+    }
+    Some(Rc::new(out))
 }
 
 /// CGL.Texture.getColorTexture(cgl, r, g, b, a): 8x8 of the given bytes (alpha always 255), nearest, clamp (initFromData
@@ -1380,6 +1485,7 @@ fn build_prim(p: &json::mesh::Primitive, acc: &[AccBuf], opts: LoadOptions) -> P
         material: p.material.map(|m| m.value()),
         bounds,
         mesh: None,
+        inst_key: None,
         mat_diffuse: None,
         mat_metal: None,
         mat_rough: None,
@@ -1442,7 +1548,7 @@ mod tests {
 
     fn test_scene(calc_normals: CalcNormals) -> Gltf {
         let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../conformance/cases/assets/gltf-test.glb")).unwrap();
-        Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals, v5: false, set_gl_states: false }).unwrap()
+        Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals, v5: false, set_gl_states: false, gpu_instancing: false }).unwrap()
     }
 
     #[test]
@@ -1499,7 +1605,7 @@ mod tests {
     #[test]
     fn corpus_scan_portrait() {
         let Ok(bytes) = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../.corpus/Dyya_Scan-Portrait/61e41f15cdd28a6bf059eea1_AD.glb")) else { return };
-        let g = Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals: CalcNormals::ForceSmooth, v5: false, set_gl_states: false }).unwrap();
+        let g = Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals: CalcNormals::ForceSmooth, v5: false, set_gl_states: false, gpu_instancing: false }).unwrap();
         assert_eq!(g.nodes.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), ["Polygon Reduction", "AD"]);
         let geom = &g.meshes[0].prims[0].geom;
         assert_eq!((geom.vertices.len(), geom.indices.len(), geom.normals.len()), (55805 * 3, 320364, 55805 * 3));
