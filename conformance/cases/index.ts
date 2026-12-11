@@ -5530,6 +5530,56 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  probeCase("patch-ops-probes-4", [
+    { op: "Ops.Ui.Routing.RouteArray", arrays: [["Array In", [0.3, 0.6]]], out: "Array Out", index: 1, scale: [1, 0] },
+    { op: "Ops.String.LeftPad_v2", values: { Value: "7", Char: "1", Num: 3 }, out: "String", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [0.005, 0] },
+    { op: "Ops.String.LeftPad_v2", values: { Value: "12345", Num: 3 }, out: "String", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [0.00002, 0] },
+    { op: "Ops.String.GateString", values: { "String In": "0.4", "Pass Through": true }, out: "String Out", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [1, 0.1] },
+    { op: "Ops.String.GateString", values: { "When False": "custom", "Custom Value": "0.25" }, out: "String Out", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [1, 0.1] },
+    { op: "Ops.Array.Math.ArrayMathArray", values: { "Math function": "max" }, arrays: [["array 0", [0.2, 0.1]], ["array 1", [0.5, 0.6]]], out: "Array result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.Math.ArrayMathArray", values: { "Math function": "%" }, arrays: [["array 0", [0.7, 0.9]], ["array 1", [0.5, 0.4]]], out: "Array result", index: 1, scale: [1, 0.1] },
+    { op: "Ops.Array.Math.ArrayMathArray", arrays: [["array 0", [0.2, 0.1, 0.3]], ["array 1", [0.5]]], out: "Array length", scale: [0.2, 0] },
+    { op: "Ops.Date.DateDifference", values: { "Timestamp 1": 90061001, "Timestamp 2": 0 }, out: "Hours", scale: [0.3, 0.1] },
+    { op: "Ops.Date.DateDifference", values: { "Timestamp 1": 90061001, "Timestamp 2": 0 }, out: "Milliseconds", scale: [0.3, 0.1] },
+    { op: "Ops.Date.DateDifference", values: { "Timestamp 1": 40000000000, "Timestamp 2": 0 }, out: "Month", scale: [0.08, 0.1] },
+    { op: "Ops.Date.DateDifference", values: { "Timestamp 1": 40000000000, "Timestamp 2": 0 }, out: "Day", scale: [0.03, 0.1] },
+    { op: "Ops.Date.DateDifference", values: { "Timestamp 1": 0, "Timestamp 2": 5000, "Stop at 0": true }, out: "Seconds", scale: [0.01, 0.1] }, // Stop at 0 is set after the timestamps and does not update: 55,
+    { op: "Ops.Number.DelayedNumber", trigger: "Update", drive: [["Value", 0.4, 0.1]], values: { Delay: 0.5 }, out: "Result", scale: [1, 0] },
+    { op: "Ops.Number.DelayedNumber", trigger: "Update", drive: [["Value", 0.4, 0.1]], values: { Delay: 0.3, "Clear on Change": true }, out: "Result", scale: [1, 0] },
+  ], [], [1, 20, 40, 80, 120]),
+  {
+    // SwitchTrigger passes only "Trigger in <index>"; RouteTrigger passes through; IfFalseThen_v2 picks then/else
+    id: "trigger-routing-2",
+    covers: ["Ops.Trigger.SwitchTrigger", "Ops.Ui.Routing.RouteTrigger", "Ops.Boolean.IfFalseThen_v2", "Ops.Trigger.Sequence", TRANSFORM, MATERIAL, RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const square = (x: number, y: number, col: number[]) => {
+        const t = p.op(TRANSFORM, { posX: x, posY: y, scale: 0.4 });
+        const m = material(p, col[0], col[1], col[2]);
+        const r = p.op(RECT);
+        p.link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        return t;
+      };
+      // index 2: of three inputs only the third passes (drawn once at x=-1 + 0.5 * 2)
+      const sw = p.op("Ops.Trigger.SwitchTrigger", { "Trigger Index": 2 });
+      [0, 1, 2].forEach((i) => p.link(seq, `trigger ${i}`, sw, `Trigger in ${i}`));
+      const route = p.op("Ops.Ui.Routing.RouteTrigger");
+      p.link(sw, "Trigger out", route, "Trigger").link(route, "Next", square(-1, 0.5, [1, 0.5, 0.2]), "render");
+      // out of range index 20 -> 15: nothing from input 0
+      const sw2 = p.op("Ops.Trigger.SwitchTrigger", { "Trigger Index": 20 });
+      p.link(seq, "trigger 3", sw2, "Trigger in 0").link(sw2, "Trigger out", square(0, 0.5, [1, 0, 0]), "render");
+      [false, true].forEach((v, i) => {
+        const iff = p.op("Ops.Boolean.IfFalseThen_v2", { Boolean: v });
+        p.link(seq, `trigger ${4 + i}`, iff, "Exe");
+        p.link(iff, "then", square(-1 + i, -0.5, [0.3, 0.8, 0.3]), "render");
+        p.link(iff, "else", square(-0.5 + i, -0.5, [0.3, 0.5, 1]), "render");
+      });
+      return p.json();
+    },
+  },
   // DateAndTime: Timestamp (virtual Date.now) updates every 500 / 200 ms on the virtual timer clock
   probeCase("date-and-time", [
     { op: "Ops.Date.DateAndTime", out: "Timestamp", via: ["Ops.Math.Modulo", "number1", "result", { number2: 2000 }], scale: [0.0005, 0.1] },

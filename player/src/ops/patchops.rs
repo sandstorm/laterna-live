@@ -271,6 +271,15 @@ pub fn register(r: &mut std::collections::HashMap<&'static str, crate::engine::C
         ("Ops.Array.ArrayPack2", array_pack2),
         ("Ops.Array.ArrayLogicArray", array_logic_array),
         ("Ops.Sidebar.Toggle_v3", sidebar_toggle_v3),
+        ("Ops.Ui.Routing.RouteTrigger", route_trigger),
+        ("Ops.Ui.Routing.RouteArray", route_array),
+        ("Ops.Trigger.SwitchTrigger", switch_trigger),
+        ("Ops.Boolean.IfFalseThen_v2", if_false_then_v2),
+        ("Ops.String.LeftPad_v2", left_pad_v2),
+        ("Ops.String.GateString", gate_string),
+        ("Ops.Array.Math.ArrayMathArray", array_math_array),
+        ("Ops.Date.DateDifference", date_difference),
+        ("Ops.Number.DelayedNumber", delayed_number),
     ];
     for (n, f) in list {
         r.insert(n, *f);
@@ -1629,6 +1638,227 @@ pub fn sidebar_toggle_v3(b: &mut Builder) -> Box<dyn Op> {
             c.set_bool(4, v);
             c.set_bool(8, v);
             c.trig(9);
+        }
+        _ => {}
+    })
+}
+
+/// Ops.Ui.Routing.RouteTrigger
+pub fn route_trigger(b: &mut Builder) -> Box<dyn Op> {
+    func(b, &[T("Trigger"), OT("Next")], false, |c, ev| {
+        if ev == Ev::Trigger(0) {
+            c.trig(1);
+        }
+    })
+}
+
+/// Ops.Ui.Routing.RouteArray
+pub fn route_array(b: &mut Builder) -> Box<dyn Op> {
+    func(b, &[A("Array In"), OA("Array Out")], false, |c, ev| {
+        if ev == Ev::Change(0) {
+            let v = c.v(0);
+            c.setv(1, v);
+        }
+    })
+}
+
+/// Ops.Trigger.SwitchTrigger: passes "Trigger in <Trigger Index>" through
+pub fn switch_trigger(b: &mut Builder) -> Box<dyn Op> {
+    let names: Vec<&'static str> = (0..16).map(|i| &*Box::leak(format!("Trigger in {}", i).into_boxed_str())).collect();
+    // creation order: index, "Trigger out", then the 16 inputs
+    let mut ports = vec![F("Trigger Index", 0.0), OT("Trigger out")];
+    ports.extend(names.iter().map(|n| T(n)));
+    func(b, &ports, false, |c, ev| {
+        if let Ev::Trigger(i) = ev {
+            // Math.min(Math.max(inIndex.get(), 0), 15) (inInt: an integer)
+            let index = c.n(0).max(0.0).min(15.0);
+            if (i - 2) as f64 == index {
+                c.trig(1);
+            }
+        }
+    })
+}
+
+/// Ops.Boolean.IfFalseThen_v2
+pub fn if_false_then_v2(b: &mut Builder) -> Box<dyn Op> {
+    func(b, &[T("Exe"), B("Boolean", false), OT("then"), OT("else")], false, |c, ev| {
+        if ev == Ev::Trigger(0) {
+            let v = c.b(1);
+            c.trig(if v { 3 } else { 2 });
+        }
+    })
+}
+
+/// Ops.String.LeftPad_v2
+pub fn left_pad_v2(b: &mut Builder) -> Box<dyn Op> {
+    func(b, &[S("Value", "1"), S("Char", "0"), F("Num", 4.0), OS("String")], true, |c, ev| {
+        if !matches!(ev, Ev::Init | Ev::Change(0..=2)) {
+            return;
+        }
+        let s = c.s(0);
+        let ch = c.s(1);
+        let n = c.n(2);
+        let mut pad = String::new();
+        let mut i = 0.0;
+        while i < n {
+            pad.push_str(&ch);
+            i += 1.0;
+        }
+        // pad.substring(0, pad.length - str.length) + str (UTF-16 lengths; a negative end is 0)
+        let pad16: Vec<u16> = pad.encode_utf16().collect();
+        let end = (pad16.len() as i64 - s.encode_utf16().count() as i64).clamp(0, pad16.len() as i64) as usize;
+        let out = String::from_utf16_lossy(&pad16[..end]) + &s;
+        c.setv(3, Value::Str(out.into()));
+    })
+}
+
+/// Ops.String.GateString
+pub fn gate_string(b: &mut Builder) -> Box<dyn Op> {
+    let ports = [S("String In", "hello"), B("Pass Through", false), S("When False", "keep last string"), S("Custom Value", ""), OS("String Out")];
+    func(b, &ports, false, |c, ev| {
+        if !matches!(ev, Ev::Change(0..=3)) {
+            return;
+        }
+        if c.b(1) {
+            let v = c.v(0);
+            c.setv(4, Value::Str("".into()));
+            c.setv(4, v);
+        } else if c.s(2) == "custom" {
+            let v = c.v(3);
+            c.setv(4, v);
+        }
+    })
+}
+
+/// Ops.Array.Math.ArrayMathArray: element-wise array0 (op) array1, array0's length
+pub fn array_math_array(b: &mut Builder) -> Box<dyn Op> {
+    let ports = [A("array 0"), A("array 1"), S("Math function", "+"), OA("Array result"), ON("Array length", 0.0)];
+    func(b, &ports, true, |c, ev| {
+        if !matches!(ev, Ev::Init | Ev::Change(0..=2)) {
+            return;
+        }
+        let (Some(a0), Some(a1)) = (c.arr(0), c.arr(1)) else {
+            c.setv(3, Value::None);
+            c.set(4, 0.0);
+            return;
+        };
+        let f = c.s(2);
+        let r: Vec<f64> = a0
+            .iter()
+            .enumerate()
+            .map(|(i, &a)| {
+                let b = a1.get(i).copied().unwrap_or(f64::NAN); // undefined -> NaN
+                match f.as_str() {
+                    "+" => a + b,
+                    "-" => a - b,
+                    "*" => a * b,
+                    "/" => a / b,
+                    "%" => a % b,
+                    "min" => if a.is_nan() || b.is_nan() { f64::NAN } else { a.min(b) },
+                    "max" => if a.is_nan() || b.is_nan() { f64::NAN } else { a.max(b) },
+                    _ => f64::NAN, // mathFunc stays the previous one in JS; only the listed values exist
+                }
+            })
+            .collect();
+        let l = r.len() as f64;
+        c.set(4, l);
+        c.set_arr(3, r);
+    })
+}
+
+/// Days since 1970-01-01 -> (year, month 0-11, day 1-31), proleptic Gregorian (Howard Hinnant's civil_from_days)
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if m <= 2 { y + 1 } else { y }, m - 1, d)
+}
+
+/// Ops.Date.DateDifference: the UTC fields of new Date(ts1 - ts2)
+pub fn date_difference(b: &mut Builder) -> Box<dyn Op> {
+    let ports = [
+        F("Timestamp 1", 0.0), F("Timestamp 2", 0.0), B("Stop at 0", false),
+        ON("Year", 0.0), ON("Month", 0.0), ON("Day", 0.0), ON("Hours", 0.0), ON("Minutes", 0.0), ON("Seconds", 0.0), ON("Milliseconds", 0.0), ON("Diff", 0.0),
+    ];
+    func(b, &ports, false, |c, ev| {
+        if !matches!(ev, Ev::Change(0 | 1)) {
+            return;
+        }
+        // TimeClip: NaN beyond +-8.64e15, else truncated
+        let clip = |t: f64| if !t.is_finite() || t.abs() > 8.64e15 { f64::NAN } else { t.trunc() + 0.0 };
+        let mut t = clip(c.n(0) - c.n(1));
+        c.set(10, t);
+        if c.b(2) && t < 0.0 {
+            t = 0.0;
+        }
+        let f = if t.is_nan() {
+            [f64::NAN; 7]
+        } else {
+            let ms = t as i64;
+            let days = ms.div_euclid(86_400_000);
+            let rem = ms.rem_euclid(86_400_000);
+            let (y, m, d) = civil_from_days(days);
+            [(rem % 1000) as f64, (rem / 1000 % 60) as f64, (rem / 60_000 % 60) as f64, (rem / 3_600_000) as f64, (d - 1) as f64, m as f64, (y - 1970) as f64]
+        };
+        // set order: ms, s, min, h, day, month, year
+        for (k, port) in [9, 8, 7, 6, 5, 4, 3].into_iter().enumerate() {
+            c.set(port, f[k]);
+        }
+    })
+}
+
+/// Ops.Number.DelayedNumber: a value change becomes visible `Delay` s later (free timer), through a CABLES.Anim
+/// with absolute easing; Update outputs the anim's value now
+pub fn delayed_number(b: &mut Builder) -> Box<dyn Op> {
+    let mut keys: Vec<(f64, f64)> = vec![];
+    // Anim.getValue with absolute easing
+    fn get(keys: &[(f64, f64)], t: f64) -> f64 {
+        let Some(last) = keys.last() else { return 0.0 };
+        if t > last.0 {
+            return last.1;
+        }
+        if t < keys[0].0 {
+            return keys[0].1;
+        }
+        keys.iter().rev().find(|k| t >= k.0).map_or(keys[0].1, |k| k.1)
+    }
+    fn set(keys: &mut Vec<(f64, f64)>, t: f64, v: f64) {
+        if keys.last().is_none_or(|l| t <= l.0) {
+            if let Some(k) = keys.iter_mut().find(|k| k.0 == t) {
+                k.1 = v;
+                return;
+            }
+        }
+        keys.push((t, v));
+        keys.sort_by(|a, b| a.0.total_cmp(&b.0));
+    }
+    func(b, &[T("Update"), F("Value", 0.0), F("Delay", 0.5), ON("Result", 0.0), B("Clear on Change", false)], false, move |c, ev| match ev {
+        Ev::Trigger(0) => {
+            let v = get(&keys, c.e.free_timer());
+            c.set(3, if v.is_nan() { 0.0 } else { v }); // || 0
+        }
+        Ev::Change(1) => {
+            let t = c.e.free_timer();
+            if c.b(4) {
+                // anim.clear(t): keep the current value as the only key (time 0: no key)
+                let v = if t != 0.0 { get(&keys, t) } else { 0.0 };
+                keys.clear();
+                if t != 0.0 {
+                    set(&mut keys, t, v);
+                }
+            }
+            let (d, v) = (c.n(2), c.n(1));
+            set(&mut keys, t + d, v);
+            let last_key = keys.iter().rposition(|k| k.0 < t).unwrap_or(0);
+            if last_key > 2 {
+                keys.drain(0..last_key);
+            }
         }
         _ => {}
     })
