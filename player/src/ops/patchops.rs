@@ -283,6 +283,9 @@ pub fn register(r: &mut std::collections::HashMap<&'static str, crate::engine::C
         ("Ops.Gl.ForceCanvasSize", force_canvas_size),
         ("Ops.Ui.VizTrigger", ui_viz_trigger),
         ("Ops.Ui.VizGraph", ui_viz_graph),
+        ("Ops.Array.Array1toX_v2", array1_to_x_v2),
+        ("Ops.Math.DeltaSum", delta_sum),
+        ("Ops.Math.PerlinNoise_v2", perlin_noise_math_v2),
     ];
     for (n, f) in list {
         r.insert(n, *f);
@@ -1984,4 +1987,240 @@ pub fn ui_viz_trigger(b: &mut Builder) -> Box<dyn Op> {
 pub fn ui_viz_graph(b: &mut Builder) -> Box<dyn Op> {
     let ports = [F("Number 1", 0.0), F("Number 2", 0.0), F("Number 3", 0.0), F("Number 4", 0.0), F("Number 5", 0.0), F("Number 6", 0.0), F("Number 7", 0.0), F("Number 8", 0.0), B("Fill Graph", true), T("Reset")];
     func(b, &ports, false, |_, _| {})
+}
+
+// Ops.Array.Array1toX_v2 -----------------------------------------------------------------------------
+
+pub fn array1_to_x_v2(b: &mut Builder) -> Box<dyn Op> {
+    let ports = [
+        A("Array1x"), S("Format", "ABC"), S("A", "Input"), S("B", "0-1"), S("C", "0"), S("D", "0"),
+        OA("Array3x"), ON("Total points", 0.0), ON("Array length", 0.0),
+    ];
+    // the op keeps one array and fills it in place: values of a longer earlier input stay where nothing overwrites
+    let mut arr: Vec<f64> = vec![];
+    func(b, &ports, false, move |c, ev| {
+        if !matches!(ev, Ev::Change(_)) {
+            return;
+        }
+        let Some(input) = c.arr(0) else {
+            c.setv(6, Value::None);
+            c.set(7, 0.0);
+            c.set(8, 0.0);
+            return;
+        };
+        let stride = c.s(1).encode_utf16().count().max(1);
+        let num = input.len() * stride;
+        arr.resize(num, f64::NAN);
+        for (axis, port) in [2, 3, 4, 5].into_iter().enumerate() {
+            if stride < 2 || (axis == 2 && stride < 3) || (axis == 3 && stride < 4) {
+                continue;
+            }
+            let meth = c.s(port);
+            let mut i = 0;
+            while i < num {
+                let k = i / stride;
+                let v = match meth.as_str() {
+                    "0" => 0.0,
+                    "1" => 1.0,
+                    "0-1" => i as f64 / num as f64,
+                    "-1-1" => i as f64 / num as f64 * 2.0 - 1.0,
+                    "Input" => input[k],
+                    "index" => k as f64,
+                    _ => {
+                        i += stride;
+                        continue;
+                    }
+                };
+                arr[i + axis] = v;
+                i += stride;
+            }
+        }
+        c.set_arr(6, arr.clone());
+        c.set(7, (num / stride) as f64);
+        c.set(8, num as f64);
+    })
+}
+
+// Ops.Math.DeltaSum ----------------------------------------------------------------------------------
+
+struct DeltaSum {
+    val: PortId,
+    def: PortId,
+    mul: PortId,
+    reset: PortId,
+    limit: PortId,
+    min: PortId,
+    max: PortId,
+    rubber: PortId,
+    out: PortId,
+    value: f64,
+    /// rubberband release timeout (300 ms)
+    due: Option<f64>,
+}
+
+pub fn delta_sum(b: &mut Builder) -> Box<dyn Op> {
+    let val = b.in_float("Delta Value", 0.0);
+    b.change_always(val);
+    let mut op = DeltaSum {
+        val,
+        def: b.in_float("Default Value", 0.0),
+        mul: b.in_float("Multiply", 1.0),
+        reset: b.in_trigger("Reset"),
+        limit: b.in_bool("Limit", false),
+        min: b.in_float("Min", 0.0),
+        max: b.in_float("Max", 100.0),
+        rubber: b.in_float("Rubberband", 0.0),
+        out: b.out_number("Absolute Value"),
+        value: 0.0,
+        due: None,
+    };
+    b.before_frame();
+    op.update(b.e);
+    Box::new(op)
+}
+
+impl DeltaSum {
+    fn update(&mut self, e: &mut Engine) {
+        if e.bool(self.limit) {
+            let rubber = e.num(self.rubber);
+            let (minr, maxr) = (e.num(self.min) - rubber, e.num(self.max) + rubber);
+            if self.value < minr {
+                self.value = minr;
+            }
+            if self.value > maxr {
+                self.value = maxr;
+            }
+            if rubber != 0.0 {
+                self.due = Some(e.timeout_due(0.3));
+            }
+        }
+        e.set_num(self.out, self.value);
+    }
+    fn reset(&mut self, e: &mut Engine) {
+        let mut v = e.num(self.def);
+        if v.is_nan() {
+            v = 0.0;
+        }
+        if e.bool(self.limit) {
+            v = e.num(self.min).max(v);
+            v = e.num(self.max).min(v);
+        }
+        self.value = v;
+        self.update(e);
+    }
+}
+
+impl Op for DeltaSum {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.def {
+            self.reset(e);
+        } else if p == self.limit || p == self.min || p == self.max {
+            self.update(e);
+        } else if p == self.val {
+            let mut v = super::vars::parse_float(&e.get(self.val).as_str());
+            let rubber = e.num(self.rubber);
+            if e.bool(self.limit) && rubber != 0.0 {
+                let (min, max) = (e.num(self.min), e.num(self.max));
+                let (minr, maxr) = (min - rubber, max + rubber);
+                if self.value < min {
+                    let aa = (self.value - minr).abs() / rubber;
+                    v *= aa * aa;
+                }
+                if self.value > max {
+                    let aa = (maxr - self.value).abs() / rubber;
+                    v *= aa * aa;
+                }
+            }
+            self.value += v * e.num(self.mul);
+            self.update(e);
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.reset {
+            self.reset(e);
+        }
+    }
+    fn before_frame(&mut self, e: &mut Engine, now: f64) {
+        if let Some(due) = self.due.filter(|d| *d <= now) {
+            self.due = None;
+            let prev = e.timer_now.replace(due);
+            let (min, max) = (e.num(self.min), e.num(self.max));
+            if self.value < min {
+                self.value = min;
+            }
+            if self.value > max {
+                self.value = max;
+            }
+            e.set_num(self.out, self.value);
+            e.timer_now = prev;
+        }
+    }
+}
+
+// Ops.Math.PerlinNoise_v2 ----------------------------------------------------------------------------
+// p5.js' noise(): 4 octaves over a 4096 table. The table is filled from Math.seededRandom when Seed changes,
+// else lazily from Math.random on the first noise() call. Integer parts go through JavaScript's int32 shifts.
+
+pub fn perlin_noise_math_v2(b: &mut Builder) -> Box<dyn Op> {
+    const YWRAPB: i32 = 4;
+    const YWRAP: i32 = 1 << YWRAPB;
+    const ZWRAPB: i32 = 8;
+    const ZWRAP: i32 = 1 << ZWRAPB;
+    const SIZE: i32 = 4095;
+    let ports = [F("X", 0.0), F("Y", 0.0), F("Z", 0.0), F("Scale", 4.0), F("Seed", 1.0), ON("Result", 0.0)];
+    let mut perlin: Option<Vec<f64>> = None;
+    func(b, &ports, false, move |c, ev| match ev {
+        Ev::Change(4) => {
+            c.e.random_seed = c.n(4);
+            perlin = Some((0..=SIZE).map(|_| c.e.seeded_random()).collect());
+        }
+        Ev::Change(0..=2) => {
+            let s = c.n(3);
+            let p = perlin.get_or_insert_with(|| (0..=SIZE).map(|_| c.e.random.next()).collect());
+            let (x, y, z) = ((c.n(0) * s).abs(), (c.n(1) * s).abs(), (c.n(2) * s).abs());
+            let (mut xi, mut yi, mut zi) = (x.floor(), y.floor(), z.floor());
+            let (mut xf, mut yf, mut zf) = (x - xi, y - yi, z - zi);
+            let sc = |i: f64| 0.5 * (1.0 - (i * std::f64::consts::PI).cos());
+            let at = |of: f64, add: i32| p[(super::mathx::to_int32(of + add as f64) & SIZE) as usize];
+            let (mut r, mut ampl) = (0.0, 0.5);
+            for _ in 0..4 {
+                let mut of = xi + (super::mathx::to_int32(yi).wrapping_shl(YWRAPB as u32)) as f64 + (super::mathx::to_int32(zi).wrapping_shl(ZWRAPB as u32)) as f64;
+                let (rxf, ryf) = (sc(xf), sc(yf));
+                let mut n1 = at(of, 0);
+                n1 += rxf * (at(of, 1) - n1);
+                let mut n2 = at(of, YWRAP);
+                n2 += rxf * (at(of, YWRAP + 1) - n2);
+                n1 += ryf * (n2 - n1);
+                of += ZWRAP as f64;
+                n2 = at(of, 0);
+                n2 += rxf * (at(of, 1) - n2);
+                let mut n3 = at(of, YWRAP);
+                n3 += rxf * (at(of, YWRAP + 1) - n3);
+                n2 += ryf * (n3 - n2);
+                n1 += sc(zf) * (n2 - n1);
+                r += n1 * ampl;
+                ampl *= 0.5;
+                xi = super::mathx::to_int32(xi).wrapping_shl(1) as f64;
+                xf *= 2.0;
+                yi = super::mathx::to_int32(yi).wrapping_shl(1) as f64;
+                yf *= 2.0;
+                zi = super::mathx::to_int32(zi).wrapping_shl(1) as f64;
+                zf *= 2.0;
+                if xf >= 1.0 {
+                    xi += 1.0;
+                    xf -= 1.0;
+                }
+                if yf >= 1.0 {
+                    yi += 1.0;
+                    yf -= 1.0;
+                }
+                if zf >= 1.0 {
+                    zi += 1.0;
+                    zf -= 1.0;
+                }
+            }
+            c.set(5, r);
+        }
+        _ => {}
+    })
 }

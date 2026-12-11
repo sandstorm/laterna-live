@@ -234,6 +234,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Array.ArrayMultiply", arrays::array_multiply);
     r.insert("Ops.Array.ParseArray_v2", arrays::parse_array_v2);
     r.insert("Ops.Array.StringToArray_v2", arrays::string_to_array_v2);
+    r.insert("Ops.Array.StringToArray_v3", arrays::string_to_array_v3);
     r.insert("Ops.Array.ArrayToString_v3", arrays::array_to_string_v3);
     r.insert("Ops.Array.RandomNumbersArray3", arrays::random_numbers_array3);
     r.insert("Ops.Array.RandomNumbersArray3_v2", arrays::random_numbers_array3_v2);

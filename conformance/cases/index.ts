@@ -5618,6 +5618,21 @@ export const cases: OpCase[] = [
     { op: "Ops.Number.DelayedNumber", trigger: "Update", drive: [["Value", 0.4, 0.1]], values: { Delay: 0.5 }, out: "Result", scale: [1, 0] },
     { op: "Ops.Number.DelayedNumber", trigger: "Update", drive: [["Value", 0.4, 0.1]], values: { Delay: 0.3, "Clear on Change": true }, out: "Result", scale: [1, 0] },
   ], [], [1, 20, 40, 80, 120]),
+  probeCase("patch-ops-probes-5", [
+    { op: "Ops.Array.StringToArray_v3", values: { text: "1;2;x;4", Separator: ";", Type: "Numbers" }, out: "array", index: 2, scale: [-0.4, 0] },
+    { op: "Ops.Array.StringToArray_v3", values: { text: "1,2\n3,4\n", Separator: "," }, out: "length", scale: [0.15, 0.1] },
+    { op: "Ops.Array.StringToArray_v3", values: { text: " 0.3, 0.5 " }, out: "array", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.StringToArray_v3", values: { text: "0.2|0.7", Separator: "Custom", "Custom Separator": "|", Type: "Strings" }, out: "array", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.Array1toX_v2", arrays: [["Array1x", [0.1, 0.5, 0.9]]], out: "Array3x", index: 3, scale: [1, 0] },
+    { op: "Ops.Array.Array1toX_v2", arrays: [["Array1x", [0.1, 0.5, 0.9]]], out: "Array3x", index: 4, scale: [1, 0.1] },
+    { op: "Ops.Array.Array1toX_v2", values: { Format: "ABCD", D: "index" }, arrays: [["Array1x", [0.1, 0.5, 0.9]]], out: "Array3x", index: 11, scale: [0.3, 0.1] },
+    { op: "Ops.Array.Array1toX_v2", values: { Format: "AB", B: "-1-1" }, arrays: [["Array1x", [0.1, 0.5, 0.9]]], out: "Array3x", index: 5, scale: [1, 0.3] },
+    { op: "Ops.Array.Array1toX_v2", values: { Format: "AB" }, arrays: [["Array1x", [0.1, 0.5, 0.9]]], out: "Total points", scale: [0.2, 0] },
+    { op: "Ops.Math.DeltaSum", drive: [["Delta Value", 0.01, 0]], out: "Absolute Value", scale: [0.5, 0.1] },
+    { op: "Ops.Math.DeltaSum", drive: [["Delta Value", 0.001, 0.02]], values: { Limit: true, Max: 0.6, Rubberband: 0.2, "Default Value": 0.1 }, out: "Absolute Value", scale: [1, 0] },
+    { op: "Ops.Math.PerlinNoise_v2", drive: [["X", 0.3, 0.1]], values: { Seed: 5 }, out: "Result", scale: [1, 0] },
+    { op: "Ops.Math.PerlinNoise_v2", drive: [["Y", 0.2, 0.3]], values: { X: 0.7, Scale: 2 }, out: "Result", scale: [1, 0] },
+  ]),
   {
     // SwitchTrigger passes only "Trigger in <index>"; RouteTrigger passes through; IfFalseThen_v2 picks then/else
     id: "trigger-routing-2",
