@@ -270,6 +270,11 @@ pub struct LoadOptions {
     /// "Vertices Format" XZ-Y
     pub vertices_xzy: bool,
     pub calc_normals: CalcNormals,
+    /// GltfScene_v5's setGeom: collapsed bitangents get a substitute tangent; tangents are only
+    /// calculated when the file has none. Also GltfMaterial / textures.
+    pub v5: bool,
+    /// v5 "Set gl states" (read by GltfMaterial's constructor)
+    pub set_gl_states: bool,
 }
 
 pub struct Node {
@@ -340,6 +345,51 @@ pub struct Gltf {
     pub shaders: std::collections::HashMap<usize, crate::cgl::ShaderId>,
     /// the scene's "Use Material Properties"
     pub use_mat_props: bool,
+    // --- v5 ---
+    /// GltfScene_v5: materials (GltfMaterial) bind to the shader's materialPropUniforms
+    pub v5: bool,
+    /// "Use Material Textures", "Set gl states"
+    pub use_mat_tex_props: bool,
+    pub set_gl_states: bool,
+    pub materials: Vec<GltfMaterial>,
+    /// gltf.textures by image index: (filter, wrap) to load with, filled in by the op (GltfTexture class)
+    pub texture_requests: Vec<Option<TextureRequest>>,
+    pub textures: Vec<Option<Rc<crate::texture::Texture>>>,
+    /// whiteTex, neutralNormalTex (CGL.Texture.getColorTexture: 8x8, nearest, the bytes as given)
+    pub white_tex: Option<Rc<crate::texture::Texture>>,
+    pub normal_tex: Option<Rc<crate::texture::Texture>>,
+}
+
+/// new GltfTexture(gltf, idx, texInfo, sampler): how the image is loaded
+#[derive(Clone, Copy)]
+pub struct TextureRequest {
+    pub filter: crate::texture::Filter,
+    pub wrap: crate::texture::Wrap,
+}
+
+/// GltfScene_v5's GltfMaterial
+pub struct GltfMaterial {
+    diffuse: [f32; 4],
+    metal: f32,
+    rough: f32,
+    unlit: f32,
+    emissive: [f32; 3],
+    emissive_strength: f32,
+    tex_transform: [f32; 4],
+    double_sided: bool,
+    alpha_blend: bool,
+    /// image indices of _matTexDiffuse, _matTexMetalRough, _matTexOcclusion, _matTexLightmap, _matTexNormal, _matTexEmissive
+    tex: [Option<usize>; 6],
+    /// whichFace (only with "Set gl states" at construction)
+    which_face: u32,
+    orig_diffuse: Option<[f32; 4]>,
+    orig_metal: Option<f32>,
+    orig_rough: Option<f32>,
+    orig_emissive: Option<[f32; 3]>,
+    orig_emissive_strength: Option<f32>,
+    pushed_depth: bool,
+    pushed_cull: bool,
+    pushed_cull_facing: bool,
 }
 
 /// Gltf::parse error for a file without the "glTF" magic
@@ -374,6 +424,14 @@ impl Gltf {
             bin: glb.bin.as_ref().map(|b| Rc::new(b.to_vec())),
             shaders: Default::default(),
             use_mat_props: false,
+            v5: opts.v5,
+            use_mat_tex_props: true,
+            set_gl_states: opts.set_gl_states,
+            materials: vec![],
+            texture_requests: vec![],
+            textures: vec![],
+            white_tex: None,
+            normal_tex: None,
         };
         if let Ok(raw) = serde_json::from_slice::<serde_json::Value>(&glb.json) {
             if let Some(serde_json::Value::Array(m)) = raw.get("materials") {
@@ -388,6 +446,16 @@ impl Gltf {
         }
         let bin: &[u8] = glb.bin.as_deref().unwrap_or(&[]);
         let acc = read_accessors(&root, bin)?;
+        if opts.v5 {
+            // materials (and the textures they use) before the meshes, as parseGltf does
+            let raw = g.raw_json.clone();
+            if let Some(mats) = raw.get("materials").and_then(|m| m.as_array()) {
+                for m in mats {
+                    let mat = GltfMaterial::new(&mut g, &raw, m, opts.set_gl_states);
+                    g.materials.push(mat);
+                }
+            }
+        }
 
         // meshes (gltfMeshGroup), "unnamed mesh N" counts per load
         let mut unknown = 0;
@@ -535,9 +603,215 @@ impl Gltf {
         }
     }
 
+    /// gltfMesh.render (v5): the material's shader from gltf.shaders, or with "Use Material Properties"
+    /// the GltfMaterial bound to the current shader's materialPropUniforms around the draw
+    fn render_mesh_group_v5(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool) {
+        for k in 0..self.meshes[m].prims.len() {
+            let p = &mut self.meshes[m].prims[k];
+            if p.mesh.is_none() {
+                p.mesh = Some(p.create_mesh(cgl));
+            }
+            let mat = p.material;
+            let assigned = mat.and_then(|i| self.shaders.get(&i).copied());
+            let use_mat = !ignore_material && assigned.is_some();
+            if let (true, Some(s)) = (use_mat, assigned) {
+                cgl.push_shader(s);
+            }
+            let bind = self.use_mat_props && assigned.is_none() && mat.is_some_and(|i| i < self.materials.len());
+            let cur = cgl.current_shader();
+            if bind {
+                self.bind_material(cgl, mat.unwrap(), cur);
+            }
+            if let Some(mesh) = &self.meshes[m].prims[k].mesh {
+                cgl.draw(mesh);
+            }
+            if bind {
+                self.unbind_material(cgl, mat.unwrap(), cur);
+            }
+            if use_mat {
+                cgl.pop_shader();
+            }
+        }
+    }
+
+    fn white(&mut self, cgl: &Cgl) -> Rc<crate::texture::Texture> {
+        self.white_tex.get_or_insert_with(|| color_texture(cgl, [255, 255, 255, 1])).clone()
+    }
+    fn neutral_normal(&mut self, cgl: &Cgl) -> Rc<crate::texture::Texture> {
+        self.normal_tex.get_or_insert_with(|| color_texture(cgl, [128, 128, 255, 1])).clone()
+    }
+    fn mat_tex(&mut self, cgl: &mut Cgl, img: Option<usize>, fallback_normal: bool) -> Rc<crate::texture::Texture> {
+        if let Some(t) = img.and_then(|i| self.textures.get(i).cloned().flatten()) {
+            return t;
+        }
+        if img.is_some() {
+            // a GltfTexture whose image did not load keeps its empty texture
+            return cgl.empty_texture();
+        }
+        if fallback_normal { self.neutral_normal(cgl) } else { self.white(cgl) }
+    }
+
+    /// GltfMaterial.bind(cgl, currentShader)
+    fn bind_material(&mut self, cgl: &mut Cgl, mi: usize, cur: crate::cgl::ShaderId) {
+        let Some(mp) = cgl.shaders[cur].mat_props.clone() else { return };
+        let (use_tex, gl_states) = (self.use_mat_tex_props, self.set_gl_states);
+        {
+            let s = &mut cgl.shaders[cur];
+            let m = &mut self.materials[mi];
+            if let Some(u) = mp.emissive_color {
+                if let Some(UniformValue::F3(v)) = s.uniform_value(u) {
+                    m.orig_emissive = Some(*v);
+                }
+                s.set_uniform(u, UniformValue::F3(m.emissive));
+            }
+            if let Some(u) = mp.emissive_strength {
+                if let Some(UniformValue::F1(v)) = s.uniform_value(u) {
+                    m.orig_emissive_strength = Some(*v);
+                }
+                s.set_uniform(u, UniformValue::F1(m.emissive_strength));
+            }
+            if let Some(u) = mp.unlit {
+                s.set_uniform(u, UniformValue::F1(m.unlit));
+            }
+            if let Some(u) = mp.diffuse_color {
+                if let Some(UniformValue::F4(v)) = s.uniform_value(u) {
+                    m.orig_diffuse = Some(*v);
+                }
+                s.set_uniform(u, UniformValue::F4(m.diffuse));
+            }
+            let mr_valid = mp.metal_roughness_texture.is_some_and(|u| s.uniform_valid_loc(u));
+            if !mr_valid {
+                if let Some(u) = mp.pbr_metalness {
+                    if let Some(UniformValue::F1(v)) = s.uniform_value(u) {
+                        m.orig_metal = Some(*v);
+                    }
+                    s.set_uniform(u, UniformValue::F1(m.metal));
+                }
+                if let Some(u) = mp.pbr_roughness {
+                    if let Some(UniformValue::F1(v)) = s.uniform_value(u) {
+                        m.orig_rough = Some(*v);
+                    }
+                    s.set_uniform(u, UniformValue::F1(m.rough));
+                }
+            }
+        }
+        if !use_tex {
+            return;
+        }
+        let (blend, double_sided, which_face) = {
+            let m = &self.materials[mi];
+            (m.alpha_blend, m.double_sided, m.which_face)
+        };
+        cgl.push_depth_test(true);
+        cgl.push_depth_write(!(gl_states && blend));
+        self.materials[mi].pushed_depth = true;
+        if gl_states {
+            cgl.push_cull_face(!double_sided);
+            self.materials[mi].pushed_cull = true;
+            if which_face != 0 {
+                cgl.push_cull_face_facing(which_face);
+                self.materials[mi].pushed_cull_facing = true;
+            }
+        }
+        let tex = self.materials[mi].tex;
+        let valid = |cgl: &Cgl, u: Option<&'static str>| u.filter(|u| cgl.shaders[cur].uniform_valid_loc(u));
+        if let Some(u) = mp.tex_transform {
+            let t = self.materials[mi].tex_transform;
+            cgl.shaders[cur].set_uniform(u, UniformValue::F4(t));
+        }
+        if let Some(u) = valid(cgl, mp.diffuse_texture) {
+            let t = self.mat_tex(cgl, tex[0], false);
+            cgl.shaders[cur].set_uniform_texture(u, t);
+        }
+        if let Some(u) = valid(cgl, mp.metal_roughness_texture) {
+            let (rough, metal) = (self.materials[mi].rough, self.materials[mi].metal);
+            let has = tex[1].is_some();
+            let t = self.mat_tex(cgl, tex[1], false);
+            let s = &mut cgl.shaders[cur];
+            for (pu, v) in [(mp.pbr_roughness, if has { 1.0 } else { rough }), (mp.pbr_metalness, if has { 1.0 } else { metal })] {
+                if let Some(pu) = pu {
+                    s.set_uniform(pu, UniformValue::F1(v));
+                }
+            }
+            s.set_uniform_texture(u, t);
+        }
+        if let Some(u) = valid(cgl, mp.occlusion_texture) {
+            let t = self.mat_tex(cgl, tex[2], false);
+            cgl.shaders[cur].set_uniform_texture(u, t);
+        }
+        if let Some(u) = valid(cgl, mp.lightmap_texture) {
+            let t = self.mat_tex(cgl, tex[3], false);
+            cgl.shaders[cur].set_uniform_texture(u, t);
+        }
+        if mp.emissive_color.is_some() {
+            if let Some(u) = valid(cgl, mp.emission_texture) {
+                let t = self.mat_tex(cgl, tex[5], false);
+                cgl.shaders[cur].set_uniform_texture(u, t);
+            }
+        }
+        if let Some(u) = valid(cgl, mp.normal_texture) {
+            let t = self.mat_tex(cgl, tex[4], true);
+            cgl.shaders[cur].set_uniform_texture(u, t);
+        }
+    }
+
+    /// GltfMaterial.unbind(cgl, currentShader): restores through the v4 uniforms (uniformColorDiffuse ..)
+    fn unbind_material(&mut self, cgl: &mut Cgl, mi: usize, cur: crate::cgl::ShaderId) {
+        if self.materials[mi].pushed_depth {
+            cgl.pop_depth_test();
+            cgl.pop_depth_write();
+            self.materials[mi].pushed_depth = false;
+        }
+        let [diff_u, metal_u, rough_u] = cgl.shaders[cur].gltf_props;
+        {
+            let m = &self.materials[mi];
+            let s = &mut cgl.shaders[cur];
+            if let (Some(u), Some(o)) = (diff_u, m.orig_diffuse) {
+                s.set_uniform(u, UniformValue::F4(o));
+            }
+            if let (Some(u), Some(o)) = (metal_u, m.orig_metal) {
+                s.set_uniform(u, UniformValue::F1(o));
+            }
+            if let (Some(u), Some(o)) = (rough_u, m.orig_rough) {
+                s.set_uniform(u, UniformValue::F1(o));
+            }
+        }
+        // currentShader.materialPropUniforms.emissiveColor throws without materialPropUniforms
+        if let Some(mp) = cgl.shaders[cur].mat_props.clone() {
+            let (oe, oes) = (self.materials[mi].orig_emissive, self.materials[mi].orig_emissive_strength);
+            let s = &mut cgl.shaders[cur];
+            if let (Some(u), Some(o)) = (mp.emissive_color, oe) {
+                s.set_uniform(u, UniformValue::F3(o));
+            }
+            if let (Some(u), Some(o)) = (mp.emissive_strength, oes) {
+                s.set_uniform(u, UniformValue::F1(o));
+            }
+            if let Some(u) = mp.normal_texture {
+                let t = self.neutral_normal(cgl);
+                cgl.shaders[cur].set_uniform_texture(u, t);
+            }
+            for u in [mp.occlusion_texture, mp.diffuse_texture, mp.metal_roughness_texture].into_iter().flatten() {
+                let t = self.white(cgl);
+                cgl.shaders[cur].set_uniform_texture(u, t);
+            }
+        }
+        let m = &mut self.materials[mi];
+        if m.pushed_cull {
+            cgl.pop_cull_face();
+            m.pushed_cull = false;
+        }
+        if m.pushed_cull_facing {
+            cgl.pop_cull_face_facing();
+            m.pushed_cull_facing = false;
+        }
+    }
+
     /// gltfMeshGroup.render -> gltfMesh.render (v4): the material's shader from gltf.shaders, or with
     /// "Use Material Properties" the glTF colour/metalness/roughness on the current shader's uniforms
     fn render_mesh_group(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool) {
+        if self.v5 {
+            return self.render_mesh_group_v5(cgl, m, ignore_material);
+        }
         let use_props = self.use_mat_props;
         for p in &mut self.meshes[m].prims {
             if p.mesh.is_none() {
@@ -611,6 +885,124 @@ impl Gltf {
                 }
             }
         }
+    }
+}
+
+/// CGL.Texture.getColorTexture(cgl, r, g, b, a): 8x8 of the given bytes (alpha always 255), nearest, clamp (initFromData
+/// with FILTER_NEAREST forces nearest + clamp)
+fn color_texture(cgl: &Cgl, c: [u8; 4]) -> Rc<crate::texture::Texture> {
+    use crate::texture::{Filter, PixelFormat, Texture, Wrap};
+    let data: Vec<u8> = (0..64).flat_map(|_| [c[0], c[1], c[2], 255]).collect();
+    Texture::new(&cgl.gl, 8, 8, Filter::Nearest, Wrap::ClampToEdge, PixelFormat::Rgba8, Some(&data))
+}
+
+impl GltfMaterial {
+    /// new GltfMaterial(gltf, json): factors, and the images of its textures (gltf.textures[source] is
+    /// created by the first material using it, with the sampler of a baseColorTexture)
+    fn new(g: &mut Gltf, raw: &serde_json::Value, j: &serde_json::Value, set_gl_states: bool) -> GltfMaterial {
+        use crate::texture::{Filter, Wrap};
+        let f = |v: Option<&serde_json::Value>| v.and_then(|x| x.as_f64()).map(|x| x as f32);
+        let mut m = GltfMaterial {
+            diffuse: [1.0; 4],
+            metal: 0.0,
+            rough: 1.0,
+            unlit: 0.0,
+            emissive: [0.0; 3],
+            emissive_strength: 1.0,
+            tex_transform: [1.0, 1.0, 0.0, 0.0],
+            double_sided: j.get("doubleSided").and_then(|v| v.as_bool()).unwrap_or(false),
+            alpha_blend: j.get("alphaMode").and_then(|v| v.as_str()) == Some("BLEND"),
+            tex: [None; 6],
+            which_face: 0,
+            orig_diffuse: None,
+            orig_metal: None,
+            orig_rough: None,
+            orig_emissive: None,
+            orig_emissive_strength: None,
+            pushed_depth: false,
+            pushed_cull: false,
+            pushed_cull_facing: false,
+        };
+        let ext = j.get("extensions");
+        if ext.and_then(|e| e.get("KHR_materials_unlit")).is_some() {
+            m.unlit = 1.0;
+        }
+        if let Some(e) = j.get("emissiveFactor").and_then(|v| v.as_array()) {
+            let c = |i: usize| e.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+            m.emissive = [c(0), c(1), c(2)];
+        }
+        if let Some(s) = f(ext.and_then(|e| e.get("KHR_materials_emissive_strength")).and_then(|e| e.get("emissiveStrength"))) {
+            m.emissive_strength = s;
+        }
+        let textures = raw.get("textures").and_then(|t| t.as_array()).cloned().unwrap_or_default();
+        let samplers = raw.get("samplers").and_then(|t| t.as_array()).cloned().unwrap_or_default();
+        let tex_for = |g: &mut Gltf, info: &serde_json::Value, with_sampler: bool| -> Option<usize> {
+            let ti = info.get("index")?.as_u64()? as usize;
+            let mut t = textures.get(ti)?;
+            if let Some(b) = t.get("extensions").and_then(|e| e.get("KHR_texture_basisu")) {
+                t = b;
+            }
+            let src = t.get("source")?.as_u64()? as usize;
+            if g.texture_requests.len() <= src {
+                g.texture_requests.resize(src + 1, None);
+            }
+            if g.texture_requests[src].is_none() {
+                let (mut filter, mut wrap) = (Filter::Mipmap, Wrap::Repeat);
+                let sampler = if with_sampler { t.get("sampler").and_then(|s| s.as_u64()).and_then(|s| samplers.get(s as usize)) } else { None };
+                if let Some(s) = sampler {
+                    match s.get("minFilter").and_then(|v| v.as_u64()) {
+                        Some(9984) | Some(9728) => filter = Filter::Nearest,
+                        Some(9729) => filter = Filter::Linear,
+                        _ => {}
+                    }
+                    match s.get("wrapS").and_then(|v| v.as_u64()) {
+                        // WRAP_CLAMP is undefined in CGL: the texture keeps GL's default (repeat)
+                        Some(33071) | Some(10497) => wrap = Wrap::Repeat,
+                        Some(33648) => wrap = Wrap::MirroredRepeat,
+                        _ => {}
+                    }
+                }
+                g.texture_requests[src] = Some(TextureRequest { filter, wrap });
+            }
+            Some(src)
+        };
+        if let Some(lm) = ext.and_then(|e| e.get("CABLES_materials_lightmap")).and_then(|l| l.get("lightMapTexture")) {
+            m.tex[3] = tex_for(g, lm, false);
+        }
+        if let Some(pbr) = j.get("pbrMetallicRoughness") {
+            if let Some(c) = pbr.get("baseColorFactor").and_then(|v| v.as_array()) {
+                let c = |i: usize| c.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+                m.diffuse = [c(0), c(1), c(2), c(3)];
+            }
+            m.metal = if pbr.get("metallicFactor").is_some() { f(pbr.get("metallicFactor")).unwrap_or(0.0) } else { 1.0 };
+            if let Some(r) = f(pbr.get("roughnessFactor")) {
+                m.rough = r;
+            }
+            if let Some(bt) = pbr.get("baseColorTexture") {
+                m.tex[0] = tex_for(g, bt, true);
+                if let Some(tt) = bt.get("extensions").and_then(|e| e.get("KHR_texture_transform")) {
+                    let v = |k: &str, i: usize| tt.get(k).and_then(|a| a.get(i)).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+                    m.tex_transform = [v("scale", 0), v("scale", 1), v("offset", 0), v("offset", 1)];
+                }
+            }
+            if let Some(mr) = pbr.get("metallicRoughnessTexture") {
+                m.tex[1] = tex_for(g, mr, false);
+            }
+        }
+        if let Some(t) = j.get("normalTexture") {
+            m.tex[4] = tex_for(g, t, false);
+        }
+        if let Some(t) = j.get("emissiveTexture") {
+            m.tex[5] = tex_for(g, t, false);
+        }
+        if let Some(t) = j.get("occlusionTexture") {
+            m.tex[2] = tex_for(g, t, false);
+        }
+        if set_gl_states {
+            // CULL_MODES[CULL_BACK] = gl.BACK; CULL_MODES[CULL_NONE] is no face
+            m.which_face = if m.double_sided { 0 } else { crate::gl::BACK };
+        }
+        m
     }
 }
 
@@ -955,17 +1347,27 @@ fn build_prim(p: &json::mesh::Primitive, acc: &[AccBuf], opts: LoadOptions) -> P
                 let mut b3 = vec![0.0f32; tangents.len() / 4 * 3];
                 for i in (0..tangents.len()).step_by(4) {
                     let idx = i / 4 * 3;
-                    let b = cross([at(&normals, idx), at(&normals, idx + 1), at(&normals, idx + 2)], [tangents[i], tangents[i + 1], tangents[i + 2]]);
+                    let norm = [at(&normals, idx), at(&normals, idx + 1), at(&normals, idx + 2)];
+                    let mut tan = [tangents[i], tangents[i + 1], tangents[i + 2]];
+                    let mut b = cross(norm, tan);
+                    // v5: exporters write tangents parallel to the normal for faces with collapsed uvs
+                    if opts.v5 && (b.iter().map(|&x| x as f64 * x as f64).sum::<f64>()).sqrt() < 0.0001 {
+                        let axis = if (norm[0] as f64).abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+                        tan = normalize(cross(norm, axis).map(|x| x as f64));
+                        b = cross(norm, tan);
+                    }
                     let tw = tangents[i + 3] as f64;
                     let b = normalize([b[0] as f64 / tw, b[1] as f64 / tw, b[2] as f64 / tw].map(|x| x as f32 as f64));
                     b3[idx..idx + 3].copy_from_slice(&b);
-                    t3[idx..idx + 3].copy_from_slice(&tangents[i..i + 3]);
+                    t3[idx..idx + 3].copy_from_slice(&tan);
                 }
                 w.tangents = Some(t3);
                 w.bitangents = Some(b3);
             }
         }
-        if ok && (w.tangents.as_ref().map(|t| t.is_empty()).unwrap_or(true) || opts.calc_normals != CalcNormals::Never) {
+        let no_tangents = w.tangents.as_ref().map(|t| t.is_empty()).unwrap_or(true);
+        let calc = if opts.v5 { no_tangents && opts.calc_normals != CalcNormals::Never } else { no_tangents || opts.calc_normals != CalcNormals::Never };
+        if ok && calc {
             w.calc_tangents_bitangents();
         }
     }
@@ -1040,7 +1442,7 @@ mod tests {
 
     fn test_scene(calc_normals: CalcNormals) -> Gltf {
         let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../conformance/cases/assets/gltf-test.glb")).unwrap();
-        Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals }).unwrap()
+        Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals, v5: false, set_gl_states: false }).unwrap()
     }
 
     #[test]
@@ -1097,7 +1499,7 @@ mod tests {
     #[test]
     fn corpus_scan_portrait() {
         let Ok(bytes) = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../.corpus/Dyya_Scan-Portrait/61e41f15cdd28a6bf059eea1_AD.glb")) else { return };
-        let g = Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals: CalcNormals::ForceSmooth }).unwrap();
+        let g = Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals: CalcNormals::ForceSmooth, v5: false, set_gl_states: false }).unwrap();
         assert_eq!(g.nodes.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), ["Polygon Reduction", "AD"]);
         let geom = &g.meshes[0].prims[0].geom;
         assert_eq!((geom.vertices.len(), geom.indices.len(), geom.normals.len()), (55805 * 3, 320364, 55805 * 3));

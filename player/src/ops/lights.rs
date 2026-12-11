@@ -541,6 +541,8 @@ fn phong_material(b: &mut Builder, v6: bool) -> Box<dyn Op> {
     s.add_uniform(Stage::Undeclared, "inTextureIntensities", v4(intensities));
     s.add_uniform(Stage::Undeclared, "inTextureRepeatOffset", v4(repeat_offset));
     s.gltf_props = [Some("inDiffuseColor"), None, None];
+    // materialPropUniforms: diffuseTexture is null when the object is made (the uniform comes later)
+    s.mat_props = Some(crate::cgl::MatPropUniforms { diffuse_color: Some("inDiffuseColor"), occlusion_texture: Some("texAO"), ..Default::default() });
     let shader = b.e.cgl.add_shader(s);
     let mut op = PhongMaterialV7 {
         diffuse,

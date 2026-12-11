@@ -354,6 +354,26 @@ pub struct Shader {
     /// shader.uniformColorDiffuse / uniformPbrMetalness / uniformPbrRoughness: the uniforms GltfScene_v4's
     /// "Use Material Properties" overrides (set by the material ops that define them)
     pub gltf_props: [Option<&'static str>; 3],
+    /// shader.materialPropUniforms: the uniforms GltfScene_v5's materials bind (by uniform name)
+    pub mat_props: Option<MatPropUniforms>,
+}
+
+/// shader.materialPropUniforms (GltfScene_v5 GltfMaterial.bind)
+#[derive(Clone, Default)]
+pub struct MatPropUniforms {
+    pub diffuse_color: Option<&'static str>,
+    pub pbr_metalness: Option<&'static str>,
+    pub pbr_roughness: Option<&'static str>,
+    pub diffuse_texture: Option<&'static str>,
+    pub metal_roughness_texture: Option<&'static str>,
+    pub occlusion_texture: Option<&'static str>,
+    pub lightmap_texture: Option<&'static str>,
+    pub normal_texture: Option<&'static str>,
+    pub emission_texture: Option<&'static str>,
+    pub emissive_color: Option<&'static str>,
+    pub emissive_strength: Option<&'static str>,
+    pub unlit: Option<&'static str>,
+    pub tex_transform: Option<&'static str>,
 }
 
 pub type ShaderId = usize;
@@ -387,6 +407,7 @@ impl Shader {
             wireframe: false,
             version: 0,
             gltf_props: [None; 3],
+            mat_props: None,
         }
     }
 
@@ -440,6 +461,18 @@ impl Shader {
     /// shader.pushTexture(uniform, tex): bound to unit <stack index> when the shader binds
     pub fn push_texture(&mut self, uniform: &str, tex: std::rc::Rc<crate::texture::Texture>) {
         self.textures.push((uniform.into(), tex));
+    }
+
+    /// shader.setUniformTexture(uni, tex): replaces the texture pushed for that uniform (nothing when none was)
+    pub fn set_uniform_texture(&mut self, uniform: &str, tex: std::rc::Rc<crate::texture::Texture>) {
+        if let Some(t) = self.textures.iter_mut().find(|(n, _)| n == uniform) {
+            t.1 = tex;
+        }
+    }
+
+    /// uniform.isValidLoc(): the uniform is active in the compiled program
+    pub fn uniform_valid_loc(&self, name: &str) -> bool {
+        self.program.is_some() && !self.needs_compile && self.uniforms.iter().any(|u| u.name == name && u.loc >= 0)
     }
 
     /// shader.popTextures()

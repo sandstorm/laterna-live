@@ -105,6 +105,15 @@ struct GltfSceneV4 {
     hidden_nodes: Vec<String>,
     ready: bool,
     needs_mat_update: bool,
+    /// GltfScene_v5: "Use Material Textures", "Set gl states", "Loaded"
+    v5: Option<V5Ports>,
+}
+
+#[derive(Clone, Copy)]
+struct V5Ports {
+    use_mat_tex_props: PortId,
+    set_gl_states: PortId,
+    loaded: PortId,
 }
 
 pub fn gltf_scene_v4(b: &mut Builder) -> Box<dyn Op> {
@@ -157,6 +166,70 @@ pub fn gltf_scene_v4(b: &mut Builder) -> Box<dyn Op> {
         hidden_nodes: vec![],
         ready: false,
         needs_mat_update: true,
+        v5: None,
+    })
+}
+
+/// GltfScene_v5: the v4 scene with GltfMaterial (materialPropUniforms, scene-loaded textures),
+/// "Mikkt" normals (a no-op in cables: geomMikkt returns at once) and v5's tangent handling.
+/// Not ported: EXT_mesh_gpu_instancing, node orders from `data`, "Free Memory", material variants.
+pub fn gltf_scene_v5(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Render");
+    let data = b.in_string("data", "");
+    b.hide(data);
+    let file = b.in_string("glb File", "");
+    let render = b.in_bool("Draw", true);
+    let camera = b.in_string("Camera", "None");
+    let animation = b.in_string("Animation", "");
+    b.in_trigger("Show Structure");
+    let center = b.in_string("Center", "XYZ");
+    let rescale = b.in_bool("Rescale", true);
+    let rescale_size = b.in_float("Rescale Size", 2.5);
+    let time_in = b.in_float("Time", 0.0);
+    let timeline = b.in_bool("Sync to timeline", false);
+    let looping = b.in_bool("Loop", true);
+    let norm_format = b.in_string("Normals Format", "XYZ");
+    let vert_format = b.in_string("Vertices Format", "XYZ");
+    let calc_normals = b.in_string("Calc Normals", "Mikkt");
+    b.in_array("Hide Nodes");
+    let materials = b.in_object("Materials");
+    let use_mat_props = b.in_bool("Use Material Properties", true);
+    let use_mat_tex_props = b.in_bool("Use Material Textures", true);
+    let set_gl_states = b.in_bool("Set gl states", false);
+    b.in_bool("Use GPU Instancing", true);
+    b.in_string("Free Memory", "None");
+    let active = b.in_bool("Active", true);
+    let next_before = b.out_trigger("Render Before");
+    let next = b.out_trigger("Next");
+    let generator = b.out_string("Generator");
+    let version = b.out_number("GLTF Version");
+    b.out_array("GLTF Extensions Used");
+    b.out_array("Variants Names");
+    let anim_length = b.out_number("Anim Length");
+    let anim_time = b.out_number("Anim Time");
+    let json_out = b.out_object("Json");
+    b.out_array("Anims");
+    let points = b.out_array("BoundingPoints");
+    let bounds_out = b.out_object("Bounds");
+    let finished = b.out_trigger("Finished");
+    let loading = b.out_number("Loading");
+    let loaded = b.out_number("Loaded");
+    Box::new(GltfSceneV4 {
+        data, file, render, camera, animation, center, rescale, rescale_size, time_in, timeline, looping, norm_format, vert_format, calc_normals, materials, use_mat_props, active,
+        next_before, next, generator, version, anim_length, anim_time, json_out, points, bounds_out, finished, loading,
+        gltf: None,
+        finished_loading: false,
+        loading_error: false,
+        error_mesh: None,
+        cam: None,
+        max_time: 0.0,
+        last_time: 0.0,
+        do_center: false,
+        bounds_center: [0.0; 3],
+        hidden_nodes: vec![],
+        ready: false,
+        needs_mat_update: true,
+        v5: Some(V5Ports { use_mat_tex_props, set_gl_states, loaded }),
     })
 }
 
@@ -172,7 +245,7 @@ impl GltfSceneV4 {
             return;
         }
         e.set_num(self.loading, 1.0);
-        let opts = LoadOptions {
+        let opts = LoadOptions { v5: self.v5.is_some(), set_gl_states: self.v5.is_some_and(|v| e.bool(v.set_gl_states)),
             normals_xzy: e.get(self.norm_format).as_str() == "X-ZY",
             vertices_xzy: e.get(self.vert_format).as_str() == "XZ-Y",
             calc_normals: calc_normals_mode(e.get(self.calc_normals)),
@@ -181,6 +254,29 @@ impl GltfSceneV4 {
             None => Err(format!("file not found: {}", name)),
             Some(path) => std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| Gltf::parse(&b, opts)),
         };
+        // v5: the materials' textures (GltfTexture: ImageBitmap, flipped, anisotropic 4), loaded before
+        // finishLoading continues (gltf.loadingTextures)
+        let parsed = parsed.map(|mut g| {
+            g.textures = vec![None; g.texture_requests.len()];
+            for (i, r) in g.texture_requests.clone().into_iter().enumerate() {
+                let Some(r) = r else { continue };
+                let img = g.raw_json.get("images").and_then(|a| a.get(i)).cloned();
+                let view = img.as_ref().and_then(|im| im.get("bufferView")).and_then(|v| v.as_u64()).and_then(|v| g.raw_json.get("bufferViews")?.get(v as usize).cloned());
+                let (Some(view), Some(bin)) = (view, g.bin.clone()) else { continue };
+                let off = view.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                let len = view.get("byteLength").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                let Some(bytes) = bin.get(off..off + len) else { continue };
+                match super::textures::image_texture(e, bytes, r.filter, r.wrap, false, false) {
+                    Ok((t, _, _)) => g.textures[i] = Some(t),
+                    Err(err) => {
+                        e.log.push(format!("GltfScene_v5 texture {}: {}", i, err));
+                        // CGL.Texture.load's texture stays (empty) after an error
+                        g.textures[i] = Some(e.cgl.empty_texture());
+                    }
+                }
+            }
+            g
+        });
         if let Some(old) = self.gltf.take() {
             old.borrow_mut().dispose(&e.cgl);
         }
@@ -230,6 +326,9 @@ impl GltfSceneV4 {
         e.set_num(self.loading, 0.0);
         self.finished_loading = true;
         self.needs_mat_update = true;
+        if let Some(v) = self.v5 {
+            e.set_num(v.loaded, 1.0);
+        }
     }
 
     /// updateMaterials: gltf.shaders from the GltfSetMaterial ops linked to "Materials" (their "Shader" and
@@ -408,6 +507,10 @@ impl Op for GltfSceneV4 {
             let mut g = g.borrow_mut();
             g.time = time;
             g.use_mat_props = e.bool(self.use_mat_props);
+            if let Some(v) = self.v5 {
+                g.use_mat_tex_props = e.bool(v.use_mat_tex_props);
+                g.set_gl_states = e.bool(v.set_gl_states);
+            }
             let draw = e.bool(self.render);
             for i in 0..g.nodes.len() {
                 if !g.nodes[i].is_child {
@@ -750,5 +853,47 @@ impl Op for GltfTexture {
             Err(err) => e.log.push(format!("GltfTexture {}: {}", name, err)),
         }
         self.has_tex = true;
+    }
+}
+
+// Ops.Gl.GLTF.GltfTexture_v2 ----------------------------------------------------------------------
+
+/// A texture the current (v5) scene loaded for its materials, by image name. `oldScene` is never set in
+/// the JavaScript, so the lookup runs on every trigger.
+struct GltfTextureV2 {
+    name: PortId,
+    out: PortId,
+    found: PortId,
+}
+
+pub fn gltf_texture_v2(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Render");
+    let name = b.in_string("Name", "");
+    Box::new(GltfTextureV2 { name, out: b.out_texture("Texture"), found: b.out_number("Found") })
+}
+
+impl Op for GltfTextureV2 {
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let Some(scene) = current_scene() else { return };
+        let name = e.get(self.name).as_str();
+        let hit = {
+            let g = scene.borrow();
+            let images = g.raw_json.get("images").and_then(|a| a.as_array());
+            (0..g.textures.len()).find_map(|i| {
+                let n = images.and_then(|a| a.get(i)).and_then(|im| im.get("name")).and_then(|n| n.as_str());
+                if n == Some(&*name) { g.textures[i].clone() } else { None }
+            })
+        };
+        match hit {
+            Some(t) => {
+                e.set_num(self.found, 1.0);
+                e.set_texture(self.out, Some(t));
+            }
+            None => {
+                e.set_num(self.found, 0.0);
+                let empty = e.cgl.empty_texture();
+                e.set_texture(self.out, Some(empty));
+            }
+        }
     }
 }

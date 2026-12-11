@@ -3177,6 +3177,69 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // GltfScene_v5 with its materials bound to the current shader (materialPropUniforms): the textured
+    // glTF under BasicMaterial_v3 with a texture linked (texDiffuse replaced by the material's image),
+    // under PbrMaterial_v3 (albedo map, factors; the default light) and under LambertMaterial_v2, which
+    // has no materialPropUniforms (plain colour). Frames after the textures loaded.
+    id: "gltf-v5-materials",
+    covers: ["Ops.Gl.GLTF.GltfScene_v5", "Ops.Gl.Pbr.PbrMaterial_v3", "Ops.Gl.Phong.LambertMaterial_v2", MATERIAL, TRANSFORM, "Ops.Gl.Texture_v3"],
+    frames: [30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const mk = (y: number, rotSign: number) => {
+        const t = p.op(TRANSFORM, { posY: y, rotX: 20, scale: 0.4 });
+        gltfTimer(p, timer, 30 * rotSign, t, "rotY");
+        return t;
+      };
+      const scene = () => p.op("Ops.Gl.GLTF.GltfScene_v5", { "glb File": "gltf-textured.glb", "Rescale Size": 3 });
+      // top: BasicMaterial_v3 with a texture linked, colorized (factor x image)
+      const t0 = mk(0.75, 1);
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const basic = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1, colorizeTexture: true });
+      const s0 = scene();
+      p.link(tex, "Texture", basic, "texture");
+      p.link(seq, "trigger 0", t0, "render").link(t0, "trigger", basic, "render").link(basic, "trigger", s0, "Render");
+      // middle: PbrMaterial_v3
+      const t1 = mk(0, -1);
+      const pbr = p.op("Ops.Gl.Pbr.PbrMaterial_v3");
+      const s1 = scene();
+      p.link(seq, "trigger 1", t1, "render").link(t1, "trigger", pbr, "render").link(pbr, "Next", s1, "Render");
+      // bottom: LambertMaterial_v2
+      const t2 = mk(-0.75, 1);
+      const lam = p.op("Ops.Gl.Phong.LambertMaterial_v2", { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 });
+      const s2 = scene();
+      p.link(seq, "trigger 2", t2, "render").link(t2, "trigger", lam, "Execute").link(lam, "next", s2, "Render");
+      return p.json();
+    },
+  },
+  {
+    // GltfTexture_v2 under a GltfScene_v5 that does not draw: the scene's loaded images "checker"
+    // and "stripes" (the scene's nearest filter, unflipped) and a missing name (the empty texture), each
+    // on a rect with BasicMaterial_v3.
+    id: "gltf-texture-v2",
+    covers: ["Ops.Gl.GLTF.GltfTexture_v2", "Ops.Gl.GLTF.GltfScene_v5", MATERIAL, RECT, TRANSFORM, "Ops.Trigger.Sequence"],
+    frames: [30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq } = gltfStage(p);
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v5", { "glb File": "gltf-textured.glb", Draw: false });
+      p.link(seq, "trigger 0", scene, "Render");
+      const inner = p.op("Ops.Trigger.Sequence");
+      p.link(scene, "Next", inner, "exe");
+      ["checker", "stripes", "missing"].forEach((name, i) => {
+        const gt = p.op("Ops.Gl.GLTF.GltfTexture_v2", { Name: name });
+        p.link(inner, `trigger ${i}`, gt, "Render");
+        const t = p.op(TRANSFORM, { posX: (i - 1) * 1.3 });
+        const m = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1 });
+        const r = p.op(RECT, { width: 1.1, height: 1.1 });
+        p.link(inner, `trigger ${3 + i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(gt, "Texture", m, "texture");
+      });
+      return p.json();
+    },
+  },
   // --- pbr ---
   {
     // PbrMaterial (v1) without lights or environment: the default point light at the camera

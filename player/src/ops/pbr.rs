@@ -609,6 +609,23 @@ fn pbr_material_v(b: &mut Builder, v: usize) -> Box<dyn Op> {
     s.add_uniform(Stage::Undeclared, "_PCboxMin", UniformValue::F3([-1.0; 3]));
     s.add_uniform(Stage::Undeclared, "_PCboxMax", UniformValue::F3([1.0; 3]));
     s.gltf_props = [Some("_Albedo"), Some("_Metalness"), Some("_Roughness")];
+    // PBRShader.materialPropUniforms (v1: occlusion is the lightmap uniform; v2 stores the Emission port,
+    // which counts as present but only v3 has an emissive colour)
+    s.mat_props = Some(crate::cgl::MatPropUniforms {
+        diffuse_color: Some("_Albedo"),
+        pbr_metalness: Some("_Metalness"),
+        pbr_roughness: Some("_Roughness"),
+        diffuse_texture: Some("_AlbedoMap"),
+        metal_roughness_texture: Some(if v == 0 { "_AORMMap" } else { "_RMMap" }),
+        occlusion_texture: Some(if v == 0 { "_Lightmap" } else { "_AOMap" }),
+        lightmap_texture: Some("_Lightmap"),
+        normal_texture: Some("_NormalMap"),
+        emission_texture: (v == 2).then_some("_EmissionMap"),
+        emissive_color: (v == 2).then_some("_EmissiveColor"),
+        emissive_strength: (v == 2).then_some("_EmissiveStrength"),
+        unlit: Some("_Unlit"),
+        tex_transform: Some("texTransform"),
+    });
     let shader = b.e.cgl.add_shader(s);
     // buildShader() at construction: shaderOut.setRef(PBRShader)
     b.e.set_shader(out_shader, shader);

@@ -324,10 +324,12 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Meshes.PointCloudFromTexture", geomtex::point_cloud_from_texture);
     // --- gltf ---
     r.insert("Ops.Gl.GLTF.GltfScene_v4", gltf::gltf_scene_v4);
+    r.insert("Ops.Gl.GLTF.GltfScene_v5", gltf::gltf_scene_v5);
     r.insert("Ops.Gl.GLTF.GltfNode_v2", gltf::gltf_node_v2);
     r.insert("Ops.Gl.GLTF.GltfGeometry", gltf::gltf_geometry);
     r.insert("Ops.Gl.GLTF.GltfSetMaterial", gltf::gltf_set_material);
     r.insert("Ops.Gl.GLTF.GltfTexture", gltf::gltf_texture);
+    r.insert("Ops.Gl.GLTF.GltfTexture_v2", gltf::gltf_texture_v2);
     // --- pbr ---
     r.insert("Ops.Gl.Pbr.PbrEnvironmentLight", pbr::pbr_environment_light);
     r.insert("Ops.Gl.Pbr.PbrMaterial", pbr::pbr_material);

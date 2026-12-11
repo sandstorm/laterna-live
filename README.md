@@ -87,6 +87,9 @@ pbr-lights (references pending). glTF: GltfGeometry, GltfSetMaterial (material o
 shader objects now) and GltfScene_v4's "Use Material Properties"; cases gltf-material-properties, gltf-geometry. GltfTexture (v1, images from the BIN chunk, synchronous here; case
 gltf-texture compares frames 30/60 only, the browser decodes asynchronously) with the asset gltf-textured.glb. References and native renders are now keyed on the assets a patch names, not the whole
 assets folder (reference KEY_SCHEME 3; existing references are adopted).
+GltfScene_v5: the materials bind to the current shader's materialPropUniforms (factors, the images loaded from the
+BIN chunk, depth/cull states) and v5's tangent handling. Not ported yet: EXT_mesh_gpu_instancing, node orders from `data`,
+"Free Memory", material variants. GltfTexture_v2 outputs the scene's loaded images. Cases gltf-v5-materials, gltf-texture-v2.
 
 The sections below are the history of earlier rounds.
 
