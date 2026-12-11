@@ -94,8 +94,7 @@ asset gltf-ordered.glb). Not ported yet: "Free Memory" (memory only), material v
 glTF node animations (v4/v5): translation/rotation/scale tracks as cables Anims (LINEAR with quaternion slerp,
 STEP, CUBICSPLINE), "Animation" selects an action, case gltf-animation, asset gltf-animated.glb (tools/gltf-animated-asset.ts).
 Morph targets (v4 and v5 texture layouts, animated weights; v5 without weights draws the plain mesh, where
-cables' shader would not compile): case gltf-morph-targets, asset gltf-morph.glb (tools/gltf-morph-asset.ts).
-Float textures from data (Rgba32F) are uploaded now. Skins are not ported yet.
+cables' shader would not compile): case gltf-morph-targets, asset gltf-morph.glb (tools/gltf-morph-asset.ts). Skins are not ported yet.
 
 The sections below are the history of earlier rounds.
 

@@ -76,8 +76,6 @@ impl Texture {
             };
             let ptr = match (data, format) {
                 (Some(d), PixelFormat::Rgba8) => d.as_ptr() as *const c_void,
-                // float data as little-endian f32 bytes (4 per channel)
-                (Some(d), PixelFormat::Rgba32F) if d.len() >= (width * height * 16) as usize => d.as_ptr() as *const c_void,
                 _ => std::ptr::null(),
             };
             (g.TexImage2D)(gl::TEXTURE_2D, 0, ifmt as i32, width, height, 0, fmt, ty, ptr);

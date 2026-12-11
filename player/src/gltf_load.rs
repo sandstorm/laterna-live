@@ -1499,10 +1499,10 @@ impl Prim {
             use crate::texture::{Filter, PixelFormat, Texture, Wrap};
             let Some(px) = md.pixels.take() else { return false };
             // initFromData uploads with the texture's flip (true): the last row first
-            let bytes: Vec<u8> = px.chunks(md.w * 4).rev().flatten().flat_map(|v| v.to_le_bytes()).collect();
+            let flipped: Vec<f32> = px.chunks(md.w * 4).rev().flatten().copied().collect();
             // initFromData: v4 linear + repeat, v5 nearest (which forces clamp)
             let (f, w) = if v5 { (Filter::Nearest, Wrap::ClampToEdge) } else { (Filter::Linear, Wrap::Repeat) };
-            md.tex = Some(Texture::new(&cgl.gl, md.w as i32, md.h as i32, f, w, PixelFormat::Rgba32F, Some(&bytes)));
+            md.tex = Some(Texture::from_f32(&cgl.gl, md.w as i32, md.h as i32, f, w, PixelFormat::Rgba32F, &flipped));
         }
         // v5 declares MOD_ROWSGEOM / MOD_ROWSTARGET only with weights; without them its shader does not
         // compile in cables. Here the mesh is then drawn without the module.
