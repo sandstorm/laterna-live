@@ -24,6 +24,10 @@
 // - keys (for the switcher's downstream keys): the logo and text layers, each an image drawn per square panel by a
 //   shader (size, position in the panel, which panel: 0 = all, opacity) on a transparent MainLoop_v2, so the
 //   switcher keys it by its alpha. Images and the font come from the openrndr repo (copied next to the patch).
+// - key-smoke: openrndr's smoke layer, the fluid simulation "Chimera's Breath" (Shadertoy 4tGfDW, flow/shadertoy/
+//   projects/fluidSim): buffers A, B, C, D each a RenderToTexture_v3 (16 bit float, blending off) with the buffer's
+//   shader, D's own last frame kept by CopyTexture_v3; the image pass draws D with its brightness as the key.
+//   The passes use gl_FragCoord as fragCoord, so what they write and read lines up with the textures.
 // - post: openrndr's MirrorShader (the middle of 3 panels on all three) and KaleidoscopeShader (segments around the
 //   centre of a square panel; on the wall every panel shows the middle panel's kaleidoscope).
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -318,7 +322,82 @@ function logo(file: string, size: number): () => unknown {
   }, { size, posX: 0.5, posY: 0.5 });
 }
 
+const FLUID = join(projects, "fluidSim");
+/** GLSL ES fixes of the fluid simulation (openrndr's desktop GLSL converted int to float) */
+const FLUID_FIXES: [string, string][] = [
+  ["float forceFac = 1 - pow((1 - sdf), 3.0);", "float forceFac = 1.0 - pow((1.0 - sdf), 3.0);"],
+  ["float colFac = sdf * (1 - blend) + blend;", "float colFac = sdf * (1.0 - blend) + blend;"],
+];
+
+function fluidFrag(tab: string, channels: number, image = false): string {
+  let code = readFileSync(join(FLUID, "common.glsl"), "utf8").trim() + "\n\n" + readFileSync(join(FLUID, tab + ".glsl"), "utf8").trim();
+  for (const [a, b] of FLUID_FIXES) code = code.split(a).join(b);
+  code = code.replace(/void\s+mainImage\s*\(\s*out\s+vec4\s+fragColor\s*,\s*in\s+vec2\s+fragCoord\s*\)/, image ? "vec4 smoke(vec2 fragCoord)" : "void main()");
+  if (image) code = code.replace(/fragColor\s*=\s*col;/, "return col;");
+  const samplers = Array.from({ length: channels }, (_, i) => `UNI sampler2D iChannel${i};\n`).join("");
+  return `UNI float resX;
+UNI float resY;
+UNI float time;
+UNI float bpm;
+${samplers}{{MODULES_HEAD}}
+
+#define iResolution vec3(resX, resY, 1.0)
+${image ? "" : "#define fragCoord gl_FragCoord.xy\n#define fragColor outColor\n"}#define iTime (time * bpm / 60.0)
+#define iMouse vec4(0.0)
+#define iFrame int(time * 60.0)
+
+${code}
+${image ? `
+// the key: the smoke's brightness as alpha (the colour unpremultiplied: the blending multiplies it again)
+void main()
+{
+    vec3 c = clamp(smoke(gl_FragCoord.xy).rgb, 0.0, 1.0);
+    float a = max(c.r, max(c.g, c.b));
+    {{MODULE_COLOR}}
+    outColor = vec4(a > 0.0 ? c / a : c, a);
+}
+` : ""}`;
+}
+
+function smokePatch(): unknown {
+  const p = new PatchBuilder();
+  const loop = p.op("Ops.Gl.MainLoop_v2", { Transparent: true });
+  const seq = p.op("Ops.Trigger.Sequence");
+  const canvas = p.op("Ops.Gl.CanvasInfo");
+  const timer = p.op("Ops.Anim.Timer_v2");
+  const none = p.op("Ops.Gl.BlendMode", { Blendmode: "None" });
+  const passes = p.op("Ops.Trigger.Sequence");
+  p.link(loop, "trigger", seq, "exe").link(seq, "trigger 0", none, "Render").link(none, "Next", passes, "exe");
+  const shaderOp = (frag: string) => {
+    const sh = p.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": frag, bpm: BPM });
+    p.link(timer, "Time", sh, "time").link(canvas, "width", sh, "resX").link(canvas, "height", sh, "resY");
+    return sh;
+  };
+  const rtt: Record<string, string> = {};
+  const sh: Record<string, string> = {};
+  ["bufferA", "bufferB", "bufferC", "bufferD"].forEach((tab, i) => {
+    const t = p.op("Ops.Gl.RenderToTexture_v3", { "Pixel Format": "RGBA 16bit float", filter: "linear", Wrap: "Clamp", Depth: false });
+    const s = shaderOp(fluidFrag(tab, tab === "bufferD" ? 2 : 1));
+    const rect = p.op("Ops.Gl.Meshes.FullscreenRectangle_v2");
+    p.link(passes, "trigger " + i, t, "render").link(t, "trigger", s, "render").link(s, "trigger", rect, "render");
+    rtt[tab] = t;
+    sh[tab] = s;
+  });
+  // D's last frame (it reads itself)
+  const copy = p.op("Ops.Gl.Textures.CopyTexture_v3", { "Pixel Format": "RGBA 16bit float", filter: "linear" });
+  p.link(passes, "trigger 4", copy, "render").link(rtt.bufferD, "texture", copy, "Texture");
+  // A <- C (last frame), B <- A, C <- B, D <- A and D (last frame)
+  p.link(rtt.bufferC, "texture", sh.bufferA, "iChannel0").link(rtt.bufferA, "texture", sh.bufferB, "iChannel0");
+  p.link(rtt.bufferB, "texture", sh.bufferC, "iChannel0").link(rtt.bufferA, "texture", sh.bufferD, "iChannel0");
+  p.link(copy, "texture_out", sh.bufferD, "iChannel1");
+  const img = shaderOp(fluidFrag("image", 1, true));
+  const rect = p.op("Ops.Gl.Meshes.FullscreenRectangle_v2");
+  p.link(seq, "trigger 1", img, "render").link(img, "trigger", rect, "render").link(rtt.bufferD, "texture", img, "iChannel0");
+  return p.json();
+}
+
 const KEYS: Key[] = [
+  ["key-smoke", [], smokePatch],
   ["key-logo-neoscon", [["neos_conference_negative_light@2x.png.png", "neoscon.png"]], logo("neoscon.png", 0.8)],
   ["key-logo-sandstorm", [["Sandstorm_Logo_2024_white.png", "sandstorm.png"]], logo("sandstorm.png", 0.8)],
   ["key-logo-passcreator", [["passcreator_logo_white.png", "passcreator.png"]], logo("passcreator.png", 0.8)],
