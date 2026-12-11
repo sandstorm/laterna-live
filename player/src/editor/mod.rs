@@ -16,6 +16,7 @@
 //! Saving writes `<patch>/patch.json` (with objName on every op, which the native player loads by) and
 //! reports the patch name on the `saved` channel, so the switcher reloads it.
 
+mod layout;
 pub mod ops;
 
 use std::collections::HashSet;
@@ -281,11 +282,15 @@ fn patch_dir(ctx: &Ctx, name: &str) -> Option<PathBuf> {
 fn index_page(ctx: &Ctx) -> String {
     let items: String = patch_names(ctx)
         .iter()
-        .map(|n| format!("<li><a href=\"/edit/{0}\">{1}</a></li>", n.replace(' ', "%20"), html_escape(n)))
+        .map(|n| {
+            let href = format!("/edit/{}", n.replace(' ', "%20"));
+            let img = screenshot_of(ctx, n).map(|f| format!("<img src=\"/patch/{}/{}\" alt=\"\">", n.replace(' ', "%20"), f)).unwrap_or_else(|| "<span class=noimg></span>".into());
+            format!("<li><a href=\"{}\">{}<span>{}</span></a></li>", href, img, html_escape(n))
+        })
         .collect();
     format!(
         "<!DOCTYPE html><html><head><meta charset=utf-8><title>cables editor · {root}</title><style>\
-         body{{font:15px/1.5 system-ui,sans-serif;background:#1d1d1d;color:#ddd;margin:2em}}a{{color:#f0d164}}li{{margin:.3em 0}}</style></head>\
+         body{{font:15px/1.5 system-ui,sans-serif;background:#1d1d1d;color:#ddd;margin:2em}}a{{color:#f0d164;text-decoration:none}} ul{{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}} li a{{display:block}}li img,.noimg{{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#2a2a2a;border-radius:4px;margin-bottom:4px}}</style></head>\
          <body><h1>{root}</h1><p>Open a patch in the cables editor. Saving reloads it in the switcher.</p><ul>{items}</ul></body></html>",
         root = html_escape(&ctx.root.display().to_string()),
         items = items
@@ -406,6 +411,7 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
             }
             ok(json!({}))
         }
+        "saveScreenshot" => save_screenshot(ctx, patch, &data),
         "getPatchSummary" => ok_wrapped(json!({"title": patch, "allowEdit": true})),
         "checkNumAssetPatches" => ok(json!({"countPatches": 0, "countOps": 0})),
         "errorReport" | "opSaveLayout" | "toggleFav" | "setProjectName" => ok(json!({})),
@@ -438,6 +444,8 @@ fn get_patch(ctx: &Ctx, name: &str) -> Value {
                 }
             }
         }
+        // generated patches have no op positions: lay them out (saved from the editor, they keep them)
+        layout::place_missing(ops);
     }
     let updated = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
     let mut project = json!({
@@ -500,6 +508,31 @@ fn save_patch(ctx: &Ctx, name: &str, data: &Value) -> Value {
     let _ = ctx.saved.send(name.to_string());
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
     ok(json!({"msg": "PROJECT_SAVED", "updated": now, "updatedByUser": "local"}))
+}
+
+/// The editor's patch screenshot (a data URL) as screenshot.<ext> in the patch folder (cables standalone keeps it
+/// inside the project file); the start page shows it.
+fn save_screenshot(ctx: &Ctx, name: &str, data: &Value) -> Value {
+    let Some(dir) = patch_dir(ctx, name) else { return err("no such patch", "error") };
+    let Some(url) = data.get("screenshot").and_then(|v| v.as_str()) else { return err("no screenshot", "warn") };
+    let Some((head, b64)) = url.split_once(";base64,") else { return err("screenshot: not a base64 data URL", "warn") };
+    let ext = match head.trim_start_matches("data:") {
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        _ => "png",
+    };
+    let Some(bytes) = base64_decode(b64) else { return err("screenshot: bad base64", "warn") };
+    for old in ["png", "jpg", "webp"] {
+        let _ = std::fs::remove_file(dir.join(format!("screenshot.{}", old)));
+    }
+    match std::fs::write(dir.join(format!("screenshot.{}", ext)), bytes) {
+        Ok(()) => ok(json!({"msg": "OK"})),
+        Err(e) => err(&e.to_string(), "warn"),
+    }
+}
+
+fn screenshot_of(ctx: &Ctx, name: &str) -> Option<String> {
+    ["png", "jpg", "webp"].iter().find(|e| ctx.root.join(name).join(format!("screenshot.{}", e)).is_file()).map(|e| format!("screenshot.{}", e))
 }
 
 /// The patch folder's files, in the shape of cables' files_util.getFileInfo list.
