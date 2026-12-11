@@ -5645,6 +5645,33 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // ForceCanvasSize (aspect ratio 1:1, fill height): the canvas becomes 360x360 (frame 1 is skipped: cables resizes
+    // in the middle of it). Bars: its Width output, a VizTrigger count; VizGraph only shows values in the editor.
+    id: "force-canvas-size",
+    covers: ["Ops.Gl.ForceCanvasSize", "Ops.Ui.VizTrigger", "Ops.Ui.VizGraph", MAINLOOP, "Ops.Gl.ClearColor", "Ops.Trigger.Sequence", "Ops.Math.Multiply", TRANSFORM, MATERIAL, RECT],
+    frames: [2, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP);
+      const force = p.op("Ops.Gl.ForceCanvasSize", { Force: "Aspect Ratio", "Aspect Ratio": "1:1", "Fill Parent": "Height" });
+      const viz = p.op("Ops.Ui.VizTrigger");
+      const clear = p.op("Ops.Gl.ClearColor", { r: 0.1, g: 0.15, b: 0.2, a: 1 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", force, "Trigger").link(force, "Next", viz, "Trigger").link(viz, "Next", clear, "render").link(clear, "trigger", seq, "exe");
+      const graph = p.op("Ops.Ui.VizGraph");
+      p.link(force, "Width", graph, "Number 1");
+      [[force, "Width", 0.004, 0.4, [1, 0.6, 0.2]], [viz, "Count", 0.02, -0.4, [0.3, 0.7, 1]]].forEach(([src, port, mul, y, col]: any, i) => {
+        const t = p.op(TRANSFORM, { posY: y, posX: -0.9 });
+        const m = material(p, col[0], col[1], col[2]);
+        const r = p.op(RECT, { width: 1, height: 0.3, "pivot x": "left" });
+        const sc = p.op("Ops.Math.Multiply", { number2: mul });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(src, port, sc, "number1").link(sc, "result", r, "width");
+      });
+      return p.json();
+    },
+  },
   // DateAndTime: Timestamp (virtual Date.now) updates every 500 / 200 ms on the virtual timer clock
   probeCase("date-and-time", [
     { op: "Ops.Date.DateAndTime", out: "Timestamp", via: ["Ops.Math.Modulo", "number1", "result", { number2: 2000 }], scale: [0.0005, 0.1] },
