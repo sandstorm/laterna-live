@@ -141,7 +141,18 @@ impl Anim {
 
     /// Anim.setValue in batchMode: a new key with the given easing, appended (no merge, no sort)
     pub fn push_key(&mut self, time: f64, value: f64, easing: u32) {
-        self.keys.push(Key::new(time, value, easing));
+        let mut key = Key::new(time, value, easing);
+        if key.easing == easing::CUBICSPLINE {
+            // new AnimKey: setEasing (bezReset) runs before the key has its time, so the control points
+            // come from the keys around time 0 at that moment: ±min(prev/next spacing from 0, 0.5)
+            let index = self.key_index(0.0);
+            let xx = if index >= 1 { (0.0 - self.keys[index - 1].time) / 2.0 } else { 0.5 };
+            let x2 = self.keys.get(index + 1).map_or(0.5, |k| (k.time - 0.0) / 2.0);
+            let m = xx.min(x2);
+            key.cp1 = Some([-m, 0.0]);
+            key.cp2 = Some([m, 0.0]);
+        }
+        self.keys.push(key);
     }
 
     /// Anim.getKeyIndex(time)
