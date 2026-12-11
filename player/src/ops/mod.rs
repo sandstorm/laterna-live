@@ -308,6 +308,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ShaderEffects.ExplodeDividedMesh", shadereffects::explode_divided_mesh);
     r.insert("Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2", shadereffects::explode_divided_mesh_v2);
     r.insert("Ops.Gl.ShaderEffects.ColorArea_v5", shadereffects::color_area_v5);
+    r.insert("Ops.Gl.ShaderEffects.FresnelGlow", shadereffects::fresnel_glow);
+    r.insert("Ops.Gl.ShaderEffects.TransformTextureCoordinates", shadereffects::transform_texture_coordinates);
     r.insert("Ops.Gl.Shader.CustomShader_v2", customshader::custom_shader_v2);
     // --- geomtex ---
     r.insert("Ops.Gl.Meshes.GeometryToTexture_v3", geomtex::geometry_to_texture_v3);

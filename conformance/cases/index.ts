@@ -5580,6 +5580,48 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // FresnelGlow on spheres (random colour: Math.random at construction; set colour; inactive) and
+    // TransformTextureCoordinates on a textured rectangle (translate/repeat/rotate from the timer; flipped)
+    id: "shadereffects-fresnel-texcoords",
+    covers: ["Ops.Gl.ShaderEffects.FresnelGlow", "Ops.Gl.ShaderEffects.TransformTextureCoordinates", "Ops.Graphics.Meshes.Sphere_v2", "Ops.Gl.Texture_v3", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", TRANSFORM, MATERIAL, RECT, "Ops.Trigger.Sequence"],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const fresnel = (slot: number, x: number, values: Record<string, any>) => {
+        const tr = p.op(TRANSFORM, { posX: x, posY: 0.5, scale: 0.45 });
+        const m = material(p, 0.2, 0.25, 0.4);
+        const fx = p.op("Ops.Gl.ShaderEffects.FresnelGlow", values);
+        const s = p.op("Ops.Graphics.Meshes.Sphere_v2");
+        p.link(seq, `trigger ${slot}`, tr, "render").link(tr, "trigger", m, "render").link(m, "trigger", fx, "Trigger In").link(fx, "Trigger Out", s, "render");
+        return fx;
+      };
+      fresnel(0, -1.2, {});
+      const f2 = fresnel(1, 0, { R: 1, G: 0.6, B: 0.1, "Fresnel Exponent": 1.5 });
+      const ex = p.op("Ops.Math.Multiply", { number2: 2 });
+      p.link(timer, "Time", ex, "number1").link(ex, "result", f2, "Fresnel Intensity");
+      fresnel(2, 1.2, { R: 0, G: 1, B: 0, Active: false });
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const panel = (slot: number, x: number, values: Record<string, any>) => {
+        const tr = p.op(TRANSFORM, { posX: x, posY: -0.5 });
+        const m = material(p, 1, 1, 1);
+        const fx = p.op("Ops.Gl.ShaderEffects.TransformTextureCoordinates", values);
+        const r = p.op(RECT, { width: 0.8, height: 0.8 });
+        p.link(tex, "Texture", m, "texture");
+        p.link(seq, `trigger ${slot}`, tr, "render").link(tr, "trigger", m, "render").link(m, "trigger", fx, "render").link(fx, "Trigger", r, "render");
+        return fx;
+      };
+      const t1 = panel(3, -1.1, { "Repeat X": 2, "Repeat Y": 1.5 });
+      const tx = p.op("Ops.Math.Multiply", { number2: 0.3 });
+      p.link(timer, "Time", tx, "number1").link(tx, "result", t1, "Translate X").link(tx, "result", t1, "Rotation");
+      panel(4, 0, { "Flip X": true, "Translate Y": 0.25 });
+      panel(5, 1.1, { "Flip Y": true, Rotation: 0.125, "Repeat X": 0.5 });
+      return p.json();
+    },
+  },
   // DateAndTime: Timestamp (virtual Date.now) updates every 500 / 200 ms on the virtual timer clock
   probeCase("date-and-time", [
     { op: "Ops.Date.DateAndTime", out: "Timestamp", via: ["Ops.Math.Modulo", "number1", "result", { number2: 2000 }], scale: [0.0005, 0.1] },

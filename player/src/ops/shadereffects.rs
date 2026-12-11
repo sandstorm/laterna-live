@@ -296,3 +296,118 @@ impl Op for ColorAreaV5 {
         self.modifier.unbind(&mut e.cgl);
     }
 }
+
+// Simple CGL.ShaderModifier ops: fixed modules, uniforms bound to ports, defines toggled by bool ports ---------
+
+/// A modifier op that only binds its modifier around its children (mod.bind(); next.trigger(); mod.unbind()).
+struct SimpleModifier {
+    next: PortId,
+    /// (unprefixed uniform name, ports): F1..F4 from the port values
+    uniforms: Vec<(&'static str, Vec<PortId>)>,
+    /// (define, bool port)
+    defines: Vec<(&'static str, PortId)>,
+    modifier: ShaderModifier,
+}
+
+fn ports_value(e: &Engine, ports: &[PortId]) -> UniformValue {
+    let v: Vec<f32> = ports.iter().map(|p| e.num(*p) as f32).collect();
+    match v.len() {
+        1 => UniformValue::F1(v[0]),
+        2 => UniformValue::F2([v[0], v[1]]),
+        3 => UniformValue::F3([v[0], v[1], v[2]]),
+        _ => UniformValue::F4([v[0], v[1], v[2], v[3]]),
+    }
+}
+
+impl SimpleModifier {
+    fn new(e: &Engine, next: PortId, mods: Vec<ModuleDef>, uniforms: Vec<(&'static str, Stage, Vec<PortId>)>, defines: Vec<(&'static str, PortId)>) -> SimpleModifier {
+        let mut m = ShaderModifier::new();
+        for d in mods {
+            m.add_module(d);
+        }
+        for (name, stage, ports) in &uniforms {
+            m.add_uniform(*stage, name, ports_value(e, ports));
+        }
+        for (d, p) in &defines {
+            m.toggle_define(d, e.bool(*p));
+        }
+        SimpleModifier { next, uniforms: uniforms.into_iter().map(|(n, _, p)| (n, p)).collect(), defines, modifier: m }
+    }
+}
+
+impl Op for SimpleModifier {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        for (d, port) in &self.defines {
+            if *port == p {
+                self.modifier.toggle_define(d, e.bool(p));
+            }
+        }
+        for (name, ports) in &self.uniforms {
+            if ports.contains(&p) {
+                let v = ports_value(e, ports);
+                self.modifier.set_uniform(&mut e.cgl, name, v);
+            }
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        self.modifier.bind(&mut e.cgl);
+        e.trigger(self.next);
+        self.modifier.unbind(&mut e.cgl);
+    }
+}
+
+/// Ops.Gl.ShaderEffects.FresnelGlow: adds a fresnel rim colour (R, G, B default to Math.random())
+pub fn fresnel_glow(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Trigger In");
+    let active = b.in_bool("Active", true);
+    let rgb: Vec<PortId> = ["R", "G", "B"]
+        .into_iter()
+        .map(|n| {
+            let p = b.in_float(n, 0.0);
+            let v = b.random();
+            b.e.set_num(p, v);
+            p
+        })
+        .collect();
+    let intensity = b.in_float("Fresnel Intensity", 1.0);
+    let exponent = b.in_float("Fresnel Exponent", 2.5);
+    let next = b.out_trigger("Trigger Out");
+    let mods = vec![
+        ModuleDef {
+            title: "fresnelGlow".into(),
+            name: "MODULE_VERTEX_POSITION",
+            priority: 2,
+            src_head_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_head.vert").into(),
+            src_body_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_body.vert").into(),
+            ..Default::default()
+        },
+        ModuleDef {
+            title: "fresnelGlow".into(),
+            name: "MODULE_COLOR",
+            src_head_frag: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_head.frag").into(),
+            src_body_frag: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_body.frag").into(),
+            ..Default::default()
+        },
+    ];
+    let uniforms = vec![("MOD_inFresnel", Stage::Both, vec![rgb[0], rgb[1], rgb[2], intensity]), ("MOD_inFresnelExponent", Stage::Both, vec![exponent])];
+    Box::new(SimpleModifier::new(b.e, next, mods, uniforms, vec![("ENABLE_FRESNEL_MOD", active)]))
+}
+
+/// Ops.Gl.ShaderEffects.TransformTextureCoordinates
+pub fn transform_texture_coordinates(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    let next = b.out_trigger("Trigger");
+    let (tx, ty) = (b.in_float("Translate X", 0.0), b.in_float("Translate Y", 0.0));
+    let (sx, sy) = (b.in_float("Repeat X", 1.0), b.in_float("Repeat Y", 1.0));
+    let (fx, fy) = (b.in_bool("Flip X", false), b.in_bool("Flip Y", false));
+    let rot = b.in_float("Rotation", 0.0);
+    let mods = vec![ModuleDef {
+        title: "Ops.Gl.ShaderEffects.TransformTextureCoordinates".into(), // op.name: names only, never pixels
+        name: "MODULE_VERTEX_POSITION",
+        priority: -2,
+        src_body_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.TransformTextureCoordinates/att_trans.vert").into(),
+        ..Default::default()
+    }];
+    let uniforms = vec![("MOD_trans", Stage::Vert, vec![tx, ty]), ("MOD_scale", Stage::Vert, vec![sx, sy]), ("MOD_rot", Stage::Vert, vec![rot])];
+    Box::new(SimpleModifier::new(b.e, next, mods, uniforms, vec![("MOD_FLIPX", fx), ("MOD_FLIPY", fy)]))
+}
