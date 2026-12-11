@@ -2055,6 +2055,37 @@ export const cases: OpCase[] = [
     },
   },
   {
+    // PointMaterial_v3 / _v4 (defines only update on a port change; texture defines follow the texture):
+    // v3 default colour; v3 textured, square, pixel sized; v4 textured with Random Atlas (4 columns);
+    // v4 colourised by a texture, Colorize Randomize off, scaled by distance
+    id: "points-material-v3-v4",
+    covers: ["Ops.Gl.Shader.PointMaterial_v3", "Ops.Gl.Shader.PointMaterial_v4", "Ops.Gl.Meshes.PointCloudFromArray_v2", "Ops.Gl.Texture_v3", "Ops.Array.RandomNumbersArray_v4", TRANSFORM],
+    frames: [1, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p, 0.05, 0.05, 0.12), "trigger", seq, "exe");
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const variants: [string, Record<string, any>, boolean, boolean][] = [
+        ["Ops.Gl.Shader.PointMaterial_v3", { PointSize: 8 }, false, false],
+        ["Ops.Gl.Shader.PointMaterial_v3", { PointSize: 24, "Size in Pixels": true, Round: false, r: 1, g: 1, b: 1 }, true, false],
+        ["Ops.Gl.Shader.PointMaterial_v4", { PointSize: 30, "Size in Pixels": true, "Random Atlas": true, r: 1, g: 1, b: 1 }, true, false],
+        ["Ops.Gl.Shader.PointMaterial_v4", { PointSize: 14, "Scale by Distance": true, "Colorize Randomize": false, r: 1, g: 1, b: 1 }, false, true],
+      ];
+      variants.forEach(([name, values, diffuse, colorize], i) => {
+        const pos = pointsRandom(p, 40, 20 + i, [0.6, 0.6, 0.3]);
+        const t = p.op(TRANSFORM, { posX: -1.2 + (i % 2) * 2.4 * 0.75, posY: i < 2 ? 0.45 : -0.45 });
+        const m = p.op(name, values);
+        const cloud = p.op("Ops.Gl.Meshes.PointCloudFromArray_v2");
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", cloud, "exe");
+        p.link(pos, "Array Out", cloud, "Array");
+        if (diffuse) p.link(tex, "Texture", m, "texture");
+        if (colorize) p.link(tex, "Texture", m, "Texture Colorize");
+      });
+      return p.json();
+    },
+  },
+  {
     // The corpus combination: PointCloudFromArray (v1) under PointMaterial (v1), PointMaterial_v2
     // (default random colour, size by vertex index + texcoord) and PointMaterial_v2 colourised by a
     // texture (randomized lookup) with explicit texture coordinates turned off (Scramble off)

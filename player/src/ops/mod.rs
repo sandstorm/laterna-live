@@ -246,6 +246,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Meshes.PointCloudFromArray_v2", points::point_cloud_from_array_v2);
     r.insert("Ops.Gl.Shader.PointMaterial", points::point_material_v1);
     r.insert("Ops.Gl.Shader.PointMaterial_v2", points::point_material_v2);
+    r.insert("Ops.Gl.Shader.PointMaterial_v3", points::point_material_v3);
+    r.insert("Ops.Gl.Shader.PointMaterial_v4", points::point_material_v4);
     r.insert("Ops.Gl.Shader.PointMaterial_v6", points::point_material_v6);
     r.insert("Ops.Gl.MeshInstancer_v2", points::mesh_instancer_v2);
     r.insert("Ops.Gl.MeshInstancer_v4", points::mesh_instancer_v4);
