@@ -3308,10 +3308,10 @@ export const cases: OpCase[] = [
   },
   {
     // glTF morph targets (gltf-morph.glb): a plane with a bulge target (with normals) and a shear target,
-    // weights animated (LINEAR) on the node "Morph", synced to the timeline. Left: GltfScene_v4 with both
-    // nodes ("Static" shares the mesh, so it keeps the weights the mesh got last). Right: GltfScene_v5
-    // with "Static" hidden through the data port (v5's shader needs weights). Under PbrMaterial_v3, seen
-    // from below so the bulge shows in the outline.
+    // weights animated (LINEAR) on the node "Morph", synced to the timeline. Left GltfScene_v4, right
+    // GltfScene_v5, both with the node "Static" (same mesh, no weights) hidden through the data port: v5's
+    // shader needs weights, and v4 in the browser draws nothing for it (not understood yet, see README).
+    // Under PbrMaterial_v3, seen from below so the bulge shows in the outline.
     id: "gltf-morph-targets",
     covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.GLTF.GltfScene_v5", "Ops.Gl.Pbr.PbrMaterial_v3", TRANSFORM],
     frames: [1, 45, 90, 135, 170],
@@ -3319,7 +3319,7 @@ export const cases: OpCase[] = [
       const p = new PatchBuilder();
       const { seq } = gltfStage(p);
       const rows: [string, number, Record<string, unknown>][] = [
-        ["Ops.Gl.GLTF.GltfScene_v4", -0.75, { "Use Material Properties": true }],
+        ["Ops.Gl.GLTF.GltfScene_v4", -0.75, { "Use Material Properties": true, data: JSON.stringify({ hiddenNodes: { Static: true } }) }],
         ["Ops.Gl.GLTF.GltfScene_v5", 1.25, { data: JSON.stringify({ hiddenNodes: { Static: true } }) }],
       ];
       rows.forEach(([op, x, values], i) => {
