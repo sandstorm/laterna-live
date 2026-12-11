@@ -109,3 +109,7 @@ files for every case in `conformance/cases/patches/` (`mise run cases:export`) â
   global counter, so `off("4")` also drops "41"). Several Var getters on one variable can lose their subscription when
   one re-subscribes (seen with VarGetArray v1 + VarGetArray_v2). Not modelled natively (it would need every `on()` call in
   the core); vars-array-getset gives each getter its own variable.
+- MainLoop "FPS Limit": cables' CglRenderLoop skips whole frames (timer, animFrame ops, render) until more than
+  1000 / limit ms passed since the last rendered one (strict >, on CABLES.now()). With 60 fps steps: limit 30 renders
+  frames 1, 2, 4, 6, ...; 5 renders 1, 2, 12, 24, ...; 60 every frame. Engine::frame does the same (fps_limit is set
+  by the MainLoop op inside its render, so frame 1 always renders). Feedback patches (sticker-design) depend on it.

@@ -157,6 +157,11 @@ pub struct Engine {
     pub loading: bool,
     /// due time of the browser timer whose callback is running (a setTimeout inside it counts from there)
     pub timer_now: Option<f64>,
+    /// patch.config.fpsLimit (set by the MainLoop op while it renders; 0 = every frame)
+    pub fps_limit: f64,
+    /// CglRenderLoop._frameNext / _frameInterval (ms)
+    frame_next: f64,
+    frame_interval: f64,
     pub log: Vec<String>,
     pub random: Lcg,
     /// where patch assets (textures, ...) are looked up
@@ -414,7 +419,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, log: vec![], random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, fps_limit: 0.0, frame_next: 0.0, frame_interval: 0.0, log: vec![], random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
     }
 
     /// cgl.addNextFrameOnceCallback(cb): queue `op`'s frame_once once (already queued: no-op)
@@ -867,6 +872,21 @@ impl Engine {
         for i in 0..self.before_frame_ops.len() {
             let op = self.before_frame_ops[i];
             self.with_op(op, |o, e| o.before_frame(e, now));
+        }
+        // CglRenderLoop.exec: with an FPS limit the whole frame (timer, anims, render) is skipped until more than
+        // 1000 / limit ms passed since the last rendered one; the canvas keeps the last image. 60 fps steps with
+        // limit 30 render frames 1, 2, 4, 6, ... (the limit is set by the MainLoop inside frame 1).
+        if self.fps_limit > 0.0 {
+            self.frame_interval = 1000.0 / self.fps_limit;
+        }
+        let now_ms = now * 1000.0 + 0.0001; // CABLES.now(): performance.now, first call in the frame
+        let delta = now_ms - self.frame_next;
+        if !(self.fps_limit == 0.0 || delta > self.frame_interval) {
+            return;
+        }
+        let interval = self.frame_interval;
+        if interval > 0.0 {
+            self.frame_next = now_ms - delta % interval;
         }
         // patch.updateAnims: timer.update(rAF timestamp); onAnimFrame ops get the timeline time
         self.timer.update(now);

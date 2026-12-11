@@ -8,6 +8,7 @@ use crate::glm::{self, DEG2RAD};
 // Ops.Gl.MainLoop_v2 -----------------------------------------------------------------------------
 
 struct MainLoopV2 {
+    fps_limit: PortId,
     transparent: PortId,
     active: PortId,
     trigger: PortId,
@@ -18,9 +19,10 @@ struct MainLoopV2 {
 
 pub fn main_loop_v2(b: &mut Builder) -> Box<dyn Op> {
     b.in_float("Max Pixel Density (DPR)", 2.0);
-    b.in_float("FPS Limit", 0.0);
+    let fps_limit = b.in_float("FPS Limit", 0.0);
     b.in_bool("Reduce FPS unfocussed", false);
     let op = MainLoopV2 {
+        fps_limit,
         transparent: b.in_bool("Transparent", false),
         active: b.in_bool("Active", true),
         trigger: {
@@ -40,6 +42,7 @@ impl Op for MainLoopV2 {
         if !e.bool(self.active) {
             return;
         }
+        e.fps_limit = e.num(self.fps_limit); // op.patch.config.fpsLimit = getFpsLimit()
         let (w, h) = (e.cgl.width as f64, e.cgl.height as f64);
         e.set_num(self.width, w);
         e.set_num(self.height, h);
@@ -381,6 +384,7 @@ impl Op for BasicMaterialV3 {
 // Ops.Gl.MainLoop (v1) ---------------------------------------------------------------------------
 
 struct MainLoopV1 {
+    fps_limit: PortId,
     clear: PortId,
     clear_alpha: PortId,
     active: PortId,
@@ -390,13 +394,14 @@ struct MainLoopV1 {
 }
 
 pub fn main_loop_v1(b: &mut Builder) -> Box<dyn Op> {
-    b.in_float("FPS Limit", 0.0);
+    let fps_limit = b.in_float("FPS Limit", 0.0);
     let trigger = b.out_trigger("trigger");
     let width = b.out_number("width");
     let height = b.out_number("height");
     b.in_bool("Reduce FPS not focussed", false);
     b.in_bool("Reduce FPS loading", false);
     let op = MainLoopV1 {
+        fps_limit,
         clear: b.in_bool("Clear", true),
         clear_alpha: b.in_bool("ClearAlpha", true),
         active: {
@@ -417,6 +422,8 @@ impl Op for MainLoopV1 {
         if !e.bool(self.active) {
             return;
         }
+        // getFpsLimit(): "Reduce FPS loading" does not apply (assets are loaded before frame 1)
+        e.fps_limit = e.num(self.fps_limit);
         let (w, h) = (e.cgl.width as f64, e.cgl.height as f64);
         e.set_num(self.width, w);
         e.set_num(self.height, h);
