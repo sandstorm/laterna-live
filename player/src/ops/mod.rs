@@ -2,6 +2,14 @@
 //! Each file mirrors the JavaScript op of the same name in cables/src/ops.
 
 mod graphics;
+mod arraysx;
+mod glmatrix;
+mod patchops;
+mod customshader;
+mod multiport;
+mod geomops;
+mod webaudio;
+mod mathx;
 mod imagecompose;
 mod textures;
 mod meshes;
@@ -50,6 +58,7 @@ mod fxnoise;
 mod fxuv;
 // --- gl2 ---
 mod gl2;
+mod gradienttex;
 // --- str ---
 mod strings;
 
@@ -298,6 +307,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Meshes.CablesLogo", legacy::cables_logo_v1);
     r.insert("Ops.Gl.ShaderEffects.ExplodeDividedMesh", shadereffects::explode_divided_mesh);
     r.insert("Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2", shadereffects::explode_divided_mesh_v2);
+    r.insert("Ops.Gl.ShaderEffects.ColorArea_v5", shadereffects::color_area_v5);
+    r.insert("Ops.Gl.Shader.CustomShader_v2", customshader::custom_shader_v2);
     // --- geomtex ---
     r.insert("Ops.Gl.Meshes.GeometryToTexture_v3", geomtex::geometry_to_texture_v3);
     r.insert("Ops.Gl.Meshes.PointCloudFromTexture", geomtex::point_cloud_from_texture);
@@ -422,11 +433,20 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Textures.SwitchTextures_v2", gl2::switch_textures_v2);
     r.insert("Ops.Gl.CanvasInfo", gl2::canvas_info);
     r.insert("Ops.Gl.Matrix.Camera", gl2::camera);
+    r.insert("Ops.Gl.Orthogonal_v2", gl2::orthogonal_v2);
+    r.insert("Ops.Gl.LayerSequence", gl2::layer_sequence);
+    r.insert("Ops.Gl.ImageCompose.MultiDrawImage", imagecompose::multi_draw_image);
+    r.insert("Ops.Gl.GradientTexture", gradienttex::gradient_texture);
+    r.insert("Ops.Math.Pow", values::pow);
+    r.insert("Ops.Math.TriggerRandomNumber_v3", logic::trigger_random_number_v3);
     // --- gl3 ---
     r.insert("Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", materials::vertex_displacement_map_v4);
     r.insert("Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", materials::perlin_area_deform_v4);
     r.insert("Ops.Gl.Meshes.Line", meshes::line);
     r.insert("Ops.Gl.Meshes.LinesArray", meshes::lines_array);
+    r.insert("Ops.Gl.Meshes.Grid", meshes::grid);
+    r.insert("Ops.Gl.RenderGeometry_v2", points::render_geometry_v2);
+    r.insert("Ops.Gl.Meshes.SimpleSpline_v2", points::simple_spline_v2);
     r.insert("Ops.Gl.Phong.PhongMaterial_v6", lights::phong_material_v6);
     // --- math2 ---
     r.insert("Ops.Math.OneMinus", math::one_minus);
@@ -465,6 +485,10 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.TextureEffects.DrawImage_v3", legacy::draw_image_v3_texfx);
     r.insert("Ops.Gl.TextureEffects.Levels", |b| imagecompose::effect(b, &legacy::LEVELS_V1));
     r.insert("Ops.Gl.TextureEffects.Kaleidoscope", |b| imagecompose::effect(b, &legacy::KALEIDOSCOPE_V1));
+    r.insert("Ops.Gl.TextureEffects.PolarCoords", |b| imagecompose::effect(b, &legacy::POLAR_COORDS));
+    r.insert("Ops.Gl.TextureEffects.CircleTexture_v2", |b| imagecompose::effect(b, &legacy::CIRCLE_TEXTURE_V2));
+    r.insert("Ops.Gl.TextureEffects.Noise.FBMNoise", |b| imagecompose::effect(b, &legacy::FBM_NOISE_V1));
+    r.insert("Ops.Gl.Meshes.Rectangle", meshes::rectangle_v1); // same ports and geometry as v2, built eagerly
     // --- trig ---
     r.insert("Ops.Trigger.TriggerSend", triggers::trigger_send);
     r.insert("Ops.Trigger.TriggerReceive", triggers::trigger_receive);
@@ -479,6 +503,89 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Ui.Area", triggers::ui_area);
     r.insert("Ops.Ui.VizTexture", triggers::ui_viz_texture);
     r.insert("Ops.Ui.VizNumber", triggers::ui_viz_number);
+    r.insert("Ops.Ui.VizNumberBar", triggers::ui_viz_number_bar);
+    r.insert("Ops.Ui.VizBool", triggers::ui_viz_bool);
+    r.insert("Ops.Ui.VizArrayTable_v2", triggers::ui_viz_array_table_v2);
+    r.insert("Ops.Trigger.TriggerIfIncreased", triggers::trigger_if_increased);
+    r.insert("Ops.Html.Utils.PlayButton", triggers::play_button);
+    r.insert("Ops.Number.SwitchNumber", values::switch_number);
+    r.insert("Ops.Math.Multiply3Numbers", values::multiply_3_numbers);
+    r.insert("Ops.Anim.LFO_v3", animops::lfo_v3);
+    r.insert("Ops.Array.Array3", arrays::array3);
+    r.insert("Ops.Array.ArrayLength_v2", arrays::array_length_v2);
+    r.insert("Ops.Array.Math.ArrayMultiply", arrays::array_multiply); // same code as Ops.Array.ArrayMultiply
+    r.insert("Ops.String.String_v3", strings::string_v3);
+    r.insert("Ops.Graphics.Meshes.Sphere_v3", meshes::sphere_v3);
+    r.insert("Ops.Vars.VarTriggerNumber", vars::var_trigger_number);
+    r.insert("Ops.WebAudio.AudioInput_v3", webaudio::audio_input_v3);
+    r.insert("Ops.WebAudio.AudioInput_v2", webaudio::audio_input_v2);
+    r.insert("Ops.WebAudio.Gain", webaudio::gain);
+    r.insert("Ops.WebAudio.AudioOutput_v2", webaudio::audio_output_v2);
+    r.insert("Ops.WebAudio.AudioAnalyzer_v2", webaudio::audio_analyzer_v2);
+    r.insert("Ops.Math.Ceil", mathx::ceil);
+    r.insert("Ops.Math.Exp", mathx::exp);
+    r.insert("Ops.Math.Log", mathx::log);
+    r.insert("Ops.Math.Sqrt", mathx::sqrt);
+    r.insert("Ops.Math.Fract", mathx::fract);
+    r.insert("Ops.Math.Degrees", mathx::degrees);
+    r.insert("Ops.Math.Radians", mathx::radians);
+    r.insert("Ops.Math.Pi", mathx::pi);
+    r.insert("Ops.Math.NumberDivisible", mathx::number_divisible);
+    r.insert("Ops.Math.IsNumberRising", mathx::is_number_rising);
+    r.insert("Ops.Math.Compare.IsEven", mathx::is_even);
+    r.insert("Ops.Math.DegreeToVector", mathx::degree_to_vector);
+    r.insert("Ops.Math.Atan2", mathx::atan2);
+    r.insert("Ops.Math.Difference", mathx::difference);
+    r.insert("Ops.Math.Interpolate", mathx::interpolate);
+    r.insert("Ops.Math.Compare.GreaterOrEquals", mathx::greater_or_equals);
+    r.insert("Ops.Math.Compare.BetweenEquals", mathx::between_equals);
+    r.insert("Ops.Math.IndexFraction", mathx::index_fraction);
+    r.insert("Ops.Math.VectorLength", mathx::vector_length);
+    r.insert("Ops.Math.AddUp", mathx::add_up);
+    r.insert("Ops.Math.Distance2d", mathx::distance_2d);
+    r.insert("Ops.Math.Normalize", mathx::normalize);
+    r.insert("Ops.Math.CircleCoordinates", mathx::circle_coordinates);
+    r.insert("Ops.Math.AngleBetweenPoints", mathx::angle_between_points);
+    r.insert("Ops.Math.PointInRectangle2d", mathx::point_in_rectangle_2d);
+    r.insert("Ops.Math.Average_v2", mathx::average_v2);
+    r.insert("Ops.Math.Sign", mathx::sign);
+    r.insert("Ops.Math.Tangent", mathx::tangent);
+    r.insert("Ops.Math.Cosine", mathx::cosine);
+    r.insert("Ops.Math.RoundEven_v2", mathx::round_even_v2);
+    r.insert("Ops.Math.ButterflyCurve_v2", mathx::butterfly_curve_v2);
+    r.insert("Ops.Math.Compare.CompareNumbers", mathx::compare_numbers);
+    r.insert("Ops.Math.Compare.IfBetweenThen", mathx::if_between_then);
+    r.insert("Ops.Math.Cross", mathx::cross);
+    r.insert("Ops.Math.Delta", mathx::delta);
+    r.insert("Ops.Math.Distance3d_v2", mathx::distance_3d_v2);
+    r.insert("Ops.Math.MaxSinceReset_v2", mathx::max_since_reset_v2);
+    r.insert("Ops.Math.MinSinceReset_v2", mathx::min_since_reset_v2);
+    r.insert("Ops.Math.MulMatrixXyz", mathx::mul_matrix_xyz);
+    r.insert("Ops.Math.RandomCounter_v4", mathx::random_counter_v4);
+    r.insert("Ops.Math.RotationFromNormal", mathx::rotation_from_normal);
+    r.insert("Ops.Math.SchlickBias", mathx::schlick_bias);
+    r.insert("Ops.Math.SimpleMovingAverage", mathx::simple_moving_average);
+    r.insert("Ops.Math.TriggerRandomNumber_v4", mathx::trigger_random_number_v4);
+    r.insert("Ops.Math.MercatorCoord", mathx::mercator_coord);
+    r.insert("Ops.Math.MapGeoCoordsSpherical", mathx::map_geo_coords_spherical);
+    r.insert("Ops.Gl.Perspective", gl2::perspective);
+    r.insert("Ops.Gl.Matrix.LookatCamera", gl2::lookat_camera);
+    r.insert("Ops.Trigger.TriggerIfDecreased", triggers::trigger_if_decreased);
+    r.insert("Ops.Trigger.RouteTrigger", triggers::route_trigger);
+    r.insert("Ops.Json.SwitchObject", triggers::switch_object);
+    r.insert("Ops.Html.WindowHasFocus", triggers::window_has_focus);
+    r.insert("Ops.Number.PreviousNumberStore", values::previous_number_store);
+    r.insert("Ops.Array.ArraySum", arrays::array_sum);
+    r.insert("Ops.Array.ArrayPack3", arrays::array_pack3);
+    r.insert("Ops.Array.ArrayUnpack3", arrays::array_unpack3);
+    r.insert("Ops.Array.MapRangeArray", arrays::map_range_array);
+    r.insert("Ops.Ui.Routing.RouteObject", triggers::ui_route_object);
+    r.insert("Ops.Ui.VizLogger", triggers::ui_viz_logger);
+    r.insert("Ops.Color.HexToRGB_v2", logic::hex_to_rgb_v2);
+    r.insert("Ops.String.SwitchString", logic::switch_string);
+    r.insert("Ops.Number.RouteNumber", logic::route_number);
+    r.insert("Ops.Number.TriggerOnChangeNumber_v2", logic::trigger_on_change_number_v2);
+    r.insert("Ops.Gl.TriggerOnCanvasResize", logic::trigger_on_canvas_resize);
     r.insert("Ops.Ui.Comment_v2", triggers::ui_comment_v2);
     // --- vars2 ---
     r.insert("Ops.Vars.VarGetObject_v2", vars::var_get_object_v2);
@@ -490,5 +597,11 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Json.ObjectGetNumber_v2", vars::object_get_number_v2);
     r.insert("Ops.Json.ObjectGetObject_v2", vars::object_get_object_v2);
     r.insert("Ops.Json.ObjectGetString", vars::object_get_string);
+    arraysx::register(&mut r);
+    glmatrix::register(&mut r);
+    glmatrix::register_state(&mut r);
+    patchops::register(&mut r);
+    multiport::register(&mut r);
+    geomops::register(&mut r);
     r
 }

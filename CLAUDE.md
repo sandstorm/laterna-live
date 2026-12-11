@@ -10,6 +10,10 @@ HANDOFF.md (decisions, history, gotchas), PROTOCOL.md (frame protocol + player C
   The cables editor UI stays in the browser.
 - **No Python.** Scripts/tooling are TypeScript run directly by Node 22 (type stripping, no npm packages), started via
   **mise tasks** (`mise.toml`).
+- **The owner runs the reference side, not the agent.** Never run `conformance/reference.ts` or `mise r conformance` /
+  `conformance:reference` (they start Chrome for the reference). The agent may run `node conformance/native.ts` and
+  `node conformance/report.ts` against existing references. For a new case without a reference, ask the owner to run
+  `node conformance/reference.ts --suite ops --only <id>`.
 - Use Rust crates where they fit (don't hand-roll decoders/rasterizers). GL is loaded via dlopen (EGL + GLES3).
 - Every new op gets a conformance case that runs in both runtimes (old JS and new native).
 - Targets: macOS + Linux, fullscreen/HDMI output, Syphon, Blackmagic DeckLink (1ch fill, or 2ch fill+key),
@@ -22,6 +26,8 @@ mise run deps                 # .deps/: cables, cables_dev, gl-matrix at pinned 
 mise run player:build         # cargo build --release in player/
 mise r conformance --suite ops   # op cases only: reference (Chrome) + native + report  (the fast loop)
 mise run conformance          # op cases + corpus; steps: conformance:reference|native|report, --only <id>
+mise run challenges:fetch     # cables.gl monthly challenge patches (pinned in corpus/challenges.json) -> .corpus/challenges;
+                              #   --update re-pins the list from cables.gl; suite "challenges" (reference: current cables)
 mise run bench                # JS vs native frame times (needs a GPU machine to mean anything)
 node conformance/reference.ts --suite ops --only <case-id>   # one case, reference side
 node conformance/native.ts    --suite ops --only <case-id>   # one case, native side
@@ -29,7 +35,14 @@ node conformance/report.ts    # → out/report/index.html + results.json
 node tools/vendor-shaders.ts  # copy op shader attachments from .deps/cables into player/shaders (add op names in the list)
 cd player && cargo test --release
 CONF_DEBUG_EVAL='<js expr>' node conformance/reference.ts --only <id>   # print a JS value from the reference page after the last frame
+CONF_TRACE_RANDOM=1 node conformance/reference.ts --only <id> --force   # Math.random draws by caller (reference); the player prints its counts per frame with the same variable
 ```
+
+References are re-rendered only when their inputs change (case, pinned commits, Chrome, assets, `HARNESS_VERSION` in
+conformance/reference.ts). Editing harness code does not invalidate them; bump `HARNESS_VERSION` only when a harness
+change alters the frames. The native step likewise skips cases whose inputs are unchanged (player binary, patch,
+reference, size, frames, assets) and renders the rest in parallel (`--jobs n`, `--force`); the report re-compares only
+frames whose reference or native PNG changed (hashes in results.json, `--force`).
 
 Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPixels`), images under `out/report/img/ops/<id>/`.
 
@@ -43,7 +56,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
    `Shader::add_uniform` skips declarations already in the source; `toggle_define` for `#define`s.
 4. Register in `player/src/ops/mod.rs`.
 5. Add a case in `conformance/cases/index.ts` (PatchBuilder: `p.op`, `p.link`, `p.animate` for keyframes;
-   optional `frames: [...]`). Run reference + native for that id, then report. Look at the images when SSIM < 1.
+   optional `frames: [...]`). Ask the owner to run the reference for that id; then run native + report yourself and
+   look at the images when SSIM < 1.
 6. Update README status counts.
 
 ## Semantics that matter (learned the hard way)
@@ -51,7 +65,9 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - Port set fires `changed` only on change; arrays/textures always propagate. Links are created after values; creating
   a link pushes the out value. Hidden ports (`hidePort`) can't be linked.
 - animFrame ops run in creation order and receive the **timeline time** (patch.timer), not wall clock.
-- Random: LCG seeded 1234567; the runtime burns 31 draws (loading uuid) before creating ops.
+- Random: Math.random is an LCG seeded 1234567 in conformance renders; only op code draws from it (the reference page
+  gives cables' uuids and random textures separate generators), so port `Math.random` calls 1:1 and model nothing internal. `play` seeds
+  from the clock (`--seed n` fixes it).
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
   After `Mesh::new` reset `e.cgl.state.vao = 0`.
 - Textures from images/canvas are uploaded flipped (UNPACK_FLIP_Y) unless the op sets flip; canvas uploads with

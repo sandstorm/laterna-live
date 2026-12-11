@@ -37,6 +37,17 @@ export class PatchBuilder {
     return this;
   }
 
+  /** Set the number of sub-ports of a multi-port (inMultiPort2/outMultiPort2), counting the "add port", as the editor saves it. */
+  multiPort(opId: string, name: string, num: number, dir: "in" | "out" = "in"): this {
+    const target = this.ops.find((o) => o.id === opId)!;
+    const list = (dir === "in" ? target.portsIn : target.portsOut) as any[];
+    let port = list.find((p) => p.name === name);
+    if (!port) list.push((port = { name }));
+    port.multiPortNum = num;
+    port.multiPortManual = true;
+    return this;
+  }
+
   /** Keyframe-animate an input port (the timeline). Keys are [time, value, easing?]. */
   animate(opId: string, portName: string, keys: ([number, number] | [number, number, number] | AnimKeyJson)[], loop = 0): this {
     const target = this.ops.find((o) => o.id === opId)!;

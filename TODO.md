@@ -3,6 +3,87 @@
 Ordered by value for running real-world patches. Each op port = Rust op in `player/src/ops/`,
 registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise r conformance --suite ops`.
 
+## Plan (Dec 2026): the owner's scenes in the player
+
+Goal: the **inner subpatches** of the owner's patch https://cables.gl/p/yJBR4l run as standalone scenes in this
+repo's player. Scene selection, overlays and transitions are done by the player (`play` / `mix`, mixer.rs), not by
+the patch's own sidebar. The top-level dispatching (Sidebar, DropDown, RouteTrigger, RouteBoolean, ExternalCanvas,
+ForceCanvasSize) is not needed. Sections 0–6 below stay the backlog; this plan comes first.
+
+What the patch contains (fetched into `.corpus/url/yJBR4l/`, 8 v2 subpatch ops in `extraOps`, 173 inner ops,
+57 inner op types already ported):
+
+| Scene | Inner ops | Missing ops |
+|---|---:|---|
+| Base_Stripes | 21 | – |
+| Base_SlowVideoBackground | 12 | – |
+| Base_DifferentBackgrounds | 29 | Sidebar.DropDown_v2 |
+| Base_Laser | 38 | Gl.RenderToTexture (old), Graphics.Meshes.Triangle |
+| Base_RayMarching (Mandelbulb) | 12 | Graphics.OrbitControls |
+| Overlay_PhpddLogo | 20 | Gl.Textures.TextureSVG_v2 ×4, TextureInfo_v2, Sidebar.XYPad, Sidebar.DropDown_v2 |
+| Overlay_TextClock | 24 | Sidebar.XYPad, TextInput_v2, ColorPicker_v3, Number.TriggerOnChangeNumber, Date.DateDifference, Date.DateIsoToTimestamp, String.StringReplace, String.NumberFormatter |
+| AudioAnalyzer | 17 | WebAudio.AudioBuffer_v2, AudioBufferPlayer_v2, AnalyzerTexture_v2, Sidebar.DropDown_v2 |
+
+(All also use Ui.SubPatchInput / SubPatchOutput, which extraction removes.)
+
+Each scene's interface (`attachments.ports_json`) is only: a trigger in (`exe` / `render`), `Visible` (value 1) and a
+sidebar object in/out (into an inner Sidebar.Group). AudioAnalyzer sets the variable `audioSmoothedVolume`, which no
+scene reads, so scenes are independent and can run as separate engines.
+
+### P0. Measure before deciding (owner's machine; the agent shell only has software GL)
+
+- [ ] Chrome, now, no code: per base scene (DropDown 0–4) at 1080p, frame ms from the patch's Performance op.
+      Two viewer windows side by side on different scenes (stand-in for two engines): fps + Chrome GPU process memory
+      (Activity Monitor). JS baseline and an upper bound for two engines.
+- [ ] Player: count bytes of textures/renderbuffers it creates and deletes (cgl), print current + peak in `play`
+      and `bench`. Exact VRAM use instead of the estimate (~230–310 MB per engine with every scene shown once).
+- [ ] After P1: native frame time per scene file vs the Chrome baseline. Mandelbulb raymarching (15 iterations,
+      full HD) is the expected hot spot.
+
+### P1. Scenes as standalone patch files
+
+- [ ] Extractor (TypeScript, run after `play:url` / a `scenes:extract` task): for each `extraOps` subpatch write
+      `.corpus/url/<id>/scenes/<Name>/patch.json`. Map `opId` → objName (op JSONs in `.deps/cables`, plus the
+      project's own patch ops), replace SubPatchInput by a MainLoop that drives what `exe`/`render` drove, set
+      `Visible` to its `ports_json` value, leave the sidebar object unlinked, drop SubPatchOutput. Keep the op order
+      of `subpatch_json` (animFrame order, Math.random draws). The player needs no subpatch logic.
+- [ ] Overlays need a transparent clear so they can be layered (check the MainLoop settings the extractor writes).
+- [ ] "mine" conformance suite: one case per scene file (cables renders the same file); references only when the
+      owner runs them. TextClock shows the wall-clock date: freeze or exclude.
+- [ ] Ports, in this order (first end-to-end result with no new ops):
+  1. Stripes, SlowVideoBackground: run as they are.
+  2. Inner Sidebar ops as value holders with stored values: DropDown_v2, XYPad, TextInput_v2, ColorPicker_v3
+     (Sidebar.Group exists) → DifferentBackgrounds.
+  3. Gl.RenderToTexture (old), Graphics.Meshes.Triangle → Laser. Graphics.OrbitControls → RayMarching.
+  4. TextureSVG_v2 (`resvg` crate), TextureInfo_v2 → PhpddLogo. The SVGs are up to 4540×1250, larger than the
+     1080p output; fine, but costs ~70 MB.
+  5. TriggerOnChangeNumber, DateDifference, DateIsoToTimestamp, StringReplace, NumberFormatter → TextClock.
+  6. Audio: AudioBuffer_v2 + AudioBufferPlayer_v2 decode the file (symphonia) and feed the analyzer, no sound out;
+     AnalyzerTexture_v2; opt-in flag to use the live input (`--audio-in`) instead. Check what the AudioAnalyzer
+     scene renders on its own. File playback with sound + A/V sync is a separate, later feature.
+
+### P2. Scene host in the player
+
+- [ ] `play` with a set of scene files: select the base scene, cross-fade between scenes (mixer), overlays as extra
+      layers.
+- [ ] Rehearsal: follow saves on cables.gl (`play:url`), re-extract, reload only the scenes that changed, cross-fade
+      instead of cutting. Show: a pinned local snapshot, no network access; the default for show runs.
+- [ ] Optional: preview/program (next scene at 1/4 res, full quality only during the fade). Gate: P0 numbers; two
+      engines on the Mandelbulb scene must stay < 16.7 ms.
+
+### Open (decide by measuring or when needed)
+
+- Overlays: separate layers composited by the mixer (premultiplied) vs rendered in the same engine as the base.
+  Decide by rendering base + overlay in cables and comparing with the native two-layer composite; assumed: layers.
+- Scene parameters (inner XYPad, TextInput, ColorPicker, DropDown): stored values for now. Live control already exists:
+  `play --control` (player/src/control.rs, WebSocket, ports by op id + port name, variables). Not in README yet.
+
+### Alongside
+
+- [ ] README: document `play --control` and the browser bridge.
+- [ ] Syphon with a real client (Resolume / OBS / Syphoner), see 3.
+- [ ] Fill + key on two HDMI outputs (not built yet), see 3.
+
 ## 0. First steps on your machine
 
 - [x] `cargo build --release` in `player/` with network access → `Cargo.lock` generated and committed.
@@ -54,7 +135,8 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
       Anim by variable name — currently evaluated as absolute)
 - [ ] Key callbacks (`cb` on keys) are not serialized, ignore unless needed
 - [ ] Animated *string/bool* ports: values are numbers in cables too; check ops that read them as bool
-- [ ] Live control from the browser UI: set timer play/pause/time over OSC/WebSocket (see 4.)
+- [x] Live control from the browser UI: `play --control` + bridge/native-bridge.js (port values, triggers, variables)
+- [ ] Timer play/pause/time over the control socket; values back from the player (e.g. for UI feedback)
 
 ## 3. Outputs (need hardware, documented in README "Live outputs")
 
@@ -69,9 +151,8 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [x] DeckLink SDK 16.6 headers vendored in player/vendor/decklink (`mise run decklink:sdk` guides the download,
       checks and extracts; only the include folders, EULA clause 0.1).
 - [x] DeckLink output (`play --decklink`, `decklink-list`): C++ shim over DeckLinkAPIDispatch, scheduled playback of
-      8-bit BGRA, PBO readback, fill / key-as-grey / external + internal keyer. Not tested with hardware yet (the agent
-      sandbox shows no devices): run `decklink-list`, then `play --no-window --decklink 0:1080p50` and check the
-      "late / dropped" line printed on exit.
+      8-bit BGRA, PBO readback, fill / key-as-grey / external + internal keyer. Output checked by the owner on real
+      hardware (Dec 2026).
 - [ ] DeckLink: 10-bit YUV (v210) output (GPU conversion pass) instead of BGRA, if the card's conversion costs
       quality or time; audio is not handled.
 - [ ] DeckLink with a window (`play --decklink` without --no-window): the window loop uses the system clock while the
@@ -83,7 +164,8 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 
 - [ ] Receive patch updates from the browser editor (watch an exported patch.json, or a WebSocket bridge that sends
       the patch JSON + port changes); hot-reload into a new engine and cross-fade with the mixer
-- [ ] Variables (patch.setVarValue / Ops.Vars.*) for external control
+- [x] Variables (patch.setVarValue / Ops.Vars.*) for external control (control socket, {"var": …})
+- [ ] Editor: forward parameter edits without patching CABLES.Port (an editor event), test the bridge against cables.gl's CSP
 
 ## 5. Engine / fidelity
 

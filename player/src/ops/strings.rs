@@ -267,3 +267,21 @@ impl Op for SwitchStringBoolean {
         self.update(e);
     }
 }
+
+// Ops.String.String_v3 ---------------------------------------------------------------------------
+
+struct StringV3 {
+    v: PortId,
+    result: PortId,
+}
+
+pub fn string_v3(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(StringV3 { v: b.in_string("value", ""), result: b.out_string("String") })
+}
+
+impl Op for StringV3 {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let v = e.get(self.v).clone();
+        e.set(self.result, v);
+    }
+}

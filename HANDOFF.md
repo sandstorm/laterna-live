@@ -47,6 +47,14 @@ and what is known to be imperfect.
 - Corpus (8 public exports): all "differ" — mostly unported/old op versions, and old runtimes consume random numbers
   differently (31 draws per port/link uuid), so Math.random-dependent old exports can't match exactly. Target is
   patches made with current cables.
+- Random (2026-12-10, owner's call): the reference page gives cables' uuids (helper.uuid, used by meshes, textures,
+  geometries, anims, loading tasks; ~31 draws each) their own generator instead of the seeded Math.random. Modelling
+  those internal draws natively worked but broke whenever cables changed (MemProfilerItem added 31 per mesh and
+  geometry). Now only op code shares the seeded stream; `play` seeds from the clock. Old exports' runtimes are covered too
+  if their uuid uses the same template string (the wrapper keys on it); not checked.
+  The random texture behind GLSL `cgl_random` (256x256x3 draws on first bind) likewise gets a fresh generator per
+  texture (seed 2345678, hooked on CGL.Texture.getDefaultTextureData in `__conf.step`; HARNESS_VERSION 3): its content
+  depended on how many numbers ops had drawn before (r5-gradient-noise).
 
 ## Crates and the offline build
 
@@ -79,6 +87,11 @@ If a version doesn't resolve, bump to the latest compatible release — APIs use
   animFrame ops run (MainLoop renders) → change events for animated ports whose value changed (EVENT_RENDER_FRAME).
 - Easing ids 0..28 as `Anim.EASING_*` (20 unused; 28 = clip, treated as absolute). Bounce in/out are the same curve
   in cables. Cubic spline is sampled into a 32-key linear Anim exactly like `AnimKey.easeCubicSpline`.
+- Load frames: when a reference's loading stalls for 1 s it runs frames at t=0 (`meta.json` loadFrames, often
+  from loading tasks finished by a real-time setTimeout). native.ts passes `--load-frames n`, and the player runs
+  them before frame 1, so stateful ops (TriggerLimiter, counters, feedback) start from the same state.
+- Real-time `setTimeout` on the reference page is not virtualized: ops that update from it (DateAndTime) cannot be
+  compared frame by frame.
 
 ## Known imperfections
 
@@ -90,3 +103,8 @@ If a version doesn't resolve, bump to the latest compatible release — APIs use
 
 See README "Layout". Generated output in `out/` (reference frames, native frames, report). Exported plain patch
 files for every case in `conformance/cases/patches/` (`mise run cases:export`) — handy to open in the cables editor.
+
+- cables `EventTarget.off(id)` removes every listener of that event whose id *starts with* the id (ids come from one
+  global counter, so `off("4")` also drops "41"). Several Var getters on one variable can lose their subscription when
+  one re-subscribes (seen with VarGetArray v1 + VarGetArray_v2). Not modelled natively (it would need every `on()` call in
+  the core); vars-array-getset gives each getter its own variable.

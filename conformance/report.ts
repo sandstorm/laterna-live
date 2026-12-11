@@ -1,6 +1,10 @@
 // Compares native frames against references and writes out/report/{results.json,index.html}.
-//   node conformance/report.ts
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+//   node conformance/report.ts [--force]
+// A frame whose reference and native PNG are unchanged since the last report keeps its scores and
+// images (keyed by the PNG hashes in results.json); --force compares everything again.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
 import { join, relative } from "node:path";
 import { cases as opCaseDefs } from "./cases/index.ts";
 import { combine, compareImages, diffImage, PIXEL_TOLERANCE, THRESHOLDS, type FrameScore, type Verdict } from "./lib/compare.ts";
@@ -19,15 +23,26 @@ type CaseResult = {
   opsUsed: string[];
   unsupported: string[];
   verdict: Verdict;
-  frames: (FrameScore & { frame: number; ref: string; native: string | null; diff: string | null })[];
+  frames: (FrameScore & { frame: number; ref: string; native: string | null; diff: string | null; refHash?: string; nativeHash?: string; refFlat?: boolean })[];
   nativeSeconds: number | null;
   nativeError: string | null;
   referenceErrors: string[];
 };
 
+const { values: args } = parseArgs({ options: { force: { type: "boolean", default: false } } });
 const reportDir = join(paths.out, "report");
-rmSync(reportDir, { recursive: true, force: true });
+// the previous report: frames to reuse, by suite/id/frame
+const previous = new Map<string, CaseResult["frames"][number]>();
+if (!args.force) {
+  try {
+    for (const c of JSON.parse(readFileSync(join(reportDir, "results.json"), "utf8")).cases as CaseResult[])
+      for (const f of c.frames) if (f.refHash) previous.set(`${c.suite}/${c.id}/${f.frame}`, f);
+  } catch { /* no usable previous report */ }
+}
+if (args.force) rmSync(reportDir, { recursive: true, force: true });
 mkdirSync(reportDir, { recursive: true });
+const hash = (b: Buffer) => createHash("sha1").update(b).digest("hex");
+let reused = 0, compared = 0;
 const supportedFile = join(paths.out, "native", "supported-ops.json");
 const supported = new Set<string>(existsSync(supportedFile) ? JSON.parse(readFileSync(supportedFile, "utf8")) : []);
 const readJson = (f: string) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null);
@@ -46,6 +61,7 @@ for (const suite of SUITES) {
     const opsUsed: string[] = [...new Set<string>(meta.opsUsed)].sort();
     const unsupported = opsUsed.filter((o) => !supported.has(o) && !isEditorOnly(o));
     const frames: CaseResult["frames"] = [];
+    let allFlat = true; // every reference frame is one colour
     for (const k of Object.keys(meta.frames ?? {}).map(Number).sort((a, b) => a - b)) {
       const refFile = join(refDir, frameName(k));
       const natFile = join(natDir, frameName(k));
@@ -53,24 +69,43 @@ for (const suite of SUITES) {
       // The report folder is self-contained: frames are copied in (re-compressed).
       const imgDir = join(reportDir, "img", suite, c.id);
       mkdirSync(imgDir, { recursive: true });
-      const ref = decodePng(readFileSync(refFile));
+      const refBytes = readFileSync(refFile);
+      const natBytes = existsSync(natFile) ? readFileSync(natFile) : null;
+      const refHash = hash(refBytes), nativeHash = natBytes ? hash(natBytes) : undefined;
       const refOut = join(imgDir, "ref_" + frameName(k));
-      writeFileSync(refOut, encodePng(ref));
-      if (!existsSync(natFile)) {
-        frames.push({ frame: k, ref: rel(refOut), native: null, diff: null, ssim: 0, meanAbsDiff: 255, badPixels: 1, verdict: "missing" });
+      const natOut = join(imgDir, "native_" + frameName(k));
+      const diffOut = join(imgDir, "diff_" + frameName(k));
+      const prev = previous.get(`${suite}/${c.id}/${k}`);
+      if (prev && prev.refHash === refHash && prev.nativeHash === nativeHash && prev.refFlat !== undefined && [prev.ref, prev.native, prev.diff].every((f) => !f || existsSync(join(reportDir, f)))) {
+        if (!prev.refFlat) allFlat = false;
+        frames.push(prev);
+        reused++;
         continue;
       }
-      const nat = decodePng(readFileSync(natFile));
+      compared++;
+      const ref = decodePng(refBytes);
+      const refFlat = isFlat(ref);
+      if (!refFlat) allFlat = false;
+      writeFileSync(refOut, encodePng(ref));
+      if (!natBytes) {
+        rmSync(natOut, { force: true });
+        rmSync(diffOut, { force: true });
+        frames.push({ frame: k, ref: rel(refOut), native: null, diff: null, ssim: 0, meanAbsDiff: 255, badPixels: 1, verdict: "missing", refHash, refFlat });
+        continue;
+      }
+      const nat = decodePng(natBytes);
       const score = compareImages(ref, nat);
-      const natOut = join(imgDir, "native_" + frameName(k));
       writeFileSync(natOut, encodePng(nat));
-      const diffOut = join(imgDir, "diff_" + frameName(k));
-      if (ref.width === nat.width && ref.height === nat.height) writeFileSync(diffOut, encodePng(diffImage(ref, nat)));
-      frames.push({ frame: k, ref: rel(refOut), native: rel(natOut), diff: rel(diffOut), ...score });
+      const sameSize = ref.width === nat.width && ref.height === nat.height;
+      if (sameSize) writeFileSync(diffOut, encodePng(diffImage(ref, nat)));
+      else rmSync(diffOut, { force: true });
+      frames.push({ frame: k, ref: rel(refOut), native: rel(natOut), diff: sameSize ? rel(diffOut) : null, ...score, refHash, nativeHash, refFlat });
     }
     results.push({
       suite, id: c.id, opsUsed, unsupported,
-      verdict: frames.length ? combine(frames.map((f) => f.verdict)) : "missing",
+      // a whole patch whose reference shows one flat colour tests nothing (waits for a click, a
+      // webcam, a library the reference lacks...): "blank", not a match. Op cases may be flat on purpose.
+      verdict: !frames.length ? "missing" : suite !== "ops" && allFlat ? "blank" : combine(frames.map((f) => f.verdict)),
       frames,
       nativeSeconds: run?.seconds ?? null,
       nativeError: run && run.exitCode !== 0 ? (run.stderr || run.signal || "failed").trim().split("\n").slice(-3).join("\n") : natReport?.errors?.join("\n") || null,
@@ -78,6 +113,14 @@ for (const suite of SUITES) {
     });
   }
 }
+
+// images of cases that are gone
+for (const suite of SUITES) {
+  const dir = join(reportDir, "img", suite);
+  if (!existsSync(dir)) continue;
+  for (const id of readdirSync(dir)) if (!results.some((r) => r.suite === suite && r.id === id)) rmSync(join(dir, id), { recursive: true, force: true });
+}
+console.log(`${compared} frames compared, ${reused} unchanged since the last report${reused ? " (--force compares them again)" : ""}`);
 
 function rel(file: string) {
   return relative(reportDir, file);
@@ -92,12 +135,12 @@ for (const def of opCaseDefs) {
 
 // Op usage across the corpus.
 const corpusUse = new Map<string, number>();
-for (const r of results.filter((x) => x.suite === "corpus")) for (const op of r.opsUsed) corpusUse.set(op, (corpusUse.get(op) ?? 0) + 1);
+for (const r of results.filter((x) => x.suite !== "ops")) for (const op of r.opsUsed) corpusUse.set(op, (corpusUse.get(op) ?? 0) + 1);
 
 const count = (suite: Suite, v: Verdict) => results.filter((r) => r.suite === suite && r.verdict === v).length;
 const summary = Object.fromEntries(SUITES.map((s) => [s, {
   cases: results.filter((r) => r.suite === s).length,
-  match: count(s, "match"), close: count(s, "close"), differ: count(s, "differ"), missing: count(s, "missing"),
+  match: count(s, "match"), close: count(s, "close"), differ: count(s, "differ"), missing: count(s, "missing"), blank: count(s, "blank"),
   fullOpCoverage: results.filter((r) => r.suite === s && r.unsupported.length === 0).length,
 }]));
 const corpusOps = [...corpusUse.keys()].filter((o) => !isEditorOnly(o));
@@ -112,10 +155,17 @@ writeFileSync(join(reportDir, "index.html"), html());
 
 for (const s of SUITES) {
   const x = summary[s];
-  console.log(`${s.padEnd(7)} ${x.cases} cases: ${x.match} match, ${x.close} close, ${x.differ} differ, ${x.missing} missing; ${x.fullOpCoverage} with every op supported`);
+  console.log(`${s.padEnd(7)} ${x.cases} cases: ${x.match} match, ${x.close} close, ${x.differ} differ, ${x.missing} missing, ${x.blank} blank; ${x.fullOpCoverage} with every op supported`);
 }
 console.log(`corpus op types supported: ${opCoverage.corpusOpTypesSupported}/${opCoverage.corpusOpTypes}`);
 console.log("report: " + join(reportDir, "index.html"));
+
+/** every pixel has the same colour */
+function isFlat(img: { data: Uint8Array }): boolean {
+  const d = img.data;
+  for (let i = 4; i < d.length; i += 4) if (d[i] !== d[0] || d[i + 1] !== d[1] || d[i + 2] !== d[2] || d[i + 3] !== d[3]) return false;
+  return true;
+}
 
 // ---------------------------------------------------------------------------------------------
 
@@ -164,6 +214,7 @@ function html(): string {
         <div class="tile close"><b>${x.close}</b>close</div>
         <div class="tile differ"><b>${x.differ}</b>differ</div>
         <div class="tile missing"><b>${x.missing}</b>missing</div>
+        <div class="tile blank"><b>${x.blank}</b>blank</div>
         <div class="tile"><b>${x.fullOpCoverage}</b>all ops supported</div>
       </div>
       ${results.filter((r) => r.suite === s).map(caseBlock).join("")}</section>`;
@@ -172,7 +223,7 @@ function html(): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cables native conformance</title>
 <style>
-  :root { --bg:#fafafa; --fg:#1d1d1f; --muted:#6e6e73; --line:#e3e3e6; --match:#1f8a4c; --close:#b07d00; --differ:#c4372b; --missing:#7a7a80; }
+  :root { --bg:#fafafa; --fg:#1d1d1f; --muted:#6e6e73; --line:#e3e3e6; --match:#1f8a4c; --close:#b07d00; --differ:#c4372b; --missing:#7a7a80; --blank:#444; }
   @media (prefers-color-scheme: dark) { :root { --bg:#141416; --fg:#ececef; --muted:#9a9aa2; --line:#2c2c31; } }
   body { font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); margin: 0 auto; max-width: 1100px; padding: 24px 16px 64px; }
   h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 19px; margin: 36px 0 4px; }
@@ -184,7 +235,7 @@ function html(): string {
   .tile b { display: block; font-size: 22px; color: var(--fg); }
   .tile.match b { color: var(--match); } .tile.close b { color: var(--close); } .tile.differ b { color: var(--differ); } .tile.missing b { color: var(--missing); }
   .badge { display: inline-block; min-width: 54px; text-align: center; font-size: 12px; font-weight: 600; color: #fff; border-radius: 10px; padding: 0 8px; }
-  .badge.match { background: var(--match); } .badge.close { background: var(--close); } .badge.differ { background: var(--differ); } .badge.missing { background: var(--missing); }
+  .badge.match { background: var(--match); } .badge.close { background: var(--close); } .badge.differ { background: var(--differ); } .badge.missing { background: var(--missing); } .badge.blank { background: var(--blank); } .tile.blank b { color: var(--blank); }
   details.case { border-top: 1px solid var(--line); padding: 8px 0; } details.case summary { cursor: pointer; }
   .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
   figure { margin: 0; } figure img, .none { width: 100%; aspect-ratio: 16/9; display: block; border-radius: 4px; background: #000; object-fit: contain; }
@@ -202,6 +253,7 @@ function html(): string {
 </div>
 ${suiteSection("ops", "Op cases", "Small generated patches, one feature at a time, rendered by the current cables runtime from git.")}
 ${suiteSection("corpus", "Public patches", "Real exports from public GitHub repositories, each rendered by the cables runtime it was exported with.")}
+${suiteSection("challenges", "Monthly challenges", "Public cables.gl patches tagged monthlychallenge (made with current cables), rendered by the current cables runtime from git.")}
 <section><h2>Ops</h2><p class="muted">Every op type seen in the op cases or the corpus.</p>
 <table><tr><th>Op</th><th>Native</th><th>Op cases</th><th>Corpus patches</th></tr>${opRows}</table></section>
 </body></html>`;

@@ -53,8 +53,14 @@ impl Drop for Texture {
 }
 
 impl Texture {
-    /// Allocates (data = None) or uploads RGBA8 data, rows bottom-first as GL expects.
+    /// `new CGL.Texture`: a new texture.
     pub fn new(g: &Gl, width: i32, height: i32, filter: Filter, wrap: Wrap, format: PixelFormat, data: Option<&[u8]>) -> Rc<Texture> {
+        Texture::resized(g, width, height, filter, wrap, format, data)
+    }
+
+    /// New GL storage for what cables does with `texture.setSize` on an existing texture.
+    /// Allocates (data = None) or uploads RGBA8 data, rows bottom-first as GL expects.
+    pub fn resized(g: &Gl, width: i32, height: i32, filter: Filter, wrap: Wrap, format: PixelFormat, data: Option<&[u8]>) -> Rc<Texture> {
         let mut tex = 0;
         unsafe {
             (g.GenTextures)(1, &mut tex);
@@ -79,6 +85,20 @@ impl Texture {
         }
         unsafe { (g.BindTexture)(gl::TEXTURE_2D, 0) };
         Rc::new(t)
+    }
+
+    /// A float texture (RGBA 16/32 bit float) from RGBA f32 data, rows bottom-first as GL expects
+    /// (texture.initFromData with a Float32Array).
+    pub fn from_f32(g: &Gl, width: i32, height: i32, filter: Filter, wrap: Wrap, format: PixelFormat, data: &[f32]) -> Rc<Texture> {
+        let t = Texture::resized(g, width, height, filter, wrap, format, None);
+        let ifmt = if format == PixelFormat::Rgba16F { gl::RGBA16F } else { gl::RGBA32F };
+        unsafe {
+            (g.BindTexture)(gl::TEXTURE_2D, t.tex);
+            (g.PixelStorei)(gl::UNPACK_ALIGNMENT, 1);
+            (g.TexImage2D)(gl::TEXTURE_2D, 0, ifmt as i32, width, height, 0, gl::RGBA, gl::FLOAT, data.as_ptr() as *const c_void);
+            (g.BindTexture)(gl::TEXTURE_2D, 0);
+        }
+        t
     }
 
     /// Re-uploads RGBA8 pixels of the same size (texture.initTexture on an existing texture).

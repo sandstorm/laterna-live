@@ -472,3 +472,259 @@ impl Op for VizTexture {
         }
     }
 }
+
+/// Ops.Ui.Routing.RouteObject: a reroute dot, passes the object (often a texture) through
+pub fn ui_route_object(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(VizNumber { input: b.in_object("Array In"), out: b.out_object("Array Out") })
+}
+
+/// Ops.Ui.VizLogger: an editor-only log view, no outputs
+struct VizLogger;
+
+pub fn ui_viz_logger(b: &mut Builder) -> Box<dyn Op> {
+    b.in_string("String", "");
+    b.in_float("Number", 0.0);
+    b.in_object("Object");
+    b.in_trigger("Clear");
+    Box::new(VizLogger)
+}
+
+impl Op for VizLogger {}
+
+// Ops.Ui.VizNumberBar / VizBool / VizArrayTable_v2: pass the input through; the drawing is editor-only
+
+struct VizPass {
+    input: PortId,
+    out: PortId,
+    /// outBoolNum: booleans as 0/1
+    bool_num: bool,
+}
+
+impl Op for VizPass {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p != self.input {
+            return;
+        }
+        let v = e.get(self.input).clone();
+        let v = if self.bool_num { crate::engine::Value::Num(if v.truthy() { 1.0 } else { 0.0 }) } else { v };
+        e.set(self.out, v);
+    }
+}
+
+pub fn ui_viz_number_bar(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(VizPass { input: b.in_float("Number", 0.0), out: b.out_number("Passthrough"), bool_num: false })
+}
+
+pub fn ui_viz_bool(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(VizPass { input: b.in_bool("Boolean", false), out: b.out_number("Bool"), bool_num: true })
+}
+
+pub fn ui_viz_array_table_v2(b: &mut Builder) -> Box<dyn Op> {
+    let input = b.in_array("Array");
+    b.in_float("Stride", 0.0);
+    b.in_float("Scroll", 0.0);
+    Box::new(VizPass { input, out: b.out_array("Passthrough Array"), bool_num: false })
+}
+
+// Ops.Trigger.TriggerIfIncreased -----------------------------------------------------------------
+
+struct TriggerIfIncreased {
+    value: PortId,
+    trigger: PortId,
+    last: f64,
+}
+
+pub fn trigger_if_increased(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(TriggerIfIncreased { value: b.in_float("Value", 0.0), trigger: b.out_trigger("Trigger"), last: -f64::MAX })
+}
+
+impl Op for TriggerIfIncreased {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let v = e.num(self.value);
+        if v > self.last {
+            e.trigger(self.trigger);
+        }
+        self.last = v;
+    }
+}
+
+// Ops.Html.Utils.PlayButton: no audio context and no HTML here. The reference clicks the button
+// once the patch has loaded, so it counts as clicked from the first frame on.
+
+struct PlayButton {
+    exec: PortId,
+    reset: PortId,
+    next: PortId,
+    not_clicked: PortId,
+    state: PortId,
+    clicked: PortId,
+    clicked_trigger: PortId,
+    was_clicked: bool,
+    pending_click: bool,
+}
+
+pub fn play_button(b: &mut Builder) -> Box<dyn Op> {
+    let exec = b.in_trigger("Trigger");
+    b.in_bool("Only if Audio Suspended", false);
+    let reset = b.in_trigger("Reset");
+    b.in_string("Style Outer", "");
+    b.in_string("Style Inner", "");
+    b.in_bool("Active", true);
+    let next = b.out_trigger("Next");
+    let not_clicked = b.out_trigger("Not Clicked");
+    let state = b.out_string("Audiocontext State");
+    b.e.set(state, crate::engine::Value::Str("suspended".into()));
+    b.out_object("Element");
+    let clicked = b.out_number("Clicked");
+    let clicked_trigger = b.out_trigger("Clicked Trigger");
+    b.before_frame();
+    Box::new(PlayButton { exec, reset, next, not_clicked, state, clicked, clicked_trigger, was_clicked: false, pending_click: true })
+}
+
+impl Op for PlayButton {
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.exec {
+            e.trigger(if self.was_clicked { self.next } else { self.not_clicked });
+        } else if p == self.reset {
+            // the button comes back; nobody clicks it again
+            self.was_clicked = false;
+            e.set(self.clicked, crate::engine::Value::Num(0.0));
+        }
+    }
+    fn before_frame(&mut self, e: &mut Engine, _now: f64) {
+        if !self.pending_click {
+            return;
+        }
+        self.pending_click = false;
+        self.was_clicked = true;
+        e.set(self.state, crate::engine::Value::Str("running".into()));
+        e.set(self.clicked, crate::engine::Value::Num(1.0));
+        e.trigger(self.clicked_trigger);
+    }
+}
+
+// Ops.Trigger.TriggerIfDecreased -----------------------------------------------------------------
+
+struct TriggerIfDecreased {
+    value: PortId,
+    trigger: PortId,
+    last: f64,
+}
+
+pub fn trigger_if_decreased(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(TriggerIfDecreased { value: b.in_float("Value", 0.0), trigger: b.out_trigger("Trigger"), last: -f64::MAX })
+}
+
+impl Op for TriggerIfDecreased {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let v = e.num(self.value);
+        if v < self.last {
+            e.trigger(self.trigger);
+        }
+        self.last = v;
+    }
+}
+
+// Ops.Trigger.RouteTrigger -----------------------------------------------------------------------
+
+struct RouteTrigger {
+    exe: PortId,
+    switch: PortId,
+    next: PortId,
+    value_out: PortId,
+    outs: Vec<PortId>,
+    default: PortId,
+    highest: PortId,
+}
+
+pub fn route_trigger(b: &mut Builder) -> Box<dyn Op> {
+    let exe = b.in_trigger("Execute");
+    let switch = b.in_float("Switch Value", 0.0);
+    let next = b.out_trigger("Next Trigger");
+    let value_out = b.out_number("Switched Value");
+    let outs = (0..24).map(|j| b.out_trigger(&format!("Trigger {j}"))).collect();
+    let default = b.out_trigger("Default Trigger");
+    let highest = b.out_number("Highest Index");
+    Box::new(RouteTrigger { exe, switch, next, value_out, outs, default, highest })
+}
+
+impl RouteTrigger {
+    /// countLinks: the highest linked trigger output
+    fn count_links(&self, e: &mut Engine) {
+        let n = self.outs.iter().enumerate().filter(|(_, p)| e.is_linked(**p)).map(|(i, _)| i).last().unwrap_or(0);
+        e.set_num(self.highest, n as f64);
+    }
+}
+
+impl Op for RouteTrigger {
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if p != self.exe {
+            return;
+        }
+        let index = (e.num(self.switch) + 0.5).floor(); // Math.round
+        if index >= 0.0 && index < self.outs.len() as f64 {
+            e.set_num(self.value_out, index);
+            e.trigger(self.outs[index as usize]);
+        } else {
+            e.set_num(self.value_out, -1.0);
+            e.trigger(self.default);
+        }
+        e.trigger(self.next);
+    }
+    fn link_changed(&mut self, e: &mut Engine, _port: PortId) {
+        self.count_links(e);
+    }
+}
+
+// Ops.Json.SwitchObject --------------------------------------------------------------------------
+
+struct SwitchObject {
+    index: PortId,
+    out: PortId,
+    ports: Vec<PortId>,
+}
+
+pub fn switch_object(b: &mut Builder) -> Box<dyn Op> {
+    let index = b.in_float("Object Index", 0.0);
+    let out = b.out_object("object out");
+    let ports = (0..8).map(|i| b.in_object(&format!("object port {i}"))).collect();
+    Box::new(SwitchObject { index, out, ports })
+}
+
+impl SwitchObject {
+    fn index_changed(&self, e: &mut Engine) {
+        let i = e.num(self.index).floor().max(0.0).min(7.0) as usize;
+        let v = e.get(self.ports[i]).clone();
+        e.set(self.out, v);
+    }
+}
+
+impl Op for SwitchObject {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.index {
+            self.index_changed(e);
+        } else if let Some(i) = self.ports.iter().position(|q| *q == p) {
+            // `this.inputNum != inIndex.get()`
+            if i as f64 == e.num(self.index) {
+                let v = e.get(p).clone();
+                e.set(self.out, v);
+            }
+        }
+    }
+    fn patch_loaded(&mut self, e: &mut Engine) {
+        self.index_changed(e);
+    }
+}
+
+// Ops.Html.WindowHasFocus: the reference page has focus and a visible tab
+
+pub fn window_has_focus(b: &mut Builder) -> Box<dyn Op> {
+    let focus = b.out_number("has focus");
+    b.e.set_num(focus, 1.0);
+    let visible = b.out_number("Tab Visible");
+    b.e.set_num(visible, 1.0);
+    Box::new(NoOp)
+}
+
+struct NoOp;
+impl Op for NoOp {}

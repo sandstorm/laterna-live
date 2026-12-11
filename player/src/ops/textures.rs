@@ -80,6 +80,10 @@ pub fn resolve_asset(e: &Engine, name: &str) -> Option<PathBuf> {
     let base = e.assets_dir.as_ref()?;
     let clean = name.split('?').next().unwrap_or(name).trim_start_matches('/');
     let mut candidates = vec![base.join(clean)];
+    // "/assets/<project>/x.png" with --assets pointing at the folder served as /assets/
+    if let Some(rest) = clean.strip_prefix("assets/") {
+        candidates.push(base.join(rest));
+    }
     if let Some(file) = std::path::Path::new(clean).file_name() {
         candidates.push(base.join("assets").join(file));
         candidates.push(base.join(file));

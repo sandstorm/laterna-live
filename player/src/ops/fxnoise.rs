@@ -18,7 +18,7 @@ fn set_f(s: &mut Shader, name: &str, v: f64) {
 
 /// patch.freeTimer.get(): seconds since the patch started, 0 before the first frame
 fn free_timer(c: &Ctx) -> f64 {
-    if c.e.frame == 0 { 0.0 } else { c.e.now }
+    c.e.free_timer()
 }
 
 /// the aspect uniform set from currentTextureEffect.aspectRatio before the pass

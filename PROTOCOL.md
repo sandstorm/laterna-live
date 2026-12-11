@@ -12,7 +12,7 @@ Both runtimes render the same patch under the same rules, so frames can be compa
 | Loading | The clock stands at 10 s while assets load, and no frames run. If loading stalls, the reference runs frames at that time and records how many in `loadFrames`. |
 | Captured frames | 1, 30, 60, 120 |
 | `performance.now()` | In the reference, it increases by 0.1 µs per call within a frame and resets each frame. Some ops divide by measured durations, and a frozen clock turns those into Infinity/NaN. |
-| `Math.random()` | LCG, `seed = seed * 1664525 + 1013904223 (mod 2³²)`, returns `seed / 2³²`, seed 1234567. A native player must draw numbers in the same order as the JavaScript runtime. This includes draws the runtime makes for its own ids: `deSerialize` creates a uuid that uses 31 draws before any op is created. |
+| `Math.random()` | LCG, `seed = seed * 1664525 + 1013904223 (mod 2³²)`, returns `seed / 2³²`, seed 1234567. Only ops draw from it: the runtime's own ids (`helper.uuid`, made by meshes, textures, geometries, anims, loading tasks) use a separate generator on the reference page, and so do cables' random textures (`Texture.getDefaultTextureData("random…")`: a fresh LCG of the same kind seeded 2345678 for each texture), so a native player only has to draw where op code calls `Math.random`, in the same order. Outside conformance renders (`play`) a player may seed from the clock, like a browser. |
 | Output | RGBA PNG, top row first. Only RGB is compared. |
 
 ## Comparison
@@ -33,10 +33,12 @@ Any player, in any language, can be measured as long as it implements:
 <player> list-ops
     prints a JSON array of supported op names (objName, version included)
 
-<player> render --patch <patch.json> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>]
+<player> render --patch <patch.json> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>] [--load-frames <n>]
     writes <dir>/frame_NNNN.png for each requested frame, plus <dir>/report.json:
     {"unsupportedOps": [...], "errors": [...], "renderer": "..."}
     exits 0 even when ops are unsupported (they simply do nothing)
+    --load-frames n first runs n frames at t=0 (not written): the frames the reference rendered while its
+    loading stalled (meta.json loadFrames)
 
 <player> bench --patch <patch.json> --out <file.json> --width <w> --height <h> --frames <n> [--warmup <n>] [--no-draw]
     renders frames back to back and writes
@@ -44,6 +46,21 @@ Any player, in any language, can be measured as long as it implements:
     cpuMs = patch graph + GL calls issued; totalMs = cpuMs + glFinish
     --no-draw skips draw calls, so cpuMs measures the patch graph alone
 ```
+
+## Live control (`play --control`)
+
+`play --control [host:]port` listens for WebSocket connections (bridge/native-bridge.js is the browser client). Text
+frames, JSON, applied in order before the next frame:
+
+```
+{"op": "<op id>", "port": "<port name>", "value": <number|bool|string|array|null>}   port.set(value)
+{"op": "<op id>", "port": "<port name>", "trigger": true}   out port: trigger(); in trigger port: run it
+{"var": "<name>", "value": <value>}                           patch.setVarValue(name, value)
+{"hello": "<client>"}                                         logged
+```
+
+The server greets each connection with `{"ready": true, "ops": <n>}`. Op ids are the patch file's, so op/port
+messages need the same patch on both sides; variables only need the same names.
 
 ## Patch format
 

@@ -22,7 +22,9 @@
 //!   cables-native mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
 
 mod anim;
+mod audio;
 mod cgl;
+mod control;
 mod engine;
 mod gl;
 mod fonts;
@@ -56,6 +58,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let result = match args.get(1).map(|s| s.as_str()) {
         Some("list-ops") => list_ops(),
+        Some("audio-list") => audio::list(),
         Some("render") => render(&flags(&args[2..])),
         Some("bench") => bench(&flags(&args[2..])),
         Some("mix") => mix(&flags(&args[2..])),
@@ -153,8 +156,25 @@ fn load_patch(headless: &gl::Headless, path: &str, assets: Option<&String>) -> R
 }
 
 /// Plays one patch in real time in a window or fullscreen (window.rs).
+/// Math.random seed: --seed, else the protocol's fixed one for renders, or the clock when `live`
+/// (a browser's Math.random differs on every load).
+fn seed_random(f: &HashMap<String, String>, live: bool) -> Result<(), String> {
+    let seed = match f.get("seed") {
+        Some(s) => s.parse::<u32>().map_err(|_| format!("--seed: not a number: {}", s))?,
+        None if live => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u32),
+        None => return Ok(()),
+    };
+    engine::RANDOM_SEED.store(seed, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
 fn play(f: &HashMap<String, String>) -> Result<(), String> {
     let path: String = flag(f, "patch", None)?;
+    seed_random(f, true)?;
+    audio::LIVE.store(true, std::sync::atomic::Ordering::Relaxed);
+    if let Some(spec) = f.get("audio-in") {
+        let _ = audio::SPEC.set(spec.clone());
+    }
     let assets = f.get("assets").cloned();
     let outputs = live_outputs(f)?;
     if f.contains_key("no-window") {
@@ -168,6 +188,8 @@ fn play(f: &HashMap<String, String>) -> Result<(), String> {
         display: f.get("display").map(|d| d.parse().map_err(|_| format!("bad --display: {}", d))).transpose()?,
         vsync: !f.contains_key("no-vsync"),
         title: format!("cables-native — {}", path),
+        watch: f.contains_key("watch").then(|| std::path::PathBuf::from(&path)),
+        control: control_addr(f),
     };
     window::run(opts, CLOCK_BASE, outputs, Box::new(move |headless| {
         let (e, report) = load_patch(headless, &path, assets.as_ref())?;
@@ -176,6 +198,12 @@ fn play(f: &HashMap<String, String>) -> Result<(), String> {
         }
         Ok(e)
     }))
+}
+
+/// --control [host:port]: live control from a browser (bridge/native-bridge.js); a bare flag = 127.0.0.1:9123
+fn control_addr(f: &HashMap<String, String>) -> Option<String> {
+    let a = f.get("control")?;
+    Some(if a.is_empty() || a == "true" { "127.0.0.1:9123".to_string() } else if a.contains(':') { a.clone() } else { format!("127.0.0.1:{}", a) })
 }
 
 /// The outputs `play` feeds besides its window: --syphon <name>, --decklink <spec> (repeatable).
@@ -233,13 +261,31 @@ fn play_headless(f: &HashMap<String, String>, path: &str, assets: Option<&String
         eprintln!("warning: unsupported ops: {}", report.unsupported.join(", "));
     }
     e.cgl.target_fbo = headless.fbo;
-    let start = Instant::now();
+    let mut start = Instant::now();
+    let mut watch = f.contains_key("watch").then(|| window::Watch::new(std::path::PathBuf::from(path)));
+    let control = control_addr(f).map(|a| control::Control::listen(&a, e.ops.len())).transpose()?;
+    let mut first = 1u64;
     let mut result = Ok(());
     for k in 1u64.. {
+        if watch.as_mut().is_some_and(|w| w.changed()) {
+            match load_patch(&headless, path, assets) {
+                Ok((ne, _)) => {
+                    e = ne;
+                    e.cgl.target_fbo = headless.fbo;
+                    start = Instant::now();
+                    first = k;
+                    eprintln!("patch reloaded");
+                }
+                Err(err) => eprintln!("reload failed, keeping the running patch: {}", err),
+            }
+        }
         // the card's clock: frame k is shown at k / rate (scheduled back to back); else the system clock
-        let elapsed = if clocked.is_some() { (k - 1) as f64 / fps } else { start.elapsed().as_secs_f64() };
+        let elapsed = if clocked.is_some() { (k - first) as f64 / fps } else { start.elapsed().as_secs_f64() };
         if seconds.is_some_and(|s| elapsed >= s) {
             break;
+        }
+        if let Some(c) = &control {
+            c.apply(&mut e);
         }
         e.frame(CLOCK_BASE + elapsed);
         if let Some(err) = outputs.iter_mut().find_map(|o| o.present(&headless, k).err()) {
@@ -248,7 +294,7 @@ fn play_headless(f: &HashMap<String, String>, path: &str, assets: Option<&String
         }
         #[cfg(all(target_os = "macos", feature = "syphon"))]
         syphon::pump(0.0);
-        let next = k as f64 / fps;
+        let next = (k - first + 1) as f64 / fps;
         let now = start.elapsed().as_secs_f64();
         if clocked.is_none() && next > now {
             std::thread::sleep(std::time::Duration::from_secs_f64(next - now));
@@ -355,6 +401,7 @@ fn frame_list(spec: &str) -> Result<Vec<u64>, String> {
 ///       --out <dir> --frames <spec> [--width w --height h]
 fn mix(f: &HashMap<String, String>) -> Result<(), String> {
     let out: String = flag(f, "out", None)?;
+    seed_random(f, false)?;
     let width: i32 = flag(f, "width", Some(640))?;
     let height: i32 = flag(f, "height", Some(360))?;
     let frames = frame_list(&flag::<String>(f, "frames", Some("1-180".into()))?)?;
@@ -399,14 +446,27 @@ fn mix(f: &HashMap<String, String>) -> Result<(), String> {
 
 fn render(f: &HashMap<String, String>) -> Result<(), String> {
     let out: String = flag(f, "out", None)?;
+    seed_random(f, false)?;
     let frames = frame_list(&flag::<String>(f, "frames", Some("1,30,60,120".into()))?)?;
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let (mut e, headless, report) = load(f)?;
     headless.bind_default();
     let last = *frames.iter().max().unwrap_or(&0);
     let mut sink = output::PngSequence { dir: out.clone(), frames: frames.clone() };
+    let trace = std::env::var_os("CONF_TRACE_RANDOM").is_some();
+    if trace {
+        eprintln!("random draws after load: {}", engine::random_draws());
+    }
+    // frames the reference ran at t=0 while its loading looked stalled (meta.json loadFrames)
+    let load_frames: u64 = flag(f, "load-frames", Some(0))?;
+    for _ in 0..load_frames {
+        e.frame(CLOCK_BASE);
+    }
     for k in 1..=last {
         e.frame(CLOCK_BASE + k as f64 / FPS);
+        if trace {
+            eprintln!("random draws after frame {}: {}", k, engine::random_draws());
+        }
         sink.present(&headless, k)?;
     }
     let mut errors = e.log.clone();

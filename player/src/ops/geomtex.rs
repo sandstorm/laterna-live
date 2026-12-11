@@ -276,8 +276,10 @@ impl Op for GeometryToTextureV3 {
         }
         // mesh.setGeom(geo.copy()): the same buffers as long as the geometry object is the same
         if !self.mesh_geom.as_ref().is_some_and(|g| Rc::ptr_eq(g, &geo)) {
+            // `if (!mesh) mesh = new CGL.Mesh(cgl, new CGL.Geometry("geom2tex"))`, then mesh.setGeom(g)
+            let first = self.mesh.is_none();
             drop_mesh(e, &mut self.mesh);
-            let mut mesh = Mesh::new(&e.cgl.gl, &geo);
+            let mut mesh = if first { Mesh::new(&e.cgl.gl, &geo) } else { Mesh::with_geom(&e.cgl.gl, &geo) };
             e.cgl.state.vao = 0;
             mesh.prim = Some(crate::gl::POINTS);
             self.mesh = Some(mesh);

@@ -77,6 +77,12 @@ impl ShaderModifier {
         self.modules_changed = true;
     }
 
+    /// removeModule(title)
+    pub fn remove_module(&mut self, title: &str) {
+        self.mods.retain(|m| m.title != title);
+        self.modules_changed = true;
+    }
+
     /// getPrefixedName: a leading "MOD_" becomes the group prefix
     pub fn prefixed(&self, name: &str) -> String {
         match name.strip_prefix("MOD_") {

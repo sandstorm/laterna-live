@@ -4,17 +4,13 @@
 //!  - `CABLES.now()` / `performance.now()` are the patch clock, `e.now` (seconds here, ms in JS)
 //!  - `patch.freeTimer` started with the patch and is updated at the start of every frame
 //!  - `onAnimFrame(time)` receives the timeline time
-//! Ops that create a `CABLES.Anim` burn 31 random draws: its constructor makes a v4 uuid.
 //! Bool inputs are number ports here: `op.inBool` stores 1/0, and Port.set compares with `!==`.
 
 use crate::anim::{easing, Anim, Key};
 use crate::engine::{Builder, Engine, Op, PortId};
 
-/// `new CABLES.Anim()`: `this.id = uuid()` draws 31 numbers from Math.random.
-fn new_anim(b: &mut Builder) -> Anim {
-    for _ in 0..31 {
-        b.random();
-    }
+/// `new CABLES.Anim()`
+fn new_anim(_b: &mut Builder) -> Anim {
     Anim::default()
 }
 
@@ -919,5 +915,56 @@ impl Op for Lfo {
             _ => return, // no handler set
         };
         e.set_num(self.result, v * e.num(self.amplitude));
+    }
+}
+
+// Ops.Anim.LFO_v3: recomputes only when Time changes, with the wave chosen when Type last matched
+
+struct LfoV3 {
+    time: PortId,
+    speed: PortId,
+    wave: PortId,
+    phase: PortId,
+    range_min: PortId,
+    range_max: PortId,
+    result: PortId,
+    /// the function assigned to time.onChange
+    func: &'static str,
+}
+
+pub fn lfo_v3(b: &mut Builder) -> Box<dyn Op> {
+    let time = b.in_float("Time", 0.0);
+    let speed = b.in_float("Frequency", 1.0);
+    let wave = b.in_string("Type", "sine");
+    let phase = b.in_float("Phase", 0.0);
+    let range_min = b.in_float("Range Min", -1.0);
+    let range_max = b.in_float("Range Max", 1.0);
+    let result = b.out_number("Result");
+    Box::new(LfoV3 { time, speed, wave, phase, range_min, range_max, result, func: "sine" })
+}
+
+impl Op for LfoV3 {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.wave {
+            let w = e.get(self.wave).as_str();
+            if let Some(f) = ["sine", "triangle", "ramp up", "ramp down", "square"].into_iter().find(|f| *f == w) {
+                self.func = f;
+            }
+        } else if p == self.time {
+            let t = e.num(self.time) * e.num(self.speed) + e.num(self.phase);
+            let v = match self.func {
+                "square" => if (t + 0.5) % 2.0 <= 1.0 { -1.0 } else { 1.0 },
+                "ramp up" => ((t + 1.0) % 1.0 - 0.5) * 2.0,
+                "ramp down" => (t % 1.0 - 0.5) * -2.0,
+                "triangle" => {
+                    let mut v = t % 2.0;
+                    if v > 1.0 { v = 2.0 - v; }
+                    (v - 0.5) * 2.0
+                }
+                _ => (t * std::f64::consts::PI - std::f64::consts::PI / 2.0).sin(),
+            };
+            let v = map_range(v, e.num(self.range_min), e.num(self.range_max));
+            e.set(self.result, crate::engine::Value::Num(v));
+        }
     }
 }

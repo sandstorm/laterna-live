@@ -1364,3 +1364,280 @@ impl Op for ArrayMath {
         self.update(e);
     }
 }
+
+// Ops.Array.Array3 -------------------------------------------------------------------------------
+
+struct Array3 {
+    num: PortId,
+    xyz: [PortId; 3],
+    arr: PortId,
+    total: PortId,
+    len: PortId,
+}
+
+pub fn array3(b: &mut Builder) -> Box<dyn Op> {
+    let num = b.in_float("Num Triplets", 100.0);
+    let xyz = [b.in_float("X", 0.0), b.in_float("Y", 0.0), b.in_float("Z", 0.0)];
+    let arr = b.out_array("Array");
+    let total = b.out_number("Total points");
+    let len = b.out_number("Array length");
+    let mut op = Array3 { num, xyz, arr, total, len };
+    op.update(b.e);
+    Box::new(op)
+}
+
+impl Array3 {
+    fn update(&mut self, e: &mut Engine) {
+        let num = (e.num(self.num) * 3.0).floor().max(0.0);
+        let [x, y, z] = self.xyz.map(|p| e.num(p));
+        // the loop writes whole triplets, so a count that is not a multiple of 3 grows the array
+        let n = num as usize;
+        let mut arr = Vec::with_capacity(n + 2);
+        let mut i = 0;
+        while i < n {
+            arr.extend([x, y, z]);
+            i += 3;
+        }
+        e.set(self.arr, Value::Arr(Rc::new(arr)));
+        e.set(self.total, Value::Num(num / 3.0));
+        e.set(self.len, Value::Num(num));
+    }
+}
+
+impl Op for Array3 {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        self.update(e);
+    }
+}
+
+// Ops.Array.ArrayLength_v2 -----------------------------------------------------------------------
+
+struct ArrayLengthV2 {
+    arr: PortId,
+    len: PortId,
+}
+
+pub fn array_length_v2(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(ArrayLengthV2 { arr: b.in_array("array"), len: b.out_number("length") })
+}
+
+impl Op for ArrayLengthV2 {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let l = match e.get(self.arr) {
+            Value::Arr(a) => a.len(),
+            Value::Obj(o) => o.downcast_ref::<StrArray>().map_or(0, |s| s.0.len()),
+            _ => 0,
+        };
+        e.set(self.len, Value::Num(l as f64));
+    }
+}
+
+// Ops.Array.ArraySum (adds Value to every element) -----------------------------------------------
+
+struct ArraySum {
+    arr: PortId,
+    value: PortId,
+    out: PortId,
+}
+
+pub fn array_sum(b: &mut Builder) -> Box<dyn Op> {
+    let op = ArraySum { arr: b.in_array("In"), value: b.in_float("Value", 1.0), out: b.out_array("Result") };
+    b.e.set(op.out, Value::Arr(Rc::new(vec![])));
+    Box::new(op)
+}
+
+impl Op for ArraySum {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let Value::Arr(arr) = e.get(self.arr).clone() else { return };
+        let add = e.num(self.value);
+        e.set(self.out, Value::Arr(Rc::new(arr.iter().map(|x| x + add).collect())));
+    }
+}
+
+// Ops.Array.ArrayPack3 ---------------------------------------------------------------------------
+
+struct ArrayPack3 {
+    exe: PortId,
+    arrs: [PortId; 3],
+    next: PortId,
+    out: PortId,
+    num: PortId,
+    len: PortId,
+    needs_calc: bool,
+    /// emptyArray: grows, never shrinks
+    empty_len: usize,
+}
+
+pub fn array_pack3(b: &mut Builder) -> Box<dyn Op> {
+    let exe = b.in_trigger("Trigger in");
+    let arrs = [b.in_array("Array 1"), b.in_array("Array 2"), b.in_array("Array 3")];
+    let next = b.out_trigger("Trigger out");
+    let out = b.out_array("Array out");
+    let num = b.out_number("Num Points");
+    let len = b.out_number("Array length");
+    Box::new(ArrayPack3 { exe, arrs, next, out, num, len, needs_calc: true, empty_len: 0 })
+}
+
+impl Op for ArrayPack3 {
+    fn changed(&mut self, _e: &mut Engine, _p: PortId) {
+        self.needs_calc = true;
+    }
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if p != self.exe {
+            return;
+        }
+        let get = |e: &Engine, p: PortId| match e.get(p) {
+            Value::Arr(a) => Some(a.clone()),
+            _ => None,
+        };
+        let mut a = self.arrs.map(|p| get(e, p));
+        if a.iter().all(|x| x.is_none()) {
+            e.set(self.out, Value::None);
+            e.set_num(self.num, 0.0);
+            return;
+        }
+        if self.needs_calc {
+            if a.iter().any(|x| x.is_none()) {
+                let arrlen = a.iter().flatten().next().map_or(0, |x| x.len());
+                if self.empty_len != arrlen {
+                    self.empty_len = self.empty_len.max(arrlen);
+                }
+                let empty = Rc::new(vec![0.0; self.empty_len]);
+                for x in a.iter_mut() {
+                    if x.is_none() {
+                        *x = Some(empty.clone());
+                    }
+                }
+            }
+            let [a1, a2, a3] = a.map(|x| x.unwrap());
+            if a1.len() != a2.len() || a2.len() != a3.len() {
+                return; // "Arrays do not have the same length !"
+            }
+            let mut arr = Vec::with_capacity(a1.len() * 3);
+            for i in 0..a1.len() {
+                arr.extend([a1[i], a2[i], a3[i]]);
+            }
+            self.needs_calc = false;
+            let n = arr.len();
+            e.set(self.out, Value::Arr(Rc::new(arr)));
+            e.set_num(self.num, n as f64 / 3.0);
+            e.set_num(self.len, n as f64);
+        }
+        e.trigger(self.next);
+    }
+}
+
+// Ops.Array.ArrayUnpack3 -------------------------------------------------------------------------
+
+struct ArrayUnpack3 {
+    input: PortId,
+    outs: [PortId; 3],
+    len: PortId,
+    showing_error: bool,
+}
+
+pub fn array_unpack3(b: &mut Builder) -> Box<dyn Op> {
+    let input = b.in_array("Array in xyz");
+    let outs = [b.out_array("Array 1 out"), b.out_array("Array 2 out"), b.out_array("Array 3 out")];
+    let len = b.out_number("Array lengths");
+    Box::new(ArrayUnpack3 { input, outs, len, showing_error: false })
+}
+
+impl Op for ArrayUnpack3 {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let Value::Arr(a) = e.get(self.input).clone() else {
+            e.set(self.outs[0], Value::None);
+            return;
+        };
+        if a.len() % 3 != 0 {
+            if !self.showing_error {
+                e.set_num(self.len, 0.0);
+                self.showing_error = true;
+            }
+            return;
+        }
+        self.showing_error = false;
+        for k in 0..3 {
+            let v: Vec<f64> = a.iter().skip(k).step_by(3).copied().collect();
+            e.set(self.outs[k], Value::Arr(Rc::new(v)));
+        }
+        e.set_num(self.len, (a.len() / 3) as f64);
+    }
+}
+
+// Ops.Array.MapRangeArray ------------------------------------------------------------------------
+
+struct MapRangeArray {
+    arr: PortId,
+    old_min: PortId,
+    old_max: PortId,
+    new_min: PortId,
+    new_max: PortId,
+    easing: PortId,
+    result: PortId,
+    ease: u8,
+}
+
+pub fn map_range_array(b: &mut Builder) -> Box<dyn Op> {
+    let arr = b.in_array("array");
+    // inFloat(name) followed by .set(): 0, 1, -1, 1
+    let old_min = b.in_float("old min", 0.0);
+    let old_max = b.in_float("old max", 1.0);
+    let new_min = b.in_float("new min", -1.0);
+    let new_max = b.in_float("new max", 1.0);
+    let easing = b.in_string("Easing", "Linear");
+    let result = b.out_array("result");
+    let mut op = MapRangeArray { arr, old_min, old_max, new_min, new_max, easing, result, ease: 0 };
+    op.exec(b.e);
+    Box::new(op)
+}
+
+impl MapRangeArray {
+    fn exec(&mut self, e: &mut Engine) {
+        let a = match e.get(self.arr) {
+            Value::Arr(a) if !a.is_empty() => a.clone(),
+            _ => {
+                e.set(self.result, Value::Arr(Rc::new(vec![])));
+                return;
+            }
+        };
+        let (o_min, o_max, n_min, n_max) = (e.num(self.old_min), e.num(self.old_max), e.num(self.new_min), e.num(self.new_max));
+        let out = a.iter().map(|&x| {
+            if x >= o_max.max(o_min) {
+                return n_max;
+            }
+            if x <= o_max.min(o_min) {
+                return n_min;
+            }
+            let (old_lo, old_hi) = (o_min.min(o_max), o_min.max(o_max));
+            let (new_lo, new_hi) = (n_min.min(n_max), n_min.max(n_max));
+            let portion = if old_lo != o_min { (old_hi - x) * (new_hi - new_lo) / (old_hi - old_lo) } else { (x - old_lo) * (new_hi - new_lo) / (old_hi - old_lo) };
+            let r = if new_lo != n_min { new_hi - portion } else { portion + new_lo };
+            match self.ease {
+                1 => {
+                    let t = ((r - n_min) / (n_max - n_min)).min(1.0).max(0.0);
+                    n_min + t * t * (3.0 - 2.0 * t) * (n_max - n_min)
+                }
+                2 => {
+                    let t = ((r - n_min) / (n_max - n_min)).min(1.0).max(0.0);
+                    n_min + t * t * t * (t * (t * 6.0 - 15.0) + 10.0) * (n_max - n_min)
+                }
+                _ => r,
+            }
+        }).collect();
+        e.set(self.result, Value::Arr(Rc::new(out)));
+    }
+}
+
+impl Op for MapRangeArray {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.easing {
+            self.ease = match e.get(self.easing).as_str().as_str() {
+                "Smoothstep" => 1,
+                "Smootherstep" => 2,
+                _ => 0,
+            };
+        }
+        self.exec(e);
+    }
+}

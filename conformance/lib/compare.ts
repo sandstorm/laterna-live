@@ -5,7 +5,7 @@
 // pixels that differ by more than a small tolerance.
 import type { Image } from "./png.ts";
 
-export type Verdict = "match" | "close" | "differ" | "missing";
+export type Verdict = "match" | "close" | "differ" | "missing" | "blank";
 
 export type FrameScore = {
   ssim: number;          // mean SSIM of luma over 8x8 blocks, 1 = identical
@@ -48,7 +48,7 @@ export function verdictFor(ssim: number, badPixels: number): Verdict {
 
 /** Worst verdict wins. */
 export function combine(verdicts: Verdict[]): Verdict {
-  const order: Verdict[] = ["missing", "differ", "close", "match"];
+  const order: Verdict[] = ["missing", "blank", "differ", "close", "match"];
   for (const v of order) if (verdicts.includes(v)) return v;
   return "missing";
 }

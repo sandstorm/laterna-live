@@ -2,12 +2,15 @@
 //   node conformance/fetch.ts deps     cables, cables_dev, gl-matrix and Chrome for Testing (.deps/chrome/chrome) into .deps;
 //                                      on macOS also ANGLE (.deps/angle), the player's EGL/GLES (Linux uses Mesa)
 //   node conformance/fetch.ts corpus   the public example repos from corpus/exports.json into .corpus
+//   node conformance/fetch.ts challenges [--update]   cables.gl monthly challenge patches (corpus/challenges.json)
+//                                      into .corpus/challenges; --update re-pins the list from the tag listing
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, readdirSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { paths } from "./lib/config.ts";
 import { corpusEntries, repoDirName } from "./lib/suites.ts";
+import { fetchChallenges, updateChallengeList } from "./lib/challenges.ts";
 
 /** Bump these together with the reference images you expect. */
 const DEPS = [
@@ -122,7 +125,11 @@ if (what === "deps") {
     seen.add(name);
     checkout(join(paths.corpusDir, name), e.repo, e.commit);
   }
+} else if (what === "challenges") {
+  if (process.argv.includes("--update")) await updateChallengeList();
+  const only = process.argv.indexOf("--only");
+  await fetchChallenges(only > 0 ? process.argv[only + 1] : undefined);
 } else {
-  console.error("usage: node conformance/fetch.ts deps|corpus");
+  console.error("usage: node conformance/fetch.ts deps|corpus|challenges [--update] [--only <id>]");
   process.exit(1);
 }

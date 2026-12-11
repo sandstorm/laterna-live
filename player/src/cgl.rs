@@ -83,7 +83,13 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// `new CGL.Mesh`.
     pub fn new(gl: &Gl, g: &Geometry) -> Mesh {
+        Mesh::with_geom(gl, g)
+    }
+
+    /// GL buffers for what cables does with `mesh.setGeom` on an existing mesh.
+    pub fn with_geom(gl: &Gl, g: &Geometry) -> Mesh {
         let mut vao = 0;
         let mut buffers = Vec::new();
         let n = g.vertices.len() / 3;
@@ -192,8 +198,9 @@ impl Mesh {
     fn wireframe(&self, gl: &Gl) -> std::cell::Ref<'_, Option<Box<Mesh>>> {
         if self.wire.borrow().is_none() {
             if let Some(src) = &self.source {
+                // the same CGL.Mesh draws a copy of its geometry (geom.copy(), once): no new mesh
                 let g = wireframe_geometry(src);
-                let mut m = Mesh::new(gl, &g);
+                let mut m = Mesh::with_geom(gl, &g);
                 m.source = None;
                 // calcBarycentric: vertex k gets component k % 3 set
                 let bary: Vec<f32> = (0..g.vertices.len()).map(|i| if i % 3 == (i / 3) % 3 { 1.0 } else { 0.0 }).collect();
@@ -779,6 +786,13 @@ pub struct GlState {
     pub uniform_owner: std::collections::HashMap<GLuint, ShaderId>,
 }
 
+/// CONSTANTS.BLEND_MODES
+pub const BLEND_NONE: u8 = 0;
+pub const BLEND_NORMAL: u8 = 1;
+pub const BLEND_ADD: u8 = 2;
+pub const BLEND_SUB: u8 = 3;
+pub const BLEND_MUL: u8 = 4;
+
 // ---------------------------------------------------------------------------------------------
 // Context
 
@@ -808,7 +822,11 @@ pub struct Cgl {
     depth_test_stack: Vec<bool>,
     depth_write_stack: Vec<bool>,
     depth_func_stack: Vec<gl::GLenum>,
-    blend_mode_stack: Vec<bool>,
+    /// cgl._stackBlendMode / _stackBlendModePremul
+    blend_mode_stack: Vec<(u8, bool)>,
+    /// cgl._stackCullFace / _stackCullFaceFacing
+    cull_stack: Vec<bool>,
+    cull_facing_stack: Vec<gl::GLenum>,
     pub fonts: crate::fonts::FontDb,
     blend_stack: Vec<bool>,
     fb_stack: Vec<GLuint>,
@@ -818,6 +836,8 @@ pub struct Cgl {
     empty_texture: Option<std::rc::Rc<crate::texture::Texture>>,
     /// Texture.getRandomTexture (cgl.randomTexture): created by Engine::random_texture
     pub random_texture: Option<std::rc::Rc<crate::texture::Texture>>,
+    /// Texture.getTempTexture (cgl.tempTexture): created by Engine::temp_texture
+    pub temp_texture: Option<std::rc::Rc<crate::texture::Texture>>,
     black_texture: Option<std::rc::Rc<crate::texture::Texture>>,
     // --- lights ---
     /// cgl.tempData.lightStack: light ops push while their children run, materials read it
@@ -871,6 +891,8 @@ impl Cgl {
             depth_write_stack: vec![],
             depth_func_stack: vec![],
             blend_mode_stack: vec![],
+            cull_stack: vec![],
+            cull_facing_stack: vec![],
             fonts: Default::default(),
             blend_stack: vec![],
             fb_stack: vec![],
@@ -878,6 +900,7 @@ impl Cgl {
             effect_mesh: None,
             empty_texture: None,
             random_texture: None,
+            temp_texture: None,
             black_texture: None,
             light_stack: vec![], // --- lights ---
         };
@@ -927,7 +950,9 @@ impl Cgl {
         self.depth_write_stack = vec![true];
         self.depth_func_stack = vec![gl::LEQUAL];
         self.blend_stack = vec![true];
-        self.blend_mode_stack = vec![false];
+        self.blend_mode_stack = vec![(BLEND_NORMAL, false)];
+        self.cull_stack = vec![false];
+        self.cull_facing_stack = vec![gl::BACK];
         self.fb_stack = vec![self.target_fbo];
         self.current_effect = None;
     }
@@ -943,7 +968,7 @@ impl Cgl {
             self.set_viewport(v);
         }
     }
-    fn set_viewport(&mut self, v: [i32; 4]) {
+    pub fn set_viewport(&mut self, v: [i32; 4]) {
         self.viewport = v;
         unsafe { (self.gl.Viewport)(v[0], v[1], v[2], v[3]) };
     }
@@ -978,24 +1003,59 @@ impl Cgl {
     }
     /// cgl.pushBlendMode(BLEND_NORMAL, premultiplied)
     pub fn push_blend_mode_normal(&mut self, premultiplied: bool) {
-        self.blend_mode_stack.push(premultiplied);
-        self.apply_blend_mode(premultiplied);
-        self.push_blend(true);
+        self.push_blend_mode(BLEND_NORMAL, premultiplied);
+    }
+    /// cgl.pushBlendMode(mode, premul): also pushBlend(mode != BLEND_NONE)
+    pub fn push_blend_mode(&mut self, mode: u8, premultiplied: bool) {
+        self.blend_mode_stack.push((mode, premultiplied));
+        self.push_blend(mode != BLEND_NONE);
+        self.apply_blend_mode(mode, premultiplied);
     }
     pub fn pop_blend_mode(&mut self) {
         self.blend_mode_stack.pop();
         self.pop_blend();
-        let pm = *self.blend_mode_stack.last().unwrap_or(&false);
-        self.apply_blend_mode(pm);
+        if let Some(&(mode, pm)) = self.blend_mode_stack.last() {
+            self.apply_blend_mode(mode, pm);
+        }
     }
-    fn apply_blend_mode(&self, premultiplied: bool) {
+    /// cgl._setBlendMode (gl.blendEquation(e) / gl.blendFunc(a, b) are the separate calls with equal pairs)
+    fn apply_blend_mode(&self, mode: u8, premul: bool) {
+        use gl::*;
+        let (eq, f) = match (mode, premul) {
+            (BLEND_ADD, true) => (FUNC_ADD, [ONE, ONE, ONE, ONE]),
+            (BLEND_ADD, false) => (FUNC_ADD, [SRC_ALPHA, ONE, SRC_ALPHA, ONE]),
+            (BLEND_SUB, true) => (FUNC_ADD, [ZERO, ZERO, ONE_MINUS_SRC_COLOR, ONE_MINUS_SRC_ALPHA]),
+            (BLEND_SUB, false) => (FUNC_ADD, [ZERO, ONE_MINUS_SRC_COLOR, ZERO, ONE_MINUS_SRC_COLOR]),
+            (BLEND_MUL, true) => (FUNC_ADD, [ZERO, SRC_COLOR, ZERO, SRC_ALPHA]),
+            (BLEND_MUL, false) => (FUNC_ADD, [ZERO, SRC_COLOR, ZERO, SRC_COLOR]),
+            (BLEND_NORMAL, true) => (FUNC_ADD, [ONE, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA]),
+            (BLEND_NORMAL, false) => (FUNC_ADD, [SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA]),
+            _ => return, // BLEND_NONE leaves the functions alone
+        };
         unsafe {
-            (self.gl.BlendEquationSeparate)(gl::FUNC_ADD, gl::FUNC_ADD);
-            if premultiplied {
-                (self.gl.BlendFuncSeparate)(gl::ONE, gl::ONE_MINUS_SRC_ALPHA, gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
-            } else {
-                (self.gl.BlendFuncSeparate)(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
-            }
+            (self.gl.BlendEquationSeparate)(eq, eq);
+            (self.gl.BlendFuncSeparate)(f[0], f[1], f[2], f[3]);
+        }
+    }
+    /// cgl.pushCullFace
+    pub fn push_cull_face(&mut self, on: bool) {
+        self.cull_stack.push(on);
+        unsafe { if on { (self.gl.Enable)(gl::CULL_FACE) } else { (self.gl.Disable)(gl::CULL_FACE) } }
+    }
+    pub fn pop_cull_face(&mut self) {
+        self.cull_stack.pop();
+        let on = *self.cull_stack.last().unwrap_or(&false);
+        unsafe { if on { (self.gl.Enable)(gl::CULL_FACE) } else { (self.gl.Disable)(gl::CULL_FACE) } }
+    }
+    /// cgl.pushCullFaceFacing
+    pub fn push_cull_face_facing(&mut self, face: gl::GLenum) {
+        self.cull_facing_stack.push(face);
+        unsafe { (self.gl.CullFace)(face) };
+    }
+    pub fn pop_cull_face_facing(&mut self) {
+        self.cull_facing_stack.pop();
+        if let Some(&f) = self.cull_facing_stack.last() {
+            unsafe { (self.gl.CullFace)(f) };
         }
     }
     pub fn push_blend(&mut self, on: bool) {
@@ -1009,6 +1069,11 @@ impl Cgl {
     }
     pub fn push_framebuffer(&mut self, fb: GLuint) {
         self.fb_stack.push(fb);
+        unsafe { (self.gl.BindFramebuffer)(gl::FRAMEBUFFER, fb) };
+    }
+    /// binds the framebuffer on top of the stack again (after a raw bind)
+    pub fn rebind_framebuffer(&self) {
+        let fb = *self.fb_stack.last().unwrap_or(&self.target_fbo);
         unsafe { (self.gl.BindFramebuffer)(gl::FRAMEBUFFER, fb) };
     }
     /// Pops and binds the framebuffer below (cgl.popGlFrameBuffer + bindFramebuffer).

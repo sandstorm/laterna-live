@@ -29,8 +29,11 @@ pub fn decode(bytes: &[u8]) -> Result<Rgba, String> {
 fn jpeg(bytes: &[u8]) -> Result<Rgba, String> {
     let opts = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGBA);
     let mut d = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(bytes), opts);
-    let data = d.decode().map_err(|e| format!("jpeg: {:?}", e))?;
+    let mut data = d.decode().map_err(|e| format!("jpeg: {:?}", e))?;
     let info = d.info().ok_or("jpeg: no header")?;
+    if let Some(icc) = d.icc_profile() {
+        to_srgb(&icc, &mut data);
+    }
     Ok(Rgba { width: info.width as u32, height: info.height as u32, data })
 }
 
@@ -44,6 +47,7 @@ fn png(bytes: &[u8]) -> Result<Rgba, String> {
     };
     let (w, h) = d.dimensions().ok_or("png: no header")?;
     let cs = d.colorspace().ok_or("png: no colorspace")?;
+    let icc = d.info().and_then(|i| i.icc_profile.clone());
     let n = w * h;
     let data = match cs {
         ColorSpace::RGBA => pixels,
@@ -55,7 +59,35 @@ fn png(bytes: &[u8]) -> Result<Rgba, String> {
     if data.len() != n * 4 {
         return Err(format!("png: unexpected buffer size {} for {}x{}", data.len(), w, h));
     }
+    let mut data = data;
+    if let (Some(icc), ColorSpace::RGB | ColorSpace::RGBA) = (icc, cs) {
+        to_srgb(&icc, &mut data);
+    }
     Ok(Rgba { width: w as u32, height: h as u32, data })
+}
+
+/// Chrome decodes images into sRGB (WebGL's UNPACK_COLORSPACE_CONVERSION is BROWSER_DEFAULT_WEBGL), so
+/// RGBA8 pixels with an embedded RGB profile (macOS screenshots carry Display P3) are converted. Profiles that
+/// map to sRGB anyway are left alone, so their pixels stay exact. Unreadable profiles are ignored.
+fn to_srgb(icc: &[u8], rgba: &mut [u8]) {
+    use moxcms::{ColorProfile, DataColorSpace, Layout, RenderingIntent, TransformOptions};
+    let Ok(src) = ColorProfile::new_from_slice(icc) else { return };
+    if src.color_space != DataColorSpace::Rgb {
+        return;
+    }
+    let dst = ColorProfile::new_srgb();
+    let opts = TransformOptions { rendering_intent: RenderingIntent::RelativeColorimetric, ..Default::default() };
+    let Ok(t) = src.create_transform_8bit(Layout::Rgba, &dst, Layout::Rgba, opts) else { return };
+    // an sRGB-equivalent profile: every probe colour comes back within 1
+    let probe: Vec<u8> = (0..216u32).flat_map(|i| [(i % 6 * 51) as u8, (i / 6 % 6 * 51) as u8, (i / 36 * 51) as u8, 255]).collect();
+    let mut out = vec![0u8; probe.len()];
+    if t.transform(&probe, &mut out).is_err() || probe.iter().zip(&out).all(|(a, b)| a.abs_diff(*b) <= 1) {
+        return;
+    }
+    let mut dst_px = vec![0u8; rgba.len()];
+    if t.transform(rgba, &mut dst_px).is_ok() {
+        rgba.copy_from_slice(&dst_px);
+    }
 }
 
 fn webp(bytes: &[u8]) -> Result<Rgba, String> {

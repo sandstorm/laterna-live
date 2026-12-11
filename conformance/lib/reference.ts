@@ -1,23 +1,25 @@
 // Reference renderer: runs a patch in headless Chrome with the original cables JavaScript
 // runtime and writes PNG frames under the frame protocol (lib/protocol.ts).
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Chrome, type Page } from "./chrome.ts";
 import { paths } from "./config.ts";
 import { OpSource } from "./opbuilder.ts";
-import { FPS, PAGE_INIT_SCRIPT } from "./protocol.ts";
+import { FPS, PAGE_INIT_SCRIPT, RANDOM_TRACE_SCRIPT } from "./protocol.ts";
 import { StaticServer, type Mount } from "./server.ts";
 
 /** A public cables export: its bundled runtime is the reference for that patch. */
 export type ExportCase = { kind: "export"; id: string; dir: string; entry: string; extraMounts?: Record<string, string> };
 /** A generated patch, run on the current cables runtime from the git checkout. */
-export type SourceCase = { kind: "source"; id: string; patch: object; ops: string[]; assetsDir?: string; frames?: number[] };
+export type SourceCase = { kind: "source"; id: string; patch: object; ops: string[]; assetsDir?: string; frames?: number[]; /** code of ops the cables checkout lacks (patch ops), name -> code */ extraOps?: Record<string, string>; /** patch config assetPath (patch.getAssetPath) */ assetPath?: string };
 
 export type ReferenceResult = {
   id: string;
   loaded: boolean;
   loadSeconds: number;
   loadFrames: number;
+  /** PlayButton elements clicked after loading */
+  playButtons?: number;
   frames: Record<number, string>;
   opsUsed: string[];
   build: unknown;
@@ -70,6 +72,9 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
   try {
     const page = (opened = await (await browser()).newPage(width, height));
     await page.addInitScript(PAGE_INIT_SCRIPT);
+    // Debugging aid: CONF_TRACE_RANDOM=1 records every Math.random draw, grouped into runs by caller,
+    // and prints the runs (draw index, count, caller) after the last frame. Slow; use with --only.
+    if (process.env.CONF_TRACE_RANDOM) await page.addInitScript(RANDOM_TRACE_SCRIPT);
     await page.goto(base + entry);
 
     if (c.kind === "source") {
@@ -88,12 +93,12 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
             for (const k of Object.keys(m)) if (k !== "default") target[k] = m[k];
           } catch (e) { console.error("corelib " + name + ": " + e); }
         }
-      }`, opSource.corelibUrls(c.ops));
-      await page.eval(opSource.bundle(c.ops));
+      }`, opSource.corelibUrls(c.ops.filter((n) => !c.extraOps?.[n])));
+      await page.eval(opSource.bundle(c.ops, c.extraOps));
       const created = Date.now();
-      await page.call(`(patch) => {
-        CABLES.patch = new CABLES.Patch({ patch, glCanvasId: "glcanvas", glCanvasResizeToWindow: true, prefixAssetPath: "/assets/", silent: true });
-      }`, c.patch);
+      await page.call(`(patch, extra) => {
+        CABLES.patch = new CABLES.Patch({ patch, glCanvasId: "glcanvas", glCanvasResizeToWindow: true, prefixAssetPath: "/assets/", silent: true, ...extra });
+      }`, c.patch, c.assetPath === undefined ? {} : { assetPath: c.assetPath });
       result.loadSeconds = (Date.now() - created) / 1000; // patch creation only
     }
 
@@ -114,6 +119,9 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
       await sleep(30);
     }
     result.loaded = stable >= STABLE_POLLS;
+    // Ops.Html.Utils.PlayButton holds the patch until it is clicked: the reference presses play
+    // (the native PlayButton behaves as clicked from the start)
+    result.playButtons = await page.eval<number>(`(() => { const b = [...document.querySelectorAll(".playButton")]; b.forEach((e) => e.click()); return b.length; })()`);
     if (c.kind === "export") result.loadSeconds = (Date.now() - started) / 1000;
 
     if (bench) {
@@ -142,6 +150,7 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
     }
     // Debugging aid: CONF_DEBUG_EVAL="<js expression>" prints its value after the last frame.
     if (process.env.CONF_DEBUG_EVAL) console.log("debug:", JSON.stringify(await page.eval(process.env.CONF_DEBUG_EVAL)));
+    if (process.env.CONF_TRACE_RANDOM) console.log((await page.eval<string>("window.__confRandomTrace()")));
     result.opsUsed = await page.eval<string[]>("window.__conf.opsUsed()");
     result.build = await page.eval("window.CABLES && CABLES.build ? CABLES.build : null");
     if (c.kind === "export") {

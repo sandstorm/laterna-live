@@ -28,6 +28,40 @@ pub struct Options {
     pub display: Option<usize>,
     pub vsync: bool,
     pub title: String,
+    /// --watch: reload the patch when this file changes
+    pub watch: Option<std::path::PathBuf>,
+    /// --control: WebSocket address for live control from a browser (bridge/native-bridge.js)
+    pub control: Option<String>,
+}
+
+/// Notices changes of a file (modification time and size), checked at most every half second.
+pub struct Watch {
+    path: std::path::PathBuf,
+    stamp: Option<(std::time::SystemTime, u64)>,
+    checked: Instant,
+}
+
+impl Watch {
+    pub fn new(path: std::path::PathBuf) -> Watch {
+        let stamp = Watch::stamp_of(&path);
+        Watch { path, stamp, checked: Instant::now() }
+    }
+    fn stamp_of(path: &std::path::Path) -> Option<(std::time::SystemTime, u64)> {
+        std::fs::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
+    }
+    /// true once per change
+    pub fn changed(&mut self) -> bool {
+        if self.checked.elapsed().as_secs_f64() < 0.5 {
+            return false;
+        }
+        self.checked = Instant::now();
+        let stamp = Watch::stamp_of(&self.path);
+        if stamp.is_some() && stamp != self.stamp {
+            self.stamp = stamp;
+            return true;
+        }
+        false
+    }
 }
 
 /// Builds the patch engine once the GL context exists.
@@ -71,6 +105,9 @@ struct Running {
     monitor: Option<MonitorHandle>,
     start: Instant,
     frame: u64,
+    watch: Option<Watch>,
+    /// kept across patch reloads (op ids stay the same)
+    control: Option<crate::control::Control>,
 }
 
 impl App {
@@ -98,7 +135,9 @@ impl App {
         let mut engine = (self.load)(&gl)?;
         engine.cgl.target_fbo = gl.fbo;
         gl.bind_default();
-        Ok(Running { engine, surface, gl, window, monitor, start: Instant::now(), frame: 0 })
+        let watch = self.opts.watch.clone().map(Watch::new);
+        let control = self.opts.control.as_deref().map(|a| crate::control::Control::listen(a, engine.ops.len())).transpose()?;
+        Ok(Running { engine, surface, gl, window, monitor, start: Instant::now(), frame: 0, watch, control })
     }
 
     fn fail(&mut self, el: &ActiveEventLoop, e: String) {
@@ -134,6 +173,22 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::RedrawRequested => {
+                if r.watch.as_mut().is_some_and(|w| w.changed()) {
+                    // a patch that does not load (a half-written file, a JSON error) keeps the running one
+                    match (self.load)(&r.gl) {
+                        Ok(mut engine) => {
+                            engine.cgl.target_fbo = r.gl.fbo;
+                            r.gl.bind_default();
+                            r.engine = engine;
+                            r.start = Instant::now();
+                            eprintln!("patch reloaded");
+                        }
+                        Err(e) => eprintln!("reload failed, keeping the running patch: {}", e),
+                    }
+                }
+                if let Some(c) = &r.control {
+                    c.apply(&mut r.engine);
+                }
                 r.engine.frame(self.clock_base + r.start.elapsed().as_secs_f64());
                 r.frame += 1;
                 if let Some(e) = self.outputs.iter_mut().find_map(|o| o.present(&r.gl, r.frame).err()) {

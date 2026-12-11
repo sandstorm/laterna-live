@@ -163,6 +163,8 @@ pub struct Engine {
     pub animated: Vec<AnimatedPort>,
     /// Math.randomSeed: global state of Math.seededRandom (extendjs.js), shared by all ops
     pub random_seed: f64,
+    /// patch.freeTimer start (it plays in the Patch constructor), see `free_timer`
+    pub free_start: f64,
     /// patch variables (patch._variables), see `set_var_value`
     pub vars: Vars,
     /// patch.config entries that hold functions (Ops.Cables.Function): name -> op
@@ -249,24 +251,74 @@ pub struct AnimRef(pub PortId);
 /// its timer (11 x 0.1 µs, see PROTOCOL.md); keeps key boundaries on the same side.
 pub const TIMER_START_EPS: f64 = 11.0 * 1e-7 / 1000.0;
 
-/// Math.random replacement used by the conformance protocol (same LCG as the reference page).
+/// Math.random: the LCG of the conformance protocol. Only op code draws from it (the reference page
+/// gives cables' internal uuids a generator of their own, see PROTOCOL.md).
 pub struct Lcg(u32);
 impl Lcg {
     pub fn new(seed: u32) -> Lcg {
         Lcg(seed)
     }
     pub fn next(&mut self) -> f64 {
+        RANDOM_DRAWS.with(|n| n.set(n.get() + 1));
         self.0 = self.0.wrapping_mul(1664525).wrapping_add(1013904223);
         self.0 as f64 / 4294967296.0
     }
 }
 
+/// The seed new engines start Math.random with: the protocol's 1234567 for renders; `play` sets one
+/// from the clock (a browser's Math.random differs on every load) unless --seed is given.
+/// Seed of the generator that fills cables' random textures, fresh for each (protocol.ts RANDOM_TEXTURE_SEED).
+pub const RANDOM_TEXTURE_SEED: u32 = 2345678;
+
+pub static RANDOM_SEED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1234567);
+
+thread_local! {
+    static RANDOM_DRAWS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Debugging aid (CONF_TRACE_RANDOM=1): Math.random draws so far on this thread; compare with the
+/// reference's trace.
+pub fn random_draws() -> u64 {
+    RANDOM_DRAWS.with(|n| n.get())
+}
+
 pub struct Builder<'a> {
     pub e: &'a mut Engine,
     pub op: OpId,
+    /// the op's entry in the patch file (multi-port counts and other serialized port attributes)
+    pub json: Option<&'a Json>,
 }
 
 impl<'a> Builder<'a> {
+    /// op.inMultiPort2 / outMultiPort2: sub-ports "<name>_0", "<name>_1", ... (the last one is the
+    /// "add port"), as many as the file's multiPortNum (at least `min`). Returns all sub-ports; the
+    /// multi-port's value (port.get()) is all but the last. Numbers start at 0, strings at "".
+    pub fn multi_port2(&mut self, name: &str, dir: Dir, kind: Kind, min: usize) -> Vec<PortId> {
+        let side = if dir == Dir::In { "portsIn" } else { "portsOut" };
+        let n = self
+            .json
+            .and_then(|j| j.get(side))
+            .and_then(|p| p.as_array())
+            .and_then(|ports| ports.iter().find(|p| p.get("name").and_then(|n| n.as_str()) == Some(name)))
+            .and_then(|p| p.get("multiPortNum").or_else(|| p.get("uiAttribs").and_then(|u| u.get("multiPortNum"))))
+            .and_then(|v| v.as_f64())
+            .map(|v| v as usize)
+            .unwrap_or(0)
+            .max(min);
+        // the multi-port itself (an array port, never linked)
+        self.port(name, dir, Kind::Array, Value::None);
+        let prefix = if name.ends_with(' ') { name.to_string() } else { format!("{name}_") };
+        (0..n)
+            .map(|i| {
+                let v = match kind {
+                    Kind::Value => Value::Num(0.0),
+                    Kind::String => Value::Str("".into()),
+                    _ => Value::None,
+                };
+                self.port(&format!("{prefix}{i}"), dir, kind, v)
+            })
+            .collect()
+    }
     fn port(&mut self, name: &str, dir: Dir, kind: Kind, value: Value) -> PortId {
         self.e.add_port(self.op, name, dir, kind, value)
     }
@@ -358,7 +410,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(1234567), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
     }
 
     /// cgl.addNextFrameOnceCallback(cb): queue `op`'s frame_once once (already queued: no-op)
@@ -404,8 +456,9 @@ impl Engine {
             None => Value::None,
         });
     }
-    /// Texture.getRandomTexture(cgl): created on first use from 256*256*3 Math.random() draws
-    /// (getDefaultTextureData "randomUInt"), nearest + repeat.
+    /// Texture.getRandomTexture(cgl): created on first use from 256*256*3 random draws
+    /// (getDefaultTextureData "randomUInt"), nearest + repeat. The numbers come from a fresh generator
+    /// of their own (RANDOM_TEXTURE_SEED, as on the reference page), not from Math.random.
     pub fn random_texture(&mut self) -> Rc<crate::texture::Texture> {
         if let Some(t) = &self.cgl.random_texture {
             return t.clone();
@@ -413,13 +466,45 @@ impl Engine {
         use crate::texture::{Filter, PixelFormat, Texture, Wrap};
         const SIZE: usize = 256;
         let mut data = vec![255u8; SIZE * SIZE * 4];
+        let mut seed = RANDOM_TEXTURE_SEED;
         for px in data.chunks_exact_mut(4) {
             for c in &mut px[..3] {
-                *c = (self.random.next() * 255.0) as u8; // Uint8Array store truncates
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                *c = (seed as f64 / 4294967296.0 * 255.0) as u8; // Uint8Array store truncates
             }
+        }
+        // initFromData uploads with UNPACK_FLIP_Y (textures flip by default), which WebGL applies
+        // to typed arrays too: the first row drawn ends up as the top row.
+        {
+            let row = SIZE * 4;
+            let flipped: Vec<u8> = data.chunks_exact(row).rev().flatten().copied().collect();
+            data = flipped;
         }
         let t = Texture::new(&self.cgl.gl, SIZE as i32, SIZE as i32, Filter::Nearest, Wrap::Repeat, PixelFormat::Rgba8, Some(&data));
         self.cgl.random_texture = Some(t.clone());
+        t
+    }
+    /// Texture.getTempTexture(cgl): 256x256 diagonal stripes ("stripes" default texture data), linear + repeat
+    pub fn temp_texture(&mut self) -> Rc<crate::texture::Texture> {
+        if let Some(t) = &self.cgl.temp_texture {
+            return t.clone();
+        }
+        use crate::texture::{Filter, PixelFormat, Texture, Wrap};
+        const SIZE: usize = 256;
+        let mut rows: Vec<Vec<u8>> = Vec::with_capacity(SIZE);
+        for y in 0..SIZE {
+            let mut row = Vec::with_capacity(SIZE * 4);
+            for x in 0..SIZE {
+                let base = if (x + y) % 64 < 32 { 200.0 } else { 40.0 };
+                let v = (base + (y as f64 / SIZE as f64) * 25.0 + (x as f64 / SIZE as f64) * 25.0) as u8; // Uint8Array store truncates
+                row.extend([v, v, v, 255]);
+            }
+            rows.push(row);
+        }
+        // initFromData with UNPACK_FLIP_Y: the first row ends up at the top
+        let data: Vec<u8> = rows.into_iter().rev().flatten().collect();
+        let t = Texture::new(&self.cgl.gl, SIZE as i32, SIZE as i32, Filter::Linear, Wrap::Repeat, PixelFormat::Rgba8, Some(&data));
+        self.cgl.temp_texture = Some(t.clone());
         t
     }
     /// Math.seededRandom() (extendjs.js): LCG on Math.randomSeed; a seed of 0 is first replaced
@@ -430,6 +515,15 @@ impl Engine {
         }
         self.random_seed = (self.random_seed * 9301.0 + 49297.0) % 233280.0;
         self.random_seed / 233280.0
+    }
+    /// patch.freeTimer.get(): seconds since the patch started, 0 until the first frame updated it
+    pub fn free_timer(&self) -> f64 {
+        if self.frame == 0 { 0.0 } else { self.now - self.free_start }
+    }
+    /// the op name at the other end of a port's first link
+    pub fn linked_op_name(&self, p: PortId) -> Option<String> {
+        let other = *self.ports[p].links.first()?;
+        Some(self.ops[self.ports[other].op].name.clone())
     }
     pub fn is_linked(&self, p: PortId) -> bool {
         !self.ports[p].links.is_empty()
@@ -572,7 +666,7 @@ impl Engine {
     }
 
     /// Takes the op out of its slot while it runs, so it can call back into the engine.
-    fn with_op(&mut self, op: OpId, f: impl FnOnce(&mut dyn Op, &mut Engine)) {
+    pub fn with_op(&mut self, op: OpId, f: impl FnOnce(&mut dyn Op, &mut Engine)) {
         if let Some(mut imp) = self.ops[op].imp.take() {
             f(imp.as_mut(), self);
             self.ops[op].imp = Some(imp);
@@ -592,14 +686,9 @@ impl Engine {
         let mut port_vars: Vec<(PortId, String)> = vec![];
         let ops = patch.get("ops").and_then(|o| o.as_array()).map(|v| v.as_slice()).unwrap_or(&[]);
 
-        // Keep Math.random in step with the JavaScript runtime: deSerialize starts a loading
-        // task whose id is a v4 uuid, which draws 31 random numbers before any op exists.
-        // (Found by the material-random-default op case.)
-        for _ in 0..31 {
-            self.random.next();
-        }
         // new Patch(): this.timer.play()
         self.timer.play_at(self.now + TIMER_START_EPS);
+        self.free_start = self.now + TIMER_START_EPS;
 
         for o in ops {
             let name = o.get("objName").and_then(|v| v.as_str()).unwrap_or("?").to_string();
@@ -608,7 +697,7 @@ impl Engine {
             self.ops.push(OpSlot { name: name.clone(), id: id.clone(), ports: vec![], imp: None, supported: false });
             by_id.insert(id, op);
             if let Some(ctor) = registry.get(name.as_str()) {
-                let imp = ctor(&mut Builder { e: self, op });
+                let imp = ctor(&mut Builder { e: self, op, json: Some(o) });
                 self.ops[op].imp = Some(imp);
                 self.ops[op].supported = true;
             } else if !report.unsupported.contains(&name) {
@@ -662,9 +751,26 @@ impl Engine {
             }
         }
 
-        // Patch.EVENT_VALUESSET / op.onLoadedValueSet, for all ops before the links are created
-        for op in 0..self.ops.len() {
+        // Patch.EVENT_VALUESSET / op.onLoadedValueSet, for all ops before the links are created. Ports
+        // an op creates there (e.g. CustomShader's uniforms) get their saved values afterwards
+        // (initDataOnLoad does that in the op).
+        let base = self.ops.len() - ops.len();
+        for (i, o) in ops.iter().enumerate() {
+            let op = base + i;
+            let before = self.ops[op].ports.len();
             self.with_op(op, |o, e| o.values_set(e));
+            if self.ops[op].ports.len() == before {
+                continue;
+            }
+            let new: Vec<PortId> = self.ops[op].ports[before..].to_vec();
+            for pin in o.get("portsIn").and_then(|p| p.as_array()).map(|v| v.as_slice()).unwrap_or(&[]) {
+                let (Some(pname), Some(v)) = (pin.get("name").and_then(|n| n.as_str()), pin.get("value")) else { continue };
+                if let Some(&p) = new.iter().find(|&&p| self.ports[p].name.as_str() == pname) {
+                    if self.ports[p].kind != Kind::Object && self.ports[p].kind != Kind::Texture {
+                        self.set(p, Value::from_json(v));
+                    }
+                }
+            }
         }
 
         let mut links = vec![];
@@ -776,7 +882,6 @@ impl Engine {
     }
 }
 
-// --- timeline ---
 // Animated ports evaluate lazily in cables (port.get(): once per frame, at the timer time of the
 // first read). Engine::frame evaluates them all after the timer update; a port is evaluated again
 // when its op is triggered (op.updateAnims) or the timeline is moved (`timeline_set_time`) before

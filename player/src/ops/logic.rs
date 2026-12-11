@@ -384,9 +384,19 @@ struct TriggerRandomNumberV2 {
     result: PortId,
     integer: BoolIn,
     no_dupe: PortId,
+    /// v3 regenerates on Generate and Integer only, not on min/max changes
+    v3: bool,
 }
 
 pub fn trigger_random_number_v2(b: &mut Builder) -> Box<dyn Op> {
+    trigger_random_number(b, false)
+}
+
+pub fn trigger_random_number_v3(b: &mut Builder) -> Box<dyn Op> {
+    trigger_random_number(b, true)
+}
+
+fn trigger_random_number(b: &mut Builder, v3: bool) -> Box<dyn Op> {
     b.in_trigger("Generate");
     let mut op = TriggerRandomNumberV2 {
         min: b.in_float("min", 0.0),
@@ -395,6 +405,7 @@ pub fn trigger_random_number_v2(b: &mut Builder) -> Box<dyn Op> {
         result: b.out_number("result"),
         integer: BoolIn::new(b, "Integer", false),
         no_dupe: b.in_bool("No consecutive duplicates", false),
+        v3,
     };
     op.gen(b.e);
     Box::new(op)
@@ -426,7 +437,7 @@ impl Op for TriggerRandomNumberV2 {
         if p == self.integer.port && !self.integer.changed(e) {
             return;
         }
-        if p == self.integer.port || p == self.min || p == self.max {
+        if p == self.integer.port || (!self.v3 && (p == self.min || p == self.max)) {
             self.gen(e);
         }
     }
@@ -1525,3 +1536,186 @@ static PALETTES: &[&str] = &[
     "#F13A4B", "#3D3C3E", "#22BDAF", "#F4F4F4", "D7D7D7",
     "#F53A59", "#001D2D", "#15A88C", "#B7D9C8", "F3F5F4",
 ];
+
+// Ops.Color.HexToRGB_v2 --------------------------------------------------------------------------
+
+struct HexToRgbV2 {
+    hex: PortId,
+    bytes: PortId,
+    r: PortId,
+    g: PortId,
+    b: PortId,
+    arr: PortId,
+}
+
+pub fn hex_to_rgb_v2(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(HexToRgbV2 {
+        hex: b.in_string("Hex", "#ff0000"),
+        bytes: b.in_bool("Bytes", false),
+        r: b.out_number("R"),
+        g: b.out_number("G"),
+        b: b.out_number("B"),
+        arr: b.out_array("RGB Array"),
+    })
+}
+
+impl Op for HexToRgbV2 {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let s = e.get(self.hex).as_str();
+        // cutHex: "#rrggbb" -> "rrggbb", anything else unchanged
+        let h = if s.starts_with('#') { substring(&s, 1, 7) } else { s.as_str() };
+        // parseInt(..., 16) || 0
+        let part = |a, b| { let v = parse_hex(substring(h, a, b)); if v.is_nan() { 0.0 } else { v } };
+        let (mut r, mut g, mut bl) = (part(0, 2), part(2, 4), part(4, 6));
+        if !e.bool(self.bytes) {
+            r /= 255.0;
+            g /= 255.0;
+            bl /= 255.0;
+        }
+        e.set_num(self.r, r);
+        e.set_num(self.b, bl);
+        e.set_num(self.g, g);
+        e.set(self.arr, Value::Arr(Rc::new(vec![r, g, bl])));
+    }
+}
+
+// Ops.String.SwitchString ------------------------------------------------------------------------
+
+struct SwitchString {
+    idx: PortId,
+    result: PortId,
+    values: Vec<PortId>,
+}
+
+pub fn switch_string(b: &mut Builder) -> Box<dyn Op> {
+    let idx = b.in_float("Index", 0.0);
+    let result = b.out_string("Result");
+    let values = (0..10).map(|i| b.in_string(&format!("String {i}"), "")).collect();
+    Box::new(SwitchString { idx, result, values })
+}
+
+impl Op for SwitchString {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        // valuePorts[idx] only exists for integer indices 0..9
+        let i = e.num(self.idx);
+        if i >= 0.0 && i.fract() == 0.0 && (i as usize) < self.values.len() {
+            let v = e.get(self.values[i as usize]).clone();
+            e.set(self.result, v);
+        }
+    }
+}
+
+// Ops.Number.RouteNumber -------------------------------------------------------------------------
+
+struct RouteNumber {
+    index: PortId,
+    value: PortId,
+    default: PortId,
+    only_one: PortId,
+    outs: Vec<PortId>,
+    last: Option<usize>,
+}
+
+pub fn route_number(b: &mut Builder) -> Box<dyn Op> {
+    let mut op = RouteNumber {
+        index: b.in_float("Index", 0.0),
+        value: b.in_float("Value", 1.0),
+        default: b.in_float("Default Value", 0.0),
+        only_one: b.in_bool("Set inactive to default", false),
+        outs: vec![],
+        last: None,
+    };
+    op.outs = (0..10).map(|i| b.out_number(&format!("Index {i} Value"))).collect();
+    op.set_defaults(b.e);
+    Box::new(op)
+}
+
+impl RouteNumber {
+    fn set_defaults(&mut self, e: &mut Engine) {
+        let d = e.num(self.default);
+        for &o in &self.outs {
+            e.set_num(o, d);
+        }
+        self.update(e);
+    }
+    fn update(&mut self, e: &mut Engine) {
+        // Math.round, clamp 0..9 (NaN stays NaN in JS and indexes nothing)
+        let i = js_round(e.num(self.index)).max(0.0).min(9.0);
+        if i.is_nan() {
+            return;
+        }
+        let i = i as usize;
+        if e.bool(self.only_one) {
+            if let Some(l) = self.last.filter(|&l| l != i) {
+                let d = e.num(self.default);
+                e.set_num(self.outs[l], d);
+            }
+        }
+        let v = e.num(self.value);
+        e.set_num(self.outs[i], v);
+        self.last = Some(i);
+    }
+}
+
+impl Op for RouteNumber {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.index || p == self.value {
+            self.update(e);
+        } else if p == self.default {
+            self.set_defaults(e);
+        } else if p == self.only_one && e.bool(self.only_one) {
+            self.set_defaults(e);
+            self.update(e);
+        }
+    }
+}
+
+// Ops.Number.TriggerOnChangeNumber_v2 ------------------------------------------------------------
+
+struct TriggerOnChangeNumberV2 {
+    value: PortId,
+    next: PortId,
+    number: PortId,
+}
+
+pub fn trigger_on_change_number_v2(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(TriggerOnChangeNumberV2 { value: b.in_float("Value", 0.0), next: b.out_trigger("Next"), number: b.out_number("Number") })
+}
+
+impl Op for TriggerOnChangeNumberV2 {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let v = e.num(self.value);
+        e.set_num(self.number, v);
+        e.trigger(self.next);
+    }
+    /// op.init (after every op's onLoaded): triggers once when the value port is linked
+    fn init(&mut self, e: &mut Engine) {
+        if e.is_linked(self.value) {
+            e.trigger(self.next);
+        }
+    }
+}
+
+// Ops.Gl.TriggerOnCanvasResize -------------------------------------------------------------------
+// The reference canvas gets its size once after the patch loaded (cgl "resize" before frame 1);
+// the native canvas keeps its size after that, so the op triggers once, before the first frame.
+
+struct TriggerOnCanvasResize {
+    resized: PortId,
+    fired: bool,
+}
+
+pub fn trigger_on_canvas_resize(b: &mut Builder) -> Box<dyn Op> {
+    let resized = b.out_trigger("Resized");
+    b.before_frame();
+    Box::new(TriggerOnCanvasResize { resized, fired: false })
+}
+
+impl Op for TriggerOnCanvasResize {
+    fn before_frame(&mut self, e: &mut Engine, _now: f64) {
+        if !self.fired {
+            self.fired = true;
+            e.trigger(self.resized);
+        }
+    }
+}

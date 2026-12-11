@@ -414,6 +414,7 @@ struct TextTextureV6 {
     texture_out: PortId,
     out_aspect: PortId,
     out_lines: PortId,
+    reuse: PortId,
     shader: ShaderId,
     mesh: Option<Mesh>,
     needs_refresh: bool,
@@ -446,7 +447,7 @@ pub fn text_texture_v6(b: &mut Builder) -> Box<dyn Op> {
     let filter = b.in_string("filter", "linear");
     let wrap = b.in_string("Wrap", "clamp to edge");
     b.in_string("Anisotropic", "0");
-    b.in_bool("Reuse Texture", true);
+    let reuse = b.in_bool("Reuse Texture", true);
     b.in_bool("Show Debug", false);
     b.in_bool("Redraw On Font Load", true);
     let rgba = [b.in_float("r", 1.0), b.in_float("g", 1.0), b.in_float("b", 1.0), b.in_float("Opacity", 1.0)];
@@ -473,7 +474,7 @@ pub fn text_texture_v6(b: &mut Builder) -> Box<dyn Op> {
     Box::new(TextTextureV6 {
         text, draw_mesh, mesh_scale, size_mode, man_width, man_height, auto_height, auto_breaks, font, weight, font_size,
         align, valign, letter_spacing, line_height_add, pad_top, pad_bottom, pad_x, filter, wrap, rgba, bg,
-        next, out_ratio, texture_out, out_aspect, out_lines, shader, mesh: None, needs_refresh: true, color_ports, font_version: 0,
+        next, out_ratio, texture_out, out_aspect, out_lines, reuse, shader, mesh: None, needs_refresh: true, color_ports, font_version: 0,
     })
 }
 
@@ -605,7 +606,14 @@ impl TextTextureV6 {
             "mirrored repeat" => Wrap::MirroredRepeat,
             _ => Wrap::ClampToEdge,
         };
-        let tex = Texture::new(&e.cgl.gl, w as i32, h as i32, filter, wrap, PixelFormat::Rgba8, Some(&rgba));
+        // cables re-creates the texture (createFromImage, a new uuid) only without "Reuse Texture" or
+        // when the size changed; otherwise initTexture uploads into the existing one
+        let same_size = e.texture(self.texture_out).is_some_and(|t| t.width == w as i32 && t.height == h as i32);
+        let tex = if e.bool(self.reuse) && same_size {
+            Texture::resized(&e.cgl.gl, w as i32, h as i32, filter, wrap, PixelFormat::Rgba8, Some(&rgba))
+        } else {
+            Texture::new(&e.cgl.gl, w as i32, h as i32, filter, wrap, PixelFormat::Rgba8, Some(&rgba))
+        };
         e.set_num(self.out_aspect, w as f64 / h as f64);
         e.set_num(self.out_ratio, h as f64 / w as f64);
         e.set_num(self.out_lines, lines.len() as f64);

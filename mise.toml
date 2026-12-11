@@ -33,6 +33,9 @@ flag "--height <px>" help="render height (default 1080, or the DeckLink mode)"
 flag "--fullscreen" help="borderless fullscreen (F toggles, Esc quits)"
 flag "--display <n>" help="display index for the window / fullscreen"
 flag "--no-vsync"
+flag "--watch" help="reload the patch when the file changes"
+flag "--control <addr>" help="live control from a browser page (bridge:serve, bridge/native-bridge.js): WebSocket on [host:]port, e.g. 9123"
+flag "--audio-in <spec>" help="live audio input for the WebAudio ops: <device name part>[:<channels>] or default; see audio:list"
 flag "--no-window" help="outputs only (Syphon / DeckLink); DeckLink paces the patch"
 flag "--fps <n>" help="frame rate with --no-window and no DeckLink (default 60)"
 flag "--seconds <s>" help="stop after this long"
@@ -44,14 +47,46 @@ run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 args=(play --patch "$usage_patch")
-for f in assets width height display fps seconds syphon decklink; do
-  v="usage_$f"; [ -n "${!v:-}" ] && args+=("--$f" "${!v}")
+for f in assets width height display fps seconds syphon decklink audio_in control; do
+  v="usage_$f"; [ -n "${!v:-}" ] && args+=("--${f//_/-}" "${!v}")
 done
-for f in fullscreen no_vsync no_window; do
+for f in fullscreen no_vsync no_window watch; do
   v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
 done
 exec player/target/release/cables-native "${args[@]}"
 '''
+
+[tasks."play:url"]
+description = "Play a public cables.gl patch from its URL and follow its saves: mise r play:url -- <url> [--poll 3] [--no-live] [-- <play flags>]"
+depends = ["player:build"]
+quiet = true
+run = "node tools/play-url.ts"
+
+[tasks."bridge:serve"]
+description = "Serve an exported patch page with the native bridge injected: its sidebar/variables drive `player:play --control`"
+quiet = true
+usage = '''
+arg "<dir>" help="exported patch folder (with index.html)"
+flag "--port <port>" default="8090" help="HTTP port of the control page"
+flag "--native <url>" help="WebSocket of the player (default ws://127.0.0.1:9123)"
+flag "--mode <mode>" help="sidebar (default: sidebar outputs + variables), vars (variables only: separate control patch), all (also parameter edits)"
+flag "--pause" help="stop the page's own rendering (the native player renders)"
+'''
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+args=("$usage_dir" --port "$usage_port")
+[ -n "${usage_native:-}" ] && args+=(--native "$usage_native")
+[ -n "${usage_mode:-}" ] && args+=(--mode "$usage_mode")
+[ "${usage_pause:-false}" = true ] && args+=(--pause)
+exec node tools/bridge-serve.ts "${args[@]}"
+'''
+
+[tasks."audio:list"]
+description = "List audio inputs (for play --audio-in)"
+depends = ["player:build"]
+quiet = true
+run = "player/target/release/cables-native audio-list"
 
 [tasks."syphon:list"]
 description = "List the Syphon servers on this Mac"
@@ -112,6 +147,10 @@ run = "node tools/decklink-sdk.ts"
 [tasks."corpus:fetch"]
 description = "Fetch the public example patches listed in corpus/exports.json into .corpus"
 run = "node conformance/fetch.ts corpus"
+
+[tasks."challenges:fetch"]
+description = "Fetch the cables.gl monthly challenge patches pinned in corpus/challenges.json (+ assets) into .corpus/challenges; --update re-pins the list"
+run = "node conformance/fetch.ts challenges"
 
 [tasks."player:build"]
 description = "Build the native player (release); copies ANGLE from .deps/angle next to the binary when present (macOS)"

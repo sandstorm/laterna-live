@@ -14,6 +14,7 @@ The editor UI stays in the browser. The player loads the same patch JSON that ca
 ```sh
 mise run deps            # cables, cables_dev, gl-matrix at pinned commits -> .deps/
 mise run corpus:fetch    # public example patches -> .corpus/
+mise run challenges:fetch    # cables.gl monthly challenge patches (tag monthlychallenge, pinned in corpus/challenges.json)
 mise run conformance     # reference frames, native frames, report -> out/report/index.html
                          # steps: conformance:reference / :native / :report; all take --suite ops|corpus, --only <id>
 mise run bench           # frame times, JS vs native -> out/bench/results.html
@@ -26,11 +27,12 @@ reference side (`CHROME` overrides it), and on macOS a prebuilt ANGLE (Metal) fo
 
 ## How conformance works
 
-Two suites, both run on the original runtime ("old") and the native player ("new"):
+Three suites, all run on the original runtime ("old") and the native player ("new"):
 
 1. **Op cases** (`conformance/cases/index.ts`, also saved as plain patch files in `conformance/cases/patches/`).
    These are small patches that each test one feature or one semantic detail. The reference is the *current* cables runtime, loaded straight from the git checkout. It runs as native ES modules, and a small server stands in for webpack's raw-loader, so neither npm nor webpack is needed.
 2. **Corpus** (`corpus/exports.json`): real exports from public GitHub repos. Each one is rendered by the cables runtime it was exported with (2018 to 2025), so old patches are judged against the version they were made for.
+3. **Monthly challenges** (`corpus/challenges.json`): public cables.gl patches tagged `monthlychallenge` (https://blog.cables.gl/monthly-challenge/), made with current cables, fetched from the public project API with their assets and pinned at their `updated` time. The reference is the current runtime, as for the op cases. Patch-specific ops (`Ops.Patch.*`) and extensions are listed as unsupported.
 
 Both runtimes follow the same frame protocol: a virtual clock, seeded `Math.random` and fixed frames (see [PROTOCOL.md](PROTOCOL.md)). The report scores each frame with SSIM and the share of pixels that differ.
 Any player that implements the CLI contract in PROTOCOL.md can be measured, so a C++ or Zig player could be compared against the same references.
@@ -45,6 +47,38 @@ was a blank-vs-blank match; see TODO).
 Round 5 added Ops.Math.Math, Mouse_v3, BasicMaterial_v2, RandomCluster, ImageCompose Gradient_v2 and Noise.Noise_v2
 (with the `CGL.RANDOM_TEX` shader lib), and Ops.Gl.Meshes.Rectangle_v4 (old name); then ImageCompose_v2/v3, Rectangle_v2, Sphere_v2, MathExpression,
 DepthTest, AspectRatio and WebP textures; the 12 `r5-*` cases still need references.
+Challenges round: Orthogonal_v2, LayerSequence, GradientTexture, ImageCompose.MultiDrawImage, Math.Pow,
+TriggerRandomNumber_v3, Ui.Routing.RouteObject, Ui.VizLogger, and textures/opacity/defines for BasicMaterial_v3
+(it ignored its texture ports before); then HexToRGB_v2, SwitchString, RouteNumber, TriggerOnChangeNumber_v2 and
+TriggerOnCanvasResize (completing logo-palette); 377 op types registered. Their op cases match (SSIM 1.000) except
+math-triggerrandomnumber-v3 (close, Math.random order). Monthly challenges: 23 patches, 4 with every op supported
+(orange-parade matches); 2 match, 1 close, 9 differ, 10 had no reference because their patch ops (`Ops.Patch.*`) are
+not in the checkout: `challenges:fetch` now stores their code from the project's `projectops.js` (`extraOps` in
+patch.json) and the reference bundles it. sticker-design-less-gpu-heavy is a feedback loop (Sharpen 2000, ScaleTexture
+1.02, threshold gradient): frame 1 matches, later frames diverge chaotically from GPU precision differences.
+Report verdict **blank**: a corpus or challenge patch whose reference frames are all one flat colour tests nothing,
+so it no longer counts as a match. Four challenges and two corpus patches were blank. Some were waiting for a
+PlayButton click, so the reference now clicks `.playButton` elements after loading (only patches with a PlayButton
+are fingerprinted with that). Others wait for a webcam or Rapier physics.
+Second challenges round, 417 op types registered: SwitchNumber, LFO_v3, Array3, ArrayLength_v2, Array.Math.ArrayMultiply,
+Multiply3Numbers, Sphere_v3, TriggerIfIncreased/Decreased, String_v3, VizNumberBar/VizBool/VizArrayTable_v2,
+VarTriggerNumber, PlayButton (clicked from the first frame), Perspective, LookatCamera, RouteTrigger, SwitchObject,
+WindowHasFocus, PreviousNumberStore, ArraySum, ArrayPack3/Unpack3, MapRangeArray. Cases: challenges-small-ops,
+challenges-small-ops-2, challenges-sphere-v3, challenges-playbutton, challenges-perspective-lookat (references pending).
+WebAudio ops are not ported: in the reference, audio plays on the wall clock, so frames that depend on it can't be reproduced.
+Math round: 46 Ops.Math ops on a generic op type (`ops/mathx.rs`: ports in creation order, one closure for all events); cases math-probes-1/2 (a grid of squares, one per op; `probeCase` in cases/index.ts). Not ported: Accumulator and Speed (wall clock), RandomNumbers_v4 (multi port), and the larger ones (PerlinNoise_v3, DeltaSum, PowerOfTwoSize, GaussianRandomArray, RandomNumbersFromString, TriggerMathExpression, Array3MultiplyMatrix, Array3To2dProjection, MercatorCoordsArray).
+
+Array round 1: 39 small Ops.Array ops on number arrays (`ops/arraysx.rs`; JavaScript holes are NaN), case array-probes-1. WebAudio: live input with FFT (AudioInput_v2/v3, Gain, AudioOutput_v2, AudioAnalyzer_v2), case webaudio-silent-chain. Round 2 (case array-probes-2): Array4, ArrayContains (old), ArraySetNumber, GateArray_v2, ArraySin, ArrayPack3Simple, Array2To3, Array4SetNumber, InterpolateNumbersArray3, Array3Sum, Math.RandomNumbers_v3.
+
+Gl round 1: 26 small matrix and state ops (`ops/glmatrix.rs`): Coordinates, TranslateView, ResetTransform, Identity, IdentityViewMatrix, InvertMatrix, Get{View,Model,Projection}Matrix, TransformMul, Multiply{Model,View}Matrix, MultiplyProjectionMatrix_v2, CameraPosition, GetMatrixTranslation/Scaling, Shear, ScaleXYZViewMatrix, Billboard; FaceCulling_v2, BlendMode, GlBlendFunc, ColorMask, ViewPortSize, OverwriteViewportSize, CanvasInfo_v3 (cgl now has cables' full blend mode and cull face stacks). Cases gl-matrix-ops, gl-state-ops. Random numbers: only op code draws from the seeded Math.random (the reference gives cables' uuids their own generator, HARNESS_VERSION 2); `play` seeds from the clock, `--seed n` fixes it.
+
+Round after that: Meshes.Grid, RenderGeometry_v2, SimpleSpline_v2, ArrayToTexture_v2, Shader.CustomShader_v2 (uniform ports from the GLSL, created in onLoadedValueSet), ValidTexture, TextureColorPick (value one frame later, like cables' fenced PixelReader), ShaderEffects.ColorArea_v5, TriggerLimiter, MonoFlop, LoadingStatus_v2, UIMode, AssetPathURL, GaussianRandomArray, Date.DateAndTime (virtual Date.now in renders, wall clock in `play`; no case: the reference page runs its setTimeout on real time). Cases gl-grid-rendergeometry, gl-simplespline-v2, gl-arraytotexture-colorpick, shadereffects-colorarea-v5, shader-customshader-v2, gl-validtexture, patch-misc-ops. The engine now has cables' temp texture (stripes). Animated noise reads patch.freeTimer (was the clock); cables' random texture (GLSL cgl_random) gets its own generator on both sides (HARNESS_VERSION 3).
+
+Multi-ports (inMultiPort2 / outMultiPort2: sub-ports `<name>_<i>`, count from the file's multiPortNum, `Builder::multi_port2`, `ops/multiport.rs`): And_v2, Or_v2, OrNumber_v3, OrString_v2, SumMultiPort_v2, Switch{Number,String,Array}MultiPort_v2, Concat_v3, NumbersToArrayMultiPort_v2, ArrayMergeMultiPort, SequenceMultiPort_v2, RouteTrigger_v2, NumberByTriggerMultiPort_v2, RandomNumbers_v4. Also BoolToNumber_v2, BoolToString, BoolByTrigger, OrNumber, Accumulator, StringToNumber, Uppercase_v2, ArrayLength, ArrayUnique, ArrayPack, ArrayPack4, SmoothArray. Cases multiport-probes, logic-probes-3 (`PatchBuilder.multiPort`, probe `multi` / `via`).
+
+Also TriggerCounterLoop, TriggerOnChangeArray, RandomString_v2, UUID (own id generator, no Math.random draws), StringLength_v2, ArrayRandomSelection, Array3RandomSelection, Array3Iterator, RandomNumbersArray_v3, InterpolateArrays (logic-probes-3, multiport-triggers); TransformGeometry (v1, v2), RectangleFrame_v2, SubdivideArray3_v2 (`ops/geomops.rs`, case geometry-ops-2).
+
+Corpus round: the player runs the reference's load frames (`--load-frames`, meta.json loadFrames; fixed drumcode-scene3 frame 1, patch-misc-ops); images with an embedded ICC profile are converted to sRGB like Chrome (moxcms; macOS screenshots carry Display P3); InteractiveRectangle_v2 (draws, reports its bounds; no pointer). Old export-only ops (conformance/legacy-ops): IteratorArray3, SetNumberOnTrigger, ToggleBoolValue, StringOld2New, ArrayChangedTrigger, Split_v2, Gl.Meshes.Rectangle (v1), TextureEffects.PolarCoords, CircleTexture_v2, Noise.FBMNoise; plus ArrayLogic. ayb-button 0.15 → 0.98/1.0, ayb-drawer 0.15 → 0.99/1.0 (CPU-rendered check). Cases legacy-polarcoords-circle, legacy-circle-v2-warn-fbmnoise, legacy-rectangle-v1, legacy-value-probes. Next: Rectangle v1 sets its geometry at construction (RenderGeometry draws it; kaleidoscope-maxipe was black, now 0.74 on a CPU check); SwitchNumberOnTrigger, ValueChangedTrigger, TriggerBoolean, Array1To3 (export-only), BoolToNumber, ArrayPack2, ArrayLogicArray, Sidebar.Toggle_v3 (cases legacy-value-probes-2, legacy-value-changed-trigger). vars-array-getset: VarGetArray v1 reads its own variable (cables drops listeners by id prefix, see HANDOFF.md).
 The sections below are the history of earlier rounds.
 
 **Op cases: 82. On macOS (Apple GPU, ANGLE on Metal): 78 match, 4 close** (the three TextTexture cases, glyph hinting;
@@ -64,6 +98,9 @@ RandomAnim_v2, a few Math.random values differ, motion matches). The first 43 ca
 - **Timeline:** keyframe-animated ports (all 27 cables easings, cubic splines, loop off/repeat/mirror/offset) driven by the patch timer, plus TimeLineTime, TimeLinePlayer, TimeLinePlay, TimeLineSetTime, TimeLineLoop, TimeLineOverwrite, TimelineValue, AutoPlay.
 - **Image composition:** ImageCompose_v4 and 23 effects: Color, Invert, Levels, BrightnessContrast, RgbMultiply, Pixelate, Posterize, BarrelDistortion, Vignette, Twirl, Kaleidoscope, WaveformGradient, FBMNoise, EdgeDetection, Wobble, ZoomBlur, FastBlur_v2, Blur, Hue, ClampTexture_v2, ColorMap_v2, PerlinNoise_v2, CellularNoise_v2.
 - **Window:** `cables-native play` (`mise r play -- --patch p.json`): real time, window or fullscreen on a chosen display, vsync; renders at a fixed size and scales into the window.
+- **From a cables.gl URL, live:** `mise r play:url -- https://cables.gl/p/<id> [-- <play flags>]` fetches a public patch (ops, assets, patch-op code) into `.corpus/url/<id>/` and plays it with `--watch`; it polls cables.gl every 3 s (`--poll`), and after a save in the editor the player swaps in the new version (`--no-live` turns this off). `play --watch` alone reloads any patch file when it changes; a file that does not load keeps the running patch.
+- **Live control from a browser:** `play --control [port]` (default 127.0.0.1:9123) opens a WebSocket; a browser page running cables drives the native renderer through `bridge/native-bridge.js`. Two ways: (1) the **same patch** in the browser: its sidebar (sliders, toggles, buttons, …) is forwarded per op id + port name, and with mode `all` also parameter edits; (2) a **separate control patch**: its variables (`Ops.Vars.VarSet*`) are forwarded by name and the render patch reads them with `VarGet*` (mode `vars`). For an exported patch: `mise r bridge:serve -- <export dir> [--pause] [--mode vars]` and open the printed URL; in the cables.gl editor paste `bridge/native-bridge.js` into the DevTools console (with `mise r play:url` the editor's saves also reload the patch). Messages: PROTOCOL.md.
+- **Live audio input:** `play --audio-in "<device name part>[:<channels>]"` (`mise r audio:list` lists inputs; channels count from 1, e.g. `:1-2`, default all, averaged) feeds Ops.WebAudio.AudioInput_v2/v3, which open on load (no Start click in a player). Gain, AudioOutput_v2 (no sound out) and AudioAnalyzer_v2 (Chrome's AnalyserNode: Blackman window, smoothing, dB to bytes) are ported. Without `--audio-in` the device named in the op is used if present, else the system default. `render` never opens a device (silence, like the reference page); Linux builds need ALSA headers (`libasound2-dev`).
 
 Close cases: EdgeDetection on noise (SSIM 0.983; edge detection amplifies tiny float differences between GL drivers) and the three TextTexture cases (SSIM 0.96–0.99). Text layout and metrics match Chrome exactly; Chrome rasterizes canvas text with FreeType's slight hinting, ab_glyph doesn't hint, so glyph edges differ by a fraction of a pixel. TextMesh renders its atlas at ~360 px and minifies it, so those cases match.
 

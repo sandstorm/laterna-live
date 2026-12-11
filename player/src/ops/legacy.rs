@@ -56,10 +56,12 @@ fn same_tex(a: &Option<Rc<Texture>>, b: &Option<Rc<Texture>>) -> bool {
 }
 
 fn rebuild_mesh(e: &mut Engine, mesh: &mut Option<Mesh>, g: &Geometry) {
+    // cables: `if (!mesh) mesh = new CGL.Mesh(..); else mesh.setGeom(geom)`
+    let existed = mesh.is_some();
     if let Some(mut m) = mesh.take() {
         m.dispose(&e.cgl.gl);
     }
-    *mesh = Some(Mesh::new(&e.cgl.gl, g));
+    *mesh = Some(if existed { Mesh::with_geom(&e.cgl.gl, g) } else { Mesh::new(&e.cgl.gl, g) });
     e.cgl.state.vao = 0;
 }
 
@@ -149,7 +151,7 @@ impl ImageComposeV1 {
         if (x != t.width || v != t.height) && x != 0 && v != 0 {
             e.set_num(self.height, v as f64);
             e.set_num(self.width, x as f64);
-            let tex = Texture::new(&e.cgl.gl, x, v, t.filter, t.wrap, t.format, None);
+            let tex = Texture::resized(&e.cgl.gl, x, v, t.filter, t.wrap, t.format, None);
             e.set_num(self.out_ratio, x as f64 / v as f64);
             self.effect.as_ref().unwrap().borrow_mut().set_source_texture(tex.clone());
             self.tex = Some(tex.clone());
@@ -277,7 +279,7 @@ impl ImageComposeV2 {
         e.set_num(self.out_ratio, w as f64 / h as f64);
         let t = self.tex.clone().unwrap();
         if (w != t.width || h != t.height) && w != 0 && h != 0 {
-            let tex = Texture::new(&e.cgl.gl, w, h, t.filter, t.wrap, t.format, None);
+            let tex = Texture::resized(&e.cgl.gl, w, h, t.filter, t.wrap, t.format, None);
             self.effect.as_ref().unwrap().borrow_mut().set_source_texture(tex.clone());
             self.tex = Some(tex.clone());
             let empty = e.cgl.empty_texture();
@@ -1256,7 +1258,7 @@ impl CopyTextureV1 {
         if (w != tex.width || h != tex.height) && w != 0 && h != 0 {
             e.set_num(self.height, h as f64);
             e.set_num(self.width, w as f64);
-            let tex = Texture::new(&e.cgl.gl, w, h, self.sel_filter, tex.wrap, tex.format, None);
+            let tex = Texture::resized(&e.cgl.gl, w, h, self.sel_filter, tex.wrap, tex.format, None);
             e.set_num(self.out_ratio, w as f64 / h as f64);
             self.effect.as_ref().unwrap().borrow_mut().set_source_texture(tex.clone());
             self.tex = Some(tex);
@@ -1568,3 +1570,65 @@ impl Op for AspectRatio {
         e.cgl.pop_viewport();
     }
 }
+
+// Ops.Gl.TextureEffects.PolarCoords (old op, exports only): no blending; "amount" is declared but never set
+pub static POLAR_COORDS: Spec = Spec {
+    name: "",
+    frag: legacy_shader!("Ops.Gl.TextureEffects.PolarCoords", "polarcoords.frag"),
+    ports: &[P::Trigger("render"), P::Float("Radius Inner", 0.0), P::Float("Radius Outer", 1.0), P::Bool("Crop", false), P::OutTrigger("trigger")],
+    uniforms: &[U::Tex("tex", 0), U::F("inner", "Radius Inner"), U::F("outer", "Radius Outer")],
+    textures: &[],
+    blend: None,
+    defines: |c, s| s.toggle_define("CROP_IMAGE", c.bool("Crop")),
+    pre: no_pre,
+};
+
+// Ops.Gl.TextureEffects.CircleTexture_v2 (old op, exports only): size is set to 0.25 in the constructor
+pub static CIRCLE_TEXTURE_V2: Spec = Spec {
+    name: "textureeffect stripes",
+    frag: legacy_shader!("Ops.Gl.TextureEffects.CircleTexture_v2", "circle.frag"),
+    ports: &[
+        P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("size", 0.25), P::Float("Inner", 0.0), P::Float("Stretch", 0.0),
+        P::Float("Pos X", 0.0), P::Float("Pos Y", 0.0), P::Str("fallOff", "Linear"), P::Float("fade Out", 0.0), P::Bool("warn overflow", true),
+        P::Float("r", 1.0), P::Float("g", 1.0), P::Float("b", 1.0), P::Float("a", 1.0), P::OutTrigger("trigger"),
+    ],
+    uniforms: &[
+        U::Tex("tex", 0), U::F("amount", "Amount"), U::F("stretch", "Stretch"), U::F("size", "size"), U::F("fadeOut", "fade Out"), U::F("inner", "Inner"),
+        U::Computed("aspect"), U::F("r", "r"), U::F("g", "g"), U::F("b", "b"), U::F("a", "a"), U::F("x", "Pos X"), U::F("y", "Pos Y"),
+    ],
+    textures: &[],
+    blend: Some(("Blend Mode", "Amount", false)),
+    defines: |c, s| {
+        let f = c.str("fallOff");
+        s.toggle_define("FALLOFF_LINEAR", f == "Linear");
+        s.toggle_define("FALLOFF_SMOOTHSTEP", f == "SmoothStep");
+        s.toggle_define("WARN_OVERFLOW", c.bool("warn overflow"));
+    },
+    // height / width of the source texture
+    pre: |c, s| {
+        s.set_uniform("aspect", UniformValue::F1(c.src.height as f32 / c.src.width as f32));
+        true
+    },
+};
+
+// Ops.Gl.TextureEffects.Noise.FBMNoise (old op, exports only): FBMNoise_v2 without the alpha mask
+pub static FBM_NOISE_V1: Spec = Spec {
+    name: "",
+    frag: legacy_shader!("Ops.Gl.TextureEffects.Noise.FBMNoise", "fbmnoise.frag"),
+    ports: &[
+        P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("r", 1.0), P::Float("g", 1.0), P::Float("b", 1.0), P::OutTrigger("trigger"),
+        P::Float("scale", 2.0), P::Float("anim", 0.0), P::Float("scrollX", 9.0), P::Float("scrollY", 0.0), P::Float("repeat", 1.0), P::Float("aspect", 1.0),
+        P::Bool("Layer 1", true), P::Bool("Layer 2", true), P::Bool("Layer 3", true), P::Bool("Layer 4", true), P::Bool("Tileable", false),
+    ],
+    uniforms: &[
+        U::Tex("tex", 0), U::F("scale", "scale"), U::F("anim", "anim"), U::F("scrollX", "scrollX"), U::F("scrollY", "scrollY"), U::F("repeat", "repeat"), U::Computed("aspect"),
+        U::Bool("layer1", "Layer 1"), U::Bool("layer2", "Layer 2"), U::Bool("layer3", "Layer 3"), U::Bool("layer4", "Layer 4"), U::F3("color", ["r", "g", "b"]), U::F("amount", "Amount"),
+    ],
+    textures: &[],
+    blend: Some(("Blend Mode", "Amount", false)),
+    defines: |c, s| s.toggle_define("DO_TILEABLE", c.bool("Tileable")),
+    pre: |c, s| {
+        s.set_uniform("aspect", UniformValue::F1(c.src.width as f32 / c.src.height as f32));
+        true
+    },
+};

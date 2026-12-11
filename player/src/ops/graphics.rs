@@ -284,6 +284,15 @@ struct BasicMaterialV3 {
     trigger: PortId,
     rgba: [PortId; 4],
     repeat_offset: [PortId; 4],
+    texture: PortId,
+    colorize: PortId,
+    vertex_colors: PortId,
+    opacity: PortId,
+    mask_source: PortId,
+    alpha_tc: PortId,
+    discard: PortId,
+    crop: PortId,
+    billboard: PortId,
     shader: ShaderId,
 }
 
@@ -300,30 +309,69 @@ pub fn basic_material_v3(b: &mut Builder) -> Box<dyn Op> {
     let (r, g, bl) = (b.random(), b.random(), b.random());
     let rgba = [b.in_float("r", r), b.in_float("g", g), b.in_float("b", bl), b.in_float("a", 1.0)];
     s.add_uniform(Stage::Frag, "color", UniformValue::F4([0.0; 4]));
-    b.in_object("texture");
-    b.in_bool("colorizeTexture", false);
-    b.in_bool("Vertex Colors", false);
-    b.in_object("textureOpacity");
-    b.in_string("Alpha Mask Source", "Luminance");
-    b.in_bool("Opacity TexCoords Transform", false);
-    b.in_bool("Discard Transparent Pixels", false);
+    let texture = b.in_texture("texture");
+    let colorize = b.in_bool("colorizeTexture", false);
+    let vertex_colors = b.in_bool("Vertex Colors", false);
+    let opacity = b.in_texture("textureOpacity");
+    let mask_source = b.in_string("Alpha Mask Source", "Luminance");
+    let alpha_tc = b.in_bool("Opacity TexCoords Transform", false);
+    let discard = b.in_bool("Discard Transparent Pixels", false);
     let repeat_offset = [b.in_float("diffuseRepeatX", 1.0), b.in_float("diffuseRepeatY", 1.0), b.in_float("Tex Offset X", 0.0), b.in_float("Tex Offset Y", 0.0)];
-    b.in_bool("Crop TexCoords", false);
+    let crop = b.in_bool("Crop TexCoords", false);
     s.add_uniform(Stage::Frag, "texTransform", UniformValue::F4([1.0, 1.0, 0.0, 0.0]));
-    b.in_bool("billboard", false);
+    let billboard = b.in_bool("billboard", false);
     // updateDefines() with default port values: only the luminance alpha mask is on.
     s.toggle_define("ALPHA_MASK_LUMI", true);
     let shader = b.e.cgl.add_shader(s);
-    Box::new(BasicMaterialV3 { trigger, rgba, repeat_offset, shader })
+    Box::new(BasicMaterialV3 { trigger, rgba, repeat_offset, texture, colorize, vertex_colors, opacity, mask_source, alpha_tc, discard, crop, billboard, shader })
 }
 
 impl Op for BasicMaterialV3 {
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
         let c = self.rgba.map(|p| e.num(p) as f32);
         let t = self.repeat_offset.map(|p| e.num(p) as f32);
+        let (tex, opac) = (e.texture(self.texture), e.texture(self.opacity));
+        let mask = e.get(self.mask_source).as_str();
+        // updateDiffuseTexture / updateOpacity / updateDefines
+        let defines = [
+            ("HAS_TEXTURE_DIFFUSE", tex.is_some()),
+            ("HAS_TEXTURE_OPACITY", opac.is_some()),
+            ("VERTEX_COLORS", e.bool(self.vertex_colors)),
+            ("CROP_TEXCOORDS", e.bool(self.crop)),
+            ("COLORIZE_TEXTURE", e.bool(self.colorize)),
+            ("TRANSFORMALPHATEXCOORDS", e.bool(self.alpha_tc)),
+            ("DISCARDTRANS", e.bool(self.discard)),
+            ("BILLBOARD", e.bool(self.billboard)),
+            ("ALPHA_MASK_ALPHA", mask == "A"),
+            ("ALPHA_MASK_IALPHA", mask == "1-A"),
+            ("ALPHA_MASK_IR", mask == "1-R"),
+            ("ALPHA_MASK_LUMI", mask == "Luminance"),
+            ("ALPHA_MASK_R", mask == "R"),
+            ("ALPHA_MASK_G", mask == "G"),
+            ("ALPHA_MASK_B", mask == "B"),
+        ];
         let s = &mut e.cgl.shaders[self.shader];
         s.set_uniform("color", UniformValue::F4(c));
         s.set_uniform("texTransform", UniformValue::F4(t));
+        for (d, on) in defines {
+            s.toggle_define(d, on);
+        }
+        // texture uniforms exist while a texture is set
+        for (name, on) in [("texDiffuse", tex.is_some()), ("texOpacity", opac.is_some())] {
+            let has = s.uniforms.iter().any(|u| u.name == name);
+            if on && !has {
+                s.add_uniform(Stage::Undeclared, name, UniformValue::Tex(0));
+            } else if !on && has {
+                s.remove_uniform(name);
+            }
+        }
+        s.pop_textures();
+        if let Some(t) = tex {
+            s.push_texture("texDiffuse", t);
+        }
+        if let Some(t) = opac {
+            s.push_texture("texOpacity", t);
+        }
         e.cgl.push_shader(self.shader);
         e.trigger(self.trigger);
         e.cgl.pop_shader();

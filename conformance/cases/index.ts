@@ -1494,7 +1494,12 @@ export const cases: OpCase[] = [
       const set = p.op("Ops.Vars.VarSetArray", { Variable: "points" });
       p.link(timer, "Time", mul, "number1").link(mul, "result", int, "Integer").link(int, "Number out", rnd, "Random Seed ");
       p.link(rnd, "Array Out", set, "Array");
-      const getV1 = p.op("Ops.Vars.VarGetArray", { Variable: "points" });
+      // v1 reads its own variable: cables removes event listeners by id prefix (EventTarget.off), so when the v2
+      // wrapper re-subscribes on variablesChanged it can drop a v1 listener on the same variable whose global id
+      // starts with its own ("4" removes "41"); the native player does not model those global ids
+      const set1 = p.op("Ops.Vars.VarSetArray", { Variable: "points1" });
+      p.link(rnd, "Array Out", set1, "Array");
+      const getV1 = p.op("Ops.Vars.VarGetArray", { Variable: "points1" });
       [getV1, getV2].forEach((get, i) => {
         const pick = p.op("Ops.Array.Array3GetNumbers", { Index: i + 1 });
         const sx = p.op("Ops.Math.Multiply", { number2: 2 });
@@ -2448,6 +2453,98 @@ export const cases: OpCase[] = [
     ["DrawImage_v2", { image: "photo.jpg" }],
     ["DrawImage_v2", { image: "testcard.png", blendMode: "add", imageAlpha: "alpha.png", alphaSrc: "luminance", "flip x": true, "Clip Repeat": true }],
   ]),
+  legacyTexCase("legacy-polarcoords-circle", [
+    ["DrawImage", { image: "testcard.png" }],
+    ["PolarCoords", { "Radius Inner": 0.1, "Radius Outer": 0.6, Crop: true }],
+    ["CircleTexture_v2", { size: 0.4, Inner: 0.3, Stretch: 0.2, "Pos X": 0.1, fallOff: "SmoothStep", "fade Out": 0.1, r: 1, g: 0.3, b: 0.2, "warn overflow": false }],
+  ]),
+  legacyTexCase("legacy-circle-v2-warn-fbmnoise", [
+    ["Color", { r: 0.2, g: 0.4, b: 0.6 }],
+    ["Noise.FBMNoise", { scale: 3, anim: 1.5, "Blend Mode": "multiply", Amount: 0.8, r: 0.6, "Layer 2": false, Tileable: true }],
+    ["CircleTexture_v2", { "Pos Y": 0.35, "Blend Mode": "add", Amount: 0.7 }],
+  ]),
+  {
+    // old Rectangle (v1): pivots, grid, axis xz under a rotation
+    id: "legacy-rectangle-v1",
+    covers: ["Ops.Gl.Meshes.Rectangle", "Ops.Gl.RenderGeometry_v2", TRANSFORM, MATERIAL, "Ops.Trigger.Sequence"],
+    frames: [1],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      [[{ width: 0.6, height: 0.4 }, -1.2, 0.4], [{ width: 0.6, height: 0.4, "pivot x": "left", "pivot y": "top" }, -0.3, 0.4], [{ "num columns": 3, "num rows": 2, height: 0.5 }, 0.8, 0.4], [{ axis: "xz", width: 0.8, height: 0.8 }, -0.5, -0.5], [{ Active: false }, 0.8, -0.5]].forEach(([v, x, y], i) => {
+        const t = p.op(TRANSFORM, { posX: x as number, posY: y as number, rotX: i === 3 ? -60 : 0 });
+        const m = material(p, 0.3 + 0.15 * i, 0.8 - 0.1 * i, 0.5);
+        const r = p.op("Ops.Gl.Meshes.Rectangle", v as Record<string, any>);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      });
+      // never rendered: its geometry output (set at construction) is drawn by RenderGeometry
+      const g = p.op("Ops.Gl.Meshes.Rectangle", { width: 0.3, height: 0.6 });
+      const rg = p.op("Ops.Gl.RenderGeometry_v2");
+      const t = p.op(TRANSFORM, { posX: 1.5, posY: -0.5 });
+      const m = material(p, 1, 0.9, 0.2);
+      p.link(g, "geometry", rg, "Geometry").link(seq, "trigger 5", t, "render").link(t, "trigger", m, "render").link(m, "trigger", rg, "render");
+      return p.json();
+    },
+  },
+  // legacy (export-only) value ops + ArrayLogic
+  probeCase("legacy-value-probes", [
+    { op: "Ops.Array.IteratorArray3", trigger: "Execute", arrays: [["Array", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]]], out: "Value 2", scale: [0.6, 0.05] },
+    { op: "Ops.Array.IteratorArray3", trigger: "Execute", values: { Step: 2 }, arrays: [["Array", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]]], out: "Index", scale: [0.3, 0.1] },
+    { op: "Ops.Trigger.SetNumberOnTrigger", trigger: "Set", values: { Number: 0.45 }, out: "Out Value", scale: [1, 0] },
+    { op: "Ops.Boolean.ToggleBoolValue", values: { "in bool": true }, out: "out bool", scale: [0.5, 0.2] },
+    { op: "Ops.Boolean.ToggleBoolValue", values: { "in bool": false }, out: "out bool", scale: [0.5, 0.2] },
+    { op: "Ops.String.StringOld2New", values: { String: "0.35" }, out: "Result", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [1, 0] },
+    { op: "Ops.Array.ArrayChangedTrigger", arrays: [["Array", [0.2, 0.55]]], out: "New Array", index: 1, scale: [1, 0] },
+    { op: "Ops.String.Split_v2", values: { "Input String": "a;b;c;d" , Separator: ";" }, out: "Result", via: ["Ops.Array.ArrayLength", "array", "length"], scale: [0.15, 0] },
+    { op: "Ops.String.Split_v2", values: { "Split Lines": true, "Input String": "1\n2" }, out: "Result", via: ["Ops.Array.ArrayLength", "array", "length"], scale: [0.2, 0.1] },
+    { op: "Ops.Array.ArrayLogic", values: { "Comparison mode": ">=pass", "Number for comparison": 0.3, "value if false": 0.05 }, arrays: [["array 0", [0.2, 0.7]]], out: "Array result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.ArrayLogic", values: { "Comparison mode": "<" }, arrays: [["array 0", [0.2, 0.7]]], out: "Array result", index: 0, scale: [0.5, 0.2] },
+    { op: "Ops.Array.ArrayLogic", arrays: [["array 0", [0.2, 0.7, 0.9]]], out: "Array length", scale: [0.2, 0] },
+  ]),
+  probeCase("legacy-value-probes-2", [
+    { op: "Ops.Value.SwitchNumberOnTrigger", trigger: "Trigger 2", values: { "Value 2": 0.4, "Default Value": "0.1" }, out: "Value", scale: [1, 0] },
+    { op: "Ops.Boolean.TriggerBoolean", trigger: "True", out: "Result", scale: [0.5, 0.1] },
+    { op: "Ops.Array.Array1To3", arrays: [["Array1x", [0.3, 0.6]]], out: "Array3x", index: 4, scale: [1, 0] },
+    { op: "Ops.Array.Array1To3", arrays: [["Array1x", [0.3, 0.6]]], out: "Total points", scale: [0.2, 0] },
+    { op: "Ops.Boolean.BoolToNumber", values: { bool: true }, out: "number", scale: [0.5, 0.1] },
+    { op: "Ops.Array.ArrayPack2", trigger: "Trigger in", arrays: [["Array 1", [0.1, 0.2]], ["Array 2", [0.3, 0.5]]], out: "Array out", index: 3, scale: [1, 0] },
+    { op: "Ops.Array.ArrayPack2", trigger: "Trigger in", arrays: [["Array 1", [0.1, 0.2, 0.3]]], out: "Array length", scale: [0.1, 0] },
+    { op: "Ops.Array.ArrayLogicArray", values: { "Comparison mode": ">pass", "value if false": 0.15 }, arrays: [["array 0", [0.2, 0.7]], ["array 1", [0.5, 0.5]]], out: "Array result", index: 0, scale: [1, 0] },
+    { op: "Ops.Array.ArrayLogicArray", values: { "Comparison mode": "<=" }, arrays: [["array 0", [0.2, 0.7]], ["array 1", [0.5, 0.5]]], out: "Array result", index: 0, scale: [0.5, 0.2] },
+    { op: "Ops.Sidebar.Toggle_v3", values: { Input: false }, out: "Value", scale: [0.4, 0.2] },
+    { op: "Ops.Sidebar.Toggle_v3", out: "Value", scale: [0.4, 0.1] },
+  ]),
+  {
+    id: "legacy-value-changed-trigger",
+    covers: ["Ops.Value.ValueChangedTrigger", "Ops.Boolean.TriggerBoolean", "Ops.Boolean.BoolToNumber", "Ops.Trigger.TriggerCounter", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Number.Integer", "Ops.Trigger.Sequence", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 40, 80, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      // the value changes every 1/2.3 s; Execute (every frame) fires once per change
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mul = p.op("Ops.Math.Multiply", { number2: 2.3 });
+      const int = p.op("Ops.Number.Integer");
+      const vct = p.op("Ops.Value.ValueChangedTrigger");
+      const count = p.op("Ops.Trigger.TriggerCounter");
+      const sc = p.op("Ops.Math.Multiply", { number2: 0.12 });
+      p.link(timer, "Time", mul, "number1").link(mul, "result", int, "Integer").link(int, "Number out", vct, "Value");
+      p.link(seq, "trigger 0", vct, "Execute").link(vct, "trigger", count, "exe").link(count, "timesTriggered", sc, "number1");
+      const r = varsRect(p, seq, 1, { posX: -0.5 }, [0.9, 0.5, 0.2]);
+      p.link(sc, "result", r.transform, "scale");
+      // after the first change: true -> 1 -> a second square
+      const tb = p.op("Ops.Boolean.TriggerBoolean");
+      const bn = p.op("Ops.Boolean.BoolToNumber");
+      const sc2 = p.op("Ops.Math.Multiply", { number2: 0.3 });
+      p.link(count, "trigger", tb, "True").link(tb, "Result", bn, "bool").link(bn, "number", sc2, "number1");
+      const r2 = varsRect(p, seq, 2, { posX: 0.6 }, [0.3, 0.6, 1]);
+      p.link(sc2, "result", r2.transform, "scale");
+      return p.json();
+    },
+  },
   legacyTexCase("legacy-blur", [["DrawImage", { image: "testcard.png" }], ["Blur", { amount: 4 }]]),
   legacyTexCase("legacy-fastblur", [["DrawImage", { image: "testcard.png" }], ["FastBlur", { amount: 3, direction: "horizontal" }]]),
   {
@@ -4486,8 +4583,1255 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
-];
+  // --- challenges: ops used by cables.gl monthly challenge patches ---
+  {
+    // Orthogonal_v2 in its three axis modes, one Sequence slot each. X (bounds 2): red square at
+    // the left, its scale is the op's Height * 0.25 (= 2 * 2 * 360/640 * 0.25). Y (bounds 1.5):
+    // green square in the middle, pushed to z 50 (inside the -100..100 frustum). None (bounds 3,
+    // stretched): blue square top right, scaled by Width * 0.1.
+    id: "challenges-orthogonal",
+    covers: ["Ops.Gl.Orthogonal_v2", "Ops.Math.Multiply", TRANSFORM, MATERIAL, RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const views: [Record<string, any>, Record<string, number>, number[], string, number][] = [
+        [{ bounds: 2, Axis: "X" }, { posX: -1.2 }, [1, 0.2, 0.2], "Height", 0.25],
+        [{ bounds: 1.5, Axis: "Y" }, { posZ: 50, scale: 0.8 }, [0.2, 1, 0.3], "", 0],
+        [{ bounds: 3, Axis: "None" }, { posX: 2, posY: 2 }, [0.2, 0.4, 1], "Width", 0.1],
+      ];
+      views.forEach(([ortho, tr, [r, g, b], out, f], i) => {
+        const o = p.op("Ops.Gl.Orthogonal_v2", ortho);
+        const t = p.op(TRANSFORM, tr);
+        const m = material(p, r, g, b);
+        p.link(seq, `trigger ${i}`, o, "render").link(o, "trigger", t, "render").link(t, "trigger", m, "render").link(m, "trigger", p.op(RECT), "render");
+        if (out) {
+          const s = p.op("Ops.Math.Multiply", { number2: f });
+          p.link(o, out, s, "number1").link(s, "result", t, "scale");
+        }
+      });
+      return p.json();
+    },
+  },
+  {
+    // LayerSequence: trigger 0 draws a red square in front (z 0.5), trigger 3 a larger green one
+    // behind it (z -0.5). The depth buffer is cleared before each linked trigger, so green covers
+    // red; trigger 1, 2 are unlinked (no clear, nothing drawn). Left: the same two squares through a
+    // plain Sequence, where red stays in front.
+    id: "challenges-layersequence",
+    covers: ["Ops.Gl.LayerSequence", "Ops.Trigger.Sequence", TRANSFORM, MATERIAL, RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const layers = p.op("Ops.Gl.LayerSequence");
+      const plain = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe").link(seq, "trigger 0", plain, "exe").link(seq, "trigger 1", layers, "exe");
+      for (const [s, x, [a, b]] of [[plain, -0.8, ["trigger 0", "trigger 1"]], [layers, 0.8, ["trigger 0", "trigger 3"]]] as [string, number, string[]][]) {
+        const front = logicRect(p, null, 0, { posX: x, posZ: 0.5, scale: 0.6 }, [1, 0.2, 0.2]);
+        const back = logicRect(p, null, 0, { posX: x, posZ: -0.5, scale: 1.1 }, [0.2, 0.9, 0.3]);
+        p.link(s, a, front.t, "render").link(s, b, back.t, "render");
+      }
+      return p.json();
+    },
+  },
+  {
+    // Pow. Left: base = time * 0.5, exponent 2, as the square's scale (grows quadratically).
+    // Middle: (-8)^0.3333 is NaN in JS -> 0, added to posY: the square stays centred.
+    // Right: 0.5^3 = 0.125 * 4 = scale 0.5. Top: a Pow left at its defaults never computes
+    // (Exponent is set before onChange exists), so its Result 0 + 0.2 is the scale.
+    id: "math-pow",
+    covers: ["Ops.Math.Pow", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Math.Sum", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const half = p.op("Ops.Math.Multiply", { number2: 0.5 });
+      const sq = p.op("Ops.Math.Pow", { Exponent: 2 });
+      p.link(timer, "Time", half, "number1").link(half, "result", sq, "Base");
+      const a = logicRect(p, seq, 0, { posX: -1 }, [1, 0.4, 0.2]);
+      p.link(sq, "Result", a.t, "scale");
+      const nan = p.op("Ops.Math.Pow", { Base: -8, Exponent: 0.3333 });
+      const ny = p.op("Ops.Math.Sum", { number2: 0 });
+      p.link(nan, "Result", ny, "number1");
+      const b = logicRect(p, seq, 1, { scale: 0.3 }, [0.2, 1, 0.4]);
+      p.link(ny, "result", b.t, "posY");
+      const cube = p.op("Ops.Math.Pow", { Base: 0.5, Exponent: 3 });
+      const cs = p.op("Ops.Math.Multiply", { number2: 4 });
+      p.link(cube, "Result", cs, "number1");
+      const c = logicRect(p, seq, 2, { posX: 1 }, [0.2, 0.5, 1]);
+      p.link(cs, "result", c.t, "scale");
+      const idle = p.op("Ops.Math.Pow");
+      const is = p.op("Ops.Math.Sum", { number2: 0.2 });
+      p.link(idle, "Result", is, "number1");
+      const d = logicRect(p, seq, 3, { posY: 0.6 }, [1, 1, 0.3]);
+      p.link(is, "result", d.t, "scale");
+      return p.json();
+    },
+  },
+  {
+    // TriggerRandomNumber_v3 on frames 30/60/90/120 like the v2 case. The timer drives "max" of
+    // the first one: v2 would draw a new number on every max change, v3 only on Generate.
+    id: "math-triggerrandomnumber-v3",
+    covers: ["Ops.Math.TriggerRandomNumber_v3", "Ops.Boolean.IfFalseThen", "Ops.Anim.Timer_v2", RECT],
+    frames: [1, 15, 30, 60, 90, 120],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      const mod = p.op("Ops.Math.Modulo", { number2: 30 });
+      const ift = p.op("Ops.Boolean.IfFalseThen");
+      p.link(seq, "trigger 0", cnt, "exe").link(cnt, "timesTriggered", mod, "number1").link(mod, "result", ift, "Boolean").link(seq, "trigger 1", ift, "Exe");
+      const t1 = p.op("Ops.Math.TriggerRandomNumber_v3", { min: -1.2, max: 1.2 });
+      const t2 = p.op("Ops.Math.TriggerRandomNumber_v3", { min: 0, max: 3, Integer: true, "No consecutive duplicates": true });
+      p.link(ift, "then", t1, "Generate").link(ift, "then", t2, "Generate");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const mx = p.op("Ops.Math.Sum", { number2: 1.2 });
+      p.link(timer, "Time", mx, "number1").link(mx, "result", t1, "max");
+      const a = logicRect(p, seq, 2, { posY: 0.5, scale: 0.3 }, [1, 0.4, 0.2]);
+      p.link(t1, "result", a.t, "posX");
+      const b = logicRect(p, seq, 3, { posX: -1.2, scale: 0.2 }, [0.2, 0.6, 1]);
+      const y = p.op("Ops.Math.Multiply", { number2: 0.3 });
+      const y0 = p.op("Ops.Math.Sum", { number2: -0.8 });
+      p.link(t2, "result", y, "number1").link(y, "result", y0, "number1").link(y0, "result", b.t, "posY");
+      return p.json();
+    },
+  },
+  {
+    // GradientTexture in a 4x2 grid of textured squares. Top: default (black -> white, X);
+    // three keys with alpha, Direction Y, nearest; Radial + Smoothstep; XY in Oklab.
+    // Bottom: YX with Step, Flip and sRGB; XX with Dither 0.5 at Size 64 (repeat); YY "combined"
+    // alpha; the Alpha Mask output of the three-key gradient. Clear colour = key 1 from "Colors".
+    id: "challenges-gradienttexture",
+    covers: ["Ops.Gl.GradientTexture", "Ops.Array.Array3GetNumbers", "Ops.Gl.ClearColor", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 2, 10],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const key = (pos: number, r: number, g: number, b: number, a?: number) => ({ pos, r, g, b, ...(a === undefined ? {} : { a }) });
+      const three = JSON.stringify({ keys: [key(0, 1, 0.2, 0.1, 1), key(0.4, 0.1, 0.8, 0.3, 0.2), key(1, 0.2, 0.3, 1, 0.9)] });
+      const two = JSON.stringify({ keys: [key(0, 0.9, 0.1, 0.5), key(1, 0.1, 0.9, 0.8)] });
+      const four = JSON.stringify({ keys: [key(0, 0, 0, 0.2), key(0.3, 1, 0.6, 0), key(0.7, 0.1, 0.5, 0.9), key(1, 1, 1, 1)] });
+      const grads: [Record<string, any>, string][] = [
+        [{}, "Texture"],
+        [{ Gradient: three, Direction: "Y", filter: "nearest" }, "Texture"],
+        [{ Gradient: four, Direction: "Radial", Smoothstep: true, Size: 128 }, "Texture"],
+        [{ Gradient: two, Direction: "XY", Oklab: true, Size: 64 }, "Texture"],
+        [{ Gradient: four, Direction: "YX", Step: true, Flip: true, sRGB: true, Size: 32 }, "Texture"],
+        [{ Gradient: four, Direction: "XX", Dither: 0.5, Size: 64, wrap: "repeat" }, "Texture"],
+        [{ Gradient: three, Direction: "YY", Alpha: "combined", Size: 32 }, "Texture"],
+        [{ Gradient: three }, "Alpha Mask"],
+      ];
+      grads.forEach(([values, out], i) => {
+        const g = p.op("Ops.Gl.GradientTexture", values);
+        const s = logicRect(p, seq, i, { posX: -1.1 + (i % 4) * 0.733, posY: i < 4 ? 0.4 : -0.4, scale: 0.7 }, [1, 1, 1]);
+        p.link(g, out, s.m, "texture");
+        if (i === 3) {
+          const get = p.op("Ops.Array.Array3GetNumbers", { Index: 0 });
+          p.link(g, "Colors", get, "Array").link(get, "X", clear, "r").link(get, "Y", clear, "g").link(get, "Z", clear, "b");
+        }
+      });
+      return p.json();
+    },
+  },
+  {
+    // BasicMaterial_v3 with textures, 4x2 grid. Top: photo; photo colorized orange; testcard
+    // repeated 2x with offset 0.25; the same with Crop TexCoords. Bottom: alpha.png as opacity
+    // texture with mask source Luminance, A, 1-A, 1-R (on the photo, blended over the green clear).
+    id: "materials-basicmaterial-v3-texture",
+    covers: [MATERIAL, "Ops.Gl.Texture_v3", TRANSFORM, RECT],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.5, 0.2);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const photo = p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" });
+      const card = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const alpha = p.op("Ops.Gl.Texture_v3", { File: "alpha.png" });
+      const tiles: [Record<string, any>, string, boolean][] = [
+        [{ r: 1, g: 1, b: 1 }, photo, false],
+        [{ r: 1, g: 0.5, b: 0.1, colorizeTexture: true }, photo, false],
+        [{ r: 1, g: 1, b: 1, diffuseRepeatX: 2, diffuseRepeatY: 2, "Tex Offset X": 0.25 }, card, false],
+        [{ r: 1, g: 1, b: 1, diffuseRepeatX: 2, diffuseRepeatY: 2, "Tex Offset X": 0.25, "Crop TexCoords": true }, card, false],
+        [{ r: 1, g: 1, b: 1, "Alpha Mask Source": "Luminance" }, photo, true],
+        [{ r: 1, g: 1, b: 1, "Alpha Mask Source": "A" }, photo, true],
+        [{ r: 1, g: 1, b: 1, "Alpha Mask Source": "1-A" }, photo, true],
+        [{ r: 1, g: 1, b: 1, "Alpha Mask Source": "1-R" }, photo, true],
+      ];
+      tiles.forEach(([values, tex, opac], i) => {
+        const t = p.op(TRANSFORM, { posX: -1.1 + (i % 4) * 0.733, posY: i < 4 ? 0.4 : -0.4, scale: 0.7 });
+        const m = p.op(MATERIAL, { a: 1, ...values });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", p.op(RECT), "render");
+        p.link(tex, "Texture", m, "texture");
+        if (opac) p.link(alpha, "Texture", m, "textureOpacity");
+      });
+      return p.json();
+    },
+  },
+  {
+    // RouteObject passes the photo texture through to a fullscreen rectangle; VizLogger receives
+    // the timer as number and string and draws nothing.
+    id: "ui-routeobject-vizlogger",
+    covers: ["Ops.Ui.Routing.RouteObject", "Ops.Ui.VizLogger", "Ops.Gl.Texture_v3", FULLSCREEN, "Ops.Anim.Timer_v2", "Ops.String.NumberToString_v2"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const route = p.op("Ops.Ui.Routing.RouteObject");
+      const fs = p.op(FULLSCREEN, { Scale: "Fit" });
+      p.link(p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" }), "Texture", route, "Array In").link(route, "Array Out", fs, "Texture").link(clear, "trigger", fs, "render");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const log = p.op("Ops.Ui.VizLogger");
+      const str = p.op("Ops.String.NumberToString_v2");
+      p.link(timer, "Time", log, "Number").link(timer, "Time", str, "Number").link(str, "Result", log, "String");
+      return p.json();
+    },
+  },
+  {
+    // An index 0..4 (frame / 30, floored) drives:
+    // - SwitchString over "#ff0000", "00ff80" (no #), "#3060ffaa", "zz" (not hex: 0) and an empty
+    //   String 4, through HexToRGB_v2 into the clear colour;
+    // - RouteNumber (Value 0.5, inactive outputs back to Default 0.1): the scales of four squares
+    //   along the top;
+    // - TriggerOnChangeNumber_v2: its trigger count (left square) and Number (posY of the right one).
+    // A HexToRGB_v2 with Bytes on colours the middle square (bytes / 255). TriggerOnCanvasResize counts
+    // resize events (bottom right; the native canvas never resizes).
+    id: "logic-palette-routing",
+    covers: ["Ops.String.SwitchString", "Ops.Color.HexToRGB_v2", "Ops.Number.RouteNumber", "Ops.Number.TriggerOnChangeNumber_v2", "Ops.Gl.TriggerOnCanvasResize", "Ops.Trigger.TriggerCounter", "Ops.Number.Integer", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 30, 31, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      const slow = p.op("Ops.Math.Multiply", { number2: 1 / 30 });
+      const idx = p.op("Ops.Number.Integer");
+      p.link(seq, "trigger 0", cnt, "exe").link(cnt, "timesTriggered", slow, "number1").link(slow, "result", idx, "Integer");
+      const sw = p.op("Ops.String.SwitchString", { "String 0": "#ff0000", "String 1": "00ff80", "String 2": "#3060ffaa", "String 3": "zz" });
+      const hex = p.op("Ops.Color.HexToRGB_v2");
+      p.link(idx, "Number out", sw, "Index").link(sw, "Result", hex, "Hex");
+      p.link(hex, "R", clear, "r").link(hex, "G", clear, "g").link(hex, "B", clear, "b");
+      const route = p.op("Ops.Number.RouteNumber", { Value: 0.5, "Default Value": 0.1, "Set inactive to default": true });
+      p.link(idx, "Number out", route, "Index");
+      for (let i = 0; i < 4; i++) {
+        const r = logicRect(p, seq, 1 + i, { posX: -1.2 + i * 0.8, posY: 0.55 }, [1, 1, 1]);
+        p.link(route, `Index ${i} Value`, r.t, "scale");
+      }
+      const bytes = p.op("Ops.Color.HexToRGB_v2", { Hex: "#4080c0", Bytes: true });
+      const mid = logicRect(p, seq, 5, { scale: 0.3 }, [1, 1, 1]);
+      for (const c of ["R", "G", "B"]) {
+        const d = p.op("Ops.Math.Multiply", { number2: 1 / 255 });
+        p.link(bytes, c, d, "number1").link(d, "result", mid.m, c.toLowerCase());
+      }
+      const onChange = p.op("Ops.Number.TriggerOnChangeNumber_v2");
+      const changes = p.op("Ops.Trigger.TriggerCounter");
+      p.link(idx, "Number out", onChange, "Value").link(onChange, "Next", changes, "exe");
+      logicCountRect(p, seq, 6, changes, "timesTriggered", -1.2, -0.5, [0.2, 1, 0.4]);
+      const right = logicRect(p, seq, 7, { posX: 1.2, scale: 0.2 }, [0.2, 0.5, 1]);
+      const ny = p.op("Ops.Math.Multiply", { number2: -0.2 });
+      p.link(onChange, "Number", ny, "number1").link(ny, "result", right.t, "posY");
+      const resize = p.op("Ops.Gl.TriggerOnCanvasResize");
+      const resizes = p.op("Ops.Trigger.TriggerCounter");
+      p.link(resize, "Resized", resizes, "exe");
+      logicCountRect(p, seq, 8, resizes, "timesTriggered", 0.6, -0.5, [1, 0.6, 0.1]);
+      return p.json();
+    },
+  },
+  // MultiDrawImage: testcard lightened at 0.7 (amount follows the timer), slot 2 empty, alpha.png
+  // as difference with its own alpha (A inv) as mask and opacity from the previous red
+  imagecompose2Case("challenges-multidrawimage", "photo.jpg", [["MultiDrawImage", {
+    "Blendmode 1": "lighten", "Amount 1": 0.7,
+    "Blendmode 3": "difference", "Opacity 3": "Prev R", "Mask Source 3": "A inv",
+  }]], { textures: [[0, "Texture 1", "testcard.png"], [0, "Texture 3", "alpha.png"], [0, "Mask 3", "alpha.png"]], timer: [0, "Amount 1", 0.3] }),
+  // MultiDrawImage: four images with screen / softlight / color dodge / multiply invert
+  imagecompose2Case("challenges-multidrawimage-blends", "photo.jpg", [["MultiDrawImage", {
+    "Blendmode 1": "screen", "Amount 1": 0.6, "Blendmode 2": "softlight", "Blendmode 4": "color dodge", "Amount 4": 0.5,
+    "Blendmode 8": "multiply invert", "Amount 8": 0.4,
+  }]], { textures: [[0, "Texture 1", "testcard.png"], [0, "Texture 2", "alpha.png"], [0, "Texture 4", "photo.jpg"], [0, "Texture 8", "testcard.png"], [0, "Mask 4", "testcard.png"]] }),
+  {
+    // Small number/array ops from the challenge patches, each driving a square:
+    // - top row: SwitchNumber over 0.2 / 0.5 / 0.8 / 0.35 / 0.6 with the index frame/30 (left), the
+    //   same index * 0.5 (only whole indices switch; middle-left), and a constant index 20 (no such
+    //   port; the values are set before the index while loading, so it keeps Value 0);
+    // - LFO_v3 sine / triangle / ramp up / ramp down / square from the timer as scales (second row);
+    // - Multiply3Numbers tints a square with (0.2, 0.5, 1) * the sine LFO;
+    // - TriggerIfIncreased on the triangle LFO counts rising steps (count square);
+    // - VizNumberBar / VizBool pass values through to scales; String_v3 "#ffcc00" -> HexToRGB_v2 clear;
+    // - VarTriggerNumber stores the timer in "lfo" on each frame, VarGetNumber_v2 moves a square;
+    // - Array3 (2.5 triplets: floor(7.5) = 7 values, written as 3 whole triplets = 9) ->
+    //   Array.Math.ArrayMultiply * 2 -> VizArrayTable_v2 -> ArrayGetNumber 4 and ArrayLength_v2.
+    id: "challenges-small-ops",
+    covers: ["Ops.Number.SwitchNumber", "Ops.Anim.LFO_v3", "Ops.Math.Multiply3Numbers", "Ops.Trigger.TriggerIfIncreased", "Ops.Ui.VizNumberBar", "Ops.Ui.VizBool", "Ops.String.String_v3", "Ops.Vars.VarTriggerNumber", "Ops.Array.Array3", "Ops.Array.Math.ArrayMultiply", "Ops.Ui.VizArrayTable_v2", "Ops.Array.ArrayLength_v2", "Ops.Color.HexToRGB_v2", "Ops.Vars.VarGetNumber_v2", "Ops.Array.ArrayGetNumber", "Ops.Trigger.TriggerCounter", "Ops.Number.Integer", "Ops.Anim.Timer_v2", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 20, 30, 45, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const str = p.op("Ops.String.String_v3", { value: "#ffcc00" });
+      const hex = p.op("Ops.Color.HexToRGB_v2");
+      for (const c of ["R", "G", "B"]) {
+        const d = p.op("Ops.Math.Multiply", { number2: 0.25 });
+        p.link(hex, c, d, "number1").link(d, "result", clear, c.toLowerCase());
+      }
+      p.link(str, "String", hex, "Hex");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const seq2 = p.op("Ops.Trigger.Sequence");
+      p.link(seq, "trigger 15", seq2, "exe");
+      let slot = 0;
+      const next = () => (slot < 15 ? [seq, slot++] as const : [seq2, slot++ - 15] as const);
+      const square = (tr: Record<string, number>, rgb: number[]) => {
+        const [s, k] = next();
+        const r = logicRect(p, null, 0, tr, rgb);
+        p.link(s, `trigger ${k}`, r.t, "render");
+        return r;
+      };
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      const slow = p.op("Ops.Math.Multiply", { number2: 1 / 30 });
+      const idx = p.op("Ops.Number.Integer");
+      const [s0, k0] = next();
+      p.link(s0, `trigger ${k0}`, cnt, "exe").link(cnt, "timesTriggered", slow, "number1").link(slow, "result", idx, "Integer");
+      const values = { "Value 0": 0.2, "Value 1": 0.5, "Value 2": 0.8, "Value 3": 0.35, "Value 4": 0.6 };
+      const sw = p.op("Ops.Number.SwitchNumber", values);
+      p.link(idx, "Number out", sw, "Index").link(sw, "Result", square({ posX: -1.4, posY: 0.6 }, [1, 0.3, 0.2]).t, "scale");
+      const half = p.op("Ops.Math.Multiply", { number2: 0.5 });
+      const swHalf = p.op("Ops.Number.SwitchNumber", values);
+      p.link(idx, "Number out", half, "number1").link(half, "result", swHalf, "Index").link(swHalf, "Result", square({ posX: -0.7, posY: 0.6 }, [0.3, 1, 0.3]).t, "scale");
+      const swFar = p.op("Ops.Number.SwitchNumber", { ...values, Index: 20 });
+      const farSum = p.op("Ops.Math.Sum", { number2: 0.1 });
+      p.link(swFar, "Result", farSum, "number1").link(farSum, "result", square({ posX: 0, posY: 0.6 }, [0.3, 0.5, 1]).t, "scale");
 
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const lfos = ["sine", "triangle", "ramp up", "ramp down", "square"].map((Type, i) => {
+        const l = p.op("Ops.Anim.LFO_v3", { Type, Frequency: 0.7 + i * 0.2, Phase: i * 0.1, "Range Min": 0.05, "Range Max": 0.35 });
+        p.link(timer, "Time", l, "Time").link(l, "Result", square({ posX: -1.4 + i * 0.7, posY: 0 }, [1, 1, 1]).t, "scale");
+        return l;
+      });
+      const unit = p.op("Ops.Anim.LFO_v3", { "Range Min": 0, "Range Max": 1 });
+      p.link(timer, "Time", unit, "Time");
+      const m3 = p.op("Ops.Math.Multiply3Numbers", { R: 0.2, G: 0.5, B: 1 });
+      p.link(unit, "Result", m3, "Multiply");
+      const tinted = square({ posX: 0.7, posY: 0.6, scale: 0.3 }, [1, 1, 1]);
+      p.link(m3, "ResultR", tinted.m, "r").link(m3, "ResultG", tinted.m, "g").link(m3, "ResultB", tinted.m, "b");
+
+      const inc = p.op("Ops.Trigger.TriggerIfIncreased");
+      const incCount = p.op("Ops.Trigger.TriggerCounter");
+      const incScale = p.op("Ops.Math.Multiply", { number2: 0.004 });
+      p.link(lfos[1], "Result", inc, "Value").link(inc, "Trigger", incCount, "exe").link(incCount, "timesTriggered", incScale, "number1");
+      p.link(incScale, "result", square({ posX: 1.4, posY: 0.6 }, [1, 0.6, 0.1]).t, "scale");
+
+      const bar = p.op("Ops.Ui.VizNumberBar");
+      const barScale = p.op("Ops.Math.Multiply", { number2: 0.1 });
+      p.link(timer, "Time", bar, "Number").link(bar, "Passthrough", barScale, "number1").link(barScale, "result", square({ posX: -1.4, posY: -0.6 }, [0.8, 0.2, 0.8]).t, "scale");
+      const vb = p.op("Ops.Ui.VizBool", { Boolean: true });
+      const vbScale = p.op("Ops.Math.Multiply", { number2: 0.25 });
+      p.link(vb, "Bool", vbScale, "number1").link(vbScale, "result", square({ posX: -0.7, posY: -0.6 }, [0.2, 0.8, 0.8]).t, "scale");
+
+      const [sv, kv] = next();
+      const vt = p.op("Ops.Vars.VarTriggerNumber", { Variable: "lfo" });
+      p.link(sv, `trigger ${kv}`, vt, "Trigger").link(lfos[0], "Result", vt, "Value");
+      const vg = p.op("Ops.Vars.VarGetNumber_v2", { Variable: "lfo" });
+      const vgy = p.op("Ops.Math.Multiply", { number2: -2 });
+      p.link(vg, "Value", vgy, "number1").link(vgy, "result", square({ posX: 0, posY: -0.6, scale: 0.15 }, [1, 1, 0.2]).t, "posY");
+
+      const a3 = p.op("Ops.Array.Array3", { "Num Triplets": 2.5, X: 0.1, Y: 0.15, Z: 0.05 });
+      const am = p.op("Ops.Array.Math.ArrayMultiply", { Value: 2 });
+      const tab = p.op("Ops.Ui.VizArrayTable_v2");
+      const get = p.op("Ops.Array.ArrayGetNumber", { index: 4 });
+      const len = p.op("Ops.Array.ArrayLength_v2");
+      p.link(a3, "Array", am, "In").link(am, "Result", tab, "Array").link(tab, "Passthrough Array", get, "array").link(tab, "Passthrough Array", len, "array");
+      p.link(get, "value", square({ posX: 0.7, posY: -0.6 }, [0.5, 1, 0.5]).t, "scale");
+      const lenScale = p.op("Ops.Math.Multiply", { number2: 0.03 });
+      p.link(len, "length", lenScale, "number1").link(lenScale, "result", square({ posX: 1.4, posY: -0.6 }, [1, 0.5, 0.5]).t, "scale");
+      const totScale = p.op("Ops.Math.Multiply", { number2: 0.03 });
+      p.link(a3, "Array length", totScale, "number1").link(totScale, "result", square({ posX: 1.4, posY: -0.2 }, [0.5, 0.5, 1]).t, "scale");
+      return p.json();
+    },
+  },
+  {
+    // Sphere_v3 (unit mesh scaled by the model matrix) with a textured BasicMaterial: left the
+    // radius follows the timer, middle the geometry output is linked (radius built into the
+    // vertices, also following the timer), right Sphere_v2 for comparison; low stacks/slices.
+    id: "challenges-sphere-v3",
+    covers: ["Ops.Graphics.Meshes.Sphere_v3", "Ops.Graphics.Meshes.Sphere_v2", "Ops.Ui.Routing.RouteObject", "Ops.Gl.Texture_v3", "Ops.Anim.LFO_v3", TRANSFORM, MATERIAL],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const lfo = p.op("Ops.Anim.LFO_v3", { Frequency: 0.5, "Range Min": 0.2, "Range Max": 0.6 });
+      p.link(timer, "Time", lfo, "Time");
+      const spheres: [string, Record<string, number>, Record<string, number>][] = [
+        ["Ops.Graphics.Meshes.Sphere_v3", { posX: -1.2, rotY: 30 }, { stacks: 12, slices: 16 }],
+        ["Ops.Graphics.Meshes.Sphere_v3", { rotX: 40 }, { stacks: 9, slices: 7 }],
+        ["Ops.Graphics.Meshes.Sphere_v2", { posX: 1.2, rotY: 30 }, { stacks: 12, slices: 16 }],
+      ];
+      spheres.forEach(([name, tr, values], i) => {
+        const t = p.op(TRANSFORM, tr);
+        const m = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1 });
+        const s = p.op(name, values);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", s, "render");
+        p.link(tex, "Texture", m, "texture").link(lfo, "Result", s, "radius");
+        if (i === 1) p.link(s, "geometry", p.op("Ops.Ui.Routing.RouteObject"), "Array In");
+      });
+      return p.json();
+    },
+  },
+  {
+    // PlayButton gates the patch: green square on "Next" (clicked), red on "Not Clicked". The
+    // reference clicks the button after loading; "Clicked" scales a third square, "Clicked Trigger"
+    // is counted (one click).
+    id: "challenges-playbutton",
+    covers: ["Ops.Html.Utils.PlayButton", "Ops.Trigger.TriggerCounter", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const play = p.op("Ops.Html.Utils.PlayButton");
+      p.link(clear, "trigger", play, "Trigger");
+      const yes = logicRect(p, null, 0, { posX: -0.8, scale: 0.4 }, [0.2, 1, 0.3]);
+      const no = logicRect(p, null, 0, { posX: 0, scale: 0.4 }, [1, 0.2, 0.2]);
+      p.link(play, "Next", yes.t, "render").link(play, "Not Clicked", no.t, "render");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const c = logicRect(p, seq, 0, { posX: 0.8, posY: 0.5 }, [1, 1, 0.3]);
+      const cs = p.op("Ops.Math.Multiply", { number2: 0.3 });
+      p.link(play, "Clicked", cs, "number1").link(cs, "result", c.t, "scale");
+      const clicks = p.op("Ops.Trigger.TriggerCounter");
+      p.link(play, "Clicked Trigger", clicks, "exe");
+      logicCountRect(p, seq, 1, clicks, "timesTriggered", 0.8, -0.5, [0.3, 0.6, 1]);
+      return p.json();
+    },
+  },
+  {
+    // Perspective (fov 60) and LookatCamera (eye circling via two LFOs) around textured spheres and a
+    // floor, then the same scene again (one sphere moved) through a Perspective with Axis "Horizontal"
+    // (its odd fovx maths), drawn over the first with a shared depth buffer.
+    id: "challenges-perspective-lookat",
+    covers: ["Ops.Gl.Perspective", "Ops.Gl.Matrix.LookatCamera", "Ops.Graphics.Meshes.Sphere_v3", "Ops.Anim.LFO_v3", "Ops.Gl.Texture_v3", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const ex = p.op("Ops.Anim.LFO_v3", { Frequency: 0.3, "Range Min": -4, "Range Max": 4 });
+      const ez = p.op("Ops.Anim.LFO_v3", { Frequency: 0.3, Phase: 0.5, "Range Min": -4, "Range Max": 4 });
+      p.link(timer, "Time", ex, "Time").link(timer, "Time", ez, "Time");
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      [["Vertical", -1.5], ["Horizontal", 1.5]].forEach(([Axis, x], i) => {
+        const persp = p.op("Ops.Gl.Perspective", { Axis, "fov y": 60, "frustum near": 0.5, "frustum far": 30 });
+        const look = p.op("Ops.Gl.Matrix.LookatCamera", { eyeY: 2, centerY: 0.2 });
+        p.link(seq, `trigger ${i}`, persp, "render").link(persp, "trigger", look, "render");
+        p.link(ex, "Result", look, "eyeX").link(ez, "Result", look, "eyeZ");
+        const inner = p.op("Ops.Trigger.Sequence");
+        p.link(look, "trigger", inner, "exe");
+        [[0, 0, 1], [x as number, 0, 0.6], [0, 1.5, 0.4]].forEach(([px, py, r], k) => {
+          const t = p.op(TRANSFORM, { posX: px, posY: py });
+          const m = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1 });
+          const s = p.op("Ops.Graphics.Meshes.Sphere_v3", { radius: r, stacks: 10, slices: 14 });
+          p.link(inner, `trigger ${k}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", s, "render").link(tex, "Texture", m, "texture");
+        });
+        const floor = p.op(TRANSFORM, { posY: -1, rotX: 90 });
+        const fm = material(p, 0.3, 0.3, 0.35);
+        const fr = p.op(RECT, { width: 6, height: 6 });
+        p.link(inner, "trigger 3", floor, "render").link(floor, "trigger", fm, "render").link(fm, "trigger", fr, "render");
+      });
+      return p.json();
+    },
+  },
+  {
+    // A frame/30 index drives RouteTrigger (squares 0..3 on top, the Default Trigger square for
+    // index 4+, Switched Value and Highest Index as scales), PreviousNumberStore (posY of a square),
+    // and SwitchObject over three textures (a textured square). TriggerIfDecreased counts falling
+    // steps of a triangle LFO. WindowHasFocus "has focus" / "Tab Visible" scale two squares.
+    // Arrays: Array3 (4 triplets, X from the timer) -> ArrayUnpack3 -> MapRangeArray (Smoothstep,
+    // 0..3 -> 0.1..0.4) on X, ArraySum +0.05 on Y, ArrayPack3 with no third array (zeros) ->
+    // ArrayGetNumber 0 and 1 as scales; Num Points and Array lengths as scales too.
+    id: "challenges-small-ops-2",
+    covers: ["Ops.Trigger.RouteTrigger", "Ops.Number.PreviousNumberStore", "Ops.Json.SwitchObject", "Ops.Trigger.TriggerIfDecreased", "Ops.Html.WindowHasFocus", "Ops.Array.Array3", "Ops.Array.ArrayUnpack3", "Ops.Array.MapRangeArray", "Ops.Array.ArraySum", "Ops.Array.ArrayPack3", "Ops.Array.ArrayGetNumber", "Ops.Anim.LFO_v3", "Ops.Gl.Texture_v3", "Ops.Trigger.TriggerCounter", "Ops.Number.Integer", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 30, 60, 90, 120, 150],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const seq2 = p.op("Ops.Trigger.Sequence");
+      p.link(seq, "trigger 15", seq2, "exe");
+      let slot = 0;
+      const next = () => (slot < 15 ? [seq, slot++] as const : [seq2, slot++ - 15] as const);
+      const square = (tr: Record<string, number>, rgb: number[]) => {
+        const [s, k] = next();
+        const r = logicRect(p, null, 0, tr, rgb);
+        p.link(s, `trigger ${k}`, r.t, "render");
+        return r;
+      };
+      const cnt = p.op("Ops.Trigger.TriggerCounter");
+      const slow = p.op("Ops.Math.Multiply", { number2: 1 / 30 });
+      const idx = p.op("Ops.Number.Integer");
+      const [s0, k0] = next();
+      p.link(s0, `trigger ${k0}`, cnt, "exe").link(cnt, "timesTriggered", slow, "number1").link(slow, "result", idx, "Integer");
+
+      const route = p.op("Ops.Trigger.RouteTrigger");
+      const [sr, kr] = next();
+      p.link(sr, `trigger ${kr}`, route, "Execute").link(idx, "Number out", route, "Switch Value");
+      for (let i = 0; i < 4; i++) {
+        const r = logicRect(p, null, 0, { posX: -1.4 + i * 0.5, posY: 0.65, scale: 0.3 }, [1, 0.4 + i * 0.15, 0.2]);
+        p.link(route, `Trigger ${i}`, r.t, "render");
+      }
+      const def = logicRect(p, null, 0, { posX: 0.6, posY: 0.65, scale: 0.3 }, [0.6, 0.6, 0.6]);
+      p.link(route, "Default Trigger", def.t, "render");
+      const sv = p.op("Ops.Math.Multiply", { number2: 0.08 });
+      p.link(route, "Switched Value", sv, "number1").link(sv, "result", square({ posX: 1.1, posY: 0.65 }, [0.3, 1, 0.3]).t, "scale");
+      const hi = p.op("Ops.Math.Multiply", { number2: 0.08 });
+      p.link(route, "Highest Index", hi, "number1").link(hi, "result", square({ posX: 1.5, posY: 0.65 }, [0.3, 0.3, 1]).t, "scale");
+
+      const prev = p.op("Ops.Number.PreviousNumberStore");
+      const py = p.op("Ops.Math.Multiply", { number2: 0.15 });
+      p.link(idx, "Number out", prev, "Value").link(prev, "Previous Value", py, "number1").link(py, "result", square({ posX: -1.4, posY: 0, scale: 0.15 }, [1, 1, 0.2]).t, "posY");
+
+      const sw = p.op("Ops.Json.SwitchObject");
+      ["photo.jpg", "testcard.png", "alpha.png"].forEach((File, i) => p.link(p.op("Ops.Gl.Texture_v3", { File }), "Texture", sw, `object port ${i}`));
+      p.link(idx, "Number out", sw, "Object Index");
+      const [st, kt] = next();
+      const tt = p.op(TRANSFORM, { posX: -0.7, posY: 0, scale: 0.45 });
+      const tm = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1 });
+      const trect = p.op(RECT);
+      p.link(st, `trigger ${kt}`, tt, "render").link(tt, "trigger", tm, "render").link(tm, "trigger", trect, "render").link(sw, "object out", tm, "texture");
+
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const tri = p.op("Ops.Anim.LFO_v3", { Type: "triangle", Frequency: 1.3 });
+      const dec = p.op("Ops.Trigger.TriggerIfDecreased");
+      const decs = p.op("Ops.Trigger.TriggerCounter");
+      const decScale = p.op("Ops.Math.Multiply", { number2: 0.004 });
+      p.link(timer, "Time", tri, "Time").link(tri, "Result", dec, "Value").link(dec, "Trigger", decs, "exe").link(decs, "timesTriggered", decScale, "number1");
+      p.link(decScale, "result", square({ posX: 0, posY: 0 }, [1, 0.5, 0.1]).t, "scale");
+
+      const focus = p.op("Ops.Html.WindowHasFocus");
+      const fs1 = p.op("Ops.Math.Multiply", { number2: 0.3 });
+      const fs2 = p.op("Ops.Math.Multiply", { number2: 0.3 });
+      p.link(focus, "has focus", fs1, "number1").link(fs1, "result", square({ posX: 0.7, posY: 0, scale: 0.2 }, [0.8, 0.3, 0.8]).t, "scale");
+      p.link(focus, "Tab Visible", fs2, "number1").link(fs2, "result", square({ posX: 1.4, posY: 0, scale: 0.2 }, [0.3, 0.8, 0.8]).t, "scale");
+
+      const xs = p.op("Ops.Math.Multiply", { number2: 0.5 });
+      const a3 = p.op("Ops.Array.Array3", { "Num Triplets": 4, Y: 0.2, Z: 0.3 });
+      p.link(timer, "Time", xs, "number1").link(xs, "result", a3, "X");
+      const un = p.op("Ops.Array.ArrayUnpack3");
+      const mr = p.op("Ops.Array.MapRangeArray", { "old min": 0, "old max": 3, "new min": 0.1, "new max": 0.4, Easing: "Smoothstep" });
+      const sum = p.op("Ops.Array.ArraySum", { Value: 0.05 });
+      const pack = p.op("Ops.Array.ArrayPack3");
+      p.link(a3, "Array", un, "Array in xyz").link(un, "Array 1 out", mr, "array").link(un, "Array 2 out", sum, "In");
+      p.link(mr, "result", pack, "Array 1").link(sum, "Result", pack, "Array 2");
+      const [sp, kp] = next();
+      p.link(sp, `trigger ${kp}`, pack, "Trigger in");
+      [0, 1, 2].forEach((index, i) => {
+        const g = p.op("Ops.Array.ArrayGetNumber", { index });
+        const gs = p.op("Ops.Math.Sum", { number2: 0.05 });
+        p.link(pack, "Array out", g, "array").link(g, "value", gs, "number1").link(gs, "result", square({ posX: -1.4 + i * 0.5, posY: -0.6 }, [0.5, 1, 0.5]).t, "scale");
+      });
+      const np = p.op("Ops.Math.Multiply", { number2: 0.06 });
+      p.link(pack, "Num Points", np, "number1").link(np, "result", square({ posX: 0.4, posY: -0.6 }, [1, 0.5, 0.5]).t, "scale");
+      const ul = p.op("Ops.Math.Multiply", { number2: 0.06 });
+      p.link(un, "Array lengths", ul, "number1").link(ul, "result", square({ posX: 0.9, posY: -0.6 }, [0.5, 0.5, 1]).t, "scale");
+      return p.json();
+    },
+  },
+  {
+    // AudioInput_v3 -> Gain -> AudioAnalyzer_v2 (triggered every frame) -> AudioOutput_v2, all silent:
+    // the reference never clicks the microphone's Start, `render` never opens a device. Squares:
+    // Array Length (128 bins of the default 256 FFT), Average Volume (0), Average Volume
+    // Time-Domain (128 / 256), RMS, FFT bin 3 and waveform sample 5 (128), Listening (0) and the
+    // output's Current Volume (0.6); a second analyser with FFT size 64 and Smoothing 0.9 (32 bins).
+    id: "webaudio-silent-chain",
+    covers: ["Ops.WebAudio.AudioInput_v3", "Ops.WebAudio.Gain", "Ops.WebAudio.AudioAnalyzer_v2", "Ops.WebAudio.AudioOutput_v2", "Ops.Array.ArrayGetNumber", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const mic = p.op("Ops.WebAudio.AudioInput_v3");
+      const gain = p.op("Ops.WebAudio.Gain", { gain: 0.5 });
+      const an = p.op("Ops.WebAudio.AudioAnalyzer_v2");
+      const an2 = p.op("Ops.WebAudio.AudioAnalyzer_v2", { "FFT size": 64, Smoothing: 0.9 });
+      const out = p.op("Ops.WebAudio.AudioOutput_v2", { Volume: 0.6 });
+      p.link(mic, "Audio Out", gain, "audio in").link(gain, "audio out", an, "Audio In").link(an, "Audio Out", out, "Audio In").link(gain, "audio out", an2, "Audio In");
+      p.link(seq, "trigger 0", an, "Trigger In").link(seq, "trigger 1", an2, "Trigger In");
+      const show = (op: string, port: string, mul: number, add: number, x: number, y: number, rgb: number[]) => {
+        const r = logicRect(p, null, 0, { posX: x, posY: y }, rgb);
+        const m = p.op("Ops.Math.Multiply", { number2: mul });
+        const s = p.op("Ops.Math.Sum", { number2: add });
+        p.link(op, port, m, "number1").link(m, "result", s, "number1").link(s, "result", r.t, "scale");
+        return r;
+      };
+      const rects = [
+        show(an, "Array Length", 0.002, 0.1, -1.4, 0.5, [1, 0.4, 0.2]),
+        show(an, "Average Volume", 1, 0.1, -0.7, 0.5, [0.2, 1, 0.4]),
+        show(an, "Average Volume Time-Domain", 0.5, 0.05, 0, 0.5, [0.3, 0.5, 1]),
+        show(an, "RMS Volume", 0.5, 0.05, 0.7, 0.5, [1, 1, 0.3]),
+        show(mic, "Listening", 0.3, 0.1, 1.4, 0.5, [1, 0.3, 1]),
+        show(out, "Current Volume", 0.5, 0, -1.4, -0.3, [0.3, 1, 1]),
+        show(an2, "Array Length", 0.008, 0.05, -0.7, -0.3, [1, 0.6, 0.1]),
+      ];
+      for (const [arrPort, index, x, rgb] of [["FFT Array", 3, 0, [0.8, 0.8, 0.8]], ["Waveform Array", 5, 0.7, [0.5, 1, 0.5]]] as const) {
+        const g = p.op("Ops.Array.ArrayGetNumber", { index });
+        p.link(an, arrPort, g, "array");
+        const r = logicRect(p, null, 0, { posX: x, posY: -0.3 }, [...rgb]);
+        const m = p.op("Ops.Math.Multiply", { number2: 0.002 });
+        const s = p.op("Ops.Math.Sum", { number2: 0.1 });
+        p.link(g, "value", m, "number1").link(m, "result", s, "number1").link(s, "result", r.t, "scale");
+        rects.push(r);
+      }
+      rects.forEach((r, i) => p.link(seq, `trigger ${2 + i}`, r.t, "render"));
+      return p.json();
+    },
+  },
+  probeCase("math-probes-1", [
+    { op: "Ops.Math.Ceil", drive: [["Number", 0.5, 0]], out: "Result", scale: [0.1, 0.1] },
+    { op: "Ops.Math.Exp", drive: [["number", 0.3, -1]], out: "result", scale: [0.2, 0] },
+    { op: "Ops.Math.Log", drive: [["number", 1, 0.5]], out: "result", scale: [0.2, 0.1] },
+    { op: "Ops.Math.Sqrt", drive: [["number", 1, -0.5]], out: "result", scale: [0.2, 0.05] },
+    { op: "Ops.Math.Fract", drive: [["Value", 0.7, 0]], out: "Result", scale: [0.4, 0.05] },
+    { op: "Ops.Math.Degrees", drive: [["Radians", 0.2, 0]], out: "Result", scale: [0.01, 0.05] },
+    { op: "Ops.Math.Radians", drive: [["Degrees", 20, 0]], out: "Result", scale: [0.2, 0.05] },
+    { op: "Ops.Math.Pi", drive: [["Multiply amount", 0.1, 0]], out: "Pi", scale: [0.1, 0.05] },
+    { op: "Ops.Math.NumberDivisible", values: { Number: 6 }, drive: [["Divisor", 1, 1]], out: "Result", scale: [0.3, 0.1] },
+    { op: "Ops.Math.IsNumberRising", drive: [["Number", 1, 0]], out: "Rising", scale: [0.3, 0.1] },
+    { op: "Ops.Math.Compare.IsEven", drive: [["number1", 3, 0]], out: "result", scale: [0.3, 0.1] },
+    { op: "Ops.Math.DegreeToVector", drive: [["degree", 90, 0]], out: "x", scale: [0.3, 0] },
+    { op: "Ops.Math.Atan2", values: { Y: 0.5, Phase: 0.1 }, drive: [["X", 1, -1]], out: "Result", scale: [0.1, 0.2] },
+    { op: "Ops.Math.Difference", values: { "Number B": 1 }, drive: [["Number A", 1, 0]], out: "Result", scale: [0.2, 0.05] },
+    { op: "Ops.Math.Interpolate", values: { "Value 1": 0.1, "Value 2": 0.5 }, drive: [["Percentage", 0.3, 0]], out: "Result", scale: [1, 0] },
+    { op: "Ops.Math.Compare.GreaterOrEquals", values: { number2: 1 }, drive: [["number1", 1, 0]], out: "result", scale: [0.3, 0.1] },
+    { op: "Ops.Math.Compare.BetweenEquals", drive: [["Value", 2, 0]], out: "Result", scale: [0.3, 0.1] },
+    { op: "Ops.Math.IndexFraction", values: { Index: 1 }, drive: [["Number", 2, 0]], out: "Result", scale: [0.3, 0.05] },
+    { op: "Ops.Math.VectorLength", values: { Y: 0.2, Z: 0.1 }, drive: [["X", 0.3, 0]], out: "Length", scale: [0.5, 0] },
+    { op: "Ops.Math.AddUp", values: { Number: 0.002 }, trigger: "Add", out: "Result", scale: [1, 0.05] },
+    { op: "Ops.Math.Distance2d", values: { y2: 0.3 }, drive: [["x1", 0.3, 0]], out: "distance", scale: [0.5, 0.05] },
+    { op: "Ops.Math.Normalize", values: { Y: 0.5 }, drive: [["X", 1, -1]], out: "Result X", scale: [0.3, 0.2] },
+    { op: "Ops.Math.CircleCoordinates", drive: [["Position", 0.2, 0]], out: "X", scale: [0.3, 0] },
+    { op: "Ops.Math.AngleBetweenPoints", values: { "Point 1 Y": 0.5 }, drive: [["Point 1 X", 1, -1]], out: "Angle", scale: [0.002, 0.1] },
+    { op: "Ops.Math.PointInRectangle2d", values: { y: 0.5, "rect top": 0, "rect left": 0.2, "rect right": 0.8, "rect bottom": 1 }, drive: [["x", 0.5, 0]], out: "Pos x", scale: [0.3, 0.05] },
+    { op: "Ops.Math.Average_v2", drive: [["number", 1, 0]], out: "result", scale: [0.2, 0.05] },
+    { op: "Ops.Math.Sign", drive: [["Value", 1, -1]], out: "Result", scale: [0.2, 0.25] },
+    { op: "Ops.Math.Tangent", values: { Amplitude: 0.1 }, drive: [["Value", 0.5, 0]], out: "Result", scale: [1, 0.1] },
+    { op: "Ops.Math.Cosine", values: { Amplitude: 0.2 }, drive: [["Value", 1, 0]], out: "Result", scale: [1, 0.25] },
+    { op: "Ops.Math.RoundEven_v2", values: { Mode: "Floor" }, drive: [["Number", 3, 0]], out: "Result", scale: [0.05, 0.05] },
+    { op: "Ops.Math.ButterflyCurve_v2", drive: [["Value", 1, 0]], out: "X", scale: [0.1, 0.2] },
+    { op: "Ops.Math.Compare.CompareNumbers", values: { "Comparison mode": ">=<", "Condition value": 0.5, Max: 1.5 }, drive: [["Value in", 1, 0]], out: "Result", scale: [0.3, 0.1] },
+  ]),
+  probeCase("math-probes-2", [
+    { op: "Ops.Math.Compare.IfBetweenThen", trigger: "exe", drive: [["number", 1, 0]], out: "bs between", scale: [0.3, 0.1] },
+    { op: "Ops.Math.Cross", values: { Z1: 0.5, Y2: 1 }, trigger: "Exec", drive: [["X1", 1, -1]], out: "Z", scale: [0.3, 0.2] },
+    { op: "Ops.Math.Delta", drive: [["Value", 1, 0]], out: "Delta", scale: [-10, 0.1] },
+    { op: "Ops.Math.Distance3d_v2", values: { z2: 0.4 }, trigger: "Calc", drive: [["x1", 0.3, 0]], out: "distance", scale: [0.5, 0.05] },
+    { op: "Ops.Math.MaxSinceReset_v2", drive: [["Value", 0.2, 0]], out: "Maximum", scale: [1, 0.1] },
+    { op: "Ops.Math.MinSinceReset_v2", drive: [["Value", 0.2, 0.1]], out: "Minimum", scale: [1, 0.1] },
+    { op: "Ops.Math.MulMatrixXyz", trigger: "Update", arrays: [["Matrix", [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0.1, 0, 0, 1]]], drive: [["X", 0.2, 0]], out: "Result X", scale: [0.5, 0.05] },
+    { op: "Ops.Math.RandomCounter_v4", trigger: "Count", out: "Result", scale: [0.02, 0.3] },
+    { op: "Ops.Math.RotationFromNormal", values: { "Normal Y": 1 }, trigger: "recalculate", drive: [["Normal X", 1, -1]], out: "RotationMatrix", index: 1, scale: [0.3, 0.2] },
+    { op: "Ops.Math.SchlickBias", drive: [["Value", 0.4, 0]], out: "Result", scale: [0.4, 0.05] },
+    { op: "Ops.Math.SimpleMovingAverage", values: { "Number of Values": 5 }, drive: [["Value", 1, 0]], out: "Result", scale: [0.2, 0.05] },
+    { op: "Ops.Math.TriggerRandomNumber_v4", values: { min: 0.1, max: 0.5 }, trigger: "Generate", out: "result", scale: [1, 0] },
+    { op: "Ops.Math.MercatorCoord", values: { Longitude: 30 }, drive: [["Latitude", 20, 0]], out: "Y", scale: [0.3, 0.3] },
+    { op: "Ops.Math.MapGeoCoordsSpherical", arrays: [["Coordinates", [10, 20, 40, -60]]], drive: [["Radius", 0.2, 0.2]], out: "Result", index: 1, scale: [0.5, 0.1] },
+  ]),
+  // Array ops on number arrays: static inputs from StringToArray_v2, a timer-driven parameter where the op has one.
+  probeCase("array-probes-1", [
+    { op: "Ops.Array.ArrayTrigger", trigger: "Exec", arrays: [["Array", [0.2, 0.7, 0.4]]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.CopyArraySimple", arrays: [["Input", [0.3, 0.6]]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.ArrayAbs", arrays: [["In", [-0.5, -0.8]]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.Math.ArraySqrt", arrays: [["In", [0.25, 0.49]]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.Math.ArrayFloor", arrays: [["In", [0.5, 2.7]]], out: "Result", index: 1, scale: [0.3, 0] },
+    { op: "Ops.Array.Math.ArrayCeil", arrays: [["In", [0.5, 1.2]]], out: "Result", index: 1, scale: [0.3, 0] },
+    { op: "Ops.Array.Math.ArrayFract", arrays: [["In", [0.5, -2.75]]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.Math.ArrayMax", arrays: [["Array In", [0.1, 0.2]]], drive: [["Value", 0.2, 0]], out: "Array Out", index: 1, scale: [0.8, 0] },
+    { op: "Ops.Array.Math.ArrayMin", arrays: [["Array In", [0.1, 0.9]]], drive: [["Value", 0.3, 0]], out: "Array Out", index: 1, scale: [0.8, 0.05] },
+    { op: "Ops.Array.Math.ArrayClamp", arrays: [["Array In", [0.1, 2]]], drive: [["Max", 0.2, 0.1]], out: "Array Out", index: 1, scale: [0.8, 0] },
+    { op: "Ops.Array.ArrayReverse", arrays: [["Input", [0.2, 0.4, 0.9]]], out: "Result", index: 0, scale: [1, 0] },
+    { op: "Ops.Array.FlattenArray", arrays: [["Array", [0.2, 0.6]]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.ArrayContains_v2", arrays: [["Array", [1, 2, 3, 4, 5]]], drive: [["SearchValue", 1, 0]], out: "Index", scale: [0.15, 0.2] },
+    { op: "Ops.Array.ArrayRemoveFalsy", arrays: [["Array", [0, 0, 0.7, 0, 0.3]]], out: "Result Array", index: 1, scale: [1, 0.05] },
+    { op: "Ops.Array.FilterValidArray", arrays: [["Array", [0.6]]], out: "Is Valid", scale: [0.5, 0.1] },
+    { op: "Ops.Array.ArraySumPrevious", values: { Padding: 0.1 }, arrays: [["Array", [0.1, 0.2, 0.3]]], out: "Result", index: 2, scale: [1, 0] },
+    { op: "Ops.Array.Math.ArraySumUp", arrays: [["Array", [0.1, 0.2, 0.3]]], out: "Sum", scale: [1, 0] },
+    { op: "Ops.Array.SetNumberArray", trigger: "exe", values: { index: 4 }, arrays: [["array", [0.1, 0.2]]], drive: [["value", 0.2, 0]], out: "values", index: 4, scale: [0.8, 0.05] },
+    { op: "Ops.Array.SetNumbersArray3", trigger: "exe", values: { index: 1, "Value 2": 0.7 }, arrays: [["array", [0.1, 0.2, 0.3]]], out: "values", index: 4, scale: [1, 0] },
+    { op: "Ops.Array.Array3To2", arrays: [["Array3x", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]]], out: "Array2x", index: 3, scale: [1, 0] },
+    { op: "Ops.Array.InterpolateNumbersArray", arrays: [["Array", [0.1, 0.9, 0.3]]], drive: [["Index Position", 0.5, 0]], out: "result", scale: [1, 0] },
+    { op: "Ops.Array.Math.ArrayModulo", arrays: [["Array In", [0.1, 1.7]]], drive: [["Value", 0.1, 0.3]], out: "Array Out", index: 1, scale: [1, 0.05] },
+    { op: "Ops.Array.Math.ArrayPow", arrays: [["Array in", [0.1, 0.8]]], drive: [["Pow factor", 0.5, 0]], out: "Array out", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.ArrayIndexBetween", arrays: [["Array", [0, 1, 2, 3, 4]]], drive: [["Value", 1, 0.5]], out: "Index", scale: [0.15, 0.1] },
+    { op: "Ops.Array.ArrayMerge_v3", arrays: [["Array 0", [0.1]], ["Array 1", [0.2, 0.7]]], out: "Result", index: 2, scale: [1, 0] },
+    { op: "Ops.Array.PointArray.LoopArray3", arrays: [["Array in", [0.6, 0.2, 0.3, 0.4, 0.5, 0.1]]], out: "Array out", index: 6, scale: [1, 0] },
+    { op: "Ops.Array.ReverseArray3", arrays: [["Array", [0.1, 0.2, 0.3, 0.7, 0.5, 0.6, 0.9]]], out: "Reversed Array", index: 0, scale: [1, 0] },
+    { op: "Ops.Array.Array4toArray3", arrays: [["Array", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]]], out: "Result", index: 4, scale: [1, 0] },
+    { op: "Ops.Array.RotateArray", arrays: [["Array in", [0.1, 0.3, 0.5, 0.7, 0.9]]], drive: [["Rotate amount", 1, 0]], out: "ArrayOut", index: 0, scale: [1, 0] },
+    { op: "Ops.Array.Array3Multiply", arrays: [["Array3x", [0.1, 0.2, 0.3]]], drive: [["Mul Y", 1, 1]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.ArraySetNumber_v3", values: { Index: 1 }, arrays: [["Array", [0.1, 0.2]]], drive: [["Number", 0.2, 0]], out: "Result", index: 1, scale: [0.8, 0.05] },
+    { op: "Ops.Array.CutArray", values: { "Remove from Start": 1, "Remove From End": 1 }, arrays: [["Source Array", [0.1, 0.6, 0.3, 0.9]]], out: "Cut Array", index: 0, scale: [1, 0] },
+    { op: "Ops.Array.ArraySmoothStep", arrays: [["Array In", [0.1, 0.5]]], drive: [["Max", 0.3, 0.6]], out: "Array out", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.Array4GetNumbers", arrays: [["Array", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]]], drive: [["Index", 0.5, 0]], out: "Z", scale: [1, 0] },
+    { op: "Ops.Array.ArrayDivide", values: { Mode: "x/Array" }, arrays: [["Array In", [2, 4]]], drive: [["Value", 0.5, 0.5]], out: "Array Out", index: 1, scale: [1, 0.05] },
+    { op: "Ops.Array.CopyArray", trigger: "Exec", arrays: [["Array", [0.1, 0.8]], ["Default", [0.3, 0.2]]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.CropArray", values: { "Start Index": 1, "New Length": 2 }, arrays: [["Source Array", [0.1, 0.2, 0.7, 0.9]]], out: "Cropped Array", index: 1, scale: [1, 0] },
+  ].map((q): Probe => ({ ...q, scale: [q.scale[0] * 0.45, q.scale[1] * 0.45] })), [], [1, 60, 120]),
+  {
+    // Small Gl matrix ops, each in its own chain Sequence -> [transforms / matrix ops] -> material ->
+    // small rectangle, so a wrong matrix shows as a square in the wrong place or of the wrong size.
+    id: "gl-matrix-ops",
+    covers: ["Ops.Gl.Matrix.Coordinates", "Ops.Gl.Matrix.TranslateView", "Ops.Gl.ResetTransform", "Ops.Gl.Identity", "Ops.Gl.IdentityViewMatrix", "Ops.Gl.Matrix.InvertMatrix", "Ops.Gl.Matrix.GetViewMatrix", "Ops.Gl.Matrix.GetModelMatrix", "Ops.Gl.Matrix.GetProjectionMatrix", "Ops.Gl.Matrix.TransformMul", "Ops.Gl.Matrix.MultiplyModelMatrix", "Ops.Gl.Matrix.MultiplyViewMatrix", "Ops.Gl.Matrix.CameraPosition", "Ops.Gl.Matrix.GetMatrixTranslation", "Ops.Gl.Matrix.GetMatrixScaling", TRANSFORM, MATERIAL, RECT, "Ops.Math.Multiply"],
+    frames: [1, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      let slot = 0;
+      // [op, values, in port, out port]; returns the op ids
+      const chain = (ops: [string, Record<string, any>, string, string][], rgb: number[], size = 0.25) => {
+        const ids = ops.map(([n, v]) => p.op(n, v));
+        p.link(seq, `trigger ${slot++}`, ids[0], ops[0][2]);
+        for (let i = 1; i < ids.length; i++) p.link(ids[i - 1], ops[i - 1][3], ids[i], ops[i][2]);
+        const m = material(p, rgb[0], rgb[1], rgb[2]);
+        const r = p.op(RECT, { width: size, height: size });
+        p.link(ids[ids.length - 1], ops[ops.length - 1][3], m, "render").link(m, "trigger", r, "render");
+        return ids;
+      };
+      const T = (v: Record<string, number>): [string, Record<string, any>, string, string] => [TRANSFORM, v, "render", "trigger"];
+      // TranslateView: the view moves the square up
+      chain([T({ posX: -1.2 }), ["Ops.Gl.Matrix.TranslateView", { y: 0.5 }, "render", "trigger"]], [1, 0.3, 0.3]);
+      // Coordinates: X of the model origin (0.6) moves a second transform by -2X
+      const [, coords, t2] = chain([T({ posX: 0.6, posY: 0.6 }), ["Ops.Gl.Matrix.Coordinates", {}, "render", "trigger"], T({})], [0.3, 1, 0.3]);
+      const mx = p.op("Ops.Math.Multiply", { number2: -2 });
+      p.link(coords, "X", mx, "number1").link(mx, "result", t2, "posX");
+      // Identity: the transform before it is dropped (square at the origin)
+      chain([T({ posX: 1.2, posY: -0.5, scale: 3 }), ["Ops.Gl.Identity", {}, "exe", "trigger"]], [0.3, 0.3, 1], 0.15);
+      // ResetTransform (model only), then a transform
+      chain([T({ posX: 2 }), ["Ops.Gl.ResetTransform", { "Reset View Transform": false }, "exe", "trigger"], T({ posX: 1.2, posY: 0.5 })], [1, 1, 0.3]);
+      // ResetTransform (model + default view)
+      chain([["Ops.Gl.ResetTransform", {}, "exe", "trigger"], T({ posX: -0.5, posY: -0.4 })], [1, 0.3, 1]);
+      // IdentityViewMatrix
+      chain([["Ops.Gl.IdentityViewMatrix", {}, "exe", "trigger"], T({ posX: 0.4, posY: 0.4 })], [0.3, 1, 1], 0.1);
+      // GetModelMatrix -> MultiplyModelMatrix: the translation twice
+      const [, gm, mm] = chain([T({ posX: 0.4, posY: -0.3 }), ["Ops.Gl.Matrix.GetModelMatrix", {}, "render", "trigger"], ["Ops.Gl.Matrix.MultiplyModelMatrix", {}, "render", "trigger"]], [1, 0.6, 0.2]);
+      p.link(gm, "matrix", mm, "matrix");
+      // InvertMatrix of a model matrix (posX 0.5), applied under posX 1.5 -> at 1.0, lower
+      const [gm2] = chain([T({ posX: 0.5 }), ["Ops.Gl.Matrix.GetModelMatrix", {}, "render", "trigger"]], [0.5, 0.5, 0.5], 0.05);
+      const inv = p.op("Ops.Gl.Matrix.InvertMatrix");
+      const gm2Get = p.op("Ops.Gl.Matrix.GetModelMatrix");
+      p.link(gm2, "trigger", gm2Get, "render").link(gm2Get, "matrix", inv, "Matrix");
+      const [, mm2] = chain([T({ posX: 1.5, posY: -0.8 }), ["Ops.Gl.Matrix.MultiplyModelMatrix", {}, "render", "trigger"]], [0.2, 0.6, 1]);
+      p.link(inv, "Result", mm2, "matrix");
+      // GetViewMatrix -> MultiplyViewMatrix (Identity): the same view again
+      const [, gv, mv] = chain([T({ posX: -0.6, posY: -0.6 }), ["Ops.Gl.Matrix.GetViewMatrix", {}, "render", "trigger"], ["Ops.Gl.Matrix.MultiplyViewMatrix", { Identity: true }, "render", "trigger"]], [0.8, 0.2, 0.5]);
+      p.link(gv, "matrix", mv, "matrix");
+      // TransformMul: posX 0.2 moved by 2 * 0.2 more
+      chain([T({ posX: 0.2, posY: 0.8 }), ["Ops.Gl.Matrix.TransformMul", { mul: 2 }, "render", "trigger"]], [0.6, 1, 0.6]);
+      // CameraPosition Z, GetMatrixTranslation of the view (Z), GetMatrixScaling (model scale 0.5) as sizes
+      const show = (op: string, port: string, mul: number, x: number, y: number, rgb: number[]) => {
+        const t = p.op(TRANSFORM, { posX: x, posY: y });
+        const m = p.op("Ops.Math.Multiply", { number2: mul });
+        p.link(op, port, m, "number1").link(m, "result", t, "scale");
+        const mat = material(p, rgb[0], rgb[1], rgb[2]);
+        const r = p.op(RECT, { width: 0.25, height: 0.25 });
+        p.link(seq, `trigger ${slot++}`, t, "render").link(t, "trigger", mat, "render").link(mat, "trigger", r, "render");
+      };
+      const cam = p.op("Ops.Gl.Matrix.CameraPosition");
+      const gv2 = p.op("Ops.Gl.Matrix.GetViewMatrix");
+      const gmt = p.op("Ops.Gl.Matrix.GetMatrixTranslation");
+      const gp = p.op("Ops.Gl.Matrix.GetProjectionMatrix");
+      const ts = p.op(TRANSFORM, { scale: 0.5 });
+      const gms = p.op("Ops.Gl.Matrix.GetMatrixScaling");
+      p.link(seq, `trigger ${slot++}`, cam, "render").link(cam, "trigger", gv2, "render").link(gv2, "matrix", gmt, "Matrix").link(gv2, "trigger", gmt, "render").link(gmt, "trigger", gp, "render").link(gp, "trigger", ts, "render").link(ts, "trigger", gms, "render").link(gp, "matrix", gms, "Matrix");
+      show(cam, "Z", 0.3, -1.5, -0.8, [1, 0.8, 0.3]);
+      show(gmt, "Z", -0.3, -1.1, -0.8, [0.3, 0.8, 1]);
+      show(gms, "Scaling", 1.5, 0.9, 0.8, [1, 0.5, 0.5]);
+      const gpv = p.op("Ops.Array.ArrayGetNumber", { index: 5 });
+      p.link(gp, "matrix", gpv, "array");
+      show(gpv, "value", 0.5, 1.5, 0.8, [0.5, 1, 0.5]);
+      return p.json();
+    },
+  },
+  {
+    // GL state ops. Each chain: Sequence -> [state / matrix ops] -> material -> rectangle. Blend modes
+    // draw a second square half over a first one inside the op, culling hides squares, the viewport
+    // and canvas values drive square sizes.
+    id: "gl-state-ops",
+    covers: ["Ops.Gl.FaceCulling_v2", "Ops.Gl.BlendMode", "Ops.Gl.GlBlendFunc", "Ops.Gl.ColorMask", "Ops.Gl.ViewPortSize", "Ops.Gl.OverwriteViewportSize", "Ops.Gl.CanvasInfo_v3", "Ops.Gl.Matrix.Shear", "Ops.Gl.Matrix.ScaleXYZViewMatrix", "Ops.Gl.Matrix.Billboard", "Ops.Gl.Matrix.MultiplyProjectionMatrix_v2", TRANSFORM, MATERIAL, RECT, "Ops.Math.Multiply"],
+    frames: [1],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.3, 0.3, 0.3);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      let slot = 0;
+      let cur = seq;
+      // slot 15 chains the next Sequence
+      const seqOut = () => {
+        if (slot === 15) {
+          const s2 = p.op("Ops.Trigger.Sequence");
+          p.link(cur, "trigger 15", s2, "exe");
+          cur = s2;
+          slot = 0;
+        }
+        return `trigger ${slot++}`;
+      };
+      const nextSlot = (): [string, string] => { const port = seqOut(); return [cur, port]; };
+      const square = (from: string, port: string, t: Record<string, number>, rgb: number[], a = 1, size = 0.3) => {
+        const tr = p.op(TRANSFORM, t);
+        const m = p.op(MATERIAL, { r: rgb[0], g: rgb[1], b: rgb[2], a });
+        const r = p.op(RECT, { width: size, height: size });
+        p.link(from, port, tr, "render").link(tr, "trigger", m, "render").link(m, "trigger", r, "render");
+        return tr;
+      };
+      // blend modes: an orange square, then a blue one half over it inside the op
+      [["Normal", -1.5], ["Add", -1.0], ["Subtract", -0.5], ["Multiply", 0], ["None", 0.5]].forEach(([mode, x]) => {
+        const s2 = p.op("Ops.Trigger.Sequence");
+        p.link(...nextSlot(), s2, "exe");
+        square(s2, "trigger 0", { posX: x as number, posY: 0.6 }, [1, 0.5, 0.1]);
+        const bm = p.op("Ops.Gl.BlendMode", { Blendmode: mode, Premultiplied: mode === "Add" });
+        p.link(s2, "trigger 1", bm, "Render");
+        square(bm, "Next", { posX: (x as number) + 0.15, posY: 0.45 }, [0.1, 0.4, 1], 0.7);
+      });
+      // GlBlendFunc ONE / ONE with Max
+      {
+        const s2 = p.op("Ops.Trigger.Sequence");
+        p.link(...nextSlot(), s2, "exe");
+        square(s2, "trigger 0", { posX: 1.0, posY: 0.6 }, [1, 0.5, 0.1]);
+        const bf = p.op("Ops.Gl.GlBlendFunc", { "Src RGB": "ONE", "Dst RGB": "ONE", "Src Alpha": "ONE", "Dst Alpha": "ONE", "Blend Equation": "Max" });
+        p.link(s2, "trigger 1", bf, "Exec");
+        square(bf, "Next", { posX: 1.15, posY: 0.45 }, [0.1, 0.4, 1], 0.7);
+      }
+      // ColorMask without red
+      const cm = p.op("Ops.Gl.ColorMask", { Red: false });
+      p.link(...nextSlot(), cm, "Execute");
+      square(cm, "Next", { posX: 1.5, posY: 0.6 }, [1, 1, 1]);
+      // face culling: back sides of a square turned around, front sides, inactive
+      [[{ Discard: "Back Sides" }, { posX: -1.5, posY: 0, rotY: 180 }], [{ Discard: "Front Sides" }, { posX: -1.0, posY: 0 }], [{ Discard: "All", Active: false }, { posX: -0.5, posY: 0 }]].forEach(([v, t]) => {
+        const fc = p.op("Ops.Gl.FaceCulling_v2", v);
+        p.link(...nextSlot(), fc, "render");
+        square(fc, "trigger", t as Record<string, number>, [0.2, 1, 0.4]);
+      });
+      // OverwriteViewportSize: a quarter-size viewport
+      const ov = p.op("Ops.Gl.OverwriteViewportSize", { Width: 320, Height: 180 });
+      p.link(...nextSlot(), ov, "Exec");
+      square(ov, "next", { posX: 0, posY: 0 }, [1, 0.2, 0.2]);
+      // ViewPortSize width and CanvasInfo aspect as square sizes
+      const vs = p.op("Ops.Gl.ViewPortSize");
+      p.link(...nextSlot(), vs, "Exec");
+      const tv = square(vs, "Next", { posX: 0.5, posY: 0 }, [1, 1, 0.3]);
+      const mv = p.op("Ops.Math.Multiply", { number2: 1 / 640 });
+      p.link(vs, "Width", mv, "number1").link(mv, "result", tv, "scale");
+      const ci = p.op("Ops.Gl.CanvasInfo_v3");
+      const mc = p.op("Ops.Math.Multiply", { number2: 0.4 });
+      const tc = square(...nextSlot(), { posX: 1.0, posY: 0 }, [0.3, 1, 1]);
+      p.link(ci, "Aspect Ratio", mc, "number1").link(mc, "result", tc, "scale");
+      // matrices: Shear, ScaleXYZViewMatrix, Billboard on a rotated transform, MultiplyProjectionMatrix_v2
+      const tsh = p.op(TRANSFORM, { posX: -1.4, posY: -0.6 });
+      const sh = p.op("Ops.Gl.Matrix.Shear", { shearX: 0.4, shearY: 0.2 });
+      p.link(...nextSlot(), tsh, "render").link(tsh, "trigger", sh, "render");
+      square(sh, "trigger", {}, [1, 0.6, 1]);
+      const sv = p.op("Ops.Gl.Matrix.ScaleXYZViewMatrix", { x: 1.5, y: 0.5 });
+      p.link(...nextSlot(), sv, "render");
+      square(sv, "trigger", { posX: -0.6, posY: -0.6 }, [0.6, 0.6, 1]);
+      const tb = p.op(TRANSFORM, { posX: 0.2, posY: -0.6, rotY: 60, rotX: 30 });
+      const bb = p.op("Ops.Gl.Matrix.Billboard");
+      p.link(...nextSlot(), tb, "render").link(tb, "trigger", bb, "Exec");
+      square(bb, "Next", {}, [1, 1, 1]);
+      const mp = p.op("Ops.Gl.Matrix.MultiplyProjectionMatrix_v2");
+      const pm = p.op("Ops.Array.StringToArray_v2", { text: "0.5,0,0,0,0,0.5,0,0,0,0,1,0,0,0,0,1", Numbers: true });
+      p.link(pm, "array", mp, "matrix");
+      p.link(...nextSlot(), mp, "render");
+      square(mp, "trigger", { posX: 2.0, posY: -1.2 }, [1, 0.8, 0.4]);
+      return p.json();
+    },
+  },
+  {
+    // Grid (XY centred, XZ not centred, both as lines) and RenderGeometry_v2 drawing Cube_v2's geometry
+    // output (Render Mesh off on the cube itself), once with Render Mesh off.
+    id: "gl-grid-rendergeometry",
+    covers: ["Ops.Gl.Meshes.Grid", "Ops.Gl.RenderGeometry_v2", CUBE, TRANSFORM, MATERIAL, "Ops.Trigger.Sequence"],
+    frames: [1],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const chain = (slot: number, t: Record<string, number>, rgb: number[], op: string, values: Record<string, any>, inPort: string) => {
+        const tr = p.op(TRANSFORM, t);
+        const m = material(p, rgb[0], rgb[1], rgb[2]);
+        const o = p.op(op, values);
+        p.link(seq, `trigger ${slot}`, tr, "render").link(tr, "trigger", m, "render").link(m, "trigger", o, inPort);
+        return o;
+      };
+      chain(0, { posX: -0.9, scale: 0.08 }, [1, 1, 1], "Ops.Gl.Meshes.Grid", {}, "Render");
+      chain(1, { posX: 0.2, posY: -0.5, rotX: 20, scale: 0.1 }, [1, 0.6, 0.2], "Ops.Gl.Meshes.Grid", { Axis: "XZ", Center: false, Num: 6, Spacing: 1.5 }, "Render");
+      const cube = chain(2, { posX: 1.2, posY: 0.4, rotY: 30, rotX: 20 }, [0.3, 0.6, 1], CUBE, { "Render Mesh": false, Width: 0.5, Height: 0.5, Length: 0.5 }, "Render");
+      const rg = p.op("Ops.Gl.RenderGeometry_v2");
+      p.link(cube, "Next", rg, "render").link(cube, "geometry", rg, "Geometry");
+      const cube2 = chain(3, { posX: 1.2, posY: -0.6 }, [1, 0.3, 0.3], CUBE, { "Render Mesh": false, Width: 0.5, Height: 0.5, Length: 0.5 }, "Render");
+      const rg2 = p.op("Ops.Gl.RenderGeometry_v2", { "Render Mesh": false });
+      p.link(cube2, "Next", rg2, "render").link(cube2, "geometry", rg2, "Geometry");
+      return p.json();
+    },
+  },
+  // TriggerLimiter fires on frame 1 and then every 300 ms; MonoFlop stays on (100 s); LoadingStatus_v2
+  // has finished after its first exe; GaussianRandomArray is seeded; DateAndTime's Timestamp follows the
+  // virtual clock in steps of the update rate.
+  probeCase("patch-misc-ops", [
+    // durations off the 60 fps grid: at an exact multiple, whether it fires depends on performance.now's epsilon
+    { op: "Ops.Trigger.TriggerLimiter", trigger: "In Trigger", values: { Milliseconds: 310 }, out: "Progress", scale: [1, 0] },
+    { op: "Ops.Trigger.TriggerLimiter", trigger: "In Trigger", values: { Milliseconds: 1010 }, out: "Progress", scale: [1, 0] },
+    { op: "Ops.Boolean.MonoFlop", trigger: "Trigger", values: { Duration: 100, "Value True": 0.7 }, out: "Result", scale: [1, 0.1] },
+    { op: "Ops.Boolean.MonoFlop", values: { "Value False": 0.5 }, out: "Result", scale: [1, 0.1] },
+    { op: "Ops.Cables.LoadingStatus_v2", trigger: "exe", out: "Finished Initial Loading", scale: [0.5, 0.3] },
+    { op: "Ops.Cables.LoadingStatus_v2", trigger: "exe", out: "Loading", scale: [0.5, 0.3] },
+    { op: "Ops.Cables.UIMode", out: "UI", scale: [0.5, 0.3] },
+    { op: "Ops.Math.GaussianRandomArray", values: { Num: 10, "Random Seed": 5, Deviation: 0.3 }, out: "Array", index: 3, scale: [1, 0.5] },
+    { op: "Ops.Math.GaussianRandomArray", values: { Num: 10, "Random Seed": 5, Deviation: 0.3 }, out: "Array", index: 8, scale: [1, 0.5] },
+    { op: "Ops.Math.GaussianRandomArray", values: { Num: 7, "Random Seed": 2 }, out: "Array", index: 6, scale: [0.3, 0.5] },
+  ]),
+  // Ops.Date.DateAndTime has no case: it updates from setTimeout, which runs on real time in the reference page
+  // (its Timestamp differed from frame 90 on), and new Date() fields are wall-clock time there.
+  {
+    // SimpleSpline_v2: a line strip, the same points as LINES limited to 4 points, and a strip whose
+    // points come from ArraySin of a timer (rebuilt every frame).
+    id: "gl-simplespline-v2",
+    covers: ["Ops.Gl.Meshes.SimpleSpline_v2", "Ops.Array.StringToArray_v2", "Ops.Array.Math.ArraySin", "Ops.Anim.Timer_v2", TRANSFORM, MATERIAL, "Ops.Trigger.Sequence"],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      const pts = p.op("Ops.Array.StringToArray_v2", { text: "-0.5,-0.4,0, -0.3,0.4,0, 0,-0.2,0, 0.2,0.5,0, 0.4,-0.4,0, 0.6,0.3,0", Numbers: true });
+      const spline = (slot: number, t: Record<string, number>, rgb: number[], values: Record<string, any>) => {
+        const tr = p.op(TRANSFORM, t);
+        const m = material(p, rgb[0], rgb[1], rgb[2]);
+        const sp = p.op("Ops.Gl.Meshes.SimpleSpline_v2", values);
+        p.link(seq, `trigger ${slot}`, tr, "render").link(tr, "trigger", m, "render").link(m, "trigger", sp, "Render");
+        return sp;
+      };
+      p.link(pts, "array", spline(0, { posX: -1.2, posY: 0.3 }, [1, 1, 1], {}), "Points");
+      p.link(pts, "array", spline(1, { posX: 0, posY: 0.3 }, [1, 0.6, 0.2], { "Line Strip": false, "Num Points": 4 }), "Points");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const base = p.op("Ops.Array.StringToArray_v2", { text: "0,0,0, 0.3,0.3,0, 0.6,0.6,0, 0.9,0.9,0, 1.2,1.2,0, 1.5,1.5,0", Numbers: true });
+      const sin = p.op("Ops.Array.Math.ArraySin", { Amplitude: 0.4 });
+      p.link(base, "array", sin, "array in").link(timer, "Time", sin, "Phase");
+      p.link(sin, "Array result", spline(2, { posX: 0.9, posY: -0.5 }, [0.3, 0.7, 1], { TexCoords: "0-1" }), "Points");
+      return p.json();
+    },
+  },
+  {
+    // ArrayToTexture_v2 in several structures / formats / sizes, each drawn on a rectangle (nearest);
+    // TextureColorPick reads pixels of two of them (the value arrives a frame later) and scales squares.
+    id: "gl-arraytotexture-colorpick",
+    covers: ["Ops.Gl.ArrayToTexture_v2", "Ops.Gl.TextureColorPick", "Ops.Array.StringToArray_v2", TRANSFORM, MATERIAL, RECT, "Ops.Trigger.Sequence"],
+    frames: [1, 2, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      let slot = 0;
+      const rgba = "1,0,0,1, 0,1,0,1, 0,0,1,1, 1,1,0,1, 0,1,1,0.5, 1,0,1,1";
+      const show = (x: number, y: number, tex: [string, string]) => {
+        const t = p.op(TRANSFORM, { posX: x, posY: y });
+        const m = p.op(MATERIAL, { r: 1, g: 1, b: 1 });
+        const r = p.op(RECT, { width: 0.5, height: 0.5 });
+        p.link(seq, `trigger ${slot++}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(tex[0], tex[1], m, "texture");
+      };
+      const a2t = (text: string, values: Record<string, any>) => {
+        const a = p.op("Ops.Array.StringToArray_v2", { text, Numbers: true });
+        const o = p.op("Ops.Gl.ArrayToTexture_v2", values);
+        p.link(seq, `trigger ${slot++}`, o, "Update").link(a, "array", o, "array");
+        return o;
+      };
+      const t1 = a2t(rgba, { width: 3, height: 2 });
+      show(-1.4, 0.5, [t1, "Texture out"]);
+      const t2 = a2t(rgba, { width: 3, height: 2, "Pixel Format": "RGBA 8bit ubyte" });
+      show(-0.8, 0.5, [t2, "Texture out"]);
+      const t3 = a2t("0,0.25,0.5,0.75,1,0.5,0.2,0.9,0.1", { "Source Structure": "MONO", Size: "Square" });
+      show(-0.2, 0.5, [t3, "Texture out"]);
+      const t4 = a2t("1,0.5,0, 0,0.5,1, 0.3,0.3,0.3", { "Source Structure": "RGB", Size: "Row", Flip: true });
+      show(0.4, 0.5, [t4, "Texture out"]);
+      const t5 = a2t("1,0,0,1, 0,0,1,1", { width: 4, height: 4, "Fill Up": true, Wrap: "clamp to edge" });
+      show(1.0, 0.5, [t5, "Texture out"]);
+      const t6 = a2t("0.2,0.9,0.4,1, 0.9,0.2,0.4,1", { Size: "Column", Filter: "linear" });
+      show(1.6, 0.5, [t6, "Texture out"]);
+      // colour picks: pixel (1,0) of the 3x2 float texture and 0-1 coordinates in the ubyte one
+      const pick = (tex: number, values: Record<string, any>, x: number) => {
+        const cp = p.op("Ops.Gl.TextureColorPick", values);
+        p.link(seq, `trigger ${slot++}`, cp, "update").link(tex, "Texture out", cp, "texture");
+        const tr = p.op(TRANSFORM, { posX: x, posY: -0.5 });
+        const m = p.op(MATERIAL, {});
+        const r = p.op(RECT, { width: 0.4, height: 0.4 });
+        p.link(cp, "trigger", tr, "render").link(tr, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(cp, "Red", m, "r").link(cp, "Green", m, "g").link(cp, "Blue", m, "b").link(cp, "Alpha", tr, "scale");
+      };
+      pick(t1 as any, { X: 1, Y: 0 }, -1.0);
+      pick(t1 as any, { X: 2, Y: 1 }, -0.4);
+      pick(t2 as any, { Coordinates: "0-1", X: 0.5, Y: 0.9 }, 0.2);
+      pick(t3 as any, { X: 2, Y: 2 }, 0.8);
+      return p.json();
+    },
+  },
+  {
+    // ColorArea_v5 between material and mesh: a sphere area moving over a rectangle (world space,
+    // falloff), a box area (multiply, smoothstep), an infinite X axis area (add, inverted), a UV-space
+    // area (pow2) and one with the default (random) colour.
+    id: "shadereffects-colorarea-v5",
+    covers: ["Ops.Gl.ShaderEffects.ColorArea_v5", "Ops.Anim.Timer_v2", "Ops.Math.Sine", "Ops.Math.Sum", TRANSFORM, MATERIAL, RECT, "Ops.Trigger.Sequence"],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const sine = p.op("Ops.Math.Sine", { amplitude: 0.3 });
+      p.link(timer, "Time", sine, "value");
+      const panel = (slot: number, x: number, y: number, values: Record<string, any>) => {
+        const tr = p.op(TRANSFORM, { posX: x, posY: y });
+        const m = material(p, 0.5, 0.5, 0.5);
+        const ca = p.op("Ops.Gl.ShaderEffects.ColorArea_v5", values);
+        const r = p.op(RECT, { width: 0.9, height: 0.9 });
+        p.link(seq, `trigger ${slot}`, tr, "render").link(tr, "trigger", m, "render").link(m, "trigger", ca, "Render").link(ca, "Next", r, "render");
+        return ca;
+      };
+      const a = panel(0, -1.1, 0.5, { Size: 0.2, Falloff: 0.15, Amount: 1, r: 1, g: 0.2, b: 0.1 });
+      const sx = p.op("Ops.Math.Sum", { number2: -1.1 });
+      p.link(sine, "result", sx, "number1").link(sx, "result", a, "x");
+      panel(1, 0, 0.5, { Area: "Box", Size: 0.2, Falloff: 0.1, "Falloff Curve": "Smoothstep", "Blend ": "Multiply", Amount: 1, r: 0.2, g: 1, b: 0.3, x: 0.1, y: 0.6, Roundness: 0.3 });
+      panel(2, 1.1, 0.5, { Area: "Axis X Infinite", Size: 0.1, Falloff: 0.4, Invert: true, "Blend ": "Add", Amount: 0.7, r: 0.1, g: 0.3, b: 1, x: 1.1 });
+      panel(3, -0.55, -0.5, { Space: "UV", Size: 0.3, Falloff: 0.2, "Falloff Curve": "pow2", Amount: 1, r: 1, g: 1, b: 0, x: 0.5, y: 0.5 });
+      panel(4, 0.55, -0.5, { Size: 0.3, Amount: 0.8, x: 0.55, y: -0.5 });
+      return p.json();
+    },
+  },
+  {
+    // CustomShader_v2: uniforms of the fragment code become ports (values from the patch file, one
+    // driven by a timer); "tex" is linked to an image, "stripes" stays on the temp texture. Right:
+    // the same op with "Use As Material" off leaves the basic material in place.
+    id: "shader-customshader-v2",
+    covers: ["Ops.Gl.Shader.CustomShader_v2", "Ops.Gl.Texture_v3", "Ops.Anim.Timer_v2", "Ops.Math.Sine", TRANSFORM, MATERIAL, RECT, "Ops.Trigger.Sequence"],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      const frag = [
+        "IN vec2 texCoord;",
+        "UNI float amount;",
+        "UNI vec3 tint;",
+        "UNI sampler2D tex;",
+        "UNI sampler2D stripes;",
+        "UNI bool useStripes;",
+        "UNI int steps;",
+        "{{MODULES_HEAD}}",
+        "void main()",
+        "{",
+        "    vec4 col=texture(tex,texCoord);",
+        "    if(useStripes) col.rgb=mix(col.rgb,texture(stripes,texCoord*0.5).rgb,0.5);",
+        "    col.rgb=floor(col.rgb*float(steps))/float(steps);",
+        "    col.rgb=mix(col.rgb,tint,amount);",
+        "    {{MODULE_COLOR}}",
+        "    outColor=col;",
+        "}",
+      ].join("\n");
+      const values = { "Fragment Code": frag, amount: 0.3, "tint X": 1, "tint Y": 0.2, "tint Z": 0.1, useStripes: true, steps: 4 };
+      const img = p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" });
+      const cs = p.op("Ops.Gl.Shader.CustomShader_v2", values);
+      const t1 = p.op(TRANSFORM, { posX: -0.6 });
+      const r1 = p.op(RECT, { width: 1.1, height: 1.1 });
+      p.link(seq, "trigger 0", t1, "render").link(t1, "trigger", cs, "render").link(cs, "trigger", r1, "render").link(img, "Texture", cs, "tex");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const sine = p.op("Ops.Math.Sine", { amplitude: 0.5 });
+      p.link(timer, "Time", sine, "value").link(sine, "result", cs, "tint Y");
+      const t2 = p.op(TRANSFORM, { posX: 0.8 });
+      const m2 = material(p, 0.3, 0.8, 0.4);
+      const cs2 = p.op("Ops.Gl.Shader.CustomShader_v2", { ...values, "Use As Material": false });
+      const r2 = p.op(RECT, { width: 1.1, height: 1.1 });
+      p.link(seq, "trigger 1", t2, "render").link(t2, "trigger", m2, "render").link(m2, "trigger", cs2, "render").link(cs2, "trigger", r2, "render");
+      return p.json();
+    },
+  },
+  {
+    // ValidTexture: unlinked with the "Stripes" default (cables' temp texture), unlinked with "Empty",
+    // linked to an image; "Is Valid" adds to the scale of each square.
+    id: "gl-validtexture",
+    covers: ["Ops.Gl.ValidTexture", "Ops.Gl.Texture_v3", "Ops.Math.Sum", TRANSFORM, MATERIAL, RECT, "Ops.Trigger.Sequence"],
+    frames: [1],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      const img = p.op("Ops.Gl.Texture_v3", { File: "photo.jpg" });
+      [[{ Default: "Stripes" }, false, -1.1], [{}, false, 0], [{ Default: "Stripes" }, true, 1.1]].forEach(([values, linked, x], i) => {
+        const vt = p.op("Ops.Gl.ValidTexture", values as Record<string, any>);
+        if (linked) p.link(img, "Texture", vt, "Texture");
+        const sum = p.op("Ops.Math.Sum", { number2: 0.6 });
+        const t = p.op(TRANSFORM, { posX: x as number });
+        const m = p.op(MATERIAL, { r: 1, g: 1, b: 1 });
+        const r = p.op(RECT, { width: 1, height: 1 });
+        p.link(vt, "Is Valid", sum, "number1").link(sum, "result", t, "scale");
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render").link(vt, "Result", m, "texture");
+      });
+      return p.json();
+    },
+  },
+  // Multi-port ops: sub-port values from the file ("<name>_<i>"), multiPortNum counts the add port.
+  {
+    // Trigger multi-ports: SequenceMultiPort_v2 (input 1 linked, outputs 0-2 each draw a square in
+    // order, output 3 runs the route), RouteTrigger_v2 (switch 1 of 3: only the middle square of the bottom row draws).
+    id: "multiport-triggers",
+    covers: ["Ops.Trigger.SequenceMultiPort_v2", "Ops.Trigger.RouteTrigger_v2", TRANSFORM, MATERIAL, RECT],
+    frames: [1],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.SequenceMultiPort_v2");
+      p.multiPort(seq, "Input", 4).multiPort(seq, "Output", 5, "out");
+      p.link(clear, "trigger", seq, "Input_1");
+      const square = (from: string, port: string, x: number, y: number, rgb: number[]) => {
+        const t = p.op(TRANSFORM, { posX: x, posY: y });
+        const m = material(p, rgb[0], rgb[1], rgb[2]);
+        const r = p.op(RECT, { width: 0.6, height: 0.6 });
+        p.link(from, port, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+      };
+      // later squares overlap earlier ones: the drawing order shows
+      square(seq, "Output_0", -0.4, 0.4, [1, 0.3, 0.2]);
+      square(seq, "Output_1", -0.1, 0.5, [0.2, 1, 0.3]);
+      square(seq, "Output_2", 0.2, 0.4, [0.2, 0.4, 1]);
+      const route = p.op("Ops.Trigger.RouteTrigger_v2", { "Switch Value": 1 });
+      p.multiPort(route, "Trigger", 4, "out");
+      // (a second link on one sub-port would be moved to the next sub-port by cables)
+      p.link(seq, "Output_3", route, "Execute");
+      [-0.8, 0, 0.8].forEach((x, i) => square(route, `Trigger_${i}`, x, -0.5, [1, 1, 0.3]));
+      return p.json();
+    },
+  },
+  {
+    // TransformGeometry v1 / v2 on a cube's geometry (drawn by RenderGeometry_v2), RectangleFrame_v2
+    // (pivots, thickness, sides), SubdivideArray3_v2 (linear, bezier, loop) drawn as splines.
+    id: "geometry-ops-2",
+    covers: ["Ops.Graphics.Geometry.TransformGeometry", "Ops.Graphics.Geometry.TransformGeometry_v2", "Ops.Gl.Meshes.RectangleFrame_v2", "Ops.Array.PointArray.SubdivideArray3_v2", "Ops.Gl.RenderGeometry_v2", "Ops.Gl.Meshes.SimpleSpline_v2", "Ops.Array.StringToArray_v2", CUBE, TRANSFORM, MATERIAL, "Ops.Trigger.Sequence"],
+    frames: [1],
+    patch: () => {
+      const p = new PatchBuilder();
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(stage(p), "trigger", seq, "exe");
+      let slot = 0;
+      const chain = (t: Record<string, number>, rgb: number[]) => {
+        const tr = p.op(TRANSFORM, t);
+        const m = material(p, rgb[0], rgb[1], rgb[2]);
+        p.link(seq, `trigger ${slot++}`, tr, "render").link(tr, "trigger", m, "render");
+        return m;
+      };
+      const cube = p.op(CUBE, { "Render Mesh": false, Width: 0.4, Height: 0.4, Length: 0.4 });
+      p.link(chain({ posX: 5 }, [0, 0, 0]), "trigger", cube, "Render");
+      [["Ops.Graphics.Geometry.TransformGeometry", { "Scale X": 2, "Translate Y": 0.2, "Rotation Z": 30, "Rotation X": 20 }, -1.3], ["Ops.Graphics.Geometry.TransformGeometry_v2", { "Scale X": 2, "Translate Y": 0.2, "Rotation Z": 30, "Rotation X": 20 }, -0.4]].forEach(([op, v, x]) => {
+        const tg = p.op(op as string, v as Record<string, number>);
+        const rg = p.op("Ops.Gl.RenderGeometry_v2");
+        p.link(cube, "geometry", tg, "Geometry").link(tg, "Result", rg, "Geometry");
+        p.link(chain({ posX: x as number, posY: 0.4 }, [0.3, 0.6, 1]), "trigger", rg, "render");
+      });
+      [[{}, 0.5, 0.5], [{ "pivot x": "left", "pivot y": "top", Thickness: 0.1, Width: 0.5 }, 1.0, 0.5], [{ "Draw Top": false, "Draw Left": false, Thickness: -0.2 }, 0.5, -0.6], [{ "pivot y": "bottom", Active: false }, 1.4, -0.6]].forEach(([v, x, y]) => {
+        const rf = p.op("Ops.Gl.Meshes.RectangleFrame_v2", { Width: 0.6, Height: 0.6, ...(v as object) });
+        p.link(chain({ posX: x as number, posY: y as number }, [1, 0.7, 0.2]), "trigger", rf, "Render");
+      });
+      const pts = p.op("Ops.Array.StringToArray_v2", { text: "0,0,0, 0.3,0.4,0, 0.6,-0.1,0, 0.9,0.3,0", Numbers: true });
+      [[{ Smooth: false, "Num Subdivs": 3 }, -1.6], [{}, -0.9], [{ Loop: true, "Bezier Start/End Points": false }, -0.2]].forEach(([v, x]) => {
+        const sd = p.op("Ops.Array.PointArray.SubdivideArray3_v2", v as Record<string, any>);
+        const sp = p.op("Ops.Gl.Meshes.SimpleSpline_v2");
+        p.link(pts, "array", sd, "Points").link(sd, "Result", sp, "Points");
+        p.link(chain({ posX: x as number, posY: -0.7 }, [1, 1, 1]), "trigger", sp, "Render");
+      });
+      return p.json();
+    },
+  },
+  probeCase("multiport-probes", [
+    { op: "Ops.Boolean.And_v2", multi: [["Booleans", 3]], values: { Booleans_0: 1, Booleans_1: 1 }, out: "Result", scale: [0.25, 0.1] },
+    { op: "Ops.Boolean.And_v2", multi: [["Booleans", 3]], values: { Booleans_0: 1, Booleans_1: 0 }, out: "Result", scale: [0.25, 0.1] },
+    { op: "Ops.Boolean.Or_v2", values: { Booleans_3: 1 }, out: "Result", scale: [0.25, 0.1] },
+    { op: "Ops.Boolean.OrNumber_v3", values: { "Number 0": 0, "Number 1": 0.7 }, multi: [["Number ", 3]], out: "Result", scale: [0.5, 0] },
+    { op: "Ops.String.OrString_v2", values: { "String 0": "", "String 1": "0.3" }, multi: [["String ", 3]], out: "Result", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [0.5, 0.05] },
+    { op: "Ops.Number.SumMultiPort_v2", multi: [["Numbers", 4]], values: { Numbers_0: 0.1, Numbers_1: 0.2, Numbers_2: 0.3 }, out: "Num Values", scale: [0.5, 0] },
+    { op: "Ops.Number.SwitchNumberMultiPort_v2", multi: [["Numbers", 3]], values: { Numbers_0: 0.2, Numbers_1: 0.9 }, drive: [["Index", 1, 0]], out: "Number", scale: [0.5, 0] },
+    { op: "Ops.Number.SwitchNumberMultiPort_v2", multi: [["Numbers", 5]], values: { Index: 9 }, out: "Num Values", scale: [0.1, 0] },
+    { op: "Ops.String.SwitchStringMultiPort_v2", multi: [["Strings", 3]], values: { Index: 1, Strings_0: "0.1", Strings_1: "0.8" }, out: "String", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [0.5, 0] },
+    { op: "Ops.Array.SwitchArrayMultiPort_v2", multi: [["Arrays", 3]], values: { Index: 1 }, arrays: [["Arrays_0", [0.1, 0.2]], ["Arrays_1", [0.3, 0.9]]], out: "Number", index: 1, scale: [0.5, 0] },
+    { op: "Ops.String.Concat_v3", multi: [["Strings", 4]], values: { Strings_0: "0", Strings_1: ".", Strings_2: "45" }, out: "String", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [0.5, 0.05] },
+    { op: "Ops.String.Concat_v3", values: { Seperator: ",", Strings_0: "0.6", Strings_1: "7" }, out: "String", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [0.5, 0] },
+    { op: "Ops.Array.NumbersToArrayMultiPort_v2", multi: [["Numbers", 4]], values: { Numbers_0: 0.3, Numbers_2: 0.5 }, out: "Result", index: 2, scale: [0.5, 0.05] },
+    { op: "Ops.Array.ArrayMergeMultiPort", multi: [["Arrays", 3]], arrays: [["Arrays_0", [0.1, 0.2]], ["Arrays_1", [0.3, 0.7]]], out: "Result", index: 3, scale: [0.5, 0] },
+    { op: "Ops.Array.ArrayMergeMultiPort", multi: [["Arrays", 3]], arrays: [["Arrays_0", [0.1, 0.2]], ["Arrays_1", [0.3, 0.7]]], out: "Groups", index: 2, scale: [0.25, 0.1] },
+    { op: "Ops.Math.RandomNumbers_v4", values: { Seed: 3 }, out: "Random_2", scale: [0.4, 0.05] },
+    { op: "Ops.Math.RandomNumbers_v4", multi: [["Random", 6, "out"]], values: { Seed: 5, Min: 0.2, Max: 0.9 }, out: "Random_4", scale: [0.5, 0] },
+    { op: "Ops.Trigger.NumberByTriggerMultiPort_v2", trigger: "Trigger_1", multi: [["Trigger", 3]], out: "Number Triggered", scale: [0.2, 0.1] },
+  ]),
+  // Small Boolean / String / Math / Array ops.
+  probeCase("logic-probes-3", [
+    { op: "Ops.Boolean.BoolToNumber_v2", values: { "Use Value 1": true, "Value 1": 0.6 }, out: "Out Value", scale: [0.5, 0] },
+    { op: "Ops.Boolean.BoolToString", values: { Boolean: true, True: "0.7" }, out: "String", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [0.5, 0] },
+    { op: "Ops.Boolean.BoolByTrigger", trigger: "True", out: "Result", scale: [0.25, 0.1] },
+    { op: "Ops.Boolean.OrNumber", values: { Number: 0, Or: 0.4 }, out: "Result", scale: [0.5, 0] },
+    { op: "Ops.Boolean.OrNumber", drive: [["Number", 0.3, 0]], out: "Result", scale: [0.5, 0] },
+    { op: "Ops.Math.Accumulator", trigger: "Trigger in", values: { "Add to number": 0.02 }, out: "Current value", scale: [0.5, 0.05] },
+    { op: "Ops.String.StringToNumber", values: { String: "0.55abc" }, out: "Number", scale: [0.5, 0] },
+    { op: "Ops.String.StringToNumber", values: { String: "abc" }, out: "Not a number", scale: [0.25, 0.1] },
+    { op: "Ops.String.Uppercase_v2", values: { String: "5e-1" }, out: "Result", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [0.5, 0] },
+    { op: "Ops.Array.ArrayLength", arrays: [["array", [1, 2, 3]]], out: "length", scale: [0.1, 0] },
+    { op: "Ops.Array.ArrayUnique", arrays: [["array", [0.1, 0.1, 0.5, 0.3, 0.5]]], out: "arrayOut", index: 2, scale: [0.5, 0] },
+    { op: "Ops.Array.ArrayUnique", values: { Format: "XY" }, arrays: [["array", [1, 2, 1, 2, 3, 4]]], out: "Array Length Out", scale: [0.1, 0] },
+    { op: "Ops.Array.ArrayPack", arrays: [["Array 0", [0.1, 0.2]], ["Array 1", [0.3, 0.4]]], out: "Result", index: 1, scale: [0.5, 0.1] },
+    { op: "Ops.Array.ArrayPack4", trigger: "Trigger in", arrays: [["Array 1", [0.1, 0.2]], ["Array 3", [0.5, 0.6]]], out: "Array out", index: 6, scale: [0.5, 0] },
+    { op: "Ops.Array.SmoothArray", trigger: "Execute", arrays: [["Array In", [0.8, 0.3]]], out: "Array Out", index: 0, scale: [0.5, 0] },
+    { op: "Ops.Trigger.TriggerCounterLoop", trigger: "trigger in", out: "current count", scale: [0.05, 0.05] },
+    { op: "Ops.Trigger.TriggerCounterLoop", trigger: "trigger in", values: { "Loop min": 6, "Loop max": 2 }, out: "current count", scale: [0.05, 0.05] },
+    { op: "Ops.Trigger.TriggerOnChangeArray", arrays: [["Array", [0.25, 0.4]]], out: "Result", index: 1, scale: [0.5, 0] },
+    { op: "Ops.String.RandomString_v2", trigger: "Generate", values: { chars: "123456789", Length: 1 }, out: "Result", via: ["Ops.String.StringToNumber", "String", "Number"], scale: [0.04, 0.05] },
+    { op: "Ops.String.UUID", out: "Id", via: ["Ops.String.StringLength_v2", "String", "Result"], scale: [0.01, 0] },
+    { op: "Ops.String.StringLength_v2", values: { String: "äöü€x" }, out: "Result", scale: [0.07, 0] },
+    { op: "Ops.Array.ArrayRandomSelection", values: { Elements: 4, Seed: 3 }, arrays: [["Array", [0.1, 0.2, 0.3, 0.4, 0.5]]], out: "Result", index: 2, scale: [0.6, 0.05] },
+    { op: "Ops.Array.Array3RandomSelection", values: { Elements: 3, Seed: 2 }, arrays: [["Array", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]]], out: "Result", index: 7, scale: [0.6, 0.05] },
+    { op: "Ops.Array.Array3Iterator", trigger: "Execute", arrays: [["Array", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]]], out: "Value 2", scale: [0.6, 0.05] },
+    { op: "Ops.Array.RandomNumbersArray_v3", values: { numValues: 5, "random seed": 4 }, out: "values", index: 3, scale: [0.5, 0.05] },
+    { op: "Ops.Array.RandomNumbersArray_v3", values: { numValues: 5, Integer: true, Max: 6 }, out: "values", index: 1, scale: [0.06, 0.05] },
+    { op: "Ops.Array.InterpolateArrays", trigger: "Exe", values: { perc: 0.25 }, arrays: [["Array 1", [0, 0.2]], ["Array 2", [0.8, 1]]], out: "Result", index: 1, scale: [0.5, 0] },
+  ]),
+  probeCase("array-probes-2", [
+    { op: "Ops.Array.Array4", values: { "Num Quadruplets": 3, Z: 0.4 }, drive: [["Y", 0.2, 0.1]], out: "Array", index: 9, scale: [1, 0] },
+    { op: "Ops.Array.Array4", values: { "Num Quadruplets": 2.6 }, out: "Total Quadruplets", scale: [0.2, 0] },
+    { op: "Ops.Array.ArrayContains", values: { SearchValue: "3" }, arrays: [["Array", [1, 2, 3]]], out: "Index", scale: [0.2, 0.3] },
+    { op: "Ops.Array.ArraySetNumber", trigger: "Execute", values: { Index: 2 }, arrays: [["Array", [0.1, 0.2, 0.3]]], drive: [["Number", 0.3, 0]], out: "Result", index: 2, scale: [1, 0.05] },
+    { op: "Ops.Array.ArraySetNumber", arrays: [["Array", [0.1, 0.6, 0.3]]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.GateArray_v2", arrays: [["Array in", [0.2, 0.5]]], out: "Array Out", index: 1, scale: [1, 0] },
+    { op: "Ops.Array.Math.ArraySin", values: { Amplitude: 0.4 }, arrays: [["array in", [0, 1, 2]]], drive: [["Phase", 1, 0]], out: "Array result", index: 1, scale: [1, 0.45] },
+    { op: "Ops.Array.Math.ArraySin", values: { "Math function": "Cos", Frequency: 2 }, arrays: [["array in", [0, 1, 2]]], drive: [["Phase", 1, 0]], out: "Array result", index: 2, scale: [0.4, 0.45] },
+    { op: "Ops.Array.ArrayPack3Simple", arrays: [["Array 1", [0.1, 0.2]], ["Array 3", [0.5, 0.7]]], out: "Array out", index: 5, scale: [1, 0] },
+    { op: "Ops.Array.ArrayPack3Simple", arrays: [["Array 1", [0.1, 0.2]], ["Array 2", [0.3, 0.4]], ["Array 3", [0.5, 0.7]]], out: "Num Points", scale: [0.3, 0] },
+    { op: "Ops.Array.Array2To3", arrays: [["Array2x", [0.1, 0.2, 0.3, 0.6]]], out: "Array3x", index: 4, scale: [1, 0] },
+    { op: "Ops.Array.Array2To3", arrays: [["Array2x", [0.1, 0.2, 0.3, 0.6]]], out: "Total points", scale: [0.3, 0] },
+    { op: "Ops.Array.Array4SetNumber", values: { Index: 1, "Value Z": 0.8 }, arrays: [["Array", [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]]], out: "Result", index: 6, scale: [1, 0] },
+    { op: "Ops.Array.InterpolateNumbersArray3", arrays: [["Array", [0, 0, 0, 1, 0.5, 0.2, 0.3, 1, 0.9]]], drive: [["Index Position", 1, 0]], out: "X", scale: [1, 0.05] },
+    { op: "Ops.Array.InterpolateNumbersArray3", arrays: [["Array", [0, 0, 0, 1, 0.5, 0.2, 0.3, 1, 0.9]]], drive: [["Index Position", 1, 0]], out: "Z", scale: [1, 0.05] },
+    { op: "Ops.Array.Math.Array3Sum", values: { "Add Y": 0.3 }, arrays: [["Array3x", [0.1, 0.2, 0.3]]], drive: [["Add X", 0.2, 0]], out: "Result", index: 0, scale: [1, 0.05] },
+    { op: "Ops.Array.Math.Array3Sum", values: { "Add Y": 0.3 }, arrays: [["Array3x", [0.1, 0.2, 0.3]]], out: "Result", index: 1, scale: [1, 0] },
+    { op: "Ops.Math.RandomNumbers_v3", values: { Seed: 3 }, out: "X", scale: [1, 0] },
+    { op: "Ops.Math.RandomNumbers_v3", drive: [["Seed", 1, 0]], out: "W", scale: [1, 0] },
+  ].map((q): Probe => ({ ...q, scale: [q.scale[0] * 0.45, q.scale[1] * 0.45] })), [], [1, 60, 120]),
+];
 /** MainLoop -> Sequence -> [old ImageCompose version -> effects] then FullscreenRectangle showing it. */
 function r5ComposeCase(id: string, version: string, compose: Record<string, any>, effects: [string, Record<string, any>][], baseTexture?: string): OpCase {
   return {
@@ -5122,4 +6466,77 @@ function gl3Deformed(p: PatchBuilder, seq: string, slot: number, transform: Reco
 function teOldName(c: OpCase, name: string, oldName = name): OpCase {
   const swap = (v: string) => (v === IC + name ? "Ops.Gl.TextureEffects." + oldName : v);
   return { ...c, covers: c.covers.map(swap), patch: () => JSON.parse(JSON.stringify(c.patch()).replaceAll(JSON.stringify(IC + name), JSON.stringify("Ops.Gl.TextureEffects." + oldName))) };
+}
+
+// --- probes ---
+/** One op under test: `drive` links timer * mul + add to an input port each frame, `trigger` fires an
+ *  input trigger every frame, and the square's scale shows `out` * scale[0] + scale[1]. */
+type Probe = {
+  op: string; values?: Record<string, any>; drive?: [string, number, number][]; trigger?: string; out: string; scale: [number, number]; arrays?: [string, number[]][]; index?: number;
+  /** multi-port sizes: [port, multiPortNum (counting the add port), "in" | "out"] */
+  multi?: [string, number, ("in" | "out")?][];
+  /** pass the output through another op first: [objName, in port, out port] */
+  via?: [string, string, string];
+};
+
+/** A grid of squares (8 per row), one per probe. Input arrays come from StringToArray_v2; an array
+ *  output is read at `index` with ArrayGetNumber. */
+function probeCase(id: string, probes: Probe[], extraCovers: string[] = [], frames = [1, 30, 60, 90, 120]): OpCase {
+  return {
+    id,
+    covers: [...new Set([...probes.map((q) => q.op), ...probes.flatMap((q) => (q.via ? [q.via[0]] : []))]), "Ops.Array.StringToArray_v2", "Ops.Array.ArrayGetNumber", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Math.Sum", "Ops.Trigger.Sequence", TRANSFORM, MATERIAL, RECT, ...extraCovers],
+    frames,
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      let seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      let slot = 0;
+      const next = () => {
+        if (slot === 15) {
+          const s2 = p.op("Ops.Trigger.Sequence");
+          p.link(seq, "trigger 15", s2, "exe");
+          seq = s2;
+          slot = 0;
+        }
+        return `trigger ${slot++}`;
+      };
+      probes.forEach((q, i) => {
+        const op = p.op(q.op, q.values ?? {});
+        for (const [name, num, dir] of q.multi ?? []) p.multiPort(op, name, num, dir ?? "in");
+        for (const [port, mul, add] of q.drive ?? []) {
+          const m = p.op("Ops.Math.Multiply", { number2: mul });
+          const s = p.op("Ops.Math.Sum", { number2: add });
+          p.link(timer, "Time", m, "number1").link(m, "result", s, "number1").link(s, "result", op, port);
+        }
+        for (const [port, values] of q.arrays ?? []) {
+          const a = p.op("Ops.Array.StringToArray_v2", { text: values.join(","), Numbers: true });
+          p.link(a, "array", op, port);
+        }
+        if (q.trigger) p.link(seq, next(), op, q.trigger);
+        const col = i % 8, row = Math.floor(i / 8);
+        const t = p.op(TRANSFORM, { posX: -1.5 + col * (3 / 7), posY: 0.8 - row * 0.4 });
+        const m = material(p, 0.4 + 0.6 * ((i * 37) % 10) / 10, 0.4 + 0.6 * ((i * 53) % 10) / 10, 0.4 + 0.6 * ((i * 71) % 10) / 10);
+        const r = p.op(RECT, { width: 0.8, height: 0.8 });
+        p.link(seq, next(), t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        const sm = p.op("Ops.Math.Multiply", { number2: q.scale[0] });
+        const sa = p.op("Ops.Math.Sum", { number2: q.scale[1] });
+        let src = op, srcPort = q.out;
+        if (q.via) {
+          const v = p.op(q.via[0]);
+          p.link(op, q.out, v, q.via[1]);
+          src = v;
+          srcPort = q.via[2];
+        }
+        if (q.index === undefined) p.link(src, srcPort, sm, "number1");
+        else {
+          const g = p.op("Ops.Array.ArrayGetNumber", { index: q.index });
+          p.link(src, srcPort, g, "array").link(g, "value", sm, "number1");
+        }
+        p.link(sm, "result", sa, "number1").link(sa, "result", t, "scale");
+      });
+      return p.json();
+    },
+  };
 }

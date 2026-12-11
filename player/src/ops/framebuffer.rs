@@ -67,6 +67,8 @@ impl Framebuffer2 {
             depth,
             clear,
         };
+        if depth {
+        }
         fb.set_size(w, h);
         fb
     }
@@ -94,8 +96,8 @@ impl Framebuffer2 {
         self.height = h.max(1);
         let (w, h) = (self.width, self.height);
         let g = self.gl;
-        self.color = Texture::new(&g, w, h, self.filter, self.wrap, self.format, None);
-        self.depth_tex = self.depth.then(|| Texture::new(&g, w, h, Filter::Nearest, Wrap::ClampToEdge, PixelFormat::Depth32F, None));
+        self.color = Texture::resized(&g, w, h, self.filter, self.wrap, self.format, None);
+        self.depth_tex = self.depth.then(|| Texture::resized(&g, w, h, Filter::Nearest, Wrap::ClampToEdge, PixelFormat::Depth32F, None));
         let internal = match self.format {
             PixelFormat::Rgba16F => gl::RGBA16F,
             PixelFormat::Rgba32F => gl::RGBA32F,
@@ -421,7 +423,7 @@ impl CopyTextureV3 {
         if (w != tex.width || h != tex.height) && w != 0 && h != 0 {
             e.set_num(self.height, h as f64);
             e.set_num(self.width, w as f64);
-            let tex = Texture::new(&e.cgl.gl, w, h, self.sel_filter, tex.wrap, tex.format, None);
+            let tex = Texture::resized(&e.cgl.gl, w, h, self.sel_filter, tex.wrap, tex.format, None);
             e.set_num(self.out_ratio, w as f64 / h as f64);
             self.effect.as_ref().unwrap().borrow_mut().set_source_texture(tex.clone());
             self.tex = Some(tex);

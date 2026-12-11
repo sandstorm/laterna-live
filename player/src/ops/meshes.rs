@@ -8,11 +8,13 @@ use crate::engine::Value; // gl3
 use std::rc::Rc; // gl3
 
 fn rebuild_mesh(e: &mut Engine, mesh: &mut Option<Mesh>, g: &Geometry) {
+    // cables: `if (!mesh) mesh = createMesh(geom); else mesh.setGeom(geom)`
+    let existed = mesh.is_some();
     if let Some(mut m) = mesh.take() {
         m.dispose(&e.cgl.gl);
     }
     if !g.vertices.is_empty() {
-        *mesh = Some(Mesh::new(&e.cgl.gl, g));
+        *mesh = Some(if existed { Mesh::with_geom(&e.cgl.gl, g) } else { Mesh::new(&e.cgl.gl, g) });
         e.cgl.state.vao = 0; // Mesh::new leaves no VAO bound
     }
 }
@@ -147,9 +149,20 @@ struct RectangleV2 {
     geom_out: PortId,
     mesh: Option<Mesh>,
     dirty: bool,
+    /// v1 (Ops.Gl.Meshes.Rectangle): builds at construction and on every change, so its geometry output is set
+    /// even when the op is never rendered (patches feed it to RenderGeometry)
+    eager: bool,
+}
+
+pub fn rectangle_v1(b: &mut Builder) -> Box<dyn Op> {
+    rectangle(b, true)
 }
 
 pub fn rectangle_v2(b: &mut Builder) -> Box<dyn Op> {
+    rectangle(b, false)
+}
+
+fn rectangle(b: &mut Builder, eager: bool) -> Box<dyn Op> {
     b.in_trigger("render");
     let trigger = b.out_trigger("trigger");
     let op = RectangleV2 {
@@ -164,7 +177,12 @@ pub fn rectangle_v2(b: &mut Builder) -> Box<dyn Op> {
         geom_out: b.out_object("geometry"),
         mesh: None,
         dirty: true,
+        eager,
     };
+    let mut op = op;
+    if eager {
+        op.rebuild(b.e);
+    }
     Box::new(op)
 }
 
@@ -203,15 +221,22 @@ impl RectangleV2 {
             }
         }
         rebuild_mesh(e, &mut self.mesh, &g);
-        let _ = self.geom_out;
+        // v1: geomOut.set(null); geomOut.set(geom) — v2: setRef(geom)
+        if self.eager {
+            e.set(self.geom_out, Value::None);
+        }
+        e.set(self.geom_out, Value::Obj(Rc::new(g)));
         self.dirty = false;
     }
 }
 
 impl Op for RectangleV2 {
-    fn changed(&mut self, _e: &mut Engine, p: PortId) {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
         if p != self.active {
             self.dirty = true;
+            if self.eager {
+                self.rebuild(e);
+            }
         }
     }
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
@@ -239,24 +264,34 @@ struct SphereV2 {
     limit: PortId,
     draw: PortId,
     trigger: PortId,
+    geom_out: PortId,
+    /// Sphere_v3: builds a unit sphere and scales the model matrix by the radius, unless the
+    /// geometry output is linked (then the radius is built into the vertices)
+    v3: bool,
+    /// radius the vertices were built with
+    built_radius: f64,
     mesh: Option<Mesh>,
     dirty: bool,
 }
 
 pub fn sphere_v2(b: &mut Builder) -> Box<dyn Op> {
+    sphere(b, false)
+}
+
+pub fn sphere_v3(b: &mut Builder) -> Box<dyn Op> {
+    sphere(b, true)
+}
+
+fn sphere(b: &mut Builder, v3: bool) -> Box<dyn Op> {
     b.in_trigger("render");
-    let op = SphereV2 {
-        radius: b.in_float("radius", 0.5),
-        stacks: b.in_float("stacks", 32.0),
-        slices: b.in_float("slices", 32.0),
-        limit: b.in_float("Filloffset", 1.0),
-        draw: b.in_bool("Render", true),
-        trigger: b.out_trigger("trigger"),
-        mesh: None,
-        dirty: true,
-    };
-    b.out_object("geometry");
-    Box::new(op)
+    let radius = b.in_float("radius", 0.5);
+    let stacks = b.in_float("stacks", 32.0);
+    let slices = b.in_float("slices", 32.0);
+    let limit = b.in_float("Filloffset", 1.0);
+    let draw = b.in_bool("Render", true);
+    let trigger = b.out_trigger("trigger");
+    let geom_out = b.out_object("geometry");
+    Box::new(SphereV2 { radius, stacks, slices, limit, draw, trigger, geom_out, v3, built_radius: f64::NAN, mesh: None, dirty: true })
 }
 
 /// vec3.cross + vec3.normalize on Float32Array vectors (gl-matrix): double maths, f32 stores
@@ -280,7 +315,7 @@ impl SphereV2 {
         let stacks = e.num(self.stacks).max(2.0).ceil();
         let slices = e.num(self.slices).max(3.0).ceil();
         let limit = (e.num(self.limit) * stacks).max(1.0).min(stacks);
-        let radius = e.num(self.radius);
+        let radius = if self.do_scale(e) { 1.0 } else { e.num(self.radius) };
         let (ns, nl) = (stacks as usize, slices as usize);
         let mut g = Geometry::default();
         let mut o: u32 = 0;
@@ -311,24 +346,44 @@ impl SphereV2 {
             o += 1;
         }
         rebuild_mesh(e, &mut self.mesh, &g);
+        self.built_radius = radius;
         self.dirty = false;
+        e.set(self.geom_out, Value::Obj(Rc::new(g)));
+    }
+    /// Sphere_v3 doScale: the geometry output is not linked
+    fn do_scale(&self, e: &Engine) -> bool {
+        self.v3 && !e.is_linked(self.geom_out)
     }
 }
 
 impl Op for SphereV2 {
     fn changed(&mut self, _e: &mut Engine, p: PortId) {
-        if p != self.draw {
+        // v3 checks the radius when drawing (it only rebuilds when the radius is in the vertices)
+        if p != self.draw && !(self.v3 && p == self.radius) {
             self.dirty = true;
         }
     }
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let scale = self.do_scale(e);
+        let want = if scale { 1.0 } else { e.num(self.radius) };
+        if self.v3 && want != self.built_radius {
+            self.dirty = true;
+        }
         if self.dirty {
             self.rebuild(e);
+        }
+        if scale {
+            let r = e.num(self.radius) as f32;
+            e.cgl.push_model_matrix();
+            e.cgl.scale_model([r, r, r]);
         }
         if e.bool(self.draw) {
             if let Some(mesh) = &self.mesh {
                 e.cgl.draw(mesh);
             }
+        }
+        if scale {
+            e.cgl.pop_model_matrix();
         }
         e.trigger(self.trigger);
     }
@@ -772,5 +827,79 @@ impl Op for LinesArray {
             e.cgl.draw(mesh);
         }
         e.trigger(self.trigger);
+    }
+}
+
+// Ops.Gl.Meshes.Grid ---------------------------------------------------------------------------------
+
+struct Grid {
+    num: PortId,
+    spacing: PortId,
+    center: PortId,
+    axis: PortId,
+    next: PortId,
+    mesh: Option<Mesh>,
+}
+
+pub fn grid(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Render");
+    let num = b.in_float("Num", 10.0);
+    let spacing = b.in_float("Spacing", 1.0);
+    let center = b.in_bool("Center", true);
+    let axis = b.in_string("Axis", "XY");
+    Box::new(Grid { num, spacing, center, axis, next: b.out_trigger("Next"), mesh: None })
+}
+
+impl Grid {
+    /// init(): lines as vertex pairs (no indices), drawn with the shader's primitive set to LINES
+    fn init(&mut self, e: &mut Engine) {
+        let space = e.num(self.spacing);
+        let num = e.num(self.num).floor();
+        let l = space * num / 2.0;
+        let xy = e.get(self.axis).as_str() == "XY";
+        let mut v: Vec<f64> = vec![];
+        let mut i = -num / 2.0;
+        while i < num / 2.0 + 1.0 {
+            let s = i * space;
+            if xy {
+                v.extend([-l, s, 0.0, l, s, 0.0, s, -l, 0.0, s, l, 0.0]);
+            } else {
+                v.extend([-l, 0.0, s, l, 0.0, s, s, 0.0, -l, s, 0.0, l]);
+            }
+            i += 1.0;
+        }
+        if !e.bool(self.center) {
+            for k in (0..v.len()).step_by(3) {
+                v[k] += l;
+                v[k + 1] += l;
+            }
+        }
+        let n = v.len() / 3;
+        let g = Geometry { vertices: v.iter().map(|x| *x as f32).collect(), tex_coords: vec![0.0; n * 2], normals: vec![0.0; n * 3], ..Default::default() };
+        self.mesh = Some(Mesh::new(&e.cgl.gl, &g));
+        e.cgl.state.vao = 0;
+    }
+}
+
+impl Op for Grid {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if [self.num, self.spacing, self.center, self.axis].contains(&p) {
+            if let Some(mut m) = self.mesh.take() {
+                m.dispose(&e.cgl.gl);
+            }
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        if self.mesh.is_none() {
+            self.init(e);
+        }
+        let sid = e.cgl.current_shader();
+        let prim = e.cgl.shaders[sid].prim;
+        e.cgl.shaders[sid].prim = Some(GL3_LINES);
+        if let Some(mesh) = &self.mesh {
+            e.cgl.draw(mesh);
+        }
+        e.cgl.shaders[sid].prim = prim;
+        e.trigger(self.next);
     }
 }

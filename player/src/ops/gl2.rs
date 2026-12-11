@@ -216,3 +216,193 @@ impl Op for SwitchTexturesV2 {
         e.trigger(self.next);
     }
 }
+
+// Ops.Gl.Orthogonal_v2 ---------------------------------------------------------------------------
+
+struct OrthogonalV2 {
+    bounds: PortId,
+    axis: PortId,
+    near: PortId,
+    far: PortId,
+    trigger: PortId,
+    ratio: PortId,
+    width: PortId,
+    height: PortId,
+}
+
+pub fn orthogonal_v2(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    Box::new(OrthogonalV2 {
+        bounds: b.in_float("bounds", 2.0),
+        axis: b.in_string("Axis", "X"),
+        near: b.in_float("frustum near", -100.0),
+        far: b.in_float("frustum far", 100.0),
+        trigger: b.out_trigger("trigger"),
+        ratio: b.out_number("Ratio"),
+        width: b.out_number("Width"),
+        height: b.out_number("Height"),
+    })
+}
+
+impl Op for OrthogonalV2 {
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let vp = e.cgl.viewport;
+        let (w, h) = (vp[2] as f64, vp[3] as f64);
+        let (bd, near, far) = (e.num(self.bounds), e.num(self.near), e.num(self.far));
+        e.cgl.push_p_matrix();
+        let (ow, oh, ratio) = match e.get(self.axis).as_str().as_str() {
+            "X" => {
+                let r = h / w;
+                e.cgl.p_matrix = glm::ortho(-bd, bd, -bd * r, bd * r, near, far);
+                (bd * 2.0, bd * r * 2.0, r)
+            }
+            "Y" => {
+                let r = w / h;
+                e.cgl.p_matrix = glm::ortho(-bd * r, bd * r, -bd, bd, near, far);
+                (bd * r * 2.0, bd * 2.0, r)
+            }
+            _ => {
+                e.cgl.p_matrix = glm::ortho(-bd, bd, -bd, bd, near, far);
+                (bd * 2.0, bd * 2.0, 1.0)
+            }
+        };
+        e.set_num(self.width, ow);
+        e.set_num(self.height, oh);
+        e.set_num(self.ratio, ratio);
+        e.trigger(self.trigger);
+        e.cgl.pop_p_matrix();
+    }
+}
+
+// Ops.Gl.LayerSequence ---------------------------------------------------------------------------
+// Triggers each linked output in order, clearing the depth buffer before each one.
+
+struct LayerSequence {
+    triggers: Vec<PortId>,
+}
+
+pub fn layer_sequence(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("exe");
+    b.in_trigger("Clean up connections");
+    let triggers = (0..16).map(|i| b.out_trigger(&format!("trigger {}", i))).collect();
+    Box::new(LayerSequence { triggers })
+}
+
+impl Op for LayerSequence {
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if e.ports[p].name != "exe" {
+            return;
+        }
+        for &t in &self.triggers {
+            if e.is_linked(t) {
+                unsafe { (e.cgl.gl.Clear)(gl::DEPTH_BUFFER_BIT) };
+                e.trigger(t);
+            }
+        }
+    }
+}
+
+// Ops.Gl.Perspective -----------------------------------------------------------------------------
+
+struct Perspective {
+    render: PortId,
+    axis: PortId,
+    fov: PortId,
+    near: PortId,
+    far: PortId,
+    auto_aspect: PortId,
+    aspect: PortId,
+    trigger: PortId,
+    out_aspect: PortId,
+    /// 1: "Horizontal" (set on Axis changes only)
+    horizontal: bool,
+}
+
+pub fn perspective(b: &mut Builder) -> Box<dyn Op> {
+    let render = b.in_trigger("render");
+    let axis = b.in_string("Axis", "Vertical");
+    let fov = b.in_float("fov y", 45.0);
+    let near = b.in_float("frustum near", 0.1);
+    let far = b.in_float("frustum far", 20.0);
+    let auto_aspect = b.in_bool("Auto Aspect Ratio", true);
+    let aspect = b.in_float("Aspect Ratio", 0.0);
+    let trigger = b.out_trigger("trigger");
+    let out_aspect = b.out_number("Aspect");
+    Box::new(Perspective { render, axis, fov, near, far, auto_aspect, aspect, trigger, out_aspect, horizontal: false })
+}
+
+/// perspectiveFovX from the op (f = 2 / fovx, as written there)
+fn perspective_fov_x(fovx: f64, aspect: f64, near: f64, far: f64) -> glm::Mat4 {
+    let f = 1.0 / fovx * 2.0;
+    let mut o = [0.0f64; 16];
+    o[0] = f;
+    o[5] = f / (1.0 / aspect);
+    o[11] = -1.0;
+    if far.is_finite() {
+        let nf = 1.0 / (near - far);
+        o[10] = (far + near) * nf;
+        o[14] = 2.0 * far * near * nf;
+    } else {
+        o[10] = -1.0;
+        o[14] = -2.0 * near;
+    }
+    o.map(|x| x as f32)
+}
+
+impl Op for Perspective {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.axis {
+            self.horizontal = e.get(self.axis).as_str() == "Horizontal";
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if p != self.render {
+            return;
+        }
+        let vp = e.cgl.viewport;
+        let asp = if e.bool(self.auto_aspect) { vp[2] as f64 / vp[3] as f64 } else { e.num(self.aspect) };
+        e.set_num(self.out_aspect, asp);
+        e.cgl.push_p_matrix();
+        let (fov, near, far) = (e.num(self.fov) * 0.0174533, e.num(self.near), e.num(self.far));
+        e.cgl.p_matrix = if self.horizontal { perspective_fov_x(fov, asp, near, far) } else { glm::perspective(fov, asp, near, far) };
+        e.trigger(self.trigger);
+        e.cgl.pop_p_matrix();
+    }
+}
+
+// Ops.Gl.Matrix.LookatCamera ---------------------------------------------------------------------
+
+struct LookatCamera {
+    render: PortId,
+    trigger: PortId,
+    /// eye xyz, center xyz, up xyz
+    v: [PortId; 9],
+    arr: PortId,
+}
+
+pub fn lookat_camera(b: &mut Builder) -> Box<dyn Op> {
+    let render = b.in_trigger("render");
+    let trigger = b.out_trigger("trigger");
+    // inFloat(name) then .set(): eye 5,5,5, center 0, up 0,1,0
+    let defaults = [("eyeX", 5.0), ("eyeY", 5.0), ("eyeZ", 5.0), ("centerX", 0.0), ("centerY", 0.0), ("centerZ", 0.0), ("upX", 0.0), ("upY", 1.0), ("upZ", 0.0)];
+    let v = defaults.map(|(n, d)| b.in_float(n, d));
+    let arr = b.out_array("Array");
+    Box::new(LookatCamera { render, trigger, v, arr })
+}
+
+impl Op for LookatCamera {
+    fn triggered(&mut self, e: &mut Engine, p: PortId) {
+        if p != self.render {
+            return;
+        }
+        e.cgl.push_view_matrix();
+        let vals = self.v.map(|p| e.num(p));
+        e.set(self.arr, crate::engine::Value::Arr(std::rc::Rc::new(vals.to_vec())));
+        // vec3.set into Float32Arrays
+        let f = |i: usize| [vals[i], vals[i + 1], vals[i + 2]].map(|x| x as f32 as f64);
+        let look = super::camera::look_at(f(0), f(3), f(6));
+        e.cgl.v_matrix = glm::multiply(&e.cgl.v_matrix, &look);
+        e.trigger(self.trigger);
+        e.cgl.pop_view_matrix();
+    }
+}

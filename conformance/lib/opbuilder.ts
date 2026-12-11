@@ -128,8 +128,21 @@ export class OpSource {
     ].join("\n");
   }
 
-  bundle(names: string[]): string {
+  /** `extra`: code for ops the checkout lacks (a project's patch ops from its projectops.js), used as is. */
+  bundle(names: string[], extra: Record<string, string> = {}): string {
     const unique = [...new Set(names)].sort();
-    return "window.Ops=window.Ops||{};var Ops=window.Ops;CABLES.OPS=CABLES.OPS||{};\n" + unique.map((n) => this.opCode(n)).join("\n");
+    const code = (n: string) => (extra[n] ? namespaces(n) + extra[n] : this.opCode(n));
+    return "window.Ops=window.Ops||{};var Ops=window.Ops;CABLES.OPS=CABLES.OPS||{};\n" + unique.map(code).join("\n");
   }
+}
+
+/** `Ops.A=Ops.A||{};` ... for every namespace above an op name */
+function namespaces(name: string): string {
+  const parts = name.split(".");
+  let ns = "";
+  for (let i = 2; i < parts.length; i++) {
+    const p = parts.slice(0, i).join(".");
+    ns += `${p}=${p}||{};\n`;
+  }
+  return ns;
 }

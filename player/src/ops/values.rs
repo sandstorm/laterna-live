@@ -239,3 +239,94 @@ pub fn equals(b: &mut Builder) -> Box<dyn Op> {
     op.changed(b.e, 0);
     Box::new(op)
 }
+
+// Ops.Math.Pow -----------------------------------------------------------------------------------
+// exponent.set(2) runs before onChange is assigned, so nothing is computed until a port changes.
+
+pub fn pow(b: &mut Builder) -> Box<dyn Op> {
+    Box::new(Binary {
+        a: b.in_float("Base", 0.0),
+        b: b.in_float("Exponent", 2.0),
+        out: b.out_number("Result"),
+        f: |x, y| {
+            // JS Math.pow(±1, NaN) is NaN, Rust's powf gives 1
+            let r = if y.is_nan() { f64::NAN } else { x.powf(y) };
+            Some(if r.is_nan() { 0.0 } else { r })
+        },
+    })
+}
+
+// Ops.Number.SwitchNumber -------------------------------------------------------------------------
+
+struct SwitchNumber {
+    idx: PortId,
+    result: PortId,
+    values: Vec<PortId>,
+}
+
+pub fn switch_number(b: &mut Builder) -> Box<dyn Op> {
+    let idx = b.in_float("Index", 0.0);
+    let result = b.out_number("Result");
+    let values = (0..16).map(|i| b.in_float(&format!("Value {i}"), 0.0)).collect();
+    Box::new(SwitchNumber { idx, result, values })
+}
+
+impl Op for SwitchNumber {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        // valuePorts[i]: only integer indices name a port
+        let i = e.num(self.idx);
+        if i >= 0.0 && i.fract() == 0.0 && (i as usize) < self.values.len() {
+            let v = e.get(self.values[i as usize]).clone();
+            e.set(self.result, v);
+        }
+    }
+}
+
+// Ops.Math.Multiply3Numbers ----------------------------------------------------------------------
+
+struct Multiply3Numbers {
+    rgb: [PortId; 3],
+    mul: PortId,
+    out: [PortId; 3],
+}
+
+pub fn multiply_3_numbers(b: &mut Builder) -> Box<dyn Op> {
+    let rgb = [b.in_float("R", 0.0), b.in_float("G", 0.0), b.in_float("B", 0.0)];
+    let mul = b.in_float("Multiply", 1.0);
+    let out = [b.out_number("ResultR"), b.out_number("ResultG"), b.out_number("ResultB")];
+    Box::new(Multiply3Numbers { rgb, mul, out })
+}
+
+impl Op for Multiply3Numbers {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        let m = e.num(self.mul);
+        for k in 0..3 {
+            let v = e.num(self.rgb[k]) * m;
+            e.set(self.out[k], crate::engine::Value::Num(v));
+        }
+    }
+}
+
+// Ops.Number.PreviousNumberStore -----------------------------------------------------------------
+
+struct PreviousNumberStore {
+    val: PortId,
+    current: PortId,
+    previous: PortId,
+    old: f64,
+}
+
+pub fn previous_number_store(b: &mut Builder) -> Box<dyn Op> {
+    let val = b.in_float("Value", 0.0);
+    let current = b.out_number("Current Value");
+    let previous = b.out_number("Previous Value");
+    Box::new(PreviousNumberStore { val, current, previous, old: 0.0 })
+}
+
+impl Op for PreviousNumberStore {
+    fn changed(&mut self, e: &mut Engine, _p: PortId) {
+        e.set_num(self.previous, self.old);
+        self.old = e.num(self.val);
+        e.set_num(self.current, self.old);
+    }
+}
