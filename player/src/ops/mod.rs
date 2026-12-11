@@ -100,6 +100,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     // old Cube_v2: same geometry with Bias 0 (all corpus uses); its tangents differ (front -X instead of +Y)
     r.insert("Ops.Gl.Meshes.Cube_v2", meshes::cube_v2);
     r.insert("Ops.Graphics.Meshes.Circle_v4", meshes::circle_v4);
+    r.insert("Ops.Graphics.Meshes.Circle_v3", meshes::circle_v3);
     r.insert("Ops.Graphics.Meshes.Cube_v2", meshes::cube_v2);
     r.insert("Ops.Anim.Timer_v2", values::timer_v2);
     r.insert("Ops.Math.Sum", values::sum);
@@ -519,6 +520,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Array.Math.ArrayMultiply", arrays::array_multiply); // same code as Ops.Array.ArrayMultiply
     r.insert("Ops.String.String_v3", strings::string_v3);
     r.insert("Ops.Graphics.Meshes.Sphere_v3", meshes::sphere_v3);
+    r.insert("Ops.Gl.Meshes.Sphere_v3", meshes::sphere_v3); // the same code before the Graphics namespace (export-only)
     r.insert("Ops.Vars.VarTriggerNumber", vars::var_trigger_number);
     r.insert("Ops.WebAudio.AudioInput_v3", webaudio::audio_input_v3);
     r.insert("Ops.WebAudio.AudioInput_v2", webaudio::audio_input_v2);

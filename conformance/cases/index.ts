@@ -2650,6 +2650,33 @@ export const cases: OpCase[] = [
     },
   },
   {
+    // Circle_v3 (round mapping and ring segments differ from v4) and the export-only Ops.Gl.Meshes.Sphere_v3
+    id: "circle-v3-sphere-v3",
+    covers: ["Ops.Graphics.Meshes.Circle_v3", "Ops.Gl.Meshes.Sphere_v3", "Ops.Gl.Texture_v3", MATERIAL, TRANSFORM, "Ops.Trigger.Sequence"],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.15);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const tex = p.op("Ops.Gl.Texture_v3", { File: "testcard.png" });
+      const variants: [string, Record<string, any>][] = [
+        ["Ops.Graphics.Meshes.Circle_v3", {}],
+        ["Ops.Graphics.Meshes.Circle_v3", { mapping: "round", percent: 0.7, segments: 7 }],
+        ["Ops.Graphics.Meshes.Circle_v3", { innerRadius: 0.6, steps: 3 }],
+        ["Ops.Graphics.Meshes.Circle_v3", { innerRadius: 0.4, steps: 4, invertSteps: true, mapping: "round" }],
+        ["Ops.Gl.Meshes.Sphere_v3", { radius: 0.4, stacks: 12, slices: 16 }],
+        ["Ops.Gl.Meshes.Sphere_v3", { radius: 0.45, Filloffset: 0.6 }],
+      ];
+      variants.forEach(([name, v], i) => {
+        const t = p.op(TRANSFORM, { posX: -1.4 + (i % 3) * 1.4, posY: i < 3 ? 0.5 : -0.5, scale: 0.8, rotX: name.includes("Sphere") ? 30 : 0 });
+        const m = p.op(MATERIAL, { r: 1, g: 1, b: 1 });
+        const c = p.op(name, v);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", c, "render").link(tex, "Texture", m, "texture");
+      });
+      return p.json();
+    },
+  },
+  {
     id: "legacy-cube-mapping",
     covers: ["Ops.Gl.Meshes.Cube", "Ops.Gl.Shader.BasicMaterial", "Ops.Gl.Matrix.Transform"],
     patch: () => {

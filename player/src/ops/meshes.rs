@@ -404,11 +404,22 @@ struct CircleV4 {
     trigger: PortId,
     mesh: Option<Mesh>,
     dirty: bool,
+    /// Circle_v3: "round" texture coordinates differ, and ring segments also start at i = 0
+    v3: bool,
+}
+
+pub fn circle_v3(b: &mut Builder) -> Box<dyn Op> {
+    circle(b, true)
 }
 
 pub fn circle_v4(b: &mut Builder) -> Box<dyn Op> {
+    circle(b, false)
+}
+
+fn circle(b: &mut Builder, v3: bool) -> Box<dyn Op> {
     b.in_trigger("render");
     Box::new(CircleV4 {
+        v3,
         radius: b.in_float("radius", 0.5),
         inner: b.in_float("innerRadius", 0.0),
         segments: b.in_float("segments", 40.0),
@@ -448,7 +459,9 @@ impl CircleV4 {
             while i <= segs * perc {
                 let rad = (360.0 / segs) * i * DEG2RAD;
                 let (x, y) = (rad.cos() * radius, rad.sin() * radius);
-                let (tx, ty, tix, tiy) = if round {
+                let (tx, ty, tix, tiy) = if round && self.v3 {
+                    (1.0 - i / segs, 0.0, 1.0 - i / segs, 1.0)
+                } else if round {
                     (1.0 - (i + 1.0) / segs, 0.0, i / segs, 1.0)
                 } else {
                     ((rad.cos() + 1.0) / 2.0, 1.0 - (rad.sin() + 1.0) / 2.0, 0.5, 0.5)
@@ -481,10 +494,10 @@ impl CircleV4 {
                 }
                 let step = steps.trunc() as i64; // parseInt(steps)
                 let emit = steps == 0.0 || (step != 0 && ((count % step == 0 && !invert) || (count % step != 0 && invert)));
-                if i > 0.0 && emit {
+                if (i > 0.0 || self.v3) && emit {
                     faces.extend([[xi, yi, 0.0], [old_x, old_y, 0.0], [x, y, 0.0]].map(|v| v.map(|c| c as f32)));
                     faces.extend([[old_xi, old_yi, 0.0], [old_x, old_y, 0.0], [xi, yi, 0.0]].map(|v| v.map(|c| c as f32)));
-                    if round {
+                    if round && !self.v3 {
                         let t = 1.0 - i / segs;
                         let t2 = 1.0 - (i + 1.0) / segs;
                         tc.extend([t2, 1.0, t, 0.0, t2, 0.0, t, 1.0, t, 0.0, t2, 1.0].map(|v| v as f32));
