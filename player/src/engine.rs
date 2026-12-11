@@ -849,7 +849,8 @@ impl Engine {
     /// Due time (patch clock, s) of setTimeout(cb, delay_s * 1000), scheduled like the conformance reference
     /// does (PROTOCOL.md "Timers"): on the virtual clock, from the running timer's due time inside a timer
     /// callback, at least 4 ms; except short timers started while loading, which run in real time there and
-    /// so fire before the first frame (cables' own loading timeouts are 100 ms).
+    /// so fire before the first frame (cables' own loading timeouts are 100 ms). One started from such a timer's
+    /// callback while loading counts from that callback (the reference repeats it in real time while loading).
     pub fn timeout_due(&self, delay_s: f64) -> f64 {
         let d = if delay_s.is_nan() || delay_s < 0.0 { 0.0 } else { delay_s };
         if self.loading && self.timer_now.is_none() && d <= 0.1 {

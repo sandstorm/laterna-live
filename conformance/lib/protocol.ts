@@ -35,8 +35,9 @@ export const PAGE_INIT_SCRIPT = String.raw`
 
   // Timers. Virtual: due = clock + max(delay, 4 ms), where the clock is the running timer's due time inside a
   // timer callback and vt otherwise; due timers run at the start of __conf.step(), in due order, before the
-  // rAF callbacks. Only while loading (before __conf.startFrames()), timers of at most ${LOAD_REAL_TIMER_MS} ms that
-  // are not started from a timer callback stay real, so loading can finish (cables' own loading timeouts).
+  // rAF callbacks. Only while loading (before __conf.startFrames()), timers of at most ${LOAD_REAL_TIMER_MS} ms stay
+  // real, also when started from a timer callback: loading goes through such chains (Texture_v3: a 30 ms
+  // idleCallbackSoon, then the loading status' 100 ms timeouts), and the clock stands still until frame 1.
   const real = { setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window), setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window) };
   const timers = new Map();
   let framesStarted = false;
@@ -51,7 +52,7 @@ export const PAGE_INIT_SCRIPT = String.raw`
   const addTimer = (cb, delay, args, repeat) => {
     let d = Number(delay);
     if (!(d > 0)) d = 0;
-    if (!framesStarted && timerClock === null && d <= ${LOAD_REAL_TIMER_MS}) {
+    if (!framesStarted && d <= ${LOAD_REAL_TIMER_MS}) {
       // timerClock = vt: a timer started from this callback counts from the load clock
       const run = () => runAt(vt, cb, args);
       return repeat ? real.setInterval(run, d) : real.setTimeout(run, d);
