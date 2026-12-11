@@ -159,6 +159,10 @@ pub struct Engine {
     pub timer_now: Option<f64>,
     /// patch.config.fpsLimit (set by the MainLoop op while it renders; 0 = every frame)
     pub fps_limit: f64,
+    /// slack (ms) on the FPS-limit comparison: 0 in conformance renders (cables' strict `delta > interval`); live
+    /// output sets 1 ms, since its frame times are exact multiples (no browser jitter) and a limit equal to the output
+    /// rate would otherwise drop every other frame on a tie
+    pub fps_limit_slack_ms: f64,
     /// CglRenderLoop._frameNext / _frameInterval (ms)
     frame_next: f64,
     frame_interval: f64,
@@ -419,7 +423,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, fps_limit: 0.0, frame_next: 0.0, frame_interval: 0.0, log: vec![], random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, fps_limit: 0.0, fps_limit_slack_ms: 0.0, frame_next: 0.0, frame_interval: 0.0, log: vec![], random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
     }
 
     /// cgl.addNextFrameOnceCallback(cb): queue `op`'s frame_once once (already queued: no-op)
@@ -881,7 +885,7 @@ impl Engine {
         }
         let now_ms = now * 1000.0 + 0.0001; // CABLES.now(): performance.now, first call in the frame
         let delta = now_ms - self.frame_next;
-        if !(self.fps_limit == 0.0 || delta > self.frame_interval) {
+        if !(self.fps_limit == 0.0 || delta > self.frame_interval - self.fps_limit_slack_ms) {
             return;
         }
         let interval = self.frame_interval;

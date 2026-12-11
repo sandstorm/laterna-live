@@ -5503,6 +5503,33 @@ export const cases: OpCase[] = [
     { op: "Ops.Math.GaussianRandomArray", values: { Num: 10, "Random Seed": 5, Deviation: 0.3 }, out: "Array", index: 8, scale: [1, 0.5] },
     { op: "Ops.Math.GaussianRandomArray", values: { Num: 7, "Random Seed": 2 }, out: "Array", index: 6, scale: [0.3, 0.5] },
   ]),
+  {
+    // FPS Limit: cables' render loop skips whole frames (60 fps steps, limit 30: frames 1, 2, 4, 6, ...; limit 5
+    // in the second loop of a separate case would conflict, so one loop). Bars: rendered-frame count (TriggerCounter on
+    // the loop) and the timer, which also only advances in rendered frames. Skipped frames keep the last image.
+    id: "mainloop-fps-limit",
+    covers: [MAINLOOP, "Ops.Trigger.TriggerCounter", "Ops.Anim.Timer_v2", "Ops.Math.Multiply", "Ops.Gl.ClearColor", "Ops.Trigger.Sequence", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 2, 3, 4, 5, 30, 31, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const loop = p.op(MAINLOOP, { "FPS Limit": 30 });
+      const clear = p.op("Ops.Gl.ClearColor", { r: 0.1, g: 0.1, b: 0.1, a: 1 });
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(loop, "trigger", clear, "render").link(clear, "trigger", seq, "exe");
+      const count = p.op("Ops.Trigger.TriggerCounter");
+      p.link(seq, "trigger 0", count, "exe");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      [[count, "timesTriggered", 0.06, -0.4, [1, 0.5, 0.2]], [timer, "Time", 3, 0.4, [0.3, 0.7, 1]]].forEach(([src, port, mul, y, col]: any, i) => {
+        const t = p.op(TRANSFORM, { posY: y, posX: -1.5 });
+        const m = material(p, col[0], col[1], col[2]);
+        const r = p.op(RECT, { width: 1, height: 0.3, "pivot x": "left" });
+        const sc = p.op("Ops.Math.Multiply", { number2: mul });
+        p.link(seq, `trigger ${i + 1}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(src, port, sc, "number1").link(sc, "result", r, "width");
+      });
+      return p.json();
+    },
+  },
   // DateAndTime: Timestamp (virtual Date.now) updates every 500 / 200 ms on the virtual timer clock
   probeCase("date-and-time", [
     { op: "Ops.Date.DateAndTime", out: "Timestamp", via: ["Ops.Math.Modulo", "number1", "result", { number2: 2000 }], scale: [0.0005, 0.1] },

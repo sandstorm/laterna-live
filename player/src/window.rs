@@ -190,6 +190,7 @@ impl ApplicationHandler for App {
                     c.apply(&mut r.engine);
                 }
                 r.engine.loading = false;
+                r.engine.fps_limit_slack_ms = 1.0;
                 r.engine.frame(self.clock_base + r.start.elapsed().as_secs_f64());
                 r.frame += 1;
                 if let Some(e) = self.outputs.iter_mut().find_map(|o| o.present(&r.gl, r.frame).err()) {

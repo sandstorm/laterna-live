@@ -112,4 +112,5 @@ files for every case in `conformance/cases/patches/` (`mise run cases:export`) â
 - MainLoop "FPS Limit": cables' CglRenderLoop skips whole frames (timer, animFrame ops, render) until more than
   1000 / limit ms passed since the last rendered one (strict >, on CABLES.now()). With 60 fps steps: limit 30 renders
   frames 1, 2, 4, 6, ...; 5 renders 1, 2, 12, 24, ...; 60 every frame. Engine::frame does the same (fps_limit is set
-  by the MainLoop op inside its render, so frame 1 always renders). Feedback patches (sticker-design) depend on it.
+  by the MainLoop op inside its render, so frame 1 always renders). Feedback patches (sticker-design) depend on it. Live output (`play`) adds 1 ms slack (`fps_limit_slack_ms`): clocked frame
+  times are exact multiples, and a limit equal to the output rate must not drop every other frame on a tie.

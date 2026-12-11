@@ -288,6 +288,7 @@ fn play_headless(f: &HashMap<String, String>, path: &str, assets: Option<&String
             c.apply(&mut e);
         }
         e.loading = false;
+        e.fps_limit_slack_ms = 1.0;
         e.frame(CLOCK_BASE + elapsed);
         if let Some(err) = outputs.iter_mut().find_map(|o| o.present(&headless, k).err()) {
             result = Err(err);
