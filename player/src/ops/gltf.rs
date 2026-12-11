@@ -103,6 +103,8 @@ struct GltfSceneV4 {
     bounds_center: [f32; 3],
     /// parsed `data` port: names of hidden nodes
     hidden_nodes: Vec<String>,
+    /// data.nodeOrders (v5)
+    node_orders: Vec<(String, f64)>,
     ready: bool,
     needs_mat_update: bool,
     /// GltfScene_v5: "Use Material Textures", "Set gl states", "Loaded"
@@ -165,6 +167,7 @@ pub fn gltf_scene_v4(b: &mut Builder) -> Box<dyn Op> {
         do_center: false,
         bounds_center: [0.0; 3],
         hidden_nodes: vec![],
+        node_orders: vec![],
         ready: false,
         needs_mat_update: true,
         v5: None,
@@ -228,6 +231,7 @@ pub fn gltf_scene_v5(b: &mut Builder) -> Box<dyn Op> {
         do_center: false,
         bounds_center: [0.0; 3],
         hidden_nodes: vec![],
+        node_orders: vec![],
         ready: false,
         needs_mat_update: true,
         v5: Some(V5Ports { use_mat_tex_props, set_gl_states, gpu_instancing, loaded }),
@@ -400,12 +404,22 @@ impl GltfSceneV4 {
     fn load_data(&mut self, e: &Engine) {
         let s = e.get(self.data).as_str();
         self.hidden_nodes.clear();
+        self.node_orders.clear();
         if let Ok(serde_json::Value::Object(o)) = serde_json::from_str::<serde_json::Value>(&s) {
             if let Some(serde_json::Value::Object(h)) = o.get("hiddenNodes") {
                 self.hidden_nodes = h.keys().cloned().collect();
             }
+            if let Some(serde_json::Value::Object(h)) = o.get("nodeOrders") {
+                self.node_orders = h.iter().map(|(k, v)| (k.clone(), v.as_f64().unwrap_or(f64::NAN))).collect();
+            }
         }
         self.hide_nodes_from_data();
+        // sortNodes(): every node sorts its children again at its next render
+        if let Some(g) = &self.gltf {
+            for n in &mut g.borrow_mut().nodes {
+                n.needs_sort = true;
+            }
+        }
     }
 
     fn hide_nodes_from_data(&mut self) {
@@ -415,6 +429,13 @@ impl GltfSceneV4 {
         for name in &self.hidden_nodes {
             for i in g.find_nodes(name) {
                 g.nodes[i].hidden = true;
+            }
+        }
+        if self.v5.is_some() {
+            for (name, order) in &self.node_orders {
+                for i in g.find_nodes(name) {
+                    g.nodes[i].order = *order;
+                }
             }
         }
     }

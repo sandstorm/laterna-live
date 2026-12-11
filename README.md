@@ -89,8 +89,8 @@ gltf-texture compares frames 30/60 only, the browser decodes asynchronously) wit
 assets folder (reference KEY_SCHEME 3; existing references are adopted).
 GltfScene_v5: the materials bind to the current shader's materialPropUniforms (factors, the images loaded from the
 BIN chunk, depth/cull states) and v5's tangent handling. EXT_mesh_gpu_instancing (an instMat module around the draw; case
-gltf-v5-instancing, asset gltf-instanced.glb from tools/gltf-instanced-asset.ts). Not ported yet: node orders from `data`,
-"Free Memory", material variants. GltfTexture_v2 outputs the scene's loaded images. Cases gltf-v5-materials, gltf-texture-v2.
+gltf-v5-instancing, asset gltf-instanced.glb from tools/gltf-instanced-asset.ts). Node orders from `data` (case gltf-v5-node-order,
+asset gltf-ordered.glb). Not ported yet: "Free Memory" (memory only), material variants. GltfTexture_v2 outputs the scene's loaded images. Cases gltf-v5-materials, gltf-texture-v2.
 
 The sections below are the history of earlier rounds.
 

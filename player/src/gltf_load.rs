@@ -288,6 +288,9 @@ pub struct Node {
     pub mesh: Option<usize>,
     pub children: Vec<usize>,
     pub camera: Option<usize>,
+    /// v5: node.order (from data.nodeOrders) and needsSort: children render sorted by order
+    pub order: f64,
+    pub needs_sort: bool,
     /// v5 GltfInstancer: EXT_mesh_gpu_instancing matrices (16 floats each)
     pub instancer: Option<Rc<Vec<f32>>>,
     translation: Option<[f32; 3]>,
@@ -507,6 +510,8 @@ impl Gltf {
                 mesh: None,
                 children: n.children.iter().flatten().map(|c| c.value()).collect(),
                 camera: n.camera.map(|c| c.value()),
+                order: 0.0,
+                needs_sort: true,
                 instancer: if opts.v5 { instance_matrices(&g.raw_json, i, &acc).filter(|_| opts.gpu_instancing) } else { None },
                 translation: n.translation,
                 rotation: n.rotation.map(|r| r.0),
@@ -603,6 +608,16 @@ impl Gltf {
         if !dont_transform {
             cgl.push_model_matrix();
             self.transform(cgl, i);
+        }
+        if self.v5 && self.nodes[i].needs_sort {
+            // children.sort((a, b) => nodes[a].order - nodes[b].order) (stable)
+            let mut ch = std::mem::take(&mut self.nodes[i].children);
+            ch.sort_by(|&a, &b| {
+                let o = |k: usize| self.nodes.get(k).map_or(f64::NAN, |n| n.order);
+                (o(a) - o(b)).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            self.nodes[i].children = ch;
+            self.nodes[i].needs_sort = false;
         }
         let hidden = self.nodes[i].hidden;
         if !hidden || draw_hidden {

@@ -3265,6 +3265,26 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // GltfScene_v5's node orders (the hidden data port, { nodeOrders: { name: order } }): three
+    // coplanar overlapping child quads (gltf-ordered.glb), the last drawn covers the others. Left
+    // without data (file order Red, Green, Blue: blue on top), right with Blue 0, Red 1, Green 2
+    // (green on top), under BasicMaterial_v3.
+    id: "gltf-v5-node-order",
+    covers: ["Ops.Gl.GLTF.GltfScene_v5", MATERIAL, TRANSFORM],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq } = gltfStage(p);
+      [[-1, ""], [1, JSON.stringify({ nodeOrders: { Blue: 0, Red: 1, Green: 2 } })]].forEach(([x, data], i) => {
+        const t = p.op(TRANSFORM, { posX: x as number });
+        const m = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1 });
+        const sc = p.op("Ops.Gl.GLTF.GltfScene_v5", { "glb File": "gltf-ordered.glb", "Rescale Size": 1.6, data });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", sc, "Render");
+      });
+      return p.json();
+    },
+  },
   // --- pbr ---
   {
     // PbrMaterial (v1) without lights or environment: the default point light at the camera
