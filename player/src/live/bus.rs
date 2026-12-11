@@ -15,6 +15,7 @@ use crate::gl::{self, GLuint, Headless, ShareGroup, WindowSurface};
 use crate::mixer::{Mixer, RenderTarget};
 use crate::output::Output;
 
+use super::slots::{Slots, SLOTS};
 use super::source::{Retired, Source, Status};
 use super::Action;
 
@@ -46,11 +47,24 @@ pub struct OutSurface {
     pub surface: WindowSurface,
     /// the window's size in pixels (w << 32 | h), kept current by the UI thread
     size: AtomicU64,
+    /// its display's refresh rate in mHz (0: unknown), kept current by the UI thread
+    refresh_mhz: AtomicU64,
 }
 
 impl OutSurface {
     pub fn new(surface: WindowSurface) -> OutSurface {
-        OutSurface { surface, size: AtomicU64::new(0) }
+        OutSurface { surface, size: AtomicU64::new(0), refresh_mhz: AtomicU64::new(0) }
+    }
+    pub fn set_refresh(&self, mhz: u32) {
+        self.refresh_mhz.store(mhz as u64, Ordering::Relaxed);
+    }
+    /// Swaps at every n-th refresh, so a 120 Hz display shows a 60 fps bus without rendering twice as often.
+    fn interval(&self, fps: f64) -> i32 {
+        let hz = self.refresh_mhz.load(Ordering::Relaxed) as f64 / 1000.0;
+        if hz <= 0.0 || fps <= 0.0 {
+            return 1;
+        }
+        ((hz / fps).round() as i32).max(1)
     }
     pub fn set_size(&self, w: u32, h: u32) {
         self.size.store((w as u64) << 32 | h as u64, Ordering::Relaxed);
@@ -96,37 +110,13 @@ pub struct BusView {
     pub error: Option<String>,
 }
 
-pub const SLOTS: usize = 3;
-
-/// Triple-buffered frames: the bus writes a slot that is neither the newest nor the one being read.
-#[derive(Default)]
-pub struct SlotState {
-    pub latest: Option<usize>,
-    pub reading: Option<usize>,
-    /// the slot holds a preview frame (PVW is not empty)
-    pub has_pvw: [bool; SLOTS],
-    pub seq: u64,
-}
-
+/// The bus's frames for the UI: triple-buffered (slots.rs; the slot's flag: it has a preview).
 pub struct Frames {
     pub width: i32,
     pub height: i32,
     /// per slot: (program texture, preview texture), shared with the UI context
     pub textures: [(GLuint, GLuint); SLOTS],
-    pub state: Mutex<SlotState>,
-}
-
-impl Frames {
-    /// The newest slot, marked as being read until `release`.
-    pub fn acquire(&self) -> Option<(usize, bool)> {
-        let mut s = self.state.lock().unwrap();
-        let i = s.latest?;
-        s.reading = Some(i);
-        Some((i, s.has_pvw[i]))
-    }
-    pub fn release(&self) {
-        self.state.lock().unwrap().reading = None;
-    }
+    pub slots: Slots,
 }
 
 pub struct BusHandle {
@@ -299,7 +289,7 @@ impl Bus {
         }
         let textures = [0, 1, 2].map(|i| (slots[i].0.texture, slots[i].1.texture));
         unsafe { (gl.gl.Finish)() };
-        let frames = Arc::new(Frames { width, height, textures, state: Mutex::new(SlotState::default()) });
+        let frames = Arc::new(Frames { width, height, textures, slots: Slots::default() });
         let clocked = outputs.iter().any(|o| o.frame_rate().is_some());
         let fps = outputs.iter().find_map(|o| o.frame_rate()).unwrap_or(s.fps);
         let mut b = Bus {
@@ -464,6 +454,7 @@ impl Bus {
         for o in self.outputs.iter_mut() {
             o.close(&self.gl);
         }
+        self.frames.slots.delete(&self.gl.gl);
         for (a, b) in self.slots.drain(..) {
             a.delete(&self.gl.gl);
             b.delete(&self.gl.gl);
@@ -827,17 +818,15 @@ impl Bus {
             let (ww, wh) = win.size();
             if ww > 0 && wh > 0 {
                 let t = Instant::now();
-                res = self.gl.present_from(&win.surface, ww, wh, self.gl.fbo, w, h, Some(self.vsync && !self.clocked));
+                let interval = if self.vsync && !self.clocked { win.interval(self.fps_cfg) } else { 0 };
+                res = self.gl.present_from(&win.surface, ww, wh, self.gl.fbo, w, h, Some(interval));
                 self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
             }
         }
 
         let t_win = t0.elapsed().as_secs_f64() * 1000.0;
         // the slot for the UI: one that is neither the newest nor being read
-        let slot = {
-            let st = self.frames.state.lock().unwrap();
-            (0..SLOTS).find(|i| Some(*i) != st.latest && Some(*i) != st.reading).unwrap_or(0)
-        };
+        let slot = self.frames.slots.begin_write(g);
         let (pgm_t, pvw_t) = &self.slots[slot];
         unsafe {
             (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, self.gl.fbo);
@@ -847,18 +836,12 @@ impl Bus {
         if let Some(t) = pvw_tex {
             self.mixer.weighted_sum(g, pvw_t.fbo, w, h, &[(t, 1.0)]);
         }
-        unsafe {
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo);
-            // the other context reads these textures (and the sources may write theirs again): complete first
-            (g.Finish)();
-        }
+        unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
+        // fences, no glFinish: the UI's GPU waits for this frame, the sources' GPUs for these reads
         for src in [&self.pgm, &self.pvw].into_iter().flatten() {
-            src.release();
+            src.release(g);
         }
-        let mut st = self.frames.state.lock().unwrap();
-        st.latest = Some(slot);
-        st.has_pvw[slot] = pvw_tex.is_some();
-        st.seq += 1;
+        self.frames.slots.publish(g, slot, pvw_tex.is_some());
         let t_end = t0.elapsed().as_secs_f64() * 1000.0;
         self.parts = [0.0, t_acq, t_out - t_acq, t_win - t_out, t_end - t_win];
         res

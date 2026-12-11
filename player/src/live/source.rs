@@ -3,8 +3,9 @@
 //! presenting the program at its pace, with the newest frame each source has.
 //!
 //! The bus `tick`s its sources once per output frame; a source renders one frame per tick (skipping ticks it is
-//! too slow for) into one of three shared textures and publishes it, like the bus does for the UI (`Frames`).
-//! The bus reads the newest one (`acquire` .. `release` around its frame): one frame of latency, no waiting.
+//! too slow for) into one of three shared textures and publishes it (slots.rs: GPU fences, no CPU waits), like
+//! the bus does for the UI. The bus reads the newest one (`acquire` .. `release` around its frame): one frame
+//! of latency, no waiting.
 
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -12,7 +13,8 @@ use std::time::{Duration, Instant};
 use crate::gl::{self, GLuint, Headless, ShareGroup};
 use crate::mixer::RenderTarget;
 
-use super::bus::{say, Log, SLOTS};
+use super::bus::{say, Log};
+use super::slots::{Slots, SLOTS};
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Status {
@@ -31,10 +33,6 @@ struct State {
     /// the patch's time starts again at the next frame (a take, a hot cut)
     restart_clock: bool,
     textures: [GLuint; SLOTS],
-    /// per slot: the fence after its frame (the bus's GPU waits for it before reading; no CPU waits)
-    fences: [Fence; SLOTS],
-    latest: Option<usize>,
-    reading: Option<usize>,
     /// the last frame's render time
     ms: f64,
     /// load time
@@ -43,14 +41,10 @@ struct State {
     note: Option<String>,
 }
 
-#[derive(Clone, Copy)]
-struct Fence(*mut std::ffi::c_void);
-// a GL sync object: shared by the share group's contexts
-unsafe impl Send for Fence {}
-
 struct Shared {
     state: Mutex<State>,
     wake: Condvar,
+    frames: Slots,
 }
 
 /// The bus's side of a source.
@@ -73,14 +67,12 @@ impl Source {
                 held,
                 restart_clock: false,
                 textures: [0; SLOTS],
-                fences: [Fence(std::ptr::null_mut()); SLOTS],
-                latest: None,
-                reading: None,
                 ms: 0.0,
                 load_ms: 0.0,
                 note: None,
             }),
             wake: Condvar::new(),
+            frames: Slots::default(),
         });
         let sh = shared.clone();
         let n = name.clone();
@@ -128,17 +120,12 @@ impl Source {
     /// The newest frame's texture, kept until `release` (the bus's frame); the bus's GPU waits for it to be
     /// complete (`g`: the bus's GL). None before the first one.
     pub fn acquire(&self, g: &gl::Gl) -> Option<GLuint> {
-        let mut s = self.shared.state.lock().unwrap();
-        let i = s.latest?;
-        s.reading = Some(i);
-        let f = s.fences[i].0;
-        if !f.is_null() {
-            unsafe { (g.WaitSync)(f, 0, gl::TIMEOUT_IGNORED) };
-        }
-        Some(s.textures[i])
+        let (i, _) = self.shared.frames.acquire(g)?;
+        Some(self.shared.state.lock().unwrap().textures[i])
     }
-    pub fn release(&self) {
-        self.shared.state.lock().unwrap().reading = None;
+    /// The bus's reads of the acquired frame are issued.
+    pub fn release(&self, g: &gl::Gl) {
+        self.shared.frames.release(g);
     }
 
     /// Ends the thread without waiting for it: it frees its GL objects; join the handle later (`Retired`).
@@ -227,30 +214,24 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             }
             last_tick = s.tick;
         }
-        let (slot, old_fence) = {
-            let s = sh.state.lock().unwrap();
-            let slot = (0..SLOTS).find(|i| Some(*i) != s.latest && Some(*i) != s.reading).unwrap_or(0);
-            (slot, s.fences[slot].0)
-        };
         let turn = ctx.turn();
-        let fence;
+        let g = &ctx.gl;
+        let slot = sh.frames.begin_write(g);
         let t = Instant::now();
         engine.loading = false;
         engine.fps_limit_slack_ms = 1.0;
         engine.frame(crate::CLOCK_BASE + start.elapsed().as_secs_f64());
-        let g = &ctx.gl;
         unsafe {
             (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, work.fbo);
             (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, slots[slot].fbo);
             (g.BlitFramebuffer)(0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST as u32);
             (g.BindFramebuffer)(gl::FRAMEBUFFER, work.fbo);
-            // the bus's context reads the texture once this fence is passed (its GPU waits, nobody's CPU)
-            if !old_fence.is_null() {
-                (g.DeleteSync)(old_fence);
-            }
-            fence = (g.FenceSync)(gl::SYNC_GPU_COMMANDS_COMPLETE, 0);
-            (g.Flush)();
         }
+        if first {
+            // before the bus can see the slot
+            sh.state.lock().unwrap().textures = [0, 1, 2].map(|i| slots[i].texture);
+        }
+        sh.frames.publish(g, slot, false);
         drop(turn);
         let ms = t.elapsed().as_secs_f64() * 1000.0;
         if engine.log.len() > logged {
@@ -260,12 +241,9 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             logged = engine.log.len();
         }
         let mut s = sh.state.lock().unwrap();
-        s.fences[slot] = Fence(fence);
-        s.latest = Some(slot);
         s.ms = ms;
         if first {
             first = false;
-            s.textures = [0, 1, 2].map(|i| slots[i].texture);
             s.load_ms = load_ms;
             s.note = note.clone();
             s.status = Status::Ready;
@@ -282,11 +260,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         ctx.make_current_surfaceless();
     }
     drop(engine);
-    for f in sh.state.lock().unwrap().fences {
-        if !f.0.is_null() {
-            unsafe { (ctx.gl.DeleteSync)(f.0) };
-        }
-    }
+    sh.frames.delete(&ctx.gl);
     work.delete(&ctx.gl);
     for s in slots {
         s.delete(&ctx.gl);

@@ -29,6 +29,7 @@
 //! outputs, its output window included, from its own thread.
 
 pub mod bus;
+mod slots;
 mod source;
 mod web;
 
@@ -203,6 +204,9 @@ struct App {
     /// (bus, open, fullscreen) at the next chance (needs the event loop)
     want_output: Vec<(usize, bool, bool)>,
     started: Instant,
+    /// the multiview's next frame (it is drawn at MULTIVIEW_FPS, without waiting for the display: a swap that
+    /// waits holds ANGLE's lock and would stall the buses)
+    next_mv: Instant,
     snaps: usize,
     /// P / a web snap: taken in the next frame (with the GL lock)
     snap_pending: bool,
@@ -245,6 +249,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         quit: false,
         want_output: vec![],
         started: Instant::now(),
+        next_mv: Instant::now(),
         snaps: 0,
         snap_pending: false,
         error: None,
@@ -402,7 +407,7 @@ impl App {
         };
         let mv_window = el.create_window(attrs).map_err(|e| e.to_string())?;
         let gl = Headless::for_windows(16, 16, crate::window::native_display(&mv_window)?)?;
-        let mv_surface = gl.create_window_surface(crate::window::native_window(&mv_window)?, self.opts.vsync)?;
+        let mv_surface = gl.create_window_surface(crate::window::native_window(&mv_window)?, false)?;
         self.init(gl, Some((mv_surface, mv_window)), Some(el))
     }
 
@@ -607,13 +612,12 @@ impl App {
         let mut stopped = None;
         let guard = self.running.as_ref().unwrap().gl.turn();
         let active = self.active.load(Ordering::Relaxed);
-        let vsync = self.opts.vsync;
         let r = self.running.as_mut().unwrap();
         let g = &r.gl.gl;
 
         // the newest frame of every bus (held until the end of this frame)
         for b in r.buses.iter_mut() {
-            b.cur = b.h.frames.acquire().map(|(slot, has_pvw)| {
+            b.cur = b.h.frames.slots.acquire(g).map(|(slot, has_pvw)| {
                 // GL makes another context's writes to a shared texture visible once it is attached again here
                 let (pgm_t, pvw_t) = b.h.frames.textures[slot];
                 unsafe {
@@ -696,22 +700,22 @@ impl App {
             if let Some(o) = b.out.as_ref().filter(|o| o.visible) {
                 let size = o.window.inner_size();
                 o.surface.set_size(size.width, size.height);
+                o.surface.set_refresh(o.window.current_monitor().and_then(|m| m.refresh_rate_millihertz()).unwrap_or(0));
             }
         }
         let mut res = Ok(());
         if let Some((surface, window)) = &r.mv_window {
             let size = window.inner_size();
-            res = r.gl.present_from(surface, size.width as i32, size.height as i32, r.multiview.fbo, mw, mh, Some(vsync));
+            res = r.gl.present_from(surface, size.width as i32, size.height as i32, r.multiview.fbo, mw, mh, Some(0));
         }
         if snap {
             self.snap();
         }
         let r = self.running.as_mut().unwrap();
-        // the buses may write these slots again once the reads are done
-        unsafe { (r.gl.gl.Finish)() };
+        // the buses may write these slots again once the reads are done (a fence their GPUs wait for)
         for b in r.buses.iter_mut() {
             if b.cur.take().is_some() {
-                b.h.frames.release();
+                b.h.frames.slots.release(&r.gl.gl);
             }
         }
         drop(guard);
@@ -746,6 +750,9 @@ impl App {
 fn tile_h(w: i32, h: i32) -> i32 {
     ((TILE_W as i64 * h as i64) / w.max(1) as i64) as i32
 }
+
+/// The multiview's frame rate (the UI thread's pace; the outputs run at their buses').
+const MULTIVIEW_FPS: f64 = 60.0;
 
 /// How long the multiview shows RELOADED on a preview.
 const RELOADED_SECS: f64 = 3.0;
@@ -841,7 +848,16 @@ impl ApplicationHandler for App {
             el.exit();
         }
         if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
-            w.request_redraw();
+            let now = Instant::now();
+            if now >= self.next_mv {
+                w.request_redraw();
+                let period = std::time::Duration::from_secs_f64(1.0 / MULTIVIEW_FPS);
+                self.next_mv += period;
+                if self.next_mv < now {
+                    self.next_mv = now + period;
+                }
+            }
+            el.set_control_flow(ControlFlow::WaitUntil(self.next_mv));
         }
     }
 
