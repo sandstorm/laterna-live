@@ -252,6 +252,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.MeshInstancer_v2", points::mesh_instancer_v2);
     r.insert("Ops.Gl.MeshInstancer_v4", points::mesh_instancer_v4);
     r.insert("Ops.Graphics.Geometry.GeometryUnIndex", points::geometry_unindex);
+    r.insert("Ops.Graphics.Geometry.ScaleGeometry", points::scale_geometry);
     r.insert("Ops.Gl.Geometry.GeometryUnIndex", points::geometry_unindex);
     r.insert("Ops.Gl.RenderGeometry", points::render_geometry);
     // --- materials ---

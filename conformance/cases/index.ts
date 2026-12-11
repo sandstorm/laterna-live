@@ -5589,6 +5589,33 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // ScaleGeometry on Cube_v2's geometry (cube not drawn), drawn by RenderGeometry_v2: factor with per-axis
+    // multipliers, and "Target Size Y" (a 0.5 x 1 x 0.5 box scaled to height 0.6)
+    id: "geometry-scale",
+    covers: ["Ops.Graphics.Geometry.ScaleGeometry", "Ops.Gl.RenderGeometry_v2", CUBE, TRANSFORM, MATERIAL, "Ops.Trigger.Sequence"],
+    frames: [1],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const variants: [Record<string, any>, number][] = [
+        [{ Scale: 0.5, "Multiply X": 2, "Multiply Y": 0.5 }, -0.9],
+        [{ Method: "Target Size Y", Scale: 0.6 }, 0.9],
+      ];
+      variants.forEach(([values, x], i) => {
+        const t = p.op(TRANSFORM, { posX: x, rotY: 30, rotX: 20 });
+        const m = material(p, 0.3 + i * 0.6, 0.6, 1 - i * 0.6);
+        const cube = p.op(CUBE, { "Render Mesh": false, Width: 0.5, Height: 1, Length: 0.5 });
+        const sg = p.op("Ops.Graphics.Geometry.ScaleGeometry", values);
+        const rg = p.op("Ops.Gl.RenderGeometry_v2");
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", cube, "Render");
+        p.link(cube, "Next", rg, "render").link(cube, "geometry", sg, "Geometry").link(sg, "Result", rg, "Geometry");
+      });
+      return p.json();
+    },
+  },
   // TriggerLimiter fires on frame 1 and then every 300 ms; MonoFlop stays on (100 s); LoadingStatus_v2
   // has finished after its first exe; GaussianRandomArray is seeded; DateAndTime's Timestamp follows the
   // virtual clock in steps of the update rate.
