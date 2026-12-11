@@ -184,11 +184,13 @@ mise r player:play --demo               # demo show on shows/neoscon
 ```
 
 `shows/neoscon` holds the LED wall scenes ported from the openrndr show (openrndr-neosconviz; `mise r show:neoscon`
-regenerates it): the 11 tixy formulas and the 5 Shadertoy projects that need no input, each a cables patch
-(MainLoop → CustomShader_v2 → FullscreenRectangle_v2) whose bpm, colours and `param1` are ports on the shader op, to
-change in the editor. Not ported yet: the 10 Shadertoy projects that read the microphone as a texture (needs
-`Ops.WebAudio.AnalyzerTexture_v2`), shade1/shade2 (audio level and beat onset tinting the tixy colours), kaleidoscope,
-mirror, smoke, the logo/text/video layers.
+regenerates it): the 11 tixy formulas and 13 Shadertoy projects (8 of them listening to the microphone through
+Shadertoy's 512×2 audio texture: AudioInput_v3 → AudioAnalyzer_v2 → ArrayToTexture_v2), each a cables patch. A scene
+renders into a texture (RenderToTexture_v3 → CustomShader_v2 → FullscreenRectangle_v2) and a "post" shader draws it
+with openrndr's mirror (the middle panel on all three) and kaleidoscope (`segments`, 0 = off). bpm, colours, `param1`
+and the audio sensitivities are ports on the scene's shader op; the tixy colours follow the sound like in openrndr
+(shade1: level around 100 Hz, shade2: beat onset). Run with `--audio-in` to choose the input. Not ported yet: smoke
+(the fluid simulation, a multipass feedback) and the logo/text/video layers (they become sources of the downstream keyers).
 
 Switches between the patches in a folder (one subfolder per patch, holding its `patch.json` and assets) like a
 Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;

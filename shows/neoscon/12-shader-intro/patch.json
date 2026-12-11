@@ -7,18 +7,64 @@
    "portsOut": []
   },
   {
-   "objName": "Ops.Gl.CanvasInfo",
+   "objName": "Ops.Trigger.Sequence",
    "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op3",
    "portsIn": [],
    "portsOut": []
   },
   {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.RenderToTexture_v3",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Depth",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op5",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op3",
+   "id": "op6",
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float resX;\nUNI float resY;\nUNI float time;\nUNI float bpm;\n{{MODULES_HEAD}}\n\n// Shadertoy's inputs; time in beats at 60 bpm is Shadertoy's own speed\n#define iResolution vec3(resX, resY, 1.0)\n#define fragCoord (texCoord * vec2(resX, resY))\n#define fragColor outColor\n#define iTime (time * bpm / 60.0)\n\n/* This animation is the material of my first youtube tutorial about creative\n   coding, which is a video in which I try to introduce programmers to GLSL\n   and to the wonderful world of shaders, while also trying to share my recent\n   passion for this community.\n                                       Video URL: https://youtu.be/f4s1h2YETNY\n*/\n\n//https://iquilezles.org/articles/palettes/\nvec3 palette( float t ) {\n    vec3 a = vec3(0.5, 0.5, 0.5);\n    vec3 b = vec3(0.5, 0.5, 0.5);\n    vec3 c = vec3(1.0, 1.0, 1.0);\n    vec3 d = vec3(0.263,0.416,0.557);\n\n    return a + b*cos( 6.28318*(c*t+d) );\n}\n\n//https://www.shadertoy.com/view/mtyGWy\nvoid main() {\n    vec2 uv = (fragCoord * 2.0 - iResolution.xy) / iResolution.y;\n    vec2 uv0 = uv;\n    vec3 finalColor = vec3(0.0);\n\n    for (float i = 0.0; i < 4.0; i++) {\n        uv = fract(uv * 1.5) - 0.5;\n\n        float d = length(uv) * exp(-length(uv0));\n\n        vec3 col = palette(length(uv0) + i*.4 + iTime*.4);\n\n        d = sin(d*8. + iTime)/8.;\n        d = abs(d);\n\n        d = pow(0.01 / d, 1.2);\n\n        finalColor += col * d;\n    }\n\n    fragColor = vec4(finalColor, 1.0);\n}\n"
+     "value": "IN vec2 texCoord;\nUNI float resX;\nUNI float resY;\nUNI float time;\nUNI float bpm;\n{{MODULES_HEAD}}\n\n// Shadertoy's inputs; time in beats (at 60 bpm Shadertoy's own speed)\n#define iResolution vec3(resX, resY, 1.0)\n#define fragCoord (texCoord * vec2(resX, resY))\n#define fragColor outColor\n#define iTime (time * bpm / 60.0)\n// no mouse on the wall (openrndr: 0 until dragged)\n#define iMouse vec4(0.0)\n\n/* This animation is the material of my first youtube tutorial about creative\n   coding, which is a video in which I try to introduce programmers to GLSL\n   and to the wonderful world of shaders, while also trying to share my recent\n   passion for this community.\n                                       Video URL: https://youtu.be/f4s1h2YETNY\n*/\n\n//https://iquilezles.org/articles/palettes/\nvec3 palette( float t ) {\n    vec3 a = vec3(0.5, 0.5, 0.5);\n    vec3 b = vec3(0.5, 0.5, 0.5);\n    vec3 c = vec3(1.0, 1.0, 1.0);\n    vec3 d = vec3(0.263,0.416,0.557);\n\n    return a + b*cos( 6.28318*(c*t+d) );\n}\n\n//https://www.shadertoy.com/view/mtyGWy\nvoid main() {\n    vec2 uv = (fragCoord * 2.0 - iResolution.xy) / iResolution.y;\n    vec2 uv0 = uv;\n    vec3 finalColor = vec3(0.0);\n\n    for (float i = 0.0; i < 4.0; i++) {\n        uv = fract(uv * 1.5) - 0.5;\n\n        float d = length(uv) * exp(-length(uv0));\n\n        vec3 col = palette(length(uv0) + i*.4 + iTime*.4);\n\n        d = sin(d*8. + iTime)/8.;\n        d = abs(d);\n\n        d = pow(0.01 / d, 1.2);\n\n        finalColor += col * d;\n    }\n\n    fragColor = vec4(finalColor, 1.0);\n}\n"
     },
     {
      "name": "bpm",
@@ -30,8 +76,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op3",
-       "objOut": "op1"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     },
@@ -41,7 +87,88 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op3",
+       "objIn": "op6",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI sampler2D tex;\nUNI float resX;\nUNI float resY;\nUNI float segments;\nUNI bool mirror;\n{{MODULES_HEAD}}\n\nvoid main()\n{\n    vec2 uv = texCoord;\n    // mirror: every third of the width shows the middle one\n    if (mirror) uv.x = mod(uv.x, 1.0 / 3.0) + 1.0 / 3.0;\n    if (segments > 0.01)\n    {\n        // square panels (as wide as the output is high), each the kaleidoscope of the middle panel\n        float pw = min(resY / resX, 1.0);\n        vec2 s = vec2(mod(texCoord.x, pw) / pw, texCoord.y) - 0.5;\n        float r = length(s);\n        float a = atan(s.y, s.x);\n        float seg = 6.28318530718 / segments;\n        a -= seg * floor(a / seg);\n        a = min(a, seg - a);\n        vec2 k = vec2(cos(a), sin(a)) * r + 0.5;\n        k = max(min(k, 2.0 - k), -k);\n        uv = vec2(0.5 + (k.x - 0.5) * pw, k.y);\n    }\n    vec4 col = texture(tex, uv);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
+    },
+    {
+     "name": "segments",
+     "value": 0
+    },
+    {
+     "name": "mirror",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op8",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "tex",
+     "links": [
+      {
+       "portIn": "tex",
+       "portOut": "texture",
+       "objIn": "op8",
        "objOut": "op5"
       }
      ]
@@ -52,8 +179,8 @@
       {
        "portIn": "resX",
        "portOut": "width",
-       "objIn": "op3",
-       "objOut": "op2"
+       "objIn": "op8",
+       "objOut": "op3"
       }
      ]
     },
@@ -63,25 +190,7 @@
       {
        "portIn": "resY",
        "portOut": "height",
-       "objIn": "op3",
-       "objOut": "op2"
-      }
-     ]
-    }
-   ],
-   "portsOut": []
-  },
-  {
-   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger",
-       "objIn": "op4",
+       "objIn": "op8",
        "objOut": "op3"
       }
      ]
@@ -90,9 +199,21 @@
    "portsOut": []
   },
   {
-   "objName": "Ops.Anim.Timer_v2",
-   "id": "op5",
-   "portsIn": [],
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
    "portsOut": []
   }
  ],

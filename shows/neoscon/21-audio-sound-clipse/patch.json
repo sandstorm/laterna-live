@@ -1,0 +1,433 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op3",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.RenderToTexture_v3",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Depth",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op5",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float resX;\nUNI float resY;\nUNI float time;\nUNI float bpm;\nUNI sampler2D iChannel0;\n{{MODULES_HEAD}}\n\n// Shadertoy's inputs; time in beats (at 60 bpm Shadertoy's own speed)\n#define iResolution vec3(resX, resY, 1.0)\n#define fragCoord (texCoord * vec2(resX, resY))\n#define fragColor outColor\n#define iTime (time * bpm / 60.0)\n// no mouse on the wall (openrndr: 0 until dragged)\n#define iMouse vec4(0.0)\n\n// credit: https://www.shadertoy.com/view/4tGXzt\n\n#define BEATMOVE 1\n\nconst float FREQ_RANGE = 64.0;\nconst float PI = 3.1415;\nconst float RADIUS = 0.6;\nconst float BRIGHTNESS = 0.2;\nconst float SPEED = 0.5;\n\n//convert HSV to RGB\nvec3 hsv2rgb(vec3 c){\n    vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);\n    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);\n    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);\n}\n\nfloat luma(vec3 color) {\n    return dot(color, vec3(0.299, 0.587, 0.114));\n}\n\nfloat getfrequency(float x) {\n    return texture(iChannel0, vec2(floor(x * FREQ_RANGE + 1.0) / FREQ_RANGE, 0.25)).x + 0.06;\n}\n\nfloat getfrequency_smooth(float x) {\n    float index = floor(x * FREQ_RANGE) / FREQ_RANGE;\n    float next = floor(x * FREQ_RANGE + 1.0) / FREQ_RANGE;\n    return mix(getfrequency(index), getfrequency(next), smoothstep(0.0, 1.0, fract(x * FREQ_RANGE)));\n}\n\nfloat getfrequency_blend(float x) {\n    return mix(getfrequency(x), getfrequency_smooth(x), 0.5);\n}\n\nvec3 doHalo(vec2 fragment, float radius) {\n    float dist = length(fragment);\n    float ring = 1.0 / abs(dist - radius);\n\n    float b = dist < radius ? BRIGHTNESS * 0.3 : BRIGHTNESS;\n\n    vec3 col = vec3(0.0);\n\n    float angle = atan(fragment.x, fragment.y);\n    col += hsv2rgb( vec3( ( angle + iTime * 0.25 ) / (PI * 2.0), 1.0, 1.0 ) ) * ring * b;\n\n    float frequency = max(getfrequency_blend(abs(angle / PI)) - 0.02, 0.0);\n    col *= frequency;\n\n    // Black halo\n    col *= smoothstep(radius * 0.5, radius, dist);\n\n    return col;\n}\n\nvec3 doLine(vec2 fragment, float radius, float x) {\n    vec3 col = hsv2rgb(vec3(x * 0.23 + iTime * 0.12, 1.0, 1.0));\n\n    float freq = abs(fragment.x * 0.5);\n\n    col *= (1.0 / abs(fragment.y)) * BRIGHTNESS * getfrequency(freq);\n    col = col * smoothstep(radius, radius * 1.8, abs(fragment.x));\n\n    return col;\n}\n\n\nvoid main() {\n    vec2 fragPos = fragCoord / iResolution.xy;\n    fragPos = (fragPos - 0.5) * 2.0;\n    fragPos.x *= iResolution.x / iResolution.y;\n\n    vec3 color = vec3(0.0134, 0.052, 0.1);\n    color += doHalo(fragPos, RADIUS);\n\n    float c = cos(iTime * SPEED);\n    float s = sin(iTime * SPEED);\n    vec2 rot = mat2(c,s,-s,c) * fragPos;\n    color += doLine(rot, RADIUS, rot.x);\n\n    color += max(luma(color) - 1.0, 0.0);\n\n    fragColor = vec4(color, 1.0);\n}\n"
+    },
+    {
+     "name": "bpm",
+     "value": 88
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op6",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "iChannel0",
+     "links": [
+      {
+       "portIn": "iChannel0",
+       "portOut": "Texture out",
+       "objIn": "op6",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI sampler2D tex;\nUNI float resX;\nUNI float resY;\nUNI float segments;\nUNI bool mirror;\n{{MODULES_HEAD}}\n\nvoid main()\n{\n    vec2 uv = texCoord;\n    // mirror: every third of the width shows the middle one\n    if (mirror) uv.x = mod(uv.x, 1.0 / 3.0) + 1.0 / 3.0;\n    if (segments > 0.01)\n    {\n        // square panels (as wide as the output is high), each the kaleidoscope of the middle panel\n        float pw = min(resY / resX, 1.0);\n        vec2 s = vec2(mod(texCoord.x, pw) / pw, texCoord.y) - 0.5;\n        float r = length(s);\n        float a = atan(s.y, s.x);\n        float seg = 6.28318530718 / segments;\n        a -= seg * floor(a / seg);\n        a = min(a, seg - a);\n        vec2 k = vec2(cos(a), sin(a)) * r + 0.5;\n        k = max(min(k, 2.0 - k), -k);\n        uv = vec2(0.5 + (k.x - 0.5) * pw, k.y);\n    }\n    vec4 col = texture(tex, uv);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
+    },
+    {
+     "name": "segments",
+     "value": 0
+    },
+    {
+     "name": "mirror",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op8",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "tex",
+     "links": [
+      {
+       "portIn": "tex",
+       "portOut": "texture",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op10",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.8
+    },
+    {
+     "name": "Min",
+     "value": -100
+    },
+    {
+     "name": "Max",
+     "value": -30
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op11",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Array.MapRangeArray",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "old max",
+     "value": 255
+    },
+    {
+     "name": "new min",
+     "value": 0
+    },
+    {
+     "name": "new max",
+     "value": 1
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Array.MapRangeArray",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "old max",
+     "value": 255
+    },
+    {
+     "name": "new min",
+     "value": 0
+    },
+    {
+     "name": "new max",
+     "value": 1
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "Waveform Array",
+       "objIn": "op13",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Array.ArrayMerge_v3",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Array 0",
+     "links": [
+      {
+       "portIn": "Array 0",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "Array 1",
+     "links": [
+      {
+       "portIn": "Array 1",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.ArrayToTexture_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Source Structure",
+     "value": "MONO"
+    },
+    {
+     "name": "width",
+     "value": 512
+    },
+    {
+     "name": "height",
+     "value": 2
+    },
+    {
+     "name": "Pixel Format",
+     "value": "RGBA 8bit ubyte"
+    },
+    {
+     "name": "Filter",
+     "value": "linear"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "Result",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Trigger Out",
+       "objIn": "op15",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  }
+ ],
+ "settings": {}
+}
