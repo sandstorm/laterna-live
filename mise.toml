@@ -37,6 +37,7 @@ flag "--show <dir>" help="live switcher with the buses of <dir>/show.json (e.g. 
 flag "--web <addr>" help="switcher: the control page on [host:]port (default 0.0.0.0:8600)"
 flag "--pin <n>" help="switcher: the control page's PIN (default: random, printed with the address)"
 flag "--no-web" help="switcher: no control page (and no editor)"
+flag "--on-top" help="switcher: the multiview window stays above other windows (T toggles)"
 flag "--demo" help="live switcher in demo mode (a looping show; any key ends it); without --folder on a demo folder made from conformance cases (out/live-demo)"
 flag "--script <keys>" help="switcher demo script instead of the show, e.g. '0.5:snap 1:space 3:3 3.5:c 4:b' (seconds:key, once)"
 flag "--snap <dir>" help="switcher: where snap (script) / P (key) writes the multiview PNG"
@@ -72,7 +73,7 @@ if [ -n "$folder" ] || [ -n "$show" ]; then
   for f in snap rate width height display fps seconds syphon decklink audio_in web pin; do
     v="usage_$f"; [ -n "${!v:-}" ] && args+=("--${f//_/-}" "${!v}")
   done
-  for f in fullscreen output_window no_vsync no_window restart_at_take no_web; do
+  for f in fullscreen output_window no_vsync no_window restart_at_take no_web on_top; do
     v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
   done
   if [ -n "${usage_script:-}" ]; then args+=(--demo "$usage_script")

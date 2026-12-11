@@ -238,6 +238,9 @@ struct Bus {
     ftb: f64,
     rate: f64,
     restart_at_take: bool,
+    /// restart at take: the patch that just went off air moved to PVW mid-run; it is loaded again (to hold its
+    /// first frame) after the frame of the take is out
+    rearm_pvw: bool,
     show: Option<Show>,
     started: Instant,
     log: Log,
@@ -283,6 +286,7 @@ impl Bus {
             ftb: 0.0,
             rate: s.rate,
             restart_at_take: s.restart_at_take,
+            rearm_pvw: false,
             show: s.demo.then_some(Show { next: 1.0, phase: 0, takes: 0 }),
             started: Instant::now(),
             log,
@@ -469,6 +473,7 @@ impl Bus {
         }
         std::mem::swap(&mut self.pgm, &mut self.pvw);
         self.auto = None;
+        self.rearm_pvw = self.restart_at_take && self.pvw.is_some();
         let name = |s: &Option<Source>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
         self.say(format!("on air: {} (preview: {})", name(&self.pgm), name(&self.pvw)));
     }
@@ -561,11 +566,7 @@ impl Bus {
                 if let Some(i) = self.pvw.as_ref().and_then(|s| self.entries.iter().position(|e| e.name == s.name)) {
                     if self.restart_at_take && self.auto.is_none() {
                         // the cued patch has been running: load it again to hold its first frame
-                        if let Some(s) = self.load(i) {
-                            if let Some(old) = self.pvw.replace(s) {
-                                old.dispose(&self.gl.gl);
-                            }
-                        }
+                        self.reload_pvw(i);
                     } else if let Some(s) = self.pvw.as_mut().filter(|s| s.held) {
                         s.held = false;
                         s.start = Instant::now();
@@ -703,6 +704,21 @@ impl Bus {
         st.latest = Some(slot);
         st.has_pvw[slot] = self.pvw.is_some();
         st.seq += 1;
+        drop(st);
+        if std::mem::take(&mut self.rearm_pvw) && self.auto.is_none() {
+            if let Some(i) = self.pvw.as_ref().and_then(|s| self.entries.iter().position(|e| e.name == s.name)) {
+                self.reload_pvw(i);
+            }
+        }
         Ok(())
+    }
+
+    /// Patch `i` (the one on PVW) loaded again: a fresh start, holding its first frame when restart at take is on.
+    fn reload_pvw(&mut self, i: usize) {
+        if let Some(s) = self.load(i) {
+            if let Some(old) = self.pvw.replace(s) {
+                old.dispose(&self.gl.gl);
+            }
+        }
     }
 }

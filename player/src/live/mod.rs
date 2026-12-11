@@ -43,7 +43,7 @@ use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
-use winit::window::{Fullscreen, Window, WindowId};
+use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
 
 use crate::gl::{self, GLuint, Headless, WindowSurface};
 use crate::mixer::RenderTarget;
@@ -73,6 +73,8 @@ pub struct Options {
     pub edit: bool,
     /// --edit-pgm: a patch saved in the editor also reloads when it is on air (else only on preview)
     pub edit_pgm: bool,
+    /// --on-top: the multiview window floats above other windows (T toggles)
+    pub on_top: bool,
 }
 
 pub enum Demo {
@@ -122,6 +124,8 @@ pub enum Action {
     Quit,
     NextBus,
     SelectBus(usize),
+    /// the multiview window above other windows, or not
+    OnTop,
 }
 
 /// Ctrl+C: quit cleanly (outputs closed); a second one ends the process at once.
@@ -358,7 +362,12 @@ impl App {
 
     fn open_windows(&mut self, el: &ActiveEventLoop) -> Result<(), String> {
         let mv_window = el
-            .create_window(Window::default_attributes().with_title("cables-native live — multiview").with_inner_size(LogicalSize::new(960.0, 540.0)))
+            .create_window(
+                Window::default_attributes()
+                    .with_title("cables-native live — multiview")
+                    .with_inner_size(LogicalSize::new(960.0, 540.0))
+                    .with_window_level(if self.opts.on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal }),
+            )
             .map_err(|e| e.to_string())?;
         let gl = Headless::for_windows(16, 16, crate::window::native_display(&mv_window)?)?;
         let mv_surface = gl.create_window_surface(crate::window::native_window(&mv_window)?, self.opts.vsync)?;
@@ -432,6 +441,13 @@ impl App {
                 }
             }
             Action::Snap => self.snap_pending = true,
+            Action::OnTop => {
+                self.opts.on_top = !self.opts.on_top;
+                if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
+                    w.set_window_level(if self.opts.on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
+                }
+                self.say(if self.opts.on_top { "multiview: always on top" } else { "multiview: normal window" });
+            }
             Action::OutputWindow => {
                 let open = self.running.as_ref().and_then(|r| r.buses[i].out.as_ref()).is_some_and(|o| o.visible);
                 self.want_output.push((i, !open, false));
@@ -786,6 +802,7 @@ fn char_action(c: char) -> Option<Action> {
         'o' => Action::OutputWindow,
         'd' => Action::Demo,
         'p' => Action::Snap,
+        't' => Action::OnTop,
         'q' => Action::Quit,
         'e' => Action::Edit(None),
         'k' => Action::Up,

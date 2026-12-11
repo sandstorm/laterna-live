@@ -209,7 +209,7 @@ restart at take, demo, the output window, and the log. Tally only: the picture i
 multiview window has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
 the left). Keys in the windows act on the active bus: Tab next bus, ↑↓ select, Enter or 1-9 cue, Ctrl+1-9 straight
 on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first frame until
-taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, Q twice to quit. The
+taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, T multiview always on top (`--on-top` at start), Q twice to quit. The
 terminal shows the log; Ctrl+C quits.
 
 Demo mode: `--demo` runs a looping show on every bus (cue next, AUTO, every third take a CUT, FTB after each
