@@ -66,17 +66,17 @@ impl Op for MonoFlop {
             }
             let v = e.get(self.value_true).clone();
             e.set(self.result, v);
-            let ms = e.num(self.duration) * 1000.0;
-            let ms = if ms.is_nan() || ms < 0.0 { 0.0 } else { ms };
-            self.due = Some(e.now + ms / 1000.0);
+            self.due = Some(e.timeout_due(e.num(self.duration)));
         }
     }
     fn before_frame(&mut self, e: &mut Engine, now: f64) {
-        if self.due.is_some_and(|d| d <= now) {
+        if let Some(due) = self.due.filter(|d| *d <= now) {
             self.due = None;
+            let prev = e.timer_now.replace(due);
             let v = e.get(self.value_false).clone();
             e.set(self.result, v);
             e.trigger(self.ended);
+            e.timer_now = prev;
         }
     }
 }
@@ -565,8 +565,9 @@ pub fn date_and_time(b: &mut Builder) -> Box<dyn Op> {
     let rate = b.in_float("Update Rate", 500.0);
     b.before_frame();
     let mut op = DateAndTime { out, rate, update_rate: 500.0, due: 0.0 };
+    // setTimeout(update, 500), then update(), which starts a second chain with the same due times
     op.update(b.e);
-    op.due = b.e.now + 0.5;
+    op.due = b.e.timeout_due(0.5);
     Box::new(op)
 }
 
@@ -593,9 +594,11 @@ impl Op for DateAndTime {
         }
     }
     fn before_frame(&mut self, e: &mut Engine, now: f64) {
-        if now >= self.due {
-            self.due = now + self.update_rate / 1000.0;
+        while self.due <= now {
+            let prev = e.timer_now.replace(self.due);
             self.update(e);
+            self.due = e.timeout_due(self.update_rate / 1000.0);
+            e.timer_now = prev;
         }
     }
 }

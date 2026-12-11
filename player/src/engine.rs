@@ -153,6 +153,10 @@ pub struct Engine {
     /// Seconds on the patch clock (performance.now based, like CABLES.Timer).
     pub now: f64,
     pub frame: u64,
+    /// true until the first real frame (construction and load frames): see timeout_due
+    pub loading: bool,
+    /// due time of the browser timer whose callback is running (a setTimeout inside it counts from there)
+    pub timer_now: Option<f64>,
     pub log: Vec<String>,
     pub random: Lcg,
     /// where patch assets (textures, ...) are looked up
@@ -410,7 +414,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, log: vec![], random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, log: vec![], random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
     }
 
     /// cgl.addNextFrameOnceCallback(cb): queue `op`'s frame_once once (already queued: no-op)
@@ -842,8 +846,21 @@ impl Engine {
     // -- frame loop -----------------------------------------------------------------------------
 
     /// patch.exec() for one frame at `now` seconds on the patch clock.
+    /// Due time (patch clock, s) of setTimeout(cb, delay_s * 1000), scheduled like the conformance reference
+    /// does (PROTOCOL.md "Timers"): on the virtual clock, from the running timer's due time inside a timer
+    /// callback, at least 4 ms; except short timers started while loading, which run in real time there and
+    /// so fire before the first frame (cables' own loading timeouts are 100 ms).
+    pub fn timeout_due(&self, delay_s: f64) -> f64 {
+        let d = if delay_s.is_nan() || delay_s < 0.0 { 0.0 } else { delay_s };
+        if self.loading && self.timer_now.is_none() && d <= 0.1 {
+            return self.now;
+        }
+        self.timer_now.unwrap_or(self.now) + d.max(0.004)
+    }
+
     pub fn frame(&mut self, now: f64) {
         self.now = now;
+        self.timer_now = None;
         self.frame += 1;
         // browser timers and next-frame callbacks, before the frame (requestAnimationFrame)
         for i in 0..self.before_frame_ops.len() {

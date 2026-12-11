@@ -29,7 +29,7 @@ const treeStamp = (dir: string) =>
   }).join("\n");
 
 /** Bump when a change in lib/ (reference.ts, chrome.ts, protocol.ts, server.ts, opbuilder.ts) changes the frames. */
-const HARNESS_VERSION = 3; // 2: cables' uuids no longer draw from the seeded Math.random; 3: nor do its random textures
+const HARNESS_VERSION = 4; // 2: cables' uuids no longer draw from the seeded Math.random; 3: nor do its random textures; 4: virtual timers
 const KEY_SCHEME = 2;
 
 // Inputs shared by all cases: runtime commits, browser, harness version.

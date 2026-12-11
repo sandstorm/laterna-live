@@ -124,6 +124,7 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
     result.playButtons = await page.eval<number>(`(() => { const b = [...document.querySelectorAll(".playButton")]; b.forEach((e) => e.click()); return b.length; })()`);
     if (c.kind === "export") result.loadSeconds = (Date.now() - started) / 1000;
 
+    await page.eval("window.__conf.startFrames()");
     if (bench) {
       const loadMs = result.loadSeconds * 1000;
       // Diagnostic: measure the patch graph alone, without draw calls (same switch as the native --no-draw).

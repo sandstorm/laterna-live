@@ -5503,8 +5503,11 @@ export const cases: OpCase[] = [
     { op: "Ops.Math.GaussianRandomArray", values: { Num: 10, "Random Seed": 5, Deviation: 0.3 }, out: "Array", index: 8, scale: [1, 0.5] },
     { op: "Ops.Math.GaussianRandomArray", values: { Num: 7, "Random Seed": 2 }, out: "Array", index: 6, scale: [0.3, 0.5] },
   ]),
-  // Ops.Date.DateAndTime has no case: it updates from setTimeout, which runs on real time in the reference page
-  // (its Timestamp differed from frame 90 on), and new Date() fields are wall-clock time there.
+  // DateAndTime: Timestamp (virtual Date.now) updates every 500 / 200 ms on the virtual timer clock
+  probeCase("date-and-time", [
+    { op: "Ops.Date.DateAndTime", out: "Timestamp", via: ["Ops.Math.Modulo", "number1", "result", { number2: 2000 }], scale: [0.0005, 0.1] },
+    { op: "Ops.Date.DateAndTime", values: { "Update Rate": 200 }, out: "Timestamp", via: ["Ops.Math.Modulo", "number1", "result", { number2: 2000 }], scale: [0.0005, 0.1] },
+  ], [], [1, 29, 31, 60, 90, 120]),
   {
     // SimpleSpline_v2: a line strip, the same points as LINES limited to 4 points, and a strip whose
     // points come from ArraySin of a timer (rebuilt every frame).
@@ -6476,7 +6479,7 @@ type Probe = {
   /** multi-port sizes: [port, multiPortNum (counting the add port), "in" | "out"] */
   multi?: [string, number, ("in" | "out")?][];
   /** pass the output through another op first: [objName, in port, out port] */
-  via?: [string, string, string];
+  via?: [string, string, string] | [string, string, string, Record<string, number>];
 };
 
 /** A grid of squares (8 per row), one per probe. Input arrays come from StringToArray_v2; an array
@@ -6524,7 +6527,7 @@ function probeCase(id: string, probes: Probe[], extraCovers: string[] = [], fram
         const sa = p.op("Ops.Math.Sum", { number2: q.scale[1] });
         let src = op, srcPort = q.out;
         if (q.via) {
-          const v = p.op(q.via[0]);
+          const v = p.op(q.via[0], q.via[3] ?? {});
           p.link(op, q.out, v, q.via[1]);
           src = v;
           srcPort = q.via[2];

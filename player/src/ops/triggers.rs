@@ -389,19 +389,19 @@ impl Op for DelayedTrigger {
     fn triggered(&mut self, e: &mut Engine, p: PortId) {
         if p == self.exe {
             e.set_num(self.delaying, 1.0);
-            let ms = e.num(self.delay) * 1000.0;
-            let ms = if ms.is_nan() || ms < 0.0 { 0.0 } else { ms };
-            self.due = Some(e.now + ms / 1000.0);
+            self.due = Some(e.timeout_due(e.num(self.delay)));
         } else {
             self.due = None;
             e.set_num(self.delaying, 0.0);
         }
     }
     fn before_frame(&mut self, e: &mut Engine, now: f64) {
-        if self.due.is_some_and(|d| d <= now) {
+        if let Some(due) = self.due.filter(|d| *d <= now) {
             self.due = None;
+            let prev = e.timer_now.replace(due);
             e.set_num(self.delaying, 0.0);
             e.trigger(self.next);
+            e.timer_now = prev;
         }
     }
 }

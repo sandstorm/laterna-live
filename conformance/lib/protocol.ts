@@ -11,10 +11,13 @@ export const DEFAULT_FRAMES = [1, 30, 60, 120];
 export const RANDOM_SEED = 1234567;
 // seed of the generator that fills cables' random textures (fresh for each texture); engine.rs RANDOM_TEXTURE_SEED
 export const RANDOM_TEXTURE_SEED = 2345678;
+/** While loading, timers up to this delay (ms) run in real time on the reference page; the native player fires them before the first frame. */
+export const LOAD_REAL_TIMER_MS = 100;
 
 /**
  * Installed in the page before any cables code runs:
  *  - a virtual clock (performance.now, Date.now, requestAnimationFrame) advanced only by __conf.step()
+ *  - setTimeout / setInterval on that clock (PROTOCOL.md "Timers"; the native player: Engine::timeout_due)
  *  - seeded Math.random
  *  - preserveDrawingBuffer on WebGL contexts, so the canvas can be read after a frame
  */
@@ -29,6 +32,49 @@ export const PAGE_INIT_SCRIPT = String.raw`
   Date.now = () => 1700000000000 + vt;
   window.requestAnimationFrame = (cb) => { raf.push(cb); return raf.length; };
   window.cancelAnimationFrame = () => {};
+
+  // Timers. Virtual: due = clock + max(delay, 4 ms), where the clock is the running timer's due time inside a
+  // timer callback and vt otherwise; due timers run at the start of __conf.step(), in due order, before the
+  // rAF callbacks. Only while loading (before __conf.startFrames()), timers of at most ${LOAD_REAL_TIMER_MS} ms that
+  // are not started from a timer callback stay real, so loading can finish (cables' own loading timeouts).
+  const real = { setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window), setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window) };
+  const timers = new Map();
+  let framesStarted = false;
+  let timerClock = null;           // due time of the running timer callback
+  let nextTimerId = 1e9, timerSeq = 0;
+  const runAt = (due, cb, args) => {
+    const prev = timerClock;
+    timerClock = due;
+    try { typeof cb === "function" ? cb(...args) : (0, eval)(String(cb)); } catch (e) { window.__conf.errors.push(String((e && e.stack) || e)); }
+    finally { timerClock = prev; }
+  };
+  const addTimer = (cb, delay, args, repeat) => {
+    let d = Number(delay);
+    if (!(d > 0)) d = 0;
+    if (!framesStarted && timerClock === null && d <= ${LOAD_REAL_TIMER_MS}) {
+      // timerClock = vt: a timer started from this callback counts from the load clock
+      const run = () => runAt(vt, cb, args);
+      return repeat ? real.setInterval(run, d) : real.setTimeout(run, d);
+    }
+    const id = nextTimerId++;
+    const step = Math.max(d, 4);
+    timers.set(id, { due: (timerClock ?? vt) + step, seq: timerSeq++, cb, args, repeat: repeat ? step : 0 });
+    return id;
+  };
+  const clearTimer = (id) => { if (timers.has(id)) timers.delete(id); else real.clearTimeout(id); };
+  window.setTimeout = (cb, delay, ...args) => addTimer(cb, delay, args, false);
+  window.setInterval = (cb, delay, ...args) => addTimer(cb, delay, args, true);
+  window.clearTimeout = clearTimer;
+  window.clearInterval = (id) => { if (timers.has(id)) timers.delete(id); else real.clearInterval(id); };
+  const runTimers = () => {
+    for (;;) {
+      let next = null, nextId = 0;
+      for (const [id, t] of timers) if (t.due <= vt && (!next || t.due < next.due || (t.due === next.due && t.seq < next.seq))) { next = t; nextId = id; }
+      if (!next) return;
+      if (next.repeat) { next.due += next.repeat; next.seq = timerSeq++; } else timers.delete(nextId);
+      runAt(next.repeat ? next.due - next.repeat : next.due, next.cb, next.args);
+    }
+  };
 
   let seed = ${RANDOM_SEED} >>> 0;
   Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -74,9 +120,12 @@ export const PAGE_INIT_SCRIPT = String.raw`
 
   window.__conf = {
     errors: [],
+    /** Called once before frame 1: from now on every timer runs on the virtual clock. */
+    startFrames() { framesStarted = true; },
     step(ms) {
       vt = vtBase + ms; eps = 0;
       hookRandomTextures();
+      runTimers();
       for (const cb of raf.splice(0)) {
         try { cb(vt); } catch (e) { window.__conf.errors.push(String((e && e.stack) || e)); }
       }

@@ -189,6 +189,7 @@ impl ApplicationHandler for App {
                 if let Some(c) = &r.control {
                     c.apply(&mut r.engine);
                 }
+                r.engine.loading = false;
                 r.engine.frame(self.clock_base + r.start.elapsed().as_secs_f64());
                 r.frame += 1;
                 if let Some(e) = self.outputs.iter_mut().find_map(|o| o.present(&r.gl, r.frame).err()) {

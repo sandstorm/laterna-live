@@ -65,6 +65,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - Port set fires `changed` only on change; arrays/textures always propagate. Links are created after values; creating
   a link pushes the out value. Hidden ports (`hidePort`) can't be linked.
 - animFrame ops run in creation order and receive the **timeline time** (patch.timer), not wall clock.
+- Timers (setTimeout/setInterval in op code): schedule with `e.timeout_due(delay_s)`, fire in `before_frame` once
+  due, with `e.timer_now = Some(due)` around the callback (PROTOCOL.md "Timers").
 - Random: Math.random is an LCG seeded 1234567 in conformance renders; only op code draws from it (the reference page
   gives cables' uuids and random textures separate generators), so port `Math.random` calls 1:1 and model nothing internal. `play` seeds
   from the clock (`--seed n` fixes it).

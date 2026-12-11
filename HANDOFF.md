@@ -90,8 +90,9 @@ If a version doesn't resolve, bump to the latest compatible release — APIs use
 - Load frames: when a reference's loading stalls for 1 s it runs frames at t=0 (`meta.json` loadFrames, often
   from loading tasks finished by a real-time setTimeout). native.ts passes `--load-frames n`, and the player runs
   them before frame 1, so stateful ops (TriggerLimiter, counters, feedback) start from the same state.
-- Real-time `setTimeout` on the reference page is not virtualized: ops that update from it (DateAndTime) cannot be
-  compared frame by frame.
+- Timers are virtual on the reference page (HARNESS_VERSION 4, PROTOCOL.md "Timers"); before that they ran on real
+  time, so a 2 s Interval fired whenever Chrome happened to be slow (sticker-design, trig-delayed). Native timer ops
+  schedule with `Engine::timeout_due` and set `e.timer_now` while their callback runs.
 
 ## Known imperfections
 

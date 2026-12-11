@@ -162,14 +162,8 @@ impl Op for TriggerOnChangeBoolean {
 
 // Ops.Trigger.Interval ---------------------------------------------------------------------------
 
-/// setTimeout on the browser clock. In the conformance reference timers run on real time while
-/// frames run on a virtual clock (only performance.now/Date.now/rAF are virtualised): the page
-/// spends a few hundred ms of real time loading (patch creation to frame 1: load polls), then
-/// steps all frames back to back in a few ms each. So timers started while loading fire before
-/// frame 1, and afterwards practically never (a 222 ms interval stays put over 120 frames).
-/// Mirrored with a browser clock that is 0 during construction/loading and LOAD_REAL_TIME from
-/// frame 1 on. A timeout fires before the frame once due; the next one is scheduled from the
-/// due time. Delays below 4 ms are clamped to 4 ms, the browser's minimum for nested timeouts.
+/// A chain of setTimeouts (Engine::timeout_due): fires before the frame once due; the next timeout is
+/// started inside the callback, so it counts from the due time.
 struct Interval {
     interval: PortId,
     trigger: PortId,
@@ -178,59 +172,48 @@ struct Interval {
     due: Option<f64>,
 }
 
-/// real time (s) the reference page spends between patch creation and frame 1
-const LOAD_REAL_TIME: f64 = 0.3;
-
-/// the browser (real-time) clock as the reference sees it, in seconds
-fn browser_now(e: &Engine) -> f64 {
-    if e.frame == 0 { 0.0 } else { LOAD_REAL_TIME }
-}
-
 pub fn interval(b: &mut Builder) -> Box<dyn Op> {
     // interval.set(1000) runs before interval.onChange is assigned
     let interval = b.in_float("interval", 1000.0);
     let trigger = b.out_trigger("trigger");
     let active = BoolIn::new(b, "Active", true);
     let mut op = Interval { interval, trigger, active, due: None };
-    let now = browser_now(b.e);
-    op.exec(b.e, now); // exec() at the end of the constructor
+    op.exec(b.e); // exec() at the end of the constructor
     b.before_frame();
     Box::new(op)
 }
 
 impl Interval {
-    fn exec(&mut self, e: &mut Engine, now: f64) {
+    fn exec(&mut self, e: &mut Engine) {
         if !e.bool(self.active.port) || self.due.is_some() {
             return;
         }
-        let ms = e.num(self.interval);
-        let ms = if ms.is_nan() { 0.0 } else { ms };
-        self.due = Some(now + ms.max(4.0) / 1000.0);
+        self.due = Some(e.timeout_due(e.num(self.interval) / 1000.0));
     }
 }
 
 impl Op for Interval {
     fn changed(&mut self, e: &mut Engine, p: PortId) {
-        let now = browser_now(e);
         if p == self.active.port {
             if !self.active.changed(e) {
                 return;
             }
             self.due = None; // clearTimeout
-            self.exec(e, now);
+            self.exec(e);
         } else if p == self.interval {
-            self.exec(e, now);
+            self.exec(e);
         }
     }
-    fn before_frame(&mut self, e: &mut Engine, _now: f64) {
-        let now = browser_now(e);
+    fn before_frame(&mut self, e: &mut Engine, now: f64) {
         while let Some(due) = self.due {
             if due > now {
                 break;
             }
             self.due = None;
+            let prev = e.timer_now.replace(due);
             e.trigger(self.trigger);
-            self.exec(e, due);
+            self.exec(e);
+            e.timer_now = prev;
         }
     }
 }

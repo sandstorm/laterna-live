@@ -287,6 +287,7 @@ fn play_headless(f: &HashMap<String, String>, path: &str, assets: Option<&String
         if let Some(c) = &control {
             c.apply(&mut e);
         }
+        e.loading = false;
         e.frame(CLOCK_BASE + elapsed);
         if let Some(err) = outputs.iter_mut().find_map(|o| o.present(&headless, k).err()) {
             result = Err(err);
@@ -462,6 +463,7 @@ fn render(f: &HashMap<String, String>) -> Result<(), String> {
     for _ in 0..load_frames {
         e.frame(CLOCK_BASE);
     }
+    e.loading = false;
     for k in 1..=last {
         e.frame(CLOCK_BASE + k as f64 / FPS);
         if trace {
@@ -491,6 +493,7 @@ fn bench(f: &HashMap<String, String>) -> Result<(), String> {
     let (mut e, headless, report) = load(f)?;
     let load_ms = t_load.elapsed().as_secs_f64() * 1000.0;
     headless.bind_default();
+    e.loading = false;
     let (mut cpu, mut total) = (vec![], vec![]);
     for k in 1..=(warmup + frames) {
         let t0 = Instant::now();
