@@ -3145,6 +3145,38 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // GltfTexture (v1) under a scene that does not draw: "checker" (nearest, Wrap changed to "repeat",
+    // drawn with 2x texture repeat), "stripes" with Flip and Pre Multiplied Alpha (linear; its lowest
+    // stripe has alpha 128), and a missing name (the empty texture). The browser decodes the image
+    // asynchronously after the first trigger, so frame 1 is not compared.
+    id: "gltf-texture",
+    covers: ["Ops.Gl.GLTF.GltfTexture", "Ops.Gl.GLTF.GltfScene_v4", MATERIAL, RECT, TRANSFORM, "Ops.Trigger.Sequence"],
+    frames: [30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq } = gltfStage(p);
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": "gltf-textured.glb", Draw: false });
+      p.link(seq, "trigger 0", scene, "Render");
+      const inner = p.op("Ops.Trigger.Sequence");
+      p.link(scene, "Next", inner, "exe");
+      const texs: [Record<string, any>, Record<string, any>, number][] = [
+        [{ Name: "checker", Filter: "nearest", Wrap: "repeat" }, { diffuseRepeatX: 2, diffuseRepeatY: 2 }, -1.3],
+        [{ Name: "stripes", Filter: "linear", Flip: true, "Pre Multiplied Alpha": true }, {}, 0],
+        [{ Name: "missing" }, {}, 1.3],
+      ];
+      texs.forEach(([values, matValues, x], i) => {
+        const gt = p.op("Ops.Gl.GLTF.GltfTexture", values);
+        p.link(inner, `trigger ${i}`, gt, "Render");
+        const t = p.op(TRANSFORM, { posX: x });
+        const m = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1, ...matValues });
+        const r = p.op(RECT, { width: 1.1, height: 1.1 });
+        p.link(inner, `trigger ${3 + i}`, t, "render").link(t, "trigger", m, "render").link(m, "trigger", r, "render");
+        p.link(gt, "Texture", m, "texture");
+      });
+      return p.json();
+    },
+  },
   // --- pbr ---
   {
     // PbrMaterial (v1) without lights or environment: the default point light at the camera

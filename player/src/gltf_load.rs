@@ -332,6 +332,10 @@ pub struct Gltf {
     pub needs_draco: bool,
     /// json.materials as plain JSON (absent properties matter: the typed json fills in defaults)
     pub raw_materials: Vec<serde_json::Value>,
+    /// the whole JSON chunk as plain JSON (images, bufferViews for GltfTexture)
+    pub raw_json: serde_json::Value,
+    /// gltf.chunks[1]: the BIN chunk
+    pub bin: Option<Rc<Vec<u8>>>,
     /// gltf.shaders: material index -> shader (GltfSetMaterial)
     pub shaders: std::collections::HashMap<usize, crate::cgl::ShaderId>,
     /// the scene's "Use Material Properties"
@@ -366,13 +370,16 @@ impl Gltf {
             version: glb.header.version,
             needs_draco: false,
             raw_materials: vec![],
+            raw_json: serde_json::Value::Null,
+            bin: glb.bin.as_ref().map(|b| Rc::new(b.to_vec())),
             shaders: Default::default(),
             use_mat_props: false,
         };
-        if let Ok(serde_json::Value::Object(raw)) = serde_json::from_slice::<serde_json::Value>(&glb.json) {
+        if let Ok(raw) = serde_json::from_slice::<serde_json::Value>(&glb.json) {
             if let Some(serde_json::Value::Array(m)) = raw.get("materials") {
                 g.raw_materials = m.clone();
             }
+            g.raw_json = raw;
         }
         let root = g.json.clone();
         if root.extensions_used.iter().any(|e| e == "KHR_draco_mesh_compression") {

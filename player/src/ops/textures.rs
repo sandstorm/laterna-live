@@ -91,6 +91,34 @@ pub fn resolve_asset(e: &Engine, name: &str) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
+/// An encoded image (PNG, JPEG, WebP) as an RGBA8 texture, uploaded like CGL.Texture.initTexture: GL's
+/// first row is the bottom one, so images are flipped unless `flip` (UNPACK_FLIP_Y_WEBGL when !flip),
+/// colours premultiplied with `premultiply` (UNPACK_PREMULTIPLY_ALPHA_WEBGL). Returns (texture, w, h).
+pub fn image_texture(e: &mut Engine, bytes: &[u8], filter: Filter, wrap: Wrap, flip: bool, premultiply: bool) -> Result<(std::rc::Rc<Texture>, usize, usize), String> {
+    let img = crate::image::decode(bytes)?;
+    let (w, h) = (img.width as usize, img.height as usize);
+    let mut data = img.data;
+    if !flip {
+        let row = w * 4;
+        let mut flipped = vec![0u8; data.len()];
+        for y in 0..h {
+            flipped[y * row..(y + 1) * row].copy_from_slice(&data[(h - 1 - y) * row..(h - y) * row]);
+        }
+        data = flipped;
+    }
+    if premultiply {
+        for px in data.chunks_mut(4) {
+            let a = px[3] as u32;
+            for c in &mut px[..3] {
+                *c = ((*c as u32 * a + 127) / 255) as u8;
+            }
+        }
+    }
+    let tex = Texture::new(&e.cgl.gl, w as i32, h as i32, filter, wrap, PixelFormat::Rgba8, Some(&data));
+    e.cgl.state.vao = 0;
+    Ok((tex, w, h))
+}
+
 impl TextureFile {
     fn load(&mut self, e: &mut Engine) {
         let name = e.get(self.file).as_str();
@@ -101,39 +129,19 @@ impl TextureFile {
             e.log.push(format!("texture: file not found: {}", name));
             return;
         };
-        let img = match std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| crate::image::decode(&b)) {
-            Ok(img) => img,
+        let filter = match e.get(self.filter).as_str().as_str() { "nearest" => Filter::Nearest, "linear" => Filter::Linear, _ => Filter::Mipmap };
+        let wrap = match e.get(self.wrap).as_str().as_str() { "clamp to edge" => Wrap::ClampToEdge, "mirrored repeat" => Wrap::MirroredRepeat, _ => Wrap::Repeat };
+        // Texture_v3 uploads an ImageBitmap (premultiplyAlpha "none"); WebGL ignores
+        // UNPACK_PREMULTIPLY_ALPHA for ImageBitmaps, so only the v2 image path premultiplies.
+        let premultiply = e.bool(self.premultiply) && self.v2;
+        let loaded = std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| image_texture(e, &b, filter, wrap, e.bool(self.flip), premultiply));
+        let (tex, w, h) = match loaded {
+            Ok(t) => t,
             Err(err) => {
                 e.log.push(format!("texture {}: {}", name, err));
                 return;
             }
         };
-        let (w, h) = (img.width as usize, img.height as usize);
-        let mut data = img.data;
-        // GL's first row is the bottom one: cables uploads images flipped unless "Flip" is on
-        // (createImageBitmap imageOrientation "flipY" when !flip; Texture.initTexture for v2).
-        if !e.bool(self.flip) {
-            let row = w * 4;
-            let mut flipped = vec![0u8; data.len()];
-            for y in 0..h {
-                flipped[y * row..(y + 1) * row].copy_from_slice(&data[(h - 1 - y) * row..(h - y) * row]);
-            }
-            data = flipped;
-        }
-        // Texture_v3 uploads an ImageBitmap (premultiplyAlpha "none"); WebGL ignores
-        // UNPACK_PREMULTIPLY_ALPHA for ImageBitmaps, so only the v2 image path premultiplies.
-        if e.bool(self.premultiply) && self.v2 {
-            for px in data.chunks_mut(4) {
-                let a = px[3] as u32;
-                for c in &mut px[..3] {
-                    *c = ((*c as u32 * a + 127) / 255) as u8;
-                }
-            }
-        }
-        let filter = match e.get(self.filter).as_str().as_str() { "nearest" => Filter::Nearest, "linear" => Filter::Linear, _ => Filter::Mipmap };
-        let wrap = match e.get(self.wrap).as_str().as_str() { "clamp to edge" => Wrap::ClampToEdge, "mirrored repeat" => Wrap::MirroredRepeat, _ => Wrap::Repeat };
-        let tex = Texture::new(&e.cgl.gl, w as i32, h as i32, filter, wrap, PixelFormat::Rgba8, Some(&data));
-        e.cgl.state.vao = 0;
         e.set_num(self.width, w as f64);
         e.set_num(self.height, h as f64);
         e.set_num(self.ratio, w as f64 / h as f64);
