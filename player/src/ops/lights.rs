@@ -540,6 +540,7 @@ fn phong_material(b: &mut Builder, v6: bool) -> Box<dyn Op> {
     s.add_uniform(Stage::Undeclared, "inDiffuseColor", v4(diffuse));
     s.add_uniform(Stage::Undeclared, "inTextureIntensities", v4(intensities));
     s.add_uniform(Stage::Undeclared, "inTextureRepeatOffset", v4(repeat_offset));
+    s.gltf_props = [Some("inDiffuseColor"), None, None];
     let shader = b.e.cgl.add_shader(s);
     let mut op = PhongMaterialV7 {
         diffuse,

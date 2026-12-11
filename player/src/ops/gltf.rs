@@ -1,12 +1,12 @@
-//! Ops.Gl.GLTF.GltfScene_v4 and Ops.Gl.GLTF.GltfNode_v2. The glTF runtime (parsing, nodes,
-//! meshes, bounds) is in gltf_load.rs.
+//! Ops.Gl.GLTF.GltfScene_v4, GltfNode_v2, GltfGeometry and GltfSetMaterial. The glTF runtime (parsing,
+//! nodes, meshes, bounds, v4 material properties) is in gltf_load.rs.
 //!
 //! cgl.tempData.currentScene (set by the scene op while its children run, read by GltfNode) is a
 //! thread-local here: ops run synchronously on one thread, and the scene restores the previous
 //! value after its "Next" trigger, as the JavaScript does.
 //!
-//! Not ported (see gltf_load.rs): Draco, skins, morph targets, animation playback, the
-//! Materials port (GltfSetMaterial), "Use Material Properties", the "Hide Nodes" string array,
+//! Not ported (see gltf_load.rs): Draco, skins, morph targets, animation playback, the "Materials"
+//! object form (material name -> shader, no native producer), the "Hide Nodes" string array,
 //! "GLTF Extensions Used" / "Anims" (string arrays). The editor-only parts (Show Structure,
 //! bounds helpers) do nothing.
 
@@ -76,6 +76,8 @@ struct GltfSceneV4 {
     norm_format: PortId,
     vert_format: PortId,
     calc_normals: PortId,
+    materials: PortId,
+    use_mat_props: PortId,
     active: PortId,
     next_before: PortId,
     next: PortId,
@@ -102,6 +104,7 @@ struct GltfSceneV4 {
     /// parsed `data` port: names of hidden nodes
     hidden_nodes: Vec<String>,
     ready: bool,
+    needs_mat_update: bool,
 }
 
 pub fn gltf_scene_v4(b: &mut Builder) -> Box<dyn Op> {
@@ -122,9 +125,9 @@ pub fn gltf_scene_v4(b: &mut Builder) -> Box<dyn Op> {
     let norm_format = b.in_string("Normals Format", "XYZ");
     let vert_format = b.in_string("Vertices Format", "XYZ");
     let calc_normals = b.in_string("Calc Normals", "Auto");
-    b.in_object("Materials");
+    let materials = b.in_object("Materials");
     b.in_array("Hide Nodes");
-    b.in_bool("Use Material Properties", false);
+    let use_mat_props = b.in_bool("Use Material Properties", false);
     let active = b.in_bool("Active", true);
     let next_before = b.out_trigger("Render Before");
     let next = b.out_trigger("Next");
@@ -140,7 +143,7 @@ pub fn gltf_scene_v4(b: &mut Builder) -> Box<dyn Op> {
     let finished = b.out_trigger("Finished");
     let loading = b.out_number("Loading");
     Box::new(GltfSceneV4 {
-        data, file, render, camera, animation, center, rescale, rescale_size, time_in, timeline, looping, norm_format, vert_format, calc_normals, active,
+        data, file, render, camera, animation, center, rescale, rescale_size, time_in, timeline, looping, norm_format, vert_format, calc_normals, materials, use_mat_props, active,
         next_before, next, generator, version, anim_length, anim_time, json_out, points, bounds_out, finished, loading,
         gltf: None,
         finished_loading: false,
@@ -153,6 +156,7 @@ pub fn gltf_scene_v4(b: &mut Builder) -> Box<dyn Op> {
         bounds_center: [0.0; 3],
         hidden_nodes: vec![],
         ready: false,
+        needs_mat_update: true,
     })
 }
 
@@ -217,7 +221,7 @@ impl GltfSceneV4 {
             let mut g = scene.borrow_mut();
             for i in 0..g.nodes.len() {
                 if !g.nodes[i].is_child {
-                    g.render_node(&mut e.cgl, i, false, true, false, true);
+                    g.render_node(&mut e.cgl, i, false, true, true, false, true);
                 }
             }
         }
@@ -225,6 +229,36 @@ impl GltfSceneV4 {
         self.update_animation(e);
         e.set_num(self.loading, 0.0);
         self.finished_loading = true;
+        self.needs_mat_update = true;
+    }
+
+    /// updateMaterials: gltf.shaders from the GltfSetMaterial ops linked to "Materials" (their "Shader" and
+    /// "Material Name" ports), by glTF material name. A single link is looked at again every frame. The
+    /// other single-link form (an object of name -> shader) has no native producer.
+    fn update_materials(&mut self, e: &Engine) {
+        let Some(g) = &self.gltf else { return };
+        let mut g = g.borrow_mut();
+        g.shaders.clear();
+        let has_value = !matches!(e.get(self.materials), Value::None);
+        let links = &e.ports[self.materials].links;
+        if links.len() == 1 && has_value {
+            self.needs_mat_update = true;
+        }
+        if has_value {
+            for &out in links {
+                let op = e.ports[out].op;
+                let (Some(ps), Some(pn)) = (e.find_port(op, "Shader"), e.find_port(op, "Material Name")) else { continue };
+                let Some(shader) = e.shader(ps) else { continue };
+                let name = e.get(pn).as_str();
+                let hits: Vec<usize> = (0..g.raw_materials.len()).filter(|&i| g.raw_materials[i].get("name").and_then(|n| n.as_str()) == Some(&*name)).collect();
+                for i in hits {
+                    g.shaders.insert(i, shader);
+                }
+            }
+        }
+        if !(links.len() == 1 && has_value) {
+            self.needs_mat_update = false;
+        }
     }
 
     fn update_center(&mut self, e: &Engine) {
@@ -302,6 +336,8 @@ impl Op for GltfSceneV4 {
             self.update_center(e);
         } else if p == self.camera {
             self.set_cam(e);
+        } else if p == self.materials {
+            self.needs_mat_update = true;
         }
         if !self.ready {
             return;
@@ -354,6 +390,9 @@ impl Op for GltfSceneV4 {
 
         let old = set_current_scene(scene.clone());
         e.trigger(self.next_before);
+        if self.finished_loading && self.needs_mat_update {
+            self.update_materials(e);
+        }
 
         let cam = match (&scene, self.cam) {
             (Some(g), Some(c)) => Some(g.borrow().nodes[c].abs_mat),
@@ -368,10 +407,11 @@ impl Op for GltfSceneV4 {
         if let Some(g) = &scene {
             let mut g = g.borrow_mut();
             g.time = time;
+            g.use_mat_props = e.bool(self.use_mat_props);
             let draw = e.bool(self.render);
             for i in 0..g.nodes.len() {
                 if !g.nodes[i].is_child {
-                    g.render_node(&mut e.cgl, i, false, !draw, false, false);
+                    g.render_node(&mut e.cgl, i, false, !draw, false, false, false);
                 }
             }
         }
@@ -397,6 +437,7 @@ struct GltfNodeV2 {
     trans: PortId,
     draw: PortId,
     childs: PortId,
+    ignore_material: PortId,
     next: PortId,
     geom_out: PortId,
     found: PortId,
@@ -412,11 +453,11 @@ pub fn gltf_node_v2(b: &mut Builder) -> Box<dyn Op> {
     let trans = b.in_bool("Transformation", true);
     let draw = b.in_bool("Draw Mesh", true);
     let childs = b.in_bool("Draw Childs", true);
-    b.in_bool("Ignore Material", true);
+    let ignore_material = b.in_bool("Ignore Material", true);
     b.in_bool("Use Scene Time", true);
     b.in_float("Time", 0.0);
     Box::new(GltfNodeV2 {
-        name, trans, draw, childs,
+        name, trans, draw, childs, ignore_material,
         next: b.out_trigger("Next"),
         geom_out: b.out_object("Geometry"),
         found: b.out_number("Found"),
@@ -470,13 +511,119 @@ impl Op for GltfNodeV2 {
                 e.cgl.push_model_matrix();
                 g.transform(&mut e.cgl, n);
             }
-            let (draw, childs) = (e.bool(self.draw), e.bool(self.childs));
-            g.render_node(&mut e.cgl, n, !trans, !draw, !childs, true);
+            let (draw, childs, ign) = (e.bool(self.draw), e.bool(self.childs), e.bool(self.ignore_material));
+            g.render_node(&mut e.cgl, n, !trans, !draw, ign, !childs, true);
         }
         e.trigger(self.next);
         if self.node.is_some() && trans {
             e.cgl.pop_model_matrix();
         }
         e.cgl.pop_model_matrix();
+    }
+}
+
+// Ops.Gl.GLTF.GltfGeometry ------------------------------------------------------------------------
+
+/// The geometry of a mesh of the current scene, by mesh name ("exact", "starts with", "contains") and
+/// submesh (primitive) index; looked up again when the scene reloads.
+struct GltfGeometry {
+    name: PortId,
+    match_mode: PortId,
+    submesh: PortId,
+    next: PortId,
+    geom_out: PortId,
+    found: PortId,
+    /// the mesh was found (mesh != null in the JavaScript)
+    has_mesh: bool,
+    loaded: Option<u64>,
+}
+
+pub fn gltf_geometry(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("Update");
+    let name = b.in_string("Name", "default");
+    let match_mode = b.in_string("Name Match", "exact");
+    let submesh = b.in_float("Submesh", 0.0);
+    Box::new(GltfGeometry {
+        name,
+        match_mode,
+        submesh,
+        next: b.out_trigger("Next"),
+        geom_out: b.out_object("Geometry"),
+        found: b.out_number("Found"),
+        has_mesh: false,
+        loaded: None,
+    })
+}
+
+impl Op for GltfGeometry {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.name || p == self.match_mode || p == self.submesh {
+            e.set(self.geom_out, Value::None);
+            self.has_mesh = false;
+            e.set_num(self.found, 0.0);
+        }
+    }
+
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let Some(scene) = current_scene() else { return };
+        let loaded = scene.borrow().loaded;
+        if self.loaded != Some(loaded) {
+            self.has_mesh = false;
+        }
+        if !self.has_mesh {
+            self.loaded = Some(loaded);
+            let name = e.get(self.name).as_str();
+            let mode = e.get(self.match_mode).as_str();
+            // inInt: the saved value as an integer, Math.abs for the index
+            let idx = (e.num(self.submesh) as i64).unsigned_abs() as usize;
+            let g = scene.borrow();
+            let mut geom = None;
+            for m in &g.meshes {
+                let matches = match &*mode {
+                    "exact" => m.name == *name,
+                    "contains" => m.name.contains(&*name),
+                    _ => m.name.starts_with(&*name),
+                };
+                if matches {
+                    // mesh = meshes[i]: set even when the submesh is missing
+                    self.has_mesh = true;
+                    if let Some(p) = m.prims.get(idx) {
+                        geom = Some(p.geom.clone());
+                        break;
+                    }
+                }
+            }
+            drop(g);
+            let found = geom.is_some();
+            e.set(self.geom_out, geom.map(|g| Value::Obj(g)).unwrap_or(Value::None));
+            e.set_num(self.found, if found { 1.0 } else { 0.0 });
+        }
+        e.trigger(self.next);
+    }
+}
+
+// Ops.Gl.GLTF.GltfSetMaterial ---------------------------------------------------------------------
+
+/// A shader for a glTF material name; the scene reads both ports through the link ("Materials")
+struct GltfSetMaterial {
+    shader: PortId,
+    name: PortId,
+    out: PortId,
+}
+
+pub fn gltf_set_material(b: &mut Builder) -> Box<dyn Op> {
+    let shader = b.in_object("Shader");
+    let name = b.in_string("Material Name", "none");
+    let out = b.out_object("Material");
+    Box::new(GltfSetMaterial { shader, name, out })
+}
+
+impl Op for GltfSetMaterial {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.shader || p == self.name {
+            // outMat.setRef(inShader.get() || cgl.getDefaultShader())
+            let s = e.shader(self.shader).unwrap_or(e.cgl.default_shader());
+            e.set_shader(self.out, s);
+        }
     }
 }

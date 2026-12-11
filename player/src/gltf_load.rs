@@ -9,7 +9,7 @@
 //! Not ported: Draco (the op shows an error until a Draco op exists; nodes stay empty), skins,
 //! morph targets, animation playback (only the animation lengths are read), the Materials port.
 
-use crate::cgl::{Cgl, Geometry, Mesh};
+use crate::cgl::{Cgl, Geometry, Mesh, UniformValue};
 use crate::glm::{self, Mat4};
 use gltf::json;
 use std::rc::Rc;
@@ -302,6 +302,14 @@ pub struct Prim {
     pub material: Option<usize>,
     pub bounds: BBox,
     mesh: Option<Mesh>,
+    /// _matDiffuseColor (baseColorFactor), _matPbrMetalness, _matPbrRoughness (null: None)
+    pub mat_diffuse: Option<[f32; 4]>,
+    pub mat_metal: Option<f32>,
+    pub mat_rough: Option<f32>,
+    /// _matDiffuseColorOrig etc.: the shader's values before the last override (undefined: None)
+    orig_diffuse: Option<[f32; 4]>,
+    orig_metal: Option<f32>,
+    orig_rough: Option<f32>,
 }
 
 pub struct Gltf {
@@ -322,6 +330,12 @@ pub struct Gltf {
     pub version: u32,
     /// KHR_draco_mesh_compression is used: the op shows an error, nothing is parsed
     pub needs_draco: bool,
+    /// json.materials as plain JSON (absent properties matter: the typed json fills in defaults)
+    pub raw_materials: Vec<serde_json::Value>,
+    /// gltf.shaders: material index -> shader (GltfSetMaterial)
+    pub shaders: std::collections::HashMap<usize, crate::cgl::ShaderId>,
+    /// the scene's "Use Material Properties"
+    pub use_mat_props: bool,
 }
 
 /// Gltf::parse error for a file without the "glTF" magic
@@ -351,7 +365,15 @@ impl Gltf {
             loaded: LOAD_ID.fetch_add(1, Ordering::Relaxed),
             version: glb.header.version,
             needs_draco: false,
+            raw_materials: vec![],
+            shaders: Default::default(),
+            use_mat_props: false,
         };
+        if let Ok(serde_json::Value::Object(raw)) = serde_json::from_slice::<serde_json::Value>(&glb.json) {
+            if let Some(serde_json::Value::Array(m)) = raw.get("materials") {
+                g.raw_materials = m.clone();
+            }
+        }
         let root = g.json.clone();
         if root.extensions_used.iter().any(|e| e == "KHR_draco_mesh_compression") {
             g.needs_draco = true;
@@ -369,7 +391,8 @@ impl Gltf {
             });
             let mut group = MeshGroup { name, prims: vec![], bounds: BBox::default() };
             for p in &m.primitives {
-                let prim = build_prim(p, &acc, opts);
+                let mut prim = build_prim(p, &acc, opts);
+                prim.material_props(&g.raw_materials);
                 group.bounds.apply_bbox(&prim.bounds);
                 group.prims.push(prim);
             }
@@ -480,7 +503,8 @@ impl Gltf {
     }
 
     /// node.render(cgl, dontTransform, dontDrawMesh, ignoreMaterial, ignoreChilds, drawHidden)
-    pub fn render_node(&mut self, cgl: &mut Cgl, i: usize, dont_transform: bool, dont_draw_mesh: bool, ignore_childs: bool, draw_hidden: bool) {
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_node(&mut self, cgl: &mut Cgl, i: usize, dont_transform: bool, dont_draw_mesh: bool, ignore_material: bool, ignore_childs: bool, draw_hidden: bool) {
         if !dont_transform {
             cgl.push_model_matrix();
             self.transform(cgl, i);
@@ -488,14 +512,14 @@ impl Gltf {
         let hidden = self.nodes[i].hidden;
         if !hidden || draw_hidden {
             if let (Some(m), false) = (self.nodes[i].mesh, dont_draw_mesh) {
-                self.render_mesh_group(cgl, m);
+                self.render_mesh_group(cgl, m, ignore_material);
             }
         }
         if !ignore_childs && !hidden {
             for k in 0..self.nodes[i].children.len() {
                 let c = self.nodes[i].children[k];
                 if c < self.nodes.len() {
-                    self.render_node(cgl, c, dont_transform, dont_draw_mesh, ignore_childs, draw_hidden);
+                    self.render_node(cgl, c, dont_transform, dont_draw_mesh, ignore_material, ignore_childs, draw_hidden);
                 }
             }
         }
@@ -504,14 +528,70 @@ impl Gltf {
         }
     }
 
-    /// gltfMeshGroup.render -> gltfMesh.render with the current shader (no material assigned)
-    fn render_mesh_group(&mut self, cgl: &mut Cgl, m: usize) {
+    /// gltfMeshGroup.render -> gltfMesh.render (v4): the material's shader from gltf.shaders, or with
+    /// "Use Material Properties" the glTF colour/metalness/roughness on the current shader's uniforms
+    fn render_mesh_group(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool) {
+        let use_props = self.use_mat_props;
         for p in &mut self.meshes[m].prims {
             if p.mesh.is_none() {
                 p.mesh = Some(p.create_mesh(cgl));
             }
+            let assigned = p.material.and_then(|i| self.shaders.get(&i).copied());
+            let use_mat = !ignore_material && assigned.is_some();
+            if let (true, Some(s)) = (use_mat, assigned) {
+                cgl.push_shader(s);
+            }
+            let cur = cgl.current_shader();
+            let [diff_u, metal_u, rough_u] = cgl.shaders[cur].gltf_props;
+            if assigned.is_none() && use_props {
+                let s = &mut cgl.shaders[cur];
+                if let (Some(u), Some(d)) = (diff_u, p.mat_diffuse) {
+                    if let Some(UniformValue::F4(v)) = s.uniform_value(u) {
+                        p.orig_diffuse = Some(*v);
+                    }
+                    s.set_uniform(u, UniformValue::F4(d));
+                }
+                if let Some(u) = metal_u {
+                    match p.mat_metal {
+                        Some(v) => {
+                            if let Some(UniformValue::F1(o)) = s.uniform_value(u) {
+                                p.orig_metal = Some(*o);
+                            }
+                            s.set_uniform(u, UniformValue::F1(v));
+                        }
+                        None => s.set_uniform(u, UniformValue::F1(0.0)),
+                    }
+                }
+                if let Some(u) = rough_u {
+                    match p.mat_rough {
+                        Some(v) => {
+                            if let Some(UniformValue::F1(o)) = s.uniform_value(u) {
+                                p.orig_rough = Some(*o);
+                            }
+                            s.set_uniform(u, UniformValue::F1(v));
+                        }
+                        None => s.set_uniform(u, UniformValue::F1(0.0)),
+                    }
+                }
+            }
             if let Some(mesh) = &p.mesh {
                 cgl.draw(mesh);
+            }
+            if use_props {
+                // setMatProps: restore (an undefined original leaves the uniform as it is)
+                let s = &mut cgl.shaders[cur];
+                if let (Some(u), Some(_), Some(o)) = (diff_u, p.mat_diffuse, p.orig_diffuse) {
+                    s.set_uniform(u, UniformValue::F4(o));
+                }
+                if let (Some(u), Some(o)) = (metal_u, p.orig_metal) {
+                    s.set_uniform(u, UniformValue::F1(o));
+                }
+                if let (Some(u), Some(o)) = (rough_u, p.orig_rough) {
+                    s.set_uniform(u, UniformValue::F1(o));
+                }
+            }
+            if use_mat {
+                cgl.pop_shader();
             }
         }
     }
@@ -553,6 +633,24 @@ impl Node {
 const LINES: u32 = 0x0001;
 
 impl Prim {
+    /// the material part of the gltfMesh constructor (v4): baseColorFactor as is (undefined when
+    /// absent), metallic/roughness 1 when absent and null (no override) when 0
+    fn material_props(&mut self, raw: &[serde_json::Value]) {
+        let Some(pbr) = self.material.and_then(|i| raw.get(i)).and_then(|m| m.get("pbrMetallicRoughness")) else {
+            return;
+        };
+        self.mat_diffuse = pbr.get("baseColorFactor").and_then(|v| v.as_array()).map(|a| {
+            let c = |i: usize| a.get(i).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+            [c(0), c(1), c(2), c(3)]
+        });
+        let factor = |k: &str| match pbr.get(k) {
+            None => Some(1.0),
+            Some(v) => v.as_f64().filter(|x| *x != 0.0 && !x.is_nan()).map(|x| x as f32),
+        };
+        self.mat_metal = factor("metallicFactor");
+        self.mat_rough = factor("roughnessFactor");
+    }
+
     /// gltfMesh.render: op.patch.cg.createMesh(geom, { glPrimitive })
     fn create_mesh(&self, cgl: &mut Cgl) -> Mesh {
         let g = &self.geom;
@@ -873,6 +971,12 @@ fn build_prim(p: &json::mesh::Primitive, acc: &[AccBuf], opts: LoadOptions) -> P
         material: p.material.map(|m| m.value()),
         bounds,
         mesh: None,
+        mat_diffuse: None,
+        mat_metal: None,
+        mat_rough: None,
+        orig_diffuse: None,
+        orig_metal: None,
+        orig_rough: None,
     }
 }
 

@@ -312,6 +312,7 @@ pub fn basic_material_v3(b: &mut Builder) -> Box<dyn Op> {
     let (r, g, bl) = (b.random(), b.random(), b.random());
     let rgba = [b.in_float("r", r), b.in_float("g", g), b.in_float("b", bl), b.in_float("a", 1.0)];
     s.add_uniform(Stage::Frag, "color", UniformValue::F4([0.0; 4]));
+    s.gltf_props = [Some("color"), None, None];
     let texture = b.in_texture("texture");
     let colorize = b.in_bool("colorizeTexture", false);
     let vertex_colors = b.in_bool("Vertex Colors", false);

@@ -3080,6 +3080,71 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // "Use Material Properties" (v4): the glTF base colour / metallic / roughness factors on the current
+    // shader's uniforms for each mesh, then restored. Left under a PbrMaterial (Box "orange": metallic 0 is
+    // no override and sets 0, roughness 0.8; Pyramid "blue": both factors absent = 1; the Strip has no
+    // material and keeps the op's colour), right under LambertMaterial_v2 with GltfSetMaterial giving
+    // material "blue" the shader of a second PbrMaterial (rendered first, drawing a small sphere).
+    id: "gltf-material-properties",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.GLTF.GltfSetMaterial", "Ops.Gl.Pbr.PbrMaterial", "Ops.Gl.Phong.LambertMaterial_v2", "Ops.Graphics.Meshes.Sphere_v2", TRANSFORM],
+    frames: [1, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const t = p.op(TRANSFORM, { posX: -1, rotX: 20, scale: 0.8 });
+      gltfTimer(p, timer, 40, t, "rotY");
+      const pbr = p.op("Ops.Gl.Pbr.PbrMaterial", { R: 0.9, G: 0.9, B: 0.9, Roughness: 0.3, Metalness: 0.5 });
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, "Rescale Size": 1.6, "Use Material Properties": true });
+      p.link(seq, "trigger 0", t, "render").link(t, "trigger", pbr, "render").link(pbr, "Next", scene, "Render");
+      // the shader for "blue", rendered once per frame before the right scene
+      const pt = p.op(TRANSFORM, { posX: 0, posY: -0.8, scale: 0.4 });
+      const pbr2 = p.op("Ops.Gl.Pbr.PbrMaterial", { R: 0.6, G: 0.1, B: 0.8, Roughness: 0.2, Metalness: 0.9 });
+      const sph = p.op("Ops.Graphics.Meshes.Sphere_v2", { radius: 0.3 });
+      p.link(seq, "trigger 1", pt, "render").link(pt, "trigger", pbr2, "render").link(pbr2, "Next", sph, "render");
+      const t2 = p.op(TRANSFORM, { posX: 1.1, rotX: 20, scale: 0.8 });
+      gltfTimer(p, timer, -30, t2, "rotY");
+      const lam = p.op("Ops.Gl.Phong.LambertMaterial_v2", { "Diffuse R": 1, "Diffuse G": 1, "Diffuse B": 1 });
+      const setMat = p.op("Ops.Gl.GLTF.GltfSetMaterial", { "Material Name": "blue" });
+      p.link(pbr2, "Shader", setMat, "Shader");
+      const scene2 = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, "Rescale Size": 1.6, "Use Material Properties": true });
+      p.link(setMat, "Material", scene2, "Materials");
+      p.link(seq, "trigger 2", t2, "render").link(t2, "trigger", lam, "Execute").link(lam, "next", scene2, "Render");
+      return p.json();
+    },
+  },
+  {
+    // GltfGeometry under a scene that does not draw (Draw off): mesh "Box" (exact), the first mesh
+    // starting with "Py", "Strip" via "contains" "tri", and a missing submesh 1 of "Box" (nothing drawn),
+    // each drawn by RenderGeometry_v2 with its own BasicMaterial.
+    id: "gltf-geometry",
+    covers: ["Ops.Gl.GLTF.GltfGeometry", "Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.RenderGeometry_v2", MATERIAL, TRANSFORM, "Ops.Trigger.Sequence"],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq, timer } = gltfStage(p);
+      const scene = p.op("Ops.Gl.GLTF.GltfScene_v4", { "glb File": GLTF_FILE, Draw: false, Rescale: false, Center: "None" });
+      p.link(seq, "trigger 0", scene, "Render");
+      const inner = p.op("Ops.Trigger.Sequence");
+      p.link(scene, "Next", inner, "exe");
+      const geoms: [Record<string, any>, number, number[]][] = [
+        [{ Name: "Box" }, -1.3, [1, 0.5, 0.2]],
+        [{ Name: "Py", "Name Match": "starts with" }, 0, [0.3, 0.6, 1]],
+        [{ Name: "tri", "Name Match": "contains" }, 1.2, [0.4, 1, 0.4]],
+        [{ Name: "Box", Submesh: 1 }, 0, [1, 1, 1]],
+      ];
+      geoms.forEach(([values, x, [r, g, b]], i) => {
+        const gg = p.op("Ops.Gl.GLTF.GltfGeometry", values);
+        const t = p.op(TRANSFORM, { posX: x, posY: i == 3 ? -1 : 0, rotX: 25, scale: 0.8 });
+        gltfTimer(p, timer, 30 + i * 10, t, "rotY");
+        const m = material(p, r, g, b);
+        const rg = p.op("Ops.Gl.RenderGeometry_v2");
+        p.link(inner, `trigger ${i}`, gg, "Update").link(gg, "Next", t, "render").link(t, "trigger", m, "render").link(m, "trigger", rg, "render");
+        p.link(gg, "Geometry", rg, "Geometry");
+      });
+      return p.json();
+    },
+  },
   // --- pbr ---
   {
     // PbrMaterial (v1) without lights or environment: the default point light at the camera

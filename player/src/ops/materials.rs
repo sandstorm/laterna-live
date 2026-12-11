@@ -142,10 +142,12 @@ pub fn lambert_material_v2(b: &mut Builder) -> Box<dyn Op> {
     s.define("NUM_LIGHTS", "1");
     let rgba = [r, g, bl, a];
     s.add_uniform(Stage::Undeclared, "materialColor", UniformValue::F4(rgba.map(|p| b.e.num(p) as f32)));
-    b.out_object("Shader");
+    s.gltf_props = [Some("materialColor"), None, None];
+    let out_shader = b.out_object("Shader");
     // MAX_LIGHTS: 16 unless the GPU only has 64 fragment uniform vectors
     s.define("MAX_LIGHTS", "16");
     let shader = b.e.cgl.add_shader(s);
+    b.e.set_shader(out_shader, shader);
     Box::new(LambertMaterialV2 { rgba, double_sided, diffuse, colorize, next, shader, has_diffuse_uniform: false, old_count: 0, default_uniform: false })
 }
 

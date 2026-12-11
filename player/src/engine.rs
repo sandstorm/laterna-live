@@ -463,6 +463,16 @@ impl Engine {
             _ => None,
         }
     }
+    /// a shader object on a port (outShader.setRef(shader)), see cgl::ShaderHandle
+    pub fn shader(&self, p: PortId) -> Option<crate::cgl::ShaderId> {
+        match &self.ports[p].value {
+            Value::Obj(o) => o.clone().downcast::<crate::cgl::ShaderHandle>().ok().map(|h| h.0),
+            _ => None,
+        }
+    }
+    pub fn set_shader(&mut self, p: PortId, s: crate::cgl::ShaderId) {
+        self.set(p, Value::Obj(Rc::new(crate::cgl::ShaderHandle(s))));
+    }
     pub fn set_texture(&mut self, p: PortId, t: Option<Rc<crate::texture::Texture>>) {
         self.set(p, match t {
             Some(t) => Value::Obj(t),

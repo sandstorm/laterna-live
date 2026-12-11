@@ -351,9 +351,15 @@ pub struct Shader {
     pub wireframe: bool,
     /// bumped on every change that needs a recompile (stands in for shader.lastCompile)
     pub version: u64,
+    /// shader.uniformColorDiffuse / uniformPbrMetalness / uniformPbrRoughness: the uniforms GltfScene_v4's
+    /// "Use Material Properties" overrides (set by the material ops that define them)
+    pub gltf_props: [Option<&'static str>; 3],
 }
 
 pub type ShaderId = usize;
+
+/// A shader as an object port value (material ops' "Shader" outputs, GltfSetMaterial)
+pub struct ShaderHandle(pub ShaderId);
 
 impl Shader {
     pub fn new(name: &str, vert: &str, frag: &str) -> Shader {
@@ -380,6 +386,7 @@ impl Shader {
             textures: vec![],
             wireframe: false,
             version: 0,
+            gltf_props: [None; 3],
         }
     }
 
@@ -1251,6 +1258,10 @@ impl Cgl {
     }
     pub fn pop_shader(&mut self) {
         self.shader_stack.pop();
+    }
+    /// cgl.getDefaultShader()
+    pub fn default_shader(&self) -> ShaderId {
+        self.simple_shader
     }
     pub fn current_shader(&self) -> ShaderId {
         *self.shader_stack.last().unwrap_or(&self.simple_shader)

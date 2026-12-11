@@ -325,6 +325,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     // --- gltf ---
     r.insert("Ops.Gl.GLTF.GltfScene_v4", gltf::gltf_scene_v4);
     r.insert("Ops.Gl.GLTF.GltfNode_v2", gltf::gltf_node_v2);
+    r.insert("Ops.Gl.GLTF.GltfGeometry", gltf::gltf_geometry);
+    r.insert("Ops.Gl.GLTF.GltfSetMaterial", gltf::gltf_set_material);
     // --- pbr ---
     r.insert("Ops.Gl.Pbr.PbrEnvironmentLight", pbr::pbr_environment_light);
     r.insert("Ops.Gl.Pbr.PbrMaterial", pbr::pbr_material);

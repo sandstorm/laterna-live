@@ -564,7 +564,7 @@ fn pbr_material_v(b: &mut Builder, v: usize) -> Box<dyn Op> {
     let flip = b.in_bool("Flip Textures", false);
     let gamma = (v == 0).then(|| b.in_bool("Gamma encoded", false));
     let next = b.out_trigger("Next");
-    b.out_object("Shader");
+    let out_shader = b.out_object("Shader");
 
     let mut bound = vec![
         Bound { name: "tonemappingExposure", ports: vec![exposure] },
@@ -608,7 +608,10 @@ fn pbr_material_v(b: &mut Builder, v: usize) -> Box<dyn Op> {
     s.add_uniform(Stage::Undeclared, "_PCOrigin", UniformValue::F3([0.0; 3]));
     s.add_uniform(Stage::Undeclared, "_PCboxMin", UniformValue::F3([-1.0; 3]));
     s.add_uniform(Stage::Undeclared, "_PCboxMax", UniformValue::F3([1.0; 3]));
+    s.gltf_props = [Some("_Albedo"), Some("_Metalness"), Some("_Roughness")];
     let shader = b.e.cgl.add_shader(s);
+    // buildShader() at construction: shaderOut.setRef(PBRShader)
+    b.e.set_shader(out_shader, shader);
     let op = PbrMaterial {
         v,
         shader,

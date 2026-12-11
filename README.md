@@ -83,7 +83,8 @@ PBR round (650 op types registered): Ops.Gl.Pbr.PbrEnvironmentLight (BRDF LUT, d
 specular cubemaps from an RGBE equirect map, captured once; cube textures and `copyTexImage2D` per mip level, `ops/pbr.rs`)
 and PbrMaterial v1/v2/v3 (one port: the light stack rebuilds the shader per light type, default light at the camera,
 `cgl.tempData.pbrEnvStack`). Cases pbr-default-light, pbr-environment (asset env.rgbe.png, tools/rgbe-env-asset.ts),
-pbr-lights (references pending). References and native renders are now keyed on the assets a patch names, not the whole
+pbr-lights (references pending). glTF: GltfGeometry, GltfSetMaterial (material ops' "Shader" outputs are
+shader objects now) and GltfScene_v4's "Use Material Properties"; cases gltf-material-properties, gltf-geometry. References and native renders are now keyed on the assets a patch names, not the whole
 assets folder (reference KEY_SCHEME 3; existing references are adopted).
 
 The sections below are the history of earlier rounds.
