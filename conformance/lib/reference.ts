@@ -167,7 +167,7 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
     } else {
       writeFileSync(join(outDir, "patch.json"), JSON.stringify(c.patch));
     }
-    result.errors = [...(await page.eval<string[]>("window.__conf.errors")), ...page.log];
+    result.errors = [...result.errors, ...(await page.eval<string[]>("window.__conf.errors")), ...page.log];
   } catch (e) {
     result.errors.push(String(e));
   } finally {
