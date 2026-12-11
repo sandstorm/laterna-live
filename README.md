@@ -92,8 +92,10 @@ BIN chunk, depth/cull states) and v5's tangent handling. EXT_mesh_gpu_instancing
 gltf-v5-instancing, asset gltf-instanced.glb from tools/gltf-instanced-asset.ts). Node orders from `data` (case gltf-v5-node-order,
 asset gltf-ordered.glb). Not ported yet: "Free Memory" (memory only), material variants. GltfTexture_v2 outputs the scene's loaded images. Cases gltf-v5-materials, gltf-texture-v2.
 glTF node animations (v4/v5): translation/rotation/scale tracks as cables Anims (LINEAR with quaternion slerp,
-STEP, CUBICSPLINE), "Animation" selects an action, morph weights are evaluated (not drawn yet); case gltf-animation,
-asset gltf-animated.glb (tools/gltf-animated-asset.ts). Skins and morph targets are not ported yet.
+STEP, CUBICSPLINE), "Animation" selects an action, case gltf-animation, asset gltf-animated.glb (tools/gltf-animated-asset.ts).
+Morph targets (v4 and v5 texture layouts, animated weights; v5 without weights draws the plain mesh, where
+cables' shader would not compile): case gltf-morph-targets, asset gltf-morph.glb (tools/gltf-morph-asset.ts).
+Float textures from data (Rgba32F) are uploaded now. Skins are not ported yet.
 
 The sections below are the history of earlier rounds.
 

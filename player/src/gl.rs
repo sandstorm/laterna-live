@@ -188,6 +188,7 @@ gl_api! {
     fn Uniform2f(l: GLint, a: GLfloat, b: GLfloat);
     fn Uniform3f(l: GLint, a: GLfloat, b: GLfloat, c: GLfloat);
     fn Uniform4f(l: GLint, a: GLfloat, b: GLfloat, c: GLfloat, d: GLfloat);
+    fn Uniform1fv(l: GLint, n: GLsizei, v: *const GLfloat);
     fn UniformMatrix4fv(l: GLint, n: GLsizei, t: GLboolean, v: *const GLfloat);
     fn GenBuffers(n: GLsizei, out: *mut GLuint);
     fn DeleteBuffers(n: GLsizei, b: *const GLuint);

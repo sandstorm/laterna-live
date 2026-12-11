@@ -39,6 +39,8 @@ pub struct ShaderModifier {
     uniforms: Vec<(String, Stage, UniformValue)>,
     /// _definesToggled, in insertion order
     defines_toggled: Vec<(String, bool)>,
+    /// _defines (define(name, value)), in insertion order; None: removeDefine
+    defines: Vec<(String, Option<String>)>,
     copies: Vec<Copy>,
     /// pushTexture'd since the last bind: (unprefixed uniform name, texture)
     textures: Vec<(String, Rc<Texture>)>,
@@ -64,6 +66,7 @@ impl ShaderModifier {
             prefix: module_prefix(),
             uniforms: vec![],
             defines_toggled: vec![],
+            defines: vec![],
             copies: vec![],
             textures: vec![],
             needs_texture_push: false,
@@ -106,6 +109,14 @@ impl ShaderModifier {
         let p = self.prefixed(name);
         for c in &self.copies {
             cgl.shaders[c.copy].set_uniform(&p, value.clone());
+        }
+    }
+
+    /// define(name, value)
+    pub fn define(&mut self, name: &str, value: &str) {
+        match self.defines.iter_mut().find(|(n, _)| n == name) {
+            Some(d) => d.1 = Some(value.into()),
+            None => self.defines.push((name.into(), Some(value.into()))),
         }
     }
 
@@ -170,7 +181,14 @@ impl ShaderModifier {
             self.needs_texture_push = true;
         }
         let copy = self.copies.iter().find(|c| c.orig == orig).map(|c| c.copy).unwrap();
-        // _updateDefines
+        // _updateDefines: values first, then the toggled ones
+        for (name, v) in &self.defines {
+            let p = self.prefixed(name);
+            match v {
+                Some(v) => cgl.shaders[copy].define(&p, v),
+                None => cgl.shaders[copy].toggle_define(&p, false),
+            }
+        }
         for (name, on) in &self.defines_toggled {
             let p = self.prefixed(name);
             cgl.shaders[copy].toggle_define(&p, *on);

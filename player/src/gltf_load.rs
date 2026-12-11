@@ -6,8 +6,9 @@
 //! without a bufferView are not counted, normalized integer attributes stay raw, bounding boxes
 //! transform only their min/max corners, calcTangentsBitangents uses one shared sdir vector).
 //!
-//! Not ported: Draco (the op shows an error until a Draco op exists; nodes stay empty), skins,
-//! morph targets, animation playback (only the animation lengths are read), the Materials port.
+//! Morph targets (GltfTargetsRenderer: a float texture of the targets, a "gltftarget" module) and node
+//! animations (cables Anims per component) are ported. Not ported: Draco (the op shows an error until a
+//! Draco op exists; nodes stay empty), skins.
 
 use crate::cgl::{Cgl, Geometry, Mesh, UniformValue};
 use crate::glm::{self, Mat4};
@@ -341,6 +342,10 @@ pub struct Prim {
     mesh: Option<Mesh>,
     /// mesh._gltfInstancer: the node whose instances the mesh holds
     inst_key: Option<usize>,
+    /// geom.morphTargets as GltfTargetsRenderer lays them out in its float texture
+    morph: Option<Box<Morph>>,
+    /// gltfMesh.weights: the node's animated weights, kept from the last render that had them
+    weights: Option<Vec<f64>>,
     /// _matDiffuseColor (baseColorFactor), _matPbrMetalness, _matPbrRoughness (null: None)
     pub mat_diffuse: Option<[f32; 4]>,
     pub mat_metal: Option<f32>,
@@ -738,11 +743,13 @@ impl Gltf {
         let hidden = self.nodes[i].hidden;
         if !hidden || draw_hidden {
             if let (Some(m), false) = (self.nodes[i].mesh, dont_draw_mesh) {
+                // node.weights exist once animWeights played
+                let weights = self.nodes[i].anim_weights.as_ref().map(|_| self.nodes[i].weights.clone());
                 if self.v5 {
                     let inst = self.nodes[i].instancer.clone().map(|v| (i, v));
-                    self.render_mesh_group_v5(cgl, m, ignore_material, inst);
+                    self.render_mesh_group_v5(cgl, m, ignore_material, inst, weights);
                 } else {
-                    self.render_mesh_group(cgl, m, ignore_material);
+                    self.render_mesh_group(cgl, m, ignore_material, weights);
                 }
             }
         }
@@ -761,7 +768,7 @@ impl Gltf {
 
     /// gltfMesh.render (v5): the material's shader from gltf.shaders, or with "Use Material Properties"
     /// the GltfMaterial bound to the current shader's materialPropUniforms around the draw
-    fn render_mesh_group_v5(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool, inst: Option<(usize, Rc<Vec<f32>>)>) {
+    fn render_mesh_group_v5(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool, inst: Option<(usize, Rc<Vec<f32>>)>, weights: Option<Vec<f64>>) {
         for k in 0..self.meshes[m].prims.len() {
             let p = &mut self.meshes[m].prims[k];
             if p.mesh.is_none() {
@@ -794,6 +801,10 @@ impl Gltf {
                     }
                 }
             }
+            if let Some(w) = &weights {
+                self.meshes[m].prims[k].weights = Some(w.clone());
+            }
+            let morphed = self.meshes[m].prims[k].morph_start(cgl, true);
             if inst.is_some() {
                 let md = self.inst_mod.get_or_insert_with(|| {
                     let mut md = crate::shadermod::ShaderModifier::new();
@@ -824,6 +835,9 @@ impl Gltf {
                 if let Some(md) = self.inst_mod.as_mut() {
                     md.unbind(cgl);
                 }
+            }
+            if morphed {
+                self.meshes[m].prims[k].morph_finish(cgl);
             }
             if use_mat {
                 cgl.pop_shader();
@@ -1005,9 +1019,9 @@ impl Gltf {
 
     /// gltfMeshGroup.render -> gltfMesh.render (v4): the material's shader from gltf.shaders, or with
     /// "Use Material Properties" the glTF colour/metalness/roughness on the current shader's uniforms
-    fn render_mesh_group(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool) {
+    fn render_mesh_group(&mut self, cgl: &mut Cgl, m: usize, ignore_material: bool, weights: Option<Vec<f64>>) {
         if self.v5 {
-            return self.render_mesh_group_v5(cgl, m, ignore_material, None);
+            return self.render_mesh_group_v5(cgl, m, ignore_material, None, weights);
         }
         let use_props = self.use_mat_props;
         for p in &mut self.meshes[m].prims {
@@ -1052,8 +1066,15 @@ impl Gltf {
                     }
                 }
             }
+            if let Some(w) = &weights {
+                p.weights = Some(w.clone());
+            }
+            let morphed = p.morph_start(cgl, false);
             if let Some(mesh) = &p.mesh {
                 cgl.draw(mesh);
+            }
+            if morphed {
+                p.morph_finish(cgl);
             }
             if use_props {
                 // setMatProps: restore (an undefined original leaves the uniform as it is)
@@ -1083,6 +1104,74 @@ impl Gltf {
             }
         }
     }
+}
+
+/// GltfTargetsRenderer's texture data: per target a row (or rows_per_geom rows) of positions, normals,
+/// tangents (as present), float RGBA
+pub struct Morph {
+    pixels: Option<Vec<f32>>,
+    w: usize,
+    h: usize,
+    rows_per_target: usize,
+    rows_per_geom: usize,
+    tex: Option<Rc<crate::texture::Texture>>,
+    modifier: Option<crate::shadermod::ShaderModifier>,
+}
+
+/// geom.morphTargets (fillGeomAttribs per target; a target without positions is a copy of the raw
+/// geometry with zeroed vertices) and makeTex (v4 / v5 layouts). None without targets, or when v5's
+/// texture would be taller than 2048.
+fn morph_data(p: &json::mesh::Primitive, acc: &[AccBuf], v5: bool) -> Option<Box<Morph>> {
+    use json::mesh::Semantic as S;
+    use json::validation::Checked;
+    let targets = p.targets.as_ref().filter(|t| !t.is_empty())?;
+    let get = |i: Option<json::Index<json::Accessor>>| i.and_then(|i| acc.get(i.value())).map(|a| a.floats()).unwrap_or_default();
+    let main = |s: S| p.attributes.get(&Checked::Valid(s)).and_then(|i| acc.get(i.value())).map(|a| a.floats()).unwrap_or_default();
+    let geoms: Vec<[Vec<f32>; 3]> = targets
+        .iter()
+        .map(|t| {
+            let v = get(t.positions);
+            if v.len() > 1 {
+                [v, get(t.normals), get(t.tangents)]
+            } else {
+                [vec![0.0; main(S::Positions).len()], main(S::Normals), main(S::Tangents)]
+            }
+        })
+        .collect();
+    let mut w = geoms[0][0].len() / 3;
+    let mut rows_per_geom = 1;
+    let max = 2048;
+    if v5 && w > max {
+        rows_per_geom = w.div_ceil(max);
+        w = max;
+    }
+    if !v5 {
+        w = w.min(16383); // MAX_TEXTURE_SIZE - 1
+    }
+    let rows_per_target = geoms[0].iter().filter(|a| !a.is_empty()).count();
+    let h = geoms.len() * rows_per_target * rows_per_geom;
+    if v5 && h > max {
+        return None;
+    }
+    let mut px = vec![0.0f32; w * h * 4];
+    let mut row = 0;
+    for g in &geoms {
+        for a in g.iter().filter(|a| !a.is_empty()) {
+            for j in (0..a.len()).step_by(3) {
+                let base = (row * w + j / 3) * 4;
+                for k in 0..3 {
+                    if let Some(x) = px.get_mut(base + k) {
+                        *x = a.get(j + k).copied().unwrap_or(f32::NAN);
+                    }
+                }
+                if let Some(x) = px.get_mut(base + 3) {
+                    *x = 1.0;
+                }
+            }
+            row += rows_per_geom;
+        }
+    }
+    Some(Box::new(Morph { pixels: Some(px), w, h, rows_per_target, rows_per_geom, tex: None, modifier: None }))
 }
 
 /// mesh.setNumInstances(n): instanceIndex 0..n when the count changes
@@ -1392,7 +1481,75 @@ impl Prim {
                 cgl.state.vao = 0;
             }
         }
+        if self.morph.is_some() {
+            // mesh.addVertexNumbers
+            let nums: Vec<f32> = (0..g.vertices.len() / 3).map(|i| i as f32).collect();
+            mesh.set_vertex_attribute(&cgl.gl, crate::cgl::attribute_slot("attrVertIndex").unwrap(), &nums, 1);
+            cgl.state.vao = 0;
+        }
         mesh
+    }
+
+    /// GltfTargetsRenderer.renderStart: the "gltftarget" module (offsets from the target texture times the
+    /// weights) on the current shader. false: nothing bound.
+    fn morph_start(&mut self, cgl: &mut Cgl, v5: bool) -> bool {
+        let weights = self.weights.clone();
+        let Some(md) = self.morph.as_mut() else { return false };
+        if md.tex.is_none() {
+            use crate::texture::{Filter, PixelFormat, Texture, Wrap};
+            let Some(px) = md.pixels.take() else { return false };
+            // initFromData uploads with the texture's flip (true): the last row first
+            let bytes: Vec<u8> = px.chunks(md.w * 4).rev().flatten().flat_map(|v| v.to_le_bytes()).collect();
+            // initFromData: v4 linear + repeat, v5 nearest (which forces clamp)
+            let (f, w) = if v5 { (Filter::Nearest, Wrap::ClampToEdge) } else { (Filter::Linear, Wrap::Repeat) };
+            md.tex = Some(Texture::new(&cgl.gl, md.w as i32, md.h as i32, f, w, PixelFormat::Rgba32F, Some(&bytes)));
+        }
+        // v5 declares MOD_ROWSGEOM / MOD_ROWSTARGET only with weights; without them its shader does not
+        // compile in cables. Here the mesh is then drawn without the module.
+        if v5 && weights.is_none() {
+            return false;
+        }
+        let tex = md.tex.clone().unwrap();
+        let modi = md.modifier.get_or_insert_with(|| {
+            let mut m = crate::shadermod::ShaderModifier::new();
+            let body = if v5 { include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v5/att_targets.vert") } else { include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v4/att_targets.vert") };
+            m.add_module(crate::shadermod::ModuleDef {
+                title: "gltftarget".into(),
+                name: "MODULE_VERTEX_POSITION",
+                priority: -2,
+                src_head_vert: include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v5/att_targets_head.vert").into(),
+                src_body_vert: body.into(),
+                ..Default::default()
+            });
+            m.add_uniform(crate::cgl::Stage::Vert, "MOD_targetTexInfo", UniformValue::F4([0.0; 4]));
+            m.add_uniform(crate::cgl::Stage::Vert, "MOD_targetTex", UniformValue::Tex(1));
+            m.add_uniform(crate::cgl::Stage::Undeclared, "MOD_weights", UniformValue::FArr(vec![]));
+            m
+        });
+        modi.push_texture("MOD_targetTex", tex);
+        match &weights {
+            Some(w) => {
+                modi.set_uniform(cgl, "MOD_weights", UniformValue::FArr(w.iter().map(|&x| x as f32).collect()));
+                modi.set_uniform(cgl, "MOD_targetTexInfo", UniformValue::F4([md.w as f32, md.h as f32, md.rows_per_target as f32, w.len() as f32]));
+                modi.define("MOD_NUM_WEIGHTS", &w.len().max(1).to_string());
+                if v5 {
+                    modi.define("MOD_ROWSGEOM", &format!("{}.0", md.rows_per_geom));
+                    modi.define("MOD_ROWSTARGET", &format!("{}.0", md.rows_per_target * md.rows_per_geom));
+                }
+            }
+            None => modi.define("MOD_NUM_WEIGHTS", "1"),
+        }
+        modi.bind(cgl);
+        cgl.push_model_matrix();
+        true
+    }
+
+    /// GltfTargetsRenderer.renderFinish
+    fn morph_finish(&mut self, cgl: &mut Cgl) {
+        cgl.pop_model_matrix();
+        if let Some(m) = self.morph.as_mut().and_then(|m| m.modifier.as_mut()) {
+            m.unbind(cgl);
+        }
     }
 }
 
@@ -1693,6 +1850,8 @@ fn build_prim(p: &json::mesh::Primitive, acc: &[AccBuf], opts: LoadOptions) -> P
         bounds,
         mesh: None,
         inst_key: None,
+        morph: morph_data(p, acc, opts.v5),
+        weights: None,
         mat_diffuse: None,
         mat_metal: None,
         mat_rough: None,

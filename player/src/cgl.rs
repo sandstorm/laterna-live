@@ -295,6 +295,8 @@ pub enum UniformValue {
     I1(i32),
     /// "2i": ivec2
     I2([i32; 2]),
+    /// "f[]": float array (declared by the shader source itself)
+    FArr(Vec<f32>),
 }
 
 /// A shader module (CGL.Shader.addModule): code injected at a {{MODULE_*}} slot, with `MOD_`
@@ -524,6 +526,7 @@ impl Shader {
             UniformValue::Bool(_) => "bool",
             UniformValue::I1(_) => "int",
             UniformValue::I2(_) => "ivec2",
+            UniformValue::FArr(_) => "float",
         }
     }
 
@@ -766,14 +769,19 @@ impl Shader {
                 if u.loc < 0 || u.uploaded.as_ref() == Some(&u.value) {
                     continue;
                 }
-                match u.value {
-                    UniformValue::F1(x) => (gl.Uniform1f)(u.loc, x),
+                match &u.value {
+                    UniformValue::F1(x) => (gl.Uniform1f)(u.loc, *x),
                     UniformValue::F2(c) => (gl.Uniform2f)(u.loc, c[0], c[1]),
                     UniformValue::F3(c) => (gl.Uniform3f)(u.loc, c[0], c[1], c[2]),
                     UniformValue::F4(c) => (gl.Uniform4f)(u.loc, c[0], c[1], c[2], c[3]),
-                    UniformValue::Tex(i) | UniformValue::I1(i) => (gl.Uniform1i)(u.loc, i),
-                    UniformValue::Bool(b) => (gl.Uniform1i)(u.loc, b as i32),
+                    UniformValue::Tex(i) | UniformValue::I1(i) => (gl.Uniform1i)(u.loc, *i),
+                    UniformValue::Bool(b) => (gl.Uniform1i)(u.loc, *b as i32),
                     UniformValue::I2(c) => (gl.Uniform2i)(u.loc, c[0], c[1]),
+                    UniformValue::FArr(v) => {
+                        if !v.is_empty() {
+                            (gl.Uniform1fv)(u.loc, v.len() as i32, v.as_ptr())
+                        }
+                    }
                 }
                 u.uploaded = Some(u.value.clone());
             }

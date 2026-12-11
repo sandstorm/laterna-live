@@ -3306,6 +3306,31 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  {
+    // glTF morph targets (gltf-morph.glb): a plane with a bulge target (with normals) and a shear target,
+    // weights animated (LINEAR) on the node "Morph", synced to the timeline. Left: GltfScene_v4 with both
+    // nodes ("Static" shares the mesh, so it keeps the weights the mesh got last). Right: GltfScene_v5
+    // with "Static" hidden through the data port (v5's shader needs weights). Under PbrMaterial_v3, seen
+    // from below so the bulge shows in the outline.
+    id: "gltf-morph-targets",
+    covers: ["Ops.Gl.GLTF.GltfScene_v4", "Ops.Gl.GLTF.GltfScene_v5", "Ops.Gl.Pbr.PbrMaterial_v3", TRANSFORM],
+    frames: [1, 45, 90, 135, 170],
+    patch: () => {
+      const p = new PatchBuilder();
+      const { seq } = gltfStage(p);
+      const rows: [string, number, Record<string, unknown>][] = [
+        ["Ops.Gl.GLTF.GltfScene_v4", -0.75, { "Use Material Properties": true }],
+        ["Ops.Gl.GLTF.GltfScene_v5", 1.25, { data: JSON.stringify({ hiddenNodes: { Static: true } }) }],
+      ];
+      rows.forEach(([op, x, values], i) => {
+        const t = p.op(TRANSFORM, { posX: x, posY: 0.45, rotX: -35, rotY: 20, scale: 0.55 });
+        const m = p.op("Ops.Gl.Pbr.PbrMaterial_v3");
+        const sc = p.op(op, { "glb File": "gltf-morph.glb", Rescale: false, Center: "None", "Sync to timeline": true, ...values });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "Next", sc, "Render");
+      });
+      return p.json();
+    },
+  },
   // --- pbr ---
   {
     // PbrMaterial (v1) without lights or environment: the default point light at the camera
