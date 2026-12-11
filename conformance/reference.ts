@@ -8,7 +8,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { paths } from "./lib/config.ts";
 import { DEFAULT_FRAMES, DEFAULT_HEIGHT, DEFAULT_WIDTH } from "./lib/protocol.ts";
@@ -27,10 +27,17 @@ const treeStamp = (dir: string) =>
     const s = statSync(join(dir, f));
     return s.isFile() ? `${f}:${s.size}` : "";
   }).join("\n");
+/** treeStamp of only the files a patch names (file name, raw or URL-encoded, in its JSON): adding an asset to
+ *  the shared op-case folder then only re-renders the cases that use it */
+const usedStamp = (dir: string, patchJson: string) =>
+  treeStamp(dir).split("\n").filter((l) => {
+    const name = basename(l.slice(0, l.lastIndexOf(":")));
+    return name && (patchJson.includes(name) || patchJson.includes(encodeURIComponent(name)));
+  }).join("\n");
 
 /** Bump when a change in lib/ (reference.ts, chrome.ts, protocol.ts, server.ts, opbuilder.ts) changes the frames. */
 const HARNESS_VERSION = 4; // 2: cables' uuids no longer draw from the seeded Math.random; 3: nor do its random textures; 4: virtual timers
-const KEY_SCHEME = 2;
+const KEY_SCHEME = 3; // 3: assets of source cases stamped by use (usedStamp)
 
 // Inputs shared by all cases: runtime commits, browser, harness version.
 const shared = sha(
@@ -56,7 +63,7 @@ function fingerprint(c: ExportCase | SourceCase, frames: number[], dir: string):
   if (c.kind === "export") try { usedOps = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8")).opsUsed ?? []; } catch {}
   const play = usedOps.includes(PLAY_BUTTON) ? ["play button clicked"] : [];
   if (c.kind === "source") {
-    const parts = [shared, sizes, JSON.stringify(c.patch), JSON.stringify(c.ops), c.assetsDir ? treeStamp(c.assetsDir) : ""];
+    const parts = [shared, sizes, JSON.stringify(c.patch), JSON.stringify(c.ops), c.assetsDir ? usedStamp(c.assetsDir, JSON.stringify(c.patch)) : ""];
     if (c.extraOps && Object.keys(c.extraOps).length) parts.push(JSON.stringify(c.extraOps)); // patch op code
     // the patch config's assetPath only shows in ops that call patch.getAssetPath()
     if (c.assetPath !== undefined && c.ops.some((n) => opCodeOf(c, n).includes("getAssetPath"))) parts.push(`assetPath ${c.assetPath}`);
@@ -70,7 +77,7 @@ function upToDate(dir: string, key: string): boolean {
     const file = join(dir, "meta.json");
     const meta = JSON.parse(readFileSync(file, "utf8"));
     const complete = meta.loaded && Object.values(meta.frames as Record<string, string>).every((f) => existsSync(join(dir, f)));
-    // References from before key scheme 2 (which hashed the harness source) are adopted once
+    // References from an older key scheme (2: the harness source was hashed; 3: all assets) are adopted once
     // instead of rendering everything again.
     if (complete && meta.keyScheme !== KEY_SCHEME) {
       writeFileSync(file, JSON.stringify({ ...meta, inputKey: key, keyScheme: KEY_SCHEME }, null, 1));

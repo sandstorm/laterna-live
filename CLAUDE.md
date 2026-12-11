@@ -49,7 +49,7 @@ CONF_DEBUG_EVAL='<js expr>' node conformance/reference.ts --only <id>   # print 
 CONF_TRACE_RANDOM=1 node conformance/reference.ts --only <id> --force   # Math.random draws by caller (reference); the player prints its counts per frame with the same variable
 ```
 
-References are re-rendered only when their inputs change (case, pinned commits, Chrome, assets, `HARNESS_VERSION` in
+References are re-rendered only when their inputs change (case, pinned commits, Chrome, the assets the patch names, `HARNESS_VERSION` in
 conformance/reference.ts). Editing harness code does not invalidate them; bump `HARNESS_VERSION` only when a harness
 change alters the frames. The native step likewise skips cases whose inputs are unchanged (player binary, patch,
 reference, size, frames, assets) and renders the rest in parallel (`--jobs n`, `--force`); the report re-compares only

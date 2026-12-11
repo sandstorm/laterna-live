@@ -51,7 +51,7 @@ for (const suite of (args.suite ?? [...SUITES]) as Suite[]) {
     if (loadFrames > 0) cmd.push("--load-frames", String(loadFrames));
     const assets = c.kind === "export" ? c.dir : c.assetsDir;
     if (assets) cmd.push("--assets", assets);
-    const key = sha(playerKey, readFileSync(patch), readFileSync(join(refDir, "meta.json")), cmd.slice(5).join(" "), assets ? listing(assets) : "");
+    const key = sha(playerKey, readFileSync(patch), readFileSync(join(refDir, "meta.json")), cmd.slice(5).join(" "), assets ? listing(assets, c.kind === "export" ? null : readFileSync(patch, "utf8")) : "");
     if (!args.force && upToDate(out, key, frames)) {
       cached++;
       continue;
@@ -88,11 +88,13 @@ function sha(...parts: (string | Buffer)[]): string {
   return h.digest("hex");
 }
 
-/** names, sizes and mtimes of the files under an assets folder */
-function listing(dir: string): string {
+/** names, sizes and mtimes of the files under an assets folder; with a patch, only of the files it names
+ *  (raw or URL-encoded), so a new asset in the shared op-case folder only re-renders the cases using it */
+function listing(dir: string, patchJson: string | null): string {
   if (!existsSync(dir)) return "";
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile())
+    .filter((e) => patchJson === null || patchJson.includes(e.name) || patchJson.includes(encodeURIComponent(e.name)))
     .map((e) => { const f = join(e.parentPath, e.name); const st = statSync(f); return `${f} ${st.size} ${st.mtimeMs}`; })
     .sort().join("\n");
 }

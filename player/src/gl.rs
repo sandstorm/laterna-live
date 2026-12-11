@@ -97,6 +97,10 @@ pub const RENDERER: GLenum = 0x1F01;
 pub const DEPTH_ATTACHMENT: GLenum = 0x8D00;
 pub const DEPTH_COMPONENT: GLenum = 0x1902;
 pub const DEPTH_COMPONENT32F: GLenum = 0x8CAC;
+pub const DEPTH_COMPONENT16: GLenum = 0x81A5;
+pub const TEXTURE_CUBE_MAP: GLenum = 0x8513;
+/// + face index 0..5: +X, -X, +Y, -Y, +Z, -Z
+pub const TEXTURE_CUBE_MAP_POSITIVE_X: GLenum = 0x8515;
 pub const MAX_SAMPLES: GLenum = 0x8D57;
 
 extern "C" {
@@ -227,6 +231,7 @@ gl_api! {
     fn BlitFramebuffer(sx0: GLint, sy0: GLint, sx1: GLint, sy1: GLint, dx0: GLint, dy0: GLint, dx1: GLint, dy1: GLint, mask: GLenum, filter: GLenum);
     fn RenderbufferStorageMultisample(t: GLenum, samples: GLsizei, fmt: GLenum, w: GLsizei, h: GLsizei);
     fn DeleteRenderbuffers(n: GLsizei, r: *const GLuint);
+    fn CopyTexImage2D(t: GLenum, level: GLint, ifmt: GLenum, x: GLint, y: GLint, w: GLsizei, h: GLsizei, border: GLint);
     fn GetIntegerv(p: GLenum, out: *mut GLint);
     fn DrawArraysInstanced(mode: GLenum, first: GLint, count: GLsizei, n: GLsizei);
 }

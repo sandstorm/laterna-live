@@ -765,7 +765,7 @@ impl Shader {
                     u.value = UniformValue::Tex(i as i32);
                 }
                 (gl.ActiveTexture)(gl::TEXTURE0 + i as u32);
-                (gl.BindTexture)(gl::TEXTURE_2D, tex.tex);
+                (gl.BindTexture)(tex.target, tex.tex);
             }
         }
         true
@@ -842,6 +842,23 @@ pub struct Cgl {
     // --- lights ---
     /// cgl.tempData.lightStack: light ops push while their children run, materials read it
     pub light_stack: Vec<Light>,
+    /// cgl.tempData.pbrEnvStack: PbrEnvironmentLight pushes while its children run, PBR materials read the top
+    pub pbr_env_stack: Vec<PbrEnv>,
+}
+
+/// An entry of cgl.tempData.pbrEnvStack (PbrEnvironmentLight's pbrEnv object)
+#[derive(Clone)]
+pub struct PbrEnv {
+    pub lut: std::rc::Rc<crate::texture::Texture>,
+    pub irradiance: std::rc::Rc<crate::texture::Texture>,
+    pub prefiltered: std::rc::Rc<crate::texture::Texture>,
+    /// texPreFilteredMipLevels
+    pub mip_levels: f64,
+    pub intensity: f64,
+    pub parallax: bool,
+    pub origin: [f32; 3],
+    pub box_min: [f32; 3],
+    pub box_max: [f32; 3],
 }
 
 // --- lights ---
@@ -903,6 +920,7 @@ impl Cgl {
             temp_texture: None,
             black_texture: None,
             light_stack: vec![], // --- lights ---
+            pbr_env_stack: vec![],
         };
         let default_frag = "\nIN vec2 texCoord;\n{{MODULES_HEAD}}\nvoid main()\n{\n    vec4 col=vec4(0.5,0.5,0.5,1.0);\n    {{MODULE_COLOR}}\n    outColor = col;\n}";
         c.simple_shader = c.add_shader(Shader::new("simpleshader", include_str!("../shaders/default.vert"), default_frag));

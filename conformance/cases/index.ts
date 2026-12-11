@@ -3080,6 +3080,108 @@ export const cases: OpCase[] = [
       return p.json();
     },
   },
+  // --- pbr ---
+  {
+    // PbrMaterial (v1) without lights or environment: the default point light at the camera
+    // (intensity 120, radius 60). A row of spheres from rough dielectric to smooth metal and a cube with
+    // the "None" tonemapping, Exposure 2 and the opaque alpha mode, spinning.
+    id: "pbr-default-light",
+    covers: ["Ops.Gl.Pbr.PbrMaterial", "Ops.Graphics.Meshes.Sphere_v2", CUBE, TRANSFORM, "Ops.Trigger.Sequence", "Ops.Anim.Timer_v2"],
+    frames: [1, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.05, 0.05, 0.07);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(clear, "trigger", seq, "exe");
+      const spheres: [number, number, number[]][] = [[1, 0, [0.9, 0.2, 0.15]], [0.5, 0.5, [0.2, 0.8, 0.3]], [0.15, 1, [1, 0.8, 0.4]]];
+      spheres.forEach(([rough, metal, [R, G, B]], i) => {
+        const t = p.op(TRANSFORM, { posX: -1.2 + i * 0.9, posY: 0.35 });
+        const m = p.op("Ops.Gl.Pbr.PbrMaterial", { R, G, B, Roughness: rough, Metalness: metal });
+        const sph = p.op("Ops.Graphics.Meshes.Sphere_v2", { radius: 0.38 });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "Next", sph, "render");
+      });
+      const t = p.op(TRANSFORM, { posX: 1.3, posY: -0.1, rotX: 30, scale: 0.4 });
+      materialsTimer(p, timer, 40, t, "rotY");
+      const m = p.op("Ops.Gl.Pbr.PbrMaterial", { R: 0.3, G: 0.5, B: 1, Roughness: 0.3, Metalness: 0.2, "Alpha Mode": "Opaque", Tonemapping: "None", Exposure: 2 });
+      const cube = p.op(CUBE);
+      p.link(seq, "trigger 3", t, "render").link(t, "trigger", m, "render").link(m, "Next", cube, "Render");
+      return p.json();
+    },
+  },
+  {
+    // PbrEnvironmentLight from the RGBE test environment (Texture_v3, mipmap filter): BRDF LUT,
+    // 64px irradiance and 128px pre-filtered cubemaps, captured once. Under it PbrMaterial_v2 spheres
+    // from smooth metal to rough plastic, a v1 sphere and a v3 sphere with emission; the env light's
+    // Intensity is 1.3 and its cubemap outputs show on the bottom row (LUT on a rect).
+    id: "pbr-environment",
+    covers: ["Ops.Gl.Pbr.PbrEnvironmentLight", "Ops.Gl.Pbr.PbrMaterial", "Ops.Gl.Pbr.PbrMaterial_v2", "Ops.Gl.Pbr.PbrMaterial_v3", "Ops.Gl.Texture_v3", "Ops.Graphics.Meshes.Sphere_v2", RECT, MATERIAL, TRANSFORM, "Ops.Trigger.Sequence"],
+    frames: [1, 30],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.1, 0.12);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const env = p.op("Ops.Gl.Texture_v3", { File: "env.rgbe.png", Filter: "mipmap" });
+      const light = p.op("Ops.Gl.Pbr.PbrEnvironmentLight", { Intensity: 1.3 });
+      p.link(env, "Texture", light, "RGBE Environment map");
+      const spin = p.op(TRANSFORM, { rotX: 15 });
+      materialsTimer(p, timer, 30, spin, "rotY");
+      p.link(clear, "trigger", spin, "render").link(spin, "trigger", light, "render");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(light, "next", seq, "exe");
+      const balls: [string, Record<string, any>, number, number][] = [
+        ["Ops.Gl.Pbr.PbrMaterial_v2", { R: 1, G: 0.85, B: 0.6, Roughness: 0.05, Metalness: 1 }, -1.4, 0.45],
+        ["Ops.Gl.Pbr.PbrMaterial_v2", { R: 0.9, G: 0.9, B: 0.9, Roughness: 0.4, Metalness: 1 }, -0.5, 0.45],
+        ["Ops.Gl.Pbr.PbrMaterial_v2", { R: 0.8, G: 0.2, B: 0.2, Roughness: 0.85, Metalness: 0 }, 0.4, 0.45],
+        ["Ops.Gl.Pbr.PbrMaterial", { R: 0.2, G: 0.5, B: 0.9, Roughness: 0.25, Metalness: 0 }, 1.3, 0.45],
+        ["Ops.Gl.Pbr.PbrMaterial_v3", { R: 0.3, G: 0.3, B: 0.3, Roughness: 0.6, Metalness: 0.5, "Emissive R": 0.2, "Emissive G": 0.6, "Emissive B": 0.1, "Use Clear Coat": true }, 0, -0.45],
+      ];
+      balls.forEach(([op, values, x, y], i) => {
+        const t = p.op(TRANSFORM, { posX: x, posY: y });
+        const m = p.op(op, values);
+        const sph = p.op("Ops.Graphics.Meshes.Sphere_v2", { radius: 0.4 });
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "Next", sph, "render");
+      });
+      const lutT = p.op(TRANSFORM, { posX: -1.3, posY: -0.6, scale: 0.5 });
+      const lutM = p.op(MATERIAL, { r: 1, g: 1, b: 1, a: 1 });
+      const rect = p.op(RECT);
+      p.link(clear, "trigger", lutT, "render").link(lutT, "trigger", lutM, "render").link(lutM, "trigger", rect, "render");
+      p.link(light, "IBL LUT", lutM, "texture");
+      return p.json();
+    },
+  },
+  {
+    // PbrMaterial_v3 lit by scene lights instead of the default one: a point light swinging left and
+    // right and a blue directional light, over a rough backdrop and metal/plastic spheres; the shader is
+    // rebuilt for the two-light stack. Alpha mode Masked with A 1, Photographic and HejiDawson tonemapping.
+    id: "pbr-lights",
+    covers: ["Ops.Gl.Pbr.PbrMaterial_v3", "Ops.Gl.Phong.PointLight_v5", "Ops.Gl.Phong.DirectionalLight_v5", "Ops.Graphics.Meshes.Sphere_v2", RECT, TRANSFORM, "Ops.Math.Sine"],
+    frames: [1, 30, 60],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.03, 0.03, 0.04);
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const point = p.op("Ops.Gl.Phong.PointLight_v5", { R: 1, G: 0.7, B: 0.4, Y: 0.6, Z: 1.2, Radius: 5, Intensity: 6 });
+      lightsSine(p, timer, 1.3, 2, point, "X");
+      const dir = p.op("Ops.Gl.Phong.DirectionalLight_v5", { X: -1, Y: 0.5, Z: 1, R: 0.3, G: 0.4, B: 1, Intensity: 2 });
+      p.link(clear, "trigger", point, "Trigger In").link(point, "Trigger Out", dir, "Trigger In");
+      const seq = p.op("Ops.Trigger.Sequence");
+      p.link(dir, "Trigger Out", seq, "exe");
+      const objs: [Record<string, number>, Record<string, any>, string, Record<string, any>][] = [
+        [{ posZ: -0.6, scale: 4 }, { R: 0.7, G: 0.7, B: 0.7, Roughness: 0.9 }, RECT, {}],
+        [{ posX: -0.9 }, { R: 1, G: 1, B: 1, Roughness: 0.2, Metalness: 1, Tonemapping: "Photographic" }, "Ops.Graphics.Meshes.Sphere_v2", { radius: 0.45 }],
+        [{ posX: 0.2 }, { R: 0.9, G: 0.3, B: 0.5, Roughness: 0.4, "Alpha Mode": "Masked" }, "Ops.Graphics.Meshes.Sphere_v2", { radius: 0.45 }],
+        [{ posX: 1.2 }, { R: 0.4, G: 0.9, B: 0.4, Roughness: 0.6, Metalness: 0.3, Tonemapping: "HejiDawson" }, "Ops.Graphics.Meshes.Sphere_v2", { radius: 0.4 }],
+      ];
+      objs.forEach(([tr, values, mesh, meshValues], i) => {
+        const t = p.op(TRANSFORM, tr);
+        const m = p.op("Ops.Gl.Pbr.PbrMaterial_v3", values);
+        const g = p.op(mesh, meshValues);
+        p.link(seq, `trigger ${i}`, t, "render").link(t, "trigger", m, "render").link(m, "Next", g, "render");
+      });
+      return p.json();
+    },
+  },
   // --- lights ---
   {
     // PointLight_v5 (orange-red, under a Transform posY -0.2) swinging left/right over a Phong

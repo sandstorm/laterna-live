@@ -813,7 +813,7 @@ fn wrap_from(s: &str) -> Wrap {
 }
 
 /// CGL.MESHES.getSimpleRect
-fn simple_rect(e: &mut Engine) -> Mesh {
+pub(crate) fn simple_rect(e: &mut Engine) -> Mesh {
     let mut g = Geometry::default();
     g.vertices = vec![1.0, 1.0, 0.0, -1.0, 1.0, 0.0, 1.0, -1.0, 0.0, -1.0, -1.0, 0.0];
     g.tex_coords = vec![1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0];

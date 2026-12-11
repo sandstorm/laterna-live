@@ -42,6 +42,8 @@ mod shadereffects;
 mod geomtex;
 // --- gltf ---
 mod gltf;
+// --- pbr ---
+mod pbr;
 // --- lights ---
 mod lights;
 // --- fxcolor ---
@@ -323,6 +325,11 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     // --- gltf ---
     r.insert("Ops.Gl.GLTF.GltfScene_v4", gltf::gltf_scene_v4);
     r.insert("Ops.Gl.GLTF.GltfNode_v2", gltf::gltf_node_v2);
+    // --- pbr ---
+    r.insert("Ops.Gl.Pbr.PbrEnvironmentLight", pbr::pbr_environment_light);
+    r.insert("Ops.Gl.Pbr.PbrMaterial", pbr::pbr_material);
+    r.insert("Ops.Gl.Pbr.PbrMaterial_v2", pbr::pbr_material_v2);
+    r.insert("Ops.Gl.Pbr.PbrMaterial_v3", pbr::pbr_material_v3);
     // --- lights ---
     r.insert("Ops.Gl.Phong.PointLight_v5", lights::point_light_v5);
     r.insert("Ops.Gl.Phong.DirectionalLight_v5", lights::directional_light_v5);

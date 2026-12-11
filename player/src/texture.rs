@@ -44,6 +44,8 @@ pub struct Texture {
     pub filter: Filter,
     pub wrap: Wrap,
     pub format: PixelFormat,
+    /// TEXTURE_2D, or TEXTURE_CUBE_MAP for a CGL.CubemapTexture
+    pub target: gl::GLenum,
 }
 
 impl Drop for Texture {
@@ -78,12 +80,33 @@ impl Texture {
             };
             (g.TexImage2D)(gl::TEXTURE_2D, 0, ifmt as i32, width, height, 0, fmt, ty, ptr);
         }
-        let t = Texture { gl: *g, tex, width, height, filter, wrap, format };
+        let t = Texture { gl: *g, tex, width, height, filter, wrap, format, target: gl::TEXTURE_2D };
         t.apply_params();
         if filter == Filter::Mipmap && data.is_some() {
             t.update_mipmap();
         }
         unsafe { (g.BindTexture)(gl::TEXTURE_2D, 0) };
+        Rc::new(t)
+    }
+
+    /// CGL.CubemapTexture (RGBA8): six empty faces of size x size; filter and wrap (S/T only) as cables sets them,
+    /// mipmaps generated when the filter is Mipmap.
+    pub fn new_cube(g: &Gl, size: i32, filter: Filter, wrap: Wrap) -> Rc<Texture> {
+        let mut tex = 0;
+        let size = size.max(1);
+        unsafe {
+            (g.GenTextures)(1, &mut tex);
+            (g.BindTexture)(gl::TEXTURE_CUBE_MAP, tex);
+            for i in 0..6 {
+                (g.TexImage2D)(gl::TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl::RGBA8 as i32, size, size, 0, gl::RGBA, gl::UNSIGNED_BYTE, std::ptr::null());
+            }
+        }
+        let t = Texture { gl: *g, tex, width: size, height: size, filter, wrap, format: PixelFormat::Rgba8, target: gl::TEXTURE_CUBE_MAP };
+        t.apply_params();
+        if filter == Filter::Mipmap {
+            t.update_mipmap();
+        }
+        unsafe { (g.BindTexture)(gl::TEXTURE_CUBE_MAP, 0) };
         Rc::new(t)
     }
 
@@ -131,17 +154,18 @@ impl Texture {
             Filter::Mipmap => (gl::LINEAR_MIPMAP_LINEAR, gl::LINEAR),
         };
         unsafe {
-            (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, wrap);
-            (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, wrap);
-            (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, min);
-            (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, mag);
+            let t = self.target;
+            (g.TexParameteri)(t, gl::TEXTURE_WRAP_S, wrap as i32);
+            (g.TexParameteri)(t, gl::TEXTURE_WRAP_T, wrap as i32);
+            (g.TexParameteri)(t, gl::TEXTURE_MIN_FILTER, min as i32);
+            (g.TexParameteri)(t, gl::TEXTURE_MAG_FILTER, mag as i32);
         }
     }
 
     pub fn update_mipmap(&self) {
         unsafe {
-            (self.gl.BindTexture)(gl::TEXTURE_2D, self.tex);
-            (self.gl.GenerateMipmap)(gl::TEXTURE_2D);
+            (self.gl.BindTexture)(self.target, self.tex);
+            (self.gl.GenerateMipmap)(self.target);
         }
     }
 
