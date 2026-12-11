@@ -196,8 +196,16 @@ and the audio sensitivities are ports on the scene's shader op; the tixy colours
 logo and text layers as sources for the downstream keys (transparent MainLoop_v2; an image per 256 px panel with ports
 for size, position, panel and opacity; the text in Source Code Pro Bold, `text` on its TextTexture_v6). `key-smoke` is
 openrndr's smoke layer: the fluid simulation "Chimera's Breath" (four float RenderToTexture_v3 passes with blending off,
-D's last frame through CopyTexture_v3), keyed by its brightness. Not ported yet: the video layer (no video op in the
-player yet).
+D's last frame through CopyTexture_v3), keyed by its brightness. `key-video-drop` is the video layer: DROP.mov through VideoTexture_v4, on every
+panel, keyed by its brightness.
+
+`shows/bauchbinde` (`mise r show:bauchbinde` regenerates it) holds lower thirds (Bauchbinden) for the downstream keys on
+a 1920×1080 bus (`mise r player:play --show shows/bauchbinde`): three in the NeosCon look (navy bar wiping in, a line
+the name rises out of, text with a soft shadow; Source Code Pro) and three neutral ones (classic two-bar TV, an accent
+block the texts slide out of, a full-width news bar; Arial), plus two backgrounds to key them over. Each is a
+transparent patch: two TextTexture_v6 ops hold the name and the role (their `text` ports), one shader lays them out
+and animates them in; colours are ports of the shader op. Since a key restarts when it goes on air, the animation
+plays each time; it goes off with the DSK's cut or fade.
 
 Switches between the patches in a folder (one subfolder per patch, holding its `patch.json` and assets) like a
 Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
@@ -255,6 +263,8 @@ mix, keyed by its alpha (cables' MainLoop with **Transparent** on; what it draws
 key). ON AIR cuts it on or off, AUTO fades it at its own rate (− / +), TIE takes it on or off with the next CUT or AUTO
 (fading with the transition). FTB fades the keys too. The preview shows the program as the next take leaves it: the
 keys that stay on, the tied ones switched. A key patch runs on its own thread like the others and reloads on save.
+A key starts from its first frame each time it goes on air (it waits there while off, and is loaded again in the
+background once it has faded out), so an animated key such as a lower third plays its way in every time.
 
 ### Editing patches: the cables editor in the switcher
 

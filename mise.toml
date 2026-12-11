@@ -181,6 +181,10 @@ run = "node tools/decklink-sdk.ts"
 description = "Regenerate shows/neoscon (LED wall scenes: tixy formulas + Shadertoy projects) from the openrndr show; [<openrndr-neosconviz dir>] [<out dir>]"
 run = "node tools/neoscon-show.ts"
 
+[tasks."show:bauchbinde"]
+description = "Regenerate shows/bauchbinde (lower thirds as DSK key patches on a 1920x1080 bus, NeosCon + neutral styles, two backgrounds); [<out dir>]"
+run = "node tools/bauchbinde-show.ts"
+
 [tasks."corpus:fetch"]
 description = "Fetch the public example patches listed in corpus/exports.json into .corpus"
 run = "node conformance/fetch.ts corpus"

@@ -1,0 +1,299 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [
+    {
+     "name": "Transparent",
+     "value": true
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op3",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Textures.TextTexture_v6",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "text",
+     "value": "Jamie Muster"
+    },
+    {
+     "name": "Draw Mesh",
+     "value": false
+    },
+    {
+     "name": "font",
+     "value": "Arial"
+    },
+    {
+     "name": "weight",
+     "value": "bold"
+    },
+    {
+     "name": "fontSize",
+     "value": 100
+    },
+    {
+     "name": "align",
+     "value": "left"
+    },
+    {
+     "name": "background A",
+     "value": 0
+    },
+    {
+     "name": "filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Auto Line Breaks",
+     "value": false
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Textures.TextTexture_v6",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "text",
+     "value": "Head of Engineering, Example GmbH"
+    },
+    {
+     "name": "Draw Mesh",
+     "value": false
+    },
+    {
+     "name": "font",
+     "value": "Arial"
+    },
+    {
+     "name": "weight",
+     "value": "normal"
+    },
+    {
+     "name": "fontSize",
+     "value": 100
+    },
+    {
+     "name": "align",
+     "value": "left"
+    },
+    {
+     "name": "background A",
+     "value": 0
+    },
+    {
+     "name": "filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Auto Line Breaks",
+     "value": false
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float time;\nUNI float resX;\nUNI float resY;\nUNI sampler2D nameTex;\nUNI float nameAspect;\nUNI sampler2D roleTex;\nUNI float roleAspect;\n{{MODULES_HEAD}}\n\n// TextTexture's texture is the line box: its height is the font size plus padding; texts are drawn by that height\nfloat textA(sampler2D t, float aspect, vec2 P, vec2 origin, float h)\n{\n    vec2 uv = (P - origin) / vec2(h * max(aspect, 1e-3), h);\n    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;\n    return texture(t, uv).a;\n}\nfloat textW(float aspect, float h) { return h * aspect; }\n// 0..1 from t0 over d seconds, eased out\nfloat ease(float t0, float d) { float x = clamp((time - t0) / d, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0); }\nfloat box(vec2 P, vec2 lo, vec2 hi) { return step(lo.x, P.x) * step(lo.y, P.y) * step(P.x, hi.x) * step(P.y, hi.y); }\n// premultiplied \"over\": colour c with coverage a over pm\nvec4 over(vec4 pm, vec3 c, float a) { return vec4(c * a, a) + pm * (1.0 - a); }\nUNI vec3 accent;\nUNI vec3 plateColor;\nUNI float plate;\n\nvoid main()\n{\n    float u = resY / 1080.0;\n    vec2 P = vec2(texCoord.x, 1.0 - texCoord.y) * vec2(resX, resY) / u;\n    float W = resX / u;\n    vec4 pm = vec4(0.0);\n\n    float y0 = 110.0, h = 140.0, nameH = 70.0, roleH = 42.0;\n    float blockW = 24.0;\n    float s = ease(0.0, 0.45);\n    float bx = mix(-blockW, 120.0, s);\n    float tw = max(textW(nameAspect, nameH), textW(roleAspect, roleH)) + 60.0;\n    float o = ease(0.3, 0.6);\n    float right = bx + blockW + tw * o;\n    pm = over(pm, plateColor, plate * box(P, vec2(bx + blockW, y0), vec2(right, y0 + h)));\n    float behind = step(bx + blockW, P.x);\n    pm = over(pm, vec3(1.0), behind * textA(nameTex, nameAspect, P, vec2(bx + blockW + 28.0 - tw * (1.0 - o), y0 + 58.0), nameH));\n    pm = over(pm, vec3(0.8), behind * textA(roleTex, roleAspect, P, vec2(bx + blockW + 30.0 - tw * (1.0 - o), y0 + 16.0), roleH));\n    pm = over(pm, accent, box(P, vec2(bx, y0), vec2(bx + blockW, y0 + h)));\n    vec4 col = vec4(pm.a > 0.0 ? pm.rgb / pm.a : vec3(0.0), pm.a);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
+    },
+    {
+     "name": "accent X",
+     "value": 0
+    },
+    {
+     "name": "accent Y",
+     "value": 0.55
+    },
+    {
+     "name": "accent Z",
+     "value": 0.9
+    },
+    {
+     "name": "plateColor X",
+     "value": 0.05
+    },
+    {
+     "name": "plateColor Y",
+     "value": 0.06
+    },
+    {
+     "name": "plateColor Z",
+     "value": 0.08
+    },
+    {
+     "name": "plate",
+     "value": 0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op7",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op7",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op7",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op7",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "nameTex",
+     "links": [
+      {
+       "portIn": "nameTex",
+       "portOut": "texture",
+       "objIn": "op7",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "nameAspect",
+     "links": [
+      {
+       "portIn": "nameAspect",
+       "portOut": "Aspect",
+       "objIn": "op7",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "roleTex",
+     "links": [
+      {
+       "portIn": "roleTex",
+       "portOut": "texture",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "roleAspect",
+     "links": [
+      {
+       "portIn": "roleAspect",
+       "portOut": "Aspect",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  }
+ ],
+ "settings": {}
+}
