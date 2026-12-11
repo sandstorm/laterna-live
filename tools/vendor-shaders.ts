@@ -21,7 +21,7 @@ export const VENDORED_OPS = [
   "Ops.Gl.ImageCompose.ColorMap_v2", "Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", "Ops.Gl.ImageCompose.Noise.CellularNoise_v2",
   "Ops.Gl.Textures.CopyTexture_v3",
   "Ops.Gl.Shader.PointMaterial", "Ops.Gl.Shader.PointMaterial_v2", "Ops.Gl.Shader.PointMaterial_v6", "Ops.Gl.MeshInstancer_v4",
-  "Ops.Gl.Phong.LambertMaterial", "Ops.Gl.Phong.LambertMaterial_v2", "Ops.Gl.Shader.MatCapMaterial", "Ops.Gl.Shader.MatCapMaterial_v3", "Ops.Gl.Shader.WireframeMaterial", "Ops.Gl.ShaderEffects.VertexDisplacementMap_v5",
+  "Ops.Gl.Phong.LambertMaterial", "Ops.Gl.Phong.LambertMaterial_v2", "Ops.Gl.Shader.MatCapMaterial", "Ops.Gl.Shader.MatCapMaterial_v3", "Ops.Gl.Shader.WireframeMaterial", "Ops.Gl.Shader.WireframeMaterial_v2", "Ops.Gl.ShaderEffects.VertexDisplacementMap_v5",
   "Ops.Gl.ImageCompose.Clarity", "Ops.Gl.ImageCompose.Fog_v4", "Ops.Gl.ImageCompose.ChromaticAberration_v2", "Ops.Gl.ImageCompose.Noise.GlitchNoise_v2", "Ops.Gl.ImageCompose.PixelDisplacement_v3", "Ops.Gl.ImageCompose.ScrollTexture",
   "Ops.Gl.Shader.BasicMaterial", "Ops.Gl.Meshes.FullscreenRectangle", "Ops.Gl.Textures.CopyTexture",
   "Ops.Gl.ImageCompose.ChromaticAberration", "Ops.Gl.ImageCompose.Noise.GlitchNoise", "Ops.Gl.ShaderEffects.ExplodeDividedMesh", "Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2", "Ops.Gl.ShaderEffects.ColorArea_v5", "Ops.Gl.ShaderEffects.FresnelGlow", "Ops.Gl.ShaderEffects.TransformTextureCoordinates",

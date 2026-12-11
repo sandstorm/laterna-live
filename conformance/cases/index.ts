@@ -2327,6 +2327,29 @@ export const cases: OpCase[] = [
     },
   },
   {
+    // WireframeMaterial_v2: filled cube (wire width from the timer), wire-only grid with alpha (discard where
+    // transparent), and a cube without depth test/write and low AntiAlias
+    id: "materials-wireframe-v2",
+    covers: ["Ops.Gl.Shader.WireframeMaterial_v2", CUBE, RECT, TRANSFORM],
+    frames: [1, 30, 60, 90],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p, 0.1, 0.2, 0.3);
+      const seq = p.op("Ops.Trigger.Sequence");
+      const timer = p.op("Ops.Anim.Timer_v2");
+      p.link(clear, "trigger", seq, "exe");
+      const WIRE: MaterialsOp = ["Ops.Gl.Shader.WireframeMaterial_v2", "render", "trigger"];
+      const colors = { "diffuse r": 1, "diffuse g": 0.9, "diffuse b": 0.3, "Fill R": 0.1, "Fill G": 0.1, "Fill B": 0.4 };
+      const a = materialsObject(p, seq, 0, { posX: -1, rotX: 30, scale: 0.6 }, WIRE, { ...colors, width: 2 }, CUBE);
+      materialsTimer(p, timer, 40, a.transform, "rotY");
+      materialsTimer(p, timer, 1.5, a.material, "width");
+      materialsObject(p, seq, 1, { scale: 0.8 }, WIRE, { ...colors, fill: false, "diffuse A": 0.7 }, RECT, { "num columns": 4, "num rows": 3 });
+      const c = materialsObject(p, seq, 2, { posX: 1, rotX: -20, rotY: 30, scale: 0.6 }, WIRE, { ...colors, "Fill A": 0.5, "enable depth testing": false, "Write to depth buffer": false, AntiAlias: 0.4, width: 1.5 }, CUBE);
+      materialsTimer(p, timer, 30, c.transform, "rotZ");
+      return p.json();
+    },
+  },
+  {
     // ColorTexture shown with FullscreenRectangle: left its red follows the timer (from 1.0 on it
     // becomes a float texture), right a half-transparent colour
     id: "materials-colortexture",

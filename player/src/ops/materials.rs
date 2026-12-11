@@ -822,6 +822,72 @@ impl Op for WireframeMaterial {
 }
 
 // =============================================================================================
+// Ops.Gl.Shader.WireframeMaterial_v2: vec4 wire/fill colours, AntiAlias, depth write
+
+struct WireframeMaterialV2 {
+    trigger: PortId,
+    depth: PortId,
+    write_depth: PortId,
+    fill: PortId,
+    /// (uniform, ports)
+    uniforms: Vec<(&'static str, Vec<PortId>)>,
+    shader: ShaderId,
+}
+
+fn ports_uniform(e: &Engine, ports: &[PortId]) -> UniformValue {
+    let v: Vec<f32> = ports.iter().map(|p| e.num(*p) as f32).collect();
+    if v.len() == 1 { UniformValue::F1(v[0]) } else { UniformValue::F4([v[0], v[1], v[2], v[3]]) }
+}
+
+pub fn wireframe_material_v2(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    let trigger = b.out_trigger("trigger");
+    let depth = b.in_bool("enable depth testing", true);
+    let write_depth = b.in_bool("Write to depth buffer", true);
+    let w = b.in_float("width", 1.0);
+    let aa = b.in_float("AntiAlias", 0.95);
+    let wire: Vec<PortId> = ["diffuse r", "diffuse g", "diffuse b", "diffuse A"].iter().map(|n| b.in_float(n, 1.0)).collect();
+    let fill = b.in_bool("fill", true);
+    let fill_col: Vec<PortId> = [("Fill R", 0.5), ("Fill G", 0.5), ("Fill B", 0.5), ("Fill A", 1.0)].iter().map(|(n, d)| b.in_float(n, *d)).collect();
+    let mut s = Shader::new("Wireframe Material", include_str!("../../shaders/ops/Ops.Gl.Shader.WireframeMaterial_v2/att_wireframe.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.WireframeMaterial_v2/att_wireframe.frag"));
+    let uniforms: Vec<(&'static str, Vec<PortId>)> = vec![("width", vec![w]), ("aa", vec![aa]), ("colorFill", fill_col), ("colorWire", wire)];
+    for (n, ports) in &uniforms {
+        s.add_uniform(Stage::Undeclared, n, ports_uniform(b.e, ports));
+    }
+    s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_VERTEX_MODELVIEW", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
+    s.wireframe = true;
+    s.toggle_define("WIREFRAME_FILL", b.e.bool(fill)); // setDefines()
+    let shader = b.e.cgl.add_shader(s);
+    // the constructor ends with doRender(): nothing is linked yet, so it only pushes and pops state
+    Box::new(WireframeMaterialV2 { trigger, depth, write_depth, fill, uniforms, shader })
+}
+
+impl Op for WireframeMaterialV2 {
+    fn changed(&mut self, e: &mut Engine, p: PortId) {
+        if p == self.fill {
+            let on = e.bool(p);
+            e.cgl.shaders[self.shader].toggle_define("WIREFRAME_FILL", on);
+        }
+        for (n, ports) in &self.uniforms {
+            if ports.contains(&p) {
+                let v = ports_uniform(e, ports);
+                e.cgl.shaders[self.shader].set_uniform(n, v);
+            }
+        }
+    }
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        let (depth, write) = (e.bool(self.depth), e.bool(self.write_depth));
+        e.cgl.push_depth_test(depth);
+        e.cgl.push_depth_write(write);
+        e.cgl.push_shader(self.shader);
+        e.trigger(self.trigger);
+        e.cgl.pop_shader();
+        e.cgl.pop_depth_write();
+        e.cgl.pop_depth_test();
+    }
+}
+
+// =============================================================================================
 // Ops.Gl.Textures.ColorTexture
 
 struct ColorTexture {

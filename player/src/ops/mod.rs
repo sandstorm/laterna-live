@@ -257,6 +257,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.Shader.MatCapMaterialNew", materials::matcap_material); // old name, same op
     r.insert("Ops.Gl.Shader.MatCapMaterial_v3", materials::matcap_material_v3);
     r.insert("Ops.Gl.Shader.WireframeMaterial", materials::wireframe_material);
+    r.insert("Ops.Gl.Shader.WireframeMaterial_v2", materials::wireframe_material_v2);
     r.insert("Ops.Gl.Textures.ColorTexture", materials::color_texture);
     r.insert("Ops.Gl.Textures.NoiseTexture", materials::noise_texture);
     r.insert("Ops.Gl.ShaderEffects.VertexDisplacementMap_v5", materials::vertex_displacement_map_v5);
