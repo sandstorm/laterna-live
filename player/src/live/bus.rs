@@ -1,9 +1,8 @@
 //! One switcher bus on its own thread: its patches (a folder), PGM and PVW, AUTO / CUT / FTB, the demo show,
-//! its outputs (DeckLink, Syphon) and its own GL context. Every patch renders on a thread of its own
-//! (source.rs): loading one never stalls the program; the bus mixes the newest frames. The context shares textures with the UI thread's:
-//! every frame the bus copies the program and the preview into one of three texture slots and publishes it,
-//! and the UI thread shows the newest slot in the multiview and the bus's output window. So a bus that loads
-//! a patch (or renders a heavy one) stalls only itself.
+//! its outputs (DeckLink, Syphon, the output window) and its own GL context. Every patch renders on a thread of
+//! its own (source.rs): loading one never stalls the program; the bus mixes the newest frames and presents them.
+//! The context shares textures with the UI thread's: every frame the bus copies the program and the preview into
+//! one of three texture slots and publishes it, and the UI thread shows the newest slot in the multiview.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
