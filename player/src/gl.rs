@@ -269,6 +269,7 @@ type EglSwapInterval = unsafe extern "C" fn(*mut c_void, c_int) -> c_uint;
 type EglGetError = unsafe extern "C" fn() -> c_int;
 
 /// What a window surface needs from the EGL setup.
+#[derive(Clone, Copy)]
 struct Egl {
     lib: *mut c_void,
     get_proc: EglGetProc,
@@ -289,6 +290,48 @@ pub struct NativeDisplay {
     pub platform: c_uint,
     pub display: *mut c_void,
 }
+
+/// GL from several threads (live buses): some drivers break when contexts of one share group are used at the
+/// same time, or even just interleaved without eglMakeCurrent in between (ANGLE on its OpenGL backend: clears
+/// land, draws do not). There each thread takes a turn (`Headless::turn`): the lock, its context made current,
+/// and released again at the end of the turn.
+pub static SERIALIZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// A ticket lock (first come, first served): a bus that is behind takes its next turn right after its last
+/// one, and an unfair mutex would let it win every time (the UI thread would starve).
+static GL_TICKETS: std::sync::Mutex<(u64, u64)> = std::sync::Mutex::new((0, 0));
+static GL_TURN: std::sync::Condvar = std::sync::Condvar::new();
+
+pub struct SerialGuard(());
+
+impl Drop for SerialGuard {
+    fn drop(&mut self) {
+        let mut t = GL_TICKETS.lock().unwrap_or_else(|e| e.into_inner());
+        t.1 += 1;
+        GL_TURN.notify_all();
+    }
+}
+
+/// The GL lock, when GL must be serialized (`SERIALIZE`).
+pub fn serial() -> Option<SerialGuard> {
+    if !SERIALIZE.load(std::sync::atomic::Ordering::Relaxed) {
+        return None;
+    }
+    let mut t = GL_TICKETS.lock().unwrap_or_else(|e| e.into_inner());
+    let mine = t.0;
+    t.0 += 1;
+    while t.1 != mine {
+        t = GL_TURN.wait(t).unwrap_or_else(|e| e.into_inner());
+    }
+    Some(SerialGuard(()))
+}
+
+/// A context to share textures with, for contexts on other threads (`Headless::new_shared`).
+#[derive(Clone, Copy)]
+pub struct ShareGroup {
+    egl: Egl,
+}
+// raw EGL handles: the display and config are process-wide, the context is only used as share_context
+unsafe impl Send for ShareGroup {}
 
 pub const EGL_PLATFORM_X11_KHR: c_uint = 0x31D5;
 
@@ -386,21 +429,7 @@ impl Headless {
                 let p = sym(gles, name);
                 if p.is_null() { get_proc(cstr(name).as_ptr()) } else { p }
             })?;
-
-            let (mut fbo, mut color, mut depth) = (0, 0, 0);
-            (gl.GenFramebuffers)(1, &mut fbo);
-            (gl.BindFramebuffer)(FRAMEBUFFER, fbo);
-            (gl.GenRenderbuffers)(1, &mut color);
-            (gl.BindRenderbuffer)(RENDERBUFFER, color);
-            (gl.RenderbufferStorage)(RENDERBUFFER, RGBA8, width, height);
-            (gl.FramebufferRenderbuffer)(FRAMEBUFFER, COLOR_ATTACHMENT0, RENDERBUFFER, color);
-            (gl.GenRenderbuffers)(1, &mut depth);
-            (gl.BindRenderbuffer)(RENDERBUFFER, depth);
-            (gl.RenderbufferStorage)(RENDERBUFFER, DEPTH24_STENCIL8, width, height);
-            (gl.FramebufferRenderbuffer)(FRAMEBUFFER, DEPTH_STENCIL_ATTACHMENT, RENDERBUFFER, depth);
-            if (gl.CheckFramebufferStatus)(FRAMEBUFFER) != FRAMEBUFFER_COMPLETE {
-                return Err("offscreen framebuffer incomplete".into());
-            }
+            let fbo = offscreen_fbo(&gl, width, height)?;
             let egl = Egl {
                 lib: egl,
                 get_proc,
@@ -416,6 +445,41 @@ impl Headless {
             Ok(Headless { gl, width, height, fbo, egl })
         }
     }
+
+    /// This context's share group: contexts made from it (on other threads) share textures with this one.
+    pub fn share_group(&self) -> ShareGroup {
+        ShareGroup { egl: self.egl }
+    }
+
+    /// A new context in `group` (same display and config), current on the calling thread, with its own
+    /// offscreen framebuffer. Textures are shared with every context of the group; framebuffers, VAOs and
+    /// the like are not.
+    pub fn new_shared(group: &ShareGroup, width: i32, height: i32) -> Result<Headless, String> {
+        unsafe {
+            let e = group.egl;
+            let gles = open_lib("CABLES_GLES", &["libGLESv2.so.2", "libGLESv2.so", "libGLESv2.dylib"])?;
+            let egl_fn = |n: &str| {
+                let p = dlsym(e.lib, cstr(n).as_ptr());
+                if p.is_null() { (e.get_proc)(cstr(n).as_ptr()) } else { p }
+            };
+            type CreateContext = unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void, *const c_int) -> *mut c_void;
+            let ctx_attrs = [0x3098 /* EGL_CONTEXT_MAJOR_VERSION */, 3, 0x3038];
+            let ctx = std::mem::transmute::<_, CreateContext>(egl_fn("eglCreateContext"))(e.dpy, e.config, e.ctx, ctx_attrs.as_ptr());
+            if ctx.is_null() {
+                return Err(format!("eglCreateContext (shared) failed (0x{:x})", (e.error)()));
+            }
+            if (e.make_current)(e.dpy, std::ptr::null_mut(), std::ptr::null_mut(), ctx) == 0 {
+                return Err(format!("eglMakeCurrent (shared) failed (0x{:x})", (e.error)()));
+            }
+            let gl = Gl::load(&|name| {
+                let p = dlsym(gles, cstr(name).as_ptr());
+                if p.is_null() { (e.get_proc)(cstr(name).as_ptr()) } else { p }
+            })?;
+            let fbo = offscreen_fbo(&gl, width, height)?;
+            Ok(Headless { gl, width, height, fbo, egl: Egl { ctx, ..e } })
+        }
+    }
+
 
     /// An EGL surface for a native window (macOS: a CALayer; X11: the Window id) and makes it current.
     /// `vsync` ties swaps to the display refresh.
@@ -508,7 +572,54 @@ impl Headless {
     }
 
     /// Makes the context current again without a surface (after another surface was current).
+    /// A turn on the GPU when GL is serialized (`SERIALIZE`): until the returned value drops, this context is
+    /// current and no other thread uses GL. None (and nothing done) otherwise.
+    pub fn turn(&self) -> Option<GlTurn> {
+        let g = serial()?;
+        self.make_current_surfaceless();
+        Some(GlTurn { egl: self.egl, _lock: g })
+    }
+
+    /// Unbinds this thread's context (the end of a turn).
+    pub fn release_current(&self) {
+        unsafe { (self.egl.make_current)(self.egl.dpy, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) };
+    }
+
     pub fn make_current_surfaceless(&self) -> bool {
         unsafe { (self.egl.make_current)(self.egl.dpy, std::ptr::null_mut(), std::ptr::null_mut(), self.egl.ctx) != 0 }
+    }
+}
+
+/// The offscreen RGBA8 + depth framebuffer every context renders into.
+fn offscreen_fbo(gl: &Gl, width: i32, height: i32) -> Result<GLuint, String> {
+    unsafe {
+        let (mut fbo, mut color, mut depth) = (0, 0, 0);
+        (gl.GenFramebuffers)(1, &mut fbo);
+        (gl.BindFramebuffer)(FRAMEBUFFER, fbo);
+        (gl.GenRenderbuffers)(1, &mut color);
+        (gl.BindRenderbuffer)(RENDERBUFFER, color);
+        (gl.RenderbufferStorage)(RENDERBUFFER, RGBA8, width, height);
+        (gl.FramebufferRenderbuffer)(FRAMEBUFFER, COLOR_ATTACHMENT0, RENDERBUFFER, color);
+        (gl.GenRenderbuffers)(1, &mut depth);
+        (gl.BindRenderbuffer)(RENDERBUFFER, depth);
+        (gl.RenderbufferStorage)(RENDERBUFFER, DEPTH24_STENCIL8, width, height);
+        (gl.FramebufferRenderbuffer)(FRAMEBUFFER, DEPTH_STENCIL_ATTACHMENT, RENDERBUFFER, depth);
+        if (gl.CheckFramebufferStatus)(FRAMEBUFFER) != FRAMEBUFFER_COMPLETE {
+            return Err("offscreen framebuffer incomplete".into());
+        }
+        Ok(fbo)
+    }
+}
+
+/// See `Headless::turn`.
+pub struct GlTurn {
+    egl: Egl,
+    _lock: SerialGuard,
+}
+
+impl Drop for GlTurn {
+    fn drop(&mut self) {
+        // releasing the context flushes it; the next turn makes it current again (ANGLE re-syncs its state)
+        unsafe { (self.egl.make_current)(self.egl.dpy, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) };
     }
 }

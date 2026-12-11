@@ -1,0 +1,226 @@
+//! The switcher's web server: the control surface (control.html, for a browser or an iPad on the LAN) and the
+//! cables editor (editor/). Everything needs the PIN: the address printed at start carries it
+//! (`?pin=1234`), the page keeps it in a cookie.
+//!
+//!   /                 control surface
+//!   GET  /api/state   buses, patches, tally, log (the page polls it)
+//!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}
+//!   /edit, /edit/...  the editor (editor::Backend), /patch/... patch files (thumbnails)
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+
+use serde_json::{json, Value};
+use tiny_http::{Method, Request, Response, Server};
+
+use super::bus::{BusView, Log};
+use super::Action;
+use crate::editor::{self, Backend};
+
+const CONTROL_HTML: &str = include_str!("control.html");
+
+/// What the page shows of a bus.
+pub struct BusInfo {
+    pub name: String,
+    /// the bus folder relative to the editor root ("" when the root is the bus folder)
+    pub edit_prefix: String,
+    pub size: (i32, i32),
+    pub view: Arc<Mutex<BusView>>,
+}
+
+pub struct Shared {
+    pub buses: Vec<BusInfo>,
+    pub active: Arc<AtomicUsize>,
+    pub log: Log,
+    /// the editor's root (thumbnails: <root>/<prefix>/<patch>/screenshot.png)
+    pub edit_root: Option<PathBuf>,
+}
+
+/// (bus, action) from the page; bus None = the active one
+pub type WebAct = (Option<usize>, Action);
+
+/// Starts the server; returns the address to print (with the PIN) and the port.
+pub fn start(addr: &str, pin: String, editor: Option<Backend>, shared: Arc<Shared>, acts: Sender<WebAct>) -> Result<(String, u16), String> {
+    let server = Server::http(addr).map_err(|e| format!("web: {}: {}", addr, e))?;
+    let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(8600);
+    let host = if addr.starts_with("127.") || addr.starts_with("localhost") { "127.0.0.1".to_string() } else { lan_ip().unwrap_or_else(|| "127.0.0.1".into()) };
+    let server = Arc::new(server);
+    let editor = Arc::new(editor);
+    let pin = Arc::new(pin);
+    for _ in 0..4 {
+        let (server, editor, shared, acts, pin) = (server.clone(), editor.clone(), shared.clone(), acts.clone(), pin.clone());
+        std::thread::spawn(move || {
+            for req in server.incoming_requests() {
+                handle(req, &pin, editor.as_ref().as_ref(), &shared, &acts);
+            }
+        });
+    }
+    Ok((format!("http://{}:{}/?pin={}", host, port, pin), port))
+}
+
+/// The address other devices reach this machine at (the interface of the default route; nothing is sent).
+fn lan_ip() -> Option<String> {
+    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("192.0.2.1:9").ok()?;
+    Some(s.local_addr().ok()?.ip().to_string())
+}
+
+/// A 4-digit PIN from the clock.
+pub fn random_pin() -> String {
+    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(4711, |d| d.as_nanos() as u64);
+    let n = n.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407) >> 33;
+    format!("{:04}", n % 10000)
+}
+
+fn cookie_pin(req: &Request) -> Option<String> {
+    let h = req.headers().iter().find(|h| h.field.equiv("Cookie"))?;
+    h.value.as_str().split(';').find_map(|kv| kv.trim().strip_prefix("cnpin=").map(String::from))
+}
+
+fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared, acts: &Sender<WebAct>) {
+    let url = req.url().to_string();
+    let path = url.split(['?', '#']).next().unwrap_or("").to_string();
+    let query_pin = editor::query(&url, "pin");
+    let authed = query_pin.as_deref() == Some(pin) || cookie_pin(&req).as_deref() == Some(pin);
+    if !authed {
+        let page = "<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>PIN</title>\
+            <body style='font:18px system-ui;background:#1d1d1d;color:#ddd;margin:2em'><h1>PIN needed</h1>\
+            <p>Open the address the switcher prints at start (it ends in <code>?pin=…</code>).</p>\
+            <form><input name=pin inputmode=numeric autofocus style='font-size:24px;width:6em'> <button style='font-size:24px'>OK</button></form>";
+        let _ = req.respond(Response::from_string(page).with_status_code(403).with_header(editor::header("Content-Type", "text/html; charset=utf-8")));
+        return;
+    }
+    let set_cookie = query_pin.is_some();
+    let cookie = editor::header("Set-Cookie", &format!("cnpin={}; Path=/; Max-Age=31536000; SameSite=Lax", pin));
+
+    if path == "/" && *req.method() == Method::Get {
+        let mut r = Response::from_string(CONTROL_HTML).with_header(editor::header("Content-Type", "text/html; charset=utf-8")).with_header(editor::header("Cache-Control", "no-cache"));
+        if set_cookie {
+            r = r.with_header(cookie);
+        }
+        let _ = req.respond(r);
+        return;
+    }
+    if path == "/api/state" {
+        let body = state(shared, editor.is_some()).to_string();
+        let _ = req.respond(Response::from_string(body).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
+        return;
+    }
+    if path == "/api/act" && *req.method() == Method::Post {
+        let mut body = String::new();
+        let _ = req.as_reader().read_to_string(&mut body);
+        let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+        let bus = v.get("bus").and_then(|b| b.as_u64()).map(|b| b as usize);
+        let index = v.get("index").and_then(|b| b.as_u64()).map(|b| b as usize);
+        let r = match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index) {
+            Some(a) => {
+                let _ = acts.send((bus, a));
+                json!({"ok": true})
+            }
+            None => json!({"ok": false, "error": "unknown action"}),
+        };
+        let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
+        return;
+    }
+    // the editor (with the cookie set when it was opened with ?pin=)
+    if let Some(ed) = editor {
+        if set_cookie && *req.method() == Method::Get && (path == "/edit" || path.starts_with("/edit/")) {
+            // set the cookie, then load the page without the PIN in the address
+            let to = url.split('?').next().unwrap_or("/edit").to_string();
+            let _ = req.respond(Response::empty(302).with_header(cookie).with_header(editor::header("Location", &to)));
+            return;
+        }
+        match ed.handle(req) {
+            None => return,
+            Some(r) => req = r,
+        }
+    }
+    editor::not_found(req);
+}
+
+fn parse_action(s: &str, index: Option<usize>) -> Option<Action> {
+    Some(match (s, index) {
+        ("cue", Some(i)) => Action::CueIndex(i),
+        ("program", Some(i)) => Action::Program(i),
+        ("select", Some(i)) => Action::Select(i),
+        ("bus", Some(i)) => Action::SelectBus(i),
+        ("cut", _) => Action::Cut,
+        ("auto", _) => Action::Auto,
+        ("ftb", _) => Action::Ftb,
+        ("rate+", _) => Action::RateUp,
+        ("rate-", _) => Action::RateDown,
+        ("restart", _) => Action::Restart,
+        ("rescan", _) => Action::Rescan,
+        ("demo", _) => Action::Demo,
+        ("output", _) => Action::OutputWindow,
+        ("fullscreen", _) => Action::Fullscreen,
+        ("snap", _) => Action::Snap,
+        _ => return None,
+    })
+}
+
+fn state(shared: &Shared, editor: bool) -> Value {
+    let buses: Vec<Value> = shared
+        .buses
+        .iter()
+        .map(|b| {
+            let v = b.view.lock().unwrap().clone();
+            let entries: Vec<Value> = v
+                .entries
+                .iter()
+                .map(|(name, note)| {
+                    let rel = if b.edit_prefix.is_empty() { name.clone() } else { format!("{}/{}", b.edit_prefix, name) };
+                    let thumb = shared.edit_root.as_ref().and_then(|root| {
+                        ["png", "jpg", "webp"].iter().find_map(|e| {
+                            let f = root.join(&rel).join(format!("screenshot.{}", e));
+                            let t = f.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+                            Some(format!("/patch/{}/screenshot.{}?t={}", rel.replace(' ', "%20"), e, t))
+                        })
+                    });
+                    json!({"name": name, "note": note, "edit": editor.then(|| format!("/edit/{}", rel.replace(' ', "%20"))), "thumb": thumb})
+                })
+                .collect();
+            json!({
+                "name": b.name, "size": [b.size.0, b.size.1], "entries": entries, "sel": v.sel,
+                "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
+                "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
+                "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "restart": v.restart,
+                "demo": v.demo, "fps": v.fps, "error": v.error,
+            })
+        })
+        .collect();
+    let log: Vec<String> = shared.log.lock().unwrap().iter().rev().take(40).rev().cloned().collect();
+    json!({"buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn actions_from_the_page() {
+        assert_eq!(parse_action("cue", Some(2)), Some(Action::CueIndex(2)));
+        assert_eq!(parse_action("program", Some(0)), Some(Action::Program(0)));
+        assert_eq!(parse_action("bus", Some(1)), Some(Action::SelectBus(1)));
+        assert_eq!(parse_action("auto", None), Some(Action::Auto));
+        assert_eq!(parse_action("cue", None), None, "cue needs an index");
+        assert_eq!(parse_action("quit", None), None, "the page cannot quit the switcher");
+    }
+
+    #[test]
+    fn state_lists_buses_and_tally() {
+        let view = Arc::new(Mutex::new(BusView { entries: vec![("a b".into(), None)], pgm: Some(("a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
+        let shared = Shared {
+            buses: vec![BusInfo { name: "LED".into(), edit_prefix: "led".into(), size: (768, 256), view }],
+            active: Arc::new(AtomicUsize::new(0)),
+            log: Arc::new(Mutex::new(Default::default())),
+            edit_root: None,
+        };
+        let s = state(&shared, true);
+        assert_eq!(s["buses"][0]["pgm"]["name"], "a b");
+        assert_eq!(s["buses"][0]["entries"][0]["edit"], "/edit/led/a%20b");
+        assert_eq!(s["buses"][0]["size"], json!([768, 256]));
+    }
+}

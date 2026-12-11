@@ -4,8 +4,10 @@
 //! standalone's ElectronEditor does, by POSTing them here; this module is the file-based backend
 //! (cables_electron's electron_api.js, reduced to patches: no project ops, no op development).
 //!
+//! The switcher's web server (live/web.rs) passes requests here. Patches are the subfolders of the root
+//! holding a patch.json, or one level deeper (a show with several buses: "<bus folder>/<patch>").
 //! Routes:
-//!   /                         list of the show's patches
+//!   /edit                     list of the show's patches
 //!   /edit/<patch>             the editor for one patch (host.html)
 //!   /ui/...                   cables_ui's dist folder
 //!   /api/ops/ops.core.js      every core op (ops.rs), /api/op/<name or id>.js one op
@@ -22,10 +24,9 @@ pub mod ops;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::Arc;
 
 use serde_json::{json, Value};
-use tiny_http::{Header, Method, Request, Response, Server};
+use tiny_http::{Header, Method, Request, Response};
 
 use ops::OpCatalog;
 
@@ -63,12 +64,6 @@ impl EditorDeps {
     }
 }
 
-pub struct Editor {
-    pub url: String,
-    /// names (show subfolders) of patches saved from the editor
-    pub saved: Receiver<String>,
-}
-
 struct Ctx {
     root: PathBuf,
     deps: EditorDeps,
@@ -78,32 +73,32 @@ struct Ctx {
     settings: std::sync::Mutex<Value>,
 }
 
-/// Starts the editor server on `addr` (e.g. "127.0.0.1:8600") for the patches in `root`.
-pub fn start(addr: &str, root: &Path, native_ops: HashSet<String>) -> Result<Editor, String> {
-    let deps = EditorDeps::find()?;
-    let ops = OpCatalog::load(&deps.cables_src, native_ops)?;
-    let core_bundle = ops.core_bundle();
-    let server = Server::http(addr).map_err(|e| format!("editor: {}: {}", addr, e))?;
-    let url = format!("http://{}", server.server_addr().to_ip().map(|a| a.to_string()).unwrap_or_else(|| addr.to_string()));
-    let (tx, rx) = channel();
-    let ctx = Arc::new(Ctx { root: root.to_path_buf(), deps, ops, core_bundle, saved: tx, settings: std::sync::Mutex::new(json!({})) });
-    let server = Arc::new(server);
-    for _ in 0..4 {
-        let (server, ctx) = (server.clone(), ctx.clone());
-        std::thread::spawn(move || {
-            for req in server.incoming_requests() {
-                handle(&ctx, req);
-            }
-        });
-    }
-    Ok(Editor { url, saved: rx })
+/// The editor backend for the patches below `root`. Saved patch names ("<patch>" or "<bus folder>/<patch>")
+/// arrive on the receiver.
+pub struct Backend {
+    ctx: Ctx,
 }
 
-fn header(k: &str, v: &str) -> Header {
+impl Backend {
+    pub fn new(root: &Path, native_ops: HashSet<String>) -> Result<(Backend, Receiver<String>), String> {
+        let deps = EditorDeps::find()?;
+        let ops = OpCatalog::load(&deps.cables_src, native_ops)?;
+        let core_bundle = ops.core_bundle();
+        let (tx, rx) = channel();
+        Ok((Backend { ctx: Ctx { root: root.to_path_buf(), deps, ops, core_bundle, saved: tx, settings: std::sync::Mutex::new(json!({})) } }, rx))
+    }
+
+    /// Answers the request if it is one of the editor's routes; else hands it back.
+    pub fn handle(&self, req: Request) -> Option<Request> {
+        handle(&self.ctx, req)
+    }
+}
+
+pub(crate) fn header(k: &str, v: &str) -> Header {
     Header::from_bytes(k.as_bytes(), v.as_bytes()).unwrap()
 }
 
-fn mime(path: &str) -> &'static str {
+pub(crate) fn mime(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or("") {
         "html" => "text/html; charset=utf-8",
         "js" | "mjs" => "application/javascript; charset=utf-8",
@@ -127,17 +122,17 @@ fn mime(path: &str) -> &'static str {
     }
 }
 
-fn text(req: Request, status: u16, ctype: &str, body: impl Into<Vec<u8>>) {
+pub(crate) fn text(req: Request, status: u16, ctype: &str, body: impl Into<Vec<u8>>) {
     let r = Response::from_data(body.into()).with_status_code(status).with_header(header("Content-Type", ctype)).with_header(header("Cache-Control", "no-cache"));
     let _ = req.respond(r);
 }
 
-fn not_found(req: Request) {
+pub(crate) fn not_found(req: Request) {
     text(req, 404, "text/plain", "not found");
 }
 
 /// A file below `base`; None when `rel` leaves it.
-fn safe_join(base: &Path, rel: &str) -> Option<PathBuf> {
+pub(crate) fn safe_join(base: &Path, rel: &str) -> Option<PathBuf> {
     let mut p = base.to_path_buf();
     for part in rel.split('/') {
         match part {
@@ -149,7 +144,7 @@ fn safe_join(base: &Path, rel: &str) -> Option<PathBuf> {
     Some(p)
 }
 
-fn percent_decode(s: &str) -> String {
+pub(crate) fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -167,7 +162,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn file(req: Request, path: Option<PathBuf>) {
+pub(crate) fn file(req: Request, path: Option<PathBuf>) {
     match path.filter(|p| p.is_file()).and_then(|p| std::fs::read(&p).ok().map(|d| (p, d))) {
         Some((p, data)) => {
             let m = mime(&p.to_string_lossy());
@@ -177,7 +172,7 @@ fn file(req: Request, path: Option<PathBuf>) {
     }
 }
 
-fn query<'a>(url: &'a str, key: &str) -> Option<String> {
+pub(crate) fn query<'a>(url: &'a str, key: &str) -> Option<String> {
     let q = url.split_once('?')?.1;
     q.split('&').find_map(|kv| {
         let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
@@ -185,7 +180,7 @@ fn query<'a>(url: &'a str, key: &str) -> Option<String> {
     })
 }
 
-fn handle(ctx: &Ctx, mut req: Request) {
+fn handle(ctx: &Ctx, mut req: Request) -> Option<Request> {
     let url = req.url().to_string();
     let path = url.split(['?', '#']).next().unwrap_or("").to_string();
     let method = req.method().clone();
@@ -196,86 +191,134 @@ fn handle(ctx: &Ctx, mut req: Request) {
             let data: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
             let patch = query(&url, "patch").unwrap_or_default();
             let r = talker(ctx, &percent_decode(cmd), &patch, data);
-            return text(req, 200, "application/json", r.to_string());
+            text(req, 200, "application/json", r.to_string());
+            return None;
         }
-        return not_found(req);
+        return Some(req);
     }
-    if path == "/" {
-        return text(req, 200, "text/html; charset=utf-8", index_page(ctx));
+    if path == "/edit" || path == "/edit/" {
+        text(req, 200, "text/html; charset=utf-8", index_page(ctx));
+        return None;
     }
     if let Some(name) = path.strip_prefix("/edit/") {
         let name = percent_decode(name.trim_end_matches('/'));
         if patch_dir(ctx, &name).is_none() {
-            return not_found(req);
+            {
+                not_found(req);
+                return None;
+            }
         }
-        let page = HOST_HTML
-            .replace("__TITLE__", &html_escape(&name))
-            .replace("__PATCH__", &json!(name).to_string())
-            .replace("__CONFIG__", &editor_config(ctx, &name).to_string());
-        return text(req, 200, "text/html; charset=utf-8", page);
+        let page = HOST_HTML.replace("__TITLE__", &html_escape(&name)).replace("__PATCH__", &json!(name).to_string()).replace("__CONFIG__", &editor_config(ctx, &name).to_string());
+        text(req, 200, "text/html; charset=utf-8", page);
+        return None;
     }
     if path == "/host/talker.js" {
-        return file(req, Some(ctx.deps.talker.clone()));
+        {
+            file(req, Some(ctx.deps.talker.clone()));
+            return None;
+        }
     }
     if let Some(rel) = path.strip_prefix("/ui/") {
-        return file(req, safe_join(&ctx.deps.ui_dist, rel));
+        {
+            file(req, safe_join(&ctx.deps.ui_dist, rel));
+            return None;
+        }
     }
     if path == "/api/ops/ops.core.js" {
-        return text(req, 200, "application/javascript; charset=utf-8", ctx.core_bundle.clone());
+        text(req, 200, "application/javascript; charset=utf-8", ctx.core_bundle.clone());
+        return None;
     }
     if path.starts_with("/api/ops/code/") {
         // project/team/extension op code: patches here use core ops only
-        return text(req, 200, "application/javascript; charset=utf-8", "");
+        text(req, 200, "application/javascript; charset=utf-8", "");
+        return None;
     }
     if let Some(name) = path.strip_prefix("/api/op/layout/") {
         let _ = name;
-        return text(req, 200, "image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+        {
+            text(req, 200, "image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+            return None;
+        }
     }
     if let Some(ident) = path.strip_prefix("/api/op/") {
         let ident = percent_decode(ident.trim_end_matches(".js"));
-        return match ctx.ops.resolve(&ident).and_then(|n| ctx.ops.op_code(&n)) {
+        match ctx.ops.resolve(&ident).and_then(|n| ctx.ops.op_code(&n)) {
             Some(code) => text(req, 200, "application/javascript; charset=utf-8", code),
             None => not_found(req),
-        };
+        }
+        return None;
     }
     if let Some(name) = path.strip_prefix("/api/corelib/") {
         let name = percent_decode(name.trim_end_matches(".js"));
-        return file(req, safe_join(&ctx.deps.corelibs, &format!("{}.js", name)));
+        {
+            file(req, safe_join(&ctx.deps.corelibs, &format!("{}.js", name)));
+            return None;
+        }
     }
     if path == "/api/changelog.json" {
-        return text(req, 200, "application/json", json!({"items": [], "ts": 0}).to_string());
+        {
+            text(req, 200, "application/json", json!({"items": [], "ts": 0}).to_string());
+            return None;
+        }
     }
     if let Some(rest) = path.strip_prefix("/patch/") {
-        let (name, file_rel) = rest.split_once('/').unwrap_or((rest, ""));
-        let Some(dir) = patch_dir(ctx, &percent_decode(name)) else { return not_found(req) };
+        // "<patch>/<file>" or "<bus folder>/<patch>/<file>"
+        let parts: Vec<&str> = rest.splitn(3, '/').collect();
+        let (name, file_rel): (String, String) = match parts.as_slice() {
+            [a, b, c] if patch_dir(ctx, &percent_decode(&format!("{}/{}", a, b))).is_some() => (format!("{}/{}", a, b), c.to_string()),
+            _ => {
+                let (a, b) = rest.split_once('/').unwrap_or((rest, ""));
+                (a.to_string(), b.to_string())
+            }
+        };
+        let Some(dir) = patch_dir(ctx, &percent_decode(&name)) else {
+            not_found(req);
+            return None;
+        };
         // cables asks for "/assets/<file>" style paths too: the patch folder is its asset folder
-        let rel = file_rel.strip_prefix("assets/").filter(|r| !dir.join("assets").exists() && !r.is_empty()).unwrap_or(file_rel);
-        return file(req, safe_join(&dir, rel));
+        let rel = file_rel.strip_prefix("assets/").filter(|r| !dir.join("assets").exists() && !r.is_empty()).unwrap_or(&file_rel);
+        file(req, safe_join(&dir, rel));
+        return None;
     }
     if path == "/favicon.ico" {
-        return file(req, Some(ctx.deps.ui_dist.join("favicon").join("favicon.ico")));
+        {
+            file(req, Some(ctx.deps.ui_dist.join("favicon").join("favicon.ico")));
+            return None;
+        }
     }
-    not_found(req)
+    Some(req)
 }
 
-fn html_escape(s: &str) -> String {
+pub(crate) fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 /// The show's patches: subfolders of the root with a patch.json
 fn patch_names(ctx: &Ctx) -> Vec<String> {
-    let mut v: Vec<String> = std::fs::read_dir(&ctx.root)
-        .map(|rd| rd.flatten().filter(|e| e.path().join("patch.json").is_file()).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
-        .unwrap_or_default();
+    let subdirs = |d: &Path| -> Vec<(String, PathBuf)> {
+        std::fs::read_dir(d)
+            .map(|rd| rd.flatten().filter(|e| e.path().is_dir()).map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).filter(|(n, _)| !n.starts_with('.')).collect())
+            .unwrap_or_default()
+    };
+    let mut v = vec![];
+    for (name, dir) in subdirs(&ctx.root) {
+        if dir.join("patch.json").is_file() {
+            v.push(name);
+        } else {
+            // a bus folder of a show
+            v.extend(subdirs(&dir).into_iter().filter(|(_, d)| d.join("patch.json").is_file()).map(|(n, _)| format!("{}/{}", name, n)));
+        }
+    }
     v.sort_by_key(|s| s.to_lowercase());
     v
 }
 
 fn patch_dir(ctx: &Ctx, name: &str) -> Option<PathBuf> {
-    if name.is_empty() || name.contains('/') || name.contains("..") {
+    let parts: Vec<&str> = name.split('/').collect();
+    if parts.len() > 2 || parts.iter().any(|p| p.is_empty() || *p == "." || *p == ".." || p.contains('\\')) {
         return None;
     }
-    let d = ctx.root.join(name);
+    let d = parts.iter().fold(ctx.root.clone(), |d, p| d.join(p));
     d.join("patch.json").is_file().then_some(d)
 }
 
@@ -471,7 +514,9 @@ fn save_patch(ctx: &Ctx, name: &str, data: &Value) -> Value {
     };
     // the editor sends the patch deflated (pako): dataB64 from host.html, or plain ops
     let q: Value = if let Some(b64) = data.get("dataB64").and_then(|v| v.as_str()) {
-        let Some(bytes) = base64_decode(b64) else { return err("savePatch: bad base64", "error") };
+        let Some(bytes) = base64_decode(b64) else {
+            return err("savePatch: bad base64", "error");
+        };
         let inflated = match zune_inflate::DeflateDecoder::new(&bytes).decode_zlib() {
             Ok(d) => d,
             Err(e) => return err(&format!("savePatch: inflate: {:?}", e), "error"),
@@ -483,7 +528,9 @@ fn save_patch(ctx: &Ctx, name: &str, data: &Value) -> Value {
     } else {
         data.clone()
     };
-    let Some(ops) = q.get("ops").and_then(|o| o.as_array()) else { return err("savePatch: no ops", "error") };
+    let Some(ops) = q.get("ops").and_then(|o| o.as_array()) else {
+        return err("savePatch: no ops", "error");
+    };
     let mut ops = ops.clone();
     // filter imported (blueprint) ops like cables does; name every op for the native player
     ops.retain(|op| op.get("storage").and_then(|s| s.get("blueprint")).is_none());
@@ -513,15 +560,23 @@ fn save_patch(ctx: &Ctx, name: &str, data: &Value) -> Value {
 /// The editor's patch screenshot (a data URL) as screenshot.<ext> in the patch folder (cables standalone keeps it
 /// inside the project file); the start page shows it.
 fn save_screenshot(ctx: &Ctx, name: &str, data: &Value) -> Value {
-    let Some(dir) = patch_dir(ctx, name) else { return err("no such patch", "error") };
-    let Some(url) = data.get("screenshot").and_then(|v| v.as_str()) else { return err("no screenshot", "warn") };
-    let Some((head, b64)) = url.split_once(";base64,") else { return err("screenshot: not a base64 data URL", "warn") };
+    let Some(dir) = patch_dir(ctx, name) else {
+        return err("no such patch", "error");
+    };
+    let Some(url) = data.get("screenshot").and_then(|v| v.as_str()) else {
+        return err("no screenshot", "warn");
+    };
+    let Some((head, b64)) = url.split_once(";base64,") else {
+        return err("screenshot: not a base64 data URL", "warn");
+    };
     let ext = match head.trim_start_matches("data:") {
         "image/jpeg" => "jpg",
         "image/webp" => "webp",
         _ => "png",
     };
-    let Some(bytes) = base64_decode(b64) else { return err("screenshot: bad base64", "warn") };
+    let Some(bytes) = base64_decode(b64) else {
+        return err("screenshot: bad base64", "warn");
+    };
     for old in ["png", "jpg", "webp"] {
         let _ = std::fs::remove_file(dir.join(format!("screenshot.{}", old)));
     }
@@ -540,11 +595,15 @@ fn file_list(ctx: &Ctx, name: &str, data: &Value) -> Value {
     if data.get("source").and_then(|s| s.as_str()) != Some("patch") {
         return json!([]);
     }
-    let Some(dir) = patch_dir(ctx, name) else { return json!([]) };
+    let Some(dir) = patch_dir(ctx, name) else {
+        return json!([]);
+    };
     let mut out = vec![];
     let mut stack = vec![dir.clone()];
     while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
         for e in rd.flatten() {
             let p = e.path();
             let fname = e.file_name().to_string_lossy().into_owned();
@@ -651,7 +710,9 @@ mod tests {
         let dir = root.join("scene");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("patch.json"), r#"{"ops":[{"id":"op1","objName":"Ops.Math.Sum","portsIn":[{"name":"number1","value":2}]}],"settings":{}}"#).unwrap();
-        let Some((ctx, saved)) = ctx(&root) else { return eprintln!("editor not built, skipped") };
+        let Some((ctx, saved)) = ctx(&root) else {
+            return eprintln!("editor not built, skipped");
+        };
         assert!(ctx.ops.len() > 1000, "{} ops", ctx.ops.len());
 
         // getPatch: the editor finds ops by id
@@ -686,7 +747,9 @@ mod tests {
     #[test]
     #[ignore]
     fn dump_core_bundle() {
-        let Some((ctx, _)) = ctx(Path::new(".")) else { return };
+        let Some((ctx, _)) = ctx(Path::new(".")) else {
+            return;
+        };
         std::fs::write(std::env::var("CABLES_EDITOR_DUMP").unwrap(), ctx.ops.core_bundle()).unwrap();
     }
 

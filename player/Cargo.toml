@@ -11,7 +11,7 @@ syphon = []
 # macOS + Linux: Blackmagic DeckLink output; headers vendored in vendor/decklink, driver (Desktop Video) loaded at run time
 decklink = ["dep:ratatui"]
 # live: the switcher (terminal UI + multiview window)
-live = ["dep:ratatui", "dep:libc", "dep:tiny_http"]
+live = ["dep:libc", "dep:tiny_http"]
 
 [dependencies]
 # patch files

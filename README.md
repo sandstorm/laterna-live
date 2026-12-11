@@ -175,46 +175,64 @@ The incoming patch is loaded ahead of time, and its clock starts when it becomes
 ## Live switcher (ATEM-style)
 
 ```sh
-cables-native live --folder shows/ --fullscreen --display 1 [--decklink ... | --syphon name] [--rate 1.0]
-mise r player:play --folder shows/      # the same through mise
+cables-native live --folder shows/x [--decklink ... | --syphon name] [--rate 1.0]   # one bus
+cables-native live --show shows/neoscon                                              # the buses of show.json
+mise r player:play --folder shows/x | --show shows/neoscon                           # the same through mise
 mise r player:play --demo               # demo show on out/live-demo (a few conformance patches)
 ```
 
 Switches between the patches in a folder (one subfolder per patch, holding its `patch.json` and assets) like a
 Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
-afterwards the old program sits in PVW), **FTB** (fades the program, and with it the key, to black). The operator
-sits at the output machine: a terminal UI lists the patches with PGM/PVW tally, rate, FTB and render times; a
-multiview window shows PVW (green tally) next to PGM (red).
-Keys (terminal and both windows): ↑↓ select, Enter or 1-9 cue (preview bus), Ctrl+1-9 straight on air
-(program bus, a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first
-frame until taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, Q twice to quit. In the
-terminal: click a patch to cue it, Ctrl+click to put it on air, click the CUT / AUTO / FTB buttons (Ctrl+digit
-needs a terminal with the kitty keyboard protocol: kitty, WezTerm, iTerm2 with CSI u; not macOS Terminal).
-By default only the switcher opens (terminal UI + multiview); the output window opens with O, or at start with
-`--output-window` / `--fullscreen --display n`. Loading a patch happens on the render thread, so cueing stalls the output
-for the load time.
+afterwards the old program sits in PVW), **FTB** (fades the program, and with it the key, to black).
 
-Demo mode: `--demo` runs a looping show through the folder (cue next, AUTO, every third take a CUT, FTB after
-each round); any operator key ends it. `--demo "0.5:snap 1:space 2:3 2.5:c 3:b 4:snap"` plays that script once
-instead (seconds:key; `snap` writes the multiview to `--snap <dir>`). With `--no-window --seconds 6` this
-is the switcher's test without a display.
+**Buses.** A show can have several buses, each a folder of patches with its own PGM/PVW, outputs, frame size and
+render thread (its own GL context, sharing textures with the UI thread), e.g. the LED wall over HDMI and overlays
+(fill + key) over DeckLink. `<show>/show.json`:
+
+```json
+{"buses": [
+  {"name": "LED", "folder": "led", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
+  {"name": "KEY", "folder": "overlays", "decklink": "<device>:<mode>:fillkey"}
+]}
+```
+
+Every field besides name / folder / window is one of the output flags (`decklink`, `syphon`, `width`, `height`,
+`fps`); `window` opens that bus's output window at start. Loading a patch stalls only its own bus. On ANGLE's
+OpenGL backend (no Metal, e.g. software rendering) contexts used from several threads break, so there the threads
+take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
+
+**Operating it: the web page.** The switcher prints `control: http://<lan address>:8600/?pin=1234`: open it in a
+browser or on an iPad (the PIN is in the address and kept in a cookie; `--pin` fixes it, `--web <port|host:port>`
+moves it, `--no-web` turns it off). One row per bus (tap to make it active), a PROGRAM row (tap: straight on air)
+and a PREVIEW row (tap: cue) of the active bus's patches with their screenshots, CUT / AUTO / FTB, the rate,
+restart at take, demo, the output window, and the log. Tally only: the picture is on the show machine, where the
+multiview window has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
+the left). Keys in the windows act on the active bus: Tab next bus, ↑↓ select, Enter or 1-9 cue, Ctrl+1-9 straight
+on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first frame until
+taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, Q twice to quit. The
+terminal shows the log; Ctrl+C quits.
+
+Demo mode: `--demo` runs a looping show on every bus (cue next, AUTO, every third take a CUT, FTB after each
+round); any operator action on a bus ends it there. `--demo "0.5:snap 1:space 2:3 2.5:c 3:b 3.5:tab 4:snap"` plays
+that script once instead (seconds:key; `snap` writes the multiview to `--snap <dir>`). With `--no-window --seconds 6`
+this is the switcher's test without a display.
 
 ### Editing patches: the cables editor in the switcher
 
 ```sh
 mise run editor:setup      # once: fetches cables_dev, cables, cables_ui (pinned) into .deps/editor and runs their npm build
-mise r player:play --folder shows/neoscon       # the switcher; prints "editor: http://127.0.0.1:8600"
+mise r player:play --show shows/neoscon       # the switcher; prints the control page's address
 ```
 
-The switcher serves cables' own editor (cables_ui, the same UI as cables.gl and cables standalone) as a local
-browser page, no Electron and no Node at show time: the switcher shows its address above the patch list; E or
-a click on a row's `edit` label opens that patch in the browser (or open http://127.0.0.1:8600 and pick one). The
-backend (`player/src/editor`) answers the editor's TalkerAPI commands from the show folder, like cables standalone
-does from its project files: `patch.json` is read and written in place (with `objName` on every op, which the
-native player loads by), op docs and op code come from the pinned cables checkout, the patch folder is the asset
-folder. Saving reloads the patch on PVW (with `--edit-pgm` also when it is on air). The op panel warns about ops the
-native player does not have. `--edit <port>` moves it, `--no-edit` turns it off. Custom JS ops and op development
-are not part of it (the patches here use core ops only).
+The switcher's web page also serves cables' own editor (cables_ui, the same UI as cables.gl and cables standalone),
+no Electron and no Node at show time: the `edit` label on a patch in the control page, or E in the multiview,
+opens that patch (or open `/edit` and pick one). The backend (`player/src/editor`) answers the editor's TalkerAPI
+commands from the show folder, like cables standalone does from its project files: `patch.json` is read and
+written in place (with `objName` on every op, which the native player loads by), op docs and op code come from the
+pinned cables checkout, the patch folder is the asset folder, a screenshot saved in the editor becomes the patch's
+picture in the control page. Saving reloads the patch on PVW of its bus (with `--edit-pgm` also when it is on
+air). The op panel warns about ops the native player does not have. `--no-edit` turns the editor off. Custom JS
+ops and op development are not part of it (the patches here use core ops only).
 
 ## Offline render: ProRes 4444 with alpha
 

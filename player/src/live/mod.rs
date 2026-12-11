@@ -1,0 +1,807 @@
+//! `live`: a vision mixer for patches, operated like a Blackmagic ATEM, with one or more buses.
+//!
+//! A bus is a folder of patches (its subfolders holding a `patch.json`) with its own PGM (on air) and PVW (cued),
+//! its own outputs and its own render thread (bus.rs): e.g. the LED wall over HDMI and the overlays (fill + key)
+//! over DeckLink. `--folder` makes one bus; `--show <dir>` reads `<dir>/show.json` (main.rs) for several.
+//! CUT swaps PGM and PVW at once, AUTO dissolves PVW over PGM at the transition rate and then swaps them (the old
+//! program sits in PVW afterwards, as on an ATEM), FTB fades the program to black (and its key to transparent).
+//!
+//! The operator's screen is a web page (web.rs, control.html): the switcher prints its address with the PIN
+//! (`http://<lan address>:8600/?pin=1234`), for a browser or an iPad. It also serves the cables editor. On the
+//! show machine there is the multiview window (one row per bus: PVW left with a green tally, PGM right with a
+//! red one, the active bus marked yellow on the left) and, per bus, an output window (O opens / hides it, F
+//! makes it fullscreen on the display it is on; show.json `window` or `--fullscreen` / `--output-window` open
+//! it at start). Keys in the windows act on the active bus:
+//!   Tab: next bus   ↑/↓ select   Enter or 1-9: cue to PVW   Ctrl+1-9: straight to PGM (a hot cut; PVW stays)
+//!   Space: AUTO   C: CUT   B: FTB   +/-: rate   R: restart at take (the cued patch holds its first frame and
+//!   starts running when taken)   E: the selected patch in the editor   D: demo   S: rescan   P: snap   Q twice: quit
+//! The terminal shows the log; Ctrl+C quits. `--no-window` runs without windows (outputs: Syphon, DeckLink,
+//! --snap), the UI paced at --fps.
+//!
+//! Demo mode (`--demo`): every bus operates itself, looping through its folder: cue the next patch, AUTO (every
+//! third take a CUT), hold, and after each round an FTB and back. Any operator action on a bus ends it there.
+//! `--demo "<script>"` plays a fixed script instead, once: "0.5:2 1:space 2.2:snap 3:b 4:tab" presses those keys
+//! at those seconds (names: space, enter, up, down, tab, ctrl+1..9, or the key's character; `snap` writes the
+//! multiview to `--snap <dir>`/snap_N.png). `--seconds` quits after that long. Together with `--no-window` this
+//! is the switcher's test.
+//!
+//! Patches load on their bus's thread: cueing one stalls only that bus.
+
+pub mod bus;
+mod web;
+
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use winit::application::ApplicationHandler;
+use winit::dpi::LogicalSize;
+use winit::event::{ElementState, KeyEvent, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow};
+use winit::keyboard::{Key, NamedKey};
+use winit::monitor::MonitorHandle;
+use winit::window::{Fullscreen, Window, WindowId};
+
+use crate::gl::{self, GLuint, Headless, WindowSurface};
+use crate::mixer::RenderTarget;
+use bus::{BusHandle, BusSettings, BusSpec, Cmd, MakeOutputs};
+
+pub struct Options {
+    pub buses: Vec<BusSpec>,
+    /// the show folder: the editor's root (a bus folder below it, or the one bus folder)
+    pub root: PathBuf,
+    pub make_outputs: MakeOutputs,
+    pub vsync: bool,
+    /// AUTO / FTB duration in seconds
+    pub rate: f64,
+    pub restart_at_take: bool,
+    pub demo: Demo,
+    pub snap_dir: Option<PathBuf>,
+    /// --seconds: quit after this long
+    pub seconds: Option<f64>,
+    /// --no-window: outputs only
+    pub no_window: bool,
+    pub fps: f64,
+    /// the web page (control surface + editor) on this address; None = off (--no-web)
+    pub web: Option<String>,
+    /// --pin; else a random one
+    pub pin: Option<String>,
+    /// the editor in the web page (--no-edit turns it off)
+    pub edit: bool,
+    /// --edit-pgm: a patch saved in the editor also reloads when it is on air (else only on preview)
+    pub edit_pgm: bool,
+}
+
+pub enum Demo {
+    Off,
+    /// the built-in show, looping, on every bus
+    Show,
+    /// (seconds, key) pressed at that time, once
+    Script(Vec<(f64, String)>),
+}
+
+/// "0.5:2 1:space 2:snap" → [(0.5, "2"), (1, "space"), (2, "snap")]
+pub fn parse_script(s: &str) -> Result<Vec<(f64, String)>, String> {
+    let mut v = s
+        .split_whitespace()
+        .map(|item| {
+            let (t, k) = item.split_once(':').ok_or(format!("--demo: {} (want seconds:key)", item))?;
+            Ok((t.parse::<f64>().map_err(|_| format!("--demo: bad time in {}", item))?, k.to_string()))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(v)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    Up,
+    Down,
+    /// select patch i (no cue)
+    Select(usize),
+    Cue,
+    CueIndex(usize),
+    /// open the patch in the editor (browser); None = the selected one
+    Edit(Option<usize>),
+    /// program bus: this patch straight on air
+    Program(usize),
+    Auto,
+    Cut,
+    Ftb,
+    RateUp,
+    RateDown,
+    Restart,
+    Rescan,
+    Fullscreen,
+    OutputWindow,
+    Demo,
+    Snap,
+    Quit,
+    NextBus,
+    SelectBus(usize),
+}
+
+/// Ctrl+C: quit cleanly (outputs closed); a second one ends the process at once.
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_sigint(_: libc::c_int) {
+    if INTERRUPTED.swap(true, Ordering::Relaxed) {
+        unsafe { libc::_exit(130) };
+    }
+}
+
+/// The multiview: per bus a row of two tiles (PVW | PGM) this wide each, after the active-bus stripe.
+const TILE_W: i32 = 640;
+const STRIPE: i32 = 8;
+
+/// What the UI thread has of a bus: the handle and framebuffers on its shared textures (per slot: pgm, pvw).
+struct UiBus {
+    h: BusHandle,
+    read: Vec<(GLuint, GLuint)>,
+    /// the bus folder relative to the editor root ("" = the root)
+    prefix: String,
+    /// this frame's slot (pgm fbo, pvw fbo if any)
+    cur: Option<(GLuint, Option<GLuint>)>,
+    out: Option<OutWin>,
+    monitor: Option<MonitorHandle>,
+}
+
+struct OutWin {
+    surface: WindowSurface,
+    window: Window,
+    visible: bool,
+}
+
+/// Field order = drop order: the buses (their threads end and free their GL objects) before the context.
+struct Running {
+    buses: Vec<UiBus>,
+    multiview: RenderTarget,
+    mv_size: (i32, i32),
+    gl: Headless,
+    mv_window: Option<(WindowSurface, Window)>,
+}
+
+struct App {
+    opts: Options,
+    specs: Vec<BusSpec>,
+    log: bus::Log,
+    active: Arc<AtomicUsize>,
+    running: Option<Running>,
+    script: Vec<(f64, String)>,
+    pending: Vec<(Option<usize>, Action)>,
+    web_acts: Option<Receiver<web::WebAct>>,
+    saved: Option<Receiver<String>>,
+    /// http://127.0.0.1:<port> and the PIN, for E
+    local_web: Option<(String, String)>,
+    ctrl: bool,
+    quit_armed: Option<Instant>,
+    quit: bool,
+    /// (bus, open, fullscreen) at the next chance (needs the event loop)
+    want_output: Vec<(usize, bool, bool)>,
+    started: Instant,
+    snaps: usize,
+    /// P / a web snap: taken in the next frame (with the GL lock)
+    snap_pending: bool,
+    error: Option<String>,
+}
+
+pub fn run(mut opts: Options) -> Result<(), String> {
+    if opts.buses.is_empty() {
+        return Err("no buses".into());
+    }
+    unsafe { libc::signal(libc::SIGINT, on_sigint as *const () as usize) };
+    let script = match std::mem::replace(&mut opts.demo, Demo::Off) {
+        Demo::Script(s) => s,
+        Demo::Show => {
+            opts.demo = Demo::Show;
+            vec![]
+        }
+        Demo::Off => vec![],
+    };
+    let specs = std::mem::take(&mut opts.buses);
+    let no_window = opts.no_window;
+    let mut app = App {
+        opts,
+        specs,
+        log: Arc::new(Mutex::new(VecDeque::new())),
+        active: Arc::new(AtomicUsize::new(0)),
+        running: None,
+        script,
+        pending: vec![],
+        web_acts: None,
+        saved: None,
+        local_web: None,
+        ctrl: false,
+        quit_armed: None,
+        quit: false,
+        want_output: vec![],
+        started: Instant::now(),
+        snaps: 0,
+        snap_pending: false,
+        error: None,
+    };
+    if no_window {
+        let r = app.run_headless();
+        app.close();
+        return r.and(app.error.map_or(Ok(()), Err));
+    }
+    let event_loop = crate::window::event_loop()?;
+    event_loop.set_control_flow(ControlFlow::Poll);
+    let r = event_loop.run_app(&mut app).map_err(|e| e.to_string());
+    app.close();
+    r?;
+    app.error.map_or(Ok(()), Err)
+}
+
+impl App {
+    fn say(&self, s: impl Into<String>) {
+        bus::say(&self.log, s.into());
+    }
+
+    /// Starts the buses (sharing textures with `gl`), the multiview and the web page.
+    fn init(&mut self, gl: Headless, mv_window: Option<(WindowSurface, Window)>, el: Option<&ActiveEventLoop>) -> Result<(), String> {
+        let renderer = gl.gl.string(gl::RENDERER);
+        self.say(format!("renderer: {}", renderer));
+        // ANGLE on its OpenGL backend breaks with contexts used from several threads at once: take turns there
+        // (CN_GL_SERIAL=1 / 0 forces it on / off)
+        let serial = match std::env::var("CN_GL_SERIAL").as_deref() {
+            Ok("1") => true,
+            Ok("0") => false,
+            _ => renderer.contains("ANGLE") && renderer.contains("OpenGL"),
+        };
+        gl::SERIALIZE.store(serial, Ordering::Relaxed);
+        if serial {
+            self.say("GL serialized: the buses take turns on the GPU (ANGLE OpenGL backend)");
+        }
+        let group = gl.share_group();
+        let multi = self.specs.len() > 1;
+        let mut buses = vec![];
+        for spec in std::mem::take(&mut self.specs) {
+            let prefix = match spec.folder.strip_prefix(&self.opts.root) {
+                Ok(p) => p.to_string_lossy().into_owned(),
+                Err(_) => String::new(),
+            };
+            let monitor = match (spec.window, el) {
+                (Some((Some(i), _)), Some(el)) => Some(el.available_monitors().nth(i).ok_or(format!("{}: display {}: no such display", spec.name, i))?),
+                (_, Some(el)) => el.primary_monitor().or_else(|| el.available_monitors().next()),
+                _ => None,
+            };
+            let settings = BusSettings {
+                rate: self.opts.rate,
+                restart_at_take: self.opts.restart_at_take,
+                demo: matches!(self.opts.demo, Demo::Show),
+                fps: spec.flags.get("fps").and_then(|f| f.parse().ok()).unwrap_or(self.opts.fps),
+            };
+            let name = spec.name.clone();
+            let h = bus::start(spec, group, settings, self.opts.make_outputs, self.log.clone(), multi).map_err(|e| format!("bus {}: {}", name, e))?;
+            // framebuffers in this context on the bus's textures
+            let _turn = gl.turn();
+            let mut read = vec![];
+            for &(pgm, pvw) in &h.frames.textures {
+                read.push((wrap_texture(&gl.gl, pgm)?, wrap_texture(&gl.gl, pvw)?));
+            }
+            if let Some((_, full)) = h.window {
+                self.want_output.push((buses.len(), true, full));
+            }
+            buses.push(UiBus { h, read, prefix, cur: None, out: None, monitor });
+        }
+        let mv_h: i32 = buses.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
+        let mv_size = (STRIPE + 2 * TILE_W, mv_h.max(1));
+        let multiview = {
+            let _turn = gl.turn();
+            RenderTarget::new(&gl.gl, mv_size.0, mv_size.1)?
+        };
+        if let Some((_, w)) = &mv_window {
+            let _ = w.request_inner_size(LogicalSize::new(960.0, 960.0 * mv_size.1 as f64 / mv_size.0 as f64));
+        }
+
+        // the web page: control surface + editor
+        if let Some(addr) = self.opts.web.clone() {
+            let (editor, saved) = if self.opts.edit {
+                let native = crate::ops::registry().keys().map(|k| k.to_string()).collect();
+                match crate::editor::Backend::new(&self.opts.root, native) {
+                    Ok((b, rx)) => (Some(b), Some(rx)),
+                    Err(e) => {
+                        self.say(format!("editor off: {}", e));
+                        (None, None)
+                    }
+                }
+            } else {
+                (None, None)
+            };
+            let shared = Arc::new(web::Shared {
+                buses: buses.iter().map(|b| web::BusInfo { name: b.h.name.clone(), edit_prefix: b.prefix.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone() }).collect(),
+                active: self.active.clone(),
+                log: self.log.clone(),
+                edit_root: editor.is_some().then(|| self.opts.root.clone()),
+            });
+            let pin = self.opts.pin.clone().unwrap_or_else(web::random_pin);
+            let (tx, rx) = channel();
+            match web::start(&addr, pin.clone(), editor, shared, tx) {
+                Ok((url, port)) => {
+                    self.say(format!("control: {}   (browser / iPad; the PIN is in the address)", url));
+                    self.local_web = Some((format!("http://127.0.0.1:{}", port), pin));
+                    self.web_acts = Some(rx);
+                    self.saved = saved;
+                }
+                Err(e) => self.say(format!("web page off: {}", e)),
+            }
+        }
+        self.started = Instant::now();
+        self.running = Some(Running { buses, multiview, mv_size, gl, mv_window });
+        Ok(())
+    }
+
+    fn run_headless(&mut self) -> Result<(), String> {
+        let gl = Headless::new(16, 16)?;
+        self.init(gl, None, None)?;
+        let fps = self.opts.fps;
+        let start = Instant::now();
+        for k in 1u64.. {
+            self.step();
+            if self.quit {
+                break;
+            }
+            #[cfg(all(target_os = "macos", feature = "syphon"))]
+            crate::syphon::pump(0.0);
+            let next = k as f64 / fps;
+            let now = start.elapsed().as_secs_f64();
+            if next > now {
+                std::thread::sleep(std::time::Duration::from_secs_f64(next - now));
+            }
+        }
+        Ok(())
+    }
+
+    fn open_windows(&mut self, el: &ActiveEventLoop) -> Result<(), String> {
+        let mv_window = el
+            .create_window(Window::default_attributes().with_title("cables-native live — multiview").with_inner_size(LogicalSize::new(960.0, 540.0)))
+            .map_err(|e| e.to_string())?;
+        let gl = Headless::for_windows(16, 16, crate::window::native_display(&mv_window)?)?;
+        let mv_surface = gl.create_window_surface(crate::window::native_window(&mv_window)?, self.opts.vsync)?;
+        self.init(gl, Some((mv_surface, mv_window)), Some(el))
+    }
+
+    /// Opens (first time: creates) or hides a bus's output window. Fullscreen goes to its display.
+    fn set_output(&mut self, el: &ActiveEventLoop, i: usize, open: bool, fullscreen: bool) -> Result<(), String> {
+        let vsync = self.opts.vsync;
+        let Some(r) = self.running.as_mut() else { return Ok(()) };
+        let Some(b) = r.buses.get_mut(i) else { return Ok(()) };
+        if !open {
+            if let Some(o) = &mut b.out {
+                o.window.set_fullscreen(None);
+                o.window.set_visible(false);
+                o.visible = false;
+            }
+            return Ok(());
+        }
+        if b.out.is_none() {
+            let (w, h) = (b.h.frames.width as f64, b.h.frames.height as f64);
+            let m = b.monitor.clone().or_else(|| el.primary_monitor());
+            let fit = m.as_ref().map_or(1.0, |m| {
+                let s = m.size().to_logical::<f64>(m.scale_factor());
+                (s.width * 0.5 / w).min(s.height * 0.5 / h).min(1.0)
+            });
+            let window = el
+                .create_window(Window::default_attributes().with_title(format!("cables-native live — {} output", b.h.name)).with_inner_size(LogicalSize::new(w * fit, h * fit)))
+                .map_err(|e| e.to_string())?;
+            let surface = {
+                let _turn = r.gl.turn();
+                r.gl.create_window_surface(crate::window::native_window(&window)?, vsync)?
+            };
+            b.out = Some(OutWin { surface, window, visible: false });
+        }
+        let o = b.out.as_mut().unwrap();
+        o.window.set_visible(true);
+        if fullscreen {
+            o.window.set_fullscreen(Some(Fullscreen::Borderless(b.monitor.clone())));
+        }
+        o.window.set_cursor_visible(!fullscreen);
+        o.visible = true;
+        Ok(())
+    }
+
+    fn bus_count(&self) -> usize {
+        self.running.as_ref().map_or(0, |r| r.buses.len())
+    }
+
+    /// An operator action; `bus` None = the active bus.
+    fn act(&mut self, bus: Option<usize>, a: Action) {
+        let n = self.bus_count();
+        if n == 0 {
+            return;
+        }
+        let active = self.active.load(Ordering::Relaxed).min(n - 1);
+        let i = bus.filter(|&b| b < n).unwrap_or(active);
+        if a != Action::Quit {
+            self.quit_armed = None;
+        }
+        match a {
+            Action::NextBus => self.set_active((active + 1) % n),
+            Action::SelectBus(b) if b < n => self.set_active(b),
+            Action::SelectBus(_) => {}
+            Action::Quit => {
+                if self.quit_armed.is_some_and(|t| t.elapsed().as_secs_f64() < 2.0) {
+                    self.quit = true;
+                } else {
+                    self.quit_armed = Some(Instant::now());
+                    self.say("press Q again to quit");
+                }
+            }
+            Action::Snap => self.snap_pending = true,
+            Action::OutputWindow => {
+                let open = self.running.as_ref().and_then(|r| r.buses[i].out.as_ref()).is_some_and(|o| o.visible);
+                self.want_output.push((i, !open, false));
+            }
+            Action::Fullscreen => self.want_output.push((i, true, true)),
+            Action::Edit(e) => self.edit(i, e),
+            a => {
+                if let Some(r) = &self.running {
+                    r.buses[i].h.send(Cmd::Act(a));
+                }
+            }
+        }
+    }
+
+    fn set_active(&mut self, b: usize) {
+        self.active.store(b, Ordering::Relaxed);
+        if let Some(r) = &self.running {
+            self.say(format!("active bus: {}", r.buses[b].h.name));
+        }
+    }
+
+    /// Opens the editor for a patch of bus `i` in the browser on this machine.
+    fn edit(&self, i: usize, entry: Option<usize>) {
+        let Some((base, pin)) = &self.local_web else { return self.say("editor: the web page is off") };
+        let Some(r) = &self.running else { return };
+        let b = &r.buses[i];
+        let name = {
+            let v = b.h.view.lock().unwrap();
+            let Some((name, _)) = v.entries.get(entry.unwrap_or(v.sel)) else { return };
+            name.clone()
+        };
+        let rel = if b.prefix.is_empty() { name } else { format!("{}/{}", b.prefix, name) };
+        let url = format!("{}/edit/{}?pin={}", base, rel.replace(' ', "%20"), pin);
+        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+        match std::process::Command::new(opener).arg(&url).spawn() {
+            Ok(_) => self.say(format!("editor: {}", url)),
+            Err(e) => self.say(format!("{} {}: {}", opener, url, e)),
+        }
+    }
+
+    /// A saved patch ("<patch>" or "<bus folder>/<patch>") goes to its bus.
+    fn route_saved(&self, name: &str) {
+        let Some(r) = &self.running else { return };
+        let (prefix, patch) = name.rsplit_once('/').unwrap_or(("", name));
+        if let Some(b) = r.buses.iter().find(|b| b.prefix == prefix) {
+            b.h.send(Cmd::Saved(if self.opts.edit_pgm { format!("pgm:{}", patch) } else { patch.to_string() }));
+        }
+    }
+
+    fn snap(&mut self) {
+        let Some(dir) = self.opts.snap_dir.clone() else { return self.say("snap: no --snap <dir>") };
+        let Some(r) = &self.running else { return };
+        let (mw, mh) = r.mv_size;
+        let g = &r.gl.gl;
+        self.snaps += 1;
+        let mut px = vec![0u8; (mw * mh * 4) as usize];
+        unsafe {
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, r.multiview.fbo);
+            (g.PixelStorei)(gl::PACK_ALIGNMENT, 1);
+            (g.ReadPixels)(0, 0, mw, mh, gl::RGBA, gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut std::ffi::c_void);
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, r.gl.fbo);
+        }
+        let flipped: Vec<u8> = px.chunks((mw * 4) as usize).rev().flatten().copied().collect();
+        let file = dir.join(format!("snap_{}.png", self.snaps));
+        match std::fs::write(&file, crate::png::encode_rgba(mw as u32, mh as u32, &flipped)) {
+            Ok(()) => self.say(format!("snap: {}", file.display())),
+            Err(e) => self.say(format!("{}: {}", file.display(), e)),
+        }
+    }
+
+    /// One UI frame: input, the buses' newest frames into the multiview and the output windows.
+    fn step(&mut self) {
+        if self.running.is_none() {
+            return;
+        }
+        let now = self.started.elapsed().as_secs_f64();
+        if self.opts.seconds.is_some_and(|s| now >= s) || INTERRUPTED.load(Ordering::Relaxed) {
+            self.quit = true;
+            return;
+        }
+        let mut acts = std::mem::take(&mut self.pending);
+        if let Some(rx) = &self.web_acts {
+            acts.extend(rx.try_iter());
+        }
+        let saved: Vec<String> = self.saved.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+        for name in saved {
+            self.route_saved(&name);
+        }
+        let mut snap = std::mem::take(&mut self.snap_pending);
+        while self.script.first().is_some_and(|(t, _)| *t <= now) {
+            let (_, k) = self.script.remove(0);
+            let a = match k.as_str() {
+                "snap" => {
+                    snap = true; // after this frame's multiview
+                    None
+                }
+                "space" => Some(Action::Auto),
+                "enter" => Some(Action::Cue),
+                "up" => Some(Action::Up),
+                "down" => Some(Action::Down),
+                "tab" => Some(Action::NextBus),
+                k if k.starts_with("ctrl+") => k[5..].parse::<usize>().ok().filter(|d| (1..=9).contains(d)).map(|d| Action::Program(d - 1)),
+                k => k.chars().next().and_then(char_action),
+            };
+            if let Some(a) = a {
+                acts.push((None, a));
+            }
+        }
+        for (b, a) in acts {
+            self.act(b, a);
+        }
+        let mut stopped = None;
+        let guard = self.running.as_ref().unwrap().gl.turn();
+        let active = self.active.load(Ordering::Relaxed);
+        let vsync = self.opts.vsync;
+        let r = self.running.as_mut().unwrap();
+        let g = &r.gl.gl;
+
+        // the newest frame of every bus (held until the end of this frame)
+        for b in r.buses.iter_mut() {
+            b.cur = b.h.frames.acquire().map(|(slot, has_pvw)| {
+                // GL makes another context's writes to a shared texture visible once it is attached again here
+                let (pgm_t, pvw_t) = b.h.frames.textures[slot];
+                unsafe {
+                    for (fbo, tex) in [(b.read[slot].0, pgm_t), (b.read[slot].1, pvw_t)] {
+                        (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+                        (g.FramebufferTexture2D)(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0, gl::TEXTURE_2D, tex, 0);
+                    }
+                }
+                (b.read[slot].0, has_pvw.then_some(b.read[slot].1))
+            });
+            if let Some(e) = &b.h.view.lock().unwrap().error {
+                stopped = Some(format!("bus {}: {}", b.h.name, e));
+            }
+        }
+
+        // multiview: a row per bus, PVW left (green tally, red while it dissolves on air), PGM right (red)
+        let (mw, mh) = r.mv_size;
+        unsafe {
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, r.multiview.fbo);
+            (g.Viewport)(0, 0, mw, mh);
+            (g.Enable)(gl::SCISSOR_TEST);
+            let rect = |x: i32, y: i32, ww: i32, hh: i32, c: [f32; 3]| {
+                (g.Scissor)(x, y, ww, hh);
+                (g.ClearColor)(c[0], c[1], c[2], 1.0);
+                (g.Clear)(gl::COLOR_BUFFER_BIT);
+            };
+            let mut top = mh;
+            let mut tiles = vec![];
+            for (i, b) in r.buses.iter().enumerate() {
+                let (w, h) = (b.h.frames.width, b.h.frames.height);
+                let th = tile_h(w, h);
+                let y = top - th;
+                top = y;
+                let (auto, has_pvw) = {
+                    let v = b.h.view.lock().unwrap();
+                    (v.mix.is_some(), v.pvw.is_some())
+                };
+                let bw = 3;
+                rect(0, y, STRIPE, th, if i == active && r.buses.len() > 1 { [0.95, 0.8, 0.1] } else { [0.08, 0.08, 0.08] });
+                let pvw_tally = if auto { [0.85, 0.1, 0.1] } else if has_pvw { [0.1, 0.75, 0.2] } else { [0.25, 0.25, 0.25] };
+                rect(STRIPE, y, TILE_W, th, pvw_tally);
+                rect(STRIPE + TILE_W, y, TILE_W, th, [0.85, 0.1, 0.1]);
+                rect(STRIPE + bw, y + bw, TILE_W - 2 * bw, th - 2 * bw, [0.0, 0.0, 0.0]);
+                rect(STRIPE + TILE_W + bw, y + bw, TILE_W - 2 * bw, th - 2 * bw, [0.0, 0.0, 0.0]);
+                if let Some((pgm, pvw)) = b.cur {
+                    if let Some(pvw) = pvw {
+                        tiles.push((pvw, w, h, STRIPE + bw, y + bw, STRIPE + TILE_W - bw, y + th - bw));
+                    }
+                    tiles.push((pgm, w, h, STRIPE + TILE_W + bw, y + bw, STRIPE + 2 * TILE_W - bw, y + th - bw));
+                }
+            }
+            (g.Disable)(gl::SCISSOR_TEST);
+            (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, r.multiview.fbo);
+            for (src, w, h, x0, y0, x1, y1) in tiles {
+                (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, src);
+                (g.BlitFramebuffer)(0, 0, w, h, x0, y0, x1, y1, gl::COLOR_BUFFER_BIT, gl::LINEAR as u32);
+            }
+            // the multiview is opaque: transparent program parts (keys, FTB) show as black
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, r.multiview.fbo);
+            (g.ColorMask)(0, 0, 0, 1);
+            (g.ClearColor)(0.0, 0.0, 0.0, 1.0);
+            (g.Clear)(gl::COLOR_BUFFER_BIT);
+            (g.ColorMask)(1, 1, 1, 1);
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, r.gl.fbo);
+        }
+
+        // the output windows, then the multiview window; the first swap waits for vsync
+        let mut res = Ok(());
+        let mut synced = false;
+        for b in &r.buses {
+            if let (Some(o), Some((pgm, _))) = (&b.out, b.cur) {
+                if o.visible && res.is_ok() {
+                    let size = o.window.inner_size();
+                    res = r.gl.present_from(&o.surface, size.width as i32, size.height as i32, pgm, b.h.frames.width, b.h.frames.height, Some(vsync && !synced));
+                    synced = true;
+                }
+            }
+        }
+        if let (Some((surface, window)), true) = (&r.mv_window, res.is_ok()) {
+            let size = window.inner_size();
+            res = r.gl.present_from(surface, size.width as i32, size.height as i32, r.multiview.fbo, mw, mh, Some(vsync && !synced));
+        }
+        if snap {
+            self.snap();
+        }
+        let r = self.running.as_mut().unwrap();
+        // the buses may write these slots again once the reads are done
+        unsafe { (r.gl.gl.Finish)() };
+        for b in r.buses.iter_mut() {
+            if b.cur.take().is_some() {
+                b.h.frames.release();
+            }
+        }
+        drop(guard);
+        if let Err(e) = res {
+            self.error = Some(e);
+            self.quit = true;
+        } else if let (Some(e), true) = (stopped, self.opts.no_window) {
+            // a test run (no windows) fails when a bus stops; with windows the operator sees it and goes on
+            self.error = Some(e);
+            self.quit = true;
+        }
+    }
+
+    fn close(&mut self) {
+        if let Some(r) = self.running.take() {
+            let guard = r.gl.turn();
+            let g = &r.gl.gl;
+            for b in &r.buses {
+                for (a, c) in &b.read {
+                    unsafe { (g.DeleteFramebuffers)(2, [*a, *c].as_ptr()) };
+                }
+            }
+            r.multiview.delete(g);
+            drop(guard);
+            // dropping the bus handles ends their threads (outputs closed, GL objects freed)
+            drop(r);
+        }
+    }
+}
+
+/// The multiview tile height for a w × h bus.
+fn tile_h(w: i32, h: i32) -> i32 {
+    ((TILE_W as i64 * h as i64) / w.max(1) as i64) as i32
+}
+
+fn wrap_texture(g: &gl::Gl, tex: GLuint) -> Result<GLuint, String> {
+    unsafe {
+        let mut fbo = 0;
+        (g.GenFramebuffers)(1, &mut fbo);
+        (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+        (g.FramebufferTexture2D)(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0, gl::TEXTURE_2D, tex, 0);
+        let ok = (g.CheckFramebufferStatus)(gl::FRAMEBUFFER) == gl::FRAMEBUFFER_COMPLETE;
+        (g.BindFramebuffer)(gl::FRAMEBUFFER, 0);
+        if ok {
+            Ok(fbo)
+        } else {
+            Err("a bus frame texture is not usable in the UI context (no shared textures?)".into())
+        }
+    }
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, el: &ActiveEventLoop) {
+        if self.running.is_some() {
+            return;
+        }
+        if let Err(e) = self.open_windows(el) {
+            self.error = Some(e);
+            el.exit();
+        }
+    }
+
+    fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let Some(r) = self.running.as_ref() else { return };
+        let mv_id = r.mv_window.as_ref().map(|w| w.1.id());
+        let out_bus = r.buses.iter().position(|b| b.out.as_ref().is_some_and(|o| o.window.id() == id));
+        match event {
+            // closing an output window hides it; closing the multiview is a quit request like Q
+            WindowEvent::CloseRequested if out_bus.is_some() => self.want_output.push((out_bus.unwrap(), false, false)),
+            WindowEvent::CloseRequested => self.pending.push((None, Action::Quit)),
+            WindowEvent::ModifiersChanged(m) => self.ctrl = m.state().control_key() || m.state().super_key(),
+            WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
+                if let Some(a) = window_key(&logical_key, self.ctrl) {
+                    // O / F in an output window act on that window's bus
+                    let bus = out_bus.filter(|_| matches!(a, Action::OutputWindow | Action::Fullscreen));
+                    self.pending.push((bus, a));
+                }
+            }
+            WindowEvent::RedrawRequested if Some(id) == mv_id => {
+                self.step();
+                if self.quit {
+                    el.exit();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        for (i, open, full) in std::mem::take(&mut self.want_output) {
+            let name = self.running.as_ref().and_then(|r| r.buses.get(i)).map(|b| b.h.name.clone()).unwrap_or_default();
+            match self.set_output(el, i, open, full) {
+                Ok(()) => self.say(format!("{}: output window {}", name, if open { "open" } else { "hidden" })),
+                Err(e) => self.say(format!("{}: output window: {}", name, e)),
+            }
+        }
+        if INTERRUPTED.load(Ordering::Relaxed) {
+            el.exit();
+        }
+        if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
+            w.request_redraw();
+        }
+    }
+
+    fn exiting(&mut self, _el: &ActiveEventLoop) {
+        self.close();
+    }
+}
+
+/// `ctrl`: Ctrl (or Cmd) held, Ctrl+digit is the program bus
+fn window_key(k: &Key, ctrl: bool) -> Option<Action> {
+    Some(match k.as_ref() {
+        Key::Named(NamedKey::ArrowUp) => Action::Up,
+        Key::Named(NamedKey::ArrowDown) => Action::Down,
+        Key::Named(NamedKey::Enter) => Action::Cue,
+        Key::Named(NamedKey::Space) => Action::Auto,
+        Key::Named(NamedKey::Tab) => Action::NextBus,
+        Key::Character(c) => {
+            let c = c.chars().next()?;
+            return match (ctrl, c) {
+                (true, d @ '1'..='9') => Some(Action::Program(d as usize - '1' as usize)),
+                (true, _) => None,
+                (false, c) => char_action(c),
+            };
+        }
+        _ => return None,
+    })
+}
+
+fn char_action(c: char) -> Option<Action> {
+    Some(match c.to_ascii_lowercase() {
+        ' ' => Action::Auto,
+        'c' => Action::Cut,
+        'b' => Action::Ftb,
+        '+' | '=' => Action::RateUp,
+        '-' | '_' => Action::RateDown,
+        'r' => Action::Restart,
+        's' => Action::Rescan,
+        'f' => Action::Fullscreen,
+        'o' => Action::OutputWindow,
+        'd' => Action::Demo,
+        'p' => Action::Snap,
+        'q' => Action::Quit,
+        'e' => Action::Edit(None),
+        'k' => Action::Up,
+        'j' => Action::Down,
+        d @ '1'..='9' => Action::CueIndex(d as usize - '1' as usize),
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn script_is_parsed_and_sorted() {
+        let s = super::parse_script("2:snap 0.5:2  1:space").unwrap();
+        assert_eq!(s, vec![(0.5, "2".to_string()), (1.0, "space".to_string()), (2.0, "snap".to_string())]);
+        assert!(super::parse_script("1-space").is_err());
+        assert!(super::parse_script("x:space").is_err());
+    }
+}

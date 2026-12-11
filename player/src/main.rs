@@ -18,11 +18,12 @@
 //!   cables-native syphon-list
 //!   cables-native syphon-grab [--server <name | app/name>] --out <file.png> [--timeout <s>]
 //!
-//! Live switcher (ATEM-style: PVW / PGM, CUT, AUTO, FTB; terminal UI + multiview window, see live.rs):
-//!   cables-native live --folder <dir with one subfolder per patch> [--rate 1.0] [--restart-at-take]
-//!                      [--demo [<script>]] [--snap <dir>] [--seconds <s>] [--no-window [--fps 60]]
-//!                      [--output-window | --fullscreen [--display n]]  (else the output window opens with O)
-//!                      [--width --height --fullscreen --display --no-vsync --syphon --decklink as for play]
+//! Live switcher (ATEM-style: PVW / PGM, CUT, AUTO, FTB; web control page + multiview window, see live/):
+//!   cables-native live --folder <dir with one subfolder per patch> | --show <dir with show.json>
+//!                      [--rate 1.0] [--restart-at-take] [--demo [<script>]] [--snap <dir>] [--seconds <s>]
+//!                      [--no-window [--fps 60]] [--web <[host:]port> | --no-web] [--pin <n>] [--no-edit] [--edit-pgm]
+//!                      [--output-window | --fullscreen [--display n]]  (--folder; else the output window opens with O)
+//!                      [--width --height --no-vsync --syphon --decklink as for play]  (--folder; show.json per bus)
 //!
 //! Mixer:
 //!   cables-native mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
@@ -211,25 +212,43 @@ fn play(f: &HashMap<String, String>) -> Result<(), String> {
     }))
 }
 
-/// `live`: the switcher over a folder of patches (live.rs).
+/// `live`: the switcher (live/): one bus from --folder, or the buses of --show <dir>/show.json.
 fn live(f: &HashMap<String, String>) -> Result<(), String> {
     #[cfg(feature = "live")]
     {
-        let folder: String = flag(f, "folder", None)?;
         seed_random(f, true)?;
         audio::LIVE.store(true, std::sync::atomic::Ordering::Relaxed);
         if let Some(spec) = f.get("audio-in") {
             let _ = audio::SPEC.set(spec.clone());
         }
-        let outputs = live_outputs(f)?;
-        let (width, height) = render_size(f, &outputs)?;
+        let display = f.get("display").map(|d| d.parse().map_err(|_| format!("bad --display: {}", d))).transpose()?;
+        let (root, buses) = match (f.get("show"), f.get("folder")) {
+            (Some(dir), None) => {
+                let root = std::path::PathBuf::from(dir);
+                (root.clone(), read_show(&root)?)
+            }
+            (None, Some(folder)) => {
+                let folder = std::path::PathBuf::from(folder);
+                let window = (f.contains_key("fullscreen") || f.contains_key("output-window")).then_some((display, f.contains_key("fullscreen")));
+                let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "bus".into());
+                (folder.clone(), vec![live::bus::BusSpec { name, folder, flags: f.clone(), window }])
+            }
+            _ => return Err("live: --folder <dir> (one bus) or --show <dir> (show.json)".into()),
+        };
+        // the web page listens on the LAN: --web <port or host:port>, --no-web (--edit is the old name)
+        let web = if f.contains_key("no-web") {
+            None
+        } else {
+            Some(match f.get("web").or(f.get("edit")).map(|s| s.as_str()) {
+                None | Some("" | "true") => "0.0.0.0:8600".to_string(),
+                Some(a) if a.contains(':') => a.to_string(),
+                Some(p) => format!("0.0.0.0:{}", p),
+            })
+        };
         let opts = live::Options {
-            folder: folder.into(),
-            width,
-            height,
-            fullscreen: f.contains_key("fullscreen"),
-            output_window: f.contains_key("output-window"),
-            display: f.get("display").map(|d| d.parse().map_err(|_| format!("bad --display: {}", d))).transpose()?,
+            buses,
+            root,
+            make_outputs: bus_outputs,
             vsync: !f.contains_key("no-vsync"),
             rate: flag(f, "rate", Some(1.0))?,
             restart_at_take: f.contains_key("restart-at-take"),
@@ -243,23 +262,17 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             seconds: f.get("seconds").map(|s| s.parse().map_err(|_| format!("bad --seconds: {}", s))).transpose()?,
             no_window: f.contains_key("no-window"),
             fps: flag(f, "fps", Some(60.0))?,
-            // the editor is on by default: --edit <port or host:port>, --no-edit
-            edit: if f.contains_key("no-edit") {
-                None
-            } else {
-                Some(match f.get("edit").map(|s| s.as_str()) {
-                    None | Some("" | "true") => "127.0.0.1:8600".to_string(),
-                    Some(a) if a.contains(':') => a.to_string(),
-                    Some(p) => format!("127.0.0.1:{}", p),
-                })
-            },
+            web,
+            pin: f.get("pin").filter(|p| !p.is_empty()).cloned(),
+            edit: !f.contains_key("no-edit"),
             edit_pgm: f.contains_key("edit-pgm"),
         };
-        live::run(opts, outputs)
+        live::run(opts)
     }
     #[cfg(not(feature = "live"))]
     {
         let _ = f;
+
         Err("live: built without the \"live\" feature".into())
     }
 }
@@ -291,6 +304,55 @@ fn live_outputs(f: &HashMap<String, String>) -> Result<Vec<Box<dyn Output>>, Str
         return Err(format!("--syphon {}: Syphon needs macOS and the \"syphon\" feature", name));
     }
     Ok(outputs)
+}
+
+/// A live bus's outputs and frame size from its flags.
+#[cfg(feature = "live")]
+fn bus_outputs(f: &HashMap<String, String>) -> Result<(Vec<Box<dyn Output>>, (i32, i32)), String> {
+    let outputs = live_outputs(f)?;
+    let size = render_size(f, &outputs)?;
+    Ok((outputs, size))
+}
+
+/// `<dir>/show.json`: {"buses": [{"name": "LED", "folder": "led", "width": 768, "height": 256,
+/// "window": {"display": 1, "fullscreen": true}}, {"name": "KEY", "folder": "overlays", "decklink": "..."}]}.
+/// Every other field of a bus is one of live's output flags (decklink, syphon, width, height, fps).
+#[cfg(feature = "live")]
+fn read_show(dir: &std::path::Path) -> Result<Vec<live::bus::BusSpec>, String> {
+    let file = dir.join("show.json");
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file.display(), e))?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
+    let buses = v.get("buses").and_then(|b| b.as_array()).ok_or(format!("{}: no \"buses\" list", file.display()))?;
+    let mut out = vec![];
+    for (i, b) in buses.iter().enumerate() {
+        let o = b.as_object().ok_or(format!("{}: bus {} is not an object", file.display(), i + 1))?;
+        let folder = o.get("folder").and_then(|f| f.as_str()).ok_or(format!("{}: bus {} has no \"folder\"", file.display(), i + 1))?;
+        if folder.contains("..") || folder.contains('/') {
+            return Err(format!("{}: folder {}: a subfolder of the show, one level", file.display(), folder));
+        }
+        let name = o.get("name").and_then(|n| n.as_str()).unwrap_or(folder).to_string();
+        let window = match o.get("window") {
+            None | Some(serde_json::Value::Null) | Some(serde_json::Value::Bool(false)) => None,
+            Some(w) => Some((w.get("display").and_then(|d| d.as_u64()).map(|d| d as usize), w.get("fullscreen").and_then(|f| f.as_bool()).unwrap_or(false))),
+        };
+        let mut flags = HashMap::new();
+        for (k, val) in o {
+            if ["name", "folder", "window"].contains(&k.as_str()) {
+                continue;
+            }
+            let s = match val {
+                serde_json::Value::String(s) => s.clone(),
+                serde_json::Value::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(","),
+                other => other.to_string(),
+            };
+            flags.insert(k.clone(), s);
+        }
+        out.push(live::bus::BusSpec { name, folder: dir.join(folder), flags, window });
+    }
+    if out.is_empty() {
+        return Err(format!("{}: no buses", file.display()));
+    }
+    Ok(out)
 }
 
 /// --width/--height, or the size an output needs (a DeckLink mode), or 1920x1080.
