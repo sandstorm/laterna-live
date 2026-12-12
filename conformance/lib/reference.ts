@@ -13,6 +13,9 @@ export type ExportCase = { kind: "export"; id: string; dir: string; entry: strin
 /** A generated patch, run on the current cables runtime from the git checkout. */
 export type SourceCase = { kind: "source"; id: string; patch: object; ops: string[]; assetsDir?: string; frames?: number[]; /** code of ops the cables checkout lacks (patch ops), name -> code */ extraOps?: Record<string, string>; /** patch config assetPath (patch.getAssetPath) */ assetPath?: string };
 
+/** A shader (ISF or Shadertoy) run by the WebGL2 page in conformance/shader-ref; `file` in `dir`. */
+export type ShaderCase = { kind: "shader"; id: string; dir: string; file: string; frames?: number[]; params?: Record<string, unknown> };
+
 export type ReferenceResult = {
   id: string;
   loaded: boolean;
@@ -50,11 +53,14 @@ export async function closeReferenceBrowser() {
 
 export type BenchResult = { cpuMs: number[]; totalMs: number[]; ops: number; loadMs: number; renderer: string };
 
-export async function renderReference(c: ExportCase | SourceCase, outDir: string, width: number, height: number, frames: number[], bench?: { frames: number; warmup: number; noDraw?: boolean }): Promise<ReferenceResult> {
+export async function renderReference(c: ExportCase | SourceCase | ShaderCase, outDir: string, width: number, height: number, frames: number[], bench?: { frames: number; warmup: number; noDraw?: boolean }): Promise<ReferenceResult> {
   mkdirSync(outDir, { recursive: true });
   const mounts: Mount[] = [{ prefix: "/static", dir: paths.static }];
   let entry: string;
-  if (c.kind === "export") {
+  if (c.kind === "shader") {
+    mounts.push({ prefix: "/shaderref", dir: paths.shaderRef }, { prefix: "/case", dir: c.dir });
+    entry = `/shaderref/index.html?file=${encodeURIComponent(c.file)}&w=${width}&h=${height}`;
+  } else if (c.kind === "export") {
     mounts.push({ prefix: "/patch", dir: c.dir });
     for (const [prefix, rel] of Object.entries(c.extraMounts ?? {})) mounts.push({ prefix: "/patch/" + prefix, dir: resolve(c.dir, rel) });
     entry = "/patch/" + c.entry;
@@ -164,7 +170,7 @@ export async function renderReference(c: ExportCase | SourceCase, outDir: string
         if (src && existsSync(src)) copyFileSync(src, join(outDir, "patch.json"));
         else result.errors.push(`no patch JSON (exportedPatch missing, patchFile: ${file})`);
       }
-    } else {
+    } else if (c.kind === "source") {
       writeFileSync(join(outDir, "patch.json"), JSON.stringify(c.patch));
     }
     result.errors = [...result.errors, ...(await page.eval<string[]>("window.__conf.errors")), ...page.log];

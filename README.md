@@ -29,12 +29,17 @@ packages); `cargo build --no-default-features --features syphon,decklink,live` b
 
 ## How conformance works
 
-Three suites, all run on the original runtime ("old") and the native player ("new"):
+Four suites, three of them run on the original cables runtime ("old") and the native player ("new"):
 
 1. **Op cases** (`conformance/cases/index.ts`, also saved as plain patch files in `conformance/cases/patches/`).
    These are small patches that each test one feature or one semantic detail. The reference is the *current* cables runtime, loaded straight from the git checkout. It runs as native ES modules, and a small server stands in for webpack's raw-loader, so neither npm nor webpack is needed.
 2. **Corpus** (`corpus/exports.json`): real exports from public GitHub repos. Each one is rendered by the cables runtime it was exported with (2018 to 2025), so old patches are judged against the version they were made for.
 3. **Monthly challenges** (`corpus/challenges.json`): public cables.gl patches tagged `monthlychallenge` (https://blog.cables.gl/monthly-challenge/), made with current cables, fetched from the public project API with their assets and pinned at their `updated` time. The reference is the current runtime, as for the op cases. Patch-specific ops (`Ops.Patch.*`) and extensions are listed as unsupported.
+4. **Shaders** (`conformance/shaders/<id>/`): ISF and Shadertoy shaders (a `.fs` or `image.glsl`, its pictures,
+   optional `case.json` with `frames` and `params`). There is no official ISF or Shadertoy runtime to run, so the
+   reference is our own WebGL2 page (`conformance/shader-ref/`, written from the ISF spec, in Chrome under the same
+   frame protocol); the native side is `cables-native render --patch <shader>` (`--params`). Audio inputs are
+   silent on both sides; DATE is the wall clock (cases do not use it).
 
 Both runtimes follow the same frame protocol: a virtual clock, seeded `Math.random` and fixed frames (see [PROTOCOL.md](PROTOCOL.md)). The report scores each frame with SSIM and the share of pixels that differ.
 Any player that implements the CLI contract in PROTOCOL.md can be measured, so a C++ or Zig player could be compared against the same references.

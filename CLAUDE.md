@@ -36,6 +36,7 @@ If the worktree is missing: `git worktree add .worktrees/agent agent` (or `-b ag
 mise run deps                 # .deps/: cables, cables_dev, gl-matrix at pinned commits
 mise run player:build         # cargo build --release in player/
 mise r conformance --suite ops   # op cases only: reference (Chrome) + native + report  (the fast loop)
+                              # --suite shaders: ISF / Shadertoy cases (conformance/shaders, reference page conformance/shader-ref)
 mise run conformance          # op cases + corpus; steps: conformance:reference|native|report, --only <id>
 mise run challenges:fetch     # cables.gl monthly challenge patches (pinned in corpus/challenges.json) -> .corpus/challenges;
                               #   --update re-pins the list from cables.gl; suite "challenges" (reference: current cables)

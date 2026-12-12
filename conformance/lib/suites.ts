@@ -1,13 +1,14 @@
 // The two test suites, resolved to runnable cases.
 //   corpus  public cables exports (corpus/exports.json), fetched into .corpus by `mise run corpus:fetch`
 //   ops     generated op test cases (conformance/cases)
+//   shaders ISF / Shadertoy shaders (conformance/shaders), reference: the WebGL2 page in conformance/shader-ref
 //   challenges  cables.gl monthly challenge patches (corpus/challenges.json), fetched by `mise run challenges:fetch`
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cases } from "../cases/index.ts";
 import { paths } from "./config.ts";
 import { challengeEntries, challengesDir } from "./challenges.ts";
-import type { ExportCase, SourceCase } from "./reference.ts";
+import type { ExportCase, ShaderCase, SourceCase } from "./reference.ts";
 
 export type CorpusEntry = { id: string; repo: string; commit: string; path: string; entry: string; extra_mounts?: Record<string, string>; note?: string };
 
@@ -44,9 +45,25 @@ export function challengeCases(): SourceCase[] {
   return out;
 }
 
-export const SUITES = ["ops", "corpus", "challenges"] as const;
+/** conformance/shaders/<id>/: image.glsl (Shadertoy) or the first *.fs (ISF); case.json: {frames?, params?} */
+export function shaderCases(): ShaderCase[] {
+  if (!existsSync(paths.shaderCases)) return [];
+  const out: ShaderCase[] = [];
+  for (const id of readdirSync(paths.shaderCases).sort()) {
+    const dir = join(paths.shaderCases, id);
+    let files: string[];
+    try { files = readdirSync(dir).sort(); } catch { continue; }
+    const file = files.includes("image.glsl") ? "image.glsl" : files.find((f) => f.endsWith(".fs"));
+    if (!file) continue;
+    const json = files.includes("case.json") ? JSON.parse(readFileSync(join(dir, "case.json"), "utf8")) : {};
+    out.push({ kind: "shader", id, dir, file, frames: json.frames, params: json.params });
+  }
+  return out;
+}
+
+export const SUITES = ["ops", "corpus", "challenges", "shaders"] as const;
 export type Suite = (typeof SUITES)[number];
 
-export function suiteCases(suite: Suite): (ExportCase | SourceCase)[] {
-  return suite === "ops" ? opCases() : suite === "challenges" ? challengeCases() : corpusCases();
+export function suiteCases(suite: Suite): (ExportCase | SourceCase | ShaderCase)[] {
+  return suite === "ops" ? opCases() : suite === "challenges" ? challengeCases() : suite === "shaders" ? shaderCases() : corpusCases();
 }

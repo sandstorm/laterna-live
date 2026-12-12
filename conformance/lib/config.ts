@@ -16,6 +16,10 @@ export const paths = {
   corpusDir: env("CORPUS_DIR", ".corpus"),
   cases: resolve(root, "conformance", "cases"),
   static: resolve(root, "conformance", "static"),
+  /** the "shaders" suite: one folder per case (an ISF .fs or Shadertoy image.glsl, pictures, case.json) */
+  shaderCases: resolve(root, "conformance", "shaders"),
+  /** its reference page (WebGL2), kept out of static/ so it does not touch the other references' keys */
+  shaderRef: resolve(root, "conformance", "shader-ref"),
   out: env("CONFORMANCE_OUT", "out"),
   player: env("PLAYER", "player/target/release/cables-native"),
 };

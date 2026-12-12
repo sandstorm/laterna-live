@@ -1,0 +1,11 @@
+{
+ "params": {
+  "level": 0.3,
+  "flip": true,
+  "mode": 2,
+  "center": [
+   0.3,
+   0.6
+  ]
+ }
+}

@@ -1,5 +1,5 @@
 // Renders reference frames with the original cables runtime in headless Chrome.
-//   node conformance/reference.ts [--suite ops|corpus] [--only <id>[,<id>...]] [--force]
+//   node conformance/reference.ts [--suite ops|corpus|challenges|shaders] [--only <id>[,<id>...]] [--force]
 //
 // A case is skipped when its reference is still current: meta.json stores a fingerprint of the
 // inputs that affect the frames (the case, pinned runtime commits, Chrome version, assets by name
@@ -12,7 +12,7 @@ import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { paths } from "./lib/config.ts";
 import { DEFAULT_FRAMES, DEFAULT_HEIGHT, DEFAULT_WIDTH } from "./lib/protocol.ts";
-import { closeReferenceBrowser, renderReference, type ExportCase, type SourceCase } from "./lib/reference.ts";
+import { closeReferenceBrowser, renderReference, type ExportCase, type ShaderCase, type SourceCase } from "./lib/reference.ts";
 import { SUITES, suiteCases, type Suite } from "./lib/suites.ts";
 import { OpSource } from "./lib/opbuilder.ts";
 
@@ -55,9 +55,15 @@ function opCodeOf(c: SourceCase, name: string): string {
 
 const PLAY_BUTTON = "Ops.Html.Utils.PlayButton";
 
+/** Every file below `dir` by name and content. */
+const contentStamp = (dir: string) =>
+  !existsSync(dir) ? "" : sha(...(readdirSync(dir, { recursive: true }) as string[]).sort().flatMap((f) => (statSync(join(dir, f)).isFile() ? [f, readFileSync(join(dir, f))] : [])));
+
 /** `dir`: the case's reference folder; an export's op list is only known from its last render */
-function fingerprint(c: ExportCase | SourceCase, frames: number[], dir: string): string {
+function fingerprint(c: ExportCase | SourceCase | ShaderCase, frames: number[], dir: string): string {
   const sizes = `${DEFAULT_WIDTH}x${DEFAULT_HEIGHT} ${frames.join(",")}`;
+  // a shader: its folder (shader, pictures, case.json) and the reference page
+  if (c.kind === "shader") return sha(shared, sizes, c.file, contentStamp(c.dir), contentStamp(paths.shaderRef));
   // the reference clicks PlayButtons after loading: only patches that have one depend on it
   let usedOps: string[] = c.kind === "source" ? c.ops : [];
   if (c.kind === "export") try { usedOps = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8")).opsUsed ?? []; } catch {}
@@ -93,7 +99,7 @@ let cached = 0;
 for (const suite of suites) {
   for (const c of suiteCases(suite)) {
     if (args.only && !args.only.split(",").includes(c.id)) continue;
-    const frames = (c.kind === "source" && c.frames) || DEFAULT_FRAMES;
+    const frames = (c.kind !== "export" && c.frames) || DEFAULT_FRAMES;
     const dir = join(paths.out, "reference", suite, c.id);
     const key = fingerprint(c, frames, dir);
     if (!args.force && upToDate(dir, key)) {

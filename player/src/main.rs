@@ -37,6 +37,7 @@ mod editor;
 #[cfg(feature = "live")]
 mod live;
 mod output;
+mod sources;
 #[cfg(all(target_os = "macos", feature = "syphon"))]
 mod syphon;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
@@ -678,7 +679,39 @@ fn mix(f: &HashMap<String, String>) -> Result<(), String> {
     Ok(())
 }
 
+/// `render` for a shader (an ISF .fs, Shadertoy image.glsl): frame k at k / FPS seconds, as for patches;
+/// `--params '{"name": value}'` sets its controls before the first frame. report.json as for patches (no ops).
+fn render_shader(f: &HashMap<String, String>, path: &str) -> Result<(), String> {
+    let out: String = flag(f, "out", None)?;
+    let frames = frame_list(&flag::<String>(f, "frames", Some("1,30,60,120".into()))?)?;
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let headless = gl::Headless::new(flag(f, "width", Some(640))?, flag(f, "height", Some(360))?)?;
+    let mut c = sources::open(&headless, path)?;
+    if let Some(p) = f.get("params") {
+        let v: serde_json::Value = serde_json::from_str(p).map_err(|e| format!("--params: {}", e))?;
+        for (name, value) in v.as_object().ok_or("--params: a JSON object {name: value}")? {
+            c.set_param(name, value);
+        }
+    }
+    headless.bind_default();
+    let mut sink = output::PngSequence { dir: out.clone(), frames: frames.clone() };
+    let mut errors = vec![];
+    for k in 1..=*frames.iter().max().unwrap_or(&0) {
+        c.frame(k as f64 / FPS, headless.fbo);
+        errors.extend(c.take_log());
+        sink.present(&headless, headless.fbo, k)?;
+    }
+    errors.extend(c.note());
+    let list = errors.iter().map(|s| json_string(s)).collect::<Vec<_>>().join(",");
+    std::fs::write(format!("{}/report.json", out), format!("{{\"unsupportedOps\":[],\"errors\":[{}],\"renderer\":{}}}\n", list, json_string(&headless.gl.string(gl::RENDERER))))
+        .map_err(|e| e.to_string())
+}
+
 fn render(f: &HashMap<String, String>) -> Result<(), String> {
+    let path: String = flag(f, "patch", None)?;
+    if sources::Kind::of(std::path::Path::new(&path)) != sources::Kind::Cables {
+        return render_shader(f, &path);
+    }
     let out: String = flag(f, "out", None)?;
     seed_random(f, false)?;
     let frames = frame_list(&flag::<String>(f, "frames", Some("1,30,60,120".into()))?)?;

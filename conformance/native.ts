@@ -8,6 +8,7 @@
 // Any player works as long as it follows the CLI contract in PROTOCOL.md:
 //   <player> list-ops
 //   <player> render --patch <file> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>] [--load-frames <n>]
+//   (suite "shaders": --patch is the case's .fs / image.glsl, --params '{name: value}' from its case.json)
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { availableParallelism } from "node:os";
@@ -36,22 +37,25 @@ for (const suite of (args.suite ?? [...SUITES]) as Suite[]) {
   for (const c of suiteCases(suite)) {
     if (args.only && !args.only.split(",").includes(c.id)) continue;
     const refDir = join(paths.out, "reference", suite, c.id);
-    const patch = join(refDir, "patch.json");
-    if (!existsSync(patch)) {
+    const patch = c.kind === "shader" ? join(c.dir, c.file) : join(refDir, "patch.json");
+    if (!existsSync(join(refDir, "meta.json")) || !existsSync(patch)) {
       console.log(`skip ${suite}/${c.id}: no reference yet (run: mise r conformance:reference)`);
       continue;
     }
     const out = join(paths.out, "native", suite, c.id);
     // Exports size their own canvas (index.html CSS): render at whatever size the reference captured.
     const [width, height] = referenceSize(refDir) ?? [DEFAULT_WIDTH, DEFAULT_HEIGHT];
-    const frames = (c.kind === "source" && c.frames) || DEFAULT_FRAMES;
+    const frames = (c.kind !== "export" && c.frames) || DEFAULT_FRAMES;
     const cmd = ["render", "--patch", patch, "--out", out, "--width", String(width), "--height", String(height), "--frames", frames.join(",")];
+    if (c.kind === "shader" && c.params) cmd.push("--params", JSON.stringify(c.params));
     // frames the reference rendered at t=0 while loading stalled: the player runs them too
     const loadFrames = Number(JSON.parse(readFileSync(join(refDir, "meta.json"), "utf8")).loadFrames) || 0;
     if (loadFrames > 0) cmd.push("--load-frames", String(loadFrames));
-    const assets = c.kind === "export" ? c.dir : c.assetsDir;
+    const assets = c.kind === "export" ? c.dir : c.kind === "source" ? c.assetsDir : undefined;
     if (assets) cmd.push("--assets", assets);
-    const key = sha(playerKey, readFileSync(patch), readFileSync(join(refDir, "meta.json")), cmd.slice(5).join(" "), assets ? listing(assets, c.kind === "export" ? null : readFileSync(patch, "utf8")) : "");
+    // a shader: every file of its folder counts (pictures, a .vs)
+    const inputs = c.kind === "shader" ? listing(c.dir, null) : assets ? listing(assets, c.kind === "export" ? null : readFileSync(patch, "utf8")) : "";
+    const key = sha(playerKey, readFileSync(patch), readFileSync(join(refDir, "meta.json")), cmd.slice(5).join(" "), inputs);
     if (!args.force && upToDate(out, key, frames)) {
       cached++;
       continue;
