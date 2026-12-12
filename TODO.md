@@ -188,8 +188,8 @@ feeds per key layer from Rust; one key-name rule; `output::present_all` / one fr
 show.json shape; unknown flags rejected; `Bus::frame` split along its timing stages; one compositor (`mix` mixes
 with `weighted_sum` like live); typed ME config (`MeConfig`, checked when the show is read); `Fresh` for the
 restart-on-take copies of PVW and the keys.
-Open: drop Packer's GL state save/restore with a written Output state contract; cached libGLESv2 handle in
-ShareGroup; fewer allocations per effect.
+Open: drop Packer's GL state save/restore with a written Output state contract;
+fewer allocations per effect.
 
 ## 4. Integration with the cables editor
 

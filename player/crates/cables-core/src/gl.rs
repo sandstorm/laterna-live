@@ -327,10 +327,12 @@ type EglSwapBuffers = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_uint;
 type EglSwapInterval = unsafe extern "C" fn(*mut c_void, c_int) -> c_uint;
 type EglGetError = unsafe extern "C" fn() -> c_int;
 
-/// What a window surface needs from the EGL setup.
+/// What a window surface and a shared context need from the EGL setup.
 #[derive(Clone, Copy)]
 struct Egl {
     lib: *mut c_void,
+    /// libGLESv2, opened once (a shared context resolves its GL functions from it)
+    gles: *mut c_void,
     get_proc: EglGetProc,
     dpy: *mut c_void,
     config: *mut c_void,
@@ -498,6 +500,7 @@ impl Headless {
             let (fbo, renderbuffers) = offscreen_fbo(&gl, width, height)?;
             let egl = Egl {
                 lib: egl,
+                gles,
                 get_proc,
                 dpy,
                 config,
@@ -528,7 +531,7 @@ impl Headless {
     pub fn new_shared(group: &ShareGroup, width: i32, height: i32) -> Result<Headless, String> {
         unsafe {
             let e = group.egl;
-            let gles = open_lib("CABLES_GLES", &["libGLESv2.so.2", "libGLESv2.so", "libGLESv2.dylib"])?;
+            let gles = e.gles;
             let egl_fn = |n: &str| {
                 let p = dlsym(e.lib, cstr(n).as_ptr());
                 if p.is_null() { (e.get_proc)(cstr(n).as_ptr()) } else { p }
