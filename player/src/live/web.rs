@@ -331,7 +331,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                     Some(format!("/patch/{}/screenshot.{}?t={}", url, x, t))
                 })
             });
-            let cost = pool.cost(&e.id).map(|c| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps}));
+            let cost = pool.cost(&e.id).map(|c| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "key": pool.is_key(e), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "edit": editor.then(|| format!("/edit/{}", url)), "thumb": thumb,
@@ -366,8 +366,9 @@ fn state(shared: &Shared, editor: bool) -> Value {
 
 /// A second of an ME's frames: fps, late frames, the frame period, ms per stage (mean, and in the busiest frame).
 fn timing_json(w: &Window, target_fps: f64) -> Value {
-    let stages: Vec<Value> = Stage::ALL.iter().map(|s| json!({"name": s.name(), "idle": s.idle(), "mean": w.mean.get(*s), "worst": w.worst.get(*s)})).collect();
-    json!({"fps": w.fps, "late": w.late, "worstMs": w.worst_ms, "periodMs": 1000.0 / target_fps.max(1.0), "work": w.mean.work(), "worstWork": w.worst.work(), "stages": stages})
+    let stages: Vec<Value> = Stage::ALL.iter().map(|s| json!({"name": s.name(), "idle": s.idle(), "mean": w.mean.get(*s), "worst": w.worst.get(*s), "gpu": w.gpu[*s as usize]})).collect();
+    let gpu: Option<f32> = w.gpu.iter().flatten().copied().reduce(|a, b| a + b);
+    json!({"fps": w.fps, "late": w.late, "worstMs": w.worst_ms, "periodMs": 1000.0 / target_fps.max(1.0), "work": w.mean.work(), "worstWork": w.worst.work(), "gpu": gpu, "stages": stages})
 }
 
 #[cfg(test)]

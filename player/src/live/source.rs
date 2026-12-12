@@ -215,6 +215,8 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let mut meter = CostMeter::default();
     // with a capped blend: the previous and the newest render, and when the newest was made
     let mut blend: Option<(Mixer, RenderTarget, RenderTarget)> = None;
+    let mut gpu = crate::gpu_timer::GpuTimers::new(&ctx, 1);
+    let mut gpu_out = [None];
     let mut rendered: Option<Instant> = None;
     loop {
         // the first frame at once (also when held), then one per tick
@@ -253,6 +255,15 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         // every slot being read (MEs behind): skip this tick
         let Some(slot) = sh.frames.begin_write(g) else { continue };
         let t = Instant::now();
+        if let Some(gt) = gpu.as_mut() {
+            gt.poll(g, &mut gpu_out);
+            if let Some(ms) = gpu_out[0] {
+                meter.add_gpu(ms);
+            }
+            if due {
+                gt.begin(0);
+            }
+        }
         if due {
             engine.loading = false;
             engine.fps_limit_slack_ms = 1.0;
@@ -287,6 +298,9 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             blit(work.fbo, slots[slot].fbo);
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, work.fbo) };
+        if let Some(gt) = gpu.as_mut() {
+            gt.end(0);
+        }
         if first {
             // before the bus can see the slot
             sh.state.lock().unwrap().textures = std::array::from_fn(|i| slots[i].texture);
@@ -328,6 +342,9 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         ctx.make_current_surfaceless();
     }
     drop(engine);
+    if let Some(gt) = gpu.as_mut() {
+        gt.delete();
+    }
     sh.frames.delete(&ctx.gl);
     work.delete(&ctx.gl);
     if let Some((_, a, b)) = blend.take() {

@@ -144,6 +144,9 @@ pub enum Cmd {
     Quit,
 }
 
+/// the stages whose GPU time an ME measures
+const GPU_STAGES: [Stage; 3] = [Stage::Compose, Stage::Outputs, Stage::Multiview];
+
 /// key layers an ME can have
 pub const MAX_KEYS: usize = 8;
 
@@ -444,6 +447,8 @@ struct Bus {
     times: Times,
     lap: Lap,
     stats: Stats,
+    /// GPU time of the mix, the outputs and the multiview copy (None: not measurable here)
+    gpu: Option<crate::gpu_timer::GpuTimers>,
 }
 
 impl Bus {
@@ -528,7 +533,9 @@ impl Bus {
             times: Times::default(),
             lap: Lap::default(),
             stats: Stats::default(),
+            gpu: None,
         };
+        b.gpu = crate::gpu_timer::GpuTimers::new(&b.gl, GPU_STAGES.len());
         b.say(format!("{}x{} on {}", width, height, b.gl.gl.string(gl::RENDERER)));
         // as on a switcher after power-up: black on program, the first scene on preview
         let first = b.entries.iter().position(|e| !b.pool.is_key(e)).unwrap_or(0);
@@ -643,6 +650,9 @@ impl Bus {
         self.loading.clear();
         super::source::join_orphans();
         let _turn = self.gl.turn();
+        if let Some(t) = self.gpu.as_mut() {
+            t.delete();
+        }
         for (_, o) in self.outputs.iter_mut() {
             o.close(&self.gl);
         }
@@ -1203,6 +1213,16 @@ impl Bus {
         let pvw_tex = self.pvw.as_ref().and_then(|s| s.acquire(g, r));
         let dsk_tex: Vec<Option<GLuint>> = self.dsks.iter().map(|d| d.src.as_ref().and_then(|s| s.acquire(g, r))).collect();
         self.lap.mark(&mut self.times, Stage::Sources);
+        if let Some(t) = self.gpu.as_mut() {
+            let mut out = [None; GPU_STAGES.len()];
+            t.poll(g, &mut out);
+            for (s, ms) in GPU_STAGES.iter().zip(out) {
+                if let Some(ms) = ms {
+                    self.stats.add_gpu(*s, ms);
+                }
+            }
+            t.begin(0);
+        }
         let keep = (1.0 - self.ftb) as f32;
         let mut layers = vec![];
         if let Some(t) = pgm_tex {
@@ -1219,6 +1239,10 @@ impl Bus {
             self.compose(t.fbo, feed, if ftb { keep } else { 1.0 }, &layers, &keys);
         }
         self.lap.mark(&mut self.times, Stage::Compose);
+        if let Some(t) = self.gpu.as_mut() {
+            t.end(0);
+            t.begin(1);
+        }
         let fbo_of = |k: (Feed, bool)| if k == PROGRAM { self.gl.fbo } else { self.feed_targets.get(&k).map(|t| t.fbo).unwrap_or(self.gl.fbo) };
         let mut res = Ok(());
         let fbos: Vec<GLuint> = self.outputs.iter().map(|(r, _)| fbo_of((r.feed, r.ftb))).collect();
@@ -1230,6 +1254,9 @@ impl Bus {
             }
         }
         self.lap.mark(&mut self.times, Stage::Outputs);
+        if let Some(t) = self.gpu.as_mut() {
+            t.end(1);
+        }
         // the output window (HDMI): with vsync (unless DeckLink clocks the bus) the swap paces the bus
         if let (Some(win), true) = (&self.window, res.is_ok()) {
             let (ww, wh) = win.size();
@@ -1241,6 +1268,9 @@ impl Bus {
             }
         }
         self.lap.mark(&mut self.times, Stage::Window);
+        if let Some(t) = self.gpu.as_mut() {
+            t.begin(2);
+        }
         // the slot for the UI: one that is neither the newest nor being read
         let slot = self.frames.slots.begin_write(g).unwrap_or(0);
         let (pgm_t, pvw_t) = &self.slots[slot];
@@ -1265,6 +1295,9 @@ impl Bus {
             src.release(g, r);
         }
         self.frames.slots.publish(g, slot, pvw_tex.is_some());
+        if let Some(t) = self.gpu.as_mut() {
+            t.end(2);
+        }
         self.lap.mark(&mut self.times, Stage::Multiview);
         res
     }

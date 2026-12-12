@@ -229,7 +229,7 @@ function timingBar(t) {
     const seg = el("span");
     seg.style.width = `${Math.min(100, (s.mean / t.periodMs) * 100)}%`;
     seg.style.background = STAGE_COLOR[s.name] ?? "#666";
-    seg.title = `${s.name}: ${s.mean.toFixed(2)} ms (busiest frame ${s.worst.toFixed(1)})`;
+    seg.title = `${s.name}: CPU ${s.mean.toFixed(2)} ms (busiest frame ${s.worst.toFixed(1)})${s.gpu != null ? `, GPU ${s.gpu.toFixed(2)} ms` : ""}`;
     bar.append(seg);
   }
   const w = el("span", "worst");
@@ -237,11 +237,11 @@ function timingBar(t) {
   w.title = `busiest frame: ${t.worstWork.toFixed(1)} ms`;
   bar.append(w);
   const legend = el("div", "tlegend");
-  legend.append(el("span", "", `CPU ${t.work.toFixed(1)} / ${t.periodMs.toFixed(1)} ms · busiest ${t.worstWork.toFixed(1)}`));
-  for (const s of work.filter((s) => s.mean >= 0.05 || s.worst >= 0.5)) {
+  legend.append(el("span", "", `CPU ${t.work.toFixed(1)} / ${t.periodMs.toFixed(1)} ms · busiest ${t.worstWork.toFixed(1)}${t.gpu != null ? ` · GPU ${t.gpu.toFixed(1)}` : ""}`));
+  for (const s of work.filter((s) => s.mean >= 0.05 || s.worst >= 0.5 || (s.gpu ?? 0) >= 0.05)) {
     const it = el("span");
     const sw = el("i"); sw.style.background = STAGE_COLOR[s.name] ?? "#666";
-    it.append(sw, `${s.name} ${s.mean.toFixed(1)}`);
+    it.append(sw, `${s.name} ${s.mean.toFixed(1)}${s.gpu != null ? ` / ${s.gpu.toFixed(1)}` : ""}`);
     legend.append(it);
   }
   box.append(bar, legend);
@@ -253,11 +253,13 @@ function showCost(d, e, periodMs, cap) {
   const c = e?.cost;
   const bar = d.querySelector(".cost > span"), txt = d.querySelector(".ms");
   if (!bar || !txt) return;
-  const frac = c ? c.ms / periodMs : 0;
+  // the larger of CPU and GPU time: whichever the frame waits for
+  const frac = c ? Math.max(c.ms, c.gpuMs ?? 0) / periodMs : 0;
   bar.style.width = `${Math.min(100, frac * 100)}%`;
   bar.parentElement.className = "cost" + (frac > 0.75 ? " hot" : frac > 0.4 ? " warm" : "");
-  txt.textContent = c ? `${c.ms.toFixed(1)} ms${cap || c.fps < 0.9 * (1000 / periodMs) ? ` · ${c.fps.toFixed(0)}/s` : ""}` : "";
-  txt.title = c ? `CPU per frame ${c.ms.toFixed(2)} ms (max ${c.maxMs.toFixed(1)}), ${c.fps.toFixed(1)} frames/s, waited for the GPU ${c.turnMs.toFixed(1)} ms` : "";
+  const gpu = c?.gpuMs != null ? ` · GPU ${c.gpuMs.toFixed(1)}` : "";
+  txt.textContent = c ? `${c.ms.toFixed(1)} ms${gpu}${cap || c.fps < 0.9 * (1000 / periodMs) ? ` · ${c.fps.toFixed(0)}/s` : ""}` : "";
+  txt.title = c ? `CPU per frame ${c.ms.toFixed(2)} ms (max ${c.maxMs.toFixed(1)}), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames/s, waited for the GPU turn ${c.turnMs.toFixed(1)} ms` : "";
 }
 
 // ---- layout: the show's (one for every ME; stars per ME) ---------------------------------------------------------

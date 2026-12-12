@@ -2,7 +2,7 @@
 //! (EXT_disjoint_timer_query) exist and how many bits their counter has, then times a test shader at three loads
 //! three ways: a timer query (GPU time), a fence polled from the CPU (when the GPU was done), glFinish (CPU wall
 //! time). Usable timer queries grow with the load and stay at or below the other two. `--patch` times frames of a
-//! real patch the same way.
+//! real patch the same way, and what a timer query costs: the same frames with and without one around them.
 //!
 //!   cables-native gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
 
@@ -272,6 +272,38 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
         println!("  glFinish       {}", stat(rest.iter().map(|s| s.finish).collect()));
         println!("  CPU (frame())  {}", stat(cpu_rest));
         println!("  (each frame renders 2-3 times, one per measurement; the patch's time runs on)");
+        if timer {
+            // the query's own cost: frame + glFinish, alternating without and with a query around the frame
+            let (mut without, mut with) = (vec![], vec![]);
+            for k in 0..frames * 2 {
+                let id = unsafe {
+                    (g.Finish)();
+                    let mut id = 0;
+                    (q.gen)(1, &mut id);
+                    id
+                };
+                let t = Instant::now();
+                let timed = k % 2 == 1;
+                unsafe {
+                    if timed {
+                        (q.begin)(TIME_ELAPSED, id);
+                    }
+                    e.frame(crate::CLOCK_BASE + t0.elapsed().as_secs_f64());
+                    if timed {
+                        (q.end)(TIME_ELAPSED);
+                    }
+                    (g.Finish)();
+                }
+                let ms = t.elapsed().as_secs_f64() * 1000.0;
+                unsafe { (q.del)(1, &id) };
+                if k >= 2 * skip as i32 {
+                    if timed { with.push(ms) } else { without.push(ms) }
+                }
+            }
+            let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+            println!("  a timer query around a frame costs {:+.3} ms (frame + glFinish {:.3} without, {:.3} with)", mean(&with) - mean(&without), mean(&without), mean(&with));
+            println!("  (the switcher times one frame in 8 per source and ME, so a third or less of that, on average)");
+        }
     }
     unsafe { (g.DeleteProgram)(prog) };
     Ok(())

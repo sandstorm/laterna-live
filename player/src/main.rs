@@ -66,6 +66,8 @@ mod video;
 mod window;
 mod gltf_load; // --- gltf ---
 mod gpu_probe;
+#[cfg(feature = "live")]
+mod gpu_timer;
 
 use std::collections::HashMap;
 use std::time::Instant;

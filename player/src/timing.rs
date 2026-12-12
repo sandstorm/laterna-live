@@ -4,6 +4,8 @@
 //!
 //! The switcher's MEs (live/bus.rs) mark these stages; the web page draws them as a bar against the frame period.
 //! Idle stages (waiting for the show clock or for the next frame) are time the ME has to spare, not cost.
+//! GPU time (gpu_timer.rs) is added per stage where the context can measure it; it arrives a frame or two late,
+//! so it is averaged over the results that came in during the second.
 
 use std::time::Instant;
 
@@ -97,6 +99,8 @@ pub struct Window {
     pub mean: Times,
     /// the stages of the frame with the most work
     pub worst: Times,
+    /// GPU ms per stage (mean of the results that came in; None: not measured)
+    pub gpu: [Option<f32>; STAGES],
 }
 
 pub struct Stats {
@@ -106,15 +110,23 @@ pub struct Stats {
     worst_ms: f32,
     sum: [f64; STAGES],
     worst: Times,
+    gpu_sum: [f64; STAGES],
+    gpu_n: [u32; STAGES],
 }
 
 impl Default for Stats {
     fn default() -> Self {
-        Stats { since: Instant::now(), frames: 0, late: 0, worst_ms: 0.0, sum: [0.0; STAGES], worst: Times::default() }
+        Stats { since: Instant::now(), frames: 0, late: 0, worst_ms: 0.0, sum: [0.0; STAGES], worst: Times::default(), gpu_sum: [0.0; STAGES], gpu_n: [0; STAGES] }
     }
 }
 
 impl Stats {
+    /// A GPU result for stage `s` (whenever it arrives).
+    pub fn add_gpu(&mut self, s: Stage, ms: f32) {
+        self.gpu_sum[s as usize] += ms as f64;
+        self.gpu_n[s as usize] += 1;
+    }
+
     /// A frame's stages and the interval since the previous frame (`late`: it came too late); once a second the
     /// window that ends here.
     pub fn end_frame(&mut self, t: &Times, interval_ms: f32, late: bool) -> Option<Window> {
@@ -138,6 +150,7 @@ impl Stats {
             worst_ms: self.worst_ms,
             mean: Times(std::array::from_fn(|i| (self.sum[i] / n) as f32)),
             worst: self.worst,
+            gpu: std::array::from_fn(|i| (self.gpu_n[i] > 0).then(|| (self.gpu_sum[i] / self.gpu_n[i] as f64) as f32)),
         };
         *self = Stats::default();
         Some(w)
@@ -157,6 +170,8 @@ pub struct Cost {
     /// waiting for the GPU turn before rendering (serialized GL)
     pub turn_ms: f32,
     pub fps: f32,
+    /// GPU ms per rendered frame (None: not measured)
+    pub gpu_ms: Option<f32>,
 }
 
 /// Collects a source's frames into a `Cost` once a second.
@@ -166,11 +181,13 @@ pub struct CostMeter {
     sum: f64,
     max: f32,
     turn: f64,
+    gpu: f64,
+    gpu_n: u32,
 }
 
 impl Default for CostMeter {
     fn default() -> Self {
-        CostMeter { since: Instant::now(), n: 0, sum: 0.0, max: 0.0, turn: 0.0 }
+        CostMeter { since: Instant::now(), n: 0, sum: 0.0, max: 0.0, turn: 0.0, gpu: 0.0, gpu_n: 0 }
     }
 }
 
@@ -181,6 +198,10 @@ impl CostMeter {
         self.max = self.max.max(ms);
         self.turn += turn_ms as f64;
     }
+    pub fn add_gpu(&mut self, ms: f32) {
+        self.gpu += ms as f64;
+        self.gpu_n += 1;
+    }
     /// Once a second (with no frame rendered too: fps 0).
     pub fn window(&mut self) -> Option<Cost> {
         let el = self.since.elapsed().as_secs_f64();
@@ -188,7 +209,8 @@ impl CostMeter {
             return None;
         }
         let n = self.n.max(1) as f64;
-        let c = Cost { mean_ms: (self.sum / n) as f32, max_ms: self.max, turn_ms: (self.turn / n) as f32, fps: (self.n as f64 / el) as f32 };
+        let gpu_ms = (self.gpu_n > 0).then(|| (self.gpu / self.gpu_n as f64) as f32);
+        let c = Cost { mean_ms: (self.sum / n) as f32, max_ms: self.max, turn_ms: (self.turn / n) as f32, fps: (self.n as f64 / el) as f32, gpu_ms };
         *self = CostMeter::default();
         Some(c)
     }
@@ -209,7 +231,11 @@ mod tests {
         let idle = Times(std::array::from_fn(|i| if Stage::ALL[i].idle() { 10.0 } else { 0.0 }));
         assert_eq!(idle.work(), 0.0, "idle stages are not work");
         let mut s = Stats { since: Instant::now() - std::time::Duration::from_secs(2), ..Default::default() };
+        s.add_gpu(Stage::Compose, 1.0);
+        s.add_gpu(Stage::Compose, 3.0);
         let w = s.end_frame(&t, 20.0, true).unwrap();
+        assert_eq!(w.gpu[Stage::Compose as usize], Some(2.0));
+        assert_eq!(w.gpu[Stage::Outputs as usize], None);
         assert_eq!(w.late, 1);
         assert_eq!(w.worst, t);
         assert!(w.fps > 0.0 && w.fps < 1.0);

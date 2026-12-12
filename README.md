@@ -277,7 +277,12 @@ asked for), mix, outputs (a DeckLink card's full queue waits here), the output w
 the multiview, and pacing. The web page draws them per ME as one bar against the frame period (mean of the last
 second, a white tick at the busiest frame, red when frames were late), with ms per stage below. Each patch button
 shows the patch's CPU ms per frame as a thin bar against the period (green, yellow over 40 %, red over 75 %) and its
-frames per second when it renders less than every frame. All CPU time: GPU work shows where something waits for it.
+frames per second when it renders less than every frame. Where the GPU can time itself (timer queries; ANGLE/Metal
+can), GPU ms are shown too: per patch, and per ME for mix, outputs and the multiview copy; the patch bar uses the
+larger of CPU and GPU. GPU time is sampled (one frame in 8 per source and ME, never waited for: results are read a
+frame or two later), so it adds no latency; `CN_GPU_TIMING=0` turns it off. `mise r gpu:probe [--patch <p>]`
+checks a machine: whether its timer queries work, a test shader and a patch timed with a query, a fence and
+glFinish, and what a query costs.
 
 **Frame rate caps.** In setup each patch can be capped (every frame, 30, 15, 10, 5, 2, 1 a second): it renders at
 most that often, e.g. a slow background behind the lower thirds, and leaves the GPU to what moves. Between renders

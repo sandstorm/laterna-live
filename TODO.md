@@ -173,9 +173,9 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Shared sources only between MEs of the same frame size; MEs of different sizes each render their own.
 - [x] Frame timing per stage and cost per patch on the web page; per-patch frame rate caps with hold / crossfade.
 - [ ] Per-op self time (`Engine::with_op`), top ops per patch on the page; shader compiles counted per op.
-- [ ] GPU time (EXT_disjoint_timer_query, if ANGLE/Metal has it): per source frame and per ME stage. First run
-      `mise r gpu:probe` (or `cables-native gpu-probe --patch <p>`) on the target machine: it says whether timer queries
-      work there (else the fence, "GPU done after", is the fallback).
+- [x] GPU time (EXT_disjoint_timer_query; works on ANGLE/Metal, M4 Max: 64-bit counter, about 0.3 ms floor per
+      range): per source frame and per ME stage (mix, outputs, multiview), sampled one frame in 8 (gpu_timer.rs).
+- [ ] Without timer queries (Linux drivers that lack them): the fence ("GPU done after") as a fallback.
 - [ ] Present time per output, DeckLink late / dropped counts live (`cn_dl_output_stats` once a second); show the
       card's queue wait and the vsync swap as pacing, not as cost.
 - [ ] `play` / `play --no-window`: the same stage timing on stderr.
