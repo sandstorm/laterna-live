@@ -203,7 +203,10 @@ impl Pool {
             }
         }
         let s = Arc::new(Source::spawn(e.id.clone(), e.patch.to_string_lossy().into_owned(), group, size, held, log, tag)?);
-        map.insert(key, Arc::downgrade(&s));
+        // a copy waiting at its first frame is its ME's own (another ME would get it frozen)
+        if !held {
+            map.insert(key, Arc::downgrade(&s));
+        }
         Ok(s)
     }
 

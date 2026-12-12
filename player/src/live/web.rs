@@ -3,8 +3,11 @@
 //! (`?pin=1234`), the page keeps it in a cookie.
 //!
 //!   /                 control surface
+//!   ws://<host>:<ws port>/?pin=…   the page's connection (its own port, given in the page): the state (as
+//!                     /api/state) pushed whenever it changes (checked 30 times a second), and the page's actions
+//!                     and layout ({"act": {…as /api/act}} / {"layout": {…}}) the other way, without a request each
 //!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
-//!                     layers and frame timing per stage, the log (the page polls it)
+//!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (index: a pool entry; key layer actions: "dsk": k)
 //!   POST /api/layout  {"layout": {"order": [ids], "restart": {id: bool}, "vis": {ME: {row: {id: bool}}},
 //!                     "cap": {id: {"fps": 2, "blend": true}},
@@ -127,11 +130,25 @@ pub fn start(addr: &str, pin: String, editor: Option<Backend>, shared: Arc<Share
     let server = Arc::new(server);
     let editor = Arc::new(editor);
     let pin = Arc::new(pin);
+    // the page's WebSocket, on a port of its own next to the page (tiny_http's upgraded connection can't wait
+    // for a message and push the state at once)
+    let ws = std::net::TcpListener::bind((server.server_addr().to_ip().map(|a| a.ip()).unwrap_or([0, 0, 0, 0].into()), 0)).map_err(|e| format!("web: socket: {}", e))?;
+    let ws_port = ws.local_addr().map(|a| a.port()).unwrap_or(0);
+    {
+        let (shared, acts, pin, has_editor) = (shared.clone(), acts.clone(), pin.clone(), editor.is_some());
+        std::thread::spawn(move || {
+            for stream in ws.incoming().flatten() {
+                let (shared, acts, pin) = (shared.clone(), acts.clone(), pin.clone());
+                std::thread::spawn(move || socket(stream, &pin, &shared, &acts, has_editor));
+            }
+        });
+    }
+    let page = Arc::new(CONTROL_HTML.replace("__WS_PORT__", &ws_port.to_string()));
     for _ in 0..4 {
-        let (server, editor, shared, acts, pin) = (server.clone(), editor.clone(), shared.clone(), acts.clone(), pin.clone());
+        let (server, editor, shared, acts, pin, page) = (server.clone(), editor.clone(), shared.clone(), acts.clone(), pin.clone(), page.clone());
         std::thread::spawn(move || {
             for req in server.incoming_requests() {
-                handle(req, &pin, editor.as_ref().as_ref(), &shared, &acts);
+                handle(req, &pin, editor.as_ref().as_ref(), &shared, &acts, &page);
             }
         });
     }
@@ -195,7 +212,79 @@ fn cookie_pin(req: &Request) -> Option<String> {
     h.value.as_str().split(';').find_map(|kv| kv.trim().strip_prefix("cnpin=").map(String::from))
 }
 
-fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared, acts: &Sender<WebAct>) {
+/// One page's WebSocket: the PIN in the address, then the state whenever it changed, and its messages.
+fn socket(stream: std::net::TcpStream, pin: &str, shared: &Shared, acts: &Sender<WebAct>, editor: bool) {
+    use tungstenite::handshake::server::{ErrorResponse, Request as WsRequest, Response as WsResponse};
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+    let _ = stream.set_nodelay(true);
+    let check = |req: &WsRequest, resp: WsResponse| -> Result<WsResponse, ErrorResponse> {
+        let q = req.uri().query().unwrap_or("");
+        if editor::query(&format!("/?{}", q), "pin").as_deref() == Some(pin) {
+            Ok(resp)
+        } else {
+            let mut e = ErrorResponse::new(Some("PIN needed".into()));
+            *e.status_mut() = tungstenite::http::StatusCode::FORBIDDEN;
+            Err(e)
+        }
+    };
+    let Ok(mut ws) = tungstenite::accept_hdr(stream, check) else { return };
+    let _ = ws.get_ref().set_read_timeout(Some(std::time::Duration::from_millis(33)));
+    let mut last = String::new();
+    loop {
+        match ws.read() {
+            Ok(tungstenite::Message::Text(t)) => {
+                let v: Value = serde_json::from_str(t.as_str()).unwrap_or(Value::Null);
+                if let Some(r) = message(shared, &v, acts) {
+                    if ws.send(tungstenite::Message::text(r.to_string())).is_err() {
+                        return;
+                    }
+                }
+                // the change shows at once, not a tick later
+                last.clear();
+            }
+            Ok(tungstenite::Message::Close(_)) => return,
+            Ok(_) => {}
+            Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+            Err(_) => return,
+        }
+        let now = state(shared, editor).to_string();
+        if now != last {
+            if ws.send(tungstenite::Message::text(now.clone())).is_err() {
+                return;
+            }
+            last = now;
+        }
+    }
+}
+
+/// A message from the page's socket: {"act": {"bus", "action", "index", "dsk"}} or {"layout": {…}}; an answer
+/// only for an error.
+fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
+    if let Some(a) = v.get("act") {
+        let r = act(a, acts);
+        return (r["ok"] != true).then_some(r);
+    }
+    if let Some(l) = v.get("layout") {
+        return shared.pool.set_layout(l).err().map(|e| json!({"ok": false, "error": e}));
+    }
+    Some(json!({"ok": false, "error": "unknown message"}))
+}
+
+/// {"bus": 0, "action": "cue", "index": 2, "dsk": k} to the ME.
+fn act(v: &Value, acts: &Sender<WebAct>) -> Value {
+    let bus = v.get("bus").and_then(|b| b.as_u64()).map(|b| b as usize);
+    let index = v.get("index").and_then(|b| b.as_u64()).map(|b| b as usize);
+    let dsk = v.get("dsk").and_then(|b| b.as_u64()).map(|b| b as usize);
+    match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index, dsk) {
+        Some(a) => {
+            let _ = acts.send((bus, a));
+            json!({"ok": true})
+        }
+        None => json!({"ok": false, "error": "unknown action"}),
+    }
+}
+
+fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared, acts: &Sender<WebAct>, page: &str) {
     let url = req.url().to_string();
     let path = url.split(['?', '#']).next().unwrap_or("").to_string();
     let query_pin = editor::query(&url, "pin");
@@ -212,7 +301,7 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
     let cookie = editor::header("Set-Cookie", &format!("cnpin={}; Path=/; Max-Age=31536000; SameSite=Lax", pin));
 
     if path == "/" && *req.method() == Method::Get {
-        let mut r = Response::from_string(CONTROL_HTML).with_header(editor::header("Content-Type", "text/html; charset=utf-8")).with_header(editor::header("Cache-Control", "no-cache"));
+        let mut r = Response::from_string(page).with_header(editor::header("Content-Type", "text/html; charset=utf-8")).with_header(editor::header("Cache-Control", "no-cache"));
         if set_cookie {
             r = r.with_header(cookie);
         }
@@ -227,17 +316,7 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
     if path == "/api/act" && *req.method() == Method::Post {
         let mut body = String::new();
         let _ = req.as_reader().read_to_string(&mut body);
-        let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
-        let bus = v.get("bus").and_then(|b| b.as_u64()).map(|b| b as usize);
-        let index = v.get("index").and_then(|b| b.as_u64()).map(|b| b as usize);
-        let dsk = v.get("dsk").and_then(|b| b.as_u64()).map(|b| b as usize);
-        let r = match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index, dsk) {
-            Some(a) => {
-                let _ = acts.send((bus, a));
-                json!({"ok": true})
-            }
-            None => json!({"ok": false, "error": "unknown action"}),
-        };
+        let r = act(&serde_json::from_str(&body).unwrap_or(Value::Null), acts);
         let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
         return;
     }
@@ -287,6 +366,7 @@ fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>) -> Option<Act
     if let Some(k) = dsk {
         return Some(match (s, index) {
             ("dsksource", Some(i)) => Action::DskSource(k, i),
+            ("dskarm", Some(i)) => Action::DskArm(k, i),
             ("dskcut", _) => Action::DskCut(k),
             ("dskauto", _) => Action::DskAuto(k),
             ("dsktie", _) => Action::DskTie(k),
@@ -427,6 +507,13 @@ mod tests {
         assert_eq!(t["periodMs"], 20.0);
         assert_eq!(t["work"], 7.0, "idle stages (clock, pace) left out");
         assert_eq!(t["stages"][0]["name"], "clock");
+        // the socket's messages: an action to the ME (no answer), a layout (an answer only when it is refused)
+        let (tx, rx) = std::sync::mpsc::channel();
+        assert_eq!(message(&shared, &json!({"act": {"bus": 0, "action": "dskarm", "index": 1, "dsk": 0}}), &tx), None);
+        assert_eq!(rx.try_recv().unwrap(), (Some(0), Action::DskArm(0, 1)));
+        assert_eq!(message(&shared, &json!({"act": {"action": "nope"}}), &tx).unwrap()["ok"], false);
+        assert_eq!(message(&shared, &json!({"layout": {"order": [1]}}), &tx).unwrap()["ok"], false);
+        assert_eq!(message(&shared, &json!({"layout": {"order": []}}), &tx), None);
         let _ = std::fs::remove_dir_all(&root);
         shared.switches.reload_pgm.store(true, Ordering::Relaxed);
         assert_eq!(state(&shared, true)["reloadPgm"], true);

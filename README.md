@@ -208,13 +208,15 @@ and animates them in; colours are ports of the shader op. Since a key restarts w
 plays each time; it goes off with the key's cut or fade.
 
 Switches between patches (one folder per patch, holding its `patch.json` and assets) like a Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
-afterwards the old program sits in PVW), **FTB** (fades the program, and with it the key, to black).
+afterwards the old program sits in PVW), **FTB** (fades the program, and with it the key, to black; on the web page a long press, 0.6 s).
 
 **Sources: one pool for the show.** The patches are in **groups**, each a folder of the show (its subfolders are the
 patches; `--folder` is one group). Every ME takes any patch of any group. A patch's id is its folder below the show
 (`video/03-lt-neoscon-bar`). Any patch can go on any row (PVW, PGM, the key layers); which buttons the page shows is set there, by default `key-…` /
-`lt-…` patches on the key rows and the others on PVW / PGM. **Restart on take** is per patch: the patch waits at its first frame
-until it goes on air and is loaded again once it is off air (a lower third animates in each time). Set per patch on
+`lt-…` patches on the key rows and the others on PVW / PGM. **Restart on take** is per patch: on preview the patch runs (you see it), and
+a fresh copy loads in the background and waits at its first frame; the take puts that copy on air, so the patch
+starts from the beginning there (a lower third animates in each time). The same for a key's source while the key is
+off air. It costs a second instance of the patch while it waits (not rendering, it holds its first frame). Set per patch on
 the web page (setup, ⚙), else per group (`"restart": true`), else on for `key-…` / `lt-…` patches and off for the
 others (`--restart-at-take`: those too). A patch used by two MEs of the same size renders once (one source, read by both), at the show clock.
 
@@ -294,7 +296,7 @@ take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
 **Operating it: the web page.** The switcher prints `control: http://<name>.local:8600/?pin=1234` (and the same
 with the LAN address): open it in a browser or on an iPad and bookmark it. The PIN is in the address, kept in a
 cookie, and the same on every start: a random one the first time, remembered in `~/.config/cables-native/switcher-pin`;
-`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per ME (tap to make it active), with its frame timing bar, then one grid for the active ME: every patch is a column (the groups side by side, each under a band with its name), with a button on every row: PVW (tap: cue), PGM (tap: straight on air) and KEY 1..n (tap: that key layer's source). No live pictures (tally only). Beside the grid: CUT / AUTO / FTB, the rate, the key layers, demo, the output window, and the log. **setup**: tap a button to show or hide it on this ME (hidden buttons leave a gap, so a patch keeps its column; a patch with no visible button is left out); drag a column by its handle ⠿ to move it within its group; ⚙ opens the patch's settings: restart on take, the frame rate cap (crossfade or hold in between), its buttons on this ME, its cost, the editor link. By default `key-…` / `lt-…` patches show on the key rows and the others on PVW / PGM. Order, visibility (per ME, or for every ME), restart and caps are saved in `<show>/layout.json` (version 3; earlier layouts are converted: scene / key roles become visibility, an ME's stars the visibility of its rows). Keys 1-9 on the page cue the visible PVW buttons in page order. Tally only: the picture is on the show machine, where the
+`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. The page talks to the switcher over a WebSocket (its own port, named in the page): the state is pushed when it changes, actions go the other way without a request each (while the socket is down it polls `/api/state`). One row per ME (tap to make it active), with its frame timing bar (the axis runs to 1.5 frame periods; the red line is one frame at the ME's rate, work past it drops frames; white: the busiest frame of the last second), then one grid for the active ME: every patch is a column (the groups side by side, each under a band with its name), with a button on every row, like an ATEM from top to bottom: KEY 1..n (tap: arm the key with it, see key layers), PGM (tap: straight on air) and PVW (tap: cue). No live pictures (tally only). Beside the grid: CUT / AUTO / FTB (long press), the rate, the key layers (source, armed / on air, level, rate), demo, the output window, and the log. **setup**: tap a button to show or hide it on this ME (PVW and PGM together; hidden buttons leave a gap, so a patch keeps its column; a patch with no visible button is left out); drag a column by its handle ⠿ (a ghost follows, a yellow line shows where it lands) within its group; ⚙ opens the patch's settings: restart on take, the frame rate cap (crossfade or hold in between), its cost, the editor link. By default `key-…` / `lt-…` patches show on the key rows and the others on PVW / PGM. Order, visibility (per ME, or for every ME), restart and caps are saved in `<show>/layout.json` (version 3; earlier layouts are converted: scene / key roles become visibility, an ME's stars the visibility of its rows). Keys 1-9 on the page cue the visible PVW buttons in page order. Tally only: the picture is on the show machine, where the
 multiview window (above other windows, no title bar: drag it anywhere to move it) has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
 the left). Keys in the windows act on the active bus: Tab next bus, ↑↓ select, Enter or 1-9 cue, Ctrl+1-9 straight
 on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, T multiview always on top (on by default, `--no-on-top`; also in the control page), Q twice to quit. The
@@ -308,14 +310,17 @@ this is the switcher's test without a display. Downstream keys in a script: `dsk
 
 **Key layers (downstream keys; `keys` per ME, default 2).** Any patch of the pool can be a key: it lies over the program after the PREVIEW/PROGRAM
 mix, keyed by its alpha (cables' MainLoop with **Transparent** on; what it draws over the transparent clear is the
-key). ON AIR cuts it on or off, AUTO fades it at its own rate (− / +), TIE takes it on or off with the next CUT or AUTO
-(fading with the transition). FTB fades the keys too. The preview shows the program as the next take leaves it: the
+key). On the web page a tap on a KEY button arms the key with that patch (TIE: it goes on, or off, with the next CUT or
+AUTO, fading with the transition; the tie is used up then); tapped again it is disarmed. The key's current source
+shows two halves: off air "arm for take" | "TO PGM" (fades it in now at the key's rate − / +, rate 0 cuts), on air
+"off with take" | "OFF". In the windows and scripts: ON AIR, AUTO, TIE as before. FTB fades the keys too. The preview shows the program as the next take leaves it: the
 keys that stay on, the tied ones switched. A key patch runs on its own thread like the others and reloads on save.
-A key restarts on take by default: it starts from its first frame each time it goes on air (it waits there while
-off, and is loaded again in the background once it has faded out, unless another ME still shows it), so an animated
-key such as a lower third plays its way in every time.
+A key restarts on take by default (`key-…` / `lt-…`): it starts from its first frame each time it goes on air (see
+restart on take above), so an animated key such as a lower third plays its way in every time.
 
 ### Editing patches: the cables editor in the switcher
+
+The editor's preferences are kept in `~/.config/cables-native/editor-settings.json` (its intro tour counts as done).
 
 ```sh
 mise run editor:setup      # once: fetches cables_dev, cables, cables_ui (pinned) into .deps/editor and runs their npm build

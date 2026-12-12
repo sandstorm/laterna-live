@@ -85,7 +85,7 @@ impl Backend {
         let ops = OpCatalog::load(&deps.cables_src, native_ops)?;
         let core_bundle = ops.core_bundle();
         let (tx, rx) = channel();
-        Ok((Backend { ctx: Ctx { root: root.to_path_buf(), deps, ops, core_bundle, saved: tx, settings: std::sync::Mutex::new(json!({})) } }, rx))
+        Ok((Backend { ctx: Ctx { root: root.to_path_buf(), deps, ops, core_bundle, saved: tx, settings: std::sync::Mutex::new(load_settings()) } }, rx))
     }
 
     /// Answers the request if it is one of the editor's routes; else hands it back.
@@ -451,6 +451,7 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
         "saveUserSettings" => {
             if let Some(s) = data.get("settings") {
                 *ctx.settings.lock().unwrap() = s.clone();
+                save_settings(s);
             }
             ok(json!({}))
         }
@@ -461,6 +462,30 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
         _ => {
             eprintln!("editor: no handler for {}", cmd);
             err(&format!("not available in the switcher's editor: {}", cmd), "info")
+        }
+    }
+}
+
+/// The editor's user settings (the UI's preferences), kept across starts in
+/// ~/.config/cables-native/editor-settings.json; the intro tour counts as done.
+fn settings_file() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .map(|d| d.join("cables-native").join("editor-settings.json"))
+}
+
+fn load_settings() -> Value {
+    let mut v = settings_file().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v.is_object()).unwrap_or_else(|| json!({}));
+    v["introCompleted"] = json!(true);
+    v
+}
+
+fn save_settings(s: &Value) {
+    if let Some(f) = settings_file() {
+        let _ = f.parent().map(std::fs::create_dir_all);
+        if let Err(e) = std::fs::write(&f, s.to_string()) {
+            eprintln!("editor: could not keep the settings in {}: {}", f.display(), e);
         }
     }
 }

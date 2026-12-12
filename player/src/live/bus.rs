@@ -324,6 +324,10 @@ enum Dest {
     Pgm,
     /// the source of downstream key k
     Dsk(usize),
+    /// restart on take: a fresh copy of the patch on preview, waiting at its first frame for the take
+    Fresh,
+    /// the same for key k's source (while the key is off air)
+    FreshDsk(usize),
 }
 
 impl Dest {
@@ -331,7 +335,8 @@ impl Dest {
     fn same_place(self, o: Dest) -> bool {
         match (self, o) {
             (Dest::Pvw { .. }, Dest::Pvw { .. }) | (Dest::Pgm, Dest::Pgm) => true,
-            (Dest::Dsk(a), Dest::Dsk(b)) => a == b,
+            (Dest::Dsk(a), Dest::Dsk(b)) | (Dest::FreshDsk(a), Dest::FreshDsk(b)) => a == b,
+            (Dest::Fresh, Dest::Fresh) => true,
             _ => false,
         }
     }
@@ -347,11 +352,15 @@ struct Dsk {
     fade: Option<(Instant, f64, f64, f64)>,
     tie: bool,
     rate: f64,
+    /// restart on take: a fresh copy of the source waiting at its first frame (see `Bus::arm`), and the patch it
+    /// was asked for
+    fresh: Option<Arc<Source>>,
+    fresh_for: Option<String>,
 }
 
 impl Default for Dsk {
     fn default() -> Dsk {
-        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0 }
+        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: None, fresh_for: None }
     }
 }
 
@@ -385,6 +394,10 @@ impl Dsk {
 struct Bus {
     pgm: Option<Arc<Source>>,
     pvw: Option<Arc<Source>>,
+    /// restart on take: a fresh copy of the patch on preview, waiting at its first frame, and the patch it was
+    /// asked for (`arm`)
+    fresh: Option<Arc<Source>>,
+    fresh_for: Option<String>,
     dsks: Vec<Dsk>,
     /// patches loading on their threads, and where they go
     loading: Vec<(Arc<Source>, Dest)>,
@@ -487,6 +500,8 @@ impl Bus {
         let mut b = Bus {
             pgm: None,
             pvw: None,
+            fresh: None,
+            fresh_for: None,
             dsks: (0..keys).map(|_| Dsk::default()).collect(),
             loading: vec![],
             pgm_stale: false,
@@ -700,13 +715,8 @@ impl Bus {
     /// or a new one loading on its own thread (`fresh`: always a new one, to wait at its first frame again).
     fn load(&mut self, i: usize, dest: Dest, fresh: bool) {
         let e = self.entries[i].clone();
-        // restart on take: waits at its first frame, starts when it goes on air (its animation plays from the start)
-        let held = self.pool.restart(&e)
-            && match dest {
-                Dest::Pvw { .. } => true,
-                Dest::Dsk(k) => !self.dsks[k].on,
-                Dest::Pgm => false,
-            };
+        // restart on take: the fresh copy waits at its first frame until the take
+        let held = matches!(dest, Dest::Fresh | Dest::FreshDsk(_));
         self.loading.retain(|(_, d)| !d.same_place(dest));
         match self.pool.source(&e, (self.width, self.height), fresh, held, self.group, self.log.clone(), self.tag.clone()) {
             Ok(s) => self.loading.push((s, dest)),
@@ -723,7 +733,7 @@ impl Bus {
         let mut k = 0;
         while k < self.loading.len() {
             let status = self.loading[k].0.status();
-            if status == Status::Loading || (status == Status::Ready && self.auto.is_some() && !matches!(self.loading[k].1, Dest::Dsk(_))) {
+            if status == Status::Loading || (status == Status::Ready && self.auto.is_some() && matches!(self.loading[k].1, Dest::Pvw { .. } | Dest::Pgm)) {
                 k += 1;
                 continue;
             }
@@ -759,17 +769,20 @@ impl Bus {
                     self.say(format!("on air: {}", name));
                 }
                 Dest::Dsk(k) => {
-                    let d = &self.dsks[k];
-                    if d.on && d.src.as_ref().is_some_and(|o| o.name == s.name && !o.held() && !Arc::ptr_eq(o, &s)) {
-                        // went on air while its fresh copy loaded: the running one stays
-                        continue;
-                    }
-                    if d.on && s.held() {
-                        s.start();
-                    }
                     let name = s.name.clone();
                     self.dsks[k].src = Some(s);
                     self.say(format!("KEY {}: {}", k + 1, name));
+                }
+                Dest::Fresh => {
+                    if self.pvw.as_ref().is_some_and(|p| p.name == s.name) && self.fresh_for.as_deref() == Some(&s.name) {
+                        self.fresh = Some(s);
+                    }
+                }
+                Dest::FreshDsk(k) => {
+                    let d = &mut self.dsks[k];
+                    if !d.on && d.src.as_ref().is_some_and(|p| p.name == s.name) && d.fresh_for.as_deref() == Some(&s.name) {
+                        d.fresh = Some(s);
+                    }
                 }
             }
         }
@@ -810,28 +823,88 @@ impl Bus {
         self.load(i, Dest::Pgm, false);
     }
 
-    /// The take: PVW becomes PGM; a held source starts its time now.
-    fn swap(&mut self) {
+    /// Restart on take: the fresh copy of the patch on preview replaces it, starting now (its animation plays from
+    /// the start). Before a take.
+    fn take_fresh(&mut self) {
+        let Some(name) = self.pvw.as_ref().map(|p| p.name.clone()) else { return };
+        match self.fresh.take().filter(|f| f.name == name && f.status() == Status::Ready) {
+            Some(f) => {
+                f.start();
+                self.pvw = Some(f);
+            }
+            None if self.fresh_for.as_deref() == Some(&name) => self.say(format!("{}: its fresh copy is not loaded yet, it goes on air as it runs", name)),
+            None => {}
+        }
+        self.fresh_for = None;
         if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
             s.start();
+        }
+    }
+
+    /// Restart on take: a fresh copy of the patch on preview (when it restarts on take), and of each key's source
+    /// while the key is off air, loads in the background and waits at its first frame; the take puts it on air
+    /// (`take_fresh`, `start_keys`). Preview shows the patch running meanwhile. Once a frame.
+    fn arm(&mut self) {
+        let restarts = |b: &Bus, s: &Option<Arc<Source>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.pool.restart(&b.entries[i]));
+        if self.auto.is_none() {
+            match restarts(self, &self.pvw) {
+                Some(i) => {
+                    let name = self.entries[i].id.clone();
+                    if self.fresh_for.as_deref() != Some(&name) {
+                        self.fresh = None;
+                        self.fresh_for = Some(name);
+                        self.load(i, Dest::Fresh, true);
+                    }
+                }
+                None => {
+                    self.fresh = None;
+                    self.fresh_for = None;
+                    self.loading.retain(|(_, d)| *d != Dest::Fresh);
+                }
+            }
+        }
+        for k in 0..self.dsks.len() {
+            let d = &self.dsks[k];
+            let want = if d.on || d.fade.is_some() { None } else { restarts(self, &d.src) };
+            match want {
+                Some(i) => {
+                    let name = self.entries[i].id.clone();
+                    if self.dsks[k].fresh_for.as_deref() != Some(&name) {
+                        self.dsks[k].fresh = None;
+                        self.dsks[k].fresh_for = Some(name);
+                        self.load(i, Dest::FreshDsk(k), true);
+                    }
+                }
+                None if !self.dsks[k].on => {
+                    self.dsks[k].fresh = None;
+                    self.dsks[k].fresh_for = None;
+                    self.loading.retain(|(_, d)| *d != Dest::FreshDsk(k));
+                }
+                None => {}
+            }
+        }
+    }
+
+    /// The take: PVW becomes PGM (a patch that restarts on take as its fresh copy). A tied key went with it: its
+    /// tie is used up.
+    fn swap(&mut self) {
+        self.take_fresh();
+        for d in self.dsks.iter_mut() {
+            d.tie = false;
         }
         std::mem::swap(&mut self.pgm, &mut self.pvw);
         let stale = std::mem::take(&mut self.pgm_stale);
         self.auto = None;
         let name = |s: &Option<Arc<Source>>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
         self.say(format!("on air: {} (preview: {})", name(&self.pgm), name(&self.pvw)));
-        // the patch that went off air ran on: restart on take (or a save while it was on air) loads it again, in
-        // the background; it replaces the running one on PVW once it is ready (unless something was cued). Not
-        // while another ME still runs it: that one would jump.
-        let rearm = self.pvw.as_ref().map(|s| (s.name.clone(), Arc::strong_count(s) == 1));
-        if let Some((name, alone)) = rearm {
+        // the patch that went off air runs on, on preview (restart on take: `arm` loads its next fresh copy);
+        // saved in the editor while it was on air: loaded again (unless something was cued)
+        let name = self.pvw.as_ref().map(|s| s.name.clone()).filter(|_| stale);
+        if let Some(name) = name {
             let cued = self.loading.iter().any(|(_, d)| matches!(d, Dest::Pvw { .. }));
-            let restart = self.index_of(&name).is_some_and(|i| self.pool.restart(&self.entries[i]));
-            if let (Some(i), false, true) = (self.index_of(&name), cued, (restart && alone) || stale) {
-                if stale {
-                    self.say(format!("{}: saved while on air, reloading on preview", name));
-                }
-                self.load(i, Dest::Pvw { reloaded: stale }, true);
+            if let (Some(i), false) = (self.index_of(&name), cued) {
+                self.say(format!("{}: saved while on air, reloading on preview", name));
+                self.load(i, Dest::Pvw { reloaded: true }, true);
             }
         }
     }
@@ -918,13 +991,26 @@ impl Bus {
                         for d in self.dsks.iter_mut().filter(|d| d.tie) {
                             d.auto(rate);
                         }
+                        self.start_keys();
                         if self.pvw.is_some() {
-                            if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
-                                s.start();
-                            }
+                            self.take_fresh();
                             self.auto = Some(Instant::now());
+                        } else {
+                            // only keys: their tie is used up now (with a PVW take: when it ends)
+                            self.dsks.iter_mut().for_each(|d| d.tie = false);
                         }
                     }
+                }
+            }
+            Action::DskArm(k, i) if k < self.dsks.len() && i < n => {
+                // the key's source: armed for the next take (tapped again: disarmed)
+                let name = self.entries[i].id.clone();
+                let loading = self.loading.iter().any(|(s, d)| *d == Dest::Dsk(k) && s.name == name);
+                if loading || self.dsks[k].src.as_ref().is_some_and(|s| s.name == name) {
+                    self.dsks[k].tie = !self.dsks[k].tie;
+                } else {
+                    self.load(i, Dest::Dsk(k), false);
+                    self.dsks[k].tie = true;
                 }
             }
             Action::DskSource(k, i) if k < self.dsks.len() && i < n => {
@@ -936,6 +1022,7 @@ impl Bus {
             }
             Action::DskCut(k) if k < self.dsks.len() => {
                 self.dsks[k].cut();
+                self.dsks[k].tie = false;
                 self.start_keys();
                 self.say(format!("KEY {} {}", k + 1, if self.dsks[k].on { "on air" } else { "off" }));
             }
@@ -943,6 +1030,8 @@ impl Bus {
                 let d = &mut self.dsks[k];
                 if d.fade.is_none() {
                     d.auto(d.rate);
+                    d.tie = false;
+                    self.start_keys();
                     self.say(format!("KEY {} AUTO {:.2} s ({})", k + 1, self.dsks[k].rate, if self.dsks[k].on { "on" } else { "off" }));
                 }
             }
@@ -981,10 +1070,17 @@ impl Bus {
         }
     }
 
-    /// Keys on air that wait at their first frame start now.
-    fn start_keys(&self) {
-        for d in &self.dsks {
-            if let Some(s) = d.src.as_ref().filter(|s| d.on && s.held()) {
+    /// Keys going on air: a source that restarts on take as its fresh copy, starting now.
+    fn start_keys(&mut self) {
+        for d in self.dsks.iter_mut().filter(|d| d.on) {
+            if let Some(f) = d.fresh.take() {
+                if d.src.as_ref().is_some_and(|s| s.name == f.name) && f.status() == Status::Ready {
+                    f.start();
+                    d.src = Some(f);
+                }
+            }
+            d.fresh_for = None;
+            if let Some(s) = d.src.as_ref().filter(|s| s.held()) {
                 s.start();
             }
         }
@@ -995,11 +1091,13 @@ impl Bus {
         self.dsks.iter().any(|d| d.tie)
     }
 
-    /// A CUT: the tied downstream keys go on or off with it.
+    /// A CUT: the tied downstream keys go on or off with it (their tie used up).
     fn cut_tied(&mut self) {
         for d in self.dsks.iter_mut().filter(|d| d.tie) {
             d.cut();
+            d.tie = false;
         }
+        self.start_keys();
     }
 
     /// The built-in show's next move, if it is time.
@@ -1160,26 +1258,13 @@ impl Bus {
             d.step();
         }
         self.start_keys();
-        // off air (faded out): a key that ran and restarts on take is loaded again, waiting at its first frame for
-        // the next time (not while another ME runs it)
-        for k in 0..self.dsks.len() {
-            let d = &self.dsks[k];
-            let ran = d.src.as_ref().filter(|s| !d.on && d.fade.is_none() && !s.held() && Arc::strong_count(s) == 1).map(|s| s.name.clone());
-            if let Some(name) = ran {
-                let reloading = self.loading.iter().any(|(_, dest)| *dest == Dest::Dsk(k));
-                if let (Some(i), false) = (self.index_of(&name), reloading) {
-                    if self.pool.restart(&self.entries[i]) {
-                        self.load(i, Dest::Dsk(k), true);
-                    }
-                }
-            }
-        }
         let ftb_step = if self.rate <= 0.0 { 1.0 } else { dt / self.rate };
         self.ftb = if self.ftb_on { (self.ftb + ftb_step).min(1.0) } else { (self.ftb - ftb_step).max(0.0) };
         self.lap.mark(&mut self.times, Stage::Commands);
 
         // finished loads to their place; the sources render their next frame meanwhile (on their threads)
         self.land();
+        self.arm();
         self.frame += 1;
         // the program first: when the bus falls behind, the preview renders only every 4th frame (not during
         // AUTO: then it is going on air)
@@ -1370,8 +1455,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&out);
     }
 
-    /// Two MEs put the same key on air: one source renders it for both. It restarts on take (a key), so it waits
-    /// at its first frame until it is on air.
+    /// Two MEs take the same key: one source renders it for both. It restarts on take (an lt- patch), so each ME
+    /// also has a fresh copy waiting at its first frame, which goes on air with the key.
     #[test]
     fn mes_share_a_source() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -1395,13 +1480,28 @@ mod tests {
         assert_eq!(view(&a).len(), 3, "three key layers");
         assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
         assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
-        assert_eq!(pool.live_sources(&id), 1, "one source for both MEs");
+        assert_eq!(pool.live_sources(&id), 1, "one source for both MEs (the fresh copies are their own)");
         for h in [&a, &b] {
             h.send(Cmd::Act(Action::DskCut(2)));
         }
         std::thread::sleep(Duration::from_millis(400));
         assert!(view(&a)[2].on && view(&b)[2].on);
-        assert_eq!(pool.live_sources(&id), 1);
+        assert!(!view(&a)[2].tie);
+        // armed from the grid: the source again (tapped: armed), tapped once more: disarmed
+        a.send(Cmd::Act(Action::DskArm(1, key)));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(view(&a)[1].tie);
+        a.send(Cmd::Act(Action::DskArm(1, key)));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(!view(&a)[1].tie);
+        // restart on take on preview: cued, it runs there; its fresh copy loads meanwhile and goes on air at the CUT
+        a.send(Cmd::Act(Action::CueIndex(key)));
+        std::thread::sleep(Duration::from_millis(1200));
+        a.send(Cmd::Act(Action::Cut));
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(a.view.lock().unwrap().pgm.as_ref().map(|p| p.0.clone()).as_deref(), Some(id.as_str()));
+        let log_text = log.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n");
+        assert!(!log_text.contains("not loaded yet"), "{}", log_text);
         let t0 = clock.now();
         std::thread::sleep(Duration::from_millis(300));
         assert!(clock.now() > t0, "A drives the show clock");

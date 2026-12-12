@@ -153,6 +153,8 @@ pub enum Action {
     DskAuto(usize),
     /// downstream key k goes on / off with the next CUT or AUTO
     DskTie(usize),
+    /// downstream key k: patch i as its source, armed for the next CUT or AUTO (its source already: armed or not)
+    DskArm(usize, usize),
     /// downstream key k's rate: +0.25 s (true) or -0.25 s
     DskRate(usize, bool),
 }
