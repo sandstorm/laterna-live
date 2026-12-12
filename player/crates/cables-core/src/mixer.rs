@@ -54,6 +54,7 @@ pub struct Layer {
     pub target: RenderTarget,
     /// Patch-clock frame counter of this layer (its own time starts when it first renders).
     pub frames: u64,
+    /// its weight in the mix (0: hidden and paused)
     pub opacity: f32,
 }
 
@@ -76,10 +77,7 @@ impl Curve {
 
 pub struct Mixer {
     pub layers: Vec<Layer>,
-    program: GLuint,
     vao: GLuint,
-    loc_tex: i32,
-    loc_opacity: i32,
     /// add_weighted: rgba * weight, added (blend ONE, ONE)
     weighted: GLuint,
     loc_wtex: i32,
@@ -97,16 +95,6 @@ void main() {
     vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
     uv = p;
     gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}";
-
-const FRAG: &str = "#version 300 es
-precision highp float;
-uniform sampler2D tex;
-uniform float opacity;
-in vec2 uv;
-out vec4 outColor;
-void main() {
-    outColor = vec4(texture(tex, uv).rgb, opacity);
 }";
 
 const FRAG_WEIGHTED: &str = "#version 300 es
@@ -144,7 +132,6 @@ impl Mixer {
     pub fn new(g: &Gl) -> Result<Mixer, String> {
         unsafe {
             let link = |frag: &str| g.program(VERT, frag).map_err(|e| format!("mixer shader: {}", e));
-            let p = link(FRAG)?;
             let w = link(FRAG_WEIGHTED)?;
             let u = link(FRAG_UP)?;
             let mut vao = 0;
@@ -152,10 +139,7 @@ impl Mixer {
             let loc = |p: GLuint, n: &str| (g.GetUniformLocation)(p, CString::new(n).unwrap().as_ptr());
             Ok(Mixer {
                 layers: vec![],
-                program: p,
                 vao,
-                loc_tex: loc(p, "tex"),
-                loc_opacity: loc(p, "opacity"),
                 weighted: w,
                 loc_wtex: loc(w, "tex"),
                 loc_weight: loc(w, "weight"),
@@ -261,7 +245,8 @@ impl Mixer {
         Ok(self.layers.len() - 1)
     }
 
-    /// Renders every visible layer one frame further, then composites them into `out_fbo`.
+    /// Renders every visible layer one frame further, then mixes them into `out_fbo` as the switcher mixes its
+    /// program (`weighted_sum`: each layer * its opacity, alpha included).
     pub fn frame(&mut self, g: &Gl, clock_base: f64, fps: f64, out_fbo: GLuint, width: i32, height: i32) {
         for layer in &mut self.layers {
             if layer.opacity <= 0.0 {
@@ -270,31 +255,8 @@ impl Mixer {
             layer.frames += 1;
             layer.engine.frame(clock_base + layer.frames as f64 / fps);
         }
-        unsafe {
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, out_fbo);
-            (g.Viewport)(0, 0, width, height);
-            (g.Disable)(gl::DEPTH_TEST);
-            (g.Disable)(gl::CULL_FACE);
-            (g.ClearColor)(0.0, 0.0, 0.0, 1.0);
-            (g.Clear)(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
-            (g.Enable)(gl::BLEND);
-            (g.BlendEquationSeparate)(gl::FUNC_ADD, gl::FUNC_ADD);
-            // colour: src * opacity + dst * (1 - opacity); alpha stays 1
-            (g.BlendFuncSeparate)(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, 0, gl::ONE);
-            (g.UseProgram)(self.program);
-            (g.BindVertexArray)(self.vao);
-            (g.ActiveTexture)(gl::TEXTURE0);
-            (g.Uniform1i)(self.loc_tex, 0);
-            for layer in &self.layers {
-                if layer.opacity <= 0.0 {
-                    continue;
-                }
-                (g.BindTexture)(gl::TEXTURE_2D, layer.target.texture);
-                (g.Uniform1f)(self.loc_opacity, layer.opacity);
-                (g.DrawArrays)(gl::TRIANGLES, 0, 3);
-            }
-            (g.BindVertexArray)(0);
-        }
+        let weights: Vec<(GLuint, f32)> = self.layers.iter().map(|l| (l.target.texture, l.opacity)).collect();
+        self.weighted_sum(g, out_fbo, width, height, &weights);
     }
 }
 
@@ -308,12 +270,12 @@ pub struct Crossfade {
 }
 
 impl Crossfade {
-    /// Sets layer opacities for output time `t` (seconds since the mix started).
-    /// The bottom layer is always drawn at full opacity; the incoming one on top of it.
+    /// Sets the layers' weights for output time `t` (seconds since the mix started): `from` * (1 - p) + `to` * p,
+    /// as the switcher's AUTO.
     pub fn apply(&self, mixer: &mut Mixer, t: f64) {
         let p = if self.duration <= 0.0 { if t >= self.start { 1.0 } else { 0.0 } } else { (t - self.start) / self.duration };
         let o = self.curve.apply(p) as f32;
-        mixer.layers[self.from].opacity = if o >= 1.0 { 0.0 } else { 1.0 };
-        mixer.layers[self.to].opacity = if o >= 1.0 { 1.0 } else { o };
+        mixer.layers[self.from].opacity = 1.0 - o;
+        mixer.layers[self.to].opacity = o;
     }
 }
