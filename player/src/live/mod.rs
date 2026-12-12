@@ -33,6 +33,7 @@
 pub mod bus;
 pub mod clock;
 pub mod pool;
+pub mod show;
 pub mod route;
 mod slots;
 mod source;

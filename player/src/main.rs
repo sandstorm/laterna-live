@@ -223,7 +223,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
         let (root, sh) = match (show, folder) {
             (Some(dir), None) => {
                 let root = std::path::PathBuf::from(dir);
-                (root.clone(), read_show(&root)?)
+                (root.clone(), live::show::read(&root)?)
             }
             (None, Some(folder)) => {
                 let folder = std::path::PathBuf::from(folder);
@@ -232,7 +232,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
                 let routes = live::route::from_flags(&name, f);
                 let group = live::pool::Group { name: name.clone(), folder: folder.clone(), restart: None };
                 let me = live::bus::BusSpec { name, folder: Some(folder.clone()), flags: f.clone(), routes, window };
-                (folder, Show { mes: vec![me], groups: vec![group], fps: None, clock: None })
+                (folder, live::show::Show { mes: vec![me], groups: vec![group], fps: None, clock: None })
             }
             _ => return Err("live: --folder <dir> (one bus) or --show <dir> (show.json)".into()),
         };
@@ -374,96 +374,6 @@ fn decklink_devices() -> Vec<(String, String, Vec<String>)> {
     out
 }
 
-/// A show: its MEs, the source pool's groups, the frame rate and what drives the show clock.
-#[cfg(feature = "live")]
-struct Show {
-    mes: Vec<live::bus::BusSpec>,
-    groups: Vec<live::pool::Group>,
-    fps: Option<f64>,
-    clock: Option<String>,
-}
-
-/// `<dir>/show.json`: {"fps": 50, "clock": "VIDEO" | "internal",
-/// "groups": [{"name": "Backgrounds", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "restart": true}],
-/// "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
-/// {"name": "VIDEO", "keys": 2}],
-/// "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, ...]} (live/route.rs).
-/// Every ME takes any patch of any group. Shows from before the pool give each ME a "folder" instead of "groups":
-/// each folder becomes a group. "buses" is the older name of "mes"; an ME's older "decklink" / "syphon" fields are
-/// program outputs. Every other field of an ME is one of live's flags (width, height, fps, keys).
-#[cfg(feature = "live")]
-fn read_show(dir: &std::path::Path) -> Result<Show, String> {
-    let file = dir.join("show.json");
-    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file.display(), e))?;
-    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
-    let buses = v.get("mes").or(v.get("buses")).and_then(|b| b.as_array()).ok_or(format!("{}: no \"mes\" list", file.display()))?;
-    let mut out = vec![];
-    for (i, b) in buses.iter().enumerate() {
-        let o = b.as_object().ok_or(format!("{}: bus {} is not an object", file.display(), i + 1))?;
-        let folder = o.get("folder").and_then(|f| f.as_str());
-        if let Some(folder) = folder.filter(|f| f.contains("..") || f.contains('/')) {
-            return Err(format!("{}: folder {}: a subfolder of the show, one level", file.display(), folder));
-        }
-        let name = o.get("name").and_then(|n| n.as_str()).or(folder).ok_or(format!("{}: ME {} has no \"name\"", file.display(), i + 1))?.to_string();
-        let window = match o.get("window") {
-            None | Some(serde_json::Value::Null) | Some(serde_json::Value::Bool(false)) => None,
-            Some(w) => Some((w.get("display").and_then(|d| d.as_u64()).map(|d| d as usize), w.get("fullscreen").and_then(|f| f.as_bool()).unwrap_or(false))),
-        };
-        let mut flags = HashMap::new();
-        for (k, val) in o {
-            if ["name", "folder", "window"].contains(&k.as_str()) {
-                continue;
-            }
-            let s = match val {
-                serde_json::Value::String(s) => s.clone(),
-                serde_json::Value::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(","),
-                other => other.to_string(),
-            };
-            flags.insert(k.clone(), s);
-        }
-        let routes = live::route::from_flags(&name, &flags);
-        out.push(live::bus::BusSpec { name, folder: folder.map(|f| dir.join(f)), flags, routes, window });
-    }
-    if out.is_empty() {
-        return Err(format!("{}: no MEs", file.display()));
-    }
-    let mut groups = vec![];
-    for (i, g) in v.get("groups").and_then(|g| g.as_array()).into_iter().flatten().enumerate() {
-        let folder = g.get("folder").and_then(|f| f.as_str()).ok_or(format!("{}: group {} has no \"folder\"", file.display(), i + 1))?;
-        if folder.contains("..") || folder.starts_with('/') {
-            return Err(format!("{}: group folder {}: a subfolder of the show", file.display(), folder));
-        }
-        let name = g.get("name").and_then(|n| n.as_str()).unwrap_or(folder).to_string();
-        groups.push(live::pool::Group { name, folder: dir.join(folder), restart: g.get("restart").and_then(|r| r.as_bool()) });
-    }
-    if groups.is_empty() {
-        // before the pool: each ME's folder is a group
-        for b in &out {
-            if let Some(f) = b.folder.as_ref().filter(|f| !groups.iter().any(|g: &live::pool::Group| &g.folder == *f)) {
-                let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                groups.push(live::pool::Group { name, folder: f.clone(), restart: None });
-            }
-        }
-    }
-    if groups.is_empty() {
-        return Err(format!("{}: no \"groups\" (or a \"folder\" per ME)", file.display()));
-    }
-    let names: Vec<String> = out.iter().map(|b| b.name.clone()).collect();
-    for r in v.get("outputs").and_then(|o| o.as_array()).into_iter().flatten() {
-        let r = live::route::Route::parse(r, (names.len() == 1).then(|| names[0].as_str())).map_err(|e| format!("{}: {}", file.display(), e))?;
-        if let Some(b) = out.iter_mut().find(|b| b.name == r.me) {
-            b.routes.push(r);
-        }
-    }
-    let all: Vec<live::route::Route> = out.iter().flat_map(|b| b.routes.iter().cloned()).collect();
-    live::route::check(&all, &names).map_err(|e| format!("{}: {}", file.display(), e))?;
-    let fps = v.get("fps").and_then(|f| f.as_f64());
-    let clock = v.get("clock").and_then(|c| c.as_str()).map(String::from);
-    if let Some(c) = clock.as_deref().filter(|c| *c != "internal" && !names.iter().any(|n| n == c)) {
-        return Err(format!("{}: clock {}: \"internal\" or an ME's name", file.display(), c));
-    }
-    Ok(Show { mes: out, groups, fps, clock })
-}
 
 /// --width/--height, or the size an output needs (a DeckLink mode), or 1920x1080.
 fn render_size(f: &HashMap<String, String>, outputs: &[Box<dyn Output>]) -> Result<(i32, i32), String> {
