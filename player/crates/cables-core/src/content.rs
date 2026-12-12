@@ -100,8 +100,10 @@ pub struct Patch {
     base: f64,
     logged: usize,
     note: Option<String>,
-    /// its variables as loaded (their values are the defaults)
+    /// its variables and its shaders' uniforms as loaded (their values are the defaults)
     params: Vec<Param>,
+    /// a uniform control's ports by param name: per shader op that declares it, one port per component
+    uniform_ports: std::collections::HashMap<String, Vec<Vec<crate::engine::PortId>>>,
 }
 
 impl Patch {
@@ -119,8 +121,13 @@ impl Patch {
         });
         let report = e.load(&patch, &crate::ops::registry());
         let note = (!report.unsupported.is_empty()).then(|| format!("unsupported: {}", report.unsupported.join(", ")));
-        let params = variables(&e);
-        Ok((Patch { engine: e, base, logged: 0, note, params }, report))
+        let mut params = variables(&e);
+        let mut uniform_ports = std::collections::HashMap::new();
+        for (p, ports) in shader_uniforms(&e) {
+            uniform_ports.insert(p.name.clone(), ports);
+            params.push(p);
+        }
+        Ok((Patch { engine: e, base, logged: 0, note, params, uniform_ports }, report))
     }
 }
 
@@ -137,6 +144,112 @@ fn variables(e: &Engine) -> Vec<Param> {
             _ => continue,
         };
         out.push(Param { label: name.clone(), name, kind, default });
+    }
+    out
+}
+
+/// Ops whose GLSL uniforms are ports (cables' CustomShader).
+const SHADER_OPS: [&str; 1] = ["Ops.Gl.Shader.CustomShader_v2"];
+
+/// A uniform declaration: type, name and what its line comment says (`// range 0 1`, `// hidden`, `// color`).
+#[derive(Debug, PartialEq)]
+struct Uniform {
+    ty: String,
+    name: String,
+    range: Option<(f64, f64)>,
+    hidden: bool,
+    color: bool,
+}
+
+/// "UNI <type> <name>[, <name>]; // comment" and "uniform ..." lines of GLSL.
+fn parse_uniforms(src: &str) -> Vec<Uniform> {
+    let mut out = vec![];
+    for line in src.lines() {
+        let (code, comment) = line.split_once("//").unwrap_or((line, ""));
+        let comment = comment.trim().to_lowercase();
+        let mut words = comment.split_whitespace();
+        let mut range = None;
+        let (mut hidden, mut color) = (false, false);
+        while let Some(w) = words.next() {
+            match w {
+                "range" => {
+                    let a = words.next().and_then(|x| x.parse().ok());
+                    let b = words.next().and_then(|x| x.parse().ok());
+                    range = a.zip(b);
+                }
+                "hidden" => hidden = true,
+                "color" | "colour" => color = true,
+                _ => {}
+            }
+        }
+        for stmt in code.split(';') {
+            let w: Vec<&str> = stmt.split_whitespace().collect();
+            if w.len() < 3 || (w[0] != "UNI" && w[0] != "uniform") {
+                continue;
+            }
+            for n in w[2..].join("").split(',').filter(|n| !n.is_empty() && !n.contains('[')) {
+                out.push(Uniform { ty: w[1].to_string(), name: n.to_string(), range, hidden, color });
+            }
+        }
+    }
+    out
+}
+
+/// The controls of a patch's shaders: each uniform port of a CustomShader that is not linked (a linked one is
+/// driven by the patch: time, resolution, audio), as a float / bool / point / colour. Name "shader/<uniform>",
+/// label the uniform's name; shaders declaring the same uniform (passes of one effect) share the control.
+/// Not: textures, matrices, arrays, uniforms starting with "_" or marked `// hidden`.
+fn shader_uniforms(e: &Engine) -> Vec<(Param, Vec<Vec<crate::engine::PortId>>)> {
+    let mut out: Vec<(Param, Vec<Vec<crate::engine::PortId>>)> = vec![];
+    for slot in e.ops.iter().filter(|o| SHADER_OPS.contains(&o.name.as_str())) {
+        let port = |name: &str| slot.ports.iter().copied().find(|&p| e.ports[p].name == name);
+        let code = |name: &str| port(name).map(|p| e.ports[p].value.as_str().to_string()).unwrap_or_default();
+        let mut seen = std::collections::HashSet::new();
+        for u in parse_uniforms(&code("Vertex Code")).into_iter().chain(parse_uniforms(&code("Fragment Code"))) {
+            if u.hidden || u.name.starts_with('_') || !seen.insert(u.name.clone()) {
+                continue;
+            }
+            let comps: &[&str] = match u.ty.as_str() {
+                "vec2" => &["X", "Y"],
+                "vec3" => &["X", "Y", "Z"],
+                "vec4" => &["X", "Y", "Z", "W"],
+                _ => &[""],
+            };
+            let ports: Option<Vec<_>> = comps.iter().map(|c| port(&if c.is_empty() { u.name.clone() } else { format!("{} {}", u.name, c) })).collect();
+            let Some(ports) = ports else { continue };
+            if ports.iter().any(|&p| !e.ports[p].links.is_empty()) {
+                continue;
+            }
+            let num = |p: crate::engine::PortId| match &e.ports[p].value {
+                Value::Num(n) => *n,
+                Value::Bool(b) => *b as i32 as f64,
+                _ => 0.0,
+            };
+            let looks_color = u.color || u.name.to_lowercase().contains("col");
+            let (kind, default) = match (u.ty.as_str(), comps.len()) {
+                ("float" | "int", _) => (ParamKind::Float { min: u.range.map(|r| r.0), max: u.range.map(|r| r.1) }, json!(num(ports[0]))),
+                ("bool", _) => (ParamKind::Bool, json!(num(ports[0]) != 0.0)),
+                ("vec2", _) => {
+                    let (min, max) = (u.range.map(|r| [r.0, r.0]), u.range.map(|r| [r.1, r.1]));
+                    (ParamKind::Point { min, max }, json!([num(ports[0]), num(ports[1])]))
+                }
+                ("vec3" | "vec4", n) if looks_color => {
+                    let a = if n == 4 { num(ports[3]) } else { 1.0 };
+                    (ParamKind::Color, json!([num(ports[0]), num(ports[1]), num(ports[2]), a]))
+                }
+                _ => continue,
+            };
+            let name = format!("shader/{}", u.name);
+            match out.iter_mut().find(|(p, _)| p.name == name) {
+                // another pass of the effect: same control, if it is the same kind
+                Some((p, groups)) => {
+                    if std::mem::discriminant(&p.kind) == std::mem::discriminant(&kind) {
+                        groups.push(ports);
+                    }
+                }
+                None => out.push((Param { name, label: u.name.clone(), kind, default }, vec![ports])),
+            }
+        }
     }
     out
 }
@@ -158,12 +271,26 @@ impl Content for Patch {
         self.engine.frame(self.base + time);
     }
 
-    /// The patch variables (numbers, bools, strings) as loaded, but the switcher's own and those starting with "_".
+    /// The patch variables (numbers, bools, strings) as loaded, but the switcher's own and those starting with "_";
+    /// then the unlinked uniforms of its shaders (`shader_uniforms`).
     fn params(&self) -> Vec<Param> {
         self.params.clone()
     }
 
     fn set_param(&mut self, name: &str, v: &Json) {
+        if let Some(groups) = self.uniform_ports.get(name) {
+            // a number or bool for one port, [x, y(, z, w)] for a vector's components; in every shader declaring it
+            let vals: Vec<Value> = match v {
+                Json::Array(a) => a.iter().filter_map(to_value).collect(),
+                v => to_value(v).into_iter().collect(),
+            };
+            for ports in groups {
+                for (&p, val) in ports.iter().zip(vals.iter()) {
+                    self.engine.set(p, val.clone());
+                }
+            }
+            return;
+        }
         if let Some(v) = to_value(v) {
             self.engine.set_var_value(name, v);
         }
@@ -247,5 +374,50 @@ mod tests {
         }
         assert!(made() >= made_before + 60, "a texture per text change: {} made", made() - made_before);
         assert!(live() <= after_warmup, "live textures grew from {} to {} over 60 text changes", after_warmup, live());
+    }
+
+    #[test]
+    fn uniform_declarations_and_comments() {
+        let u = parse_uniforms("IN vec2 texCoord;\nUNI float resX;\nUNI float speed; // range 0 2\nUNI vec3 tint; // colour\nuniform bool a, b;\nUNI float _hid;\nUNI float k[4];\nUNI sampler2D tex; // hidden");
+        let names: Vec<(&str, &str)> = u.iter().map(|u| (u.ty.as_str(), u.name.as_str())).collect();
+        assert_eq!(names, [("float", "resX"), ("float", "speed"), ("vec3", "tint"), ("bool", "a"), ("bool", "b"), ("float", "_hid"), ("sampler2D", "tex")]);
+        assert_eq!(u[1].range, Some((0.0, 2.0)));
+        assert!(u[2].color && u[6].hidden && !u[0].color);
+    }
+
+    /// A CustomShader's unlinked uniforms are controls (a linked one is not); setting one reaches its ports.
+    #[test]
+    fn shader_uniforms_are_params() {
+        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let ctx = Headless::new(16, 16).unwrap();
+        let dir = std::env::temp_dir().join(format!("cn-uni-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let frag = "IN vec2 texCoord;\nUNI float time;\nUNI float amount; // range 0 4\nUNI vec3 color1;\nUNI vec2 center;\nUNI bool mirror;\nUNI float secret; // hidden\n{{MODULES_HEAD}}\nvoid main() { outColor = vec4(color1 * amount, 1.0); }";
+        let patch = json!({"ops": [
+            {"id": "timer", "objName": "Ops.Anim.Timer_v2", "portsOut": [{"name": "Time", "links": [{"objOut": "timer", "portOut": "Time", "objIn": "sh", "portIn": "time"}]}]},
+            {"id": "sh", "objName": "Ops.Gl.Shader.CustomShader_v2", "portsIn": [
+                {"name": "Fragment Code", "value": frag}, {"name": "amount", "value": 1.5}, {"name": "color1 X", "value": 1}, {"name": "color1 Y", "value": 0.5},
+                {"name": "color1 Z", "value": 0}, {"name": "mirror", "value": true}]},
+            {"id": "pass2", "objName": "Ops.Gl.Shader.CustomShader_v2", "portsIn": [{"name": "Fragment Code", "value": "UNI float amount;\n{{MODULES_HEAD}}\nvoid main() { outColor = vec4(amount); }"}]}
+        ]});
+        let path = dir.join("patch.json");
+        std::fs::write(&path, patch.to_string()).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let params = p.params();
+        let got: Vec<(&str, &str, Json)> = params.iter().map(|q| (q.name.as_str(), q.label.as_str(), q.default.clone())).collect();
+        assert_eq!(got, [
+            ("shader/amount", "amount", json!(1.5)),
+            ("shader/color1", "color1", json!([1.0, 0.5, 0.0, 1.0])),
+            ("shader/center", "center", json!([0.0, 0.0])),
+            ("shader/mirror", "mirror", json!(true)),
+        ], "time is linked, secret hidden");
+        assert_eq!(params[0].kind, ParamKind::Float { min: Some(0.0), max: Some(4.0) });
+        assert_eq!(params[1].kind, ParamKind::Color);
+        p.set_param("shader/color1", &json!([0.25, 0.75, 1.0, 1.0]));
+        p.set_param("shader/amount", &json!(3));
+        let port = |op: &str, n: &str| p.engine.find_port(p.engine.ops.iter().position(|o| o.id == op).unwrap(), n).unwrap();
+        assert_eq!((p.engine.num(port("sh", "color1 Y")), p.engine.num(port("sh", "amount"))), (0.75, 3.0));
+        assert_eq!(p.engine.num(port("pass2", "amount")), 3.0, "the second pass's amount too");
     }
 }

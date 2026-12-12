@@ -339,7 +339,10 @@ ON AIR (DSK CUT) stays a hard cut.
 
 **SEL: a patch's controls.** Each column has a SEL button above its rows (as on a mixing desk); the selected patch's
 controls show in a strip under the grid: an ISF shader's inputs (sliders, toggles, choices, colour, XY), a cables
-patch's number / bool / string variables (once it has run). A change is live at once wherever the patch runs (PVW,
+patch's number / bool / string variables and the uniforms of its CustomShaders that nothing in the patch
+drives (unlinked: float, int, bool, vec2 as XY, vec3/vec4 with "col" in the name as a colour; once it has run). A
+uniform's line comment sets its slider range or hides it: `UNI float speed; // range 0 4`, `// hidden`, `// color`.
+Shaders declaring the same uniform (passes of one effect) share one control. A change is live at once wherever the patch runs (PVW,
 PGM, a key) and every new copy starts with it. Per patch: 8 preset slots (tap recalls, hold 0.6 s stores), reset (the
 defaults), 🎲 (new floats, colours and points within their ranges; toggles and choices stay). Values and presets are
 saved in layout.json (`"params"`, `"presets"`), half a second after the last change.
