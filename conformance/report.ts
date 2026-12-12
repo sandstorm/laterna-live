@@ -109,7 +109,8 @@ for (const suite of SUITES) {
       frames,
       nativeSeconds: run?.seconds ?? null,
       nativeError: run && run.exitCode !== 0 ? (run.stderr || run.signal || "failed").trim().split("\n").slice(-3).join("\n") : natReport?.errors?.join("\n") || null,
-      referenceErrors: meta.errors.filter((e: string) => !e.includes("favicon.ico")),
+      // (the shader page looks for optional files of the case folder: case.json, a .vs, pictures; a 404 there is no error)
+      referenceErrors: meta.errors.filter((e: string) => !e.includes("favicon.ico") && !(suite === "shaders" && /^http 404: .*\/case\//.test(e))),
     });
   }
 }
