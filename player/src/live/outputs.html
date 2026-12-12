@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Outputs</title>
+<style>
+:root {
+  --bg: #141414; --panel: #1f1f1f; --btn: #2c2c2c; --btn-hi: #3a3a3a; --fg: #e6e6e6; --dim: #8a8a8a;
+  --red: #e0231c; --green: #1fae3c; --yellow: #f2c514; --line: #333;
+  --me0: #4aa3ff; --me1: #ff8a3d; --me2: #b97cff; --me3: #3ddc97;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.35 -apple-system, system-ui, sans-serif; }
+body { padding: 12px 16px 96px; user-select: none; -webkit-user-select: none; }
+button, select { font: inherit; color: inherit; border: 0; border-radius: 8px; background: var(--btn); cursor: pointer; }
+select { padding: 6px 8px; max-width: 100%; }
+button:active { filter: brightness(1.3); }
+.top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.top h1 { font-size: 20px; margin: 0; }
+.top a { color: var(--yellow); text-decoration: none; font-size: 14px; }
+.lead { color: var(--dim); font-size: 13px; margin: 0 0 14px; max-width: 70em; }
+/* the routing: MEs with their feeds left, outputs right, lines between */
+.board { position: relative; display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 16px 120px; align-items: start; }
+@media (max-width: 760px) { .board { grid-template-columns: 1fr; gap: 16px; } svg.wires { display: none; } }
+svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.col h2 { font-size: 11px; letter-spacing: .12em; color: var(--dim); margin: 0 0 8px; font-weight: 800; }
+.me { background: var(--panel); border-radius: 10px; padding: 10px; margin-bottom: 12px; border-left: 5px solid var(--mec); }
+.me .name { font-weight: 800; font-size: 17px; }
+.me .meta { color: var(--dim); font-size: 12px; margin-left: 6px; }
+.feeds { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.feed { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; text-align: left; background: var(--btn); border: 2px solid transparent; }
+.feed b { font-size: 13px; letter-spacing: .04em; }
+.feed small { color: var(--dim); font-size: 12px; }
+.feed .pic { width: 46px; height: 26px; border-radius: 4px; flex: none; background: #000; position: relative; overflow: hidden; }
+.feed .pic i { position: absolute; }
+.feed .pic .bg { inset: 0; background: linear-gradient(135deg, #3b4a5c, #1b2330); }
+.feed .pic .k1 { left: 4px; bottom: 4px; width: 22px; height: 5px; background: var(--yellow); border-radius: 1px; }
+.feed .pic .k2 { right: 4px; top: 4px; width: 8px; height: 8px; background: #fff; border-radius: 50%; }
+.feed .pic.checker { background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 8px 8px; }
+.feed.target { border-color: var(--yellow); animation: pulse 1s infinite alternate; }
+@keyframes pulse { from { background: var(--btn); } to { background: #4a3d08; } }
+.feed.used { background: var(--btn-hi); }
+.outs { display: flex; flex-direction: column; gap: 10px; }
+.out { background: var(--panel); border-radius: 10px; padding: 10px; border: 2px solid transparent; position: relative; }
+.out.sel { border-color: var(--yellow); }
+.out.changed { box-shadow: inset 4px 0 0 var(--yellow); }
+.out .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.out .title { font-weight: 700; flex: 1; min-width: 12em; }
+.out .title small { color: var(--dim); font-weight: 400; display: block; font-size: 12px; }
+.out .icon { width: 34px; height: 34px; border-radius: 8px; background: var(--btn-hi); display: flex; align-items: center; justify-content: center; font-size: 16px; flex: none; }
+.out .src { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; padding: 4px 8px; border-radius: 6px; background: #000; }
+.out .src .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mec); }
+.out .ctl { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; font-size: 13px; }
+.out .ctl label { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); }
+.out .route { padding: 6px 10px; }
+.out .rm { background: transparent; color: var(--dim); padding: 4px 8px; }
+.conn { display: flex; gap: 4px; margin-top: 8px; }
+.conn span { font: 11px/1 ui-monospace, Menlo, monospace; padding: 4px 6px; border-radius: 4px; background: #000; color: var(--dim); border: 1px solid #333; }
+.conn span.fill { color: #fff; border-color: #666; }
+.conn span.key { color: #bbb; border-color: #555; background: #222; }
+.add { display: flex; gap: 8px; flex-wrap: wrap; }
+.add button { padding: 10px 12px; background: transparent; border: 1px dashed #555; color: var(--dim); }
+.note { color: var(--dim); font-size: 12px; }
+.err { color: #ff6b63; font-size: 13px; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px; background: #0c0c0c; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+.bar .msg { flex: 1; font-size: 14px; }
+.bar button { padding: 12px 18px; font-weight: 700; }
+.bar .apply { background: var(--yellow); color: #000; }
+.bar .apply:disabled { background: var(--btn); color: var(--dim); }
+dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; max-width: 560px; width: calc(100% - 32px); }
+dialog::backdrop { background: rgba(0,0,0,.6); }
+dialog h3 { margin: 0 0 8px; }
+dialog ul { padding-left: 18px; margin: 8px 0; }
+dialog li { margin: 4px 0; }
+dialog li.warn { color: var(--yellow); }
+dialog .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+dialog .btns button { padding: 10px 16px; }
+dialog .btns .go { background: var(--red); color: #fff; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="top"><h1>Outputs</h1><a href="/">← switcher</a></div>
+<p class="lead">Every ME sends feeds: the whole program, the program without keys (clean), each key alone or both keys
+(on transparent, for fill + key). Tap an output, then the feed it should show. Changes go live only when you apply them.</p>
+<div class="board" id="board">
+  <svg class="wires" id="wires"></svg>
+  <div class="col"><h2>MEs AND THEIR FEEDS</h2><div id="mes"></div></div>
+  <div class="col"><h2>OUTPUTS</h2><div class="outs" id="outs"></div><div class="add" id="add" style="margin-top:12px"></div></div>
+</div>
+<div class="bar"><div class="msg" id="msg"></div><button id="revert">revert</button><button class="apply" id="apply">apply…</button></div>
+<dialog id="confirm"><h3>Apply these changes live?</h3><ul id="changes"></ul>
+  <div class="btns"><button id="cancel">cancel</button><button class="go" id="go">apply now</button></div></dialog>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+const FEEDS = [
+  { id: "program", label: "PROGRAM", desc: "everything on air", pic: ["bg", "k1", "k2"] },
+  { id: "clean", label: "CLEAN", desc: "without the keys", pic: ["bg"] },
+  { id: "dsk1", label: "DSK 1", desc: "key 1 alone, on transparent", pic: ["k1"] },
+  { id: "dsk2", label: "DSK 2", desc: "key 2 alone, on transparent", pic: ["k2"] },
+  { id: "keys", label: "KEYS", desc: "both keys, on transparent", pic: ["k1", "k2"] },
+];
+const SIGNALS = {
+  fill: "Fill (picture)",
+  key: "Key (alpha as grey)",
+  fillkey: "Fill + Key (2 connectors)",
+  internal: "Card keys it over its input",
+};
+
+let info = null;      // from the server
+let applied = [];     // the routing in effect
+let draft = [];       // being edited
+let sel = null;       // index of the selected output in draft
+let status = "";
+
+const meColor = (name) => `var(--me${Math.max(0, info.mes.findIndex((m) => m.name === name)) % 4})`;
+const key = (r) => r.window ? "window:" + r.me : r.decklink !== undefined ? "decklink:" + r.decklink.split(":")[0] : r.syphon !== undefined ? "syphon:" + r.syphon : "png:" + r.png;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function parseDl(spec) {
+  const [dev, ...rest] = spec.split(":");
+  let mode = "1080p50", signal = "fill", psf = false;
+  for (const p of rest) { if (SIGNALS[p]) signal = p; else if (p === "psf") psf = true; else if (p) mode = p; }
+  return { dev, mode, signal, psf };
+}
+const dlSpec = (d) => [d.dev, d.mode, d.signal].join(":") + (d.psf ? ":psf" : "");
+const devName = (id) => info.devices.find((d) => d.id === id)?.name ?? `device ${id} (not found now)`;
+
+/** every ME gets a window route (program, FTB) unless it has one */
+function withWindows(routes) {
+  const out = routes.map((r) => ({ ...r }));
+  for (const m of info.mes) if (!out.some((r) => r.window && r.me === m.name)) out.push({ window: true, me: m.name, feed: "program", ftb: true });
+  return out;
+}
+
+function load() {
+  fetch("/api/outputs", { cache: "no-store" }).then((r) => r.json()).then((s) => {
+    info = s;
+    applied = withWindows(s.routes);
+    draft = applied.map((r) => ({ ...r }));
+    sel = null;
+    render();
+  }).catch(() => { $("msg").textContent = "switcher not reachable"; });
+}
+
+function title(r) {
+  if (r.window) return ["HDMI", `${r.me} output window`, "the window opened from the multiview (O / F) or show.json"];
+  if (r.decklink !== undefined) { const d = parseDl(r.decklink); return ["SDI", `DeckLink ${d.dev}`, devName(d.dev)]; }
+  if (r.syphon !== undefined) return ["SY", `Syphon “${r.syphon}”`, "for other apps on this Mac"];
+  return ["PNG", "PNG frames", r.png];
+}
+
+function connectors(r) {
+  const c = el("div", "conn");
+  if (r.decklink === undefined) return null;
+  const d = parseDl(r.decklink);
+  if (d.signal === "fillkey") c.append(el("span", "fill", "SDI A: FILL"), el("span", "key", "SDI B: KEY"));
+  else if (d.signal === "key") c.append(el("span", "key", "SDI: KEY (alpha)"));
+  else if (d.signal === "internal") c.append(el("span", "fill", "SDI: KEYED OVER INPUT"));
+  else c.append(el("span", "fill", "SDI: FILL"));
+  return c;
+}
+
+function outCard(r, i) {
+  const [icon, name, sub] = title(r);
+  const d = el("div", "out" + (sel === i ? " sel" : ""));
+  d.style.setProperty("--mec", meColor(r.me));
+  const was = applied.find((a) => key(a) === key(r));
+  if (!was || !same(was, r)) d.classList.add("changed");
+  d.dataset.i = i;
+  const row = el("div", "row");
+  const t = el("div", "title", name); t.append(el("small", "", sub));
+  const src = el("span", "src"); src.append(el("span", "dot"), `${r.me} · ${FEEDS.find((f) => f.id === r.feed)?.label ?? r.feed}${r.ftb ? "" : " · no FTB"}`);
+  const route = el("button", "route", sel === i ? "tap a feed…" : "route");
+  route.onclick = (ev) => { ev.stopPropagation(); sel = sel === i ? null : i; render(); };
+  row.append(el("div", "icon", icon), t, src, route);
+  d.append(row);
+  const ctl = el("div", "ctl");
+  if (r.decklink !== undefined) {
+    const dl = parseDl(r.decklink);
+    const dev = info.devices.find((x) => x.id === dl.dev);
+    const mode = el("select");
+    const modes = dev?.modes?.length ? dev.modes : [dl.mode];
+    for (const m of modes) mode.append(new Option(m, m, false, m === dl.mode));
+    mode.onchange = () => { draft[i].decklink = dlSpec({ ...dl, mode: mode.value }); render(); };
+    const sig = el("select");
+    for (const [k, v] of Object.entries(SIGNALS)) sig.append(new Option(v, k, false, k === dl.signal));
+    sig.onchange = () => { draft[i].decklink = dlSpec({ ...dl, signal: sig.value }); render(); };
+    ctl.append(mode, sig);
+  }
+  const ftbl = el("label");
+  const ftb = el("input"); ftb.type = "checkbox"; ftb.checked = r.ftb;
+  ftb.onchange = () => { draft[i].ftb = ftb.checked; render(); };
+  ftbl.append(ftb, "fades with FTB");
+  ctl.append(ftbl);
+  if (!r.window) {
+    const rm = el("button", "rm", "remove");
+    rm.onclick = (ev) => { ev.stopPropagation(); draft.splice(i, 1); sel = null; render(); };
+    ctl.append(rm);
+  }
+  d.append(ctl);
+  const c = connectors(r);
+  if (c) d.append(c);
+  if (r.decklink !== undefined) {
+    const dl = parseDl(r.decklink);
+    const me = info.mes.find((m) => m.name === r.me);
+    if ((dl.signal === "fillkey" || dl.signal === "key" || dl.signal === "internal") && (r.feed === "program" || r.feed === "clean"))
+      d.append(el("div", "note", "a key signal carries the feed's alpha: with program / clean that is solid where the background is"));
+    if ((dl.signal === "fill") && (r.feed === "dsk1" || r.feed === "dsk2" || r.feed === "keys"))
+      d.append(el("div", "note", "a key feed as fill only: the keys show on black (use Fill + Key for a keyer)"));
+    if (me && !dl.mode.startsWith(String(me.size[1])))
+      d.append(el("div", "err", `the mode may not fit: ${r.me} is ${me.size[0]}×${me.size[1]}`));
+  }
+  d.onclick = () => { sel = sel === i ? null : i; render(); };
+  return d;
+}
+
+function meCard(m) {
+  const d = el("div", "me");
+  d.style.setProperty("--mec", meColor(m.name));
+  const h = el("div"); h.append(el("span", "name", m.name), el("span", "meta", `${m.size[0]}×${m.size[1]}`));
+  d.append(h);
+  const fs = el("div", "feeds");
+  for (const f of FEEDS) {
+    const b = el("button", "feed");
+    b.dataset.me = m.name; b.dataset.feed = f.id;
+    if (draft.some((r) => r.me === m.name && r.feed === f.id)) b.classList.add("used");
+    if (sel !== null) b.classList.add("target");
+    const txt = el("div"); txt.append(el("b", "", f.label), el("br"), el("small", "", f.desc));
+    const pic = el("div", "pic" + (f.pic.includes("bg") ? "" : " checker"));
+    for (const p of f.pic) pic.append(el("i", p));
+    b.append(txt, pic);
+    b.onclick = () => {
+      if (sel === null) { $("msg").textContent = "first tap an output (or its “route” button), then the feed"; return; }
+      const r = draft[sel];
+      if (r.window && r.me !== m.name) { $("msg").textContent = `the ${r.me} window shows ${r.me}'s feeds only`; return; }
+      r.me = m.name; r.feed = f.id; sel = null; render();
+    };
+    fs.append(b);
+  }
+  d.append(fs);
+  return d;
+}
+
+function addButtons() {
+  const box = $("add");
+  box.replaceChildren();
+  const used = new Set(draft.filter((r) => r.decklink !== undefined).map((r) => parseDl(r.decklink).dev));
+  const me = info.mes[0]?.name;
+  for (const d of info.devices) {
+    if (used.has(d.id)) continue;
+    const b = el("button", "", `+ DeckLink ${d.id}: ${d.name}`);
+    b.onclick = () => {
+      const mode = d.modes.find((m) => m === "1080p50") ?? d.modes[0] ?? "1080p50";
+      draft.push({ decklink: `${d.id}:${mode}:fill`, me, feed: "program", ftb: true });
+      sel = draft.length - 1; render();
+    };
+    box.append(b);
+  }
+  if (info.syphon) {
+    const b = el("button", "", "+ Syphon");
+    b.onclick = () => {
+      let n = "cables-native", k = 2;
+      while (draft.some((r) => r.syphon === n)) n = `cables-native ${k++}`;
+      draft.push({ syphon: n, me, feed: "program", ftb: true }); sel = draft.length - 1; render();
+    };
+    box.append(b);
+  }
+  if (!info.devices.length) box.append(el("span", "note", "no DeckLink devices found (driver installed? card connected?)"));
+}
+
+function changes() {
+  const out = [];
+  const name = (r) => title(r)[1];
+  const what = (r) => `${r.me} ${FEEDS.find((f) => f.id === r.feed)?.label ?? r.feed}${r.ftb ? "" : " (no FTB)"}`;
+  const dl = (d) => (d.signal ? `${d.signal} ${d.mode}` : "");
+  for (const r of draft) {
+    const a = applied.find((x) => key(x) === key(r));
+    if (!a) out.push({ text: `${name(r)}: new, shows ${what(r)}`, warn: false });
+    else if (!same(a, r)) {
+      const sig = r.decklink !== undefined && a.decklink !== r.decklink ? ` (${dl(parseDl(a.decklink))} → ${dl(parseDl(r.decklink))})` : "";
+      out.push({ text: `${name(r)}: ${what(a)} → ${what(r)}${sig}`, warn: false });
+    }
+  }
+  for (const a of applied) if (!draft.some((r) => key(r) === key(a))) out.push({ text: `${name(a)}: removed (stops sending)`, warn: false });
+  // an ME whose set of DeckLink outputs changes reopens all of them (they start together, in sync)
+  const set = (rs, me) => rs.filter((r) => r.me === me && r.decklink !== undefined).map((r) => r.decklink).sort().join("|");
+  for (const m of info.mes) {
+    if (set(applied, m.name) !== set(draft, m.name) && set(applied, m.name) !== "")
+      out.push({ text: `the DeckLink outputs of ${m.name} restart: black for about a second`, warn: true });
+  }
+  return out;
+}
+
+function drawWires() {
+  const svg = $("wires");
+  const box = $("board").getBoundingClientRect();
+  svg.replaceChildren();
+  for (const o of document.querySelectorAll(".out")) {
+    const r = draft[+o.dataset.i];
+    const f = document.querySelector(`.feed[data-me="${CSS.escape(r.me)}"][data-feed="${r.feed}"]`);
+    if (!f) continue;
+    const a = f.getBoundingClientRect(), b = o.getBoundingClientRect();
+    const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top;
+    const x2 = b.left - box.left, y2 = b.top + 24 - box.top;
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const dx = Math.max(40, (x2 - x1) / 2);
+    p.setAttribute("d", `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`);
+    p.setAttribute("fill", "none");
+    p.setAttribute("stroke", getComputedStyle(o).getPropertyValue("--mec"));
+    p.setAttribute("stroke-width", sel === +o.dataset.i ? "4" : "2.5");
+    if (!r.ftb) p.setAttribute("stroke-dasharray", "6 5");
+    svg.append(p);
+    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    dot.setAttribute("cx", x2); dot.setAttribute("cy", y2); dot.setAttribute("r", 4);
+    dot.setAttribute("fill", getComputedStyle(o).getPropertyValue("--mec"));
+    svg.append(dot);
+  }
+}
+
+function render() {
+  if (!info) return;
+  $("mes").replaceChildren(...info.mes.map(meCard));
+  // windows first per ME, then the rest as listed
+  const order = draft.map((r, i) => i).sort((a, b) => (draft[b].window ? 1 : 0) - (draft[a].window ? 1 : 0) || a - b);
+  $("outs").replaceChildren(...order.map((i) => outCard(draft[i], i)));
+  addButtons();
+  const ch = changes();
+  $("apply").disabled = ch.length === 0;
+  $("revert").disabled = ch.length === 0;
+  $("msg").textContent = status || (sel !== null ? `now tap the feed for ${title(draft[sel])[1]}` : ch.length ? `${ch.length} change${ch.length > 1 ? "s" : ""} not applied yet` : info.saves ? "in effect, saved in show.json" : "in effect (no show.json: until the switcher quits)");
+  status = "";
+  requestAnimationFrame(drawWires);
+}
+
+$("revert").onclick = () => { draft = applied.map((r) => ({ ...r })); sel = null; render(); };
+$("apply").onclick = () => {
+  $("changes").replaceChildren(...changes().map((c) => el("li", c.warn ? "warn" : "", c.text)));
+  $("confirm").showModal();
+};
+$("cancel").onclick = () => $("confirm").close();
+$("go").onclick = () => {
+  $("confirm").close();
+  $("msg").textContent = "applying…";
+  fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routes: draft }) })
+    .then((r) => r.json())
+    .then((r) => {
+      if (r.ok) { status = r.saved ? "applied and saved in show.json" : "applied"; load(); }
+      else if (r.partly) { status = "applied in part: " + r.error; load(); }
+      else { $("msg").textContent = "not applied: " + r.error; }
+    })
+    .catch(() => { $("msg").textContent = "switcher not reachable"; });
+};
+window.addEventListener("resize", () => requestAnimationFrame(drawWires));
+load();
+</script>
+</body>
+</html>

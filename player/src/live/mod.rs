@@ -29,6 +29,7 @@
 //! outputs, its output window included, from its own thread.
 
 pub mod bus;
+pub mod route;
 mod slots;
 mod source;
 mod web;
@@ -78,6 +79,10 @@ pub struct Options {
     pub edit_pgm: bool,
     /// the multiview window floats above other windows (default; --no-on-top; T toggles)
     pub on_top: bool,
+    /// show.json, where the Outputs page saves the routing (None with --folder: changes last until quit)
+    pub show_file: Option<PathBuf>,
+    /// the DeckLink devices there are: (index, name, output modes), for the Outputs page
+    pub devices: fn() -> Vec<(String, String, Vec<String>)>,
 }
 
 pub enum Demo {
@@ -299,6 +304,8 @@ impl App {
         }
         let group = gl.share_group();
         let multi = self.specs.len() > 1;
+        // the routing as show.json / the command line gave it (the Outputs page shows and changes it)
+        let routes: Vec<route::Route> = self.specs.iter().flat_map(|s| s.routes.iter().cloned()).collect();
         let mut buses = vec![];
         for spec in std::mem::take(&mut self.specs) {
             let prefix = match spec.folder.strip_prefix(&self.opts.root) {
@@ -355,6 +362,12 @@ impl App {
                 (None, None)
             };
             let shared = Arc::new(web::Shared {
+                routing: web::Routing {
+                    buses: buses.iter().map(|b| (b.h.name.clone(), b.h.sender())).collect(),
+                    routes: Mutex::new(routes),
+                    show_file: self.opts.show_file.clone(),
+                    devices: self.opts.devices,
+                },
                 buses: buses.iter().map(|b| web::BusInfo { name: b.h.name.clone(), edit_prefix: b.prefix.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone(), folder: b.h.folder.clone() }).collect(),
                 active: self.active.clone(),
                 log: self.log.clone(),

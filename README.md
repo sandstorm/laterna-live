@@ -181,7 +181,7 @@ The incoming patch is loaded ahead of time, and its clock starts when it becomes
 
 ```sh
 cables-native live --folder shows/x [--decklink ... | --syphon name] [--rate 1.0]   # one bus
-cables-native live --show shows/neoscon                                              # the buses of show.json
+cables-native live --show shows/neoscon                                              # the MEs and outputs of show.json
 mise r player:play --folder shows/x | --show shows/neoscon                           # the same through mise
 mise r player:play --demo               # demo show on shows/neoscon
 ```
@@ -211,19 +211,39 @@ Switches between the patches in a folder (one subfolder per patch, holding its `
 Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
 afterwards the old program sits in PVW), **FTB** (fades the program, and with it the key, to black).
 
-**Buses.** A show can have several buses, each a folder of patches with its own PGM/PVW, outputs, frame size and
-render thread (its own GL context, sharing textures with the UI thread), e.g. the LED wall over HDMI and overlays
-(fill + key) over DeckLink. `<show>/show.json`:
+**MEs (buses) and routing.** A show can have several MEs (called buses before), each a folder of patches with its
+own PGM/PVW, DSKs, frame size and render thread (its own GL context, sharing textures with the UI thread), e.g. the
+LED wall over HDMI and the video ME over DeckLink. Every ME sends **feeds**: `program` (everything), `clean` (the
+PGM/PVW mix without the DSKs), `dsk1` / `dsk2` (one key alone, on transparent) and `keys` (both, on transparent).
+Every output takes one feed of one ME, like an ATEM's aux outputs, and fades with FTB or not (`ftb`). So one ME on
+one DeckLink card can send the background clean on one SDI and the lower thirds as fill + key on two others, with
+one set of patches and one PVW/PGM. `<show>/show.json`:
 
 ```json
-{"buses": [
+{"mes": [
   {"name": "LED", "folder": "led", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
-  {"name": "KEY", "folder": "overlays", "decklink": "<device>:<mode>:fillkey"}
+  {"name": "VIDEO", "folder": "video", "width": 1920, "height": 1080}
+],
+"outputs": [
+  {"decklink": "<device>:1080p50:fill",    "me": "VIDEO", "feed": "clean"},
+  {"decklink": "<device>:1080p50:fillkey", "me": "VIDEO", "feed": "keys", "ftb": false},
+  {"window": true, "me": "LED", "feed": "program"}
 ]}
 ```
 
-Every field besides name / folder / window is one of the output flags (`decklink`, `syphon`, `width`, `height`,
-`fps`); `window` opens that bus's output window at start.
+`decklink` is a `--decklink` spec (device, mode, `fill` | `key` | `fillkey` | `internal`), or `"syphon": "<name>"`,
+or `"png": "<dir>", "frames": [n, ...]` (tests); `window` sets what the ME's output window shows (default: program).
+Other ME fields: `width`, `height`, `fps`; `window` opens the ME's output window at start. An older show.json
+(`"buses"`, an ME's own `"decklink"` / `"syphon"`) still loads, as program feeds.
+
+The **Outputs page** (`/outputs`, linked at the top of the control page) shows the MEs with their feeds and every
+output, with a line from feed to output (dashed: does not fade with FTB) and each DeckLink output's connectors (fill,
+key). Tap an output, then the feed it should show; DeckLink mode and signal, FTB and adding or removing outputs are
+on the output's card. Nothing changes until **apply**, which lists the changes (and which DeckLink outputs restart:
+when an ME's set of DeckLink outputs changes, all of them reopen together so they stay in sync, black for about a
+second) and asks first. Applied changes go live at once: a feed or FTB change switches on the next frame without
+reopening anything, a device can move to another ME. With `--show` the routing is saved in show.json (`outputs`; an
+ME's older decklink / syphon fields are removed then).
 
 **Smooth program output.** Every patch renders on a thread (and GL context) of its own; the bus only mixes the
 newest frames (GPU fences, no CPU waits) and presents its outputs, the output window (HDMI) included, from its own

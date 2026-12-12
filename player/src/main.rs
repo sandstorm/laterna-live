@@ -240,7 +240,8 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
                 let folder = std::path::PathBuf::from(folder);
                 let window = (f.contains_key("fullscreen") || f.contains_key("output-window")).then_some((display, f.contains_key("fullscreen")));
                 let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "bus".into());
-                (folder.clone(), vec![live::bus::BusSpec { name, folder, flags: f.clone(), window }])
+                let routes = live::route::from_flags(&name, f);
+                (folder.clone(), vec![live::bus::BusSpec { name, folder, flags: f.clone(), routes, window }])
             }
             _ => return Err("live: --folder <dir> (one bus) or --show <dir> (show.json)".into()),
         };
@@ -276,6 +277,8 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             edit: !f.contains_key("no-edit"),
             edit_pgm: !f.contains_key("no-edit-pgm"),
             on_top: !f.contains_key("no-on-top"),
+            show_file: show.map(|d| std::path::Path::new(d).join("show.json")),
+            devices: decklink_devices,
         };
         live::run(opts)
     }
@@ -316,23 +319,79 @@ fn live_outputs(f: &HashMap<String, String>) -> Result<Vec<Box<dyn Output>>, Str
     Ok(outputs)
 }
 
-/// A live bus's outputs and frame size from its flags.
+/// The outputs of a live ME's routes (no windows), in their order; the DeckLink ones open together (one playback
+/// group: they start on the same frame).
 #[cfg(feature = "live")]
-fn bus_outputs(f: &HashMap<String, String>) -> Result<(Vec<Box<dyn Output>>, (i32, i32)), String> {
-    let outputs = live_outputs(f)?;
-    let size = render_size(f, &outputs)?;
-    Ok((outputs, size))
+fn bus_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, String> {
+    use live::route::Sink;
+    let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();
+    #[allow(unused_variables)]
+    let specs: Vec<(usize, &str)> = routes.iter().enumerate().filter_map(|(i, r)| if let Sink::DeckLink(d) = &r.sink { Some((i, d.as_str())) } else { None }).collect();
+    #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+    if !specs.is_empty() {
+        let opened = decklink::DeckLinkOutput::open_all(&specs.iter().map(|s| s.1).collect::<Vec<_>>())?;
+        for ((i, _), o) in specs.iter().zip(opened) {
+            out[*i] = Some(Box::new(o));
+        }
+    }
+    #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
+    if let Some((_, s)) = specs.first() {
+        return Err(format!("--decklink {}: built without the \"decklink\" feature", s));
+    }
+    for (i, r) in routes.iter().enumerate() {
+        match &r.sink {
+            Sink::DeckLink(_) => {}
+            #[allow(unused_variables)]
+            Sink::Syphon(name) => {
+                #[cfg(all(target_os = "macos", feature = "syphon"))]
+                {
+                    out[i] = Some(Box::new(syphon::SyphonServer::new(name)?));
+                }
+                #[cfg(not(all(target_os = "macos", feature = "syphon")))]
+                return Err(format!("syphon {}: Syphon needs macOS and the \"syphon\" feature", name));
+            }
+            Sink::Png(dir, frames) => {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {}", dir, e))?;
+                out[i] = Some(Box::new(output::PngSequence { dir: dir.clone(), frames: frames.clone() }));
+            }
+            Sink::Window => return Err("a window is not opened as an output".into()),
+        }
+    }
+    Ok(out.into_iter().map(|o| o.expect("every route opened")).collect())
 }
 
-/// `<dir>/show.json`: {"buses": [{"name": "LED", "folder": "led", "width": 768, "height": 256,
-/// "window": {"display": 1, "fullscreen": true}}, {"name": "KEY", "folder": "overlays", "decklink": "..."}]}.
-/// Every other field of a bus is one of live's output flags (decklink, syphon, width, height, fps).
+/// The DeckLink devices (index, name, output modes) for live's Outputs page; none without the driver.
+#[cfg(feature = "live")]
+fn decklink_devices() -> Vec<(String, String, Vec<String>)> {
+    #[allow(unused_mut)]
+    let mut out: Vec<(String, String, Vec<String>)> = vec![];
+    #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+    if decklink::driver_version().is_some() {
+        for line in decklink::list().lines() {
+            match line.split_once(": ").filter(|_| !line.starts_with(' ')) {
+                Some((i, name)) => out.push((i.to_string(), name.trim().to_string(), vec![])),
+                None => {
+                    if let (Some(d), Some(mode)) = (out.last_mut(), line.split_whitespace().next()) {
+                        d.2.push(mode.to_string());
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `<dir>/show.json`: {"mes": [{"name": "LED", "folder": "led", "width": 768, "height": 256,
+/// "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "folder": "video"}],
+/// "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, ...]} (live/route.rs). "buses" is
+/// the older name of "mes"; an ME's older "decklink" / "syphon" fields are program outputs. Every other field of an
+/// ME is one of live's flags (width, height, fps).
 #[cfg(feature = "live")]
 fn read_show(dir: &std::path::Path) -> Result<Vec<live::bus::BusSpec>, String> {
     let file = dir.join("show.json");
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file.display(), e))?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
-    let buses = v.get("buses").and_then(|b| b.as_array()).ok_or(format!("{}: no \"buses\" list", file.display()))?;
+    let buses = v.get("mes").or(v.get("buses")).and_then(|b| b.as_array()).ok_or(format!("{}: no \"mes\" list", file.display()))?;
     let mut out = vec![];
     for (i, b) in buses.iter().enumerate() {
         let o = b.as_object().ok_or(format!("{}: bus {} is not an object", file.display(), i + 1))?;
@@ -357,11 +416,21 @@ fn read_show(dir: &std::path::Path) -> Result<Vec<live::bus::BusSpec>, String> {
             };
             flags.insert(k.clone(), s);
         }
-        out.push(live::bus::BusSpec { name, folder: dir.join(folder), flags, window });
+        let routes = live::route::from_flags(&name, &flags);
+        out.push(live::bus::BusSpec { name, folder: dir.join(folder), flags, routes, window });
     }
     if out.is_empty() {
-        return Err(format!("{}: no buses", file.display()));
+        return Err(format!("{}: no MEs", file.display()));
     }
+    let names: Vec<String> = out.iter().map(|b| b.name.clone()).collect();
+    for r in v.get("outputs").and_then(|o| o.as_array()).into_iter().flatten() {
+        let r = live::route::Route::parse(r, (names.len() == 1).then(|| names[0].as_str())).map_err(|e| format!("{}: {}", file.display(), e))?;
+        if let Some(b) = out.iter_mut().find(|b| b.name == r.me) {
+            b.routes.push(r);
+        }
+    }
+    let all: Vec<live::route::Route> = out.iter().flat_map(|b| b.routes.iter().cloned()).collect();
+    live::route::check(&all, &names).map_err(|e| format!("{}: {}", file.display(), e))?;
     Ok(out)
 }
 
@@ -426,7 +495,7 @@ fn play_headless(f: &HashMap<String, String>, path: &str, assets: Option<&String
         e.loading = false;
         e.fps_limit_slack_ms = 1.0;
         e.frame(CLOCK_BASE + elapsed);
-        if let Some(err) = outputs.iter_mut().find_map(|o| o.present(&headless, k).err()) {
+        if let Some(err) = outputs.iter_mut().find_map(|o| o.present(&headless, headless.fbo, k).err()) {
             result = Err(err);
             break;
         }
@@ -574,7 +643,7 @@ fn mix(f: &HashMap<String, String>) -> Result<(), String> {
     for k in 1..=last {
         xf.apply(&mut m, k as f64 / FPS);
         m.frame(&headless.gl, CLOCK_BASE, FPS, headless.fbo, width, height);
-        sink.present(&headless, k)?;
+        sink.present(&headless, headless.fbo, k)?;
     }
     if !unsupported.is_empty() {
         eprintln!("warning: unsupported ops: {}", unsupported.join(", "));
@@ -606,7 +675,7 @@ fn render(f: &HashMap<String, String>) -> Result<(), String> {
         if trace {
             eprintln!("random draws after frame {}: {}", k, engine::random_draws());
         }
-        sink.present(&headless, k)?;
+        sink.present(&headless, headless.fbo, k)?;
     }
     let mut errors = e.log.clone();
     errors.extend(e.cgl.errors.iter().cloned());

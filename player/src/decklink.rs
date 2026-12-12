@@ -175,7 +175,7 @@ impl DeckLinkOutput {
 }
 
 impl Output for DeckLinkOutput {
-    fn present(&mut self, h: &Headless, _index: u64) -> Result<(), String> {
+    fn present(&mut self, h: &Headless, src: GLuint, _index: u64) -> Result<(), String> {
         if h.width != self.width || h.height != self.height {
             return Err(format!(
                 "--decklink {}: the patch renders {}x{}, the mode is {}x{} (leave out --width/--height)",
@@ -185,7 +185,7 @@ impl Output for DeckLinkOutput {
         let rb = self.readback.get_or_insert_with(|| PboReadback::new(h));
         let (handle, key_only) = (self.handle, self.key_only);
         let mut result = 0;
-        rb.push(h, |bgra, stride| result = unsafe { cn_dl_output_frame(handle, bgra.as_ptr(), stride as c_long, 1, key_only as c_int) });
+        rb.push(h, src, |bgra, stride| result = unsafe { cn_dl_output_frame(handle, bgra.as_ptr(), stride as c_long, 1, key_only as c_int) });
         match result {
             0 => Ok(()),
             1 => Err(format!("--decklink {}: the card stopped taking frames", self.name)),
@@ -255,11 +255,11 @@ impl PboReadback {
     }
 
     /// Starts reading the current frame; calls `sink(bgra, stride)` with the frame from RING-1 frames ago.
-    pub fn push(&mut self, h: &Headless, mut sink: impl FnMut(&[u8], usize)) {
+    pub fn push(&mut self, h: &Headless, src: GLuint, mut sink: impl FnMut(&[u8], usize)) {
         let g = &h.gl;
         let stride = h.width as usize * 4;
         unsafe {
-            h.bind_default();
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, src);
             (g.PixelStorei)(gl::PACK_ALIGNMENT, 1);
             (g.BindBuffer)(PIXEL_PACK_BUFFER, self.pbos[(self.pushed % RING as u64) as usize]);
             let fmt = if self.bgra { BGRA_EXT } else { gl::RGBA };

@@ -279,11 +279,14 @@ ${body}
 // ---- write -----------------------------------------------------------------------------------------------------
 
 const bus = join(out, "video");
-// layout.json (the control page's columns: order and stars) is the operator's: kept
+// layout.json (the control page's sections, columns and stars) and the routing in show.json ("outputs", set on the
+// Outputs page) are the operator's: kept
 const layout = existsSync(join(bus, "layout.json")) ? readFileSync(join(bus, "layout.json")) : null;
+let outputs: unknown[] = [];
+try { outputs = JSON.parse(readFileSync(join(out, "show.json"), "utf8")).outputs ?? []; } catch {}
 rmSync(out, { recursive: true, force: true });
 mkdirSync(bus, { recursive: true });
-writeFileSync(join(out, "show.json"), JSON.stringify({ buses: [{ name: "VIDEO", folder: "video", width: 1920, height: 1080 }] }, null, 2) + "\n");
+writeFileSync(join(out, "show.json"), JSON.stringify({ mes: [{ name: "VIDEO", folder: "video", width: 1920, height: 1080 }], outputs }, null, 2) + "\n");
 let n = 0;
 const dir = (name: string) => {
   const d = join(bus, `${String(++n).padStart(2, "0")}-${name}`);

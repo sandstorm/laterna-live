@@ -20,10 +20,70 @@ use serde_json::{json, Value};
 use tiny_http::{Method, Request, Response, Server};
 
 use super::bus::{BusView, Log};
+use super::route::Route;
 use super::Action;
 use crate::editor::{self, Backend};
 
 const CONTROL_HTML: &str = include_str!("control.html");
+const OUTPUTS_HTML: &str = include_str!("outputs.html");
+
+/// GET /api/outputs: the MEs, the routing, the DeckLink devices there are.
+fn outputs_state(shared: &Shared) -> Value {
+    let routes = shared.routing.routes.lock().unwrap().iter().map(|r| r.to_json()).collect::<Vec<_>>();
+    let devices = (shared.routing.devices)().into_iter().map(|(i, name, modes)| json!({"id": i, "name": name, "modes": modes})).collect::<Vec<_>>();
+    json!({
+        "mes": shared.buses.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1]})).collect::<Vec<_>>(),
+        "routes": routes,
+        "devices": devices,
+        "syphon": cfg!(all(target_os = "macos", feature = "syphon")),
+        "saves": shared.routing.show_file.is_some(),
+    })
+}
+
+/// POST /api/outputs {"routes": [...]}: applies the routing to the running MEs, then saves it in show.json.
+fn set_outputs(shared: &Shared, v: &Value) -> Value {
+    let routes: Result<Vec<Route>, String> = match v.get("routes").and_then(|r| r.as_array()) {
+        Some(a) => a.iter().map(|r| Route::parse(r, None)).collect(),
+        None => Err("{\"routes\": [...]} needed".into()),
+    };
+    let routes = match routes {
+        Ok(r) => r,
+        Err(e) => return json!({"ok": false, "error": e}),
+    };
+    let applied = super::bus::apply_routes(&shared.routing.buses, &routes);
+    if let Err(e) = &applied {
+        // nothing applied when the routing itself is wrong; else the outputs that opened run
+        if super::route::check(&routes, &shared.buses.iter().map(|b| b.name.clone()).collect::<Vec<_>>()).is_err() {
+            return json!({"ok": false, "error": e});
+        }
+    }
+    *shared.routing.routes.lock().unwrap() = routes.clone();
+    let saved = match &shared.routing.show_file {
+        Some(f) => save_routes(f, &routes).map(|_| true),
+        None => Ok(false),
+    };
+    match (applied, saved) {
+        (Ok(()), Ok(s)) => json!({"ok": true, "saved": s}),
+        (Err(e), _) | (_, Err(e)) => json!({"ok": false, "error": e, "partly": true}),
+    }
+}
+
+/// Writes the routing into show.json as "outputs"; the MEs' older "decklink" / "syphon" fields go (they are in
+/// "outputs" now). Everything else in the file stays.
+fn save_routes(file: &std::path::Path, routes: &[Route]) -> Result<(), String> {
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
+    let mut v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
+    for key in ["mes", "buses"] {
+        if let Some(list) = v.get_mut(key).and_then(|l| l.as_array_mut()) {
+            for b in list.iter_mut().filter_map(|b| b.as_object_mut()) {
+                b.remove("decklink");
+                b.remove("syphon");
+            }
+        }
+    }
+    v["outputs"] = Value::Array(routes.iter().map(|r| r.to_json()).collect());
+    std::fs::write(file, serde_json::to_string_pretty(&v).unwrap_or_default() + "\n").map_err(|e| format!("{}: {}", file.display(), e))
+}
 
 /// What the page shows of a bus.
 pub struct BusInfo {
@@ -56,7 +116,19 @@ fn clean_layout(v: &Value) -> Option<Value> {
     Some(json!({"order": list(v, "order")?, "sections": {"scenes": list(sections, "scenes")?, "keys": list(sections, "keys")?}, "stars": stars}))
 }
 
+/// The routing as the Outputs page sees and changes it.
+pub struct Routing {
+    /// (ME name, its command channel), to apply a routing
+    pub buses: Vec<(String, std::sync::mpsc::Sender<super::bus::Cmd>)>,
+    /// the routing in effect (as last asked for)
+    pub routes: Mutex<Vec<Route>>,
+    /// where it is saved (show.json), if anywhere
+    pub show_file: Option<PathBuf>,
+    pub devices: fn() -> Vec<(String, String, Vec<String>)>,
+}
+
 pub struct Shared {
+    pub routing: Routing,
     pub buses: Vec<BusInfo>,
     pub active: Arc<AtomicUsize>,
     pub log: Log,
@@ -190,6 +262,21 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
         let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
         return;
     }
+    if path == "/outputs" && *req.method() == Method::Get {
+        let _ = req.respond(Response::from_string(OUTPUTS_HTML).with_header(editor::header("Content-Type", "text/html; charset=utf-8")).with_header(editor::header("Cache-Control", "no-cache")));
+        return;
+    }
+    if path == "/api/outputs" {
+        let r = if *req.method() == Method::Post {
+            let mut body = String::new();
+            let _ = req.as_reader().read_to_string(&mut body);
+            set_outputs(shared, &serde_json::from_str(&body).unwrap_or(Value::Null))
+        } else {
+            outputs_state(shared)
+        };
+        let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
+        return;
+    }
     if path == "/api/layout" && *req.method() == Method::Post {
         let mut body = String::new();
         let _ = req.as_reader().read_to_string(&mut body);
@@ -319,6 +406,7 @@ mod tests {
     fn state_lists_buses_and_tally() {
         let view = Arc::new(Mutex::new(BusView { entries: vec![("a b".into(), None)], pgm: Some(("a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
         let shared = Shared {
+            routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![] },
             buses: vec![BusInfo { name: "LED".into(), edit_prefix: "led".into(), size: (768, 256), view, folder: PathBuf::from("/nonexistent") }],
             active: Arc::new(AtomicUsize::new(0)),
             log: Arc::new(Mutex::new(Default::default())),
@@ -337,5 +425,27 @@ mod tests {
         assert_eq!(clean_layout(&json!({"order": [], "scene": [], "key": []})), None);
         shared.switches.reload_pgm.store(true, Ordering::Relaxed);
         assert_eq!(state(&shared, true)["reloadPgm"], true);
+        let o = outputs_state(&shared);
+        assert_eq!(o["mes"][0]["name"], "LED");
+        assert_eq!(o["routes"], json!([]));
+        // a routing for an ME that does not exist: refused before anything is applied
+        let r = set_outputs(&shared, &json!({"routes": [{"syphon": "x", "me": "NOPE"}]}));
+        assert_eq!(r["ok"], false);
+        assert!(r["error"].as_str().unwrap().contains("NOPE"), "{}", r);
+    }
+
+    #[test]
+    fn routing_saved_in_show_json() {
+        let dir = std::env::temp_dir().join(format!("cn-show-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("show.json");
+        std::fs::write(&file, r#"{"buses": [{"name": "KEY", "folder": "k", "decklink": "0:1080p50:fillkey", "width": 1920}], "x": 1}"#).unwrap();
+        let routes = vec![Route::parse(&json!({"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}), None).unwrap()];
+        save_routes(&file, &routes).unwrap();
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(v["x"], 1);
+        assert_eq!(v["buses"][0], json!({"name": "KEY", "folder": "k", "width": 1920}));
+        assert_eq!(v["outputs"], json!([{"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}]));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

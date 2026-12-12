@@ -178,7 +178,7 @@ impl Output for SyphonServer {
         }
     }
 
-    fn present(&mut self, h: &Headless, _index: u64) -> Result<(), String> {
+    fn present(&mut self, h: &Headless, src: GLuint, _index: u64) -> Result<(), String> {
         if self.bound.as_ref().is_none_or(|b| b.width != h.width || b.height != h.height) {
             self.close(h);
             let surface = unsafe { cn_syphon_server_surface(self.server, h.width as usize, h.height as usize) };
@@ -190,7 +190,7 @@ impl Output for SyphonServer {
         let b = self.bound.as_ref().unwrap();
         unsafe {
             let g = &h.gl;
-            (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, h.fbo);
+            (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, src);
             (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, b.fbo);
             (g.BlitFramebuffer)(0, 0, h.width, h.height, 0, h.height, h.width, 0, gl::COLOR_BUFFER_BIT, gl::NEAREST as GLenum);
             h.bind_default();

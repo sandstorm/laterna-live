@@ -549,10 +549,15 @@ impl Headless {
 
     /// Reads the frame as RGBA, top row first (like a canvas).
     pub fn read_rgba(&self) -> Vec<u8> {
+        self.read_rgba_from(self.fbo)
+    }
+
+    /// Reads framebuffer `fbo` (this context's size) as RGBA, top row first.
+    pub fn read_rgba_from(&self, fbo: GLuint) -> Vec<u8> {
         let (w, h) = (self.width as usize, self.height as usize);
         let mut px = vec![0u8; w * h * 4];
         unsafe {
-            (self.gl.BindFramebuffer)(FRAMEBUFFER, self.fbo);
+            (self.gl.BindFramebuffer)(FRAMEBUFFER, fbo);
             (self.gl.PixelStorei)(PACK_ALIGNMENT, 1);
             (self.gl.ReadPixels)(0, 0, self.width, self.height, RGBA, UNSIGNED_BYTE, px.as_mut_ptr() as *mut c_void);
         }

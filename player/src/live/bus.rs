@@ -21,20 +21,61 @@ use crate::output::Output;
 
 use super::slots::{Slots, SLOTS};
 use super::source::{Retired, Source, Status};
+use super::route::{Feed, Route, Sink};
 use super::Action;
 
-/// What a bus is: a name, a folder of patches and the flags its outputs are made from
-/// (decklink, syphon, width, height, fps: the same as `live`'s command line).
+/// What a bus (an ME) is: a name, a folder of patches, its flags (width, height, fps: the same as `live`'s
+/// command line) and the outputs routed to it (route.rs).
 pub struct BusSpec {
     pub name: String,
     pub folder: PathBuf,
     pub flags: HashMap<String, String>,
+    pub routes: Vec<Route>,
     /// an output window (HDMI) for this bus at start: (display, fullscreen)
     pub window: Option<(Option<usize>, bool)>,
 }
 
-/// Makes a bus's outputs and its frame size from its flags (main.rs: live_outputs + render_size).
-pub type MakeOutputs = fn(&HashMap<String, String>) -> Result<(Vec<Box<dyn Output>>, (i32, i32)), String>;
+/// Opens the outputs of these routes (none of them a window), in their order (main.rs; the DeckLink devices of
+/// one call start on the same frame).
+pub type MakeOutputs = fn(&[Route]) -> Result<Vec<Box<dyn Output>>, String>;
+
+/// The two steps of a new routing, each sent to every bus and waited for: first every bus closes the outputs it
+/// no longer has (so a device can move to another ME), then every bus opens the ones it lacks.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum RoutePhase {
+    Close,
+    Open,
+}
+
+/// Applies a routing to running buses: (name, command sender) per bus. Errors of single outputs are collected;
+/// the buses keep running with what opened.
+pub fn apply_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route]) -> Result<(), String> {
+    let names: Vec<String> = buses.iter().map(|b| b.0.clone()).collect();
+    super::route::check(routes, &names)?;
+    let mut errors = vec![];
+    for phase in [RoutePhase::Close, RoutePhase::Open] {
+        let acks: Vec<_> = buses
+            .iter()
+            .map(|(_, tx)| {
+                let (atx, arx) = channel();
+                let _ = tx.send(Cmd::Route(routes.to_vec(), phase, atx));
+                arx
+            })
+            .collect();
+        for (a, (name, _)) in acks.into_iter().zip(buses) {
+            match a.recv_timeout(Duration::from_secs(10)) {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => errors.push(e),
+                Err(_) => errors.push(format!("ME {}: no answer", name)),
+            }
+        }
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("; "))
+    }
+}
 
 pub struct BusSettings {
     pub rate: f64,
@@ -85,6 +126,8 @@ pub enum Cmd {
     Saved(String),
     /// the output window shown (presented by the bus from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
+    /// a new routing (all MEs' routes; the bus takes its own), one step of apply_routes; answers when done
+    Route(Vec<Route>, RoutePhase, Sender<Result<(), String>>),
     Quit,
 }
 
@@ -153,6 +196,10 @@ impl BusHandle {
     pub fn send(&self, c: Cmd) {
         let _ = self.tx.send(c);
     }
+    /// for another thread (the web page applies routings)
+    pub fn sender(&self) -> Sender<Cmd> {
+        self.tx.clone()
+    }
 }
 
 impl Drop for BusHandle {
@@ -211,6 +258,17 @@ pub fn start(spec: BusSpec, group: ShareGroup, settings: BusSettings, make_outpu
         .map_err(|e| e.to_string())?;
     let frames = ready_rx.recv().map_err(|_| format!("bus {}: thread ended", name))??;
     Ok(BusHandle { name, folder, frames, view, window, tx, thread: Some(thread) })
+}
+
+/// An ME's frame size: its "width" / "height", else the size its outputs need (a DeckLink mode), else 1920x1080.
+fn frame_size(flags: &HashMap<String, String>, mut needed: impl Iterator<Item = (i32, i32)>) -> Result<(i32, i32), String> {
+    let first = needed.next();
+    if let Some(other) = needed.find(|s| Some(*s) != first) {
+        return Err(format!("outputs need different frame sizes: {:?} and {:?}", first.unwrap(), other));
+    }
+    let (dw, dh) = first.unwrap_or((1920, 1080));
+    let num = |k: &str, d: i32| -> Result<i32, String> { flags.get(k).map(|v| v.parse().map_err(|_| format!("bad {}: {}", k, v))).unwrap_or(Ok(d)) };
+    Ok((num("width", dw)?, num("height", dh)?))
 }
 
 struct Entry {
@@ -316,7 +374,14 @@ struct Bus {
     /// (fbo, program target, preview target) per slot, made in this context
     slots: Vec<(RenderTarget, RenderTarget)>,
     frames: Arc<Frames>,
-    outputs: Vec<Box<dyn Output>>,
+    /// the outputs (not the window) with their routes
+    outputs: Vec<(Route, Box<dyn Output>)>,
+    make_outputs: MakeOutputs,
+    /// what the output window shows: (feed, follows FTB)
+    window_feed: (Feed, bool),
+    /// the feeds besides (program, with FTB), which is the context's framebuffer; made when an output needs one
+    feed_targets: HashMap<(Feed, bool), RenderTarget>,
+    name: String,
     gl: Headless,
     width: i32,
     height: i32,
@@ -339,6 +404,8 @@ struct Bus {
     fps: f64,
     /// target when no output clocks the bus
     fps_cfg: f64,
+    /// --fps (or the ME's "fps"): fps_cfg when no output has a clock
+    fps_default: f64,
     frame: u64,
     /// an output (DeckLink) clocks the bus
     clocked: bool,
@@ -357,7 +424,11 @@ impl Bus {
     #[allow(clippy::too_many_arguments)]
     fn new(spec: BusSpec, group: ShareGroup, s: BusSettings, make_outputs: MakeOutputs, entries: Vec<Entry>, log: Log, view: Arc<Mutex<BusView>>, tag: String) -> Result<Bus, String> {
         // the outputs first: a DeckLink mode decides the frame size
-        let (outputs, (width, height)) = make_outputs(&spec.flags)?;
+        let sinks: Vec<Route> = spec.routes.iter().filter(|r| r.sink != Sink::Window).cloned().collect();
+        let opened = make_outputs(&sinks)?;
+        let outputs: Vec<(Route, Box<dyn Output>)> = sinks.into_iter().zip(opened).collect();
+        let window_feed = spec.routes.iter().find(|r| r.sink == Sink::Window).map(|r| (r.feed, r.ftb)).unwrap_or((Feed::Program, true));
+        let (width, height) = frame_size(&spec.flags, outputs.iter().filter_map(|(_, o)| o.size()))?;
         let gl = Headless::new_shared(&group, width, height)?;
         let group = gl.share_group();
         let mixer = Mixer::new(&gl.gl)?;
@@ -368,8 +439,8 @@ impl Bus {
         let textures = [0, 1, 2].map(|i| (slots[i].0.texture, slots[i].1.texture));
         unsafe { (gl.gl.Finish)() };
         let frames = Arc::new(Frames { width, height, textures, slots: Slots::default() });
-        let clocked = outputs.iter().any(|o| o.frame_rate().is_some());
-        let fps = outputs.iter().find_map(|o| o.frame_rate()).unwrap_or(s.fps);
+        let clocked = outputs.iter().any(|(_, o)| o.frame_rate().is_some());
+        let fps = outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(s.fps);
         let mut b = Bus {
             pgm: None,
             pvw: None,
@@ -381,6 +452,11 @@ impl Bus {
             slots,
             frames,
             outputs,
+            make_outputs,
+            window_feed,
+            feed_targets: HashMap::new(),
+            name: spec.name.clone(),
+            fps_default: s.fps,
             gl,
             width,
             height,
@@ -446,6 +522,9 @@ impl Bus {
                             self.gl.make_current_surfaceless();
                         }
                         self.window = w;
+                    }
+                    Cmd::Route(routes, phase, ack) => {
+                        let _ = ack.send(self.reroute(&routes, phase));
                     }
                     Cmd::Quit => break 'run,
                 }
@@ -533,8 +612,11 @@ impl Bus {
         self.loading.clear();
         self.retired.join_all();
         let _turn = self.gl.turn();
-        for o in self.outputs.iter_mut() {
+        for (_, o) in self.outputs.iter_mut() {
             o.close(&self.gl);
+        }
+        for (_, t) in self.feed_targets.drain() {
+            t.delete(&self.gl.gl);
         }
         self.frames.slots.delete(&self.gl.gl);
         for (a, b) in self.slots.drain(..) {
@@ -928,6 +1010,107 @@ impl Bus {
         action
     }
 
+    /// One step of a new routing (apply_routes). An output stays open when its route's sink is still this ME's;
+    /// only its feed and FTB change then. DeckLink outputs open together (one playback group), so when this
+    /// ME's set of DeckLink outputs changes, all of them reopen.
+    fn reroute(&mut self, all: &[Route], phase: RoutePhase) -> Result<(), String> {
+        let mine: Vec<&Route> = all.iter().filter(|r| r.me == self.name).collect();
+        let decklinks = |rs: &mut dyn Iterator<Item = &Route>| -> Vec<String> {
+            let mut v: Vec<String> = rs.filter_map(|r| if let Sink::DeckLink(d) = &r.sink { Some(d.clone()) } else { None }).collect();
+            v.sort();
+            v
+        };
+        let dl_changed = decklinks(&mut mine.iter().copied()) != decklinks(&mut self.outputs.iter().map(|(r, _)| r));
+        let stays = |r: &Route| mine.iter().any(|m| m.sink == r.sink) && !(dl_changed && matches!(r.sink, Sink::DeckLink(_)));
+        match phase {
+            RoutePhase::Close => {
+                let (keep, gone): (Vec<_>, Vec<_>) = std::mem::take(&mut self.outputs).into_iter().partition(|(r, _)| stays(r));
+                for (r, mut o) in gone {
+                    o.close(&self.gl);
+                    drop(o);
+                    self.say(format!("output closed: {}", super::route::describe(&r)));
+                }
+                self.outputs = keep;
+                Ok(())
+            }
+            RoutePhase::Open => {
+                // the kept ones: their feed now
+                for (r, _) in self.outputs.iter_mut() {
+                    if let Some(m) = mine.iter().find(|m| m.sink == r.sink) {
+                        *r = (*m).clone();
+                    }
+                }
+                let new: Vec<Route> = mine.iter().filter(|m| m.sink != Sink::Window && !self.outputs.iter().any(|(r, _)| r.sink == m.sink)).map(|m| (*m).clone()).collect();
+                let mut res = Ok(());
+                if !new.is_empty() {
+                    match (self.make_outputs)(&new) {
+                        Ok(opened) => {
+                            for (r, mut o) in new.into_iter().zip(opened) {
+                                match o.size() {
+                                    Some((w, h)) if (w, h) != (self.width, self.height) => {
+                                        o.close(&self.gl);
+                                        res = Err(format!("{}: {}x{}, but ME {} is {}x{}", super::route::describe(&r), w, h, self.name, self.width, self.height));
+                                    }
+                                    _ => {
+                                        self.say(format!("output: {} ← {} {}{}", super::route::describe(&r), self.name, r.feed.name(), if r.ftb { "" } else { " (no FTB)" }));
+                                        self.outputs.push((r, o));
+                                    }
+                                }
+                            }
+                        }
+                        Err(e) => res = Err(e),
+                    }
+                }
+                self.window_feed = mine.iter().find(|r| r.sink == Sink::Window).map(|r| (r.feed, r.ftb)).unwrap_or((Feed::Program, true));
+                self.clocked = self.outputs.iter().any(|(_, o)| o.frame_rate().is_some());
+                self.fps_cfg = self.outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(self.fps_default);
+                // feeds nobody takes any more
+                let used = self.used_feeds();
+                for k in self.feed_targets.keys().copied().filter(|k| !used.contains(k)).collect::<Vec<_>>() {
+                    if let Some(t) = self.feed_targets.remove(&k) {
+                        t.delete(&self.gl.gl);
+                    }
+                }
+                if let Err(e) = &res {
+                    self.say(format!("routing: {}", e));
+                }
+                res
+            }
+        }
+    }
+
+    /// the feeds the outputs and the window take
+    fn used_feeds(&self) -> Vec<(Feed, bool)> {
+        let mut v: Vec<(Feed, bool)> = self.outputs.iter().map(|(r, _)| (r.feed, r.ftb)).collect();
+        if self.window.is_some() {
+            v.push(self.window_feed);
+        }
+        v
+    }
+
+    /// Renders a feed into `fbo`: `mix` = the PGM/PVW layers, `keys` = per DSK (texture, level), both before FTB;
+    /// `keep` = 1 - FTB for feeds that follow it.
+    fn compose(&self, fbo: GLuint, feed: Feed, keep: f32, mix: &[(GLuint, f32)], keys: &[Option<(GLuint, f32)>]) {
+        let g = &self.gl.gl;
+        let (w, h) = (self.width, self.height);
+        let base: Vec<(GLuint, f32)> = match feed {
+            Feed::Program | Feed::Clean => mix.iter().map(|&(t, a)| (t, a * keep)).collect(),
+            Feed::Dsk(_) | Feed::Keys => vec![],
+        };
+        self.mixer.weighted_sum(g, fbo, w, h, &base);
+        let over: Vec<(GLuint, f32)> = keys
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| match feed {
+                Feed::Program | Feed::Keys => true,
+                Feed::Dsk(i) => *k == i,
+                Feed::Clean => false,
+            })
+            .filter_map(|(_, x)| x.map(|(t, a)| (t, a * keep)))
+            .collect();
+        self.mixer.over(g, fbo, w, h, &over);
+    }
+
     /// One frame: transitions, the sources, the program into the context's framebuffer, the outputs, the slot.
     fn frame(&mut self, dt: f64) -> Result<(), String> {
         let mut mix = 0.0;
@@ -976,6 +1159,14 @@ impl Bus {
         for s in self.dsks.iter().filter_map(|d| d.src.as_ref()) {
             s.tick(self.frame);
         }
+        // the feeds' framebuffers, made when first taken
+        const PROGRAM: (Feed, bool) = (Feed::Program, true);
+        for k in self.used_feeds() {
+            if k != PROGRAM && !self.feed_targets.contains_key(&k) {
+                let t = RenderTarget::new(&self.gl.gl, self.width, self.height)?;
+                self.feed_targets.insert(k, t);
+            }
+        }
         // their newest frames: program = PGM * (1 - mix) + PVW * mix, then FTB
         let g = &self.gl.gl;
         let pgm_tex = self.pgm.as_ref().and_then(|s| s.acquire(g));
@@ -985,19 +1176,24 @@ impl Bus {
         let keep = (1.0 - self.ftb) as f32;
         let mut layers = vec![];
         if let Some(t) = pgm_tex {
-            layers.push((t, (1.0 - mix) as f32 * keep));
+            layers.push((t, (1.0 - mix) as f32));
         }
         if let (Some(t), true) = (pvw_tex, self.auto.is_some()) {
-            layers.push((t, mix as f32 * keep));
+            layers.push((t, mix as f32));
         }
         let (w, h) = (self.width, self.height);
-        self.mixer.weighted_sum(g, self.gl.fbo, w, h, &layers);
-        // the downstream keys over it
-        let keys: Vec<(GLuint, f32)> = self.dsks.iter().zip(&dsk_tex).filter_map(|(d, t)| Some((((*t)?), d.level as f32 * keep))).collect();
-        self.mixer.over(g, self.gl.fbo, w, h, &keys);
+        let keys: Vec<Option<(GLuint, f32)>> = self.dsks.iter().zip(&dsk_tex).map(|(d, t)| Some(((*t)?, d.level as f32))).collect();
+        // the program (with FTB) in the context's framebuffer: the multiview shows it; the other feeds beside it
+        self.compose(self.gl.fbo, Feed::Program, keep, &layers, &keys);
+        for (&(feed, ftb), t) in &self.feed_targets {
+            self.compose(t.fbo, feed, if ftb { keep } else { 1.0 }, &layers, &keys);
+        }
+        let fbo_of = |k: (Feed, bool)| if k == PROGRAM { self.gl.fbo } else { self.feed_targets.get(&k).map(|t| t.fbo).unwrap_or(self.gl.fbo) };
         let mut res = Ok(());
-        for o in self.outputs.iter_mut() {
-            res = o.present(&self.gl, self.frame);
+        let fbos: Vec<GLuint> = self.outputs.iter().map(|(r, _)| fbo_of((r.feed, r.ftb))).collect();
+        let window_fbo = fbo_of(self.window_feed);
+        for ((_, o), fbo) in self.outputs.iter_mut().zip(fbos) {
+            res = o.present(&self.gl, fbo, self.frame);
             if res.is_err() {
                 break;
             }
@@ -1009,7 +1205,7 @@ impl Bus {
             if ww > 0 && wh > 0 {
                 let t = Instant::now();
                 let interval = if self.vsync && !self.clocked { win.interval(self.fps_cfg) } else { 0 };
-                res = self.gl.present_from(&win.surface, ww, wh, self.gl.fbo, w, h, Some(interval));
+                res = self.gl.present_from(&win.surface, ww, wh, window_fbo, w, h, Some(interval));
                 self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
             }
         }
@@ -1038,5 +1234,60 @@ impl Bus {
         let t_end = t0.elapsed().as_secs_f64() * 1000.0;
         self.parts = [0.0, t_acq, t_out - t_acq, t_win - t_out, t_end - t_win];
         res
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::output::PngSequence;
+
+    fn png_outputs(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, String> {
+        routes
+            .iter()
+            .map(|r| match &r.sink {
+                Sink::Png(d, f) => {
+                    std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+                    Ok(Box::new(PngSequence { dir: d.clone(), frames: f.clone() }) as Box<dyn Output>)
+                }
+                _ => Err("test: png only".into()),
+            })
+            .collect()
+    }
+
+    fn count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).map(|d| d.count()).unwrap_or(0)
+    }
+
+    /// A running ME takes a new routing: an output moves to another ME (closed there first), one is added.
+    #[test]
+    fn reroute_moves_outputs_between_mes() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video");
+        let out = std::env::temp_dir().join(format!("cn-reroute-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&out);
+        let frames: Vec<u64> = (1..100_000).collect();
+        let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(out.join(name).to_string_lossy().into_owned(), frames.clone()), me: me.into(), feed, ftb: true };
+        let gl = Headless::new(16, 16).unwrap();
+        let log: Log = Default::default();
+        let flags = HashMap::from([("width".to_string(), "32".to_string()), ("height".to_string(), "18".to_string())]);
+        let settings = || BusSettings { rate: 1.0, restart_at_take: false, demo: false, fps: 30.0, vsync: false };
+        let spec = |name: &str, routes| BusSpec { name: name.into(), folder: root.clone(), flags: flags.clone(), routes, window: None };
+        let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(), png_outputs, log.clone(), true).unwrap();
+        let b = start(spec("B", vec![]), gl.share_group(), settings(), png_outputs, log.clone(), true).unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        assert!(count(&out.join("one")) > 0, "A writes one");
+        let buses = vec![("A".to_string(), a.sender()), ("B".to_string(), b.sender())];
+        // an ME that does not exist: refused, nothing changes
+        assert!(apply_routes(&buses, &[png("one", "C", Feed::Program)]).is_err());
+        apply_routes(&buses, &[png("one", "B", Feed::Clean), png("two", "A", Feed::Keys)]).unwrap();
+        let log_text = log.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n");
+        assert!(log_text.contains("A: output closed: PNG"), "{}", log_text);
+        assert!(log_text.contains("B: output: PNG") && log_text.contains("B clean"), "{}", log_text);
+        let n = count(&out.join("one"));
+        std::thread::sleep(Duration::from_millis(400));
+        assert!(count(&out.join("two")) > 0, "A writes two");
+        assert!(count(&out.join("one")) > n, "B goes on writing one");
+        drop((a, b));
+        let _ = std::fs::remove_dir_all(&out);
     }
 }
