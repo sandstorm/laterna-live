@@ -238,6 +238,8 @@ gl_api! {
     fn DeleteRenderbuffers(n: GLsizei, r: *const GLuint);
     fn CopyTexImage2D(t: GLenum, level: GLint, ifmt: GLenum, x: GLint, y: GLint, w: GLsizei, h: GLsizei, border: GLint);
     fn GetIntegerv(p: GLenum, out: *mut GLint);
+    fn IsEnabled(cap: GLenum) -> u8;
+    fn DeleteProgram(p: GLuint);
     fn DrawArraysInstanced(mode: GLenum, first: GLint, count: GLsizei, n: GLsizei);
     fn FenceSync(condition: GLenum, flags: GLuint) -> *mut c_void;
     fn WaitSync(sync: *mut c_void, flags: GLuint, timeout: u64);
@@ -303,6 +305,10 @@ pub struct NativeDisplay {
 /// land, draws do not). There each thread takes a turn (`Headless::turn`): the lock, its context made current,
 /// and released again at the end of the turn.
 pub static SERIALIZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Tests that use GL take this lock: ANGLE breaks when contexts on test threads interleave.
+#[cfg(test)]
+pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// A ticket lock (first come, first served): a bus that is behind takes its next turn right after its last
 /// one, and an unfair mutex would let it win every time (the UI thread would starve).
 static GL_TICKETS: std::sync::Mutex<(u64, u64)> = std::sync::Mutex::new((0, 0));

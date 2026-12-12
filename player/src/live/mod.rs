@@ -169,7 +169,7 @@ extern "C" fn on_sigint(_: libc::c_int) {
 }
 
 /// The multiview: per bus a row of two tiles (PVW | PGM) this wide each, after the active-bus stripe.
-const TILE_W: i32 = 640;
+pub(crate) const TILE_W: i32 = 640;
 const STRIPE: i32 = 8;
 
 /// What the UI thread has of a bus: the handle and framebuffers on its shared textures (per slot: pgm, pvw).
@@ -673,8 +673,8 @@ impl App {
             let mut tiles = vec![];
             let mut labels = vec![];
             for (i, b) in r.buses.iter().enumerate() {
-                let (w, h) = (b.h.frames.width, b.h.frames.height);
-                let th = tile_h(w, h);
+                let th = tile_h(b.h.frames.width, b.h.frames.height);
+                let (w, h) = (b.h.frames.tex_w, b.h.frames.tex_h);
                 let y = top - th;
                 top = y;
                 let (auto, has_pvw, reloaded) = {

@@ -43,6 +43,7 @@ mod editor;
 #[cfg(feature = "live")]
 mod live;
 mod output;
+mod pack;
 #[cfg(all(target_os = "macos", feature = "syphon"))]
 mod syphon;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]

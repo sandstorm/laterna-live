@@ -153,8 +153,10 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [x] DeckLink output (`play --decklink`, `decklink-list`): C++ shim over DeckLinkAPIDispatch, scheduled playback of
       8-bit BGRA, PBO readback, fill / key-as-grey / external + internal keyer. Output checked by the owner on real
       hardware (Dec 2026).
-- [ ] DeckLink: 10-bit YUV (v210) output (GPU conversion pass) instead of BGRA, if the card's conversion costs
-      quality or time; audio is not handled.
+- [x] DeckLink: frames packed on the GPU (8-bit YUV 4:2:2 without a keyer, BGRA for the keyers, key as grey) and
+      scheduled from a sender thread per ME (Dec 2026). Not yet checked on hardware.
+- [ ] DeckLink: 10-bit YUV (v210) output (the same GPU pass, other packing) if 8 bit shows banding; audio is not
+      handled.
 - [ ] DeckLink with a window (`play --decklink` without --no-window): the window loop uses the system clock while the
       card blocks presents; fine for previews, use --no-window for playout.
 - [ ] Compositor alpha: currently forced to 1; make it per-output

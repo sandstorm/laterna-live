@@ -9,14 +9,22 @@
 //!            profile with external keying)
 //!   internal the card's internal keyer (keys over its input)
 //!
-//! Frames are read back asynchronously (PBO ring, two frames of latency, no GPU stall) and scheduled on the card,
-//! which blocks the render loop when its queue is full: in `play --no-window` the card's clock paces the patch.
+//! Each frame is packed on the GPU into the card's pixel format (pack.rs: 8-bit YUV 4:2:2 without a keyer, BGRA
+//! for the keyers; a key output gets the alpha as grey), read back asynchronously (PBO ring, two frames of
+//! latency, no GPU stall) and handed to a sender thread, one per group of outputs opened together (an ME): it
+//! schedules the frames on the cards in the order they came, so the outputs of a group stay in step and a card
+//! waiting for room never holds up the rest of the render loop's frame. The sender takes one frame per output
+//! ahead; when the cards' queues are full it waits, and so does the next `present`: the cards' clock still paces
+//! the loop (`play --no-window`, the switcher's clocked MEs).
 //! The pixels go out as the patch rendered them (WebGL canvas semantics, premultiplied alpha).
 
 use std::ffi::{c_char, c_int, c_long, c_void, CStr, CString};
+use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::{Arc, Mutex};
 
-use crate::gl::{self, GLenum, GLuint, Headless};
+use crate::gl::{GLuint, Headless};
 use crate::output::Output;
+use crate::pack::{Format, Packer};
 
 extern "C" {
     fn cn_dl_free(p: *mut c_void);
@@ -28,6 +36,8 @@ extern "C" {
         grouped: *mut c_int,
     ) -> *mut c_void;
     fn cn_dl_output_frame(h: *mut c_void, src: *const u8, stride: c_long, bottom_up: c_int, key_only: c_int) -> c_int;
+    fn cn_dl_output_packed(h: *mut c_void, src: *const u8, stride: c_long) -> c_int;
+    fn cn_dl_output_format(h: *mut c_void, rec601: *mut c_int) -> c_int;
     fn cn_dl_output_stats(h: *mut c_void, completed: *mut u64, late: *mut u64, dropped: *mut u64);
     fn cn_dl_output_close(h: *mut c_void);
 }
@@ -71,23 +81,106 @@ pub struct DeckLinkOutput {
     width: i32,
     height: i32,
     fps: f64,
-    readback: Option<PboReadback>,
+    format: Format,
+    packer: Option<Packer>,
     grouped: bool,
+    sender: Arc<Sender>,
+    back: Arc<Mutex<Back>>,
+}
+
+/// A card handle that crosses to the sender thread (the SDK's output calls are thread-safe).
+#[derive(Clone, Copy)]
+struct Handle(*mut c_void);
+unsafe impl Send for Handle {}
+
+/// What the sender thread hands back to an output: its spent buffers (reused: no 4 MB allocation per frame)
+/// and the first error.
+#[derive(Default)]
+struct Back {
+    pool: Vec<Vec<u8>>,
+    err: Option<String>,
+}
+
+enum Job {
+    Frame { handle: Handle, name: String, buf: Vec<u8>, stride: usize, back: Arc<Mutex<Back>> },
+    /// answers once every frame before it is scheduled
+    Flush(std::sync::mpsc::Sender<()>),
+}
+
+/// The thread that schedules the frames of a group of outputs on their cards.
+struct Sender {
+    tx: Option<SyncSender<Job>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Sender {
+    /// `outputs`: how many outputs send through it (the queue holds one frame of each).
+    fn new(outputs: usize) -> Sender {
+        let (tx, rx) = sync_channel::<Job>(outputs.max(1));
+        let thread = std::thread::Builder::new()
+            .name("decklink-send".into())
+            .spawn(move || {
+                for job in rx {
+                    match job {
+                        Job::Frame { handle, name, buf, stride, back } => {
+                            let r = unsafe { cn_dl_output_packed(handle.0, buf.as_ptr(), stride as c_long) };
+                            let mut b = back.lock().unwrap();
+                            if r != 0 && b.err.is_none() {
+                                b.err = Some(match r {
+                                    1 => format!("--decklink {}: the card stopped taking frames", name),
+                                    n => format!("--decklink {}: scheduling a frame failed ({})", name, n),
+                                });
+                            }
+                            if b.pool.len() < 3 {
+                                b.pool.push(buf);
+                            }
+                        }
+                        Job::Flush(done) => {
+                            let _ = done.send(());
+                        }
+                    }
+                }
+            })
+            .ok();
+        Sender { tx: Some(tx), thread }
+    }
+
+    fn send(&self, job: Job) {
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(job);
+        }
+    }
+
+    fn flush(&self) {
+        let (done, wait) = std::sync::mpsc::channel();
+        self.send(Job::Flush(done));
+        let _ = wait.recv();
+    }
+}
+
+impl Drop for Sender {
+    fn drop(&mut self) {
+        self.tx = None;
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
 }
 
 impl DeckLinkOutput {
     /// Opens the output described by a `--decklink` value.
     pub fn open(spec: &str) -> Result<DeckLinkOutput, String> {
-        Self::open_grouped(spec, 0, false)
+        Self::open_grouped(spec, 0, false, Arc::new(Sender::new(1)))
     }
 
     /// Opens several outputs; without a keyer they share a playback group and start on the same frame (devices
     /// of one card; others start one after another).
     pub fn open_all(specs: &[&str]) -> Result<Vec<DeckLinkOutput>, String> {
         let group = if specs.len() > 1 { 1 } else { 0 };
+        let sender = Arc::new(Sender::new(specs.len()));
         let mut outs = vec![];
         for (i, spec) in specs.iter().enumerate() {
-            let o = Self::open_grouped(spec, group, i == 0)?;
+            let o = Self::open_grouped(spec, group, i == 0, sender.clone())?;
             if group > 0 && !o.grouped && !spec.contains("fillkey") && !spec.contains("internal") {
                 eprintln!("warning: --decklink {}: no synchronized start on this device; outputs may be a frame apart", spec);
             }
@@ -96,11 +189,11 @@ impl DeckLinkOutput {
         Ok(outs)
     }
 
-    fn open_grouped(spec: &str, group: c_int, leader: bool) -> Result<DeckLinkOutput, String> {
+    fn open_grouped(spec: &str, group: c_int, leader: bool, sender: Arc<Sender>) -> Result<DeckLinkOutput, String> {
         // right after another player stopped (Ctrl+C), the driver may hold the output for a moment
         let mut tries = 0;
         loop {
-            match Self::open_once(spec, group, leader) {
+            match Self::open_once(spec, group, leader, sender.clone()) {
                 Err(e) if e.contains("in use") && tries < 10 => {
                     tries += 1;
                     std::thread::sleep(std::time::Duration::from_millis(200));
@@ -110,7 +203,7 @@ impl DeckLinkOutput {
         }
     }
 
-    fn open_once(spec: &str, group: c_int, leader: bool) -> Result<DeckLinkOutput, String> {
+    fn open_once(spec: &str, group: c_int, leader: bool, sender: Arc<Sender>) -> Result<DeckLinkOutput, String> {
         let mut parts = spec.split(':');
         let device = parts.next().filter(|s| !s.is_empty()).unwrap_or("0");
         let mut mode = "1080p50";
@@ -142,6 +235,11 @@ impl DeckLinkOutput {
             let msg = unsafe { CStr::from_ptr(err.as_ptr()) }.to_string_lossy().into_owned();
             return Err(format!("--decklink {}: {}", spec, msg));
         }
+        let mut rec601 = 0;
+        let format = match unsafe { cn_dl_output_format(handle, &mut rec601) } {
+            1 => Format::Yuv422 { rec601: rec601 != 0 },
+            _ => Format::Bgra,
+        };
         Ok(DeckLinkOutput {
             handle,
             name: spec.to_string(),
@@ -149,8 +247,11 @@ impl DeckLinkOutput {
             width: w as i32,
             height: h as i32,
             fps: if dur > 0 { scale as f64 / dur as f64 } else { 0.0 },
-            readback: None,
+            format,
+            packer: None,
             grouped: grouped != 0,
+            sender,
+            back: Arc::default(),
         })
     }
 }
@@ -182,20 +283,31 @@ impl Output for DeckLinkOutput {
                 self.name, h.width, h.height, self.width, self.height
             ));
         }
-        let rb = self.readback.get_or_insert_with(|| PboReadback::new(h));
-        let (handle, key_only) = (self.handle, self.key_only);
-        let mut result = 0;
-        rb.push(h, src, |bgra, stride| result = unsafe { cn_dl_output_frame(handle, bgra.as_ptr(), stride as c_long, 1, key_only as c_int) });
-        match result {
-            0 => Ok(()),
-            1 => Err(format!("--decklink {}: the card stopped taking frames", self.name)),
-            n => Err(format!("--decklink {}: scheduling a frame failed ({})", self.name, n)),
+        if let Some(e) = self.back.lock().unwrap().err.take() {
+            return Err(e);
         }
+        if self.packer.is_none() {
+            self.packer = Some(Packer::new(&h.gl, self.width, self.height, self.format, self.key_only)?);
+        }
+        let packer = self.packer.as_mut().unwrap();
+        let mut frame = None;
+        let back = &self.back;
+        packer.push(&h.gl, src, |bytes, stride| {
+            let mut buf = back.lock().unwrap().pool.pop().unwrap_or_default();
+            buf.clear();
+            buf.extend_from_slice(bytes);
+            frame = Some((buf, stride));
+        });
+        if let Some((buf, stride)) = frame {
+            let job = Job::Frame { handle: Handle(self.handle), name: self.name.clone(), buf, stride, back: self.back.clone() };
+            self.sender.send(job);
+        }
+        Ok(())
     }
 
     fn close(&mut self, h: &Headless) {
-        if let Some(rb) = self.readback.take() {
-            rb.delete(h);
+        if let Some(p) = self.packer.take() {
+            p.delete(&h.gl);
         }
     }
 
@@ -210,82 +322,13 @@ impl Output for DeckLinkOutput {
 
 impl Drop for DeckLinkOutput {
     fn drop(&mut self) {
+        // the frames still queued for this card go out first
+        self.sender.flush();
         let (mut done, mut late, mut dropped) = (0, 0, 0);
         unsafe {
             cn_dl_output_stats(self.handle, &mut done, &mut late, &mut dropped);
             cn_dl_output_close(self.handle);
         }
         eprintln!("decklink {}: {} frames out, {} late, {} dropped", self.name, done, late, dropped);
-    }
-}
-
-// ---- asynchronous readback ------------------------------------------------------------------------------
-
-const PIXEL_PACK_BUFFER: GLenum = 0x88EB;
-const STREAM_READ: GLenum = 0x88E1;
-const MAP_READ_BIT: GLenum = 0x0001;
-const BGRA_EXT: GLenum = 0x80E1;
-const RING: usize = 3;
-
-/// Reads frames into a ring of pixel-pack buffers and hands each one out RING-1 frames later, when the GPU has
-/// long finished it. BGRA straight from GL when the driver has EXT_read_format_bgra (ANGLE, Mesa), else RGBA
-/// swizzled on the CPU. Rows stay bottom-up (GL order).
-pub struct PboReadback {
-    pbos: [GLuint; RING],
-    pushed: u64,
-    bgra: bool,
-    size: usize,
-    scratch: Vec<u8>,
-}
-
-impl PboReadback {
-    pub fn new(h: &Headless) -> PboReadback {
-        let size = (h.width * h.height * 4) as usize;
-        let bgra = h.gl.string(gl::EXTENSIONS).split(' ').any(|e| e == "GL_EXT_read_format_bgra");
-        let mut pbos = [0; RING];
-        unsafe {
-            (h.gl.GenBuffers)(RING as i32, pbos.as_mut_ptr());
-            for &b in &pbos {
-                (h.gl.BindBuffer)(PIXEL_PACK_BUFFER, b);
-                (h.gl.BufferData)(PIXEL_PACK_BUFFER, size as isize, std::ptr::null(), STREAM_READ);
-            }
-            (h.gl.BindBuffer)(PIXEL_PACK_BUFFER, 0);
-        }
-        PboReadback { pbos, pushed: 0, bgra, size, scratch: vec![] }
-    }
-
-    /// Starts reading the current frame; calls `sink(bgra, stride)` with the frame from RING-1 frames ago.
-    pub fn push(&mut self, h: &Headless, src: GLuint, mut sink: impl FnMut(&[u8], usize)) {
-        let g = &h.gl;
-        let stride = h.width as usize * 4;
-        unsafe {
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, src);
-            (g.PixelStorei)(gl::PACK_ALIGNMENT, 1);
-            (g.BindBuffer)(PIXEL_PACK_BUFFER, self.pbos[(self.pushed % RING as u64) as usize]);
-            let fmt = if self.bgra { BGRA_EXT } else { gl::RGBA };
-            (g.ReadPixels)(0, 0, h.width, h.height, fmt, gl::UNSIGNED_BYTE, std::ptr::null_mut());
-            self.pushed += 1;
-            if self.pushed >= RING as u64 {
-                let ready = self.pbos[(self.pushed % RING as u64) as usize]; // the oldest one
-                (g.BindBuffer)(PIXEL_PACK_BUFFER, ready);
-                let p = (g.MapBufferRange)(PIXEL_PACK_BUFFER, 0, self.size as isize, MAP_READ_BIT) as *const u8;
-                if !p.is_null() {
-                    let px = std::slice::from_raw_parts(p, self.size);
-                    if self.bgra {
-                        sink(px, stride);
-                    } else {
-                        self.scratch.clear();
-                        self.scratch.extend(px.chunks_exact(4).flat_map(|c| [c[2], c[1], c[0], c[3]]));
-                        sink(&self.scratch, stride);
-                    }
-                    (g.UnmapBuffer)(PIXEL_PACK_BUFFER);
-                }
-            }
-            (g.BindBuffer)(PIXEL_PACK_BUFFER, 0);
-        }
-    }
-
-    pub fn delete(self, h: &Headless) {
-        unsafe { (h.gl.DeleteBuffers)(RING as i32, self.pbos.as_ptr()) }
     }
 }

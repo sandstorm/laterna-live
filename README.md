@@ -332,9 +332,12 @@ Colour is premultiplied by default, as cables blends it; `--alpha straight` un-p
 
 - **Blackmagic DeckLink (macOS, Linux):** `play --decklink <device>[:<mode>][:fill|key|fillkey|internal][:psf]`, repeatable (1080p goes out as true progressive; `:psf` sends segmented frames for equipment that needs them);
   `cables-native decklink-list` shows devices and modes (e.g. `--decklink 0:1080p50`, or a part of the device name).
-  The render size follows the mode. Frames are read back asynchronously (ring of 3 pixel-pack buffers, 2 frames of
-  latency, no GPU stall) and scheduled as 8-bit BGRA after 3 frames of preroll; the card's queue blocks the loop, so
-  with `--no-window` the card's clock paces the patch. Alpha:
+  The render size follows the mode. Each frame is packed on the GPU into the card's format (8-bit YUV 4:2:2 without
+  a keyer, half the bytes of BGRA; BGRA for the keyers; a key output gets the alpha as grey; src/pack.rs), read back
+  asynchronously (ring of 3 pixel-pack buffers, 2 frames of latency, no GPU stall) and handed to a sender thread
+  (one per group of outputs opened together, e.g. an ME) that schedules it after 3 frames of preroll. When the
+  cards' queues are full the sender waits and so does the next frame, so with `--no-window` the card's clock paces
+  the patch. Alpha:
   - `fill` (default): colour only.
   - `key`: alpha as grey. `--decklink A:1080p50:fill --decklink B:1080p50:key` = fill + key on two outputs (in sync
     only when the outputs are genlocked).

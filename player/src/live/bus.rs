@@ -2,7 +2,8 @@
 //! its outputs (DeckLink, Syphon, the output window) and its own GL context. Every patch renders on a thread of
 //! its own (source.rs): loading one never stalls the program; the bus mixes the newest frames and presents them.
 //! The context shares textures with the UI thread's: every frame the bus copies the program and the preview into
-//! one of three texture slots and publishes it, and the UI thread shows the newest slot in the multiview.
+//! one of three texture slots and publishes it, and the UI thread shows the newest slot in the multiview. The
+//! slots have the multiview's tile size (at most TILE_W wide), not the ME's: less to write and to read each frame.
 //!
 //! Two downstream keys (DSK) lie over the program, after the PGM/PVW mix: any patch of the bus, keyed by its
 //! alpha (premultiplied), each with ON AIR (cut), AUTO (a fade at its own rate) and TIE (it goes on or off with
@@ -175,8 +176,12 @@ pub struct BusView {
 
 /// The bus's frames for the UI: triple-buffered (slots.rs; the slot's flag: it has a preview).
 pub struct Frames {
+    /// the ME's frame size
     pub width: i32,
     pub height: i32,
+    /// the slot textures' size (the multiview's tile size)
+    pub tex_w: i32,
+    pub tex_h: i32,
     /// per slot: (program texture, preview texture), shared with the UI context
     pub textures: [(GLuint, GLuint); SLOTS],
     pub slots: Slots,
@@ -261,6 +266,25 @@ pub fn start(spec: BusSpec, group: ShareGroup, settings: BusSettings, make_outpu
 }
 
 /// An ME's frame size: its "width" / "height", else the size its outputs need (a DeckLink mode), else 1920x1080.
+/// The multiview tile size for frames of `w` x `h`: at most TILE_W wide, same aspect.
+fn tile_size(w: i32, h: i32) -> (i32, i32) {
+    if w <= super::TILE_W {
+        (w, h)
+    } else {
+        (super::TILE_W, ((h as i64 * super::TILE_W as i64) / w.max(1) as i64).max(1) as i32)
+    }
+}
+
+/// Bilinear filtering, for a texture that is drawn scaled.
+fn linear(g: &gl::Gl, tex: GLuint) {
+    unsafe {
+        (g.BindTexture)(gl::TEXTURE_2D, tex);
+        (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::LINEAR);
+        (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl::LINEAR);
+        (g.BindTexture)(gl::TEXTURE_2D, 0);
+    }
+}
+
 fn frame_size(flags: &HashMap<String, String>, mut needed: impl Iterator<Item = (i32, i32)>) -> Result<(i32, i32), String> {
     let first = needed.next();
     if let Some(other) = needed.find(|s| Some(*s) != first) {
@@ -371,8 +395,10 @@ struct Bus {
     retired: Retired,
     group: ShareGroup,
     mixer: Mixer,
-    /// (fbo, program target, preview target) per slot, made in this context
+    /// (program target, preview target) per slot, made in this context, at the tile size
     slots: Vec<(RenderTarget, RenderTarget)>,
+    /// the preview composed at the ME's size before it shrinks into its slot
+    pvw_full: RenderTarget,
     frames: Arc<Frames>,
     /// the outputs (not the window) with their routes
     outputs: Vec<(Route, Box<dyn Output>)>,
@@ -432,13 +458,20 @@ impl Bus {
         let gl = Headless::new_shared(&group, width, height)?;
         let group = gl.share_group();
         let mixer = Mixer::new(&gl.gl)?;
+        let (tex_w, tex_h) = tile_size(width, height);
         let mut slots = vec![];
         for _ in 0..SLOTS {
-            slots.push((RenderTarget::new(&gl.gl, width, height)?, RenderTarget::new(&gl.gl, width, height)?));
+            slots.push((RenderTarget::new(&gl.gl, tex_w, tex_h)?, RenderTarget::new(&gl.gl, tex_w, tex_h)?));
         }
+        for (a, b) in &slots {
+            for t in [a, b] {
+                linear(&gl.gl, t.texture);
+            }
+        }
+        let pvw_full = RenderTarget::new(&gl.gl, width, height)?;
         let textures = [0, 1, 2].map(|i| (slots[i].0.texture, slots[i].1.texture));
         unsafe { (gl.gl.Finish)() };
-        let frames = Arc::new(Frames { width, height, textures, slots: Slots::default() });
+        let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, slots: Slots::default() });
         let clocked = outputs.iter().any(|(_, o)| o.frame_rate().is_some());
         let fps = outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(s.fps);
         let mut b = Bus {
@@ -450,6 +483,7 @@ impl Bus {
             group,
             mixer,
             slots,
+            pvw_full,
             frames,
             outputs,
             make_outputs,
@@ -623,6 +657,7 @@ impl Bus {
             a.delete(&self.gl.gl);
             b.delete(&self.gl.gl);
         }
+        self.pvw_full.delete(&self.gl.gl);
     }
 
     fn publish_view(&self) {
@@ -1214,16 +1249,20 @@ impl Bus {
         // the slot for the UI: one that is neither the newest nor being read
         let slot = self.frames.slots.begin_write(g);
         let (pgm_t, pvw_t) = &self.slots[slot];
-        unsafe {
-            (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, self.gl.fbo);
-            (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, pgm_t.fbo);
-            (g.BlitFramebuffer)(0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST as u32);
-        }
+        let (tw, th) = (self.frames.tex_w, self.frames.tex_h);
+        let shrink = |from: GLuint, to: GLuint| unsafe {
+            (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, from);
+            (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, to);
+            let filter = if (tw, th) == (w, h) { gl::NEAREST } else { gl::LINEAR };
+            (g.BlitFramebuffer)(0, 0, w, h, 0, 0, tw, th, gl::COLOR_BUFFER_BIT, filter as u32);
+        };
+        shrink(self.gl.fbo, pgm_t.fbo);
         if let Some(t) = pvw_tex {
-            self.mixer.weighted_sum(g, pvw_t.fbo, w, h, &[(t, 1.0)]);
+            self.mixer.weighted_sum(g, self.pvw_full.fbo, w, h, &[(t, 1.0)]);
             // what the next take shows: the keys that stay on, and the tied ones switched
             let after: Vec<(GLuint, f32)> = self.dsks.iter().zip(&dsk_tex).filter(|(d, _)| d.on != d.tie).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
-            self.mixer.over(g, pvw_t.fbo, w, h, &after);
+            self.mixer.over(g, self.pvw_full.fbo, w, h, &after);
+            shrink(self.pvw_full.fbo, pvw_t.fbo);
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
         // fences, no glFinish: the UI's GPU waits for this frame, the sources' GPUs for these reads
@@ -1262,6 +1301,7 @@ mod tests {
     /// A running ME takes a new routing: an output moves to another ME (closed there first), one is added.
     #[test]
     fn reroute_moves_outputs_between_mes() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video");
         let out = std::env::temp_dir().join(format!("cn-reroute-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);

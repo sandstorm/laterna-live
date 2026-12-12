@@ -355,7 +355,11 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
     found->Release();
 
     o->rec601 = o->height < 720;
-    if (!supports(o->output, dm, bmdFormat8BitBGRA)) {
+    // Without a keyer the frames go out as 8-bit YUV when the mode has it: the player packs them on the GPU
+    // (half the bytes of BGRA, no conversion in the driver). The keyers need BGRA.
+    if (!keying && supports(o->output, dm, bmdFormat8BitYUV)) {
+        o->format = bmdFormat8BitYUV;
+    } else if (!supports(o->output, dm, bmdFormat8BitBGRA)) {
         if (keying) {
             set_err(err, errlen, dev_name + ": in " + want + " the card takes only YUV, and keying needs BGRA. Use an " +
                                      "interlaced or lower mode (e.g. 1080i50), or fill + key on two outputs (:fill and :key)");
@@ -435,10 +439,10 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
     return o;
 }
 
-/// Schedules one frame. `src` is BGRA rows `stride` bytes apart; bottom_up = GL row order. key_only writes the
-/// alpha as grey (fill+key on two separate outputs). Blocks until the card has room. Returns 0 on success.
-int cn_dl_output_frame(void *handle, const uint8_t *src, long stride, int bottom_up, int key_only) {
-    DLOutput *o = (DLOutput *)handle;
+} // extern "C"
+
+/// Fills a free frame with `fill(bytes, row_bytes)` and schedules it (see cn_dl_output_frame).
+template <typename F> static int schedule_frame(DLOutput *o, F fill) {
     IDeckLinkMutableVideoFrame *f = nullptr;
     {
         std::unique_lock<std::mutex> g(o->lock);
@@ -459,24 +463,7 @@ int cn_dl_output_frame(void *handle, const uint8_t *src, long stride, int bottom
         o->free_frames.push_back(f);
         return 2;
     }
-    long dst_stride = f->GetRowBytes();
-    for (long y = 0; y < o->height; y++) {
-        const uint8_t *s = src + (bottom_up ? (o->height - 1 - y) : y) * stride;
-        uint8_t *d = (uint8_t *)bytes + y * dst_stride;
-        if (o->format == bmdFormat8BitYUV) {
-            bgra_row_to_2vuy(s, d, o->width, key_only != 0, o->rec601);
-        } else if (!key_only) {
-            memcpy(d, s, (size_t)o->width * 4);
-        } else {
-            for (long x = 0; x < o->width; x++) {
-                uint8_t a = s[x * 4 + 3];
-                d[x * 4] = a;
-                d[x * 4 + 1] = a;
-                d[x * 4 + 2] = a;
-                d[x * 4 + 3] = 255;
-            }
-        }
-    }
+    fill((uint8_t *)bytes, (long)f->GetRowBytes());
     buf->EndAccess(bmdBufferAccessWrite);
     buf->Release();
     if (o->output->ScheduleVideoFrame(f, o->scheduled * o->duration, o->duration, o->scale) != S_OK) {
@@ -493,6 +480,50 @@ int cn_dl_output_frame(void *handle, const uint8_t *src, long stride, int bottom
         o->started = true;
     }
     return 0;
+}
+
+extern "C" {
+
+/// Schedules one frame. `src` is BGRA rows `stride` bytes apart; bottom_up = GL row order. key_only writes the
+/// alpha as grey (fill+key on two separate outputs). Blocks until the card has room. Returns 0 on success.
+int cn_dl_output_frame(void *handle, const uint8_t *src, long stride, int bottom_up, int key_only) {
+    DLOutput *o = (DLOutput *)handle;
+    return schedule_frame(o, [&](uint8_t *bytes, long dst_stride) {
+        for (long y = 0; y < o->height; y++) {
+            const uint8_t *s = src + (bottom_up ? (o->height - 1 - y) : y) * stride;
+            uint8_t *d = bytes + y * dst_stride;
+            if (o->format == bmdFormat8BitYUV) {
+                bgra_row_to_2vuy(s, d, o->width, key_only != 0, o->rec601);
+            } else if (!key_only) {
+                memcpy(d, s, (size_t)o->width * 4);
+            } else {
+                for (long x = 0; x < o->width; x++) {
+                    uint8_t a = s[x * 4 + 3];
+                    d[x * 4] = a;
+                    d[x * 4 + 1] = a;
+                    d[x * 4 + 2] = a;
+                    d[x * 4 + 3] = 255;
+                }
+            }
+        }
+    });
+}
+
+/// Schedules a frame already in the output's pixel format (cn_dl_output_format), rows top first, `stride` bytes
+/// apart: a copy per row. Blocks until the card has room. Returns 0 on success.
+int cn_dl_output_packed(void *handle, const uint8_t *src, long stride) {
+    DLOutput *o = (DLOutput *)handle;
+    return schedule_frame(o, [&](uint8_t *bytes, long dst_stride) {
+        size_t row = (size_t)(stride < dst_stride ? stride : dst_stride);
+        for (long y = 0; y < o->height; y++) memcpy(bytes + y * dst_stride, src + y * stride, row);
+    });
+}
+
+/// The pixel format frames go out in: 0 BGRA, 1 8-bit YUV 4:2:2 ("2vuy"). *rec601: SD colours.
+int cn_dl_output_format(void *handle, int *rec601) {
+    DLOutput *o = (DLOutput *)handle;
+    *rec601 = o->rec601 ? 1 : 0;
+    return o->format == bmdFormat8BitYUV ? 1 : 0;
 }
 
 void cn_dl_output_stats(void *handle, uint64_t *completed, uint64_t *late, uint64_t *dropped) {
