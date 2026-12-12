@@ -2,17 +2,21 @@
 //! `patch.json`), shared by every ME, and the operator page's layout of them.
 //!
 //! An entry's id is its folder relative to the show root ("video/03-lt-bar"; with `--folder` just the name).
-//! The layout (`<root>/layout.json`, written by the web page) holds, by id: the column order, which patches are
-//! keys (KEY rows) and which scenes (PVW / PGM rows; unlisted ones go by name: `key-…` / `lt-…` are keys), restart
-//! on take per patch, and per ME the stars of the starred view ("scene", "dsk1", "dsk2", …). The per-folder
-//! layout.json files of earlier versions are read once and merged.
+//! Every patch can go on every row of every ME (PVW, PGM, KEY 1..n). The layout (`<root>/layout.json`, version 3,
+//! written by the web page) holds, by id: the column order, restart on take, the frame rate cap, and which buttons
+//! are visible: `"vis": {"<ME>" | "*": {"pvw" | "pgm" | "dskN": {id: bool}}}` (an ME's own setting, else "*", else
+//! by name: `key-…` / `lt-…` patches on the key rows, the others on PVW / PGM).
+//!
+//! Earlier layouts are converted when read: version 2's scene / key roles (where they differ from the name) become
+//! "*" visibility, its stars the visibility of that ME's rows; the per-folder layout.json files before that are
+//! merged first.
 //!
 //! Restart on take: the patch waits at its first frame until it goes on air (a lower third animates in), and is
-//! loaded again once it is off air. Set per patch; else its group's `restart`; else on for keys, and for scenes
-//! when the switcher runs with `--restart-at-take`.
+//! loaded again once it is off air. Set per patch; else its group's `restart`; else on for `key-…` / `lt-…`
+//! patches, and for the others when the switcher runs with `--restart-at-take`.
 //!
-//! A patch can be capped ("cap": {id: {"fps": 2, "blend": true}}): it renders at most that often, holding or
-//! crossfading in between (source.rs). The page shows each patch's cost (CPU ms per frame, frames a second) as
+//! A patch can be capped ("cap": {id: {"fps": 2, "blend": true}}): it renders at most that often, crossfading (the
+//! default) or holding in between (source.rs). The page shows each patch's cost (CPU ms per frame, frames a second) as
 //! the sources report it (`cost`).
 //!
 //! Sources are shared: an ME asking for a patch that another ME of the same size already runs gets that one
@@ -75,7 +79,7 @@ fn rel_id(root: &Path, p: &Path) -> String {
     rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")
 }
 
-/// `key-…` and `lt-…` (after an optional number) are keys unless the layout says otherwise.
+/// `key-…` and `lt-…` (after an optional number): shown on the key rows and restarting on take by default.
 pub fn key_by_name(name: &str) -> bool {
     let n = name.trim_start_matches(|c: char| c.is_ascii_digit());
     let n = if n.len() < name.len() { n.strip_prefix('-').unwrap_or(n) } else { n };
@@ -109,7 +113,7 @@ impl Pool {
             let folders: Vec<String> = groups.iter().map(|g| g.folder.display().to_string()).collect();
             return Err(format!("{}: no subfolders with a patch.json", folders.join(", ")));
         }
-        let layout = load_layout(&root, legacy);
+        let layout = upgrade(load_layout(&root, legacy), &entries);
         let caps = RwLock::new(caps_of(&layout));
         Ok(Pool {
             caps,
@@ -153,7 +157,7 @@ impl Pool {
 
     /// A layout from the page (cleaned), in effect at once and saved.
     pub fn set_layout(&self, v: &Value) -> Result<(), String> {
-        let l = clean_layout(v).ok_or("layout {order, keys, scenes, restart, stars} needed")?;
+        let l = clean_layout(v).ok_or("layout {order, restart, cap, vis} needed")?;
         let file = self.root.join(LAYOUT);
         std::fs::write(&file, serde_json::to_string_pretty(&l).unwrap_or_default() + "\n").map_err(|e| format!("{}: {}", file.display(), e))?;
         *self.caps.write().unwrap() = caps_of(&l);
@@ -173,11 +177,6 @@ impl Pool {
         self.costs.lock().unwrap().get(id).copied()
     }
 
-    /// The patch is a key (KEY rows), else a scene.
-    pub fn is_key(&self, e: &Entry) -> bool {
-        is_key(&self.layout.lock().unwrap(), e)
-    }
-
     /// The patch waits at its first frame until it goes on air.
     pub fn restart(&self, e: &Entry) -> bool {
         let l = self.layout.lock().unwrap();
@@ -187,7 +186,7 @@ impl Pool {
         if let Some(b) = self.groups.get(e.group).and_then(|g| g.restart) {
             return b;
         }
-        is_key(&l, e) || self.restart_scenes
+        key_by_name(&e.name) || self.restart_scenes
     }
 
     /// The source for `e` at `size`: the one an ME of this size already runs (unless `fresh`: a new one, e.g. to
@@ -217,23 +216,12 @@ impl Pool {
     }
 }
 
-fn is_key(l: &Value, e: &Entry) -> bool {
-    let has = |k: &str| l[k].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(&e.id)));
-    if has("keys") {
-        true
-    } else if has("scenes") {
-        false
-    } else {
-        key_by_name(&e.name)
-    }
-}
-
 fn caps_of(l: &Value) -> HashMap<String, Cap> {
     let mut m = HashMap::new();
     for (id, c) in l["cap"].as_object().into_iter().flatten() {
         let fps = c["fps"].as_f64().unwrap_or(0.0) as f32;
         if fps > 0.0 {
-            m.insert(id.clone(), Cap { fps, blend: c["blend"].as_bool().unwrap_or(false) });
+            m.insert(id.clone(), Cap { fps, blend: c["blend"].as_bool().unwrap_or(true) });
         }
     }
     m
@@ -243,19 +231,14 @@ fn strings(v: &Value) -> Option<Vec<String>> {
     v.as_array()?.iter().map(|x| x.as_str().map(String::from)).collect()
 }
 
-/// Keeps what the layout holds: {order, keys, scenes, restart: {id: bool}, cap: {id: {fps, blend}},
-/// stars: {ME: {scene | dskN: [ids]}}}.
+/// A row name: "pvw", "pgm", "dsk1".."dsk8".
+fn row_name(k: &str) -> bool {
+    k == "pvw" || k == "pgm" || k.strip_prefix("dsk").and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| (1..=super::bus::MAX_KEYS).contains(&n))
+}
+
+/// Keeps what the layout holds: {order: [ids], restart: {id: bool}, cap: {id: {fps, blend}},
+/// vis: {ME | "*": {row: {id: bool}}}}.
 pub fn clean_layout(v: &Value) -> Option<Value> {
-    let mut stars = Map::new();
-    for (me, s) in v.get("stars")?.as_object()? {
-        let mut m = Map::new();
-        for (k, list) in s.as_object()? {
-            if k == "scene" || k.strip_prefix("dsk").is_some_and(|n| n.parse::<u8>().is_ok()) {
-                m.insert(k.clone(), json!(strings(list)?));
-            }
-        }
-        stars.insert(me.clone(), Value::Object(m));
-    }
     let mut restart = Map::new();
     for (id, b) in v.get("restart").and_then(|r| r.as_object()).into_iter().flatten() {
         restart.insert(id.clone(), json!(b.as_bool()?));
@@ -264,25 +247,72 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
     for (id, c) in v.get("cap").and_then(|r| r.as_object()).into_iter().flatten() {
         let fps = c.get("fps")?.as_f64()?;
         if fps > 0.0 {
-            cap.insert(id.clone(), json!({"fps": fps.min(240.0), "blend": c.get("blend").and_then(|b| b.as_bool()).unwrap_or(false)}));
+            cap.insert(id.clone(), json!({"fps": fps.min(240.0), "blend": c.get("blend").and_then(|b| b.as_bool()).unwrap_or(true)}));
         }
     }
-    Some(json!({
-        "version": 2,
-        "order": strings(v.get("order")?)?,
-        "keys": strings(v.get("keys")?)?,
-        "scenes": strings(v.get("scenes")?)?,
-        "restart": restart,
-        "cap": cap,
-        "stars": stars,
-    }))
+    let mut vis = Map::new();
+    for (me, rows) in v.get("vis").and_then(|r| r.as_object()).into_iter().flatten() {
+        let mut m = Map::new();
+        for (row, ids) in rows.as_object()? {
+            if !row_name(row) {
+                continue;
+            }
+            let mut r = Map::new();
+            for (id, b) in ids.as_object()? {
+                r.insert(id.clone(), json!(b.as_bool()?));
+            }
+            m.insert(row.clone(), Value::Object(r));
+        }
+        vis.insert(me.clone(), Value::Object(m));
+    }
+    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "vis": vis}))
+}
+
+/// A version 2 layout (or the per-folder ones merged into that shape) as version 3, for these patches: roles that
+/// differ from the name become "*" visibility (and restart, which followed the role), an ME's stars the
+/// visibility of its rows (a row without stars showed all of its section).
+fn upgrade(l: Value, entries: &[Entry]) -> Value {
+    if l["version"] == 3 {
+        return clean_layout(&l).unwrap_or_else(|| json!({"version": 3, "order": [], "restart": {}, "cap": {}, "vis": {}}));
+    }
+    let has = |k: &str, id: &str| l[k].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(id)));
+    let key = |e: &Entry| if has("keys", &e.id) { true } else if has("scenes", &e.id) { false } else { key_by_name(&e.name) };
+    let rows: Vec<String> = ["pvw", "pgm"].iter().map(|r| r.to_string()).chain((1..=super::bus::MAX_KEYS).map(|k| format!("dsk{}", k))).collect();
+    let on_row = |row: &str, k: bool| if row.starts_with("dsk") { k } else { !k };
+    let mut restart = l["restart"].as_object().cloned().unwrap_or_default();
+    let mut all = Map::new();
+    for e in entries.iter().filter(|e| key(e) != key_by_name(&e.name)) {
+        for row in &rows {
+            all.entry(row.clone()).or_insert_with(|| json!({}))[&e.id] = json!(on_row(row, key(e)));
+        }
+        restart.entry(e.id.clone()).or_insert(json!(key(e)));
+    }
+    let mut vis = Map::new();
+    vis.insert("*".into(), Value::Object(all));
+    for (me, st) in l["stars"].as_object().into_iter().flatten() {
+        let mut m = Map::new();
+        for row in &rows {
+            let star = if row.starts_with("dsk") { row.as_str() } else { "scene" };
+            let starred = strings(&st[star]).unwrap_or_default();
+            if starred.is_empty() {
+                continue;
+            }
+            // starred: visible; the rest of that section hidden; the other section stays hidden by its role
+            let r: Map<String, Value> = entries.iter().map(|e| (e.id.clone(), json!(starred.contains(&e.id)))).collect();
+            m.insert(row.clone(), Value::Object(r));
+        }
+        vis.insert(me.clone(), Value::Object(m));
+    }
+    let order = l["order"].clone();
+    clean_layout(&json!({"order": if order.is_array() { order } else { json!([]) }, "restart": restart, "cap": l["cap"].clone(), "vis": vis}))
+        .unwrap_or_else(|| json!({"version": 3, "order": [], "restart": {}, "cap": {}, "vis": {}}))
 }
 
 /// `<root>/layout.json`, or the earlier per-folder ones merged (`legacy`: ME name and its folder; with
 /// `--folder` that folder is the root).
 fn load_layout(root: &Path, legacy: &[(String, PathBuf)]) -> Value {
     let read = |f: &Path| std::fs::read_to_string(f).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v.is_object());
-    if let Some(v) = read(&root.join(LAYOUT)).filter(|v| v["version"] == 2).and_then(|v| clean_layout(&v)) {
+    if let Some(v) = read(&root.join(LAYOUT)).filter(|v| v["version"] == 2 || v["version"] == 3) {
         return v;
     }
     let (mut order, mut keys, mut scenes) = (vec![], vec![], vec![]);
@@ -352,14 +382,19 @@ mod tests {
         let e = pool.entries();
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "bg/02-b", "lt/03-lt-x", "lt/04-y"]);
         assert_eq!(e[3].group, 1);
-        assert!(pool.is_key(&e[2]), "by name");
-        assert!(pool.is_key(&e[3]), "by the old layout");
-        assert!(!pool.is_key(&e[0]));
-        assert!(!pool.restart(&e[0]), "a scene, no --restart-at-take");
+        assert!(!pool.restart(&e[0]), "not a key by name, no --restart-at-take");
         assert!(pool.restart(&e[3]), "its group restarts");
         let l = pool.layout();
+        assert_eq!(l["version"], 3);
         assert_eq!(l["order"], json!(["lt/04-y", "lt/03-lt-x"]));
-        assert_eq!(l["stars"]["VIDEO"]["dsk2"], json!(["lt/04-y"]));
+        // 04-y was a key by the old layout (not by name): on the key rows, off PVW, for every ME
+        assert_eq!(l["vis"]["*"]["dsk1"]["lt/04-y"], true);
+        assert_eq!(l["vis"]["*"]["pvw"]["lt/04-y"], false);
+        assert_eq!(l["restart"]["lt/04-y"], true, "it restarted as a key");
+        // VIDEO starred it alone on DSK 2: visible there, the others hidden
+        assert_eq!(l["vis"]["VIDEO"]["dsk2"]["lt/04-y"], true);
+        assert_eq!(l["vis"]["VIDEO"]["dsk2"]["lt/03-lt-x"], false);
+        assert!(l["vis"]["VIDEO"].get("dsk1").is_none(), "no stars on DSK 1: by role");
         // the page sets restart for one patch; saved as <root>/layout.json, version 2
         let mut l2 = l.clone();
         l2["restart"] = json!({"bg/01-a": true});
@@ -369,9 +404,15 @@ mod tests {
         assert_eq!(pool.cap("bg/02-b"), Cap { fps: 2.0, blend: true });
         assert_eq!(pool.cap("bg/01-a"), Cap::default(), "fps 0: not capped");
         let saved: Value = serde_json::from_str(&std::fs::read_to_string(root.join(LAYOUT)).unwrap()).unwrap();
-        assert_eq!(saved["version"], 2);
+        assert_eq!(saved["version"], 3);
         assert_eq!(saved["restart"]["bg/01-a"], true);
-        assert!(clean_layout(&json!({"order": [1], "keys": [], "scenes": [], "stars": {}})).is_none());
+        assert!(clean_layout(&json!({"order": [1]})).is_none());
+        let v = clean_layout(&json!({"order": [], "vis": {"A": {"pvw": {"x": true}, "evil": {"y": true}}}, "cap": {"x": {"fps": 2}}})).unwrap();
+        assert_eq!(v["vis"]["A"], json!({"pvw": {"x": true}}));
+        assert_eq!(v["cap"]["x"]["blend"], true, "crossfade by default");
+        // read again: version 3 as saved
+        let pool2 = Pool::new(root.clone(), vec![Group { name: "Backgrounds".into(), folder: root.join("bg"), restart: None }], false, &[]).unwrap();
+        assert_eq!(pool2.layout()["vis"]["VIDEO"]["dsk2"]["lt/04-y"], true);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

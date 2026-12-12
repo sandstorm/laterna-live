@@ -212,11 +212,11 @@ afterwards the old program sits in PVW), **FTB** (fades the program, and with it
 
 **Sources: one pool for the show.** The patches are in **groups**, each a folder of the show (its subfolders are the
 patches; `--folder` is one group). Every ME takes any patch of any group. A patch's id is its folder below the show
-(`video/03-lt-neoscon-bar`). A patch is a **scene** (PVW / PGM) or a **key** (the key layers): by name `key-…` and
-`lt-…` are keys, set otherwise on the web page. **Restart on take** is per patch: the patch waits at its first frame
+(`video/03-lt-neoscon-bar`). Any patch can go on any row (PVW, PGM, the key layers); which buttons the page shows is set there, by default `key-…` /
+`lt-…` patches on the key rows and the others on PVW / PGM. **Restart on take** is per patch: the patch waits at its first frame
 until it goes on air and is loaded again once it is off air (a lower third animates in each time). Set per patch on
-the web page (setup), else per group (`"restart": true`), else on for keys and off for scenes (`--restart-at-take`:
-scenes too). A patch used by two MEs of the same size renders once (one source, read by both), at the show clock.
+the web page (setup, ⚙), else per group (`"restart": true`), else on for `key-…` / `lt-…` patches and off for the
+others (`--restart-at-take`: those too). A patch used by two MEs of the same size renders once (one source, read by both), at the show clock.
 
 **The show clock.** One tick per show frame for every ME. The ME with a DeckLink output drives it (the card's clock),
 else, with one ME, that ME, else an internal clock at the show's `fps`; `"clock"` in show.json (an ME's name or
@@ -284,9 +284,9 @@ frame or two later), so it adds no latency; `CN_GPU_TIMING=0` turns it off. `mis
 checks a machine: whether its timer queries work, a test shader and a patch timed with a query, a fence and
 glFinish, and what a query costs.
 
-**Frame rate caps.** In setup each patch can be capped (every frame, 30, 15, 10, 5, 2, 1 a second): it renders at
+**Frame rate caps.** In setup (⚙) each patch can be capped (every frame, 30, 15, 10, 5, 2, 1 a second): it renders at
 most that often, e.g. a slow background behind the lower thirds, and leaves the GPU to what moves. Between renders
-it holds the last frame or **crossfades** from the previous render to the newest (smooth for slow pictures, one
+it **crossfades** from the previous render to the newest (the default) or holds the last frame (smooth for slow pictures, one
 interval behind; a cheap blend per frame instead of the whole patch). Saved in layout.json (`"cap"`). On ANGLE's
 OpenGL backend (no Metal, e.g. software rendering) contexts used from several threads break, so there the threads
 take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
@@ -294,16 +294,7 @@ take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
 **Operating it: the web page.** The switcher prints `control: http://<name>.local:8600/?pin=1234` (and the same
 with the LAN address): open it in a browser or on an iPad and bookmark it. The PIN is in the address, kept in a
 cookie, and the same on every start: a random one the first time, remembered in `~/.config/cables-native/switcher-pin`;
-`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per ME (tap to make it active), then the pool for the active ME: per group a **Scenes** section with rows PVW (tap: cue)
-and PGM (tap: straight on air), and a **Keys** section with one row per key layer (tap: that layer's source); one
-column per patch, no live pictures (tally only). Beside the grid: CUT / AUTO / FTB, the rate, the key layers, demo,
-the output window, and the log. **★ starred / all**: in *all* every button has a ☆ in its top corner; tap it to star
-that button for this ME (one star for PVW + PGM, one per key layer). *starred* shows exactly the starred buttons (a
-section with no stars shows all of it); nothing is added or moved when something goes on air, so the page never
-jumps. **setup** orders the columns (drag, or ◀ ▶), makes a patch a key or a scene (drag it to the other section, or
-↓ to keys / ↑ to scenes) and sets restart on take per patch. Order, roles, restart and the stars of every ME are saved
-in `<show>/layout.json` (the per-folder layout.json files of earlier versions are read once and merged); the view is
-remembered per browser. Keys 1-9 on the page cue the scenes in page order. Tally only: the picture is on the show machine, where the
+`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per ME (tap to make it active), with its frame timing bar, then one grid for the active ME: every patch is a column (the groups side by side, each under a band with its name), with a button on every row: PVW (tap: cue), PGM (tap: straight on air) and KEY 1..n (tap: that key layer's source). No live pictures (tally only). Beside the grid: CUT / AUTO / FTB, the rate, the key layers, demo, the output window, and the log. **setup**: tap a button to show or hide it on this ME (hidden buttons leave a gap, so a patch keeps its column; a patch with no visible button is left out); drag a column by its handle ⠿ to move it within its group; ⚙ opens the patch's settings: restart on take, the frame rate cap (crossfade or hold in between), its buttons on this ME, its cost, the editor link. By default `key-…` / `lt-…` patches show on the key rows and the others on PVW / PGM. Order, visibility (per ME, or for every ME), restart and caps are saved in `<show>/layout.json` (version 3; earlier layouts are converted: scene / key roles become visibility, an ME's stars the visibility of its rows). Keys 1-9 on the page cue the visible PVW buttons in page order. Tally only: the picture is on the show machine, where the
 multiview window (above other windows, no title bar: drag it anywhere to move it) has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
 the left). Keys in the windows act on the active bus: Tab next bus, ↑↓ select, Enter or 1-9 cue, Ctrl+1-9 straight
 on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, T multiview always on top (on by default, `--no-on-top`; also in the control page), Q twice to quit. The

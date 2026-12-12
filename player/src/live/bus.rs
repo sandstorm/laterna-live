@@ -538,7 +538,7 @@ impl Bus {
         b.gpu = crate::gpu_timer::GpuTimers::new(&b.gl, GPU_STAGES.len());
         b.say(format!("{}x{} on {}", width, height, b.gl.gl.string(gl::RENDERER)));
         // as on a switcher after power-up: black on program, the first scene on preview
-        let first = b.entries.iter().position(|e| !b.pool.is_key(e)).unwrap_or(0);
+        let first = b.entries.iter().position(|e| !super::pool::key_by_name(&e.name)).unwrap_or(0);
         b.cue(first);
         Ok(b)
     }
@@ -1378,7 +1378,7 @@ mod tests {
         let pool = test_pool();
         let key = pool.entries().iter().position(|e| e.name.contains("-lt-")).unwrap();
         let id = pool.entries()[key].id.clone();
-        assert!(pool.is_key(&pool.entries()[key]) && pool.restart(&pool.entries()[key]));
+        assert!(pool.restart(&pool.entries()[key]));
         let clock = Arc::new(Clock::default());
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();

@@ -6,10 +6,9 @@
 //!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it)
 //!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (index: a pool entry; key layer actions: "dsk": k)
-//!   POST /api/layout  {"layout": {"order": [ids], "keys": [ids], "scenes": [ids], "restart": {id: bool},
+//!   POST /api/layout  {"layout": {"order": [ids], "restart": {id: bool}, "vis": {ME: {row: {id: bool}}},
 //!                     "cap": {id: {"fps": 2, "blend": true}},
-//!                     "stars": {"<ME>": {"scene": [ids], "dsk1": [ids], …}}}}: the show's layout (pool.rs), in
-//!                     effect at once, saved as <show>/layout.json
+//!                     (ME "*": every ME; rows pvw, pgm, dsk1..)}: the show's layout (pool.rs), in effect at once, saved as <show>/layout.json
 //!   /edit, /edit/...  the editor (editor::Backend), /patch/... patch files (thumbnails)
 
 use std::path::PathBuf;
@@ -333,7 +332,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
             });
             let cost = pool.cost(&e.id).map(|c| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms}));
             json!({
-                "id": e.id, "name": e.name, "group": e.group, "key": pool.is_key(e), "restart": pool.restart(e), "cost": cost,
+                "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "edit": editor.then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
@@ -414,8 +413,8 @@ mod tests {
         let s = state(&shared, true);
         assert_eq!(s["buses"][0]["pgm"]["name"], "led/a b");
         assert_eq!(s["entries"][0]["edit"], "/edit/led/a%20b");
-        assert_eq!(s["entries"][0]["key"], false);
-        assert_eq!(s["entries"][1]["key"], true, "lt-: a key by name");
+        assert_eq!(s["entries"][0]["keyByName"], false);
+        assert_eq!(s["entries"][1]["keyByName"], true, "lt-: a key by name");
         assert_eq!(s["entries"][1]["restart"], true, "keys restart on take");
         assert_eq!(s["groups"][0]["name"], "LED");
         assert_eq!(s["buses"][0]["size"], json!([768, 256]));
