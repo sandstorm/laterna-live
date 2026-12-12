@@ -330,6 +330,24 @@ for `outSeconds` while the patch animates out, then takes it away. Going on it s
 animation itself comes from restart on take). A patch without `outSeconds` fades at the key's rate; the windows'
 ON AIR (DSK CUT) stays a hard cut.
 
+**Shaders as sources.** A source folder can hold a shader instead of a cables patch (`source::content_file`: the
+first of `patch.json`, `image.glsl`, `*.fs`):
+
+- **ISF** (`<name>.fs`, optional `<name>.vs`; the format of VDMX, HeavyM and the ISF editor, crate
+  `player/crates/isf`): inputs event, bool, long, float, point2D, color (the shader's controls), image (a picture
+  in the folder named after the input, `<input>.png`/.jpg/.webp), audio and audioFFT (the machine's audio input);
+  IMPORTED pictures; several PASSES with targets, PERSISTENT and FLOAT buffers, sizes as expressions
+  (`"$WIDTH/2"`); TIME, TIMEDELTA, RENDERSIZE, PASSINDEX, FRAMEINDEX, DATE. The desktop GLSL (gl_FragColor,
+  texture2D, varying) is translated to GLSL ES 3.00.
+- **Shadertoy** (`image.glsl`: the Image tab's code with `mainImage`, crate `player/crates/shadertoy`, runs on the ISF
+  renderer): iResolution, iTime, iTimeDelta, iFrame, iFrameRate, iDate, iMouse (0), iChannel0-3 from
+  `iChannel0.png` … in the folder, iChannelResolution. One pass; Buffer A-D and the Common tab are not supported yet.
+
+`shows/shaders/` has one of each (`cables-native live --folder shows/shaders`). Compile errors show as the
+source's note. Shaders have no editor link. A source's content sits behind `cables_core::content::Content`
+(frame, params, set_param, number, log, note); a cables patch's number / bool / string variables are its params
+too (but `onAir`, `outSeconds` and names starting with `_`).
+
 ### Editing patches: the cables editor in the switcher
 
 The editor's preferences are kept in `~/.config/cables-native/editor-settings.json` (its intro tour counts as done).
@@ -419,6 +437,9 @@ player/crates/cables-core/   cables.gl rebuilt in Rust (library), the part that 
   src/fonts.rs           font lookup by family/weight + canvas-like text measure/fill
   src/image.rs           image decoding (zune)
   shaders/               shader sources copied unchanged from cables (MIT)
+  src/content.rs         the Content trait (what a live source shows) and a cables patch as content
+player/crates/isf/       ISF shaders as content: header, GLSL ES translation, passes, persistent buffers, audio
+player/crates/shadertoy/ Shadertoy mainImage code as an ISF document
 conformance/lib/         Chrome driver, static server, op bundler, frame protocol, image comparison
 conformance/cases/       op cases + stress patches
 ```

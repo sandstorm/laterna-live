@@ -1,0 +1,10 @@
+[package]
+name = "shadertoy"
+version = "0.1.0"
+edition = "2021"
+description = "Shadertoy single-pass shaders (mainImage) as live content, run by the isf crate"
+
+[dependencies]
+cables-core = { path = "../cables-core", default-features = false }
+isf = { path = "../isf" }
+serde_json = "1"

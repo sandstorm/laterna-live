@@ -451,10 +451,54 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
 
 type Loaded = (Box<dyn Content>, RenderTarget, Vec<RenderTarget>);
 
-/// The content of `file` (pool.rs: what a source folder holds) for the current context of `ctx`.
+/// What a source folder holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    /// a cables patch (`patch.json`)
+    Cables,
+    /// an ISF shader (`<name>.fs`)
+    Isf,
+    /// Shadertoy code (`image.glsl`)
+    Shadertoy,
+}
+
+impl Kind {
+    pub fn of(file: &std::path::Path) -> Kind {
+        match file.file_name().and_then(|n| n.to_str()) {
+            Some("image.glsl") => Kind::Shadertoy,
+            Some(n) if n.ends_with(".fs") => Kind::Isf,
+            _ => Kind::Cables,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Cables => "cables",
+            Kind::Isf => "isf",
+            Kind::Shadertoy => "shadertoy",
+        }
+    }
+}
+
+/// The file a folder shows: its `patch.json`, else `image.glsl`, else its first `*.fs` (by name).
+pub fn content_file(dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    for n in ["patch.json", "image.glsl"] {
+        if dir.join(n).is_file() {
+            return Some(dir.join(n));
+        }
+    }
+    let mut fs: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "fs") && p.is_file()).collect();
+    fs.sort();
+    fs.into_iter().next()
+}
+
+/// The content of `file` (see content_file) for the current context of `ctx`.
 pub fn open(ctx: &Headless, file: &str) -> Result<Box<dyn Content>, String> {
-    let (p, _) = Patch::load(ctx, file, None, crate::CLOCK_BASE)?;
-    Ok(Box::new(p))
+    let path = std::path::Path::new(file);
+    Ok(match Kind::of(path) {
+        Kind::Cables => Box::new(Patch::load(ctx, file, None, crate::CLOCK_BASE)?.0),
+        Kind::Isf => Box::new(isf::Isf::load(ctx, path)?),
+        Kind::Shadertoy => Box::new(shadertoy::load(ctx, path)?),
+    })
 }
 
 /// The content with its work target at the render size, the slots at the output size.
@@ -471,6 +515,59 @@ fn load(ctx: &Headless, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The example shaders in shows/shaders load and render.
+    #[test]
+    fn example_shaders_compile() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let ctx = Headless::new(32, 18).unwrap();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/shaders");
+        let mut n = 0;
+        for d in std::fs::read_dir(&root).unwrap().flatten() {
+            let Some(file) = content_file(&d.path()) else { continue };
+            let mut c = open(&ctx, &file.to_string_lossy()).unwrap_or_else(|e| panic!("{}: {}", file.display(), e));
+            c.frame(1.0, ctx.fbo);
+            assert!(c.take_log().is_empty(), "{}", file.display());
+            n += 1;
+        }
+        assert_eq!(n, 2);
+    }
+
+    /// A folder with an ISF shader is a source: its inputs are its params, a value set reaches its picture.
+    #[test]
+    fn an_isf_folder_is_a_source() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("cn-isf-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("red.fs"), "/*{\"ISFVSN\": \"2\", \"INPUTS\": [{\"NAME\": \"amount\", \"TYPE\": \"float\", \"DEFAULT\": 0.0}]}*/\nvoid main() { gl_FragColor = vec4(amount, 0.0, 0.0, 1.0); }").unwrap();
+        let file = content_file(&dir).unwrap();
+        assert_eq!(Kind::of(&file), Kind::Isf);
+        let gl = Headless::new(16, 16).unwrap();
+        let s = Source::spawn("red".into(), file.to_string_lossy().into_owned(), gl.share_group(), (16, 16), Scale::default(), false, Default::default(), String::new()).unwrap();
+        s.set_param("amount", serde_json::json!(1.0));
+        let t = Instant::now();
+        while s.status() != Status::Ready && t.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(s.status(), Status::Ready, "{:?}", s.note());
+        assert_eq!(s.params().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["amount"]);
+        let g = &gl.gl;
+        let tex = s.acquire(g, 0).expect("a frame");
+        let px = unsafe {
+            let mut fbo = 0;
+            (g.GenFramebuffers)(1, &mut fbo);
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+            (g.FramebufferTexture2D)(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0, gl::TEXTURE_2D, tex, 0);
+            let mut px = [0u8; 4];
+            (g.ReadPixels)(8, 8, 1, 1, gl::RGBA, gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut _);
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, 0);
+            (g.DeleteFramebuffers)(1, &fbo);
+            px
+        };
+        s.release(g, 0);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(px, [255, 0, 0, 255]);
+    }
 
     /// At a quarter of the size (with dither): it renders at 8x4 and its output is the full 32x16, filled.
     #[test]

@@ -237,6 +237,7 @@ gl_api! {
     fn RenderbufferStorageMultisample(t: GLenum, samples: GLsizei, fmt: GLenum, w: GLsizei, h: GLsizei);
     fn DeleteRenderbuffers(n: GLsizei, r: *const GLuint);
     fn CopyTexImage2D(t: GLenum, level: GLint, ifmt: GLenum, x: GLint, y: GLint, w: GLsizei, h: GLsizei, border: GLint);
+    fn CopyTexSubImage2D(t: GLenum, level: GLint, xo: GLint, yo: GLint, x: GLint, y: GLint, w: GLsizei, h: GLsizei);
     fn GetIntegerv(p: GLenum, out: *mut GLint);
     fn IsEnabled(cap: GLenum) -> u8;
     fn DeleteProgram(p: GLuint);

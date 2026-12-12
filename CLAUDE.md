@@ -93,5 +93,6 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   ANGLE (`.deps/angle`); `player:build` copies ANGLE next to the binary, where `gl.rs` looks first.
 - `out/` holds generated references/reports (not needed; regenerate).
 - The original shaders in `player/crates/cables-core/shaders/` are copied unchanged from cables (MIT).
-- `player/` is a Cargo workspace: `crates/cables-core` (cables.gl in Rust: engine, ops, shaders; no switcher code) and
-  the `cables-native` binary (players, switcher, outputs, editor backend). `cargo test` in `player/` runs both.
+- `player/` is a Cargo workspace: `crates/cables-core` (cables.gl in Rust: engine, ops, shaders, the `Content` trait; no
+  switcher code), `crates/isf` and `crates/shadertoy` (shader sources as Content) and the `cables-native` binary
+  (players, switcher, outputs, editor backend). `cargo test` in `player/` runs them all.

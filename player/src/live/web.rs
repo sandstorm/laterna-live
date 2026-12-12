@@ -410,10 +410,11 @@ fn state(shared: &Shared, editor: bool) -> Value {
                     Some(format!("/patch/{}/screenshot.{}?t={}", url, x, t))
                 })
             });
+            let kind = super::source::Kind::of(&e.patch);
             let cost = pool.cost(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
-                "note": pool.note(&e.id), "edit": editor.then(|| format!("/edit/{}", url)), "thumb": thumb,
+                "note": pool.note(&e.id), "kind": kind.name(), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
         .collect();

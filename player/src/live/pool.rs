@@ -1,5 +1,5 @@
 //! The show's sources: one pool of patches in groups (a group is a folder of the show, its subfolders holding a
-//! `patch.json`), shared by every ME, and the operator page's layout of them.
+//! `patch.json`, a Shadertoy `image.glsl` or an ISF `*.fs`: source::content_file), shared by every ME, and the operator page's layout of them.
 //!
 //! An entry's id is its folder relative to the show root ("video/03-lt-bar"; with `--folder` just the name).
 //! Every patch can go on every row of every ME (PVW, PGM, KEY 1..n). The layout (`<root>/layout.json`, version 3,
@@ -51,6 +51,7 @@ pub struct Entry {
     /// the patch folder's name
     pub name: String,
     pub group: usize,
+    /// the file it shows (patch.json, image.glsl or *.fs)
     pub patch: PathBuf,
 }
 
@@ -62,10 +63,10 @@ pub fn scan(root: &Path, groups: &[Group]) -> Result<Vec<Entry>, String> {
         let mut v: Vec<Entry> = dir
             .flatten()
             .map(|d| d.path())
-            .filter(|p| p.join("patch.json").is_file())
-            .map(|p| {
+            .filter_map(|p| {
+                let file = super::source::content_file(&p)?;
                 let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                Entry { id: rel_id(root, &p), name, group: g, patch: p.join("patch.json") }
+                Some(Entry { id: rel_id(root, &p), name, group: g, patch: file })
             })
             .collect();
         v.sort_by_key(|a| a.name.to_lowercase());
@@ -115,7 +116,7 @@ impl Pool {
         let entries = scan(&root, &groups)?;
         if entries.is_empty() {
             let folders: Vec<String> = groups.iter().map(|g| g.folder.display().to_string()).collect();
-            return Err(format!("{}: no subfolders with a patch.json", folders.join(", ")));
+            return Err(format!("{}: no subfolders with a patch.json, image.glsl or *.fs", folders.join(", ")));
         }
         let layout = upgrade(load_layout(&root, legacy), &entries);
         let caps = RwLock::new(caps_of(&layout));

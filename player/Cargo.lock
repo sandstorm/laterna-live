@@ -267,11 +267,13 @@ dependencies = [
  "cables-core",
  "cc",
  "gltf",
+ "isf",
  "libc",
  "objc2 0.6.5",
  "ratatui",
  "raw-window-handle",
  "serde_json",
+ "shadertoy",
  "tiny_http",
  "tungstenite",
  "winit",
@@ -967,6 +969,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "isf"
+version = "0.1.0"
+dependencies = [
+ "cables-core",
+ "serde_json",
 ]
 
 [[package]]
@@ -2165,6 +2175,15 @@ dependencies = [
  "cfg-if",
  "cpufeatures",
  "digest",
+]
+
+[[package]]
+name = "shadertoy"
+version = "0.1.0"
+dependencies = [
+ "cables-core",
+ "isf",
+ "serde_json",
 ]
 
 [[package]]

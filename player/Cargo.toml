@@ -1,9 +1,9 @@
 # The workspace: cables-core (cables.gl in Rust: engine, ops, shaders) and this package, the cables-native binary
 # (players, live switcher, outputs, editor backend). The binary and target/ stay here.
 [workspace]
-members = ["crates/cables-core"]
+members = ["crates/cables-core", "crates/isf", "crates/shadertoy"]
 # cargo build / test in player/ cover both
-default-members = [".", "crates/cables-core"]
+default-members = [".", "crates/cables-core", "crates/isf", "crates/shadertoy"]
 
 [package]
 name = "cables-native"
@@ -24,6 +24,8 @@ video = ["cables-core/video"]
 
 [dependencies]
 cables-core = { path = "crates/cables-core", default-features = false }
+isf = { path = "crates/isf" }
+shadertoy = { path = "crates/shadertoy" }
 serde_json = "1"
 zune-core = "0.5"
 zune-png = "0.5.2"

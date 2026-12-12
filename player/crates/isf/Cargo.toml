@@ -1,0 +1,9 @@
+[package]
+name = "isf"
+version = "0.1.0"
+edition = "2021"
+description = "ISF (Interactive Shader Format) shaders as live content: header, inputs, passes, persistent buffers, images, audio"
+
+[dependencies]
+cables-core = { path = "../cables-core", default-features = false }
+serde_json = "1"
