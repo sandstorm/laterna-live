@@ -372,6 +372,36 @@ fn default_of(i: &doc::Input) -> Json {
     }
 }
 
+/// The controls of a document: its inputs but images and audio.
+pub fn params(doc: &Doc) -> Vec<Param> {
+    let num = |v: &Json| v.as_f64();
+    let pt = |v: &Json| Some([v.get(0)?.as_f64()?, v.get(1)?.as_f64()?]);
+    doc
+        .inputs
+        .iter()
+        .filter(|i| !i.is_image())
+        .map(|i| Param {
+            name: i.name.clone(),
+            label: i.label.clone().unwrap_or_else(|| i.name.clone()),
+            kind: match i.kind {
+                Kind::Event => ParamKind::Event,
+                Kind::Bool => ParamKind::Bool,
+                Kind::Long => ParamKind::Choice { values: i.values.clone(), labels: if i.labels.len() == i.values.len() { i.labels.clone() } else { i.values.iter().map(|v| v.to_string()).collect() } },
+                Kind::Float => ParamKind::Float { min: num(&i.min).or(Some(0.0)), max: num(&i.max).or(Some(1.0)) },
+                Kind::Point2D => ParamKind::Point { min: pt(&i.min), max: pt(&i.max) },
+                _ => ParamKind::Color,
+            },
+            default: default_of(i),
+        })
+        .collect()
+}
+
+/// The controls of the shader in `fs_path` (no GL needed).
+pub fn file_params(fs_path: &Path) -> Result<Vec<Param>, String> {
+    let src = std::fs::read_to_string(fs_path).map_err(|e| format!("{}: {}", fs_path.display(), e))?;
+    Ok(params(&doc::parse(&src)?))
+}
+
 /// UTC date as ISF's DATE: (year, month, day, seconds into the day).
 fn date_now() -> [f32; 4] {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
@@ -481,26 +511,7 @@ impl Content for Isf {
     }
 
     fn params(&self) -> Vec<Param> {
-        let num = |v: &Json| v.as_f64();
-        let pt = |v: &Json| Some([v.get(0)?.as_f64()?, v.get(1)?.as_f64()?]);
-        self.doc
-            .inputs
-            .iter()
-            .filter(|i| !i.is_image())
-            .map(|i| Param {
-                name: i.name.clone(),
-                label: i.label.clone().unwrap_or_else(|| i.name.clone()),
-                kind: match i.kind {
-                    Kind::Event => ParamKind::Event,
-                    Kind::Bool => ParamKind::Bool,
-                    Kind::Long => ParamKind::Choice { values: i.values.clone(), labels: if i.labels.len() == i.values.len() { i.labels.clone() } else { i.values.iter().map(|v| v.to_string()).collect() } },
-                    Kind::Float => ParamKind::Float { min: num(&i.min).or(Some(0.0)), max: num(&i.max).or(Some(1.0)) },
-                    Kind::Point2D => ParamKind::Point { min: pt(&i.min), max: pt(&i.max) },
-                    _ => ParamKind::Color,
-                },
-                default: default_of(i),
-            })
-            .collect()
+        params(&self.doc)
     }
 
     fn set_param(&mut self, name: &str, v: &Json) {

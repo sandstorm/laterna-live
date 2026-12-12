@@ -100,6 +100,8 @@ pub struct Patch {
     base: f64,
     logged: usize,
     note: Option<String>,
+    /// its variables as loaded (their values are the defaults)
+    params: Vec<Param>,
 }
 
 impl Patch {
@@ -117,8 +119,26 @@ impl Patch {
         });
         let report = e.load(&patch, &crate::ops::registry());
         let note = (!report.unsupported.is_empty()).then(|| format!("unsupported: {}", report.unsupported.join(", ")));
-        Ok((Patch { engine: e, base, logged: 0, note }, report))
+        let params = variables(&e);
+        Ok((Patch { engine: e, base, logged: 0, note, params }, report))
     }
+}
+
+fn variables(e: &Engine) -> Vec<Param> {
+    let mut out = vec![];
+    for (name, v) in e.var_list() {
+        if name.starts_with('_') || SWITCHER_VARS.contains(&name.as_str()) {
+            continue;
+        }
+        let (kind, default) = match v {
+            Value::Num(n) => (ParamKind::Float { min: None, max: None }, json!(n)),
+            Value::Bool(b) => (ParamKind::Bool, json!(b)),
+            Value::Str(s) => (ParamKind::Text, json!(&*s)),
+            _ => continue,
+        };
+        out.push(Param { label: name.clone(), name, kind, default });
+    }
+    out
 }
 
 fn to_value(v: &Json) -> Option<Value> {
@@ -138,22 +158,9 @@ impl Content for Patch {
         self.engine.frame(self.base + time);
     }
 
-    /// The patch variables (numbers, bools, strings) but the switcher's own and those starting with "_".
+    /// The patch variables (numbers, bools, strings) as loaded, but the switcher's own and those starting with "_".
     fn params(&self) -> Vec<Param> {
-        let mut out = vec![];
-        for (name, v) in self.engine.var_list() {
-            if name.starts_with('_') || SWITCHER_VARS.contains(&name.as_str()) {
-                continue;
-            }
-            let (kind, default) = match v {
-                Value::Num(n) => (ParamKind::Float { min: None, max: None }, json!(n)),
-                Value::Bool(b) => (ParamKind::Bool, json!(b)),
-                Value::Str(s) => (ParamKind::Text, json!(&*s)),
-                _ => continue,
-            };
-            out.push(Param { label: name.clone(), name, kind, default });
-        }
-        out
+        self.params.clone()
     }
 
     fn set_param(&mut self, name: &str, v: &Json) {
@@ -189,16 +196,21 @@ mod tests {
     fn patch_variables_are_params() {
         let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = Headless::new(16, 16).unwrap();
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../shows/bauchbinde/video/01-bg-gradient/patch.json");
-        let (mut p, _) = Patch::load(&ctx, path, None, 10.0).unwrap();
-        p.set_param("speed", &json!(2.5));
-        p.set_param("onAir", &json!(1));
-        p.frame(0.0, 0);
+        let dir = std::env::temp_dir().join(format!("cn-vars-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let set = |id: &str, var: &str, v: Json| json!({"id": id, "objName": "Ops.Vars.VarSetNumber_v2", "portsIn": [{"name": "Variable", "value": var}, {"name": "Value", "value": v}]});
+        let patch = json!({"ops": [set("a", "speed", json!(0.5)), set("b", "onAir", json!(1)), set("c", "_hidden", json!(1))]});
+        let path = dir.join("patch.json");
+        std::fs::write(&path, patch.to_string()).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
         let params = p.params();
-        let speed = params.iter().find(|q| q.name == "speed").expect("speed");
-        assert_eq!(speed.default, json!(2.5));
-        assert_eq!(speed.to_json()["kind"], "float");
-        assert!(!params.iter().any(|q| q.name == "onAir"), "the switcher's own variable");
+        assert_eq!(params.iter().map(|q| q.name.as_str()).collect::<Vec<_>>(), ["speed"], "not the switcher's own, not _");
+        assert_eq!(params[0].default, json!(0.5));
+        assert_eq!(params[0].to_json()["kind"], "float");
+        p.set_param("speed", &json!(2.5));
+        p.frame(0.0, 0);
         assert_eq!(p.number("speed"), Some(2.5));
+        assert_eq!(p.params()[0].default, json!(0.5), "the default stays the loaded value");
     }
 }

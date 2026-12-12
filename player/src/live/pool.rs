@@ -19,6 +19,12 @@
 //! default) or holding in between (source.rs). The page shows each patch's cost (CPU ms per frame, frames a second) as
 //! the sources report it (`cost`).
 //!
+//! Controls (the page's SEL strip): a patch's params (its ISF inputs, its cables variables) take values the page
+//! sets; they are kept in the layout (`"params": {id: {name: value}}`) and reach every running copy of the patch at
+//! once and every new one from its first frame. Eight preset slots per patch (`"presets": {id: {"1".."8": {name:
+//! value}}}`) store and recall all values; reset goes back to the defaults; randomize picks floats, colours and points
+//! within their ranges. Values are saved half a second after the last change (`save_if_due`).
+//!
 //! Sources are shared: an ME asking for a patch that another ME of the same size already runs gets that one
 //! (`source`), so it renders once per show tick. A saved patch file is a new source (the key holds its save time).
 
@@ -30,11 +36,15 @@ use std::time::SystemTime;
 use serde_json::{json, Map, Value};
 
 use super::bus::Log;
-use super::source::{Cap, Scale, Source};
+use super::source::{Cap, Kind, Scale, Source};
+use cables_core::content::{Param, ParamKind};
 use crate::timing::Cost;
 use crate::gl::ShareGroup;
 
 pub const LAYOUT: &str = "layout.json";
+
+/// Preset slots per patch.
+pub const PRESETS: usize = 8;
 
 #[derive(Clone, Debug)]
 pub struct Group {
@@ -108,6 +118,13 @@ pub struct Pool {
     /// --restart-at-take: scenes restart on take too
     restart_scenes: bool,
     sources: Mutex<HashMap<SourceKey, Weak<Source>>>,
+    /// every source made (shared or held), by id: control values reach them all
+    all: Mutex<Vec<(String, Weak<Source>)>>,
+    /// per id: the controls its content offers (with the file's save time they were read for)
+    defs: Mutex<HashMap<String, (Option<SystemTime>, Vec<Param>)>>,
+    /// control values changed and not yet saved (since)
+    dirty: Mutex<Option<std::time::Instant>>,
+    rng: Mutex<u64>,
 }
 
 impl Pool {
@@ -132,6 +149,10 @@ impl Pool {
             layout: Mutex::new(layout),
             restart_scenes,
             sources: Default::default(),
+            all: Default::default(),
+            defs: Default::default(),
+            dirty: Default::default(),
+            rng: Mutex::new(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1),
         })
     }
 
@@ -162,15 +183,178 @@ impl Pool {
         self.layout.lock().unwrap().clone()
     }
 
-    /// A layout from the page (cleaned), in effect at once and saved.
+    /// A layout from the page (cleaned), in effect at once and saved. The control values and presets stay as
+    /// they are (the page changes them one by one: set_param, preset, …).
     pub fn set_layout(&self, v: &Value) -> Result<(), String> {
-        let l = clean_layout(v).ok_or("layout {order, restart, cap, vis} needed")?;
-        let file = self.root.join(LAYOUT);
-        std::fs::write(&file, serde_json::to_string_pretty(&l).unwrap_or_default() + "\n").map_err(|e| format!("{}: {}", file.display(), e))?;
+        let mut l = clean_layout(v).ok_or("layout {order, restart, cap, vis} needed")?;
+        let mut cur = self.layout.lock().unwrap();
+        l["params"] = cur["params"].clone();
+        l["presets"] = cur["presets"].clone();
+        write_layout(&self.root, &l)?;
         *self.caps.write().unwrap() = caps_of(&l);
         *self.scales.write().unwrap() = scales_of(&l);
-        *self.layout.lock().unwrap() = l;
+        *cur = l;
+        *self.dirty.lock().unwrap() = None;
         Ok(())
+    }
+
+    /// Saves the layout when control values changed at least half a second ago.
+    pub fn save_if_due(&self) {
+        let mut d = self.dirty.lock().unwrap();
+        if d.is_some_and(|t| t.elapsed().as_secs_f32() >= 0.5) {
+            *d = None;
+            drop(d);
+            let l = self.layout();
+            if let Err(e) = write_layout(&self.root, &l) {
+                eprintln!("{}", e);
+            }
+        }
+    }
+
+    fn touched(&self) {
+        *self.dirty.lock().unwrap() = Some(std::time::Instant::now());
+    }
+
+    /// The controls of the patch `id`: what its running content offers, an ISF file's inputs, else none known yet
+    /// (a cables patch's variables show once it ran).
+    pub fn param_defs(&self, id: &str) -> Vec<Param> {
+        let Some(e) = self.entries().iter().find(|e| e.id == id).cloned() else { return vec![] };
+        let mtime = std::fs::metadata(&e.patch).and_then(|m| m.modified()).ok();
+        if let Some((t, d)) = self.defs.lock().unwrap().get(id) {
+            if *t == mtime && !d.is_empty() {
+                return d.clone();
+            }
+        }
+        let running = self.running(id).into_iter().map(|s| s.params()).find(|p| !p.is_empty());
+        let d = match running {
+            Some(p) => p,
+            None if Kind::of(&e.patch) == Kind::Isf => isf::file_params(&e.patch).unwrap_or_default(),
+            None => return vec![],
+        };
+        self.defs.lock().unwrap().insert(id.to_string(), (mtime, d.clone()));
+        d
+    }
+
+    fn running(&self, id: &str) -> Vec<Arc<Source>> {
+        let mut all = self.all.lock().unwrap();
+        all.retain(|(_, w)| w.strong_count() > 0);
+        all.iter().filter(|(i, _)| i == id).filter_map(|(_, w)| w.upgrade()).collect()
+    }
+
+    /// The values set for the patch `id` ({name: value}; the rest are at their defaults).
+    pub fn values(&self, id: &str) -> Map<String, Value> {
+        self.layout.lock().unwrap()["params"][id].as_object().cloned().unwrap_or_default()
+    }
+
+    /// Which preset slots of `id` hold something.
+    pub fn presets(&self, id: &str) -> [bool; PRESETS] {
+        let l = self.layout.lock().unwrap();
+        std::array::from_fn(|k| l["presets"][id][(k + 1).to_string()].is_object())
+    }
+
+    /// Sets a control of the patch `id` (live wherever it runs). An event fires once and is not kept.
+    pub fn set_param(&self, id: &str, name: &str, v: Value) {
+        let event = self.param_defs(id).iter().any(|p| p.name == name && p.kind == ParamKind::Event);
+        if !event {
+            let mut l = self.layout.lock().unwrap();
+            if !l["params"].is_object() {
+                l["params"] = json!({});
+            }
+            if !l["params"][id].is_object() {
+                l["params"][id] = json!({});
+            }
+            l["params"][id][name] = v.clone();
+            drop(l);
+            self.touched();
+        }
+        for s in self.running(id) {
+            s.set_param(name, v.clone());
+        }
+    }
+
+    /// Sets all controls of `id` to `values`, the ones missing there to their defaults.
+    fn set_all(&self, id: &str, values: Map<String, Value>) {
+        let defs = self.param_defs(id);
+        let running = self.running(id);
+        for p in defs.iter().filter(|p| p.kind != ParamKind::Event) {
+            let v = values.get(&p.name).cloned().unwrap_or_else(|| p.default.clone());
+            for s in &running {
+                s.set_param(&p.name, v.clone());
+            }
+        }
+        let mut l = self.layout.lock().unwrap();
+        if !l["params"].is_object() {
+            l["params"] = json!({});
+        }
+        let m = l["params"].as_object_mut().unwrap();
+        if values.is_empty() {
+            m.remove(id);
+        } else {
+            m.insert(id.to_string(), Value::Object(values));
+        }
+        drop(l);
+        self.touched();
+    }
+
+    /// Back to the defaults.
+    pub fn reset(&self, id: &str) {
+        self.set_all(id, Map::new());
+    }
+
+    /// Stores the current values in slot `k` (1..=8).
+    pub fn store_preset(&self, id: &str, k: usize) {
+        if !(1..=PRESETS).contains(&k) {
+            return;
+        }
+        let mut snap = Map::new();
+        let values = self.values(id);
+        for p in self.param_defs(id).iter().filter(|p| p.kind != ParamKind::Event) {
+            snap.insert(p.name.clone(), values.get(&p.name).cloned().unwrap_or_else(|| p.default.clone()));
+        }
+        let mut l = self.layout.lock().unwrap();
+        if !l["presets"].is_object() {
+            l["presets"] = json!({});
+        }
+        if !l["presets"][id].is_object() {
+            l["presets"][id] = json!({});
+        }
+        l["presets"][id][k.to_string()] = Value::Object(snap);
+        drop(l);
+        self.touched();
+    }
+
+    /// Recalls slot `k` (an empty slot does nothing).
+    pub fn recall_preset(&self, id: &str, k: usize) {
+        let p = self.layout.lock().unwrap()["presets"][id][k.to_string()].as_object().cloned();
+        if let Some(values) = p {
+            self.set_all(id, values);
+        }
+    }
+
+    /// New values for the floats (with a range), colours (alpha kept) and points (with a range).
+    pub fn randomize(&self, id: &str) {
+        let mut values = self.values(id);
+        let rnd = || {
+            let mut r = self.rng.lock().unwrap();
+            *r ^= *r << 13;
+            *r ^= *r >> 7;
+            *r ^= *r << 17;
+            (*r >> 11) as f64 / (1u64 << 53) as f64
+        };
+        for p in self.param_defs(id) {
+            let v = match &p.kind {
+                ParamKind::Float { min: Some(a), max: Some(b) } => json!(a + (b - a) * rnd()),
+                ParamKind::Color => {
+                    let cur = values.get(&p.name).unwrap_or(&p.default);
+                    let alpha = cur.get(3).and_then(|a| a.as_f64()).unwrap_or(1.0);
+                    json!([rnd(), rnd(), rnd(), alpha])
+                }
+                ParamKind::Point { min: Some(a), max: Some(b) } => json!([a[0] + (b[0] - a[0]) * rnd(), a[1] + (b[1] - a[1]) * rnd()]),
+                _ => continue,
+            };
+            values.insert(p.name.clone(), v);
+        }
+        self.set_all(id, values);
     }
 
     /// How often the patch `id` renders.
@@ -218,6 +402,11 @@ impl Pool {
             }
         }
         let s = Arc::new(Source::spawn(e.id.clone(), e.patch.to_string_lossy().into_owned(), group, size, scale, held, log, tag)?);
+        // the values set on the page, from its first frame
+        for (n, v) in self.values(&e.id) {
+            s.set_param(&n, v);
+        }
+        self.all.lock().unwrap().push((e.id.clone(), Arc::downgrade(&s)));
         // a copy waiting at its first frame is its ME's own (another ME would get it frozen)
         if !held {
             map.insert(key, Arc::downgrade(&s));
@@ -300,7 +489,8 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
         }
         vis.insert(me.clone(), Value::Object(m));
     }
-    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis}))
+    let objects = |k: &str| -> Map<String, Value> { v.get(k).and_then(|r| r.as_object()).into_iter().flatten().filter(|(_, x)| x.is_object()).map(|(a, b)| (a.clone(), b.clone())).collect() };
+    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets")}))
 }
 
 /// A version 2 layout (or the per-folder ones merged into that shape) as version 3, for these patches: roles that
@@ -341,6 +531,11 @@ fn upgrade(l: Value, entries: &[Entry]) -> Value {
     let order = l["order"].clone();
     clean_layout(&json!({"order": if order.is_array() { order } else { json!([]) }, "restart": restart, "cap": l["cap"].clone(), "vis": vis}))
         .unwrap_or_else(|| json!({"version": 3, "order": [], "restart": {}, "cap": {}, "vis": {}}))
+}
+
+fn write_layout(root: &Path, l: &Value) -> Result<(), String> {
+    let file = root.join(LAYOUT);
+    std::fs::write(&file, serde_json::to_string_pretty(l).unwrap_or_default() + "\n").map_err(|e| format!("{}: {}", file.display(), e))
 }
 
 /// `<root>/layout.json`, or the earlier per-folder ones merged (`legacy`: ME name and its folder; with
@@ -451,6 +646,85 @@ mod tests {
         // read again: version 3 as saved
         let pool2 = Pool::new(root.clone(), vec![Group { name: "Backgrounds".into(), folder: root.join("bg"), restart: None }], false, &[]).unwrap();
         assert_eq!(pool2.layout()["vis"]["VIDEO"]["dsk2"]["lt/04-y"], true);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Controls of an ISF patch: a value set reaches a running copy and a new one, is saved; presets, reset,
+    /// randomize within the ranges.
+    #[test]
+    fn controls_values_presets() {
+        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = std::env::temp_dir().join(format!("cn-params-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("sh/glow")).unwrap();
+        std::fs::write(root.join("sh/glow/glow.fs"), r#"/*{"ISFVSN": "2", "INPUTS": [
+            {"NAME": "level", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0},
+            {"NAME": "tint", "TYPE": "color", "DEFAULT": [0, 0, 1, 0.5]},
+            {"NAME": "on", "TYPE": "bool", "DEFAULT": true}]}*/
+void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
+        let groups = vec![Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
+        let pool = Pool::new(root.clone(), groups, false, &[]).unwrap();
+        let e = pool.entries()[0].clone();
+        assert_eq!(pool.param_defs("sh/glow").len(), 3, "read from the file before it runs");
+
+        let gl = crate::gl::Headless::new(8, 8).unwrap();
+        let red = |s: &Source| {
+            let t = std::time::Instant::now();
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                if let Some(tex) = s.acquire(&gl.gl, 0) {
+                    let g = &gl.gl;
+                    let mut px = [0u8; 4];
+                    unsafe {
+                        let mut fbo = 0;
+                        (g.GenFramebuffers)(1, &mut fbo);
+                        (g.BindFramebuffer)(crate::gl::FRAMEBUFFER, fbo);
+                        (g.FramebufferTexture2D)(crate::gl::FRAMEBUFFER, crate::gl::COLOR_ATTACHMENT0, crate::gl::TEXTURE_2D, tex, 0);
+                        (g.ReadPixels)(4, 4, 1, 1, crate::gl::RGBA, crate::gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut _);
+                        (g.BindFramebuffer)(crate::gl::FRAMEBUFFER, 0);
+                        (g.DeleteFramebuffers)(1, &fbo);
+                    }
+                    s.release(&gl.gl, 0);
+                    if px[0] > 0 || t.elapsed().as_secs() > 5 {
+                        return px[0];
+                    }
+                } else if t.elapsed().as_secs() > 5 {
+                    return 0;
+                }
+            }
+        };
+        let a = pool.source(&e, (8, 8), false, false, gl.share_group(), Default::default(), String::new()).unwrap();
+        pool.set_param("sh/glow", "level", json!(1.0));
+        assert_eq!(red(&a), 255, "live on the running copy");
+        let b = pool.source(&e, (8, 8), true, false, gl.share_group(), Default::default(), String::new()).unwrap();
+        assert_eq!(red(&b), 255, "a new copy starts with it");
+        drop((a, b));
+
+        pool.store_preset("sh/glow", 3);
+        assert_eq!(pool.presets("sh/glow"), [false, false, true, false, false, false, false, false]);
+        pool.reset("sh/glow");
+        assert!(pool.values("sh/glow").is_empty());
+        pool.recall_preset("sh/glow", 3);
+        assert_eq!(pool.values("sh/glow")["level"], json!(1.0));
+        assert_eq!(pool.values("sh/glow")["on"], json!(true), "a preset holds every value");
+
+        pool.randomize("sh/glow");
+        let v = pool.values("sh/glow");
+        let level = v["level"].as_f64().unwrap();
+        assert!((0.0..=1.0).contains(&level));
+        assert_eq!(v["tint"][3], json!(0.5), "alpha kept");
+        assert_eq!(v["on"], json!(true), "bools stay");
+
+        // saved half a second after the last change; a layout from the page keeps them
+        pool.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
+        pool.set_param("sh/glow", "level", json!(0.25));
+        pool.save_if_due();
+        let saved = || serde_json::from_str::<Value>(&std::fs::read_to_string(root.join(LAYOUT)).unwrap()).unwrap();
+        assert_ne!(saved()["params"]["sh/glow"]["level"], json!(0.25), "not yet");
+        std::thread::sleep(std::time::Duration::from_millis(550));
+        pool.save_if_due();
+        assert_eq!(saved()["params"]["sh/glow"]["level"], json!(0.25));
+        assert!(saved()["presets"]["sh/glow"]["3"].is_object());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -330,6 +330,13 @@ for `outSeconds` while the patch animates out, then takes it away. Going on it s
 animation itself comes from restart on take). A patch without `outSeconds` fades at the key's rate; the windows'
 ON AIR (DSK CUT) stays a hard cut.
 
+**SEL: a patch's controls.** Each column has a SEL button above its rows (as on a mixing desk); the selected patch's
+controls show in a strip under the grid: an ISF shader's inputs (sliders, toggles, choices, colour, XY), a cables
+patch's number / bool / string variables (once it has run). A change is live at once wherever the patch runs (PVW,
+PGM, a key) and every new copy starts with it. Per patch: 8 preset slots (tap recalls, hold 0.6 s stores), reset (the
+defaults), 🎲 (new floats, colours and points within their ranges; toggles and choices stay). Values and presets are
+saved in layout.json (`"params"`, `"presets"`), half a second after the last change.
+
 **Shaders as sources.** A source folder can hold a shader instead of a cables patch (`source::content_file`: the
 first of `patch.json`, `image.glsl`, `*.fs`):
 

@@ -5,9 +5,12 @@
 //!   /                 control surface
 //!   ws://<host>:<ws port>/?pin=…   the page's connection (its own port, given in the page): the state (as
 //!                     /api/state) pushed whenever it changes (checked 30 times a second), and the page's actions
-//!                     and layout ({"act": {…as /api/act}} / {"layout": {…}}) the other way, without a request each
+//!                     and layout ({"act": {…as /api/act}} / {"layout": {…}}) the other way, without a request each;
+//!                     a patch's controls (the SEL strip, pool.rs): {"param": {"id", "name", "value"}},
+//!                     {"preset": {"id", "slot": 1..8, "op": "store" | "recall"}}, {"reset": id}, {"randomize": id}
 //!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
+//!   POST /api/message a socket message (the page while its socket is down)
 //!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (index: a pool entry; key layer actions: "dsk": k)
 //!   POST /api/layout  {"layout": {"order": [ids], "restart": {id: bool}, "vis": {ME: {row: {id: bool}}},
 //!                     "cap": {id: {"fps": 2, "blend": true}}, "scale": {id: {"div": 2 | 4, "dither": bool}},
@@ -247,6 +250,7 @@ fn socket(stream: std::net::TcpStream, pin: &str, shared: &Shared, acts: &Sender
             Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
             Err(_) => return,
         }
+        shared.pool.save_if_due();
         let now = state(shared, editor).to_string();
         if now != last {
             if ws.send(tungstenite::Message::text(now.clone())).is_err() {
@@ -266,6 +270,29 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
     }
     if let Some(l) = v.get("layout") {
         return shared.pool.set_layout(l).err().map(|e| json!({"ok": false, "error": e}));
+    }
+    let pool = &shared.pool;
+    let str_of = |v: &Value, k: &str| v.get(k).and_then(|x| x.as_str()).map(String::from);
+    if let Some(p) = v.get("param") {
+        let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "param {id, name, value}"})) };
+        pool.set_param(&id, &name, p.get("value").cloned().unwrap_or(Value::Null));
+        return None;
+    }
+    if let Some(p) = v.get("preset") {
+        let (Some(id), Some(slot)) = (str_of(p, "id"), p.get("slot").and_then(|x| x.as_u64())) else { return Some(json!({"ok": false, "error": "preset {id, slot, op}"})) };
+        match p.get("op").and_then(|x| x.as_str()) {
+            Some("store") => pool.store_preset(&id, slot as usize),
+            _ => pool.recall_preset(&id, slot as usize),
+        }
+        return None;
+    }
+    if let Some(id) = v.get("reset").and_then(|x| x.as_str()) {
+        pool.reset(id);
+        return None;
+    }
+    if let Some(id) = v.get("randomize").and_then(|x| x.as_str()) {
+        pool.randomize(id);
+        return None;
     }
     Some(json!({"ok": false, "error": "unknown message"}))
 }
@@ -309,6 +336,7 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
         return;
     }
     if path == "/api/state" {
+        shared.pool.save_if_due();
         let body = state(shared, editor.is_some()).to_string();
         let _ = req.respond(Response::from_string(body).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
         return;
@@ -333,6 +361,15 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
             outputs_state(shared)
         };
         let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
+        return;
+    }
+    // any socket message over HTTP (the page while its socket is down)
+    if path == "/api/message" && *req.method() == Method::Post {
+        let mut body = String::new();
+        let _ = req.as_reader().read_to_string(&mut body);
+        let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+        let r = message(shared, &v, acts).unwrap_or(json!({"ok": true}));
+        let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
         return;
     }
     if path == "/api/layout" && *req.method() == Method::Post {
@@ -414,7 +451,8 @@ fn state(shared: &Shared, editor: bool) -> Value {
             let cost = pool.cost(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
-                "note": pool.note(&e.id), "kind": kind.name(), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
+                "note": pool.note(&e.id), "kind": kind.name(),
+                "params": pool.param_defs(&e.id).iter().map(|p| p.to_json()).collect::<Vec<_>>(), "values": pool.values(&e.id), "presets": pool.presets(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
         .collect();

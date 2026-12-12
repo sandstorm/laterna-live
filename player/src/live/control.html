@@ -55,7 +55,7 @@ button:active { filter: brightness(1.3); }
 .tools { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
 .tools button { height: 34px; padding: 0 12px; font-size: 13px; }
 .tools button.on { background: var(--yellow); color: #000; font-weight: 700; }
-.tools .hint { color: var(--dim); font-size: 12px; }
+.tools .hint { color: var(--dim); font-size: 12px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the grid: one column per patch, rows PVW / PGM / KEY 1..n */
 .gridwrap { overflow-x: auto; padding-bottom: 6px; }
 .grid { display: grid; gap: 6px 8px; align-items: stretch; }
@@ -101,9 +101,9 @@ button:active { filter: brightness(1.3); }
 .band { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); text-transform: uppercase;
   border-bottom: 2px solid #333; padding: 0 2px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rowgap { height: 4px; }
-.head { background: var(--panel); border-radius: 8px; padding: 4px 4px 4px 2px; display: flex; align-items: center; gap: 4px; font-size: 12px; cursor: default; }
-.head .hname { flex: 1; font-weight: 700; word-break: break-word; min-width: 0; }
-.head .handle { touch-action: none; cursor: grab; font-size: 22px; color: var(--fg); padding: 6px 8px; line-height: 1; background: var(--btn); border-radius: 6px; }
+.head { height: 36px; background: var(--panel); border-radius: 8px; padding: 0 4px 0 2px; display: flex; align-items: center; gap: 4px; font-size: 12px; cursor: default; }
+.head .hname { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head .handle { touch-action: none; cursor: grab; font-size: 20px; color: var(--fg); padding: 4px 8px; line-height: 1; background: var(--btn); border-radius: 6px; }
 .head .gear { width: 34px; height: 30px; padding: 0; font-size: 16px; background: transparent; }
 .head.lifted { opacity: .35; }
 .head.before { box-shadow: inset 4px 0 0 var(--yellow); }
@@ -157,6 +157,33 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .log { margin-top: 16px; background: var(--panel); border-radius: 8px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Menlo, monospace;
   color: var(--dim); max-height: 9.5em; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .offline { position: fixed; inset: auto 16px 16px auto; background: var(--red); color: #fff; padding: 6px 10px; border-radius: 6px; display: none; }
+/* SEL: one button per column (above the rows); the selected patch's controls in the strip under the grid */
+.selb { width: 100%; height: 36px; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); }
+.selb.on { background: var(--yellow); color: #000; }
+.selb.has::after { content: " ●"; font-size: 8px; vertical-align: 2px; }
+.strip { margin-top: 10px; background: var(--panel); border-radius: 10px; padding: 10px 12px; border-top: 3px solid var(--yellow); }
+.strip[hidden] { display: none; }
+.shead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.shead .sname { font-weight: 800; font-size: 15px; margin-right: auto; }
+.shead .skind { color: var(--dim); font-size: 11px; font-weight: 600; margin-left: 6px; text-transform: uppercase; letter-spacing: .08em; }
+.slots { display: flex; gap: 4px; }
+.slots button { width: 36px; height: 36px; font-weight: 800; position: relative; overflow: hidden; color: var(--dim); }
+.slots button.full { color: var(--fg); background: var(--btn-hi); box-shadow: inset 0 -3px 0 var(--yellow); }
+.slots button.holding::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: rgba(242,197,20,.35); animation: fill .6s linear; }
+@keyframes fill { from { width: 0; } }
+.slots button.flash { background: var(--yellow); color: #000; }
+.shead .sbtn { height: 36px; padding: 0 12px; font-size: 13px; }
+.ctrls { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 16px; margin-top: 10px; }
+.ctrl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctrl .cl { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); gap: 6px; }
+.ctrl .cl b { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctrl .cl span { font-variant-numeric: tabular-nums; }
+.ctrl input[type=range] { width: 100%; height: 30px; accent-color: var(--yellow); }
+.ctrl input[type=number], .ctrl input[type=text] { font: inherit; background: var(--btn); color: var(--fg); border: 0; border-radius: 6px; height: 34px; padding: 0 8px; width: 100%; }
+.ctrl input[type=color] { width: 100%; height: 34px; border: 0; padding: 0; background: none; }
+.ctrl .mseg button { height: 34px; }
+.ctrl .fire { height: 34px; }
+.strip .dim { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
 .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .top h1 { font-size: 15px; margin: 0; color: var(--dim); font-weight: 600; }
 .top a { color: var(--yellow); font-size: 13px; text-decoration: none; }
@@ -172,6 +199,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
       <span class="hint" id="hint"></span>
     </div>
     <div id="grid"></div>
+    <div class="strip" id="strip" hidden></div>
   </div>
   <div class="side">
     <div class="trans">
@@ -228,6 +256,10 @@ function connect() {
 function send(msg, url, body) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
   else fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(() => poll()).catch(() => {});
+}
+/** a message for the socket, over HTTP while it is down */
+function message(msg) {
+  send(msg, "/api/message", msg);
 }
 function act(action, index, extra) {
   const body = { action, bus: state?.active ?? 0, ...extra };
@@ -510,9 +542,15 @@ function setupHead(e) {
   return h;
 }
 
-/** one grid: the groups' columns side by side under a band with the group name; rows PVW, PGM, KEY 1..n */
+/** one grid: the groups' columns side by side under a band with the group name; rows PVW, PGM, KEY 1..n.
+ *  A rebuild keeps the horizontal scroll; with `animate` (setup on / off) the columns slide from where they were to
+ *  where they are now, new ones fade in. */
 let sceneOrder = [];
-function buildGrid(b) {
+function buildGrid(b, animate) {
+  const oldWrap = document.querySelector(".gridwrap");
+  const scroll = oldWrap?.scrollLeft ?? 0;
+  const before = new Map();
+  if (animate) for (const c of $("grid").querySelectorAll("[data-col]")) if (!before.has(c.dataset.col)) before.set(c.dataset.col, c.getBoundingClientRect().left);
   const l = layout();
   const es = state.entries;
   const rows = rowsOf(b);
@@ -536,7 +574,17 @@ function buildGrid(b) {
   }
   if (setup) {
     cells.push(el("div", "rl"));
-    for (const i of all) cells.push(setupHead(es[i]));
+    for (const i of all) { const h = setupHead(es[i]); h.dataset.col = es[i].id; cells.push(h); }
+  } else {
+    cells.push(el("div", "rl", "SEL"));
+    for (const i of all) {
+      const e = es[i];
+      const bt = el("button", "selb", "SEL");
+      bt.dataset.sel = e.id;
+      bt.dataset.col = e.id;
+      bt.onclick = () => select(selected === e.id ? null : e.id);
+      cells.push(bt);
+    }
   }
   // numbers 1-9: the visible PVW buttons in page order
   sceneOrder = all.filter((i) => visible(l, b, "pvw", es[i]));
@@ -549,6 +597,7 @@ function buildGrid(b) {
     for (const i of all) {
       const e = es[i];
       const cell = el("div", "cell");
+      cell.dataset.col = e.id;
       if (setup) cell.append(setupCell(b, e, i, row));
       else if (!visible(l, b, row, e)) cell.append(el("div", "empty"));
       else {
@@ -562,6 +611,17 @@ function buildGrid(b) {
   const gw = el("div", "gridwrap");
   gw.append(g);
   $("grid").replaceChildren(gw);
+  gw.scrollLeft = scroll;
+  if (animate) {
+    const now = new Map();
+    for (const c of g.querySelectorAll("[data-col]")) {
+      if (!now.has(c.dataset.col)) now.set(c.dataset.col, c.getBoundingClientRect().left);
+      const from = before.get(c.dataset.col), to = now.get(c.dataset.col);
+      const fx = { duration: 220, easing: "ease-out" };
+      if (from === undefined) c.animate?.([{ opacity: 0 }, { opacity: 1 }], fx);
+      else if (Math.abs(from - to) > 1) c.animate?.([{ transform: `translateX(${from - to}px)` }, { transform: "none" }], fx);
+    }
+  }
   $("hint").textContent = setup ? `tap to show or hide (PVW and PGM together) on ${b.name} · drag ⠿ to move · ⚙ settings` : "";
 }
 
@@ -670,6 +730,209 @@ function renderDsks(b) {
   });
 }
 
+// ---- SEL: the selected patch's controls (pool.rs: values live wherever it runs, saved per patch; 8 preset
+// slots: tap recalls, hold stores; reset; 🎲 picks new floats, colours and points within their ranges)
+let selected = (() => { try { return localStorage.getItem("cn-sel"); } catch (e) { return null; } })();
+let stripShown = "";
+// the control being dragged or typed in: state updates leave it alone
+let editing = null;
+
+function select(id) {
+  selected = id;
+  try { id ? localStorage.setItem("cn-sel", id) : localStorage.removeItem("cn-sel"); } catch (e) {}
+  stripShown = "";
+  if (state) render(state);
+}
+
+// values sent at most once a frame per control
+const pendingParams = new Map();
+let paramFrame = 0;
+function setParam(id, name, value) {
+  pendingParams.set(id + "\n" + name, { id, name, value });
+  if (!paramFrame) paramFrame = requestAnimationFrame(() => {
+    paramFrame = 0;
+    for (const p of pendingParams.values()) message({ param: p });
+    pendingParams.clear();
+  });
+}
+
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const toHex = (c) => "#" + [0, 1, 2].map((k) => Math.round(clamp01(c?.[k] ?? 0) * 255).toString(16).padStart(2, "0")).join("");
+const fromHex = (h, a) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255).concat([a ?? 1]);
+const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
+
+/** a slider (when the range is known) or a number field */
+function numberInput(min, max, value, onValue) {
+  const ranged = min != null && max != null && max > min;
+  const inp = el("input");
+  inp.type = ranged ? "range" : "number";
+  if (ranged) { inp.min = min; inp.max = max; inp.step = (max - min) / 1000; } else inp.step = "any";
+  inp.value = value;
+  inp.oninput = () => { const v = parseFloat(inp.value); if (Number.isFinite(v)) onValue(v); };
+  return inp;
+}
+
+/** one control; .sync(value) shows a value from the switcher */
+function control(e, p) {
+  const box = el("div", "ctrl");
+  const head = el("div", "cl");
+  const val = el("span");
+  head.append(el("b", "", p.label), val);
+  box.append(head);
+  const send = (v) => setParam(e.id, p.name, v);
+  const hold = (inp) => {
+    inp.addEventListener("pointerdown", () => { editing = p.name; });
+    inp.addEventListener("focus", () => { editing = p.name; });
+    const done = () => { if (editing === p.name) editing = null; };
+    inp.addEventListener("pointerup", done);
+    inp.addEventListener("pointercancel", done);
+    inp.addEventListener("blur", done);
+  };
+  let sync = () => {};
+  switch (p.kind) {
+    case "float": {
+      const inp = numberInput(p.min, p.max, p.default, (v) => { val.textContent = fmt(v); send(v); });
+      hold(inp);
+      box.append(inp);
+      sync = (v) => { if (typeof v === "number") { inp.value = v; val.textContent = fmt(v); } };
+      break;
+    }
+    case "bool": {
+      const bt = el("button", "toggle");
+      bt.onclick = () => { const on = !bt.classList.contains("on"); sync(on); send(on); };
+      box.append(bt);
+      sync = (v) => { bt.classList.toggle("on", !!v); bt.textContent = v ? "on" : "off"; };
+      break;
+    }
+    case "choice": {
+      const seg = el("div", "mseg");
+      const bts = p.values.map((v, k) => {
+        const bt = el("button", "", p.labels[k] ?? String(v));
+        bt.onclick = () => { sync(v); send(v); };
+        return bt;
+      });
+      seg.append(...bts);
+      box.append(seg);
+      sync = (v) => bts.forEach((bt, k) => bt.classList.toggle("on", p.values[k] === v));
+      break;
+    }
+    case "color": {
+      const inp = el("input");
+      inp.type = "color";
+      let alpha = 1;
+      inp.oninput = () => { val.textContent = inp.value; send(fromHex(inp.value, alpha)); };
+      hold(inp);
+      box.append(inp);
+      sync = (v) => { if (Array.isArray(v)) { alpha = v[3] ?? 1; inp.value = toHex(v); val.textContent = inp.value; } };
+      break;
+    }
+    case "point": {
+      let cur = [0, 0];
+      const axes = [0, 1].map((k) => {
+        const inp = numberInput(p.min?.[k], p.max?.[k], 0, (v) => { cur = k ? [cur[0], v] : [v, cur[1]]; val.textContent = cur.map(fmt).join(", "); send(cur); });
+        hold(inp);
+        return inp;
+      });
+      box.append(...axes);
+      sync = (v) => { if (Array.isArray(v)) { cur = [+v[0] || 0, +v[1] || 0]; axes.forEach((a, k) => { a.value = cur[k]; }); val.textContent = cur.map(fmt).join(", "); } };
+      break;
+    }
+    case "text": {
+      const inp = el("input");
+      inp.type = "text";
+      inp.onchange = () => send(inp.value);
+      hold(inp);
+      box.append(inp);
+      sync = (v) => { inp.value = v ?? ""; };
+      break;
+    }
+    case "event": {
+      const bt = el("button", "fire", "fire");
+      bt.onclick = () => send(true);
+      box.append(bt);
+      break;
+    }
+  }
+  box.sync = sync;
+  return box;
+}
+
+/** a preset slot: tap recalls, holding 0.6 s stores the current values */
+function slotButton(e, k) {
+  const bt = el("button", "", String(k));
+  let t = null, stored = false;
+  const stop = () => { clearTimeout(t); t = null; bt.classList.remove("holding"); };
+  bt.onpointerdown = (ev) => {
+    ev.preventDefault();
+    stored = false;
+    bt.classList.add("holding");
+    t = setTimeout(() => {
+      stop();
+      stored = true;
+      message({ preset: { id: e.id, slot: k, op: "store" } });
+      bt.classList.add("flash");
+      setTimeout(() => bt.classList.remove("flash"), 300);
+    }, 600);
+  };
+  bt.onpointerup = () => {
+    const was = t !== null;
+    stop();
+    if (was && !stored) message({ preset: { id: e.id, slot: k, op: "recall" } });
+  };
+  bt.onpointerleave = bt.onpointercancel = stop;
+  bt.oncontextmenu = (ev) => ev.preventDefault();
+  bt.title = "tap: recall · hold: store";
+  return bt;
+}
+
+function renderStrip(s) {
+  const box = $("strip");
+  const e = setup ? null : s.entries.find((x) => x.id === selected);
+  for (const b of $("grid").querySelectorAll(".selb")) {
+    b.classList.toggle("on", b.dataset.sel === selected);
+    b.classList.toggle("has", (s.entries.find((x) => x.id === b.dataset.sel)?.params ?? []).length > 0);
+  }
+  if (!e) {
+    box.hidden = true;
+    stripShown = "";
+    return;
+  }
+  box.hidden = false;
+  const key = e.id + "#" + JSON.stringify(e.params);
+  if (key !== stripShown) {
+    stripShown = key;
+    editing = null;
+    const head = el("div", "shead");
+    const name = el("div", "sname", e.name);
+    name.append(el("span", "skind", e.kind));
+    const slots = el("div", "slots");
+    for (let k = 1; k <= 8; k++) slots.append(slotButton(e, k));
+    const reset = el("button", "sbtn", "reset");
+    reset.onclick = () => message({ reset: e.id });
+    const rnd = el("button", "sbtn", "🎲");
+    rnd.title = "new floats, colours and points within their ranges";
+    rnd.onclick = () => message({ randomize: e.id });
+    const close = el("button", "sbtn", "✕");
+    close.onclick = () => select(null);
+    head.append(name, slots, reset, rnd, close);
+    const ctrls = el("div", "ctrls");
+    ctrls.append(...(e.params ?? []).map((p) => { const c = control(e, p); c.dataset.name = p.name; return c; }));
+    box.replaceChildren(head, ctrls);
+    if (!(e.params ?? []).length) {
+      box.append(el("p", "dim", e.kind === "cables" ? "Its variables show here once it has run (cue it)." : "No controls."));
+      head.querySelectorAll(".slots button, .sbtn:not(:last-child)").forEach((b) => { b.disabled = true; });
+    }
+  }
+  // the values (as the switcher has them; the control in hand stays as it is)
+  for (const c of box.querySelectorAll(".ctrl")) {
+    const p = (e.params ?? []).find((q) => q.name === c.dataset.name);
+    if (!p || c.dataset.name === editing) continue;
+    c.sync(e.values?.[p.name] ?? p.default);
+  }
+  box.querySelectorAll(".slots button").forEach((b, k) => b.classList.toggle("full", !!e.presets?.[k]));
+}
+
+let shownSetup = null;
 function render(s) {
   state = s;
   if (pendingLayout && JSON.stringify(s.layout) === JSON.stringify(pendingLayout)) pendingLayout = null;
@@ -681,8 +944,11 @@ function render(s) {
   const key = [s.active, setup, JSON.stringify(layout()), (b.dsks ?? []).length, JSON.stringify(s.groups),
     s.entries.map((e) => e.id + (e.thumb ?? "") + (e.note ?? "") + e.restart).join("|")].join("#");
   if (key !== shown && !drag) {
+    // setup on or off: the columns slide apart / together
+    const animate = shownSetup !== null && shownSetup !== setup;
     shown = key;
-    buildGrid(b);
+    shownSetup = setup;
+    buildGrid(b, animate);
   }
   const mixing = b.mix !== null && b.mix !== undefined;
   const selId = s.entries[b.sel]?.id;
@@ -713,6 +979,7 @@ function render(s) {
     }
   }
   renderDsks(b);
+  renderStrip(s);
   $("setup").classList.toggle("on", setup);
   $("auto").classList.toggle("lit", mixing);
   $("autobar").style.width = mixing ? `${b.mix * 100}%` : "0";
@@ -769,6 +1036,7 @@ $("modal").onclick = (ev) => { if (ev.target === $("modal")) closeModal(); };
 // the same keys as in the switcher's windows, for a keyboard (or an iPad keyboard)
 document.addEventListener("keydown", (ev) => {
   if (!state || ev.target.tagName === "INPUT") return;
+  if (ev.key === "Escape" && !modalId && selected) return select(null);
   if (ev.key === "Escape") return closeModal();
   const k = ev.key;
   const map = { " ": "auto", c: "cut", b: "ftb", "+": "rate+", "=": "rate+", "-": "rate-", d: "demo", s: "rescan", o: "output", f: "fullscreen" };
