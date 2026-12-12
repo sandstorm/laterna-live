@@ -684,14 +684,15 @@ function render(s) {
       d.classList.toggle("sel", selId === id);
     } else {
       const k = b.dsks[+row.slice(3) - 1];
-      const cur = k?.src === id, air = cur && k.level > 0;
+      // armed or on air: the key's current source (yellow, two halves); disarmed and off air it is a plain button again
+      const cur = k?.src === id && (k.tie || k.on || k.level > 0), air = cur && k.level > 0;
       d.classList.toggle("on", cur);
       d.classList.toggle("air", air);
       d.classList.toggle("armed", cur && k.tie);
       const h = d.querySelector(".halves");
       if (h && cur) {
-        // [secondary | primary]: off air: arm for the take | fade in now; on air: off with the take | fade out now
-        h.children[0].textContent = k.tie ? "✕ disarm" : air ? "off with take" : "arm for take";
+        // [secondary | primary]: armed: disarm | fade in now (TO PGM); on air: off with the take | fade out now (OFF)
+        h.children[0].textContent = k.tie ? "✕ disarm" : "off with take";
         h.children[1].textContent = air ? "OFF" : "TO PGM";
       }
     }

@@ -311,8 +311,8 @@ this is the switcher's test without a display. Downstream keys in a script: `dsk
 **Key layers (downstream keys; `keys` per ME, default 2).** Any patch of the pool can be a key: it lies over the program after the PREVIEW/PROGRAM
 mix, keyed by its alpha (cables' MainLoop with **Transparent** on; what it draws over the transparent clear is the
 key). On the web page a tap on a KEY button arms the key with that patch (TIE: it goes on, or off, with the next CUT or
-AUTO, fading with the transition; the tie is used up then); tapped again it is disarmed. The key's current source
-shows two halves: off air "arm for take" | "TO PGM" (fades it in now at the key's rate − / +, rate 0 cuts), on air
+AUTO, fading with the transition; the tie is used up then); tapped again it is disarmed (a plain button again). While armed or on air the
+button shows two halves: armed "✕ disarm" | "TO PGM" (fades it in now at the key's rate − / +, rate 0 cuts), on air
 "off with take" | "OFF". In the windows and scripts: ON AIR, AUTO, TIE as before. FTB fades the keys too. The preview shows the program as the next take leaves it: the
 keys that stay on, the tied ones switched. A key patch runs on its own thread like the others and reloads on save.
 A key restarts on take by default (`key-…` / `lt-…`): it starts from its first frame each time it goes on air (see
