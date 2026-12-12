@@ -46,13 +46,15 @@ Any player that implements the CLI contract in PROTOCOL.md can be measured, so a
 
 To add an op: port it to `player/crates/cables-core/src/ops/`, register it in `ops/mod.rs`, add a case to `conformance/cases/index.ts`, then run `mise r conformance --suite ops`.
 
-## Status (10 December 2026)
+## Status (12 December 2026)
 
-**Latest run (macOS, ANGLE on Metal):** 261 op cases: 231 match, 23 close, 6 differ, 1 missing; 364 op types registered.
-Since then: Gl.ArrayToTexture_v2 and Array.ArrayMerge_v3 (for the Shadertoy audio texture of shows/neoscon; case
-array-to-texture-v2: match, SSIM 1); Gl.Textures.VideoTexture_v4 (FFmpeg; case video-texture-v4-still, reference
-pending); 450 op types registered.
-Corpus: 25 patches, 13 with every op supported, 253 of 532 op types in use ported; 7 match, 4 close (phobia-poster
+**Latest run (macOS, ANGLE on Metal):** 340 op cases: 316 match, 19 close, 5 differ; 656 op types registered
+(video-texture-v4-still matches). The 5 that differ render the same with the player of 11 December (not a
+regression): materials-lambert-v2, geomtex-sphere-order-texcoords, text-texture-v5-manual-wrap,
+fxuv-repeat-mul-rotate-mul, gl-arraytotexture-colorpick.
+Shaders suite (ISF / Shadertoy): 12 cases, 12 match.
+Corpus: 8 match, 5 close, 9 differ, 2 blank, 1 missing. Challenges: 1 match, 4 close, 14 differ, 4 blank.
+Earlier counts: Corpus: 25 patches, 13 with every op supported, 253 of 532 op types in use ported; 7 match, 4 close (phobia-poster
 was a blank-vs-blank match; see TODO).
 Round 5 added Ops.Math.Math, Mouse_v3, BasicMaterial_v2, RandomCluster, ImageCompose Gradient_v2 and Noise.Noise_v2
 (with the `CGL.RANDOM_TEX` shader lib), and Ops.Gl.Meshes.Rectangle_v4 (old name); then ImageCompose_v2/v3, Rectangle_v2, Sphere_v2, MathExpression,

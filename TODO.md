@@ -182,16 +182,13 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 
 ## 3c. Design review (Dec 2026, read-only; ranked)
 
-Quick wins: Syphon without clients does nothing and fences instead of glFinish (`syphon.rs` present, a full GPU
-drain per frame today); drop Packer's GL state save/restore with a written Output state contract; feed and key names
-from Rust (outputs.html hard-codes dsk1/dsk2; control.html's key-name regex differs from `pool::key_by_name`);
-`Engine::set_realtime` / `retarget` / `output::present_all` instead of four copied loops; small fixes (pack.rs link
-status, one `gl::program`, cached libGLESv2 handle in ShareGroup, audio read under the cpal lock without allocating,
-fewer allocations per effect).
-Larger: split `Bus::frame` along the timing stages; `PatchId` instead of pool indexes in actions (a rescan can
-make an index in flight name another patch); one `Layer` type for the restart-on-take lifecycle; typed ME config
-and `live/show.rs` with tests per legacy show.json shape; one compositor in mixer.rs (`mix` and live use different
-paths today); reject unknown flags.
+Done (12 Dec): Syphon without clients does nothing (glFinish kept while a client is connected: owner decision);
+feeds per key layer from Rust; one key-name rule; `output::present_all` / one frame loop for play; one
+`Gl::program` (link status checked everywhere); actions carry the patch id; `live/show.rs` with tests per
+show.json shape; unknown flags rejected; `Bus::frame` split along its timing stages.
+Open: drop Packer's GL state save/restore with a written Output state contract; cached libGLESv2 handle in
+ShareGroup; audio read under the cpal lock without allocating; fewer allocations per effect; one `Layer` type for
+the restart-on-take lifecycle; typed ME config; one compositor in mixer.rs (`mix` and live use different paths).
 
 ## 4. Integration with the cables editor
 
