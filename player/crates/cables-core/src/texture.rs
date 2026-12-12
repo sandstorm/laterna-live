@@ -48,8 +48,14 @@ pub struct Texture {
     pub target: gl::GLenum,
 }
 
+/// Textures alive (made and not yet dropped), all contexts: a leak shows as a number that keeps growing.
+pub static LIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Textures made so far, all contexts.
+pub static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 impl Drop for Texture {
     fn drop(&mut self) {
+        LIVE.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
         unsafe { (self.gl.DeleteTextures)(1, &self.tex) };
     }
 }
@@ -80,6 +86,8 @@ impl Texture {
             };
             (g.TexImage2D)(gl::TEXTURE_2D, 0, ifmt as i32, width, height, 0, fmt, ty, ptr);
         }
+        LIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let t = Texture { gl: *g, tex, width, height, filter, wrap, format, target: gl::TEXTURE_2D };
         t.apply_params();
         if filter == Filter::Mipmap && data.is_some() {
@@ -101,6 +109,8 @@ impl Texture {
                 (g.TexImage2D)(gl::TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl::RGBA8 as i32, size, size, 0, gl::RGBA, gl::UNSIGNED_BYTE, std::ptr::null());
             }
         }
+        LIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let t = Texture { gl: *g, tex, width: size, height: size, filter, wrap, format: PixelFormat::Rgba8, target: gl::TEXTURE_CUBE_MAP };
         t.apply_params();
         if filter == Filter::Mipmap {

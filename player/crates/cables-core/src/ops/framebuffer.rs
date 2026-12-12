@@ -11,11 +11,6 @@ use std::rc::Rc;
 
 const DEFAULT_VERT: &str = include_str!("../../shaders/default.vert");
 
-/// cgl.checkTextureSize
-fn check_texture_size(x: f64) -> i32 {
-    let x = if x == 0.0 || x.is_nan() { 1.0 } else { x };
-    (x.floor() as i32).clamp(1, 16384)
-}
 
 // ---------------------------------------------------------------------------------------------
 // CGL.Framebuffer2 (one colour buffer): renders into (multisampled) renderbuffers, blits them
@@ -260,15 +255,15 @@ impl Op for RenderToTextureV3 {
         if e.get(self.size).as_str() == "Canvas" {
             set_aspect = true;
             let (cw, ch) = (e.cgl.width as f64, e.cgl.height as f64);
-            e.set_num(self.width, check_texture_size(cw) as f64);
-            e.set_num(self.height, check_texture_size(ch) as f64);
+            e.set_num(self.width, e.cgl.check_texture_size(cw) as f64);
+            e.set_num(self.height, e.cgl.check_texture_size(ch) as f64);
         }
         let (w, h) = (e.num(self.width), e.num(self.height));
         let fb = self.fb.clone().unwrap();
         {
             let mut f = fb.borrow_mut();
-            if f.width != check_texture_size(w) || f.height != check_texture_size(h) {
-                f.set_size(check_texture_size(w), check_texture_size(h));
+            if f.width != e.cgl.check_texture_size(w) || f.height != e.cgl.check_texture_size(h) {
+                f.set_size(e.cgl.check_texture_size(w), e.cgl.check_texture_size(h));
             }
         }
         fb.borrow().render_start(e);

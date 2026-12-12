@@ -858,6 +858,8 @@ pub const BLEND_MUL: u8 = 4;
 
 pub struct Cgl {
     pub gl: Gl,
+    /// cgl.maxTexSize: GL_MAX_TEXTURE_SIZE of this context
+    pub max_tex_size: i32,
     pub width: f32,
     pub height: f32,
     pub p_matrix: Mat4,
@@ -943,9 +945,19 @@ pub struct Light {
 }
 
 impl Cgl {
+    /// cgl.checkTextureSize: a texture side, whole, at least 1, at most `max_tex_size`.
+    pub fn check_texture_size(&self, x: f64) -> i32 {
+        let x = if x == 0.0 || x.is_nan() { 1.0 } else { x };
+        (x.floor().min(self.max_tex_size as f64) as i32).max(1)
+    }
+
     pub fn new(gl: Gl, width: i32, height: i32) -> Cgl {
+        let mut max_tex_size = 0;
+        unsafe { (gl.GetIntegerv)(gl::MAX_TEXTURE_SIZE, &mut max_tex_size) };
         let mut c = Cgl {
             gl,
+            // a context that answers nothing: the size every GLES 3 driver supports at least
+            max_tex_size: if max_tex_size > 0 { max_tex_size } else { 2048 },
             width: width as f32,
             height: height as f32,
             p_matrix: glm::identity(),

@@ -213,4 +213,39 @@ mod tests {
         assert_eq!(p.number("speed"), Some(2.5));
         assert_eq!(p.params()[0].default, json!(0.5), "the default stays the loaded value");
     }
+
+    /// TextTexture makes a new texture when its text changes: the old ones are deleted (the number of live
+    /// textures stays put over 60 changes), and the texture size limit is the context's own.
+    #[test]
+    fn text_textures_do_not_leak() {
+        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let ctx = Headless::new(64, 64).unwrap();
+        let dir = std::env::temp_dir().join(format!("cn-leak-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let patch = json!({"ops": [
+            {"id": "loop", "objName": "Ops.Gl.MainLoop_v2", "portsOut": [{"name": "trigger", "links": [{"objOut": "loop", "portOut": "trigger", "objIn": "text", "portIn": "Render"}]}]},
+            {"id": "text", "objName": "Ops.Gl.Textures.TextTexture_v6", "portsIn": [{"name": "text", "value": "a"}, {"name": "Reuse Texture", "value": false}]}
+        ]});
+        let path = dir.join("patch.json");
+        std::fs::write(&path, patch.to_string()).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(p.engine.cgl.max_tex_size >= 2048, "GL_MAX_TEXTURE_SIZE: {}", p.engine.cgl.max_tex_size);
+        assert_eq!(p.engine.cgl.check_texture_size(1e9), p.engine.cgl.max_tex_size);
+        let op = p.engine.ops.iter().position(|o| o.id == "text").unwrap();
+        let port = p.engine.find_port(op, "text").unwrap();
+        let live = || crate::texture::LIVE.load(std::sync::atomic::Ordering::Relaxed);
+        let made = || crate::texture::MADE.load(std::sync::atomic::Ordering::Relaxed);
+        let made_before = made();
+        let mut after_warmup = 0;
+        for k in 0..70 {
+            p.engine.set(port, Value::Str(format!("text {}", k).as_str().into()));
+            p.frame(k as f64 / 60.0, ctx.fbo);
+            if k == 9 {
+                after_warmup = live();
+            }
+        }
+        assert!(made() >= made_before + 60, "a texture per text change: {} made", made() - made_before);
+        assert!(live() <= after_warmup, "live textures grew from {} to {} over 60 text changes", after_warmup, live());
+    }
 }

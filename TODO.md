@@ -205,8 +205,8 @@ needs a profile on the show machine first (no GPU here).
 - [ ] Ports set from animated values fire `changed` after the frame; JS fires it inside `get()` when an op reads the
       port during render. Fine for all current cases; revisit if an op caches in onChange *and* reads during render.
 - [ ] Subpatches (patch ops / blueprints): flatten on load
-- [ ] `cgl.maxTexSize` is hardcoded to 16384 in TextTexture; query GL_MAX_TEXTURE_SIZE
-- [ ] Texture GL objects: check Drop deletes textures (TextTexture recreates on every refresh)
+- [x] `cgl.maxTexSize` is GL_MAX_TEXTURE_SIZE of the context (`Cgl::max_tex_size`, `check_texture_size`)
+- [x] Texture GL objects are deleted on drop; `texture::LIVE` counts them (test: 60 TextTexture refreshes, no growth)
 - [ ] Glyph hinting: TextTexture is "close" not "match" because Chrome uses FreeType slight hinting. Options:
       accept, or use a FreeType binding crate on Linux only.
 - [ ] Corpus: see report for per-patch op lists. Remaining "differ" with every op supported:

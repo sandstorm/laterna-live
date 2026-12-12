@@ -105,6 +105,7 @@ pub const TEXTURE_CUBE_MAP: GLenum = 0x8513;
 /// + face index 0..5: +X, -X, +Y, -Y, +Z, -Z
 pub const TEXTURE_CUBE_MAP_POSITIVE_X: GLenum = 0x8515;
 pub const MAX_SAMPLES: GLenum = 0x8D57;
+pub const MAX_TEXTURE_SIZE: GLenum = 0x0D33;
 
 extern "C" {
     fn dlopen(file: *const c_char, flag: c_int) -> *mut c_void;

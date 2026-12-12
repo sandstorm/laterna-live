@@ -552,7 +552,7 @@ impl TextTextureV6 {
                 auto_h = n(self.man_height) as f32;
             }
         }
-        let max_tex = 16384.0;
+        let max_tex = e.cgl.max_tex_size as f32;
         let (w, mut h) = (auto_w.ceil().min(max_tex), auto_h.ceil().min(max_tex));
         let mut posy = match e.get(self.valign).as_str().as_str() {
             "Middle" => (h - calc_h) / 2.0,
@@ -1059,7 +1059,7 @@ impl TextTextureV5 {
                 pad_y = 0.0;
             }
         }
-        let max_tex = 16384.0;
+        let max_tex = e.cgl.max_tex_size as f64;
         let (w, h) = (auto_w.ceil().min(max_tex), auto_h.ceil().min(max_tex));
         let mut posy = match e.get(self.valign).as_str().as_str() {
             "Middle" => (h - calc_h) / 2.0,
