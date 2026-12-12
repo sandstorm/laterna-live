@@ -35,6 +35,13 @@ and what is known to be imperfect.
 - **Deterministic frame protocol** (PROTOCOL.md): virtual clock at 10 s + k/60, performance.now +0.1 µs per call,
   seeded LCG Math.random, preserveDrawingBuffer. The patch timer therefore reads k/60 − 1.1 µs at frame k
   (`TIMER_START_EPS` in engine.rs mirrors it).
+- **Switcher model** (live/, Dec 2026): sources are one pool per show (groups = folders; ids = paths below the show),
+  any ME takes any patch. `pool.rs` shares a running source between MEs of the same size (registry of `Weak<Source>`
+  keyed by patch, save time and size; a save makes a new key, so both MEs reload into one new source). A source's
+  slots take one reader per ME (`slots.rs`, 4 slots; the writer skips a tick when all are busy). Dropping a source
+  never joins its thread (it needs GL turns to free its objects; joined at the end). One show clock (`clock.rs`):
+  the master ME advances it, the others wait for its ticks; sources render per tick, so a shared one renders once.
+  A re-hold for restart on take (a fresh source) only when no other ME holds the running one.
 - **Scoring**: SSIM on 8×8 luma blocks + share of pixels off by > 24/255. match ≥ 0.98 & ≤ 0.5 %; close ≥ 0.9 & ≤ 5 %.
 
 ## Verified results (VM, llvmpipe)

@@ -1,16 +1,19 @@
-//! One switcher bus on its own thread: its patches (a folder), PGM and PVW, AUTO / CUT / FTB, the demo show,
-//! its outputs (DeckLink, Syphon, the output window) and its own GL context. Every patch renders on a thread of
-//! its own (source.rs): loading one never stalls the program; the bus mixes the newest frames and presents them.
+//! One switcher bus (an ME) on its own thread: PGM and PVW from the show's source pool (pool.rs), AUTO / CUT /
+//! FTB, its key layers, the demo show, its outputs (DeckLink, Syphon, the output window) and its own GL context.
+//! Every patch renders on a thread of its own (source.rs): loading one never stalls the program; the bus mixes
+//! the newest frames and presents them. The show clock (clock.rs) paces the MEs together: the master ME advances
+//! it, the others render at each tick.
 //! The context shares textures with the UI thread's: every frame the bus copies the program and the preview into
 //! one of three texture slots and publishes it, and the UI thread shows the newest slot in the multiview. The
 //! slots have the multiview's tile size (at most TILE_W wide), not the ME's: less to write and to read each frame.
 //!
-//! Two downstream keys (DSK) lie over the program, after the PGM/PVW mix: any patch of the bus, keyed by its
-//! alpha (premultiplied), each with ON AIR (cut), AUTO (a fade at its own rate) and TIE (it goes on or off with
-//! the next CUT / AUTO). FTB fades them too. The preview shows the DSKs that will be on after the next take.
+//! Key layers (downstream keys, "dskN" in routes; the ME's "keys", default 2) lie over the program, after the
+//! PGM/PVW mix: any patch of the pool, keyed by its alpha (premultiplied), each with ON AIR (cut), AUTO (a fade
+//! at its own rate) and TIE (it goes on or off with the next CUT / AUTO). FTB fades them too. The preview shows the
+//! keys that will be on after the next take.
 
 use std::collections::{HashMap, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -21,15 +24,18 @@ use crate::mixer::{Mixer, RenderTarget};
 use crate::output::Output;
 
 use super::slots::{Slots, SLOTS};
-use super::source::{Retired, Source, Status};
+use super::clock::Clock;
+use super::pool::{Entry, Pool};
+use super::source::{Source, Status};
 use super::route::{Feed, Route, Sink};
 use super::Action;
 
-/// What a bus (an ME) is: a name, a folder of patches, its flags (width, height, fps: the same as `live`'s
-/// command line) and the outputs routed to it (route.rs).
+/// What a bus (an ME) is: a name, its flags (width, height, fps, keys: the same as `live`'s command line) and
+/// the outputs routed to it (route.rs).
 pub struct BusSpec {
     pub name: String,
-    pub folder: PathBuf,
+    /// its own folder, in shows from before the source pool (a group of the pool; its layout.json is merged)
+    pub folder: Option<PathBuf>,
     pub flags: HashMap<String, String>,
     pub routes: Vec<Route>,
     /// an output window (HDMI) for this bus at start: (display, fullscreen)
@@ -80,11 +86,16 @@ pub fn apply_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route]) -> Result
 
 pub struct BusSettings {
     pub rate: f64,
-    pub restart_at_take: bool,
     pub demo: bool,
     pub fps: f64,
     /// swaps of the output window wait for the display (and pace the bus)
     pub vsync: bool,
+    pub pool: Arc<Pool>,
+    pub clock: Arc<Clock>,
+    /// this ME advances the show clock (else it waits for its ticks)
+    pub master: bool,
+    /// this ME's number: its reader number for shared sources
+    pub reader: usize,
 }
 
 /// A bus's output window (HDMI): made by the UI thread (windows live there), presented by the bus thread, so
@@ -123,7 +134,7 @@ impl OutSurface {
 
 pub enum Cmd {
     Act(Action),
-    /// a patch of this bus was saved in the editor
+    /// a patch was saved in the editor: its id ("pgm:" first: reload it on air too)
     Saved(String),
     /// the output window shown (presented by the bus from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
@@ -132,7 +143,8 @@ pub enum Cmd {
     Quit,
 }
 
-pub const DSKS: usize = 2;
+/// key layers an ME can have
+pub const MAX_KEYS: usize = 8;
 
 /// What the UI shows of a downstream key.
 #[derive(Clone, Default)]
@@ -150,7 +162,7 @@ pub struct DskView {
 /// What the UI shows of a bus (the bus thread writes it every frame).
 #[derive(Clone, Default)]
 pub struct BusView {
-    pub entries: Vec<(String, Option<String>)>,
+    /// the selected pool entry
     pub sel: usize,
     pub pgm: Option<(String, f64)>,
     pub pvw: Option<(String, f64, bool)>,
@@ -158,7 +170,6 @@ pub struct BusView {
     pub rate: f64,
     pub ftb: f64,
     pub ftb_on: bool,
-    pub restart: bool,
     pub demo: bool,
     pub fps: f64,
     /// when a save in the editor last reloaded the patch on PVW (the multiview shows RELOADED for a while)
@@ -189,7 +200,6 @@ pub struct Frames {
 
 pub struct BusHandle {
     pub name: String,
-    pub folder: PathBuf,
     pub frames: Arc<Frames>,
     pub view: Arc<Mutex<BusView>>,
     pub window: Option<(Option<usize>, bool)>,
@@ -229,21 +239,17 @@ pub fn say(log: &Log, s: String) {
 
 /// Starts the bus thread; returns once its context, outputs and frame textures exist (or failed).
 pub fn start(spec: BusSpec, group: ShareGroup, settings: BusSettings, make_outputs: MakeOutputs, log: Log, prefix: bool) -> Result<BusHandle, String> {
-    let entries = scan(&spec.folder)?;
-    if entries.is_empty() {
-        return Err(format!("{}: no subfolders with a patch.json", spec.folder.display()));
-    }
     let (tx, rx) = channel();
     let (ready_tx, ready_rx) = channel::<Result<Arc<Frames>, String>>();
     let view = Arc::new(Mutex::new(BusView::default()));
-    let (name, folder, window) = (spec.name.clone(), spec.folder.clone(), spec.window);
+    let (name, window) = (spec.name.clone(), spec.window);
     let view2 = view.clone();
     let thread = std::thread::Builder::new()
         .name(format!("bus {}", spec.name))
         .spawn(move || {
             let tag = if prefix { format!("{}: ", spec.name) } else { String::new() };
             let guard = gl::serial();
-            let bus = Bus::new(spec, group, settings, make_outputs, entries, log, view2, tag);
+            let bus = Bus::new(spec, group, settings, make_outputs, log, view2, tag);
             if guard.is_some() {
                 if let Ok(b) = &bus {
                     b.gl.release_current();
@@ -262,7 +268,7 @@ pub fn start(spec: BusSpec, group: ShareGroup, settings: BusSettings, make_outpu
         })
         .map_err(|e| e.to_string())?;
     let frames = ready_rx.recv().map_err(|_| format!("bus {}: thread ended", name))??;
-    Ok(BusHandle { name, folder, frames, view, window, tx, thread: Some(thread) })
+    Ok(BusHandle { name, frames, view, window, tx, thread: Some(thread) })
 }
 
 /// An ME's frame size: its "width" / "height", else the size its outputs need (a DeckLink mode), else 1920x1080.
@@ -295,24 +301,6 @@ fn frame_size(flags: &HashMap<String, String>, mut needed: impl Iterator<Item = 
     Ok((num("width", dw)?, num("height", dh)?))
 }
 
-struct Entry {
-    name: String,
-    patch: PathBuf,
-    note: Option<String>,
-}
-
-fn scan(folder: &Path) -> Result<Vec<Entry>, String> {
-    let dir = std::fs::read_dir(folder).map_err(|e| format!("{}: {}", folder.display(), e))?;
-    let mut v: Vec<Entry> = dir
-        .flatten()
-        .map(|d| d.path())
-        .filter(|p| p.join("patch.json").is_file())
-        .map(|p| Entry { name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), patch: p.join("patch.json"), note: None })
-        .collect();
-    v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    Ok(v)
-}
-
 struct Show {
     next: f64,
     phase: u8,
@@ -341,9 +329,9 @@ impl Dest {
     }
 }
 
-/// A downstream key.
+/// A key layer (downstream key).
 struct Dsk {
-    src: Option<Source>,
+    src: Option<Arc<Source>>,
     /// on air, or the state a running fade ends in
     on: bool,
     level: f64,
@@ -387,12 +375,21 @@ impl Dsk {
 
 /// Field order = drop order: sources and targets before the context.
 struct Bus {
-    pgm: Option<Source>,
-    pvw: Option<Source>,
-    dsks: [Dsk; DSKS],
+    pgm: Option<Arc<Source>>,
+    pvw: Option<Arc<Source>>,
+    dsks: Vec<Dsk>,
     /// patches loading on their threads, and where they go
-    loading: Vec<(Source, Dest)>,
-    retired: Retired,
+    loading: Vec<(Arc<Source>, Dest)>,
+    /// the program was saved in the editor while on air: loaded again once it is back on preview
+    pgm_stale: bool,
+    pool: Arc<Pool>,
+    /// the pool's entries as of this frame
+    entries: Arc<Vec<Entry>>,
+    clock: Arc<Clock>,
+    master: bool,
+    reader: usize,
+    /// the show clock's tick of this frame
+    tick: u64,
     group: ShareGroup,
     mixer: Mixer,
     /// (program target, preview target) per slot, made in this context, at the tile size
@@ -411,14 +408,11 @@ struct Bus {
     gl: Headless,
     width: i32,
     height: i32,
-    entries: Vec<Entry>,
     sel: usize,
-    folder: PathBuf,
     auto: Option<Instant>,
     ftb_on: bool,
     ftb: f64,
     rate: f64,
-    restart_at_take: bool,
     /// see BusView::reloaded
     reloaded_at: Option<Instant>,
     show: Option<Show>,
@@ -448,7 +442,7 @@ struct Bus {
 
 impl Bus {
     #[allow(clippy::too_many_arguments)]
-    fn new(spec: BusSpec, group: ShareGroup, s: BusSettings, make_outputs: MakeOutputs, entries: Vec<Entry>, log: Log, view: Arc<Mutex<BusView>>, tag: String) -> Result<Bus, String> {
+    fn new(spec: BusSpec, group: ShareGroup, s: BusSettings, make_outputs: MakeOutputs, log: Log, view: Arc<Mutex<BusView>>, tag: String) -> Result<Bus, String> {
         // the outputs first: a DeckLink mode decides the frame size
         let sinks: Vec<Route> = spec.routes.iter().filter(|r| r.sink != Sink::Window).cloned().collect();
         let opened = make_outputs(&sinks)?;
@@ -469,17 +463,28 @@ impl Bus {
             }
         }
         let pvw_full = RenderTarget::new(&gl.gl, width, height)?;
-        let textures = [0, 1, 2].map(|i| (slots[i].0.texture, slots[i].1.texture));
+        let textures = std::array::from_fn(|i| (slots[i].0.texture, slots[i].1.texture));
         unsafe { (gl.gl.Finish)() };
         let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, slots: Slots::default() });
         let clocked = outputs.iter().any(|(_, o)| o.frame_rate().is_some());
         let fps = outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(s.fps);
+        let keys: usize = spec.flags.get("keys").map(|k| k.parse().map_err(|_| format!("bad keys: {}", k))).transpose()?.unwrap_or(2);
+        if keys > MAX_KEYS {
+            return Err(format!("keys: at most {}", MAX_KEYS));
+        }
+        let entries = s.pool.entries();
         let mut b = Bus {
             pgm: None,
             pvw: None,
-            dsks: Default::default(),
+            dsks: (0..keys).map(|_| Dsk::default()).collect(),
             loading: vec![],
-            retired: Retired::default(),
+            pgm_stale: false,
+            pool: s.pool,
+            entries,
+            clock: s.clock,
+            master: s.master,
+            reader: s.reader,
+            tick: 0,
             group,
             mixer,
             slots,
@@ -494,14 +499,11 @@ impl Bus {
             gl,
             width,
             height,
-            entries,
             sel: 0,
-            folder: spec.folder,
             auto: None,
             ftb_on: false,
             ftb: 0.0,
             rate: s.rate,
-            restart_at_take: s.restart_at_take,
             reloaded_at: None,
             show: s.demo.then_some(Show { next: 1.0, phase: 0, takes: 0 }),
             started: Instant::now(),
@@ -520,8 +522,9 @@ impl Bus {
             parts: [0.0; 5],
         };
         b.say(format!("{}x{} on {}", width, height, b.gl.gl.string(gl::RENDERER)));
-        // as on a switcher after power-up: black on program, the first source on preview
-        b.cue(0);
+        // as on a switcher after power-up: black on program, the first scene on preview
+        let first = b.entries.iter().position(|e| !b.pool.is_key(e)).unwrap_or(0);
+        b.cue(first);
         Ok(b)
     }
 
@@ -538,6 +541,14 @@ impl Bus {
         let mut late_second = 0;
         let mut worst_parts = [0.0; 5];
         'run: loop {
+            // the show clock: the master advances it, a follower waits for its next tick (in time with the master)
+            let period = 1.0 / self.fps_cfg.max(1.0);
+            self.tick = if self.master {
+                self.clock.advance()
+            } else {
+                self.clock.wait_after(self.tick, Duration::from_secs_f64(3.0 * period))
+            };
+            self.entries = self.pool.entries();
             let guard = self.gl.turn();
             let t_cmds = Instant::now();
             for c in rx.try_iter() {
@@ -570,7 +581,6 @@ impl Bus {
             let dt = last.elapsed().as_secs_f64();
             last = Instant::now();
             // stutter: a frame later than 1.5 periods (after the first second: loading the first patch)
-            let period = 1.0 / self.fps_cfg.max(1.0);
             if self.frame > 0 {
                 if dt > worst {
                     // the interval that ends here holds the previous frame's work
@@ -622,9 +632,10 @@ impl Bus {
                 late_second = 0;
             }
             self.publish_view();
-            // pacing: DeckLink's clock, or the output window's vsync (its swap waited), else the frame rate
+            // pacing: DeckLink's clock, or the output window's vsync (its swap waited), else the frame rate; a
+            // follower waits for the clock's next tick instead
             let vsynced = self.window.is_some() && self.vsync && !self.clocked && self.swap_ms > 2.0;
-            if self.clocked || vsynced {
+            if !self.master || self.clocked || vsynced {
                 next = Instant::now();
             } else {
                 next += Duration::from_secs_f64(period);
@@ -644,7 +655,7 @@ impl Bus {
             drop(d.src.take());
         }
         self.loading.clear();
-        self.retired.join_all();
+        super::source::join_orphans();
         let _turn = self.gl.turn();
         for (_, o) in self.outputs.iter_mut() {
             o.close(&self.gl);
@@ -663,9 +674,6 @@ impl Bus {
     fn publish_view(&self) {
         let mix = self.auto.map(|t| (t.elapsed().as_secs_f64() / self.rate.max(1e-6)).min(1.0));
         let mut v = self.view.lock().unwrap();
-        if v.entries.len() != self.entries.len() || v.entries.iter().zip(&self.entries).any(|(a, b)| a.0 != b.name || a.1 != b.note) {
-            v.entries = self.entries.iter().map(|e| (e.name.clone(), e.note.clone())).collect();
-        }
         v.sel = self.sel;
         v.pgm = self.pgm.as_ref().map(|s| (s.name.clone(), s.ms()));
         v.pvw = self.pvw.as_ref().map(|s| (s.name.clone(), s.ms(), s.held()));
@@ -674,7 +682,6 @@ impl Bus {
         v.rate = self.rate;
         v.ftb = self.ftb;
         v.ftb_on = self.ftb_on;
-        v.restart = self.restart_at_take;
         v.demo = self.show.is_some();
         v.fps = self.fps;
         v.reloaded = self.reloaded_at;
@@ -683,25 +690,26 @@ impl Bus {
         v.dsks = self.dsks.iter().map(|d| DskView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.on, level: d.level, tie: d.tie, rate: d.rate }).collect();
     }
 
-    /// Starts loading patch `i` on its own thread, for `dest` (replacing a load for the same place).
-    fn load(&mut self, i: usize, dest: Dest) {
-        let e = &self.entries[i];
-        // a key that is off waits at its first frame: it starts when it goes on air (its animation plays from the start)
-        let held = match dest {
-            Dest::Pvw { .. } => self.restart_at_take,
-            Dest::Dsk(k) => !self.dsks[k].on,
-            Dest::Pgm => false,
-        };
-        for k in (0..self.loading.len()).rev() {
-            if self.loading[k].1.same_place(dest) {
-                let (old, _) = self.loading.remove(k);
-                self.retired.add(old);
-            }
-        }
-        match Source::spawn(e.name.clone(), e.patch.to_string_lossy().into_owned(), self.group, (self.width, self.height), held, self.log.clone(), self.tag.clone()) {
+    /// Gets patch `i` for `dest` (replacing a load for the same place): the source another ME of this size runs,
+    /// or a new one loading on its own thread (`fresh`: always a new one, to wait at its first frame again).
+    fn load(&mut self, i: usize, dest: Dest, fresh: bool) {
+        let e = self.entries[i].clone();
+        // restart on take: waits at its first frame, starts when it goes on air (its animation plays from the start)
+        let held = self.pool.restart(&e)
+            && match dest {
+                Dest::Pvw { .. } => true,
+                Dest::Dsk(k) => !self.dsks[k].on,
+                Dest::Pgm => false,
+            };
+        self.loading.retain(|(_, d)| !d.same_place(dest));
+        match self.pool.source(&e, (self.width, self.height), fresh, held, self.group, self.log.clone(), self.tag.clone()) {
             Ok(s) => self.loading.push((s, dest)),
-            Err(err) => self.say(format!("{}: {}", e.name, err)),
+            Err(err) => self.say(format!("{}: {}", e.id, err)),
         }
+    }
+
+    fn index_of(&self, id: &str) -> Option<usize> {
+        self.entries.iter().position(|e| e.id == id)
     }
 
     /// Loads that finished: to their place (a PVW one waits while AUTO takes the preview on air).
@@ -714,65 +722,51 @@ impl Bus {
                 continue;
             }
             let (s, dest) = self.loading.remove(k);
-            let i = self.entries.iter().position(|e| e.name == s.name);
             if let Status::Failed(err) = status {
                 self.say(format!("{}: {}", s.name, err));
-                if let Some(i) = i {
-                    self.entries[i].note = Some(err);
-                }
-                self.retired.add(s);
+                self.pool.set_note(&s.name, Some(err));
                 continue;
             }
-            if let Some(i) = i {
-                self.entries[i].note = s.note();
-            }
+            self.pool.set_note(&s.name, s.note());
             match dest {
                 Dest::Pvw { reloaded } => {
                     if self.pgm.as_ref().is_some_and(|p| p.name == s.name) {
                         // went on air meanwhile
-                        self.retired.add(s);
                         continue;
                     }
                     if reloaded {
                         self.reloaded_at = Some(Instant::now());
                     }
-                    if let Some(old) = self.pvw.replace(s) {
-                        self.retired.add(old);
-                    }
+                    self.pvw = Some(s);
                 }
                 Dest::Pgm => {
-                    s.start();
-                    let name = s.name.clone();
-                    if let Some(old) = self.pgm.replace(s) {
-                        self.retired.add(old);
+                    if s.held() {
+                        s.start();
                     }
+                    let name = s.name.clone();
+                    self.pgm = Some(s);
+                    self.pgm_stale = false;
                     if self.pvw.as_ref().is_some_and(|p| p.name == name) {
                         // the same patch was on preview: it is on air now
-                        if let Some(old) = self.pvw.take() {
-                            self.retired.add(old);
-                        }
+                        self.pvw = None;
                     }
                     self.say(format!("on air: {}", name));
                 }
                 Dest::Dsk(k) => {
                     let d = &self.dsks[k];
-                    if d.on && d.src.as_ref().is_some_and(|o| o.name == s.name && !o.held()) {
+                    if d.on && d.src.as_ref().is_some_and(|o| o.name == s.name && !o.held() && !Arc::ptr_eq(o, &s)) {
                         // went on air while its fresh copy loaded: the running one stays
-                        self.retired.add(s);
                         continue;
                     }
-                    if d.on {
+                    if d.on && s.held() {
                         s.start();
                     }
                     let name = s.name.clone();
-                    if let Some(old) = self.dsks[k].src.replace(s) {
-                        self.retired.add(old);
-                    }
-                    self.say(format!("DSK{}: {}", k + 1, name));
+                    self.dsks[k].src = Some(s);
+                    self.say(format!("KEY {}: {}", k + 1, name));
                 }
             }
         }
-        self.retired.reap();
     }
 
     /// Preview bus: the patch replaces what is cued once it is loaded (not during AUTO, the cued patch is going on air).
@@ -783,19 +777,19 @@ impl Bus {
         if self.auto.is_some() {
             return self.say("AUTO in progress: cue after the transition");
         }
-        let name = self.entries[i].name.clone();
+        let name = self.entries[i].id.clone();
         if self.pgm.as_ref().is_some_and(|s| s.name == name) {
             return self.say(format!("{} is on air", name));
         }
         if self.pvw.as_ref().is_some_and(|s| s.name == name) || self.loading.iter().any(|(s, d)| s.name == name && matches!(d, Dest::Pvw { .. })) {
             return;
         }
-        self.load(i, Dest::Pvw { reloaded: false });
+        self.load(i, Dest::Pvw { reloaded: false }, false);
     }
 
     /// Program bus: patch `i` straight on air (a hot cut, once loaded). PVW stays, unless `i` is the cued patch: then it is a CUT.
     fn program(&mut self, i: usize) {
-        let name = self.entries[i].name.clone();
+        let name = self.entries[i].id.clone();
         if self.auto.is_some() {
             return self.say("AUTO in progress");
         }
@@ -807,7 +801,7 @@ impl Bus {
             self.cut_tied();
             return self.swap();
         }
-        self.load(i, Dest::Pgm);
+        self.load(i, Dest::Pgm, false);
     }
 
     /// The take: PVW becomes PGM; a held source starts its time now.
@@ -816,19 +810,22 @@ impl Bus {
             s.start();
         }
         std::mem::swap(&mut self.pgm, &mut self.pvw);
+        let stale = std::mem::take(&mut self.pgm_stale);
         self.auto = None;
-        let name = |s: &Option<Source>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
+        let name = |s: &Option<Arc<Source>>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
         self.say(format!("on air: {} (preview: {})", name(&self.pgm), name(&self.pvw)));
-        // the patch that went off air ran on: restart at take (or a save while it was on air) loads it again,
-        // in the background; it replaces the running one on PVW once it is ready (unless something was cued)
-        let rearm = self.pvw.as_ref().filter(|s| self.restart_at_take || s.stale).map(|s| (s.name.clone(), s.stale));
-        if let Some((name, stale)) = rearm {
+        // the patch that went off air ran on: restart on take (or a save while it was on air) loads it again, in
+        // the background; it replaces the running one on PVW once it is ready (unless something was cued). Not
+        // while another ME still runs it: that one would jump.
+        let rearm = self.pvw.as_ref().map(|s| (s.name.clone(), Arc::strong_count(s) == 1));
+        if let Some((name, alone)) = rearm {
             let cued = self.loading.iter().any(|(_, d)| matches!(d, Dest::Pvw { .. }));
-            if let (Some(i), false) = (self.entries.iter().position(|e| e.name == name), cued) {
+            let restart = self.index_of(&name).is_some_and(|i| self.pool.restart(&self.entries[i]));
+            if let (Some(i), false, true) = (self.index_of(&name), cued, (restart && alone) || stale) {
                 if stale {
                     self.say(format!("{}: saved while on air, reloading on preview", name));
                 }
-                self.load(i, Dest::Pvw { reloaded: stale });
+                self.load(i, Dest::Pvw { reloaded: stale }, true);
             }
         }
     }
@@ -839,32 +836,28 @@ impl Bus {
             Some(n) => (n, true),
             None => (name, false),
         };
-        if !self.entries.iter().any(|e| e.name == name) {
-            if let Ok(v) = scan(&self.folder) {
-                self.entries = v;
-            }
+        if self.index_of(name).is_none() && self.pool.rescan().is_ok() {
+            self.entries = self.pool.entries();
         }
-        let Some(i) = self.entries.iter().position(|e| e.name == name) else { return };
-        for k in 0..DSKS {
+        let Some(i) = self.index_of(name) else { return };
+        for k in 0..self.dsks.len() {
             if self.dsks[k].src.as_ref().is_some_and(|s| s.name == name) {
-                self.say(format!("saved {}: reloading on DSK{}", name, k + 1));
-                self.load(i, Dest::Dsk(k));
+                self.say(format!("saved {}: reloading on KEY {}", name, k + 1));
+                self.load(i, Dest::Dsk(k), false);
             }
         }
         let on_pvw = self.pvw.as_ref().is_some_and(|s| s.name == name);
         let on_pgm = self.pgm.as_ref().is_some_and(|s| s.name == name);
         if on_pgm && (!pgm_too || self.auto.is_some()) {
-            if let Some(s) = self.pgm.as_mut() {
-                s.stale = true;
-            }
+            self.pgm_stale = true;
             self.say(format!("saved {} (on air: not reloaded now, but when it goes back to preview)", name));
         } else if on_pgm {
             self.say(format!("saved {}: reloading on air", name));
-            self.load(i, Dest::Pgm);
+            self.load(i, Dest::Pgm, false);
         }
         if on_pvw && self.auto.is_none() {
             self.say(format!("saved {}: reloading on preview", name));
-            self.load(i, Dest::Pvw { reloaded: true });
+            self.load(i, Dest::Pvw { reloaded: true }, false);
         } else if !on_pgm && !self.dsks.iter().any(|d| d.src.as_ref().is_some_and(|s| s.name == name)) {
             self.say(format!("saved {}", name));
         }
@@ -928,26 +921,27 @@ impl Bus {
                     }
                 }
             }
-            Action::DskSource(k, i) if k < DSKS && i < n => {
-                let name = &self.entries[i].name;
+            Action::DskSource(k, i) if k < self.dsks.len() && i < n => {
+                let name = &self.entries[i].id;
                 let same = self.dsks[k].src.as_ref().is_some_and(|s| &s.name == name);
                 if !same && !self.loading.iter().any(|(s, d)| *d == Dest::Dsk(k) && &s.name == name) {
-                    self.load(i, Dest::Dsk(k));
+                    self.load(i, Dest::Dsk(k), false);
                 }
             }
-            Action::DskCut(k) if k < DSKS => {
+            Action::DskCut(k) if k < self.dsks.len() => {
                 self.dsks[k].cut();
-                self.say(format!("DSK{} {}", k + 1, if self.dsks[k].on { "on air" } else { "off" }));
+                self.start_keys();
+                self.say(format!("KEY {} {}", k + 1, if self.dsks[k].on { "on air" } else { "off" }));
             }
-            Action::DskAuto(k) if k < DSKS => {
+            Action::DskAuto(k) if k < self.dsks.len() => {
                 let d = &mut self.dsks[k];
                 if d.fade.is_none() {
                     d.auto(d.rate);
-                    self.say(format!("DSK{} AUTO {:.2} s ({})", k + 1, self.dsks[k].rate, if self.dsks[k].on { "on" } else { "off" }));
+                    self.say(format!("KEY {} AUTO {:.2} s ({})", k + 1, self.dsks[k].rate, if self.dsks[k].on { "on" } else { "off" }));
                 }
             }
-            Action::DskTie(k) if k < DSKS => self.dsks[k].tie = !self.dsks[k].tie,
-            Action::DskRate(k, up) if k < DSKS => {
+            Action::DskTie(k) if k < self.dsks.len() => self.dsks[k].tie = !self.dsks[k].tie,
+            Action::DskRate(k, up) if k < self.dsks.len() => {
                 let d = &mut self.dsks[k];
                 d.rate = if up { (d.rate + 0.25).min(10.0) } else { (d.rate - 0.25).max(0.0) };
             }
@@ -957,26 +951,17 @@ impl Bus {
             }
             Action::RateUp => self.rate = (self.rate + 0.25).min(10.0),
             Action::RateDown => self.rate = (self.rate - 0.25).max(0.0),
-            Action::Restart => {
-                self.restart_at_take = !self.restart_at_take;
-                if let Some(i) = self.pvw.as_ref().and_then(|s| self.entries.iter().position(|e| e.name == s.name)) {
-                    if self.restart_at_take && self.auto.is_none() {
-                        // the cued patch has been running: load it again to hold its first frame
-                        self.load(i, Dest::Pvw { reloaded: false });
-                    } else if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
-                        s.start();
+            Action::Rescan => {
+                let cur = self.entries.get(self.sel).map(|e| e.id.clone());
+                match self.pool.rescan() {
+                    Ok(n) => {
+                        self.entries = self.pool.entries();
+                        self.sel = cur.and_then(|c| self.index_of(&c)).unwrap_or(0);
+                        self.say(format!("{} patches", n));
                     }
+                    Err(e) => self.say(e),
                 }
             }
-            Action::Rescan => match scan(&self.folder) {
-                Ok(v) => {
-                    let cur = self.entries.get(self.sel).map(|e| e.name.clone());
-                    self.entries = v;
-                    self.sel = cur.and_then(|c| self.entries.iter().position(|e| e.name == c)).unwrap_or(0);
-                    self.say(format!("{} patches", self.entries.len()));
-                }
-                Err(e) => self.say(e),
-            },
             Action::Demo => {
                 if self.show.take().is_some() {
                     self.say("demo off");
@@ -987,6 +972,15 @@ impl Bus {
             }
             // UI actions
             _ => {}
+        }
+    }
+
+    /// Keys on air that wait at their first frame start now.
+    fn start_keys(&self) {
+        for d in &self.dsks {
+            if let Some(s) = d.src.as_ref().filter(|s| d.on && s.held()) {
+                s.start();
+            }
         }
     }
 
@@ -1007,7 +1001,7 @@ impl Bus {
         let now = self.started.elapsed().as_secs_f64();
         let n = self.entries.len();
         let rate = self.rate.max(0.0);
-        let on_air = self.pgm.as_ref().and_then(|s| self.entries.iter().position(|e| e.name == s.name));
+        let on_air = self.pgm.as_ref().and_then(|s| self.index_of(&s.name));
         let has_pgm = self.pgm.is_some();
         let busy = self.auto.is_some();
         let show = self.show.as_mut()?;
@@ -1158,19 +1152,19 @@ impl Bus {
         }
         for d in self.dsks.iter_mut() {
             d.step();
-            // on air: a key waiting at its first frame starts now
-            if let Some(s) = d.src.as_ref().filter(|s| d.on && s.held()) {
-                s.start();
-            }
         }
-        // off air (faded out): a key that ran is loaded again, waiting at its first frame for the next time
-        for k in 0..DSKS {
+        self.start_keys();
+        // off air (faded out): a key that ran and restarts on take is loaded again, waiting at its first frame for
+        // the next time (not while another ME runs it)
+        for k in 0..self.dsks.len() {
             let d = &self.dsks[k];
-            let ran = d.src.as_ref().filter(|s| !d.on && d.fade.is_none() && !s.held()).map(|s| s.name.clone());
+            let ran = d.src.as_ref().filter(|s| !d.on && d.fade.is_none() && !s.held() && Arc::strong_count(s) == 1).map(|s| s.name.clone());
             if let Some(name) = ran {
                 let reloading = self.loading.iter().any(|(_, dest)| *dest == Dest::Dsk(k));
-                if let (Some(i), false) = (self.entries.iter().position(|e| e.name == name), reloading) {
-                    self.load(i, Dest::Dsk(k));
+                if let (Some(i), false) = (self.index_of(&name), reloading) {
+                    if self.pool.restart(&self.entries[i]) {
+                        self.load(i, Dest::Dsk(k), true);
+                    }
                 }
             }
         }
@@ -1186,13 +1180,13 @@ impl Bus {
         let period = 1.0 / self.fps_cfg.max(1.0);
         let pvw_due = self.auto.is_some() || dt <= 1.25 * period || self.frame % 4 == 0;
         if let Some(s) = &self.pgm {
-            s.tick(self.frame);
+            s.tick(self.tick);
         }
         if let (Some(s), true) = (&self.pvw, pvw_due) {
-            s.tick(self.frame);
+            s.tick(self.tick);
         }
         for s in self.dsks.iter().filter_map(|d| d.src.as_ref()) {
-            s.tick(self.frame);
+            s.tick(self.tick);
         }
         // the feeds' framebuffers, made when first taken
         const PROGRAM: (Feed, bool) = (Feed::Program, true);
@@ -1204,9 +1198,10 @@ impl Bus {
         }
         // their newest frames: program = PGM * (1 - mix) + PVW * mix, then FTB
         let g = &self.gl.gl;
-        let pgm_tex = self.pgm.as_ref().and_then(|s| s.acquire(g));
-        let pvw_tex = self.pvw.as_ref().and_then(|s| s.acquire(g));
-        let dsk_tex: Vec<Option<GLuint>> = self.dsks.iter().map(|d| d.src.as_ref().and_then(|s| s.acquire(g))).collect();
+        let r = self.reader;
+        let pgm_tex = self.pgm.as_ref().and_then(|s| s.acquire(g, r));
+        let pvw_tex = self.pvw.as_ref().and_then(|s| s.acquire(g, r));
+        let dsk_tex: Vec<Option<GLuint>> = self.dsks.iter().map(|d| d.src.as_ref().and_then(|s| s.acquire(g, r))).collect();
         let t_acq = t0.elapsed().as_secs_f64() * 1000.0;
         let keep = (1.0 - self.ftb) as f32;
         let mut layers = vec![];
@@ -1247,7 +1242,7 @@ impl Bus {
 
         let t_win = t0.elapsed().as_secs_f64() * 1000.0;
         // the slot for the UI: one that is neither the newest nor being read
-        let slot = self.frames.slots.begin_write(g);
+        let slot = self.frames.slots.begin_write(g).unwrap_or(0);
         let (pgm_t, pvw_t) = &self.slots[slot];
         let (tw, th) = (self.frames.tex_w, self.frames.tex_h);
         let shrink = |from: GLuint, to: GLuint| unsafe {
@@ -1267,7 +1262,7 @@ impl Bus {
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
         // fences, no glFinish: the UI's GPU waits for this frame, the sources' GPUs for these reads
         for src in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
-            src.release(g);
+            src.release(g, r);
         }
         self.frames.slots.publish(g, slot, pvw_tex.is_some());
         let t_end = t0.elapsed().as_secs_f64() * 1000.0;
@@ -1294,15 +1289,19 @@ mod tests {
             .collect()
     }
 
-    fn count(dir: &Path) -> usize {
+    fn count(dir: &std::path::Path) -> usize {
         std::fs::read_dir(dir).map(|d| d.count()).unwrap_or(0)
     }
 
-    /// A running ME takes a new routing: an output moves to another ME (closed there first), one is added.
+    /// A running ME takes a new routing: an output moves to another ME (closed there first), one is added. Two MEs
+    /// on one show clock (A drives it, B follows) and one pool.
     #[test]
     fn reroute_moves_outputs_between_mes() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde");
+        let groups = vec![super::super::pool::Group { name: "video".into(), folder: root.join("video"), restart: None }];
+        let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
+        let clock = Arc::new(Clock::default());
         let out = std::env::temp_dir().join(format!("cn-reroute-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
         let frames: Vec<u64> = (1..100_000).collect();
@@ -1310,10 +1309,10 @@ mod tests {
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
         let flags = HashMap::from([("width".to_string(), "32".to_string()), ("height".to_string(), "18".to_string())]);
-        let settings = || BusSettings { rate: 1.0, restart_at_take: false, demo: false, fps: 30.0, vsync: false };
-        let spec = |name: &str, routes| BusSpec { name: name.into(), folder: root.clone(), flags: flags.clone(), routes, window: None };
-        let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(), png_outputs, log.clone(), true).unwrap();
-        let b = start(spec("B", vec![]), gl.share_group(), settings(), png_outputs, log.clone(), true).unwrap();
+        let settings = |reader: usize| BusSettings { rate: 1.0, demo: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
+        let spec = |name: &str, routes| BusSpec { name: name.into(), folder: None, flags: flags.clone(), routes, window: None };
+        let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
+        let b = start(spec("B", vec![]), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
         std::thread::sleep(Duration::from_millis(400));
         assert!(count(&out.join("one")) > 0, "A writes one");
         let buses = vec![("A".to_string(), a.sender()), ("B".to_string(), b.sender())];
@@ -1329,5 +1328,45 @@ mod tests {
         assert!(count(&out.join("one")) > n, "B goes on writing one");
         drop((a, b));
         let _ = std::fs::remove_dir_all(&out);
+    }
+
+    /// Two MEs put the same key on air: one source renders it for both. It restarts on take (a key), so it waits
+    /// at its first frame until it is on air.
+    #[test]
+    fn mes_share_a_source() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde");
+        let groups = vec![super::super::pool::Group { name: "video".into(), folder: root.join("video"), restart: None }];
+        let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
+        let key = pool.entries().iter().position(|e| e.name.contains("-lt-")).unwrap();
+        let id = pool.entries()[key].id.clone();
+        assert!(pool.is_key(&pool.entries()[key]) && pool.restart(&pool.entries()[key]));
+        let clock = Arc::new(Clock::default());
+        let gl = Headless::new(16, 16).unwrap();
+        let log: Log = Default::default();
+        let flags = HashMap::from([("width".to_string(), "32".to_string()), ("height".to_string(), "18".to_string()), ("keys".to_string(), "3".to_string())]);
+        let settings = |reader: usize| BusSettings { rate: 0.1, demo: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
+        let spec = |name: &str| BusSpec { name: name.into(), folder: None, flags: flags.clone(), routes: vec![], window: None };
+        let a = start(spec("A"), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
+        let b = start(spec("B"), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
+        for h in [&a, &b] {
+            h.send(Cmd::Act(Action::DskSource(2, key)));
+        }
+        std::thread::sleep(Duration::from_millis(600));
+        let view = |h: &BusHandle| h.view.lock().unwrap().dsks.clone();
+        assert_eq!(view(&a).len(), 3, "three key layers");
+        assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
+        assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
+        assert_eq!(pool.live_sources(&id), 1, "one source for both MEs");
+        for h in [&a, &b] {
+            h.send(Cmd::Act(Action::DskCut(2)));
+        }
+        std::thread::sleep(Duration::from_millis(400));
+        assert!(view(&a)[2].on && view(&b)[2].on);
+        assert_eq!(pool.live_sources(&id), 1);
+        let t0 = clock.now();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(clock.now() > t0, "A drives the show clock");
+        drop((a, b));
     }
 }

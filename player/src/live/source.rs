@@ -2,10 +2,14 @@
 //! shaders, images, fonts) and rendering a heavy one then stall only this thread: the bus keeps mixing and
 //! presenting the program at its pace, with the newest frame each source has.
 //!
-//! The bus `tick`s its sources once per output frame; a source renders one frame per tick (skipping ticks it is
-//! too slow for) into one of three shared textures and publishes it (slots.rs: GPU fences, no CPU waits), like
-//! the bus does for the UI. The bus reads the newest one (`acquire` .. `release` around its frame): one frame
-//! of latency, no waiting.
+//! The MEs `tick` their sources with the show clock's tick; a source renders one frame per tick (skipping ticks
+//! it is too slow for), however many MEs use it (pool.rs shares one source between MEs of the same size), into
+//! one of four shared textures and publishes it (slots.rs: GPU fences, no CPU waits), like the bus does for the
+//! UI. Each ME reads the newest one (`acquire` .. `release` around its frame, as its own reader): one frame of
+//! latency, no waiting.
+//!
+//! Dropping the last handle ends the thread without waiting for it (it frees its GL objects and needs GL turns
+//! for that); `join_orphans` waits for those at the end.
 
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -117,22 +121,20 @@ impl Source {
         self.shared.wake.notify_all();
     }
 
-    /// The newest frame's texture, kept until `release` (the bus's frame); the bus's GPU waits for it to be
-    /// complete (`g`: the bus's GL). None before the first one.
-    pub fn acquire(&self, g: &gl::Gl) -> Option<GLuint> {
-        let (i, _) = self.shared.frames.acquire(g)?;
+    /// The newest frame's texture for ME `reader`, kept until `release` (the ME's frame); the ME's GPU waits for
+    /// it to be complete (`g`: the ME's GL). None before the first one.
+    pub fn acquire(&self, g: &gl::Gl, reader: usize) -> Option<GLuint> {
+        let (i, _) = self.shared.frames.acquire(g, reader)?;
         Some(self.shared.state.lock().unwrap().textures[i])
     }
-    /// The bus's reads of the acquired frame are issued.
-    pub fn release(&self, g: &gl::Gl) {
-        self.shared.frames.release(g);
+    /// ME `reader`'s reads of the acquired frame are issued.
+    pub fn release(&self, g: &gl::Gl, reader: usize) {
+        self.shared.frames.release(g, reader);
     }
 
-    /// Ends the thread without waiting for it: it frees its GL objects; join the handle later (`Retired`).
-    pub fn retire(mut self) -> Option<std::thread::JoinHandle<()>> {
-        self.shared.state.lock().unwrap().quit = true;
-        self.shared.wake.notify_all();
-        self.thread.take()
+    /// Failed to load, or loading / running.
+    pub fn failed(&self) -> bool {
+        matches!(self.status(), Status::Failed(_))
     }
 }
 
@@ -141,29 +143,21 @@ impl Drop for Source {
         self.shared.state.lock().unwrap().quit = true;
         self.shared.wake.notify_all();
         if let Some(t) = self.thread.take() {
-            let _ = t.join();
+            let mut o = ORPHANS.lock().unwrap();
+            o.retain(|t| !t.is_finished());
+            o.push(t);
         }
     }
 }
 
-/// Threads of replaced sources, still freeing their GL objects.
-#[derive(Default)]
-pub struct Retired(Vec<std::thread::JoinHandle<()>>);
+/// Threads of dropped sources, still freeing their GL objects.
+static ORPHANS: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
 
-impl Retired {
-    pub fn add(&mut self, s: Source) {
-        if let Some(t) = s.retire() {
-            self.0.push(t);
-        }
-    }
-    /// Forgets the finished ones.
-    pub fn reap(&mut self) {
-        self.0.retain(|t| !t.is_finished());
-    }
-    pub fn join_all(&mut self) {
-        for t in self.0.drain(..) {
-            let _ = t.join();
-        }
+/// Waits for the threads of dropped sources (at the end, outside a GL turn).
+pub fn join_orphans() {
+    let all: Vec<_> = ORPHANS.lock().unwrap().drain(..).collect();
+    for t in all {
+        let _ = t.join();
     }
 }
 
@@ -216,7 +210,8 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         }
         let turn = ctx.turn();
         let g = &ctx.gl;
-        let slot = sh.frames.begin_write(g);
+        // every slot being read (MEs behind): skip this tick
+        let Some(slot) = sh.frames.begin_write(g) else { continue };
         let t = Instant::now();
         engine.loading = false;
         engine.fps_limit_slack_ms = 1.0;
@@ -229,7 +224,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         }
         if first {
             // before the bus can see the slot
-            sh.state.lock().unwrap().textures = [0, 1, 2].map(|i| slots[i].texture);
+            sh.state.lock().unwrap().textures = std::array::from_fn(|i| slots[i].texture);
         }
         sh.frames.publish(g, slot, false);
         drop(turn);

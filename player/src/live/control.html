@@ -76,6 +76,8 @@ button:active { filter: brightness(1.3); }
 .head .hrow { display: flex; gap: 4px; }
 .head button { flex: 1; height: 30px; font-size: 12px; padding: 0; }
 .head button:disabled { opacity: .35; }
+.head button.restart { font-size: 11px; }
+.head button.restart.on { background: var(--yellow); color: #000; font-weight: 700; }
 .dropend { border: 1px dashed #444; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 12px; text-align: center; padding: 6px; min-height: 60px; }
 .side { display: flex; flex-direction: column; gap: 8px; }
 .trans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -128,7 +130,6 @@ button:active { filter: brightness(1.3); }
     <button class="big" id="ftb">FTB</button>
     <div class="bar"><div id="ftbbar"></div></div>
     <div id="dsks"></div>
-    <button class="toggle" id="restart">restart at take</button>
     <button class="toggle" id="demo">demo</button>
     <button class="toggle" id="reloadpgm">reload on air after save</button>
     <button class="toggle" id="ontop">multiview on top</button>
@@ -167,6 +168,11 @@ function el(tag, cls, text) {
   return e;
 }
 
+/** a patch's name for its id (sources on air are named by id: "video/03-lt-bar") */
+function nameOf(id) {
+  return state?.entries.find((e) => e.id === id)?.name ?? id;
+}
+
 function renderBuses(s) {
   const box = $("buses");
   box.hidden = s.buses.length < 1;
@@ -175,14 +181,15 @@ function renderBuses(s) {
     const head = el("div");
     head.append(el("span", "name", b.name), el("span", "meta", `${b.size[0]}×${b.size[1]} · ${b.fps.toFixed(0)} fps · longest ${b.worstMs.toFixed(0)} ms`));
     const t = el("div", "tally");
-    const pgm = el("span"); pgm.append(el("span", "tag pgm", "PGM"), " " + (b.pgm?.name ?? "black"));
-    const pvw = el("span"); pvw.append(el("span", "tag " + (b.mix !== null && b.mix !== undefined ? "pgm" : "pvw"), "PVW"), " " + (b.pvw?.name ?? "black"));
+    const pgm = el("span"); pgm.append(el("span", "tag pgm", "PGM"), " " + (b.pgm ? nameOf(b.pgm.name) : "black"));
+    const pvw = el("span"); pvw.append(el("span", "tag " + (b.mix !== null && b.mix !== undefined ? "pgm" : "pvw"), "PVW"), " " + (b.pvw ? nameOf(b.pvw.name) : "black"));
+    if (b.pvw?.held) pvw.append(el("span", "meta", "starts on take"));
     t.append(pgm, pvw);
-    (b.dsks ?? []).forEach((k, n) => { if (k.level > 0) t.append(el("span", "tag pgm", `DSK${n + 1} ${k.src ?? ""}`)); });
+    (b.dsks ?? []).forEach((k, n) => { if (k.level > 0) t.append(el("span", "tag pgm", `KEY ${n + 1} ${k.src ? nameOf(k.src) : ""}`)); });
     if (b.mix != null) t.append(el("span", "tag pgm", `AUTO ${Math.round(b.mix * 100)}%`));
     if (b.ftbOn || b.ftb > 0) t.append(el("span", "tag pgm", `FTB ${Math.round(b.ftb * 100)}%`));
     if (b.demo) t.append(el("span", "tag warn", "DEMO"));
-    for (const n of b.loading ?? []) t.append(el("span", "tag warn", "loading " + n));
+    for (const n of b.loading ?? []) t.append(el("span", "tag warn", "loading " + nameOf(n)));
     if (b.late > 0) t.append(el("span", "tag warn", `${b.late} late frames`));
     d.append(head, t);
     if (b.error) d.append(el("div", "err", "stopped: " + b.error));
@@ -191,75 +198,86 @@ function renderBuses(s) {
   }));
 }
 
-// ---- layout: sections, column order and stars (saved in the bus folder) ---------------------------------------
-// layout.json: {"order": [names], "sections": {"scenes": [names], "keys": [names]},
-//               "stars": {"scene": [names], "dsk1": [names], "dsk2": [names]}}
-// A patch sits in one section: Scenes (PVW / PGM rows) or Keys (DSK rows). One not listed goes by its name: key-… and
-// lt-… are keys. Stars pick the buttons of the starred view: "scene" for PVW + PGM, "dskN" for DSK N's row.
+// ---- layout: the show's (one for every ME; stars per ME) ---------------------------------------------------------
+// layout.json (pool.rs): {"order": [ids], "keys": [ids], "scenes": [ids], "restart": {id: bool},
+//                         "stars": {"<ME>": {"scene": [ids], "dsk1": [ids], …}}}
+// The pool's groups are sections; in each, a patch is a scene (PVW / PGM rows) or a key (one row per key layer). One
+// not listed goes by its name: key-… and lt-… are keys. Stars pick the buttons of this ME's starred view: "scene"
+// for PVW + PGM, "dskN" for key layer N.
 
 const keyName = (n) => /^(\d+-)?(key|lt)-/i.test(n);
 
-function layoutOf(b) {
-  const l = (pendingLayout?.bus === state.active ? pendingLayout.layout : b.layout) ?? {};
-  if (l.sections || l.stars) {
-    const st = l.stars ?? {};
-    const stars = { scene: st.scene ?? [] };
-    for (let k = 1; k <= Math.max(2, (b.dsks ?? []).length); k++) stars["dsk" + k] = st["dsk" + k] ?? [];
-    return { order: l.order ?? [], scenes: l.sections?.scenes ?? [], keys: l.sections?.keys ?? [], stars };
-  }
-  // the earlier format {order, scene, key}: "key" starred a patch for every DSK row
-  const scene = l.scene ?? [], key = l.key ?? [];
-  return { order: l.order ?? [], scenes: [...scene], keys: key.filter((n) => !scene.includes(n)),
-           stars: { scene: [...scene], dsk1: [...key], dsk2: [...key] } };
+function layout() {
+  const l = pendingLayout ?? state.layout ?? {};
+  return { order: l.order ?? [], keys: l.keys ?? [], scenes: l.scenes ?? [], restart: l.restart ?? {}, stars: l.stars ?? {} };
 }
 
-const isKey = (l, n) => l.keys.includes(n) || (!l.scenes.includes(n) && keyName(n));
-
-/** entry indexes in column order (the layout's order first, the rest as the folder lists them); one section */
-function columns(b, section) {
-  const l = layoutOf(b);
-  const idx = new Map(b.entries.map((e, i) => [e.name, i]));
-  const cols = l.order.filter((n) => idx.has(n)).map((n) => idx.get(n));
-  b.entries.forEach((e, i) => { if (!cols.includes(i)) cols.push(i); });
-  return section ? cols.filter((i) => isKey(l, b.entries[i].name) === (section === "keys")) : cols;
+/** this ME's stars: {scene, dsk1..dskN} */
+function starsOf(b, l) {
+  const st = l.stars[b.name] ?? {};
+  const out = { scene: st.scene ?? [] };
+  for (let k = 1; k <= (b.dsks ?? []).length; k++) out["dsk" + k] = st["dsk" + k] ?? [];
+  return out;
 }
 
-function saveLayout(b, l) {
-  // every patch's section written out, so a later rename rule never moves one
-  const names = b.entries.map((e) => e.name);
+const isKey = (l, e) => l.keys.includes(e.id) || (!l.scenes.includes(e.id) && keyName(e.name));
+const restartOf = (l, e) => (e.id in l.restart ? l.restart[e.id] : e.restart);
+
+/** entry indexes in column order (the layout's order first, the rest as the pool lists them); of one group and
+ *  section when given */
+function columns(group, section) {
+  const l = layout();
+  const es = state.entries;
+  const idx = new Map(es.map((e, i) => [e.id, i]));
+  const cols = l.order.filter((id) => idx.has(id)).map((id) => idx.get(id));
+  es.forEach((e, i) => { if (!cols.includes(i)) cols.push(i); });
+  return cols.filter((i) => (group === undefined || es[i].group === group) && (!section || isKey(l, es[i]) === (section === "keys")));
+}
+
+function saveLayout(l) {
+  // every patch's role written out, so a later naming rule never moves one
+  const es = state.entries;
   const out = {
-    order: l.order.length ? l.order : columns(b).map((i) => b.entries[i].name),
-    sections: { scenes: names.filter((n) => !isKey(l, n)), keys: names.filter((n) => isKey(l, n)) },
+    order: l.order.length ? l.order : columns().map((i) => es[i].id),
+    keys: es.filter((e) => isKey(l, e)).map((e) => e.id),
+    scenes: es.filter((e) => !isKey(l, e)).map((e) => e.id),
+    restart: l.restart,
     stars: l.stars,
   };
-  pendingLayout = { bus: state.active, layout: out };
+  pendingLayout = out;
   shown = "";
   render(state);
-  fetch("/api/layout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bus: state.active, layout: out }) })
+  fetch("/api/layout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ layout: out }) })
     .then(() => poll()).catch(() => {});
 }
 
-function toggleStar(b, kind, name) {
-  const l = layoutOf(b);
-  const set = new Set(l.stars[kind] ?? []);
-  if (set.has(name)) set.delete(name); else set.add(name);
-  saveLayout(b, { ...l, order: columns(b).map((i) => b.entries[i].name), stars: { ...l.stars, [kind]: [...set] } });
+function toggleStar(b, kind, id) {
+  const l = layout();
+  const mine = starsOf(b, l);
+  const set = new Set(mine[kind] ?? []);
+  if (set.has(id)) set.delete(id); else set.add(id);
+  saveLayout({ ...l, order: columns().map((i) => state.entries[i].id), stars: { ...l.stars, [b.name]: { ...mine, [kind]: [...set] } } });
 }
 
-/** moves patch `name` into `section` before patch `before` (or to the section's end) */
-function movePatch(b, name, section, before) {
-  const l = layoutOf(b);
-  const order = columns(b).map((i) => b.entries[i].name).filter((n) => n !== name);
+function toggleRestart(e) {
+  const l = layout();
+  saveLayout({ ...l, restart: { ...l.restart, [e.id]: !restartOf(l, e) } });
+}
+
+/** moves patch `id` into `section` (of its group) before patch `before` (or to the section's end) */
+function movePatch(id, section, before) {
+  const l = layout();
+  const e = state.entries.find((x) => x.id === id);
+  const order = columns().map((i) => state.entries[i].id).filter((x) => x !== id);
   let at = before ? order.indexOf(before) : -1;
   if (at < 0) {
-    // after the section's last column
-    const last = columns(b, section).map((i) => b.entries[i].name).filter((n) => n !== name).pop();
+    const last = columns(e.group, section).map((i) => state.entries[i].id).filter((x) => x !== id).pop();
     at = last ? order.indexOf(last) + 1 : order.length;
   }
-  order.splice(at, 0, name);
-  const keys = l.keys.filter((n) => n !== name), scenes = l.scenes.filter((n) => n !== name);
-  (section === "keys" ? keys : scenes).push(name);
-  saveLayout(b, { ...l, order, keys, scenes });
+  order.splice(at, 0, id);
+  const keys = l.keys.filter((x) => x !== id), scenes = l.scenes.filter((x) => x !== id);
+  (section === "keys" ? keys : scenes).push(id);
+  saveLayout({ ...l, order, keys, scenes });
 }
 
 // ---- the grid ---------------------------------------------------------------------------------------------------
@@ -267,11 +285,11 @@ function movePatch(b, name, section, before) {
 function starButton(b, e, kind, on) {
   const s = el("span", "star" + (on ? " on" : ""), on ? "★" : "☆");
   s.title = on ? "starred: shown in the starred view" : "star: show in the starred view";
-  s.onclick = (ev) => { ev.stopPropagation(); toggleStar(b, kind, e.name); };
+  s.onclick = (ev) => { ev.stopPropagation(); toggleStar(b, kind, e.id); };
   return s;
 }
 
-function sourceButton(b, e, i, row, num, star) {
+function sourceButton(e, i, row, num, star) {
   const d = el("button", "src " + row);
   if (e.thumb) { d.style.backgroundImage = `url("${e.thumb}")`; d.classList.add("thumb"); }
   const top = el("span", "num");
@@ -285,7 +303,7 @@ function sourceButton(b, e, i, row, num, star) {
     d.append(a);
   }
   if (star) d.append(star);
-  d.dataset.name = e.name;
+  d.dataset.id = e.id;
   d.dataset.row = row;
   d.onclick = () => act(row === "pgm" ? "program" : "cue", i);
   return d;
@@ -295,14 +313,15 @@ function keyButton(e, i, k, star) {
   const d = el("button", "src key");
   d.append(el("span", "label", e.name));
   if (star) d.append(star);
-  d.dataset.name = e.name;
+  d.dataset.id = e.id;
   d.dataset.row = "dsk" + k;
   d.onclick = () => act("dsksource", i, { dsk: k });
   return d;
 }
 
-let drag = null; // the patch name being dragged in setup
-function setupHead(b, e, section, cols, c) {
+let drag = null; // the id being dragged in setup
+function setupHead(e, section, cols, c) {
+  const l = layout();
   const h = el("div", "head");
   h.draggable = true;
   h.append(el("div", "hname", e.name));
@@ -310,73 +329,82 @@ function setupHead(b, e, section, cols, c) {
   const left = el("button", "", "◀"), right = el("button", "", "▶");
   const other = section === "keys" ? "scenes" : "keys";
   const move = el("button", "move", section === "keys" ? "↑ to scenes" : "↓ to keys");
-  const nameAt = (j) => b.entries[cols[j]]?.name;
+  const rs = restartOf(l, e);
+  const restart = el("button", "restart" + (rs ? " on" : ""), rs ? "restarts on take" : "runs on");
+  restart.title = "restart on take: waits at its first frame until it goes on air, loaded again when off air";
+  const idAt = (j) => state.entries[cols[j]]?.id;
   left.disabled = c === 0;
   right.disabled = c === cols.length - 1;
-  left.onclick = () => c > 0 && movePatch(b, e.name, section, nameAt(c - 1));
-  right.onclick = () => c < cols.length - 1 && movePatch(b, e.name, section, nameAt(c + 2));
-  move.onclick = () => movePatch(b, e.name, other);
+  left.onclick = () => c > 0 && movePatch(e.id, section, idAt(c - 1));
+  right.onclick = () => c < cols.length - 1 && movePatch(e.id, section, idAt(c + 2));
+  move.onclick = () => movePatch(e.id, other);
+  restart.onclick = () => toggleRestart(e);
   row.append(left, right);
-  h.append(row, move);
-  h.ondragstart = (ev) => { drag = e.name; h.classList.add("dragging"); ev.dataTransfer?.setData("text/plain", e.name); };
+  h.append(row, move, restart);
+  const group = e.group;
+  h.ondragstart = (ev) => { drag = e.id; h.classList.add("dragging"); ev.dataTransfer?.setData("text/plain", e.id); };
   h.ondragend = () => { drag = null; h.classList.remove("dragging"); };
   h.ondragover = (ev) => { ev.preventDefault(); h.classList.add("over"); };
   h.ondragleave = () => h.classList.remove("over");
-  h.ondrop = (ev) => { ev.preventDefault(); h.classList.remove("over"); if (drag && drag !== e.name) movePatch(b, drag, section, e.name); };
+  // a patch stays in its group (its folder): drops from another group are ignored
+  h.ondrop = (ev) => { ev.preventDefault(); h.classList.remove("over"); if (drag && drag !== e.id && groupOf(drag) === group) movePatch(drag, section, e.id); };
   return h;
 }
 
+const groupOf = (id) => state.entries.find((e) => e.id === id)?.group;
+
 /** the end of a section in setup: drop a patch there (also the only target of an empty section) */
-function dropEnd(b, section, empty) {
+function dropEnd(group, section, empty) {
   const d = el("div", "dropend", empty ? (section === "keys" ? "drag a patch here to use it as a key" : "drag a patch here to use it as a scene") : "＋");
   d.ondragover = (ev) => { ev.preventDefault(); d.classList.add("over"); };
   d.ondragleave = () => d.classList.remove("over");
-  d.ondrop = (ev) => { ev.preventDefault(); d.classList.remove("over"); if (drag) movePatch(b, drag, section); };
+  d.ondrop = (ev) => { ev.preventDefault(); d.classList.remove("over"); if (drag && groupOf(drag) === group) movePatch(drag, section); };
   return d;
 }
 
-/** one section: Scenes (rows PVW, PGM) or Keys (DSK rows) */
-function buildSection(b, section) {
-  const l = layoutOf(b);
+/** one section: a group's scenes (rows PVW, PGM) or keys (a row per key layer); nums: scene numbers (keys 1-9) */
+function buildSection(b, group, section, nums) {
+  const l = layout();
+  const stars = starsOf(b, l);
+  const es = state.entries;
   const nd = (b.dsks ?? []).length;
   const rows = section === "keys" ? Array.from({ length: nd }, (_, k) => "dsk" + k) : ["pvw", "pgm"];
   const starOf = (row) => (row.startsWith("dsk") ? "dsk" + (+row.slice(3) + 1) : "scene");
   const all = setup || expanded;
-  const sectionCols = columns(b, section);
+  const sectionCols = columns(group, section);
   if (rows.length === 0 || (sectionCols.length === 0 && !setup)) return null;
   // the starred view: exactly the starred buttons; a section without any star shows all of it
-  const anyStar = rows.some((r) => sectionCols.some((i) => l.stars[starOf(r)]?.includes(b.entries[i].name)));
+  const starred = (row, id) => stars[starOf(row)]?.includes(id);
+  const anyStar = rows.some((r) => sectionCols.some((i) => starred(r, es[i].id)));
   const full = all || !anyStar;
-  const starred = (row, n) => l.stars[starOf(row)]?.includes(n);
-  const cols = full ? sectionCols : sectionCols.filter((i) => rows.some((r) => starred(r, b.entries[i].name)));
+  const cols = full ? sectionCols : sectionCols.filter((i) => rows.some((r) => starred(r, es[i].id)));
   const wrap = el("div", "section");
-  const head = el("div", "sechead", section === "keys" ? "KEYS" : "SCENES");
+  const groups = state.groups ?? [];
+  const title = (groups.length > 1 ? groups[group].name.toUpperCase() + " · " : "") + (section === "keys" ? "KEYS" : "SCENES");
+  const head = el("div", "sechead", title);
   if (!full) head.append(el("span", "secnote", `${sectionCols.length - cols.length} not starred`));
   else if (!all && sectionCols.length > 0) head.append(el("span", "secnote", "nothing starred: all shown"));
   wrap.append(head);
   const g = el("div", "grid");
-  const extra = setup ? 1 : 0;
-  g.style.gridTemplateColumns = `48px repeat(${cols.length}, minmax(108px, 1fr))` + (extra ? (cols.length ? " 64px" : " minmax(200px, 1fr)") : "");
+  g.style.gridTemplateColumns = `48px repeat(${cols.length}, minmax(108px, 1fr))` + (setup ? (cols.length ? " 64px" : " minmax(200px, 1fr)") : "");
   const cells = [];
   if (setup) {
     cells.push(el("div", "rl", ""));
-    cols.forEach((i, c) => cells.push(setupHead(b, b.entries[i], section, cols, c)));
-    cells.push(dropEnd(b, section, cols.length === 0));
+    cols.forEach((i, c) => cells.push(setupHead(es[i], section, cols, c)));
+    cells.push(dropEnd(group, section, cols.length === 0));
   }
-  let num = 0;
-  const nums = new Map(section === "scenes" ? cols.map((i) => [i, ++num]) : []);
   for (const row of rows) {
-    cells.push(el("div", "rl", row.startsWith("dsk") ? "DSK" + (+row.slice(3) + 1) : row.toUpperCase()));
+    cells.push(el("div", "rl", row.startsWith("dsk") ? "KEY " + (+row.slice(3) + 1) : row.toUpperCase()));
     for (const i of cols) {
-      const e = b.entries[i];
+      const e = es[i];
       const cell = el("div", "cell");
-      const on = starred(row, e.name);
+      const on = starred(row, e.id);
       if (!full && !on) cell.append(el("div", "empty"));
       else {
         // stars in the full view only (in setup too: one place to arrange everything)
         const star = all ? starButton(b, e, starOf(row), on) : null;
         const n = nums.get(i);
-        cell.append(row.startsWith("dsk") ? keyButton(e, i, +row.slice(3), star) : sourceButton(b, e, i, row, n !== undefined && n <= 9 ? n : undefined, star));
+        cell.append(row.startsWith("dsk") ? keyButton(e, i, +row.slice(3), star) : sourceButton(e, i, row, n !== undefined && n <= 9 ? n : undefined, star));
       }
       cells.push(cell);
     }
@@ -389,16 +417,37 @@ function buildSection(b, section) {
   return wrap;
 }
 
-/** the scene columns' entry indexes in page order (keys 1-9 on the page) */
-function sceneOrder(b) {
-  return columns(b, "scenes");
-}
+/** the scene columns' entry indexes in page order: keys 1-9 (only the shown ones in the starred view) */
+let sceneOrder = [];
 
 function buildGrid(b) {
-  const parts = ["scenes", "keys"].map((s) => buildSection(b, s)).filter(Boolean);
+  const parts = [];
+  const nums = new Map();
+  sceneOrder = [];
+  (state.groups ?? []).forEach((_, group) => {
+    for (const section of ["scenes", "keys"]) {
+      const s = buildSection(b, group, section, nums);
+      if (s) parts.push(s);
+      if (section === "scenes") {
+        // numbers follow the buttons actually shown
+        for (const btn of s?.querySelectorAll(".src.pvw") ?? []) {
+          const i = state.entries.findIndex((e) => e.id === btn.dataset.id);
+          if (!nums.has(i)) { sceneOrder.push(i); nums.set(i, sceneOrder.length); }
+        }
+      }
+    }
+  });
+  // second pass so the numbers show on the buttons
+  parts.length = 0;
+  (state.groups ?? []).forEach((_, group) => {
+    for (const section of ["scenes", "keys"]) {
+      const s = buildSection(b, group, section, nums);
+      if (s) parts.push(s);
+    }
+  });
   $("grid").replaceChildren(...parts);
-  $("hint").textContent = setup ? "drag a column (or ◀ ▶) to order it; drag it into the other section, or ↓ / ↑, to make it a key or a scene"
-    : expanded ? "tap ☆ to star a button for the starred view" : "";
+  $("hint").textContent = setup ? "drag a column (or ◀ ▶) to order it; drag it into the other section, or ↓ / ↑, to make it a key or a scene; restart on take per patch"
+    : expanded ? "tap ☆ to star a button for this ME's starred view" : "";
 }
 
 function renderDsks(b) {
@@ -426,7 +475,7 @@ function renderDsks(b) {
   ds.forEach((k, n) => {
     const d = box.children[n];
     const title = d.querySelector(".title");
-    title.replaceChildren(`DSK ${n + 1} · `, el("b", "", k.src ?? "no source"));
+    title.replaceChildren(`KEY ${n + 1} · `, el("b", "", k.src ? nameOf(k.src) : "no source"));
     d.querySelector(".tie").classList.toggle("on", k.tie);
     d.querySelector(".onair").classList.toggle("lit", k.on && k.level >= 1);
     d.querySelector(".dauto").classList.toggle("lit", k.level > 0 && k.level < 1);
@@ -437,30 +486,31 @@ function renderDsks(b) {
 
 function render(s) {
   state = s;
+  if (pendingLayout && JSON.stringify(s.layout) === JSON.stringify(pendingLayout)) pendingLayout = null;
   renderBuses(s);
   const b = s.buses[s.active];
   if (!b) return;
-  if (pendingLayout && JSON.stringify(b.layout) === JSON.stringify(pendingLayout.layout)) pendingLayout = null;
   $("editall").hidden = !s.editor;
   // what's on air only colours buttons: the grid is rebuilt for layout changes, never for a take
-  const key = [s.active, setup, expanded, JSON.stringify(layoutOf(b)), (b.dsks ?? []).length,
-    b.entries.map((e) => e.name + (e.thumb ?? "") + (e.note ?? "")).join("|")].join("#");
+  const key = [s.active, setup, expanded, JSON.stringify(layout()), (b.dsks ?? []).length, JSON.stringify(s.groups),
+    s.entries.map((e) => e.id + (e.thumb ?? "") + (e.note ?? "") + e.restart).join("|")].join("#");
   if (key !== shown) {
     shown = key;
     buildGrid(b);
   }
   const mixing = b.mix !== null && b.mix !== undefined;
+  const selId = s.entries[b.sel]?.id;
   for (const d of $("grid").querySelectorAll(".src")) {
-    const row = d.dataset.row, n = d.dataset.name;
-    if (row === "pgm") d.classList.toggle("on", n === b.pgm?.name);
+    const row = d.dataset.row, id = d.dataset.id;
+    if (row === "pgm") d.classList.toggle("on", id === b.pgm?.name);
     else if (row === "pvw") {
-      d.classList.toggle("on", n === b.pvw?.name);
+      d.classList.toggle("on", id === b.pvw?.name);
       d.classList.toggle("mixing", mixing);
-      d.classList.toggle("sel", b.entries[b.sel]?.name === n);
+      d.classList.toggle("sel", selId === id);
     } else {
       const k = b.dsks[+row.slice(3)];
-      d.classList.toggle("on", k?.src === n);
-      d.classList.toggle("air", k?.src === n && k.level > 0);
+      d.classList.toggle("on", k?.src === id);
+      d.classList.toggle("air", k?.src === id && k.level > 0);
     }
   }
   renderDsks(b);
@@ -472,7 +522,6 @@ function render(s) {
   $("ftb").classList.toggle("lit", b.ftbOn || b.ftb > 0);
   $("ftbbar").style.width = `${b.ftb * 100}%`;
   $("rate").textContent = `${b.rate.toFixed(2)} s`;
-  $("restart").classList.toggle("on", b.restart);
   $("demo").classList.toggle("on", b.demo);
   $("reloadpgm").classList.toggle("on", s.reloadPgm);
   $("reloadpgm").hidden = !s.editor;
@@ -503,7 +552,6 @@ $("auto").onclick = () => act("auto");
 $("ftb").onclick = () => act("ftb");
 $("ratedn").onclick = () => act("rate-");
 $("rateup").onclick = () => act("rate+");
-$("restart").onclick = () => act("restart");
 $("reloadpgm").onclick = () => act("reloadpgm");
 $("ontop").onclick = () => act("ontop");
 $("demo").onclick = () => act("demo");
@@ -524,11 +572,11 @@ $("setup").onclick = () => { setup = !setup; if (state) render(state); };
 document.addEventListener("keydown", (ev) => {
   if (!state || ev.target.tagName === "INPUT") return;
   const k = ev.key;
-  const map = { " ": "auto", c: "cut", b: "ftb", "+": "rate+", "=": "rate+", "-": "rate-", r: "restart", d: "demo", s: "rescan", o: "output", f: "fullscreen" };
+  const map = { " ": "auto", c: "cut", b: "ftb", "+": "rate+", "=": "rate+", "-": "rate-", d: "demo", s: "rescan", o: "output", f: "fullscreen" };
   if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.buses.length; act("bus", n, { bus: n }); return; }
   // 1-9: the scenes as numbered on the page
   if (/^[1-9]$/.test(k)) {
-    const i = sceneOrder(state.buses[state.active])[+k - 1];
+    const i = sceneOrder[+k - 1];
     if (i !== undefined) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", i);
     ev.preventDefault();
     return;

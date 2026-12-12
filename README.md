@@ -205,24 +205,41 @@ the name rises out of, text with a soft shadow; Source Code Pro) and three neutr
 block the texts slide out of, a full-width news bar; Arial), plus two backgrounds to key them over. Each is a
 transparent patch: two TextTexture_v6 ops hold the name and the role (their `text` ports), one shader lays them out
 and animates them in; colours are ports of the shader op. Since a key restarts when it goes on air, the animation
-plays each time; it goes off with the DSK's cut or fade.
+plays each time; it goes off with the key's cut or fade.
 
-Switches between the patches in a folder (one subfolder per patch, holding its `patch.json` and assets) like a
-Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
+Switches between patches (one folder per patch, holding its `patch.json` and assets) like a Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
 afterwards the old program sits in PVW), **FTB** (fades the program, and with it the key, to black).
 
-**MEs (buses) and routing.** A show can have several MEs (called buses before), each a folder of patches with its
-own PGM/PVW, DSKs, frame size and render thread (its own GL context, sharing textures with the UI thread), e.g. the
-LED wall over HDMI and the video ME over DeckLink. Every ME sends **feeds**: `program` (everything), `clean` (the
-PGM/PVW mix without the DSKs), `dsk1` / `dsk2` (one key alone, on transparent) and `keys` (both, on transparent).
+**Sources: one pool for the show.** The patches are in **groups**, each a folder of the show (its subfolders are the
+patches; `--folder` is one group). Every ME takes any patch of any group. A patch's id is its folder below the show
+(`video/03-lt-neoscon-bar`). A patch is a **scene** (PVW / PGM) or a **key** (the key layers): by name `key-…` and
+`lt-…` are keys, set otherwise on the web page. **Restart on take** is per patch: the patch waits at its first frame
+until it goes on air and is loaded again once it is off air (a lower third animates in each time). Set per patch on
+the web page (setup), else per group (`"restart": true`), else on for keys and off for scenes (`--restart-at-take`:
+scenes too). A patch used by two MEs of the same size renders once (one source, read by both), at the show clock.
+
+**The show clock.** One tick per show frame for every ME. The ME with a DeckLink output drives it (the card's clock),
+else, with one ME, that ME, else an internal clock at the show's `fps`; `"clock"` in show.json (an ME's name or
+`"internal"`) or `--clock` sets it. The other MEs render at each tick instead of keeping their own pace, so their
+outputs stay in step.
+
+**MEs (buses) and routing.** A show can have several MEs (called buses before), each with its own PGM/PVW, key
+layers, frame size and render thread (its own GL context, sharing textures with the UI thread), e.g. the LED wall
+over HDMI and the video ME over DeckLink. Every ME sends **feeds**: `program` (everything), `clean` (the PGM/PVW
+mix without the keys), `dsk1`, `dsk2`, … (one key layer alone, on transparent) and `keys` (all, on transparent).
 Every output takes one feed of one ME, like an ATEM's aux outputs, and fades with FTB or not (`ftb`). So one ME on
 one DeckLink card can send the background clean on one SDI and the lower thirds as fill + key on two others, with
 one set of patches and one PVW/PGM. `<show>/show.json`:
 
 ```json
-{"mes": [
-  {"name": "LED", "folder": "led", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
-  {"name": "VIDEO", "folder": "video", "width": 1920, "height": 1080}
+{"fps": 50, "clock": "VIDEO",
+"groups": [
+  {"name": "Wall scenes", "folder": "led"},
+  {"name": "Lower thirds", "folder": "video", "restart": true}
+],
+"mes": [
+  {"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
+  {"name": "VIDEO", "width": 1920, "height": 1080, "keys": 2}
 ],
 "outputs": [
   {"decklink": "<device>:1080p50:fill",    "me": "VIDEO", "feed": "clean"},
@@ -233,8 +250,9 @@ one set of patches and one PVW/PGM. `<show>/show.json`:
 
 `decklink` is a `--decklink` spec (device, mode, `fill` | `key` | `fillkey` | `internal`), or `"syphon": "<name>"`,
 or `"png": "<dir>", "frames": [n, ...]` (tests); `window` sets what the ME's output window shows (default: program).
-Other ME fields: `width`, `height`, `fps`; `window` opens the ME's output window at start. An older show.json
-(`"buses"`, an ME's own `"decklink"` / `"syphon"`) still loads, as program feeds.
+Other ME fields: `width`, `height`, `keys` (key layers, default 2, at most 8); `window` opens the ME's output window
+at start. An older show.json still loads: an ME's `"folder"` (without `"groups"`) becomes a group, `"buses"` is
+read as `"mes"`, an ME's own `"decklink"` / `"syphon"` are program feeds.
 
 The **Outputs page** (`/outputs`, linked at the top of the control page) shows the MEs with their feeds and every
 output, with a line from feed to output (dashed: does not fade with FTB) and each DeckLink output's connectors (fill,
@@ -247,8 +265,8 @@ ME's older decklink / syphon fields are removed then).
 
 **Smooth program output.** Every patch renders on a thread (and GL context) of its own; the bus only mixes the
 newest frames (GPU fences, no CPU waits) and presents its outputs, the output window (HDMI) included, from its own
-thread: with vsync the display paces the bus, with DeckLink the card does, else `fps`. So cueing, a hot cut, a
-save in the editor or restart at take load in the background (the old patch stays until the new one is ready)
+thread: with vsync the display paces the bus, with DeckLink the card does, else `fps` (an ME that does not drive the
+show clock follows its ticks). So cueing, a hot cut, a save in the editor or restart on take load in the background (the old patch stays until the new one is ready)
 and never stop the program, and the multiview / web page cannot hold it up. When the bus falls behind, the
 preview renders only every 4th frame (not during AUTO). Late frames (over 1.5 frame periods) are counted on the
 web page (bus tile: fps, longest frame) and logged once a second with where the time went (waiting for the
@@ -259,20 +277,19 @@ take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
 **Operating it: the web page.** The switcher prints `control: http://<name>.local:8600/?pin=1234` (and the same
 with the LAN address): open it in a browser or on an iPad and bookmark it. The PIN is in the address, kept in a
 cookie, and the same on every start: a random one the first time, remembered in `~/.config/cables-native/switcher-pin`;
-`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per bus (tap to make it active), then the active bus's patches in two sections, one column per patch:
-**Scenes** with rows PVW (tap: cue) and PGM (tap: straight on air), and **Keys** with rows DSK1 / DSK2 (tap: the
-key's source). A patch sits in one section (by default `key-…` and `lt-…` folders are keys). Beside the grid: CUT /
-AUTO / FTB, the rate, the two DSKs, restart at take, demo, the output window, and the log. **★ starred / all**: in
-*all* every button has a ☆ in its top corner; tap it to star that button (one star for PVW + PGM, one each for
-DSK1 and DSK2). *starred* shows exactly the starred buttons (a section with no stars shows all of it); nothing is
-added or moved when something goes on air, so the page never jumps. **setup** orders the columns (drag, or ◀ ▶) and
-moves a patch to the other section (drag it there, or ↓ to keys / ↑ to scenes). Sections, order and stars are saved per bus in
-`<bus folder>/layout.json` (an older layout.json with `scene` / `key` stars still loads); the view is remembered per
-browser. Keys 1-9 on the page cue the scenes in page order. Tally only: the picture is on the show machine, where the
+`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per ME (tap to make it active), then the pool for the active ME: per group a **Scenes** section with rows PVW (tap: cue)
+and PGM (tap: straight on air), and a **Keys** section with one row per key layer (tap: that layer's source); one
+column per patch, no live pictures (tally only). Beside the grid: CUT / AUTO / FTB, the rate, the key layers, demo,
+the output window, and the log. **★ starred / all**: in *all* every button has a ☆ in its top corner; tap it to star
+that button for this ME (one star for PVW + PGM, one per key layer). *starred* shows exactly the starred buttons (a
+section with no stars shows all of it); nothing is added or moved when something goes on air, so the page never
+jumps. **setup** orders the columns (drag, or ◀ ▶), makes a patch a key or a scene (drag it to the other section, or
+↓ to keys / ↑ to scenes) and sets restart on take per patch. Order, roles, restart and the stars of every ME are saved
+in `<show>/layout.json` (the per-folder layout.json files of earlier versions are read once and merged); the view is
+remembered per browser. Keys 1-9 on the page cue the scenes in page order. Tally only: the picture is on the show machine, where the
 multiview window (above other windows, no title bar: drag it anywhere to move it) has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
 the left). Keys in the windows act on the active bus: Tab next bus, ↑↓ select, Enter or 1-9 cue, Ctrl+1-9 straight
-on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first frame until
-taken), E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, T multiview always on top (on by default, `--no-on-top`; also in the control page), Q twice to quit. The
+on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, E edit in the browser, D demo, P snapshot, S rescan, O output window, F its fullscreen, T multiview always on top (on by default, `--no-on-top`; also in the control page), Q twice to quit. The
 terminal shows the log; Ctrl+C quits.
 
 Demo mode: `--demo` runs a looping show on every bus (cue next, AUTO, every third take a CUT, FTB after each
@@ -281,13 +298,14 @@ that script once instead (seconds:key; `snap` writes the multiview to `--snap <d
 this is the switcher's test without a display. Downstream keys in a script: `dsk1-src-4` (patch 4 as DSK 1's source),
 `dsk1-cut`, `dsk1-auto`, `dsk2-tie`.
 
-**Downstream keys (DSK 1, 2).** Any patch of the bus can be a key: it lies over the program after the PREVIEW/PROGRAM
+**Key layers (downstream keys; `keys` per ME, default 2).** Any patch of the pool can be a key: it lies over the program after the PREVIEW/PROGRAM
 mix, keyed by its alpha (cables' MainLoop with **Transparent** on; what it draws over the transparent clear is the
 key). ON AIR cuts it on or off, AUTO fades it at its own rate (− / +), TIE takes it on or off with the next CUT or AUTO
 (fading with the transition). FTB fades the keys too. The preview shows the program as the next take leaves it: the
 keys that stay on, the tied ones switched. A key patch runs on its own thread like the others and reloads on save.
-A key starts from its first frame each time it goes on air (it waits there while off, and is loaded again in the
-background once it has faded out), so an animated key such as a lower third plays its way in every time.
+A key restarts on take by default: it starts from its first frame each time it goes on air (it waits there while
+off, and is loaded again in the background once it has faded out, unless another ME still shows it), so an animated
+key such as a lower third plays its way in every time.
 
 ### Editing patches: the cables editor in the switcher
 

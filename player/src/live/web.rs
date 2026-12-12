@@ -3,12 +3,12 @@
 //! (`?pin=1234`), the page keeps it in a cookie.
 //!
 //!   /                 control surface
-//!   GET  /api/state   buses, patches, tally, log (the page polls it)
-//!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (DSK actions: "dsk": 0 or 1)
-//!   POST /api/layout  {"bus": 0, "layout": {"order": [...], "sections": {"scenes": [...], "keys": [...]},
-//!                     "stars": {"scene": [...], "dsk1": [...], "dsk2": [...]}}}: the page's sections, column order
-//!                     and stars (patch names), saved as <bus folder>/layout.json (the page still reads the older
-//!                     {order, scene, key})
+//!   GET  /api/state   the source pool (groups, patches), its layout, the MEs with tally and key layers, the log
+//!                     (the page polls it)
+//!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (index: a pool entry; key layer actions: "dsk": k)
+//!   POST /api/layout  {"layout": {"order": [ids], "keys": [ids], "scenes": [ids], "restart": {id: bool},
+//!                     "stars": {"<ME>": {"scene": [ids], "dsk1": [ids], …}}}}: the show's layout (pool.rs), in
+//!                     effect at once, saved as <show>/layout.json
 //!   /edit, /edit/...  the editor (editor::Backend), /patch/... patch files (thumbnails)
 
 use std::path::PathBuf;
@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 use tiny_http::{Method, Request, Response, Server};
 
 use super::bus::{BusView, Log};
+use super::pool::Pool;
 use super::route::Route;
 use super::Action;
 use crate::editor::{self, Backend};
@@ -88,32 +89,8 @@ fn save_routes(file: &std::path::Path, routes: &[Route]) -> Result<(), String> {
 /// What the page shows of a bus.
 pub struct BusInfo {
     pub name: String,
-    /// the bus folder relative to the editor root ("" when the root is the bus folder)
-    pub edit_prefix: String,
     pub size: (i32, i32),
     pub view: Arc<Mutex<BusView>>,
-    /// the bus folder (layout.json)
-    pub folder: PathBuf,
-}
-
-const LAYOUT: &str = "layout.json";
-
-/// The page's layout for a bus (see clean_layout), or null.
-fn read_layout(folder: &std::path::Path) -> Value {
-    std::fs::read_to_string(folder.join(LAYOUT)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v.is_object()).unwrap_or(Value::Null)
-}
-
-/// Keeps the name lists only: {order, sections: {scenes, keys}, stars: {scene, dsk1, dsk2, …}}.
-fn clean_layout(v: &Value) -> Option<Value> {
-    let list = |v: &Value, k: &str| -> Option<Vec<String>> { v.get(k)?.as_array()?.iter().map(|x| x.as_str().map(String::from)).collect() };
-    let sections = v.get("sections")?;
-    let mut stars = serde_json::Map::new();
-    for (k, _) in v.get("stars")?.as_object()? {
-        if k == "scene" || k.strip_prefix("dsk").is_some_and(|n| n.parse::<u8>().is_ok()) {
-            stars.insert(k.clone(), json!(list(&v["stars"], k)?));
-        }
-    }
-    Some(json!({"order": list(v, "order")?, "sections": {"scenes": list(sections, "scenes")?, "keys": list(sections, "keys")?}, "stars": stars}))
 }
 
 /// The routing as the Outputs page sees and changes it.
@@ -130,9 +107,10 @@ pub struct Routing {
 pub struct Shared {
     pub routing: Routing,
     pub buses: Vec<BusInfo>,
+    pub pool: Arc<Pool>,
     pub active: Arc<AtomicUsize>,
     pub log: Log,
-    /// the editor's root (thumbnails: <root>/<prefix>/<patch>/screenshot.png)
+    /// the editor's root, the show's (thumbnails: <root>/<id>/screenshot.png)
     pub edit_root: Option<PathBuf>,
     pub switches: Arc<super::Switches>,
 }
@@ -281,13 +259,9 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
         let mut body = String::new();
         let _ = req.as_reader().read_to_string(&mut body);
         let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
-        let bus = v.get("bus").and_then(|b| b.as_u64()).and_then(|b| shared.buses.get(b as usize));
-        let r = match (bus, v.get("layout").and_then(clean_layout)) {
-            (Some(b), Some(l)) => match std::fs::write(b.folder.join(LAYOUT), serde_json::to_string_pretty(&l).unwrap_or_default() + "\n") {
-                Ok(()) => json!({"ok": true}),
-                Err(e) => json!({"ok": false, "error": e.to_string()}),
-            },
-            _ => json!({"ok": false, "error": "bus and layout {order, sections, stars} needed"}),
+        let r = match shared.pool.set_layout(&v["layout"]) {
+            Ok(()) => json!({"ok": true}),
+            Err(e) => json!({"ok": false, "error": e}),
         };
         let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
         return;
@@ -330,7 +304,6 @@ fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>) -> Option<Act
         ("ftb", _) => Action::Ftb,
         ("rate+", _) => Action::RateUp,
         ("rate-", _) => Action::RateDown,
-        ("restart", _) => Action::Restart,
         ("rescan", _) => Action::Rescan,
         ("demo", _) => Action::Demo,
         ("output", _) => Action::OutputWindow,
@@ -343,40 +316,45 @@ fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>) -> Option<Act
 }
 
 fn state(shared: &Shared, editor: bool) -> Value {
+    let pool = &shared.pool;
+    let entries: Vec<Value> = pool
+        .entries()
+        .iter()
+        .map(|e| {
+            let url = e.id.replace(' ', "%20");
+            let thumb = shared.edit_root.as_ref().and_then(|root| {
+                ["png", "jpg", "webp"].iter().find_map(|x| {
+                    let f = root.join(&e.id).join(format!("screenshot.{}", x));
+                    let t = f.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+                    Some(format!("/patch/{}/screenshot.{}?t={}", url, x, t))
+                })
+            });
+            json!({
+                "id": e.id, "name": e.name, "group": e.group, "key": pool.is_key(e), "restart": pool.restart(e),
+                "note": pool.note(&e.id), "edit": editor.then(|| format!("/edit/{}", url)), "thumb": thumb,
+            })
+        })
+        .collect();
+    let groups: Vec<Value> = pool.groups.iter().map(|g| json!({"name": g.name, "restart": g.restart})).collect();
     let buses: Vec<Value> = shared
         .buses
         .iter()
         .map(|b| {
             let v = b.view.lock().unwrap().clone();
-            let entries: Vec<Value> = v
-                .entries
-                .iter()
-                .map(|(name, note)| {
-                    let rel = if b.edit_prefix.is_empty() { name.clone() } else { format!("{}/{}", b.edit_prefix, name) };
-                    let thumb = shared.edit_root.as_ref().and_then(|root| {
-                        ["png", "jpg", "webp"].iter().find_map(|e| {
-                            let f = root.join(&rel).join(format!("screenshot.{}", e));
-                            let t = f.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-                            Some(format!("/patch/{}/screenshot.{}?t={}", rel.replace(' ', "%20"), e, t))
-                        })
-                    });
-                    json!({"name": name, "note": note, "edit": editor.then(|| format!("/edit/{}", rel.replace(' ', "%20"))), "thumb": thumb})
-                })
-                .collect();
             json!({
-                "name": b.name, "size": [b.size.0, b.size.1], "entries": entries, "sel": v.sel,
+                "name": b.name, "size": [b.size.0, b.size.1], "sel": v.sel,
                 "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
-                "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "restart": v.restart,
+                "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on,
                 "demo": v.demo, "fps": v.fps, "error": v.error, "late": v.late, "worstMs": v.worst_ms, "loading": v.loading,
                 "dsks": v.dsks.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
-                "layout": read_layout(&b.folder),
             })
         })
         .collect();
     let log: Vec<String> = shared.log.lock().unwrap().iter().rev().take(40).rev().cloned().collect();
     let sw = &shared.switches;
     json!({
+        "groups": groups, "entries": entries, "layout": pool.layout(),
         "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
@@ -404,25 +382,35 @@ mod tests {
 
     #[test]
     fn state_lists_buses_and_tally() {
-        let view = Arc::new(Mutex::new(BusView { entries: vec![("a b".into(), None)], pgm: Some(("a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
+        let root = std::env::temp_dir().join(format!("cn-web-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for p in ["led/a b", "led/lt-x"] {
+            std::fs::create_dir_all(root.join(p)).unwrap();
+            std::fs::write(root.join(p).join("patch.json"), "{}").unwrap();
+        }
+        let groups = vec![super::super::pool::Group { name: "LED".into(), folder: root.join("led"), restart: None }];
+        let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
+        let view = Arc::new(Mutex::new(BusView { pgm: Some(("led/a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
         let shared = Shared {
             routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![] },
-            buses: vec![BusInfo { name: "LED".into(), edit_prefix: "led".into(), size: (768, 256), view, folder: PathBuf::from("/nonexistent") }],
+            buses: vec![BusInfo { name: "LED".into(), size: (768, 256), view }],
+            pool,
             active: Arc::new(AtomicUsize::new(0)),
             log: Arc::new(Mutex::new(Default::default())),
             edit_root: None,
             switches: Default::default(),
         };
         let s = state(&shared, true);
-        assert_eq!(s["buses"][0]["pgm"]["name"], "a b");
-        assert_eq!(s["buses"][0]["entries"][0]["edit"], "/edit/led/a%20b");
+        assert_eq!(s["buses"][0]["pgm"]["name"], "led/a b");
+        assert_eq!(s["entries"][0]["edit"], "/edit/led/a%20b");
+        assert_eq!(s["entries"][0]["key"], false);
+        assert_eq!(s["entries"][1]["key"], true, "lt-: a key by name");
+        assert_eq!(s["entries"][1]["restart"], true, "keys restart on take");
+        assert_eq!(s["groups"][0]["name"], "LED");
         assert_eq!(s["buses"][0]["size"], json!([768, 256]));
         assert_eq!(s["reloadPgm"], false);
-        assert_eq!(s["buses"][0]["layout"], Value::Null);
-        let l = json!({"order": ["a", "b"], "sections": {"scenes": ["a"], "keys": ["b"], "x": 1}, "stars": {"scene": ["a"], "dsk2": ["b"], "evil": ["c"]}, "x": 1});
-        assert_eq!(clean_layout(&l), Some(json!({"order": ["a", "b"], "sections": {"scenes": ["a"], "keys": ["b"]}, "stars": {"scene": ["a"], "dsk2": ["b"]}})));
-        assert_eq!(clean_layout(&json!({"order": [1], "sections": {"scenes": [], "keys": []}, "stars": {}})), None);
-        assert_eq!(clean_layout(&json!({"order": [], "scene": [], "key": []})), None);
+        assert_eq!(s["layout"]["order"], json!([]));
+        let _ = std::fs::remove_dir_all(&root);
         shared.switches.reload_pgm.store(true, Ordering::Relaxed);
         assert_eq!(state(&shared, true)["reloadPgm"], true);
         let o = outputs_state(&shared);

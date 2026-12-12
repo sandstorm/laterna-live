@@ -1,8 +1,10 @@
 //! `live`: a vision mixer for patches, operated like a Blackmagic ATEM, with one or more buses.
 //!
-//! A bus is a folder of patches (its subfolders holding a `patch.json`) with its own PGM (on air) and PVW (cued),
-//! its own outputs and its own render thread (bus.rs): e.g. the LED wall over HDMI and the overlays (fill + key)
-//! over DeckLink. `--folder` makes one bus; `--show <dir>` reads `<dir>/show.json` (main.rs) for several.
+//! The patches are one pool for the whole show (pool.rs): groups, each a folder of patches (its subfolders holding
+//! a `patch.json`). A bus (an ME) takes any of them, with its own PGM (on air) and PVW (cued), key layers, its own
+//! outputs and its own render thread (bus.rs): e.g. the LED wall over HDMI and the overlays (fill + key) over
+//! DeckLink. The show clock (clock.rs) keeps the MEs in step; a patch used by two MEs of the same size renders
+//! once. `--folder` makes one bus on one group; `--show <dir>` reads `<dir>/show.json` (main.rs).
 //! CUT swaps PGM and PVW at once, AUTO dissolves PVW over PGM at the transition rate and then swaps them (the old
 //! program sits in PVW afterwards, as on an ATEM), FTB fades the program to black (and its key to transparent).
 //!
@@ -13,8 +15,8 @@
 //! makes it fullscreen on the display it is on; show.json `window` or `--fullscreen` / `--output-window` open
 //! it at start). Keys in the windows act on the active bus:
 //!   Tab: next bus   ↑/↓ select   Enter or 1-9: cue to PVW   Ctrl+1-9: straight to PGM (a hot cut; PVW stays)
-//!   Space: AUTO   C: CUT   B: FTB   +/-: rate   R: restart at take (the cued patch holds its first frame and
-//!   starts running when taken)   E: the selected patch in the editor   D: demo   S: rescan   P: snap   Q twice: quit
+//!   Space: AUTO   C: CUT   B: FTB   +/-: rate   E: the selected patch in the editor   D: demo   S: rescan
+//!   P: snap   Q twice: quit   (restart on take is set per patch on the web page)
 //! The terminal shows the log; Ctrl+C quits. `--no-window` runs without windows (outputs: Syphon, DeckLink,
 //! --snap), the UI paced at --fps.
 //!
@@ -29,6 +31,8 @@
 //! outputs, its output window included, from its own thread.
 
 pub mod bus;
+pub mod clock;
+pub mod pool;
 pub mod route;
 mod slots;
 mod source;
@@ -55,12 +59,18 @@ use bus::{BusHandle, BusSettings, BusSpec, Cmd, MakeOutputs};
 
 pub struct Options {
     pub buses: Vec<BusSpec>,
+    /// the source pool's groups
+    pub groups: Vec<pool::Group>,
+    /// what drives the show clock: "internal", an ME's name, or None (the ME with a DeckLink output, else the
+    /// internal clock; with one ME that ME)
+    pub clock: Option<String>,
     /// the show folder: the editor's root (a bus folder below it, or the one bus folder)
     pub root: PathBuf,
     pub make_outputs: MakeOutputs,
     pub vsync: bool,
     /// AUTO / FTB duration in seconds
     pub rate: f64,
+    /// scenes restart on take too (keys do by default; pool.rs)
     pub restart_at_take: bool,
     pub demo: Demo,
     pub snap_dir: Option<PathBuf>,
@@ -123,7 +133,6 @@ pub enum Action {
     Ftb,
     RateUp,
     RateDown,
-    Restart,
     Rescan,
     Fullscreen,
     OutputWindow,
@@ -176,8 +185,6 @@ const STRIPE: i32 = 8;
 struct UiBus {
     h: BusHandle,
     read: Vec<(GLuint, GLuint)>,
-    /// the bus folder relative to the editor root ("" = the root)
-    prefix: String,
     /// this frame's slot (pgm fbo, pvw fbo if any)
     cur: Option<(GLuint, Option<GLuint>)>,
     out: Option<OutWin>,
@@ -202,6 +209,9 @@ struct Running {
 
 struct App {
     opts: Options,
+    pool: Option<Arc<pool::Pool>>,
+    /// the internal show clock's thread and its stop flag
+    clock_thread: Option<(std::thread::JoinHandle<()>, Arc<AtomicBool>)>,
     switches: Arc<Switches>,
     specs: Vec<BusSpec>,
     log: bus::Log,
@@ -249,6 +259,8 @@ pub fn run(mut opts: Options) -> Result<(), String> {
     switches.multiview.store(!no_window, Ordering::Relaxed);
     let mut app = App {
         opts,
+        pool: None,
+        clock_thread: None,
         switches,
         specs,
         log: Arc::new(Mutex::new(VecDeque::new())),
@@ -306,12 +318,28 @@ impl App {
         let multi = self.specs.len() > 1;
         // the routing as show.json / the command line gave it (the Outputs page shows and changes it)
         let routes: Vec<route::Route> = self.specs.iter().flat_map(|s| s.routes.iter().cloned()).collect();
+        let legacy: Vec<(String, std::path::PathBuf)> = self.specs.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
+        let pool = Arc::new(pool::Pool::new(self.opts.root.clone(), self.opts.groups.clone(), self.opts.restart_at_take, &legacy)?);
+        self.say(format!("{} patches in {} group{}", pool.entries().len(), pool.groups.len(), if pool.groups.len() == 1 { "" } else { "s" }));
+        self.pool = Some(pool.clone());
+        // the show clock: an ME drives it, or a thread
+        let clock = Arc::new(clock::Clock::default());
+        let master = match self.opts.clock.as_deref() {
+            Some("internal") => None,
+            Some(name) => Some(self.specs.iter().position(|s| s.name == name).ok_or(format!("clock: no ME {}", name))?),
+            None if self.specs.len() == 1 => Some(0),
+            None => self.specs.iter().position(|s| s.routes.iter().any(|r| matches!(r.sink, route::Sink::DeckLink(_)))),
+        };
+        match master {
+            Some(m) => self.say(format!("show clock: ME {}", self.specs[m].name)),
+            None => {
+                let stop = Arc::new(AtomicBool::new(false));
+                self.clock_thread = Some((clock.run_internal(self.opts.fps, stop.clone()), stop));
+                self.say(format!("show clock: internal, {} fps", self.opts.fps));
+            }
+        }
         let mut buses = vec![];
-        for spec in std::mem::take(&mut self.specs) {
-            let prefix = match spec.folder.strip_prefix(&self.opts.root) {
-                Ok(p) => p.to_string_lossy().into_owned(),
-                Err(_) => String::new(),
-            };
+        for (reader, spec) in std::mem::take(&mut self.specs).into_iter().enumerate() {
             let monitor = match (spec.window, el) {
                 (Some((Some(i), _)), Some(el)) => Some(el.available_monitors().nth(i).ok_or(format!("{}: display {}: no such display", spec.name, i))?),
                 (_, Some(el)) => el.primary_monitor().or_else(|| el.available_monitors().next()),
@@ -319,10 +347,13 @@ impl App {
             };
             let settings = BusSettings {
                 rate: self.opts.rate,
-                restart_at_take: self.opts.restart_at_take,
                 demo: matches!(self.opts.demo, Demo::Show),
                 fps: spec.flags.get("fps").and_then(|f| f.parse().ok()).unwrap_or(self.opts.fps),
                 vsync: self.opts.vsync,
+                pool: pool.clone(),
+                clock: clock.clone(),
+                master: master == Some(reader),
+                reader,
             };
             let name = spec.name.clone();
             let h = bus::start(spec, group, settings, self.opts.make_outputs, self.log.clone(), multi).map_err(|e| format!("bus {}: {}", name, e))?;
@@ -335,7 +366,7 @@ impl App {
             if let Some((_, full)) = h.window {
                 self.want_output.push((buses.len(), true, full));
             }
-            buses.push(UiBus { h, read, prefix, cur: None, out: None, monitor });
+            buses.push(UiBus { h, read, cur: None, out: None, monitor });
         }
         let mv_h: i32 = buses.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
         let mv_size = (STRIPE + 2 * TILE_W, mv_h.max(1));
@@ -368,7 +399,8 @@ impl App {
                     show_file: self.opts.show_file.clone(),
                     devices: self.opts.devices,
                 },
-                buses: buses.iter().map(|b| web::BusInfo { name: b.h.name.clone(), edit_prefix: b.prefix.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone(), folder: b.h.folder.clone() }).collect(),
+                buses: buses.iter().map(|b| web::BusInfo { name: b.h.name.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone() }).collect(),
+                pool: pool.clone(),
                 active: self.active.clone(),
                 log: self.log.clone(),
                 edit_root: editor.is_some().then(|| self.opts.root.clone()),
@@ -545,15 +577,10 @@ impl App {
     /// Opens the editor for a patch of bus `i` in the browser on this machine.
     fn edit(&self, i: usize, entry: Option<usize>) {
         let Some((base, pin)) = &self.local_web else { return self.say("editor: the web page is off") };
-        let Some(r) = &self.running else { return };
-        let b = &r.buses[i];
-        let name = {
-            let v = b.h.view.lock().unwrap();
-            let Some((name, _)) = v.entries.get(entry.unwrap_or(v.sel)) else { return };
-            name.clone()
-        };
-        let rel = if b.prefix.is_empty() { name } else { format!("{}/{}", b.prefix, name) };
-        let url = format!("{}/edit/{}?pin={}", base, rel.replace(' ', "%20"), pin);
+        let (Some(r), Some(pool)) = (&self.running, &self.pool) else { return };
+        let sel = r.buses[i].h.view.lock().unwrap().sel;
+        let Some(e) = pool.entries().get(entry.unwrap_or(sel)).cloned() else { return };
+        let url = format!("{}/edit/{}?pin={}", base, e.id.replace(' ', "%20"), pin);
         let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
         match std::process::Command::new(opener).arg(&url).spawn() {
             Ok(_) => self.say(format!("editor: {}", url)),
@@ -561,12 +588,11 @@ impl App {
         }
     }
 
-    /// A saved patch ("<patch>" or "<bus folder>/<patch>") goes to its bus.
-    fn route_saved(&self, name: &str) {
+    /// A saved patch (its path below the editor root: the pool id) goes to every bus.
+    fn route_saved(&self, id: &str) {
         let Some(r) = &self.running else { return };
-        let (prefix, patch) = name.rsplit_once('/').unwrap_or(("", name));
-        if let Some(b) = r.buses.iter().find(|b| b.prefix == prefix) {
-            b.h.send(Cmd::Saved(if self.switches.reload_pgm.load(Ordering::Relaxed) { format!("pgm:{}", patch) } else { patch.to_string() }));
+        for b in &r.buses {
+            b.h.send(Cmd::Saved(if self.switches.reload_pgm.load(Ordering::Relaxed) { format!("pgm:{}", id) } else { id.to_string() }));
         }
     }
 
@@ -642,7 +668,7 @@ impl App {
 
         // the newest frame of every bus (held until the end of this frame)
         for b in r.buses.iter_mut() {
-            b.cur = b.h.frames.slots.acquire(g).map(|(slot, has_pvw)| {
+            b.cur = b.h.frames.slots.acquire(g, 0).map(|(slot, has_pvw)| {
                 // GL makes another context's writes to a shared texture visible once it is attached again here
                 let (pgm_t, pvw_t) = b.h.frames.textures[slot];
                 unsafe {
@@ -740,7 +766,7 @@ impl App {
         // the buses may write these slots again once the reads are done (a fence their GPUs wait for)
         for b in r.buses.iter_mut() {
             if b.cur.take().is_some() {
-                b.h.frames.slots.release(&r.gl.gl);
+                b.h.frames.slots.release(&r.gl.gl, 0);
             }
         }
         drop(guard);
@@ -767,6 +793,10 @@ impl App {
             drop(guard);
             // dropping the bus handles ends their threads (outputs closed, GL objects freed)
             drop(r);
+        }
+        if let Some((t, stop)) = self.clock_thread.take() {
+            stop.store(true, Ordering::Relaxed);
+            let _ = t.join();
         }
     }
 }
@@ -931,7 +961,6 @@ fn char_action(c: char) -> Option<Action> {
         'b' => Action::Ftb,
         '+' | '=' => Action::RateUp,
         '-' | '_' => Action::RateDown,
-        'r' => Action::Restart,
         's' => Action::Rescan,
         'f' => Action::Fullscreen,
         'o' => Action::OutputWindow,

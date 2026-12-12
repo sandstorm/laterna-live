@@ -33,10 +33,10 @@ impl Feed {
             "clean" => Ok(Feed::Clean),
             "keys" => Ok(Feed::Keys),
             d if d.starts_with("dsk") => match d[3..].parse::<usize>() {
-                Ok(n) if (1..=super::bus::DSKS).contains(&n) => Ok(Feed::Dsk(n - 1)),
-                _ => Err(format!("feed {}: dsk1..dsk{}", s, super::bus::DSKS)),
+                Ok(n) if (1..=super::bus::MAX_KEYS).contains(&n) => Ok(Feed::Dsk(n - 1)),
+                _ => Err(format!("feed {}: dsk1..dsk{}", s, super::bus::MAX_KEYS)),
             },
-            _ => Err(format!("feed {}: program, clean, dsk1, dsk2 or keys", s)),
+            _ => Err(format!("feed {}: program, clean, dsk1, dsk2, … or keys", s)),
         }
     }
     pub fn name(self) -> String {
@@ -175,7 +175,8 @@ mod tests {
         let w = Route::parse(&json!({"window": true, "feed": "clean"}), Some("LED")).unwrap();
         assert_eq!((&w.sink, w.me.as_str(), w.feed, w.ftb), (&Sink::Window, "LED", Feed::Clean, true));
         assert_eq!(Feed::parse("dsk2"), Ok(Feed::Dsk(1)));
-        assert!(Feed::parse("dsk3").is_err());
+        assert!(Feed::parse("dsk3").is_ok());
+        assert!(Feed::parse("dsk9").is_err());
         assert!(Route::parse(&json!({"me": "x"}), None).is_err());
         let f = HashMap::from([("decklink".to_string(), "0:1080p50:fill, 1:1080p50:key".to_string()), ("syphon".to_string(), "".to_string())]);
         let old = from_flags("KEY", &f);

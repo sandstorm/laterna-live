@@ -1,0 +1,329 @@
+//! The show's sources: one pool of patches in groups (a group is a folder of the show, its subfolders holding a
+//! `patch.json`), shared by every ME, and the operator page's layout of them.
+//!
+//! An entry's id is its folder relative to the show root ("video/03-lt-bar"; with `--folder` just the name).
+//! The layout (`<root>/layout.json`, written by the web page) holds, by id: the column order, which patches are
+//! keys (KEY rows) and which scenes (PVW / PGM rows; unlisted ones go by name: `key-…` / `lt-…` are keys), restart
+//! on take per patch, and per ME the stars of the starred view ("scene", "dsk1", "dsk2", …). The per-folder
+//! layout.json files of earlier versions are read once and merged.
+//!
+//! Restart on take: the patch waits at its first frame until it goes on air (a lower third animates in), and is
+//! loaded again once it is off air. Set per patch; else its group's `restart`; else on for keys, and for scenes
+//! when the switcher runs with `--restart-at-take`.
+//!
+//! Sources are shared: an ME asking for a patch that another ME of the same size already runs gets that one
+//! (`source`), so it renders once per show tick. A saved patch file is a new source (the key holds its save time).
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, RwLock, Weak};
+use std::time::SystemTime;
+
+use serde_json::{json, Map, Value};
+
+use super::bus::Log;
+use super::source::Source;
+use crate::gl::ShareGroup;
+
+pub const LAYOUT: &str = "layout.json";
+
+#[derive(Clone, Debug)]
+pub struct Group {
+    pub name: String,
+    pub folder: PathBuf,
+    /// restart on take for its patches (None: by role)
+    pub restart: Option<bool>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Entry {
+    /// the patch folder relative to the show root, '/'-separated
+    pub id: String,
+    /// the patch folder's name
+    pub name: String,
+    pub group: usize,
+    pub patch: PathBuf,
+}
+
+/// The group folders' patches: the groups in order, each sorted by name.
+pub fn scan(root: &Path, groups: &[Group]) -> Result<Vec<Entry>, String> {
+    let mut out = vec![];
+    for (g, group) in groups.iter().enumerate() {
+        let dir = std::fs::read_dir(&group.folder).map_err(|e| format!("{}: {}", group.folder.display(), e))?;
+        let mut v: Vec<Entry> = dir
+            .flatten()
+            .map(|d| d.path())
+            .filter(|p| p.join("patch.json").is_file())
+            .map(|p| {
+                let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                Entry { id: rel_id(root, &p), name, group: g, patch: p.join("patch.json") }
+            })
+            .collect();
+        v.sort_by_key(|a| a.name.to_lowercase());
+        out.extend(v);
+    }
+    Ok(out)
+}
+
+fn rel_id(root: &Path, p: &Path) -> String {
+    let rel = p.strip_prefix(root).unwrap_or(p);
+    rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")
+}
+
+/// `key-…` and `lt-…` (after an optional number) are keys unless the layout says otherwise.
+pub fn key_by_name(name: &str) -> bool {
+    let n = name.trim_start_matches(|c: char| c.is_ascii_digit());
+    let n = if n.len() < name.len() { n.strip_prefix('-').unwrap_or(n) } else { n };
+    let n = n.to_ascii_lowercase();
+    n.starts_with("key-") || n.starts_with("lt-")
+}
+
+type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32));
+
+pub struct Pool {
+    pub root: PathBuf,
+    pub groups: Vec<Group>,
+    entries: RwLock<Arc<Vec<Entry>>>,
+    /// per id: the last load error or unsupported ops
+    notes: Mutex<HashMap<String, String>>,
+    layout: Mutex<Value>,
+    /// --restart-at-take: scenes restart on take too
+    restart_scenes: bool,
+    sources: Mutex<HashMap<SourceKey, Weak<Source>>>,
+}
+
+impl Pool {
+    /// `legacy`: (ME name, its folder) of shows from before the pool, whose layout.json files are merged.
+    pub fn new(root: PathBuf, groups: Vec<Group>, restart_scenes: bool, legacy: &[(String, PathBuf)]) -> Result<Pool, String> {
+        let entries = scan(&root, &groups)?;
+        if entries.is_empty() {
+            let folders: Vec<String> = groups.iter().map(|g| g.folder.display().to_string()).collect();
+            return Err(format!("{}: no subfolders with a patch.json", folders.join(", ")));
+        }
+        let layout = load_layout(&root, legacy);
+        Ok(Pool {
+            root,
+            groups,
+            entries: RwLock::new(Arc::new(entries)),
+            notes: Default::default(),
+            layout: Mutex::new(layout),
+            restart_scenes,
+            sources: Default::default(),
+        })
+    }
+
+    pub fn entries(&self) -> Arc<Vec<Entry>> {
+        self.entries.read().unwrap().clone()
+    }
+
+    /// Reads the folders again (new or removed patches); the number of patches.
+    pub fn rescan(&self) -> Result<usize, String> {
+        let v = scan(&self.root, &self.groups)?;
+        let n = v.len();
+        *self.entries.write().unwrap() = Arc::new(v);
+        Ok(n)
+    }
+
+    pub fn note(&self, id: &str) -> Option<String> {
+        self.notes.lock().unwrap().get(id).cloned()
+    }
+    pub fn set_note(&self, id: &str, note: Option<String>) {
+        let mut n = self.notes.lock().unwrap();
+        match note {
+            Some(s) => n.insert(id.to_string(), s),
+            None => n.remove(id),
+        };
+    }
+
+    pub fn layout(&self) -> Value {
+        self.layout.lock().unwrap().clone()
+    }
+
+    /// A layout from the page (cleaned), in effect at once and saved.
+    pub fn set_layout(&self, v: &Value) -> Result<(), String> {
+        let l = clean_layout(v).ok_or("layout {order, keys, scenes, restart, stars} needed")?;
+        let file = self.root.join(LAYOUT);
+        std::fs::write(&file, serde_json::to_string_pretty(&l).unwrap_or_default() + "\n").map_err(|e| format!("{}: {}", file.display(), e))?;
+        *self.layout.lock().unwrap() = l;
+        Ok(())
+    }
+
+    /// The patch is a key (KEY rows), else a scene.
+    pub fn is_key(&self, e: &Entry) -> bool {
+        is_key(&self.layout.lock().unwrap(), e)
+    }
+
+    /// The patch waits at its first frame until it goes on air.
+    pub fn restart(&self, e: &Entry) -> bool {
+        let l = self.layout.lock().unwrap();
+        if let Some(b) = l["restart"].get(&e.id).and_then(|b| b.as_bool()) {
+            return b;
+        }
+        if let Some(b) = self.groups.get(e.group).and_then(|g| g.restart) {
+            return b;
+        }
+        is_key(&l, e) || self.restart_scenes
+    }
+
+    /// The source for `e` at `size`: the one an ME of this size already runs (unless `fresh`: a new one, e.g. to
+    /// wait at its first frame again), else a new one (`held`: waiting at its first frame).
+    #[allow(clippy::too_many_arguments)]
+    pub fn source(&self, e: &Entry, size: (i32, i32), fresh: bool, held: bool, group: ShareGroup, log: Log, tag: String) -> Result<Arc<Source>, String> {
+        let mtime = std::fs::metadata(&e.patch).and_then(|m| m.modified()).ok();
+        let key = (e.patch.clone(), mtime, size);
+        let mut map = self.sources.lock().unwrap();
+        map.retain(|_, w| w.strong_count() > 0);
+        if !fresh {
+            if let Some(s) = map.get(&key).and_then(|w| w.upgrade()).filter(|s| !s.failed()) {
+                return Ok(s);
+            }
+        }
+        let s = Arc::new(Source::spawn(e.id.clone(), e.patch.to_string_lossy().into_owned(), group, size, held, log, tag)?);
+        map.insert(key, Arc::downgrade(&s));
+        Ok(s)
+    }
+
+    /// Running sources of the patch `id` (all sizes, all save times).
+    #[cfg(test)]
+    pub fn live_sources(&self, id: &str) -> usize {
+        let e = self.entries().iter().find(|e| e.id == id).cloned();
+        let map = self.sources.lock().unwrap();
+        map.iter().filter(|(k, w)| e.as_ref().is_some_and(|e| k.0 == e.patch) && w.strong_count() > 0).count()
+    }
+}
+
+fn is_key(l: &Value, e: &Entry) -> bool {
+    let has = |k: &str| l[k].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(&e.id)));
+    if has("keys") {
+        true
+    } else if has("scenes") {
+        false
+    } else {
+        key_by_name(&e.name)
+    }
+}
+
+fn strings(v: &Value) -> Option<Vec<String>> {
+    v.as_array()?.iter().map(|x| x.as_str().map(String::from)).collect()
+}
+
+/// Keeps what the layout holds: {order, keys, scenes, restart: {id: bool}, stars: {ME: {scene | dskN: [ids]}}}.
+pub fn clean_layout(v: &Value) -> Option<Value> {
+    let mut stars = Map::new();
+    for (me, s) in v.get("stars")?.as_object()? {
+        let mut m = Map::new();
+        for (k, list) in s.as_object()? {
+            if k == "scene" || k.strip_prefix("dsk").is_some_and(|n| n.parse::<u8>().is_ok()) {
+                m.insert(k.clone(), json!(strings(list)?));
+            }
+        }
+        stars.insert(me.clone(), Value::Object(m));
+    }
+    let mut restart = Map::new();
+    for (id, b) in v.get("restart").and_then(|r| r.as_object()).into_iter().flatten() {
+        restart.insert(id.clone(), json!(b.as_bool()?));
+    }
+    Some(json!({
+        "version": 2,
+        "order": strings(v.get("order")?)?,
+        "keys": strings(v.get("keys")?)?,
+        "scenes": strings(v.get("scenes")?)?,
+        "restart": restart,
+        "stars": stars,
+    }))
+}
+
+/// `<root>/layout.json`, or the earlier per-folder ones merged (`legacy`: ME name and its folder; with
+/// `--folder` that folder is the root).
+fn load_layout(root: &Path, legacy: &[(String, PathBuf)]) -> Value {
+    let read = |f: &Path| std::fs::read_to_string(f).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v.is_object());
+    if let Some(v) = read(&root.join(LAYOUT)).filter(|v| v["version"] == 2).and_then(|v| clean_layout(&v)) {
+        return v;
+    }
+    let (mut order, mut keys, mut scenes) = (vec![], vec![], vec![]);
+    let mut stars = Map::new();
+    let mut seen: Vec<&PathBuf> = vec![];
+    for (_, folder) in legacy {
+        if seen.contains(&folder) {
+            continue;
+        }
+        seen.push(folder);
+        let Some(l) = read(&folder.join(LAYOUT)) else { continue };
+        let id = |n: &str| rel_id(root, &folder.join(n));
+        let ids = |v: &Value| strings(v).unwrap_or_default().iter().map(|n| id(n)).collect::<Vec<_>>();
+        order.extend(ids(&l["order"]));
+        let mut st = Map::new();
+        if l.get("sections").is_some() || l.get("stars").is_some() {
+            keys.extend(ids(&l["sections"]["keys"]));
+            scenes.extend(ids(&l["sections"]["scenes"]));
+            for (k, list) in l["stars"].as_object().into_iter().flatten() {
+                st.insert(k.clone(), json!(ids(list)));
+            }
+        } else {
+            // {order, scene, key}: "key" starred a patch for every DSK row
+            let (sc, ky) = (ids(&l["scene"]), ids(&l["key"]));
+            keys.extend(ky.iter().filter(|n| !sc.contains(n)).cloned());
+            scenes.extend(sc.clone());
+            st.insert("scene".into(), json!(sc));
+            st.insert("dsk1".into(), json!(ky));
+            st.insert("dsk2".into(), json!(ky));
+        }
+        for (me, _) in legacy.iter().filter(|(_, f)| f == folder) {
+            stars.insert(me.clone(), Value::Object(st.clone()));
+        }
+    }
+    json!({"version": 2, "order": order, "keys": keys, "scenes": scenes, "restart": {}, "stars": stars})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_by_name() {
+        assert!(key_by_name("lt-bar"));
+        assert!(key_by_name("03-lt-bar"));
+        assert!(key_by_name("Key-logo"));
+        assert!(!key_by_name("bg-lt-x"));
+        assert!(!key_by_name("12-shader"));
+    }
+
+    #[test]
+    fn pool_of_groups_with_layout_and_restart() {
+        let root = std::env::temp_dir().join(format!("cn-pool-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for p in ["bg/01-a", "bg/02-b", "lt/03-lt-x", "lt/04-y"] {
+            std::fs::create_dir_all(root.join(p)).unwrap();
+            std::fs::write(root.join(p).join("patch.json"), "{}").unwrap();
+        }
+        // an earlier per-folder layout: 04-y is a key there, starred on DSK 2
+        std::fs::write(root.join("lt").join(LAYOUT), r#"{"order": ["04-y", "03-lt-x"], "sections": {"scenes": [], "keys": ["04-y"]}, "stars": {"scene": [], "dsk2": ["04-y"]}}"#).unwrap();
+        let groups = vec![
+            Group { name: "Backgrounds".into(), folder: root.join("bg"), restart: None },
+            Group { name: "Lower thirds".into(), folder: root.join("lt"), restart: Some(true) },
+        ];
+        let legacy = vec![("VIDEO".to_string(), root.join("lt"))];
+        let pool = Pool::new(root.clone(), groups, false, &legacy).unwrap();
+        let e = pool.entries();
+        assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "bg/02-b", "lt/03-lt-x", "lt/04-y"]);
+        assert_eq!(e[3].group, 1);
+        assert!(pool.is_key(&e[2]), "by name");
+        assert!(pool.is_key(&e[3]), "by the old layout");
+        assert!(!pool.is_key(&e[0]));
+        assert!(!pool.restart(&e[0]), "a scene, no --restart-at-take");
+        assert!(pool.restart(&e[3]), "its group restarts");
+        let l = pool.layout();
+        assert_eq!(l["order"], json!(["lt/04-y", "lt/03-lt-x"]));
+        assert_eq!(l["stars"]["VIDEO"]["dsk2"], json!(["lt/04-y"]));
+        // the page sets restart for one patch; saved as <root>/layout.json, version 2
+        let mut l2 = l.clone();
+        l2["restart"] = json!({"bg/01-a": true});
+        pool.set_layout(&l2).unwrap();
+        assert!(pool.restart(&e[0]));
+        let saved: Value = serde_json::from_str(&std::fs::read_to_string(root.join(LAYOUT)).unwrap()).unwrap();
+        assert_eq!(saved["version"], 2);
+        assert_eq!(saved["restart"]["bg/01-a"], true);
+        assert!(clean_layout(&json!({"order": [1], "keys": [], "scenes": [], "stars": {}})).is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

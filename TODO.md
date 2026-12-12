@@ -162,6 +162,16 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Compositor alpha: currently forced to 1; make it per-output
 - [ ] ProRes 4444 + alpha offline render exists (`tools/render-prores.ts`)
 
+## 3b. Switcher (live/, web page)
+
+- [x] Model: one source pool in groups, scene / key per patch, restart on take per patch / group, any number of key
+      layers per ME, sources shared between MEs (render once), one show clock (Dec 2026). The Operate page shows it.
+- [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
+- [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
+- [ ] Setup: DeckLink wizard on the web page (then drop the terminal `decklink-setup`).
+- [ ] Cross-feed: an ME's program as a source of another ME.
+- [ ] Shared sources only between MEs of the same frame size; MEs of different sizes each render their own.
+
 ## 4. Integration with the cables editor
 
 - [ ] Receive patch updates from the browser editor (watch an exported patch.json, or a WebSocket bridge that sends
