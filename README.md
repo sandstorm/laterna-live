@@ -39,7 +39,7 @@ Three suites, all run on the original runtime ("old") and the native player ("ne
 Both runtimes follow the same frame protocol: a virtual clock, seeded `Math.random` and fixed frames (see [PROTOCOL.md](PROTOCOL.md)). The report scores each frame with SSIM and the share of pixels that differ.
 Any player that implements the CLI contract in PROTOCOL.md can be measured, so a C++ or Zig player could be compared against the same references.
 
-To add an op: port it to `player/src/ops/`, register it in `ops/mod.rs`, add a case to `conformance/cases/index.ts`, then run `mise r conformance --suite ops`.
+To add an op: port it to `player/crates/cables-core/src/ops/`, register it in `ops/mod.rs`, add a case to `conformance/cases/index.ts`, then run `mise r conformance --suite ops`.
 
 ## Status (10 December 2026)
 
@@ -405,15 +405,20 @@ Crates, all from crates.io: `serde_json` (patch files), `zune-png` / `zune-jpeg`
 ## Layout
 
 ```
-player/src/engine.rs     patch graph: ports, links, value/trigger semantics, frame loop
-player/src/cgl.rs        CGL port: matrix stacks, shader assembly (as CGL.Shader), meshes, GL state cache
-player/src/glm.rs        the gl-matrix functions cables uses, ported 1:1
-player/src/ops/          op implementations, one per cables objName
-player/src/mixer.rs      layers + cross-dissolve compositor
-player/src/anim.rs       keyframe animation (Anim/AnimKey) + patch timer (CABLES.Timer)
-player/src/fonts.rs      font lookup by family/weight + canvas-like text measure/fill
-player/src/image.rs      image decoding (zune)
-player/shaders/          shader sources copied unchanged from cables (MIT)
+player/                  Cargo workspace; the cables-native binary (players, live switcher, outputs, editor backend)
+player/src/main.rs       the commands (render, play, live, mix, …)
+player/src/live/         the switcher: MEs, pool, sources, web page
+player/crates/cables-core/   cables.gl rebuilt in Rust (library), the part that knows nothing of the switcher:
+  src/engine.rs          patch graph: ports, links, value/trigger semantics, frame loop
+  src/cgl.rs             CGL port: matrix stacks, shader assembly (as CGL.Shader), meshes, GL state cache
+  src/gl.rs              EGL + GLES3 loaded at run time, headless contexts
+  src/glm.rs             the gl-matrix functions cables uses, ported 1:1
+  src/ops/               op implementations, one per cables objName
+  src/mixer.rs           layers + cross-dissolve compositor
+  src/anim.rs            keyframe animation (Anim/AnimKey) + patch timer (CABLES.Timer)
+  src/fonts.rs           font lookup by family/weight + canvas-like text measure/fill
+  src/image.rs           image decoding (zune)
+  shaders/               shader sources copied unchanged from cables (MIT)
 conformance/lib/         Chrome driver, static server, op bundler, frame protocol, image comparison
 conformance/cases/       op cases + stress patches
 ```

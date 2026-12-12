@@ -31,22 +31,12 @@
 //! Mixer:
 //!   cables-native mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
 
-mod anim;
-mod audio;
-mod cgl;
 mod control;
-mod engine;
-mod gl;
-mod fonts;
-mod glm;
-mod image;
-mod mixer;
 #[cfg(feature = "live")]
 mod editor;
 #[cfg(feature = "live")]
 mod live;
 mod output;
-mod pack;
 #[cfg(all(target_os = "macos", feature = "syphon"))]
 mod syphon;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
@@ -55,19 +45,15 @@ mod decklink;
 mod decklink_setup;
 
 use output::Output;
-mod ops;
-mod png;
-mod shadermod; // --- materials ---
-mod texture;
 #[cfg(feature = "live")]
 mod timing;
-#[cfg(feature = "video")]
-mod video;
 mod window;
-mod gltf_load; // --- gltf ---
 mod gpu_probe;
 #[cfg(feature = "live")]
 mod gpu_timer;
+
+// cables.gl in Rust (crates/cables-core), under the names the modules had before the split
+use cables_core::{audio, cgl, engine, gl, image, mixer, ops, pack, png};
 
 use std::collections::HashMap;
 use std::time::Instant;

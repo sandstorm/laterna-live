@@ -337,7 +337,7 @@ mod tests {
     // --- text ---
     #[test]
     fn woff_decodes_to_a_parsable_sfnt() {
-        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../conformance/cases/assets/OpenSans-Regular.woff");
+        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../conformance/cases/assets/OpenSans-Regular.woff");
         let sfnt = decode_font_file(&std::fs::read(&p).unwrap()).unwrap();
         let face = ttf_parser::Face::parse(&sfnt, 0).unwrap();
         let names: Vec<String> = face.names().into_iter().filter(|n| n.is_unicode()).filter_map(|n| n.to_string().map(|s| format!("{}: {}", n.name_id, s))).collect();

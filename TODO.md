@@ -1,6 +1,6 @@
 # TODO
 
-Ordered by value for running real-world patches. Each op port = Rust op in `player/src/ops/`,
+Ordered by value for running real-world patches. Each op port = Rust op in `player/crates/cables-core/src/ops/`,
 registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise r conformance --suite ops`.
 
 ## Plan (Dec 2026): the owner's scenes in the player

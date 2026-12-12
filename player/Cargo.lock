@@ -241,30 +241,42 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
-name = "cables-native"
+name = "cables-core"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
- "cc",
  "cpal",
  "ffmpeg-next",
  "gltf",
  "image-webp",
- "libc",
  "moxcms",
- "objc2 0.6.5",
- "ratatui",
- "raw-window-handle",
  "rustfft",
  "serde",
  "serde_json",
- "tiny_http",
  "ttf-parser",
+ "zune-core",
+ "zune-inflate",
+ "zune-jpeg",
+ "zune-png",
+]
+
+[[package]]
+name = "cables-native"
+version = "0.1.0"
+dependencies = [
+ "cables-core",
+ "cc",
+ "gltf",
+ "libc",
+ "objc2 0.6.5",
+ "ratatui",
+ "raw-window-handle",
+ "serde_json",
+ "tiny_http",
  "tungstenite",
  "winit",
  "zune-core",
  "zune-inflate",
- "zune-jpeg",
  "zune-png",
 ]
 

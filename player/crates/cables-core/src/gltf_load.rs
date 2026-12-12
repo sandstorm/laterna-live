@@ -1997,7 +1997,7 @@ mod tests {
     use super::*;
 
     fn test_scene(calc_normals: CalcNormals) -> Gltf {
-        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../conformance/cases/assets/gltf-test.glb")).unwrap();
+        let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../conformance/cases/assets/gltf-test.glb")).unwrap();
         Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals, v5: false, set_gl_states: false, gpu_instancing: false }).unwrap()
     }
 
@@ -2054,7 +2054,7 @@ mod tests {
     /// "Calc Normals" saved as `false` = smooth normals
     #[test]
     fn corpus_scan_portrait() {
-        let Ok(bytes) = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../.corpus/Dyya_Scan-Portrait/61e41f15cdd28a6bf059eea1_AD.glb")) else { return };
+        let Ok(bytes) = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../.corpus/Dyya_Scan-Portrait/61e41f15cdd28a6bf059eea1_AD.glb")) else { return };
         let g = Gltf::parse(&bytes, LoadOptions { normals_xzy: false, vertices_xzy: false, calc_normals: CalcNormals::ForceSmooth, v5: false, set_gl_states: false, gpu_instancing: false }).unwrap();
         assert_eq!(g.nodes.iter().map(|n| n.name.as_str()).collect::<Vec<_>>(), ["Polygon Reduction", "AD"]);
         let geom = &g.meshes[0].prims[0].geom;

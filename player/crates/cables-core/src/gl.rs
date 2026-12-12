@@ -306,8 +306,8 @@ pub struct NativeDisplay {
 /// and released again at the end of the turn.
 pub static SERIALIZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Tests that use GL take this lock: ANGLE breaks when contexts on test threads interleave.
-#[cfg(test)]
+/// Tests that use GL take this lock: ANGLE breaks when contexts on test threads interleave (also the tests of
+/// crates built on this one).
 pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// A ticket lock (first come, first served): a bus that is behind takes its next turn right after its last
 /// one, and an unfair mutex would let it win every time (the UI thread would starve).

@@ -103,7 +103,7 @@ fn webp(bytes: &[u8]) -> Result<Rgba, String> {
 mod tests {
     #[test]
     fn webp_named_jpg_from_the_corpus() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../.corpus/vihanpereraux_Phobia-Live-WebGL-Poster/assets/gradient.jpg");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../.corpus/vihanpereraux_Phobia-Live-WebGL-Poster/assets/gradient.jpg");
         let Ok(bytes) = std::fs::read(path) else { return }; // corpus not fetched
         let img = super::decode(&bytes).unwrap();
         assert_eq!((img.width, img.height), (600, 337));
