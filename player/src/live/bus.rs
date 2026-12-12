@@ -135,6 +135,8 @@ impl OutSurface {
 
 pub enum Cmd {
     Act(Action),
+    /// an action naming the patch with this id (resolved here: pool indexes change with a rescan)
+    ActOn(String, Action),
     /// a patch was saved in the editor: its id ("pgm:" first: reload it on air too)
     Saved(String),
     /// the output window shown (presented by the bus from now on) or hidden (None)
@@ -619,6 +621,16 @@ impl Bus {
             let guard = self.gl.turn();
             self.lap.mark(&mut self.times, Stage::Turn);
             for c in rx.try_iter() {
+                let c = match c {
+                    Cmd::ActOn(id, a) => match self.index_of(&id) {
+                        Some(i) => Cmd::Act(a.with_index(i)),
+                        None => {
+                            self.say(format!("{}: no such patch (rescanned?)", id));
+                            continue;
+                        }
+                    },
+                    c => c,
+                };
                 match c {
                     Cmd::Act(a) => {
                         if self.show.is_some() && a != Action::Demo {
@@ -627,6 +639,8 @@ impl Bus {
                         }
                         self.act(a)
                     }
+                    // resolved above
+                    Cmd::ActOn(..) => {}
                     Cmd::Saved(name) => self.reload_saved(&name),
                     Cmd::Window(w) => {
                         if w.is_none() {
@@ -1643,6 +1657,15 @@ mod tests {
         a.send(Cmd::Act(Action::Program(key)));
         std::thread::sleep(Duration::from_millis(1200));
         assert_eq!(rows(&a), (Some(id.clone()), Some(scene_id.clone())), "preview untouched");
+        // the page names the patch by id: a stale index does not matter
+        let third = pool.entries().iter().find(|e| e.id != id && e.id != scene_id).unwrap().id.clone();
+        a.send(Cmd::ActOn(third.clone(), Action::CueIndex(usize::MAX)));
+        std::thread::sleep(Duration::from_millis(800));
+        assert_eq!(rows(&a).1, Some(third.clone()));
+        a.send(Cmd::ActOn("no/such".into(), Action::CueIndex(scene)));
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(rows(&a).1, Some(third.clone()), "an unknown id does nothing");
+        assert!(log.lock().unwrap().iter().any(|l| l.contains("no/such: no such patch")));
         drop((a, b));
     }
 }

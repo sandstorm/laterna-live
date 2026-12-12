@@ -179,6 +179,10 @@ impl Output for SyphonServer {
     }
 
     fn present(&mut self, h: &Headless, src: GLuint, _index: u64) -> Result<(), String> {
+        // nobody watching: no copy, no wait for the GPU (a client that connects gets the next frame)
+        if !self.has_clients() {
+            return Ok(());
+        }
         if self.bound.as_ref().is_none_or(|b| b.width != h.width || b.height != h.height) {
             self.close(h);
             let surface = unsafe { cn_syphon_server_surface(self.server, h.width as usize, h.height as usize) };

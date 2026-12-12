@@ -97,13 +97,18 @@ dialog .btns .go { background: var(--red); color: #fff; font-weight: 700; }
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
-const FEEDS = [
-  { id: "program", label: "PROGRAM", desc: "everything on air", pic: ["bg", "k1", "k2"] },
-  { id: "clean", label: "CLEAN", desc: "without the keys", pic: ["bg"] },
-  { id: "dsk1", label: "DSK 1", desc: "key 1 alone, on transparent", pic: ["k1"] },
-  { id: "dsk2", label: "DSK 2", desc: "key 2 alone, on transparent", pic: ["k2"] },
-  { id: "keys", label: "KEYS", desc: "both keys, on transparent", pic: ["k1", "k2"] },
-];
+/** an ME's feeds (route.rs): program, clean, one per key layer, all keys */
+function feedsOf(keys) {
+  const pic = (k) => (k % 2 ? "k2" : "k1");
+  return [
+    { id: "program", label: "PROGRAM", desc: "everything on air", pic: ["bg", "k1", "k2"] },
+    { id: "clean", label: "CLEAN", desc: "without the keys", pic: ["bg"] },
+    ...Array.from({ length: keys }, (_, k) => ({ id: `dsk${k + 1}`, label: `DSK ${k + 1}`, desc: `key ${k + 1} alone, on transparent`, pic: [pic(k)] })),
+    { id: "keys", label: "KEYS", desc: keys === 2 ? "both keys, on transparent" : "all keys, on transparent", pic: ["k1", "k2"] },
+  ];
+}
+/** every feed name the routing may use (for labels): up to 8 keys */
+const FEEDS = feedsOf(8);
 const SIGNALS = {
   fill: "Fill (picture)",
   key: "Key (alpha as grey)",
@@ -210,7 +215,7 @@ function outCard(r, i) {
     const me = info.mes.find((m) => m.name === r.me);
     if ((dl.signal === "fillkey" || dl.signal === "key" || dl.signal === "internal") && (r.feed === "program" || r.feed === "clean"))
       d.append(el("div", "note", "a key signal carries the feed's alpha: with program / clean that is solid where the background is"));
-    if ((dl.signal === "fill") && (r.feed === "dsk1" || r.feed === "dsk2" || r.feed === "keys"))
+    if ((dl.signal === "fill") && (/^dsk\d+$/.test(r.feed) || r.feed === "keys"))
       d.append(el("div", "note", "a key feed as fill only: the keys show on black (use Fill + Key for a keyer)"));
     if (me && !dl.mode.startsWith(String(me.size[1])))
       d.append(el("div", "err", `the mode may not fit: ${r.me} is ${me.size[0]}×${me.size[1]}`));
@@ -225,7 +230,7 @@ function meCard(m) {
   const h = el("div"); h.append(el("span", "name", m.name), el("span", "meta", `${m.size[0]}×${m.size[1]}`));
   d.append(h);
   const fs = el("div", "feeds");
-  for (const f of FEEDS) {
+  for (const f of feedsOf(m.keys ?? 2)) {
     const b = el("button", "feed");
     b.dataset.me = m.name; b.dataset.feed = f.id;
     if (draft.some((r) => r.me === m.name && r.feed === f.id)) b.classList.add("used");

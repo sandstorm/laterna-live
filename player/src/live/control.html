@@ -262,7 +262,11 @@ function message(msg) {
 }
 function act(action, index, extra) {
   const body = { action, bus: state?.active ?? 0, ...extra };
-  if (index !== undefined) body.index = index;
+  if (index !== undefined) {
+    body.index = index;
+    // the patch by its id too: the switcher resolves it (indexes change when the folders are rescanned)
+    if (extra?.bus === undefined && state?.entries[index]) body.id = state.entries[index].id;
+  }
   send({ act: body }, "/api/act", body);
 }
 

@@ -11,7 +11,8 @@
 //!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down)
-//!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (index: a pool entry; key layer actions: "dsk": k)
+//!   POST /api/act     {"bus": 0, "action": "cue", "index": 2, "id": "video/03-lt-bar"}   (index: a pool entry, id: its
+//!                     id, which wins: the ME resolves it; key layer actions: "dsk": k)
 //!   POST /api/layout  {"layout": {"order": [ids], "restart": {id: bool}, "vis": {ME: {row: {id: bool}}},
 //!                     "cap": {id: {"fps": 2, "blend": true}}, "scale": {id: {"div": 2 | 4, "dither": bool}},
 //!                     (ME "*": every ME; rows pvw, pgm, dsk1..)}: the show's layout (pool.rs), in effect at once, saved as <show>/layout.json
@@ -40,7 +41,7 @@ fn outputs_state(shared: &Shared) -> Value {
     let routes = shared.routing.routes.lock().unwrap().iter().map(|r| r.to_json()).collect::<Vec<_>>();
     let devices = (shared.routing.devices)().into_iter().map(|(i, name, modes)| json!({"id": i, "name": name, "modes": modes})).collect::<Vec<_>>();
     json!({
-        "mes": shared.buses.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1]})).collect::<Vec<_>>(),
+        "mes": shared.buses.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1], "keys": b.view.lock().unwrap().dsks.len()})).collect::<Vec<_>>(),
         "routes": routes,
         "devices": devices,
         "syphon": cfg!(all(target_os = "macos", feature = "syphon")),
@@ -123,7 +124,8 @@ pub struct Shared {
 }
 
 /// (bus, action) from the page; bus None = the active one
-pub type WebAct = (Option<usize>, Action);
+/// (ME, action, the id of the patch it names)
+pub type WebAct = (Option<usize>, Action, Option<String>);
 
 /// Starts the server; returns the address to print (with the PIN) and the port.
 pub fn start(addr: &str, pin: String, editor: Option<Backend>, shared: Arc<Shared>, acts: Sender<WebAct>) -> Result<(String, u16), String> {
@@ -304,7 +306,7 @@ fn act(v: &Value, acts: &Sender<WebAct>) -> Value {
     let dsk = v.get("dsk").and_then(|b| b.as_u64()).map(|b| b as usize);
     match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index, dsk) {
         Some(a) => {
-            let _ = acts.send((bus, a));
+            let _ = acts.send((bus, a, v.get("id").and_then(|x| x.as_str()).map(String::from)));
             json!({"ok": true})
         }
         None => json!({"ok": false, "error": "unknown action"}),
@@ -501,6 +503,10 @@ mod tests {
         assert_eq!(parse_action("auto", None, None), Some(Action::Auto));
         assert_eq!(parse_action("ontop", None, None), Some(Action::OnTop));
         assert_eq!(parse_action("reloadpgm", None, None), Some(Action::ReloadPgm));
+        // the patch id travels with the action
+        let (tx, rx) = std::sync::mpsc::channel();
+        assert_eq!(act(&json!({"action": "cue", "index": 3, "id": "led/b"}), &tx)["ok"], true);
+        assert_eq!(rx.try_recv().unwrap(), (None, Action::CueIndex(3), Some("led/b".to_string())));
         assert_eq!(parse_action("cue", None, None), None, "cue needs an index");
         assert_eq!(parse_action("quit", None, None), None, "the page cannot quit the switcher");
         assert_eq!(parse_action("dsksource", Some(3), Some(1)), Some(Action::DskSource(1, 3)));
@@ -551,7 +557,7 @@ mod tests {
         // the socket's messages: an action to the ME (no answer), a layout (an answer only when it is refused)
         let (tx, rx) = std::sync::mpsc::channel();
         assert_eq!(message(&shared, &json!({"act": {"bus": 0, "action": "dskarm", "index": 1, "dsk": 0}}), &tx), None);
-        assert_eq!(rx.try_recv().unwrap(), (Some(0), Action::DskArm(0, 1)));
+        assert_eq!(rx.try_recv().unwrap(), (Some(0), Action::DskArm(0, 1), None));
         assert_eq!(message(&shared, &json!({"act": {"action": "nope"}}), &tx).unwrap()["ok"], false);
         assert_eq!(message(&shared, &json!({"layout": {"order": [1]}}), &tx).unwrap()["ok"], false);
         assert_eq!(message(&shared, &json!({"layout": {"order": []}}), &tx), None);

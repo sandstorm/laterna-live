@@ -159,6 +159,21 @@ pub enum Action {
     DskRate(usize, bool),
 }
 
+impl Action {
+    /// The same action for the pool entry `i` (an action that names no patch stays as it is).
+    pub fn with_index(self, i: usize) -> Action {
+        match self {
+            Action::Select(_) => Action::Select(i),
+            Action::CueIndex(_) => Action::CueIndex(i),
+            Action::Program(_) => Action::Program(i),
+            Action::Edit(_) => Action::Edit(Some(i)),
+            Action::DskSource(k, _) => Action::DskSource(k, i),
+            Action::DskArm(k, _) => Action::DskArm(k, i),
+            a => a,
+        }
+    }
+}
+
 /// Switcher-wide switches, also shown and toggled in the web page.
 #[derive(Default)]
 pub struct Switches {
@@ -522,6 +537,12 @@ impl App {
 
     /// An operator action; `bus` None = the active bus.
     fn act(&mut self, bus: Option<usize>, a: Action) {
+        self.act_on(bus, a, None)
+    }
+
+    /// An operator action; `patch`: the id of the patch it names (the page's), which the ME resolves itself, so
+    /// a rescan in between cannot make its pool index name another patch.
+    fn act_on(&mut self, bus: Option<usize>, a: Action, patch: Option<String>) {
         let n = self.bus_count();
         if n == 0 {
             return;
@@ -560,10 +581,22 @@ impl App {
                 self.want_output.push((i, !open, false));
             }
             Action::Fullscreen => self.want_output.push((i, true, true)),
-            Action::Edit(e) => self.edit(i, e),
+            Action::Edit(e) => {
+                let e = match &patch {
+                    Some(id) => match self.pool.as_ref().and_then(|p| p.entries().iter().position(|x| &x.id == id)) {
+                        Some(k) => Some(k),
+                        None => return self.say(format!("{}: no such patch (rescanned?)", id)),
+                    },
+                    None => e,
+                };
+                self.edit(i, e)
+            }
             a => {
                 if let Some(r) = &self.running {
-                    r.buses[i].h.send(Cmd::Act(a));
+                    r.buses[i].h.send(match patch {
+                        Some(id) => Cmd::ActOn(id, a),
+                        None => Cmd::Act(a),
+                    });
                 }
             }
         }
@@ -630,7 +663,7 @@ impl App {
             self.quit = true;
             return;
         }
-        let mut acts = std::mem::take(&mut self.pending);
+        let mut acts: Vec<(Option<usize>, Action, Option<String>)> = std::mem::take(&mut self.pending).into_iter().map(|(b, a)| (b, a, None)).collect();
         if let Some(rx) = &self.web_acts {
             acts.extend(rx.try_iter());
         }
@@ -658,11 +691,11 @@ impl App {
                 k => k.chars().next().and_then(char_action),
             };
             if let Some(a) = a {
-                acts.push((None, a));
+                acts.push((None, a, None));
             }
         }
-        for (b, a) in acts {
-            self.act(b, a);
+        for (b, a, patch) in acts {
+            self.act_on(b, a, patch);
         }
         let mut stopped = None;
         let guard = self.running.as_ref().unwrap().gl.turn();
