@@ -1,0 +1,17 @@
+{
+  "fps": 50,
+  "clock": "STAGE",
+  "groups": [
+    {"name": "LED effects", "folder": "led"},
+    {"name": "Big screen", "folder": "bigscreen"},
+    {"name": "Lower thirds", "folder": "lowerthirds", "restart": true}
+  ],
+  "mes": [
+    {"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
+    {"name": "STAGE", "width": 1920, "height": 1080, "keys": 2}
+  ],
+  "outputs": [
+    {"decklink": "0:1080p50:fill", "me": "STAGE", "feed": "clean"},
+    {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "keys"}
+  ]
+}

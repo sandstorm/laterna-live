@@ -169,6 +169,23 @@ mod tests {
         }
     }
 
+    /// neoscon-live takes its LED and lower-third groups from the other shows (symlinked folders) and has shaders
+    /// of its own; every shader there compiles.
+    #[test]
+    fn neoscon_live() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/neoscon-live");
+        let show = read(&dir).unwrap();
+        assert_eq!(show.mes.iter().map(|m| (m.name.as_str(), m.config.width, m.config.height)).collect::<Vec<_>>(), [("LED", Some(768), Some(256)), ("STAGE", Some(1920), Some(1080))]);
+        let entries = super::super::pool::scan(&dir, &show.groups).unwrap();
+        let count = |g: usize| entries.iter().filter(|e| e.group == g).count();
+        assert_eq!((count(0), count(1), count(2)), (30, 6, 8), "led, bigscreen, lower thirds");
+        assert!(entries.iter().any(|e| e.id == "lowerthirds/03-lt-neoscon-bar"));
+        for e in entries.iter().filter(|e| e.group == 1) {
+            let src = std::fs::read_to_string(&e.patch).unwrap();
+            isf::doc::parse(&src).unwrap_or_else(|err| panic!("{}: {}", e.id, err));
+        }
+    }
+
     #[test]
     fn mistakes_are_named() {
         assert!(err(r#"{"groups": [{"folder": "a"}]}"#).contains("no \"mes\""));
