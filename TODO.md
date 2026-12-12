@@ -185,10 +185,11 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 Done (12 Dec): Syphon without clients does nothing (glFinish kept while a client is connected: owner decision);
 feeds per key layer from Rust; one key-name rule; `output::present_all` / one frame loop for play; one
 `Gl::program` (link status checked everywhere); actions carry the patch id; `live/show.rs` with tests per
-show.json shape; unknown flags rejected; `Bus::frame` split along its timing stages.
+show.json shape; unknown flags rejected; `Bus::frame` split along its timing stages; one compositor (`mix` mixes
+with `weighted_sum` like live); typed ME config (`MeConfig`, checked when the show is read); `Fresh` for the
+restart-on-take copies of PVW and the keys.
 Open: drop Packer's GL state save/restore with a written Output state contract; cached libGLESv2 handle in
-ShareGroup; audio read under the cpal lock without allocating; fewer allocations per effect; one `Layer` type for
-the restart-on-take lifecycle; typed ME config; one compositor in mixer.rs (`mix` and live use different paths).
+ShareGroup; audio read under the cpal lock without allocating; fewer allocations per effect.
 
 ## 4. Integration with the cables editor
 

@@ -379,19 +379,72 @@ struct Dsk {
     fade: Option<(Instant, f64, f64, f64)>,
     tie: bool,
     rate: f64,
-    /// restart on take: a fresh copy of the source waiting at its first frame (see `Bus::arm`), and the patch it
-    /// was asked for
-    fresh: Option<Arc<Source>>,
-    fresh_for: Option<String>,
+    /// restart on take: a fresh copy of the source waiting at its first frame (see `Bus::arm`)
+    fresh: Fresh,
     /// going off with the patch's own out animation: (start, its outSeconds); the key stays up until it ends
     out: Option<(Instant, f64)>,
     /// the source's `onAir` variable as last set (1 while on air)
     air_var: bool,
 }
 
+/// Restart on take: a fresh copy of a patch, loading in the background and then waiting at its first frame for
+/// the take (PVW's patch, an off-air key's source).
+#[derive(Default)]
+struct Fresh {
+    src: Option<Arc<Source>>,
+    /// the patch it was asked for
+    patch: Option<String>,
+}
+
+/// What a take finds of a fresh copy.
+enum Taken {
+    /// loaded: started now, it replaces the running one
+    Ready(Arc<Source>),
+    /// asked for, still loading
+    NotYet,
+    None,
+}
+
+impl Fresh {
+    /// Asks for a fresh copy of `patch`; true when it was not asked for yet (then the caller loads it).
+    fn want(&mut self, patch: &str) -> bool {
+        if self.patch.as_deref() == Some(patch) {
+            return false;
+        }
+        self.src = None;
+        self.patch = Some(patch.to_string());
+        true
+    }
+
+    fn clear(&mut self) {
+        self.src = None;
+        self.patch = None;
+    }
+
+    /// A loaded copy: kept when it is the one asked for.
+    fn arrive(&mut self, s: Arc<Source>) {
+        if self.patch.as_deref() == Some(s.name.as_str()) {
+            self.src = Some(s);
+        }
+    }
+
+    /// The take of `patch`: its copy, started, if it is ready; nothing is asked for afterwards.
+    fn take(&mut self, patch: &str) -> Taken {
+        let asked = self.patch.take().is_some_and(|p| p == patch);
+        match self.src.take().filter(|f| f.name == patch && f.status() == Status::Ready) {
+            Some(f) => {
+                f.start();
+                Taken::Ready(f)
+            }
+            None if asked => Taken::NotYet,
+            None => Taken::None,
+        }
+    }
+}
+
 impl Default for Dsk {
     fn default() -> Dsk {
-        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: None, fresh_for: None, out: None, air_var: false }
+        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: Fresh::default(), out: None, air_var: false }
     }
 }
 
@@ -458,10 +511,8 @@ impl Dsk {
 struct Bus {
     pgm: Option<Arc<Source>>,
     pvw: Option<Arc<Source>>,
-    /// restart on take: a fresh copy of the patch on preview, waiting at its first frame, and the patch it was
-    /// asked for (`arm`)
-    fresh: Option<Arc<Source>>,
-    fresh_for: Option<String>,
+    /// restart on take: a fresh copy of the patch on preview, waiting at its first frame (`arm`)
+    fresh: Fresh,
     /// render scales already asked for, per patch (a load that fails is not tried again every frame)
     rescaled: std::collections::HashSet<(String, super::source::Scale)>,
     dsks: Vec<Dsk>,
@@ -563,8 +614,7 @@ impl Bus {
         let mut b = Bus {
             pgm: None,
             pvw: None,
-            fresh: None,
-            fresh_for: None,
+            fresh: Fresh::default(),
             rescaled: Default::default(),
             dsks: (0..keys).map(|_| Dsk::default()).collect(),
             loading: vec![],
@@ -847,14 +897,14 @@ impl Bus {
                     self.say(format!("KEY {}: {}", k + 1, name));
                 }
                 Dest::Fresh => {
-                    if self.pvw.as_ref().is_some_and(|p| p.name == s.name) && self.fresh_for.as_deref() == Some(&s.name) {
-                        self.fresh = Some(s);
+                    if self.pvw.as_ref().is_some_and(|p| p.name == s.name) {
+                        self.fresh.arrive(s);
                     }
                 }
                 Dest::FreshDsk(k) => {
                     let d = &mut self.dsks[k];
-                    if !d.on && d.src.as_ref().is_some_and(|p| p.name == s.name) && d.fresh_for.as_deref() == Some(&s.name) {
-                        d.fresh = Some(s);
+                    if !d.on && d.src.as_ref().is_some_and(|p| p.name == s.name) {
+                        d.fresh.arrive(s);
                     }
                 }
             }
@@ -903,15 +953,11 @@ impl Bus {
     /// the start). Before a take.
     fn take_fresh(&mut self) {
         let Some(name) = self.pvw.as_ref().map(|p| p.name.clone()) else { return };
-        match self.fresh.take().filter(|f| f.name == name && f.status() == Status::Ready) {
-            Some(f) => {
-                f.start();
-                self.pvw = Some(f);
-            }
-            None if self.fresh_for.as_deref() == Some(&name) => self.say(format!("{}: its fresh copy is not loaded yet, it goes on air as it runs", name)),
-            None => {}
+        match self.fresh.take(&name) {
+            Taken::Ready(f) => self.pvw = Some(f),
+            Taken::NotYet => self.say(format!("{}: its fresh copy is not loaded yet, it goes on air as it runs", name)),
+            Taken::None => {}
         }
-        self.fresh_for = None;
         if let Some(s) = self.pvw.as_ref().filter(|s| s.held()) {
             s.start();
         }
@@ -925,16 +971,12 @@ impl Bus {
         if self.auto.is_none() {
             match restarts(self, &self.pvw) {
                 Some(i) => {
-                    let name = self.entries[i].id.clone();
-                    if self.fresh_for.as_deref() != Some(&name) {
-                        self.fresh = None;
-                        self.fresh_for = Some(name);
+                    if self.fresh.want(&self.entries[i].id) {
                         self.load(i, Dest::Fresh, true);
                     }
                 }
                 None => {
-                    self.fresh = None;
-                    self.fresh_for = None;
+                    self.fresh.clear();
                     self.loading.retain(|(_, d)| *d != Dest::Fresh);
                 }
             }
@@ -945,15 +987,12 @@ impl Bus {
             match want {
                 Some(i) => {
                     let name = self.entries[i].id.clone();
-                    if self.dsks[k].fresh_for.as_deref() != Some(&name) {
-                        self.dsks[k].fresh = None;
-                        self.dsks[k].fresh_for = Some(name);
+                    if self.dsks[k].fresh.want(&name) {
                         self.load(i, Dest::FreshDsk(k), true);
                     }
                 }
                 None if !self.dsks[k].on => {
-                    self.dsks[k].fresh = None;
-                    self.dsks[k].fresh_for = None;
+                    self.dsks[k].fresh.clear();
                     self.loading.retain(|(_, d)| *d != Dest::FreshDsk(k));
                 }
                 None => {}
@@ -979,14 +1018,12 @@ impl Bus {
             if let Some((n, sc)) = stale(self, &self.dsks[k].src) {
                 todo.push((n, sc, Dest::Dsk(k)));
             }
-            if stale(self, &self.dsks[k].fresh).is_some() {
-                self.dsks[k].fresh = None;
-                self.dsks[k].fresh_for = None;
+            if stale(self, &self.dsks[k].fresh.src).is_some() {
+                self.dsks[k].fresh.clear();
             }
         }
-        if stale(self, &self.fresh).is_some() {
-            self.fresh = None;
-            self.fresh_for = None;
+        if stale(self, &self.fresh.src).is_some() {
+            self.fresh.clear();
         }
         for (name, sc, dest) in todo {
             let busy = self.auto.is_some() || self.loading.iter().any(|(_, d)| d.same_place(dest));
@@ -1187,13 +1224,12 @@ impl Bus {
     /// Keys going on air: a source that restarts on take as its fresh copy, starting now.
     fn start_keys(&mut self) {
         for d in self.dsks.iter_mut().filter(|d| d.on) {
-            if let Some(f) = d.fresh.take() {
-                if d.src.as_ref().is_some_and(|s| s.name == f.name) && f.status() == Status::Ready {
-                    f.start();
+            if let Some(name) = d.src.as_ref().map(|s| s.name.clone()) {
+                if let Taken::Ready(f) = d.fresh.take(&name) {
                     d.src = Some(f);
                 }
             }
-            d.fresh_for = None;
+            d.fresh.clear();
             if let Some(s) = d.src.as_ref().filter(|s| s.held()) {
                 s.start();
             }
