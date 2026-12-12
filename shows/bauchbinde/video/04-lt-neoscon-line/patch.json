@@ -62,7 +62,15 @@
    "portsIn": [
     {
      "name": "text",
-     "value": "Alex Beispiel"
+     "value": "Alex Beispiel",
+     "links": [
+      {
+       "portIn": "text",
+       "portOut": "Value",
+       "objIn": "op6",
+       "objOut": "op9"
+      }
+     ]
     },
     {
      "name": "Draw Mesh",
@@ -116,7 +124,15 @@
    "portsIn": [
     {
      "name": "text",
-     "value": "Talk: Content Repository 2.0"
+     "value": "Talk: Content Repository 2.0",
+     "links": [
+      {
+       "portIn": "text",
+       "portOut": "Value",
+       "objIn": "op7",
+       "objOut": "op11"
+      }
+     ]
     },
     {
      "name": "Draw Mesh",
@@ -165,12 +181,64 @@
    "portsOut": []
   },
   {
-   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "objName": "Ops.Vars.VarSetString_v2",
    "id": "op8",
    "portsIn": [
     {
+     "name": "Value",
+     "value": "Alex Beispiel"
+    },
+    {
+     "name": "Variable",
+     "value": "name"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Vars.VarGetString",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "name"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Vars.VarSetString_v2",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": "Talk: Content Repository 2.0"
+    },
+    {
+     "name": "Variable",
+     "value": "role"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Vars.VarGetString",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "role"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op12",
+   "portsIn": [
+    {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;\nUNI float resX;\nUNI float resY;\nUNI sampler2D nameTex;\nUNI float nameAspect;\nUNI sampler2D roleTex;\nUNI float roleAspect;\n{{MODULES_HEAD}}\n\n// TextTexture's texture is the line box: its height is the font size plus padding; texts are drawn by that height\nfloat textA(sampler2D t, float aspect, vec2 P, vec2 origin, float h)\n{\n    vec2 uv = (P - origin) / vec2(h * max(aspect, 1e-3), h);\n    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;\n    return texture(t, uv).a;\n}\nfloat textW(float aspect, float h) { return h * aspect; }\n// 0..1 from t0 over d seconds, eased out\nfloat ease(float t0, float d) { float x = clamp((time - t0) / d, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0); }\nfloat box(vec2 P, vec2 lo, vec2 hi) { return step(lo.x, P.x) * step(lo.y, P.y) * step(P.x, hi.x) * step(P.y, hi.y); }\n// premultiplied \"over\": colour c with coverage a over pm\nvec4 over(vec4 pm, vec3 c, float a) { return vec4(c * a, a) + pm * (1.0 - a); }\nUNI vec3 bar;\nUNI vec3 accent;\nUNI float plate;\n\nvoid main()\n{\n    float u = resY / 1080.0;\n    vec2 P = vec2(texCoord.x, 1.0 - texCoord.y) * vec2(resX, resY) / u;\n    float W = resX / u;\n    vec4 pm = vec4(0.0);\n\n    float x0 = 120.0, lineY = 190.0, nameH = 84.0, roleH = 46.0;\n    float lw = max(textW(nameAspect, nameH), textW(roleAspect, roleH)) + 40.0;\n    float g = ease(0.0, 0.6);\n    // a soft navy plate behind it all\n    float pl = ease(0.0, 0.4) * plate * smoothstep(0.0, 60.0, P.x - x0 + 60.0) * smoothstep(0.0, 120.0, x0 + lw * g + 80.0 - P.x)\n             * box(P, vec2(x0 - 60.0, lineY - 110.0), vec2(x0 + lw + 80.0, lineY + 120.0));\n    pm = over(pm, bar, pl);\n    float n = ease(0.35, 0.55);\n    pm = over(pm, vec3(1.0), step(lineY + 4.0, P.y) * textA(nameTex, nameAspect, P, vec2(x0, lineY + 6.0 - 90.0 * (1.0 - n)), nameH));\n    float r = ease(0.55, 0.55);\n    pm = over(pm, accent, step(P.y, lineY - 4.0) * textA(roleTex, roleAspect, P, vec2(x0, lineY - 62.0 + 70.0 * (1.0 - r)), roleH));\n    pm = over(pm, accent, box(P, vec2(x0, lineY - 2.5), vec2(x0 + lw * g, lineY + 2.5)));\n    vec4 col = vec4(pm.a > 0.0 ? pm.rgb / pm.a : vec3(0.0), pm.a);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
+     "value": "IN vec2 texCoord;\nUNI float time;\nUNI float resX;\nUNI float resY;\nUNI sampler2D nameTex;\nUNI float nameAspect;\nUNI sampler2D roleTex;\nUNI float roleAspect;\n{{MODULES_HEAD}}\n\n// TextTexture's texture is the line box: its height is the font size plus padding; texts are drawn by that height\nfloat textA(sampler2D t, float aspect, vec2 P, vec2 origin, float h)\n{\n    vec2 uv = (P - origin) / vec2(h * max(aspect, 1e-3), h);\n    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;\n    return texture(t, uv).a;\n}\nfloat textW(float aspect, float h) { return h * aspect; }\n// 0..1 from t0 over d seconds, eased out\nfloat ease(float t0, float d) { float x = clamp((time - t0) / d, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0); }\nfloat box(vec2 P, vec2 lo, vec2 hi) { return step(lo.x, P.x) * step(lo.y, P.y) * step(P.x, hi.x) * step(P.y, hi.y); }\n// premultiplied \"over\": colour c with coverage a over pm\nvec4 over(vec4 pm, vec3 c, float a) { return vec4(c * a, a) + pm * (1.0 - a); }\nUNI vec3 bar; // color\nUNI vec3 accent; // color\nUNI float plate; // range 0 1\n\nvoid main()\n{\n    float u = resY / 1080.0;\n    vec2 P = vec2(texCoord.x, 1.0 - texCoord.y) * vec2(resX, resY) / u;\n    float W = resX / u;\n    vec4 pm = vec4(0.0);\n\n    float x0 = 120.0, lineY = 190.0, nameH = 84.0, roleH = 46.0;\n    float lw = max(textW(nameAspect, nameH), textW(roleAspect, roleH)) + 40.0;\n    float g = ease(0.0, 0.6);\n    // a soft navy plate behind it all\n    float pl = ease(0.0, 0.4) * plate * smoothstep(0.0, 60.0, P.x - x0 + 60.0) * smoothstep(0.0, 120.0, x0 + lw * g + 80.0 - P.x)\n             * box(P, vec2(x0 - 60.0, lineY - 110.0), vec2(x0 + lw + 80.0, lineY + 120.0));\n    pm = over(pm, bar, pl);\n    float n = ease(0.35, 0.55);\n    pm = over(pm, vec3(1.0), step(lineY + 4.0, P.y) * textA(nameTex, nameAspect, P, vec2(x0, lineY + 6.0 - 90.0 * (1.0 - n)), nameH));\n    float r = ease(0.55, 0.55);\n    pm = over(pm, accent, step(P.y, lineY - 4.0) * textA(roleTex, roleAspect, P, vec2(x0, lineY - 62.0 + 70.0 * (1.0 - r)), roleH));\n    pm = over(pm, accent, box(P, vec2(x0, lineY - 2.5), vec2(x0 + lw * g, lineY + 2.5)));\n    vec4 col = vec4(pm.a > 0.0 ? pm.rgb / pm.a : vec3(0.0), pm.a);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
     },
     {
      "name": "bar X",
@@ -206,7 +274,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op8",
+       "objIn": "op12",
        "objOut": "op2"
       }
      ]
@@ -217,7 +285,7 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op8",
+       "objIn": "op12",
        "objOut": "op4"
       }
      ]
@@ -228,7 +296,7 @@
       {
        "portIn": "resX",
        "portOut": "width",
-       "objIn": "op8",
+       "objIn": "op12",
        "objOut": "op3"
       }
      ]
@@ -239,7 +307,7 @@
       {
        "portIn": "resY",
        "portOut": "height",
-       "objIn": "op8",
+       "objIn": "op12",
        "objOut": "op3"
       }
      ]
@@ -250,7 +318,7 @@
       {
        "portIn": "nameTex",
        "portOut": "texture",
-       "objIn": "op8",
+       "objIn": "op12",
        "objOut": "op6"
       }
      ]
@@ -261,7 +329,7 @@
       {
        "portIn": "nameAspect",
        "portOut": "Aspect",
-       "objIn": "op8",
+       "objIn": "op12",
        "objOut": "op6"
       }
      ]
@@ -272,7 +340,7 @@
       {
        "portIn": "roleTex",
        "portOut": "texture",
-       "objIn": "op8",
+       "objIn": "op12",
        "objOut": "op7"
       }
      ]
@@ -283,7 +351,7 @@
       {
        "portIn": "roleAspect",
        "portOut": "Aspect",
-       "objIn": "op8",
+       "objIn": "op12",
        "objOut": "op7"
       }
      ]
@@ -293,7 +361,7 @@
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op9",
+   "id": "op13",
    "portsIn": [
     {
      "name": "render",
@@ -301,8 +369,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op13",
+       "objOut": "op12"
       }
      ]
     }

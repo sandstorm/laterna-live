@@ -179,6 +179,10 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Present time per output, DeckLink late / dropped counts live (`cn_dl_output_stats` once a second); show the
       card's queue wait and the vsync swap as pacing, not as cost.
 - [ ] `play` / `play --no-window`: the same stage timing on stderr.
+- [ ] shows/neoscon-live on the show machine: the DeckLink device numbers in show.json (0 = background, 1 = fill + key
+      are placeholders), the LED window's display, the bigscreen shaders' cost at 1080p50 (they are fbm-heavy:
+      liquid marble 6 octaves × 3 warps) and how they look on the big screen.
+- [x] Lower thirds: texts are the variables `name` / `role`, SEL text fields (live off air, on Enter on air).
 
 ## 3c. Design review (Dec 2026, read-only; ranked)
 

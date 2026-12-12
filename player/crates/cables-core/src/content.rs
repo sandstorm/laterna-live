@@ -351,6 +351,27 @@ mod tests {
         assert_eq!(p.params()[0].default, json!(0.5), "the default stays the loaded value");
     }
 
+    /// A lower third of shows/bauchbinde: its two texts are the string variables "name" and "role", text
+    /// fields in the SEL strip, and setting one changes what its TextTexture draws.
+    #[test]
+    fn lower_third_texts_are_params() {
+        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let ctx = Headless::new(64, 36).unwrap();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/bauchbinde/video/03-lt-neoscon-bar/patch.json");
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let params = p.params();
+        let text: Vec<(&str, Json)> = params.iter().filter(|q| q.to_json()["kind"] == "text").map(|q| (q.name.as_str(), q.default.clone())).collect();
+        assert_eq!(text, [("name", json!("Alex Beispiel")), ("role", json!("Neos Core Team"))]);
+        p.set_param("name", &json!("Ada Lovelace"));
+        p.frame(0.0, 0);
+        let e = &p.engine;
+        let texts: Vec<String> = (0..e.ops.len())
+            .filter(|&o| e.ops[o].name.starts_with("Ops.Gl.Textures.TextTexture"))
+            .map(|o| e.get(e.find_port(o, "text").unwrap()).as_str())
+            .collect();
+        assert_eq!(texts, ["Ada Lovelace", "Neos Core Team"]);
+    }
+
     /// TextTexture makes a new texture when its text changes: the old ones are deleted (the number of live
     /// textures stays put over 60 changes), and the texture size limit is the context's own.
     #[test]

@@ -775,6 +775,11 @@ function numberInput(min, max, value, onValue) {
   return inp;
 }
 
+/** whether patch `id` is on air on any ME: on PGM (or mixing into it) or in a key that is on */
+function onAir(id) {
+  return (state?.buses ?? []).some((b) => b.pgm?.name === id || (b.mix != null && b.pvw?.name === id) || (b.dsks ?? []).some((k) => k.src === id && k.level > 0));
+}
+
 /** one control; .sync(value) shows a value from the switcher */
 function control(e, p) {
   const box = el("div", "ctrl");
@@ -841,8 +846,11 @@ function control(e, p) {
       break;
     }
     case "text": {
+      // live while typing (a lower third on PVW follows each key); on air (PGM, a key on) on Enter / leaving the
+      // field, so half-typed names never go out
       const inp = el("input");
       inp.type = "text";
+      inp.oninput = () => { if (!onAir(e.id)) send(inp.value); };
       inp.onchange = () => send(inp.value);
       hold(inp);
       box.append(inp);

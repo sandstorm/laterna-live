@@ -210,9 +210,21 @@ panel, keyed by its brightness.
 a 1920×1080 bus (`mise r player:play --show shows/bauchbinde`): three in the NeosCon look (navy bar wiping in, a line
 the name rises out of, text with a soft shadow; Source Code Pro) and three neutral ones (classic two-bar TV, an accent
 block the texts slide out of, a full-width news bar; Arial), plus two backgrounds to key them over. Each is a
-transparent patch: two TextTexture_v6 ops hold the name and the role (their `text` ports), one shader lays them out
-and animates them in; colours are ports of the shader op. Since a key restarts when it goes on air, the animation
-plays each time; it goes off with the key's cut or fade.
+transparent patch: two TextTexture_v6 ops draw the name and the role, which are the patch variables `name` and `role`
+(VarSetString_v2 → VarGetString → the `text` port), so the SEL strip shows them as text fields: there is no speaker
+list, the operator types the next speaker's name. A text field applies while typing when the patch is not on air (PVW,
+a key off) and on Enter when it is, so half-typed names never go out; presets store the texts like any control. One
+shader lays the texts out and animates them in; its colours (`// color`) and plate opacity are SEL controls too. Since a key restarts when it goes on air, the
+animation plays each time; it goes off with the key's cut or fade.
+
+`shows/neoscon-live` is the NeosCon show in one switcher: ME **LED** (768×256, the LED wall over HDMI, display 1
+fullscreen) and ME **STAGE** (1920×1080, two keys). Its groups: *LED effects* (`led` → `shows/neoscon`), *Big screen*
+(`bigscreen`: ISF shaders made for large screens, each with controls: `01-neoscon-flow`, the slowly moving NeosCon
+background in the NeosCon colours, and the demos aurora, bokeh, light rays, liquid marble, horizon grid) and *Lower
+thirds* (`lowerthirds` → `shows/bauchbinde/video`, restart on take); `led` and `lowerthirds` are symlinks, so a patch
+edited there is the same file as in its own show. STAGE goes out on DeckLink as the background alone (`clean`, one
+connector, no key) and the keys as fill + key (`keys`), so a hardware vision mixer can put the camera picture between
+them. The device numbers in show.json (0, 1) are placeholders for the show machine's cards.
 
 Switches between patches (one folder per patch, holding its `patch.json` and assets) like a Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
 afterwards the old program sits in PVW), a **PGM button** puts its patch on air directly and leaves PVW as it is (no tied keys; the patch on preview may be on both rows), **FTB** (fades the program, and with it the key, to black; on the web page a long press, 0.6 s).
@@ -389,6 +401,11 @@ save. The page listens to cables_ui's `portValueEdited` / `paramsChangedUserInte
 `CABLES.Port`) and sends `nativeValue` (op id, port, value); a cables patch takes it as the param
 `port/<op id>/<port>`. The op panel warns about ops the native player does not have. `--no-edit` turns the editor off. Custom JS
 ops and op development are not part of it (the patches here use core ops only).
+
+**Prototype of the control page:** `mise r control:prototype [<show dir>] [<out file>]` (tools/control-prototype.ts) writes
+`out/control-prototype.html`: the real control.html with an emulated switcher in the page instead of the player (the
+actions as live/bus.rs does them, the controls as the player derives them from the show), plus a panel with stand-in
+pictures of what the outputs would show. For trying the operation (iPad, no GPU); costs and timing are made up.
 
 ## Offline render: ProRes 4444 with alpha
 

@@ -4,7 +4,8 @@
 //   node tools/bauchbinde-show.ts [<out dir>]      (mise r show:bauchbinde)
 //
 // Every lower third is a transparent MainLoop_v2 (the key is its alpha) drawing one fragment shader over the frame:
-// two TextTexture_v6 ops hold the texts (their `text` ports: the name and the role), the shader lays them out and
+// two TextTexture_v6 ops draw the texts, which are the patch variables "name" and "role" (VarSetString_v2 holds each,
+// VarGetString feeds its TextTexture: the switcher's SEL strip shows them as text fields), the shader lays them out and
 // animates them in from the patch's time (Timer_v2). The switcher starts a key from its first frame each time it goes
 // on air, so the animation plays every time; it goes off with the DSK's cut or fade. Sizes are in pixels of a
 // 1080-line frame and scale with the output height. Colours are ports of the shader op ("accent X/Y/Z" ...).
@@ -81,7 +82,7 @@ const STYLES: Style[] = [
     // a navy bar wipes in from the left behind a lilac edge; the name slides in, the role follows
     name: "neoscon-bar",
     neoscon: true,
-    uniforms: "UNI vec3 bar;\nUNI vec3 accent;\nUNI float opacity;\n",
+    uniforms: "UNI vec3 bar; // color\nUNI vec3 accent; // color\nUNI float opacity; // range 0 1\n",
     values: { ...NAVY, ...LILAC, opacity: 0.92 },
     nameText: "Alex Beispiel",
     roleText: "Neos Core Team",
@@ -102,7 +103,7 @@ const STYLES: Style[] = [
     // a lilac line grows from the left; the name rises out of it (masked at the line), the role drops below it
     name: "neoscon-line",
     neoscon: true,
-    uniforms: "UNI vec3 bar;\nUNI vec3 accent;\nUNI float plate;\n",
+    uniforms: "UNI vec3 bar; // color\nUNI vec3 accent; // color\nUNI float plate; // range 0 1\n",
     values: { ...NAVY, ...LILAC, plate: 0.75 },
     nameText: "Alex Beispiel",
     roleText: "Talk: Content Repository 2.0",
@@ -124,7 +125,7 @@ const STYLES: Style[] = [
     // no plate: white text with a soft navy shadow, fading up
     name: "neoscon-minimal",
     neoscon: true,
-    uniforms: "UNI vec3 bar;\nUNI vec3 accent;\n",
+    uniforms: "UNI vec3 bar; // color\nUNI vec3 accent; // color\n",
     values: { ...NAVY, ...LILAC },
     nameText: "Alex Beispiel",
     roleText: "NEOSCON 2027",
@@ -148,7 +149,7 @@ const STYLES: Style[] = [
     // classic TV: a white name bar, a coloured role bar under it, wiping in one after the other
     name: "neutral-classic",
     neoscon: false,
-    uniforms: "UNI vec3 accent;\nUNI vec3 ink;\n",
+    uniforms: "UNI vec3 accent; // color\nUNI vec3 ink; // color\n",
     values: { "accent X": 0.78, "accent Y": 0.07, "accent Z": 0.12, "ink X": 0.08, "ink Y": 0.08, "ink Z": 0.1 },
     nameText: "Jamie Muster",
     roleText: "Moderation",
@@ -167,7 +168,7 @@ const STYLES: Style[] = [
     // an accent block slides in; the texts come out from behind it
     name: "neutral-block",
     neoscon: false,
-    uniforms: "UNI vec3 accent;\nUNI vec3 plateColor;\nUNI float plate;\n",
+    uniforms: "UNI vec3 accent; // color\nUNI vec3 plateColor;\nUNI float plate; // range 0 1\n",
     values: { "accent X": 0.0, "accent Y": 0.55, "accent Z": 0.9, "plateColor X": 0.05, "plateColor Y": 0.06, "plateColor Z": 0.08, plate: 0.8 },
     nameText: "Jamie Muster",
     roleText: "Head of Engineering, Example GmbH",
@@ -189,7 +190,7 @@ const STYLES: Style[] = [
     // news style: a full-width bar rises from the bottom edge, the name and the role on one line
     name: "neutral-news",
     neoscon: false,
-    uniforms: "UNI vec3 accent;\nUNI vec3 bar;\n",
+    uniforms: "UNI vec3 accent; // color\nUNI vec3 bar; // color\n",
     values: { "accent X": 0.95, "accent Y": 0.7, "accent Z": 0.1, "bar X": 0.06, "bar Y": 0.09, "bar Z": 0.16 },
     nameText: "Jamie Muster",
     roleText: "live aus Dresden",
@@ -225,6 +226,11 @@ function lowerThird(s: Style): unknown {
     });
   const name = text(s.nameText, "bold");
   const role = text(s.roleText, s.neoscon ? "bold" : "normal");
+  // the texts are patch variables: text fields in the switcher's SEL strip
+  for (const [v, value, tt] of [["name", s.nameText, name], ["role", s.roleText, role]] as const) {
+    p.op("Ops.Vars.VarSetString_v2", { Value: value, Variable: v });
+    p.link(p.op("Ops.Vars.VarGetString", { Variable: v }), "Value", tt, "text");
+  }
   const shader = p.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": HEAD + s.uniforms + MAIN_START + s.body + MAIN_END, ...s.values });
   const rect = p.op("Ops.Gl.Meshes.FullscreenRectangle_v2");
   p.link(loop, "trigger", seq, "exe").link(seq, "trigger 0", name, "Render").link(name, "Next", role, "Render");
@@ -282,6 +288,8 @@ const bus = join(out, "video");
 // layout.json (the control page's sections, columns and stars) and the routing in show.json ("outputs", set on the
 // Outputs page) are the operator's: kept
 const layout = existsSync(join(bus, "layout.json")) ? readFileSync(join(bus, "layout.json")) : null;
+// the show's layout (pool layout version 3, <show>/layout.json) too
+const showLayout = existsSync(join(out, "layout.json")) ? readFileSync(join(out, "layout.json")) : null;
 let outputs: unknown[] = [];
 try { outputs = JSON.parse(readFileSync(join(out, "show.json"), "utf8")).outputs ?? []; } catch {}
 rmSync(out, { recursive: true, force: true });
@@ -300,4 +308,5 @@ for (const s of STYLES) {
   writeFileSync(join(d, "patch.json"), JSON.stringify(lowerThird(s), null, 1) + "\n");
 }
 if (layout) writeFileSync(join(bus, "layout.json"), layout);
+if (showLayout) writeFileSync(join(out, "layout.json"), showLayout);
 console.log(`wrote ${BACKGROUNDS.length} backgrounds and ${STYLES.length} lower thirds to ${bus}`);
