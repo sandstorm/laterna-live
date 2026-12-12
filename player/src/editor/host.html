@@ -91,6 +91,51 @@ talker.onMessage = async (msg) => {
 // the switcher reports reloads; the editor shows them as a notification
 let src = "/ui/index.html" + location.search + location.hash;
 frame.src = src;
+
+// Values live: what is edited in the editor's parameter panel (sliders, numbers, colours, text) goes to the patch's
+// running copies in the switcher at once, at most once a frame per port; structure (ops, links) on save. cables_ui
+// reports edits as "portValueEdited" (its multiplayer sync uses it) and slider drags as "paramsChangedUserInteraction".
+const pendingValues = new Map(); // "op\nport" -> value
+let valueFrame = 0;
+const lastSent = new Map();
+function plainValue(v) {
+  if (v === null || v === undefined) return undefined;
+  const t = typeof v;
+  if (t === "number" || t === "string" || t === "boolean") return v;
+  if (Array.isArray(v) || ArrayBuffer.isView(v)) {
+    const a = Array.from(v);
+    return a.every((x) => typeof x === "number" || typeof x === "string") ? a : undefined;
+  }
+  return undefined; // objects, textures
+}
+function edited(port) {
+  const op = port && (port.op || port.parent);
+  if (!op || !op.id || (port.isLinked && port.isLinked()) || (port.isAnimated && port.isAnimated())) return;
+  const v = plainValue(port.get ? port.get() : port.value);
+  if (v === undefined) return;
+  const key = op.id + "\n" + port.name;
+  const s = JSON.stringify(v);
+  if (lastSent.get(key) === s) return;
+  lastSent.set(key, s);
+  pendingValues.set(key, v);
+  if (!valueFrame) valueFrame = requestAnimationFrame(flushValues);
+}
+function flushValues() {
+  valueFrame = 0;
+  for (const [key, value] of pendingValues) {
+    const [op, port] = key.split("\n");
+    api("nativeValue", { op, port, value }).catch(() => {});
+  }
+  pendingValues.clear();
+}
+const watchEdits = setInterval(() => {
+  let gui;
+  try { gui = frame.contentWindow && frame.contentWindow.gui; } catch (e) { return; }
+  if (!gui || typeof gui.on !== "function" || !gui.corePatch) return;
+  clearInterval(watchEdits);
+  gui.on("portValueEdited", (op, port) => edited(port));
+  gui.on("paramsChangedUserInteraction", (e) => edited(e && e.port));
+}, 500);
 window.addEventListener("message", (e) => {
   if (e.data && e.data.type === "hashchange") history.replaceState(null, "", e.data.data || "#");
 });

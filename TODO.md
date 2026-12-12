@@ -198,7 +198,8 @@ needs a profile on the show machine first (no GPU here).
 - [ ] Receive patch updates from the browser editor (watch an exported patch.json, or a WebSocket bridge that sends
       the patch JSON + port changes); hot-reload into a new engine and cross-fade with the mixer
 - [x] Variables (patch.setVarValue / Ops.Vars.*) for external control (control socket, {"var": …})
-- [ ] Editor: forward parameter edits without patching CABLES.Port (an editor event), test the bridge against cables.gl's CSP
+- [x] Editor (live): parameter edits go live through cables_ui's portValueEdited event (host.html, no CABLES.Port patch)
+- [ ] Bridge: test against cables.gl's CSP
 
 ## 5. Engine / fidelity
 

@@ -278,6 +278,16 @@ impl Content for Patch {
     }
 
     fn set_param(&mut self, name: &str, v: &Json) {
+        // "port/<op id>/<port name>": a port set directly (a value edited in the cables editor)
+        if let Some((op, port)) = name.strip_prefix("port/").and_then(|r| r.split_once('/')) {
+            let e = &mut self.engine;
+            if let Some(p) = e.ops.iter().position(|o| o.id == op).and_then(|o| e.find_port(o, port)) {
+                if e.ports[p].links.is_empty() {
+                    e.set(p, Value::from_json(v));
+                }
+            }
+            return;
+        }
         if let Some(groups) = self.uniform_ports.get(name) {
             // a number or bool for one port, [x, y(, z, w)] for a vector's components; in every shader declaring it
             let vals: Vec<Value> = match v {
@@ -419,5 +429,11 @@ mod tests {
         let port = |op: &str, n: &str| p.engine.find_port(p.engine.ops.iter().position(|o| o.id == op).unwrap(), n).unwrap();
         assert_eq!((p.engine.num(port("sh", "color1 Y")), p.engine.num(port("sh", "amount"))), (0.75, 3.0));
         assert_eq!(p.engine.num(port("pass2", "amount")), 3.0, "the second pass's amount too");
+        // a port by op id and name (the editor's value edits); a linked one is the patch's own
+        let (amount, time) = (port("sh", "amount"), port("sh", "time"));
+        p.set_param("port/sh/amount", &json!(0.5));
+        p.set_param("port/sh/time", &json!(99));
+        assert_eq!(p.engine.num(amount), 0.5);
+        assert_ne!(p.engine.num(time), 99.0);
     }
 }

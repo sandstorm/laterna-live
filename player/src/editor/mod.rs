@@ -16,7 +16,9 @@
 //!   POST /api/talker/<cmd>?patch=<patch>   TalkerAPI commands
 //!
 //! Saving writes `<patch>/patch.json` (with objName on every op, which the native player loads by) and
-//! reports the patch name on the `saved` channel, so the switcher reloads it.
+//! reports the patch name on the `saved` channel, so the switcher reloads it. While editing, the page sends each
+//! value edited in the editor (`nativeValue`: op id, port, value) on the same channel; the switcher sets it in the
+//! running copies (values live, structure on save).
 
 mod layout;
 pub mod ops;
@@ -69,18 +71,26 @@ struct Ctx {
     deps: EditorDeps,
     ops: OpCatalog,
     core_bundle: String,
-    saved: Sender<String>,
+    saved: Sender<Event>,
     settings: std::sync::Mutex<Value>,
 }
 
-/// The editor backend for the patches below `root`. Saved patch names ("<patch>" or "<bus folder>/<patch>")
-/// arrive on the receiver.
+/// What the editor reports to the switcher.
+#[derive(Debug, PartialEq)]
+pub enum Event {
+    /// a patch was saved ("<patch>" or "<bus folder>/<patch>")
+    Saved(String),
+    /// a port value edited in the editor, for the running copies of the patch
+    Value { patch: String, op: String, port: String, value: Value },
+}
+
+/// The editor backend for the patches below `root`. Saves and edited values arrive on the receiver.
 pub struct Backend {
     ctx: Ctx,
 }
 
 impl Backend {
-    pub fn new(root: &Path, native_ops: HashSet<String>) -> Result<(Backend, Receiver<String>), String> {
+    pub fn new(root: &Path, native_ops: HashSet<String>) -> Result<(Backend, Receiver<Event>), String> {
         let deps = EditorDeps::find()?;
         let ops = OpCatalog::load(&deps.cables_src, native_ops)?;
         let core_bundle = ops.core_bundle();
@@ -395,6 +405,16 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
     match cmd {
         "getPatch" => get_patch(ctx, patch),
         "savePatch" => save_patch(ctx, patch, &data),
+        // not a cables command: host.html forwards the editor's value edits
+        "nativeValue" => {
+            let s = |k: &str| data.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let (op, port) = (s("op"), s("port"));
+            if op.is_empty() || port.is_empty() || patch.is_empty() {
+                return err("nativeValue: op, port and patch", "error");
+            }
+            let _ = ctx.saved.send(Event::Value { patch: patch.to_string(), op, port, value: data.get("value").cloned().unwrap_or(Value::Null) });
+            ok(json!({}))
+        }
         "getOpDocsAll" => ok(json!({
             "opDocs": ctx.ops.all_docs(),
             "extensions": [],
@@ -577,7 +597,7 @@ fn save_patch(ctx: &Ctx, name: &str, data: &Value) -> Value {
     if let Err(e) = std::fs::write(&tmp, out).and_then(|_| std::fs::rename(&tmp, &file)) {
         return err(&format!("{}: {}", file.display(), e), "error");
     }
-    let _ = ctx.saved.send(name.to_string());
+    let _ = ctx.saved.send(Event::Saved(name.to_string()));
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
     ok(json!({"msg": "PROJECT_SAVED", "updated": now, "updatedByUser": "local"}))
 }
@@ -721,7 +741,7 @@ mod tests {
     }
 
     /// Needs the built editor (.deps/editor): skipped without it.
-    fn ctx(root: &Path) -> Option<(Ctx, Receiver<String>)> {
+    fn ctx(root: &Path) -> Option<(Ctx, Receiver<Event>)> {
         let deps = EditorDeps::find().ok()?;
         let native = crate::ops::registry().keys().map(|k| k.to_string()).collect();
         let ops = OpCatalog::load(&deps.cables_src, native).unwrap();
@@ -752,7 +772,10 @@ mod tests {
         let b64 = ops::base64(&zlib_stored(q.to_string().as_bytes()));
         let r = save_patch(&ctx, "scene", &json!({"dataB64": b64}));
         assert_eq!(r["msg"], json!("PROJECT_SAVED"), "{}", r);
-        assert_eq!(saved.try_recv().unwrap(), "scene");
+        assert_eq!(saved.try_recv().unwrap(), Event::Saved("scene".into()));
+        // a value edited in the editor
+        talker(&ctx, "nativeValue", "scene", json!({"op": "op1", "port": "number1", "value": 7}));
+        assert_eq!(saved.try_recv().unwrap(), Event::Value { patch: "scene".into(), op: "op1".into(), port: "number1".into(), value: json!(7) });
         let written: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("patch.json")).unwrap()).unwrap();
         assert_eq!(written["ops"][0]["objName"], json!("Ops.Math.Sum"));
         assert_eq!(written["ops"][0]["portsIn"][0]["value"], json!(5));

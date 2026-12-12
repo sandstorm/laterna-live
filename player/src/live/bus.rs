@@ -165,6 +165,9 @@ pub enum Cmd {
     ActOn(String, Action),
     /// a patch was saved in the editor: its id ("pgm:" first: reload it on air too)
     Saved(String),
+    /// a value edited in the editor (a content param, e.g. "port/<op>/<port>") for the copies of `patch` here;
+    /// those on air (PGM, a key on) only with `on_air`
+    Edit { patch: String, param: String, value: serde_json::Value, on_air: bool },
     /// the output window shown (presented by the bus from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
     /// a new routing (all MEs' routes; the bus takes its own), one step of apply_routes; answers when done
@@ -714,6 +717,7 @@ impl Bus {
                     // resolved above
                     Cmd::ActOn(..) => {}
                     Cmd::Saved(name) => self.reload_saved(&name),
+                    Cmd::Edit { patch, param, value, on_air } => self.edit_value(&patch, &param, value, on_air),
                     Cmd::Window(w) => {
                         if w.is_none() {
                             // the window's surface is no longer this context's
@@ -1057,6 +1061,25 @@ impl Bus {
                 self.say(format!("{}: saved while on air, reloading on preview", name));
                 self.load(i, Dest::Pvw { reloaded: true }, true);
             }
+        }
+    }
+
+    /// A value edited in the editor, in the copies of `patch` on this ME: preview, the fresh copies waiting for a
+    /// take, keys off air; PGM and keys on air only with `on_air`.
+    fn edit_value(&mut self, patch: &str, param: &str, value: serde_json::Value, on_air: bool) {
+        let mut targets: Vec<&Arc<Source>> = vec![];
+        targets.extend(self.pvw.iter().chain(self.fresh.src.iter()));
+        if on_air {
+            targets.extend(self.pgm.iter());
+        }
+        for d in &self.dsks {
+            if on_air || !(d.on || d.level > 0.0) {
+                targets.extend(d.src.iter());
+            }
+            targets.extend(d.fresh.src.iter());
+        }
+        for s in targets.into_iter().filter(|s| s.name == patch) {
+            s.set_param(param, value.clone());
         }
     }
 

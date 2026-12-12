@@ -238,7 +238,7 @@ struct App {
     script: Vec<(f64, String)>,
     pending: Vec<(Option<usize>, Action)>,
     web_acts: Option<Receiver<web::WebAct>>,
-    saved: Option<Receiver<String>>,
+    saved: Option<Receiver<crate::editor::Event>>,
     /// http://127.0.0.1:<port> and the PIN, for E
     local_web: Option<(String, String)>,
     ctrl: bool,
@@ -632,6 +632,16 @@ impl App {
         }
     }
 
+    /// A value edited in the editor goes to every bus: live in the patch's copies there (on air only when saves
+    /// reload on air too).
+    fn route_value(&self, id: &str, op: &str, port: &str, value: serde_json::Value) {
+        let Some(r) = &self.running else { return };
+        let on_air = self.switches.reload_pgm.load(Ordering::Relaxed);
+        for b in &r.buses {
+            b.h.send(Cmd::Edit { patch: id.to_string(), param: format!("port/{}/{}", op, port), value: value.clone(), on_air });
+        }
+    }
+
     fn snap(&mut self) {
         let Some(dir) = self.opts.snap_dir.clone() else { return self.say("snap: no --snap <dir>") };
         let _ = std::fs::create_dir_all(&dir);
@@ -668,7 +678,13 @@ impl App {
         if let Some(rx) = &self.web_acts {
             acts.extend(rx.try_iter());
         }
-        let mut saved: Vec<String> = self.saved.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+        let mut saved: Vec<String> = vec![];
+        for ev in self.saved.as_ref().map(|rx| rx.try_iter().collect::<Vec<_>>()).unwrap_or_default() {
+            match ev {
+                crate::editor::Event::Saved(name) => saved.push(name),
+                crate::editor::Event::Value { patch, op, port, value } => self.route_value(&patch, &op, &port, value),
+            }
+        }
         // shader folders reload like a save in the editor
         saved.extend(self.pool.as_ref().map(|p| p.changed_shaders()).unwrap_or_default());
         for name in saved {

@@ -382,7 +382,12 @@ commands from the show folder, like cables standalone does from its project file
 written in place (with `objName` on every op, which the native player loads by), op docs and op code come from the
 pinned cables checkout, the patch folder is the asset folder, a screenshot saved in the editor becomes the patch's
 picture in the control page. Saving reloads the patch on its bus, on PVW and also when it is on air ("reload on air after save" in the
-control page turns the latter off; `--no-edit-pgm` starts with it off). The op panel warns about ops the native player does not have. `--no-edit` turns the editor off. Custom JS
+control page turns the latter off; `--no-edit-pgm` starts with it off). **Values live:** a value edited in the editor's parameter panel (slider, number, colour, text; unlinked, not
+animated) reaches the patch's running copies at once, before the next save: on PVW, in a fresh copy waiting for the
+take, in keys off air; on PGM and in keys on air only with "reload on air after save". Structure (ops, links) applies on
+save. The page listens to cables_ui's `portValueEdited` / `paramsChangedUserInteraction` events (no patching of
+`CABLES.Port`) and sends `nativeValue` (op id, port, value); a cables patch takes it as the param
+`port/<op id>/<port>`. The op panel warns about ops the native player does not have. `--no-edit` turns the editor off. Custom JS
 ops and op development are not part of it (the patches here use core ops only).
 
 ## Offline render: ProRes 4444 with alpha
