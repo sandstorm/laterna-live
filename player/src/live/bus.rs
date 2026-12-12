@@ -1321,6 +1321,16 @@ mod tests {
             .collect()
     }
 
+    /// The bauchbinde patches as one group, in a show root of their own (no layout.json: the show's own one,
+    /// made on the web page, does not change the tests).
+    fn test_pool() -> Arc<Pool> {
+        let root = std::env::temp_dir().join(format!("cn-pool-root-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&root);
+        let video = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video");
+        let groups = vec![super::super::pool::Group { name: "video".into(), folder: video, restart: None }];
+        Arc::new(Pool::new(root, groups, false, &[]).unwrap())
+    }
+
     fn count(dir: &std::path::Path) -> usize {
         std::fs::read_dir(dir).map(|d| d.count()).unwrap_or(0)
     }
@@ -1330,9 +1340,7 @@ mod tests {
     #[test]
     fn reroute_moves_outputs_between_mes() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde");
-        let groups = vec![super::super::pool::Group { name: "video".into(), folder: root.join("video"), restart: None }];
-        let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
+        let pool = test_pool();
         let clock = Arc::new(Clock::default());
         let out = std::env::temp_dir().join(format!("cn-reroute-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
@@ -1367,9 +1375,7 @@ mod tests {
     #[test]
     fn mes_share_a_source() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde");
-        let groups = vec![super::super::pool::Group { name: "video".into(), folder: root.join("video"), restart: None }];
-        let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
+        let pool = test_pool();
         let key = pool.entries().iter().position(|e| e.name.contains("-lt-")).unwrap();
         let id = pool.entries()[key].id.clone();
         assert!(pool.is_key(&pool.entries()[key]) && pool.restart(&pool.entries()[key]));
