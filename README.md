@@ -402,11 +402,6 @@ save. The page listens to cables_ui's `portValueEdited` / `paramsChangedUserInte
 `port/<op id>/<port>`. The op panel warns about ops the native player does not have. `--no-edit` turns the editor off. Custom JS
 ops and op development are not part of it (the patches here use core ops only).
 
-**Prototype of the control page:** `mise r control:prototype [<show dir>] [<out file>]` (tools/control-prototype.ts) writes
-`out/control-prototype.html`: the real control.html with an emulated switcher in the page instead of the player (the
-actions as live/bus.rs does them, the controls as the player derives them from the show), plus a panel with stand-in
-pictures of what the outputs would show. For trying the operation (iPad, no GPU); costs and timing are made up.
-
 ## Offline render: ProRes 4444 with alpha
 
 ```sh

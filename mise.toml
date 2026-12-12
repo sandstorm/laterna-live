@@ -290,7 +290,3 @@ args="--width ${usage_width} --height ${usage_height}"
 [ -n "${usage_patch:-}" ] && args="$args --patch ${usage_patch} --frames ${usage_frames}"
 player/target/release/cables-native gpu-probe $args
 '''
-
-[tasks."control:prototype"]
-description = "The control page as a clickable prototype with an emulated switcher (no player): out/control-prototype.html; [<show dir>] [<out file>]"
-run = "node tools/control-prototype.ts"
