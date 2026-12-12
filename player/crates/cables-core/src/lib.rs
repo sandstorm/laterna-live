@@ -10,6 +10,7 @@
 pub mod anim;
 pub mod audio;
 pub mod cgl;
+pub mod content;
 pub mod engine;
 pub mod fonts;
 pub mod gl;

@@ -53,7 +53,7 @@ mod gpu_probe;
 mod gpu_timer;
 
 // cables.gl in Rust (crates/cables-core), under the names the modules had before the split
-use cables_core::{audio, cgl, engine, gl, image, mixer, ops, pack, png};
+use cables_core::{audio, engine, gl, image, mixer, ops, pack, png};
 
 use std::collections::HashMap;
 use std::time::Instant;
@@ -151,18 +151,9 @@ fn load(f: &HashMap<String, String>) -> Result<(engine::Engine, gl::Headless, en
 
 /// One patch engine on an existing GL context.
 fn load_patch(headless: &gl::Headless, path: &str, assets: Option<&String>) -> Result<(engine::Engine, engine::LoadReport), String> {
-    let src = std::fs::read_to_string(path).map_err(|e| format!("{}: {}", path, e))?;
-    let patch: serde_json::Value = serde_json::from_str(&src).map_err(|e| format!("{}: {}", path, e))?;
-    // The GL function table is plain function pointers (Copy): every engine gets its own copy.
-    let mut e = engine::Engine::new(cgl::Cgl::new(headless.gl, headless.width, headless.height));
-    e.now = CLOCK_BASE;
     // assets resolve against --assets, or the patch file's folder
-    e.assets_dir = Some(match assets {
-        Some(a) => std::path::PathBuf::from(a),
-        None => std::path::Path::new(path).parent().map(|p| p.to_path_buf()).unwrap_or_default(),
-    });
-    let report = e.load(&patch, &ops::registry());
-    Ok((e, report))
+    let (p, report) = cables_core::content::Patch::load(headless, path, assets.map(std::path::Path::new), CLOCK_BASE)?;
+    Ok((p.engine, report))
 }
 
 /// Plays one patch in real time in a window or fullscreen (window.rs).

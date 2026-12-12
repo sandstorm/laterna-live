@@ -616,6 +616,12 @@ impl Engine {
     pub fn var_value(&self, var: usize) -> &Value {
         &self.vars.list[var].value
     }
+    /// The patch variables, by name (sorted), with their values.
+    pub fn var_list(&self) -> Vec<(String, Value)> {
+        let mut v: Vec<(String, Value)> = self.vars.index.iter().map(|(n, i)| (n.clone(), self.vars.list[*i].value.clone())).collect();
+        v.sort_by(|a, b| a.0.cmp(&b.0));
+        v
+    }
     /// patch.setVarValue(name, v): sets an existing variable, or creates it (its constructor's
     /// change event has no listeners yet) and emits "variablesChanged".
     pub fn set_var_value(&mut self, name: &str, v: Value) -> usize {

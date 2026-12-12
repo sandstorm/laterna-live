@@ -17,6 +17,7 @@
 //! Dropping the last handle ends the thread without waiting for it (it frees its GL objects and needs GL turns
 //! for that); `join_orphans` waits for those at the end.
 
+use cables_core::content::{Content, Param, Patch};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -84,8 +85,10 @@ struct State {
     load_ms: f64,
     /// "unsupported: ..." from the load report
     note: Option<String>,
-    /// patch variables the switcher sets (`onAir`), applied before the next frame
-    vars: Vec<(String, f64)>,
+    /// parameter values to set (the switcher's `onAir`, the SEL strip's controls), before the next frame
+    vars: Vec<(String, serde_json::Value)>,
+    /// its controls (after loading)
+    params: Vec<Param>,
     /// the patch's out animation: the number variable `outSeconds` it sets (as of its last frame)
     out_seconds: Option<f64>,
 }
@@ -122,6 +125,7 @@ impl Source {
                 load_ms: 0.0,
                 note: None,
                 vars: vec![],
+                params: vec![],
                 out_seconds: None,
             }),
             wake: Condvar::new(),
@@ -171,9 +175,19 @@ impl Source {
     /// Runs from now on with its time starting at 0 (a take of a held source, a hot cut, restart turned off).
     /// Sets the patch's number variable `name` before its next frame (patch.setVarValue).
     pub fn set_var(&self, name: &str, v: f64) {
+        self.set_param(name, serde_json::json!(v));
+    }
+
+    /// Sets a control (or a cables patch's variable) before its next frame.
+    pub fn set_param(&self, name: &str, v: serde_json::Value) {
         let mut s = self.shared.state.lock().unwrap();
         s.vars.retain(|(n, _)| n != name);
         s.vars.push((name.to_string(), v));
+    }
+
+    /// Its controls (empty while loading).
+    pub fn params(&self) -> Vec<Param> {
+        self.shared.state.lock().unwrap().params.clone()
     }
 
     /// How long the patch's own out animation takes (its variable `outSeconds`), if it has one.
@@ -237,7 +251,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let scaled = (rw, rh) != (w, h);
     let ctx = Headless::new_shared(&group, rw, rh)?;
     let res = load(&ctx, patch, (rw, rh), (w, h));
-    let (mut engine, report, work, slots) = match res {
+    let (mut content, work, slots) = match res {
         Ok(v) => v,
         Err(e) => {
             ctx.destroy();
@@ -250,11 +264,11 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     }
     drop(guard);
     let load_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let note = (!report.unsupported.is_empty()).then(|| format!("unsupported: {}", report.unsupported.join(", ")));
+    let note = content.note();
+    sh.state.lock().unwrap().params = content.params();
     say(log, format!("{}loaded {} ({:.0} ms){}", tag, name, load_ms, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default()));
 
     let mut start = Instant::now();
-    let mut logged = 0;
     let mut first = true;
     let mut last_tick = 0;
     let mut cap = Cap::default();
@@ -267,7 +281,8 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let mut gpu = crate::gpu_timer::GpuTimers::new(&ctx, 1);
     let mut gpu_out = [None];
     let mut rendered: Option<Instant> = None;
-    let mut vars: Vec<(String, f64)> = vec![];
+    // values set before it loaded apply from its first frame
+    let mut vars: Vec<(String, serde_json::Value)> = std::mem::take(&mut sh.state.lock().unwrap().vars);
     loop {
         // the first frame at once (also when held), then one per tick
         if !first {
@@ -317,11 +332,9 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         }
         if due {
             for (n, v) in vars.drain(..) {
-                engine.set_var_value(&n, crate::engine::Value::Num(v));
+                content.set_param(&n, &v);
             }
-            engine.loading = false;
-            engine.fps_limit_slack_ms = 1.0;
-            engine.frame(crate::CLOCK_BASE + start.elapsed().as_secs_f64());
+            content.frame(start.elapsed().as_secs_f64(), work.fbo);
             rendered = Some(Instant::now());
         }
         // a copy at the render size
@@ -382,19 +395,13 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         sh.frames.publish(g, slot, false);
         drop(turn);
         let ms = t.elapsed().as_secs_f64() * 1000.0;
-        if engine.log.len() > logged {
-            for l in &engine.log[logged..] {
-                say(log, format!("{}{}: {}", tag, name, l));
-            }
-            logged = engine.log.len();
+        for l in content.take_log() {
+            say(log, format!("{}{}: {}", tag, name, l));
         }
         if due {
             meter.add(ms as f32, turn_ms);
         }
-        let out = engine.get_var("outSeconds").map(|i| engine.var_value(i)).and_then(|v| match v {
-            crate::engine::Value::Num(n) if *n > 0.0 => Some(*n),
-            _ => None,
-        });
+        let out = content.number("outSeconds").filter(|n| *n > 0.0);
         let mut s = sh.state.lock().unwrap();
         s.out_seconds = out;
         if due {
@@ -420,7 +427,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     if turn.is_none() {
         ctx.make_current_surfaceless();
     }
-    drop(engine);
+    drop(content);
     if let Some(gt) = gpu.as_mut() {
         gt.delete();
     }
@@ -442,18 +449,23 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     Ok(())
 }
 
-type Loaded = (crate::engine::Engine, crate::engine::LoadReport, RenderTarget, Vec<RenderTarget>);
+type Loaded = (Box<dyn Content>, RenderTarget, Vec<RenderTarget>);
 
-/// The patch with its work target at the render size, the slots at the output size.
-fn load(ctx: &Headless, patch: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) -> Result<Loaded, String> {
-    let (mut engine, report) = crate::load_patch(ctx, patch, None)?;
+/// The content of `file` (pool.rs: what a source folder holds) for the current context of `ctx`.
+pub fn open(ctx: &Headless, file: &str) -> Result<Box<dyn Content>, String> {
+    let (p, _) = Patch::load(ctx, file, None, crate::CLOCK_BASE)?;
+    Ok(Box::new(p))
+}
+
+/// The content with its work target at the render size, the slots at the output size.
+fn load(ctx: &Headless, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) -> Result<Loaded, String> {
+    let content = open(ctx, file)?;
     let work = RenderTarget::new(&ctx.gl, rw, rh)?;
-    engine.cgl.target_fbo = work.fbo;
     let mut slots = vec![];
     for _ in 0..SLOTS {
         slots.push(RenderTarget::new(&ctx.gl, w, h)?);
     }
-    Ok((engine, report, work, slots))
+    Ok((content, work, slots))
 }
 
 #[cfg(test)]
