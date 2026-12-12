@@ -1344,8 +1344,35 @@ impl Bus {
         self.mixer.over(g, fbo, w, h, &over);
     }
 
-    /// One frame: transitions, the sources, the program into the context's framebuffer, the outputs, the slot.
+    /// One frame, in the stages the timing shows: commands (transitions), sources, compose, outputs, window,
+    /// multiview.
     fn frame(&mut self, dt: f64) -> Result<(), String> {
+        let mix = self.advance(dt);
+        self.lap.mark(&mut self.times, Stage::Commands);
+        let tex = self.sources(dt)?;
+        self.lap.mark(&mut self.times, Stage::Sources);
+        self.poll_gpu();
+        self.gpu_begin(0);
+        self.compose_feeds(mix, &tex);
+        self.lap.mark(&mut self.times, Stage::Compose);
+        self.gpu_end(0);
+        self.gpu_begin(1);
+        let mut res = self.present_outputs();
+        self.lap.mark(&mut self.times, Stage::Outputs);
+        self.gpu_end(1);
+        if res.is_ok() {
+            res = self.present_window();
+        }
+        self.lap.mark(&mut self.times, Stage::Window);
+        self.gpu_begin(2);
+        self.multiview(&tex);
+        self.gpu_end(2);
+        self.lap.mark(&mut self.times, Stage::Multiview);
+        res
+    }
+
+    /// The transitions one frame on: AUTO (its mix, the swap at the end), the keys' fades, FTB.
+    fn advance(&mut self, dt: f64) -> f64 {
         let mut mix = 0.0;
         if let Some(t) = self.auto {
             mix = t.elapsed().as_secs_f64() / self.rate.max(1e-6);
@@ -1360,9 +1387,12 @@ impl Bus {
         self.start_keys();
         let ftb_step = if self.rate <= 0.0 { 1.0 } else { dt / self.rate };
         self.ftb = if self.ftb_on { (self.ftb + ftb_step).min(1.0) } else { (self.ftb - ftb_step).max(0.0) };
-        self.lap.mark(&mut self.times, Stage::Commands);
+        mix
+    }
 
-        // finished loads to their place; the sources render their next frame meanwhile (on their threads)
+    /// Finished loads to their place, the sources told to render their next frame (on their threads), the feeds'
+    /// framebuffers made, and the sources' newest frames taken.
+    fn sources(&mut self, dt: f64) -> Result<Textures, String> {
         self.land();
         self.arm();
         self.rescale();
@@ -1385,79 +1415,101 @@ impl Bus {
             }
         }
         // the feeds' framebuffers, made when first taken
-        const PROGRAM: (Feed, bool) = (Feed::Program, true);
         for k in self.used_feeds() {
             if k != PROGRAM && !self.feed_targets.contains_key(&k) {
                 let t = RenderTarget::new(&self.gl.gl, self.width, self.height)?;
                 self.feed_targets.insert(k, t);
             }
         }
-        // their newest frames: program = PGM * (1 - mix) + PVW * mix, then FTB
-        let g = &self.gl.gl;
-        let r = self.reader;
-        let pgm_tex = self.pgm.as_ref().and_then(|s| s.acquire(g, r));
-        let pvw_tex = self.pvw.as_ref().and_then(|s| s.acquire(g, r));
-        let dsk_tex: Vec<Option<GLuint>> = self.dsks.iter().map(|d| d.src.as_ref().and_then(|s| s.acquire(g, r))).collect();
-        self.lap.mark(&mut self.times, Stage::Sources);
+        let (g, r) = (&self.gl.gl, self.reader);
+        Ok(Textures {
+            pgm: self.pgm.as_ref().and_then(|s| s.acquire(g, r)),
+            pvw: self.pvw.as_ref().and_then(|s| s.acquire(g, r)),
+            dsks: self.dsks.iter().map(|d| d.src.as_ref().and_then(|s| s.acquire(g, r))).collect(),
+        })
+    }
+
+    /// The GPU times of an earlier frame, when the timer has them.
+    fn poll_gpu(&mut self) {
         if let Some(t) = self.gpu.as_mut() {
             let mut out = [None; GPU_STAGES.len()];
-            t.poll(g, &mut out);
+            t.poll(&self.gl.gl, &mut out);
             for (s, ms) in GPU_STAGES.iter().zip(out) {
                 if let Some(ms) = ms {
                     self.stats.add_gpu(*s, ms);
                 }
             }
-            t.begin(0);
         }
+    }
+
+    fn gpu_begin(&mut self, stage: usize) {
+        if let Some(t) = self.gpu.as_mut() {
+            t.begin(stage);
+        }
+    }
+
+    fn gpu_end(&mut self, stage: usize) {
+        if let Some(t) = self.gpu.as_mut() {
+            t.end(stage);
+        }
+    }
+
+    /// Every feed: program = PGM * (1 - mix) + PVW * mix, the keys over it, then FTB (where the feed has it). The
+    /// program goes into the context's framebuffer (the multiview shows it), the other feeds beside it.
+    fn compose_feeds(&mut self, mix: f64, tex: &Textures) {
         let keep = (1.0 - self.ftb) as f32;
         let mut layers = vec![];
-        if let Some(t) = pgm_tex {
+        if let Some(t) = tex.pgm {
             layers.push((t, (1.0 - mix) as f32));
         }
-        if let (Some(t), true) = (pvw_tex, self.auto.is_some()) {
+        if let (Some(t), true) = (tex.pvw, self.auto.is_some()) {
             layers.push((t, mix as f32));
         }
-        let (w, h) = (self.width, self.height);
-        let keys: Vec<Option<(GLuint, f32)>> = self.dsks.iter().zip(&dsk_tex).map(|(d, t)| Some(((*t)?, d.level as f32))).collect();
-        // the program (with FTB) in the context's framebuffer: the multiview shows it; the other feeds beside it
+        let keys: Vec<Option<(GLuint, f32)>> = self.dsks.iter().zip(&tex.dsks).map(|(d, t)| Some(((*t)?, d.level as f32))).collect();
         self.compose(self.gl.fbo, Feed::Program, keep, &layers, &keys);
         for (&(feed, ftb), t) in &self.feed_targets {
             self.compose(t.fbo, feed, if ftb { keep } else { 1.0 }, &layers, &keys);
         }
-        self.lap.mark(&mut self.times, Stage::Compose);
-        if let Some(t) = self.gpu.as_mut() {
-            t.end(0);
-            t.begin(1);
+    }
+
+    /// The framebuffer that holds a feed.
+    fn feed_fbo(&self, k: (Feed, bool)) -> GLuint {
+        if k == PROGRAM {
+            self.gl.fbo
+        } else {
+            self.feed_targets.get(&k).map(|t| t.fbo).unwrap_or(self.gl.fbo)
         }
-        let fbo_of = |k: (Feed, bool)| if k == PROGRAM { self.gl.fbo } else { self.feed_targets.get(&k).map(|t| t.fbo).unwrap_or(self.gl.fbo) };
-        let mut res = Ok(());
-        let fbos: Vec<GLuint> = self.outputs.iter().map(|(r, _)| fbo_of((r.feed, r.ftb))).collect();
-        let window_fbo = fbo_of(self.window_feed);
+    }
+
+    /// Each output its feed; the first error stops.
+    fn present_outputs(&mut self) -> Result<(), String> {
+        let fbos: Vec<GLuint> = self.outputs.iter().map(|(r, _)| self.feed_fbo((r.feed, r.ftb))).collect();
         for ((_, o), fbo) in self.outputs.iter_mut().zip(fbos) {
-            res = o.present(&self.gl, fbo, self.frame);
-            if res.is_err() {
-                break;
-            }
+            o.present(&self.gl, fbo, self.frame)?;
         }
-        self.lap.mark(&mut self.times, Stage::Outputs);
-        if let Some(t) = self.gpu.as_mut() {
-            t.end(1);
+        Ok(())
+    }
+
+    /// The output window (HDMI): with vsync (unless DeckLink clocks the bus) the swap paces the bus.
+    fn present_window(&mut self) -> Result<(), String> {
+        let fbo = self.feed_fbo(self.window_feed);
+        let Some(win) = &self.window else { return Ok(()) };
+        let (ww, wh) = win.size();
+        if ww == 0 || wh == 0 {
+            return Ok(());
         }
-        // the output window (HDMI): with vsync (unless DeckLink clocks the bus) the swap paces the bus
-        if let (Some(win), true) = (&self.window, res.is_ok()) {
-            let (ww, wh) = win.size();
-            if ww > 0 && wh > 0 {
-                let t = Instant::now();
-                let interval = if self.vsync && !self.clocked { win.interval(self.fps_cfg) } else { 0 };
-                res = self.gl.present_from(&win.surface, ww, wh, window_fbo, w, h, Some(interval));
-                self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
-            }
-        }
-        self.lap.mark(&mut self.times, Stage::Window);
-        if let Some(t) = self.gpu.as_mut() {
-            t.begin(2);
-        }
-        // the slot for the UI: one that is neither the newest nor being read
+        let t = Instant::now();
+        let interval = if self.vsync && !self.clocked { win.interval(self.fps_cfg) } else { 0 };
+        let res = self.gl.present_from(&win.surface, ww, wh, fbo, self.width, self.height, Some(interval));
+        self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
+        res
+    }
+
+    /// The frame for the UI: program and preview (with what the next take shows) shrunk into a slot that is
+    /// neither the newest nor being read; then the sources' frames are released.
+    fn multiview(&mut self, tex: &Textures) {
+        let g = &self.gl.gl;
+        let (w, h) = (self.width, self.height);
         let slot = self.frames.slots.begin_write(g).unwrap_or(0);
         let (pgm_t, pvw_t) = &self.slots[slot];
         let (tw, th) = (self.frames.tex_w, self.frames.tex_h);
@@ -1468,25 +1520,30 @@ impl Bus {
             (g.BlitFramebuffer)(0, 0, w, h, 0, 0, tw, th, gl::COLOR_BUFFER_BIT, filter as u32);
         };
         shrink(self.gl.fbo, pgm_t.fbo);
-        if let Some(t) = pvw_tex {
+        if let Some(t) = tex.pvw {
             self.mixer.weighted_sum(g, self.pvw_full.fbo, w, h, &[(t, 1.0)]);
             // what the next take shows: the keys that stay on, and the tied ones switched
-            let after: Vec<(GLuint, f32)> = self.dsks.iter().zip(&dsk_tex).filter(|(d, _)| d.on != d.tie).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
+            let after: Vec<(GLuint, f32)> = self.dsks.iter().zip(&tex.dsks).filter(|(d, _)| d.on != d.tie).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
             self.mixer.over(g, self.pvw_full.fbo, w, h, &after);
             shrink(self.pvw_full.fbo, pvw_t.fbo);
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
         // fences, no glFinish: the UI's GPU waits for this frame, the sources' GPUs for these reads
         for src in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
-            src.release(g, r);
+            src.release(g, self.reader);
         }
-        self.frames.slots.publish(g, slot, pvw_tex.is_some());
-        if let Some(t) = self.gpu.as_mut() {
-            t.end(2);
-        }
-        self.lap.mark(&mut self.times, Stage::Multiview);
-        res
+        self.frames.slots.publish(g, slot, tex.pvw.is_some());
     }
+}
+
+/// The program feed with FTB: it lives in the context's framebuffer.
+const PROGRAM: (Feed, bool) = (Feed::Program, true);
+
+/// The sources' frames taken for this frame (released at its end).
+struct Textures {
+    pgm: Option<GLuint>,
+    pvw: Option<GLuint>,
+    dsks: Vec<Option<GLuint>>,
 }
 
 #[cfg(test)]
