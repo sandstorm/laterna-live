@@ -33,7 +33,7 @@ button:active { filter: brightness(1.3); }
 .tools button { height: 34px; padding: 0 12px; font-size: 13px; }
 .tools button.on { background: var(--yellow); color: #000; font-weight: 700; }
 .tools .hint { color: var(--dim); font-size: 12px; }
-/* the grid: one column per patch, rows DSK1 / DSK2 / PVW / PGM */
+/* the grid, per section: one column per patch; Scenes: rows PVW / PGM, Keys: rows DSK1 / DSK2 */
 .gridwrap { overflow-x: auto; padding-bottom: 6px; }
 .grid { display: grid; gap: 6px 8px; align-items: stretch; }
 .rl { position: sticky; left: 0; z-index: 2; background: var(--bg); font-size: 11px; font-weight: 700; letter-spacing: .08em;
@@ -54,17 +54,29 @@ button:active { filter: brightness(1.3); }
 .src.key.on { border-color: var(--yellow); background-color: #4a3d08; }
 .src.key.on.air { border-color: var(--red); background-color: #5a1210; }
 .src.sel { box-shadow: inset 0 0 0 1px var(--yellow); }
-.src .note { position: absolute; top: 4px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); }
-.edit { position: absolute; top: 3px; right: 3px; padding: 2px 7px; font-size: 12px; background: rgba(0,0,0,.55); border-radius: 5px; color: var(--yellow); text-decoration: none; }
+.src .note { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); margin-left: 5px; vertical-align: middle; }
+.edit { position: absolute; bottom: 4px; right: 4px; padding: 2px 7px; font-size: 12px; background: rgba(0,0,0,.55); border-radius: 5px; color: var(--yellow); text-decoration: none; }
+/* the star in a button's top corner (full view): a big enough target, the glyph small */
+.src .star { position: absolute; top: 0; right: 0; width: 34px; height: 30px; display: flex; align-items: center; justify-content: center;
+  font-size: 17px; color: rgba(255,255,255,.55); text-shadow: 0 1px 2px #000; }
+.src .star.on { color: var(--yellow); }
+.src.key .star { height: 100%; }
+.src.key .label { padding-right: 26px; }
 .empty { height: 100%; min-height: 44px; border-radius: 8px; border: 1px dashed #2a2a2a; }
+.section { margin-bottom: 14px; }
+.sechead { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: var(--dim); margin: 0 0 6px; }
+.secnote { font-weight: 500; letter-spacing: 0; margin-left: 10px; }
+.seg { display: inline-flex; border-radius: 8px; overflow: hidden; }
+.seg button { border-radius: 0; }
 /* setup: a head per column */
 .head { background: var(--panel); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; cursor: grab; }
 .head.dragging { opacity: .4; }
-.head.over { box-shadow: inset 0 0 0 2px var(--yellow); }
+.head.over, .dropend.over { box-shadow: inset 0 0 0 2px var(--yellow); }
 .head .hname { font-weight: 700; word-break: break-word; }
 .head .hrow { display: flex; gap: 4px; }
 .head button { flex: 1; height: 30px; font-size: 12px; padding: 0; }
-.head button.star.on { background: var(--yellow); color: #000; font-weight: 700; }
+.head button:disabled { opacity: .35; }
+.dropend { border: 1px dashed #444; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 12px; text-align: center; padding: 6px; min-height: 60px; }
 .side { display: flex; flex-direction: column; gap: 8px; }
 .trans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .big { height: 76px; font-size: 20px; font-weight: 800; letter-spacing: .05em; }
@@ -100,11 +112,11 @@ button:active { filter: brightness(1.3); }
 <div class="main">
   <div>
     <div class="tools">
-      <button id="expand">show all</button>
+      <div class="seg"><button id="starredview">★ starred</button><button id="expand">all</button></div>
       <button id="setup">setup</button>
       <span class="hint" id="hint"></span>
     </div>
-    <div class="gridwrap"><div class="grid" id="grid"></div></div>
+    <div id="grid"></div>
   </div>
   <div class="side">
     <div class="trans">
@@ -179,138 +191,214 @@ function renderBuses(s) {
   }));
 }
 
-// ---- layout: column order and stars (saved in the bus folder) -------------------------------------------------
+// ---- layout: sections, column order and stars (saved in the bus folder) ---------------------------------------
+// layout.json: {"order": [names], "sections": {"scenes": [names], "keys": [names]},
+//               "stars": {"scene": [names], "dsk1": [names], "dsk2": [names]}}
+// A patch sits in one section: Scenes (PVW / PGM rows) or Keys (DSK rows). One not listed goes by its name: key-… and
+// lt-… are keys. Stars pick the buttons of the starred view: "scene" for PVW + PGM, "dskN" for DSK N's row.
+
+const keyName = (n) => /^(\d+-)?(key|lt)-/i.test(n);
 
 function layoutOf(b) {
-  const l = pendingLayout?.bus === state.active ? pendingLayout.layout : b.layout;
-  return { order: l?.order ?? [], scene: l?.scene ?? [], key: l?.key ?? [] };
+  const l = (pendingLayout?.bus === state.active ? pendingLayout.layout : b.layout) ?? {};
+  if (l.sections || l.stars) {
+    const st = l.stars ?? {};
+    const stars = { scene: st.scene ?? [] };
+    for (let k = 1; k <= Math.max(2, (b.dsks ?? []).length); k++) stars["dsk" + k] = st["dsk" + k] ?? [];
+    return { order: l.order ?? [], scenes: l.sections?.scenes ?? [], keys: l.sections?.keys ?? [], stars };
+  }
+  // the earlier format {order, scene, key}: "key" starred a patch for every DSK row
+  const scene = l.scene ?? [], key = l.key ?? [];
+  return { order: l.order ?? [], scenes: [...scene], keys: key.filter((n) => !scene.includes(n)),
+           stars: { scene: [...scene], dsk1: [...key], dsk2: [...key] } };
 }
 
-/** the entries in column order: the layout's order first, the rest as the folder lists them */
-function columns(b) {
+const isKey = (l, n) => l.keys.includes(n) || (!l.scenes.includes(n) && keyName(n));
+
+/** entry indexes in column order (the layout's order first, the rest as the folder lists them); one section */
+function columns(b, section) {
   const l = layoutOf(b);
   const idx = new Map(b.entries.map((e, i) => [e.name, i]));
   const cols = l.order.filter((n) => idx.has(n)).map((n) => idx.get(n));
   b.entries.forEach((e, i) => { if (!cols.includes(i)) cols.push(i); });
-  return cols;
+  return section ? cols.filter((i) => isKey(l, b.entries[i].name) === (section === "keys")) : cols;
 }
 
 function saveLayout(b, l) {
-  pendingLayout = { bus: state.active, layout: l };
+  // every patch's section written out, so a later rename rule never moves one
+  const names = b.entries.map((e) => e.name);
+  const out = {
+    order: l.order.length ? l.order : columns(b).map((i) => b.entries[i].name),
+    sections: { scenes: names.filter((n) => !isKey(l, n)), keys: names.filter((n) => isKey(l, n)) },
+    stars: l.stars,
+  };
+  pendingLayout = { bus: state.active, layout: out };
   shown = "";
   render(state);
-  fetch("/api/layout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bus: state.active, layout: l }) })
+  fetch("/api/layout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bus: state.active, layout: out }) })
     .then(() => poll()).catch(() => {});
 }
 
 function toggleStar(b, kind, name) {
   const l = layoutOf(b);
-  const set = new Set(l[kind]);
+  const set = new Set(l.stars[kind] ?? []);
   if (set.has(name)) set.delete(name); else set.add(name);
-  // keep the column order as it is shown
-  saveLayout(b, { ...l, order: columns(b).map((i) => b.entries[i].name), [kind]: [...set] });
+  saveLayout(b, { ...l, order: columns(b).map((i) => b.entries[i].name), stars: { ...l.stars, [kind]: [...set] } });
 }
 
-function moveColumn(b, from, to) {
-  const order = columns(b).map((i) => b.entries[i].name);
-  const [n] = order.splice(from, 1);
-  order.splice(to, 0, n);
-  saveLayout(b, { ...layoutOf(b), order });
+/** moves patch `name` into `section` before patch `before` (or to the section's end) */
+function movePatch(b, name, section, before) {
+  const l = layoutOf(b);
+  const order = columns(b).map((i) => b.entries[i].name).filter((n) => n !== name);
+  let at = before ? order.indexOf(before) : -1;
+  if (at < 0) {
+    // after the section's last column
+    const last = columns(b, section).map((i) => b.entries[i].name).filter((n) => n !== name).pop();
+    at = last ? order.indexOf(last) + 1 : order.length;
+  }
+  order.splice(at, 0, name);
+  const keys = l.keys.filter((n) => n !== name), scenes = l.scenes.filter((n) => n !== name);
+  (section === "keys" ? keys : scenes).push(name);
+  saveLayout(b, { ...l, order, keys, scenes });
 }
 
 // ---- the grid ---------------------------------------------------------------------------------------------------
 
-function sourceButton(b, e, i, row) {
+function starButton(b, e, kind, on) {
+  const s = el("span", "star" + (on ? " on" : ""), on ? "★" : "☆");
+  s.title = on ? "starred: shown in the starred view" : "star: show in the starred view";
+  s.onclick = (ev) => { ev.stopPropagation(); toggleStar(b, kind, e.name); };
+  return s;
+}
+
+function sourceButton(b, e, i, row, num, star) {
   const d = el("button", "src " + row);
   if (e.thumb) { d.style.backgroundImage = `url("${e.thumb}")`; d.classList.add("thumb"); }
-  if (i < 9) d.append(el("span", "num", row === "pgm" ? `⌃${i + 1}` : `${i + 1}`));
-  d.append(el("span", "label", e.name));
-  if (e.note) { const n = el("span", "note"); n.title = e.note; d.append(n); }
+  const top = el("span", "num");
+  if (num !== undefined) top.append(row === "pgm" ? `⌃${num}` : `${num}`);
+  if (e.note) { const n = el("span", "note"); n.title = e.note; top.append(n); }
+  d.append(top, el("span", "label", e.name));
   if (row === "pvw" && e.edit) {
     const a = el("a", "edit", "edit");
     a.href = e.edit; a.target = "_blank";
     a.onclick = (ev) => ev.stopPropagation();
     d.append(a);
   }
+  if (star) d.append(star);
   d.dataset.name = e.name;
   d.dataset.row = row;
   d.onclick = () => act(row === "pgm" ? "program" : "cue", i);
   return d;
 }
 
-function keyButton(e, i, k) {
+function keyButton(e, i, k, star) {
   const d = el("button", "src key");
   d.append(el("span", "label", e.name));
+  if (star) d.append(star);
   d.dataset.name = e.name;
   d.dataset.row = "dsk" + k;
   d.onclick = () => act("dsksource", i, { dsk: k });
   return d;
 }
 
-let dragFrom = null;
-function setupHead(b, e, col) {
-  const l = layoutOf(b);
+let drag = null; // the patch name being dragged in setup
+function setupHead(b, e, section, cols, c) {
   const h = el("div", "head");
   h.draggable = true;
   h.append(el("div", "hname", e.name));
-  const move = el("div", "hrow");
+  const row = el("div", "hrow");
   const left = el("button", "", "◀"), right = el("button", "", "▶");
-  left.onclick = () => col > 0 && moveColumn(b, col, col - 1);
-  right.onclick = () => col < b.entries.length - 1 && moveColumn(b, col, col + 1);
-  move.append(left, right);
-  const stars = el("div", "hrow");
-  const scene = el("button", "star" + (l.scene.includes(e.name) ? " on" : ""), "★ scene");
-  const key = el("button", "star" + (l.key.includes(e.name) ? " on" : ""), "★ key");
-  scene.onclick = () => toggleStar(b, "scene", e.name);
-  key.onclick = () => toggleStar(b, "key", e.name);
-  stars.append(scene, key);
-  h.append(move, stars);
-  h.ondragstart = () => { dragFrom = col; h.classList.add("dragging"); };
-  h.ondragend = () => { dragFrom = null; h.classList.remove("dragging"); };
+  const other = section === "keys" ? "scenes" : "keys";
+  const move = el("button", "move", section === "keys" ? "↑ to scenes" : "↓ to keys");
+  const nameAt = (j) => b.entries[cols[j]]?.name;
+  left.disabled = c === 0;
+  right.disabled = c === cols.length - 1;
+  left.onclick = () => c > 0 && movePatch(b, e.name, section, nameAt(c - 1));
+  right.onclick = () => c < cols.length - 1 && movePatch(b, e.name, section, nameAt(c + 2));
+  move.onclick = () => movePatch(b, e.name, other);
+  row.append(left, right);
+  h.append(row, move);
+  h.ondragstart = (ev) => { drag = e.name; h.classList.add("dragging"); ev.dataTransfer?.setData("text/plain", e.name); };
+  h.ondragend = () => { drag = null; h.classList.remove("dragging"); };
   h.ondragover = (ev) => { ev.preventDefault(); h.classList.add("over"); };
   h.ondragleave = () => h.classList.remove("over");
-  h.ondrop = (ev) => { ev.preventDefault(); h.classList.remove("over"); if (dragFrom !== null && dragFrom !== col) moveColumn(b, dragFrom, col); };
+  h.ondrop = (ev) => { ev.preventDefault(); h.classList.remove("over"); if (drag && drag !== e.name) movePatch(b, drag, section, e.name); };
   return h;
 }
 
-function buildGrid(b) {
+/** the end of a section in setup: drop a patch there (also the only target of an empty section) */
+function dropEnd(b, section, empty) {
+  const d = el("div", "dropend", empty ? (section === "keys" ? "drag a patch here to use it as a key" : "drag a patch here to use it as a scene") : "＋");
+  d.ondragover = (ev) => { ev.preventDefault(); d.classList.add("over"); };
+  d.ondragleave = () => d.classList.remove("over");
+  d.ondrop = (ev) => { ev.preventDefault(); d.classList.remove("over"); if (drag) movePatch(b, drag, section); };
+  return d;
+}
+
+/** one section: Scenes (rows PVW, PGM) or Keys (DSK rows) */
+function buildSection(b, section) {
   const l = layoutOf(b);
-  const all = setup || expanded || (l.scene.length === 0 && l.key.length === 0);
-  const dskNames = (b.dsks ?? []).map((d) => d.src);
-  const live = new Set([b.pgm?.name, b.pvw?.name, ...dskNames].filter(Boolean));
-  const cols = columns(b).filter((i) => {
-    const n = b.entries[i].name;
-    return all || l.scene.includes(n) || l.key.includes(n) || live.has(n);
-  });
-  const g = $("grid");
-  g.style.gridTemplateColumns = `48px repeat(${cols.length}, minmax(108px, 1fr))`;
-  const cells = [];
   const nd = (b.dsks ?? []).length;
-  const rows = [...Array.from({ length: nd }, (_, k) => "dsk" + k), "pvw", "pgm"];
+  const rows = section === "keys" ? Array.from({ length: nd }, (_, k) => "dsk" + k) : ["pvw", "pgm"];
+  const starOf = (row) => (row.startsWith("dsk") ? "dsk" + (+row.slice(3) + 1) : "scene");
+  const all = setup || expanded;
+  const sectionCols = columns(b, section);
+  if (rows.length === 0 || (sectionCols.length === 0 && !setup)) return null;
+  // the starred view: exactly the starred buttons; a section without any star shows all of it
+  const anyStar = rows.some((r) => sectionCols.some((i) => l.stars[starOf(r)]?.includes(b.entries[i].name)));
+  const full = all || !anyStar;
+  const starred = (row, n) => l.stars[starOf(row)]?.includes(n);
+  const cols = full ? sectionCols : sectionCols.filter((i) => rows.some((r) => starred(r, b.entries[i].name)));
+  const wrap = el("div", "section");
+  const head = el("div", "sechead", section === "keys" ? "KEYS" : "SCENES");
+  if (!full) head.append(el("span", "secnote", `${sectionCols.length - cols.length} not starred`));
+  else if (!all && sectionCols.length > 0) head.append(el("span", "secnote", "nothing starred: all shown"));
+  wrap.append(head);
+  const g = el("div", "grid");
+  const extra = setup ? 1 : 0;
+  g.style.gridTemplateColumns = `48px repeat(${cols.length}, minmax(108px, 1fr))` + (extra ? (cols.length ? " 64px" : " minmax(200px, 1fr)") : "");
+  const cells = [];
   if (setup) {
     cells.push(el("div", "rl", ""));
-    cols.forEach((i, c) => cells.push(setupHead(b, b.entries[i], columns(b).indexOf(i))));
+    cols.forEach((i, c) => cells.push(setupHead(b, b.entries[i], section, cols, c)));
+    cells.push(dropEnd(b, section, cols.length === 0));
   }
+  let num = 0;
+  const nums = new Map(section === "scenes" ? cols.map((i) => [i, ++num]) : []);
   for (const row of rows) {
-    const label = row.startsWith("dsk") ? "DSK" + (+row.slice(3) + 1) : row.toUpperCase();
-    const gap = row === "pvw" && nd > 0;
-    cells.push(el("div", "rl" + (gap ? " gap" : ""), label));
+    cells.push(el("div", "rl", row.startsWith("dsk") ? "DSK" + (+row.slice(3) + 1) : row.toUpperCase()));
     for (const i of cols) {
       const e = b.entries[i];
-      const cell = el("div", "cell" + (gap ? " gap" : ""));
-      const isKey = row.startsWith("dsk");
-      const shownHere = all || (isKey ? l.key.includes(e.name) || dskNames[+row.slice(3)] === e.name
-                                      : l.scene.includes(e.name) || e.name === b.pgm?.name || e.name === b.pvw?.name);
-      if (!shownHere) cell.append(el("div", "empty"));
-      else if (isKey) cell.append(keyButton(e, i, +row.slice(3)));
-      else cell.append(sourceButton(b, e, i, row));
+      const cell = el("div", "cell");
+      const on = starred(row, e.name);
+      if (!full && !on) cell.append(el("div", "empty"));
+      else {
+        // stars in the full view only (in setup too: one place to arrange everything)
+        const star = all ? starButton(b, e, starOf(row), on) : null;
+        const n = nums.get(i);
+        cell.append(row.startsWith("dsk") ? keyButton(e, i, +row.slice(3), star) : sourceButton(b, e, i, row, n !== undefined && n <= 9 ? n : undefined, star));
+      }
       cells.push(cell);
     }
+    if (setup) cells.push(el("div"));
   }
   g.replaceChildren(...cells);
-  const hidden = b.entries.length - cols.length;
-  $("hint").textContent = setup ? "drag or ◀ ▶ to order the columns; ★ scene: its PVW/PGM buttons, ★ key: its DSK buttons when not showing all"
-    : (!all && hidden > 0 ? `${hidden} more` : "");
+  const gw = el("div", "gridwrap");
+  gw.append(g);
+  wrap.append(gw);
+  return wrap;
+}
+
+/** the scene columns' entry indexes in page order (keys 1-9 on the page) */
+function sceneOrder(b) {
+  return columns(b, "scenes");
+}
+
+function buildGrid(b) {
+  const parts = ["scenes", "keys"].map((s) => buildSection(b, s)).filter(Boolean);
+  $("grid").replaceChildren(...parts);
+  $("hint").textContent = setup ? "drag a column (or ◀ ▶) to order it; drag it into the other section, or ↓ / ↑, to make it a key or a scene"
+    : expanded ? "tap ☆ to star a button for the starred view" : "";
 }
 
 function renderDsks(b) {
@@ -354,8 +442,8 @@ function render(s) {
   if (!b) return;
   if (pendingLayout && JSON.stringify(b.layout) === JSON.stringify(pendingLayout.layout)) pendingLayout = null;
   $("editall").hidden = !s.editor;
-  const live = [b.pgm?.name, b.pvw?.name, ...(b.dsks ?? []).map((d) => d.src)].join("|");
-  const key = [s.active, setup, expanded, JSON.stringify(layoutOf(b)), live, (b.dsks ?? []).length,
+  // what's on air only colours buttons: the grid is rebuilt for layout changes, never for a take
+  const key = [s.active, setup, expanded, JSON.stringify(layoutOf(b)), (b.dsks ?? []).length,
     b.entries.map((e) => e.name + (e.thumb ?? "") + (e.note ?? "")).join("|")].join("#");
   if (key !== shown) {
     shown = key;
@@ -376,7 +464,8 @@ function render(s) {
     }
   }
   renderDsks(b);
-  $("expand").classList.toggle("on", expanded);
+  $("expand").classList.toggle("on", expanded || setup);
+  $("starredview").classList.toggle("on", !expanded && !setup);
   $("setup").classList.toggle("on", setup);
   $("auto").classList.toggle("lit", mixing);
   $("autobar").style.width = mixing ? `${b.mix * 100}%` : "0";
@@ -421,11 +510,14 @@ $("demo").onclick = () => act("demo");
 $("output").onclick = () => act("output");
 $("fullscreen").onclick = () => act("fullscreen");
 $("rescan").onclick = () => act("rescan");
-$("expand").onclick = () => {
-  expanded = !expanded;
+function setExpanded(v) {
+  expanded = v;
+  setup = false;
   try { localStorage.setItem("cn-expanded", expanded ? "1" : "0"); } catch (e) {}
   if (state) render(state);
-};
+}
+$("expand").onclick = () => setExpanded(true);
+$("starredview").onclick = () => setExpanded(false);
 $("setup").onclick = () => { setup = !setup; if (state) render(state); };
 
 // the same keys as in the switcher's windows, for a keyboard (or an iPad keyboard)
@@ -434,7 +526,13 @@ document.addEventListener("keydown", (ev) => {
   const k = ev.key;
   const map = { " ": "auto", c: "cut", b: "ftb", "+": "rate+", "=": "rate+", "-": "rate-", r: "restart", d: "demo", s: "rescan", o: "output", f: "fullscreen" };
   if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.buses.length; act("bus", n, { bus: n }); return; }
-  if (/^[1-9]$/.test(k)) { act(ev.ctrlKey || ev.metaKey ? "program" : "cue", +k - 1); ev.preventDefault(); return; }
+  // 1-9: the scenes as numbered on the page
+  if (/^[1-9]$/.test(k)) {
+    const i = sceneOrder(state.buses[state.active])[+k - 1];
+    if (i !== undefined) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", i);
+    ev.preventDefault();
+    return;
+  }
   const a = map[k.toLowerCase()];
   if (a && !ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); act(a); }
 });

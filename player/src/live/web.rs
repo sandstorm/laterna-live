@@ -5,8 +5,10 @@
 //!   /                 control surface
 //!   GET  /api/state   buses, patches, tally, log (the page polls it)
 //!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (DSK actions: "dsk": 0 or 1)
-//!   POST /api/layout  {"bus": 0, "layout": {"order": [...], "scene": [...], "key": [...]}}: the page's columns
-//!                     (order, starred scenes and keys), saved as <bus folder>/layout.json
+//!   POST /api/layout  {"bus": 0, "layout": {"order": [...], "sections": {"scenes": [...], "keys": [...]},
+//!                     "stars": {"scene": [...], "dsk1": [...], "dsk2": [...]}}}: the page's sections, column order
+//!                     and stars (patch names), saved as <bus folder>/layout.json (the page still reads the older
+//!                     {order, scene, key})
 //!   /edit, /edit/...  the editor (editor::Backend), /patch/... patch files (thumbnails)
 
 use std::path::PathBuf;
@@ -36,15 +38,22 @@ pub struct BusInfo {
 
 const LAYOUT: &str = "layout.json";
 
-/// The page's columns for a bus: {order, scene, key} (patch names), or null.
+/// The page's layout for a bus (see clean_layout), or null.
 fn read_layout(folder: &std::path::Path) -> Value {
     std::fs::read_to_string(folder.join(LAYOUT)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v.is_object()).unwrap_or(Value::Null)
 }
 
-/// Keeps the three name lists only.
+/// Keeps the name lists only: {order, sections: {scenes, keys}, stars: {scene, dsk1, dsk2, …}}.
 fn clean_layout(v: &Value) -> Option<Value> {
-    let list = |k: &str| -> Option<Vec<String>> { v.get(k)?.as_array()?.iter().map(|x| x.as_str().map(String::from)).collect() };
-    Some(json!({"order": list("order")?, "scene": list("scene")?, "key": list("key")?}))
+    let list = |v: &Value, k: &str| -> Option<Vec<String>> { v.get(k)?.as_array()?.iter().map(|x| x.as_str().map(String::from)).collect() };
+    let sections = v.get("sections")?;
+    let mut stars = serde_json::Map::new();
+    for (k, _) in v.get("stars")?.as_object()? {
+        if k == "scene" || k.strip_prefix("dsk").is_some_and(|n| n.parse::<u8>().is_ok()) {
+            stars.insert(k.clone(), json!(list(&v["stars"], k)?));
+        }
+    }
+    Some(json!({"order": list(v, "order")?, "sections": {"scenes": list(sections, "scenes")?, "keys": list(sections, "keys")?}, "stars": stars}))
 }
 
 pub struct Shared {
@@ -191,7 +200,7 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
                 Ok(()) => json!({"ok": true}),
                 Err(e) => json!({"ok": false, "error": e.to_string()}),
             },
-            _ => json!({"ok": false, "error": "bus and layout {order, scene, key} needed"}),
+            _ => json!({"ok": false, "error": "bus and layout {order, sections, stars} needed"}),
         };
         let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
         return;
@@ -322,8 +331,10 @@ mod tests {
         assert_eq!(s["buses"][0]["size"], json!([768, 256]));
         assert_eq!(s["reloadPgm"], false);
         assert_eq!(s["buses"][0]["layout"], Value::Null);
-        assert_eq!(clean_layout(&json!({"order": ["a"], "scene": [], "key": ["a"], "x": 1})), Some(json!({"order": ["a"], "scene": [], "key": ["a"]})));
-        assert_eq!(clean_layout(&json!({"order": [1], "scene": [], "key": []})), None);
+        let l = json!({"order": ["a", "b"], "sections": {"scenes": ["a"], "keys": ["b"], "x": 1}, "stars": {"scene": ["a"], "dsk2": ["b"], "evil": ["c"]}, "x": 1});
+        assert_eq!(clean_layout(&l), Some(json!({"order": ["a", "b"], "sections": {"scenes": ["a"], "keys": ["b"]}, "stars": {"scene": ["a"], "dsk2": ["b"]}})));
+        assert_eq!(clean_layout(&json!({"order": [1], "sections": {"scenes": [], "keys": []}, "stars": {}})), None);
+        assert_eq!(clean_layout(&json!({"order": [], "scene": [], "key": []})), None);
         shared.switches.reload_pgm.store(true, Ordering::Relaxed);
         assert_eq!(state(&shared, true)["reloadPgm"], true);
     }

@@ -239,13 +239,16 @@ take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
 **Operating it: the web page.** The switcher prints `control: http://<name>.local:8600/?pin=1234` (and the same
 with the LAN address): open it in a browser or on an iPad and bookmark it. The PIN is in the address, kept in a
 cookie, and the same on every start: a random one the first time, remembered in `~/.config/cables-native/switcher-pin`;
-`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per bus (tap to make it active), then a grid of the active bus's patches:
-one column per patch, rows DSK1 / DSK2 (tap: the key's source), PREVIEW (tap: cue) and PROGRAM (tap: straight on
-air), so a patch's buttons stay in its column; beside it CUT / AUTO / FTB, the rate, the two DSKs, restart at take,
-demo, the output window, and the log. **setup** orders the columns (drag, or ◀ ▶) and stars them: ★ scene shows the
-patch's PREVIEW/PROGRAM buttons, ★ key its DSK buttons; without **show all** only starred columns (and whatever is on
-air, cued or keyed) are shown, with empty cells where a row is not starred. Order and stars are saved per bus in
-`<bus folder>/layout.json`; show all is remembered per browser. Tally only: the picture is on the show machine, where the
+`--pin` sets it (and remembers it). `--web <port|host:port>` moves the page, `--no-web` turns it off. One row per bus (tap to make it active), then the active bus's patches in two sections, one column per patch:
+**Scenes** with rows PVW (tap: cue) and PGM (tap: straight on air), and **Keys** with rows DSK1 / DSK2 (tap: the
+key's source). A patch sits in one section (by default `key-…` and `lt-…` folders are keys). Beside the grid: CUT /
+AUTO / FTB, the rate, the two DSKs, restart at take, demo, the output window, and the log. **★ starred / all**: in
+*all* every button has a ☆ in its top corner; tap it to star that button (one star for PVW + PGM, one each for
+DSK1 and DSK2). *starred* shows exactly the starred buttons (a section with no stars shows all of it); nothing is
+added or moved when something goes on air, so the page never jumps. **setup** orders the columns (drag, or ◀ ▶) and
+moves a patch to the other section (drag it there, or ↓ to keys / ↑ to scenes). Sections, order and stars are saved per bus in
+`<bus folder>/layout.json` (an older layout.json with `scene` / `key` stars still loads); the view is remembered per
+browser. Keys 1-9 on the page cue the scenes in page order. Tally only: the picture is on the show machine, where the
 multiview window (above other windows, no title bar: drag it anywhere to move it) has one row per bus (PVW with a green tally next to PGM in red; the active bus marked yellow on
 the left). Keys in the windows act on the active bus: Tab next bus, ↑↓ select, Enter or 1-9 cue, Ctrl+1-9 straight
 on air (a hot cut), Space AUTO, C CUT, B FTB, +/- rate, R restart at take (the cued patch holds its first frame until
