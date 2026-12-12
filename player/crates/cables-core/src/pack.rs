@@ -150,31 +150,7 @@ impl Packer {
 }
 
 fn link(g: &Gl) -> Result<GLuint, String> {
-    unsafe {
-        let compile = |kind, src: &str| -> Result<GLuint, String> {
-            let s = (g.CreateShader)(kind);
-            let c = CString::new(src).unwrap();
-            (g.ShaderSource)(s, 1, &c.as_ptr(), std::ptr::null());
-            (g.CompileShader)(s);
-            let mut ok = 0;
-            (g.GetShaderiv)(s, gl::COMPILE_STATUS, &mut ok);
-            if ok == 0 {
-                let mut log = vec![0u8; 2048];
-                let mut len = 0;
-                (g.GetShaderInfoLog)(s, 2048, &mut len, log.as_mut_ptr() as *mut _);
-                return Err(format!("pack shader: {}", String::from_utf8_lossy(&log[..len.max(0) as usize])));
-            }
-            Ok(s)
-        };
-        let p = (g.CreateProgram)();
-        let (v, f) = (compile(gl::VERTEX_SHADER, VERT)?, compile(gl::FRAGMENT_SHADER, FRAG)?);
-        (g.AttachShader)(p, v);
-        (g.AttachShader)(p, f);
-        (g.LinkProgram)(p);
-        (g.DeleteShader)(v);
-        (g.DeleteShader)(f);
-        Ok(p)
-    }
+    g.program(VERT, FRAG).map_err(|e| format!("pack shader: {}", e))
 }
 
 /// The GL state the pack pass changes.

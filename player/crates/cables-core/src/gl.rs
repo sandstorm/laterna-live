@@ -248,6 +248,55 @@ gl_api! {
 }
 
 impl Gl {
+    /// A program from a vertex and a fragment shader; a compile or link error is the driver's log.
+    pub fn program(&self, vs: &str, fs: &str) -> Result<GLuint, String> {
+        let v = self.shader(VERTEX_SHADER, vs, "vertex")?;
+        let f = match self.shader(FRAGMENT_SHADER, fs, "fragment") {
+            Ok(f) => f,
+            Err(e) => {
+                unsafe { (self.DeleteShader)(v) };
+                return Err(e);
+            }
+        };
+        unsafe {
+            let p = (self.CreateProgram)();
+            (self.AttachShader)(p, v);
+            (self.AttachShader)(p, f);
+            (self.LinkProgram)(p);
+            (self.DeleteShader)(v);
+            (self.DeleteShader)(f);
+            let mut ok = 0;
+            (self.GetProgramiv)(p, LINK_STATUS, &mut ok);
+            if ok == 0 {
+                let mut log = vec![0u8; 8192];
+                let mut len = 0;
+                (self.GetProgramInfoLog)(p, log.len() as i32, &mut len, log.as_mut_ptr() as *mut _);
+                (self.DeleteProgram)(p);
+                return Err(format!("link: {}", String::from_utf8_lossy(&log[..len.max(0) as usize]).trim()));
+            }
+            Ok(p)
+        }
+    }
+
+    fn shader(&self, kind: GLenum, src: &str, what: &str) -> Result<GLuint, String> {
+        let c = std::ffi::CString::new(src).map_err(|e| e.to_string())?;
+        unsafe {
+            let s = (self.CreateShader)(kind);
+            (self.ShaderSource)(s, 1, &c.as_ptr(), std::ptr::null());
+            (self.CompileShader)(s);
+            let mut ok = 0;
+            (self.GetShaderiv)(s, COMPILE_STATUS, &mut ok);
+            if ok == 0 {
+                let mut log = vec![0u8; 8192];
+                let mut len = 0;
+                (self.GetShaderInfoLog)(s, log.len() as i32, &mut len, log.as_mut_ptr() as *mut _);
+                (self.DeleteShader)(s);
+                return Err(format!("{} shader: {}", what, String::from_utf8_lossy(&log[..len.max(0) as usize]).trim()));
+            }
+            Ok(s)
+        }
+    }
+
     pub fn string(&self, name: GLenum) -> String {
         unsafe {
             let p = (self.GetString)(name);

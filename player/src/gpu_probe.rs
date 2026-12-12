@@ -7,7 +7,7 @@
 //!   cables-native gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
 
 use std::collections::HashMap;
-use std::ffi::{c_void, CString};
+use std::ffi::c_void;
 use std::time::{Duration, Instant};
 
 use crate::gl::{self, GLenum, GLint, GLuint, Gl, Headless};
@@ -134,28 +134,7 @@ const VS: &str = "#version 300 es\nvoid main() { vec2 p = vec2(float((gl_VertexI
 const FS: &str = "#version 300 es\nprecision highp float;\nuniform float n;\nout vec4 c;\nvoid main() {\n  vec2 p = gl_FragCoord.xy * 0.001;\n  float a = 0.0;\n  for (float i = 0.0; i < 4096.0; i++) { if (i >= n) break; a += sin(p.x * i + a) * cos(p.y + i * 0.37); }\n  c = vec4(fract(a), 0.0, 0.0, 1.0);\n}\n";
 
 unsafe fn program(g: &Gl) -> Result<GLuint, String> {
-    let sh = |kind: GLenum, src: &str| -> Result<GLuint, String> {
-        let s = (g.CreateShader)(kind);
-        let c = CString::new(src).unwrap();
-        (g.ShaderSource)(s, 1, &c.as_ptr(), std::ptr::null());
-        (g.CompileShader)(s);
-        let mut ok = 0;
-        (g.GetShaderiv)(s, gl::COMPILE_STATUS, &mut ok);
-        if ok == 0 {
-            return Err("test shader does not compile".into());
-        }
-        Ok(s)
-    };
-    let p = (g.CreateProgram)();
-    (g.AttachShader)(p, sh(gl::VERTEX_SHADER, VS)?);
-    (g.AttachShader)(p, sh(gl::FRAGMENT_SHADER, FS)?);
-    (g.LinkProgram)(p);
-    let mut ok = 0;
-    (g.GetProgramiv)(p, gl::LINK_STATUS, &mut ok);
-    if ok == 0 {
-        return Err("test shader does not link".into());
-    }
-    Ok(p)
+    g.program(VS, FS).map_err(|e| format!("test shader: {}", e))
 }
 
 fn ms(v: Option<f64>) -> String {

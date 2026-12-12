@@ -143,28 +143,7 @@ void main() {
 impl Mixer {
     pub fn new(g: &Gl) -> Result<Mixer, String> {
         unsafe {
-            let compile = |kind, src: &str| -> Result<GLuint, String> {
-                let s = (g.CreateShader)(kind);
-                let c = CString::new(src).unwrap();
-                (g.ShaderSource)(s, 1, &c.as_ptr(), std::ptr::null());
-                (g.CompileShader)(s);
-                let mut ok = 0;
-                (g.GetShaderiv)(s, gl::COMPILE_STATUS, &mut ok);
-                if ok == 0 {
-                    let mut log = vec![0u8; 2048];
-                    let mut len = 0;
-                    (g.GetShaderInfoLog)(s, 2048, &mut len, log.as_mut_ptr() as *mut _);
-                    return Err(format!("mixer shader: {}", String::from_utf8_lossy(&log[..len as usize])));
-                }
-                Ok(s)
-            };
-            let link = |frag: &str| -> Result<GLuint, String> {
-                let p = (g.CreateProgram)();
-                (g.AttachShader)(p, compile(gl::VERTEX_SHADER, VERT)?);
-                (g.AttachShader)(p, compile(gl::FRAGMENT_SHADER, frag)?);
-                (g.LinkProgram)(p);
-                Ok(p)
-            };
+            let link = |frag: &str| g.program(VERT, frag).map_err(|e| format!("mixer shader: {}", e));
             let p = link(FRAG)?;
             let w = link(FRAG_WEIGHTED)?;
             let u = link(FRAG_UP)?;

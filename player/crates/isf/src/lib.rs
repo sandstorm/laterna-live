@@ -59,46 +59,8 @@ pub struct Isf {
     note: Option<String>,
 }
 
-fn compile(g: &Gl, kind: gl::GLenum, src: &str, what: &str) -> Result<GLuint, String> {
-    unsafe {
-        let s = (g.CreateShader)(kind);
-        let c = CString::new(src).map_err(|e| e.to_string())?;
-        (g.ShaderSource)(s, 1, &c.as_ptr(), std::ptr::null());
-        (g.CompileShader)(s);
-        let mut ok = 0;
-        (g.GetShaderiv)(s, gl::COMPILE_STATUS, &mut ok);
-        if ok == 0 {
-            let mut log = vec![0u8; 8192];
-            let mut len = 0;
-            (g.GetShaderInfoLog)(s, log.len() as i32, &mut len, log.as_mut_ptr() as *mut _);
-            (g.DeleteShader)(s);
-            return Err(format!("{} shader: {}", what, String::from_utf8_lossy(&log[..len.max(0) as usize]).trim()));
-        }
-        Ok(s)
-    }
-}
-
 fn link(g: &Gl, vs: &str, fs: &str) -> Result<GLuint, String> {
-    let v = compile(g, gl::VERTEX_SHADER, vs, "vertex")?;
-    let f = compile(g, gl::FRAGMENT_SHADER, fs, "fragment")?;
-    unsafe {
-        let p = (g.CreateProgram)();
-        (g.AttachShader)(p, v);
-        (g.AttachShader)(p, f);
-        (g.LinkProgram)(p);
-        (g.DeleteShader)(v);
-        (g.DeleteShader)(f);
-        let mut ok = 0;
-        (g.GetProgramiv)(p, gl::LINK_STATUS, &mut ok);
-        if ok == 0 {
-            let mut log = vec![0u8; 8192];
-            let mut len = 0;
-            (g.GetProgramInfoLog)(p, log.len() as i32, &mut len, log.as_mut_ptr() as *mut _);
-            (g.DeleteProgram)(p);
-            return Err(format!("link: {}", String::from_utf8_lossy(&log[..len.max(0) as usize]).trim()));
-        }
-        Ok(p)
-    }
+    g.program(vs, fs)
 }
 
 /// A texture with linear filtering, edges clamped; `data` RGBA8 bottom row first (or None).
