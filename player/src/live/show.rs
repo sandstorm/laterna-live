@@ -3,7 +3,10 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use super::bus::BusSpec;
+use super::bus::{BusSpec, MeConfig};
+
+/// An ME's fields besides name, folder and window: its settings, and (older shows) its program outputs.
+const ME_FIELDS: [&str; 6] = ["width", "height", "fps", "keys", "decklink", "syphon"];
 use super::pool::Group;
 use super::route;
 
@@ -45,6 +48,9 @@ pub fn read(dir: &Path) -> Result<Show, String> {
             if ["name", "folder", "window"].contains(&k.as_str()) {
                 continue;
             }
+            if !ME_FIELDS.contains(&k.as_str()) {
+                return Err(format!("{}: ME {}: unknown field \"{}\" (an ME has: name, folder, window, {})", file.display(), name, k, ME_FIELDS.join(", ")));
+            }
             let s = match val {
                 serde_json::Value::String(s) => s.clone(),
                 serde_json::Value::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(","),
@@ -53,7 +59,8 @@ pub fn read(dir: &Path) -> Result<Show, String> {
             flags.insert(k.clone(), s);
         }
         let routes = route::from_flags(&name, &flags);
-        out.push(BusSpec { name, folder: folder.map(|f| dir.join(f)), flags, routes, window });
+        let config = MeConfig::from_flags(&flags).map_err(|e| format!("{}: ME {}: {}", file.display(), name, e))?;
+        out.push(BusSpec { name, folder: folder.map(|f| dir.join(f)), config, routes, window });
     }
     if out.is_empty() {
         return Err(format!("{}: no MEs", file.display()));
@@ -133,10 +140,10 @@ mod tests {
         assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(true))]);
         assert_eq!(s.groups[0].folder, dir.join("led"));
         let led = &s.mes[0];
-        assert_eq!((led.flags["width"].as_str(), led.flags["height"].as_str()), ("768", "256"));
+        assert_eq!((led.config.width, led.config.height), (Some(768), Some(256)));
         assert_eq!(led.window, Some((Some(1), true)));
         assert!(led.folder.is_none());
-        assert_eq!(s.mes[1].flags["keys"], "3");
+        assert_eq!(s.mes[1].config.keys, Some(3));
         assert_eq!((s.mes[0].routes.len(), s.mes[1].routes.len()), (1, 1), "each output on its ME");
     }
 
@@ -150,7 +157,6 @@ mod tests {
         assert_eq!(s.groups.iter().map(|g| g.folder.clone()).collect::<Vec<_>>(), [dir.join("led"), dir.join("video")], "each folder once");
         assert_eq!(s.mes[0].routes.len(), 1);
         assert_eq!(s.mes[1].routes.len(), 2);
-        assert_eq!(s.mes[1].flags["decklink"], "0:1080p50:fill,1:1080p50:fill");
         assert!(s.mes[0].window.is_none() && s.fps.is_none() && s.clock.is_none());
     }
 
@@ -173,5 +179,8 @@ mod tests {
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "clock": "B"}"#).contains("clock B"));
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "outputs": [{"syphon": "x", "me": "B"}]}"#).contains("no ME"));
         assert!(err(r#"{"mes": [7]}"#).contains("not an object"));
+        assert!(err(r#"{"mes": [{"name": "A", "widht": 5}], "groups": [{"folder": "a"}]}"#).contains("unknown field \"widht\""));
+        assert!(err(r#"{"mes": [{"name": "A", "keys": "x"}], "groups": [{"folder": "a"}]}"#).contains("ME A: bad keys"));
+        assert!(err(r#"{"mes": [{"name": "A", "keys": 99}], "groups": [{"folder": "a"}]}"#).contains("at most"));
     }
 }

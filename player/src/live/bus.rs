@@ -31,13 +31,39 @@ use super::source::{Source, Status};
 use super::route::{Feed, Route, Sink};
 use super::Action;
 
-/// What a bus (an ME) is: a name, its flags (width, height, fps, keys: the same as `live`'s command line) and
-/// the outputs routed to it (route.rs).
+/// An ME's settings (show.json, or `live`'s command line with --folder); unset: from the outputs / the show.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MeConfig {
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub fps: Option<f64>,
+    /// its downstream key layers (default 2, at most MAX_KEYS)
+    pub keys: Option<usize>,
+}
+
+impl MeConfig {
+    /// From flags / show.json fields (as strings); a bad number is an error.
+    pub fn from_flags(f: &HashMap<String, String>) -> Result<MeConfig, String> {
+        fn num<T: std::str::FromStr>(f: &HashMap<String, String>, k: &str) -> Result<Option<T>, String> {
+            f.get(k).map(|v| v.parse().map_err(|_| format!("bad {}: {}", k, v))).transpose()
+        }
+        let c = MeConfig { width: num(f, "width")?, height: num(f, "height")?, fps: num(f, "fps")?, keys: num(f, "keys")? };
+        if c.keys.is_some_and(|k| k > MAX_KEYS) {
+            return Err(format!("keys: at most {}", MAX_KEYS));
+        }
+        if c.width.is_some_and(|w| w <= 0) || c.height.is_some_and(|h| h <= 0) || c.fps.is_some_and(|f| f <= 0.0) {
+            return Err("width, height and fps are positive".into());
+        }
+        Ok(c)
+    }
+}
+
+/// What a bus (an ME) is: a name, its settings and the outputs routed to it (route.rs).
 pub struct BusSpec {
     pub name: String,
     /// its own folder, in shows from before the source pool (a group of the pool; its layout.json is merged)
     pub folder: Option<PathBuf>,
-    pub flags: HashMap<String, String>,
+    pub config: MeConfig,
     pub routes: Vec<Route>,
     /// an output window (HDMI) for this bus at start: (display, fullscreen)
     pub window: Option<(Option<usize>, bool)>,
@@ -301,14 +327,13 @@ fn linear(g: &gl::Gl, tex: GLuint) {
     }
 }
 
-fn frame_size(flags: &HashMap<String, String>, mut needed: impl Iterator<Item = (i32, i32)>) -> Result<(i32, i32), String> {
+fn frame_size(c: &MeConfig, mut needed: impl Iterator<Item = (i32, i32)>) -> Result<(i32, i32), String> {
     let first = needed.next();
     if let Some(other) = needed.find(|s| Some(*s) != first) {
         return Err(format!("outputs need different frame sizes: {:?} and {:?}", first.unwrap(), other));
     }
     let (dw, dh) = first.unwrap_or((1920, 1080));
-    let num = |k: &str, d: i32| -> Result<i32, String> { flags.get(k).map(|v| v.parse().map_err(|_| format!("bad {}: {}", k, v))).unwrap_or(Ok(d)) };
-    Ok((num("width", dw)?, num("height", dh)?))
+    Ok((c.width.unwrap_or(dw), c.height.unwrap_or(dh)))
 }
 
 struct Show {
@@ -513,7 +538,7 @@ impl Bus {
         let opened = make_outputs(&sinks)?;
         let outputs: Vec<(Route, Box<dyn Output>)> = sinks.into_iter().zip(opened).collect();
         let window_feed = spec.routes.iter().find(|r| r.sink == Sink::Window).map(|r| (r.feed, r.ftb)).unwrap_or((Feed::Program, true));
-        let (width, height) = frame_size(&spec.flags, outputs.iter().filter_map(|(_, o)| o.size()))?;
+        let (width, height) = frame_size(&spec.config, outputs.iter().filter_map(|(_, o)| o.size()))?;
         let gl = Headless::new_shared(&group, width, height)?;
         let group = gl.share_group();
         let mixer = Mixer::new(&gl.gl)?;
@@ -533,10 +558,7 @@ impl Bus {
         let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, slots: Slots::default() });
         let clocked = outputs.iter().any(|(_, o)| o.frame_rate().is_some());
         let fps = outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(s.fps);
-        let keys: usize = spec.flags.get("keys").map(|k| k.parse().map_err(|_| format!("bad keys: {}", k))).transpose()?.unwrap_or(2);
-        if keys > MAX_KEYS {
-            return Err(format!("keys: at most {}", MAX_KEYS));
-        }
+        let keys = spec.config.keys.unwrap_or(2);
         let entries = s.pool.entries();
         let mut b = Bus {
             pgm: None,
@@ -1627,9 +1649,9 @@ mod tests {
         let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(out.join(name).to_string_lossy().into_owned(), frames.clone()), me: me.into(), feed, ftb: true };
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
-        let flags = HashMap::from([("width".to_string(), "32".to_string()), ("height".to_string(), "18".to_string())]);
+        let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         let settings = |reader: usize| BusSettings { rate: 1.0, demo: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
-        let spec = |name: &str, routes| BusSpec { name: name.into(), folder: None, flags: flags.clone(), routes, window: None };
+        let spec = |name: &str, routes| BusSpec { name: name.into(), folder: None, config: config.clone(), routes, window: None };
         let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B", vec![]), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
         std::thread::sleep(Duration::from_millis(400));
@@ -1661,9 +1683,9 @@ mod tests {
         let clock = Arc::new(Clock::default());
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
-        let flags = HashMap::from([("width".to_string(), "32".to_string()), ("height".to_string(), "18".to_string()), ("keys".to_string(), "3".to_string())]);
+        let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
         let settings = |reader: usize| BusSettings { rate: 0.1, demo: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
-        let spec = |name: &str| BusSpec { name: name.into(), folder: None, flags: flags.clone(), routes: vec![], window: None };
+        let spec = |name: &str| BusSpec { name: name.into(), folder: None, config: config.clone(), routes: vec![], window: None };
         let a = start(spec("A"), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B"), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
         for h in [&a, &b] {

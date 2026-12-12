@@ -366,7 +366,7 @@ impl App {
             let settings = BusSettings {
                 rate: self.opts.rate,
                 demo: matches!(self.opts.demo, Demo::Show),
-                fps: spec.flags.get("fps").and_then(|f| f.parse().ok()).unwrap_or(self.opts.fps),
+                fps: spec.config.fps.unwrap_or(self.opts.fps),
                 vsync: self.opts.vsync,
                 pool: pool.clone(),
                 clock: clock.clone(),

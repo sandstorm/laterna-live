@@ -268,7 +268,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
                 let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "bus".into());
                 let routes = live::route::from_flags(&name, f);
                 let group = live::pool::Group { name: name.clone(), folder: folder.clone(), restart: None };
-                let me = live::bus::BusSpec { name, folder: Some(folder.clone()), flags: f.clone(), routes, window };
+                let me = live::bus::BusSpec { name, folder: Some(folder.clone()), config: live::bus::MeConfig::from_flags(f)?, routes, window };
                 (folder, live::show::Show { mes: vec![me], groups: vec![group], fps: None, clock: None })
             }
             _ => return Err("live: --folder <dir> (one bus) or --show <dir> (show.json)".into()),
