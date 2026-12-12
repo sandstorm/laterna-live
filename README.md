@@ -286,6 +286,11 @@ frame or two later), so it adds no latency; `CN_GPU_TIMING=0` turns it off. `mis
 checks a machine: whether its timer queries work, a test shader and a patch timed with a query, a fence and
 glFinish, and what a query costs.
 
+**Render size.** In setup (⚙) a patch can render at half or a quarter of the ME's size (a quarter: 1/16 of the
+pixels, for heavy shaders): it is scaled up smoothly (bilinear) into its full-size output, optionally with a fine
+noise (dither) so soft gradients show no steps. The MEs, keys and outputs see a full-size picture as before. A change
+loads the patch again at the new size wherever it is (also on air). Saved in layout.json (`"scale"`).
+
 **Frame rate caps.** In setup (⚙) each patch can be capped (every frame, 30, 15, 10, 5, 2, 1 a second): it renders at
 most that often, e.g. a slow background behind the lower thirds, and leaves the GPU to what moves. Between renders
 it **crossfades** from the previous render to the newest (the default) or holds the last frame (smooth for slow pictures, one

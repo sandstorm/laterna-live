@@ -84,6 +84,10 @@ pub struct Mixer {
     weighted: GLuint,
     loc_wtex: i32,
     loc_weight: i32,
+    up: GLuint,
+    loc_utex: i32,
+    loc_dither: i32,
+    loc_seed: i32,
 }
 
 const VERT: &str = "#version 300 es
@@ -115,6 +119,27 @@ void main() {
     outColor = texture(tex, uv) * weight;
 }";
 
+/// A smaller render scaled up (bilinear), optionally with a fine noise (triangular, about ±1.5 of 255) so that soft
+/// gradients show no steps; scaled by alpha, so premultiplied colour stays within its alpha (keys stay clean).
+const FRAG_UP: &str = "#version 300 es
+precision highp float;
+uniform sampler2D tex;
+uniform float dither;
+uniform float seed;
+in vec2 uv;
+out vec4 outColor;
+float hash(vec2 p) {
+    p = fract(p * vec2(443.897, 441.423) + seed);
+    p += dot(p, p.yx + 19.19);
+    return fract((p.x + p.y) * p.x);
+}
+void main() {
+    vec4 c = texture(tex, uv);
+    float n = hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.13) - 1.0;
+    c.rgb = clamp(c.rgb + n * dither * 1.5 / 255.0 * c.a, 0.0, 1.0);
+    outColor = c;
+}";
+
 impl Mixer {
     pub fn new(g: &Gl) -> Result<Mixer, String> {
         unsafe {
@@ -142,6 +167,7 @@ impl Mixer {
             };
             let p = link(FRAG)?;
             let w = link(FRAG_WEIGHTED)?;
+            let u = link(FRAG_UP)?;
             let mut vao = 0;
             (g.GenVertexArrays)(1, &mut vao);
             let loc = |p: GLuint, n: &str| (g.GetUniformLocation)(p, CString::new(n).unwrap().as_ptr());
@@ -154,7 +180,36 @@ impl Mixer {
                 weighted: w,
                 loc_wtex: loc(w, "tex"),
                 loc_weight: loc(w, "weight"),
+                up: u,
+                loc_utex: loc(u, "tex"),
+                loc_dither: loc(u, "dither"),
+                loc_seed: loc(u, "seed"),
             })
+        }
+    }
+
+    /// Draws `tex` (a smaller render) over all of `fbo`, scaled up bilinearly; `dither`: with a fine noise, new
+    /// every frame (`seed`).
+    pub fn upscale(&self, g: &Gl, fbo: GLuint, width: i32, height: i32, tex: GLuint, dither: bool, seed: f32) {
+        unsafe {
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+            (g.Viewport)(0, 0, width, height);
+            (g.Disable)(gl::DEPTH_TEST);
+            (g.Disable)(gl::CULL_FACE);
+            (g.Disable)(gl::SCISSOR_TEST);
+            (g.Disable)(gl::BLEND);
+            (g.ColorMask)(1, 1, 1, 1);
+            (g.UseProgram)(self.up);
+            (g.BindVertexArray)(self.vao);
+            (g.ActiveTexture)(gl::TEXTURE0);
+            (g.BindTexture)(gl::TEXTURE_2D, tex);
+            (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::LINEAR);
+            (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl::LINEAR);
+            (g.Uniform1i)(self.loc_utex, 0);
+            (g.Uniform1f)(self.loc_dither, if dither { 1.0 } else { 0.0 });
+            (g.Uniform1f)(self.loc_seed, seed.fract());
+            (g.DrawArrays)(gl::TRIANGLES, 0, 3);
+            (g.BindVertexArray)(0);
         }
     }
 

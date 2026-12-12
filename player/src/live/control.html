@@ -336,7 +336,7 @@ function showCost(d, e, periodMs, cap) {
 
 function layout() {
   const l = pendingLayout ?? state.layout ?? {};
-  return { order: l.order ?? [], restart: l.restart ?? {}, cap: l.cap ?? {}, vis: l.vis ?? {} };
+  return { order: l.order ?? [], restart: l.restart ?? {}, cap: l.cap ?? {}, scale: l.scale ?? {}, vis: l.vis ?? {} };
 }
 
 const keyRow = (row) => row.startsWith("dsk");
@@ -364,7 +364,7 @@ function columns(group) {
 }
 
 function saveLayout(l) {
-  const out = { order: l.order.length ? l.order : columns().map((i) => state.entries[i].id), restart: l.restart, cap: l.cap, vis: l.vis };
+  const out = { order: l.order.length ? l.order : columns().map((i) => state.entries[i].id), restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis };
   pendingLayout = out;
   shown = "";
   render(state);
@@ -398,6 +398,8 @@ function sourceButton(e, i, row, num) {
   if (e.note) { const n = el("span", "note"); n.title = e.note; top.append(n); }
   const cap = layout().cap[e.id];
   if (cap) top.append(el("span", "capb", `${cap.fps}/s${cap.blend ? " ⇢" : ""}`));
+  const sc = layout().scale[e.id];
+  if (sc) top.append(el("span", "capb", sc.div === 2 ? "½" : "¼"));
   d.append(top, el("span", "label", e.name), el("span", "ms"), costBar());
   if (keyRow(row) && !setup) {
     const k = +row.slice(3) - 1;
@@ -609,6 +611,18 @@ function openModal(id) {
     p.append(section("Between renders", [[true, "crossfade"], [false, "hold"]], cap.blend,
       (v) => saveLayout({ ...layout(), cap: { ...layout().cap, [e.id]: { ...cap, blend: v } } }),
       cap.blend ? "Blends from one render to the next (one render behind)." : "Shows the last render until the next."));
+  }
+
+  const sc = l.scale[e.id];
+  p.append(section("Resolution", [[1, "full"], [2, "half"], [4, "quarter"]], sc?.div ?? 1, (div) => {
+    const m = { ...layout().scale };
+    if (div > 1) m[e.id] = { div, dither: sc?.dither ?? false }; else delete m[e.id];
+    saveLayout({ ...layout(), scale: m });
+  }, sc ? `Renders at ${sc.div === 2 ? "half" : "a quarter of"} the size, scaled up smoothly; a change reloads the patch.` : ""));
+  if (sc) {
+    p.append(section("Dither", [[false, "off"], [true, "noise"]], sc.dither,
+      (v) => saveLayout({ ...layout(), scale: { ...layout().scale, [e.id]: { ...sc, dither: v } } }),
+      sc.dither ? "A fine noise so soft gradients show no steps." : ""));
   }
 
   // cost

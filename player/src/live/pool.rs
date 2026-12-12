@@ -30,7 +30,7 @@ use std::time::SystemTime;
 use serde_json::{json, Map, Value};
 
 use super::bus::Log;
-use super::source::{Cap, Source};
+use super::source::{Cap, Scale, Source};
 use crate::timing::Cost;
 use crate::gl::ShareGroup;
 
@@ -87,7 +87,8 @@ pub fn key_by_name(name: &str) -> bool {
     n.starts_with("key-") || n.starts_with("lt-")
 }
 
-type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32));
+/// A running source is shared by the patch file, its save time, the output size and the render scale.
+type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), Scale);
 
 pub struct Pool {
     pub root: PathBuf,
@@ -98,6 +99,8 @@ pub struct Pool {
     layout: Mutex<Value>,
     /// the layout's caps, by id
     caps: RwLock<HashMap<String, Cap>>,
+    /// the layout's render scales, by id
+    scales: RwLock<HashMap<String, Scale>>,
     /// per id: the last second's cost while it ran
     /// per patch: its last second's cost and when it was measured
     costs: Mutex<HashMap<String, (Cost, std::time::Instant)>>,
@@ -116,8 +119,10 @@ impl Pool {
         }
         let layout = upgrade(load_layout(&root, legacy), &entries);
         let caps = RwLock::new(caps_of(&layout));
+        let scales = RwLock::new(scales_of(&layout));
         Ok(Pool {
             caps,
+            scales,
             costs: Default::default(),
             root,
             groups,
@@ -162,11 +167,17 @@ impl Pool {
         let file = self.root.join(LAYOUT);
         std::fs::write(&file, serde_json::to_string_pretty(&l).unwrap_or_default() + "\n").map_err(|e| format!("{}: {}", file.display(), e))?;
         *self.caps.write().unwrap() = caps_of(&l);
+        *self.scales.write().unwrap() = scales_of(&l);
         *self.layout.lock().unwrap() = l;
         Ok(())
     }
 
     /// How often the patch `id` renders.
+    /// The size the patch renders at (a change: the MEs load it again at that size).
+    pub fn scale(&self, id: &str) -> Scale {
+        self.scales.read().unwrap().get(id).copied().unwrap_or_default()
+    }
+
     pub fn cap(&self, id: &str) -> Cap {
         self.caps.read().unwrap().get(id).copied().unwrap_or_default()
     }
@@ -196,7 +207,8 @@ impl Pool {
     #[allow(clippy::too_many_arguments)]
     pub fn source(&self, e: &Entry, size: (i32, i32), fresh: bool, held: bool, group: ShareGroup, log: Log, tag: String) -> Result<Arc<Source>, String> {
         let mtime = std::fs::metadata(&e.patch).and_then(|m| m.modified()).ok();
-        let key = (e.patch.clone(), mtime, size);
+        let scale = self.scale(&e.id);
+        let key = (e.patch.clone(), mtime, size, scale);
         let mut map = self.sources.lock().unwrap();
         map.retain(|_, w| w.strong_count() > 0);
         if !fresh {
@@ -204,7 +216,7 @@ impl Pool {
                 return Ok(s);
             }
         }
-        let s = Arc::new(Source::spawn(e.id.clone(), e.patch.to_string_lossy().into_owned(), group, size, held, log, tag)?);
+        let s = Arc::new(Source::spawn(e.id.clone(), e.patch.to_string_lossy().into_owned(), group, size, scale, held, log, tag)?);
         // a copy waiting at its first frame is its ME's own (another ME would get it frozen)
         if !held {
             map.insert(key, Arc::downgrade(&s));
@@ -219,6 +231,16 @@ impl Pool {
         let map = self.sources.lock().unwrap();
         map.iter().filter(|(k, w)| e.as_ref().is_some_and(|e| k.0 == e.patch) && w.strong_count() > 0).count()
     }
+}
+
+fn scales_of(l: &Value) -> HashMap<String, Scale> {
+    let mut m = HashMap::new();
+    for (id, c) in l["scale"].as_object().into_iter().flatten() {
+        if let Some(div @ (2 | 4)) = c["div"].as_u64() {
+            m.insert(id.clone(), Scale { div: div as u8, dither: c["dither"].as_bool().unwrap_or(false) });
+        }
+    }
+    m
 }
 
 fn caps_of(l: &Value) -> HashMap<String, Cap> {
@@ -255,6 +277,13 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
             cap.insert(id.clone(), json!({"fps": fps.min(240.0), "blend": c.get("blend").and_then(|b| b.as_bool()).unwrap_or(true)}));
         }
     }
+    let mut scale = Map::new();
+    for (id, c) in v.get("scale").and_then(|r| r.as_object()).into_iter().flatten() {
+        let div = c.get("div")?.as_u64()?;
+        if div == 2 || div == 4 {
+            scale.insert(id.clone(), json!({"div": div, "dither": c.get("dither").and_then(|b| b.as_bool()).unwrap_or(false)}));
+        }
+    }
     let mut vis = Map::new();
     for (me, rows) in v.get("vis").and_then(|r| r.as_object()).into_iter().flatten() {
         let mut m = Map::new();
@@ -270,7 +299,7 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
         }
         vis.insert(me.clone(), Value::Object(m));
     }
-    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "vis": vis}))
+    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis}))
 }
 
 /// A version 2 layout (or the per-folder ones merged into that shape) as version 3, for these patches: roles that
@@ -415,6 +444,9 @@ mod tests {
         let v = clean_layout(&json!({"order": [], "vis": {"A": {"pvw": {"x": true}, "evil": {"y": true}}}, "cap": {"x": {"fps": 2}}})).unwrap();
         assert_eq!(v["vis"]["A"], json!({"pvw": {"x": true}}));
         assert_eq!(v["cap"]["x"]["blend"], true, "crossfade by default");
+        let v = clean_layout(&json!({"order": [], "scale": {"x": {"div": 4, "dither": true}, "y": {"div": 3}}})).unwrap();
+        assert_eq!(v["scale"], json!({"x": {"div": 4, "dither": true}}), "half or quarter only");
+        assert_eq!(scales_of(&v)["x"], Scale { div: 4, dither: true });
         // read again: version 3 as saved
         let pool2 = Pool::new(root.clone(), vec![Group { name: "Backgrounds".into(), folder: root.join("bg"), restart: None }], false, &[]).unwrap();
         assert_eq!(pool2.layout()["vis"]["VIDEO"]["dsk2"]["lt/04-y"], true);

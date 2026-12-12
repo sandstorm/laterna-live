@@ -435,6 +435,8 @@ struct Bus {
     /// asked for (`arm`)
     fresh: Option<Arc<Source>>,
     fresh_for: Option<String>,
+    /// render scales already asked for, per patch (a load that fails is not tried again every frame)
+    rescaled: std::collections::HashSet<(String, super::source::Scale)>,
     dsks: Vec<Dsk>,
     /// patches loading on their threads, and where they go
     loading: Vec<(Arc<Source>, Dest)>,
@@ -539,6 +541,7 @@ impl Bus {
             pvw: None,
             fresh: None,
             fresh_for: None,
+            rescaled: Default::default(),
             dsks: (0..keys).map(|_| Dsk::default()).collect(),
             loading: vec![],
             pgm_stale: false,
@@ -920,6 +923,44 @@ impl Bus {
                 }
                 None => {}
             }
+        }
+    }
+
+    /// A patch whose render scale changed (setup, ⚙) is loaded again at that size where it is; a waiting fresh copy
+    /// is made again. Once a frame.
+    fn rescale(&mut self) {
+        let stale = |b: &Bus, s: &Option<Arc<Source>>| s.as_ref().filter(|s| s.scale != b.pool.scale(&s.name)).map(|s| (s.name.clone(), b.pool.scale(&s.name)));
+        // only what is wanted now counts as asked for (half, full, half again: loaded again)
+        let pool = self.pool.clone();
+        self.rescaled.retain(|(n, sc)| pool.scale(n) == *sc);
+        let mut todo: Vec<(String, super::source::Scale, Dest)> = vec![];
+        if let Some((n, sc)) = stale(self, &self.pgm) {
+            todo.push((n, sc, Dest::Pgm));
+        }
+        if let Some((n, sc)) = stale(self, &self.pvw) {
+            todo.push((n, sc, Dest::Pvw { reloaded: false }));
+        }
+        for k in 0..self.dsks.len() {
+            if let Some((n, sc)) = stale(self, &self.dsks[k].src) {
+                todo.push((n, sc, Dest::Dsk(k)));
+            }
+            if stale(self, &self.dsks[k].fresh).is_some() {
+                self.dsks[k].fresh = None;
+                self.dsks[k].fresh_for = None;
+            }
+        }
+        if stale(self, &self.fresh).is_some() {
+            self.fresh = None;
+            self.fresh_for = None;
+        }
+        for (name, sc, dest) in todo {
+            let busy = self.auto.is_some() || self.loading.iter().any(|(_, d)| d.same_place(dest));
+            let Some(i) = self.index_of(&name) else { continue };
+            if busy || !self.rescaled.insert((name.clone(), sc)) {
+                continue;
+            }
+            self.say(format!("{}: rendering at {}", name, match sc.div { 1 => "full size", 2 => "half size", _ => "a quarter of the size" }));
+            self.load(i, dest, false);
         }
     }
 
@@ -1311,6 +1352,7 @@ impl Bus {
         // finished loads to their place; the sources render their next frame meanwhile (on their threads)
         self.land();
         self.arm();
+        self.rescale();
         self.frame += 1;
         // the program first: when the bus falls behind, the preview renders only every 4th frame (not during
         // AUTO: then it is going on air)

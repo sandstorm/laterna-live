@@ -36,6 +36,28 @@ pub struct Cap {
     pub blend: bool,
 }
 
+/// At what size a patch renders: the ME's size divided by `div` (1, 2, 4), scaled up again into the source's
+/// output, with a fine noise against banding (`dither`) or plain bilinear.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Scale {
+    pub div: u8,
+    pub dither: bool,
+}
+
+impl Default for Scale {
+    fn default() -> Scale {
+        Scale { div: 1, dither: false }
+    }
+}
+
+impl Scale {
+    /// The render size for an output of `w` x `h`.
+    pub fn of(self, w: i32, h: i32) -> (i32, i32) {
+        let d = self.div.max(1) as i32;
+        ((w / d).max(1), (h / d).max(1))
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub enum Status {
     Loading,
@@ -77,13 +99,15 @@ struct Shared {
 /// The bus's side of a source.
 pub struct Source {
     pub name: String,
+    /// the size it renders at (set at the start: another one is another source)
+    pub scale: Scale,
     shared: Arc<Shared>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Source {
     /// Starts loading `patch` on a new thread (returns at once; see `status`).
-    pub fn spawn(name: String, patch: String, group: ShareGroup, size: (i32, i32), held: bool, log: Log, tag: String) -> Result<Source, String> {
+    pub fn spawn(name: String, patch: String, group: ShareGroup, size: (i32, i32), scale: Scale, held: bool, log: Log, tag: String) -> Result<Source, String> {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 status: Status::Loading,
@@ -108,12 +132,12 @@ impl Source {
         let thread = std::thread::Builder::new()
             .name(format!("source {}", name))
             .spawn(move || {
-                if let Err(e) = run(&sh, &n, &patch, group, size, &log, &tag) {
+                if let Err(e) = run(&sh, &n, &patch, group, size, scale, &log, &tag) {
                     sh.state.lock().unwrap().status = Status::Failed(e);
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(Source { name, shared, thread: Some(thread) })
+        Ok(Source { name, scale, shared, thread: Some(thread) })
     }
 
     pub fn status(&self) -> Status {
@@ -204,11 +228,15 @@ pub fn join_orphans() {
     }
 }
 
-fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i32), log: &Log, tag: &str) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i32), scale: Scale, log: &Log, tag: &str) -> Result<(), String> {
     let t0 = Instant::now();
     let guard = gl::serial();
-    let ctx = Headless::new_shared(&group, w, h)?;
-    let res = load(&ctx, patch, w, h);
+    // the patch renders at (rw, rh); its slots (what the MEs read) are at the full size
+    let (rw, rh) = scale.of(w, h);
+    let scaled = (rw, rh) != (w, h);
+    let ctx = Headless::new_shared(&group, rw, rh)?;
+    let res = load(&ctx, patch, (rw, rh), (w, h));
     let (mut engine, report, work, slots) = match res {
         Ok(v) => v,
         Err(e) => {
@@ -231,8 +259,11 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let mut last_tick = 0;
     let mut cap = Cap::default();
     let mut meter = CostMeter::default();
-    // with a capped blend: the previous and the newest render, and when the newest was made
-    let mut blend: Option<(Mixer, RenderTarget, RenderTarget)> = None;
+    // with a capped blend: the previous and the newest render (at the render size); scaled: their blend before it
+    // is scaled up
+    let mut blend: Option<(RenderTarget, RenderTarget)> = None;
+    let mut mid: Option<RenderTarget> = None;
+    let mut mixer: Option<Mixer> = None;
     let mut gpu = crate::gpu_timer::GpuTimers::new(&ctx, 1);
     let mut gpu_out = [None];
     let mut rendered: Option<Instant> = None;
@@ -293,16 +324,21 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             engine.frame(crate::CLOCK_BASE + start.elapsed().as_secs_f64());
             rendered = Some(Instant::now());
         }
+        // a copy at the render size
         let blit = |from: GLuint, to: GLuint| unsafe {
             (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, from);
             (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, to);
-            (g.BlitFramebuffer)(0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST as u32);
+            (g.BlitFramebuffer)(0, 0, rw, rh, 0, 0, rw, rh, gl::COLOR_BUFFER_BIT, gl::NEAREST as u32);
         };
+        if (scaled || cap.blend) && mixer.is_none() {
+            mixer = Some(Mixer::new(g)?);
+        }
+        let seed = (last_tick % 997) as f32 * 0.618;
         if cap.blend && cap.fps > 0.0 {
             if blend.is_none() {
-                blend = Some((Mixer::new(g)?, RenderTarget::new(g, w, h)?, RenderTarget::new(g, w, h)?));
+                blend = Some((RenderTarget::new(g, rw, rh)?, RenderTarget::new(g, rw, rh)?));
             }
-            let (mixer, prev, cur) = blend.as_mut().unwrap();
+            let (prev, cur) = blend.as_mut().unwrap();
             if due {
                 // the newest becomes the previous one; the very first render is both
                 std::mem::swap(prev, cur);
@@ -312,13 +348,28 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
                 }
             }
             let k = (rendered.map_or(0.0, |r| r.elapsed().as_secs_f64()) / interval).clamp(0.0, 1.0) as f32;
-            mixer.weighted_sum(g, slots[slot].fbo, w, h, &[(prev.texture, 1.0 - k), (cur.texture, k)]);
+            let mx = mixer.as_ref().unwrap();
+            let pair = [(prev.texture, 1.0 - k), (cur.texture, k)];
+            if scaled {
+                if mid.is_none() {
+                    mid = Some(RenderTarget::new(g, rw, rh)?);
+                }
+                let m = mid.as_ref().unwrap();
+                mx.weighted_sum(g, m.fbo, rw, rh, &pair);
+                mx.upscale(g, slots[slot].fbo, w, h, m.texture, scale.dither, seed);
+            } else {
+                mx.weighted_sum(g, slots[slot].fbo, w, h, &pair);
+            }
         } else {
-            if let Some((_, a, b)) = blend.take() {
+            if let Some((a, b)) = blend.take() {
                 a.delete(g);
                 b.delete(g);
             }
-            blit(work.fbo, slots[slot].fbo);
+            if scaled {
+                mixer.as_ref().unwrap().upscale(g, slots[slot].fbo, w, h, work.texture, scale.dither, seed);
+            } else {
+                blit(work.fbo, slots[slot].fbo);
+            }
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, work.fbo) };
         if let Some(gt) = gpu.as_mut() {
@@ -375,10 +426,14 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     }
     sh.frames.delete(&ctx.gl);
     work.delete(&ctx.gl);
-    if let Some((_, a, b)) = blend.take() {
+    if let Some((a, b)) = blend.take() {
         a.delete(&ctx.gl);
         b.delete(&ctx.gl);
     }
+    if let Some(m) = mid.take() {
+        m.delete(&ctx.gl);
+    }
+    drop(mixer);
     for s in slots {
         s.delete(&ctx.gl);
     }
@@ -389,9 +444,10 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
 
 type Loaded = (crate::engine::Engine, crate::engine::LoadReport, RenderTarget, Vec<RenderTarget>);
 
-fn load(ctx: &Headless, patch: &str, w: i32, h: i32) -> Result<Loaded, String> {
+/// The patch with its work target at the render size, the slots at the output size.
+fn load(ctx: &Headless, patch: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) -> Result<Loaded, String> {
     let (mut engine, report) = crate::load_patch(ctx, patch, None)?;
-    let work = RenderTarget::new(&ctx.gl, w, h)?;
+    let work = RenderTarget::new(&ctx.gl, rw, rh)?;
     engine.cgl.target_fbo = work.fbo;
     let mut slots = vec![];
     for _ in 0..SLOTS {
@@ -404,6 +460,40 @@ fn load(ctx: &Headless, patch: &str, w: i32, h: i32) -> Result<Loaded, String> {
 mod tests {
     use super::*;
 
+    /// At a quarter of the size (with dither): it renders at 8x4 and its output is the full 32x16, filled.
+    #[test]
+    fn a_scaled_source_fills_its_output() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let patch = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video/01-bg-gradient/patch.json");
+        let gl = Headless::new(32, 16).unwrap();
+        let scale = Scale { div: 4, dither: true };
+        assert_eq!(scale.of(32, 16), (8, 4));
+        let s = Source::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 16), scale, false, Default::default(), String::new()).unwrap();
+        let t = Instant::now();
+        while s.status() != Status::Ready && t.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(s.status(), Status::Ready);
+        let g = &gl.gl;
+        let tex = s.acquire(g, 0).expect("a frame");
+        let px = unsafe {
+            let mut fbo = 0;
+            (g.GenFramebuffers)(1, &mut fbo);
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+            (g.FramebufferTexture2D)(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0, gl::TEXTURE_2D, tex, 0);
+            let mut px = vec![0u8; 32 * 16 * 4];
+            (g.ReadPixels)(0, 0, 32, 16, gl::RGBA, gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut _);
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, 0);
+            (g.DeleteFramebuffers)(1, &fbo);
+            px
+        };
+        s.release(g, 0);
+        // the gradient reaches every corner of the full size (opaque, not left black)
+        for (x, y) in [(0, 0), (31, 0), (0, 15), (31, 15)] {
+            assert_eq!(px[(y * 32 + x) * 4 + 3], 255, "alpha at {},{}", x, y);
+        }
+    }
+
     /// Capped at 2 a second with a crossfade, ticked 30 times a second: about 2 renders a second, a frame on every
     /// tick all the same.
     #[test]
@@ -411,7 +501,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let patch = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video/01-bg-gradient/patch.json");
         let gl = Headless::new(16, 16).unwrap();
-        let s = Source::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 18), false, Default::default(), String::new()).unwrap();
+        let s = Source::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 18), Scale::default(), false, Default::default(), String::new()).unwrap();
         let cap = Cap { fps: 2.0, blend: true };
         let t = Instant::now();
         let mut tick = 0;

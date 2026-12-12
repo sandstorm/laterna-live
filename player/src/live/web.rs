@@ -10,7 +10,7 @@
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (index: a pool entry; key layer actions: "dsk": k)
 //!   POST /api/layout  {"layout": {"order": [ids], "restart": {id: bool}, "vis": {ME: {row: {id: bool}}},
-//!                     "cap": {id: {"fps": 2, "blend": true}},
+//!                     "cap": {id: {"fps": 2, "blend": true}}, "scale": {id: {"div": 2 | 4, "dither": bool}},
 //!                     (ME "*": every ME; rows pvw, pgm, dsk1..)}: the show's layout (pool.rs), in effect at once, saved as <show>/layout.json
 //!   /edit, /edit/...  the editor (editor::Backend), /patch/... patch files (thumbnails)
 
