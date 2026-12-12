@@ -16,7 +16,7 @@ use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId};
 
-use crate::engine::Engine;
+use cables_core::content::{Content, Patch};
 use crate::gl::{Headless, NativeDisplay, WindowSurface};
 use crate::output::Output;
 
@@ -64,14 +64,14 @@ impl Watch {
     }
 }
 
-/// Builds the patch engine once the GL context exists.
-pub type LoadEngine = Box<dyn Fn(&Headless) -> Result<Engine, String>>;
+/// Loads the patch once the GL context exists.
+pub type LoadPatch = Box<dyn Fn(&Headless) -> Result<Patch, String>>;
 
 /// `outputs` get every frame too (Syphon, …), before it is shown in the window.
-pub fn run(opts: Options, clock_base: f64, outputs: Vec<Box<dyn Output>>, load: LoadEngine) -> Result<(), String> {
+pub fn run(opts: Options, outputs: Vec<Box<dyn Output>>, load: LoadPatch) -> Result<(), String> {
     let event_loop = event_loop()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut app = App { opts, clock_base, outputs, load, running: None, error: None };
+    let mut app = App { opts, outputs, load, running: None, error: None };
     event_loop.run_app(&mut app).map_err(|e| e.to_string())?;
     app.error.map_or(Ok(()), Err)
 }
@@ -89,16 +89,15 @@ pub(crate) fn event_loop() -> Result<EventLoop<()>, String> {
 
 struct App {
     opts: Options,
-    clock_base: f64,
     outputs: Vec<Box<dyn Output>>,
-    load: LoadEngine,
+    load: LoadPatch,
     running: Option<Running>,
     error: Option<String>,
 }
 
 struct Running {
-    // field order = drop order: engine (GL objects) before the context
-    engine: Engine,
+    // field order = drop order: the patch (GL objects) before the context
+    patch: Patch,
     surface: WindowSurface,
     gl: Headless,
     window: Window,
@@ -132,12 +131,11 @@ impl App {
         let gl = Headless::for_windows(self.opts.width, self.opts.height, native_display(&window)?)?;
         let surface = gl.create_window_surface(native_window(&window)?, self.opts.vsync)?;
         eprintln!("renderer: {}", gl.gl.string(crate::gl::RENDERER));
-        let mut engine = (self.load)(&gl)?;
-        engine.cgl.target_fbo = gl.fbo;
+        let patch = (self.load)(&gl)?;
         gl.bind_default();
         let watch = self.opts.watch.clone().map(Watch::new);
-        let control = self.opts.control.as_deref().map(|a| crate::control::Control::listen(a, engine.ops.len())).transpose()?;
-        Ok(Running { engine, surface, gl, window, monitor, start: Instant::now(), frame: 0, watch, control })
+        let control = self.opts.control.as_deref().map(|a| crate::control::Control::listen(a, patch.engine.ops.len())).transpose()?;
+        Ok(Running { patch, surface, gl, window, monitor, start: Instant::now(), frame: 0, watch, control })
     }
 
     fn fail(&mut self, el: &ActiveEventLoop, e: String) {
@@ -176,10 +174,9 @@ impl ApplicationHandler for App {
                 if r.watch.as_mut().is_some_and(|w| w.changed()) {
                     // a patch that does not load (a half-written file, a JSON error) keeps the running one
                     match (self.load)(&r.gl) {
-                        Ok(mut engine) => {
-                            engine.cgl.target_fbo = r.gl.fbo;
+                        Ok(patch) => {
                             r.gl.bind_default();
-                            r.engine = engine;
+                            r.patch = patch;
                             r.start = Instant::now();
                             eprintln!("patch reloaded");
                         }
@@ -187,13 +184,11 @@ impl ApplicationHandler for App {
                     }
                 }
                 if let Some(c) = &r.control {
-                    c.apply(&mut r.engine);
+                    c.apply(&mut r.patch.engine);
                 }
-                r.engine.loading = false;
-                r.engine.fps_limit_slack_ms = 1.0;
-                r.engine.frame(self.clock_base + r.start.elapsed().as_secs_f64());
+                r.patch.frame(r.start.elapsed().as_secs_f64(), r.gl.fbo);
                 r.frame += 1;
-                if let Some(e) = self.outputs.iter_mut().find_map(|o| o.present(&r.gl, r.gl.fbo, r.frame).err()) {
+                if let Err(e) = crate::output::present_all(&mut self.outputs, &r.gl, r.gl.fbo, r.frame) {
                     return self.fail(el, e);
                 }
                 let size = r.window.inner_size();
@@ -216,8 +211,8 @@ impl ApplicationHandler for App {
             for o in self.outputs.iter_mut() {
                 o.close(&r.gl);
             }
-            let mut errors = r.engine.log.clone();
-            errors.extend(r.engine.cgl.errors.iter().cloned());
+            let mut errors = r.patch.engine.log.clone();
+            errors.extend(r.patch.engine.cgl.errors.iter().cloned());
             for e in errors.iter().take(20) {
                 eprintln!("{}", e);
             }

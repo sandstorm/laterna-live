@@ -54,6 +54,7 @@ mod gpu_timer;
 
 // cables.gl in Rust (crates/cables-core), under the names the modules had before the split
 use cables_core::{audio, engine, gl, image, mixer, ops, pack, png};
+use cables_core::content::{Content, Patch};
 
 use std::collections::HashMap;
 use std::time::Instant;
@@ -192,12 +193,12 @@ fn play(f: &HashMap<String, String>) -> Result<(), String> {
         watch: f.contains_key("watch").then(|| std::path::PathBuf::from(&path)),
         control: control_addr(f),
     };
-    window::run(opts, CLOCK_BASE, outputs, Box::new(move |headless| {
-        let (e, report) = load_patch(headless, &path, assets.as_ref())?;
+    window::run(opts, outputs, Box::new(move |headless| {
+        let (p, report) = Patch::load(headless, &path, assets.as_ref().map(std::path::Path::new), CLOCK_BASE)?;
         if !report.unsupported.is_empty() {
             eprintln!("warning: unsupported ops: {}", report.unsupported.join(", "));
         }
-        Ok(e)
+        Ok(p)
     }))
 }
 
@@ -490,22 +491,21 @@ fn play_headless(f: &HashMap<String, String>, path: &str, assets: Option<&String
     }
     let headless = gl::Headless::new(width, height)?;
     eprintln!("renderer: {}", headless.gl.string(gl::RENDERER));
-    let (mut e, report) = load_patch(&headless, path, assets)?;
+    let load = || Patch::load(&headless, path, assets.map(std::path::Path::new), CLOCK_BASE);
+    let (mut p, report) = load()?;
     if !report.unsupported.is_empty() {
         eprintln!("warning: unsupported ops: {}", report.unsupported.join(", "));
     }
-    e.cgl.target_fbo = headless.fbo;
     let mut start = Instant::now();
     let mut watch = f.contains_key("watch").then(|| window::Watch::new(std::path::PathBuf::from(path)));
-    let control = control_addr(f).map(|a| control::Control::listen(&a, e.ops.len())).transpose()?;
+    let control = control_addr(f).map(|a| control::Control::listen(&a, p.engine.ops.len())).transpose()?;
     let mut first = 1u64;
     let mut result = Ok(());
     for k in 1u64.. {
         if watch.as_mut().is_some_and(|w| w.changed()) {
-            match load_patch(&headless, path, assets) {
-                Ok((ne, _)) => {
-                    e = ne;
-                    e.cgl.target_fbo = headless.fbo;
+            match load() {
+                Ok((np, _)) => {
+                    p = np;
                     start = Instant::now();
                     first = k;
                     eprintln!("patch reloaded");
@@ -519,12 +519,10 @@ fn play_headless(f: &HashMap<String, String>, path: &str, assets: Option<&String
             break;
         }
         if let Some(c) = &control {
-            c.apply(&mut e);
+            c.apply(&mut p.engine);
         }
-        e.loading = false;
-        e.fps_limit_slack_ms = 1.0;
-        e.frame(CLOCK_BASE + elapsed);
-        if let Some(err) = outputs.iter_mut().find_map(|o| o.present(&headless, headless.fbo, k).err()) {
+        p.frame(elapsed, headless.fbo);
+        if let Err(err) = output::present_all(&mut outputs, &headless, headless.fbo, k) {
             result = Err(err);
             break;
         }

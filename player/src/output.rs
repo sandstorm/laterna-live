@@ -24,6 +24,11 @@ pub trait Output {
     }
 }
 
+/// Sends the frame to every output; the first error stops it.
+pub fn present_all(outputs: &mut [Box<dyn Output>], gl: &Headless, src: GLuint, index: u64) -> Result<(), String> {
+    outputs.iter_mut().try_for_each(|o| o.present(gl, src, index))
+}
+
 /// Writes frame_NNNN.png files for selected frame numbers.
 pub struct PngSequence {
     pub dir: String,
