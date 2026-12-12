@@ -318,6 +318,13 @@ keys that stay on, the tied ones switched. A key patch runs on its own thread li
 A key restarts on take by default (`key-…` / `lt-…`): it starts from its first frame each time it goes on air (see
 restart on take above), so an animated key such as a lower third plays its way in every time.
 
+**Out animations.** A key patch can animate itself out instead of being faded: it sets the number variable
+`outSeconds` (Ops.Vars.VarSetNumber, e.g. 0.8: how long its out animation takes) and reads `onAir`
+(Ops.Vars.VarGetNumber). Going off with AUTO, OFF or a take, the switcher sets `onAir` to 0, leaves the key fully up
+for `outSeconds` while the patch animates out, then takes it away. Going on it sets `onAir` to 1 again (the in
+animation itself comes from restart on take). A patch without `outSeconds` fades at the key's rate; the windows'
+ON AIR (DSK CUT) stays a hard cut.
+
 ### Editing patches: the cables editor in the switcher
 
 The editor's preferences are kept in `~/.config/cables-native/editor-settings.json` (its intro tour counts as done).

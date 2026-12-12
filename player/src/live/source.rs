@@ -62,6 +62,10 @@ struct State {
     load_ms: f64,
     /// "unsupported: ..." from the load report
     note: Option<String>,
+    /// patch variables the switcher sets (`onAir`), applied before the next frame
+    vars: Vec<(String, f64)>,
+    /// the patch's out animation: the number variable `outSeconds` it sets (as of its last frame)
+    out_seconds: Option<f64>,
 }
 
 struct Shared {
@@ -93,6 +97,8 @@ impl Source {
                 cost: None,
                 load_ms: 0.0,
                 note: None,
+                vars: vec![],
+                out_seconds: None,
             }),
             wake: Condvar::new(),
             frames: Slots::default(),
@@ -139,6 +145,18 @@ impl Source {
     }
 
     /// Runs from now on with its time starting at 0 (a take of a held source, a hot cut, restart turned off).
+    /// Sets the patch's number variable `name` before its next frame (patch.setVarValue).
+    pub fn set_var(&self, name: &str, v: f64) {
+        let mut s = self.shared.state.lock().unwrap();
+        s.vars.retain(|(n, _)| n != name);
+        s.vars.push((name.to_string(), v));
+    }
+
+    /// How long the patch's own out animation takes (its variable `outSeconds`), if it has one.
+    pub fn out_seconds(&self) -> Option<f64> {
+        self.shared.state.lock().unwrap().out_seconds
+    }
+
     pub fn start(&self) {
         let mut s = self.shared.state.lock().unwrap();
         s.held = false;
@@ -218,6 +236,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let mut gpu = crate::gpu_timer::GpuTimers::new(&ctx, 1);
     let mut gpu_out = [None];
     let mut rendered: Option<Instant> = None;
+    let mut vars: Vec<(String, f64)> = vec![];
     loop {
         // the first frame at once (also when held), then one per tick
         if !first {
@@ -240,6 +259,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             }
             last_tick = s.tick;
             cap = s.cap;
+            vars.append(&mut s.vars);
         }
         // capped: render once the interval is over (a little early rather than a tick late)
         let interval = if cap.fps > 0.0 { 1.0 / cap.fps as f64 } else { 0.0 };
@@ -265,6 +285,9 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             }
         }
         if due {
+            for (n, v) in vars.drain(..) {
+                engine.set_var_value(&n, crate::engine::Value::Num(v));
+            }
             engine.loading = false;
             engine.fps_limit_slack_ms = 1.0;
             engine.frame(crate::CLOCK_BASE + start.elapsed().as_secs_f64());
@@ -317,7 +340,12 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         if due {
             meter.add(ms as f32, turn_ms);
         }
+        let out = engine.get_var("outSeconds").map(|i| engine.var_value(i)).and_then(|v| match v {
+            crate::engine::Value::Num(n) if *n > 0.0 => Some(*n),
+            _ => None,
+        });
         let mut s = sh.state.lock().unwrap();
+        s.out_seconds = out;
         if due {
             s.ms = ms;
         }

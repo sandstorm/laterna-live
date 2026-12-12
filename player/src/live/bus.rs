@@ -356,28 +356,65 @@ struct Dsk {
     /// was asked for
     fresh: Option<Arc<Source>>,
     fresh_for: Option<String>,
+    /// going off with the patch's own out animation: (start, its outSeconds); the key stays up until it ends
+    out: Option<(Instant, f64)>,
+    /// the source's `onAir` variable as last set (1 while on air)
+    air_var: bool,
 }
 
 impl Default for Dsk {
     fn default() -> Dsk {
-        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: None, fresh_for: None }
+        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: None, fresh_for: None, out: None, air_var: false }
     }
 }
 
 impl Dsk {
+    /// On / off at once (no out animation: a hard cut).
     fn cut(&mut self) {
         self.fade = None;
+        self.out = None;
         self.on = !self.on;
         self.level = if self.on { 1.0 } else { 0.0 };
     }
+    /// On / off over `secs`; going off, a patch with its own out animation plays it instead of the fade
+    /// (`play_out`).
     fn auto(&mut self, secs: f64) {
+        if self.play_out() {
+            return;
+        }
         if secs <= 0.0 {
             return self.cut();
         }
+        self.out = None;
         self.on = !self.on;
         self.fade = Some((Instant::now(), self.level, if self.on { 1.0 } else { 0.0 }, secs));
     }
+    /// A take with a tied key: cut, or its out animation when it goes off.
+    fn take(&mut self) {
+        if !self.play_out() {
+            self.cut();
+        }
+    }
+    /// Going off with the patch's own out animation: the patch sets the number variable `outSeconds`; its
+    /// variable `onAir` goes to 0 now and the key is taken away once that time is over. false: on air not, or
+    /// the patch has none.
+    fn play_out(&mut self) -> bool {
+        let Some((s, t)) = self.src.as_ref().filter(|_| self.on).and_then(|s| Some((s, s.out_seconds()?))) else { return false };
+        s.set_var("onAir", 0.0);
+        self.air_var = false;
+        self.on = false;
+        self.fade = None;
+        self.level = 1.0;
+        self.out = Some((Instant::now(), t));
+        true
+    }
     fn step(&mut self) {
+        if let Some((t, secs)) = self.out {
+            if t.elapsed().as_secs_f64() >= secs {
+                self.out = None;
+                self.level = 0.0;
+            }
+        }
         if let Some((t, from, to, secs)) = self.fade {
             let p = t.elapsed().as_secs_f64() / secs;
             if p >= 1.0 {
@@ -771,6 +808,7 @@ impl Bus {
                 Dest::Dsk(k) => {
                     let name = s.name.clone();
                     self.dsks[k].src = Some(s);
+                    self.dsks[k].air_var = false;
                     self.say(format!("KEY {}: {}", k + 1, name));
                 }
                 Dest::Fresh => {
@@ -1083,6 +1121,13 @@ impl Bus {
             if let Some(s) = d.src.as_ref().filter(|s| s.held()) {
                 s.start();
             }
+            // `onAir` back to 1 (it was 0 after an out animation; a fresh copy has the patch's own value)
+            if !d.air_var {
+                if let Some(s) = d.src.as_ref() {
+                    s.set_var("onAir", 1.0);
+                }
+                d.air_var = true;
+            }
         }
     }
 
@@ -1091,10 +1136,11 @@ impl Bus {
         self.dsks.iter().any(|d| d.tie)
     }
 
-    /// A CUT: the tied downstream keys go on or off with it (their tie used up).
+    /// A CUT: the tied downstream keys go on or off with it (their tie used up; going off with their out
+    /// animation if they have one).
     fn cut_tied(&mut self) {
         for d in self.dsks.iter_mut().filter(|d| d.tie) {
-            d.cut();
+            d.take();
             d.tie = false;
         }
         self.start_keys();
@@ -1418,6 +1464,42 @@ mod tests {
 
     fn count(dir: &std::path::Path) -> usize {
         std::fs::read_dir(dir).map(|d| d.count()).unwrap_or(0)
+    }
+
+    /// A key whose patch has an out animation (`outSeconds`): going off sets `onAir` to 0 and keeps the key up
+    /// for that long; without one it fades.
+    #[test]
+    fn key_plays_its_out_animation() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let pool = test_pool();
+        let e = pool.entries().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
+        let gl = Headless::new(16, 16).unwrap();
+        let src = pool.source(&e, (32, 18), true, false, gl.share_group(), Default::default(), String::new()).unwrap();
+        let mut d = Dsk { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
+        let until = Instant::now() + Duration::from_secs(5);
+        while src.status() != super::super::source::Status::Ready && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(src.out_seconds(), None, "no out animation: a fade");
+        d.auto(0.5);
+        assert!(!d.on && d.fade.is_some() && d.out.is_none());
+        // the patch says its out animation takes 0.2 s (here set from outside, as the patch would)
+        d = Dsk { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
+        src.set_var("outSeconds", 0.2);
+        let mut t = 0;
+        while src.out_seconds().is_none() && t < 200 {
+            src.tick(t + 1, Default::default());
+            std::thread::sleep(Duration::from_millis(20));
+            t += 1;
+        }
+        assert_eq!(src.out_seconds(), Some(0.2));
+        d.auto(0.5);
+        assert!(!d.on && d.fade.is_none() && d.out.is_some());
+        d.step();
+        assert_eq!(d.level, 1.0, "up while the patch animates out");
+        std::thread::sleep(Duration::from_millis(250));
+        d.step();
+        assert_eq!(d.level, 0.0);
     }
 
     /// A running ME takes a new routing: an output moves to another ME (closed there first), one is added. Two MEs
