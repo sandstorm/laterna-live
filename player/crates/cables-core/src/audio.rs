@@ -25,16 +25,25 @@ pub struct AudioIn {
 }
 
 impl AudioIn {
-    /// the last `n` mono samples, oldest first (zeros before the stream delivered enough)
+    /// the last `n` mono samples, oldest first (zeros before the stream delivered enough). The audio thread
+    /// waits for this lock, so it is held for two copies only (allocated before).
     pub fn latest(&self, n: usize) -> Vec<f32> {
-        let ring = self.ring.lock().unwrap();
         let mut out = vec![0.0; n];
-        let have = ring.len().min(n);
-        for (k, s) in ring.iter().skip(ring.len() - have).enumerate() {
-            out[n - have + k] = *s;
-        }
+        let ring = self.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let (front, back) = ring.as_slices();
+        newest_into(front, back, &mut out);
         out
     }
+}
+
+/// The newest samples of a ring held as two slices (front, then back) into the end of `out`; what the ring lacks
+/// stays as it is in `out`.
+fn newest_into(front: &[f32], back: &[f32], out: &mut [f32]) {
+    let n = out.len();
+    let from_back = back.len().min(n);
+    out[n - from_back..].copy_from_slice(&back[back.len() - from_back..]);
+    let from_front = front.len().min(n - from_back);
+    out[n - from_back - from_front..n - from_back].copy_from_slice(&front[front.len() - from_front..]);
 }
 
 /// "name[:channels]" -> (name, 0-based channels; empty = all)
@@ -82,15 +91,17 @@ pub fn open(spec: &str) -> Result<AudioIn, String> {
         return Err(format!("audio input has {} channels, channel {} requested", n_ch, c + 1));
     }
     let pick: Vec<usize> = if channels.is_empty() { (0..n_ch).collect() } else { channels };
-    let ring = Arc::new(Mutex::new(VecDeque::with_capacity(RING + 4096)));
+    let ring = Arc::new(Mutex::new(VecDeque::with_capacity(RING)));
     let sink = ring.clone();
+    // on the audio thread: never more than RING samples, so the ring never grows (no allocation there)
     let push = move |frames: &mut dyn Iterator<Item = f32>| {
-        let mut r = sink.lock().unwrap();
+        let mut r = sink.lock().unwrap_or_else(|e| e.into_inner());
         for s in frames {
+            if r.len() == RING {
+                r.pop_front();
+            }
             r.push_back(s);
         }
-        let extra = r.len().saturating_sub(RING);
-        r.drain(..extra);
     };
     let err = |e: cpal::StreamError| eprintln!("audio input: {}", e);
     let stream_config: cpal::StreamConfig = config.clone().into();
@@ -254,6 +265,29 @@ impl Analyser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The newest samples from a wrapped ring, against a plain copy of the last n.
+    #[test]
+    fn newest_samples_of_a_wrapped_ring() {
+        let mut ring = VecDeque::with_capacity(8);
+        for k in 0..13 {
+            if ring.len() == 8 {
+                ring.pop_front();
+            }
+            ring.push_back(k as f32);
+        }
+        for n in [0, 1, 3, 5, 8, 11] {
+            let mut out = vec![0.0; n];
+            let (f, b) = ring.as_slices();
+            newest_into(f, b, &mut out);
+            let mut want = vec![0.0; n];
+            let have = ring.len().min(n);
+            for (k, s) in ring.iter().skip(ring.len() - have).enumerate() {
+                want[n - have + k] = *s;
+            }
+            assert_eq!(out, want, "n = {}", n);
+        }
+    }
 
     #[test]
     fn analyser_finds_a_sine() {
