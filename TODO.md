@@ -188,8 +188,10 @@ feeds per key layer from Rust; one key-name rule; `output::present_all` / one fr
 show.json shape; unknown flags rejected; `Bus::frame` split along its timing stages; one compositor (`mix` mixes
 with `weighted_sum` like live); typed ME config (`MeConfig`, checked when the show is read); `Fresh` for the
 restart-on-take copies of PVW and the keys.
-Open: drop Packer's GL state save/restore with a written Output state contract;
-fewer allocations per effect.
+Open (left on purpose, 12 Dec): Packer's GL state save/restore stays while `play` runs outputs on the engine's own
+context (cgl caches the bound program / VAO / framebuffer; a pack pass that changed them would break the next frame);
+it can go once outputs only run on bus contexts, and needs a DeckLink run to check. Fewer allocations per effect:
+needs a profile on the show machine first (no GPU here).
 
 ## 4. Integration with the cables editor
 
