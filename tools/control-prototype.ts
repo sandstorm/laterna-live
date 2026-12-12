@@ -144,8 +144,18 @@ const data = { name: show.name ?? showDir.split("/").filter(Boolean).pop(), mes,
 let page = readFileSync(join(root, "player/src/live/control.html"), "utf8");
 const style = page.match(/<style>[\s\S]*?<\/style>/)![0];
 const body = page.match(/<body>([\s\S]*)<\/body>/)![1];
-const main = body.replace("const WS_PORT = __WS_PORT__;", "const WS_PORT = 0; // the prototype's socket is emulated");
-if (main === body) throw new Error("control.html: no __WS_PORT__");
+// the page talks to the emulator: its socket, fetch and PIN cookie are rewritten (no browser globals replaced)
+const rewrites: [RegExp, string][] = [
+  [/const WS_PORT = __WS_PORT__;/g, "const WS_PORT = 0; // the prototype's socket is emulated"],
+  [/new WebSocket\(/g, "new window.__emu.WebSocket("],
+  [/(?<![.\w])fetch\(/g, "window.__emu.fetch("],
+  [/document\.cookie/g, '""'],
+];
+let main = body;
+for (const [re, to] of rewrites) {
+  if (!re.test(main)) throw new Error(`control.html: no ${re}`);
+  main = main.replace(re, to);
+}
 const at = main.indexOf("<script>");
 
 const EMULATOR = String.raw`
@@ -167,6 +177,24 @@ const EMULATOR = String.raw`
 .protobar { background: #1d2a44; color: #cfe0ff; font-size: 12px; padding: 6px 10px; border-radius: 6px; margin-bottom: 10px; }
 </style>
 <div class="protobar" id="protobar">Prototype: the real control page with an emulated switcher in this page. No player runs; what the outputs would show is drawn below the log with stand-in pictures. Your setup, controls and presets stay in this browser.</div>
+<script>
+// a script error shows in the banner (the prototype runs in other people's browsers, without a console at hand)
+(() => {
+  const shown = new Set();
+  const show = (msg) => {
+    if (shown.has(msg) || shown.size > 5) return;
+    shown.add(msg);
+    const bar = document.getElementById("protobar");
+    if (!bar) return;
+    const p = document.createElement("div");
+    p.style.cssText = "color:#ffb4a8;margin-top:4px;font-family:ui-monospace,monospace";
+    p.textContent = "script error: " + msg;
+    bar.append(p);
+  };
+  window.addEventListener("error", (e) => show(e.message + (e.lineno ? " (line " + e.lineno + ")" : "")));
+  window.addEventListener("unhandledrejection", (e) => show(String(e.reason)));
+})();
+</script>
 <script>
 "use strict";
 (() => {
@@ -391,18 +419,19 @@ class EmulatedSocket {
   send(text) { const r = message(JSON.parse(text)); if (r) this.onmessage?.({ data: JSON.stringify(r) }); push(); }
   close() { sockets.delete(this); }
 }
-window.WebSocket = EmulatedSocket;
-const reply = (v) => Promise.resolve(new Response(JSON.stringify(v), { status: 200, headers: { "content-type": "application/json" } }));
-window.fetch = (url, opt) => {
+// the page's calls are rewritten to these (the generator), so nothing depends on replacing the browser's globals,
+// which a sandboxed frame may not allow
+const reply = (v, status = 200) => Promise.resolve({ ok: status === 200, status, json: () => Promise.resolve(v), text: () => Promise.resolve(JSON.stringify(v)) });
+setInterval(() => { try { step(); push(); } catch (e) { console.error(e); } }, 50);
+window.__emu = { WebSocket: EmulatedSocket, fetch: (url, opt) => {
   const u = String(url);
   if (u.startsWith("/api/state")) return reply(state());
   const body = opt?.body ? JSON.parse(opt.body) : {};
   if (u === "/api/act") return reply(act(body) ?? { ok: true });
   if (u === "/api/message") return reply(message(body) ?? { ok: true });
   if (u === "/api/layout") return reply(message({ layout: body.layout }) ?? { ok: true });
-  return Promise.resolve(new Response("", { status: 404 }));
-};
-setInterval(() => { step(); push(); }, 50);
+  return reply(null, 404);
+} };
 
 // links to the switcher's other pages: not here
 document.querySelectorAll('a[href="/outputs"], a[href^="/edit"]').forEach((a) => {
