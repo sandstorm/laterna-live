@@ -274,3 +274,19 @@ run = "player/target/release/cables-native play"
 description = "Per op: how many corpus patches use it and whether the native player supports it (static, no browser); --json for JSON"
 depends = ["corpus:fetch", "player:build"]
 run = "node tools/corpus-ops.ts"
+
+[tasks."gpu:probe"]
+description = "Can this GPU time itself? Timer queries vs a fence vs glFinish on a test shader; --patch times a patch's frames"
+depends = ["player:build"]
+quiet = true
+usage = '''
+flag "--patch <file>" help="also time this patch's frames (GPU, fence, glFinish, CPU)"
+flag "--frames <n>" default="120" help="frames of the patch"
+flag "--width <px>" default="1920"
+flag "--height <px>" default="1080"
+'''
+run = '''
+args="--width ${usage_width} --height ${usage_height}"
+[ -n "${usage_patch:-}" ] && args="$args --patch ${usage_patch} --frames ${usage_frames}"
+player/target/release/cables-native gpu-probe $args
+'''

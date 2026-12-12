@@ -25,6 +25,9 @@
 //!                      [--output-window | --fullscreen [--display n]]  (--folder; else the output window opens with O)
 //!                      [--width --height --no-vsync --syphon --decklink as for play]  (--folder; show.json per bus)
 //!
+//! GPU timing probe (can this GPU measure its own time? timer queries vs a fence vs glFinish; see gpu_probe.rs):
+//!   cables-native gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
+//!
 //! Mixer:
 //!   cables-native mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
 
@@ -62,6 +65,7 @@ mod timing;
 mod video;
 mod window;
 mod gltf_load; // --- gltf ---
+mod gpu_probe;
 
 use std::collections::HashMap;
 use std::time::Instant;
@@ -80,6 +84,7 @@ fn main() {
         Some("mix") => mix(&flags(&args[2..])),
         Some("play") => play(&flags(&args[2..])),
         Some("live") => live(&flags(&args[2..])),
+        Some("gpu-probe") => gpu_probe::run(&flags(&args[2..])),
         Some("syphon-list") => syphon_list(),
         Some("decklink-list") => decklink_list(),
         Some("decklink-setup") => decklink_setup(&flags(&args[2..])),
@@ -100,7 +105,7 @@ fn main() {
             let img = image::decode(&std::fs::read(src).map_err(|e| e.to_string())?)?;
             std::fs::write(dst, png::encode_rgba(img.width, img.height, &img.data)).map_err(|e| e.to_string())
         })(),
-        _ => Err("usage: cables-native list-ops | render ... | bench ... | play ... | live ... | mix ... (see PROTOCOL.md)".into()),
+        _ => Err("usage: cables-native list-ops | render ... | bench ... | play ... | live ... | mix ... | gpu-probe (see PROTOCOL.md)".into()),
     };
     if let Err(e) = result {
         eprintln!("error: {}", e);

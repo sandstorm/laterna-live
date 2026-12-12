@@ -462,6 +462,11 @@ impl Headless {
         }
     }
 
+    /// A GL or EGL function by name (extension functions included), null when there is none.
+    pub fn proc_address(&self, name: &str) -> *mut c_void {
+        unsafe { (self.egl.get_proc)(cstr(name).as_ptr()) }
+    }
+
     /// This context's share group: contexts made from it (on other threads) share textures with this one.
     pub fn share_group(&self) -> ShareGroup {
         ShareGroup { egl: self.egl }
