@@ -69,15 +69,15 @@ fn main() {
     let result = match args.get(1).map(|s| s.as_str()) {
         Some("list-ops") => list_ops(),
         Some("audio-list") => audio::list(),
-        Some("render") => render(&flags(&args[2..])),
-        Some("bench") => bench(&flags(&args[2..])),
-        Some("mix") => mix(&flags(&args[2..])),
-        Some("play") => play(&flags(&args[2..])),
-        Some("live") => live(&flags(&args[2..])),
-        Some("gpu-probe") => gpu_probe::run(&flags(&args[2..])),
+        Some("render") => flags_of("render", &args[2..]).and_then(|f| render(&f)),
+        Some("bench") => flags_of("bench", &args[2..]).and_then(|f| bench(&f)),
+        Some("mix") => flags_of("mix", &args[2..]).and_then(|f| mix(&f)),
+        Some("play") => flags_of("play", &args[2..]).and_then(|f| play(&f)),
+        Some("live") => flags_of("live", &args[2..]).and_then(|f| live(&f)),
+        Some("gpu-probe") => flags_of("gpu-probe", &args[2..]).and_then(|f| gpu_probe::run(&f)),
         Some("syphon-list") => syphon_list(),
         Some("decklink-list") => decklink_list(),
-        Some("decklink-setup") => decklink_setup(&flags(&args[2..])),
+        Some("decklink-setup") => flags_of("decklink-setup", &args[2..]).and_then(|f| decklink_setup(&f)),
         // shell completion (mise tasks): one "<device>:<mode>" per line, nothing without driver/devices
         Some("decklink-specs") => {
             #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
@@ -88,7 +88,7 @@ fn main() {
             }
             Ok(())
         }
-        Some("syphon-grab") => syphon_grab(&flags(&args[2..])),
+        Some("syphon-grab") => flags_of("syphon-grab", &args[2..]).and_then(|f| syphon_grab(&f)),
         // diagnostic: decode an image file with the built-in decoders and write it as PNG
         Some("decode-image") => (|| {
             let (src, dst) = (args.get(2).ok_or("decode-image <in> <out.png>")?, args.get(3).ok_or("decode-image <in> <out.png>")?);
@@ -100,6 +100,43 @@ fn main() {
     if let Err(e) = result {
         eprintln!("error: {}", e);
         std::process::exit(1);
+    }
+}
+
+/// The flags each command reads; any other is an error (a typo like --fullscren would otherwise be ignored).
+const KNOWN_FLAGS: [(&str, &[&str]); 8] = [
+    ("render", &["patch", "out", "width", "height", "frames", "assets", "load-frames", "no-draw", "seed", "params"]),
+    ("bench", &["patch", "out", "width", "height", "frames", "warmup", "assets", "no-draw"]),
+    ("mix", &["patch", "out", "width", "height", "frames", "fade", "curve", "assets", "seed"]),
+    ("play", &[
+        "patch", "assets", "width", "height", "fullscreen", "display", "no-vsync", "syphon", "decklink", "no-window", "fps", "seconds",
+        "watch", "control", "audio-in", "seed",
+    ]),
+    ("live", &[
+        "folder", "show", "rate", "restart-at-take", "clock", "demo", "snap", "seconds", "no-window", "fps", "web", "edit", "no-web", "pin",
+        "no-edit", "no-edit-pgm", "no-on-top", "output-window", "fullscreen", "display", "width", "height", "keys", "no-vsync", "syphon",
+        "decklink", "audio-in", "seed",
+    ]),
+    ("gpu-probe", &["width", "height", "patch", "frames", "assets"]),
+    ("syphon-grab", &["server", "out", "timeout"]),
+    ("decklink-setup", &["simulate", "mode", "goal", "yes", "test", "out"]),
+];
+
+/// `flags`, checked against the command's known flags.
+fn flags_of(cmd: &str, args: &[String]) -> Result<HashMap<String, String>, String> {
+    let f = flags(args);
+    let known = KNOWN_FLAGS.iter().find(|k| k.0 == cmd).map(|k| k.1).unwrap_or(&[]);
+    let mut unknown: Vec<&String> = f.keys().filter(|k| !known.contains(&k.as_str())).collect();
+    unknown.sort();
+    match unknown.first() {
+        None => Ok(f),
+        Some(_) => Err(format!(
+            "{}: unknown flag{} {} (it takes: --{})",
+            cmd,
+            if unknown.len() > 1 { "s" } else { "" },
+            unknown.iter().map(|k| format!("--{}", k)).collect::<Vec<_>>().join(" "),
+            known.join(" --")
+        )),
     }
 }
 
@@ -712,4 +749,23 @@ fn json_string(s: &str) -> String {
     }
     o.push('"');
     o
+}
+
+#[cfg(test)]
+mod flag_tests {
+    use super::*;
+
+    fn args(a: &str) -> Vec<String> {
+        a.split_whitespace().map(String::from).collect()
+    }
+
+    #[test]
+    fn unknown_flags_are_errors() {
+        assert!(flags_of("play", &args("--patch p.json --fullscreen --display 1")).is_ok());
+        let e = flags_of("play", &args("--patch p.json --fullscren")).unwrap_err();
+        assert!(e.contains("unknown flag --fullscren"), "{}", e);
+        assert!(flags_of("live", &args("--show s --web 8600 --pin 1234")).is_ok());
+        assert!(flags_of("render", &args("--patch a --out o --width 1 --height 1 --frames 1 --params {}")).is_ok());
+        assert!(flags_of("render", &args("--patch a --fullscreen --x")).unwrap_err().contains("flags --fullscreen --x"));
+    }
 }
