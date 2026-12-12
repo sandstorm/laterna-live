@@ -314,7 +314,8 @@ function timingBar(t) {
 
 /** a patch's cost on its button: the bar against the active ME's frame period */
 function showCost(d, e, periodMs, cap) {
-  const c = e?.cost;
+  // only while the patch runs (measured in the last seconds)
+  const c = e?.cost?.live ? e.cost : null;
   const bar = d.querySelector(".cost > span"), txt = d.querySelector(".ms");
   if (!bar || !txt) return;
   // the larger of CPU and GPU time: whichever the frame waits for
@@ -322,7 +323,7 @@ function showCost(d, e, periodMs, cap) {
   bar.style.width = `${Math.min(100, frac * 100)}%`;
   bar.parentElement.className = "cost" + (frac > 0.75 ? " hot" : frac > 0.4 ? " warm" : "");
   const gpu = c?.gpuMs != null ? ` · GPU ${c.gpuMs.toFixed(1)}` : "";
-  txt.textContent = c ? `${c.ms.toFixed(1)} ms${gpu}${cap || c.fps < 0.9 * (1000 / periodMs) ? ` · ${c.fps.toFixed(0)}/s` : ""}` : "";
+  txt.textContent = !c ? "" : `${c.ms.toFixed(1)} ms${gpu}${cap || c.fps < 0.9 * (1000 / periodMs) ? ` · ${c.fps.toFixed(0)}/s` : ""}`;
   txt.title = c ? `CPU per frame ${c.ms.toFixed(2)} ms (max ${c.maxMs.toFixed(1)}), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames/s, waited for the GPU turn ${c.turnMs.toFixed(1)} ms` : "";
 }
 
@@ -611,9 +612,9 @@ function openModal(id) {
   }
 
   // cost
-  const c = e.cost;
+  const c = e.cost?.live ? e.cost : null;
   const sec4 = el("div", "msec");
-  sec4.append(el("p", "dim", c ? `CPU ${c.ms.toFixed(2)} ms per frame (max ${c.maxMs.toFixed(1)}), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames a second` : "Not running: the cost shows once the patch has run."));
+  sec4.append(el("p", "dim", c ? `CPU ${c.ms.toFixed(2)} ms per frame (max ${c.maxMs.toFixed(1)}), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames a second` : "Not running: the cost shows while it runs."));
   if (e.edit) {
     const a = el("a", "medit", "open in the editor ↗");
     a.href = e.edit; a.target = "_blank";

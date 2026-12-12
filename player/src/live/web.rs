@@ -410,7 +410,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                     Some(format!("/patch/{}/screenshot.{}?t={}", url, x, t))
                 })
             });
-            let cost = pool.cost(&e.id).map(|c| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms}));
+            let cost = pool.cost(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "edit": editor.then(|| format!("/edit/{}", url)), "thumb": thumb,
@@ -501,6 +501,8 @@ mod tests {
         assert_eq!(s["reloadPgm"], false);
         assert_eq!(s["layout"]["order"], json!([]));
         assert_eq!(s["entries"][0]["cost"], Value::Null, "no cost before it ran");
+        shared.pool.set_cost("led/a b", crate::timing::Cost { mean_ms: 2.0, ..Default::default() });
+        assert_eq!(state(&shared, true)["entries"][0]["cost"]["live"], true, "measured just now: it runs");
         assert_eq!(s["buses"][0]["timing"], Value::Null);
         let w = Window { fps: 50.0, mean: crate::timing::Times([1.0; crate::timing::STAGES]), ..Default::default() };
         let t = timing_json(&w, 50.0);

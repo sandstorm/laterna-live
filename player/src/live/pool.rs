@@ -99,7 +99,8 @@ pub struct Pool {
     /// the layout's caps, by id
     caps: RwLock<HashMap<String, Cap>>,
     /// per id: the last second's cost while it ran
-    costs: Mutex<HashMap<String, Cost>>,
+    /// per patch: its last second's cost and when it was measured
+    costs: Mutex<HashMap<String, (Cost, std::time::Instant)>>,
     /// --restart-at-take: scenes restart on take too
     restart_scenes: bool,
     sources: Mutex<HashMap<SourceKey, Weak<Source>>>,
@@ -171,10 +172,11 @@ impl Pool {
     }
 
     pub fn set_cost(&self, id: &str, c: Cost) {
-        self.costs.lock().unwrap().insert(id.to_string(), c);
+        self.costs.lock().unwrap().insert(id.to_string(), (c, std::time::Instant::now()));
     }
-    pub fn cost(&self, id: &str) -> Option<Cost> {
-        self.costs.lock().unwrap().get(id).copied()
+    /// The patch's cost when it last ran, and whether it runs now (measured in the last 2.5 s).
+    pub fn cost(&self, id: &str) -> Option<(Cost, bool)> {
+        self.costs.lock().unwrap().get(id).map(|(c, t)| (*c, t.elapsed().as_secs_f32() < 2.5))
     }
 
     /// The patch waits at its first frame until it goes on air.
