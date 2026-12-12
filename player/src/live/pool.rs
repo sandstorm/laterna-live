@@ -11,6 +11,10 @@
 //! loaded again once it is off air. Set per patch; else its group's `restart`; else on for keys, and for scenes
 //! when the switcher runs with `--restart-at-take`.
 //!
+//! A patch can be capped ("cap": {id: {"fps": 2, "blend": true}}): it renders at most that often, holding or
+//! crossfading in between (source.rs). The page shows each patch's cost (CPU ms per frame, frames a second) as
+//! the sources report it (`cost`).
+//!
 //! Sources are shared: an ME asking for a patch that another ME of the same size already runs gets that one
 //! (`source`), so it renders once per show tick. A saved patch file is a new source (the key holds its save time).
 
@@ -22,7 +26,8 @@ use std::time::SystemTime;
 use serde_json::{json, Map, Value};
 
 use super::bus::Log;
-use super::source::Source;
+use super::source::{Cap, Source};
+use crate::timing::Cost;
 use crate::gl::ShareGroup;
 
 pub const LAYOUT: &str = "layout.json";
@@ -87,6 +92,10 @@ pub struct Pool {
     /// per id: the last load error or unsupported ops
     notes: Mutex<HashMap<String, String>>,
     layout: Mutex<Value>,
+    /// the layout's caps, by id
+    caps: RwLock<HashMap<String, Cap>>,
+    /// per id: the last second's cost while it ran
+    costs: Mutex<HashMap<String, Cost>>,
     /// --restart-at-take: scenes restart on take too
     restart_scenes: bool,
     sources: Mutex<HashMap<SourceKey, Weak<Source>>>,
@@ -101,7 +110,10 @@ impl Pool {
             return Err(format!("{}: no subfolders with a patch.json", folders.join(", ")));
         }
         let layout = load_layout(&root, legacy);
+        let caps = RwLock::new(caps_of(&layout));
         Ok(Pool {
+            caps,
+            costs: Default::default(),
             root,
             groups,
             entries: RwLock::new(Arc::new(entries)),
@@ -144,8 +156,21 @@ impl Pool {
         let l = clean_layout(v).ok_or("layout {order, keys, scenes, restart, stars} needed")?;
         let file = self.root.join(LAYOUT);
         std::fs::write(&file, serde_json::to_string_pretty(&l).unwrap_or_default() + "\n").map_err(|e| format!("{}: {}", file.display(), e))?;
+        *self.caps.write().unwrap() = caps_of(&l);
         *self.layout.lock().unwrap() = l;
         Ok(())
+    }
+
+    /// How often the patch `id` renders.
+    pub fn cap(&self, id: &str) -> Cap {
+        self.caps.read().unwrap().get(id).copied().unwrap_or_default()
+    }
+
+    pub fn set_cost(&self, id: &str, c: Cost) {
+        self.costs.lock().unwrap().insert(id.to_string(), c);
+    }
+    pub fn cost(&self, id: &str) -> Option<Cost> {
+        self.costs.lock().unwrap().get(id).copied()
     }
 
     /// The patch is a key (KEY rows), else a scene.
@@ -203,11 +228,23 @@ fn is_key(l: &Value, e: &Entry) -> bool {
     }
 }
 
+fn caps_of(l: &Value) -> HashMap<String, Cap> {
+    let mut m = HashMap::new();
+    for (id, c) in l["cap"].as_object().into_iter().flatten() {
+        let fps = c["fps"].as_f64().unwrap_or(0.0) as f32;
+        if fps > 0.0 {
+            m.insert(id.clone(), Cap { fps, blend: c["blend"].as_bool().unwrap_or(false) });
+        }
+    }
+    m
+}
+
 fn strings(v: &Value) -> Option<Vec<String>> {
     v.as_array()?.iter().map(|x| x.as_str().map(String::from)).collect()
 }
 
-/// Keeps what the layout holds: {order, keys, scenes, restart: {id: bool}, stars: {ME: {scene | dskN: [ids]}}}.
+/// Keeps what the layout holds: {order, keys, scenes, restart: {id: bool}, cap: {id: {fps, blend}},
+/// stars: {ME: {scene | dskN: [ids]}}}.
 pub fn clean_layout(v: &Value) -> Option<Value> {
     let mut stars = Map::new();
     for (me, s) in v.get("stars")?.as_object()? {
@@ -223,12 +260,20 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
     for (id, b) in v.get("restart").and_then(|r| r.as_object()).into_iter().flatten() {
         restart.insert(id.clone(), json!(b.as_bool()?));
     }
+    let mut cap = Map::new();
+    for (id, c) in v.get("cap").and_then(|r| r.as_object()).into_iter().flatten() {
+        let fps = c.get("fps")?.as_f64()?;
+        if fps > 0.0 {
+            cap.insert(id.clone(), json!({"fps": fps.min(240.0), "blend": c.get("blend").and_then(|b| b.as_bool()).unwrap_or(false)}));
+        }
+    }
     Some(json!({
         "version": 2,
         "order": strings(v.get("order")?)?,
         "keys": strings(v.get("keys")?)?,
         "scenes": strings(v.get("scenes")?)?,
         "restart": restart,
+        "cap": cap,
         "stars": stars,
     }))
 }
@@ -318,8 +363,11 @@ mod tests {
         // the page sets restart for one patch; saved as <root>/layout.json, version 2
         let mut l2 = l.clone();
         l2["restart"] = json!({"bg/01-a": true});
+        l2["cap"] = json!({"bg/02-b": {"fps": 2, "blend": true}, "bg/01-a": {"fps": 0}});
         pool.set_layout(&l2).unwrap();
         assert!(pool.restart(&e[0]));
+        assert_eq!(pool.cap("bg/02-b"), Cap { fps: 2.0, blend: true });
+        assert_eq!(pool.cap("bg/01-a"), Cap::default(), "fps 0: not capped");
         let saved: Value = serde_json::from_str(&std::fs::read_to_string(root.join(LAYOUT)).unwrap()).unwrap();
         assert_eq!(saved["version"], 2);
         assert_eq!(saved["restart"]["bg/01-a"], true);

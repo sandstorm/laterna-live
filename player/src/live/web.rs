@@ -3,10 +3,11 @@
 //! (`?pin=1234`), the page keeps it in a cookie.
 //!
 //!   /                 control surface
-//!   GET  /api/state   the source pool (groups, patches), its layout, the MEs with tally and key layers, the log
-//!                     (the page polls it)
+//!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
+//!                     layers and frame timing per stage, the log (the page polls it)
 //!   POST /api/act     {"bus": 0, "action": "cue", "index": 2}   (index: a pool entry; key layer actions: "dsk": k)
 //!   POST /api/layout  {"layout": {"order": [ids], "keys": [ids], "scenes": [ids], "restart": {id: bool},
+//!                     "cap": {id: {"fps": 2, "blend": true}},
 //!                     "stars": {"<ME>": {"scene": [ids], "dsk1": [ids], …}}}}: the show's layout (pool.rs), in
 //!                     effect at once, saved as <show>/layout.json
 //!   /edit, /edit/...  the editor (editor::Backend), /patch/... patch files (thumbnails)
@@ -20,6 +21,7 @@ use serde_json::{json, Value};
 use tiny_http::{Method, Request, Response, Server};
 
 use super::bus::{BusView, Log};
+use crate::timing::{Stage, Window};
 use super::pool::Pool;
 use super::route::Route;
 use super::Action;
@@ -329,8 +331,9 @@ fn state(shared: &Shared, editor: bool) -> Value {
                     Some(format!("/patch/{}/screenshot.{}?t={}", url, x, t))
                 })
             });
+            let cost = pool.cost(&e.id).map(|c| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps}));
             json!({
-                "id": e.id, "name": e.name, "group": e.group, "key": pool.is_key(e), "restart": pool.restart(e),
+                "id": e.id, "name": e.name, "group": e.group, "key": pool.is_key(e), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "edit": editor.then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
@@ -347,6 +350,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on,
                 "demo": v.demo, "fps": v.fps, "error": v.error, "late": v.late, "worstMs": v.worst_ms, "loading": v.loading,
+                "timing": v.timing.as_ref().map(|w| timing_json(w, v.target_fps)),
                 "dsks": v.dsks.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
             })
         })
@@ -358,6 +362,12 @@ fn state(shared: &Shared, editor: bool) -> Value {
         "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
+}
+
+/// A second of an ME's frames: fps, late frames, the frame period, ms per stage (mean, and in the busiest frame).
+fn timing_json(w: &Window, target_fps: f64) -> Value {
+    let stages: Vec<Value> = Stage::ALL.iter().map(|s| json!({"name": s.name(), "idle": s.idle(), "mean": w.mean.get(*s), "worst": w.worst.get(*s)})).collect();
+    json!({"fps": w.fps, "late": w.late, "worstMs": w.worst_ms, "periodMs": 1000.0 / target_fps.max(1.0), "work": w.mean.work(), "worstWork": w.worst.work(), "stages": stages})
 }
 
 #[cfg(test)]
@@ -410,6 +420,13 @@ mod tests {
         assert_eq!(s["buses"][0]["size"], json!([768, 256]));
         assert_eq!(s["reloadPgm"], false);
         assert_eq!(s["layout"]["order"], json!([]));
+        assert_eq!(s["entries"][0]["cost"], Value::Null, "no cost before it ran");
+        assert_eq!(s["buses"][0]["timing"], Value::Null);
+        let w = Window { fps: 50.0, mean: crate::timing::Times([1.0; crate::timing::STAGES]), ..Default::default() };
+        let t = timing_json(&w, 50.0);
+        assert_eq!(t["periodMs"], 20.0);
+        assert_eq!(t["work"], 7.0, "idle stages (clock, pace) left out");
+        assert_eq!(t["stages"][0]["name"], "clock");
         let _ = std::fs::remove_dir_all(&root);
         shared.switches.reload_pgm.store(true, Ordering::Relaxed);
         assert_eq!(state(&shared, true)["reloadPgm"], true);

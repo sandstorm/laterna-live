@@ -171,6 +171,25 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Setup: DeckLink wizard on the web page (then drop the terminal `decklink-setup`).
 - [ ] Cross-feed: an ME's program as a source of another ME.
 - [ ] Shared sources only between MEs of the same frame size; MEs of different sizes each render their own.
+- [x] Frame timing per stage and cost per patch on the web page; per-patch frame rate caps with hold / crossfade.
+- [ ] Per-op self time (`Engine::with_op`), top ops per patch on the page; shader compiles counted per op.
+- [ ] GPU time (EXT_disjoint_timer_query, if ANGLE/Metal has it): per source frame and per ME stage.
+- [ ] Present time per output, DeckLink late / dropped counts live (`cn_dl_output_stats` once a second); show the
+      card's queue wait and the vsync swap as pacing, not as cost.
+- [ ] `play` / `play --no-window`: the same stage timing on stderr.
+
+## 3c. Design review (Dec 2026, read-only; ranked)
+
+Quick wins: Syphon without clients does nothing and fences instead of glFinish (`syphon.rs` present, a full GPU
+drain per frame today); drop Packer's GL state save/restore with a written Output state contract; feed and key names
+from Rust (outputs.html hard-codes dsk1/dsk2; control.html's key-name regex differs from `pool::key_by_name`);
+`Engine::set_realtime` / `retarget` / `output::present_all` instead of four copied loops; small fixes (pack.rs link
+status, one `gl::program`, cached libGLESv2 handle in ShareGroup, audio read under the cpal lock without allocating,
+fewer allocations per effect).
+Larger: split `Bus::frame` along the timing stages; `PatchId` instead of pool indexes in actions (a rescan can
+make an index in flight name another patch); one `Layer` type for the restart-on-take lifecycle; typed ME config
+and `live/show.rs` with tests per legacy show.json shape; one compositor in mixer.rs (`mix` and live use different
+paths today); reject unknown flags.
 
 ## 4. Integration with the cables editor
 

@@ -268,9 +268,21 @@ newest frames (GPU fences, no CPU waits) and presents its outputs, the output wi
 thread: with vsync the display paces the bus, with DeckLink the card does, else `fps` (an ME that does not drive the
 show clock follows its ticks). So cueing, a hot cut, a save in the editor or restart on take load in the background (the old patch stays until the new one is ready)
 and never stop the program, and the multiview / web page cannot hold it up. When the bus falls behind, the
-preview renders only every 4th frame (not during AUTO). Late frames (over 1.5 frame periods) are counted on the
-web page (bus tile: fps, longest frame) and logged once a second with where the time went (waiting for the
-patches' frames, mix + outputs, the output window's swap, the copy for the multiview). On ANGLE's
+preview renders only every 4th frame (not during AUTO), and so do off-air keys. Late frames (over 1.5 frame periods)
+are counted on the web page and logged once a second with the stages of the busiest frame.
+
+**Where the time goes.** Each ME measures its frame in stages (`timing.rs`): waiting for the show clock, waiting
+for its GPU turn (serialized GL: the sources render meanwhile), commands, sources (loads put in place, frames
+asked for), mix, outputs (a DeckLink card's full queue waits here), the output window's swap (vsync), the copy for
+the multiview, and pacing. The web page draws them per ME as one bar against the frame period (mean of the last
+second, a white tick at the busiest frame, red when frames were late), with ms per stage below. Each patch button
+shows the patch's CPU ms per frame as a thin bar against the period (green, yellow over 40 %, red over 75 %) and its
+frames per second when it renders less than every frame. All CPU time: GPU work shows where something waits for it.
+
+**Frame rate caps.** In setup each patch can be capped (every frame, 30, 15, 10, 5, 2, 1 a second): it renders at
+most that often, e.g. a slow background behind the lower thirds, and leaves the GPU to what moves. Between renders
+it holds the last frame or **crossfades** from the previous render to the newest (smooth for slow pictures, one
+interval behind; a cheap blend per frame instead of the whole patch). Saved in layout.json (`"cap"`). On ANGLE's
 OpenGL backend (no Metal, e.g. software rendering) contexts used from several threads break, so there the threads
 take turns on the GPU (logged at start; `CN_GL_SERIAL=1|0` forces it on or off).
 

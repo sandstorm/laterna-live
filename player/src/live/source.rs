@@ -8,6 +8,12 @@
 //! UI. Each ME reads the newest one (`acquire` .. `release` around its frame, as its own reader): one frame of
 //! latency, no waiting.
 //!
+//! A patch can be capped (pool.rs, set per patch on the web page): it renders at most `fps` frames a second,
+//! e.g. a slow background at 2. Between its renders it either holds the last frame or, with `blend`, crossfades
+//! from the previous render to the newest over the interval (one interval behind, smooth for slow pictures): a
+//! cheap blend per tick instead of the whole patch. Each second the source sums up its cost (CPU ms per frame,
+//! frames rendered) for the page.
+//!
 //! Dropping the last handle ends the thread without waiting for it (it frees its GL objects and needs GL turns
 //! for that); `join_orphans` waits for those at the end.
 
@@ -15,10 +21,20 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::gl::{self, GLuint, Headless, ShareGroup};
-use crate::mixer::RenderTarget;
+use crate::mixer::{Mixer, RenderTarget};
+use crate::timing::{Cost, CostMeter};
 
 use super::bus::{say, Log};
 use super::slots::{Slots, SLOTS};
+
+/// How often a patch renders.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Cap {
+    /// at most this many frames a second (0: every tick)
+    pub fps: f32,
+    /// crossfade between renders (else hold the last one)
+    pub blend: bool,
+}
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Status {
@@ -37,8 +53,11 @@ struct State {
     /// the patch's time starts again at the next frame (a take, a hot cut)
     restart_clock: bool,
     textures: [GLuint; SLOTS],
+    cap: Cap,
     /// the last frame's render time
     ms: f64,
+    /// the last second's
+    cost: Option<Cost>,
     /// load time
     load_ms: f64,
     /// "unsupported: ..." from the load report
@@ -56,8 +75,6 @@ pub struct Source {
     pub name: String,
     shared: Arc<Shared>,
     thread: Option<std::thread::JoinHandle<()>>,
-    /// saved in the editor while on air and not reloaded there: reloaded once it is back on PVW
-    pub stale: bool,
 }
 
 impl Source {
@@ -71,7 +88,9 @@ impl Source {
                 held,
                 restart_clock: false,
                 textures: [0; SLOTS],
+                cap: Cap::default(),
                 ms: 0.0,
+                cost: None,
                 load_ms: 0.0,
                 note: None,
             }),
@@ -88,7 +107,7 @@ impl Source {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(Source { name, shared, thread: Some(thread), stale: false })
+        Ok(Source { name, shared, thread: Some(thread) })
     }
 
     pub fn status(&self) -> Status {
@@ -103,13 +122,19 @@ impl Source {
     pub fn ms(&self) -> f64 {
         self.shared.state.lock().unwrap().ms
     }
+    /// The last second's cost (None in the first second).
+    pub fn cost(&self) -> Option<Cost> {
+        self.shared.state.lock().unwrap().cost
+    }
     pub fn held(&self) -> bool {
         self.shared.state.lock().unwrap().held
     }
 
-    /// Asks for the next frame.
-    pub fn tick(&self, frame: u64) {
-        self.shared.state.lock().unwrap().tick = frame;
+    /// Asks for the next frame (`cap`: how often the patch renders).
+    pub fn tick(&self, frame: u64, cap: Cap) {
+        let mut s = self.shared.state.lock().unwrap();
+        s.tick = frame;
+        s.cap = cap;
         self.shared.wake.notify_all();
     }
 
@@ -186,6 +211,11 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let mut logged = 0;
     let mut first = true;
     let mut last_tick = 0;
+    let mut cap = Cap::default();
+    let mut meter = CostMeter::default();
+    // with a capped blend: the previous and the newest render, and when the newest was made
+    let mut blend: Option<(Mixer, RenderTarget, RenderTarget)> = None;
+    let mut rendered: Option<Instant> = None;
     loop {
         // the first frame at once (also when held), then one per tick
         if !first {
@@ -207,21 +237,56 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
                 break;
             }
             last_tick = s.tick;
+            cap = s.cap;
         }
+        // capped: render once the interval is over (a little early rather than a tick late)
+        let interval = if cap.fps > 0.0 { 1.0 / cap.fps as f64 } else { 0.0 };
+        let since = rendered.map_or(f64::MAX, |r| r.elapsed().as_secs_f64());
+        let due = first || since >= interval * 0.95;
+        if !due && !cap.blend {
+            continue;
+        }
+        let t_turn = Instant::now();
         let turn = ctx.turn();
+        let turn_ms = t_turn.elapsed().as_secs_f32() * 1000.0;
         let g = &ctx.gl;
         // every slot being read (MEs behind): skip this tick
         let Some(slot) = sh.frames.begin_write(g) else { continue };
         let t = Instant::now();
-        engine.loading = false;
-        engine.fps_limit_slack_ms = 1.0;
-        engine.frame(crate::CLOCK_BASE + start.elapsed().as_secs_f64());
-        unsafe {
-            (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, work.fbo);
-            (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, slots[slot].fbo);
-            (g.BlitFramebuffer)(0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST as u32);
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, work.fbo);
+        if due {
+            engine.loading = false;
+            engine.fps_limit_slack_ms = 1.0;
+            engine.frame(crate::CLOCK_BASE + start.elapsed().as_secs_f64());
+            rendered = Some(Instant::now());
         }
+        let blit = |from: GLuint, to: GLuint| unsafe {
+            (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, from);
+            (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, to);
+            (g.BlitFramebuffer)(0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST as u32);
+        };
+        if cap.blend && cap.fps > 0.0 {
+            if blend.is_none() {
+                blend = Some((Mixer::new(g)?, RenderTarget::new(g, w, h)?, RenderTarget::new(g, w, h)?));
+            }
+            let (mixer, prev, cur) = blend.as_mut().unwrap();
+            if due {
+                // the newest becomes the previous one; the very first render is both
+                std::mem::swap(prev, cur);
+                blit(work.fbo, cur.fbo);
+                if first {
+                    blit(work.fbo, prev.fbo);
+                }
+            }
+            let k = (rendered.map_or(0.0, |r| r.elapsed().as_secs_f64()) / interval).clamp(0.0, 1.0) as f32;
+            mixer.weighted_sum(g, slots[slot].fbo, w, h, &[(prev.texture, 1.0 - k), (cur.texture, k)]);
+        } else {
+            if let Some((_, a, b)) = blend.take() {
+                a.delete(g);
+                b.delete(g);
+            }
+            blit(work.fbo, slots[slot].fbo);
+        }
+        unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, work.fbo) };
         if first {
             // before the bus can see the slot
             sh.state.lock().unwrap().textures = std::array::from_fn(|i| slots[i].texture);
@@ -235,8 +300,16 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             }
             logged = engine.log.len();
         }
+        if due {
+            meter.add(ms as f32, turn_ms);
+        }
         let mut s = sh.state.lock().unwrap();
-        s.ms = ms;
+        if due {
+            s.ms = ms;
+        }
+        if let Some(c) = meter.window() {
+            s.cost = Some(c);
+        }
         if first {
             first = false;
             s.load_ms = load_ms;
@@ -257,6 +330,10 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     drop(engine);
     sh.frames.delete(&ctx.gl);
     work.delete(&ctx.gl);
+    if let Some((_, a, b)) = blend.take() {
+        a.delete(&ctx.gl);
+        b.delete(&ctx.gl);
+    }
     for s in slots {
         s.delete(&ctx.gl);
     }
@@ -276,4 +353,33 @@ fn load(ctx: &Headless, patch: &str, w: i32, h: i32) -> Result<Loaded, String> {
         slots.push(RenderTarget::new(&ctx.gl, w, h)?);
     }
     Ok((engine, report, work, slots))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Capped at 2 a second with a crossfade, ticked 30 times a second: about 2 renders a second, a frame on every
+    /// tick all the same.
+    #[test]
+    fn a_capped_source_renders_less() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let patch = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video/01-bg-gradient/patch.json");
+        let gl = Headless::new(16, 16).unwrap();
+        let s = Source::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 18), false, Default::default(), String::new()).unwrap();
+        let cap = Cap { fps: 2.0, blend: true };
+        let t = Instant::now();
+        let mut tick = 0;
+        while s.cost().is_none_or(|_| t.elapsed() < Duration::from_millis(2300)) && t.elapsed() < Duration::from_secs(10) {
+            tick += 1;
+            s.tick(tick, cap);
+            std::thread::sleep(Duration::from_millis(33));
+        }
+        let c = s.cost().expect("a cost after a second");
+        assert!(c.fps > 0.5 && c.fps < 4.0, "renders about twice a second: {:?}", c);
+        assert!(s.acquire(&gl.gl, 0).is_some(), "frames for the ME");
+        s.release(&gl.gl, 0);
+        drop(s);
+        join_orphans();
+    }
 }

@@ -25,6 +25,7 @@ use crate::output::Output;
 
 use super::slots::{Slots, SLOTS};
 use super::clock::Clock;
+use crate::timing::{self, Lap, Stage, Stats, Times};
 use super::pool::{Entry, Pool};
 use super::source::{Source, Status};
 use super::route::{Feed, Route, Sink};
@@ -171,6 +172,10 @@ pub struct BusView {
     pub ftb: f64,
     pub ftb_on: bool,
     pub demo: bool,
+    /// the last second's frame timing
+    pub timing: Option<timing::Window>,
+    /// the frame rate the ME aims at
+    pub target_fps: f64,
     pub fps: f64,
     /// when a save in the editor last reloaded the patch on PVW (the multiview shows RELOADED for a while)
     pub reloaded: Option<Instant>,
@@ -435,9 +440,10 @@ struct Bus {
     swap_ms: f64,
     late: u64,
     worst_ms: f64,
-    /// the last frame's parts, ms: commands (patch loads start here), waiting for the sources' frames, mix +
-    /// outputs, output window swap, the copy for the UI
-    parts: [f64; 5],
+    /// this frame's stages so far, the clock that marks them, the per-second sums
+    times: Times,
+    lap: Lap,
+    stats: Stats,
 }
 
 impl Bus {
@@ -519,7 +525,9 @@ impl Bus {
             swap_ms: 0.0,
             late: 0,
             worst_ms: 0.0,
-            parts: [0.0; 5],
+            times: Times::default(),
+            lap: Lap::default(),
+            stats: Stats::default(),
         };
         b.say(format!("{}x{} on {}", width, height, b.gl.gl.string(gl::RENDERER)));
         // as on a switcher after power-up: black on program, the first scene on preview
@@ -533,14 +541,10 @@ impl Bus {
     }
 
     fn run(&mut self, rx: Receiver<Cmd>) {
-        let mut fps_count = 0;
-        let mut fps_since = Instant::now();
         let mut last = Instant::now();
         let mut next = Instant::now();
-        let mut worst = 0.0f64;
-        let mut late_second = 0;
-        let mut worst_parts = [0.0; 5];
         'run: loop {
+            self.times = Times::default();
             // the show clock: the master advances it, a follower waits for its next tick (in time with the master)
             let period = 1.0 / self.fps_cfg.max(1.0);
             self.tick = if self.master {
@@ -548,9 +552,10 @@ impl Bus {
             } else {
                 self.clock.wait_after(self.tick, Duration::from_secs_f64(3.0 * period))
             };
+            self.lap.mark(&mut self.times, Stage::Clock);
             self.entries = self.pool.entries();
             let guard = self.gl.turn();
-            let t_cmds = Instant::now();
+            self.lap.mark(&mut self.times, Stage::Turn);
             for c in rx.try_iter() {
                 match c {
                     Cmd::Act(a) => {
@@ -577,23 +582,12 @@ impl Bus {
             if let Some(a) = self.show_step() {
                 self.act(a);
             }
-            let cmds_ms = t_cmds.elapsed().as_secs_f64() * 1000.0;
             let dt = last.elapsed().as_secs_f64();
             last = Instant::now();
             // stutter: a frame later than 1.5 periods (after the first second: loading the first patch)
-            if self.frame > 0 {
-                if dt > worst {
-                    // the interval that ends here holds the previous frame's work
-                    worst_parts = self.parts;
-                }
-                worst = worst.max(dt);
-                if dt > 1.5 * period && self.started.elapsed().as_secs_f64() > 1.0 {
-                    self.late += 1;
-                    late_second += 1;
-                }
-            }
+            let late = self.frame > 0 && dt > 1.5 * period && self.started.elapsed().as_secs_f64() > 1.0;
+            self.late += late as u64;
             let res = self.frame(dt);
-            self.parts[0] = cmds_ms;
             drop(guard);
             if let Err(e) = res {
                 self.say(format!("stopped: {}", e));
@@ -605,31 +599,6 @@ impl Bus {
                     }
                 }
                 break 'run;
-            }
-            fps_count += 1;
-            let el = fps_since.elapsed().as_secs_f64();
-            if el >= 1.0 {
-                self.fps = fps_count as f64 / el;
-                fps_count = 0;
-                fps_since = Instant::now();
-                self.worst_ms = worst * 1000.0;
-                if late_second > 0 {
-                    let p = worst_parts;
-                    self.say(format!(
-                        "{} late frame{} in the last second ({:.0} fps; the longest {:.0} ms, the frame before it: commands {:.0}, waiting for the patches' frames {:.0}, mix + outputs {:.0}, output window {:.0}, copy for the multiview {:.0} ms)",
-                        late_second,
-                        if late_second == 1 { "" } else { "s" },
-                        self.fps,
-                        worst * 1000.0,
-                        p[0],
-                        p[1],
-                        p[2],
-                        p[3],
-                        p[4]
-                    ));
-                }
-                worst = 0.0;
-                late_second = 0;
             }
             self.publish_view();
             // pacing: DeckLink's clock, or the output window's vsync (its swap waited), else the frame rate; a
@@ -646,6 +615,23 @@ impl Bus {
                     // too far behind: start over instead of rushing frames
                     next = now;
                 }
+            }
+            self.lap.mark(&mut self.times, Stage::Pace);
+            if let Some(w) = self.stats.end_frame(&self.times, (dt * 1000.0) as f32, late) {
+                self.fps = w.fps as f64;
+                self.worst_ms = w.worst_ms as f64;
+                if w.late > 0 {
+                    self.say(format!(
+                        "{} late frame{} in the last second ({:.0} fps, the longest {:.0} ms; the busiest frame, ms: {})",
+                        w.late,
+                        if w.late == 1 { "" } else { "s" },
+                        w.fps,
+                        w.worst_ms,
+                        timing::describe(&w.worst)
+                    ));
+                }
+                self.view.lock().unwrap().timing = Some(w);
+                self.publish_costs();
             }
         }
         // the sources first (their threads need GL turns to free their objects), then this context's
@@ -671,6 +657,15 @@ impl Bus {
         self.pvw_full.delete(&self.gl.gl);
     }
 
+    /// The sources' cost of the last second to the pool (the page shows it on their buttons).
+    fn publish_costs(&self) {
+        for s in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
+            if let Some(c) = s.cost() {
+                self.pool.set_cost(&s.name, c);
+            }
+        }
+    }
+
     fn publish_view(&self) {
         let mix = self.auto.map(|t| (t.elapsed().as_secs_f64() / self.rate.max(1e-6)).min(1.0));
         let mut v = self.view.lock().unwrap();
@@ -684,6 +679,7 @@ impl Bus {
         v.ftb_on = self.ftb_on;
         v.demo = self.show.is_some();
         v.fps = self.fps;
+        v.target_fps = self.fps_cfg;
         v.reloaded = self.reloaded_at;
         v.late = self.late;
         v.worst_ms = self.worst_ms;
@@ -1170,8 +1166,8 @@ impl Bus {
         }
         let ftb_step = if self.rate <= 0.0 { 1.0 } else { dt / self.rate };
         self.ftb = if self.ftb_on { (self.ftb + ftb_step).min(1.0) } else { (self.ftb - ftb_step).max(0.0) };
+        self.lap.mark(&mut self.times, Stage::Commands);
 
-        let t0 = Instant::now();
         // finished loads to their place; the sources render their next frame meanwhile (on their threads)
         self.land();
         self.frame += 1;
@@ -1179,14 +1175,18 @@ impl Bus {
         // AUTO: then it is going on air)
         let period = 1.0 / self.fps_cfg.max(1.0);
         let pvw_due = self.auto.is_some() || dt <= 1.25 * period || self.frame % 4 == 0;
+        // on air every frame (or as capped); behind: off-air keys like the preview
+        let tick = |s: &Arc<Source>| s.tick(self.tick, self.pool.cap(&s.name));
         if let Some(s) = &self.pgm {
-            s.tick(self.tick);
+            tick(s);
         }
         if let (Some(s), true) = (&self.pvw, pvw_due) {
-            s.tick(self.tick);
+            tick(s);
         }
-        for s in self.dsks.iter().filter_map(|d| d.src.as_ref()) {
-            s.tick(self.tick);
+        for d in &self.dsks {
+            if let (Some(s), true) = (&d.src, d.level > 0.0 || d.on || pvw_due) {
+                tick(s);
+            }
         }
         // the feeds' framebuffers, made when first taken
         const PROGRAM: (Feed, bool) = (Feed::Program, true);
@@ -1202,7 +1202,7 @@ impl Bus {
         let pgm_tex = self.pgm.as_ref().and_then(|s| s.acquire(g, r));
         let pvw_tex = self.pvw.as_ref().and_then(|s| s.acquire(g, r));
         let dsk_tex: Vec<Option<GLuint>> = self.dsks.iter().map(|d| d.src.as_ref().and_then(|s| s.acquire(g, r))).collect();
-        let t_acq = t0.elapsed().as_secs_f64() * 1000.0;
+        self.lap.mark(&mut self.times, Stage::Sources);
         let keep = (1.0 - self.ftb) as f32;
         let mut layers = vec![];
         if let Some(t) = pgm_tex {
@@ -1218,6 +1218,7 @@ impl Bus {
         for (&(feed, ftb), t) in &self.feed_targets {
             self.compose(t.fbo, feed, if ftb { keep } else { 1.0 }, &layers, &keys);
         }
+        self.lap.mark(&mut self.times, Stage::Compose);
         let fbo_of = |k: (Feed, bool)| if k == PROGRAM { self.gl.fbo } else { self.feed_targets.get(&k).map(|t| t.fbo).unwrap_or(self.gl.fbo) };
         let mut res = Ok(());
         let fbos: Vec<GLuint> = self.outputs.iter().map(|(r, _)| fbo_of((r.feed, r.ftb))).collect();
@@ -1228,7 +1229,7 @@ impl Bus {
                 break;
             }
         }
-        let t_out = t0.elapsed().as_secs_f64() * 1000.0;
+        self.lap.mark(&mut self.times, Stage::Outputs);
         // the output window (HDMI): with vsync (unless DeckLink clocks the bus) the swap paces the bus
         if let (Some(win), true) = (&self.window, res.is_ok()) {
             let (ww, wh) = win.size();
@@ -1239,8 +1240,7 @@ impl Bus {
                 self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
             }
         }
-
-        let t_win = t0.elapsed().as_secs_f64() * 1000.0;
+        self.lap.mark(&mut self.times, Stage::Window);
         // the slot for the UI: one that is neither the newest nor being read
         let slot = self.frames.slots.begin_write(g).unwrap_or(0);
         let (pgm_t, pvw_t) = &self.slots[slot];
@@ -1265,8 +1265,7 @@ impl Bus {
             src.release(g, r);
         }
         self.frames.slots.publish(g, slot, pvw_tex.is_some());
-        let t_end = t0.elapsed().as_secs_f64() * 1000.0;
-        self.parts = [0.0, t_acq, t_out - t_acq, t_win - t_out, t_end - t_win];
+        self.lap.mark(&mut self.times, Stage::Multiview);
         res
     }
 }

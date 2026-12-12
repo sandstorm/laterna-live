@@ -1,0 +1,218 @@
+//! Where a frame's time goes: named stages, measured with one clock read per stage (`Lap`), summed up per second
+//! (`Stats` → `Window`: mean per stage, the slowest frame's stages, fps, late frames). CPU time on the measuring
+//! thread: GPU work shows up where something waits for it (a swap, a readback, a fence).
+//!
+//! The switcher's MEs (live/bus.rs) mark these stages; the web page draws them as a bar against the frame period.
+//! Idle stages (waiting for the show clock or for the next frame) are time the ME has to spare, not cost.
+
+use std::time::Instant;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Stage {
+    /// waiting for the show clock's tick (an ME that follows it)
+    Clock,
+    /// waiting for this thread's turn on the GPU (serialized GL: the other MEs and sources render meanwhile)
+    Turn,
+    /// operator commands, the demo show, transitions
+    Commands,
+    /// patches that finished loading put in place, the sources asked for their next frame
+    Sources,
+    /// the PGM / PVW mix and the key layers into every feed that is used
+    Compose,
+    /// DeckLink, Syphon, PNG (a DeckLink card's full queue paces the ME here)
+    Outputs,
+    /// the output window's swap (with vsync the display paces the ME here)
+    Window,
+    /// the copy for the multiview and the web page's tally
+    Multiview,
+    /// sleeping until the next frame is due (the ME paces itself)
+    Pace,
+}
+
+pub const STAGES: usize = 9;
+
+impl Stage {
+    pub const ALL: [Stage; STAGES] = [Stage::Clock, Stage::Turn, Stage::Commands, Stage::Sources, Stage::Compose, Stage::Outputs, Stage::Window, Stage::Multiview, Stage::Pace];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Stage::Clock => "clock",
+            Stage::Turn => "gpu turn",
+            Stage::Commands => "commands",
+            Stage::Sources => "sources",
+            Stage::Compose => "mix",
+            Stage::Outputs => "outputs",
+            Stage::Window => "window",
+            Stage::Multiview => "multiview",
+            Stage::Pace => "pace",
+        }
+    }
+
+    /// Spare time, not work.
+    pub fn idle(self) -> bool {
+        matches!(self, Stage::Clock | Stage::Pace)
+    }
+}
+
+/// Milliseconds per stage.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct Times(pub [f32; STAGES]);
+
+impl Times {
+    pub fn get(&self, s: Stage) -> f32 {
+        self.0[s as usize]
+    }
+    /// The stages that are work (not idle), summed.
+    pub fn work(&self) -> f32 {
+        Stage::ALL.iter().filter(|s| !s.idle()).map(|s| self.get(*s)).sum()
+    }
+}
+
+/// Measures consecutive stages: each `mark` books the time since the previous one.
+pub struct Lap(Instant);
+
+impl Default for Lap {
+    fn default() -> Self {
+        Lap(Instant::now())
+    }
+}
+
+impl Lap {
+    pub fn mark(&mut self, times: &mut Times, s: Stage) {
+        let now = Instant::now();
+        times.0[s as usize] += (now - self.0).as_secs_f32() * 1000.0;
+        self.0 = now;
+    }
+}
+
+/// One second of frames.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Window {
+    pub fps: f32,
+    /// frames later than 1.5 periods
+    pub late: u32,
+    /// the longest frame interval, ms
+    pub worst_ms: f32,
+    /// per stage, ms per frame
+    pub mean: Times,
+    /// the stages of the frame with the most work
+    pub worst: Times,
+}
+
+pub struct Stats {
+    since: Instant,
+    frames: u32,
+    late: u32,
+    worst_ms: f32,
+    sum: [f64; STAGES],
+    worst: Times,
+}
+
+impl Default for Stats {
+    fn default() -> Self {
+        Stats { since: Instant::now(), frames: 0, late: 0, worst_ms: 0.0, sum: [0.0; STAGES], worst: Times::default() }
+    }
+}
+
+impl Stats {
+    /// A frame's stages and the interval since the previous frame (`late`: it came too late); once a second the
+    /// window that ends here.
+    pub fn end_frame(&mut self, t: &Times, interval_ms: f32, late: bool) -> Option<Window> {
+        self.frames += 1;
+        self.late += late as u32;
+        self.worst_ms = self.worst_ms.max(interval_ms);
+        for (s, v) in self.sum.iter_mut().zip(t.0) {
+            *s += v as f64;
+        }
+        if t.work() > self.worst.work() {
+            self.worst = *t;
+        }
+        let el = self.since.elapsed().as_secs_f64();
+        if el < 1.0 {
+            return None;
+        }
+        let n = self.frames.max(1) as f64;
+        let w = Window {
+            fps: (self.frames as f64 / el) as f32,
+            late: self.late,
+            worst_ms: self.worst_ms,
+            mean: Times(std::array::from_fn(|i| (self.sum[i] / n) as f32)),
+            worst: self.worst,
+        };
+        *self = Stats::default();
+        Some(w)
+    }
+}
+
+/// "sources 3.1, mix 1.2, …" (the stages over 0.05 ms).
+pub fn describe(t: &Times) -> String {
+    Stage::ALL.iter().filter(|s| t.get(**s) >= 0.05).map(|s| format!("{} {:.1}", s.name(), t.get(*s))).collect::<Vec<_>>().join(", ")
+}
+
+/// A source's cost over the last second: CPU ms per rendered frame and frames rendered per second.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct Cost {
+    pub mean_ms: f32,
+    pub max_ms: f32,
+    /// waiting for the GPU turn before rendering (serialized GL)
+    pub turn_ms: f32,
+    pub fps: f32,
+}
+
+/// Collects a source's frames into a `Cost` once a second.
+pub struct CostMeter {
+    since: Instant,
+    n: u32,
+    sum: f64,
+    max: f32,
+    turn: f64,
+}
+
+impl Default for CostMeter {
+    fn default() -> Self {
+        CostMeter { since: Instant::now(), n: 0, sum: 0.0, max: 0.0, turn: 0.0 }
+    }
+}
+
+impl CostMeter {
+    pub fn add(&mut self, ms: f32, turn_ms: f32) {
+        self.n += 1;
+        self.sum += ms as f64;
+        self.max = self.max.max(ms);
+        self.turn += turn_ms as f64;
+    }
+    /// Once a second (with no frame rendered too: fps 0).
+    pub fn window(&mut self) -> Option<Cost> {
+        let el = self.since.elapsed().as_secs_f64();
+        if el < 1.0 {
+            return None;
+        }
+        let n = self.n.max(1) as f64;
+        let c = Cost { mean_ms: (self.sum / n) as f32, max_ms: self.max, turn_ms: (self.turn / n) as f32, fps: (self.n as f64 / el) as f32 };
+        *self = CostMeter::default();
+        Some(c)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stages_add_up_per_second() {
+        let mut t = Times::default();
+        let mut lap = Lap::default();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        lap.mark(&mut t, Stage::Compose);
+        lap.mark(&mut t, Stage::Outputs);
+        assert!(t.get(Stage::Compose) >= 2.5 && t.get(Stage::Outputs) < 1.0);
+        let idle = Times(std::array::from_fn(|i| if Stage::ALL[i].idle() { 10.0 } else { 0.0 }));
+        assert_eq!(idle.work(), 0.0, "idle stages are not work");
+        let mut s = Stats { since: Instant::now() - std::time::Duration::from_secs(2), ..Default::default() };
+        let w = s.end_frame(&t, 20.0, true).unwrap();
+        assert_eq!(w.late, 1);
+        assert_eq!(w.worst, t);
+        assert!(w.fps > 0.0 && w.fps < 1.0);
+        assert!(describe(&t).starts_with("mix "));
+    }
+}

@@ -56,6 +56,8 @@ mod ops;
 mod png;
 mod shadermod; // --- materials ---
 mod texture;
+#[cfg(feature = "live")]
+mod timing;
 #[cfg(feature = "video")]
 mod video;
 mod window;
