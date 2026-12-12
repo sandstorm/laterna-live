@@ -491,6 +491,16 @@ pub fn content_file(dir: &std::path::Path) -> Option<std::path::PathBuf> {
     fs.into_iter().next()
 }
 
+/// When the content last changed: a cables patch's file; a shader's newest file in its folder (its .vs, pictures).
+pub fn stamp(file: &std::path::Path) -> Option<std::time::SystemTime> {
+    let mtime = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    if Kind::of(file) == Kind::Cables {
+        return mtime(file);
+    }
+    let dir = file.parent()?;
+    std::fs::read_dir(dir).ok()?.flatten().filter_map(|e| mtime(&e.path())).max()
+}
+
 /// The content of `file` (see content_file) for the current context of `ctx`.
 pub fn open(ctx: &Headless, file: &str) -> Result<Box<dyn Content>, String> {
     let path = std::path::Path::new(file);

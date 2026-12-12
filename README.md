@@ -208,7 +208,7 @@ and animates them in; colours are ports of the shader op. Since a key restarts w
 plays each time; it goes off with the key's cut or fade.
 
 Switches between patches (one folder per patch, holding its `patch.json` and assets) like a Blackmagic ATEM: PVW (cued, already running) and PGM (on air), **CUT**, **AUTO** (dissolve at the transition rate;
-afterwards the old program sits in PVW), **FTB** (fades the program, and with it the key, to black; on the web page a long press, 0.6 s).
+afterwards the old program sits in PVW), a **PGM button** puts its patch on air directly and leaves PVW as it is (no tied keys; the patch on preview may be on both rows), **FTB** (fades the program, and with it the key, to black; on the web page a long press, 0.6 s).
 
 **Sources: one pool for the show.** The patches are in **groups**, each a folder of the show (its subfolders are the
 patches; `--folder` is one group). Every ME takes any patch of any group. A patch's id is its folder below the show
@@ -351,7 +351,8 @@ first of `patch.json`, `image.glsl`, `*.fs`):
   `iChannel0.png` … in the folder, iChannelResolution. One pass; Buffer A-D and the Common tab are not supported yet.
 
 `shows/shaders/` has one of each (`cables-native live --folder shows/shaders`). Compile errors show as the
-source's note. Shaders have no editor link. A source's content sits behind `cables_core::content::Content`
+source's note. A saved shader file (or a changed picture, a .vs) reloads it where it is, as a save in the editor does: on
+PVW at once, on air only with "reload on air after save"; a version that does not compile leaves the running one. Shaders have no editor link. A source's content sits behind `cables_core::content::Content`
 (frame, params, set_param, number, log, note); a cables patch's number / bool / string variables are its params
 too (but `onAir`, `outSeconds` and names starting with `_`).
 

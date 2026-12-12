@@ -802,10 +802,6 @@ impl Bus {
                     let name = s.name.clone();
                     self.pgm = Some(s);
                     self.pgm_stale = false;
-                    if self.pvw.as_ref().is_some_and(|p| p.name == name) {
-                        // the same patch was on preview: it is on air now
-                        self.pvw = None;
-                    }
                     self.say(format!("on air: {}", name));
                 }
                 Dest::Dsk(k) => {
@@ -856,10 +852,13 @@ impl Bus {
         if self.pgm.as_ref().is_some_and(|s| s.name == name) {
             return;
         }
+        // as on an ATEM, a PGM button changes only the program (no tied keys, preview stays); the patch on
+        // preview goes on air as it is (restart on take: its fresh copy), and stays on preview too
         if self.pvw.as_ref().is_some_and(|s| s.name == name) {
-            self.say("CUT");
-            self.cut_tied();
-            return self.swap();
+            self.take_fresh();
+            self.pgm = self.pvw.clone();
+            self.pgm_stale = false;
+            return self.say(format!("on air: {}", name));
         }
         self.load(i, Dest::Pgm, false);
     }
@@ -1629,6 +1628,21 @@ mod tests {
         let t0 = clock.now();
         std::thread::sleep(Duration::from_millis(300));
         assert!(clock.now() > t0, "A drives the show clock");
+        // a PGM button changes only the program: the patch on preview goes on air and stays on preview
+        let scene = pool.entries().iter().position(|e| !e.name.contains("-lt-")).unwrap();
+        let scene_id = pool.entries()[scene].id.clone();
+        let rows = |h: &BusHandle| {
+            let v = h.view.lock().unwrap();
+            (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
+        };
+        a.send(Cmd::Act(Action::CueIndex(scene)));
+        std::thread::sleep(Duration::from_millis(800));
+        a.send(Cmd::Act(Action::Program(scene)));
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(rows(&a), (Some(scene_id.clone()), Some(scene_id.clone())));
+        a.send(Cmd::Act(Action::Program(key)));
+        std::thread::sleep(Duration::from_millis(1200));
+        assert_eq!(rows(&a), (Some(id.clone()), Some(scene_id.clone())), "preview untouched");
         drop((a, b));
     }
 }

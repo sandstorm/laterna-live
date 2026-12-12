@@ -125,6 +125,8 @@ pub struct Pool {
     /// control values changed and not yet saved (since)
     dirty: Mutex<Option<std::time::Instant>>,
     rng: Mutex<u64>,
+    /// shader folders as last looked at (changed_shaders), and when
+    stamps: Mutex<(HashMap<String, Option<SystemTime>>, Option<std::time::Instant>)>,
 }
 
 impl Pool {
@@ -152,6 +154,7 @@ impl Pool {
             all: Default::default(),
             defs: Default::default(),
             dirty: Default::default(),
+            stamps: Default::default(),
             rng: Mutex::new(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1),
         })
     }
@@ -219,13 +222,14 @@ impl Pool {
     /// (a cables patch's variables show once it ran).
     pub fn param_defs(&self, id: &str) -> Vec<Param> {
         let Some(e) = self.entries().iter().find(|e| e.id == id).cloned() else { return vec![] };
-        let mtime = std::fs::metadata(&e.patch).and_then(|m| m.modified()).ok();
+        let mtime = super::source::stamp(&e.patch);
         if let Some((t, d)) = self.defs.lock().unwrap().get(id) {
-            if *t == mtime && !d.is_empty() {
+            if *t == mtime {
                 return d.clone();
             }
         }
-        let running = self.running(id).into_iter().map(|s| s.params()).find(|p| !p.is_empty());
+        // a copy that has loaded knows (none is an answer too)
+        let running = self.running(id).into_iter().find(|s| s.status() == super::source::Status::Ready).map(|s| s.params());
         let d = match running {
             Some(p) => p,
             None if Kind::of(&e.patch) == Kind::Isf => isf::file_params(&e.patch).unwrap_or_default(),
@@ -233,6 +237,11 @@ impl Pool {
         };
         self.defs.lock().unwrap().insert(id.to_string(), (mtime, d.clone()));
         d
+    }
+
+    /// Whether the controls of `id` are known (an ISF file's, or its content loaded once): none known means none.
+    pub fn params_known(&self, id: &str) -> bool {
+        self.defs.lock().unwrap().contains_key(id)
     }
 
     fn running(&self, id: &str) -> Vec<Arc<Source>> {
@@ -391,7 +400,7 @@ impl Pool {
     /// wait at its first frame again), else a new one (`held`: waiting at its first frame).
     #[allow(clippy::too_many_arguments)]
     pub fn source(&self, e: &Entry, size: (i32, i32), fresh: bool, held: bool, group: ShareGroup, log: Log, tag: String) -> Result<Arc<Source>, String> {
-        let mtime = std::fs::metadata(&e.patch).and_then(|m| m.modified()).ok();
+        let mtime = super::source::stamp(&e.patch);
         let scale = self.scale(&e.id);
         let key = (e.patch.clone(), mtime, size, scale);
         let mut map = self.sources.lock().unwrap();
@@ -412,6 +421,26 @@ impl Pool {
             map.insert(key, Arc::downgrade(&s));
         }
         Ok(s)
+    }
+
+    /// Shader folders (ISF, Shadertoy) whose files changed since the last call (looked at every half second at
+    /// most); the first call only takes note. Cables patches are saved through the editor, which says so itself.
+    pub fn changed_shaders(&self) -> Vec<String> {
+        let mut st = self.stamps.lock().unwrap();
+        if st.1.is_some_and(|t| t.elapsed().as_secs_f32() < 0.5) {
+            return vec![];
+        }
+        let first = st.1.is_none();
+        st.1 = Some(std::time::Instant::now());
+        let mut out = vec![];
+        for e in self.entries().iter().filter(|e| super::source::Kind::of(&e.patch) != super::source::Kind::Cables) {
+            let now = super::source::stamp(&e.patch);
+            let before = st.0.insert(e.id.clone(), now);
+            if !first && before.is_some_and(|b| b != now) {
+                out.push(e.id.clone());
+            }
+        }
+        out
     }
 
     /// Running sources of the patch `id` (all sizes, all save times).
@@ -725,6 +754,30 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         pool.save_if_due();
         assert_eq!(saved()["params"]["sh/glow"]["level"], json!(0.25));
         assert!(saved()["presets"]["sh/glow"]["3"].is_object());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A shader folder whose files change (the .fs, a picture) is reported once; cables patches are not watched.
+    #[test]
+    fn shader_folders_are_watched() {
+        let root = std::env::temp_dir().join(format!("cn-watch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["g/a", "g/b"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        std::fs::write(root.join("g/a/a.fs"), "/*{}*/").unwrap();
+        std::fs::write(root.join("g/b/patch.json"), "{}").unwrap();
+        let pool = Pool::new(root.clone(), vec![Group { name: "g".into(), folder: root.join("g"), restart: None }], false, &[]).unwrap();
+        assert!(pool.changed_shaders().is_empty(), "the first look only takes note");
+        let later = SystemTime::now() + std::time::Duration::from_secs(5);
+        let touch = |p: &str| std::fs::File::options().write(true).create(true).open(root.join(p)).unwrap().set_modified(later).unwrap();
+        touch("g/a/logo.png");
+        touch("g/b/patch.json");
+        assert!(pool.changed_shaders().is_empty(), "not again within half a second");
+        std::thread::sleep(std::time::Duration::from_millis(520));
+        assert_eq!(pool.changed_shaders(), ["g/a"]);
+        std::thread::sleep(std::time::Duration::from_millis(520));
+        assert!(pool.changed_shaders().is_empty(), "once");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -634,7 +634,9 @@ impl App {
         if let Some(rx) = &self.web_acts {
             acts.extend(rx.try_iter());
         }
-        let saved: Vec<String> = self.saved.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+        let mut saved: Vec<String> = self.saved.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+        // shader folders reload like a save in the editor
+        saved.extend(self.pool.as_ref().map(|p| p.changed_shaders()).unwrap_or_default());
         for name in saved {
             self.route_saved(&name);
         }

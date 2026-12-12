@@ -92,7 +92,6 @@ button:active { filter: brightness(1.3); }
 #ftb .hold { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255,255,255,.18); }
 #ftb.holding .hold { width: 100%; transition: width .6s linear; }
 #ftb small { display: block; font-size: 10px; font-weight: 600; color: var(--dim); letter-spacing: 0; }
-.src.sel { box-shadow: inset 0 0 0 1px var(--yellow); }
 .src .note { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); margin-left: 5px; vertical-align: middle; }
 .edit { position: absolute; bottom: 4px; right: 4px; padding: 2px 7px; font-size: 12px; background: rgba(0,0,0,.55); border-radius: 5px; color: var(--yellow); text-decoration: none; }
 .src.key .label { padding-right: 26px; }
@@ -898,7 +897,7 @@ function renderStrip(s) {
     return;
   }
   box.hidden = false;
-  const key = e.id + "#" + JSON.stringify(e.params);
+  const key = e.id + "#" + JSON.stringify(e.params) + e.paramsKnown;
   if (key !== stripShown) {
     stripShown = key;
     editing = null;
@@ -919,7 +918,8 @@ function renderStrip(s) {
     ctrls.append(...(e.params ?? []).map((p) => { const c = control(e, p); c.dataset.name = p.name; return c; }));
     box.replaceChildren(head, ctrls);
     if (!(e.params ?? []).length) {
-      box.append(el("p", "dim", e.kind === "cables" ? "Its variables show here once it has run (cue it)." : "No controls."));
+      box.append(el("p", "dim", e.kind !== "cables" ? "No controls." : !e.paramsKnown ? "Its variables show here once it has loaded (cue it)."
+        : "No controls: this patch has no variables. Add them in the editor (Ops.Vars.VarSetNumber / Bool / String) and read them where needed."));
       head.querySelectorAll(".slots button, .sbtn:not(:last-child)").forEach((b) => { b.disabled = true; });
     }
   }
@@ -951,7 +951,6 @@ function render(s) {
     buildGrid(b, animate);
   }
   const mixing = b.mix !== null && b.mix !== undefined;
-  const selId = s.entries[b.sel]?.id;
   const byId = new Map(s.entries.map((e) => [e.id, e]));
   const periodMs = b.timing?.periodMs ?? 1000 / 50;
   const caps = layout().cap;
@@ -962,7 +961,6 @@ function render(s) {
     else if (row === "pvw") {
       d.classList.toggle("on", id === b.pvw?.name);
       d.classList.toggle("mixing", mixing);
-      d.classList.toggle("sel", selId === id);
     } else {
       const k = b.dsks[+row.slice(3) - 1];
       // armed or on air: the key's current source (yellow, two halves); disarmed and off air it is a plain button again
@@ -988,7 +986,7 @@ function render(s) {
   $("rate").textContent = `${b.rate.toFixed(2)} s`;
   $("demo").classList.toggle("on", b.demo);
   $("reloadpgm").classList.toggle("on", s.reloadPgm);
-  $("reloadpgm").hidden = !s.editor;
+  $("reloadpgm").hidden = !s.editor && !s.entries.some((e) => e.kind !== "cables");
   $("ontop").classList.toggle("on", s.onTop);
   $("ontop").hidden = !s.multiview;
   const log = $("log");

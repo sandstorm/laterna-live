@@ -452,7 +452,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "kind": kind.name(),
-                "params": pool.param_defs(&e.id).iter().map(|p| p.to_json()).collect::<Vec<_>>(), "values": pool.values(&e.id), "presets": pool.presets(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
+                "params": pool.param_defs(&e.id).iter().map(|p| p.to_json()).collect::<Vec<_>>(), "values": pool.values(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
         .collect();
