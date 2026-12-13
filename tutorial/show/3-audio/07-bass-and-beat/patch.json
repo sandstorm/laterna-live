@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 412
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 482
     }
    }
   },
@@ -71,47 +71,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Bass, highs and the beat"
-    },
-    {
-     "name": "text",
-     "value": "The FFT Array splits the sound into bands: index 0 is the\nlowest. At FFT size 1024 (48 kHz) each index is 47 Hz wide:\nindex 2 = ~100 Hz (kick drum, bass), index 200 = ~9 kHz\n(hi-hats).\nA beat is the bass jumping above its own recent average.\nComparing with the average (not a fixed level) works for quiet\nand loud songs alike."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 0
+     "x": 40,
+     "y": 552
     }
    }
   },
   {
    "objName": "Ops.WebAudio.AudioInput_v3",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 280
+     "x": 40,
+     "y": 782
     }
    }
   },
   {
    "objName": "Ops.WebAudio.AudioAnalyzer_v2",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "FFT size",
@@ -127,8 +106,8 @@
       {
        "portIn": "Audio In",
        "portOut": "Audio Out",
-       "objIn": "op6",
-       "objOut": "op5"
+       "objIn": "op5",
+       "objOut": "op4"
       }
      ]
     },
@@ -138,7 +117,7 @@
       {
        "portIn": "Trigger In",
        "portOut": "trigger 0",
-       "objIn": "op6",
+       "objIn": "op5",
        "objOut": "op3"
       }
      ]
@@ -147,14 +126,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
+     "x": 40,
+     "y": 852
     }
    }
   },
   {
    "objName": "Ops.Array.ArrayGetNumber",
-   "id": "op7",
+   "id": "op6",
    "portsIn": [
     {
      "name": "index",
@@ -166,8 +145,8 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op7",
-       "objOut": "op6"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     }
@@ -175,14 +154,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 420
+     "x": 40,
+     "y": 922
     }
    }
   },
   {
    "objName": "Ops.Math.Divide",
-   "id": "op8",
+   "id": "op7",
    "portsIn": [
     {
      "name": "number2",
@@ -194,8 +173,8 @@
       {
        "portIn": "number1",
        "portOut": "value",
-       "objIn": "op8",
-       "objOut": "op7"
+       "objIn": "op7",
+       "objOut": "op6"
       }
      ]
     }
@@ -203,14 +182,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 40,
+     "y": 992
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op9",
+   "id": "op8",
    "portsIn": [
     {
      "name": "Inc factor",
@@ -222,8 +201,8 @@
       {
        "portIn": "Update",
        "portOut": "Trigger Out",
-       "objIn": "op9",
-       "objOut": "op6"
+       "objIn": "op8",
+       "objOut": "op5"
       }
      ]
     },
@@ -233,8 +212,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op8",
+       "objOut": "op7"
       }
      ]
     }
@@ -242,35 +221,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op10",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "bass / average"
-    },
-    {
-     "name": "text",
-     "value": "The level at ~100 Hz (0..1), and the same smoothed over about a\nsecond."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 512
+     "x": 40,
+     "y": 1062
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [
     {
      "name": "Value",
@@ -284,14 +242,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 630
+     "x": 40,
+     "y": 1292
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "Variable",
@@ -301,14 +259,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 700
+     "x": 40,
+     "y": 1362
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "number1",
@@ -316,42 +274,7 @@
       {
        "portIn": "number1",
        "portOut": "Result",
-       "objIn": "op13",
-       "objOut": "op9"
-      }
-     ]
-    },
-    {
-     "name": "number2",
-     "links": [
-      {
-       "portIn": "number2",
-       "portOut": "Value",
-       "objIn": "op13",
-       "objOut": "op12"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 770
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Compare.GreaterThan",
-   "id": "op14",
-   "portsIn": [
-    {
-     "name": "number1",
-     "links": [
-      {
-       "portIn": "number1",
-       "portOut": "result",
-       "objIn": "op14",
+       "objIn": "op11",
        "objOut": "op8"
       }
      ]
@@ -361,9 +284,9 @@
      "links": [
       {
        "portIn": "number2",
-       "portOut": "result",
-       "objIn": "op14",
-       "objOut": "op13"
+       "portOut": "Value",
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     }
@@ -371,14 +294,49 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 840
+     "x": 40,
+     "y": 1432
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Compare.GreaterThan",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op12",
+       "objOut": "op7"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1502
     }
    }
   },
   {
    "objName": "Ops.Boolean.TriggerChangedTrue",
-   "id": "op15",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Value",
@@ -386,8 +344,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op15",
-       "objOut": "op14"
+       "objIn": "op13",
+       "objOut": "op12"
       }
      ]
     }
@@ -395,35 +353,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 910
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op16",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "beat"
-    },
-    {
-     "name": "text",
-     "value": "bass > average + threshold, and TriggerChangedTrue fires once\nwhen that becomes true. threshold is an SEL control: lower =\nmore beats."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 700
+     "x": 40,
+     "y": 1572
     }
    }
   },
   {
    "objName": "Ops.Anim.SimpleAnim_v2",
-   "id": "op17",
+   "id": "op14",
    "portsIn": [
     {
      "name": "start",
@@ -447,8 +384,8 @@
       {
        "portIn": "exe",
        "portOut": "Next",
-       "objIn": "op17",
-       "objOut": "op9"
+       "objIn": "op14",
+       "objOut": "op8"
       }
      ]
     },
@@ -458,7 +395,55 @@
       {
        "portIn": "reset",
        "portOut": "Next",
-       "objIn": "op17",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1802
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Next",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1872
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op16",
        "objOut": "op15"
       }
      ]
@@ -467,90 +452,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 280
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op18",
-   "portsIn": [
-    {
-     "name": "number2",
-     "value": 0.18
-    },
-    {
-     "name": "number1",
-     "links": [
-      {
-       "portIn": "number1",
-       "portOut": "result",
-       "objIn": "op18",
-       "objOut": "op17"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 680,
-     "y": 350
-    }
-   }
-  },
-  {
-   "objName": "Ops.Trigger.Sequence",
-   "id": "op19",
-   "portsIn": [
-    {
-     "name": "exe",
-     "links": [
-      {
-       "portIn": "exe",
-       "portOut": "Next",
-       "objIn": "op19",
-       "objOut": "op17"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 680,
-     "y": 420
-    }
-   }
-  },
-  {
-   "objName": "Ops.Graphics.Transform",
-   "id": "op20",
-   "portsIn": [
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger 0",
-       "objIn": "op20",
-       "objOut": "op19"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 680,
-     "y": 490
+     "x": 40,
+     "y": 1942
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op21",
+   "id": "op17",
    "portsIn": [
     {
      "name": "r",
@@ -571,8 +480,8 @@
       {
        "portIn": "a",
        "portOut": "result",
-       "objIn": "op21",
-       "objOut": "op18"
+       "objIn": "op17",
+       "objOut": "op19"
       }
      ]
     },
@@ -582,8 +491,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op21",
-       "objOut": "op20"
+       "objIn": "op17",
+       "objOut": "op16"
       }
      ]
     }
@@ -591,14 +500,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 560
+     "x": 40,
+     "y": 2012
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op22",
+   "id": "op18",
    "portsIn": [
     {
      "name": "width",
@@ -614,8 +523,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op22",
-       "objOut": "op21"
+       "objIn": "op18",
+       "objOut": "op17"
       }
      ]
     }
@@ -623,35 +532,42 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 630
+     "x": 40,
+     "y": 2082
     }
    }
   },
   {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op23",
+   "objName": "Ops.Math.Multiply",
+   "id": "op19",
    "portsIn": [
     {
-     "name": "title",
-     "value": "Flash on the beat"
+     "name": "number2",
+     "value": 0.18
     },
     {
-     "name": "text",
-     "value": "A full-frame violet wash at 18 % that decays in 0.4 s: a pulse,\nnot a strobe."
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op14"
+      }
+     ]
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1140,
-     "y": 350
+     "x": 380,
+     "y": 1872
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op24",
+   "id": "op20",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -671,8 +587,8 @@
       {
        "portIn": "Update",
        "portOut": "trigger 1",
-       "objIn": "op24",
-       "objOut": "op19"
+       "objIn": "op20",
+       "objOut": "op15"
       }
      ]
     },
@@ -682,8 +598,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op24",
-       "objOut": "op8"
+       "objIn": "op20",
+       "objOut": "op7"
       }
      ]
     }
@@ -691,14 +607,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 700
+     "x": 40,
+     "y": 2312
     }
    }
   },
   {
    "objName": "Ops.Math.MapRange",
-   "id": "op25",
+   "id": "op21",
    "portsIn": [
     {
      "name": "new min",
@@ -714,8 +630,8 @@
       {
        "portIn": "value",
        "portOut": "Result",
-       "objIn": "op25",
-       "objOut": "op24"
+       "objIn": "op21",
+       "objOut": "op20"
       }
      ]
     }
@@ -723,14 +639,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 770
+     "x": 40,
+     "y": 2382
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op26",
+   "id": "op22",
    "portsIn": [
     {
      "name": "render",
@@ -738,8 +654,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op26",
-       "objOut": "op24"
+       "objIn": "op22",
+       "objOut": "op20"
       }
      ]
     },
@@ -749,8 +665,8 @@
       {
        "portIn": "scale",
        "portOut": "result",
-       "objIn": "op26",
-       "objOut": "op25"
+       "objIn": "op22",
+       "objOut": "op21"
       }
      ]
     }
@@ -758,14 +674,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 840
+     "x": 40,
+     "y": 2452
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op27",
+   "id": "op23",
    "portsIn": [
     {
      "name": "r",
@@ -789,8 +705,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op27",
-       "objOut": "op26"
+       "objIn": "op23",
+       "objOut": "op22"
       }
      ]
     }
@@ -798,14 +714,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 910
+     "x": 40,
+     "y": 2522
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Circle_v4",
-   "id": "op28",
+   "id": "op24",
    "portsIn": [
     {
      "name": "radius",
@@ -825,8 +741,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op28",
-       "objOut": "op27"
+       "objIn": "op24",
+       "objOut": "op23"
       }
      ]
     }
@@ -834,14 +750,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 980
+     "x": 40,
+     "y": 2592
     }
    }
   },
   {
    "objName": "Ops.Array.ArrayGetNumber",
-   "id": "op29",
+   "id": "op25",
    "portsIn": [
     {
      "name": "index",
@@ -853,8 +769,8 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op29",
-       "objOut": "op6"
+       "objIn": "op25",
+       "objOut": "op5"
       }
      ]
     }
@@ -862,14 +778,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1050
+     "x": 380,
+     "y": 2312
     }
    }
   },
   {
    "objName": "Ops.Math.MapRange",
-   "id": "op30",
+   "id": "op26",
    "portsIn": [
     {
      "name": "old min",
@@ -893,8 +809,8 @@
       {
        "portIn": "value",
        "portOut": "value",
-       "objIn": "op30",
-       "objOut": "op29"
+       "objIn": "op26",
+       "objOut": "op25"
       }
      ]
     }
@@ -902,14 +818,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1120
+     "x": 380,
+     "y": 2382
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op31",
+   "id": "op27",
    "portsIn": [
     {
      "name": "render",
@@ -917,8 +833,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op31",
-       "objOut": "op19"
+       "objIn": "op27",
+       "objOut": "op15"
       }
      ]
     },
@@ -928,8 +844,8 @@
       {
        "portIn": "scale",
        "portOut": "result",
-       "objIn": "op31",
-       "objOut": "op30"
+       "objIn": "op27",
+       "objOut": "op26"
       }
      ]
     }
@@ -937,14 +853,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1190
+     "x": 380,
+     "y": 2452
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op32",
+   "id": "op28",
    "portsIn": [
     {
      "name": "r",
@@ -968,8 +884,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op32",
-       "objOut": "op31"
+       "objIn": "op28",
+       "objOut": "op27"
       }
      ]
     }
@@ -977,14 +893,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1260
+     "x": 380,
+     "y": 2522
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Circle_v4",
-   "id": "op33",
+   "id": "op29",
    "portsIn": [
     {
      "name": "radius",
@@ -1000,8 +916,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op33",
-       "objOut": "op32"
+       "objIn": "op29",
+       "objOut": "op28"
       }
      ]
     }
@@ -1009,18 +925,223 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1330
+     "x": 380,
+     "y": 2592
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op34",
+   "id": "op30",
    "portsIn": [
     {
      "name": "title",
-     "value": "Bass ring, hi-hat dot"
+     "value": "Bass, highs and the beat"
+    },
+    {
+     "name": "text",
+     "value": "The FFT Array splits the sound into bands: index 0 is the\nlowest. At FFT size 1024 (48 kHz) each index is 47 Hz wide:\nindex 2 = ~100 Hz (kick drum, bass), index 200 = ~9 kHz\n(hi-hats).\nA beat is the bass jumping above its own recent average.\nComparing with the average (not a fixed level) works for quiet\nand loud songs alike."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 412
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 342
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op33",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "The level at ~100 Hz (0..1), and the same smoothed over about a\nsecond."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 782
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op34",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "bass / average"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 712
+    },
+    "hasArea": true,
+    "comment_title": "bass / average",
+    "title": "bass / average",
+    "area": {
+     "w": 975.5,
+     "h": 430,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op35",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "bass > average + threshold, and TriggerChangedTrue fires once\nwhen that becomes true. threshold is an SEL control: lower =\nmore beats."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 1292
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op36",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "beat"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1222
+    },
+    "hasArea": true,
+    "comment_title": "beat",
+    "title": "beat",
+    "area": {
+     "w": 958.5,
+     "h": 430,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op37",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "A full-frame violet wash at 18 % that decays in 0.4 s: a pulse,\nnot a strobe."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 740,
+     "y": 1802
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op38",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Flash on the beat"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1732
+    },
+    "hasArea": true,
+    "comment_title": "Flash on the beat",
+    "title": "Flash on the beat",
+    "area": {
+     "w": 1315.5,
+     "h": 430,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op39",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
     },
     {
      "name": "text",
@@ -1030,8 +1151,33 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1140,
-     "y": 888
+     "x": 740,
+     "y": 2312
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op40",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Bass ring, hi-hat dot"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 2242
+    },
+    "hasArea": true,
+    "comment_title": "Bass ring, hi-hat dot",
+    "title": "Bass ring, hi-hat dot",
+    "area": {
+     "w": 1298.5,
+     "h": 430,
+     "id": "area4"
     }
    }
   }

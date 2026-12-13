@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 490
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 560
     }
    }
   },
@@ -71,35 +71,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "13b · Many things, instanced"
-    },
-    {
-     "name": "text",
-     "value": "The same field with MeshInstancer_v4: the positions array goes\nto the GPU, the circle's geometry once, and ONE draw call draws\nevery copy.\nThe CPU does the same work for 20 dots as for 20000. The array\nis computed once and again only when \"count\" changes;\nkeep it that way: an array op that changes every frame loops\nover all its values on the CPU and uploads them again.\nMoving the whole field (the Transform above) is free. Moving\nevery dot differently: do it in a shader (13c), or with a shader\neffect on the instancer."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 0
+     "x": 40,
+     "y": 630
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [
     {
      "name": "Value",
@@ -113,14 +92,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 280
+     "x": 40,
+     "y": 860
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "Variable",
@@ -130,47 +109,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op7",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "count"
-    },
-    {
-     "name": "text",
-     "value": "SEL control: how many dots. Raise it in the switcher and watch\nthe cost on this patch's button (CPU ms, GPU ms per frame)."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 370
+     "x": 40,
+     "y": 930
     }
    }
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op8",
+   "id": "op6",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 380,
+     "y": 860
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op9",
+   "id": "op7",
    "portsIn": [
     {
      "name": "number2",
@@ -182,6 +140,81 @@
       {
        "portIn": "number1",
        "portOut": "Time",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 380,
+     "y": 930
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "rotZ",
+     "links": [
+      {
+       "portIn": "rotZ",
+       "portOut": "result",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1160
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.85
+    },
+    {
+     "name": "b",
+     "value": 0.6
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
        "objIn": "op9",
        "objOut": "op8"
       }
@@ -191,14 +224,96 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
+     "x": 40,
+     "y": 1230
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.012
+    },
+    {
+     "name": "segments",
+     "value": 12
+    },
+    {
+     "name": "Draw",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1300
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.MeshInstancer_v4",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "geom",
+     "links": [
+      {
+       "portIn": "geom",
+       "portOut": "geometry",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "positions",
+     "links": [
+      {
+       "portIn": "positions",
+       "portOut": "Array Out",
+       "objIn": "op11",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1370
     }
    }
   },
   {
    "objName": "Ops.Array.RandomNumbersArray_v4",
-   "id": "op10",
+   "id": "op12",
    "portsIn": [
     {
      "name": "Num Values",
@@ -207,8 +322,8 @@
       {
        "portIn": "Num Values",
        "portOut": "Value",
-       "objIn": "op10",
-       "objOut": "op6"
+       "objIn": "op12",
+       "objOut": "op5"
       }
      ]
     },
@@ -248,175 +363,131 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 700
-    }
-   }
-  },
-  {
-   "objName": "Ops.Graphics.Transform",
-   "id": "op11",
-   "portsIn": [
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger 0",
-       "objIn": "op11",
-       "objOut": "op3"
-      }
-     ]
-    },
-    {
-     "name": "rotZ",
-     "links": [
-      {
-       "portIn": "rotZ",
-       "portOut": "result",
-       "objIn": "op11",
-       "objOut": "op9"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 770
-    }
-   }
-  },
-  {
-   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op12",
-   "portsIn": [
-    {
-     "name": "r",
-     "value": 1
-    },
-    {
-     "name": "g",
-     "value": 0.85
-    },
-    {
-     "name": "b",
-     "value": 0.6
-    },
-    {
-     "name": "a",
-     "value": 1
-    },
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger",
-       "objIn": "op12",
-       "objOut": "op11"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 840
-    }
-   }
-  },
-  {
-   "objName": "Ops.Graphics.Meshes.Circle_v4",
-   "id": "op13",
-   "portsIn": [
-    {
-     "name": "radius",
-     "value": 0.012
-    },
-    {
-     "name": "segments",
-     "value": 12
-    },
-    {
-     "name": "Draw",
-     "value": false
-    },
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger",
-       "objIn": "op13",
-       "objOut": "op12"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 910
-    }
-   }
-  },
-  {
-   "objName": "Ops.Gl.MeshInstancer_v4",
-   "id": "op14",
-   "portsIn": [
-    {
-     "name": "exe",
-     "links": [
-      {
-       "portIn": "exe",
-       "portOut": "trigger",
-       "objIn": "op14",
-       "objOut": "op13"
-      }
-     ]
-    },
-    {
-     "name": "geom",
-     "links": [
-      {
-       "portIn": "geom",
-       "portOut": "geometry",
-       "objIn": "op14",
-       "objOut": "op13"
-      }
-     ]
-    },
-    {
-     "name": "positions",
-     "links": [
-      {
-       "portIn": "positions",
-       "portOut": "Array Out",
-       "objIn": "op14",
-       "objOut": "op10"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 680,
-     "y": 700
+     "x": 380,
+     "y": 1300
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op15",
+   "id": "op13",
    "portsIn": [
     {
      "name": "title",
-     "value": "One draw call"
+     "value": "13b · Many things, instanced"
+    },
+    {
+     "name": "text",
+     "value": "The same field with MeshInstancer_v4: the positions array goes\nto the GPU, the circle's geometry once, and ONE draw call draws\nevery copy.\nThe CPU does the same work for 20 dots as for 20000. The array\nis computed once and again only when \"count\" changes;\nkeep it that way: an array op that changes every frame loops\nover all its values on the CPU and uploads them again.\nMoving the whole field (the Transform above) is free. Moving\nevery dot differently: do it in a shader (13c), or with a shader\neffect on the instancer."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 490
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 420
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "count: SEL control, how many dots. Raise it in the switcher and\nwatch the cost on this patch's button (CPU ms, GPU ms per\nframe). Timer x 3 = degrees: the field turns 3° a second."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 740,
+     "y": 860
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "count, turning"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 790
+    },
+    "hasArea": true,
+    "comment_title": "count, turning",
+    "title": "count, turning",
+    "area": {
+     "w": 1315.5,
+     "h": 220,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
     },
     {
      "name": "text",
@@ -426,8 +497,33 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1140,
-     "y": 700
+     "x": 740,
+     "y": 1160
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "One draw call"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1090
+    },
+    "hasArea": true,
+    "comment_title": "One draw call",
+    "title": "One draw call",
+    "area": {
+     "w": 1264.5,
+     "h": 360,
+     "id": "area2"
     }
    }
   }

@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 360
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 430
     }
    }
   },
@@ -71,47 +71,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "How loud is it?"
-    },
-    {
-     "name": "text",
-     "value": "AudioInput_v3 is the machine's audio input (the switcher's\ndefault input device); AudioAnalyzer_v2 measures it every frame.\nRMS Volume is the loudness (0 = silence). Raw it jitters: Smooth\nwith a fast rise and a slow fall is what our eyes expect from\nlight."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 460,
-     "y": 0
+     "x": 40,
+     "y": 500
     }
    }
   },
   {
    "objName": "Ops.WebAudio.AudioInput_v3",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 280
+     "x": 40,
+     "y": 730
     }
    }
   },
   {
    "objName": "Ops.WebAudio.AudioAnalyzer_v2",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "FFT size",
@@ -127,8 +106,8 @@
       {
        "portIn": "Audio In",
        "portOut": "Audio Out",
-       "objIn": "op6",
-       "objOut": "op5"
+       "objIn": "op5",
+       "objOut": "op4"
       }
      ]
     },
@@ -138,7 +117,7 @@
       {
        "portIn": "Trigger In",
        "portOut": "trigger 0",
-       "objIn": "op6",
+       "objIn": "op5",
        "objOut": "op3"
       }
      ]
@@ -147,14 +126,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
+     "x": 40,
+     "y": 800
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op7",
+   "id": "op6",
    "portsIn": [
     {
      "name": "Value",
@@ -168,14 +147,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 420
+     "x": 40,
+     "y": 870
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op8",
+   "id": "op7",
    "portsIn": [
     {
      "name": "Variable",
@@ -185,14 +164,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 40,
+     "y": 940
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op9",
+   "id": "op8",
    "portsIn": [
     {
      "name": "number1",
@@ -200,8 +179,8 @@
       {
        "portIn": "number1",
        "portOut": "RMS Volume",
-       "objIn": "op9",
-       "objOut": "op6"
+       "objIn": "op8",
+       "objOut": "op5"
       }
      ]
     },
@@ -211,8 +190,8 @@
       {
        "portIn": "number2",
        "portOut": "Value",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op8",
+       "objOut": "op7"
       }
      ]
     }
@@ -220,14 +199,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
+     "x": 40,
+     "y": 1010
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op10",
+   "id": "op9",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -247,8 +226,8 @@
       {
        "portIn": "Update",
        "portOut": "Trigger Out",
-       "objIn": "op10",
-       "objOut": "op6"
+       "objIn": "op9",
+       "objOut": "op5"
       }
      ]
     },
@@ -258,8 +237,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op10",
-       "objOut": "op9"
+       "objIn": "op9",
+       "objOut": "op8"
       }
      ]
     }
@@ -267,56 +246,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 630
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op11",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "gain"
-    },
-    {
-     "name": "text",
-     "value": "The SEL control: how much the level counts. Set it at the sound\ncheck, with the real PA, not in the office."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 460,
-     "y": 420
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op12",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Smooth"
-    },
-    {
-     "name": "text",
-     "value": "Inc factor 1.5 = follows a rise almost at once; Dec factor 12 =\nfalls back slowly. (Higher factor = slower.)"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 460,
-     "y": 582
+     "x": 40,
+     "y": 1080
     }
    }
   },
   {
    "objName": "Ops.Math.MapRange",
-   "id": "op13",
+   "id": "op10",
    "portsIn": [
     {
      "name": "old min",
@@ -340,8 +277,8 @@
       {
        "portIn": "value",
        "portOut": "Result",
-       "objIn": "op13",
-       "objOut": "op10"
+       "objIn": "op10",
+       "objOut": "op9"
       }
      ]
     }
@@ -349,14 +286,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 700
+     "x": 380,
+     "y": 1080
     }
    }
   },
   {
    "objName": "Ops.Ui.VizNumber",
-   "id": "op14",
+   "id": "op11",
    "portsIn": [
     {
      "name": "Number",
@@ -364,8 +301,8 @@
       {
        "portIn": "Number",
        "portOut": "Result",
-       "objIn": "op14",
-       "objOut": "op10"
+       "objIn": "op11",
+       "objOut": "op9"
       }
      ]
     }
@@ -373,14 +310,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 770
+     "x": 380,
+     "y": 1150
     }
    }
   },
   {
    "objName": "Ops.Trigger.Sequence",
-   "id": "op15",
+   "id": "op12",
    "portsIn": [
     {
      "name": "exe",
@@ -388,8 +325,8 @@
       {
        "portIn": "exe",
        "portOut": "Next",
-       "objIn": "op15",
-       "objOut": "op10"
+       "objIn": "op12",
+       "objOut": "op9"
       }
      ]
     }
@@ -397,14 +334,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 840
+     "x": 40,
+     "y": 1380
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op16",
+   "id": "op13",
    "portsIn": [
     {
      "name": "render",
@@ -412,8 +349,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 0",
-       "objIn": "op16",
-       "objOut": "op15"
+       "objIn": "op13",
+       "objOut": "op12"
       }
      ]
     },
@@ -423,8 +360,8 @@
       {
        "portIn": "scale",
        "portOut": "result",
-       "objIn": "op16",
-       "objOut": "op13"
+       "objIn": "op13",
+       "objOut": "op10"
       }
      ]
     }
@@ -432,14 +369,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 910
+     "x": 40,
+     "y": 1450
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op17",
+   "id": "op14",
    "portsIn": [
     {
      "name": "r",
@@ -463,8 +400,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op17",
-       "objOut": "op16"
+       "objIn": "op14",
+       "objOut": "op13"
       }
      ]
     }
@@ -472,14 +409,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 980
+     "x": 40,
+     "y": 1520
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Circle_v4",
-   "id": "op18",
+   "id": "op15",
    "portsIn": [
     {
      "name": "radius",
@@ -495,8 +432,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op18",
-       "objOut": "op17"
+       "objIn": "op15",
+       "objOut": "op14"
       }
      ]
     }
@@ -504,14 +441,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1050
+     "x": 40,
+     "y": 1590
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op19",
+   "id": "op16",
    "portsIn": [
     {
      "name": "render",
@@ -519,8 +456,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op19",
-       "objOut": "op15"
+       "objIn": "op16",
+       "objOut": "op12"
       }
      ]
     },
@@ -530,8 +467,8 @@
       {
        "portIn": "scale",
        "portOut": "result",
-       "objIn": "op19",
-       "objOut": "op13"
+       "objIn": "op16",
+       "objOut": "op10"
       }
      ]
     }
@@ -539,14 +476,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1120
+     "x": 380,
+     "y": 1450
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op20",
+   "id": "op17",
    "portsIn": [
     {
      "name": "r",
@@ -570,8 +507,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op20",
-       "objOut": "op19"
+       "objIn": "op17",
+       "objOut": "op16"
       }
      ]
     }
@@ -579,14 +516,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1190
+     "x": 380,
+     "y": 1520
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Circle_v4",
-   "id": "op21",
+   "id": "op18",
    "portsIn": [
     {
      "name": "radius",
@@ -602,8 +539,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op21",
-       "objOut": "op20"
+       "objIn": "op18",
+       "objOut": "op17"
       }
      ]
     }
@@ -611,8 +548,75 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
+     "x": 380,
+     "y": 1590
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "How loud is it?"
+    },
+    {
+     "name": "text",
+     "value": "AudioInput_v3 is the machine's audio input (the switcher's\ndefault input device); AudioAnalyzer_v2 measures it every frame.\nRMS Volume is the loudness (0 = silence). Raw it jitters: Smooth\nwith a fast rise and a slow fall is what our eyes expect from\nlight."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
      "x": 0,
-     "y": 1260
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 360
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 290
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area0"
     }
    }
   },
@@ -622,7 +626,53 @@
    "portsIn": [
     {
      "name": "title",
-     "value": "Draw"
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "gain: the SEL control: how much the level counts. Set it at the\nsound check, with the real PA, not in the office.\nSmooth: Inc factor 1.5 = follows a rise almost at once; Dec\nfactor 12 = falls back slowly. (Higher factor = slower.)\nVizNumber shows the level in the editor; MapRange turns it into\na size."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 740,
+     "y": 730
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "The level: gain and Smooth"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 660
+    },
+    "hasArea": true,
+    "comment_title": "The level: gain and Smooth",
+    "title": "The level: gain and Smooth",
+    "area": {
+     "w": 1315.5,
+     "h": 570,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
     },
     {
      "name": "text",
@@ -632,8 +682,33 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 460,
-     "y": 840
+     "x": 740,
+     "y": 1380
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Draw"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1310
+    },
+    "hasArea": true,
+    "comment_title": "Draw",
+    "title": "Draw",
+    "area": {
+     "w": 1298.5,
+     "h": 360,
+     "id": "area2"
     }
    }
   }

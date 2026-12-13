@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 70
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 140
     }
    }
   },
@@ -71,35 +71,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "1 · The main loop"
-    },
-    {
-     "name": "text",
-     "value": "MainLoop fires its \"trigger\" every frame (50 times a second in\nthe switcher).\nEverything linked below it runs each frame, top to bottom.\nClearColor paints the frame first: a very dark blue, not pure\nblack (see lesson 09).\nSequence splits one trigger into several, run in order: trigger\n0 first, then 1 ..."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 0
+     "x": 40,
+     "y": 210
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [
     {
      "name": "Value",
@@ -113,14 +92,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 280
+     "x": 40,
+     "y": 462
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "Variable",
@@ -130,35 +109,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op7",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "2 · A variable = a control"
-    },
-    {
-     "name": "text",
-     "value": "VarSetNumber holds a value under a name, VarGetNumber reads it\nanywhere in the patch.\nThe switcher shows every patch variable in its SEL strip: change\n\"size\" there while the patch runs."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 292
+     "x": 40,
+     "y": 532
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op8",
+   "id": "op6",
    "portsIn": [
     {
      "name": "posX",
@@ -170,7 +128,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 0",
-       "objIn": "op8",
+       "objIn": "op6",
        "objOut": "op3"
       }
      ]
@@ -181,8 +139,8 @@
       {
        "portIn": "scale",
        "portOut": "Value",
-       "objIn": "op8",
-       "objOut": "op6"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     }
@@ -190,14 +148,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 40,
+     "y": 776
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op9",
+   "id": "op7",
    "portsIn": [
     {
      "name": "r",
@@ -221,8 +179,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op7",
+       "objOut": "op6"
       }
      ]
     }
@@ -230,14 +188,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
+     "x": 40,
+     "y": 846
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Circle_v4",
-   "id": "op10",
+   "id": "op8",
    "portsIn": [
     {
      "name": "radius",
@@ -253,8 +211,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op10",
-       "objOut": "op9"
+       "objIn": "op8",
+       "objOut": "op7"
       }
      ]
     }
@@ -262,14 +220,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 630
+     "x": 40,
+     "y": 916
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [
     {
      "name": "posX",
@@ -285,7 +243,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op11",
+       "objIn": "op9",
        "objOut": "op3"
       }
      ]
@@ -296,8 +254,8 @@
       {
        "portIn": "scale",
        "portOut": "Value",
-       "objIn": "op11",
-       "objOut": "op6"
+       "objIn": "op9",
+       "objOut": "op5"
       }
      ]
     }
@@ -305,14 +263,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 490
+     "x": 380,
+     "y": 776
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "r",
@@ -336,8 +294,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op10",
+       "objOut": "op9"
       }
      ]
     }
@@ -345,14 +303,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 560
+     "x": 380,
+     "y": 846
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "width",
@@ -368,8 +326,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     }
@@ -377,8 +335,54 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 630
+     "x": 380,
+     "y": 916
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop fires its \"trigger\" every frame (50 times a second in\nthe switcher).\nEverything linked below it runs each frame, top to bottom.\nClearColor paints the frame first: a very dark blue, not pure\nblack (see lesson 09).\nSequence splits one trigger into several, run in order: trigger\n0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 70
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "1 · The main loop"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    },
+    "hasArea": true,
+    "comment_title": "1 · The main loop",
+    "title": "1 · The main loop",
+    "area": {
+     "w": 975.5,
+     "h": 312,
+     "id": "area0"
     }
    }
   },
@@ -388,18 +392,89 @@
    "portsIn": [
     {
      "name": "title",
-     "value": "3 · Draw something"
+     "value": ""
     },
     {
      "name": "text",
-     "value": "Transform -> Material -> Mesh: where, in which colour, what.\nThe frame is 2.25 units high (y from -1.125 to 1.125); x goes as\nfar as the format is wide (±2 at 16:9, ±3.4 on the LED wall).\nrotZ is in degrees. Set colours on the material explicitly:\nBasicMaterial picks random ones otherwise.\nTransforms NEST: whatever is triggered below a Transform (even\nbelow its mesh) moves with it. Shapes that are\nside by side therefore each hang off the Sequence, not off each\nother."
+     "value": "VarSetNumber holds a value under a name, VarGetNumber reads it\nanywhere in the patch.\nThe switcher shows every patch variable in its SEL strip: change\n\"size\" there while the patch runs."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1140,
-     "y": 770
+     "x": 400,
+     "y": 462
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "2 · A variable = a control"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 392
+    },
+    "hasArea": true,
+    "comment_title": "2 · A variable = a control",
+    "title": "2 · A variable = a control",
+    "area": {
+     "w": 984,
+     "h": 234,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "Transform -> Material -> Mesh: where, in which colour, what.\nThe frame is 2.25 units high (y from -1.125 to 1.125); x goes as\nfar as the format is wide (±2 at 16:9, ±3.4 on a 3:1 LED wall).\nrotZ is in degrees. Set colours on the material explicitly:\nBasicMaterial picks random ones otherwise.\nTransforms NEST: whatever is triggered below a Transform (even\nbelow its mesh) moves with it. Shapes that are\nside by side therefore each hang off the Sequence, not off each\nother."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 740,
+     "y": 776
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "3 · Draw something"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 706
+    },
+    "hasArea": true,
+    "comment_title": "3 · Draw something",
+    "title": "3 · Draw something",
+    "area": {
+     "w": 1324,
+     "h": 364,
+     "id": "area2"
     }
    }
   }

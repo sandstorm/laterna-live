@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 386
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 456
     }
    }
   },
@@ -71,35 +71,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Dark rooms: light is precious"
-    },
-    {
-     "name": "text",
-     "value": "In a dark hall the screen is the brightest thing. Big bright\nareas blind the audience and wash out the stage.\nBudget: most of the frame dark, the light in thin lines and\nsmall shapes; let them glow instead of making them big.\nGlow = the picture blurred, added on top of itself (blend mode\nadd). Thin + glow looks bright but stays dark."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 0
+     "x": 40,
+     "y": 526
     }
    }
   },
   {
    "objName": "Ops.Gl.RenderToTexture_v3",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [
     {
      "name": "filter",
@@ -111,7 +90,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 0",
-       "objIn": "op5",
+       "objIn": "op4",
        "objOut": "op3"
       }
      ]
@@ -120,54 +99,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 280
-    }
-   }
-  },
-  {
-   "objName": "Ops.Anim.Timer_v2",
-   "id": "op6",
-   "portsIn": [],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 350
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op7",
-   "portsIn": [
-    {
-     "name": "number2",
-     "value": 4
-    },
-    {
-     "name": "number1",
-     "links": [
-      {
-       "portIn": "number1",
-       "portOut": "Time",
-       "objIn": "op7",
-       "objOut": "op6"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 420
+     "x": 40,
+     "y": 756
     }
    }
   },
   {
    "objName": "Ops.Gl.ClearColor",
-   "id": "op8",
+   "id": "op5",
    "portsIn": [
     {
      "name": "r",
@@ -191,7 +130,31 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op8",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 826
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op6",
        "objOut": "op5"
       }
      ]
@@ -200,23 +163,39 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 40,
+     "y": 896
     }
    }
   },
   {
-   "objName": "Ops.Trigger.Sequence",
-   "id": "op9",
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op7",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 966
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
    "portsIn": [
     {
-     "name": "exe",
+     "name": "number2",
+     "value": 4
+    },
+    {
+     "name": "number1",
      "links": [
       {
-       "portIn": "exe",
-       "portOut": "trigger",
-       "objIn": "op9",
-       "objOut": "op8"
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op8",
+       "objOut": "op7"
       }
      ]
     }
@@ -224,14 +203,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
+     "x": 40,
+     "y": 1036
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op10",
+   "id": "op9",
    "portsIn": [
     {
      "name": "posY",
@@ -243,8 +222,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 0",
-       "objIn": "op10",
-       "objOut": "op9"
+       "objIn": "op9",
+       "objOut": "op6"
       }
      ]
     },
@@ -254,8 +233,8 @@
       {
        "portIn": "rotZ",
        "portOut": "result",
-       "objIn": "op10",
-       "objOut": "op13"
+       "objIn": "op9",
+       "objOut": "op12"
       }
      ]
     }
@@ -263,14 +242,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 630
+     "x": 380,
+     "y": 756
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op11",
+   "id": "op10",
    "portsIn": [
     {
      "name": "r",
@@ -294,8 +273,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op11",
-       "objOut": "op10"
+       "objIn": "op10",
+       "objOut": "op9"
       }
      ]
     }
@@ -303,14 +282,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 700
+     "x": 380,
+     "y": 826
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op12",
+   "id": "op11",
    "portsIn": [
     {
      "name": "width",
@@ -326,8 +305,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     }
@@ -335,14 +314,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 770
+     "x": 380,
+     "y": 896
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op13",
+   "id": "op12",
    "portsIn": [
     {
      "name": "number2",
@@ -354,8 +333,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op13",
-       "objOut": "op7"
+       "objIn": "op12",
+       "objOut": "op8"
       }
      ]
     }
@@ -363,14 +342,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 840
+     "x": 380,
+     "y": 966
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op14",
+   "id": "op13",
    "portsIn": [
     {
      "name": "posY",
@@ -382,8 +361,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op14",
-       "objOut": "op9"
+       "objIn": "op13",
+       "objOut": "op6"
       }
      ]
     },
@@ -393,8 +372,8 @@
       {
        "portIn": "rotZ",
        "portOut": "result",
-       "objIn": "op14",
-       "objOut": "op17"
+       "objIn": "op13",
+       "objOut": "op16"
       }
      ]
     }
@@ -402,14 +381,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 910
+     "x": 720,
+     "y": 756
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op15",
+   "id": "op14",
    "portsIn": [
     {
      "name": "r",
@@ -433,8 +412,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op15",
-       "objOut": "op14"
+       "objIn": "op14",
+       "objOut": "op13"
       }
      ]
     }
@@ -442,14 +421,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 980
+     "x": 720,
+     "y": 826
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op16",
+   "id": "op15",
    "portsIn": [
     {
      "name": "width",
@@ -465,8 +444,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op16",
-       "objOut": "op15"
+       "objIn": "op15",
+       "objOut": "op14"
       }
      ]
     }
@@ -474,14 +453,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1050
+     "x": 720,
+     "y": 896
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op17",
+   "id": "op16",
    "portsIn": [
     {
      "name": "number2",
@@ -493,8 +472,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op17",
-       "objOut": "op7"
+       "objIn": "op16",
+       "objOut": "op8"
       }
      ]
     }
@@ -502,14 +481,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1120
+     "x": 720,
+     "y": 966
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op18",
+   "id": "op17",
    "portsIn": [
     {
      "name": "posY",
@@ -521,8 +500,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op18",
-       "objOut": "op9"
+       "objIn": "op17",
+       "objOut": "op6"
       }
      ]
     },
@@ -532,8 +511,8 @@
       {
        "portIn": "rotZ",
        "portOut": "result",
-       "objIn": "op18",
-       "objOut": "op21"
+       "objIn": "op17",
+       "objOut": "op20"
       }
      ]
     }
@@ -541,14 +520,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1190
+     "x": 1060,
+     "y": 756
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op19",
+   "id": "op18",
    "portsIn": [
     {
      "name": "r",
@@ -572,8 +551,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op19",
-       "objOut": "op18"
+       "objIn": "op18",
+       "objOut": "op17"
       }
      ]
     }
@@ -581,14 +560,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1260
+     "x": 1060,
+     "y": 826
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op20",
+   "id": "op19",
    "portsIn": [
     {
      "name": "width",
@@ -604,8 +583,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op20",
-       "objOut": "op19"
+       "objIn": "op19",
+       "objOut": "op18"
       }
      ]
     }
@@ -613,14 +592,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1330
+     "x": 1060,
+     "y": 896
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op21",
+   "id": "op20",
    "portsIn": [
     {
      "name": "number2",
@@ -632,8 +611,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op21",
-       "objOut": "op7"
+       "objIn": "op20",
+       "objOut": "op8"
       }
      ]
     }
@@ -641,14 +620,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1400
+     "x": 1060,
+     "y": 966
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op22",
+   "id": "op21",
    "portsIn": [
     {
      "name": "posY",
@@ -660,8 +639,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 3",
-       "objIn": "op22",
-       "objOut": "op9"
+       "objIn": "op21",
+       "objOut": "op6"
       }
      ]
     },
@@ -671,8 +650,8 @@
       {
        "portIn": "rotZ",
        "portOut": "result",
-       "objIn": "op22",
-       "objOut": "op25"
+       "objIn": "op21",
+       "objOut": "op24"
       }
      ]
     }
@@ -680,14 +659,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1470
+     "x": 1400,
+     "y": 756
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op23",
+   "id": "op22",
    "portsIn": [
     {
      "name": "r",
@@ -711,8 +690,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op23",
-       "objOut": "op22"
+       "objIn": "op22",
+       "objOut": "op21"
       }
      ]
     }
@@ -720,14 +699,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1540
+     "x": 1400,
+     "y": 826
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op24",
+   "id": "op23",
    "portsIn": [
     {
      "name": "width",
@@ -743,8 +722,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op24",
-       "objOut": "op23"
+       "objIn": "op23",
+       "objOut": "op22"
       }
      ]
     }
@@ -752,14 +731,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1610
+     "x": 1400,
+     "y": 896
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op25",
+   "id": "op24",
    "portsIn": [
     {
      "name": "number2",
@@ -771,8 +750,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op25",
-       "objOut": "op7"
+       "objIn": "op24",
+       "objOut": "op8"
       }
      ]
     }
@@ -780,14 +759,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1680
+     "x": 1400,
+     "y": 966
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op26",
+   "id": "op25",
    "portsIn": [
     {
      "name": "posY",
@@ -799,8 +778,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 4",
-       "objIn": "op26",
-       "objOut": "op9"
+       "objIn": "op25",
+       "objOut": "op6"
       }
      ]
     },
@@ -810,8 +789,8 @@
       {
        "portIn": "rotZ",
        "portOut": "result",
-       "objIn": "op26",
-       "objOut": "op29"
+       "objIn": "op25",
+       "objOut": "op28"
       }
      ]
     }
@@ -819,14 +798,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1750
+     "x": 1740,
+     "y": 756
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op27",
+   "id": "op26",
    "portsIn": [
     {
      "name": "r",
@@ -850,8 +829,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op27",
-       "objOut": "op26"
+       "objIn": "op26",
+       "objOut": "op25"
       }
      ]
     }
@@ -859,14 +838,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1820
+     "x": 1740,
+     "y": 826
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op28",
+   "id": "op27",
    "portsIn": [
     {
      "name": "width",
@@ -882,8 +861,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op28",
-       "objOut": "op27"
+       "objIn": "op27",
+       "objOut": "op26"
       }
      ]
     }
@@ -891,14 +870,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1890
+     "x": 1740,
+     "y": 896
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op29",
+   "id": "op28",
    "portsIn": [
     {
      "name": "number2",
@@ -910,8 +889,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op29",
-       "objOut": "op7"
+       "objIn": "op28",
+       "objOut": "op8"
       }
      ]
     }
@@ -919,35 +898,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1960
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op30",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "1 · Thin lines"
-    },
-    {
-     "name": "text",
-     "value": "Five lines, 0.012 units thick (~6 px at 1080p), slowly turning,\ndrawn into a texture (RenderToTexture_v3) on opaque black: on a\ntransparent texture the blurred glow would turn transparent too\nand vanish when added. Each line hangs off the Sequence\n(transforms nest)."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 280
+     "x": 1740,
+     "y": 966
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op31",
+   "id": "op29",
    "portsIn": [
     {
      "name": "Size",
@@ -967,8 +925,8 @@
       {
        "portIn": "Base Texture",
        "portOut": "texture",
-       "objIn": "op31",
-       "objOut": "op5"
+       "objIn": "op29",
+       "objOut": "op4"
       }
      ]
     },
@@ -978,7 +936,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 1",
-       "objIn": "op31",
+       "objIn": "op29",
        "objOut": "op3"
       }
      ]
@@ -987,14 +945,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 280
+     "x": 40,
+     "y": 1266
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Blur",
-   "id": "op32",
+   "id": "op30",
    "portsIn": [
     {
      "name": "amount",
@@ -1006,8 +964,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op32",
-       "objOut": "op31"
+       "objIn": "op30",
+       "objOut": "op29"
       }
      ]
     }
@@ -1015,14 +973,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 350
+     "x": 40,
+     "y": 1336
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Math.RgbMath",
-   "id": "op33",
+   "id": "op31",
    "portsIn": [
     {
      "name": "Operation",
@@ -1046,8 +1004,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op33",
-       "objOut": "op32"
+       "objIn": "op31",
+       "objOut": "op30"
       }
      ]
     }
@@ -1055,35 +1013,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 420
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op34",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "2 · Glow"
-    },
-    {
-     "name": "text",
-     "value": "A copy of the lines at a quarter of the size (480 x 270),\nblurred (amount 6 there = 24 at full size) and made 3 x brighter\n(RgbMath c*x): the halo. A blur costs pixels x radius: at\nquarter size it is 1/16 of the pixels and 1/4 of the radius, ~60\nx cheaper, and a halo has no detail to lose."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 520
+     "x": 40,
+     "y": 1406
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op35",
+   "id": "op32",
    "portsIn": [
     {
      "name": "Base Texture",
@@ -1091,8 +1028,8 @@
       {
        "portIn": "Base Texture",
        "portOut": "texture",
-       "objIn": "op35",
-       "objOut": "op5"
+       "objIn": "op32",
+       "objOut": "op4"
       }
      ]
     },
@@ -1102,7 +1039,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 2",
-       "objIn": "op35",
+       "objIn": "op32",
        "objOut": "op3"
       }
      ]
@@ -1111,14 +1048,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 560
+     "x": 40,
+     "y": 1636
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.DrawImage_v3",
-   "id": "op36",
+   "id": "op33",
    "portsIn": [
     {
      "name": "amount",
@@ -1134,8 +1071,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op36",
-       "objOut": "op35"
+       "objIn": "op33",
+       "objOut": "op32"
       }
      ]
     },
@@ -1145,8 +1082,8 @@
       {
        "portIn": "Image",
        "portOut": "texture_out",
-       "objIn": "op36",
-       "objOut": "op31"
+       "objIn": "op33",
+       "objOut": "op29"
       }
      ]
     }
@@ -1154,14 +1091,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 630
+     "x": 40,
+     "y": 1706
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Vignette_v3",
-   "id": "op37",
+   "id": "op34",
    "portsIn": [
     {
      "name": "Radius",
@@ -1185,8 +1122,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op37",
-       "objOut": "op36"
+       "objIn": "op34",
+       "objOut": "op33"
       }
      ]
     }
@@ -1194,35 +1131,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 700
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op38",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "3 · Sharp + glow, vignette"
-    },
-    {
-     "name": "text",
-     "value": "The sharp lines with the glow added on top (blend mode add): a\nbright core in a soft halo. Then the edges black: no light\nspills on the stage's edges."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 760
+     "x": 40,
+     "y": 1776
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op39",
+   "id": "op35",
    "portsIn": [
     {
      "name": "render",
@@ -1230,7 +1146,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 3",
-       "objIn": "op39",
+       "objIn": "op35",
        "objOut": "op3"
       }
      ]
@@ -1241,8 +1157,8 @@
       {
        "portIn": "Texture",
        "portOut": "texture_out",
-       "objIn": "op39",
-       "objOut": "op35"
+       "objIn": "op35",
+       "objOut": "op32"
       }
      ]
     }
@@ -1250,8 +1166,213 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 840
+     "x": 40,
+     "y": 1846
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op36",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Dark rooms: light is precious"
+    },
+    {
+     "name": "text",
+     "value": "In a dark hall the screen is the brightest thing. Big bright\nareas blind the audience and wash out the stage.\nBudget: most of the frame dark, the light in thin lines and\nsmall shapes; let them glow instead of making them big.\nGlow = the picture blurred, added on top of itself (blend mode\nadd). Thin + glow looks bright but stays dark."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op37",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 386
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op38",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 316
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op39",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "Five lines, 0.012 units thick (~6 px at 1080p), slowly turning,\ndrawn into a texture (RenderToTexture_v3) on opaque black: on a\ntransparent texture the blurred glow would turn transparent too\nand vanish when added. Each line hangs off the Sequence\n(transforms nest)."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2100,
+     "y": 756
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op40",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "1 · Thin lines"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 686
+    },
+    "hasArea": true,
+    "comment_title": "1 · Thin lines",
+    "title": "1 · Thin lines",
+    "area": {
+     "w": 2675.5,
+     "h": 430,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op41",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "A copy of the lines at a quarter of the size (480 x 270),\nblurred (amount 6 there = 24 at full size) and made 3 x brighter\n(RgbMath c*x): the halo. A blur costs pixels x radius: at\nquarter size it is 1/16 of the pixels and 1/4 of the radius, ~60\nx cheaper, and a halo has no detail to lose."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 1266
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op42",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "2 · Glow"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1196
+    },
+    "hasArea": true,
+    "comment_title": "2 · Glow",
+    "title": "2 · Glow",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op43",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "The sharp lines with the glow added on top (blend mode add): a\nbright core in a soft halo. Then the edges black: no light\nspills on the stage's edges. FullscreenRectangle draws it."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 1636
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op44",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "3 · Sharp + glow, vignette"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1566
+    },
+    "hasArea": true,
+    "comment_title": "3 · Sharp + glow, vignette",
+    "title": "3 · Sharp + glow, vignette",
+    "area": {
+     "w": 967,
+     "h": 360,
+     "id": "area3"
     }
    }
   }

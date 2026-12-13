@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 516
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 586
     }
    }
   },
@@ -71,35 +71,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "13c · Many things, in a shader"
-    },
-    {
-     "name": "text",
-     "value": "No dots at all: one rectangle over the frame, and a fragment\nshader that asks for every pixel \"am I inside a dot?\".\nThe cost depends on the pixels, not on the number of dots: 100\nor 100 000 cost the same. The CPU does nothing but set 5\nuniforms.\nAnd every dot can do its own thing for free: here each twinkles\nat its own phase (\"twinkle\", an SEL control), which 13a would\npay for per dot on the CPU.\nThe positions come from a hash of the grid cell instead of an\narray: shaders compute, they do not look things up in long\nlists."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 0
+     "x": 40,
+     "y": 656
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [
     {
      "name": "Value",
@@ -113,14 +92,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 280
+     "x": 40,
+     "y": 886
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "Variable",
@@ -130,47 +109,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op7",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "count"
-    },
-    {
-     "name": "text",
-     "value": "SEL control: how many dots. Raise it in the switcher and watch\nthe cost on this patch's button (CPU ms, GPU ms per frame)."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 396
+     "x": 40,
+     "y": 956
     }
    }
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op8",
+   "id": "op6",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 380,
+     "y": 886
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op9",
+   "id": "op7",
    "portsIn": [
     {
      "name": "number2",
@@ -182,8 +140,8 @@
       {
        "portIn": "number1",
        "portOut": "Time",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op7",
+       "objOut": "op6"
       }
      ]
     }
@@ -191,26 +149,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
+     "x": 380,
+     "y": 956
     }
    }
   },
   {
    "objName": "Ops.Gl.CanvasInfo",
-   "id": "op10",
+   "id": "op8",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 280
+     "x": 40,
+     "y": 1186
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [
     {
      "name": "Fragment Code",
@@ -223,8 +181,8 @@
       {
        "portIn": "count",
        "portOut": "Value",
-       "objIn": "op11",
-       "objOut": "op6"
+       "objIn": "op9",
+       "objOut": "op5"
       }
      ]
     },
@@ -250,7 +208,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 0",
-       "objIn": "op11",
+       "objIn": "op9",
        "objOut": "op3"
       }
      ]
@@ -261,8 +219,8 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op11",
-       "objOut": "op8"
+       "objIn": "op9",
+       "objOut": "op6"
       }
      ]
     },
@@ -272,8 +230,8 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op11",
-       "objOut": "op10"
+       "objIn": "op9",
+       "objOut": "op8"
       }
      ]
     }
@@ -281,14 +239,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 350
+     "x": 40,
+     "y": 1256
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "render",
@@ -296,8 +254,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op10",
+       "objOut": "op9"
       }
      ]
     }
@@ -305,18 +263,131 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 420
+     "x": 40,
+     "y": 1326
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "title",
-     "value": "The shader"
+     "value": "13c · Many things, in a shader"
+    },
+    {
+     "name": "text",
+     "value": "No dots at all: one rectangle over the frame, and a fragment\nshader that asks for every pixel \"am I inside a dot?\".\nThe cost depends on the pixels, not on the number of dots: 100\nor 100 000 cost the same. The CPU does nothing but set 5\nuniforms.\nAnd every dot can do its own thing for free: here each twinkles\nat its own phase (\"twinkle\", an SEL control), which 13a would\npay for per dot on the CPU.\nThe positions come from a hash of the grid cell instead of an\narray: shaders compute, they do not look things up in long\nlists."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 516
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 446
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "count: SEL control, how many dots. Raise it in the switcher and\nwatch the cost on this patch's button (CPU ms, GPU ms per\nframe). Timer x 3 = degrees: the field turns 3° a second."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 740,
+     "y": 886
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "count, turning"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 816
+    },
+    "hasArea": true,
+    "comment_title": "count, turning",
+    "title": "count, turning",
+    "area": {
+     "w": 1315.5,
+     "h": 220,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
     },
     {
      "name": "text",
@@ -326,8 +397,33 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1140,
-     "y": 558
+     "x": 400,
+     "y": 1186
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "The shader"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1116
+    },
+    "hasArea": true,
+    "comment_title": "The shader",
+    "title": "The shader",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area2"
     }
    }
   }

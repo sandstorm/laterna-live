@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 464
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 534
     }
    }
   },
@@ -71,75 +71,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "LED walls: every pixel counts"
-    },
-    {
-     "name": "text",
-     "value": "The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels. Fine\ndetail turns into noise there, and cameras film moire on thin\nlines.\nRender small on purpose: this ImageCompose is 96 x 32 (one LED\nblock = 8 x 8 pixels), drawn up with filter \"nearest\": crisp\nblocks.\nLEDs are very bright and their black is real black: use\nsaturated colours, keep the maximum at 60 - 80 %, leave black\nspace."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 460,
-     "y": 0
-    }
-   }
-  },
-  {
-   "objName": "Ops.Anim.Timer_v2",
-   "id": "op5",
-   "portsIn": [],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 350
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op6",
-   "portsIn": [
-    {
-     "name": "number2",
-     "value": 0.25
-    },
-    {
-     "name": "number1",
-     "links": [
-      {
-       "portIn": "number1",
-       "portOut": "Time",
-       "objIn": "op6",
-       "objOut": "op5"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 420
+     "x": 40,
+     "y": 604
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op7",
+   "id": "op4",
    "portsIn": [
     {
      "name": "Size",
@@ -163,7 +102,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 0",
-       "objIn": "op7",
+       "objIn": "op4",
        "objOut": "op3"
       }
      ]
@@ -172,14 +111,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 40,
+     "y": 834
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Gradient_v2",
-   "id": "op8",
+   "id": "op5",
    "portsIn": [
     {
      "name": "Type",
@@ -227,8 +166,8 @@
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op8",
-       "objOut": "op7"
+       "objIn": "op5",
+       "objOut": "op4"
       }
      ]
     }
@@ -236,14 +175,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
+     "x": 40,
+     "y": 904
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Noise.SimplexNoise_v2",
-   "id": "op9",
+   "id": "op6",
    "portsIn": [
     {
      "name": "scale",
@@ -263,8 +202,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     },
@@ -274,8 +213,8 @@
       {
        "portIn": "time",
        "portOut": "result",
-       "objIn": "op9",
-       "objOut": "op6"
+       "objIn": "op6",
+       "objOut": "op9"
       }
      ]
     }
@@ -283,14 +222,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 630
+     "x": 40,
+     "y": 974
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Stripes_v4",
-   "id": "op10",
+   "id": "op7",
    "portsIn": [
     {
      "name": "Num",
@@ -330,8 +269,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op10",
-       "objOut": "op9"
+       "objIn": "op7",
+       "objOut": "op6"
       }
      ]
     },
@@ -341,8 +280,8 @@
       {
        "portIn": "Offset",
        "portOut": "result",
-       "objIn": "op10",
-       "objOut": "op6"
+       "objIn": "op7",
+       "objOut": "op9"
       }
      ]
     }
@@ -350,35 +289,54 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 700
+     "x": 40,
+     "y": 1044
     }
    }
   },
   {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op11",
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op8",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 380,
+     "y": 904
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op9",
    "portsIn": [
     {
-     "name": "title",
-     "value": "Pattern"
+     "name": "number2",
+     "value": 0.25
     },
     {
-     "name": "text",
-     "value": "A saturated gradient (cyan, magenta, orange at 75 - 80 %), noise\nmultiplied over it, black stripes cut gaps: bold shapes, slowly\nsliding, half the wall dark."
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 460,
-     "y": 490
+     "x": 380,
+     "y": 974
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "Value",
@@ -392,14 +350,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 840
+     "x": 40,
+     "y": 1274
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "Variable",
@@ -409,14 +367,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 910
+     "x": 40,
+     "y": 1344
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.GridTexture_v2",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "Cells X",
@@ -452,8 +410,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op14",
-       "objOut": "op10"
+       "objIn": "op12",
+       "objOut": "op7"
       }
      ]
     },
@@ -463,8 +421,8 @@
       {
        "portIn": "Amount",
        "portOut": "Value",
-       "objIn": "op14",
-       "objOut": "op13"
+       "objIn": "op12",
+       "objOut": "op11"
       }
      ]
     }
@@ -472,35 +430,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 980
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op15",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "panels"
-    },
-    {
-     "name": "text",
-     "value": "SEL control: 1 shows the three panels' borders in green. Check\nthe mapping on the real wall before the show."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 460,
-     "y": 840
+     "x": 40,
+     "y": 1414
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op16",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Scale",
@@ -512,7 +449,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op16",
+       "objIn": "op13",
        "objOut": "op3"
       }
      ]
@@ -523,8 +460,8 @@
       {
        "portIn": "Texture",
        "portOut": "texture_out",
-       "objIn": "op16",
-       "objOut": "op7"
+       "objIn": "op13",
+       "objOut": "op4"
       }
      ]
     }
@@ -532,8 +469,75 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
+     "x": 40,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "LED walls: every pixel counts"
+    },
+    {
+     "name": "text",
+     "value": "The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels. Fine\ndetail turns into noise there, and cameras film moire on thin\nlines.\nRender small on purpose: this ImageCompose is 96 x 32 (one LED\nblock = 8 x 8 pixels), drawn up with filter \"nearest\": crisp\nblocks.\nLEDs are very bright and their black is real black: use\nsaturated colours, keep the maximum at 60 - 80 %, leave black\nspace."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
      "x": 0,
-     "y": 1120
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 464
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 394
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area0"
     }
    }
   },
@@ -543,7 +547,99 @@
    "portsIn": [
     {
      "name": "title",
-     "value": "Fit"
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "A saturated gradient (cyan, magenta, orange at 75 - 80 %), noise\nmultiplied over it, black stripes cut gaps: bold shapes, slowly\nsliding, half the wall dark."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 740,
+     "y": 834
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Pattern"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 764
+    },
+    "hasArea": true,
+    "comment_title": "Pattern",
+    "title": "Pattern",
+    "area": {
+     "w": 1324,
+     "h": 360,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "SEL control: 1 shows the three panels' borders in green. Check\nthe mapping on the real wall before the show."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 1274
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "panels"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1204
+    },
+    "hasArea": true,
+    "comment_title": "panels",
+    "title": "panels",
+    "area": {
+     "w": 967,
+     "h": 290,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
     },
     {
      "name": "text",
@@ -553,8 +649,33 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 460,
-     "y": 1120
+     "x": 400,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Fit"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1574
+    },
+    "hasArea": true,
+    "comment_title": "Fit",
+    "title": "Fit",
+    "area": {
+     "w": 984,
+     "h": 208,
+     "id": "area3"
     }
    }
   }

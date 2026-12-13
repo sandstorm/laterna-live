@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 438
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 508
     }
    }
   },
@@ -71,35 +71,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "SLOW: a background for a whole talk"
-    },
-    {
-     "name": "text",
-     "value": "Rules: nothing catches the eye; changes take 20 - 60 s; the\nbrightest part stays dark (the speaker is the light).\nTwo noise layers at different speeds and scales feel organic;\none alone looks mechanical.\nGrain hides banding: 8-bit gradients show steps on large dark\nscreens and projectors.\nThe vignette darkens the edges, where projector light spills\nonto the stage."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 0
+     "x": 40,
+     "y": 578
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [
     {
      "name": "Value",
@@ -113,14 +92,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
+     "x": 40,
+     "y": 808
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "Variable",
@@ -130,26 +109,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 420
+     "x": 40,
+     "y": 878
     }
    }
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op7",
+   "id": "op6",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 40,
+     "y": 948
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op8",
+   "id": "op7",
    "portsIn": [
     {
      "name": "number1",
@@ -157,8 +136,8 @@
       {
        "portIn": "number1",
        "portOut": "Time",
-       "objIn": "op8",
-       "objOut": "op7"
+       "objIn": "op7",
+       "objOut": "op6"
       }
      ]
     },
@@ -168,8 +147,8 @@
       {
        "portIn": "number2",
        "portOut": "Value",
-       "objIn": "op8",
-       "objOut": "op6"
+       "objIn": "op7",
+       "objOut": "op5"
       }
      ]
     }
@@ -177,14 +156,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
+     "x": 40,
+     "y": 1018
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op9",
+   "id": "op8",
    "portsIn": [
     {
      "name": "number2",
@@ -196,8 +175,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op8",
+       "objOut": "op7"
       }
      ]
     }
@@ -205,35 +184,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 630
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op10",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "speed"
-    },
-    {
-     "name": "text",
-     "value": "The SEL control: 0.03 = the noise field drifts by its own size\nin about a minute."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 914
+     "x": 40,
+     "y": 1088
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [
     {
      "name": "Render",
@@ -241,7 +199,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 0",
-       "objIn": "op11",
+       "objIn": "op9",
        "objOut": "op3"
       }
      ]
@@ -250,14 +208,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 0
+     "x": 40,
+     "y": 1318
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Gradient_v2",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "Type",
@@ -313,8 +271,8 @@
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op10",
+       "objOut": "op9"
       }
      ]
     }
@@ -322,14 +280,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 70
+     "x": 40,
+     "y": 1388
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Noise.SimplexNoise_v2",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "scale",
@@ -353,8 +311,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     },
@@ -364,8 +322,8 @@
       {
        "portIn": "time",
        "portOut": "result",
-       "objIn": "op13",
-       "objOut": "op8"
+       "objIn": "op11",
+       "objOut": "op7"
       }
      ]
     }
@@ -373,14 +331,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 140
+     "x": 40,
+     "y": 1458
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Noise.SimplexNoise_v2",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "scale",
@@ -412,8 +370,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op14",
-       "objOut": "op13"
+       "objIn": "op12",
+       "objOut": "op11"
       }
      ]
     },
@@ -423,8 +381,8 @@
       {
        "portIn": "time",
        "portOut": "result",
-       "objIn": "op14",
-       "objOut": "op9"
+       "objIn": "op12",
+       "objOut": "op8"
       }
      ]
     }
@@ -432,14 +390,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 210
+     "x": 40,
+     "y": 1528
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Noise.Grain",
-   "id": "op15",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Amount",
@@ -459,8 +417,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op15",
-       "objOut": "op14"
+       "objIn": "op13",
+       "objOut": "op12"
       }
      ]
     }
@@ -468,14 +426,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 280
+     "x": 40,
+     "y": 1598
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Vignette_v3",
-   "id": "op16",
+   "id": "op14",
    "portsIn": [
     {
      "name": "Radius",
@@ -503,8 +461,8 @@
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op16",
-       "objOut": "op15"
+       "objIn": "op14",
+       "objOut": "op13"
       }
      ]
     }
@@ -512,119 +470,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 350
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op17",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Gradient"
-    },
-    {
-     "name": "text",
-     "value": "NavY of NeosCon, diagonal, in Oklab (smoother colour steps than\nRGB)."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 318
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op18",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Big noise, softlight"
-    },
-    {
-     "name": "text",
-     "value": "Slow cloudy light and shadow."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 480
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op19",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Small noise, screen"
-    },
-    {
-     "name": "text",
-     "value": "A faint second layer, 1.7 x faster: depth."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 616
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op20",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Grain"
-    },
-    {
-     "name": "text",
-     "value": "5 % animated grain against banding. You do not see it; you see\nthe missing steps."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 752
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op21",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Vignette"
-    },
-    {
-     "name": "text",
-     "value": "Darker edges. Aspect 0.5625 = 9 / 16 keeps it round on a 16:9\nscreen."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 1076
+     "x": 40,
+     "y": 1668
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op22",
+   "id": "op15",
    "portsIn": [
     {
      "name": "render",
@@ -632,7 +485,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op22",
+       "objIn": "op15",
        "objOut": "op3"
       }
      ]
@@ -643,8 +496,8 @@
       {
        "portIn": "Texture",
        "portOut": "texture_out",
-       "objIn": "op22",
-       "objOut": "op11"
+       "objIn": "op15",
+       "objOut": "op9"
       }
      ]
     }
@@ -652,8 +505,167 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 490
+     "x": 40,
+     "y": 1808
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "SLOW: a background for a whole talk"
+    },
+    {
+     "name": "text",
+     "value": "Rules: nothing catches the eye; changes take 20 - 60 s; the\nbrightest part stays dark (the speaker is the light).\nTwo noise layers at different speeds and scales feel organic;\none alone looks mechanical.\nGrain hides banding: 8-bit gradients show steps on large dark\nscreens and projectors.\nThe vignette darkens the edges, where projector light spills\nonto the stage."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 438
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 368
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "The SEL control: 0.03 = the noise field drifts by its own size\nin about a minute.\nTimer x speed moves the big noise; x 1.7 more the small one."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 808
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "speed"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 738
+    },
+    "hasArea": true,
+    "comment_title": "speed",
+    "title": "speed",
+    "area": {
+     "w": 967,
+     "h": 430,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "Gradient: NeosCon navy, diagonal, in Oklab (smoother colour\nsteps than RGB).\nBig noise, softlight: slow cloudy light and shadow.\nSmall noise, screen: a faint second layer, 1.7 x faster: depth.\nGrain: 5 % animated grain against banding. You do not see it;\nyou see the missing steps.\nVignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on\na 16:9 screen.\nFullscreenRectangle draws the result over the frame."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 1318
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "The layers"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1248
+    },
+    "hasArea": true,
+    "comment_title": "The layers",
+    "title": "The layers",
+    "area": {
+     "w": 984,
+     "h": 640,
+     "id": "area2"
     }
    }
   }

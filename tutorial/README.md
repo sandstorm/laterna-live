@@ -14,6 +14,8 @@ player/target/release/cables-native live --show tutorial/show
 The program goes to a fullscreen window on the second display (HDMI); without one, it opens as a normal window.
 Open the control page the switcher prints. Tap a lesson's **PVW** to see it, **AUTO** to take it on air, **SEL** for
 its controls, **edit** to open it in the cables editor.
+In the editor every lesson reads top to bottom: what it is about, then one box (an Area) per part, with its ops
+on the left and what they do on the right. Drag a box by its title to move it with everything in it.
 
 ## The lessons
 

@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 386
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 456
     }
    }
   },
@@ -71,35 +71,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Time = speed in Hz"
-    },
-    {
-     "name": "text",
-     "value": "A frequency says how often something repeats per second: 0.1 Hz\n= once every 10 s, 2 Hz = twice a second.\nSLOW (backgrounds, long talks): 0.01 - 0.2 Hz. Nobody should\nnotice it moving, only that it is alive.\nFAST (accents, music): 1 - 4 Hz, or locked to the music's tempo:\nbpm / 60 Hz."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1480,
-     "y": 0
+     "x": 40,
+     "y": 526
     }
    }
   },
   {
    "objName": "Ops.Anim.LFO_v4",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [
     {
      "name": "Frequency",
@@ -117,14 +96,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 280
+     "x": 40,
+     "y": 756
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "posX",
@@ -136,7 +115,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 0",
-       "objIn": "op6",
+       "objIn": "op5",
        "objOut": "op3"
       }
      ]
@@ -147,8 +126,8 @@
       {
        "portIn": "scale",
        "portOut": "Result",
-       "objIn": "op6",
-       "objOut": "op5"
+       "objIn": "op5",
+       "objOut": "op4"
       }
      ]
     }
@@ -156,14 +135,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
+     "x": 40,
+     "y": 826
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op7",
+   "id": "op6",
    "portsIn": [
     {
      "name": "r",
@@ -187,8 +166,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op7",
-       "objOut": "op6"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     }
@@ -196,14 +175,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 420
+     "x": 40,
+     "y": 896
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Circle_v4",
-   "id": "op8",
+   "id": "op7",
    "portsIn": [
     {
      "name": "radius",
@@ -219,8 +198,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op8",
-       "objOut": "op7"
+       "objIn": "op7",
+       "objOut": "op6"
       }
      ]
     }
@@ -228,35 +207,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op9",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Slow: breathing"
-    },
-    {
-     "name": "text",
-     "value": "LFO_v4 at 0.1 Hz scales the big circle between 0.7 and 1.05: one\nbreath every 10 s."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1480,
-     "y": 630
+     "x": 40,
+     "y": 966
     }
    }
   },
   {
    "objName": "Ops.Anim.LFO_v4",
-   "id": "op10",
+   "id": "op8",
    "portsIn": [
     {
      "name": "Frequency",
@@ -278,14 +236,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 280
+     "x": 40,
+     "y": 1196
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [
     {
      "name": "posX",
@@ -297,7 +255,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op11",
+       "objIn": "op9",
        "objOut": "op3"
       }
      ]
@@ -308,8 +266,8 @@
       {
        "portIn": "posY",
        "portOut": "Result",
-       "objIn": "op11",
-       "objOut": "op10"
+       "objIn": "op9",
+       "objOut": "op8"
       }
      ]
     }
@@ -317,14 +275,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 350
+     "x": 40,
+     "y": 1266
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "r",
@@ -348,8 +306,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op10",
+       "objOut": "op9"
       }
      ]
     }
@@ -357,14 +315,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 420
+     "x": 40,
+     "y": 1336
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Circle_v4",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "radius",
@@ -380,8 +338,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     }
@@ -389,47 +347,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 490
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op14",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Fast: bouncing"
-    },
-    {
-     "name": "text",
-     "value": "A triangle LFO at 2 Hz moves the small dot up and down twice a\nsecond."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1480,
-     "y": 792
+     "x": 40,
+     "y": 1406
     }
    }
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op15",
+   "id": "op12",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1020,
-     "y": 280
+     "x": 40,
+     "y": 1636
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op16",
+   "id": "op13",
    "portsIn": [
     {
      "name": "number2",
@@ -441,8 +378,8 @@
       {
        "portIn": "number1",
        "portOut": "Time",
-       "objIn": "op16",
-       "objOut": "op15"
+       "objIn": "op13",
+       "objOut": "op12"
       }
      ]
     }
@@ -450,14 +387,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1020,
-     "y": 350
+     "x": 40,
+     "y": 1706
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op17",
+   "id": "op14",
    "portsIn": [
     {
      "name": "posX",
@@ -469,7 +406,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op17",
+       "objIn": "op14",
        "objOut": "op3"
       }
      ]
@@ -480,8 +417,8 @@
       {
        "portIn": "rotZ",
        "portOut": "result",
-       "objIn": "op17",
-       "objOut": "op16"
+       "objIn": "op14",
+       "objOut": "op13"
       }
      ]
     }
@@ -489,14 +426,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1020,
-     "y": 420
+     "x": 40,
+     "y": 1776
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op18",
+   "id": "op15",
    "portsIn": [
     {
      "name": "r",
@@ -520,8 +457,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op18",
-       "objOut": "op17"
+       "objIn": "op15",
+       "objOut": "op14"
       }
      ]
     }
@@ -529,14 +466,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1020,
-     "y": 490
+     "x": 40,
+     "y": 1846
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op19",
+   "id": "op16",
    "portsIn": [
     {
      "name": "width",
@@ -552,8 +489,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op19",
-       "objOut": "op18"
+       "objIn": "op16",
+       "objOut": "op15"
       }
      ]
     }
@@ -561,35 +498,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1020,
-     "y": 560
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op20",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Steady: a timer"
-    },
-    {
-     "name": "text",
-     "value": "Timer_v2 counts seconds; times 36 = degrees: one turn every 10\ns. A timer never jumps back, an LFO swings."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1480,
-     "y": 954
+     "x": 40,
+     "y": 1916
     }
    }
   },
   {
    "objName": "Ops.Ui.VizGraph",
-   "id": "op21",
+   "id": "op17",
    "portsIn": [
     {
      "name": "Number 1",
@@ -597,8 +513,8 @@
       {
        "portIn": "Number 1",
        "portOut": "Result",
-       "objIn": "op21",
-       "objOut": "op5"
+       "objIn": "op17",
+       "objOut": "op4"
       }
      ]
     },
@@ -608,8 +524,8 @@
       {
        "portIn": "Number 2",
        "portOut": "Result",
-       "objIn": "op21",
-       "objOut": "op10"
+       "objIn": "op17",
+       "objOut": "op8"
       }
      ]
     }
@@ -617,29 +533,121 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 340,
-     "y": 840
+     "x": 40,
+     "y": 2146
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op22",
+   "id": "op18",
    "portsIn": [
     {
      "name": "title",
-     "value": "Debugging: VizGraph"
+     "value": "Time = speed in Hz"
     },
     {
      "name": "text",
-     "value": "VizGraph draws its numbers over time, right here in the editor\n(not on the output): the slow sine and the fast triangle.\nLink any number into it to see what it really does. Zoom in on\nthe patch if the graph is small. It costs nothing on the show\nmachine."
+     "value": "A frequency says how often something repeats per second: 0.1 Hz\n= once every 10 s, 2 Hz = twice a second.\nSLOW (backgrounds, long talks): 0.01 - 0.2 Hz. Nobody should\nnotice it moving, only that it is alive.\nFAST (accents, music): 1 - 4 Hz, or locked to the music's tempo:\nbpm / 60 Hz."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1480,
-     "y": 1382
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 386
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 316
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "LFO = low frequency oscillator: a number that swings back and\nforth by itself, forever.\nFrequency: swings per second. Range Min / Max: where it turns.\nWaveform: the shape of the swing\n(sine smooth, triangle even, ramp a sawtooth, square jumps,\nrandom / smooth random wanders). Phase shifts it in time.\nHere: 0.1 Hz scales the big circle between 0.7 and 1.05: one\nbreath every 10 s."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 756
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Slow: an LFO breathing"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 686
+    },
+    "hasArea": true,
+    "comment_title": "Slow: an LFO breathing",
+    "title": "Slow: an LFO breathing",
+    "area": {
+     "w": 967,
+     "h": 360,
+     "id": "area1"
     }
    }
   },
@@ -649,18 +657,135 @@
    "portsIn": [
     {
      "name": "title",
-     "value": "What an LFO is"
+     "value": ""
     },
     {
      "name": "text",
-     "value": "LFO = low frequency oscillator: a number that swings back and\nforth by itself, forever.\nFrequency: swings per second. Range Min / Max: where it turns.\nWaveform: the shape of the swing\n(sine smooth, triangle even, ramp a sawtooth, square jumps,\nrandom / smooth random wanders). Phase shifts it in time."
+     "value": "A triangle LFO at 2 Hz moves the small dot up and down twice a\nsecond."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1480,
-     "y": 1116
+     "x": 400,
+     "y": 1196
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Fast: bouncing"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1126
+    },
+    "hasArea": true,
+    "comment_title": "Fast: bouncing",
+    "title": "Fast: bouncing",
+    "area": {
+     "w": 967,
+     "h": 360,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "Timer_v2 counts seconds; times 36 = degrees: one turn every 10\ns. A timer never jumps back, an LFO swings."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 1636
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Steady: a timer"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1566
+    },
+    "hasArea": true,
+    "comment_title": "Steady: a timer",
+    "title": "Steady: a timer",
+    "area": {
+     "w": 967,
+     "h": 430,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "VizGraph draws its numbers over time, right here in the editor\n(not on the output): the slow sine and the fast triangle.\nLink any number into it to see what it really does. Zoom in on\nthe patch if the graph is small. It costs nothing on the show\nmachine."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 2146
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Debugging: VizGraph"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 2076
+    },
+    "hasArea": true,
+    "comment_title": "Debugging: VizGraph",
+    "title": "Debugging: VizGraph",
+    "area": {
+     "w": 967,
+     "h": 290,
+     "id": "area4"
     }
    }
   }

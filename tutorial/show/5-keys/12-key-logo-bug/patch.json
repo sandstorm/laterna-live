@@ -12,8 +12,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 386
     }
    }
   },
@@ -36,35 +36,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op3",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "A logo bug (corner logo)"
-    },
-    {
-     "name": "text",
-     "value": "Texture_v3 loads logo.png; in the switcher its File is an image\ncontrol: pick another image from this folder or the show's\nimages/ folder, or upload one from the iPad.\nIN: a keyframed scale with \"back out\" easing (overshoots, then\nsettles). WHILE ON: a very slow LFO, 1.5 % breathing.\nOUT: as in the lower third (outSeconds 0.4)."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 0
+     "x": 40,
+     "y": 456
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op4",
+   "id": "op3",
    "portsIn": [
     {
      "name": "Value",
@@ -78,14 +57,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
+     "x": 40,
+     "y": 700
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [
     {
      "name": "Value",
@@ -99,14 +78,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 420
+     "x": 40,
+     "y": 770
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "Variable",
@@ -116,14 +95,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 40,
+     "y": 840
     }
    }
   },
   {
    "objName": "Ops.Anim.BoolAnim",
-   "id": "op7",
+   "id": "op6",
    "portsIn": [
     {
      "name": "duration",
@@ -143,7 +122,7 @@
       {
        "portIn": "exe",
        "portOut": "trigger 0",
-       "objIn": "op7",
+       "objIn": "op6",
        "objOut": "op2"
       }
      ]
@@ -154,8 +133,8 @@
       {
        "portIn": "bool",
        "portOut": "Value",
-       "objIn": "op7",
-       "objOut": "op6"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     }
@@ -163,14 +142,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
+     "x": 40,
+     "y": 910
     }
    }
   },
   {
    "objName": "Ops.Number.Number",
-   "id": "op8",
+   "id": "op7",
    "portsIn": [
     {
      "name": "value",
@@ -195,14 +174,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 0
+     "x": 40,
+     "y": 1140
     }
    }
   },
   {
    "objName": "Ops.Anim.LFO_v4",
-   "id": "op9",
+   "id": "op8",
    "portsIn": [
     {
      "name": "Frequency",
@@ -220,8 +199,43 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 70
+     "x": 40,
+     "y": 1210
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op7"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Result",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1280
     }
    }
   },
@@ -236,42 +250,7 @@
        "portIn": "number1",
        "portOut": "result",
        "objIn": "op10",
-       "objOut": "op8"
-      }
-     ]
-    },
-    {
-     "name": "number2",
-     "links": [
-      {
-       "portIn": "number2",
-       "portOut": "Result",
-       "objIn": "op10",
        "objOut": "op9"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 680,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op11",
-   "portsIn": [
-    {
-     "name": "number1",
-     "links": [
-      {
-       "portIn": "number1",
-       "portOut": "result",
-       "objIn": "op11",
-       "objOut": "op10"
       }
      ]
     },
@@ -281,8 +260,8 @@
       {
        "portIn": "number2",
        "portOut": "value",
-       "objIn": "op11",
-       "objOut": "op7"
+       "objIn": "op10",
+       "objOut": "op6"
       }
      ]
     }
@@ -290,35 +269,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 210
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op12",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Scale"
-    },
-    {
-     "name": "text",
-     "value": "keyframes x LFO x out."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 266
+     "x": 40,
+     "y": 1350
     }
    }
   },
   {
    "objName": "Ops.Gl.Texture_v3",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "File",
@@ -336,14 +294,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 350
+     "x": 40,
+     "y": 1580
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "number2",
@@ -355,8 +313,8 @@
       {
        "portIn": "number1",
        "portOut": "Aspect Ratio",
-       "objIn": "op14",
-       "objOut": "op13"
+       "objIn": "op12",
+       "objOut": "op11"
       }
      ]
     }
@@ -364,14 +322,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 420
+     "x": 40,
+     "y": 1650
     }
    }
   },
   {
    "objName": "Ops.Trigger.Sequence",
-   "id": "op15",
+   "id": "op13",
    "portsIn": [
     {
      "name": "exe",
@@ -379,8 +337,8 @@
       {
        "portIn": "exe",
        "portOut": "trigger",
-       "objIn": "op15",
-       "objOut": "op7"
+       "objIn": "op13",
+       "objOut": "op6"
       }
      ]
     }
@@ -388,14 +346,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 490
+     "x": 40,
+     "y": 1720
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op16",
+   "id": "op14",
    "portsIn": [
     {
      "name": "posX",
@@ -411,8 +369,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 0",
-       "objIn": "op16",
-       "objOut": "op15"
+       "objIn": "op14",
+       "objOut": "op13"
       }
      ]
     },
@@ -422,8 +380,8 @@
       {
        "portIn": "scale",
        "portOut": "result",
-       "objIn": "op16",
-       "objOut": "op11"
+       "objIn": "op14",
+       "objOut": "op10"
       }
      ]
     }
@@ -431,14 +389,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 630
+     "x": 380,
+     "y": 1580
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op17",
+   "id": "op15",
    "portsIn": [
     {
      "name": "r",
@@ -459,8 +417,8 @@
       {
        "portIn": "a",
        "portOut": "result",
-       "objIn": "op17",
-       "objOut": "op20"
+       "objIn": "op15",
+       "objOut": "op18"
       }
      ]
     },
@@ -470,8 +428,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op17",
-       "objOut": "op16"
+       "objIn": "op15",
+       "objOut": "op14"
       }
      ]
     }
@@ -479,14 +437,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 700
+     "x": 380,
+     "y": 1650
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op18",
+   "id": "op16",
    "portsIn": [
     {
      "name": "width",
@@ -495,8 +453,8 @@
       {
        "portIn": "width",
        "portOut": "result",
-       "objIn": "op18",
-       "objOut": "op19"
+       "objIn": "op16",
+       "objOut": "op17"
       }
      ]
     },
@@ -518,8 +476,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op18",
-       "objOut": "op17"
+       "objIn": "op16",
+       "objOut": "op15"
       }
      ]
     }
@@ -527,14 +485,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 770
+     "x": 380,
+     "y": 1720
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op19",
+   "id": "op17",
    "portsIn": [
     {
      "name": "number2",
@@ -546,8 +504,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op19",
-       "objOut": "op14"
+       "objIn": "op17",
+       "objOut": "op12"
       }
      ]
     }
@@ -555,14 +513,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 840
+     "x": 380,
+     "y": 1790
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op20",
+   "id": "op18",
    "portsIn": [
     {
      "name": "number2",
@@ -574,8 +532,8 @@
       {
        "portIn": "number1",
        "portOut": "value",
-       "objIn": "op20",
-       "objOut": "op7"
+       "objIn": "op18",
+       "objOut": "op6"
       }
      ]
     }
@@ -583,35 +541,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 910
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op21",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Plate"
-    },
-    {
-     "name": "text",
-     "value": "A light plate, 0.04 larger on every side, at 90 %: a dark logo\nstays readable over any program. Leave it out (or make it dark)\nfor a white logo."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 560
+     "x": 380,
+     "y": 1860
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op22",
+   "id": "op19",
    "portsIn": [
     {
      "name": "posX",
@@ -627,8 +564,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op22",
-       "objOut": "op15"
+       "objIn": "op19",
+       "objOut": "op13"
       }
      ]
     },
@@ -638,8 +575,8 @@
       {
        "portIn": "scale",
        "portOut": "result",
-       "objIn": "op22",
-       "objOut": "op11"
+       "objIn": "op19",
+       "objOut": "op10"
       }
      ]
     }
@@ -647,14 +584,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 560
+     "x": 720,
+     "y": 1580
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op23",
+   "id": "op20",
    "portsIn": [
     {
      "name": "r",
@@ -675,8 +612,8 @@
       {
        "portIn": "a",
        "portOut": "value",
-       "objIn": "op23",
-       "objOut": "op7"
+       "objIn": "op20",
+       "objOut": "op6"
       }
      ]
     },
@@ -686,8 +623,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op23",
-       "objOut": "op22"
+       "objIn": "op20",
+       "objOut": "op19"
       }
      ]
     },
@@ -697,8 +634,8 @@
       {
        "portIn": "texture",
        "portOut": "Texture",
-       "objIn": "op23",
-       "objOut": "op13"
+       "objIn": "op20",
+       "objOut": "op11"
       }
      ]
     }
@@ -706,14 +643,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 630
+     "x": 720,
+     "y": 1650
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op24",
+   "id": "op21",
    "portsIn": [
     {
      "name": "width",
@@ -722,8 +659,8 @@
       {
        "portIn": "width",
        "portOut": "result",
-       "objIn": "op24",
-       "objOut": "op14"
+       "objIn": "op21",
+       "objOut": "op12"
       }
      ]
     },
@@ -745,8 +682,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op24",
-       "objOut": "op23"
+       "objIn": "op21",
+       "objOut": "op20"
       }
      ]
     }
@@ -754,8 +691,75 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 700
+     "x": 720,
+     "y": 1720
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "A logo bug (corner logo)"
+    },
+    {
+     "name": "text",
+     "value": "Texture_v3 loads logo.png; in the switcher its File is an image\ncontrol: pick another image from this folder or the show's\nimages/ folder, or upload one from the iPad.\nIN: a keyframed scale with \"back out\" easing (overshoots, then\nsettles). WHILE ON: a very slow LFO, 1.5 % breathing.\nOUT: as in the lower third (outSeconds 0.4)."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop with Transparent on runs everything below it every\nframe; what the patch draws is laid over the program, keyed by\nits alpha.\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 386
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame (a key)"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 316
+    },
+    "hasArea": true,
+    "comment_title": "Every frame (a key)",
+    "title": "Every frame (a key)",
+    "area": {
+     "w": 967,
+     "h": 234,
+     "id": "area0"
     }
    }
   },
@@ -765,18 +769,135 @@
    "portsIn": [
     {
      "name": "title",
-     "value": "Logo"
+     "value": ""
     },
     {
      "name": "text",
-     "value": "Top right, pivot right / top so it scales from the corner; width\n= height x the image's aspect, so any logo fits."
+     "value": "outSeconds 0.4; BoolAnim runs 1 -> 0 when onAir becomes 0\n(lesson 11)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1140,
-     "y": 748
+     "x": 400,
+     "y": 700
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Out"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 630
+    },
+    "hasArea": true,
+    "comment_title": "Out",
+    "title": "Out",
+    "area": {
+     "w": 924.5,
+     "h": 360,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "keyframes (0 -> 1 in 0.7 s, back out: a pop) x LFO (0.05 Hz,\n0.985 - 1.015: breathing) x out."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 1140
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Scale"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1070
+    },
+    "hasArea": true,
+    "comment_title": "Scale",
+    "title": "Scale",
+    "area": {
+     "w": 950,
+     "h": 360,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op29",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "The logo: top right, pivot right / top so it scales from the\ncorner; width = height x the image's aspect, so any logo fits.\nThe plate: light, 0.04 larger on every side, at 90 %: a dark\nlogo stays readable over any program. Leave it out (or make it\ndark) for a white logo."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1080,
+     "y": 1580
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Plate and logo"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1510
+    },
+    "hasArea": true,
+    "comment_title": "Plate and logo",
+    "title": "Plate and logo",
+    "area": {
+     "w": 1647,
+     "h": 430,
+     "id": "area3"
     }
    }
   }

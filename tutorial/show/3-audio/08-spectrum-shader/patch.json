@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 490
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
+     "x": 40,
+     "y": 560
     }
    }
   },
@@ -71,47 +71,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 140
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Your own shader, with controls"
-    },
-    {
-     "name": "text",
-     "value": "ArrayToTexture_v2 turns the FFT array into a texture (one row);\na CustomShader_v2 reads it. The whole picture is one GPU pass:\nevery pixel runs the shader at once, the CPU only uploads 512\nnumbers.\nThe shader's uniforms become ports and, unlinked, SEL controls\nin the switcher. Comments on their lines set the control:\n// range 8 128 (a slider), // color (a colour picker), // hidden\n(no control).\n\"idle\" keeps a low shimmer in silence: a black screen during a\npause looks broken."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 460,
-     "y": 0
+     "x": 40,
+     "y": 630
     }
    }
   },
   {
    "objName": "Ops.WebAudio.AudioInput_v3",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 280
+     "x": 40,
+     "y": 860
     }
    }
   },
   {
    "objName": "Ops.WebAudio.AudioAnalyzer_v2",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "FFT size",
@@ -127,8 +106,8 @@
       {
        "portIn": "Audio In",
        "portOut": "Audio Out",
-       "objIn": "op6",
-       "objOut": "op5"
+       "objIn": "op5",
+       "objOut": "op4"
       }
      ]
     },
@@ -138,7 +117,7 @@
       {
        "portIn": "Trigger In",
        "portOut": "trigger 0",
-       "objIn": "op6",
+       "objIn": "op5",
        "objOut": "op3"
       }
      ]
@@ -147,14 +126,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
+     "x": 40,
+     "y": 930
     }
    }
   },
   {
    "objName": "Ops.Gl.ArrayToTexture_v2",
-   "id": "op7",
+   "id": "op6",
    "portsIn": [
     {
      "name": "Source Structure",
@@ -174,8 +153,8 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op7",
-       "objOut": "op6"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     },
@@ -185,8 +164,8 @@
       {
        "portIn": "Update",
        "portOut": "Trigger Out",
-       "objIn": "op7",
-       "objOut": "op6"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     }
@@ -194,47 +173,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 420
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op8",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Raw values to the GPU"
-    },
-    {
-     "name": "text",
-     "value": "The FFT array (0 .. 255) goes into the texture as it is (a float\ntexture); the shader scales it. Every array op in between would\nloop over all values on the CPU each frame."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 460,
-     "y": 420
+     "x": 40,
+     "y": 1000
     }
    }
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op9",
+   "id": "op7",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 630
+     "x": 40,
+     "y": 1230
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op10",
+   "id": "op8",
    "portsIn": [
     {
      "name": "Fragment Code",
@@ -286,8 +244,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op10",
-       "objOut": "op7"
+       "objIn": "op8",
+       "objOut": "op6"
       }
      ]
     },
@@ -297,8 +255,8 @@
       {
        "portIn": "fft",
        "portOut": "Texture out",
-       "objIn": "op10",
-       "objOut": "op7"
+       "objIn": "op8",
+       "objOut": "op6"
       }
      ]
     },
@@ -308,8 +266,8 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op10",
-       "objOut": "op9"
+       "objIn": "op8",
+       "objOut": "op7"
       }
      ]
     }
@@ -317,14 +275,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 700
+     "x": 40,
+     "y": 1300
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [
     {
      "name": "render",
@@ -332,8 +290,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op11",
-       "objOut": "op10"
+       "objIn": "op9",
+       "objOut": "op8"
       }
      ]
     }
@@ -341,18 +299,131 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 770
+     "x": 40,
+     "y": 1370
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "title",
-     "value": "The shader"
+     "value": "Your own shader, with controls"
+    },
+    {
+     "name": "text",
+     "value": "ArrayToTexture_v2 turns the FFT array into a texture (one row);\na CustomShader_v2 reads it. The whole picture is one GPU pass:\nevery pixel runs the shader at once, the CPU only uploads 512\nnumbers.\nThe shader's uniforms become ports and, unlinked, SEL controls\nin the switcher. Comments on their lines set the control:\n// range 8 128 (a slider), // color (a colour picker), // hidden\n(no control).\n\"idle\" keeps a low shimmer in silence: a black screen during a\npause looks broken."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 490
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 420
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "The FFT array (0 .. 255) goes into the texture as it is (a float\ntexture); the shader scales it. Every array op in between would\nloop over all values on the CPU each frame."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 860
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Raw values to the GPU"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 790
+    },
+    "hasArea": true,
+    "comment_title": "Raw values to the GPU",
+    "title": "Raw values to the GPU",
+    "area": {
+     "w": 984,
+     "h": 290,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
     },
     {
      "name": "text",
@@ -362,8 +433,33 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 460,
-     "y": 630
+     "x": 400,
+     "y": 1230
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "The shader"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1160
+    },
+    "hasArea": true,
+    "comment_title": "The shader",
+    "title": "The shader",
+    "area": {
+     "w": 975.5,
+     "h": 290,
+     "id": "area2"
     }
    }
   }

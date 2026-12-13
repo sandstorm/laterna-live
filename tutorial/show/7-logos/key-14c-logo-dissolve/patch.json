@@ -12,8 +12,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 386
     }
    }
   },
@@ -36,35 +36,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op3",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "14c · Dissolve in and out (a key)"
-    },
-    {
-     "name": "text",
-     "value": "The logo appears through noise with a glowing edge and leaves\nthe same way. A key: transparent, restart on take.\nprogress (0 = nothing, 1 = all) = the keyframes in (0 -> 1 in\n1.4 s) x the out animation (onAir, 1 s).\nEvery point of the logo has a noise value and shows once\nprogress has passed it: the dissolve. grain = the noise's size."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1140,
-     "y": 0
+     "x": 40,
+     "y": 456
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op4",
+   "id": "op3",
    "portsIn": [
     {
      "name": "Value",
@@ -78,14 +57,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 280
+     "x": 40,
+     "y": 700
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op5",
+   "id": "op4",
    "portsIn": [
     {
      "name": "Value",
@@ -99,14 +78,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 350
+     "x": 40,
+     "y": 770
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op6",
+   "id": "op5",
    "portsIn": [
     {
      "name": "Variable",
@@ -116,14 +95,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 420
+     "x": 40,
+     "y": 840
     }
    }
   },
   {
    "objName": "Ops.Anim.BoolAnim",
-   "id": "op7",
+   "id": "op6",
    "portsIn": [
     {
      "name": "duration",
@@ -143,7 +122,7 @@
       {
        "portIn": "exe",
        "portOut": "trigger 0",
-       "objIn": "op7",
+       "objIn": "op6",
        "objOut": "op2"
       }
      ]
@@ -154,8 +133,8 @@
       {
        "portIn": "bool",
        "portOut": "Value",
-       "objIn": "op7",
-       "objOut": "op6"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     }
@@ -163,14 +142,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 40,
+     "y": 910
     }
    }
   },
   {
    "objName": "Ops.Number.Number",
-   "id": "op8",
+   "id": "op7",
    "portsIn": [
     {
      "name": "value",
@@ -195,14 +174,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 0
+     "x": 380,
+     "y": 700
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op9",
+   "id": "op8",
    "portsIn": [
     {
      "name": "number1",
@@ -210,8 +189,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op8",
+       "objOut": "op7"
       }
      ]
     },
@@ -221,8 +200,8 @@
       {
        "portIn": "number2",
        "portOut": "value",
-       "objIn": "op9",
-       "objOut": "op7"
+       "objIn": "op8",
+       "objOut": "op6"
       }
      ]
     }
@@ -230,14 +209,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 70
+     "x": 380,
+     "y": 770
     }
    }
   },
   {
    "objName": "Ops.Gl.Texture_v3",
-   "id": "op10",
+   "id": "op9",
    "portsIn": [
     {
      "name": "File",
@@ -255,26 +234,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 280
+     "x": 40,
+     "y": 1140
     }
    }
   },
   {
    "objName": "Ops.Gl.CanvasInfo",
-   "id": "op11",
+   "id": "op10",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 350
+     "x": 40,
+     "y": 1210
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op12",
+   "id": "op11",
    "portsIn": [
     {
      "name": "Fragment Code",
@@ -326,8 +305,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op12",
-       "objOut": "op7"
+       "objIn": "op11",
+       "objOut": "op6"
       }
      ]
     },
@@ -337,8 +316,8 @@
       {
        "portIn": "logo",
        "portOut": "Texture",
-       "objIn": "op12",
-       "objOut": "op10"
+       "objIn": "op11",
+       "objOut": "op9"
       }
      ]
     },
@@ -348,8 +327,8 @@
       {
        "portIn": "logoAspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op12",
-       "objOut": "op10"
+       "objIn": "op11",
+       "objOut": "op9"
       }
      ]
     },
@@ -359,8 +338,8 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     },
@@ -370,8 +349,8 @@
       {
        "portIn": "progress",
        "portOut": "result",
-       "objIn": "op12",
-       "objOut": "op9"
+       "objIn": "op11",
+       "objOut": "op8"
       }
      ]
     }
@@ -379,14 +358,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 560
+     "x": 380,
+     "y": 1140
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op13",
+   "id": "op12",
    "portsIn": [
     {
      "name": "render",
@@ -394,8 +373,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op12",
+       "objOut": "op11"
       }
      ]
     }
@@ -403,8 +382,29 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 630
+     "x": 380,
+     "y": 1210
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "14c · Dissolve in and out (a key)"
+    },
+    {
+     "name": "text",
+     "value": "The logo appears through noise with a glowing edge and leaves\nthe same way. A key: transparent, restart on take.\nprogress (0 = nothing, 1 = all) = the keyframes in (0 -> 1 in\n1.4 s) x the out animation (onAir, 1 s).\nEvery point of the logo has a noise value and shows once\nprogress has passed it: the dissolve. grain = the noise's size."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
     }
    }
   },
@@ -414,18 +414,135 @@
    "portsIn": [
     {
      "name": "title",
-     "value": "The shader"
+     "value": ""
     },
     {
      "name": "text",
-     "value": "a = the logo's shape; n = noise; shown where progress has passed\nn; edge = close to the front."
+     "value": "MainLoop with Transparent on runs everything below it every\nframe; what the patch draws is laid over the program, keyed by\nits alpha.\nSequence splits the trigger: trigger 0 first, then 1 ..."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1140,
-     "y": 560
+     "x": 400,
+     "y": 386
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame (a key)"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 316
+    },
+    "hasArea": true,
+    "comment_title": "Every frame (a key)",
+    "title": "Every frame (a key)",
+    "area": {
+     "w": 967,
+     "h": 234,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "Keyframes 0 -> 1 in 1.4 s (cubic out) times the out animation\n(outSeconds 1): one number drives both directions."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 740,
+     "y": 700
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "progress: in x out"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 630
+    },
+    "hasArea": true,
+    "comment_title": "progress: in x out",
+    "title": "progress: in x out",
+    "area": {
+     "w": 1298.5,
+     "h": 360,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "a = the logo's shape; n = noise; shown where progress has passed\nn; edge = close to the front. The logo is an image control in\nSEL."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 740,
+     "y": 1140
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "The shader"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1070
+    },
+    "hasArea": true,
+    "comment_title": "The shader",
+    "title": "The shader",
+    "area": {
+     "w": 1324,
+     "h": 220,
+     "id": "area2"
     }
    }
   }

@@ -28,47 +28,62 @@ function wrap(line: string, n: number): string[] {
   return [...out, cur];
 }
 
-// ---- a lesson: a patch builder that lays its ops out in columns ----------------------------------------------------
+// ---- a lesson: a patch builder that lays its ops out in areas ---------------------------------------------------
 
+/** grid inside a part: column width and row height of ops */
 const COL = 340, ROW = 70;
-/** notes: wrapped at this many characters; their column starts this far right of the rightmost op */
-const NOTE_CHARS = 64, NOTE_GAP = 120;
+/** notes are wrapped at this many characters */
+const NOTE_CHARS = 64;
+/** area layout: an op's size, a viz op's height, the area's title bar, its padding, the gap between areas,
+ *  a note's character width and line height (editor units) */
+const OP_W = 300, OP_H = 40, VIZ_H = 180, AREA_TITLE = 70, PAD = 40, GAP = 80, CHAR_W = 8.5, LINE_H = 26;
 
+const lines = (text: string) => text.trim().split(/\n\s*/).flatMap((l) => wrap(l, NOTE_CHARS));
+
+/**
+ * A lesson patch. It is written as an intro (comments at the top) and parts: `part(title, text)` opens a part, and
+ * every op made after it belongs to that part until the next one. In the patch each part is an Area (a titled box)
+ * holding its ops, laid out with `at(col, row)` inside the part, and its explanation beside them. The areas are
+ * stacked top to bottom in the order written.
+ */
 class Lesson {
   p = new PatchBuilder();
   #col = 0;
   #row = 0;
   /** files copied next to the patch: [source, name] */
   files: [string, string][] = [];
+  #intros: { title: string; text: string[] }[] = [];
+  #parts: { title: string; text: string[]; ops: string[] }[] = [];
+  /** grid cells taken in the current part ("col,row"): an op never lands on another, it moves down a row */
+  #taken = new Set<string>();
 
-  /** the next ops go into column `col` from row `row` down */
+  /** the next ops go into column `col` from row `row` down (inside the current part) */
   at(col: number, row: number): this {
     this.#col = col;
     this.#row = row;
     return this;
   }
-  /** grid cells taken by ops ("col,row"): an op never lands on another, it moves down to the next free row */
-  #taken = new Set<string>();
+  /** a comment at the top of the patch, above the parts: what the lesson is about */
+  intro(title: string, text: string): this {
+    this.#intros.push({ title, text: lines(text) });
+    return this;
+  }
+  /** a new part: an area titled `title`, with `text` beside its ops */
+  part(title: string, text: string): this {
+    this.#parts.push({ title, text: lines(text), ops: [] });
+    this.#taken.clear();
+    return this.at(0, 0);
+  }
   op(name: string, values: Record<string, PortValue> = {}): string {
     const id = this.p.op(name, values);
-    if (name !== "Ops.Ui.Comment_v2") {
-      while (this.#taken.has(`${this.#col},${this.#row}`)) this.#row++;
-      this.#taken.add(`${this.#col},${this.#row}`);
-    }
+    while (this.#taken.has(`${this.#col},${this.#row}`)) this.#row++;
+    this.#taken.add(`${this.#col},${this.#row}`);
     (this.p.ops.at(-1) as any).uiAttribs = { translate: { x: this.#col * COL, y: this.#row * ROW } };
-    this.#row++;
+    // a viz op draws its picture below its title: it takes a few rows
+    this.#row += name.startsWith("Ops.Ui.Viz") && name !== "Ops.Ui.VizNumber" ? Math.ceil(VIZ_H / ROW) : 1;
+    if (!this.#parts.length) throw new Error(`${name}: an op before the first part`);
+    this.#parts.at(-1)!.ops.push(id);
     return id;
-  }
-  /** notes in the order written, with the height (y) they would like to sit at */
-  #notes: { id: string; y: number; lines: number }[] = [];
-  /** a comment in the patch. Notes do not sit between the ops: json() puts them in a column of their own right of
-   *  all ops, each as close to the row it was written at as the notes above it allow, so nothing overlaps. */
-  note(title: string, text: string): this {
-    const lines = text.trim().split(/\n\s*/).flatMap((l) => wrap(l, NOTE_CHARS));
-    const y = this.#row * ROW;
-    const id = this.op("Ops.Ui.Comment_v2", { title, text: lines.join("\n") });
-    this.#notes.push({ id, y, lines: lines.length });
-    return this;
   }
   link(from: string, outPort: string, to: string, inPort: string): this {
     this.p.link(from, outPort, to, inPort);
@@ -101,23 +116,49 @@ class Lesson {
     this.op("Ops.Vars.VarSetString_v2", { Value: value, Variable: name });
     return this.op("Ops.Vars.VarGetString", { Variable: name });
   }
+  /** a UI op (comment, area) at a place, outside the parts */
+  #ui(name: string, values: Record<string, PortValue>, x: number, y: number, attribs: Record<string, unknown> = {}) {
+    this.p.op(name, values);
+    (this.p.ops.at(-1) as any).uiAttribs = { translate: { x, y }, ...attribs };
+  }
   json() {
-    const notes = new Set(this.#notes.map((n) => n.id));
-    const pos = (o: any) => o.uiAttribs.translate;
-    const ops = this.p.ops as any[];
-    const right = Math.max(0, ...ops.filter((o) => !notes.has(o.id)).map((o) => pos(o).x)) + COL + NOTE_GAP;
-    let bottom = -Infinity;
-    for (const n of [...this.#notes].sort((a, b) => a.y - b.y)) {
-      const y = Math.max(n.y, bottom + 40);
-      Object.assign(pos(ops.find((o) => o.id === n.id)), { x: right, y });
-      bottom = y + 70 + n.lines * 26;   // the title (big) and the lines of text
+    const byId = new Map((this.p.ops as any[]).map((o) => [o.id, o]));
+    const width = (text: string[]) => Math.max(0, ...text.map((l) => l.length)) * CHAR_W;
+    let y = 0;
+    for (const n of this.#intros) {
+      this.#ui("Ops.Ui.Comment_v2", { title: n.title, text: n.text.join("\n") }, 0, y);
+      y += 80 + n.text.length * LINE_H + GAP;
     }
+    this.#parts.forEach((part, k) => {
+      const own = part.ops.map((id) => byId.get(id));
+      const at = (o: any) => o.uiAttribs.translate;
+      const h = (o: any) => (o.objName.startsWith("Ops.Ui.Viz") && o.objName !== "Ops.Ui.VizNumber" ? VIZ_H : OP_H);
+      const minX = Math.min(...own.map((o) => at(o).x)), minY = Math.min(...own.map((o) => at(o).y));
+      const opsW = own.length ? Math.max(...own.map((o) => at(o).x)) - minX + OP_W : 0;
+      const opsH = own.length ? Math.max(...own.map((o) => at(o).y + h(o))) - minY : 0;
+      const top = y + AREA_TITLE;
+      for (const o of own) Object.assign(at(o), { x: at(o).x - minX + PAD, y: at(o).y - minY + top });
+      const noteX = PAD + (own.length ? opsW + 60 : 0);
+      this.#ui("Ops.Ui.Comment_v2", { title: "", text: part.text.join("\n") }, noteX, top);
+      const w = noteX + width(part.text) + PAD;
+      const hgt = AREA_TITLE + Math.max(opsH, 20 + part.text.length * LINE_H) + PAD;
+      this.#ui("Ops.Ui.Area", { Title: part.title }, 0, y,
+        { hasArea: true, comment_title: part.title, title: part.title, area: { w, h: hgt, id: `area${k}` } });
+      y += hgt + GAP;
+    });
     return this.p.json();
   }
 }
 
-/** MainLoop -> ClearColor (a dark blue-black, not pure black) -> Sequence; returns the sequence (out "trigger 0..") */
-function start(L: Lesson, opts: { transparent?: boolean; clear?: [number, number, number] } = {}): string {
+/** The frame's start: MainLoop -> ClearColor (a dark blue-black, not pure black) -> Sequence, as a part of its own
+ *  (a transparent MainLoop for keys, no ClearColor); returns the sequence (out "trigger 0..") */
+function start(L: Lesson, opts: { transparent?: boolean; clear?: [number, number, number]; part?: [string, string] } = {}): string {
+  const [title, text] = opts.part ?? (opts.transparent
+    ? ["Every frame (a key)", `MainLoop with Transparent on runs everything below it every frame; what the patch draws is laid over the program, keyed by its alpha.
+       Sequence splits the trigger: trigger 0 first, then 1 ...`]
+    : ["Every frame", `MainLoop runs everything below it every frame. ClearColor clears the frame;
+       Sequence splits the trigger: trigger 0 first, then 1 ...`]);
+  L.part(title, text);
   L.at(0, 0);
   const ml = L.op("Ops.Gl.MainLoop_v2", opts.transparent ? { Transparent: true } : {});
   if (opts.transparent) {
@@ -152,104 +193,89 @@ const LILAC = [0xb8 / 255, 0xb7 / 255, 0xc4 / 255];
 
 function firstShape(): Lesson {
   const L = new Lesson();
-  const seq = start(L);
-  L.at(1, 0).note("1 · The main loop", `
+  const seq = start(L, { part: ["1 · The main loop", `
     MainLoop fires its "trigger" every frame (50 times a second in the switcher).
     Everything linked below it runs each frame, top to bottom.
     ClearColor paints the frame first: a very dark blue, not pure black (see lesson 09).
-    Sequence splits one trigger into several, run in order: trigger 0 first, then 1 ...`);
-  L.at(0, 4);
-  const size = L.number("size", 1);
-  L.at(1, 4).note("2 · A variable = a control", `
+    Sequence splits one trigger into several, run in order: trigger 0 first, then 1 ...`] });
+  L.part("2 · A variable = a control", `
     VarSetNumber holds a value under a name, VarGetNumber reads it anywhere in the patch.
     The switcher shows every patch variable in its SEL strip: change "size" there while the patch runs.`);
-  L.at(0, 7);
-  const a = shape(L, [seq, "trigger 0"], CIRCLE, { radius: 0.45, segments: 64 }, [0.15, 0.55, 1], { posX: -0.8 });
-  L.at(2, 7);
-  const b = shape(L, [seq, "trigger 1"], RECT, { width: 0.7, height: 0.7 }, [1, 0.35, 0.5], { posX: 0.8, rotZ: 45 });
-  L.link(size, "Value", a.t, "scale").link(size, "Value", b.t, "scale");
-  L.at(1, 11).note("3 · Draw something", `
+  const size = L.number("size", 1);
+  L.part("3 · Draw something", `
     Transform -> Material -> Mesh: where, in which colour, what.
-    The frame is 2.25 units high (y from -1.125 to 1.125); x goes as far as the format is wide (±2 at 16:9, ±3.4 on the LED wall).
+    The frame is 2.25 units high (y from -1.125 to 1.125); x goes as far as the format is wide (±2 at 16:9, ±3.4 on a 3:1 LED wall).
     rotZ is in degrees. Set colours on the material explicitly: BasicMaterial picks random ones otherwise.
     Transforms NEST: whatever is triggered below a Transform (even below its mesh) moves with it. Shapes that are
     side by side therefore each hang off the Sequence, not off each other.`);
+  const a = shape(L, [seq, "trigger 0"], CIRCLE, { radius: 0.45, segments: 64 }, [0.15, 0.55, 1], { posX: -0.8 });
+  L.at(1, 0);
+  const b = shape(L, [seq, "trigger 1"], RECT, { width: 0.7, height: 0.7 }, [1, 0.35, 0.5], { posX: 0.8, rotZ: 45 });
+  L.link(size, "Value", a.t, "scale").link(size, "Value", b.t, "scale");
   return L;
 }
 
 function time(): Lesson {
   const L = new Lesson();
-  const seq = start(L);
-  L.at(1, 0).note("Time = speed in Hz", `
+  L.intro("Time = speed in Hz", `
     A frequency says how often something repeats per second: 0.1 Hz = once every 10 s, 2 Hz = twice a second.
     SLOW (backgrounds, long talks): 0.01 - 0.2 Hz. Nobody should notice it moving, only that it is alive.
     FAST (accents, music): 1 - 4 Hz, or locked to the music's tempo: bpm / 60 Hz.`);
-  // slow: breathing size
-  L.at(0, 4);
+  const seq = start(L);
+  L.part("Slow: an LFO breathing", `
+    LFO = low frequency oscillator: a number that swings back and forth by itself, forever.
+    Frequency: swings per second. Range Min / Max: where it turns. Waveform: the shape of the swing
+    (sine smooth, triangle even, ramp a sawtooth, square jumps, random / smooth random wanders). Phase shifts it in time.
+    Here: 0.1 Hz scales the big circle between 0.7 and 1.05: one breath every 10 s.`);
   const slow = L.op("Ops.Anim.LFO_v4", { Frequency: 0.1, "Range Min": 0.7, "Range Max": 1.05 });
   const a = shape(L, [seq, "trigger 0"], CIRCLE, { radius: 0.55, segments: 96 }, [0.2, 0.25, 0.75], { posX: -1.1 });
   L.link(slow, "Result", a.t, "scale");
-  L.at(0, 9).note("Slow: breathing", "LFO_v4 at 0.1 Hz scales the big circle between 0.7 and 1.05: one breath every 10 s.");
-  // fast: bouncing dot
-  L.at(2, 4);
+  L.part("Fast: bouncing", "A triangle LFO at 2 Hz moves the small dot up and down twice a second.");
   const fast = L.op("Ops.Anim.LFO_v4", { Frequency: 2, Waveform: "triangle", "Range Min": -0.45, "Range Max": 0.45 });
   const b = shape(L, [seq, "trigger 1"], CIRCLE, { radius: 0.12, segments: 48 }, [1, 0.55, 0.2], { posX: 0.4 });
   L.link(fast, "Result", b.t, "posY");
-  L.at(2, 9).note("Fast: bouncing", "A triangle LFO at 2 Hz moves the small dot up and down twice a second.");
-  // constant rotation from a timer
-  L.at(3, 4);
+  L.part("Steady: a timer", "Timer_v2 counts seconds; times 36 = degrees: one turn every 10 s. A timer never jumps back, an LFO swings.");
   const timer = L.op("Ops.Anim.Timer_v2");
   const deg = L.op("Ops.Math.Multiply", { number2: 36 });
   const c = shape(L, [seq, "trigger 2"], RECT, { width: 0.5, height: 0.5 }, [0.9, 0.9, 1, 0.9], { posX: 1.3 });
   L.link(timer, "Time", deg, "number1").link(deg, "result", c.t, "rotZ");
-  L.at(3, 10).note("Steady: a timer", "Timer_v2 counts seconds; times 36 = degrees: one turn every 10 s. A timer never jumps back, an LFO swings.");
-  // seeing the numbers: a graph in the editor
-  L.at(1, 12);
-  const graph = L.op("Ops.Ui.VizGraph");
-  L.link(slow, "Result", graph, "Number 1").link(fast, "Result", graph, "Number 2");
-  L.at(1, 16).note("Debugging: VizGraph", `
+  L.part("Debugging: VizGraph", `
     VizGraph draws its numbers over time, right here in the editor (not on the output): the slow sine and the fast triangle.
     Link any number into it to see what it really does. Zoom in on the patch if the graph is small. It costs nothing on the show machine.`);
-  L.at(0, 12).note("What an LFO is", `
-    LFO = low frequency oscillator: a number that swings back and forth by itself, forever.
-    Frequency: swings per second. Range Min / Max: where it turns. Waveform: the shape of the swing
-    (sine smooth, triangle even, ramp a sawtooth, square jumps, random / smooth random wanders). Phase shifts it in time.`);
+  const graph = L.op("Ops.Ui.VizGraph");
+  L.link(slow, "Result", graph, "Number 1").link(fast, "Result", graph, "Number 2");
   return L;
 }
 
 function textureStack(): Lesson {
   const L = new Lesson();
-  const seq = start(L);
-  L.at(1, 0).note("Textures are layers", `
+  L.intro("Textures are layers", `
     ImageCompose is a canvas in GPU memory: each effect linked below it paints a layer onto it, with a blend mode, like in Photoshop.
     Its "texture_out" is the result; FullscreenRectangle draws it over the whole frame.
     Most backgrounds are this: a gradient, some noise, a colour pass.`);
-  L.at(0, 4);
+  const seq = start(L);
+  L.part("The layers: gradient, then noise", `
+    Layer 1 · Gradient: radial, violet in the middle, almost black at the edges.
+    Layer 2 · Noise: SimplexNoise multiplied over it (blend mode multiply, amount 0.55): darker patches drifting with time x 0.15.
+    WHY THIS ORDER: layers paint top to bottom onto what is already there. Multiply brings no colour, it only darkens what is below.
+    So the gradient (the colour) must come first; the noise then breaks it up. Swapped, the noise darkens an empty black canvas.`);
   const ic = L.op(COMPOSE);
   const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.45, Width: 1.2, r: 0.3, g: 0.2, b: 0.75, r2: 0.08, g2: 0.06, b2: 0.2, r3: 0.01, g3: 0.01, b3: 0.03 });
   const noise = L.op("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", { scale: 3, Harmonics: "3", Amount: 0.55, "Blend Mode": "multiply" });
   L.link(ic, "Next", grad, "Render").link(grad, "Next", noise, "render");
-  L.at(1, 5);
+  L.at(1, 1);
   const timer = L.op("Ops.Anim.Timer_v2");
   const slow = L.op("Ops.Math.Multiply", { number2: 0.15 });
   L.link(timer, "Time", slow, "number1").link(slow, "result", noise, "time");
-  L.at(2, 4).note("Layer 1 · Gradient", "Radial: violet in the middle, almost black at the edges.");
-  L.at(2, 6).note("Layer 2 · Noise", "SimplexNoise multiplied over it (blend mode multiply, amount 0.55): darker patches drifting with time x 0.15.");
-  L.at(2, 8).note("Why this order", `
-    Layers paint top to bottom onto what is already there. Multiply brings no colour, it only darkens what is below.
-    So the gradient (the colour) must come first; the noise then breaks it up. Swapped, the noise darkens an empty black canvas.`);
-  L.at(0, 9);
+  L.part("Draw it", "Sequence trigger 0 renders the texture, trigger 1 draws it full screen.");
   const full = L.op(FULL);
   L.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", full, "render").link(ic, "texture_out", full, "Texture");
-  L.at(1, 9).note("Draw it", "Sequence trigger 0 renders the texture, trigger 1 draws it full screen.");
-  // seeing a texture: VizTexture in the editor
-  L.at(0, 11);
-  const viz = L.op("Ops.Ui.VizTexture");
-  L.link(ic, "texture_out", viz, "Texture In");
-  L.at(1, 13).note("Debugging: VizTexture", `
+  L.part("Debugging: VizTexture", `
     VizTexture shows a texture inside the editor, right on the op: link any texture port into it to see that step alone.
     Set the noise's Amount to 0 and watch it: the gradient alone. Zoom in on the patch if the picture is small.
     It shows only in the editor, nothing on the output; it costs nothing on the show machine.`);
+  const viz = L.op("Ops.Ui.VizTexture");
+  L.link(ic, "texture_out", viz, "Texture In");
   return L;
 }
 
@@ -257,20 +283,27 @@ function textureStack(): Lesson {
 
 function slowBackground(): Lesson {
   const L = new Lesson();
-  const seq = start(L);
-  L.at(1, 0).note("SLOW: a background for a whole talk", `
+  L.intro("SLOW: a background for a whole talk", `
     Rules: nothing catches the eye; changes take 20 - 60 s; the brightest part stays dark (the speaker is the light).
     Two noise layers at different speeds and scales feel organic; one alone looks mechanical.
     Grain hides banding: 8-bit gradients show steps on large dark screens and projectors.
     The vignette darkens the edges, where projector light spills onto the stage.`);
-  L.at(0, 5);
+  const seq = start(L);
+  L.part("speed", `
+    The SEL control: 0.03 = the noise field drifts by its own size in about a minute.
+    Timer x speed moves the big noise; x 1.7 more the small one.`);
   const speed = L.number("speed", 0.03);
   const timer = L.op("Ops.Anim.Timer_v2");
   const t1 = L.op("Ops.Math.Multiply");
   const t2 = L.op("Ops.Math.Multiply", { number2: 1.7 });
   L.link(timer, "Time", t1, "number1").link(speed, "Value", t1, "number2").link(t1, "result", t2, "number1");
-  L.at(1, 5).note("speed", "The SEL control: 0.03 = the noise field drifts by its own size in about a minute.");
-  L.at(2, 0);
+  L.part("The layers", `
+    Gradient: NeosCon navy, diagonal, in Oklab (smoother colour steps than RGB).
+    Big noise, softlight: slow cloudy light and shadow.
+    Small noise, screen: a faint second layer, 1.7 x faster: depth.
+    Grain: 5 % animated grain against banding. You do not see it; you see the missing steps.
+    Vignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on a 16:9 screen.
+    FullscreenRectangle draws the result over the frame.`);
   const ic = L.op(COMPOSE);
   const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "XY", Pos: 0.5, r: NAVY[0] * 0.5, g: NAVY[1] * 0.5, b: NAVY[2] * 0.6, r2: NAVY[0], g2: NAVY[1], b2: NAVY[2], r3: 0.02, g3: 0.02, b3: 0.05, "color space": "Oklab" });
   const big = L.op("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", { scale: 1.6, Harmonics: "3", Amount: 0.7, "Blend Mode": "softlight" });
@@ -279,12 +312,7 @@ function slowBackground(): Lesson {
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.25, Sharp: 0.3, Strength: 0.85, Aspect: 0.5625, "Blend Mode": "normal" });
   L.link(ic, "Next", grad, "Render").link(grad, "Next", big, "render").link(big, "trigger", small, "render").link(small, "trigger", grain, "Render").link(grain, "Next", vig, "Render");
   L.link(t1, "result", big, "time").link(t2, "result", small, "time");
-  L.at(3, 1).note("Gradient", "NavY of NeosCon, diagonal, in Oklab (smoother colour steps than RGB).");
-  L.at(3, 2).note("Big noise, softlight", "Slow cloudy light and shadow.");
-  L.at(3, 3).note("Small noise, screen", "A faint second layer, 1.7 x faster: depth.");
-  L.at(3, 4).note("Grain", "5 % animated grain against banding. You do not see it; you see the missing steps.");
-  L.at(3, 5).note("Vignette", "Darker edges. Aspect 0.5625 = 9 / 16 keeps it round on a 16:9 screen.");
-  L.at(2, 7);
+  L.at(0, 7);
   const full = L.op(FULL);
   L.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", full, "render").link(ic, "texture_out", full, "Texture");
   return L;
@@ -292,31 +320,31 @@ function slowBackground(): Lesson {
 
 function fastHits(): Lesson {
   const L = new Lesson();
-  const seq = start(L, { clear: [0, 0, 0] });
-  L.at(1, 0).note("FAST: hits on the beat", `
+  L.intro("FAST: hits on the beat", `
     A hit is an envelope: it jumps up (attack, instant) and decays (150 - 500 ms). Fast things read as music.
     Here an Interval fires on every beat of "bpm"; each beat picks a random place and restarts the decay.
     SAFETY: never more than 3 full-screen flashes a second (photosensitive epilepsy). Keep flashes small or partial, like these.`);
-  L.at(0, 4);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The beat", `
+    bpm (SEL control) -> 60000 / bpm = milliseconds per beat (500 ms at 120 bpm): Interval's period.
+    On every beat two random numbers: where the hit lands.`);
   const bpm = L.number("bpm", 120);
   const ms = L.op("Ops.Math.Divide", { number1: 60000 });
   const beat = L.op("Ops.Trigger.Interval");
   L.link(bpm, "Value", ms, "number2").link(ms, "result", beat, "interval");
-  L.at(1, 4).note("bpm -> ms", "60000 / bpm = milliseconds per beat (500 ms at 120 bpm): Interval's period.");
-  L.at(0, 8);
   const rx = L.op("Ops.Math.TriggerRandomNumber_v2", { min: -1.6, max: 1.6 });
   const ry = L.op("Ops.Math.TriggerRandomNumber_v2", { min: -0.8, max: 0.8 });
   L.link(beat, "trigger", rx, "Generate").link(rx, "next", ry, "Generate");
-  L.at(2, 4);
+  L.part("The envelope and the ring", `
+    SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on the beat): size and opacity of the hit.
+    A ring that grows while it fades: the eye reads one hit, not a blink.`);
   const env = L.op("Ops.Anim.SimpleAnim_v2", { start: 1, end: 0, duration: 0.35, "Wait for Reset": false });
   L.link(seq, "trigger 0", env, "exe").link(ry, "next", env, "reset");
-  L.at(3, 4).note("The envelope", "SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on the beat): size and opacity of the hit.");
-  L.at(2, 6);
   const hit = shape(L, [env, "Next"], CIRCLE, { radius: 0.3, innerRadius: 0.75, segments: 64 }, [1, 0.85, 0.6]);
   L.link(rx, "result", hit.t, "posX").link(ry, "result", hit.t, "posY").link(env, "result", hit.m, "a");
+  L.at(1, 1);
   const grow = L.op("Ops.Math.MapRange", { "old min": 1, "old max": 0, "new min": 0.6, "new max": 1.6 });
   L.link(env, "result", grow, "value").link(grow, "result", hit.t, "scale");
-  L.at(3, 7).note("Ring", "A ring that grows while it fades: the eye reads one hit, not a blink.");
   return L;
 }
 
@@ -332,81 +360,76 @@ function audio(L: Lesson, trigger: [string, string], values: Record<string, Port
 
 function audioLevel(): Lesson {
   const L = new Lesson();
-  const seq = start(L);
-  L.at(1, 0).note("How loud is it?", `
+  L.intro("How loud is it?", `
     AudioInput_v3 is the machine's audio input (the switcher's default input device); AudioAnalyzer_v2 measures it every frame.
     RMS Volume is the loudness (0 = silence). Raw it jitters: Smooth with a fast rise and a slow fall is what our eyes expect from light.`);
-  L.at(0, 4);
+  const seq = start(L);
+  L.part("The level: gain and Smooth", `
+    gain: the SEL control: how much the level counts. Set it at the sound check, with the real PA, not in the office.
+    Smooth: Inc factor 1.5 = follows a rise almost at once; Dec factor 12 = falls back slowly. (Higher factor = slower.)
+    VizNumber shows the level in the editor; MapRange turns it into a size.`);
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.5 });
   const gain = L.number("gain", 4);
   const amp = L.op("Ops.Math.Multiply");
   L.link(an, "RMS Volume", amp, "number1").link(gain, "Value", amp, "number2");
   const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1.5, "Dec factor": 12 });
   L.link(an, "Trigger Out", smooth, "Update").link(amp, "result", smooth, "Value");
-  L.at(1, 6).note("gain", "The SEL control: how much the level counts. Set it at the sound check, with the real PA, not in the office.");
-  L.at(1, 8).note("Smooth", "Inc factor 1.5 = follows a rise almost at once; Dec factor 12 = falls back slowly. (Higher factor = slower.)");
-  L.at(0, 10);
+  L.at(1, 5);
   const size = L.op("Ops.Math.MapRange", { "old min": 0, "old max": 1, "new min": 0.35, "new max": 1.4 });
   L.link(smooth, "Result", size, "value");
   const viz = L.op("Ops.Ui.VizNumber");
   L.link(smooth, "Result", viz, "Number");
-  L.at(0, 12);
+  L.part("Draw", "A soft halo and a core, both scaled by the level: silence = a small calm circle (a good state for pauses).");
   const both = L.seq([smooth, "Next"]);
   const glow = shape(L, [both, "trigger 0"], CIRCLE, { radius: 0.6, segments: 96 }, [0.25, 0.3, 1, 0.25]);
+  L.at(1, 1);
   const core = shape(L, [both, "trigger 1"], CIRCLE, { radius: 0.32, segments: 96 }, [0.75, 0.8, 1]);
   L.link(size, "result", glow.t, "scale").link(size, "result", core.t, "scale");
-  L.at(1, 12).note("Draw", "A soft halo and a core, both scaled by the level: silence = a small calm circle (a good state for pauses).");
   return L;
 }
 
 function bassAndBeat(): Lesson {
   const L = new Lesson();
-  const seq = start(L, { clear: [0, 0, 0] });
-  L.at(1, 0).note("Bass, highs and the beat", `
+  L.intro("Bass, highs and the beat", `
     The FFT Array splits the sound into bands: index 0 is the lowest. At FFT size 1024 (48 kHz) each index is 47 Hz wide:
     index 2 = ~100 Hz (kick drum, bass), index 200 = ~9 kHz (hi-hats).
     A beat is the bass jumping above its own recent average. Comparing with the average (not a fixed level) works for quiet and loud songs alike.`);
-  L.at(0, 4);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("bass / average", "The level at ~100 Hz (0..1), and the same smoothed over about a second.");
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.3 });
   const bassRaw = L.op("Ops.Array.ArrayGetNumber", { index: 2 });
   const bass = L.op("Ops.Math.Divide", { number2: 255 });
   L.link(an, "FFT Array", bassRaw, "array").link(bassRaw, "value", bass, "number1");
   const avg = L.op("Ops.Anim.Smooth", { "Inc factor": 30 });
   L.link(an, "Trigger Out", avg, "Update").link(bass, "result", avg, "Value");
-  L.at(1, 6).note("bass / average", "The level at ~100 Hz (0..1), and the same smoothed over about a second.");
-  L.at(0, 9);
+  L.part("beat", "bass > average + threshold, and TriggerChangedTrue fires once when that becomes true. threshold is an SEL control: lower = more beats.");
   const threshold = L.number("threshold", 0.12);
   const above = L.op("Ops.Math.Sum");
   const isBeat = L.op("Ops.Math.Compare.GreaterThan");
   const onBeat = L.op("Ops.Boolean.TriggerChangedTrue");
   L.link(avg, "Result", above, "number1").link(threshold, "Value", above, "number2");
   L.link(bass, "result", isBeat, "number1").link(above, "result", isBeat, "number2").link(isBeat, "result", onBeat, "Value");
-  L.at(1, 10).note("beat", "bass > average + threshold, and TriggerChangedTrue fires once when that becomes true. threshold is an SEL control: lower = more beats.");
-  // the flash: a dim full-frame wash
-  L.at(2, 4);
+  L.part("Flash on the beat", "A full-frame violet wash at 18 % that decays in 0.4 s: a pulse, not a strobe.");
   const env = L.op("Ops.Anim.SimpleAnim_v2", { start: 1, end: 0, duration: 0.4, "Wait for Reset": false });
   L.link(avg, "Next", env, "exe").link(onBeat, "Next", env, "reset");
-  const dim = L.op("Ops.Math.Multiply", { number2: 0.18 });
-  L.link(env, "result", dim, "number1");
   const layers = L.seq([env, "Next"]);
   const wash = shape(L, [layers, "trigger 0"], RECT, { width: 8, height: 3 }, [0.35, 0.2, 0.9]);
-  L.link(dim, "result", wash.m, "a");
-  L.at(3, 5).note("Flash on the beat", "A full-frame violet wash at 18 % that decays in 0.4 s: a pulse, not a strobe.");
-  // the bass ring
-  L.at(2, 10);
+  L.at(1, 1);
+  const dim = L.op("Ops.Math.Multiply", { number2: 0.18 });
+  L.link(env, "result", dim, "number1").link(dim, "result", wash.m, "a");
+  L.part("Bass ring, hi-hat dot", "The ring breathes with the bass (fast rise, slower fall); the dot in the middle flickers with the highs.");
   const bsm = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1, "Dec factor": 6 });
   L.link(layers, "trigger 1", bsm, "Update").link(bass, "result", bsm, "Value");
   const radius = L.op("Ops.Math.MapRange", { "new min": 0.5, "new max": 1.5 });
   L.link(bsm, "Result", radius, "value");
   const ring = shape(L, [bsm, "Next"], CIRCLE, { radius: 0.5, innerRadius: 0.92, segments: 128 }, [0.85, 0.85, 1]);
   L.link(radius, "result", ring.t, "scale");
-  // the highs: sparkle size
+  L.at(1, 0);
   const hiRaw = L.op("Ops.Array.ArrayGetNumber", { index: 200 });
   const hi = L.op("Ops.Math.MapRange", { "old min": 0, "old max": 160, "new min": 0, "new max": 0.12 });
   L.link(an, "FFT Array", hiRaw, "array").link(hiRaw, "value", hi, "value");
   const spark = shape(L, [layers, "trigger 2"], CIRCLE, { radius: 1, segments: 24 }, [1, 1, 1]);
   L.link(hi, "result", spark.t, "scale");
-  L.at(3, 11).note("Bass ring, hi-hat dot", "The ring breathes with the bass (fast rise, slower fall); the dot in the middle flickers with the highs.");
   return L;
 }
 
@@ -439,24 +462,22 @@ void main()
 
 function spectrumShader(): Lesson {
   const L = new Lesson();
-  const seq = start(L, { clear: [0, 0, 0] });
-  L.at(1, 0).note("Your own shader, with controls", `
+  L.intro("Your own shader, with controls", `
     ArrayToTexture_v2 turns the FFT array into a texture (one row); a CustomShader_v2 reads it. The whole picture is one GPU pass:
     every pixel runs the shader at once, the CPU only uploads 512 numbers.
     The shader's uniforms become ports and, unlinked, SEL controls in the switcher. Comments on their lines set the control:
     // range 8 128 (a slider), // color (a colour picker), // hidden (no control).
     "idle" keeps a low shimmer in silence: a black screen during a pause looks broken.`);
-  L.at(0, 4);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("Raw values to the GPU", "The FFT array (0 .. 255) goes into the texture as it is (a float texture); the shader scales it. Every array op in between would loop over all values on the CPU each frame.");
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.7 });
   const tex = L.op("Ops.Gl.ArrayToTexture_v2", { "Source Structure": "MONO", Size: "Row", Filter: "linear" });
   L.link(an, "FFT Array", tex, "array").link(an, "Trigger Out", tex, "Update");
-  L.at(1, 6).note("Raw values to the GPU", "The FFT array (0 .. 255) goes into the texture as it is (a float texture); the shader scales it. Every array op in between would loop over all values on the CPU each frame.");
-  L.at(0, 9);
+  L.part("The shader", "Open it (Fragment Code): bars, gain, mirror and the two colours are its uniforms. Edit the code in the editor; the switcher reloads on save.");
   const timer = L.op("Ops.Anim.Timer_v2");
   const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": SPECTRUM_FRAG, bars: 48, gain: 1.6, mirror: 1, idle: 0.08, "colLow X": 0.2, "colLow Y": 0.3, "colLow Z": 1, "colHigh X": 1, "colHigh Y": 0.35, "colHigh Z": 0.6 });
   const full = L.op(FULL);
   L.link(tex, "Next", sh, "render").link(sh, "trigger", full, "render").link(tex, "Texture out", sh, "fft").link(timer, "Time", sh, "time");
-  L.at(1, 9).note("The shader", "Open it (Fragment Code): bars, gain, mirror and the two colours are its uniforms. Edit the code in the editor; the switcher reloads on save.");
   return L;
 }
 
@@ -464,41 +485,35 @@ function spectrumShader(): Lesson {
 
 function darkRoom(): Lesson {
   const L = new Lesson();
-  const seq = start(L, { clear: [0, 0, 0] });
-  L.at(1, 0).note("Dark rooms: light is precious", `
+  L.intro("Dark rooms: light is precious", `
     In a dark hall the screen is the brightest thing. Big bright areas blind the audience and wash out the stage.
     Budget: most of the frame dark, the light in thin lines and small shapes; let them glow instead of making them big.
     Glow = the picture blurred, added on top of itself (blend mode add). Thin + glow looks bright but stays dark.`);
-  // lines drawn into a texture
-  L.at(0, 4);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("1 · Thin lines", "Five lines, 0.012 units thick (~6 px at 1080p), slowly turning, drawn into a texture (RenderToTexture_v3) on opaque black: on a transparent texture the blurred glow would turn transparent too and vanish when added. Each line hangs off the Sequence (transforms nest).");
   const rtt = L.op("Ops.Gl.RenderToTexture_v3", { filter: "linear" });
+  const black = L.op("Ops.Gl.ClearColor", { r: 0, g: 0, b: 0, a: 1 });
+  const lines = L.seq([black, "trigger"]);
+  L.link(seq, "trigger 0", rtt, "render").link(rtt, "trigger", black, "render");
   const timer = L.op("Ops.Anim.Timer_v2");
   const rot = L.op("Ops.Math.Multiply", { number2: 4 });
-  L.link(seq, "trigger 0", rtt, "render").link(timer, "Time", rot, "number1");
-  const black = L.op("Ops.Gl.ClearColor", { r: 0, g: 0, b: 0, a: 1 });
-  L.link(rtt, "trigger", black, "render");
-  const lines = L.seq([black, "trigger"]);
+  L.link(timer, "Time", rot, "number1");
   for (let k = 0; k < 5; k++) {
-    L.at(0, 8 + k * 4);
+    L.at(k + 1, 0);
     const s = shape(L, [lines, `trigger ${k}`], RECT, { width: 5, height: 0.012 }, [0.55 + 0.1 * k, 0.5, 1], { posY: -0.5 + k * 0.25 });
     const off = L.op("Ops.Math.Sum", { number2: k * 9 - 18 });
     L.link(rot, "result", off, "number1").link(off, "result", s.t, "rotZ");
   }
-  L.at(1, 4).note("1 · Thin lines", "Five lines, 0.012 units thick (~6 px at 1080p), slowly turning, drawn into a texture (RenderToTexture_v3) on opaque black: on a transparent texture the blurred glow would turn transparent too and vanish when added. Each line hangs off the Sequence (transforms nest).");
-  // glow
-  L.at(2, 4);
+  L.part("2 · Glow", "A copy of the lines at a quarter of the size (480 x 270), blurred (amount 6 there = 24 at full size) and made 3 x brighter (RgbMath c*x): the halo. A blur costs pixels x radius: at quarter size it is 1/16 of the pixels and 1/4 of the radius, ~60 x cheaper, and a halo has no detail to lose.");
   const small = L.op(COMPOSE, { Size: "Manual", Width: 480, Height: 270 });
   const blur = L.op("Ops.Gl.ImageCompose.Blur", { amount: 6 });
   const boost = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x", r: 3, g: 3, b: 3 });
   L.link(rtt, "texture", small, "Base Texture").link(small, "Next", blur, "render").link(blur, "trigger", boost, "Render");
-  L.at(3, 4).note("2 · Glow", "A copy of the lines at a quarter of the size (480 x 270), blurred (amount 6 there = 24 at full size) and made 3 x brighter (RgbMath c*x): the halo. A blur costs pixels x radius: at quarter size it is 1/16 of the pixels and 1/4 of the radius, ~60 x cheaper, and a halo has no detail to lose.");
-  L.at(2, 8);
+  L.part("3 · Sharp + glow, vignette", "The sharp lines with the glow added on top (blend mode add): a bright core in a soft halo. Then the edges black: no light spills on the stage's edges. FullscreenRectangle draws it.");
   const ic = L.op(COMPOSE);
   const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.1, Sharp: 0.5, Strength: 1, Aspect: 0.5625 });
   L.link(rtt, "texture", ic, "Base Texture").link(ic, "Next", add, "render").link(add, "trigger", vig, "Render").link(small, "texture_out", add, "Image");
-  L.at(3, 8).note("3 · Sharp + glow, vignette", "The sharp lines with the glow added on top (blend mode add): a bright core in a soft halo. Then the edges black: no light spills on the stage's edges.");
-  L.at(2, 12);
   const full = L.op(FULL);
   L.link(seq, "trigger 1", small, "Render").link(seq, "trigger 2", ic, "Render").link(seq, "trigger 3", full, "render").link(ic, "texture_out", full, "Texture");
   return L;
@@ -506,32 +521,28 @@ function darkRoom(): Lesson {
 
 function ledWall(): Lesson {
   const L = new Lesson();
-  const seq = start(L, { clear: [0, 0, 0] });
-  L.at(1, 0).note("LED walls: every pixel counts", `
+  L.intro("LED walls: every pixel counts", `
     The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels. Fine detail turns into noise there, and cameras film moire on thin lines.
     Render small on purpose: this ImageCompose is 96 x 32 (one LED block = 8 x 8 pixels), drawn up with filter "nearest": crisp blocks.
     LEDs are very bright and their black is real black: use saturated colours, keep the maximum at 60 - 80 %, leave black space.`);
-  L.at(0, 5);
-  const timer = L.op("Ops.Anim.Timer_v2");
-  const t = L.op("Ops.Math.Multiply", { number2: 0.25 });
-  L.link(timer, "Time", t, "number1");
-  L.at(0, 7);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("Pattern", "A saturated gradient (cyan, magenta, orange at 75 - 80 %), noise multiplied over it, black stripes cut gaps: bold shapes, slowly sliding, half the wall dark.");
   const ic = L.op(COMPOSE, { Size: "Manual", Width: 96, Height: 32, Filter: "nearest" });
   const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "X", r: 0, g: 0.55, b: 0.75, r2: 0.75, g2: 0.05, b2: 0.45, r3: 0.8, g3: 0.35, b3: 0 });
   const noise = L.op("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", { scale: 2.5, Harmonics: "2", "Blend Mode": "multiply" });
   const stripes = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 9, Width: 0.45, Rotate: 0.12, r: 0, g: 0, b: 0, Amount: 1, "Blend Mode": "normal" });
+  L.at(1, 1);
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const t = L.op("Ops.Math.Multiply", { number2: 0.25 });
+  L.link(timer, "Time", t, "number1");
   L.link(ic, "Next", grad, "Render").link(grad, "Next", noise, "render").link(noise, "trigger", stripes, "Render").link(t, "result", noise, "time").link(t, "result", stripes, "Offset");
-  L.at(1, 7).note("Pattern", "A saturated gradient (cyan, magenta, orange at 75 - 80 %), noise multiplied over it, black stripes cut gaps: bold shapes, slowly sliding, half the wall dark.");
-  // panel guide
-  L.at(0, 12);
+  L.part("panels", "SEL control: 1 shows the three panels' borders in green. Check the mapping on the real wall before the show.");
   const panels = L.number("panels", 0);
   const grid = L.op("Ops.Gl.ImageCompose.GridTexture_v2", { "Cells X": 3, "Cells Y": 1, "Line thickness X": 0.03, "Line thickness Y": 0.06, "Line red": 0, "Line green": 1, "Line Blue": 0 });
   L.link(stripes, "trigger", grid, "render").link(panels, "Value", grid, "Amount");
-  L.at(1, 12).note("panels", "SEL control: 1 shows the three panels' borders in green. Check the mapping on the real wall before the show.");
-  L.at(0, 16);
+  L.part("Fit", "FullscreenRectangle with Scale Fit: on a 768 x 256 wall the 96 x 32 texture fills it exactly (3:1 both); on a 16:9 screen it shows as a band, a preview of the wall.");
   const full = L.op(FULL, { Scale: "Fit" });
   L.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", full, "render").link(ic, "texture_out", full, "Texture");
-  L.at(1, 16).note("Fit", "FullscreenRectangle with Scale Fit: on a 768 x 256 wall the 96 x 32 texture fills it exactly (3:1 both); on a 16:9 screen it shows as a band, a preview of the wall.");
   return L;
 }
 
@@ -550,39 +561,40 @@ function outAnimation(L: Lesson, trigger: [string, string], seconds: number): st
 function lowerThird(): Lesson {
   const L = new Lesson();
   L.files.push([FONT, "SourceCodePro-Bold.otf"]);
-  const seq = start(L, { transparent: true });
-  L.at(1, 0).note("A lower third (Bauchbinde) as a key", `
+  L.intro("A lower third (Bauchbinde) as a key", `
     MainLoop with Transparent on: what the patch draws is laid over the program, keyed by its alpha. Name the folder lt-... or key-... and it shows on the KEY rows.
     IN: keyframes on the timeline. The switcher restarts the patch each time it goes on air, so the timeline plays from 0 every time.
     OUT: the patch sets outSeconds (0.6) and reads onAir; when it goes off air the switcher sets onAir to 0 and waits 0.6 s for the patch to animate out.
     TEXT: the variables name and role are text fields in SEL: type the speaker's name during the show.`);
-  L.at(0, 6);
-  L.op("Ops.Html.FontFile_v2", { file: "SourceCodePro-Bold.otf", family: "SourceCodePro" });
+  const seq = start(L, { transparent: true });
+  L.part("Out", "outSeconds = 0.6 tells the switcher how long the out animation takes. BoolAnim: 1 while on air, 1 -> 0 in 0.6 s (cubic in) once onAir becomes 0. Everything below is multiplied by it.");
   const out = outAnimation(L, [seq, "trigger 0"], 0.6);
-  L.at(1, 7).note("Out", "BoolAnim: 1 while on air, 1 -> 0 in 0.6 s (cubic in) once onAir becomes 0. Everything below is multiplied by it.");
-  // keyframed values (Number ops with animated "value")
-  L.at(2, 0);
+  L.part("In: keyframes", `
+    Three Number ops whose "value" is animated (the editor's timeline, keyframe icon on the port):
+    bar 0 -> 1 in 0.5 s (expo out), name from 0.25 s, role from 0.5 s: a staggered entrance reads calmer than all at once.`);
   const barIn = L.op("Ops.Number.Number");
   const nameIn = L.op("Ops.Number.Number");
   const roleIn = L.op("Ops.Number.Number");
   L.animate(barIn, "value", [[0, 0], [0.5, 1, EASE.expoOut]]);
   L.animate(nameIn, "value", [[0, 0], [0.25, 0], [0.75, 1, EASE.cubicOut]]);
   L.animate(roleIn, "value", [[0, 0], [0.5, 0], [0.95, 1, EASE.cubicOut]]);
-  L.at(3, 0).note("In: keyframes", `
-    Three Number ops whose "value" is animated (the editor's timeline, keyframe icon on the port):
-    bar 0 -> 1 in 0.5 s (expo out), name from 0.25 s, role from 0.5 s: a staggered entrance reads calmer than all at once.`);
-  // the bar: width = in x out
-  L.at(2, 4);
-  const barW = L.product([barIn, "result"], [out, "value"], 1.9);
+  L.part("Bar", "A navy bar growing from the left (pivot left), an orange accent edge. Its width is in x out x 1.9.");
   const parts = L.seq([out, "trigger"]);
   const bar = shape(L, [parts, "trigger 0"], RECT, { width: 0, height: 0.32, "pivot x": "left", "pivot y": "bottom" }, [NAVY[0], NAVY[1], NAVY[2], 0.92], { posX: -1.8, posY: -0.95 });
+  L.at(1, 1);
+  const barW = L.product([barIn, "result"], [out, "value"], 1.9);
   L.link(barW, "result", bar.mesh, "width");
+  L.at(2, 1);
   const accent = shape(L, [parts, "trigger 1"], RECT, { width: 0.025, height: 0.32, "pivot x": "left", "pivot y": "bottom" }, [1, 0.42, 0.33], { posX: -1.8, posY: -0.95 });
   L.link(out, "value", accent.m, "a");
-  L.at(3, 4).note("Bar", "A navy bar growing from the left (pivot left), an orange accent edge. Its width is in x out x 1.9.");
-  // texts
+  L.part("Texts", `
+    TextTexture_v6 renders the variable into a texture (Draw Mesh off) when its Render is triggered: link it into the frame's trigger chain, or it stays empty.
+    Text is drawn on the CPU and uploaded, but only when the text changes: animate its rectangle (position, width, alpha), which costs the GPU nothing, never the text itself.
+    A rectangle as wide as the text's aspect x its height shows it, pivot left.
+    Each slides in from the left (MapRange of its keyframe value) and fades with in x out. FontFile loads the font.`);
+  L.op("Ops.Html.FontFile_v2", { file: "SourceCodePro-Bold.otf", family: "SourceCodePro" });
   const text = (variable: string, value: string, y: number, h: number, rgb: number[], inOp: string, after: [string, string], col: number) => {
-    L.at(col, 11);
+    L.at(col, 1);
     const v = L.text(variable, value);
     const tt = L.op("Ops.Gl.Textures.TextTexture_v6", { "Draw Mesh": false, font: "SourceCodePro", weight: "bold", fontSize: 100, align: "left", "background A": 0, filter: "mipmap" });
     L.link(v, "Value", tt, "text");
@@ -597,48 +609,42 @@ function lowerThird(): Lesson {
     L.link(tt, "texture", s.m, "texture").link(w, "result", s.mesh, "width").link(slide, "result", s.t, "posX").link(alpha, "result", s.m, "a");
     return s;
   };
-  text("name", "Ada Lovelace", -0.8, 0.15, [1, 1, 1], nameIn, [parts, "trigger 2"], 2);
-  text("role", "Analytical Engines", -0.93, 0.1, LILAC, roleIn, [parts, "trigger 3"], 4);
-  L.at(3, 11).note("Texts", `
-    TextTexture_v6 renders the variable into a texture (Draw Mesh off) when its Render is triggered: link it into the frame's trigger chain, or it stays empty.
-    Text is drawn on the CPU and uploaded, but only when the text changes: animate its rectangle (position, width, alpha), which costs the GPU nothing, never the text itself.
-    A rectangle as wide as the text's aspect x its height shows it, pivot left.
-    Each slides in from the left (MapRange of its keyframe value) and fades with in x out.`);
+  text("name", "Ada Lovelace", -0.8, 0.15, [1, 1, 1], nameIn, [parts, "trigger 2"], 0);
+  text("role", "Analytical Engines", -0.93, 0.1, LILAC, roleIn, [parts, "trigger 3"], 1);
   return L;
 }
 
 function logoBug(): Lesson {
   const L = new Lesson();
   L.files.push([LOGO, "logo.png"]);
-  const seq = start(L, { transparent: true });
-  L.at(1, 0).note("A logo bug (corner logo)", `
+  L.intro("A logo bug (corner logo)", `
     Texture_v3 loads logo.png; in the switcher its File is an image control: pick another image from this folder or the show's images/ folder, or upload one from the iPad.
     IN: a keyframed scale with "back out" easing (overshoots, then settles). WHILE ON: a very slow LFO, 1.5 % breathing.
     OUT: as in the lower third (outSeconds 0.4).`);
-  L.at(0, 5);
+  const seq = start(L, { transparent: true });
+  L.part("Out", "outSeconds 0.4; BoolAnim runs 1 -> 0 when onAir becomes 0 (lesson 11).");
   const out = outAnimation(L, [seq, "trigger 0"], 0.4);
-  L.at(2, 0);
+  L.part("Scale", "keyframes (0 -> 1 in 0.7 s, back out: a pop) x LFO (0.05 Hz, 0.985 - 1.015: breathing) x out.");
   const pop = L.op("Ops.Number.Number");
   L.animate(pop, "value", [[0, 0], [0.7, 1, EASE.backOut]]);
   const breathe = L.op("Ops.Anim.LFO_v4", { Frequency: 0.05, "Range Min": 0.985, "Range Max": 1.015 });
   const scale = L.product([pop, "result"], [breathe, "Result"], [out, "value"]);
-  L.at(3, 0).note("Scale", "keyframes x LFO x out.");
-  L.at(2, 5);
+  L.part("Plate and logo", `
+    The logo: top right, pivot right / top so it scales from the corner; width = height x the image's aspect, so any logo fits.
+    The plate: light, 0.04 larger on every side, at 90 %: a dark logo stays readable over any program. Leave it out (or make it dark) for a white logo.`);
   const tex = L.op("Ops.Gl.Texture_v3", { File: "logo.png", Filter: "mipmap", Wrap: "clamp to edge" });
   const w = L.op("Ops.Math.Multiply", { number2: 0.22 });
   L.link(tex, "Aspect Ratio", w, "number1");
   const parts = L.seq([out, "trigger"]);
-  L.at(0, 8);
+  L.at(1, 0);
   const plate = shape(L, [parts, "trigger 0"], RECT, { width: 1, height: 0.3, "pivot x": "right", "pivot y": "top" }, [0.96, 0.96, 0.98], { posX: 1.89, posY: 1.04 });
   const plateW = L.op("Ops.Math.Sum", { number2: 0.08 });
   const plateA = L.op("Ops.Math.Multiply", { number2: 0.9 });
   L.link(w, "result", plateW, "number1").link(plateW, "result", plate.mesh, "width").link(scale, "result", plate.t, "scale");
   L.link(out, "value", plateA, "number1").link(plateA, "result", plate.m, "a");
-  L.at(1, 8).note("Plate", "A light plate, 0.04 larger on every side, at 90 %: a dark logo stays readable over any program. Leave it out (or make it dark) for a white logo.");
-  L.at(2, 8);
+  L.at(2, 0);
   const logo = shape(L, [parts, "trigger 1"], RECT, { width: 1, height: 0.22, "pivot x": "right", "pivot y": "top" }, [1, 1, 1], { posX: 1.85, posY: 1.0 });
   L.link(tex, "Texture", logo.m, "texture").link(w, "result", logo.mesh, "width").link(scale, "result", logo.t, "scale").link(out, "value", logo.m, "a");
-  L.at(3, 8).note("Logo", "Top right, pivot right / top so it scales from the corner; width = height x the image's aspect, so any logo fits.");
   return L;
 }
 
@@ -646,12 +652,11 @@ function logoBug(): Lesson {
 
 /** the dot field all three versions draw: "count" dots at random places, the field slowly turning */
 function field(L: Lesson, title: string, text: string) {
+  L.intro(title, text);
   const seq = start(L, { clear: [0, 0, 0] });
-  L.at(1, 0).note(title, text);
-  L.at(0, 4);
+  L.part("count, turning", "count: SEL control, how many dots. Raise it in the switcher and watch the cost on this patch's button (CPU ms, GPU ms per frame). Timer x 3 = degrees: the field turns 3° a second.");
   const count = L.number("count", 2000);
-  L.at(1, 4).note("count", "SEL control: how many dots. Raise it in the switcher and watch the cost on this patch's button (CPU ms, GPU ms per frame).");
-  L.at(0, 7);
+  L.at(1, 0);
   const timer = L.op("Ops.Anim.Timer_v2");
   const turn = L.op("Ops.Math.Multiply", { number2: 3 });
   L.link(timer, "Time", turn, "number1");
@@ -675,24 +680,24 @@ function manyCpu(): Lesson {
     Here: Repeat_v2 runs its Next "count" times a frame. Each run reads the dot's x and y from the array, sets a Transform and draws a circle:
     for 2000 dots that is 2000 x 5 op evaluations on the CPU and 2000 draw calls, every frame. The GPU is idle most of the time, waiting.
     Repeat is fine for 5 or 50 things; for hundreds use instancing (13b) or a shader (13c).`);
-  L.at(0, 10);
+  L.part("Per dot, per frame", "The positions: an array, computed once. Then index -> x = array[3 i], y = array[3 i + 1] -> Transform -> Circle. Everything below Repeat runs count times a frame.");
   const pos = positions(L, count);
   const turning = L.op("Ops.Graphics.Transform");
   const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: DOT_RGB[0], g: DOT_RGB[1], b: DOT_RGB[2], a: 1 });
   L.link(seq, "trigger 0", turning, "render").link(turning, "trigger", mat, "render").link(turn, "result", turning, "rotZ");
-  L.at(2, 4);
   const rep = L.op("Ops.Trigger.Repeat_v2", { Repeats: 2000 });
   L.link(mat, "trigger", rep, "Execute").link(count, "Value", rep, "Repeats");
+  L.at(1, 3);
   const ix = L.op("Ops.Math.Multiply", { number2: 3 });
   const iy = L.op("Ops.Math.Sum", { number2: 1 });
   const gx = L.op("Ops.Array.ArrayGetNumber");
   const gy = L.op("Ops.Array.ArrayGetNumber");
   L.link(rep, "index", ix, "number1").link(ix, "result", iy, "number1");
   L.link(pos, "Array Out", gx, "array").link(ix, "result", gx, "index").link(pos, "Array Out", gy, "array").link(iy, "result", gy, "index");
+  L.at(0, 7);
   const t = L.op("Ops.Graphics.Transform");
   const dot = L.op(CIRCLE, DOT);
   L.link(rep, "Next", t, "render").link(t, "trigger", dot, "render").link(gx, "value", t, "posX").link(gy, "value", t, "posY");
-  L.at(3, 4).note("Per dot, per frame", "index -> x = array[3 i], y = array[3 i + 1] -> Transform -> Circle. Everything below Repeat runs count times a frame.");
   return L;
 }
 
@@ -703,14 +708,13 @@ function manyInstanced(): Lesson {
     The CPU does the same work for 20 dots as for 20000. The array is computed once and again only when "count" changes;
     keep it that way: an array op that changes every frame loops over all its values on the CPU and uploads them again.
     Moving the whole field (the Transform above) is free. Moving every dot differently: do it in a shader (13c), or with a shader effect on the instancer.`);
-  L.at(0, 10);
-  const pos = positions(L, count);
+  L.part("One draw call", "Circle with Draw off only provides its geometry; MeshInstancer_v4 draws it at every position of the array.");
   const all = shape(L, [seq, "trigger 0"], CIRCLE, { ...DOT, Draw: false }, DOT_RGB);
   L.link(turn, "result", all.t, "rotZ");
-  L.at(2, 10);
   const inst = L.op("Ops.Gl.MeshInstancer_v4");
+  L.at(1, 2);
+  const pos = positions(L, count);
   L.link(all.mesh, "trigger", inst, "exe").link(all.mesh, "geometry", inst, "geom").link(pos, "Array Out", inst, "positions");
-  L.at(3, 10).note("One draw call", "Circle with Draw off only provides its geometry; MeshInstancer_v4 draws it at every position of the array.");
   return L;
 }
 
@@ -748,13 +752,12 @@ function manyShader(): Lesson {
     The cost depends on the pixels, not on the number of dots: 100 or 100 000 cost the same. The CPU does nothing but set 5 uniforms.
     And every dot can do its own thing for free: here each twinkles at its own phase ("twinkle", an SEL control), which 13a would pay for per dot on the CPU.
     The positions come from a hash of the grid cell instead of an array: shaders compute, they do not look things up in long lists.`);
-  L.at(2, 4);
+  L.part("The shader", "Open Fragment Code: a grid of cells, a random point per cell (a hash), the distance to it = inside the dot or not. fwidth(p.y) = one pixel: the edge is smoothed over it.");
   const info = L.op("Ops.Gl.CanvasInfo");
   const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": FIELD_FRAG, count: 2000, twinkle: 0.5, "dotColor X": DOT_RGB[0], "dotColor Y": DOT_RGB[1], "dotColor Z": DOT_RGB[2] });
   const full = L.op(FULL);
   L.link(seq, "trigger 0", sh, "render").link(sh, "trigger", full, "render");
   L.link(count, "Value", sh, "count").link(timer, "Time", sh, "time").link(info, "Aspect Ratio", sh, "aspect");
-  L.at(3, 4).note("The shader", "Open Fragment Code: a grid of cells, a random point per cell (a hash), the distance to it = inside the dot or not. fwidth(p.y) = one pixel: the edge is smoothed over it.");
   return L;
 }
 
@@ -847,34 +850,32 @@ void main()
 
 function logoDots(): Lesson {
   const L = new Lesson();
-  const seq = start(L, { clear: [0, 0, 0] });
-  L.at(1, 0).note("14a · A logo from dots", `
+  L.intro("14a · A logo from dots", `
     Thousands of dots on a grid; each asks the logo "am I inside you?" and lights up if so: the logo is made of dots.
     They read the logo through a moving noise field: wide open at the start (the logo condenses out of the noise in 3 s),
     opening while NeosCon flows over into Sandstorm (every "hold" seconds) and on every bass hit ("scatter").
     Each dot reads the logo at a mipmap level as big as itself (how much of the dot the logo covers), so thin letters survive.
     All in one shader: 8 000 or 30 000 dots cost the same (lesson 13). The CPU sets time, the bass level and the controls.`);
-  L.at(0, 4);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("Bass", "The level around 100 Hz (lesson 07), fast up, slow down: one number a frame to the shader.");
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.3 });
   const raw = L.op("Ops.Array.ArrayGetNumber", { index: 2 });
   const norm = L.op("Ops.Math.Multiply", { number2: 1 / 255 });
   const bass = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1, "Dec factor": 8 });
   L.link(an, "FFT Array", raw, "array").link(raw, "value", norm, "number1").link(an, "Trigger Out", bass, "Update").link(norm, "result", bass, "Value");
-  L.at(1, 4).note("Bass", "The level around 100 Hz (lesson 07), fast up, slow down: one number a frame to the shader.");
-  L.at(2, 4);
+  L.part("Two logos", "Their alpha is all the shader uses: the shape. Colours come from colA / colB (SEL), so any logo works on the dark: pick other images in SEL.");
   const a = logoTexture(L, LOGO, "neoscon.png");
   const b = logoTexture(L, SANDSTORM, "sandstorm.png");
+  L.at(1, 0);
   const info = L.op("Ops.Gl.CanvasInfo");
   const timer = L.op("Ops.Anim.Timer_v2");
-  L.at(3, 4).note("Two logos", "Their alpha is all the shader uses: the shape. Colours come from colA / colB (SEL), so any logo works on the dark: pick other images in SEL.");
-  L.at(2, 9);
+  L.part("The shader", "Open Fragment Code: the grid, the noise field (flow), the two logos mixed by which, big coloured dots inside, dust outside.");
   const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": DOTS_FRAG, dots: 90, size: 0.62, hold: 8, scatter: 1, twinkle: 0.5,
     "colA X": LOGO_LILAC[0], "colA Y": LOGO_LILAC[1], "colA Z": LOGO_LILAC[2], "colB X": LOGO_ORANGE[0], "colB Y": LOGO_ORANGE[1], "colB Z": LOGO_ORANGE[2] });
   const full = L.op(FULL);
   L.link(seq, "trigger 1", sh, "render").link(sh, "trigger", full, "render");
   L.link(a, "Texture", sh, "logoA").link(b, "Texture", sh, "logoB").link(a, "Aspect Ratio", sh, "aspectA").link(b, "Aspect Ratio", sh, "aspectB");
   L.link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time").link(bass, "Result", sh, "bass");
-  L.at(3, 9).note("The shader", "Open Fragment Code: the grid, the noise field (flow), the two logos mixed by which, big coloured dots inside, dust outside.");
   return L;
 }
 
@@ -911,23 +912,22 @@ void main()
 
 function logoLight(): Lesson {
   const L = new Lesson();
-  const seq = start(L, { clear: [0, 0, 0] });
-  L.at(1, 0).note("14b · Light inside the logo", `
+  L.intro("14b · Light inside the logo", `
     The logo as a window: two colours in slow noise move inside its shape, a shine sweeps across every few seconds,
     a soft glow around it. Calm enough to hold for a whole break, on the big screen and on an LED wall.
     The glow is free: the logo texture has mipmaps (smaller and smaller copies, made once at upload); reading a small
     one back at full size is a blurred logo, without a blur pass. pos is an XY pad in SEL.`);
-  L.at(0, 5);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The logo", "Texture_v3 with Filter mipmap (the glow reads a small mip level): an image control in SEL. CanvasInfo gives the frame's aspect, the timer the time.");
   const logo = logoTexture(L, SANDSTORM, "sandstorm.png");
   const info = L.op("Ops.Gl.CanvasInfo");
   const timer = L.op("Ops.Anim.Timer_v2");
-  L.at(2, 5);
+  L.part("The shader", "uv = where this pixel lies on the logo; a = inside or not; fill, sweep (band) and halo; one pass.");
   const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": LIGHT_FRAG, size: 0.6, posX: 0.5, posY: 0.5, shine: 0.8, every: 6, glow: 0.6,
     "colA X": LOGO_LILAC[0], "colA Y": LOGO_LILAC[1], "colA Z": LOGO_LILAC[2], "colB X": LOGO_ORANGE[0], "colB Y": LOGO_ORANGE[1], "colB Z": LOGO_ORANGE[2] });
   const full = L.op(FULL);
   L.link(seq, "trigger 0", sh, "render").link(sh, "trigger", full, "render");
   L.link(logo, "Texture", sh, "logo").link(logo, "Aspect Ratio", sh, "logoAspect").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
-  L.at(3, 5).note("The shader", "uv = where this pixel lies on the logo; a = inside or not; fill, sweep (band) and halo; one pass.");
   return L;
 }
 
@@ -960,28 +960,27 @@ void main()
 
 function logoDissolve(): Lesson {
   const L = new Lesson();
-  const seq = start(L, { transparent: true });
-  L.at(1, 0).note("14c · Dissolve in and out (a key)", `
+  L.intro("14c · Dissolve in and out (a key)", `
     The logo appears through noise with a glowing edge and leaves the same way. A key: transparent, restart on take.
     progress (0 = nothing, 1 = all) = the keyframes in (0 -> 1 in 1.4 s) x the out animation (onAir, 1 s).
     Every point of the logo has a noise value and shows once progress has passed it: the dissolve. grain = the noise's size.`);
-  L.at(0, 4);
+  const seq = start(L, { transparent: true });
+  L.part("progress: in x out", "Keyframes 0 -> 1 in 1.4 s (cubic out) times the out animation (outSeconds 1): one number drives both directions.");
   const out = outAnimation(L, [seq, "trigger 0"], 1);
-  L.at(2, 0);
+  L.at(1, 0);
   const inn = L.op("Ops.Number.Number");
   L.animate(inn, "value", [[0, 0], [1.4, 1, EASE.cubicOut]]);
   const progress = L.op("Ops.Math.Multiply");
   L.link(inn, "result", progress, "number1").link(out, "value", progress, "number2");
-  L.at(2, 4);
+  L.part("The shader", "a = the logo's shape; n = noise; shown where progress has passed n; edge = close to the front. The logo is an image control in SEL.");
   const logo = logoTexture(L, SANDSTORM, "sandstorm.png");
   const info = L.op("Ops.Gl.CanvasInfo");
-  L.at(2, 8);
+  L.at(1, 0);
   const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": DISSOLVE_FRAG, size: 0.5, posX: 0.5, posY: 0.5, grain: 14,
     "col X": 1, "col Y": 1, "col Z": 1, "edgeCol X": LOGO_ORANGE[0], "edgeCol Y": LOGO_ORANGE[1], "edgeCol Z": LOGO_ORANGE[2] });
   const full = L.op(FULL);
   L.link(out, "trigger", sh, "render").link(sh, "trigger", full, "render");
   L.link(logo, "Texture", sh, "logo").link(logo, "Aspect Ratio", sh, "logoAspect").link(info, "Aspect Ratio", sh, "aspect").link(progress, "result", sh, "progress");
-  L.at(3, 8).note("The shader", "a = the logo's shape; n = noise; shown where progress has passed n; edge = close to the front.");
   return L;
 }
 
@@ -1039,30 +1038,29 @@ void main()
 
 function logoMorph(): Lesson {
   const L = new Lesson();
-  const seq = start(L, { transparent: true });
-  L.at(1, 0).note("14d · Sponsor loop (a key)", `
+  L.intro("14d · Sponsor loop (a key)", `
     Two logos take turns in the corner: "hold" seconds each, then a 0.8 s change. style picks the change:
     0 dissolve (noise), 1 pixelate (the swap hides in big blocks), 2 glitch (rows torn sideways).
     A key: fades in and out with onAir (0.5 s). pos is an XY pad, size the logo's width in the frame.`);
-  L.at(0, 4);
+  const seq = start(L, { transparent: true });
+  L.part("fade: in x out", "Keyframes 0 -> 1 in 0.5 s times the out animation (outSeconds 0.5). (Named fade: out is a reserved word in GLSL.)");
   const out = outAnimation(L, [seq, "trigger 0"], 0.5);
-  L.at(2, 0);
+  L.at(1, 0);
   const inn = L.op("Ops.Number.Number");
   L.animate(inn, "value", [[0, 0], [0.5, 1, EASE.cubicOut]]);
   const fade = L.op("Ops.Math.Multiply");
   L.link(inn, "result", fade, "number1").link(out, "value", fade, "number2");
-  L.at(2, 4);
+  L.part("The shader", "which = A or B by time; style 0 mixes per point through noise, 1 and 2 bend the lookup (blocks, torn rows) and swap in the middle. Both logos are image controls in SEL.");
   const a = logoTexture(L, LOGO, "neoscon.png");
   const b = logoTexture(L, SANDSTORM, "sandstorm.png");
   const info = L.op("Ops.Gl.CanvasInfo");
   const timer = L.op("Ops.Anim.Timer_v2");
-  L.at(2, 9);
+  L.at(1, 0);
   const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": MORPH_FRAG, size: 0.2, posX: 0.85, posY: 0.88, hold: 8, style: 0, "col X": 1, "col Y": 1, "col Z": 1 });
   const full = L.op(FULL);
   L.link(out, "trigger", sh, "render").link(sh, "trigger", full, "render");
   L.link(a, "Texture", sh, "logoA").link(b, "Texture", sh, "logoB").link(a, "Aspect Ratio", sh, "aspectA").link(b, "Aspect Ratio", sh, "aspectB");
   L.link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time").link(fade, "result", sh, "fade");
-  L.at(3, 9).note("The shader", "which = A or B by time; style 0 mixes per point through noise, 1 and 2 bend the lookup (blocks, torn rows) and swap in the middle.");
   return L;
 }
 

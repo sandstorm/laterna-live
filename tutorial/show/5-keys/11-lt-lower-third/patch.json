@@ -12,8 +12,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 0
+     "x": 40,
+     "y": 516
     }
    }
   },
@@ -36,56 +36,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 70
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op3",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "A lower third (Bauchbinde) as a key"
-    },
-    {
-     "name": "text",
-     "value": "MainLoop with Transparent on: what the patch draws is laid over\nthe program, keyed by its alpha. Name the folder lt-... or\nkey-... and it shows on the KEY rows.\nIN: keyframes on the timeline. The switcher restarts the patch\neach time it goes on air, so the timeline plays from 0 every\ntime.\nOUT: the patch sets outSeconds (0.6) and reads onAir; when it\ngoes off air the switcher sets onAir to 0 and waits 0.6 s for\nthe patch to animate out.\nTEXT: the variables name and role are text fields in SEL: type\nthe speaker's name during the show."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1820,
-     "y": 0
-    }
-   }
-  },
-  {
-   "objName": "Ops.Html.FontFile_v2",
-   "id": "op4",
-   "portsIn": [
-    {
-     "name": "file",
-     "value": "SourceCodePro-Bold.otf"
-    },
-    {
-     "name": "family",
-     "value": "SourceCodePro"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 420
+     "x": 40,
+     "y": 586
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op5",
+   "id": "op3",
    "portsIn": [
     {
      "name": "Value",
@@ -99,14 +57,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 490
+     "x": 40,
+     "y": 830
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op6",
+   "id": "op4",
    "portsIn": [
     {
      "name": "Value",
@@ -120,14 +78,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 560
+     "x": 40,
+     "y": 900
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op7",
+   "id": "op5",
    "portsIn": [
     {
      "name": "Variable",
@@ -137,14 +95,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 630
+     "x": 40,
+     "y": 970
     }
    }
   },
   {
    "objName": "Ops.Anim.BoolAnim",
-   "id": "op8",
+   "id": "op6",
    "portsIn": [
     {
      "name": "duration",
@@ -164,7 +122,7 @@
       {
        "portIn": "exe",
        "portOut": "trigger 0",
-       "objIn": "op8",
+       "objIn": "op6",
        "objOut": "op2"
       }
      ]
@@ -175,8 +133,8 @@
       {
        "portIn": "bool",
        "portOut": "Value",
-       "objIn": "op8",
-       "objOut": "op7"
+       "objIn": "op6",
+       "objOut": "op5"
       }
      ]
     }
@@ -184,35 +142,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 700
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op9",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Out"
-    },
-    {
-     "name": "text",
-     "value": "BoolAnim: 1 while on air, 1 -> 0 in 0.6 s (cubic in) once onAir\nbecomes 0. Everything below is multiplied by it."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1820,
-     "y": 772
+     "x": 40,
+     "y": 1040
     }
    }
   },
   {
    "objName": "Ops.Number.Number",
-   "id": "op10",
+   "id": "op7",
    "portsIn": [
     {
      "name": "value",
@@ -237,14 +174,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 0
+     "x": 40,
+     "y": 1270
     }
    }
   },
   {
    "objName": "Ops.Number.Number",
-   "id": "op11",
+   "id": "op8",
    "portsIn": [
     {
      "name": "value",
@@ -274,14 +211,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 70
+     "x": 40,
+     "y": 1340
     }
    }
   },
   {
    "objName": "Ops.Number.Number",
-   "id": "op12",
+   "id": "op9",
    "portsIn": [
     {
      "name": "value",
@@ -311,29 +248,152 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 140
+     "x": 40,
+     "y": 1410
     }
    }
   },
   {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op13",
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op10",
    "portsIn": [
     {
-     "name": "title",
-     "value": "In: keyframes"
-    },
-    {
-     "name": "text",
-     "value": "Three Number ops whose \"value\" is animated (the editor's\ntimeline, keyframe icon on the port):\nbar 0 -> 1 in 0.5 s (expo out), name from 0.25 s, role from 0.5\ns: a staggered entrance reads calmer than all at once."
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op6"
+      }
+     ]
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1820,
-     "y": 396
+     "x": 40,
+     "y": 1640
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -1.8
+    },
+    {
+     "name": "posY",
+     "value": -0.95
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1710
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.14901960784313725
+    },
+    {
+     "name": "g",
+     "value": 0.13333333333333333
+    },
+    {
+     "name": "b",
+     "value": 0.29411764705882354
+    },
+    {
+     "name": "a",
+     "value": 0.92
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1780
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "width",
+     "value": 0,
+     "links": [
+      {
+       "portIn": "width",
+       "portOut": "result",
+       "objIn": "op13",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "height",
+     "value": 0.32
+    },
+    {
+     "name": "pivot x",
+     "value": "left"
+    },
+    {
+     "name": "pivot y",
+     "value": "bottom"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 40,
+     "y": 1850
     }
    }
   },
@@ -348,7 +408,7 @@
        "portIn": "number1",
        "portOut": "result",
        "objIn": "op14",
-       "objOut": "op10"
+       "objOut": "op7"
       }
      ]
     },
@@ -359,7 +419,7 @@
        "portIn": "number2",
        "portOut": "value",
        "objIn": "op14",
-       "objOut": "op8"
+       "objOut": "op6"
       }
      ]
     }
@@ -367,8 +427,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 280
+     "x": 380,
+     "y": 1710
     }
    }
   },
@@ -395,158 +455,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 350
+     "x": 380,
+     "y": 1780
     }
    }
   },
   {
-   "objName": "Ops.Trigger.Sequence",
+   "objName": "Ops.Graphics.Transform",
    "id": "op16",
-   "portsIn": [
-    {
-     "name": "exe",
-     "links": [
-      {
-       "portIn": "exe",
-       "portOut": "trigger",
-       "objIn": "op16",
-       "objOut": "op8"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 680,
-     "y": 420
-    }
-   }
-  },
-  {
-   "objName": "Ops.Graphics.Transform",
-   "id": "op17",
-   "portsIn": [
-    {
-     "name": "posX",
-     "value": -1.8
-    },
-    {
-     "name": "posY",
-     "value": -0.95
-    },
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger 0",
-       "objIn": "op17",
-       "objOut": "op16"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 680,
-     "y": 490
-    }
-   }
-  },
-  {
-   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op18",
-   "portsIn": [
-    {
-     "name": "r",
-     "value": 0.14901960784313725
-    },
-    {
-     "name": "g",
-     "value": 0.13333333333333333
-    },
-    {
-     "name": "b",
-     "value": 0.29411764705882354
-    },
-    {
-     "name": "a",
-     "value": 0.92
-    },
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger",
-       "objIn": "op18",
-       "objOut": "op17"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 680,
-     "y": 560
-    }
-   }
-  },
-  {
-   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op19",
-   "portsIn": [
-    {
-     "name": "width",
-     "value": 0,
-     "links": [
-      {
-       "portIn": "width",
-       "portOut": "result",
-       "objIn": "op19",
-       "objOut": "op15"
-      }
-     ]
-    },
-    {
-     "name": "height",
-     "value": 0.32
-    },
-    {
-     "name": "pivot x",
-     "value": "left"
-    },
-    {
-     "name": "pivot y",
-     "value": "bottom"
-    },
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger",
-       "objIn": "op19",
-       "objOut": "op18"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 680,
-     "y": 630
-    }
-   }
-  },
-  {
-   "objName": "Ops.Graphics.Transform",
-   "id": "op20",
    "portsIn": [
     {
      "name": "posX",
@@ -562,8 +478,8 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op20",
-       "objOut": "op16"
+       "objIn": "op16",
+       "objOut": "op10"
       }
      ]
     }
@@ -571,14 +487,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 700
+     "x": 720,
+     "y": 1710
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op21",
+   "id": "op17",
    "portsIn": [
     {
      "name": "r",
@@ -599,8 +515,8 @@
       {
        "portIn": "a",
        "portOut": "value",
-       "objIn": "op21",
-       "objOut": "op8"
+       "objIn": "op17",
+       "objOut": "op6"
       }
      ]
     },
@@ -610,8 +526,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op21",
-       "objOut": "op20"
+       "objIn": "op17",
+       "objOut": "op16"
       }
      ]
     }
@@ -619,14 +535,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 770
+     "x": 720,
+     "y": 1780
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op22",
+   "id": "op18",
    "portsIn": [
     {
      "name": "width",
@@ -650,8 +566,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op22",
-       "objOut": "op21"
+       "objIn": "op18",
+       "objOut": "op17"
       }
      ]
     }
@@ -659,35 +575,35 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 840
+     "x": 720,
+     "y": 1850
     }
    }
   },
   {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op23",
+   "objName": "Ops.Html.FontFile_v2",
+   "id": "op19",
    "portsIn": [
     {
-     "name": "title",
-     "value": "Bar"
+     "name": "file",
+     "value": "SourceCodePro-Bold.otf"
     },
     {
-     "name": "text",
-     "value": "A navy bar growing from the left (pivot left), an orange accent\nedge. Its width is in x out x 1.9."
+     "name": "family",
+     "value": "SourceCodePro"
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1820,
-     "y": 610
+     "x": 40,
+     "y": 2080
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetString_v2",
-   "id": "op24",
+   "id": "op20",
    "portsIn": [
     {
      "name": "Value",
@@ -701,14 +617,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 910
+     "x": 40,
+     "y": 2150
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetString",
-   "id": "op25",
+   "id": "op21",
    "portsIn": [
     {
      "name": "Variable",
@@ -718,14 +634,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 980
+     "x": 40,
+     "y": 2220
     }
    }
   },
   {
    "objName": "Ops.Gl.Textures.TextTexture_v6",
-   "id": "op26",
+   "id": "op22",
    "portsIn": [
     {
      "name": "Draw Mesh",
@@ -761,8 +677,8 @@
       {
        "portIn": "text",
        "portOut": "Value",
-       "objIn": "op26",
-       "objOut": "op25"
+       "objIn": "op22",
+       "objOut": "op21"
       }
      ]
     },
@@ -772,8 +688,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger 2",
-       "objIn": "op26",
-       "objOut": "op16"
+       "objIn": "op22",
+       "objOut": "op10"
       }
      ]
     }
@@ -781,14 +697,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1050
+     "x": 40,
+     "y": 2290
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op27",
+   "id": "op23",
    "portsIn": [
     {
      "name": "number2",
@@ -800,8 +716,8 @@
       {
        "portIn": "number1",
        "portOut": "Aspect",
-       "objIn": "op27",
-       "objOut": "op26"
+       "objIn": "op23",
+       "objOut": "op22"
       }
      ]
     }
@@ -809,14 +725,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1120
+     "x": 40,
+     "y": 2360
     }
    }
   },
   {
    "objName": "Ops.Math.MapRange",
-   "id": "op28",
+   "id": "op24",
    "portsIn": [
     {
      "name": "new min",
@@ -832,8 +748,8 @@
       {
        "portIn": "value",
        "portOut": "result",
-       "objIn": "op28",
-       "objOut": "op11"
+       "objIn": "op24",
+       "objOut": "op8"
       }
      ]
     }
@@ -841,14 +757,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1190
+     "x": 40,
+     "y": 2430
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op29",
+   "id": "op25",
    "portsIn": [
     {
      "name": "number1",
@@ -856,8 +772,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op29",
-       "objOut": "op11"
+       "objIn": "op25",
+       "objOut": "op8"
       }
      ]
     },
@@ -867,8 +783,8 @@
       {
        "portIn": "number2",
        "portOut": "value",
-       "objIn": "op29",
-       "objOut": "op8"
+       "objIn": "op25",
+       "objOut": "op6"
       }
      ]
     }
@@ -876,14 +792,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1260
+     "x": 40,
+     "y": 2500
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op30",
+   "id": "op26",
    "portsIn": [
     {
      "name": "posY",
@@ -895,8 +811,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op30",
-       "objOut": "op26"
+       "objIn": "op26",
+       "objOut": "op22"
       }
      ]
     },
@@ -906,8 +822,8 @@
       {
        "portIn": "posX",
        "portOut": "result",
-       "objIn": "op30",
-       "objOut": "op28"
+       "objIn": "op26",
+       "objOut": "op24"
       }
      ]
     }
@@ -915,14 +831,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1330
+     "x": 40,
+     "y": 2570
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op31",
+   "id": "op27",
    "portsIn": [
     {
      "name": "r",
@@ -943,8 +859,8 @@
       {
        "portIn": "a",
        "portOut": "result",
-       "objIn": "op31",
-       "objOut": "op29"
+       "objIn": "op27",
+       "objOut": "op25"
       }
      ]
     },
@@ -954,8 +870,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op31",
-       "objOut": "op30"
+       "objIn": "op27",
+       "objOut": "op26"
       }
      ]
     },
@@ -969,8 +885,8 @@
       {
        "portIn": "texture",
        "portOut": "texture",
-       "objIn": "op31",
-       "objOut": "op26"
+       "objIn": "op27",
+       "objOut": "op22"
       }
      ]
     }
@@ -978,14 +894,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1400
+     "x": 40,
+     "y": 2640
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op32",
+   "id": "op28",
    "portsIn": [
     {
      "name": "width",
@@ -994,8 +910,8 @@
       {
        "portIn": "width",
        "portOut": "result",
-       "objIn": "op32",
-       "objOut": "op27"
+       "objIn": "op28",
+       "objOut": "op23"
       }
      ]
     },
@@ -1017,8 +933,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op32",
-       "objOut": "op31"
+       "objIn": "op28",
+       "objOut": "op27"
       }
      ]
     }
@@ -1026,14 +942,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 680,
-     "y": 1470
+     "x": 40,
+     "y": 2710
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetString_v2",
-   "id": "op33",
+   "id": "op29",
    "portsIn": [
     {
      "name": "Value",
@@ -1047,14 +963,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1360,
-     "y": 770
+     "x": 380,
+     "y": 2150
     }
    }
   },
   {
    "objName": "Ops.Vars.VarGetString",
-   "id": "op34",
+   "id": "op30",
    "portsIn": [
     {
      "name": "Variable",
@@ -1064,14 +980,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1360,
-     "y": 840
+     "x": 380,
+     "y": 2220
     }
    }
   },
   {
    "objName": "Ops.Gl.Textures.TextTexture_v6",
-   "id": "op35",
+   "id": "op31",
    "portsIn": [
     {
      "name": "Draw Mesh",
@@ -1107,8 +1023,8 @@
       {
        "portIn": "text",
        "portOut": "Value",
-       "objIn": "op35",
-       "objOut": "op34"
+       "objIn": "op31",
+       "objOut": "op30"
       }
      ]
     },
@@ -1118,8 +1034,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger 3",
-       "objIn": "op35",
-       "objOut": "op16"
+       "objIn": "op31",
+       "objOut": "op10"
       }
      ]
     }
@@ -1127,14 +1043,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1360,
-     "y": 910
+     "x": 380,
+     "y": 2290
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op36",
+   "id": "op32",
    "portsIn": [
     {
      "name": "number2",
@@ -1146,8 +1062,8 @@
       {
        "portIn": "number1",
        "portOut": "Aspect",
-       "objIn": "op36",
-       "objOut": "op35"
+       "objIn": "op32",
+       "objOut": "op31"
       }
      ]
     }
@@ -1155,14 +1071,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1360,
-     "y": 980
+     "x": 380,
+     "y": 2360
     }
    }
   },
   {
    "objName": "Ops.Math.MapRange",
-   "id": "op37",
+   "id": "op33",
    "portsIn": [
     {
      "name": "new min",
@@ -1178,8 +1094,8 @@
       {
        "portIn": "value",
        "portOut": "result",
-       "objIn": "op37",
-       "objOut": "op12"
+       "objIn": "op33",
+       "objOut": "op9"
       }
      ]
     }
@@ -1187,14 +1103,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1360,
-     "y": 1050
+     "x": 380,
+     "y": 2430
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op38",
+   "id": "op34",
    "portsIn": [
     {
      "name": "number1",
@@ -1202,8 +1118,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op38",
-       "objOut": "op12"
+       "objIn": "op34",
+       "objOut": "op9"
       }
      ]
     },
@@ -1213,8 +1129,8 @@
       {
        "portIn": "number2",
        "portOut": "value",
-       "objIn": "op38",
-       "objOut": "op8"
+       "objIn": "op34",
+       "objOut": "op6"
       }
      ]
     }
@@ -1222,14 +1138,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1360,
-     "y": 1120
+     "x": 380,
+     "y": 2500
     }
    }
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op39",
+   "id": "op35",
    "portsIn": [
     {
      "name": "posY",
@@ -1241,8 +1157,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op39",
-       "objOut": "op35"
+       "objIn": "op35",
+       "objOut": "op31"
       }
      ]
     },
@@ -1252,8 +1168,8 @@
       {
        "portIn": "posX",
        "portOut": "result",
-       "objIn": "op39",
-       "objOut": "op37"
+       "objIn": "op35",
+       "objOut": "op33"
       }
      ]
     }
@@ -1261,14 +1177,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1360,
-     "y": 1190
+     "x": 380,
+     "y": 2570
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op40",
+   "id": "op36",
    "portsIn": [
     {
      "name": "r",
@@ -1289,8 +1205,8 @@
       {
        "portIn": "a",
        "portOut": "result",
-       "objIn": "op40",
-       "objOut": "op38"
+       "objIn": "op36",
+       "objOut": "op34"
       }
      ]
     },
@@ -1300,8 +1216,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op40",
-       "objOut": "op39"
+       "objIn": "op36",
+       "objOut": "op35"
       }
      ]
     },
@@ -1315,8 +1231,8 @@
       {
        "portIn": "texture",
        "portOut": "texture",
-       "objIn": "op40",
-       "objOut": "op35"
+       "objIn": "op36",
+       "objOut": "op31"
       }
      ]
     }
@@ -1324,14 +1240,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1360,
-     "y": 1260
+     "x": 380,
+     "y": 2640
     }
    }
   },
   {
    "objName": "Ops.Graphics.Meshes.Rectangle_v4",
-   "id": "op41",
+   "id": "op37",
    "portsIn": [
     {
      "name": "width",
@@ -1340,8 +1256,8 @@
       {
        "portIn": "width",
        "portOut": "result",
-       "objIn": "op41",
-       "objOut": "op36"
+       "objIn": "op37",
+       "objOut": "op32"
       }
      ]
     },
@@ -1363,8 +1279,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op41",
-       "objOut": "op40"
+       "objIn": "op37",
+       "objOut": "op36"
       }
      ]
     }
@@ -1372,29 +1288,259 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1360,
-     "y": 1330
+     "x": 380,
+     "y": 2710
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op42",
+   "id": "op38",
    "portsIn": [
     {
      "name": "title",
-     "value": "Texts"
+     "value": "A lower third (Bauchbinde) as a key"
     },
     {
      "name": "text",
-     "value": "TextTexture_v6 renders the variable into a texture (Draw Mesh\noff) when its Render is triggered: link it into the frame's\ntrigger chain, or it stays empty.\nText is drawn on the CPU and uploaded, but only when the text\nchanges: animate its rectangle (position, width, alpha), which\ncosts the GPU nothing, never the text itself.\nA rectangle as wide as the text's aspect x its height shows it,\npivot left.\nEach slides in from the left (MapRange of its keyframe value)\nand fades with in x out."
+     "value": "MainLoop with Transparent on: what the patch draws is laid over\nthe program, keyed by its alpha. Name the folder lt-... or\nkey-... and it shows on the KEY rows.\nIN: keyframes on the timeline. The switcher restarts the patch\neach time it goes on air, so the timeline plays from 0 every\ntime.\nOUT: the patch sets outSeconds (0.6) and reads onAir; when it\ngoes off air the switcher sets onAir to 0 and waits 0.6 s for\nthe patch to animate out.\nTEXT: the variables name and role are text fields in SEL: type\nthe speaker's name during the show."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1820,
-     "y": 934
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op39",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "MainLoop with Transparent on runs everything below it every\nframe; what the patch draws is laid over the program, keyed by\nits alpha.\nSequence splits the trigger: trigger 0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 516
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op40",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame (a key)"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 446
+    },
+    "hasArea": true,
+    "comment_title": "Every frame (a key)",
+    "title": "Every frame (a key)",
+    "area": {
+     "w": 967,
+     "h": 234,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op41",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "outSeconds = 0.6 tells the switcher how long the out animation\ntakes. BoolAnim: 1 while on air, 1 -> 0 in 0.6 s (cubic in) once\nonAir becomes 0. Everything below is multiplied by it."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 830
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op42",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Out"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 760
+    },
+    "hasArea": true,
+    "comment_title": "Out",
+    "title": "Out",
+    "area": {
+     "w": 984,
+     "h": 360,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op43",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "Three Number ops whose \"value\" is animated (the editor's\ntimeline, keyframe icon on the port):\nbar 0 -> 1 in 0.5 s (expo out), name from 0.25 s, role from 0.5\ns: a staggered entrance reads calmer than all at once."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 400,
+     "y": 1270
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op44",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "In: keyframes"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1200
+    },
+    "hasArea": true,
+    "comment_title": "In: keyframes",
+    "title": "In: keyframes",
+    "area": {
+     "w": 975.5,
+     "h": 290,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op45",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "A navy bar growing from the left (pivot left), an orange accent\nedge. Its width is in x out x 1.9."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1080,
+     "y": 1640
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op46",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Bar"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1570
+    },
+    "hasArea": true,
+    "comment_title": "Bar",
+    "title": "Bar",
+    "area": {
+     "w": 1655.5,
+     "h": 360,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op47",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": ""
+    },
+    {
+     "name": "text",
+     "value": "TextTexture_v6 renders the variable into a texture (Draw Mesh\noff) when its Render is triggered: link it into the frame's\ntrigger chain, or it stays empty.\nText is drawn on the CPU and uploaded, but only when the text\nchanges: animate its rectangle (position, width, alpha), which\ncosts the GPU nothing, never the text itself.\nA rectangle as wide as the text's aspect x its height shows it,\npivot left.\nEach slides in from the left (MapRange of its keyframe value)\nand fades with in x out. FontFile loads the font."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 740,
+     "y": 2080
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op48",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Texts"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 2010
+    },
+    "hasArea": true,
+    "comment_title": "Texts",
+    "title": "Texts",
+    "area": {
+     "w": 1315.5,
+     "h": 780,
+     "id": "area4"
     }
    }
   }
