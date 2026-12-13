@@ -47,8 +47,7 @@ button:active { filter: brightness(1.3); }
 .src .cost > span { display: block; height: 100%; width: 0; background: var(--green); }
 .src .cost.warm > span { background: var(--yellow); }
 .src .cost.hot > span { background: var(--red); }
-.src .ms { position: absolute; top: 4px; right: 8px; font-size: 10px; color: #bbb; text-shadow: 0 1px 2px #000; font-variant-numeric: tabular-nums; }
-.src.vis .ms { right: 30px; }
+.src .ms { position: absolute; bottom: 7px; right: 7px; font-size: 9px; color: rgba(255,255,255,.4); font-variant-numeric: tabular-nums; pointer-events: none; }
 .src .capb { display: inline-block; margin-left: 5px; padding: 0 4px; border-radius: 3px; background: rgba(0,0,0,.6); color: var(--yellow); font-size: 10px; }
 .main { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 12px; }
 @media (max-width: 760px) { .main { grid-template-columns: minmax(0, 1fr); } }
@@ -374,8 +373,7 @@ function showCost(d, e, periodMs, cap) {
   const frac = c ? Math.max(c.ms, c.gpuMs ?? 0) / periodMs : 0;
   bar.style.width = `${Math.min(100, frac * 100)}%`;
   bar.parentElement.className = "cost" + (frac > 0.75 ? " hot" : frac > 0.4 ? " warm" : "");
-  const gpu = c?.gpuMs != null ? ` · GPU ${c.gpuMs.toFixed(1)}` : "";
-  txt.textContent = !c ? "" : `${c.ms.toFixed(1)} ms${gpu}${cap || c.fps < 0.9 * (1000 / periodMs) ? ` · ${c.fps.toFixed(0)}/s` : ""}`;
+  txt.textContent = !c ? "" : `${Math.max(c.ms, c.gpuMs ?? 0).toFixed(1)}${cap || c.fps < 0.9 * (1000 / periodMs) ? ` · ${c.fps.toFixed(0)}/s` : ""}`;
   txt.title = c ? `CPU per frame ${c.ms.toFixed(2)} ms (max ${c.maxMs.toFixed(1)}), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames/s, waited for the GPU turn ${c.turnMs.toFixed(1)} ms` : "";
 }
 
@@ -466,12 +464,6 @@ function sourceButton(e, i, row, num) {
     right.onclick = (ev) => { ev.stopPropagation(); act("dskauto", undefined, { dsk: k }); follow(e.id); };
     h.append(left, right);
     d.append(h);
-  }
-  if (row === "pvw" && e.edit && !setup) {
-    const a = el("a", "edit", "edit");
-    a.href = e.edit; a.target = "_blank";
-    a.onclick = (ev) => ev.stopPropagation();
-    d.append(a);
   }
   d.dataset.id = e.id;
   d.dataset.row = row;
