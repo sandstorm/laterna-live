@@ -181,6 +181,14 @@ run = "node tools/decklink-sdk.ts"
 description = "Regenerate shows/neoscon (LED wall scenes: tixy formulas + Shadertoy projects) from the openrndr show; [<openrndr-neosconviz dir>] [<out dir>]"
 run = "node tools/neoscon-show.ts"
 
+[tasks."tutorial:show"]
+description = "Regenerate tutorial/show (the show-visuals tutorial's lesson patches; tutorial/README.md); [<out dir>]"
+run = "node tools/tutorial-show.ts"
+
+[tasks."tutorial:stills"]
+description = "Render the tutorial lessons' pictures into tutorial/img with the native player; [<show dir>] [<img dir>] [<lesson filter>]"
+run = "node tools/tutorial-stills.ts"
+
 [tasks."show:bauchbinde"]
 description = "Regenerate shows/bauchbinde (lower thirds as DSK key patches on a 1920x1080 bus, NeosCon + neutral styles, two backgrounds); [<out dir>]"
 run = "node tools/bauchbinde-show.ts"

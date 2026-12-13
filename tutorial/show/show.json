@@ -1,0 +1,40 @@
+{
+  "fps": 50,
+  "clock": "STAGE",
+  "groups": [
+    {
+      "name": "1 Basics",
+      "folder": "1-basics"
+    },
+    {
+      "name": "2 Slow & fast",
+      "folder": "2-dynamics"
+    },
+    {
+      "name": "3 Audio",
+      "folder": "3-audio"
+    },
+    {
+      "name": "4 Rooms & walls",
+      "folder": "4-rooms"
+    },
+    {
+      "name": "5 Keys",
+      "folder": "5-keys",
+      "restart": true
+    }
+  ],
+  "mes": [
+    {
+      "name": "STAGE",
+      "width": 1920,
+      "height": 1080,
+      "keys": 2
+    },
+    {
+      "name": "LED",
+      "width": 768,
+      "height": 256
+    }
+  ]
+}

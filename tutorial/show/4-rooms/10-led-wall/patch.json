@@ -1,0 +1,563 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 70
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 140
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "LED walls: every pixel counts"
+    },
+    {
+     "name": "text",
+     "value": "The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels (the LED ME). Fine detail turns into noise there, and cameras film moire on thin lines.\nRender small on purpose: this ImageCompose is 96 x 32 (one LED block = 8 x 8 pixels), drawn up with filter \"nearest\": crisp blocks.\nLEDs are very bright and their black is real black: use saturated colours, keep the maximum at 60 - 80 %, leave black space."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op5",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.25
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 420
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Size",
+     "value": "Manual"
+    },
+    {
+     "name": "Width",
+     "value": 96
+    },
+    {
+     "name": "Height",
+     "value": 32
+    },
+    {
+     "name": "Filter",
+     "value": "nearest"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 0",
+       "objIn": "op7",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 490
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Gradient_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Type",
+     "value": "X"
+    },
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0.55
+    },
+    {
+     "name": "b",
+     "value": 0.75
+    },
+    {
+     "name": "r2",
+     "value": 0.75
+    },
+    {
+     "name": "g2",
+     "value": 0.05
+    },
+    {
+     "name": "b2",
+     "value": 0.45
+    },
+    {
+     "name": "r3",
+     "value": 0.8
+    },
+    {
+     "name": "g3",
+     "value": 0.35
+    },
+    {
+     "name": "b3",
+     "value": 0
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 560
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Noise.SimplexNoise_v2",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "scale",
+     "value": 2.5
+    },
+    {
+     "name": "Harmonics",
+     "value": "2"
+    },
+    {
+     "name": "Blend Mode",
+     "value": "multiply"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 630
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Stripes_v4",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Num",
+     "value": 9
+    },
+    {
+     "name": "Width",
+     "value": 0.45
+    },
+    {
+     "name": "Rotate",
+     "value": 0.12
+    },
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "Offset",
+     "links": [
+      {
+       "portIn": "Offset",
+       "portOut": "result",
+       "objIn": "op10",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 700
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Pattern"
+    },
+    {
+     "name": "text",
+     "value": "A saturated gradient (cyan, magenta, orange at 75 - 80 %), noise multiplied over it, black stripes cut gaps: bold shapes, slowly sliding, half the wall dark."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 490
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0
+    },
+    {
+     "name": "Variable",
+     "value": "panels"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 840
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "panels"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 910
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.GridTexture_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Cells X",
+     "value": 3
+    },
+    {
+     "name": "Cells Y",
+     "value": 1
+    },
+    {
+     "name": "Line thickness X",
+     "value": 0.03
+    },
+    {
+     "name": "Line thickness Y",
+     "value": 0.06
+    },
+    {
+     "name": "Line red",
+     "value": 0
+    },
+    {
+     "name": "Line green",
+     "value": 1
+    },
+    {
+     "name": "Line Blue",
+     "value": 0
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op14",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "Amount",
+     "links": [
+      {
+       "portIn": "Amount",
+       "portOut": "Value",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 980
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "panels"
+    },
+    {
+     "name": "text",
+     "value": "SEL control: 1 shows the three panels' borders in green. Check the mapping on the real wall before the show."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 840
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Scale",
+     "value": "Stretch"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op16",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op16",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1120
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Stretch"
+    },
+    {
+     "name": "text",
+     "value": "FullscreenRectangle with Scale Stretch: the 96 x 32 texture fills the 768 x 256 wall exactly (3:1 both)."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 1120
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

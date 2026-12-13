@@ -1,0 +1,43 @@
+# 06 · Audio level
+
+*Chapter 3 Audio · patch `tutorial/show/3-audio/06-audio-level` · ME STAGE* — [all lessons](../README.md)
+
+![A pale blue circle in a dark blue halo (silence: the resting state)](../img/06-audio-level.png)
+
+## What it shows
+
+A circle and its halo that grow with the loudness of the room's sound. The picture shows the resting state: silence.
+
+## The patch
+
+```
+AudioInput_v3 ─Audio Out→ AudioAnalyzer_v2  (triggered every frame from the Sequence)
+AudioAnalyzer RMS Volume × gain (VarSetNumber "gain" = 4) → Smooth (separate inc/dec: 1.5 up, 12 down)
+Smooth result → MapRange (0…1 → 0.35…1.4) → scale of halo and core;  → VizNumber (to see the value)
+```
+
+- **AudioInput_v3** is the machine's audio input (the switcher uses the default input device: a line-in from the
+  mixing desk is better than a microphone in the room).
+- **AudioAnalyzer_v2** measures it whenever it is triggered: `RMS Volume` is the loudness (0 = silence), `FFT
+  Array` the spectrum (lesson 07), `Waveform Array` the wave.
+- **Smooth** follows a value gradually. With `Separate inc/dec` it rises and falls at different speeds: the factor
+  is how slow (higher = slower). Fast up, slow down is what our eyes expect from light. A lamp flares and glows out.
+- **VizNumber** shows a number on the op in the editor: indispensable when tuning audio.
+
+## Gain
+
+`gain` is an SEL control. The level depends on the input: a desk feed at line level, a quiet talk, a loud band all
+give different numbers. Set the gain at the sound check, with the real sound system, so that the loudest part of the
+show just reaches the top.
+
+## Try this
+
+- Watch the VizNumber in the editor while you clap, talk and play music.
+- Set Inc factor and Dec factor both to 1: the circle jitters with every syllable, too nervous.
+- Set Dec factor to 40: it hangs on after every loud moment, like a VU meter with a long release.
+
+## Show notes
+
+- Audio-reactive pictures must look good in silence too: speeches have pauses, bands tune up. Here silence is a small
+  calm circle, a good resting state. Never make silence black.
+- Map the level to things that tolerate jitter: size, brightness, glow. Mapping it to position makes things shake.

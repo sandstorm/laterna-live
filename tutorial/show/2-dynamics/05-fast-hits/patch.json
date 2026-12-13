@@ -1,0 +1,551 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 70
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 140
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "FAST: hits on the beat"
+    },
+    {
+     "name": "text",
+     "value": "A hit is an envelope: it jumps up (attack, instant) and decays (150 - 500 ms). Fast things read as music.\nHere an Interval fires on every beat of \"bpm\"; each beat picks a random place and restarts the decay.\nSAFETY: never more than 3 full-screen flashes a second (photosensitive epilepsy). Keep flashes small or partial, like these."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 120
+    },
+    {
+     "name": "Variable",
+     "value": "bpm"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "bpm"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Divide",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "number1",
+     "value": 60000
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 420
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Interval",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "interval",
+     "links": [
+      {
+       "portIn": "interval",
+       "portOut": "result",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 490
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "bpm -> ms"
+    },
+    {
+     "name": "text",
+     "value": "60000 / bpm = milliseconds per beat (500 ms at 120 bpm): Interval's period."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.TriggerRandomNumber_v2",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "min",
+     "value": -1.6
+    },
+    {
+     "name": "max",
+     "value": 1.6
+    },
+    {
+     "name": "Generate",
+     "links": [
+      {
+       "portIn": "Generate",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 560
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.TriggerRandomNumber_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "min",
+     "value": -0.8
+    },
+    {
+     "name": "max",
+     "value": 0.8
+    },
+    {
+     "name": "Generate",
+     "links": [
+      {
+       "portIn": "Generate",
+       "portOut": "next",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 630
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SimpleAnim_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "start",
+     "value": 1
+    },
+    {
+     "name": "end",
+     "value": 0
+    },
+    {
+     "name": "duration",
+     "value": 0.35
+    },
+    {
+     "name": "Wait for Reset",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 0",
+       "objIn": "op12",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "reset",
+     "links": [
+      {
+       "portIn": "reset",
+       "portOut": "next",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The envelope"
+    },
+    {
+     "name": "text",
+     "value": "SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on the beat): size and opacity of the hit."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 780,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op14",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "posX",
+     "links": [
+      {
+       "portIn": "posX",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "posY",
+     "links": [
+      {
+       "portIn": "posY",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "scale",
+     "links": [
+      {
+       "portIn": "scale",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 420
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.85
+    },
+    {
+     "name": "b",
+     "value": 0.6
+    },
+    {
+     "name": "a",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "a",
+       "portOut": "result",
+       "objIn": "op15",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 490
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.3
+    },
+    {
+     "name": "innerRadius",
+     "value": 0.75
+    },
+    {
+     "name": "segments",
+     "value": 64
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 560
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.MapRange",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 1
+    },
+    {
+     "name": "old max",
+     "value": 0
+    },
+    {
+     "name": "new min",
+     "value": 0.6
+    },
+    {
+     "name": "new max",
+     "value": 1.6
+    },
+    {
+     "name": "value",
+     "links": [
+      {
+       "portIn": "value",
+       "portOut": "result",
+       "objIn": "op17",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 630
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Ring"
+    },
+    {
+     "name": "text",
+     "value": "A ring that grows while it fades: the eye reads one hit, not a blink."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 780,
+     "y": 490
+    }
+   }
+  }
+ ],
+ "settings": {}
+}
