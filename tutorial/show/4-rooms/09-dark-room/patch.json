@@ -950,6 +950,18 @@
    "id": "op31",
    "portsIn": [
     {
+     "name": "Size",
+     "value": "Manual"
+    },
+    {
+     "name": "Width",
+     "value": 480
+    },
+    {
+     "name": "Height",
+     "value": 270
+    },
+    {
      "name": "Base Texture",
      "links": [
       {
@@ -986,7 +998,7 @@
    "portsIn": [
     {
      "name": "amount",
-     "value": 24
+     "value": 6
     },
     {
      "name": "render",
@@ -1058,7 +1070,7 @@
     },
     {
      "name": "text",
-     "value": "A copy of the lines, blurred wide (Blur amount 24) and made 3 x brighter (RgbMath c*x): the halo."
+     "value": "A copy of the lines at a quarter of the size (480 x 270), blurred (amount 6 there = 24 at full size) and made 3 x brighter (RgbMath c*x): the halo. A blur costs pixels x radius: at quarter size it is 1/16 of the pixels and 1/4 of the radius, ~60 x cheaper, and a halo has no detail to lose."
     }
    ],
    "portsOut": [],

@@ -30,6 +30,12 @@ Smooth result → MapRange (0…1 → 0.35…1.4) → scale of halo and core;  �
 give different numbers. Set the gain at the sound check, with the real sound system, so that the loudest part of the
 show just reaches the top.
 
+## Cost
+
+The audio analysis (the FFT over the input) runs on the CPU, once a frame, for the whole patch: cheap, and the same
+whether one or twenty ops use it. Picking single values (`RMS Volume`, one band) costs nothing. Looping over the
+whole spectrum with array ops every frame does cost CPU: send the array to the GPU as it is (lesson 08).
+
 ## Try this
 
 - Watch the VizNumber in the editor while you clap, talk and play music.

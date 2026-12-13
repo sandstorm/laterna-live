@@ -34,6 +34,13 @@ Timer_v2 × 0.15 → SimplexNoise time
 | screen / add | brightens | light, glow, sparkles (add clips sooner) |
 | softlight | contrast both ways, gently | moving light and shadow on a background |
 
+## Cost
+
+Every effect below ImageCompose is a full-screen pass on the GPU: its cost grows with the pixels (4K is four times
+1080p), not with what it looks like. Five to ten passes are fine at 1080p on any current GPU. The texture stays on
+the GPU from the first layer to the screen; nothing comes back to the CPU. ImageCompose is as big as the output by
+default; set it smaller when the picture allows (lesson 10).
+
 ## Try this
 
 - Set the noise's blend mode to `add`: the background becomes cloudy light instead of shadow.
@@ -42,6 +49,5 @@ Timer_v2 × 0.15 → SimplexNoise time
 
 ## Show notes
 
-- An ImageCompose costs one full-screen pass per effect. A stack of 5–10 is fine on any GPU at 1080p, but the
-  switcher's SEL strip shows each patch's cost: watch it on the show machine.
+- Watch the cost on the patch's button in the switcher (CPU and GPU ms per frame), on the show machine.
 - For the LED wall, render the texture small on purpose (lesson 10).

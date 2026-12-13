@@ -41,6 +41,12 @@ LEDs and stays perfectly crisp, a look that belongs to LED walls.
 `panels` (SEL control) draws the three panels' borders in green. Use it once on site to check the wall's mapping:
 are the panels in the right order, is anything mirrored or cut off? Then set it back to 0 (store a preset).
 
+## Cost
+
+Rendering at 96 × 32 makes every effect almost free: 3 072 pixels per pass instead of 196 608 at the wall's size,
+or two million at 1080p. Only the final Stretch to the wall runs at full size. Small textures are the LED wall's look
+and its performance at once.
+
 ## Try this
 
 - Set ImageCompose to 192 × 64 (4 × 4 blocks) and 768 × 256 (no blocks): compare from across the room.

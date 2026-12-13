@@ -101,6 +101,8 @@ impl RectangleV4 {
             for i in (0..g.tex_coords.len()).step_by(2) { g.tex_coords[i] = 1.0 - g.tex_coords[i]; }
         }
         rebuild_mesh(e, &mut self.mesh, &g);
+        // geomOut.setRef(geom) (at its real size when linked, see scaled)
+        e.set(self.geom_out, Value::Obj(Rc::new(g)));
         self.dirty = false;
     }
 }
@@ -402,6 +404,7 @@ struct CircleV4 {
     spline: PortId,
     draw: PortId,
     trigger: PortId,
+    geom_out: PortId,
     mesh: Option<Mesh>,
     dirty: bool,
     /// Circle_v3: "round" texture coordinates differ, and ring segments also start at i = 0
@@ -430,10 +433,8 @@ fn circle(b: &mut Builder, v3: bool) -> Box<dyn Op> {
         spline: b.in_bool("Spline", false),
         draw: b.in_bool("Draw", true),
         trigger: b.out_trigger("trigger"),
-        mesh: {
-            b.out_object("geometry");
-            None
-        },
+        geom_out: b.out_object("geometry"),
+        mesh: None,
         dirty: true,
     })
 }
@@ -519,6 +520,8 @@ impl CircleV4 {
         g.tangents = tangents;
         g.bitangents = bitangents;
         rebuild_mesh(e, &mut self.mesh, &g);
+        // geomOut.setRef(geom): instancers and other geometry ops take it
+        e.set(self.geom_out, Value::Obj(Rc::new(g)));
         self.dirty = false;
         Ok(())
     }

@@ -32,6 +32,11 @@ Timer_v2 × 36                 → Transform rotZ    (square: one turn every 10 
 
 Slow and fast in one picture gives depth: the eye follows the fast element and feels the slow one.
 
+## Cost
+
+LFOs and timers compute one number a frame on the CPU: free. This is the pattern for everything that follows: the
+CPU computes a handful of numbers (time, levels, envelopes), the GPU applies them to every vertex and pixel.
+
 ## Try this
 
 - Set the slow LFO to 1 Hz: it stops breathing and starts nervously pulsing. That is the difference between a

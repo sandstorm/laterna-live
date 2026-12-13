@@ -36,6 +36,12 @@ ImageCompose → Gradient_v2 (XY, NeosCon navy, Oklab)
 `speed` is a patch variable, so it is a control in the switcher's SEL strip. At 0.03 the noise drifts about its own
 size in a minute. Store two presets: "talk" (0.02) and "break" (0.08, livelier while people walk around).
 
+## Cost
+
+Five GPU passes, a handful of numbers on the CPU: cheap at any size. A noise's harmonics are octaves computed per
+pixel, so three harmonics cost about three times one (the big noise has three, the small one two). The cheapest way to make this even
+lighter for a long show: render the ImageCompose at half size, a soft background loses nothing.
+
 ## Try this
 
 - Set `speed` to 0.3 in the SEL strip: now it moves like water. Fine for a break slide, too much behind a speaker.

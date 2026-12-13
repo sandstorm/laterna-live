@@ -1387,7 +1387,7 @@
     },
     {
      "name": "text",
-     "value": "TextTexture_v6 renders the variable into a texture (Draw Mesh off) when its Render is triggered: link it into the frame's trigger chain, or it stays empty.\nA rectangle as wide as the text's aspect x its height shows it, pivot left.\nEach slides in from the left (MapRange of its keyframe value) and fades with in x out."
+     "value": "TextTexture_v6 renders the variable into a texture (Draw Mesh off) when its Render is triggered: link it into the frame's trigger chain, or it stays empty.\nText is drawn on the CPU and uploaded, but only when the text changes: animate its rectangle (position, width, alpha), which costs the GPU nothing, never the text itself.\nA rectangle as wide as the text's aspect x its height shows it, pivot left.\nEach slides in from the left (MapRange of its keyframe value) and fades with in x out."
     }
    ],
    "portsOut": [],

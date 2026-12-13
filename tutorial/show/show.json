@@ -22,6 +22,10 @@
       "name": "5 Keys",
       "folder": "5-keys",
       "restart": true
+    },
+    {
+      "name": "6 GPU, not CPU",
+      "folder": "6-gpu"
     }
   ],
   "mes": [

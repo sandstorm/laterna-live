@@ -50,8 +50,16 @@ already knows what is leaving.
 ### Text
 
 TextTexture_v6 renders text into a texture **when its Render is triggered**: link it into the frame's trigger chain
-(here before each text's Transform), or it stays empty. A rectangle as wide as `Aspect × height` with pivot left
+(here before each text's Transform), or it stays empty. It draws on the CPU, and only when the text changes (see Cost). A rectangle as wide as `Aspect × height` with pivot left
 shows it, so long names just get wider.
+
+## Cost
+
+Text is drawn on the **CPU** (like a browser canvas) and uploaded as a texture, so TextTexture redraws only when the
+text, font or size changes. The animation moves the rectangles that show the textures: position, width and alpha are
+transform values and uniforms, free on the GPU. Never animate the text itself (a running counter, a ticker that
+changes its string every frame): that redraws and uploads every frame. The keyframes are three numbers a frame on the
+CPU.
 
 ## Try this
 

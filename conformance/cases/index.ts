@@ -2174,6 +2174,34 @@ export const cases: OpCase[] = [
     },
   },
   {
+    // MeshInstancer_v4 on a circle's geometry (Circle_v4 with Draw off provides it): 300 dots at random
+    // positions, the field turning with the timer (the tutorial's lesson 13b); a second one on a
+    // Rectangle_v4's geometry (built at its real size once the output is linked)
+    id: "points-instancer-circle",
+    covers: ["Ops.Gl.MeshInstancer_v4", CIRCLE, RECT, MATERIAL, "Ops.Array.RandomNumbersArray_v4", TRANSFORM],
+    frames: [1, 45],
+    patch: () => {
+      const p = new PatchBuilder();
+      const timer = p.op("Ops.Anim.Timer_v2");
+      const rot = p.op("Ops.Math.Multiply", { number2: 30 });
+      p.link(timer, "Time", rot, "number1");
+      const t = p.op(TRANSFORM);
+      const m = material(p, 1, 0.85, 0.6);
+      const circle = p.op(CIRCLE, { radius: 0.03, segments: 12, Draw: false });
+      const inst = p.op("Ops.Gl.MeshInstancer_v4");
+      p.link(stage(p), "trigger", t, "render").link(t, "trigger", m, "render").link(m, "trigger", circle, "render");
+      p.link(circle, "trigger", inst, "exe").link(circle, "geometry", inst, "geom").link(rot, "result", t, "rotZ");
+      p.link(pointsRandom(p, 300, 41, [1.6, 0.9, 0]), "Array Out", inst, "positions");
+      const m2 = material(p, 0.3, 0.6, 1);
+      const rect = p.op(RECT, { width: 0.12, height: 0.05, "Render Mesh": false });
+      const inst2 = p.op("Ops.Gl.MeshInstancer_v4");
+      p.link(circle, "trigger", m2, "render").link(m2, "trigger", rect, "render");
+      p.link(rect, "trigger", inst2, "exe").link(rect, "geometry", inst2, "geom");
+      p.link(pointsRandom(p, 40, 42, [1.5, 0.8, 0]), "Array Out", inst2, "positions");
+      return p.json();
+    },
+  },
+  {
     // MeshInstancer_v2 (corpus: phonegap-skeleton) on a cube: positions, Scale 0.1, scale array;
     // a second one limited to 3 instances with rotations; instances of a point cloud's geometry
     // under PointMaterial_v6 (instanced points, v4)

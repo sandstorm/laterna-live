@@ -1,13 +1,15 @@
 # Show visuals with cables.gl — a tutorial
 
-Twelve small lessons for building visuals for live shows: talks, conferences, concerts. Each lesson is a cables patch
+Thirteen small lessons for building visuals for live shows: talks, conferences, concerts. Each lesson is a cables patch
 you can open, play and change, and a page here that explains it. The focus is not cables in general but what works on
 a stage:
 
 - **dynamics** — slow things that carry a whole talk, fast things that hit with the music;
 - **audio** — loudness, bass, beats and spectra driving the picture;
 - **rooms** — dark halls, projectors and LED walls each want different pictures;
-- **keys** — lower thirds (Bauchbinden) and logos that animate in and out with keyframes, over the program.
+- **keys** — lower thirds (Bauchbinden) and logos that animate in and out with keyframes, over the program;
+- **the GPU way** — a show runs for hours at a fixed frame rate: every lesson says what its picture costs and where
+  (CPU or GPU), and lesson 13 draws the same picture three ways to show why it matters.
 
 You should know what an op, a port and a link are. If not, read the cables beginner docs first
 (<https://cables.gl/docs/1_beginner/beginner>): the editor, adding ops, linking, the main loop.
@@ -49,6 +51,39 @@ rendered in silence and show their resting state.
 | | [10 LED wall](guide/10-led-wall.md) | rendering at the wall's resolution, panels, brightness |
 | **5 Keys** | [11 Lower third](guide/11-lower-third.md) | transparent keys, keyframes in, `onAir` / `outSeconds` out, text fields |
 | | [12 Logo bug](guide/12-logo-bug.md) | an image control, overshoot easing, idle motion |
+| **6 GPU, not CPU** | [13 Many things: CPU vs GPU](guide/13-cpu-vs-gpu.md) | the same 2000 dots by Repeat, by instancing and by a shader; reading the cost |
+
+## GPU, not CPU
+
+Where the work happens decides whether a patch runs smoothly for a whole show:
+
+- **The patch runs on the CPU.** Every frame the main loop's trigger walks through the ops one by one: each op
+  evaluation, each array op's loop and each draw call (every mesh drawn) costs CPU time. In this player that is
+  Rust, in the browser JavaScript; either way it is sequential.
+- **The pixels are made on the GPU.** Shaders run for thousands of vertices and millions of pixels at once. A
+  full-screen effect with a long shader is often cheaper than twenty ops.
+- **The budget:** at 50 frames a second a frame has 20 ms, for the CPU and the GPU each, for everything on air
+  (program, preview, keys). Past it, frames drop: the picture stutters.
+
+So, in every patch:
+
+1. **Few ops, many pixels.** Let the CPU compute a handful of numbers per frame (time, audio levels, envelopes) and
+   pass them to the GPU as transform values and shader uniforms. That is cheap whatever the resolution.
+2. **No loops in the patch for many things.** Repeat or array iterators run their ops once per item, every frame.
+   Fine for 5 or 50; for hundreds use instancing (MeshInstancer) or a shader (lesson 13).
+3. **Animate transforms and uniforms, not geometry, text or canvases.** Changing a mesh's radius or segments rebuilds
+   the geometry on the CPU and uploads it; changing a text redraws it on the CPU (lesson 11). Scale the Transform
+   instead, and change texts only when they really change.
+4. **Compute arrays once.** An array that changes every frame is looped over on the CPU and uploaded again. Do
+   per-item work (mapping, scaling) in the shader that uses the array (lesson 08).
+5. **Never read the GPU back.** Ops that read pixels or textures into numbers or arrays make the CPU wait for the GPU
+   every frame. Keep data flowing one way: CPU → GPU.
+6. **Pixels cost.** Every full-screen pass (each ImageCompose effect, each blur) costs per pixel: 4K is four times
+   1080p. Render effects at the size they need: blurs and glows at a quarter (lesson 09), LED walls at block size
+   (lesson 10).
+7. **Measure on the show machine.** Each patch button in the switcher shows the patch's cost per frame (CPU ms and,
+   where measured, GPU ms) and turns yellow and red as it eats the frame; each ME has a timing bar. Your laptop is not
+   the show machine.
 
 ## Rules of thumb for show visuals
 
@@ -63,6 +98,8 @@ rendered in silence and show their resting state.
    controls (sliders, colours, text fields, XY pads, images) with presets: name them for the operator.
 8. **Keys animate themselves.** In with keyframes from the patch start, out with `onAir` / `outSeconds`
    (lesson 11), so the switcher can take them on and off cleanly.
+9. **The GPU does the work** (see above): a patch that drops frames in the third hour of a show is worse than a
+   simpler picture.
 
 ## Changing the lessons
 

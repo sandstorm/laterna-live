@@ -1,0 +1,336 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 70
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 140
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "13c · Many things, in a shader"
+    },
+    {
+     "name": "text",
+     "value": "No dots at all: one rectangle over the frame, and a fragment shader that asks for every pixel \"am I inside a dot?\".\nThe cost depends on the pixels, not on the number of dots: 100 or 100 000 cost the same. The CPU does nothing but set 5 uniforms.\nAnd every dot can do its own thing for free: here each twinkles at its own phase (\"twinkle\", an SEL control), which 13a would pay for per dot on the CPU.\nThe positions come from a hash of the grid cell instead of an array: shaders compute, they do not look things up in long lists."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 2000
+    },
+    {
+     "name": "Variable",
+     "value": "count"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "count"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "count"
+    },
+    {
+     "name": "text",
+     "value": "SEL control: how many dots. Raise it in the switcher and watch the cost on this patch's button (CPU ms, GPU ms per frame)."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op8",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 490
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 3
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 560
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op10",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float count; // range 100 100000\nUNI float twinkle; // range 0 1\nUNI vec3 dotColor; // color\nUNI float time; // hidden\nUNI float aspect; // hidden\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n\nvoid main()\n{\n    // this pixel in scene units (y from -1.125 to 1.125), turned back by the field's angle (3 degrees a second)\n    vec2 p = (texCoord - 0.5) * vec2(aspect, 1.0) * 2.25;\n    float a = -radians(time * 3.0);\n    p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p;\n    // one dot per grid cell, at a random place in it: count dots over the 4.4 x 2.4 the other versions fill\n    float perUnit = sqrt(count / (4.4 * 2.4));\n    vec2 cell = floor(p * perUnit);\n    vec2 centre = (cell + 0.2 + 0.6 * vec2(hash(cell), hash(cell + 17.0))) / perUnit;\n    float d = length(p - centre);\n    float aa = fwidth(p.y); // one pixel in scene units (fwidth(d) would jump at the cell borders)\n    float on = 1.0 - smoothstep(0.012 - aa, 0.012 + aa, d);\n    // every dot its own twinkle: per-dot animation costs nothing extra here\n    on *= 1.0 - twinkle * 0.5 * (1.0 + sin(time * 3.0 + hash(cell + 5.0) * 6.2832));\n    outColor = vec4(dotColor * on, 1.0);\n}"
+    },
+    {
+     "name": "count",
+     "value": 2000,
+     "links": [
+      {
+       "portIn": "count",
+       "portOut": "Value",
+       "objIn": "op11",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "twinkle",
+     "value": 0.5
+    },
+    {
+     "name": "dotColor X",
+     "value": 1
+    },
+    {
+     "name": "dotColor Y",
+     "value": 0.85
+    },
+    {
+     "name": "dotColor Z",
+     "value": 0.6
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op11",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op11",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 420
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "Open Fragment Code: a grid of cells, a random point per cell (a hash), the distance to it = inside the dot or not. fwidth(p.y) = one pixel: the edge is smoothed over it."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 780,
+     "y": 280
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

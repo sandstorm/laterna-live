@@ -43,6 +43,12 @@ photosensitive epilepsy (the broadcast limit, e.g. the Harding test, is three fl
 saturated red flashes count even more). Prefer partial hits: rings, dots, lines, like here, and keep full-frame
 flashes dim (lesson 07 uses 18 %).
 
+## Cost
+
+One ring, reused: every beat moves it and restarts the envelope, it is never created anew. Keep it that way: for many
+simultaneous hits draw them instanced or in a shader (lesson 13), not as one mesh per hit. Interval and random numbers
+are CPU work of nanoseconds.
+
 ## Try this
 
 - Set `bpm` to 174 (drum and bass), then to 70: the same patch feels completely different.

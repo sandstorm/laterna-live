@@ -370,7 +370,8 @@ void main()
     float x = texCoord.x;
     if (mirror > 0.5) x = abs(x * 2.0 - 1.0);
     float bar = floor(x * bars) / bars;
-    float level = clamp(texture(fft, vec2(pow(bar, 1.6) * 0.5 + 0.002, 0.5)).r * gain, 0.0, 1.0);
+    // the FFT values are 0 .. 255 (a float texture): scaled here, per pixel, instead of in an array op on the CPU
+    float level = clamp(texture(fft, vec2(pow(bar, 1.6) * 0.5 + 0.002, 0.5)).r / 255.0 * gain, 0.0, 1.0);
     // silence is not black: a low shimmer keeps the screen alive in pauses
     level = max(level, idle * (0.6 + 0.4 * sin(time * 1.3 + bar * 17.0)));
     float inBar = step(0.15 / bars, fract(x * bars) / bars);
@@ -384,15 +385,16 @@ function spectrumShader(): Lesson {
   const L = new Lesson();
   const seq = start(L, { clear: [0, 0, 0] });
   L.at(1, 0).note("Your own shader, with controls", `
-    ArrayToTexture_v2 turns the FFT array into a texture (one row); a CustomShader_v2 reads it.
+    ArrayToTexture_v2 turns the FFT array into a texture (one row); a CustomShader_v2 reads it. The whole picture is one GPU pass:
+    every pixel runs the shader at once, the CPU only uploads 512 numbers.
     The shader's uniforms become ports and, unlinked, SEL controls in the switcher. Comments on their lines set the control:
     // range 8 128 (a slider), // color (a colour picker), // hidden (no control).
     "idle" keeps a low shimmer in silence: a black screen during a pause looks broken.`);
   L.at(0, 4);
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.7 });
-  const norm = L.op("Ops.Array.MapRangeArray", { "old min": 0, "old max": 255, "new min": 0, "new max": 1 });
   const tex = L.op("Ops.Gl.ArrayToTexture_v2", { "Source Structure": "MONO", Size: "Row", Filter: "linear" });
-  L.link(an, "FFT Array", norm, "array").link(norm, "result", tex, "array").link(an, "Trigger Out", tex, "Update");
+  L.link(an, "FFT Array", tex, "array").link(an, "Trigger Out", tex, "Update");
+  L.at(1, 6).note("Raw values to the GPU", "The FFT array (0 .. 255) goes into the texture as it is (a float texture); the shader scales it. Every array op in between would loop over all values on the CPU each frame.");
   L.at(0, 9);
   const timer = L.op("Ops.Anim.Timer_v2");
   const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": SPECTRUM_FRAG, bars: 48, gain: 1.6, mirror: 1, idle: 0.08, "colLow X": 0.2, "colLow Y": 0.3, "colLow Z": 1, "colHigh X": 1, "colHigh Y": 0.35, "colHigh Z": 0.6 });
@@ -429,11 +431,11 @@ function darkRoom(): Lesson {
   L.at(1, 4).note("1 · Thin lines", "Five lines, 0.012 units thick (~6 px at 1080p), slowly turning, drawn into a texture (RenderToTexture_v3) on opaque black: on a transparent texture the blurred glow would turn transparent too and vanish when added. Each line hangs off the Sequence (transforms nest).");
   // glow
   L.at(2, 4);
-  const small = L.op(COMPOSE);
-  const blur = L.op("Ops.Gl.ImageCompose.Blur", { amount: 24 });
+  const small = L.op(COMPOSE, { Size: "Manual", Width: 480, Height: 270 });
+  const blur = L.op("Ops.Gl.ImageCompose.Blur", { amount: 6 });
   const boost = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x", r: 3, g: 3, b: 3 });
   L.link(rtt, "texture", small, "Base Texture").link(small, "Next", blur, "render").link(blur, "trigger", boost, "Render");
-  L.at(3, 4).note("2 · Glow", "A copy of the lines, blurred wide (Blur amount 24) and made 3 x brighter (RgbMath c*x): the halo.");
+  L.at(3, 4).note("2 · Glow", "A copy of the lines at a quarter of the size (480 x 270), blurred (amount 6 there = 24 at full size) and made 3 x brighter (RgbMath c*x): the halo. A blur costs pixels x radius: at quarter size it is 1/16 of the pixels and 1/4 of the radius, ~60 x cheaper, and a halo has no detail to lose.");
   L.at(2, 8);
   const ic = L.op(COMPOSE);
   const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
@@ -543,6 +545,7 @@ function lowerThird(): Lesson {
   text("role", "Analytical Engines", -0.93, 0.1, LILAC, roleIn, [parts, "trigger 3"], 4);
   L.at(3, 11).note("Texts", `
     TextTexture_v6 renders the variable into a texture (Draw Mesh off) when its Render is triggered: link it into the frame's trigger chain, or it stays empty.
+    Text is drawn on the CPU and uploaded, but only when the text changes: animate its rectangle (position, width, alpha), which costs the GPU nothing, never the text itself.
     A rectangle as wide as the text's aspect x its height shows it, pivot left.
     Each slides in from the left (MapRange of its keyframe value) and fades with in x out.`);
   return L;
@@ -583,6 +586,122 @@ function logoBug(): Lesson {
   return L;
 }
 
+// ---- 6 GPU, not CPU --------------------------------------------------------------------------------------------
+
+/** the dot field all three versions draw: "count" dots at random places, the field slowly turning */
+function field(L: Lesson, title: string, text: string) {
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.at(1, 0).note(title, text);
+  L.at(0, 4);
+  const count = L.number("count", 2000);
+  L.at(1, 4).note("count", "SEL control: how many dots. Raise it in the switcher and watch the cost on this patch's button (CPU ms, GPU ms per frame).");
+  L.at(0, 7);
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const turn = L.op("Ops.Math.Multiply", { number2: 3 });
+  L.link(timer, "Time", turn, "number1");
+  return { seq, count, timer, turn };
+}
+
+const DOT = { radius: 0.012, segments: 12 };
+const DOT_RGB = [1, 0.85, 0.6];
+
+/** "count" random positions (x, y, z per dot) in an array: computed once, again only when count changes */
+function positions(L: Lesson, count: string): string {
+  const pos = L.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 2000, Mode: "ABC", "Random Seed ": 7, "Min A": -2.2, "Max A": 2.2, "Min B": -1.2, "Max B": 1.2, "Min C": 0, "Max C": 0 });
+  L.link(count, "Value", pos, "Num Values");
+  return pos;
+}
+
+function manyCpu(): Lesson {
+  const L = new Lesson();
+  const { seq, count, turn } = field(L, "13a · Many things, the CPU way", `
+    The same dot field three times (13a, 13b, 13c); compare their cost on the patch buttons.
+    Here: Repeat_v2 runs its Next "count" times a frame. Each run reads the dot's x and y from the array, sets a Transform and draws a circle:
+    for 2000 dots that is 2000 x 5 op evaluations on the CPU and 2000 draw calls, every frame. The GPU is idle most of the time, waiting.
+    Repeat is fine for 5 or 50 things; for hundreds use instancing (13b) or a shader (13c).`);
+  L.at(0, 10);
+  const pos = positions(L, count);
+  const turning = L.op("Ops.Graphics.Transform");
+  const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: DOT_RGB[0], g: DOT_RGB[1], b: DOT_RGB[2], a: 1 });
+  L.link(seq, "trigger 0", turning, "render").link(turning, "trigger", mat, "render").link(turn, "result", turning, "rotZ");
+  L.at(2, 4);
+  const rep = L.op("Ops.Trigger.Repeat_v2", { Repeats: 2000 });
+  L.link(mat, "trigger", rep, "Execute").link(count, "Value", rep, "Repeats");
+  const ix = L.op("Ops.Math.Multiply", { number2: 3 });
+  const iy = L.op("Ops.Math.Sum", { number2: 1 });
+  const gx = L.op("Ops.Array.ArrayGetNumber");
+  const gy = L.op("Ops.Array.ArrayGetNumber");
+  L.link(rep, "index", ix, "number1").link(ix, "result", iy, "number1");
+  L.link(pos, "Array Out", gx, "array").link(ix, "result", gx, "index").link(pos, "Array Out", gy, "array").link(iy, "result", gy, "index");
+  const t = L.op("Ops.Graphics.Transform");
+  const dot = L.op(CIRCLE, DOT);
+  L.link(rep, "Next", t, "render").link(t, "trigger", dot, "render").link(gx, "value", t, "posX").link(gy, "value", t, "posY");
+  L.at(3, 4).note("Per dot, per frame", "index -> x = array[3 i], y = array[3 i + 1] -> Transform -> Circle. Everything below Repeat runs count times a frame.");
+  return L;
+}
+
+function manyInstanced(): Lesson {
+  const L = new Lesson();
+  const { seq, count, turn } = field(L, "13b · Many things, instanced", `
+    The same field with MeshInstancer_v4: the positions array goes to the GPU, the circle's geometry once, and ONE draw call draws every copy.
+    The CPU does the same work for 20 dots as for 20000. The array is computed once and again only when "count" changes;
+    keep it that way: an array op that changes every frame loops over all its values on the CPU and uploads them again.
+    Moving the whole field (the Transform above) is free. Moving every dot differently: do it in a shader (13c), or with a shader effect on the instancer.`);
+  L.at(0, 10);
+  const pos = positions(L, count);
+  const all = shape(L, [seq, "trigger 0"], CIRCLE, { ...DOT, Draw: false }, DOT_RGB);
+  L.link(turn, "result", all.t, "rotZ");
+  L.at(2, 10);
+  const inst = L.op("Ops.Gl.MeshInstancer_v4");
+  L.link(all.mesh, "trigger", inst, "exe").link(all.mesh, "geometry", inst, "geom").link(pos, "Array Out", inst, "positions");
+  L.at(3, 10).note("One draw call", "Circle with Draw off only provides its geometry; MeshInstancer_v4 draws it at every position of the array.");
+  return L;
+}
+
+const FIELD_FRAG = `IN vec2 texCoord;
+UNI float count; // range 100 100000
+UNI float twinkle; // range 0 1
+UNI vec3 dotColor; // color
+UNI float time; // hidden
+UNI float aspect; // hidden
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+void main()
+{
+    // this pixel in scene units (y from -1.125 to 1.125), turned back by the field's angle (3 degrees a second)
+    vec2 p = (texCoord - 0.5) * vec2(aspect, 1.0) * 2.25;
+    float a = -radians(time * 3.0);
+    p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p;
+    // one dot per grid cell, at a random place in it: count dots over the 4.4 x 2.4 the other versions fill
+    float perUnit = sqrt(count / (4.4 * 2.4));
+    vec2 cell = floor(p * perUnit);
+    vec2 centre = (cell + 0.2 + 0.6 * vec2(hash(cell), hash(cell + 17.0))) / perUnit;
+    float d = length(p - centre);
+    float aa = fwidth(p.y); // one pixel in scene units (fwidth(d) would jump at the cell borders)
+    float on = 1.0 - smoothstep(0.012 - aa, 0.012 + aa, d);
+    // every dot its own twinkle: per-dot animation costs nothing extra here
+    on *= 1.0 - twinkle * 0.5 * (1.0 + sin(time * 3.0 + hash(cell + 5.0) * 6.2832));
+    outColor = vec4(dotColor * on, 1.0);
+}`;
+
+function manyShader(): Lesson {
+  const L = new Lesson();
+  const { seq, count, timer } = field(L, "13c · Many things, in a shader", `
+    No dots at all: one rectangle over the frame, and a fragment shader that asks for every pixel "am I inside a dot?".
+    The cost depends on the pixels, not on the number of dots: 100 or 100 000 cost the same. The CPU does nothing but set 5 uniforms.
+    And every dot can do its own thing for free: here each twinkles at its own phase ("twinkle", an SEL control), which 13a would pay for per dot on the CPU.
+    The positions come from a hash of the grid cell instead of an array: shaders compute, they do not look things up in long lists.`);
+  L.at(2, 4);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": FIELD_FRAG, count: 2000, twinkle: 0.5, "dotColor X": DOT_RGB[0], "dotColor Y": DOT_RGB[1], "dotColor Z": DOT_RGB[2] });
+  const full = L.op(FULL);
+  L.link(seq, "trigger 0", sh, "render").link(sh, "trigger", full, "render");
+  L.link(count, "Value", sh, "count").link(timer, "Time", sh, "time").link(info, "Aspect Ratio", sh, "aspect");
+  L.at(3, 4).note("The shader", "Open Fragment Code: a grid of cells, a random point per cell (a hash), the distance to it = inside the dot or not. fwidth(p.y) = one pixel: the edge is smoothed over it.");
+  return L;
+}
+
 // ---- the show --------------------------------------------------------------------------------------------------
 
 const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
@@ -591,6 +710,7 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["3 Audio", "3-audio", [["06-audio-level", audioLevel], ["07-bass-and-beat", bassAndBeat], ["08-spectrum-shader", spectrumShader]]],
   ["4 Rooms & walls", "4-rooms", [["09-dark-room", darkRoom], ["10-led-wall", ledWall]]],
   ["5 Keys", "5-keys", [["11-lt-lower-third", lowerThird], ["12-key-logo-bug", logoBug]], true],
+  ["6 GPU, not CPU", "6-gpu", [["13a-many-cpu", manyCpu], ["13b-many-instanced", manyInstanced], ["13c-many-shader", manyShader]]],
 ];
 
 const show = {

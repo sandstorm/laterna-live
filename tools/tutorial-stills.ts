@@ -31,6 +31,9 @@ const STILLS: Record<string, [number, number, number]> = {
   "10-led-wall": [768, 256, 60],
   "11-lt-lower-third": [960, 540, 90],
   "12-key-logo-bug": [960, 540, 90],
+  "13a-many-cpu": [960, 540, 30],
+  "13b-many-instanced": [960, 540, 30],
+  "13c-many-shader": [960, 540, 30],
 };
 
 /** the player writes PNGs fast, barely compressed: deflate the image data again (lossless, ~20 x smaller) */

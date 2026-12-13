@@ -38,6 +38,11 @@ A beat is the bass jumping above *its own recent average*, not above a fixed lev
 quiet acoustic set and a loud DJ. `threshold` (SEL control) is how far above: lower gives more beats.
 TriggerChangedTrue fires once when the comparison becomes true, so one kick gives one trigger, not one per frame.
 
+## Cost
+
+Two single values out of the FFT array, a smoothing and a comparison: a few numbers a frame on the CPU, free. The wash
+is one rectangle with a changing alpha (a uniform), the ring a scaled Transform: no geometry rebuilt.
+
 ## Try this
 
 - Lower `threshold` to 0.04 and raise it to 0.3 while music plays.

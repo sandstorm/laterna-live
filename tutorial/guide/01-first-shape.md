@@ -31,6 +31,13 @@ A Transform moves everything triggered *below* it, including what hangs off its 
 side by side therefore each hang off the Sequence. Chain the square below the circle's mesh instead and it moves with
 the circle, offset by both transforms. That is useful for a moon around a planet, and a surprise everywhere else.
 
+## Cost
+
+Each Transform, material and mesh is a little CPU work per frame, and each mesh is one **draw call**: nothing for two
+shapes, noticeable for hundreds (lesson 13). The circle's triangles are computed once and stay on the GPU; they are
+rebuilt only when radius or segments change. So the `size` control scales the **Transform** (a matrix, free) and not
+the circle's radius (a new mesh, uploaded again): animate transforms, not mesh parameters.
+
 ## Try this
 
 - Select the lesson's SEL button in the switcher and change `size`.

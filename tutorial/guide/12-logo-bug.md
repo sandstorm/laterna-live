@@ -34,6 +34,13 @@ The Texture_v3 `File` port is not linked, so the switcher shows it in the SEL st
 thumbnails of the images in the patch's folder and in the show's `images/` folder, plus an upload button. A logo
 uploaded from the iPad lands in `tutorial/show/images/` and can be chosen in every patch with an image control.
 
+## Cost
+
+The image is decoded on the CPU and uploaded once, then lives on the GPU; choosing another image in SEL loads it
+again, which is fine between takes, never per frame. Mipmaps (`Filter: mipmap`) are computed once at upload and make
+the scaled-down logo smooth at no cost per frame. Pop-in, breathing and the out animation are one scale and one alpha:
+free.
+
 ## Try this
 
 - Upload another logo in SEL and take the key again.
