@@ -67,7 +67,7 @@ fog, glow, vignette and grain. Link any texture into a VizTexture to see one ste
 | 16i2 Blob | Sphere_v3 → PerlinAreaDeform (3D noise along the normals) → MatCapMaterial with a MatCap built from ops (Gradient + CircleTexture) → glow |
 | 16j2 Organic cells | MeshInstancer of spheres at random points (membranes) and smaller ones inside (nuclei) → MatCap → wobble, fog, glow |
 | 16k Glass cubes | Repeat loops of thin Cube_v2 bars (the lattice) and slabs with a frame texture as colour and opacity → Fog_v4, glow |
-| 16l Wormhole | 200 dashed Circle_v4 rings along a bent path (MathExpression), shrinking with depth → Fog_v4 → ZoomBlur, Levels, Gradient (copper → blue) |
+| 16l Wormhole | 200 thin Circle_v4 rings along a bent path (MathExpression), shrinking with depth; each shows one row of a sparse noise texture (Noise → Levels), so bright grains line up into streaks → Fog_v4 → ZoomBlur, Levels, Gradient (copper → blue) |
 | 16m Logo streaks | the logo on a Rectangle in 3D, MeshInstancer of long thin boxes at random points flying towards the camera → Fog_v4 → glow |
 
 In the switcher (SEL) the op versions have controls like their shader twins, under the same names where they mean the

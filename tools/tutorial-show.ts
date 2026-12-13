@@ -2842,9 +2842,10 @@ function glassCubesOps(): Lesson {
 function wormholeOps(): Lesson {
   const L = new Lesson();
   L.intro("16l · Wormhole, 3D from ops", `
-    A funnel of light streaks curving away into deep space, seen from inside its mouth: 200 thin dashed rings, one behind the other, flying
-    towards you. At the mouth they are wider than the picture, further in they shrink fast and their centres drift to the side, so the tube bends away to a light at its far end.
-    Each ring is turned a little more than the one before it, so the dashes line up into spiral streaks; ZoomBlur smears everything
+    A funnel of light streaks curving away into deep space, seen from inside its mouth: 200 thin rings, one behind the other, flying
+    towards you, each showing one row of a noise texture. Row after row the bright grains line up into thousands of fine streaks of every
+    length. At the mouth the rings are wider than the picture, further in they shrink fast and their centres drift to the side, so the tube bends away to a light at its far end.
+    Each ring is turned a little more than the one before it, so the streaks spiral; ZoomBlur smears everything
     towards the far end, like speed. Copper on one side, blue-white on the other, dust in the dark. Loud = brighter glow.
     ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
@@ -2854,7 +2855,7 @@ function wormholeOps(): Lesson {
     (the spiral). spin: how fast the spiral turns. bend: how far the tube curves away. colA: copper (left), colB: blue-white (right), bg: the background.`);
   const rings = L.number("rings", 200, [40, 300]);
   const speed = L.number("speed", 3, [0, 12]);
-  const twist = L.number("twist", 0.12, [0, 3]);
+  const twist = L.number("twist", 0.3, [0, 3]);
   const spin = L.number("spin", 12, [-60, 60]);
   const bend = L.number("bend", 1, [0, 1.5]);
   const colA = colorVar(L, "colA", [1, 0.42, 0.12]);
@@ -2882,10 +2883,20 @@ function wormholeOps(): Lesson {
     Size and centre are planned as places in the picture (in half picture heights), times that distance x 0.58 (tan 30 degrees), so they land
     there whatever the depth: size 2.6 exp(-3.5 u): the nearest rings are wider than the picture, you are inside the funnel, which then
     narrows; the centre moves from the middle to the upper right, bend x (1 - (1 - u)^2.5): fast at first, then slower, so the tube curves. Turn = u x rings x twist + time x spin.
-    a (alpha) = u x 4, at most 0.45: rings close to the camera fade in, and where many rings overlap (the tube's side) they do not burn out white.
-    Circle_v4: radius 1 (Transform's scale makes the size), innerRadius 0.975 (a thin ring), 360 segments of which every 4th is drawn
-    (steps 4): 90 short dashes with dark gaps. Ring after ring the dashes line up: the streaks.`);
-  const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 1 });
+    a (alpha) = u x 5, at most 1: rings close to the camera fade in.
+    Circle_v4: radius 1 (Transform's scale makes the size), innerRadius 0.975 (a thin ring), 360 segments, mapping "round": the texture's
+    X goes once around the ring. The texture (2048 x 64): Noise (not animated: one random grey per pixel), Levels keeps only the brightest
+    grains. BasicMaterial shows it as colour and as opacity (dark = see-through, discarded); diffuseRepeatY 0.002: each ring shows a single
+    row, Tex Offset Y picks it: (index + whole passed rings) / rings x 0.5. So a ring keeps its row while it flies, and the next ring shows
+    the next row: a bright grain in row after row is a streak, its length how many rows it lasts.`);
+  L.at(1, 0);
+  const sc = L.op(COMPOSE, { Size: "Manual", Width: 2048, Height: 64, Wrap: "repeat" });
+  const grains = L.op("Ops.Gl.ImageCompose.Noise.Noise_v2", { Animated: false, Amount: 1 });
+  const sparse = L.op("Ops.Gl.ImageCompose.Levels_v2", { "In Min": 0.47, Midpoint: 0.4, "In Max": 0.95 });
+  L.link(seq, "trigger 0", sc, "Render").link(sc, "Next", grains, "Render").link(grains, "Next", sparse, "Render");
+  L.at(0, 0);
+  const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 1, diffuseRepeatY: 0.002, "Discard Transparent Pixels": true });
+  L.link(sc, "texture_out", mat, "texture").link(sc, "texture_out", mat, "textureOpacity");
   const rep = L.op("Ops.Trigger.Repeat_v2", { Repeats: 200 });
   const t = clockVar(L, speed);
   const u = L.op("Ops.Math.MathExpression", { Expression: "(a + 1 - b % 1) / c", A: 0, B: 0, C: 200 });
@@ -2893,10 +2904,12 @@ function wormholeOps(): Lesson {
   const p = path([u, "Result"]);
   const turn = L.op("Ops.Math.MathExpression", { Expression: "a * b * c + d", A: 0, B: 200, C: 2.5, D: 0 });
   L.link(u, "Result", turn, "A").link(rings, "Value", turn, "B").link(twist, "Value", turn, "C").link(clockVar(L, spin), "result", turn, "D");
-  const fade = L.op("Ops.Math.MathExpression", { Expression: "min(0.45, a * 4)", A: 0 });
+  const fade = L.op("Ops.Math.MathExpression", { Expression: "min(1, a * 5)", A: 0 });
   L.link(u, "Result", fade, "A").link(fade, "Result", mat, "a");
+  const row = L.op("Ops.Math.MathExpression", { Expression: "(a + 1 + b - b % 1) / c * 0.5", A: 0, B: 0, C: 200 });
+  L.link(rep, "index", row, "A").link(t, "result", row, "B").link(rings, "Value", row, "C").link(row, "Result", mat, "Tex Offset Y");
   const tr = L.op("Ops.Graphics.Transform");
-  const ring = L.op(CIRCLE, { radius: 1, innerRadius: 0.975, segments: 360, steps: 4 });
+  const ring = L.op(CIRCLE, { radius: 1, innerRadius: 0.975, segments: 360, mapping: "round" });
   L.link(parts, "trigger 0", mat, "render").link(mat, "trigger", rep, "Execute").link(rings, "Value", rep, "Repeats").link(rep, "Next", tr, "render");
   L.link(p.x, "Result", tr, "posX").link(p.y, "Result", tr, "posY").link(p.z, "Result", tr, "posZ").link(p.r, "Result", tr, "scale").link(turn, "Result", tr, "rotZ");
   L.link(tr, "trigger", ring, "render");
@@ -2917,7 +2930,7 @@ function wormholeOps(): Lesson {
   L.link(clock(L, 3), "result", dustT, "rotZ");
   L.part("Fog and colour", `Fog_v4 by depth (textureDepth): the far rings sink into black from 2 units on, all of it at 34. Near and far plane as in Perspective.
     ZoomBlur (Strength 0.18) smears every pixel towards the far end of the tube (X, Y: where it lies in the picture, following bend): speed streaks,
-    and the dust becomes little shooting lines. Levels (In Min 0.05) turns the faint haze where many rings overlap back into black; RgbMath x 1.6 brings back the brightness the blur averaged away.
+    and the dust becomes little shooting lines. Levels (In Min 0.05) turns the faint haze where many rings overlap back into black; RgbMath x 2.1 brings back the brightness the blur averaged away.
     Then the colour: the streaks are white, Gradient (X, multiply) tints them colA on the left, warm white in the middle, colB on the right.`);
   const fogC = L.op(COMPOSE);
   const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 2, "Fog End": 34, "Fog Density": 1, nearplane: 0.1, farplane: 40, "Fog R": 0, "Fog G": 0, "Fog B": 0, "Fog A": 1 });
@@ -2925,7 +2938,7 @@ function wormholeOps(): Lesson {
   linkRGB(L, colA, tintG);
   linkRGB(L, colB, tintG, ["r3", "g3", "b3"]);
   const zoom = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.18, Samples: 30 });
-  const lift = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint([1, 1, 1], 1.6));
+  const lift = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint([1, 1, 1], 2.1));
   const zx = L.op("Ops.Math.MathExpression", { Expression: "a / 1.78", A: 1 });
   const zy = L.op("Ops.Math.MathExpression", { Expression: "a * 0.4", A: 1 });
   L.link(bend, "Value", zx, "A").link(bend, "Value", zy, "A").link(zx, "Result", zoom, "X").link(zy, "Result", zoom, "Y");
