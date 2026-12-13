@@ -2,7 +2,7 @@
 
 *Chapter 5 Keys · patch `tutorial/show/5-keys/12-key-logo-bug` · ME STAGE, KEY row* — [all lessons](../README.md)
 
-![The NeosCon logo on a light plate in the top right corner (transparent around it)](../img/12-key-logo-bug.png)
+![The NeosCon logo in white with a soft shadow in the top right corner, three cyan pixel squares stepping down to its left](../img/12-key-logo-bug.png)
 
 ## What it shows
 
@@ -14,19 +14,22 @@ on air and shrinks away when taken off. The image is a control: the operator can
 ```
 VarSetNumber outSeconds = 0.4;  onAir → BoolAnim (Only False) = out
 Number (keyframes 0 → 1 in 0.7 s, Back Out)  ×  LFO_v4 (0.05 Hz, 0.985…1.015)  ×  out  → Transform scale
-Texture_v3 "logo.png": Aspect Ratio × 0.22 = logo width
-out ─trigger→ Sequence → plate (light, width + 0.08, alpha = out × 0.9) → logo (texture, height 0.22, pivot right / top)
+Texture_v3 "logo.png" (mipmap) → CustomShader_v2 (logo, logoAspect; scale, appear = the keyframes, fade = out)
+out ─trigger→ CustomShader_v2 → FullscreenRectangle
 ```
 
 - **Back Out** easing overshoots the target a little and settles: a friendly pop. Use it for small things (logos,
   icons); on big things it looks like a bounce.
 - **Idle motion:** while on air the logo breathes by ±1.5 % once every 20 s. Nobody sees it move, but a perfectly
   still logo over moving video looks pasted on.
-- **Pivot right / top** at the frame's top-right corner: the logo scales from the corner, not from its middle, so it
-  never leaves the safe area.
-- **Width from the image's aspect**: any logo fits at the same height.
-- **A plate** behind it: this logo is dark, the programme behind it is dark. A light plate at 90 % keeps it readable
-  over anything. With a white logo, drop the plate or make it dark.
+- **From the corner:** the shader puts the logo's top right corner at the safe area (3.5 % in) and scales it from
+  there, so it never leaves the safe area. Its height comes from the image's aspect: any logo fits.
+- **The shape, not the colours:** the shader uses only the logo's alpha and paints it in `col` (SEL). A dark logo
+  works on a dark programme without a plate; no light version needed.
+- **A soft shadow:** a blurred copy of the logo (a small mipmap level, made once at upload) darkens what is behind it,
+  so the logo stays readable over a bright programme. `shadow` 0 turns it off.
+- **The pixel staircase:** three squares in `accent` step down left of the logo, like the corners on neos.io. They
+  pop in one after the other while the logo appears.
 
 ## The image is a control
 
@@ -39,7 +42,7 @@ uploaded from the iPad lands in `tutorial/show/images/` and can be chosen in eve
 The image is decoded on the CPU and uploaded once, then lives on the GPU; choosing another image in SEL loads it
 again, which is fine between takes, never per frame. Mipmaps (`Filter: mipmap`) are computed once at upload and make
 the scaled-down logo smooth at no cost per frame. Pop-in, breathing and the out animation are one scale and one alpha:
-free.
+free. The shader is one pass with a few texture reads per pixel: far below a millisecond.
 
 ## Try this
 
@@ -50,6 +53,6 @@ free.
 ## Show notes
 
 - Logos as PNG with transparency, at least twice the size they are shown at (here about 0.22 × 480 = 105 px high
-  at 1080p: a 256-px-high PNG is plenty). Ask for a light version for dark backgrounds, or use a plate as here.
-- A bug stays on for a long time. Keep it calm and not too bright (the plate is at 90 %), so it does not burn into
+  at 1080p: a 256-px-high PNG is plenty). Only the shape counts here, so any colour version will do.
+- A bug stays on for a long time. Keep it calm and not too bright (try `col` a light grey instead of white), so it does not burn into
   the audience's eyes, or into old screens.

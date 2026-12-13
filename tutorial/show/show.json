@@ -32,6 +32,10 @@
       "name": "7 Playing with logos",
       "folder": "7-logos",
       "restart": true
+    },
+    {
+      "name": "8 Brand looks",
+      "folder": "8-brand"
     }
   ],
   "mes": [

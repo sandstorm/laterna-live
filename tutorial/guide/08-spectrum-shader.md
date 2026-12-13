@@ -2,11 +2,11 @@
 
 *Chapter 3 Audio · patch `tutorial/show/3-audio/08-spectrum-shader` · ME STAGE* — [all lessons](../README.md)
 
-![Blue bars mirrored around the middle, shimmering low (silence)](../img/08-spectrum-shader.png)
+![Blue LED segments above a floor line, their faint reflection below, low in silence](../img/08-spectrum-shader.png)
 
 ## What it shows
 
-A mirrored spectrum as bars, drawn by a small GLSL shader whose settings are controls in the switcher. In silence a
+A mirrored spectrum as LED-meter bars standing on a floor line, with a faint reflection below, drawn by a small GLSL shader whose settings are controls in the switcher. In silence a
 low shimmer keeps it alive.
 
 ## The patch
@@ -23,11 +23,13 @@ CustomShader_v2 turns every `uniform` of its code into a port. The switcher show
 and a comment on the uniform's line says how:
 
 ```glsl
-UNI float bars; // range 8 128     → a slider from 8 to 128
+UNI float bars; // range 8 96      → a slider from 8 to 96
 UNI float gain; // range 0 4
 UNI float idle; // range 0 0.3
 UNI vec3 colLow; // color          → a colour picker
+UNI vec3 colMid; // color
 UNI vec3 colHigh; // color
+UNI vec3 bg; // color
 UNI float time; // hidden          → no control (it is linked anyway)
 ```
 
@@ -39,6 +41,12 @@ starting with `_` are hidden too.
 The FFT texture is one row; `texture(fft, vec2(u, 0.5)).r / 255.0` is the level at position u (0 = lowest band). The shader
 uses only the lower half of the spectrum (`u × 0.5`, where music lives) and spreads the low bands with `pow(bar,
 1.6)`: musical frequencies are logarithmic, so the bass would otherwise take one bar and the hi-hats twenty.
+
+## Segments, colour and reflection
+
+Each bar is cut into 28 segments (`fract(y * segs)`): a segment lights when it is below the level. Its colour comes
+from its height: colLow → colMid → colHigh (neos.io blue, cyan, yellow). Below the floor line (30 % of the height) the
+same bars are drawn upside down at 22 %: the reflection. A soft glow above loud bars and a light floor line finish it.
 
 ## Never black in silence
 
@@ -58,8 +66,8 @@ than the twenty ops that would build the same picture from meshes.
 
 ## Try this
 
-- Open the shader in the editor (CustomShader → Fragment Code), change the colours' mix to `mix(colLow, colHigh,
-  bar)`: colour by frequency instead of height. Save: the switcher reloads the patch.
+- Open the shader in the editor (CustomShader → Fragment Code), colour by frequency instead of height: use
+  `bar` instead of `seg` where `c` is mixed. Save: the switcher reloads the patch.
 - In the SEL strip: set `mirror` to 0, `bars` to 16 (bold, good for the LED wall), store both as presets.
 
 ## Show notes

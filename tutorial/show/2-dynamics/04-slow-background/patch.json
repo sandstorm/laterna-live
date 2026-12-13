@@ -209,7 +209,7 @@
    "uiAttribs": {
     "translate": {
      "x": 890,
-     "y": 1256
+     "y": 1308
     }
    }
   },
@@ -281,7 +281,7 @@
    "uiAttribs": {
     "translate": {
      "x": 890,
-     "y": 1366
+     "y": 1418
     }
    }
   },
@@ -332,7 +332,7 @@
    "uiAttribs": {
     "translate": {
      "x": 890,
-     "y": 1476
+     "y": 1528
     }
    }
   },
@@ -391,13 +391,53 @@
    "uiAttribs": {
     "translate": {
      "x": 890,
-     "y": 1586
+     "y": 1638
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Pixelate_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Amount",
+     "value": 0.25
+    },
+    {
+     "name": "width",
+     "value": 24
+    },
+    {
+     "name": "height",
+     "value": 13.5
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1748
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Noise.Grain",
-   "id": "op13",
+   "id": "op14",
    "portsIn": [
     {
      "name": "Amount",
@@ -417,8 +457,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op14",
+       "objOut": "op13"
       }
      ]
     }
@@ -427,13 +467,13 @@
    "uiAttribs": {
     "translate": {
      "x": 890,
-     "y": 1696
+     "y": 1858
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Vignette_v3",
-   "id": "op14",
+   "id": "op15",
    "portsIn": [
     {
      "name": "Radius",
@@ -461,8 +501,8 @@
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op14",
-       "objOut": "op13"
+       "objIn": "op15",
+       "objOut": "op14"
       }
      ]
     }
@@ -471,13 +511,13 @@
    "uiAttribs": {
     "translate": {
      "x": 890,
-     "y": 1806
+     "y": 1968
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op15",
+   "id": "op16",
    "portsIn": [
     {
      "name": "render",
@@ -485,7 +525,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op15",
+       "objIn": "op16",
        "objOut": "op3"
       }
      ]
@@ -496,7 +536,7 @@
       {
        "portIn": "Texture",
        "portOut": "texture_out",
-       "objIn": "op15",
+       "objIn": "op16",
        "objOut": "op9"
       }
      ]
@@ -512,7 +552,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op16",
+   "id": "op17",
    "portsIn": [
     {
      "name": "title",
@@ -533,7 +573,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op17",
+   "id": "op18",
    "portsIn": [
     {
      "name": "Title",
@@ -558,7 +598,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op18",
+   "id": "op19",
    "portsIn": [
     {
      "name": "title",
@@ -566,7 +606,7 @@
     },
     {
      "name": "text",
-     "value": "Gradient: NeosCon navy, diagonal, in Oklab (smoother colour\nsteps than RGB).\nBig noise, softlight: slow cloudy light and shadow.\nSmall noise, screen: a faint second layer, 1.7 x faster: depth.\nGrain: 5 % animated grain against banding. You do not see it;\nyou see the missing steps.\nVignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on\na 16:9 screen."
+     "value": "Gradient: NeosCon navy, diagonal, in Oklab (smoother colour\nsteps than RGB).\nBig noise, softlight: slow cloudy light and shadow.\nSmall noise, screen: a faint second layer, 1.7 x faster: depth.\nPixelate at 25 %: big soft tiles in the light (the neos.io\nmosaic), only just visible.\nGrain: 5 % animated grain against banding. You do not see it;\nyou see the missing steps.\nVignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on\na 16:9 screen."
     }
    ],
    "portsOut": [],
@@ -579,7 +619,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op19",
+   "id": "op20",
    "portsIn": [
     {
      "name": "Title",
@@ -597,14 +637,14 @@
     "title": "",
     "area": {
      "w": 644,
-     "h": 1008,
+     "h": 1170,
      "id": "area2"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op20",
+   "id": "op21",
    "portsIn": [
     {
      "name": "title",
@@ -625,7 +665,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op21",
+   "id": "op22",
    "portsIn": [
     {
      "name": "Title",
@@ -650,7 +690,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op22",
+   "id": "op23",
    "portsIn": [
     {
      "name": "title",
@@ -671,7 +711,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op23",
+   "id": "op24",
    "portsIn": [
     {
      "name": "Title",

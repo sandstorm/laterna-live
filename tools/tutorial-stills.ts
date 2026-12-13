@@ -39,6 +39,11 @@ const STILLS: Record<string, [number, number, number]> = {
   "14b-logo-light": [960, 540, 40],
   "key-14c-logo-dissolve": [960, 540, 30],
   "key-14d-logo-morph": [960, 540, 60],
+  "15a-neos-mosaic": [960, 540, 60],
+  "15b-sandstorm-hits": [960, 540, 64],
+  "15c-sandstorm-dunes": [960, 540, 60],
+  "15d-glow-columns": [960, 540, 60],
+  "15e-tile-floor": [960, 540, 60],
 };
 
 /** the backdrop under keys (premultiplied RGBA from the player): a dark slate */

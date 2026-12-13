@@ -18,15 +18,15 @@
    "portsIn": [
     {
      "name": "r",
-     "value": 0
+     "value": 0.0784313725490196
     },
     {
      "name": "g",
-     "value": 0
+     "value": 0.06666666666666667
     },
     {
      "name": "b",
-     "value": 0
+     "value": 0.050980392156862744
     },
     {
      "name": "a",
@@ -277,7 +277,7 @@
    "uiAttribs": {
     "translate": {
      "x": 794,
-     "y": 1126
+     "y": 1204
     }
    }
   },
@@ -325,90 +325,6 @@
        "portIn": "scale",
        "portOut": "result",
        "objIn": "op11",
-       "objOut": "op14"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 794,
-     "y": 1346
-    }
-   }
-  },
-  {
-   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
-   "id": "op12",
-   "portsIn": [
-    {
-     "name": "r",
-     "value": 1
-    },
-    {
-     "name": "g",
-     "value": 0.85
-    },
-    {
-     "name": "b",
-     "value": 0.6
-    },
-    {
-     "name": "a",
-     "value": 1,
-     "links": [
-      {
-       "portIn": "a",
-       "portOut": "result",
-       "objIn": "op12",
-       "objOut": "op10"
-      }
-     ]
-    },
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger",
-       "objIn": "op12",
-       "objOut": "op11"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 794,
-     "y": 1456
-    }
-   }
-  },
-  {
-   "objName": "Ops.Graphics.Meshes.Circle_v4",
-   "id": "op13",
-   "portsIn": [
-    {
-     "name": "radius",
-     "value": 0.3
-    },
-    {
-     "name": "innerRadius",
-     "value": 0.75
-    },
-    {
-     "name": "segments",
-     "value": 64
-    },
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger",
-       "objIn": "op13",
        "objOut": "op12"
       }
      ]
@@ -418,13 +334,13 @@
    "uiAttribs": {
     "translate": {
      "x": 794,
-     "y": 1566
+     "y": 1424
     }
    }
   },
   {
    "objName": "Ops.Math.MapRange",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "old min",
@@ -448,7 +364,7 @@
       {
        "portIn": "value",
        "portOut": "result",
-       "objIn": "op14",
+       "objIn": "op12",
        "objOut": "op10"
       }
      ]
@@ -458,13 +374,373 @@
    "uiAttribs": {
     "translate": {
      "x": 794,
-     "y": 1236
+     "y": 1314
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1534
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.025
+    },
+    {
+     "name": "posY",
+     "value": 0.025
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.788235294117647
+    },
+    {
+     "name": "g",
+     "value": 0.3764705882352941
+    },
+    {
+     "name": "b",
+     "value": 0.3568627450980392
+    },
+    {
+     "name": "a",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "a",
+       "portOut": "result",
+       "objIn": "op15",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1754
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.3
+    },
+    {
+     "name": "innerRadius",
+     "value": 0.82
+    },
+    {
+     "name": "segments",
+     "value": 4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1864
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0.025
+    },
+    {
+     "name": "posY",
+     "value": -0.025
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op17",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1134,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.3623529411764706
+    },
+    {
+     "name": "g",
+     "value": 0.647843137254902
+    },
+    {
+     "name": "b",
+     "value": 0.7850980392156862
+    },
+    {
+     "name": "a",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "a",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1134,
+     "y": 1754
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.3
+    },
+    {
+     "name": "innerRadius",
+     "value": 0.82
+    },
+    {
+     "name": "segments",
+     "value": 4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1134,
+     "y": 1864
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op20",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1474,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.9372549019607843
+    },
+    {
+     "name": "g",
+     "value": 0.7764705882352941
+    },
+    {
+     "name": "b",
+     "value": 0.4549019607843137
+    },
+    {
+     "name": "a",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "a",
+       "portOut": "result",
+       "objIn": "op21",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1474,
+     "y": 1754
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.05
+    },
+    {
+     "name": "segments",
+     "value": 4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op22",
+       "objOut": "op21"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1474,
+     "y": 1864
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op15",
+   "id": "op23",
    "portsIn": [
     {
      "name": "title",
@@ -485,7 +761,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op16",
+   "id": "op24",
    "portsIn": [
     {
      "name": "Title",
@@ -510,15 +786,15 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op17",
+   "id": "op25",
    "portsIn": [
     {
      "name": "title",
-     "value": "The envelope and the ring"
+     "value": "The envelope and the badge"
     },
     {
      "name": "text",
-     "value": "SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on\nthe beat): size and opacity of the hit.\nA ring that grows while it fades: the eye reads one hit, not a\nblink."
+     "value": "SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on\nthe beat): size and opacity of the hit.\nOne Transform puts the hit in place and grows it while it fades:\nthe eye reads one hit, not a blink.\nUnder it a Sequence draws three shapes: a Circle with 4 segments\nis a diamond. Two outlines a little apart, coral and petrol, and\na sand dot: the sandstorm.de badges."
     }
    ],
    "portsOut": [],
@@ -531,7 +807,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op18",
+   "id": "op26",
    "portsIn": [
     {
      "name": "Title",
@@ -548,15 +824,15 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 650,
-     "h": 794,
+     "w": 1080,
+     "h": 1092,
      "id": "area2"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op19",
+   "id": "op27",
    "portsIn": [
     {
      "name": "title",
@@ -577,7 +853,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op20",
+   "id": "op28",
    "portsIn": [
     {
      "name": "Title",

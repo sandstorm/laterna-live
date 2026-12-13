@@ -96,7 +96,7 @@
    "uiAttribs": {
     "translate": {
      "x": 777,
-     "y": 1230
+     "y": 1308
     }
    }
   },
@@ -118,27 +118,27 @@
     },
     {
      "name": "r",
-     "value": 0.3
+     "value": 0.050980392156862744
     },
     {
      "name": "g",
-     "value": 0.2
+     "value": 0.10196078431372549
     },
     {
      "name": "b",
-     "value": 0.75
+     "value": 0.7490196078431373
     },
     {
      "name": "r2",
-     "value": 0.08
+     "value": 0.0988235294117647
     },
     {
      "name": "g2",
-     "value": 0.06
+     "value": 0.08705882352941177
     },
     {
      "name": "b2",
-     "value": 0.2
+     "value": 0.18823529411764706
     },
     {
      "name": "r3",
@@ -168,7 +168,7 @@
    "uiAttribs": {
     "translate": {
      "x": 777,
-     "y": 1340
+     "y": 1418
     }
    }
   },
@@ -210,7 +210,7 @@
        "portIn": "time",
        "portOut": "result",
        "objIn": "op6",
-       "objOut": "op8"
+       "objOut": "op9"
       }
      ]
     }
@@ -219,25 +219,65 @@
    "uiAttribs": {
     "translate": {
      "x": 987,
-     "y": 1450
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Pixelate_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Amount",
+     "value": 0.6
+    },
+    {
+     "name": "width",
+     "value": 16
+    },
+    {
+     "name": "height",
+     "value": 9
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 987,
+     "y": 1638
     }
    }
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op7",
+   "id": "op8",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 1157,
-     "y": 1230
+     "y": 1308
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op8",
+   "id": "op9",
    "portsIn": [
     {
      "name": "number2",
@@ -249,8 +289,8 @@
       {
        "portIn": "number1",
        "portOut": "Time",
-       "objIn": "op8",
-       "objOut": "op7"
+       "objIn": "op9",
+       "objOut": "op8"
       }
      ]
     }
@@ -259,13 +299,13 @@
    "uiAttribs": {
     "translate": {
      "x": 1197,
-     "y": 1340
+     "y": 1418
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op9",
+   "id": "op10",
    "portsIn": [
     {
      "name": "render",
@@ -273,7 +313,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op9",
+       "objIn": "op10",
        "objOut": "op3"
       }
      ]
@@ -284,7 +324,7 @@
       {
        "portIn": "Texture",
        "portOut": "texture_out",
-       "objIn": "op9",
+       "objIn": "op10",
        "objOut": "op4"
       }
      ]
@@ -293,14 +333,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1697,
+     "x": 1725,
      "y": 1048
     }
    }
   },
   {
    "objName": "Ops.Ui.VizTexture",
-   "id": "op10",
+   "id": "op11",
    "portsIn": [
     {
      "name": "Texture In",
@@ -308,7 +348,7 @@
       {
        "portIn": "Texture In",
        "portOut": "texture_out",
-       "objIn": "op10",
+       "objIn": "op11",
        "objOut": "op4"
       }
      ]
@@ -324,7 +364,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op11",
+   "id": "op12",
    "portsIn": [
     {
      "name": "title",
@@ -345,7 +385,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op12",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Title",
@@ -370,15 +410,15 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op13",
+   "id": "op14",
    "portsIn": [
     {
      "name": "title",
-     "value": "The layers: gradient, then noise"
+     "value": "The layers: gradient, noise, tiles"
     },
     {
      "name": "text",
-     "value": "Layer 1 · Gradient: radial, violet in the middle, almost black\nat the edges.\nLayer 2 · Noise: SimplexNoise multiplied over it (blend mode\nmultiply, amount 0.55): darker patches drifting with time x\n0.15.\nWHY THIS ORDER: layers paint top to bottom onto what is already\nthere. Multiply brings no colour, it only darkens what is below.\nSo the gradient (the colour) must come first; the noise then\nbreaks it up. Swapped, the noise darkens an empty black canvas."
+     "value": "Layer 1 · Gradient: radial, royal blue in the middle, navy,\nalmost black at the edges (the neos.io colours).\nLayer 2 · Noise: SimplexNoise multiplied over it (blend mode\nmultiply, amount 0.55): darker patches drifting with time x\n0.15.\nWHY THIS ORDER: layers paint top to bottom onto what is already\nthere. Multiply brings no colour, it only darkens what is below.\nSo the gradient (the colour) must come first; the noise then\nbreaks it up. Swapped, the noise darkens an empty black canvas.\nLayer 3 · Pixelate: the picture so far in big tiles (16 x 9),\nmixed in at 60 %: the mosaic of neos.io. Amount 1 = only tiles,\n0 = none."
     }
    ],
    "portsOut": [],
@@ -391,7 +431,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op14",
+   "id": "op15",
    "portsIn": [
     {
      "name": "Title",
@@ -408,15 +448,15 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 820,
-     "h": 704,
+     "w": 848,
+     "h": 892,
      "id": "area1"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op15",
+   "id": "op16",
    "portsIn": [
     {
      "name": "title",
@@ -430,14 +470,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1697,
+     "x": 1725,
      "y": 886
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op16",
+   "id": "op17",
    "portsIn": [
     {
      "name": "Title",
@@ -447,7 +487,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1647,
+     "x": 1675,
      "y": 836
     },
     "hasArea": true,
@@ -462,7 +502,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op17",
+   "id": "op18",
    "portsIn": [
     {
      "name": "title",
@@ -483,7 +523,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op18",
+   "id": "op19",
    "portsIn": [
     {
      "name": "Title",

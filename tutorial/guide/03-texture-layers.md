@@ -2,7 +2,7 @@
 
 *Chapter 1 Basics · patch `tutorial/show/1-basics/03-texture-layers` · ME STAGE* — [all lessons](../README.md)
 
-![A violet cloud fading to black at the edges](../img/03-texture-layers.png)
+![A royal blue cloud in big square tiles, fading to black at the edges](../img/03-texture-layers.png)
 
 ## What it shows
 
@@ -12,7 +12,7 @@ texture over the whole frame.
 ## The patch
 
 ```
-Sequence ─trigger 0→ ImageCompose_v4 ─Next→ Gradient_v2 (radial) ─Next→ SimplexNoise_v2 (multiply, 0.55)
+Sequence ─trigger 0→ ImageCompose_v4 ─Next→ Gradient_v2 (radial) ─Next→ SimplexNoise_v2 (multiply, 0.55) ─trigger→ Pixelate_v2 (16 × 9, 60 %)
          └trigger 1→ FullscreenRectangle_v2  ← texture_out of ImageCompose
 Timer_v2 × 0.15 → SimplexNoise time
 texture_out → VizTexture (the texture, in the editor)
@@ -24,6 +24,8 @@ texture_out → VizTexture (the texture, in the editor)
 - **Gradient_v2**: three colours; Type X, Y, XY (diagonal) or Radial.
 - **SimplexNoise_v2**: smooth noise. `scale` is how many blobs fit across; `time` moves through it. Multiplied over
   the gradient it makes darker patches.
+- **Pixelate_v2** repaints what is below it in big tiles (`width` × `height` tiles), mixed in by `Amount`: the
+  mosaic of neos.io. Amount 1 = only tiles, 0 = none.
 - **FullscreenRectangle_v2** draws a texture over the whole frame (Fit, Cover or Stretch).
 
 ## Why the gradient comes first

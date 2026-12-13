@@ -6,19 +6,19 @@
 
 ## What it shows
 
-A circle and its halo that grow with the loudness of the room's sound. The picture shows the resting state: silence.
+A circle, its halo and a thin yellow diamond (the neos.io colours) that grow with the loudness of the room's sound. The picture shows the resting state: silence.
 
 ## The patch
 
 ```
 AudioInput_v3 ─Audio Out→ AudioAnalyzer_v2  (triggered every frame from the Sequence)
-AudioAnalyzer RMS Volume × gain (VarSetNumber "gain" = 4) → Smooth (separate inc/dec: 1.5 up, 12 down)
-Smooth result → MapRange (0…1 → 0.35…1.4) → scale of halo and core;  → VizNumber (to see the value)
+AudioAnalyzer Average Volume × gain (VarSetNumber "gain" = 4) → Smooth (separate inc/dec: 1.5 up, 12 down)
+Smooth result → MapRange (0…1 → 0.35…1.4) → scale of halo, core and diamond;  → VizNumber (to see the value)
 ```
 
 - **AudioInput_v3** is the machine's audio input (the switcher uses the default input device: a line-in from the
   mixing desk is better than a microphone in the room).
-- **AudioAnalyzer_v2** measures it whenever it is triggered: `RMS Volume` is the loudness (0 = silence), `FFT
+- **AudioAnalyzer_v2** measures it whenever it is triggered: `Average Volume` is the loudness (the mean of the spectrum, 0 = silence; `RMS Volume` never drops below 0.5 in cables, it measures the raw samples around their middle value 128), `FFT
   Array` the spectrum (lesson 07), `Waveform Array` the wave.
 - **Smooth** follows a value gradually. With `Separate inc/dec` it rises and falls at different speeds: the factor
   is how slow (higher = slower). Fast up, slow down is what our eyes expect from light. A lamp flares and glows out.
@@ -33,7 +33,7 @@ show just reaches the top.
 ## Cost
 
 The audio analysis (the FFT over the input) runs on the CPU, once a frame, for the whole patch: cheap, and the same
-whether one or twenty ops use it. Picking single values (`RMS Volume`, one band) costs nothing. Looping over the
+whether one or twenty ops use it. Picking single values (`Average Volume`, one band) costs nothing. Looping over the
 whole spectrum with array ops every frame does cost CPU: send the array to the GPU as it is (lesson 08).
 
 ## Try this

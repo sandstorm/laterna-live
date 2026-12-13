@@ -8,7 +8,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 400
+     "y": 426
     }
    }
   },
@@ -18,15 +18,15 @@
    "portsIn": [
     {
      "name": "r",
-     "value": 0.012
+     "value": 0.02
     },
     {
      "name": "g",
-     "value": 0.012
+     "value": 0.02
     },
     {
      "name": "b",
-     "value": 0.024
+     "value": 0.06
     },
     {
      "name": "a",
@@ -48,7 +48,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 510
+     "y": 536
     }
    }
   },
@@ -72,7 +72,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 620
+     "y": 646
     }
    }
   },
@@ -84,7 +84,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1126
+     "y": 1152
     }
    }
   },
@@ -127,7 +127,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1236
+     "y": 1262
     }
    }
   },
@@ -148,7 +148,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 1126
+     "y": 1152
     }
    }
   },
@@ -165,7 +165,7 @@
    "uiAttribs": {
     "translate": {
      "x": 430,
-     "y": 1236
+     "y": 1262
     }
    }
   },
@@ -178,7 +178,7 @@
      "links": [
       {
        "portIn": "number1",
-       "portOut": "RMS Volume",
+       "portOut": "Average Volume",
        "objIn": "op8",
        "objOut": "op5"
       }
@@ -200,7 +200,7 @@
    "uiAttribs": {
     "translate": {
      "x": 240,
-     "y": 1346
+     "y": 1372
     }
    }
   },
@@ -247,7 +247,7 @@
    "uiAttribs": {
     "translate": {
      "x": 145,
-     "y": 1456
+     "y": 1482
     }
    }
   },
@@ -287,7 +287,7 @@
    "uiAttribs": {
     "translate": {
      "x": 145,
-     "y": 1566
+     "y": 1592
     }
    }
   },
@@ -311,7 +311,7 @@
    "uiAttribs": {
     "translate": {
      "x": 485,
-     "y": 1566
+     "y": 1592
     }
    }
   },
@@ -335,7 +335,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1968
+     "y": 2020
     }
    }
   },
@@ -370,7 +370,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 2078
+     "y": 2130
     }
    }
   },
@@ -380,11 +380,11 @@
    "portsIn": [
     {
      "name": "r",
-     "value": 0.25
+     "value": 0.1
     },
     {
      "name": "g",
-     "value": 0.3
+     "value": 0.2
     },
     {
      "name": "b",
@@ -392,7 +392,7 @@
     },
     {
      "name": "a",
-     "value": 0.25
+     "value": 0.3
     },
     {
      "name": "render",
@@ -410,7 +410,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 2188
+     "y": 2240
     }
    }
   },
@@ -442,7 +442,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 2298
+     "y": 2350
     }
    }
   },
@@ -477,7 +477,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 2078
+     "y": 2130
     }
    }
   },
@@ -487,15 +487,15 @@
    "portsIn": [
     {
      "name": "r",
-     "value": 0.75
+     "value": 0.37254901960784315
     },
     {
      "name": "g",
-     "value": 0.8
+     "value": 0.796078431372549
     },
     {
      "name": "b",
-     "value": 1
+     "value": 0.9607843137254902
     },
     {
      "name": "a",
@@ -517,7 +517,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 2188
+     "y": 2240
     }
    }
   },
@@ -549,13 +549,124 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 2298
+     "y": 2350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op19",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "scale",
+     "links": [
+      {
+       "portIn": "scale",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2130
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.9137254901960784
+    },
+    {
+     "name": "g",
+     "value": 0.7686274509803922
+    },
+    {
+     "name": "b",
+     "value": 0.25098039215686274
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2240
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.8
+    },
+    {
+     "name": "innerRadius",
+     "value": 0.97
+    },
+    {
+     "name": "segments",
+     "value": 4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2350
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op19",
+   "id": "op22",
    "portsIn": [
     {
      "name": "title",
@@ -563,7 +674,7 @@
     },
     {
      "name": "text",
-     "value": "AudioInput_v3 is the machine's audio input (the switcher's\ndefault input device); AudioAnalyzer_v2 measures it every frame.\nRMS Volume is the loudness (0 = silence). Raw it jitters: Smooth\nwith a fast rise and a slow fall is what our eyes expect from\nlight."
+     "value": "AudioInput_v3 is the machine's audio input (the switcher's\ndefault input device); AudioAnalyzer_v2 measures it every frame.\nAverage Volume is the loudness (the mean of the spectrum, 0 =\nsilence; RMS Volume looks right but never drops below 0.5 in\ncables). Raw it jitters: Smooth with a fast rise and a slow fall\nis what our eyes expect from light."
     }
    ],
    "portsOut": [],
@@ -576,7 +687,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op20",
+   "id": "op23",
    "portsIn": [
     {
      "name": "Title",
@@ -587,7 +698,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 310
+     "y": 336
     },
     "hasArea": true,
     "comment_title": "Every frame",
@@ -601,7 +712,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op21",
+   "id": "op24",
    "portsIn": [
     {
      "name": "title",
@@ -616,13 +727,13 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 860
+     "y": 886
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op22",
+   "id": "op25",
    "portsIn": [
     {
      "name": "Title",
@@ -633,7 +744,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 810
+     "y": 836
     },
     "hasArea": true,
     "comment_title": " ",
@@ -647,7 +758,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op23",
+   "id": "op26",
    "portsIn": [
     {
      "name": "title",
@@ -655,20 +766,20 @@
     },
     {
      "name": "text",
-     "value": "A soft halo and a core, both scaled by the level: silence = a\nsmall calm circle (a good state for pauses)."
+     "value": "A soft blue halo, a cyan core and a thin yellow diamond (the\nneos.io colours), all scaled by the level: silence = small and\ncalm (a good state for pauses)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1806
+     "y": 1832
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op24",
+   "id": "op27",
    "portsIn": [
     {
      "name": "Title",
@@ -679,14 +790,14 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1756
+     "y": 1782
     },
     "hasArea": true,
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 740,
-     "h": 632,
+     "w": 1080,
+     "h": 658,
      "id": "area2"
     }
    }

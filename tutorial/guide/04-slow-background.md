@@ -15,6 +15,7 @@ VarSetNumber "speed" = 0.03 → Timer × speed → noise 1 time;  × 1.7 → noi
 ImageCompose → Gradient_v2 (XY, NeosCon navy, Oklab)
              → SimplexNoise_v2 (scale 1.6, 3 harmonics, softlight 0.7)
              → SimplexNoise_v2 (scale 4, screen 0.12)
+             → Pixelate_v2 (24 × 13.5, 25 %: big soft tiles, only just visible)
              → Grain (0.05, animated)
              → Vignette_v3 (radius 0.25, aspect 9/16)
 → FullscreenRectangle

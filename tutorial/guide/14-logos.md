@@ -5,7 +5,7 @@
 
 | 14a Logo from dots | 14b Light inside |
 |---|---|
-| ![The NeosCon logo made of lilac-to-orange dots in a field of faint dust](../img/14a-logo-dots.png) | ![The Sandstorm logo filled with an orange-to-lilac wave, a soft glow around it](../img/14b-logo-light.png) |
+| ![The NeosCon logo made of glowing lilac-to-orange dots in a field of faint dust, deep navy behind](../img/14a-logo-dots.png) | ![The Sandstorm logo filled with an orange-to-lilac wave, a soft glow around it](../img/14b-logo-light.png) |
 | **key 14c Dissolve** | **key 14d Sponsor loop** |
 | ![The Sandstorm logo half dissolved in, with a glowing edge](../img/key-14c-logo-dissolve.png) | ![The NeosCon logo small in the top right corner](../img/key-14d-logo-morph.png) |
 

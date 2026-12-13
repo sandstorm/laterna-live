@@ -269,6 +269,198 @@ const FULL = "Ops.Gl.Meshes.FullscreenRectangle_v2";
 const NAVY = [0x26 / 255, 0x22 / 255, 0x4b / 255];
 const LILAC = [0xb8 / 255, 0xb7 / 255, 0xc4 / 255];
 
+// ---- brand colours (from neos.io and sandstorm.de, for dark backgrounds) ---------------------------------------
+
+const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+/** neos.io: navy to royal blue, cyan, purple, yellow, green */
+const NEOS = { navy: hex("#2a2550"), blue: hex("#0d1abf"), cyan: hex("#5fcbf5"), purple: hex("#5b35a8"), yellow: hex("#e9c440"), green: hex("#5db54c") };
+/** sandstorm.de: sand, cream, coral, petrol; a warm dark and a petrol dark for backgrounds */
+const SAND = { sand: hex("#efc674"), cream: hex("#fbefd5"), coral: hex("#c9605b"), petrol: hex("#42768f"), dark: hex("#14110d"), deep: hex("#0b1a22") };
+/** a colour as the three ports of a CustomShader vec3 uniform */
+const vec3 = (name: string, c: number[]) => ({ [`${name} X`]: c[0], [`${name} Y`]: c[1], [`${name} Z`]: c[2] });
+
+/** GLSL shared by the brand shaders: hash, value noise, rounded-diamond and rounded-box distances */
+const SHAPES_GLSL = `
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p)
+{
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// distance to a box of half size b with corners rounded by r (negative inside)
+float roundBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+// sandstorm's rounded diamond: a rounded square turned by 45 degrees, "s" from the centre to a corner
+float diamond(vec2 p, float s, float r) { p = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p; return roundBox(p, vec2(s * 0.7071), r); }
+`;
+
+// ---- 05: hits as sandstorm diamonds ----
+
+const HITS_FRAG = "IN vec2 texCoord;\n" + `UNI float env; // hidden
+UNI float hx; // hidden
+UNI float hy; // hidden
+UNI float aspect; // hidden
+UNI float time; // hidden
+UNI vec3 colA; // color
+UNI vec3 colB; // color
+UNI vec3 dots; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + `
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0) * 2.25;     // scene units, like a Transform's posX / posY
+    vec2 h = vec2(hx, hy);
+    float grow = 1.0 - env;                            // 0 on the beat, 1 when it has faded
+    // the background: sandstorm's pattern of small rounded diamonds, lit up around the hit for a moment
+    vec2 g = p * 9.0;
+    vec2 cell = floor(g) + 0.5;
+    float dd = diamond(g - cell, 0.32, 0.12);
+    float near = exp(-length(p - h) * 2.2) * env;
+    float pattern = (1.0 - smoothstep(0.0, 0.04, dd)) * (0.05 + 0.5 * near);
+    vec3 col = bg + dots * pattern;
+    // the hit: a rounded diamond frame in two colours, offset like the sandstorm badges, growing while it fades
+    vec2 q = p - h;
+    float s = 0.18 + 0.32 * grow;
+    float w = 0.035 * (1.0 - 0.5 * grow);
+    vec2 off = vec2(0.03, -0.03) * (1.0 + grow);
+    float a = 1.0 - smoothstep(0.0, 0.008, abs(diamond(q + off, s, s * 0.35)) - w);
+    float b = 1.0 - smoothstep(0.0, 0.008, abs(diamond(q - off, s, s * 0.35)) - w);
+    // each colour on its own half, so the two frames overlap like on the website
+    float side = step(0.0, q.y - q.x);
+    col = mix(col, colA, a * side * env);
+    col = mix(col, colB, b * (1.0 - side) * env);
+    outColor = vec4(col, 1.0);
+}`;
+
+// ---- 06: the level as a neos mosaic ----
+
+const MOSAIC_LEVEL_FRAG = "IN vec2 texCoord;\n" + `UNI float level; // hidden
+UNI float aspect; // hidden
+UNI float time; // hidden
+UNI float tiles; // range 4 24
+UNI vec3 navy; // color
+UNI vec3 blue; // color
+UNI vec3 lit; // color
+UNI vec3 accent; // color
+` + SHAPES_GLSL + `
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = tc * vec2(aspect, 1.0) * tiles;
+    vec2 cell = floor(p);
+    float n = hash(cell);
+    // the calm mosaic: navy at the edges, royal blue in the middle, every tile its own shade, slowly breathing
+    vec2 c = (cell + 0.5) / tiles - vec2(aspect * 0.5, 0.5);
+    float r = length(c * vec2(1.0 / aspect, 1.0) * 1.6);
+    vec3 base = mix(blue * 0.55, navy * 0.6, smoothstep(0.0, 1.0, r));
+    base *= 0.85 + 0.3 * n + 0.08 * sin(time * 0.4 + n * 6.28);
+    // the level lights the tiles from the middle outwards; the ragged edge comes from each tile's own offset
+    float reach = level * 1.15 - r + (n - 0.5) * 0.18;
+    float on = smoothstep(0.0, 0.08, reach);
+    vec3 col = mix(base, lit * (0.6 + 0.4 * n), on);
+    // a few tiles at the edge of the light turn into the accent colour, like the cards on neos.io
+    col = mix(col, accent, step(0.93, n) * smoothstep(0.0, 0.05, reach) * (1.0 - smoothstep(0.08, 0.25, reach)));
+    // a hairline between the tiles
+    vec2 f = fract(p);
+    float edge = step(0.03, f.x) * step(0.03, f.y);
+    outColor = vec4(col * (0.75 + 0.25 * edge), 1.0);
+}`;
+
+// ---- 12: the logo bug as a shape with a pixel staircase ----
+
+const BUG_FRAG = "IN vec2 texCoord;\n" + `UNI sampler2D logo;
+UNI float logoAspect; // hidden
+UNI float aspect; // hidden
+UNI float scale; // hidden
+UNI float appear; // hidden
+UNI float fade; // hidden
+UNI float size; // range 0.08 0.3
+UNI vec3 col; // color
+UNI vec3 accent; // color
+UNI float shadow; // range 0 1
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    // the logo's box: its right edge and top edge at the safe area (3.5 % in), scaled from that corner
+    float w = size * scale;
+    float h = w * aspect / logoAspect;
+    vec2 corner = vec2(0.965, 0.94);
+    vec2 uv = (tc - (corner - vec2(w, h))) / vec2(w, h);
+    float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+    float a = texture(logo, clamp(uv, 0.0, 1.0)).a * inside;
+    // a soft dark shadow around it (a small mip level = a blurred logo, free): readable over a bright program
+    vec2 c = clamp(uv, 0.0, 1.0);
+    float halo = textureLod(logo, c, 4.5).a * exp(-length((uv - c) * vec2(w, h) * vec2(aspect, 1.0)) * 40.0);
+    // three pixel squares stepping down left of the logo, like the corners on neos.io; they pop in one after the other
+    float px = h * 0.24;                                // their size, in frame heights
+    float stair = 0.0;
+    for (int k = 0; k < 3; k++)
+    {
+        vec2 at = vec2(corner.x - w - px / aspect * (1.4 + float(k)), corner.y - px * (1.0 + float(k)));
+        vec2 d = (tc - at) * vec2(aspect, 1.0);
+        float on = step(float(k) * 0.25 + 0.25, appear);
+        stair = max(stair, on * step(0.0, d.x) * step(d.x, px) * step(0.0, d.y) * step(d.y, px));
+    }
+    vec3 rgb = mix(col, accent, stair * (1.0 - a));
+    float alpha = max(max(a, stair), halo * shadow * 0.6);
+    rgb = mix(vec3(0.0), rgb, max(a, stair) / max(alpha, 0.001));
+    outColor = vec4(rgb, alpha * fade);
+}`;
+
+// ---- 15c: sandstorm dunes: the logo's wavy layers as a slow background ----
+
+const DUNES_FRAG = "IN vec2 texCoord;\n" + `UNI float time; // hidden
+UNI float aspect; // hidden
+UNI float level; // hidden
+UNI float bands; // range 3 12
+UNI float speed; // range 0 1
+UNI float tilt; // range -0.5 0.5
+UNI vec3 sand; // color
+UNI vec3 coral; // color
+UNI vec3 petrol; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + `
+// the middle line of band k at x: one big swell all bands share (they lie on each other, like the layers of the
+// logo), and a small wave and noise of its own, so no two bands are quite alike
+float wave(float x, float k, float t)
+{
+    return 0.1 * sin(x * 2.1 + t) + 0.012 * sin(x * 4.7 + k * 1.9 - t * 1.3) + (vnoise(vec2(x * 1.2 + t * 0.15, k * 3.1)) - 0.5) * 0.02;
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    float t = time * speed;
+    float y = p.y + p.x * tilt;                          // tilted like the layers in the sandstorm logo
+    float gap = 0.95 / bands;
+    float hw = gap * 0.34;
+    float aa = fwidth(y) * 1.5;
+    // the background: a dark warm-to-petrol diagonal, lighter in the middle
+    vec3 col = mix(bg, bg * 1.8 + petrol * 0.05, 1.0 - smoothstep(0.0, 0.9, length(p)));
+    for (int i = 0; i < 12; i++)
+    {
+        float k = float(i);
+        if (k >= bands) break;
+        float mid = -0.475 + (k + 0.5) * gap + wave(p.x, k, t) * (1.0 + level * 0.8);
+        float d = y - mid;
+        // a soft shadow under each band: the layers lie on top of each other
+        col *= 1.0 - 0.55 * smoothstep(-hw - gap * 0.35, -hw, d) * (1.0 - step(-hw, d));
+        float inside = 1.0 - smoothstep(hw - aa, hw + aa, abs(d));
+        // lit from above: the top edge brightest, like the wooden letters on the wall
+        float light = 0.62 + 0.38 * smoothstep(-hw, hw, d) + 0.25 * level;
+        vec3 c = mix(sand, coral, smoothstep(0.0, 1.0, k / max(bands - 1.0, 1.0)) * 0.55);
+        c = mix(c, petrol, smoothstep(0.1, 0.9, tc.x) * 0.25);
+        col = mix(col, c * light, inside);
+    }
+    // vignette and grain (grain hides banding on big dark screens)
+    col *= 1.0 - 0.45 * smoothstep(0.35, 0.95, length(p * vec2(0.8, 1.1)));
+    col += (hash(tc * 913.0 + fract(time) * 37.0) - 0.5) * 0.025;
+    outColor = vec4(col, 1.0);
+}`;
+
 // ---- 1 basics --------------------------------------------------------------------------------------------------
 
 function firstShape(): Lesson {
@@ -334,15 +526,17 @@ function textureStack(): Lesson {
     Its "texture_out" is the result; FullscreenRectangle draws it over the whole frame.
     Most backgrounds are this: a gradient, some noise, a colour pass.`);
   const seq = start(L);
-  L.part("The layers: gradient, then noise", `
-    Layer 1 · Gradient: radial, violet in the middle, almost black at the edges.
+  L.part("The layers: gradient, noise, tiles", `
+    Layer 1 · Gradient: radial, royal blue in the middle, navy, almost black at the edges (the neos.io colours).
     Layer 2 · Noise: SimplexNoise multiplied over it (blend mode multiply, amount 0.55): darker patches drifting with time x 0.15.
     WHY THIS ORDER: layers paint top to bottom onto what is already there. Multiply brings no colour, it only darkens what is below.
-    So the gradient (the colour) must come first; the noise then breaks it up. Swapped, the noise darkens an empty black canvas.`);
+    So the gradient (the colour) must come first; the noise then breaks it up. Swapped, the noise darkens an empty black canvas.
+    Layer 3 · Pixelate: the picture so far in big tiles (16 x 9), mixed in at 60 %: the mosaic of neos.io. Amount 1 = only tiles, 0 = none.`);
   const ic = L.op(COMPOSE);
-  const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.45, Width: 1.2, r: 0.3, g: 0.2, b: 0.75, r2: 0.08, g2: 0.06, b2: 0.2, r3: 0.01, g3: 0.01, b3: 0.03 });
+  const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.45, Width: 1.2, r: NEOS.blue[0], g: NEOS.blue[1], b: NEOS.blue[2], r2: NEOS.navy[0] * 0.6, g2: NEOS.navy[1] * 0.6, b2: NEOS.navy[2] * 0.6, r3: 0.01, g3: 0.01, b3: 0.03 });
   const noise = L.op("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", { scale: 3, Harmonics: "3", Amount: 0.55, "Blend Mode": "multiply" });
-  L.link(ic, "Next", grad, "Render").link(grad, "Next", noise, "render");
+  const tiles = L.op("Ops.Gl.ImageCompose.Pixelate_v2", { "Blend Mode": "normal", Amount: 0.6, width: 16, height: 9 });
+  L.link(ic, "Next", grad, "Render").link(grad, "Next", noise, "render").link(noise, "trigger", tiles, "render");
   L.at(1, 1);
   const timer = L.op("Ops.Anim.Timer_v2");
   const slow = L.op("Ops.Math.Multiply", { number2: 0.15 });
@@ -381,15 +575,17 @@ function slowBackground(): Lesson {
     Gradient: NeosCon navy, diagonal, in Oklab (smoother colour steps than RGB).
     Big noise, softlight: slow cloudy light and shadow.
     Small noise, screen: a faint second layer, 1.7 x faster: depth.
+    Pixelate at 25 %: big soft tiles in the light (the neos.io mosaic), only just visible.
     Grain: 5 % animated grain against banding. You do not see it; you see the missing steps.
     Vignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on a 16:9 screen.`);
   const ic = L.op(COMPOSE);
   const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "XY", Pos: 0.5, r: NAVY[0] * 0.5, g: NAVY[1] * 0.5, b: NAVY[2] * 0.6, r2: NAVY[0], g2: NAVY[1], b2: NAVY[2], r3: 0.02, g3: 0.02, b3: 0.05, "color space": "Oklab" });
   const big = L.op("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", { scale: 1.6, Harmonics: "3", Amount: 0.7, "Blend Mode": "softlight" });
   const small = L.op("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", { scale: 4, Harmonics: "2", Amount: 0.12, "Blend Mode": "screen", x: 3.1, y: 7.3 });
+  const tiles = L.op("Ops.Gl.ImageCompose.Pixelate_v2", { "Blend Mode": "normal", Amount: 0.25, width: 24, height: 13.5 });
   const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.05, Speed: 5, "Blend Mode": "normal" });
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.25, Sharp: 0.3, Strength: 0.85, Aspect: 0.5625, "Blend Mode": "normal" });
-  L.link(ic, "Next", grad, "Render").link(grad, "Next", big, "render").link(big, "trigger", small, "render").link(small, "trigger", grain, "Render").link(grain, "Next", vig, "Render");
+  L.link(ic, "Next", grad, "Render").link(grad, "Next", big, "render").link(big, "trigger", small, "render").link(small, "trigger", tiles, "render").link(tiles, "trigger", grain, "Render").link(grain, "Next", vig, "Render");
   L.link(t1, "result", big, "time").link(t2, "result", small, "time");
   L.part("Final composition", "Sequence trigger 0 renders the layers into the texture, trigger 1 draws it over the frame.");
   const full = L.op(FULL);
@@ -403,7 +599,7 @@ function fastHits(): Lesson {
     A hit is an envelope: it jumps up (attack, instant) and decays (150 - 500 ms). Fast things read as music.
     Here an Interval fires on every beat of "bpm"; each beat picks a random place and restarts the decay.
     SAFETY: never more than 3 full-screen flashes a second (photosensitive epilepsy). Keep flashes small or partial, like these.`);
-  const seq = start(L, { clear: [0, 0, 0] });
+  const seq = start(L, { clear: SAND.dark as [number, number, number] });
   L.part("The beat", `
     bpm (SEL control) -> 60000 / bpm = milliseconds per beat (500 ms at 120 bpm): Interval's period.
     On every beat two random numbers: where the hit lands.`);
@@ -414,16 +610,23 @@ function fastHits(): Lesson {
   const rx = L.op("Ops.Math.TriggerRandomNumber_v2", { min: -1.6, max: 1.6 });
   const ry = L.op("Ops.Math.TriggerRandomNumber_v2", { min: -0.8, max: 0.8 });
   L.link(beat, "trigger", rx, "Generate").link(rx, "next", ry, "Generate");
-  L.part("The envelope and the ring", `
+  L.part("The envelope and the badge", `
     SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on the beat): size and opacity of the hit.
-    A ring that grows while it fades: the eye reads one hit, not a blink.`);
+    One Transform puts the hit in place and grows it while it fades: the eye reads one hit, not a blink.
+    Under it a Sequence draws three shapes: a Circle with 4 segments is a diamond. Two outlines a little apart, coral and petrol, and a sand dot: the sandstorm.de badges.`);
   const env = L.op("Ops.Anim.SimpleAnim_v2", { start: 1, end: 0, duration: 0.35, "Wait for Reset": false });
   L.link(seq, "trigger 0", env, "exe").link(ry, "next", env, "reset");
-  const hit = shape(L, [env, "Next"], CIRCLE, { radius: 0.3, innerRadius: 0.75, segments: 64 }, [1, 0.85, 0.6]);
-  L.link(rx, "result", hit.t, "posX").link(ry, "result", hit.t, "posY").link(env, "result", hit.m, "a");
-  L.at(1, 1);
+  const place = L.op("Ops.Graphics.Transform");
+  L.link(env, "Next", place, "render").link(rx, "result", place, "posX").link(ry, "result", place, "posY");
   const grow = L.op("Ops.Math.MapRange", { "old min": 1, "old max": 0, "new min": 0.6, "new max": 1.6 });
-  L.link(env, "result", grow, "value").link(grow, "result", hit.t, "scale");
+  L.link(env, "result", grow, "value").link(grow, "result", place, "scale");
+  const parts = L.seq([place, "trigger"]);
+  const a = shape(L, [parts, "trigger 0"], CIRCLE, { radius: 0.3, innerRadius: 0.82, segments: 4 }, SAND.coral, { posX: -0.025, posY: 0.025 });
+  L.at(1, 4);
+  const b = shape(L, [parts, "trigger 1"], CIRCLE, { radius: 0.3, innerRadius: 0.82, segments: 4 }, SAND.petrol.map((v) => v * 1.4), { posX: 0.025, posY: -0.025 });
+  L.at(2, 4);
+  const dot = shape(L, [parts, "trigger 2"], CIRCLE, { radius: 0.05, segments: 4 }, SAND.sand);
+  for (const m of [a.m, b.m, dot.m]) L.link(env, "result", m, "a");
   return L;
 }
 
@@ -441,8 +644,8 @@ function audioLevel(): Lesson {
   const L = new Lesson();
   L.intro("How loud is it?", `
     AudioInput_v3 is the machine's audio input (the switcher's default input device); AudioAnalyzer_v2 measures it every frame.
-    RMS Volume is the loudness (0 = silence). Raw it jitters: Smooth with a fast rise and a slow fall is what our eyes expect from light.`);
-  const seq = start(L);
+    Average Volume is the loudness (the mean of the spectrum, 0 = silence; RMS Volume looks right but never drops below 0.5 in cables). Raw it jitters: Smooth with a fast rise and a slow fall is what our eyes expect from light.`);
+  const seq = start(L, { clear: [0.02, 0.02, 0.06] });
   L.part("The level: gain and Smooth", `
     gain: the SEL control: how much the level counts. Set it at the sound check, with the real PA, not in the office.
     Smooth: Inc factor 1.5 = follows a rise almost at once; Dec factor 12 = falls back slowly. (Higher factor = slower.)
@@ -450,7 +653,7 @@ function audioLevel(): Lesson {
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.5 });
   const gain = L.number("gain", 4);
   const amp = L.op("Ops.Math.Multiply");
-  L.link(an, "RMS Volume", amp, "number1").link(gain, "Value", amp, "number2");
+  L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
   const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1.5, "Dec factor": 12 });
   L.link(an, "Trigger Out", smooth, "Update").link(amp, "result", smooth, "Value");
   L.at(1, 5);
@@ -458,12 +661,14 @@ function audioLevel(): Lesson {
   L.link(smooth, "Result", size, "value");
   const viz = L.op("Ops.Ui.VizNumber");
   L.link(smooth, "Result", viz, "Number");
-  L.part("Draw", "A soft halo and a core, both scaled by the level: silence = a small calm circle (a good state for pauses).");
+  L.part("Draw", "A soft blue halo, a cyan core and a thin yellow diamond (the neos.io colours), all scaled by the level: silence = small and calm (a good state for pauses).");
   const both = L.seq([smooth, "Next"]);
-  const glow = shape(L, [both, "trigger 0"], CIRCLE, { radius: 0.6, segments: 96 }, [0.25, 0.3, 1, 0.25]);
+  const glow = shape(L, [both, "trigger 0"], CIRCLE, { radius: 0.6, segments: 96 }, [0.1, 0.2, 1, 0.3]);
   L.at(1, 1);
-  const core = shape(L, [both, "trigger 1"], CIRCLE, { radius: 0.32, segments: 96 }, [0.75, 0.8, 1]);
-  L.link(size, "result", glow.t, "scale").link(size, "result", core.t, "scale");
+  const core = shape(L, [both, "trigger 1"], CIRCLE, { radius: 0.32, segments: 96 }, NEOS.cyan);
+  L.at(2, 1);
+  const frame = shape(L, [both, "trigger 2"], CIRCLE, { radius: 0.8, innerRadius: 0.97, segments: 4 }, NEOS.yellow);
+  L.link(size, "result", glow.t, "scale").link(size, "result", core.t, "scale").link(size, "result", frame.t, "scale");
   return L;
 }
 
@@ -512,31 +717,50 @@ function bassAndBeat(): Lesson {
   return L;
 }
 
-const SPECTRUM_FRAG = `IN vec2 texCoord;
-UNI sampler2D fft;
-UNI float bars; // range 8 128
+const SPECTRUM_FRAG = "IN vec2 texCoord;\n" + `UNI sampler2D fft;
+UNI float bars; // range 8 96
 UNI float gain; // range 0 4
 UNI float mirror; // range 0 1
 UNI float idle; // range 0 0.3
 UNI float time; // hidden
 UNI vec3 colLow; // color
+UNI vec3 colMid; // color
 UNI vec3 colHigh; // color
+UNI vec3 bg; // color
+
+float level(float bar)
+{
+    // the FFT values are 0 .. 255 (a float texture): scaled here, per pixel, instead of in an array op on the CPU
+    float v = clamp(texture(fft, vec2(pow(bar, 1.6) * 0.5 + 0.002, 0.5)).r / 255.0 * gain, 0.0, 1.0);
+    // silence is not black: a low shimmer keeps the screen alive in pauses
+    return max(v, idle * (0.6 + 0.4 * sin(time * 1.3 + bar * 17.0)));
+}
 
 void main()
 {
-    // the spectrum's lower half (the musical part), as bars; mirrored around the middle
-    float x = texCoord.x;
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    float x = tc.x;
     if (mirror > 0.5) x = abs(x * 2.0 - 1.0);
     float bar = floor(x * bars) / bars;
-    // the FFT values are 0 .. 255 (a float texture): scaled here, per pixel, instead of in an array op on the CPU
-    float level = clamp(texture(fft, vec2(pow(bar, 1.6) * 0.5 + 0.002, 0.5)).r / 255.0 * gain, 0.0, 1.0);
-    // silence is not black: a low shimmer keeps the screen alive in pauses
-    level = max(level, idle * (0.6 + 0.4 * sin(time * 1.3 + bar * 17.0)));
-    float inBar = step(0.15 / bars, fract(x * bars) / bars);
-    float y = abs(texCoord.y - 0.5) * 2.0;
-    float on = step(y, level) * inBar;
-    vec3 col = mix(colLow, colHigh, y);
-    outColor = vec4(col * on, 1.0);
+    float v = level(bar);
+    // the floor line at 30 % of the height: bars above, their reflection below
+    float floorY = 0.3;
+    bool reflected = tc.y < floorY;
+    float y = reflected ? (floorY - tc.y) * 1.6 : (tc.y - floorY) / (1.0 - floorY - 0.08);
+    // each bar is a stack of segments, like an LED meter: lit up to the level
+    float segs = 28.0;
+    float seg = floor(y * segs) / segs;
+    float inBar = step(0.18, fract(x * bars)) * step(fract(x * bars), 0.92);
+    float inSeg = step(0.22, fract(y * segs));
+    float on = step(seg, v) * inBar * inSeg;
+    // colour by height: low, mid, high
+    vec3 c = seg < 0.5 ? mix(colLow, colMid, seg * 2.0) : mix(colMid, colHigh, seg * 2.0 - 1.0);
+    // background: a dark navy gradient, brighter towards the floor, and a soft glow above loud bars
+    vec3 col = bg * (0.6 + 0.6 * exp(-abs(tc.y - floorY) * 6.0));
+    col += c * 0.18 * v * exp(-max(0.0, y - v) * 6.0) * inBar * (reflected ? 0.0 : 1.0);
+    col = mix(col, c, on * (reflected ? 0.22 * (1.0 - y) : 1.0));
+    col += vec3(0.6, 0.8, 1.0) * 0.25 * exp(-abs(tc.y - floorY) * 400.0);  // the floor line
+    outColor = vec4(col, 1.0);
 }`;
 
 function spectrumShader(): Lesson {
@@ -552,9 +776,11 @@ function spectrumShader(): Lesson {
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.7 });
   const tex = L.op("Ops.Gl.ArrayToTexture_v2", { "Source Structure": "MONO", Size: "Row", Filter: "linear" });
   L.link(an, "FFT Array", tex, "array").link(an, "Trigger Out", tex, "Update");
-  L.part("The shader", "Open it (Fragment Code): bars, gain, mirror and the two colours are its uniforms. Edit the code in the editor; the switcher reloads on save.");
+  L.part("The shader", `
+    Open it (Fragment Code): bars, gain, mirror, idle and the colours are its uniforms. Edit the code in the editor; the switcher reloads on save.
+    Each bar is a stack of LED segments, coloured by height (low, mid, high); below the floor line its reflection, faint. A soft glow over loud bars.`);
   const timer = L.op("Ops.Anim.Timer_v2");
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": SPECTRUM_FRAG, bars: 48, gain: 1.6, mirror: 1, idle: 0.08, "colLow X": 0.2, "colLow Y": 0.3, "colLow Z": 1, "colHigh X": 1, "colHigh Y": 0.35, "colHigh Z": 0.6 });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": SPECTRUM_FRAG, bars: 48, gain: 1.6, mirror: 1, idle: 0.08, ...vec3("colLow", [0.15, 0.25, 1]), ...vec3("colMid", NEOS.cyan), ...vec3("colHigh", NEOS.yellow), ...vec3("bg", NEOS.navy.map((v) => v * 0.5)) });
   const full = L.op(FULL);
   L.link(tex, "Next", sh, "render").link(sh, "trigger", full, "render").link(tex, "Texture out", sh, "fft").link(timer, "Time", sh, "time");
   return L;
@@ -700,7 +926,8 @@ function logoBug(): Lesson {
   L.intro("A logo bug (corner logo)", `
     Texture_v3 loads logo.png; in the switcher its File is an image control: pick another image from this folder or the show's images/ folder, or upload one from the iPad.
     IN: a keyframed scale with "back out" easing (overshoots, then settles). WHILE ON: a very slow LFO, 1.5 % breathing.
-    OUT: as in the lower third (outSeconds 0.4).`);
+    OUT: as in the lower third (outSeconds 0.4).
+    The look: no plate. The logo's shape in one light colour, a soft shadow, three pixel squares stepping down beside it (the corners of neos.io).`);
   const seq = start(L, { transparent: true });
   L.part("Out", "outSeconds 0.4; BoolAnim runs 1 -> 0 when onAir becomes 0 (lesson 11).");
   const out = outAnimation(L, [seq, "trigger 0"], 0.4);
@@ -709,22 +936,19 @@ function logoBug(): Lesson {
   L.animate(pop, "value", [[0, 0], [0.7, 1, EASE.backOut]]);
   const breathe = L.op("Ops.Anim.LFO_v4", { Frequency: 0.05, "Range Min": 0.985, "Range Max": 1.015 });
   const scale = L.product([pop, "result"], [breathe, "Result"], [out, "value"]);
-  L.part("Plate and logo", `
-    The logo: top right, pivot right / top so it scales from the corner; width = height x the image's aspect, so any logo fits.
-    The plate: light, 0.04 larger on every side, at 90 %: a dark logo stays readable over any program. Leave it out (or make it dark) for a white logo.`);
+  L.part("Logo and shader", `
+    The shader uses only the logo's alpha (its shape) and paints it in "col": any logo, also a dark one, works on a dark program.
+    The shadow is the logo blurred (a small mipmap level, free on the GPU): readable over a bright program too.
+    Three pixel squares in "accent" pop in one after the other as the logo appears ("appear" = the pop keyframes).
+    size, col, accent and shadow are SEL controls; scale and fade come from the animations.`);
   const tex = L.op("Ops.Gl.Texture_v3", { File: "logo.png", Filter: "mipmap", Wrap: "clamp to edge" });
-  const w = L.op("Ops.Math.Multiply", { number2: 0.22 });
-  L.link(tex, "Aspect Ratio", w, "number1");
-  const parts = L.seq([out, "trigger"]);
+  const info = L.op("Ops.Gl.CanvasInfo");
   L.at(1, 0);
-  const plate = shape(L, [parts, "trigger 0"], RECT, { width: 1, height: 0.3, "pivot x": "right", "pivot y": "top" }, [0.96, 0.96, 0.98], { posX: 1.89, posY: 1.04 });
-  const plateW = L.op("Ops.Math.Sum", { number2: 0.08 });
-  const plateA = L.op("Ops.Math.Multiply", { number2: 0.9 });
-  L.link(w, "result", plateW, "number1").link(plateW, "result", plate.mesh, "width").link(scale, "result", plate.t, "scale");
-  L.link(out, "value", plateA, "number1").link(plateA, "result", plate.m, "a");
-  L.at(2, 0);
-  const logo = shape(L, [parts, "trigger 1"], RECT, { width: 1, height: 0.22, "pivot x": "right", "pivot y": "top" }, [1, 1, 1], { posX: 1.85, posY: 1.0 });
-  L.link(tex, "Texture", logo.m, "texture").link(w, "result", logo.mesh, "width").link(scale, "result", logo.t, "scale").link(out, "value", logo.m, "a");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": BUG_FRAG, size: 0.16, shadow: 0.7, ...vec3("col", [0.96, 0.96, 1]), ...vec3("accent", NEOS.cyan) });
+  const full = L.op(FULL);
+  L.link(out, "trigger", sh, "render").link(sh, "trigger", full, "render");
+  L.link(tex, "Texture", sh, "logo").link(tex, "Aspect Ratio", sh, "logoAspect").link(info, "Aspect Ratio", sh, "aspect");
+  L.link(scale, "result", sh, "scale").link(pop, "result", sh, "appear").link(out, "value", sh, "fade");
   return L;
 }
 
@@ -920,12 +1144,15 @@ void main()
                   logoCover(logoB, logoUV(q, vec2(0.5), size, aspect, aspectB), texB), which);
     float lit = smoothstep(0.12, 0.35, a);
     // logo dots big and coloured across the frame, the others a faint dust
-    float r = min(0.4, mix(0.1, 0.36, lit) * (1.0 + bass * scatter * 0.3));
+    float r = min(0.4, mix(0.12, 0.36, lit) * (1.0 + bass * scatter * 0.3));
     float aa = fwidth(p.y);
     float on = 1.0 - smoothstep(r - aa, r + aa, length(fract(p) - jitter));
     float tw = 1.0 - twinkle * 0.25 * (1.0 + sin(time * 2.0 + hash(cell + 7.0) * 6.2832));
-    vec3 col = mix(colA * 0.18, mix(colA, colB, smoothstep(0.25, 0.75, tc.x)), lit);
-    outColor = vec4(col * on * tw, 1.0);
+    vec3 col = mix(colA * 0.25, mix(colA, colB, smoothstep(0.25, 0.75, tc.x)), lit);
+    // a soft glow around the logo's dots, and a deep navy behind everything: depth instead of flat black
+    float glow = lit * (1.0 - smoothstep(0.0, 0.5, length(fract(p) - jitter))) * 0.35;
+    vec3 back = mix(vec3(0.01, 0.01, 0.025), vec3(0.07, 0.05, 0.17), 1.0 - smoothstep(0.0, 0.8, length((tc - 0.5) * vec2(aspect, 1.0))));
+    outColor = vec4(back + col * (on + glow) * tw, 1.0);
 }`;
 
 function logoDots(): Lesson {
@@ -1144,6 +1371,217 @@ function logoMorph(): Lesson {
   return L;
 }
 
+// ---- 8 brand looks ----------------------------------------------------------------------------------------------
+
+/** The level of the audio input, smoothed (lesson 06) and scaled by a SEL control "gain"; returns the Smooth op (out "Result", trigger "Next") */
+function loudness(L: Lesson, seq: string): string {
+  const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.5 });
+  const gain = L.number("gain", 4);
+  const amp = L.op("Ops.Math.Multiply");
+  L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
+  const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1.5, "Dec factor": 12 });
+  L.link(an, "Trigger Out", smooth, "Update").link(amp, "result", smooth, "Value");
+  return smooth;
+}
+
+function neosMosaic(): Lesson {
+  const L = new Lesson();
+  L.intro("15a · neos.io: a mosaic that listens", `
+    The neos.io look: navy to royal blue, big square tiles in slightly different shades, cyan and yellow as accents.
+    One shader draws all tiles; the level of the room lights them from the middle outwards, every tile with its own small offset, so the edge is ragged.
+    Silence: a calm, slowly breathing mosaic. Loud: cyan light spreading out, a few yellow tiles at its edge.`);
+  const seq = start(L, { clear: [0.02, 0.02, 0.06] });
+  L.part("The level", "Audio level as in lesson 06: gain (SEL) x Average Volume, Smooth: fast up, slow down.");
+  const level = loudness(L, seq);
+  L.part("The shader", `
+    Open Fragment Code: tiles = how many rows; navy, blue = the calm mosaic; lit, accent = the light. All SEL controls.
+    hash(cell) gives every tile its own random number: its shade, its breathing, its offset in the light.`);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": MOSAIC_LEVEL_FRAG, tiles: 9, ...vec3("navy", NEOS.navy), ...vec3("blue", NEOS.blue), ...vec3("lit", NEOS.cyan), ...vec3("accent", NEOS.yellow) });
+  const full = L.op(FULL);
+  L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
+  L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
+  return L;
+}
+
+function sandstormHits(): Lesson {
+  const L = new Lesson();
+  L.intro("15b · sandstorm.de: hits as badges", `
+    The sandstorm look on dark: sand, coral and petrol; rounded diamonds; a pattern of small diamonds; two outlines a little apart, each in its own colour.
+    The beat of lesson 05, drawn by one shader: on every beat a badge pops up at a random place, grows while it fades and lights the diamond pattern around it.`);
+  const seq = start(L, { clear: SAND.dark as [number, number, number] });
+  L.part("The beat", "As in lesson 05: bpm (SEL) -> Interval; on every beat a random place and the envelope restarts (1 -> 0 in 0.5 s).");
+  const bpm = L.number("bpm", 120);
+  const ms = L.op("Ops.Math.Divide", { number1: 60000 });
+  const beat = L.op("Ops.Trigger.Interval");
+  L.link(bpm, "Value", ms, "number2").link(ms, "result", beat, "interval");
+  const rx = L.op("Ops.Math.TriggerRandomNumber_v2", { min: -1.4, max: 1.4 });
+  const ry = L.op("Ops.Math.TriggerRandomNumber_v2", { min: -0.7, max: 0.7 });
+  L.link(beat, "trigger", rx, "Generate").link(rx, "next", ry, "Generate");
+  const env = L.op("Ops.Anim.SimpleAnim_v2", { start: 1, end: 0, duration: 0.5, "Wait for Reset": false });
+  L.link(seq, "trigger 0", env, "exe").link(ry, "next", env, "reset");
+  L.part("The shader", `
+    Open Fragment Code: diamond() is the rounded diamond (a rounded square turned 45 degrees); the pattern repeats it in a grid.
+    env, hx, hy come from the beat; colA, colB, dots, bg are SEL colours.`);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": HITS_FRAG, ...vec3("colA", SAND.coral), ...vec3("colB", SAND.petrol.map((v) => v * 1.4)), ...vec3("dots", SAND.sand), ...vec3("bg", SAND.dark) });
+  const full = L.op(FULL);
+  L.link(env, "Next", sh, "render").link(sh, "trigger", full, "render");
+  L.link(env, "result", sh, "env").link(rx, "result", sh, "hx").link(ry, "result", sh, "hy").link(info, "Aspect Ratio", sh, "aspect");
+  return L;
+}
+
+function sandstormDunes(): Lesson {
+  const L = new Lesson();
+  L.intro("15c · sandstorm.de: dunes", `
+    The wavy layers of the sandstorm logo as a slow background: bands in sand and coral, lit from above, each with a soft shadow on the one below.
+    SLOW rules (lesson 04): speed 0.25 = a wave takes about 25 s to pass; the level of the room lifts the waves a little, never fast.
+    Grain and a vignette keep the dark parts smooth on big screens.`);
+  const seq = start(L, { clear: SAND.dark as [number, number, number] });
+  L.part("The level", "Audio level as in lesson 06; here it only makes the waves a little higher.");
+  const level = loudness(L, seq);
+  L.part("The shader", `
+    Open Fragment Code: wave() is each band's middle line (two slow sines and noise); bands, speed, tilt and the colours are SEL controls.
+    Try tilt 0 for flat dunes, bands 10 for fine sand.`);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": DUNES_FRAG, bands: 6, speed: 0.25, tilt: 0.18, ...vec3("sand", SAND.sand), ...vec3("coral", SAND.coral), ...vec3("petrol", SAND.petrol), ...vec3("bg", SAND.dark) });
+  const full = L.op(FULL);
+  L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
+  L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
+  return L;
+}
+
+// ---- 15d: glowing dot columns (after a Blender loop by Ducky 3D) ----
+
+const COLUMNS_FRAG = "IN vec2 texCoord;\n" + `UNI float time; // hidden
+UNI float aspect; // hidden
+UNI float level; // hidden
+UNI float columns; // range 16 80
+UNI float speed; // range 0 1
+UNI vec3 hot; // color
+UNI vec3 warm; // color
+` + SHAPES_GLSL + `
+// light as heat: black, a deep warm brown, the warm colour, the hot colour, almost white at the top
+vec3 heat(float i)
+{
+    vec3 c = mix(vec3(0.0), warm * 0.35, smoothstep(0.0, 0.3, i));
+    c = mix(c, warm, smoothstep(0.2, 0.6, i));
+    c = mix(c, hot, smoothstep(0.5, 0.95, i));
+    return c + vec3(1.0, 0.95, 0.85) * 0.35 * smoothstep(0.9, 1.4, i);
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    float t = time * speed;
+    // columns across the width; dots along each column, closer than they are wide (they overlap like bokeh)
+    float cx = tc.x * columns;
+    float ci = floor(cx);
+    float fx = fract(cx) - 0.5;
+    float cy = tc.y * columns / aspect / 0.6;
+    float fy = (fract(cy + hash(vec2(ci, 1.0))) - 0.5) * 0.6;
+    // a slow, soft noise field sets the light: dark blobs swim through the glow
+    float b = 0.7 * vnoise(vec2(ci * 0.09 + t * 0.6, tc.y * 1.8 - t)) + 0.3 * vnoise(vec2(ci * 0.23 - t * 0.8, tc.y * 3.7 + t * 0.7));
+    b = (0.15 + 0.85 * smoothstep(0.1, 0.8, b)) * (0.9 + 0.6 * level);
+    float body = exp(-fx * fx * 16.0);                       // the column's own soft light
+    float d = length(vec2(fx, fy));
+    float disc = smoothstep(0.34, 0.26, d) * (0.75 + 0.25 * smoothstep(0.1, 0.3, d)); // a dot, brighter at its rim
+    vec3 col = heat(b * (0.55 * body + 0.85 * disc));
+    // vignette and grain
+    vec2 p = tc - 0.5;
+    col *= 1.0 - 0.5 * smoothstep(0.3, 0.8, length(p * vec2(aspect * 0.6, 1.0)));
+    col += (hash(tc * 731.0 + fract(time) * 17.0) - 0.5) * 0.02;
+    outColor = vec4(col, 1.0);
+}`;
+
+// ---- 15e: a floor of tiles that light up near a moving point (after Blender loops by Ducky 3D) ----
+
+const FLOOR_FRAG = "IN vec2 texCoord;\n" + `UNI float time; // hidden
+UNI float aspect; // hidden
+UNI float level; // hidden
+UNI float tiles; // range 4 30
+UNI float speed; // range 0 2
+UNI float reach; // range 0.5 6
+UNI vec3 base; // color
+UNI vec3 lit; // color
+UNI vec3 rim; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + `
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    // a floor seen at an angle: further up the screen = further away (the horizon just above the frame)
+    float z = 0.55 / (0.62 - p.y);
+    vec2 g = vec2(p.x * z * 1.3, z) * tiles * 0.5 + vec2(0.0, time * speed);
+    vec2 cell = floor(g);
+    vec2 f = fract(g) - 0.5;
+    // the moving point, in floor cells: it wanders left and right ahead of the camera
+    vec2 orb = vec2(sin(time * 0.37) * tiles * 0.45, tiles * 0.5 * 0.95 + time * speed + sin(time * 0.23) * 1.5);
+    float dist = length(cell + 0.5 - orb);
+    float prox = exp(-dist * dist / (reach * reach)) * (0.7 + 0.8 * level);
+    // a rounded tile with a bevel: light from the top left, the bevel catches it
+    float d = roundBox(f, vec2(0.42), 0.1);
+    float aa = fwidth(g.y) * 1.5;
+    float inside = 1.0 - smoothstep(-aa, aa, d);
+    float edge = smoothstep(-0.09, 0.0, d);
+    float facing = dot(normalize(f + 1e-4), vec2(-0.6, 0.8));
+    vec3 tile = mix(base, lit, smoothstep(0.0, 1.0, prox)) * (0.8 + 0.3 * hash(cell));
+    tile += rim * edge * max(facing, 0.0) * (0.35 + prox);
+    tile *= 1.0 - 0.35 * edge * max(-facing, 0.0);
+    vec3 col = mix(bg * 0.4, tile, inside);
+    // glow around the lit tiles, fading with distance
+    col += lit * prox * 0.25;
+    col = mix(col, bg, smoothstep(1.2, 3.5, z));
+    col *= 1.0 - 0.4 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.2)));
+    col += (hash(tc * 577.0 + fract(time) * 23.0) - 0.5) * 0.02;
+    outColor = vec4(col, 1.0);
+}`;
+
+function glowColumns(): Lesson {
+  const L = new Lesson();
+  L.intro("15d · Glowing columns", `
+    After a Blender loop by Ducky 3D, redrawn as one 2D shader: columns of soft dots, a slow noise field moving light and dark through them.
+    The colours are a heat scale, black -> brown -> "warm" -> "hot" -> almost white: the sandstorm sand and coral here. The level adds a little light.
+    The trick of many 3D looks: one simple shape repeated densely, one hue, soft light and grain. All of it fits in a fragment shader.`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06; here it only brightens the glow a little.");
+  const level = loudness(L, seq);
+  L.part("The shader", `
+    Open Fragment Code: columns, speed and the two colours are SEL controls. heat() maps light to colour; disc is a dot, body the column's own glow.
+    Try columns 24 for big bokeh dots, or cyan and blue for a neos.io version.`);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": COLUMNS_FRAG, columns: 44, speed: 0.12, ...vec3("hot", SAND.sand), ...vec3("warm", [0.85, 0.32, 0.08]) });
+  const full = L.op(FULL);
+  L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
+  L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
+  return L;
+}
+
+function tileFloor(): Lesson {
+  const L = new Lesson();
+  L.intro("15e · neos.io: a floor of tiles", `
+    After Blender loops by Ducky 3D: a floor of rounded tiles seen at an angle, moving slowly towards you; near a wandering point the tiles light up in cyan.
+    2.5D, not 3D: the shader turns the screen position into a place on the floor (further up = further away), then draws a tile there with a lit bevel.
+    neos.io colours: navy tiles, cyan light, a blue rim, fog into the dark at the back.`);
+  const seq = start(L, { clear: [0.01, 0.01, 0.04] });
+  L.part("The level", "Audio level as in lesson 06: the point lights more tiles when the room is loud.");
+  const level = loudness(L, seq);
+  L.part("The shader", `
+    Open Fragment Code: z is the distance on the floor; orb is the wandering point; prox how close a tile is to it (reach = how far its light goes).
+    tiles, speed, reach and the four colours are SEL controls.`);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": FLOOR_FRAG, tiles: 12, speed: 0.4, reach: 2.2, ...vec3("base", NEOS.navy.map((v) => v * 0.9)), ...vec3("lit", NEOS.cyan), ...vec3("rim", [0.25, 0.4, 1]), ...vec3("bg", [0.01, 0.01, 0.04]) });
+  const full = L.op(FULL);
+  L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
+  L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
+  return L;
+}
+
 // ---- the show --------------------------------------------------------------------------------------------------
 
 const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
@@ -1154,6 +1592,7 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["5 Keys", "5-keys", [["11-lt-lower-third", lowerThird], ["12-key-logo-bug", logoBug]], true],
   ["6 GPU, not CPU", "6-gpu", [["13a-many-cpu", manyCpu], ["13b-many-instanced", manyInstanced], ["13c-many-shader", manyShader]]],
   ["7 Playing with logos", "7-logos", [["14a-logo-dots", logoDots], ["14b-logo-light", logoLight], ["key-14c-logo-dissolve", logoDissolve], ["key-14d-logo-morph", logoMorph]], true],
+  ["8 Brand looks", "8-brand", [["15a-neos-mosaic", neosMosaic], ["15b-sandstorm-hits", sandstormHits], ["15c-sandstorm-dunes", sandstormDunes], ["15d-glow-columns", glowColumns], ["15e-tile-floor", tileFloor]]],
 ];
 
 const show = {
