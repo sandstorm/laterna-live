@@ -50,6 +50,10 @@ const STILLS: Record<string, [number, number, number]> = {
   "16d-ring-tunnel": [960, 540, 60],
   "16e-halftone-logo": [960, 540, 60],
   "16f-burst": [960, 540, 80],
+  "16g-logo-rays": [960, 540, 30],
+  "16h-logo-embers": [960, 540, 120],
+  "16i-blobs": [960, 540, 60],
+  "16j-cells": [960, 540, 60],
 };
 
 /** the backdrop under keys (premultiplied RGBA from the player): a dark slate */

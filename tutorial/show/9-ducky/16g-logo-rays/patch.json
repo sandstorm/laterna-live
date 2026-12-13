@@ -1,0 +1,644 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 452
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 562
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 672
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1074
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1184
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1570,
+     "y": 1074
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1610,
+     "y": 1184
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1420,
+     "y": 1294
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1.5
+    },
+    {
+     "name": "Dec factor",
+     "value": 12
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Trigger Out",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1325,
+     "y": 1404
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "neoscon.png"
+    },
+    {
+     "name": "Filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1806
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op11",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1806
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op12",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 1806
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI sampler2D logo;\nUNI float logoAspect; // hidden\nUNI float aspect; // hidden\nUNI float time; // hidden\nUNI float level; // hidden\nUNI float size; // range 0.2 0.9\nUNI float rays; // range 0 1.5\nUNI float shine; // range 0 4\nUNI vec3 colA; // color\nUNI vec3 colB; // color\nUNI vec3 bg; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// where a frame position (0..1) lies on the logo (0..1 inside): the logo centred at pos, as wide as size x the frame\nvec2 logoUV(vec2 tc, vec2 pos, float size, float aspect, float logoAspect)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / logoAspect) + 0.5;\n}\n// the logo's alpha = its shape (its colours are not used)\nfloat logoAlpha(sampler2D t, vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return texture(t, uv).a;\n}\n// how much of an area \"texels\" logo pixels wide the logo covers: a mipmap level holds exactly that (made at upload)\nfloat logoCover(sampler2D t, vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return textureLod(t, uv, max(0.0, log2(texels))).a;\n}\n\n// the light the logo gives off at a frame position: its shape, a little blurred (a coarser mipmap level), coloured left to right\nvec3 emit(vec2 q, float texels)\n{\n    vec2 uv = logoUV(q, vec2(0.5), size, aspect, logoAspect);\n    return mix(colA, colB, clamp(uv.x, 0.0, 1.0)) * logoCover(logo, uv, texels);\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    // the source of the rays wanders slowly behind the logo\n    vec2 c = vec2(0.5) + vec2(sin(time * 0.31) * 0.16, cos(time * 0.23) * 0.1);\n    float len = rays * (0.6 + 0.5 * level);\n    // light shafts: walk from this pixel towards the source and add up the logo's light on the way, fading with distance\n    vec3 acc = vec3(0.0);\n    float w = 1.0, total = 0.0;\n    float jitter = hash(tc * 913.0 + fract(time)) / 48.0;            // hides the steps\n    for (int i = 0; i < 48; i++)\n    {\n        float k = float(i) / 48.0 + jitter;\n        acc += emit(mix(tc, c, k * len), 8.0) * w;\n        total += w;\n        w *= 0.955;\n    }\n    vec3 col = bg + acc / total * shine * (1.0 + 0.8 * level);\n    col += emit(tc, 64.0) * 0.35;                                    // a soft halo round the letters\n    // the logo itself on top, almost white, a hint of its colour\n    vec2 uv = logoUV(tc, vec2(0.5), size, aspect, logoAspect);\n    float a = logoAlpha(logo, uv);\n    col = mix(col, mix(vec3(1.0), mix(colA, colB, uv.x), 0.3), a);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    col *= 1.0 - 0.45 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.0)));\n    outColor = vec4(col + (hash(tc * 577.0 + fract(time) * 9.0) - 0.5) * 0.02, 1.0);\n}"
+    },
+    {
+     "name": "size",
+     "value": 0.55
+    },
+    {
+     "name": "rays",
+     "value": 0.8
+    },
+    {
+     "name": "shine",
+     "value": 1.6
+    },
+    {
+     "name": "colA X",
+     "value": 0.37254901960784315
+    },
+    {
+     "name": "colA Y",
+     "value": 0.796078431372549
+    },
+    {
+     "name": "colA Z",
+     "value": 0.9607843137254902
+    },
+    {
+     "name": "colB X",
+     "value": 0.6423529411764706
+    },
+    {
+     "name": "colB Y",
+     "value": 0.37411764705882355
+    },
+    {
+     "name": "colB Z",
+     "value": 1.1858823529411764
+    },
+    {
+     "name": "bg X",
+     "value": 0.005
+    },
+    {
+     "name": "bg Y",
+     "value": 0.005
+    },
+    {
+     "name": "bg Z",
+     "value": 0.02
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op13",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "logo",
+     "links": [
+      {
+       "portIn": "logo",
+       "portOut": "Texture",
+       "objIn": "op13",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "logoAspect",
+     "links": [
+      {
+       "portIn": "logoAspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op13",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "level",
+     "links": [
+      {
+       "portIn": "level",
+       "portOut": "Result",
+       "objIn": "op13",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op13",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1884
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1994
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16g · Logo light rays"
+    },
+    {
+     "name": "text",
+     "value": "The logo glows, and shafts of light stream out of its letters,\nas if a light stood behind it; the source wanders slowly, so the\nrays sweep.\nThe trick (volumetric light, the 2D way): each pixel walks 48\nsteps towards the light source and adds up the logo's light it\npasses.\nLoud = longer, brighter rays. An opener or a sponsor moment."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1180,
+     "y": 362
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The level"
+    },
+    {
+     "name": "text",
+     "value": "Audio level as in lesson 06: the rays grow longer and brighter\nwhen it is loud."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 912
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1180,
+     "y": 862
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 780,
+     "h": 632,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "Open Fragment Code: emit() is the logo's light at a place; the\nloop walks towards the source c and adds it up, weaker with each\nstep.\nrays (how far the walk goes), shine, size and the colours are\nSEL controls. 48 texture reads a pixel: still cheap for a GPU."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1180,
+     "y": 1594
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 644,
+     "h": 490,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The logo"
+    },
+    {
+     "name": "text",
+     "value": "Only its alpha (the shape) is used; the colours are SEL\ncontrols. Pick another image with alpha in SEL."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1594
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1080,
+     "h": 302,
+     "id": "area2"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

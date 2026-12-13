@@ -1690,6 +1690,7 @@ void main()
 const CONTOUR_FRAG = LOOK_HEAD + `UNI float lines; // range 8 60
 UNI float speed; // range 0 1
 UNI float scale; // range 0.5 4
+UNI float sparkle; // range 0 1
 UNI vec3 low; // color
 UNI vec3 high; // color
 UNI vec3 bg; // color
@@ -1720,6 +1721,13 @@ void main()
     float hn = smoothstep(0.32, 0.68, h);
     vec3 c = mix(low, high, hn);
     vec3 col = bg + c * (line * (0.45 + 0.55 * major) + glow) * (0.8 + 0.5 * level) + c * 0.07 * hn * hn;   // + a faint fill: the hills glow a little
+    // sparkle: here and there a short piece of line flares up and fades, each spot on its own beat
+    vec2 g = p * 26.0;
+    vec2 cell = floor(g);
+    float ph = hash(cell);
+    float tw = pow(max(0.0, sin(time * (0.6 + ph) + ph * 40.0)), 24.0) * step(1.0 - 0.3 * sparkle, hash(cell + 5.0));
+    float spot = exp(-dot(fract(g) - 0.5, fract(g) - 0.5) * 14.0);
+    col += mix(c, vec3(1.0), 0.6) * tw * spot * exp(-d / aa * 0.5) * 1.6 * (1.0 + level);
     outColor = vec4(finish(col, p, 0.6), 1.0);
 }`;
 
@@ -1868,7 +1876,7 @@ function contours(): Lesson {
     After Ducky 3D's abstract Eevee loops: glowing contour lines of a slowly flowing landscape, like a living map.
     The landscape is noise (fbm: noise at four scales added up); each line is where its height crosses a step. Every fifth line is brighter.
     fwidth() keeps the lines one pixel thin at any size. Very calm: a background for long talks.`, CONTOUR_FRAG,
-    { lines: 32, speed: 0.05, scale: 1.6, ...vec3("low", NEOS.purple.map((v) => v * 1.6)), ...vec3("high", NEOS.cyan), ...vec3("bg", [0.015, 0.01, 0.035]) },
+    { lines: 32, speed: 0.05, scale: 1.6, sparkle: 0.5, ...vec3("low", NEOS.purple.map((v) => v * 1.6)), ...vec3("high", NEOS.cyan), ...vec3("bg", [0.015, 0.01, 0.035]) },
     { level: "Audio level as in lesson 06: the lines glow brighter when it is loud.",
       shader: `Open Fragment Code: h is the height; v = h x lines; a line is where v is close to a whole number.
         lines, speed (very slow: 0.05) and scale are SEL controls; low and high colour the valleys and the hills.` });
@@ -1936,6 +1944,274 @@ function burst(): Lesson {
   return L;
 }
 
+// ---- 16g-16j: light and particles with a logo, organic shapes ----
+
+/** like levelLook, plus a logo texture (its alpha is the shape) on the uniforms logo / logoAspect */
+function logoLook(title: string, intro: string, frag: string, values: Record<string, PortValue>, logo: [string, string], opts: { level: string; shader: string }): Lesson {
+  const L = new Lesson();
+  L.intro(title, intro);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", opts.level);
+  const level = loudness(L, seq);
+  L.part("The logo", "Only its alpha (the shape) is used; the colours are SEL controls. Pick another image with alpha in SEL.");
+  const tex = logoTexture(L, logo[0], logo[1]);
+  L.at(1, 0);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  L.part("The shader", opts.shader);
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": frag, ...values });
+  const full = L.op(FULL);
+  L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
+  L.link(tex, "Texture", sh, "logo").link(tex, "Aspect Ratio", sh, "logoAspect");
+  L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
+  return L;
+}
+
+const LOGO_HEAD = "IN vec2 texCoord;\n" + `UNI sampler2D logo;
+UNI float logoAspect; // hidden
+UNI float aspect; // hidden
+UNI float time; // hidden
+UNI float level; // hidden
+UNI float size; // range 0.2 0.9
+`;
+
+const RAYS_FRAG = LOGO_HEAD + `UNI float rays; // range 0 1.5
+UNI float shine; // range 0 4
+UNI vec3 colA; // color
+UNI vec3 colB; // color
+UNI vec3 bg; // color
+` + LOGO_GLSL + `
+// the light the logo gives off at a frame position: its shape, a little blurred (a coarser mipmap level), coloured left to right
+vec3 emit(vec2 q, float texels)
+{
+    vec2 uv = logoUV(q, vec2(0.5), size, aspect, logoAspect);
+    return mix(colA, colB, clamp(uv.x, 0.0, 1.0)) * logoCover(logo, uv, texels);
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    // the source of the rays wanders slowly behind the logo
+    vec2 c = vec2(0.5) + vec2(sin(time * 0.31) * 0.16, cos(time * 0.23) * 0.1);
+    float len = rays * (0.6 + 0.5 * level);
+    // light shafts: walk from this pixel towards the source and add up the logo's light on the way, fading with distance
+    vec3 acc = vec3(0.0);
+    float w = 1.0, total = 0.0;
+    float jitter = hash(tc * 913.0 + fract(time)) / 48.0;            // hides the steps
+    for (int i = 0; i < 48; i++)
+    {
+        float k = float(i) / 48.0 + jitter;
+        acc += emit(mix(tc, c, k * len), 8.0) * w;
+        total += w;
+        w *= 0.955;
+    }
+    vec3 col = bg + acc / total * shine * (1.0 + 0.8 * level);
+    col += emit(tc, 64.0) * 0.35;                                    // a soft halo round the letters
+    // the logo itself on top, almost white, a hint of its colour
+    vec2 uv = logoUV(tc, vec2(0.5), size, aspect, logoAspect);
+    float a = logoAlpha(logo, uv);
+    col = mix(col, mix(vec3(1.0), mix(colA, colB, uv.x), 0.3), a);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    col *= 1.0 - 0.45 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.0)));
+    outColor = vec4(col + (hash(tc * 577.0 + fract(time) * 9.0) - 0.5) * 0.02, 1.0);
+}`;
+
+const EMBERS_FRAG = LOGO_HEAD + `UNI float density; // range 20 120
+UNI float rise; // range 0 0.3
+UNI vec3 hot; // color
+UNI vec3 cool; // color
+UNI vec3 bg; // color
+` + LOGO_GLSL + `
+// how much a frame position lies on the logo's outline (a soft band round its edges) and inside it
+vec2 logoAt(vec2 q)
+{
+    vec2 uv = logoUV(q, vec2(0.5), size, aspect, logoAspect);
+    float soft = logoCover(logo, uv, 12.0);
+    return vec2(smoothstep(0.03, 0.3, soft) * smoothstep(0.98, 0.6, soft), logoCover(logo, uv, 2.0));
+}
+
+// one layer of embers: one per cell, rising; each lights up while it passes the logo's outline
+vec3 embers(vec2 tc, float n, float speed, float seed)
+{
+    float drift = time * speed * n;
+    vec2 g = tc * vec2(aspect, 1.0) * n - vec2(0.0, drift);
+    vec2 cell = floor(g);
+    vec2 home = vec2(hash(cell + seed), hash(cell + seed + 7.0)) * 0.6 + 0.2;
+    home.x += 0.15 * sin(time * 0.7 + hash(cell + seed + 3.0) * 6.2832);   // they sway a little
+    vec2 q = (cell + home + vec2(0.0, drift)) / n / vec2(aspect, 1.0);   // where this ember is in the frame
+    vec2 l = logoAt(q);
+    float b = (0.22 + 3.0 * l.x + 0.8 * l.y) * (1.0 + level);
+    b *= step(0.2, hash(cell + seed + 11.0)) * (0.65 + 0.35 * sin(time * (3.0 + 5.0 * hash(cell + seed)) + seed));
+    float r2 = dot(g - cell - home, g - cell - home);
+    return mix(cool, hot, l.x) * b * (exp(-r2 / 0.006) + 0.4 * exp(-r2 / 0.05));
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    // three layers, near ones bigger and faster: depth
+    vec3 col = embers(tc, density, rise, 1.0) + 0.6 * embers(tc, density * 1.7, rise * 0.6, 21.0) + 1.2 * embers(tc, density * 0.6, rise * 1.5, 47.0);
+    vec2 l = logoAt(tc);
+    col += bg + hot * l.x * 0.3 * (1.0 + level) + hot * l.y * 0.12;   // the outline glows faintly by itself
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    col *= 1.0 - 0.45 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.0)));
+    outColor = vec4(col + (hash(tc * 577.0 + fract(time) * 9.0) - 0.5) * 0.02, 1.0);
+}`;
+
+const BLOBS_FRAG = LOOK_HEAD + `UNI float blobs; // range 2 10
+UNI float speed; // range 0 1
+UNI float soft; // range 0.02 0.4
+UNI vec3 colA; // color
+UNI vec3 colB; // color
+UNI vec3 colC; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + LOOK_TAIL + `
+// smooth minimum: two shapes melt into each other within k
+float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+
+// distance to the blobs (negative inside): circles on slow, looping paths, melted together
+float field(vec2 p)
+{
+    float t = time * speed;
+    float d = 1e3;
+    for (int i = 0; i < 10; i++)
+    {
+        float fi = float(i);
+        if (fi >= blobs) break;
+        vec2 c = vec2(sin(t * (0.5 + 0.17 * fi) + fi * 1.7) * 0.5 * aspect * 0.6, cos(t * (0.4 + 0.13 * fi) + fi * 2.3) * 0.28);
+        float r = (0.08 + 0.07 * hash(vec2(fi, 1.0))) * (1.0 + 0.3 * level);
+        d = smin(d, length(p - c) - r, soft);
+    }
+    return d;
+}
+
+// what lies behind the glass: a fine grid of lines and a soft colour field, so the bending shows
+vec3 behind(vec2 q)
+{
+    vec2 g = abs(fract(q * 14.0) - 0.5);
+    float lines = smoothstep(0.47, 0.5, max(g.x, g.y));
+    float field = vnoise(q * 2.0 + time * 0.05);
+    return bg + mix(colA, colC, field) * (0.08 + 0.1 * field) + colB * lines * 0.22;
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    float d = field(p);
+    vec2 e = vec2(0.002, 0.0);
+    vec2 grad = vec2(field(p + e.xy) - field(p - e.xy), field(p + e.yx) - field(p - e.yx)) / 0.004;
+    // pretend the blobs are round in depth: flat on top in the middle, steep at the edge
+    float t = clamp(-d / 0.14, 0.0, 1.0);
+    float z = sqrt(1.0 - (1.0 - t) * (1.0 - t));
+    vec3 n = normalize(vec3(grad * (1.0 - z), z + 0.05));
+    vec3 L = normalize(vec3(-0.5, 0.6, 0.8));
+    float diff = max(dot(n, L), 0.0);
+    float spec = pow(max(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0), 40.0);
+    float fres = clamp(pow(1.0 - n.z, 1.4) * 1.5, 0.0, 1.0);
+    // glass: what lies behind, bent by the surface (more at the steep rims), each colour a little differently (dispersion)
+    vec2 bend = n.xy * (1.0 - z) * 0.09 + n.xy * 0.02;
+    vec3 seen = vec3(behind(p - bend * 0.9).r, behind(p - bend).g, behind(p - bend * 1.12).b) * 1.6;
+    // tinted by the glass, a shimmer at the rims between two colours (like a soap film), a sharp highlight, a light inside
+    vec3 film = mix(colB, colC, 0.5 + 0.5 * cos(6.2832 * (fres * 1.2 + p.y * 0.5 + time * 0.05)));
+    vec3 body = seen * mix(vec3(1.0), colA * 1.5, 0.35) + colA * 0.12 * diff + film * fres * 0.9 + colB * 0.1 * t * t + vec3(1.0) * spec;
+    float aa = fwidth(d);
+    float inside = smoothstep(aa, -aa, d);
+    // behind them: the grid, and a glow that fades with the distance to the nearest blob
+    vec3 back = behind(p) + colC * 0.14 * exp(-max(d, 0.0) * 9.0) * (0.7 + 0.5 * level);
+    outColor = vec4(finish(mix(back, body, inside), p, 0.6), 1.0);
+}`;
+
+const CELLS_FRAG = LOOK_HEAD + `UNI float cells; // range 2 16
+UNI float speed; // range 0 1
+UNI vec3 membrane; // color
+UNI vec3 nucleus; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + LOOK_TAIL + `
+vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 17.3)); }
+
+// cells: every grid cell holds one moving point; F1 = distance to the nearest point, F2 - F1 = distance to the wall
+vec2 voronoi(vec2 g)
+{
+    vec2 ic = floor(g), f = fract(g);
+    float f1 = 8.0, f2 = 8.0;
+    for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++)
+    {
+        vec2 o = vec2(float(x), float(y));
+        vec2 pt = o + 0.5 + 0.3 * sin(time * speed + 6.2832 * hash2(ic + o));
+        float d = length(pt - f);
+        if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+    }
+    return vec2(f1, f2 - f1);
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    // noise bends the walls: no straight lines, nothing looks computed
+    vec2 g = p * cells;
+    g += (vec2(vnoise(g * 0.7 + time * 0.08), vnoise(g * 0.7 + 9.0 - time * 0.08)) - 0.5) * 0.45;
+    vec2 v = voronoi(g);
+    float aa = fwidth(v.y);
+    float wall = 1.0 - smoothstep(0.008, 0.008 + aa * 1.5 + 0.012, v.y);
+    float glow = exp(-v.y / 0.08) * (0.35 + 0.4 * level);
+    float nuc = exp(-v.x * v.x / 0.012);
+    float inner = smoothstep(0.0, 0.5, v.y) * 0.06;                   // the inside of a cell, faintly lit
+    // a second, bigger layer far behind: depth
+    vec2 w = voronoi(g * 0.45 + 31.0);
+    float far = exp(-w.y / 0.1) * 0.12;
+    vec3 col = bg + membrane * (wall * 0.9 + glow + far) + nucleus * (nuc * 0.5 + inner) * (0.8 + 0.6 * level);
+    outColor = vec4(finish(col, p, 0.7), 1.0);
+}`;
+
+function logoRays(): Lesson {
+  return logoLook("16g · Logo light rays", `
+    The logo glows, and shafts of light stream out of its letters, as if a light stood behind it; the source wanders slowly, so the rays sweep.
+    The trick (volumetric light, the 2D way): each pixel walks 48 steps towards the light source and adds up the logo's light it passes.
+    Loud = longer, brighter rays. An opener or a sponsor moment.`, RAYS_FRAG,
+    { size: 0.55, rays: 0.8, shine: 1.6, ...vec3("colA", NEOS.cyan), ...vec3("colB", NEOS.purple.map((v) => v * 1.8)), ...vec3("bg", [0.005, 0.005, 0.02]) },
+    [LOGO, "neoscon.png"],
+    { level: "Audio level as in lesson 06: the rays grow longer and brighter when it is loud.",
+      shader: `Open Fragment Code: emit() is the logo's light at a place; the loop walks towards the source c and adds it up, weaker with each step.
+        rays (how far the walk goes), shine, size and the colours are SEL controls. 48 texture reads a pixel: still cheap for a GPU.` });
+}
+
+function logoEmbers(): Lesson {
+  return logoLook("16h · Logo from embers", `
+    Embers rise through the dark; when one crosses the logo's outline it flares up. The outline is drawn by the sparks passing through it.
+    No particles on the CPU: every cell of a moving grid holds one ember; the shader works out where it is and asks the logo how bright it should be.
+    Three layers of embers, near ones bigger and faster, give depth. Loud = brighter.`, EMBERS_FRAG,
+    { size: 0.75, density: 45, rise: 0.05, ...vec3("hot", SAND.sand), ...vec3("cool", SAND.coral.map((v) => v * 0.8)), ...vec3("bg", SAND.dark.map((v) => v * 0.5)) },
+    [SANDSTORM, "sandstorm.png"],
+    { level: "Audio level as in lesson 06: the embers burn brighter when it is loud.",
+      shader: `Open Fragment Code: logoAt() says how much a place lies on the outline (x) and inside the logo (y); embers() is one layer.
+        density, rise (speed), size and the colours are SEL controls: hot on the outline, cool elsewhere.` });
+}
+
+function blobs(): Lesson {
+  return levelLook("16i · Glass blobs", `
+    After Ducky 3D's organic loops: blobs of glass drifting and melting into each other; the grid behind them bends through the glass, its colours split a little at the rims.
+    The melting is a smooth minimum (smin) of circle distances. The light pretends they are round in depth: a normal from the distance's slope,
+    which bends what lies behind (refraction, each colour a little differently), plus a highlight and a soap-film shimmer at the rims. Loud = the blobs swell.`, BLOBS_FRAG,
+    { blobs: 7, speed: 0.25, soft: 0.16, ...vec3("colA", NEOS.blue.map((v) => v * 1.3)), ...vec3("colB", NEOS.cyan), ...vec3("colC", NEOS.purple.map((v) => v * 1.8)), ...vec3("bg", [0.01, 0.008, 0.03]) },
+    { level: "Audio level as in lesson 06: the blobs swell.",
+      shader: `Open Fragment Code: field() is the distance to the blobs (smin melts them); grad its slope, n the normal for the light.
+        blobs (how many), speed, soft (how far they melt) and the colours are SEL controls.` });
+}
+
+function cells(): Lesson {
+  return levelLook("16j · Organic cells", `
+    Living cells as under a microscope: glowing walls in coral, a sand-coloured nucleus in each, a second layer of bigger cells far behind.
+    Voronoi: every grid cell holds one moving point, and a pixel belongs to the nearest one; the walls lie where two are equally near.
+    Noise bends the walls, so nothing looks computed. Loud = the walls glow.`, CELLS_FRAG,
+    { cells: 5, speed: 0.4, ...vec3("membrane", SAND.coral), ...vec3("nucleus", SAND.sand), ...vec3("bg", SAND.deep) },
+    { level: "Audio level as in lesson 06: the walls glow brighter.",
+      shader: `Open Fragment Code: voronoi() returns the distance to the nearest point (the nucleus) and to the wall.
+        cells (how many across), speed and the colours are SEL controls. Try petrol walls on black.` });
+}
+
 // ---- the show --------------------------------------------------------------------------------------------------
 
 const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
@@ -1947,7 +2223,7 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["6 GPU, not CPU", "6-gpu", [["13a-many-cpu", manyCpu], ["13b-many-instanced", manyInstanced], ["13c-many-shader", manyShader]]],
   ["7 Playing with logos", "7-logos", [["14a-logo-dots", logoDots], ["14b-logo-light", logoLight], ["key-14c-logo-dissolve", logoDissolve], ["key-14d-logo-morph", logoMorph]], true],
   ["8 Brand looks", "8-brand", [["15a-neos-mosaic", neosMosaic], ["15b-sandstorm-hits", sandstormHits], ["15c-sandstorm-dunes", sandstormDunes], ["15d-glow-columns", glowColumns], ["15e-tile-floor", tileFloor]]],
-  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16b-warp", warp], ["16c-contours", contours], ["16d-ring-tunnel", tunnel], ["16e-halftone-logo", halftone], ["16f-burst", burst]]],
+  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16b-warp", warp], ["16c-contours", contours], ["16d-ring-tunnel", tunnel], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16j-cells", cells]]],
 ];
 
 const show = {
