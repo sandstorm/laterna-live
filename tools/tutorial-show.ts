@@ -2294,46 +2294,60 @@ const OPS_CONTROLS = "The controls (SEL in the switcher) have the names of the s
 
 function contoursOps(): Lesson {
   const L = new Lesson();
-  L.intro("16c · Contour lines, from ops", `
-    The look of 16c without a line of code: a noise landscape (PerlinNoise), cut into 12 steps (Posterize), the steps' edges found (EdgeDetection),
-    coloured (RgbMath), a glow added (lesson 09). Less fine than the shader (no sparkle, no colour by height), but every step is visible.
+  L.intro("16c · Noise landscape, 3D from ops", `
+    The flowing landscape of 16c as a real 3D surface: a flat plane of many small squares, lifted by a noise texture (VertexDisplacementMap),
+    drawn as glowing wire lines over a dark fill (WireframeMaterial). The noise moves, so the camera seems to fly over hills; fog hides the far end.
     ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
-  L.part("The level", "Audio level as in lesson 06: it brightens the glow.");
+  L.part("The level", "Audio level as in lesson 06: loud = higher hills.");
   const level = loudness(L, seq);
-  L.part("Controls", `lines: how many height steps. speed: how fast the landscape flows. scale: how big its hills are.
-    low: the lines' colour (x 2), high: the light from the side, bg: the background.`);
-  const lines = L.number("lines", 12, [4, 30]);
+  L.part("Controls", `lines: grid lines across the plane. speed: how fast you fly. scale: how big the hills are (in the noise).
+    low: the lines' colour, high: the light from one side, bg: the fill between the lines and the background.`);
+  const lines = L.number("lines", 70, [20, 160]);
   const speed = L.number("speed", 0.3, [0, 1]);
-  const scale = L.number("scale", 1.4, [0.5, 4]);
+  const scale = L.number("scale", 3, [0.5, 8]);
   const low = colorVar(L, "low", NEOS.purple, 2);
   const high = colorVar(L, "high", NEOS.cyan, 2);
-  L.part("1 · Lines", `PerlinNoise: a landscape (Scale = scale, 3 harmonics), Z = time x speed x 0.1 lets it flow. Posterize: "lines" flat steps,
-    like a map's height bands. EdgeDetection: only the borders between the steps remain, thin lines. RgbMath c*x: white lines take "low".`);
-  const ic = L.op(COMPOSE);
-  const fbm = L.op("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", { Scale: 1.4, Harmonics: "3", Amount: 1, "Blend Mode": "normal" });
-  const post = L.op("Ops.Gl.ImageCompose.Posterize_v2", { levels: 12, Amount: 1, "Blend Mode": "normal" });
-  const edge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 4, Width: 0.1, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
-  const col = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
-  L.link(ic, "Next", fbm, "render").link(fbm, "trigger", post, "Render").link(post, "Trigger", edge, "Render").link(edge, "Trigger", col, "Render");
-  L.link(clockVar(L, speed, 0.1), "result", fbm, "Z").link(scale, "Value", fbm, "Scale").link(lines, "Value", post, "levels");
-  linkRGB(L, low, col);
-  L.part("2 · Glow", "A quarter-size copy, blurred and brightened (lesson 09); the level makes it brighter.");
-  const [small, boost] = glow(L, [ic, "texture_out"], 3, 1.2);
-  const g = levelTo(L, level, 1.2, 3);
+  const bgRgb = colorVar(L, "bg", [0.01, 0.005, 0.03]);
+  L.part("1 · The heights", `A small texture (256 x 256) of PerlinNoise: white = high. Its Y runs with time x speed: the landscape moves towards
+    the camera. Nothing of it is seen, it only lifts the plane.`);
+  const hc = L.op(COMPOSE, { Size: "Manual", Width: 256, Height: 256 });
+  const noise = L.op("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", { Scale: 3, Harmonics: "3", Amount: 1, "Blend Mode": "normal" });
+  L.link(hc, "Next", noise, "render").link(scale, "Value", noise, "Scale").link(clockVar(L, speed), "result", noise, "Y");
+  L.part("2 · The plane in 3D", `RenderToTexture (4x MSAA) -> Perspective (60 degrees) -> Transform: the plane lies 0.6 below the eye, its middle
+    4 units ahead. WireframeMaterial: lines in "low", filled with "bg". VertexDisplacementMap: lifts every corner along Y by the noise
+    (Extrude follows the level). Rectangle_v4 (axis xz: lying flat, 12 x 12, "lines" columns and rows) is the plane.`);
+  const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
+  const persp = L.op("Ops.Gl.Perspective", { "fov y": 60, "frustum near": 0.1, "frustum far": 40 });
+  const place = L.op("Ops.Graphics.Transform", { posY: -0.6, posZ: -4 });
+  const wire = L.op("Ops.Gl.Shader.WireframeMaterial_v2", { width: 1.2, fill: true, "Fill A": 1, "diffuse A": 1 });
+  linkRGB(L, low, wire, ["diffuse r", "diffuse g", "diffuse b"]);
+  linkRGB(L, bgRgb, wire, ["Fill R", "Fill G", "Fill B"]);
+  const disp = L.op("Ops.Gl.ShaderEffects.VertexDisplacementMap_v5", { Extrude: 0.8, Axis: "Y" });
+  const plane = L.op("Ops.Graphics.Meshes.Rectangle_v4", { width: 12, height: 12, axis: "xz", "num columns": 70, "num rows": 70 });
+  L.link(rtt, "trigger", persp, "render").link(persp, "trigger", place, "render").link(place, "trigger", wire, "render").link(wire, "trigger", disp, "Render");
+  L.link(disp, "trigger", plane, "render").link(hc, "texture_out", disp, "Texture").link(levelTo(L, level, 0.8, 1.6), "result", disp, "Extrude");
+  L.link(lines, "Value", plane, "num columns").link(lines, "Value", plane, "num rows");
+  L.part("3 · Fog", "Fog_v4 by the depth of each pixel: from 3 units on towards the background colour, all of it at 11. Near and far plane as in Perspective.");
+  const fogC = L.op(COMPOSE);
+  const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 3, "Fog End": 11, "Fog Density": 1, nearplane: 0.1, farplane: 40, "Fog A": 1 });
+  linkRGB(L, bgRgb, fog, ["Fog R", "Fog G", "Fog B"]);
+  L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture");
+  L.part("4 · Glow and finish", "A glow (lesson 09; the level brightens it), light in \"high\" from one side (Gradient, multiply), vignette, grain.");
+  const [small, boost] = glow(L, [fogC, "texture_out"], 3, 1.2);
+  const g = levelTo(L, level, 1.2, 2.5);
   L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
-  L.part("3 · Together", "Lines + glow (DrawImage, add), light from one side in \"high\" (Gradient, multiply), the background, vignette, grain.");
   const fin = L.op(COMPOSE);
   const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
   const side = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "X", Pos: 0.5, Amount: 0.35, "Blend Mode": "multiply", r2: 1, g2: 1, b2: 1, r3: 1, g3: 0.8, b3: 1.4 });
   linkRGB(L, high, side);
-  const bgC = backdrop(L, [0.01, 0.005, 0.03]);
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
   const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
-  L.link(ic, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
-  L.link(add, "trigger", side, "Render").link(side, "Next", bgC, "render").link(bgC, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
+  L.link(fogC, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", side, "Render").link(side, "Next", vig, "Render").link(vig, "Trigger", grain, "Render");
   const full = L.op(FULL);
-  L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", small, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
+  L.link(seq, "trigger 1", hc, "Render").link(seq, "trigger 2", rtt, "render").link(seq, "trigger 3", fogC, "Render").link(seq, "trigger 4", small, "Render");
+  L.link(seq, "trigger 5", fin, "Render").link(seq, "trigger 6", full, "render").link(fin, "texture_out", full, "Texture");
   return L;
 }
 
@@ -2391,42 +2405,73 @@ function logoRaysOps(): Lesson {
 
 function tunnelOps(): Lesson {
   const L = new Lesson();
-  L.intro("16d · Ring tunnel, from ops", `
-    The look of 16d from ops: a radial gradient in three colours, circular black stripes over it moving outwards (their Offset runs with time),
-    Twirl turns the rings into a spiral, a dark circle in the middle is the far end. The rings are evenly spaced (no 1 / r depth): flatter than the shader.
+  L.intro("16d · Ring tunnel, 3D from ops", `
+    The tunnel of 16d as a real 3D scene: hexagonal rings in a row along the view, flying towards the camera. A point light at the camera
+    lights them, fog swallows the far ones: the depth comes by itself. Three loops draw every third ring in
+    its own colour. Rendered into a texture, then glow, vignette and grain as in the other looks.
     ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
-  L.part("The level", "Audio level as in lesson 06: loud = stronger twist.");
+  L.part("The level", "Audio level as in lesson 06: loud = brighter light.");
   const level = loudness(L, seq);
-  L.part("Controls", `rings: how many. twist: how much the spiral turns. speed: how fast the rings fly. colA, colB, colC: the colours from the middle
-    outwards. bg: the far end.`);
-  const rings = L.number("rings", 16, [4, 40]);
+  L.part("Controls", `rings: how many (in all three loops). twist: how far each ring is turned against the one before. speed: how fast they fly.
+    colA, colB, colC: the rings' colours. bg: the background.`);
+  const rings = L.number("rings", 36, [9, 90]);
   const twist = L.number("twist", 1, [0, 3]);
   const speed = L.number("speed", 1, [0, 3]);
-  const colA = colorVar(L, "colA", [0.02, 0.03, 0.25]);
-  const colB = colorVar(L, "colB", NEOS.blue, 1.6);
-  const colC = colorVar(L, "colC", [NEOS.cyan[0] * 0.7, NEOS.cyan[1] * 0.7, NEOS.cyan[2] * 0.8]);
-  L.part("Rings", `Gradient (Radial): colA in the middle, colB, colC outside. Stripes (Circular, black, "rings" of them, Width 0.3): the gaps between
-    the rings; Offset = time x speed x -0.08 moves them outwards. Twirl: the middle turned further than the edge, a spiral (twist x 80 .. 200
-    with the level). CircleTexture (bg, soft): the far end.`);
-  const ic = L.op(COMPOSE);
-  const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.4, Width: 1.1 });
-  linkRGB(L, colA, grad);
-  linkRGB(L, colB, grad, ["r2", "g2", "b2"]);
-  linkRGB(L, colC, grad, ["r3", "g3", "b3"]);
-  const gaps = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 16, Width: 0.3, Circular: true, r: 0, g: 0, b: 0, Amount: 1, "Blend Mode": "normal" });
-  const green = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 4, Width: 0.1, Circular: true, r: NEOS.green[0], g: NEOS.green[1], b: NEOS.green[2], Amount: 0.35, "Blend Mode": "multiply" });
-  const twirl = L.op("Ops.Gl.ImageCompose.Twirl_v4", { "Twist amount": 80, Radius: 0.6, Amount: 1, "Blend Mode": "normal" });
-  const far = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.1, fallOff: "SmoothStep", "fade Out": 0.25, a: 1, Amount: 1, "Blend Mode": "normal" });
-  linkRGB(L, colorVar(L, "bg", [0, 0, 0.02]), far);
+  const cols = [colorVar(L, "colA", NEOS.blue, 1.6), colorVar(L, "colB", NEOS.cyan), colorVar(L, "colC", NEOS.green)];
+  L.part("Camera and light", `RenderToTexture: everything below is drawn into a texture (4x MSAA: smooth edges). Perspective: 70 degrees wide; cables puts
+    the camera at 0, 0, 2 looking down -Z. PointLight at the camera; its Intensity follows the level. (Its Radius does not darken far things: PhongMaterial
+    measures the distance after normalizing it, always 1. Fog does that job below.)
+    Transform turns the whole tunnel slowly.`);
+  const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
+  const persp = L.op("Ops.Gl.Perspective", { "fov y": 70, "frustum near": 0.1, "frustum far": 60 });
+  const light = L.op("Ops.Gl.Phong.PointLight_v5", { X: 0, Y: 0, Z: 2, Intensity: 3, R: 1, G: 1, B: 1 });
+  const spin = L.op("Ops.Graphics.Transform");
+  const loops = L.op("Ops.Trigger.Sequence");
+  L.link(seq, "trigger 1", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", light, "Trigger In").link(light, "Trigger Out", spin, "render");
+  L.link(spin, "trigger", loops, "exe").link(levelTo(L, level, 1.1, 2.2), "result", light, "Intensity");
+  const t = clockVar(L, speed);
+  L.link(times(L, [t, "result"], 12), "result", spin, "rotZ");
+  L.part("The rings", `Every ring is 1.2 behind the one before. The time (x speed) modulo 3.6 moves them all towards the camera and starts over
+    after three rings: the ring that passes the camera comes back at the far end. Loop k draws rings k, k + 3, k + 6 ... :
+    z = -(3 i + k) x 1.2 + time mod 3.6, turned by i x twist x 15 degrees. Circle_v4 with 6 segments and an inner radius is a flat hexagonal ring;
+    PhongMaterial (double sided, little specular: light and camera are on one axis, a shine would make every far ring white) lets the light fall on it.`);
+  const per = times(L, [rings, "Value"], 1 / 3);
+  const move = L.op("Ops.Math.Modulo", { number2: 3.6 });
+  L.link(t, "result", move, "number1");
+  const turn = times(L, [twist, "Value"], 15);
+  cols.forEach((rgb, k) => {
+    L.at(k + 1, 0);
+    const mat = L.op("Ops.Gl.Phong.PhongMaterial_v7", { A: 1, "Double Sided Material": true, Shininess: 12, "Specular Amount": 0.3 });
+    linkRGB(L, rgb, mat, ["R", "G", "B"]);
+    const rep = L.op("Ops.Trigger.Repeat_v2", { Repeats: 12 });
+    const z0 = times(L, [rep, "index"], -3.6);
+    const off = L.op("Ops.Math.Sum", { number2: -1.2 * k });
+    const z = L.op("Ops.Math.Sum");
+    const rot = times(L, [rep, "index"], [turn, "result"]);
+    const tr = L.op("Ops.Graphics.Transform");
+    const ring = L.op(CIRCLE, { radius: 1.3, innerRadius: 0.88, segments: 6 });
+    L.link(loops, `trigger ${k}`, mat, "Trigger In").link(mat, "Trigger Out", rep, "Execute").link(per, "result", rep, "Repeats");
+    L.link(move, "result", off, "number1").link(z0, "result", z, "number1").link(off, "result", z, "number2");
+    L.link(rep, "Next", tr, "render").link(z, "result", tr, "posZ").link(rot, "result", tr, "rotZ").link(tr, "trigger", ring, "render");
+  });
+  L.part("Fog", `RenderToTexture also gives the depth of every pixel (textureDepth). Fog_v4 mixes the picture towards a colour by that depth:
+    from 2 units on, fully dark at 14. Its near and far plane must be the Perspective's (0.1, 60).`);
+  const fogC = L.op(COMPOSE);
+  const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 2, "Fog End": 14, "Fog Density": 1, nearplane: 0.1, farplane: 60, "Fog R": 0, "Fog G": 0, "Fog B": 0, "Fog A": 1 });
+  L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture");
+  L.part("Glow and finish", "A glow of the rings (lesson 09), the background behind (lighten), a little chromatic aberration, vignette, grain.");
+  const [small] = glow(L, [fogC, "texture_out"], 6, 1.2);
+  const fin = L.op(COMPOSE);
+  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
+  const bgT = backdrop(L, [0, 0, 0.02]);
+  const ca = L.op("Ops.Gl.ImageCompose.ChromaticAberration_v2", { Pixel: 1.5, Amount: 1 });
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
-  L.link(ic, "Next", grad, "Render").link(grad, "Next", gaps, "Render").link(gaps, "trigger", green, "Render").link(green, "trigger", twirl, "Render");
-  L.link(twirl, "Next", far, "Render").link(far, "Next", vig, "Render");
-  const t = clockVar(L, speed, -0.08);
-  L.link(t, "result", gaps, "Offset").link(t, "result", green, "Offset").link(levelToVar(L, level, twist, 80, 200), "result", twirl, "Twist amount");
-  L.link(rings, "Value", gaps, "Num");
+  const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
+  L.link(fogC, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", bgT, "render").link(bgT, "trigger", ca, "render").link(ca, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
   const full = L.op(FULL);
-  L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", full, "render").link(ic, "texture_out", full, "Texture");
+  L.link(seq, "trigger 2", fogC, "Render").link(seq, "trigger 3", small, "Render").link(seq, "trigger 4", fin, "Render").link(seq, "trigger 5", full, "render").link(fin, "texture_out", full, "Texture");
   return L;
 }
 
@@ -2523,72 +2568,55 @@ function irisOps(): Lesson {
 
 function blobsOps(): Lesson {
   const L = new Lesson();
-  L.intro("16i · Blobs, from ops", `
-    Metaballs from ops: five soft white circles added up, blurred, then Levels cuts at one brightness: where two come close their glow adds up
-    over the cut, and they melt into one. The edge (EdgeDetection) gets a cyan rim, ChromaticAberration splits its colours a little.
-    No glass (that needs the shader, 16i), but the melting is all there. ${OPS_NOTE}`);
+  L.intro("16i · Blob, 3D from ops", `
+    An organic blob as a real 3D object: a sphere whose surface is pushed in and out by 3D noise (PerlinAreaDeform), slowly flowing.
+    PhongMaterial makes it glossy, two coloured lights shape it, a Fresnel rim glows at its edges. The look of Ducky 3D's wobbly blobs,
+    without the glass of 16i. ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
-  L.part("The level", "Audio level as in lesson 06: loud = bigger blobs.");
+  L.part("The level", "Audio level as in lesson 06: loud = the surface wobbles more.");
   const level = loudness(L, seq);
-  L.part("Controls", `size: the blobs' size when quiet. colA: their body, colB: the rim, colC: the glow around them. bg: the background.
-    (The shader's count and speed would take an op per blob each here: change the SineAnims' frequency instead.)`);
-  const blobSize = L.number("size", 0.1, [0.05, 0.2]);
-  const colA = colorVar(L, "colA", NEOS.blue, 1.5);
-  const colB = colorVar(L, "colB", [0.75, 0.9, 1]);
-  const colC = colorVar(L, "colC", NEOS.purple, 1.4);
-  L.part("1 · Melting", `Five CircleTextures (soft, blend add), each moved by two SineAnims (different speeds, so the paths never repeat quickly).
-    Blur softens the sum; Levels (In 0.55 .. 0.6) turns it hard again: one sharp outline around everything above the cut.
-    This picture is small (480 x 270): it is only a shape.`);
-  const ic = L.op(COMPOSE, { Size: "Manual", Width: 480, Height: 270 });
-  let prev: [string, string] = [ic, "Next"];
-  const size = levelToVar(L, level, blobSize, 1, 1.5);
-  let tick: [string, string] = [seq, "trigger 1"];
-  for (let k = 0; k < 5; k++) {
-    L.at(k + 1, 0);
-    const sx = L.op("Ops.Anim.SineAnim", { frequency: 0.13 + 0.05 * k, amplitude: 0.55, phase: k * 1.7 });
-    const sy = L.op("Ops.Anim.SineAnim", { Mode: "Cosine", frequency: 0.11 + 0.04 * k, amplitude: 0.3, phase: k * 2.3 });
-    const c = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.1, fallOff: "SmoothStep", "fade Out": 0.22, r: 1, g: 1, b: 1, a: 1, Amount: 1, "Blend Mode": "add" });
-    L.link(tick[0], tick[1], sx, "exe").link(sx, "Trigger out", sy, "exe").link(sx, "result", c, "Pos X").link(sy, "result", c, "Pos Y").link(size, "result", c, "Size");
-    L.link(prev[0], prev[1], c, "Render");
-    prev = [c, "Next"];
-    tick = [sy, "Trigger out"];
-  }
-  const blur = L.op("Ops.Gl.ImageCompose.Blur", { amount: 3 });
-  const cut = L.op("Ops.Gl.ImageCompose.Levels_v2", { "In Min": 0.55, Midpoint: 0.5, "In Max": 0.6 });
-  L.link(prev[0], prev[1], blur, "render").link(blur, "trigger", cut, "Render");
-  L.link(tick[0], tick[1], ic, "Render");
-  L.part("2 · Colour and rim", `Full size: the shape coloured (RgbMath, blue), a gradient from the top multiplied in (light from above),
-    the outline found (EdgeDetection, blend add, cyan), split a little (ChromaticAberration), a purple glow behind (lesson 09), vignette.`);
+  L.part("Controls", `size: the blob's radius. speed: how fast the surface flows and the blob turns. wobble: how far the noise pushes the surface.
+    colA: the blob, colB: its glowing rim, colC: the second light from behind. bg: the background.`);
+  const size = L.number("size", 0.8, [0.3, 1.2]);
+  const speed = L.number("speed", 0.3, [0, 1]);
+  const wobble = L.number("wobble", 0.3, [0, 0.8]);
+  const colA = colorVar(L, "colA", NEOS.blue, 1.3);
+  const colB = colorVar(L, "colB", NEOS.cyan);
+  const colC = colorVar(L, "colC", NEOS.purple, 2);
+  L.part("1 · Camera and lights", `RenderToTexture (4x MSAA) -> Perspective (45 degrees). A white DirectionalLight from top left, a PointLight in
+    colC behind the blob on the right (it lights the edge), a faint AmbientLight so the dark side is not black.`);
+  const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
+  const persp = L.op("Ops.Gl.Perspective", { "fov y": 45, "frustum near": 0.1, "frustum far": 20 });
+  const sun = L.op("Ops.Gl.Phong.DirectionalLight_v5", { X: -2, Y: 3, Z: 4, Intensity: 1.1, R: 1, G: 1, B: 1, "Specular R": 1, "Specular G": 1, "Specular B": 1 });
+  const back = L.op("Ops.Gl.Phong.PointLight_v5", { X: 2.5, Y: 0.5, Z: -2, Intensity: 2.5, Radius: 15, Falloff: 0.2 });
+  linkRGB(L, colC, back, ["R", "G", "B"]);
+  const amb = L.op("Ops.Gl.Phong.AmbientLight_v4", { R: 0.3, G: 0.3, B: 0.6, Intensity: 0.15 });
+  L.link(seq, "trigger 1", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", sun, "Trigger In");
+  L.link(sun, "Trigger Out", back, "Trigger In").link(back, "Trigger Out", amb, "Trigger In");
+  L.part("2 · The blob", `Transform turns it (time x speed x 20 degrees). PhongMaterial: colour colA, shiny (Shininess 40), Fresnel on: a rim in colB
+    where the surface turns away. PerlinAreaDeform pushes every point of the sphere along its normal by 3D noise (Strength = wobble, more
+    when loud; Scroll Z = time x speed lets it flow; Calc Normals: the light follows the new shape). Sphere_v3: 128 x 128, smooth enough.`);
+  const t = clockVar(L, speed);
+  const turn = L.op("Ops.Graphics.Transform");
+  L.link(amb, "Trigger Out", turn, "render").link(times(L, [t, "result"], 20), "result", turn, "rotY");
+  const mat = L.op("Ops.Gl.Phong.PhongMaterial_v7", { A: 1, Shininess: 40, "Specular Amount": 0.9, Active: true, "Fresnel Intensity": 1, "Fresnel Width": 1, "Fresnel Exponent": 3 });
+  linkRGB(L, colA, mat, ["R", "G", "B"]);
+  linkRGB(L, colB, mat, ["Fresnel R", "Fresnel G", "Fresnel B"]);
+  const deform = L.op("Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", { Scale: 1.3, Size: 10, Strength: 0.3, Falloff: 0.9, "Calc Normals": true });
+  const ball = L.op("Ops.Graphics.Meshes.Sphere_v3", { radius: 0.8, stacks: 128, slices: 128 });
+  L.link(turn, "trigger", mat, "Trigger In").link(mat, "Trigger Out", deform, "render").link(deform, "trigger", ball, "render");
+  L.link(size, "Value", ball, "radius").link(t, "result", deform, "Scroll Z").link(levelToVar(L, level, wobble, 1, 1.6), "result", deform, "Strength");
+  L.part("3 · Glow and finish", "A glow of the blob (lesson 09), the background behind (lighten), vignette, grain.");
+  const [small] = glow(L, [rtt, "texture"], 8, 1);
   const fin = L.op(COMPOSE);
-  const draw = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "normal" });
-  const blue = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
-  linkRGB(L, colA, blue);
-  const light = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Y", Pos: 0.5, Amount: 1, "Blend Mode": "multiply", r: 0.5, g: 0.5, b: 0.7, r2: 1, g2: 1, b2: 1, r3: 1.8, g3: 1.9, b3: 2 });
-  const rimC = L.op(COMPOSE, { Size: "Manual", Width: 480, Height: 270 });
-  const rimDraw = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "normal" });
-  const rimEdge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 3, Width: 0.15, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
-  const rimTint = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
-  linkRGB(L, colB, rimTint);
-  L.link(rimC, "Next", rimDraw, "render").link(ic, "texture_out", rimDraw, "Image").link(rimDraw, "trigger", rimEdge, "Render").link(rimEdge, "Trigger", rimTint, "Render");
-  const rim = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 0.9, blendMode: "add" });
-  const ca = L.op("Ops.Gl.ImageCompose.ChromaticAberration_v2", { Pixel: 4, Amount: 1 });
-  L.link(fin, "Next", draw, "render").link(ic, "texture_out", draw, "Image").link(draw, "trigger", blue, "Render").link(blue, "trigger", light, "Render");
-  L.link(light, "Next", rim, "render").link(rimC, "texture_out", rim, "Image").link(rim, "trigger", ca, "render");
-  const [small, boost] = glow(L, [fin, "texture_out"], 8, 2.5);
-  const out = L.op(COMPOSE);
-  const back = L.op("Ops.Gl.ImageCompose.Color_v2", { Amount: 1, "Blend Mode": "normal" });
-  linkRGB(L, colorVar(L, "bg", [0.01, 0.008, 0.03]), back);
-  const halo = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
-  const purple = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
-  linkRGB(L, colC, purple);
-  const sharp = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "lighten" });
+  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 0.8, blendMode: "add" });
+  const bgB = backdrop(L, [0.01, 0.008, 0.03]);
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
-  L.link(out, "Next", back, "render").link(back, "trigger", halo, "render").link(small, "texture_out", halo, "Image").link(halo, "trigger", purple, "Render");
-  L.link(purple, "trigger", sharp, "render").link(fin, "texture_out", sharp, "Image").link(sharp, "trigger", vig, "Render");
-  void boost;
+  const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
+  L.link(rtt, "texture", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", bgB, "render").link(bgB, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
   const full = L.op(FULL);
-  L.link(seq, "trigger 2", rimC, "Render").link(seq, "trigger 3", fin, "Render");
-  L.link(seq, "trigger 4", small, "Render").link(seq, "trigger 5", out, "Render").link(seq, "trigger 6", full, "render").link(out, "texture_out", full, "Texture");
+  L.link(seq, "trigger 2", small, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
   return L;
 }
 
