@@ -388,6 +388,8 @@ struct Dsk {
     out: Option<(Instant, f64)>,
     /// the source's `onAir` variable as last set (1 while on air)
     air_var: bool,
+    /// it has been on air since its source came: once off again and not armed, the source is unloaded
+    aired: bool,
 }
 
 /// Restart on take: a fresh copy of a patch, loading in the background and then waiting at its first frame for
@@ -447,7 +449,7 @@ impl Fresh {
 
 impl Default for Dsk {
     fn default() -> Dsk {
-        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: Fresh::default(), out: None, air_var: false }
+        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: Fresh::default(), out: None, air_var: false, aired: false }
     }
 }
 
@@ -492,6 +494,9 @@ impl Dsk {
         true
     }
     fn step(&mut self) {
+        if self.on || self.level > 0.0 {
+            self.aired = true;
+        }
         if let Some((t, secs)) = self.out {
             if t.elapsed().as_secs_f64() >= secs {
                 self.out = None;
@@ -506,6 +511,12 @@ impl Dsk {
             } else {
                 self.level = from + (to - from) * p;
             }
+        }
+        // off air again and disarmed: the key's patch stops (it would otherwise keep rendering, unseen)
+        if self.aired && !self.on && self.level <= 0.0 && self.fade.is_none() && self.out.is_none() && !self.tie {
+            self.aired = false;
+            self.src = None;
+            self.fresh.clear();
         }
     }
 }
@@ -1697,6 +1708,15 @@ mod tests {
         std::thread::sleep(Duration::from_millis(250));
         d.step();
         assert_eq!(d.level, 0.0);
+        assert!(d.src.is_none(), "off air and disarmed: unloaded");
+        // armed again before it went off: it stays
+        d = Dsk { src: Some(src.clone()), on: false, level: 0.0, tie: true, aired: true, ..Default::default() };
+        d.step();
+        assert!(d.src.is_some(), "armed: kept");
+        // only picked as the source (never on air): kept for the next CUT / AUTO
+        d = Dsk { src: Some(src.clone()), ..Default::default() };
+        d.step();
+        assert!(d.src.is_some(), "not on air yet: kept");
     }
 
     /// A running ME takes a new routing: an output moves to another ME (closed there first), one is added. Two MEs
