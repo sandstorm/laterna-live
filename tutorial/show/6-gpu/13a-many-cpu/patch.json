@@ -7,7 +7,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 530
     }
    }
@@ -47,7 +47,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 640
     }
    }
@@ -71,7 +71,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 750
     }
    }
@@ -206,8 +206,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1716
+     "x": 890,
+     "y": 1178
     }
    }
   },
@@ -241,8 +241,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 1716
+     "x": 1230,
+     "y": 1178
     }
    }
   },
@@ -281,8 +281,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 1826
+     "x": 1230,
+     "y": 1288
     }
    }
   },
@@ -317,8 +317,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 1936
+     "x": 1230,
+     "y": 1398
     }
    }
   },
@@ -345,8 +345,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 2046
+     "x": 1230,
+     "y": 1508
     }
    }
   },
@@ -373,8 +373,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 560,
-     "y": 2156
+     "x": 1400,
+     "y": 1618
     }
    }
   },
@@ -408,8 +408,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 220,
-     "y": 2156
+     "x": 1060,
+     "y": 1618
     }
    }
   },
@@ -443,8 +443,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 305,
-     "y": 2266
+     "x": 1145,
+     "y": 1728
     }
    }
   },
@@ -489,8 +489,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 305,
-     "y": 2376
+     "x": 1145,
+     "y": 1838
     }
    }
   },
@@ -521,8 +521,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 305,
-     "y": 2486
+     "x": 1145,
+     "y": 1948
     }
    }
   },
@@ -559,7 +559,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 840,
      "y": 440
     },
     "hasArea": true,
@@ -575,6 +575,52 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op20",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Per dot, per frame"
+    },
+    {
+     "name": "text",
+     "value": "The positions: an array, computed once. Then index -> x =\narray[3 i], y = array[3 i + 1] -> Transform -> Circle.\nEverything below Repeat runs count times a frame."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 990
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 840,
+     "y": 940
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 910,
+     "h": 1098,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op22",
    "portsIn": [
     {
      "name": "title",
@@ -595,7 +641,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op21",
+   "id": "op23",
    "portsIn": [
     {
      "name": "Title",
@@ -615,52 +661,6 @@
      "w": 740,
      "h": 438,
      "id": "area1"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op22",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Per dot, per frame"
-    },
-    {
-     "name": "text",
-     "value": "The positions: an array, computed once. Then index -> x =\narray[3 i], y = array[3 i + 1] -> Transform -> Circle.\nEverything below Repeat runs count times a frame."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 1528
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op23",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 1478
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 910,
-     "h": 1098,
-     "id": "area2"
     }
    }
   }

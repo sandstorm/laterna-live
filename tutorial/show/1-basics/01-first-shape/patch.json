@@ -7,7 +7,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 822,
      "y": 342
     }
    }
@@ -47,7 +47,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 822,
      "y": 452
     }
    }
@@ -71,7 +71,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 822,
      "y": 562
     }
    }
@@ -148,8 +148,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1710
+     "x": 822,
+     "y": 1146
     }
    }
   },
@@ -188,8 +188,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1820
+     "x": 822,
+     "y": 1256
     }
    }
   },
@@ -220,8 +220,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1930
+     "x": 822,
+     "y": 1366
     }
    }
   },
@@ -263,8 +263,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 1710
+     "x": 1162,
+     "y": 1146
     }
    }
   },
@@ -303,8 +303,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 1820
+     "x": 1162,
+     "y": 1256
     }
    }
   },
@@ -335,8 +335,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 1930
+     "x": 1162,
+     "y": 1366
     }
    }
   },
@@ -356,7 +356,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 822,
      "y": 50
     }
    }
@@ -373,7 +373,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 772,
      "y": 0
     },
     "hasArea": true,
@@ -389,6 +389,52 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op14",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "3 · Draw something"
+    },
+    {
+     "name": "text",
+     "value": "Transform -> Material -> Mesh: where, in which colour, what.\nThe frame is 2.25 units high (y from -1.125 to 1.125); x goes as\nfar as the format is wide (±2 at 16:9, ±3.4 on a 3:1 LED wall).\nrotZ is in degrees. Set colours on the material explicitly:\nBasicMaterial picks random ones otherwise.\nTransforms NEST: whatever is triggered below a Transform (even\nbelow its mesh) moves with it. Shapes that are\nside by side therefore each hang off the Sequence, not off each\nother."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 822,
+     "y": 802
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 772,
+     "y": 752
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 704,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op16",
    "portsIn": [
     {
      "name": "title",
@@ -409,7 +455,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op15",
+   "id": "op17",
    "portsIn": [
     {
      "name": "Title",
@@ -429,52 +475,6 @@
      "w": 672,
      "h": 464,
      "id": "area1"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op16",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "3 · Draw something"
-    },
-    {
-     "name": "text",
-     "value": "Transform -> Material -> Mesh: where, in which colour, what.\nThe frame is 2.25 units high (y from -1.125 to 1.125); x goes as\nfar as the format is wide (±2 at 16:9, ±3.4 on a 3:1 LED wall).\nrotZ is in degrees. Set colours on the material explicitly:\nBasicMaterial picks random ones otherwise.\nTransforms NEST: whatever is triggered below a Transform (even\nbelow its mesh) moves with it. Shapes that are\nside by side therefore each hang off the Sequence, not off each\nother."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 1366
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op17",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 1316
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 740,
-     "h": 704,
-     "id": "area2"
     }
    }
   }

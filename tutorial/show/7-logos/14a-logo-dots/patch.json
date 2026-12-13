@@ -7,7 +7,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1570,
      "y": 530
     }
    }
@@ -47,7 +47,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1570,
      "y": 640
     }
    }
@@ -71,7 +71,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1570,
      "y": 750
     }
    }
@@ -83,7 +83,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1570,
      "y": 1152
     }
    }
@@ -126,7 +126,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1570,
      "y": 1262
     }
    }
@@ -154,7 +154,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1570,
      "y": 1372
     }
    }
@@ -182,7 +182,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1570,
      "y": 1482
     }
    }
@@ -229,7 +229,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1570,
      "y": 1592
     }
    }
@@ -514,7 +514,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 1520,
      "y": 440
     },
     "hasArea": true,
@@ -543,7 +543,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1570,
      "y": 990
     }
    }
@@ -560,7 +560,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 1520,
      "y": 940
     },
     "hasArea": true,
@@ -576,52 +576,6 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op19",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Two logos"
-    },
-    {
-     "name": "text",
-     "value": "Their alpha is all the shader uses: the shape. Colours come from\ncolA / colB (SEL), so any logo works on the dark: pick other\nimages in SEL."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 1832
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op20",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 1782
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 1420,
-     "h": 328,
-     "id": "area2"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op21",
    "portsIn": [
     {
      "name": "title",
@@ -642,7 +596,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op22",
+   "id": "op20",
    "portsIn": [
     {
      "name": "Title",
@@ -662,6 +616,52 @@
      "w": 618.5,
      "h": 412,
      "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Two logos"
+    },
+    {
+     "name": "text",
+     "value": "Their alpha is all the shader uses: the shape. Colours come from\ncolA / colB (SEL), so any logo works on the dark: pick other\nimages in SEL."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1832
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1782
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1420,
+     "h": 328,
+     "id": "area2"
     }
    }
   }

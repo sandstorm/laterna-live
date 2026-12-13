@@ -7,7 +7,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 478
     }
    }
@@ -47,7 +47,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 588
     }
    }
@@ -71,7 +71,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 698
     }
    }
@@ -208,8 +208,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2014
+     "x": 890,
+     "y": 1256
     }
    }
   },
@@ -280,8 +280,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2124
+     "x": 890,
+     "y": 1366
     }
    }
   },
@@ -331,8 +331,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2234
+     "x": 890,
+     "y": 1476
     }
    }
   },
@@ -390,8 +390,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2344
+     "x": 890,
+     "y": 1586
     }
    }
   },
@@ -426,8 +426,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2454
+     "x": 890,
+     "y": 1696
     }
    }
   },
@@ -470,8 +470,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2564
+     "x": 890,
+     "y": 1806
     }
    }
   },
@@ -505,8 +505,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 794,
-     "y": 1858
+     "x": 1634,
+     "y": 1100
     }
    }
   },
@@ -543,7 +543,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 840,
      "y": 388
     },
     "hasArea": true,
@@ -559,6 +559,98 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op18",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The layers"
+    },
+    {
+     "name": "text",
+     "value": "Gradient: NeosCon navy, diagonal, in Oklab (smoother colour\nsteps than RGB).\nBig noise, softlight: slow cloudy light and shadow.\nSmall noise, screen: a faint second layer, 1.7 x faster: depth.\nGrain: 5 % animated grain against banding. You do not see it;\nyou see the missing steps.\nVignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on\na 16:9 screen."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 840,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 644,
+     "h": 1008,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Final composition"
+    },
+    {
+     "name": "text",
+     "value": "Sequence trigger 0 renders the layers into the texture, trigger\n1 draws it over the frame."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1634,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1584,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 635.5,
+     "h": 302,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op22",
    "portsIn": [
     {
      "name": "title",
@@ -579,7 +671,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op19",
+   "id": "op23",
    "portsIn": [
     {
      "name": "Title",
@@ -599,98 +691,6 @@
      "w": 740,
      "h": 658,
      "id": "area1"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op20",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "The layers"
-    },
-    {
-     "name": "text",
-     "value": "Gradient: NeosCon navy, diagonal, in Oklab (smoother colour\nsteps than RGB).\nBig noise, softlight: slow cloudy light and shadow.\nSmall noise, screen: a faint second layer, 1.7 x faster: depth.\nGrain: 5 % animated grain against banding. You do not see it;\nyou see the missing steps.\nVignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on\na 16:9 screen."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 1696
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op21",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 1646
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 644,
-     "h": 1008,
-     "id": "area2"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op22",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Final composition"
-    },
-    {
-     "name": "text",
-     "value": "Sequence trigger 0 renders the layers into the texture, trigger\n1 draws it over the frame."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 794,
-     "y": 1696
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op23",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 744,
-     "y": 1646
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 635.5,
-     "h": 302,
-     "id": "area3"
     }
    }
   }

@@ -12,7 +12,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 426
     }
    }
@@ -36,7 +36,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 536
     }
    }
@@ -57,7 +57,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 938
     }
    }
@@ -78,7 +78,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
+     "x": 1230,
      "y": 938
     }
    }
@@ -95,7 +95,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
+     "x": 1230,
      "y": 1048
     }
    }
@@ -142,7 +142,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
+     "x": 1230,
      "y": 1158
     }
    }
@@ -294,8 +294,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2260
+     "x": 890,
+     "y": 1638
     }
    }
   },
@@ -322,8 +322,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2370
+     "x": 890,
+     "y": 1748
     }
    }
   },
@@ -346,8 +346,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 2260
+     "x": 1230,
+     "y": 1638
     }
    }
   },
@@ -389,8 +389,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 2370
+     "x": 1230,
+     "y": 1748
     }
    }
   },
@@ -437,8 +437,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 730,
-     "y": 2480
+     "x": 1570,
+     "y": 1858
     }
    }
   },
@@ -485,8 +485,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 560,
-     "y": 2590
+     "x": 1400,
+     "y": 1968
     }
    }
   },
@@ -513,8 +513,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2480
+     "x": 890,
+     "y": 1858
     }
    }
   },
@@ -541,8 +541,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 810,
-     "y": 2260
+     "x": 1650,
+     "y": 1638
     }
    }
   },
@@ -584,8 +584,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 730,
-     "y": 2370
+     "x": 1570,
+     "y": 1748
     }
    }
   },
@@ -643,8 +643,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 2480
+     "x": 1230,
+     "y": 1858
     }
    }
   },
@@ -691,8 +691,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 220,
-     "y": 2590
+     "x": 1060,
+     "y": 1968
     }
    }
   },
@@ -729,7 +729,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 840,
      "y": 336
     },
     "hasArea": true,
@@ -758,7 +758,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 776
     }
    }
@@ -775,7 +775,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 840,
      "y": 726
     },
     "hasArea": true,
@@ -791,6 +791,52 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op26",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Plate and logo"
+    },
+    {
+     "name": "text",
+     "value": "The logo: top right, pivot right / top so it scales from the\ncorner; width = height x the image's aspect, so any logo fits.\nThe plate: light, 0.04 larger on every side, at 90 %: a dark\nlogo stays readable over any program. Leave it out (or make it\ndark) for a white logo."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1398
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 840,
+     "y": 1348
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 710,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op28",
    "portsIn": [
     {
      "name": "title",
@@ -811,7 +857,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op27",
+   "id": "op29",
    "portsIn": [
     {
      "name": "Title",
@@ -831,52 +877,6 @@
      "w": 740,
      "h": 522,
      "id": "area2"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op28",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Plate and logo"
-    },
-    {
-     "name": "text",
-     "value": "The logo: top right, pivot right / top so it scales from the\ncorner; width = height x the image's aspect, so any logo fits.\nThe plate: light, 0.04 larger on every side, at 90 %: a dark\nlogo stays readable over any program. Leave it out (or make it\ndark) for a white logo."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 2020
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op29",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 1970
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 1160,
-     "h": 710,
-     "id": "area3"
     }
    }
   }

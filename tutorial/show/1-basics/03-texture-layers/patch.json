@@ -7,7 +7,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 777,
      "y": 426
     }
    }
@@ -47,7 +47,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 777,
      "y": 536
     }
    }
@@ -71,7 +71,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 777,
      "y": 646
     }
    }
@@ -95,7 +95,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 777,
      "y": 1230
     }
    }
@@ -167,7 +167,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 777,
      "y": 1340
     }
    }
@@ -218,7 +218,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 987,
      "y": 1450
     }
    }
@@ -230,7 +230,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 430,
+     "x": 1157,
      "y": 1230
     }
    }
@@ -258,7 +258,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 470,
+     "x": 1197,
      "y": 1340
     }
    }
@@ -293,7 +293,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 970,
+     "x": 1697,
      "y": 1048
     }
    }
@@ -318,7 +318,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1956
+     "y": 1152
     }
    }
   },
@@ -355,7 +355,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 727,
      "y": 336
     },
     "hasArea": true,
@@ -384,7 +384,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 777,
      "y": 886
     }
    }
@@ -401,7 +401,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 727,
      "y": 836
     },
     "hasArea": true,
@@ -430,7 +430,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 970,
+     "x": 1697,
      "y": 886
     }
    }
@@ -447,7 +447,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 920,
+     "x": 1647,
      "y": 836
     },
     "hasArea": true,
@@ -477,7 +477,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1690
+     "y": 886
     }
    }
   },
@@ -494,7 +494,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1640
+     "y": 836
     },
     "hasArea": true,
     "comment_title": " ",

@@ -134,13 +134,21 @@ class Lesson {
       this.#ui("Ops.Ui.Comment_v2", { title: n.title, text: n.text.join("\n") }, 0, y);
       y += 80 + n.text.length * LINE_H + GAP;
     }
-    // each part: an area with its explanation on top and its ops below, in the flow. The areas go top to bottom;
-    // a part that takes a texture from the part before it (the picture rendering on: ImageCompose -> the
-    // FullscreenRectangle drawing it) goes right of it instead, as a further column
-    let x = 0, rowH = 0;
-    const texFrom = (k: number) => k > 0 && this.#parts[k].ops.some((id) => byId.get(id).portsIn.some((p: any) =>
-      (p.links ?? []).some((l: any) => /texture/i.test(l.portOut) && this.#parts[k - 1].ops.includes(l.objOut))));
-    this.#parts.forEach((part, k) => {
+    // Each part: an area with its explanation on top and its ops below, in the flow.
+    // Main parts (run by the frame's trigger) go top to bottom; a part that takes a texture from the part before it
+    // (the picture rendering on: ImageCompose -> the FullscreenRectangle drawing it) goes right of it, a further column.
+    // Helper parts (only numbers or textures for others, nothing triggers them: a variable and its timer, keyframes,
+    // the logo textures) go in a column left of the main ones, beside the part they feed.
+    const partOf = new Map<string, number>();
+    this.#parts.forEach((p, k) => p.ops.forEach((id) => partOf.set(id, k)));
+    const linksInto = (k: number) => this.#parts[k].ops.flatMap((id) => byId.get(id).portsIn.flatMap((p: any) => p.links ?? []))
+      .filter((l: any) => partOf.get(l.objOut) !== k);
+    const TRIGGER = /^(trigger( \d+)?|next|trigger out|exe)$/i;
+    const helper = this.#parts.map((_, k) => k > 0 && !linksInto(k).some((l: any) => TRIGGER.test(l.portOut)));
+    const prevMain = (k: number) => { for (let m = k - 1; m >= 0; m--) if (!helper[m]) return m; return -1; };
+    const texFrom = (k: number) => linksInto(k).some((l: any) => /texture/i.test(l.portOut) && partOf.get(l.objOut) === prevMain(k));
+    type Laid = { w: number; h: number; local: Map<string, [number, number]>; own: any[] };
+    const laid: Laid[] = this.#parts.map((part) => {
       const own = part.ops.map((id) => byId.get(id));
       const inPart = new Set(part.ops);
       const tall = (o: any) => o.objName.startsWith("Ops.Ui.Viz") && o.objName !== "Ops.Ui.VizNumber";
@@ -185,14 +193,38 @@ class Lesson {
       });
       const w = PAD + Math.max(opsW, width(part.text), part.text.length ? part.title.length * 22 : 0) + PAD;
       const h = (own.length ? rowY - (STEP - OP_H) : top) + PAD;
-      if (x > 0 && !texFrom(k)) { x = 0; y += rowH + GAP; rowH = 0; }
+      return { w, h, local, own };
+    });
+    const put = (k: number, x: number, y: number) => {
+      const part = this.#parts[k], { w, h, local, own } = laid[k];
       for (const o of own) { const [lx, ly] = local.get(o.id)!; Object.assign(o.uiAttribs.translate, { x: x + lx, y: y + ly }); }
       // the explanation under its own title; the area has a title only when there is no explanation
       if (part.text.length) this.#ui("Ops.Ui.Comment_v2", { title: part.title, text: part.text.join("\n") }, x + PAD, y + PAD);
       const title = part.text.length ? "" : part.title;
       this.#ui("Ops.Ui.Area", { Title: title }, x, y, { hasArea: true, comment_title: title || " ", title, area: { w, h, id: `area${k}` } });
-      x += w + GAP;
-      rowH = Math.max(rowH, h);
+    };
+    const left = Math.max(0, ...laid.filter((_, k) => helper[k]).map((l) => l.w));
+    const mainX = left ? left + GAP : 0;
+    const at = new Map<number, number>();
+    let x = mainX, rowH = 0, first = true;
+    laid.forEach((l, k) => {
+      if (helper[k]) return;
+      if (!first && !texFrom(k)) { x = mainX; y += rowH + GAP; rowH = 0; }
+      first = false;
+      put(k, x, y);
+      at.set(k, y);
+      x += l.w + GAP;
+      rowH = Math.max(rowH, l.h);
+    });
+    // helpers beside the first main part using them (else the main part before them), right-aligned to the main column
+    let below = -Infinity;
+    laid.forEach((l, k) => {
+      if (!helper[k]) return;
+      const users = this.#parts.map((_, m) => m).filter((m) => !helper[m] && linksInto(m).some((ln: any) => partOf.get(ln.objOut) === k));
+      const near = users[0] ?? [...at.keys()].filter((m) => m < k).at(-1) ?? [...at.keys()][0];
+      const hy = Math.max(at.get(near) ?? 0, below + GAP);
+      put(k, left - l.w, hy);
+      below = hy + l.h;
     });
     return this.p.json();
   }

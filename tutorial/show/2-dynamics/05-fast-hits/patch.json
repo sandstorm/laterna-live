@@ -7,7 +7,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 794,
      "y": 452
     }
    }
@@ -47,7 +47,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 794,
      "y": 562
     }
    }
@@ -71,7 +71,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 794,
      "y": 672
     }
    }
@@ -276,8 +276,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2104
+     "x": 794,
+     "y": 1126
     }
    }
   },
@@ -333,8 +333,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2324
+     "x": 794,
+     "y": 1346
     }
    }
   },
@@ -381,8 +381,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2434
+     "x": 794,
+     "y": 1456
     }
    }
   },
@@ -417,8 +417,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2544
+     "x": 794,
+     "y": 1566
     }
    }
   },
@@ -457,8 +457,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2214
+     "x": 794,
+     "y": 1236
     }
    }
   },
@@ -495,7 +495,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 744,
      "y": 362
     },
     "hasArea": true,
@@ -511,6 +511,52 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op17",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The envelope and the ring"
+    },
+    {
+     "name": "text",
+     "value": "SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on\nthe beat): size and opacity of the hit.\nA ring that grows while it fades: the eye reads one hit, not a\nblink."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 912
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 744,
+     "y": 862
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 650,
+     "h": 794,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op19",
    "portsIn": [
     {
      "name": "title",
@@ -531,7 +577,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op18",
+   "id": "op20",
    "portsIn": [
     {
      "name": "Title",
@@ -551,52 +597,6 @@
      "w": 644,
      "h": 878,
      "id": "area1"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op19",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "The envelope and the ring"
-    },
-    {
-     "name": "text",
-     "value": "SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on\nthe beat): size and opacity of the hit.\nA ring that grows while it fades: the eye reads one hit, not a\nblink."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 1890
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op20",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 1840
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 650,
-     "h": 794,
-     "id": "area2"
     }
    }
   }

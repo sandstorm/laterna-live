@@ -7,7 +7,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 768.5,
      "y": 452
     }
    }
@@ -47,7 +47,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 768.5,
      "y": 562
     }
    }
@@ -71,7 +71,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 768.5,
      "y": 672
     }
    }
@@ -83,7 +83,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 768.5,
      "y": 1074
     }
    }
@@ -126,7 +126,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 768.5,
      "y": 1184
     }
    }
@@ -154,7 +154,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 768.5,
      "y": 1294
     }
    }
@@ -182,7 +182,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 768.5,
      "y": 1404
     }
    }
@@ -221,7 +221,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 768.5,
      "y": 1514
     }
    }
@@ -404,8 +404,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2784
+     "x": 768.5,
+     "y": 1916
     }
    }
   },
@@ -428,8 +428,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2894
+     "x": 768.5,
+     "y": 2026
     }
    }
   },
@@ -452,8 +452,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 3004
+     "x": 768.5,
+     "y": 2136
     }
    }
   },
@@ -500,8 +500,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 3114
+     "x": 978.5,
+     "y": 2246
     }
    }
   },
@@ -532,8 +532,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 3224
+     "x": 978.5,
+     "y": 2356
     }
    }
   },
@@ -560,8 +560,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 470,
-     "y": 2894
+     "x": 1188.5,
+     "y": 2026
     }
    }
   },
@@ -607,8 +607,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 3626
+     "x": 768.5,
+     "y": 2758
     }
    }
   },
@@ -639,8 +639,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 3736
+     "x": 768.5,
+     "y": 2868
     }
    }
   },
@@ -674,8 +674,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 3846
+     "x": 768.5,
+     "y": 2978
     }
    }
   },
@@ -714,8 +714,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 3956
+     "x": 768.5,
+     "y": 3088
     }
    }
   },
@@ -750,8 +750,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 4066
+     "x": 768.5,
+     "y": 3198
     }
    }
   },
@@ -778,8 +778,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 3626
+     "x": 1108.5,
+     "y": 2758
     }
    }
   },
@@ -818,8 +818,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 3736
+     "x": 1108.5,
+     "y": 2868
     }
    }
   },
@@ -853,8 +853,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 3846
+     "x": 1108.5,
+     "y": 2978
     }
    }
   },
@@ -893,8 +893,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 3956
+     "x": 1108.5,
+     "y": 3088
     }
    }
   },
@@ -925,8 +925,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 4066
+     "x": 1108.5,
+     "y": 3198
     }
    }
   },
@@ -963,7 +963,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 718.5,
      "y": 362
     },
     "hasArea": true,
@@ -992,7 +992,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 768.5,
      "y": 912
     }
    }
@@ -1009,7 +1009,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 718.5,
      "y": 862
     },
     "hasArea": true,
@@ -1025,6 +1025,98 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op34",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Flash on the beat"
+    },
+    {
+     "name": "text",
+     "value": "A full-frame violet wash at 18 % that decays in 0.4 s: a pulse,\nnot a strobe."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 768.5,
+     "y": 1754
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op35",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 718.5,
+     "y": 1704
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 820,
+     "h": 742,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op36",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Bass ring, hi-hat dot"
+    },
+    {
+     "name": "text",
+     "value": "The ring breathes with the bass (fast rise, slower fall); the\ndot in the middle flickers with the highs."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 768.5,
+     "y": 2596
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op37",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 718.5,
+     "y": 2546
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 742,
+     "id": "area4"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op38",
    "portsIn": [
     {
      "name": "title",
@@ -1045,7 +1137,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op35",
+   "id": "op39",
    "portsIn": [
     {
      "name": "Title",
@@ -1065,98 +1157,6 @@
      "w": 618.5,
      "h": 768,
      "id": "area2"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op36",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Flash on the beat"
-    },
-    {
-     "name": "text",
-     "value": "A full-frame violet wash at 18 % that decays in 0.4 s: a pulse,\nnot a strobe."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 2622
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op37",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 2572
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 820,
-     "h": 742,
-     "id": "area3"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op38",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Bass ring, hi-hat dot"
-    },
-    {
-     "name": "text",
-     "value": "The ring breathes with the bass (fast rise, slower fall); the\ndot in the middle flickers with the highs."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 3464
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op39",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 3414
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 740,
-     "h": 742,
-     "id": "area4"
     }
    }
   }

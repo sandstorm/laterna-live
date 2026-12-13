@@ -12,7 +12,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1230,
      "y": 556
     }
    }
@@ -36,7 +36,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1230,
      "y": 666
     }
    }
@@ -57,7 +57,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1230,
      "y": 1094
     }
    }
@@ -78,7 +78,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
+     "x": 1570,
      "y": 1094
     }
    }
@@ -95,7 +95,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
+     "x": 1570,
      "y": 1204
     }
    }
@@ -142,7 +142,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
+     "x": 1570,
      "y": 1314
     }
    }
@@ -272,8 +272,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2170
+     "x": 1230,
+     "y": 1716
     }
    }
   },
@@ -304,8 +304,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2280
+     "x": 1230,
+     "y": 1826
     }
    }
   },
@@ -344,8 +344,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2390
+     "x": 1230,
+     "y": 1936
     }
    }
   },
@@ -392,8 +392,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 2500
+     "x": 1570,
+     "y": 2046
     }
    }
   },
@@ -427,8 +427,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 470,
-     "y": 2170
+     "x": 1650,
+     "y": 1716
     }
    }
   },
@@ -455,8 +455,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 730,
-     "y": 2280
+     "x": 1910,
+     "y": 1826
     }
    }
   },
@@ -487,8 +487,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 2280
+     "x": 1570,
+     "y": 1826
     }
    }
   },
@@ -535,8 +535,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 2390
+     "x": 1570,
+     "y": 1936
     }
    }
   },
@@ -575,8 +575,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 730,
-     "y": 2500
+     "x": 1910,
+     "y": 2046
     }
    }
   },
@@ -596,8 +596,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 3110
+     "x": 1230,
+     "y": 2656
     }
    }
   },
@@ -617,8 +617,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 3110
+     "x": 1570,
+     "y": 2656
     }
    }
   },
@@ -634,8 +634,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 3220
+     "x": 1570,
+     "y": 2766
     }
    }
   },
@@ -697,8 +697,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 3330
+     "x": 1570,
+     "y": 2876
     }
    }
   },
@@ -725,8 +725,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 3440
+     "x": 1570,
+     "y": 2986
     }
    }
   },
@@ -757,8 +757,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 730,
-     "y": 3110
+     "x": 1910,
+     "y": 2656
     }
    }
   },
@@ -792,8 +792,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1070,
-     "y": 3110
+     "x": 2250,
+     "y": 2656
     }
    }
   },
@@ -831,8 +831,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 730,
-     "y": 3440
+     "x": 1910,
+     "y": 2986
     }
    }
   },
@@ -894,8 +894,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 730,
-     "y": 3550
+     "x": 1910,
+     "y": 3096
     }
    }
   },
@@ -942,8 +942,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 560,
-     "y": 3660
+     "x": 1740,
+     "y": 3206
     }
    }
   },
@@ -963,8 +963,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1410,
-     "y": 3110
+     "x": 2590,
+     "y": 2656
     }
    }
   },
@@ -980,8 +980,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1410,
-     "y": 3220
+     "x": 2590,
+     "y": 2766
     }
    }
   },
@@ -1043,8 +1043,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1410,
-     "y": 3330
+     "x": 2590,
+     "y": 2876
     }
    }
   },
@@ -1071,8 +1071,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1410,
-     "y": 3440
+     "x": 2590,
+     "y": 2986
     }
    }
   },
@@ -1103,8 +1103,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1750,
-     "y": 3110
+     "x": 2930,
+     "y": 2656
     }
    }
   },
@@ -1138,8 +1138,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 2090,
-     "y": 3110
+     "x": 3270,
+     "y": 2656
     }
    }
   },
@@ -1177,8 +1177,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1750,
-     "y": 3440
+     "x": 2930,
+     "y": 2986
     }
    }
   },
@@ -1240,8 +1240,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1750,
-     "y": 3550
+     "x": 2930,
+     "y": 3096
     }
    }
   },
@@ -1288,8 +1288,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1580,
-     "y": 3660
+     "x": 2760,
+     "y": 3206
     }
    }
   },
@@ -1326,7 +1326,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 1180,
      "y": 466
     },
     "hasArea": true,
@@ -1355,7 +1355,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1230,
      "y": 906
     }
    }
@@ -1372,7 +1372,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 1180,
      "y": 856
     },
     "hasArea": true,
@@ -1388,6 +1388,98 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op42",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Bar"
+    },
+    {
+     "name": "text",
+     "value": "A navy bar growing from the left (pivot left), an orange accent\nedge. Its width is in x out x 1.9."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op43",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1180,
+     "y": 1504
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1080,
+     "h": 632,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op44",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Texts"
+    },
+    {
+     "name": "text",
+     "value": "TextTexture_v6 renders the variable into a texture (Draw Mesh\noff) when its Render is triggered: link it into the frame's\ntrigger chain, or it stays empty.\nText is drawn on the CPU and uploaded, but only when the text\nchanges: animate its rectangle (position, width, alpha), which\ncosts the GPU nothing, never the text itself.\nA rectangle as wide as the text's aspect x its height shows it,\npivot left.\nEach slides in from the left (MapRange of its keyframe value)\nand fades with in x out. FontFile loads the font."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 2286
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op45",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1180,
+     "y": 2236
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 2440,
+     "h": 1060,
+     "id": "area4"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op46",
    "portsIn": [
     {
      "name": "title",
@@ -1408,7 +1500,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op43",
+   "id": "op47",
    "portsIn": [
     {
      "name": "Title",
@@ -1428,98 +1520,6 @@
      "w": 1080,
      "h": 354,
      "id": "area2"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op44",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Bar"
-    },
-    {
-     "name": "text",
-     "value": "A navy bar growing from the left (pivot left), an orange accent\nedge. Its width is in x out x 1.9."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 2008
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op45",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 1958
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 1080,
-     "h": 632,
-     "id": "area3"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op46",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "Texts"
-    },
-    {
-     "name": "text",
-     "value": "TextTexture_v6 renders the variable into a texture (Draw Mesh\noff) when its Render is triggered: link it into the frame's\ntrigger chain, or it stays empty.\nText is drawn on the CPU and uploaded, but only when the text\nchanges: animate its rectangle (position, width, alpha), which\ncosts the GPU nothing, never the text itself.\nA rectangle as wide as the text's aspect x its height shows it,\npivot left.\nEach slides in from the left (MapRange of its keyframe value)\nand fades with in x out. FontFile loads the font."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 2740
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op47",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 2690
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 2440,
-     "h": 1060,
-     "id": "area4"
     }
    }
   }

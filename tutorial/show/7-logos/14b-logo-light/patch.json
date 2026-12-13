@@ -7,7 +7,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1230,
      "y": 478
     }
    }
@@ -47,7 +47,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1230,
      "y": 588
     }
    }
@@ -71,7 +71,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 1230,
      "y": 698
     }
    }
@@ -302,7 +302,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 1180,
      "y": 388
     },
     "hasArea": true,
@@ -318,52 +318,6 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op11",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "The logo"
-    },
-    {
-     "name": "text",
-     "value": "Texture_v3 with Filter mipmap (the glow reads a small mip\nlevel): an image control in SEL. CanvasInfo gives the frame's\naspect, the timer the time."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 938
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op12",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 888
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 1080,
-     "h": 328,
-     "id": "area1"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op13",
    "portsIn": [
     {
      "name": "title",
@@ -384,7 +338,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "Title",
@@ -404,6 +358,52 @@
      "w": 644,
      "h": 412,
      "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The logo"
+    },
+    {
+     "name": "text",
+     "value": "Texture_v3 with Filter mipmap (the glow reads a small mip\nlevel): an image control in SEL. CanvasInfo gives the frame's\naspect, the timer the time."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1080,
+     "h": 328,
+     "id": "area1"
     }
    }
   }

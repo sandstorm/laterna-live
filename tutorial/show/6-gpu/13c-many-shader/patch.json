@@ -7,7 +7,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 556
     }
    }
@@ -47,7 +47,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 666
     }
    }
@@ -71,7 +71,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
+     "x": 890,
      "y": 776
     }
    }
@@ -161,8 +161,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1742
+     "x": 890,
+     "y": 1204
     }
    }
   },
@@ -239,8 +239,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1852
+     "x": 890,
+     "y": 1314
     }
    }
   },
@@ -263,8 +263,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1962
+     "x": 890,
+     "y": 1424
     }
    }
   },
@@ -301,7 +301,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
+     "x": 840,
      "y": 466
     },
     "hasArea": true,
@@ -317,6 +317,52 @@
   {
    "objName": "Ops.Ui.Comment_v2",
    "id": "op13",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "Open Fragment Code: a grid of cells, a random point per cell (a\nhash), the distance to it = inside the dot or not. fwidth(p.y) =\none pixel: the edge is smoothed over it."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1016
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 840,
+     "y": 966
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 644,
+     "h": 548,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op15",
    "portsIn": [
     {
      "name": "title",
@@ -337,7 +383,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op14",
+   "id": "op16",
    "portsIn": [
     {
      "name": "Title",
@@ -357,52 +403,6 @@
      "w": 740,
      "h": 438,
      "id": "area1"
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op15",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": "The shader"
-    },
-    {
-     "name": "text",
-     "value": "Open Fragment Code: a grid of cells, a random point per cell (a\nhash), the distance to it = inside the dot or not. fwidth(p.y) =\none pixel: the edge is smoothed over it."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 1554
-    }
-   }
-  },
-  {
-   "objName": "Ops.Ui.Area",
-   "id": "op16",
-   "portsIn": [
-    {
-     "name": "Title",
-     "value": ""
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 0,
-     "y": 1504
-    },
-    "hasArea": true,
-    "comment_title": " ",
-    "title": "",
-    "area": {
-     "w": 644,
-     "h": 548,
-     "id": "area2"
     }
    }
   }
