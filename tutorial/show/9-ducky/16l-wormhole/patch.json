@@ -336,7 +336,7 @@
    "portsIn": [
     {
      "name": "Value",
-     "value": 0.8
+     "value": 0.12
     },
     {
      "name": "Variable",
@@ -349,7 +349,7 @@
      "x": 730,
      "y": 2740
     },
-    "title": "twist  range 0 6"
+    "title": "twist  range 0 3"
    }
   },
   {
@@ -1331,15 +1331,15 @@
     },
     {
      "name": "innerRadius",
-     "value": 0.985
+     "value": 0.975
     },
     {
      "name": "segments",
-     "value": 120
+     "value": 360
     },
     {
      "name": "steps",
-     "value": 2
+     "value": 4
     },
     {
      "name": "render",
@@ -1873,7 +1873,7 @@
    "uiAttribs": {
     "translate": {
      "x": 3950,
-     "y": 5204
+     "y": 5230
     }
    }
   },
@@ -1944,7 +1944,7 @@
    "uiAttribs": {
     "translate": {
      "x": 3950,
-     "y": 5314
+     "y": 5340
     }
    }
   },
@@ -2066,7 +2066,7 @@
    "uiAttribs": {
     "translate": {
      "x": 4316.666666666667,
-     "y": 5644
+     "y": 5780
     }
    }
   },
@@ -2120,7 +2120,7 @@
    "uiAttribs": {
     "translate": {
      "x": 4316.666666666667,
-     "y": 5424
+     "y": 5450
     }
    }
   },
@@ -2149,9 +2149,9 @@
      "links": [
       {
        "portIn": "Render",
-       "portOut": "trigger",
+       "portOut": "Next",
        "objIn": "op68",
-       "objOut": "op67"
+       "objOut": "op71"
       }
      ]
     }
@@ -2160,7 +2160,7 @@
    "uiAttribs": {
     "translate": {
      "x": 4316.666666666667,
-     "y": 5534
+     "y": 5670
     }
    }
   },
@@ -2189,7 +2189,7 @@
    "uiAttribs": {
     "translate": {
      "x": 4330,
-     "y": 5204
+     "y": 5230
     }
    }
   },
@@ -2218,13 +2218,49 @@
    "uiAttribs": {
     "translate": {
      "x": 4670,
-     "y": 5204
+     "y": 5230
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Levels_v2",
+   "id": "op71",
+   "portsIn": [
+    {
+     "name": "In Min",
+     "value": 0.05
+    },
+    {
+     "name": "Midpoint",
+     "value": 0.45
+    },
+    {
+     "name": "In Max",
+     "value": 1
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op71",
+       "objOut": "op67"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4316.666666666667,
+     "y": 5560
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op71",
+   "id": "op72",
    "portsIn": [
     {
      "name": "Size",
@@ -2244,7 +2280,7 @@
       {
        "portIn": "Base Texture",
        "portOut": "texture_out",
-       "objIn": "op71",
+       "objIn": "op72",
        "objOut": "op64"
       }
      ]
@@ -2255,7 +2291,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 3",
-       "objIn": "op71",
+       "objIn": "op72",
        "objOut": "op3"
       }
      ]
@@ -2271,7 +2307,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Blur",
-   "id": "op72",
+   "id": "op73",
    "portsIn": [
     {
      "name": "amount",
@@ -2283,8 +2319,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op72",
-       "objOut": "op71"
+       "objIn": "op73",
+       "objOut": "op72"
       }
      ]
     }
@@ -2299,7 +2335,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Math.RgbMath",
-   "id": "op73",
+   "id": "op74",
    "portsIn": [
     {
      "name": "Operation",
@@ -2312,8 +2348,8 @@
       {
        "portIn": "r",
        "portOut": "result",
-       "objIn": "op73",
-       "objOut": "op74"
+       "objIn": "op74",
+       "objOut": "op75"
       }
      ]
     },
@@ -2324,8 +2360,8 @@
       {
        "portIn": "g",
        "portOut": "result",
-       "objIn": "op73",
-       "objOut": "op74"
+       "objIn": "op74",
+       "objOut": "op75"
       }
      ]
     },
@@ -2336,8 +2372,8 @@
       {
        "portIn": "b",
        "portOut": "result",
-       "objIn": "op73",
-       "objOut": "op74"
+       "objIn": "op74",
+       "objOut": "op75"
       }
      ]
     },
@@ -2347,8 +2383,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op73",
-       "objOut": "op72"
+       "objIn": "op74",
+       "objOut": "op73"
       }
      ]
     }
@@ -2363,7 +2399,7 @@
   },
   {
    "objName": "Ops.Math.MapRange",
-   "id": "op74",
+   "id": "op75",
    "portsIn": [
     {
      "name": "old min",
@@ -2387,7 +2423,7 @@
       {
        "portIn": "value",
        "portOut": "Result",
-       "objIn": "op74",
+       "objIn": "op75",
        "objOut": "op9"
       }
      ]
@@ -2403,7 +2439,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op75",
+   "id": "op76",
    "portsIn": [
     {
      "name": "Base Texture",
@@ -2411,7 +2447,7 @@
       {
        "portIn": "Base Texture",
        "portOut": "texture_out",
-       "objIn": "op75",
+       "objIn": "op76",
        "objOut": "op64"
       }
      ]
@@ -2422,7 +2458,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 4",
-       "objIn": "op75",
+       "objIn": "op76",
        "objOut": "op3"
       }
      ]
@@ -2438,7 +2474,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.DrawImage_v3",
-   "id": "op76",
+   "id": "op77",
    "portsIn": [
     {
      "name": "amount",
@@ -2454,8 +2490,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op76",
-       "objOut": "op75"
+       "objIn": "op77",
+       "objOut": "op76"
       }
      ]
     },
@@ -2465,8 +2501,8 @@
       {
        "portIn": "Image",
        "portOut": "texture_out",
-       "objIn": "op76",
-       "objOut": "op71"
+       "objIn": "op77",
+       "objOut": "op72"
       }
      ]
     }
@@ -2481,7 +2517,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Color_v2",
-   "id": "op77",
+   "id": "op78",
    "portsIn": [
     {
      "name": "Amount",
@@ -2497,8 +2533,8 @@
       {
        "portIn": "r",
        "portOut": "Value",
-       "objIn": "op77",
-       "objOut": "op79"
+       "objIn": "op78",
+       "objOut": "op80"
       }
      ]
     },
@@ -2508,8 +2544,8 @@
       {
        "portIn": "g",
        "portOut": "Value",
-       "objIn": "op77",
-       "objOut": "op81"
+       "objIn": "op78",
+       "objOut": "op82"
       }
      ]
     },
@@ -2519,8 +2555,8 @@
       {
        "portIn": "b",
        "portOut": "Value",
-       "objIn": "op77",
-       "objOut": "op83"
+       "objIn": "op78",
+       "objOut": "op84"
       }
      ]
     },
@@ -2530,8 +2566,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op77",
-       "objOut": "op76"
+       "objIn": "op78",
+       "objOut": "op77"
       }
      ]
     }
@@ -2546,7 +2582,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op78",
+   "id": "op79",
    "portsIn": [
     {
      "name": "Value",
@@ -2568,7 +2604,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op79",
+   "id": "op80",
    "portsIn": [
     {
      "name": "Variable",
@@ -2585,7 +2621,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op80",
+   "id": "op81",
    "portsIn": [
     {
      "name": "Value",
@@ -2607,7 +2643,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op81",
+   "id": "op82",
    "portsIn": [
     {
      "name": "Variable",
@@ -2624,7 +2660,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op82",
+   "id": "op83",
    "portsIn": [
     {
      "name": "Value",
@@ -2646,7 +2682,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op83",
+   "id": "op84",
    "portsIn": [
     {
      "name": "Variable",
@@ -2663,7 +2699,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.ChromaticAberration_v2",
-   "id": "op84",
+   "id": "op85",
    "portsIn": [
     {
      "name": "Pixel",
@@ -2679,8 +2715,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op84",
-       "objOut": "op77"
+       "objIn": "op85",
+       "objOut": "op78"
       }
      ]
     }
@@ -2695,7 +2731,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Vignette_v3",
-   "id": "op85",
+   "id": "op86",
    "portsIn": [
     {
      "name": "Radius",
@@ -2719,8 +2755,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op85",
-       "objOut": "op84"
+       "objIn": "op86",
+       "objOut": "op85"
       }
      ]
     }
@@ -2735,7 +2771,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Noise.Grain",
-   "id": "op86",
+   "id": "op87",
    "portsIn": [
     {
      "name": "Amount",
@@ -2755,8 +2791,8 @@
       {
        "portIn": "Render",
        "portOut": "Trigger",
-       "objIn": "op86",
-       "objOut": "op85"
+       "objIn": "op87",
+       "objOut": "op86"
       }
      ]
     }
@@ -2771,7 +2807,7 @@
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op87",
+   "id": "op88",
    "portsIn": [
     {
      "name": "render",
@@ -2779,7 +2815,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 5",
-       "objIn": "op87",
+       "objIn": "op88",
        "objOut": "op3"
       }
      ]
@@ -2790,8 +2826,8 @@
       {
        "portIn": "Texture",
        "portOut": "texture_out",
-       "objIn": "op87",
-       "objOut": "op75"
+       "objIn": "op88",
+       "objOut": "op76"
       }
      ]
     }
@@ -2806,7 +2842,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op88",
+   "id": "op89",
    "portsIn": [
     {
      "name": "title",
@@ -2827,7 +2863,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op89",
+   "id": "op90",
    "portsIn": [
     {
      "name": "Title",
@@ -2852,7 +2888,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op90",
+   "id": "op91",
    "portsIn": [
     {
      "name": "title",
@@ -2873,7 +2909,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op91",
+   "id": "op92",
    "portsIn": [
     {
      "name": "Title",
@@ -2898,7 +2934,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op92",
+   "id": "op93",
    "portsIn": [
     {
      "name": "title",
@@ -2919,7 +2955,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op93",
+   "id": "op94",
    "portsIn": [
     {
      "name": "Title",
@@ -2944,7 +2980,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op94",
+   "id": "op95",
    "portsIn": [
     {
      "name": "title",
@@ -2952,7 +2988,7 @@
     },
     {
      "name": "text",
-     "value": "Repeat runs its Next \"rings\" times; index is the ring's number.\nMathExpression u = (index + 1 - time x speed mod 1) / rings:\nthe ring's depth from 0 (at the camera) to 1, every ring moving\none place forward per 1 / speed seconds, endlessly.\nFrom u (four MathExpressions): z = -0.6 - 24 u, one behind the\nother; the distance to the camera is then 2.6 + 24 u.\nSize and centre are planned as places in the picture (in half\npicture heights), times that distance x 0.58 (tan 30 degrees),\nso they land\nthere whatever the depth: size 2.6 exp(-3.5 u): the nearest\nrings are wider than the picture, you are inside the funnel,\nwhich then\nnarrows; the centre moves from the middle to the upper right,\nbend x (1 - (1 - u)^2.5): fast at first, then slower, so the\ntube curves. Turn = u x rings x twist + time x spin.\na (alpha) = u x 4, at most 0.45: rings close to the camera fade\nin, and where many rings overlap (the tube's side) they do not\nburn out white.\nCircle_v4: radius 1 (Transform's scale makes the size),\ninnerRadius 0.985 (a thin ring), 120 segments of which every 2nd\nis drawn\n(steps 2): 60 dashes. Ring after ring the dashes line up: the\nstreaks."
+     "value": "Repeat runs its Next \"rings\" times; index is the ring's number.\nMathExpression u = (index + 1 - time x speed mod 1) / rings:\nthe ring's depth from 0 (at the camera) to 1, every ring moving\none place forward per 1 / speed seconds, endlessly.\nFrom u (four MathExpressions): z = -0.6 - 24 u, one behind the\nother; the distance to the camera is then 2.6 + 24 u.\nSize and centre are planned as places in the picture (in half\npicture heights), times that distance x 0.58 (tan 30 degrees),\nso they land\nthere whatever the depth: size 2.6 exp(-3.5 u): the nearest\nrings are wider than the picture, you are inside the funnel,\nwhich then\nnarrows; the centre moves from the middle to the upper right,\nbend x (1 - (1 - u)^2.5): fast at first, then slower, so the\ntube curves. Turn = u x rings x twist + time x spin.\na (alpha) = u x 4, at most 0.45: rings close to the camera fade\nin, and where many rings overlap (the tube's side) they do not\nburn out white.\nCircle_v4: radius 1 (Transform's scale makes the size),\ninnerRadius 0.975 (a thin ring), 360 segments of which every 4th\nis drawn\n(steps 4): 90 short dashes with dark gaps. Ring after ring the\ndashes line up: the streaks."
     }
    ],
    "portsOut": [],
@@ -2965,7 +3001,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op95",
+   "id": "op96",
    "portsIn": [
     {
      "name": "Title",
@@ -2990,7 +3026,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op96",
+   "id": "op97",
    "portsIn": [
     {
      "name": "title",
@@ -3011,7 +3047,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op97",
+   "id": "op98",
    "portsIn": [
     {
      "name": "Title",
@@ -3036,7 +3072,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op98",
+   "id": "op99",
    "portsIn": [
     {
      "name": "title",
@@ -3044,7 +3080,7 @@
     },
     {
      "name": "text",
-     "value": "Fog_v4 by depth (textureDepth): the far rings sink into black\nfrom 2 units on, all of it at 34. Near and far plane as in\nPerspective.\nZoomBlur (Strength 0.18) smears every pixel towards the far end\nof the tube (X, Y: where it lies in the picture, following\nbend): speed streaks,\nand the dust becomes little shooting lines. RgbMath x 1.6 brings\nback the brightness the blur averaged away.\nThen the colour: the streaks are white, Gradient (X, multiply)\ntints them colA on the left, warm white in the middle, colB on\nthe right."
+     "value": "Fog_v4 by depth (textureDepth): the far rings sink into black\nfrom 2 units on, all of it at 34. Near and far plane as in\nPerspective.\nZoomBlur (Strength 0.18) smears every pixel towards the far end\nof the tube (X, Y: where it lies in the picture, following\nbend): speed streaks,\nand the dust becomes little shooting lines. Levels (In Min 0.05)\nturns the faint haze where many rings overlap back into black;\nRgbMath x 1.6 brings back the brightness the blur averaged away.\nThen the colour: the streaks are white, Gradient (X, multiply)\ntints them colA on the left, warm white in the middle, colB on\nthe right."
     }
    ],
    "portsOut": [],
@@ -3057,7 +3093,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op99",
+   "id": "op100",
    "portsIn": [
     {
      "name": "Title",
@@ -3075,14 +3111,14 @@
     "title": "",
     "area": {
      "w": 1120,
-     "h": 976,
+     "h": 1112,
      "id": "area6"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op100",
+   "id": "op101",
    "portsIn": [
     {
      "name": "title",
@@ -3103,7 +3139,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op101",
+   "id": "op102",
    "portsIn": [
     {
      "name": "Title",
@@ -3128,7 +3164,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op102",
+   "id": "op103",
    "portsIn": [
     {
      "name": "title",
@@ -3149,7 +3185,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op103",
+   "id": "op104",
    "portsIn": [
     {
      "name": "Title",

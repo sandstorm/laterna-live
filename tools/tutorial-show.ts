@@ -2480,92 +2480,175 @@ function tunnelOps(): Lesson {
 
 function cellsOps(): Lesson {
   const L = new Lesson();
-  L.intro("16j · Organic cells, from ops", `
-    The look of 16j from ops: Voronoise splits the picture into cells (every pixel belongs to the nearest of 70 points) and fills each
-    with its own grey. EdgeDetection keeps only where the grey changes: the cell walls. A nucleus in each, Wobble bends the walls.
+  L.intro("16j · Organic cells, 3D from ops", `
+    The cells of 16j as a real 3D cluster, like frog spawn under a microscope: many soft, glossy spheres of slightly different sizes,
+    packed into a ball that slowly turns. Each cell is a see-through coral membrane with a brighter nucleus inside; the membranes wobble.
+    All cells are drawn by one MeshInstancer (one draw call), the nuclei by a second one at the same places. Fog gives the depth, a glow the light.
     ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
-  L.part("The level", "Audio level as in lesson 06: it brightens the walls.");
+  L.part("The level", "Audio level as in lesson 06: loud = the membranes wobble more and glow brighter.");
   const level = loudness(L, seq);
-  L.part("Controls", "cells: how many. speed: how fast they drift. membrane: the walls' colour (x 1.2). bg: the background.");
-  const cells = L.number("cells", 70, [10, 200]);
+  L.part("Controls", `cells: how many. speed: how fast the cluster turns and the membranes flow. membrane: the cells' colour,
+    nucleus: the colour inside. bg: the background (and the fog).`);
+  const cells = L.number("cells", 160, [10, 250]);
   const speed = L.number("speed", 0.3, [0, 1]);
-  const membrane = colorVar(L, "membrane", SAND.coral, 1.2);
-  L.part("Cells", `Voronoise (Num = cells, Fill Random, Movement 0.02, Time = time x speed): cells in random greys, the points drifting.
-    EdgeDetection (strong): only the walls remain; Levels makes faint walls as bright as the others; RgbMath colours them "membrane".
-    A second Voronoise (Fill None, Draw Center, blend add): a dot at each point, the nucleus. Wobble: the walls wave.`);
-  const ic = L.op(COMPOSE);
-  const vor = (fill: string, center: number, amount: number, blend: string) =>
-    L.op("Ops.Gl.ImageCompose.Noise.Voronoise_v2", { Num: 70, seed: 3, Movement: 0.02, Fill: fill, "Draw Center": center, Amount: amount, "Blend Mode": blend });
-  const cellsTex = vor("Random", 0, 1, "normal");
-  const edge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 8, Width: 0.15, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
-  const lev = L.op("Ops.Gl.ImageCompose.Levels_v2", { "In Min": 0, Midpoint: 0.5, "In Max": 0.08 });
-  const coral = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
-  linkRGB(L, membrane, coral);
-  const nuc = vor("None", 0.18, 0.25, "add");
-  const wob = L.op("Ops.Gl.ImageCompose.Wobble_v2", { SpeedX: 0.4, SpeedY: 0.3, RepeatX: 3, RepeatY: 3, Multiply: 0.012 });
-  L.link(ic, "Next", cellsTex, "Render").link(cellsTex, "Trigger", edge, "Render").link(edge, "Trigger", lev, "Render").link(lev, "Next", coral, "Render");
-  L.link(coral, "trigger", nuc, "Render").link(nuc, "Trigger", wob, "Render");
+  const membrane = colorVar(L, "membrane", SAND.coral, 1.4);
+  const nucleus = colorVar(L, "nucleus", SAND.sand, 1.3);
+  const bgRgb = colorVar(L, "bg", SAND.deep);
+  L.part("1 · The light, as a picture", `A MatCap (lesson 16i): a small round picture of a lit ball, its middle is what faces the camera, its edge what turns away.
+    Here in greys, the materials colour it. Dark in the middle, bright at the edge: a thin membrane is seen through where it faces you
+    and thick at its rim, so it looks translucent. A soft white CircleTexture top left is the gloss.`);
+  const mc = L.op(COMPOSE, { Size: "Manual", Width: 256, Height: 256 });
+  const shade = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.55, Width: 1, Smoothstep: true,
+    r: 0.08, g: 0.08, b: 0.08, r2: 0.3, g2: 0.3, b2: 0.3, r3: 1, g3: 1, b3: 1 });
+  const gloss = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.1, "Pos X": -0.28, "Pos Y": 0.3, fallOff: "SmoothStep", "fade Out": 0.2, r: 1, g: 1, b: 1, a: 1, Amount: 0.8, "Blend Mode": "add" });
+  L.link(seq, "trigger 1", mc, "Render").link(mc, "Next", shade, "Render").link(shade, "Next", gloss, "Render");
+  L.part("2 · Where the cells are", `PointsSphereRandom: "cells" points around a sphere of radius 0.45, each moved up to 0.4 in or out
+    (Random distance from sphere): a ball of cells, x y z after another.
+    RandomNumbersArray (three numbers per cell): its size along x, y, z, a little different each: round, but not perfect.
+    A second one: how each cell is turned (degrees), so their wobbles differ.`);
+  const where = L.op("Ops.Array.PointArray.PointsSphereRandom", { "Amount of points": 160, "Sphere size": 0.45, "Random seed": 4, "Random distance from sphere": 0.4 });
+  const sizes = L.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 160, Mode: "ABC", "Random Seed ": 2, "Min A": 0.75, "Max A": 1.2, "Min B": 0.75, "Max B": 1.2, "Min C": 0.75, "Max C": 1.2 });
+  const turns = L.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 160, Mode: "ABC", "Random Seed ": 5, "Min A": 0, "Max A": 360, "Min B": 0, "Max B": 360, "Min C": 0, "Max C": 360 });
+  L.link(cells, "Value", where, "Amount of points").link(cells, "Value", sizes, "Num Values").link(cells, "Value", turns, "Num Values");
+  L.part("3 · The cluster in 3D", `RenderToTexture (4x MSAA) -> Perspective (45 degrees; the camera at 0, 0, 2) -> Transform turns the cluster
+    (time x speed x 12 degrees around Y, a little around X). Sequence: the nuclei first, then the membranes over them.
+    Nuclei: MatCapMaterial in "nucleus" -> a small Sphere_v3 (Render off: it only hands on its geometry) -> MeshInstancer draws it at every point.
+    Membranes: MatCapMaterial in "membrane", Opacity 0.6 (the nucleus shines through) -> PerlinAreaDeform (Mul Normal: pushes the surface
+    in and out along its normal by 3D noise; Scroll Z = time x speed lets it flow; Strength follows the level) -> the bigger sphere -> MeshInstancer.
+    Calc Normals needs tangents, which MatCapMaterial only reads with a normal map: a flat one (0.5 0.5 1, intensity 0).`);
+  const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
+  const persp = L.op("Ops.Gl.Perspective", { "fov y": 45, "frustum near": 0.1, "frustum far": 20 });
   const t = clockVar(L, speed);
-  L.link(t, "result", cellsTex, "Time").link(t, "result", nuc, "Time").link(clock(L, 1), "result", wob, "time");
-  L.link(cells, "Value", cellsTex, "Num").link(cells, "Value", nuc, "Num");
-  L.part("Glow, colour, vignette", "A glow (lesson 09; the level brightens it), the background \"bg\" behind (blend lighten), vignette, grain.");
-  const [small, boost] = glow(L, [ic, "texture_out"], 4, 1.5);
-  const g = levelTo(L, level, 1.5, 3.5);
+  const turn = L.op("Ops.Graphics.Transform", { posZ: -0.6, rotX: 18 });
+  const both = L.op("Ops.Trigger.Sequence");
+  L.link(seq, "trigger 2", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", turn, "render").link(turn, "trigger", both, "exe");
+  L.link(times(L, [t, "result"], 12), "result", turn, "rotY");
+  const flat = L.op(COMPOSE, { Size: "Manual", Width: 8, Height: 8 });
+  const up = L.op("Ops.Gl.ImageCompose.Color_v2", { r: 0.5, g: 0.5, b: 1, Amount: 1, "Blend Mode": "normal" });
+  L.link(seq, "trigger 0", flat, "Render").link(flat, "Next", up, "render");
+  const layer = (rgb: [string, string][], radius: number, opacity: number) => {
+    const mat = L.op("Ops.Gl.Shader.MatCapMaterial_v3", { Opacity: opacity, "Normal Map Intensity": 0 });
+    linkRGB(L, rgb, mat);
+    L.link(mc, "texture_out", mat, "MatCap").link(flat, "texture_out", mat, "Normal");
+    const ball = L.op("Ops.Graphics.Meshes.Sphere_v3", { radius, stacks: 32, slices: 32, Render: false });
+    const inst = L.op("Ops.Gl.MeshInstancer_v4");
+    L.link(ball, "trigger", inst, "exe").link(ball, "geometry", inst, "geom");
+    L.link(where, "Array out", inst, "positions").link(sizes, "Array Out", inst, "Scale Array").link(turns, "Array Out", inst, "Rotations");
+    return { mat, ball };
+  };
+  L.at(1, 0);
+  const nuc = layer(nucleus, 0.06, 1);
+  L.link(both, "trigger 0", nuc.mat, "Render").link(nuc.mat, "Next", nuc.ball, "render");
+  L.at(2, 0);
+  const mem = layer(membrane, 0.17, 0.6);
+  const deform = L.op("Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", { Scale: 9, Size: 10, Strength: 0.025, Falloff: 0.9, Output: "Mul Normal", "Calc Normals": true });
+  L.link(both, "trigger 1", mem.mat, "Render").link(mem.mat, "Next", deform, "render").link(deform, "trigger", mem.ball, "render");
+  L.link(t, "result", deform, "Scroll Z").link(levelTo(L, level, 0.025, 0.06), "result", deform, "Strength");
+  L.part("4 · Fog", `Fog_v4 by the depth of each pixel (RenderToTexture's textureDepth): the cells at the back sink into "bg"; empty pixels
+    (depth 1) are all fog, so the background is "bg" too. Near and far plane as in Perspective.`);
+  const fogC = L.op(COMPOSE);
+  const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 1.9, "Fog End": 4.2, "Fog Density": 1, nearplane: 0.1, farplane: 20, "Fog A": 1 });
+  linkRGB(L, bgRgb, fog, ["Fog R", "Fog G", "Fog B"]);
+  L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture");
+  L.part("5 · Glow and finish", `A glow of the cells (lesson 09; the level brightens it), vignette, grain.`);
+  const [small, boost] = glow(L, [fogC, "texture_out"], 6, 1);
+  const g = levelTo(L, level, 1, 2.2);
   L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
   const fin = L.op(COMPOSE);
-  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 0.8, blendMode: "add" });
-  const deep = backdrop(L, SAND.deep);
-  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
+  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 0.9, blendMode: "add" });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.25, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
   const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
-  L.link(ic, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
-  L.link(add, "trigger", deep, "render").link(deep, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
+  L.link(fogC, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
   const full = L.op(FULL);
-  L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", small, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
+  L.link(seq, "trigger 3", fogC, "Render").link(seq, "trigger 4", small, "Render").link(seq, "trigger 5", fin, "Render").link(seq, "trigger 6", full, "render").link(fin, "texture_out", full, "Texture");
   return L;
 }
 
 function irisOps(): Lesson {
   const L = new Lesson();
-  L.intro("16a · Iris, from ops", `
-    The look of 16a from ops: many thin stripes, broken up by noise, become fibres; PolarCoords bends the picture around the centre,
-    so the stripes become rays. A radial Gradient colours and fades them, a soft black CircleTexture is the pupil; ZoomBlur draws the fibres out.
+  L.intro("16a · Iris, 3D from ops", `
+    The iris of 16a as a real 3D object: thousands of very thin boxes (fibres) standing like spokes around a black disc, the pupil.
+    One box mesh, drawn by MeshInstancer at every point of a circle (CircularPoints) in a single draw call, each fibre with its own random length.
+    Six rings of fibres, golden near the pupil, coral further out, dark at the edge; the eye turns and looks around slowly, a glow blooms over it.
     ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
-  L.part("The level", "Audio level as in lesson 06: loud = smaller pupil.");
+  L.part("The level", "Audio level as in lesson 06: loud = smaller pupil, longer fibres, brighter glow.");
   const level = loudness(L, seq);
-  L.part("Controls", "fibers: how many stripes become fibres. pupil: its size when quiet. inner, outer: the colours near the pupil and further out. bg: the background.");
-  const fibers = L.number("fibers", 160, [40, 400]);
-  const pupilSize = L.number("pupil", 0.17, [0.04, 0.3]);
-  const inner = colorVar(L, "inner", NEOS.yellow, 1.6);
+  L.part("Controls", `fibers: fibres in each of the six rings (x 6 in all). pupil: its radius when quiet.
+    inner: the colour near the pupil, outer: further out (both fade to dark at the edge). bg: the background.`);
+  const fibers = L.number("fibers", 420, [100, 1000]);
+  const pupilSize = L.number("pupil", 0.3, [0.12, 0.5]);
+  const inner = colorVar(L, "inner", NEOS.yellow);
   const outer = colorVar(L, "outer", SAND.coral);
-  L.part("Fibres", `Stripes (white, "fibers" of them, soft edges): fine lines across. PerlinNoise multiplied over them (Scale 40, moving slowly):
-    every line bright here, dark there. PolarCoords: left .. right becomes centre .. edge, top .. bottom goes around: the lines are now rays.
-    ZoomBlur (centre) draws them out into fibres.`);
-  const ic = L.op(COMPOSE);
-  const lines = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 160, Width: 0.4, Gradients: true, r: 1, g: 1, b: 1, Amount: 1, "Blend Mode": "normal" });
-  const breakup = L.op("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", { Scale: 40, Harmonics: "2", Amount: 1, "Blend Mode": "multiply" });
-  const polar = L.op("Ops.Gl.ImageCompose.PolarCoords", { "Radius Inner": 0, "Radius Outer": 0.7 });
-  const zoom = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.25, Samples: 24 });
-  L.link(ic, "Next", lines, "Render").link(lines, "trigger", breakup, "render").link(breakup, "trigger", polar, "render").link(polar, "trigger", zoom, "render");
-  L.link(clock(L, 0.1), "result", breakup, "Z").link(fibers, "Value", lines, "Num");
-  L.part("Colour and pupil", `Gradient (Radial, multiply): "inner" near the pupil, "outer", black at the edge: colour and fade in one.
-    CircleTexture (black, soft edge): the pupil; its Size is pupil .. pupil x 0.55 with the level. A thin ring in "inner" (a second
-    CircleTexture, add, 1.1 x pupil) is its rim. The background "bg" behind (blend lighten).`);
-  const col = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.3, Width: 1.4, Amount: 1, "Blend Mode": "multiply", r3: 0, g3: 0, b3: 0 });
-  linkRGB(L, inner, col);
-  linkRGB(L, outer, col, ["r2", "g2", "b2"]);
-  const rim = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.19, Inner: 0.85, fallOff: "SmoothStep", "fade Out": 0.5, a: 1, Amount: 0.8, "Blend Mode": "add" });
-  linkRGB(L, inner.map((c) => [times(L, c, 1 / 1.6), "result"] as [string, string]), rim);
-  L.link(times(L, [pupilSize, "Value"], 1.12), "result", rim, "Size");
-  const bgI = backdrop(L, [0, 0, 0]);
-  const pupil = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.17, fallOff: "SmoothStep", "fade Out": 0.08, r: 0, g: 0, b: 0, a: 1, Amount: 1, "Blend Mode": "normal" });
-  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
-  L.link(zoom, "trigger", col, "Render").link(col, "Next", rim, "Render").link(rim, "Next", pupil, "Render").link(pupil, "Next", bgI, "render").link(bgI, "trigger", vig, "Render");
-  const size = levelToVar(L, level, pupilSize, 1, 0.55);
-  L.link(size, "result", pupil, "Size");
+  L.part("Camera", `RenderToTexture (4x MSAA) -> Perspective (45 degrees; cables puts the camera at 0, 0, 2 looking down -Z).
+    Transform: the eye 0.15 behind the origin, turning slowly around its axis (time x 4 degrees); two SineAnims tilt it (rotX, rotY):
+    it looks around, and the tilt shows that it is 3D. A Sequence then draws the fibre mesh, the six rings and the pupil.`);
+  const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
+  const persp = L.op("Ops.Gl.Perspective", { "fov y": 45, "frustum near": 0.1, "frustum far": 20 });
+  const tiltX = L.op("Ops.Anim.SineAnim", { frequency: 0.37, amplitude: 14 });
+  const tiltY = L.op("Ops.Anim.SineAnim", { Mode: "Cosine", frequency: 0.23, amplitude: 18 });
+  const eye = L.op("Ops.Graphics.Transform", { posZ: -0.15 });
+  const parts = L.op("Ops.Trigger.Sequence");
+  L.link(seq, "trigger 1", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", tiltX, "exe").link(tiltX, "Trigger out", tiltY, "exe");
+  L.link(tiltY, "Trigger out", eye, "render").link(tiltX, "result", eye, "rotX").link(tiltY, "result", eye, "rotY").link(eye, "trigger", parts, "exe");
+  L.link(times(L, [clock(L, 1), "result"], 4), "result", eye, "rotZ");
+  L.part("The fibre", `Cube_v2 with Render Mesh off draws nothing; its geometry out is one fibre: a box 0.3 long (X) and 0.004 thin.
+    MeshInstancer takes this geometry and draws it many times.`);
+  const fibre = L.op("Ops.Graphics.Meshes.Cube_v2", { "Render Mesh": false, Width: 0.3, Height: 0.004, Length: 0.004 });
+  L.link(parts, "trigger 0", fibre, "Render");
+  L.part("Six rings of fibres", `Ring k: CircularPoints puts "fibers" points on a circle of radius 0.27 + k x 0.12 (Offset k x 0.37: no fibre lies
+    behind the one of the ring before). Its Rotation array turns every box to point away from the centre: spokes.
+    RandomNumbersArray (Mode ABC, one x y z per fibre, a different seed per ring) is the Scale Array: every fibre 0.4 .. 1.7 long, a little
+    thicker or thinner, so the rings overlap and blur into one another. A second RandomNumbersArray (Mode ABCD: r g b a per fibre) is the Colors
+    array: MeshInstancer multiplies the material's colour by it, so every fibre is a little brighter, darker, redder.
+    MeshInstancer draws all fibres of a ring at once; its Scale follows the level.
+    Each ring sits 0.06 further back (the iris is a shallow bowl) and has its own BasicMaterial colour: inner x 1, x 0.75, outer x 1,
+    x 0.65, x 0.35, x 0.14: golden at the pupil, coral, dark at the edge.`);
+  const grow = levelTo(L, level, 1, 1.3);
+  const shades: [[string, string][], number][] = [[inner, 1], [inner, 0.75], [outer, 1], [outer, 0.65], [outer, 0.35], [outer, 0.14]];
+  shades.forEach(([c, k], i) => {
+    L.at(i + 1, 0);
+    const tr = L.op("Ops.Graphics.Transform", { posZ: -0.06 * i });
+    const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 1 });
+    linkRGB(L, c.map((ch) => [times(L, ch, k), "result"] as [string, string]), mat);
+    const ring = L.op("Ops.Array.PointArray.CircularPoints_v2", { Radius: 0.27 + 0.12 * i, "Round Segments": 420, Offset: 0.37 * i });
+    const rnd = L.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 420, Mode: "ABC", "Random Seed ": i + 1, "Min A": 0.4, "Max A": 1.7, "Min B": 0.6, "Max B": 1.4, "Min C": 0.6, "Max C": 1.4 });
+    const tone = L.op("Ops.Array.RandomNumbersArray_v4", { "Num Values": 420, Mode: "ABCD", "Random Seed ": i + 11, "Min A": 0.55, "Max A": 1.35, "Min B": 0.35, "Max B": 1.15, "Min C": 0.3, "Max C": 1, "Min D": 1, "Max D": 1 });
+    const inst = L.op("Ops.Gl.MeshInstancer_v4");
+    L.link(parts, `trigger ${i + 1}`, tr, "render").link(tr, "trigger", mat, "render").link(mat, "trigger", inst, "exe").link(fibre, "geometry", inst, "geom");
+    L.link(fibers, "Value", ring, "Round Segments").link(fibers, "Value", rnd, "Num Values").link(fibers, "Value", tone, "Num Values").link(tone, "Array Out", inst, "Colors");
+    L.link(ring, "Points", inst, "positions").link(ring, "Rotation", inst, "Rotations").link(rnd, "Array Out", inst, "Scale Array").link(grow, "result", inst, "Scale");
+  });
+  L.part("The pupil", `A black Circle_v4 a little in front of the fibres: the pupil. Its radius is pupil .. pupil x 0.6 with the level (it narrows when loud).
+    A thin ring just outside it (radius x 1.045, innerRadius 0.97: they do not overlap) in inner x 2 is its glowing rim.`);
+  const front = L.op("Ops.Graphics.Transform", { posZ: 0.03 });
+  const black = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 0, g: 0, b: 0, a: 1 });
+  const disc = L.op(CIRCLE, { radius: 0.3, segments: 96 });
+  const rimMat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 1 });
+  linkRGB(L, inner.map((ch) => [times(L, ch, 2), "result"] as [string, string]), rimMat);
+  const rim = L.op(CIRCLE, { radius: 0.31, innerRadius: 0.97, segments: 96 });
+  const size = levelToVar(L, level, pupilSize, 1, 0.6);
+  L.link(parts, "trigger 7", front, "render").link(front, "trigger", black, "render").link(black, "trigger", disc, "render").link(disc, "trigger", rimMat, "render").link(rimMat, "trigger", rim, "render");
+  L.link(size, "result", disc, "radius").link(times(L, [size, "result"], 1.045), "result", rim, "radius");
+  L.part("Glow and finish", `A strong glow (lesson 09; the level brightens it), drawn outwards by ZoomBlur: the fibres bloom like light.
+    The background "bg" behind (lighten), a little chromatic aberration, vignette, grain.`);
+  const [small, boost] = glow(L, [rtt, "texture"], 5, 0.8);
+  const g = levelTo(L, level, 0.8, 1.8);
+  L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
+  const rays = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.35, Samples: 30 });
+  L.link(boost, "trigger", rays, "render");
+  const fin = L.op(COMPOSE);
+  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
+  const bgI = backdrop(L, [0.012, 0.006, 0.004]);
+  const ca = L.op("Ops.Gl.ImageCompose.ChromaticAberration_v2", { Pixel: 1.5, Amount: 1 });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.85, Aspect: 0.5625 });
+  const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
+  L.link(rtt, "texture", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", bgI, "render").link(bgI, "trigger", ca, "render").link(ca, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
   const full = L.op(FULL);
-  L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", full, "render").link(ic, "texture_out", full, "Texture");
+  L.link(seq, "trigger 2", small, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
   return L;
 }
 
@@ -2771,7 +2854,7 @@ function wormholeOps(): Lesson {
     (the spiral). spin: how fast the spiral turns. bend: how far the tube curves away. colA: copper (left), colB: blue-white (right), bg: the background.`);
   const rings = L.number("rings", 200, [40, 300]);
   const speed = L.number("speed", 3, [0, 12]);
-  const twist = L.number("twist", 0.8, [0, 6]);
+  const twist = L.number("twist", 0.12, [0, 3]);
   const spin = L.number("spin", 12, [-60, 60]);
   const bend = L.number("bend", 1, [0, 1.5]);
   const colA = colorVar(L, "colA", [1, 0.42, 0.12]);
@@ -2800,8 +2883,8 @@ function wormholeOps(): Lesson {
     there whatever the depth: size 2.6 exp(-3.5 u): the nearest rings are wider than the picture, you are inside the funnel, which then
     narrows; the centre moves from the middle to the upper right, bend x (1 - (1 - u)^2.5): fast at first, then slower, so the tube curves. Turn = u x rings x twist + time x spin.
     a (alpha) = u x 4, at most 0.45: rings close to the camera fade in, and where many rings overlap (the tube's side) they do not burn out white.
-    Circle_v4: radius 1 (Transform's scale makes the size), innerRadius 0.985 (a thin ring), 120 segments of which every 2nd is drawn
-    (steps 2): 60 dashes. Ring after ring the dashes line up: the streaks.`);
+    Circle_v4: radius 1 (Transform's scale makes the size), innerRadius 0.975 (a thin ring), 360 segments of which every 4th is drawn
+    (steps 4): 90 short dashes with dark gaps. Ring after ring the dashes line up: the streaks.`);
   const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 1 });
   const rep = L.op("Ops.Trigger.Repeat_v2", { Repeats: 200 });
   const t = clockVar(L, speed);
@@ -2813,7 +2896,7 @@ function wormholeOps(): Lesson {
   const fade = L.op("Ops.Math.MathExpression", { Expression: "min(0.45, a * 4)", A: 0 });
   L.link(u, "Result", fade, "A").link(fade, "Result", mat, "a");
   const tr = L.op("Ops.Graphics.Transform");
-  const ring = L.op(CIRCLE, { radius: 1, innerRadius: 0.985, segments: 120, steps: 2 });
+  const ring = L.op(CIRCLE, { radius: 1, innerRadius: 0.975, segments: 360, steps: 4 });
   L.link(parts, "trigger 0", mat, "render").link(mat, "trigger", rep, "Execute").link(rings, "Value", rep, "Repeats").link(rep, "Next", tr, "render");
   L.link(p.x, "Result", tr, "posX").link(p.y, "Result", tr, "posY").link(p.z, "Result", tr, "posZ").link(p.r, "Result", tr, "scale").link(turn, "Result", tr, "rotZ");
   L.link(tr, "trigger", ring, "render");
@@ -2834,7 +2917,7 @@ function wormholeOps(): Lesson {
   L.link(clock(L, 3), "result", dustT, "rotZ");
   L.part("Fog and colour", `Fog_v4 by depth (textureDepth): the far rings sink into black from 2 units on, all of it at 34. Near and far plane as in Perspective.
     ZoomBlur (Strength 0.18) smears every pixel towards the far end of the tube (X, Y: where it lies in the picture, following bend): speed streaks,
-    and the dust becomes little shooting lines. RgbMath x 1.6 brings back the brightness the blur averaged away.
+    and the dust becomes little shooting lines. Levels (In Min 0.05) turns the faint haze where many rings overlap back into black; RgbMath x 1.6 brings back the brightness the blur averaged away.
     Then the colour: the streaks are white, Gradient (X, multiply) tints them colA on the left, warm white in the middle, colB on the right.`);
   const fogC = L.op(COMPOSE);
   const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 2, "Fog End": 34, "Fog Density": 1, nearplane: 0.1, farplane: 40, "Fog R": 0, "Fog G": 0, "Fog B": 0, "Fog A": 1 });
@@ -2847,7 +2930,8 @@ function wormholeOps(): Lesson {
   const zy = L.op("Ops.Math.MathExpression", { Expression: "a * 0.4", A: 1 });
   L.link(bend, "Value", zx, "A").link(bend, "Value", zy, "A").link(zx, "Result", zoom, "X").link(zy, "Result", zoom, "Y");
   L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture").link(fog, "trigger", zoom, "render");
-  L.link(zoom, "trigger", lift, "Render").link(lift, "trigger", tintG, "Render");
+  const crush = L.op("Ops.Gl.ImageCompose.Levels_v2", { "In Min": 0.05, Midpoint: 0.45, "In Max": 1 });
+  L.link(zoom, "trigger", crush, "Render").link(crush, "Next", lift, "Render").link(lift, "trigger", tintG, "Render");
   L.part("Glow and finish", "A wide glow (lesson 09; the level brightens it) added on top, the background \"bg\" behind (lighten), chromatic aberration, vignette, grain.");
   const [small, boost] = glow(L, [fogC, "texture_out"], 5, 1);
   const g = levelTo(L, level, 1, 2.2);

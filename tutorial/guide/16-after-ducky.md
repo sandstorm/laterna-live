@@ -13,13 +13,15 @@
 | **16j Organic cells** | | |
 | ![Glowing coral cell walls with sand-coloured nuclei on dark petrol](../img/16j-cells.png) | | |
 
-Six of them also come built from cables ops, no code (the `…2-…-ops` patches next to them):
+Built from cables ops instead, no code, most of them in real 3D (the `…2-…-ops` patches next to them, and three more):
 
-| 16a2 Iris, ops | 16c2 Contour lines, ops | 16d2 Ring tunnel, ops |
+| 16a2 Iris, 3D | 16c2 Landscape, 3D | 16d2 Ring tunnel, 3D |
 |---|---|---|
-| ![Yellow rays round a black pupil, from stripes bent by PolarCoords](../img/16a2-iris-ops.png) | ![Purple contour lines with a glow, from noise, Posterize and EdgeDetection](../img/16c2-contours-ops.png) | ![Blue and cyan rings around a dark centre, from circular stripes and Twirl](../img/16d2-ring-tunnel-ops.png) |
-| **16g2 Logo light rays, ops** | **16i2 Blobs, ops** | **16j2 Organic cells, ops** |
-| ![The NeosCon logo with rays from ZoomBlur](../img/16g2-logo-rays-ops.png) | ![Blue blobs melting into each other with a cyan rim, from circles, Blur and Levels](../img/16i2-blobs-ops.png) | ![Coral cell walls from Voronoise and EdgeDetection](../img/16j2-cells-ops.png) |
+| ![Thousands of golden fibres around a black pupil, coral further out](../img/16a2-iris-ops.png) | ![A glowing purple wire landscape flown over, a cyan glow on the horizon](../img/16c2-contours-ops.png) | ![Hexagonal rings in blue, cyan and green flying towards the camera into fog](../img/16d2-ring-tunnel-ops.png) |
+| **16g2 Logo light rays, ops** | **16i2 Blob, 3D** | **16j2 Organic cells, 3D** |
+| ![The NeosCon logo with rays from ZoomBlur](../img/16g2-logo-rays-ops.png) | ![A glossy wobbling blob, blue inside, a lavender rim, a white shine](../img/16i2-blobs-ops.png) | ![A cluster of translucent coral cells with nuclei on dark petrol](../img/16j2-cells-ops.png) |
+| **16k Glass cubes, 3D** | **16l Wormhole, 3D** | **16m Logo streaks, 3D** |
+| ![Two lattice cubes with glowing glass slabs inside](../img/16k-glass-cubes.png) | ![Light streaks running into a dark hole, copper on the left, blue on the right](../img/16l-wormhole.png) | ![The NeosCon logo in a hyperspace of mint light streaks](../img/16m-logo-streaks.png) |
 
 ## What it shows
 
@@ -52,33 +54,38 @@ Smooth ─Next→ CustomShader_v2 ─trigger→ FullscreenRectangle
 
 ## Shader or ops?
 
-Each op version builds the same idea from cables ops, one step per op: ImageCompose, then layers and effects below it.
-Link any `texture_out` into a VizTexture to see one step alone; change a value and watch. No code to read.
-
-In the switcher (SEL) the op versions have the controls of their shader twins, under the same names: `rings`,
-`twist`, `speed`, `colA` … Each is a patch variable linked to the ops' ports. Its range is in the title of its
-VarSetNumber op (`rings  range 4 40`); a colour is three variables `colA R`, `colA G`, `colA B`, one colour
-picker in SEL. Not every control has a twin: the blobs' count and speed would need an op per blob, the iris and
-contour lines have no sparkle.
+The op versions build a look from cables ops, one step per op, no code to read. Most are real 3D scenes, the way
+Ducky 3D works in Blender: RenderToTexture (4x MSAA) → Perspective → meshes with materials → then ImageCompose for
+fog, glow, vignette and grain. Link any texture into a VizTexture to see one step alone; change a value and watch.
 
 | Look | Built from |
 |---|---|
-| 16a2 Iris | Stripes (160 thin lines) × PerlinNoise → PolarCoords (lines become rays) → ZoomBlur → radial Gradient (colour, fade) → CircleTexture (the pupil; Size from the level) |
-| 16c2 Contour lines | PerlinNoise → Posterize (12 steps) → EdgeDetection (the steps' borders) → RgbMath (colour) → glow (Blur at quarter size, add) |
-| 16d2 Ring tunnel | radial Gradient → Stripes (circular, black, Offset moving) → Twirl (spiral) → CircleTexture (dark far end) |
+| 16a2 Iris | Cube_v2 (one thin box, not drawn) → MeshInstancer × 6 rings on CircularPoints (spokes), random lengths and colours per fibre → a black Circle as the pupil (its size follows the level) → glow, ZoomBlur |
+| 16c2 Landscape | PerlinNoise texture (moving) → VertexDisplacementMap lifts a 70 × 70 Rectangle → WireframeMaterial (lines + dark fill) → Fog_v4 by depth → glow, horizon band (Gradient) |
+| 16d2 Ring tunnel | three Repeat loops (one per colour) of hexagonal Circle_v4 rings, moved by time mod spacing → PhongMaterial + a PointLight → Fog_v4 |
 | 16g2 Logo light rays | DrawImage (the logo) → ZoomBlur (smears it towards a point: the rays; two SineAnims move the point) → the sharp logo on top |
-| 16i2 Blobs | five soft CircleTextures (add), each moved by two SineAnims → Blur → Levels (a hard cut: close circles melt) → colour, EdgeDetection rim, ChromaticAberration, glow |
-| 16j2 Organic cells | Voronoise (cells in random greys) → EdgeDetection (the walls) → Levels → RgbMath → Voronoise centres (nuclei) → Wobble |
+| 16i2 Blob | Sphere_v3 → PerlinAreaDeform (3D noise along the normals) → MatCapMaterial with a MatCap built from ops (Gradient + CircleTexture) → glow |
+| 16j2 Organic cells | MeshInstancer of spheres at random points (membranes) and smaller ones inside (nuclei) → MatCap → wobble, fog, glow |
+| 16k Glass cubes | Repeat loops of thin Cube_v2 bars (the lattice) and slabs with a frame texture as colour and opacity → Fog_v4, glow |
+| 16l Wormhole | 200 dashed Circle_v4 rings along a bent path (MathExpression), shrinking with depth → Fog_v4 → ZoomBlur, Levels, Gradient (copper → blue) |
+| 16m Logo streaks | the logo on a Rectangle in 3D, MeshInstancer of long thin boxes at random points flying towards the camera → Fog_v4 → glow |
 
-What the ops can't do: anything per pixel that depends on a computed shape (the glass in 16i, sparkles on the lines in
-16c, depth that crowds the rings towards the middle in 16d, a ring of fibres that grows from the pupil). The op
-versions are a little coarser, and PolarCoords ignores the frame's aspect, so the iris is an oval.
+In the switcher (SEL) the op versions have controls like their shader twins, under the same names where they mean the
+same: `rings`, `twist`, `speed`, `colA` … Each is a patch variable linked to the ops' ports. Its range is in the
+title of its VarSetNumber op (`rings  range 4 40`); a colour is three variables `colA R`, `colA G`, `colA B`,
+one colour picker in SEL.
 
-Cost: every op is one pass over its texture. Six to twelve passes at 1080p are nothing for a GPU; the blurs run at
-quarter size (lesson 09). The shader versions are one pass each. Either is fine for a show; check the switcher's cost
-number (lesson 13) if a machine is weak.
+Three things learned building them:
 
-The particle looks (16f burst, 16h embers) and the halftone logo (16e) stay shaders: there are no native particle ops.
+- **cables' camera sits at 0, 0, 2** looking down -Z: place objects behind z = 2.
+- **Point lights don't get darker with distance** in PhongMaterial_v7 (it measures the distance after normalizing it:
+  always 1). For depth use Fog_v4 with the RenderToTexture's `textureDepth`.
+- **PerlinAreaDeform with Calc Normals needs tangents**, which MatCapMaterial_v3 only reads with a normal map: give it
+  a flat one (one colour, 0.5 0.5 1, intensity 0), or the shader fails.
+
+Cost: a few hundred to a few thousand instances and six to twelve image passes at 1080p are easy for a GPU; the
+blurs run at quarter size (lesson 09). Repeat loops (16d2, 16l) cost CPU per ring and frame: fine for 200, use
+MeshInstancer for thousands (lesson 13). Check the switcher's cost number if a machine is weak.
 
 ## How the shaders work
 
