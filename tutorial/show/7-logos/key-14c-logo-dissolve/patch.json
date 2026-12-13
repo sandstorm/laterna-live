@@ -51,13 +51,13 @@
     },
     {
      "name": "text",
-     "value": "The logo appears through noise with a glowing edge and leaves the same way. A key: transparent, restart on take.\nprogress (0 = nothing, 1 = all) = the keyframes in (0 -> 1 in 1.4 s) x the out animation (onAir, 1 s).\nEvery point of the logo has a noise value and shows once progress has passed it: the dissolve. grain = the noise's size."
+     "value": "The logo appears through noise with a glowing edge and leaves\nthe same way. A key: transparent, restart on take.\nprogress (0 = nothing, 1 = all) = the keyframes in (0 -> 1 in\n1.4 s) x the out animation (onAir, 1 s).\nEvery point of the logo has a noise value and shows once\nprogress has passed it: the dissolve. grain = the noise's size."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -195,7 +195,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 0
     }
    }
@@ -230,7 +230,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 70
     }
    }
@@ -255,7 +255,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -267,7 +267,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -379,7 +379,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 560
     }
    }
@@ -403,7 +403,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -418,13 +418,13 @@
     },
     {
      "name": "text",
-     "value": "a = the logo's shape; n = noise; shown where progress has passed n; edge = close to the front."
+     "value": "a = the logo's shape; n = noise; shown where progress has passed\nn; edge = close to the front."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
+     "x": 1140,
      "y": 560
     }
    }

@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "MainLoop fires its \"trigger\" every frame (50 times a second in the switcher).\nEverything linked below it runs each frame, top to bottom.\nClearColor paints the frame first: a very dark blue, not pure black (see lesson 09).\nSequence splits one trigger into several, run in order: trigger 0 first, then 1 ..."
+     "value": "MainLoop fires its \"trigger\" every frame (50 times a second in\nthe switcher).\nEverything linked below it runs each frame, top to bottom.\nClearColor paints the frame first: a very dark blue, not pure\nblack (see lesson 09).\nSequence splits one trigger into several, run in order: trigger\n0 first, then 1 ..."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -145,14 +145,14 @@
     },
     {
      "name": "text",
-     "value": "VarSetNumber holds a value under a name, VarGetNumber reads it anywhere in the patch.\nThe switcher shows every patch variable in its SEL strip: change \"size\" there while the patch runs."
+     "value": "VarSetNumber holds a value under a name, VarGetNumber reads it\nanywhere in the patch.\nThe switcher shows every patch variable in its SEL strip: change\n\"size\" there while the patch runs."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 280
+     "x": 1140,
+     "y": 292
     }
    }
   },
@@ -305,7 +305,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 490
     }
    }
@@ -345,7 +345,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 560
     }
    }
@@ -377,7 +377,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -392,13 +392,13 @@
     },
     {
      "name": "text",
-     "value": "Transform -> Material -> Mesh: where, in which colour, what.\nThe frame is 2.25 units high (y from -1.125 to 1.125); x goes as far as the format is wide (±2 at 16:9, ±3.4 on the LED wall).\nrotZ is in degrees. Set colours on the material explicitly: BasicMaterial picks random ones otherwise.\nTransforms NEST: whatever is triggered below a Transform (even below its mesh) moves with it. Shapes that are\nside by side therefore each hang off the Sequence, not off each other."
+     "value": "Transform -> Material -> Mesh: where, in which colour, what.\nThe frame is 2.25 units high (y from -1.125 to 1.125); x goes as\nfar as the format is wide (±2 at 16:9, ±3.4 on the LED wall).\nrotZ is in degrees. Set colours on the material explicitly:\nBasicMaterial picks random ones otherwise.\nTransforms NEST: whatever is triggered below a Transform (even\nbelow its mesh) moves with it. Shapes that are\nside by side therefore each hang off the Sequence, not off each\nother."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 770
     }
    }

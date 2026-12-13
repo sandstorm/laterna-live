@@ -51,13 +51,13 @@
     },
     {
      "name": "text",
-     "value": "MainLoop with Transparent on: what the patch draws is laid over the program, keyed by its alpha. Name the folder lt-... or key-... and it shows on the KEY rows.\nIN: keyframes on the timeline. The switcher restarts the patch each time it goes on air, so the timeline plays from 0 every time.\nOUT: the patch sets outSeconds (0.6) and reads onAir; when it goes off air the switcher sets onAir to 0 and waits 0.6 s for the patch to animate out.\nTEXT: the variables name and role are text fields in SEL: type the speaker's name during the show."
+     "value": "MainLoop with Transparent on: what the patch draws is laid over\nthe program, keyed by its alpha. Name the folder lt-... or\nkey-... and it shows on the KEY rows.\nIN: keyframes on the timeline. The switcher restarts the patch\neach time it goes on air, so the timeline plays from 0 every\ntime.\nOUT: the patch sets outSeconds (0.6) and reads onAir; when it\ngoes off air the switcher sets onAir to 0 and waits 0.6 s for\nthe patch to animate out.\nTEXT: the variables name and role are text fields in SEL: type\nthe speaker's name during the show."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1820,
      "y": 0
     }
    }
@@ -199,14 +199,14 @@
     },
     {
      "name": "text",
-     "value": "BoolAnim: 1 while on air, 1 -> 0 in 0.6 s (cubic in) once onAir becomes 0. Everything below is multiplied by it."
+     "value": "BoolAnim: 1 while on air, 1 -> 0 in 0.6 s (cubic in) once onAir\nbecomes 0. Everything below is multiplied by it."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 490
+     "x": 1820,
+     "y": 772
     }
    }
   },
@@ -237,7 +237,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 0
     }
    }
@@ -274,7 +274,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 70
     }
    }
@@ -311,7 +311,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 140
     }
    }
@@ -326,14 +326,14 @@
     },
     {
      "name": "text",
-     "value": "Three Number ops whose \"value\" is animated (the editor's timeline, keyframe icon on the port):\nbar 0 -> 1 in 0.5 s (expo out), name from 0.25 s, role from 0.5 s: a staggered entrance reads calmer than all at once."
+     "value": "Three Number ops whose \"value\" is animated (the editor's\ntimeline, keyframe icon on the port):\nbar 0 -> 1 in 0.5 s (expo out), name from 0.25 s, role from 0.5\ns: a staggered entrance reads calmer than all at once."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 0
+     "x": 1820,
+     "y": 396
     }
    }
   },
@@ -367,7 +367,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -395,7 +395,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -419,7 +419,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 420
     }
    }
@@ -451,7 +451,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 490
     }
    }
@@ -491,7 +491,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 560
     }
    }
@@ -539,7 +539,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -571,7 +571,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 700
     }
    }
@@ -619,7 +619,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 770
     }
    }
@@ -659,7 +659,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 840
     }
    }
@@ -674,14 +674,14 @@
     },
     {
      "name": "text",
-     "value": "A navy bar growing from the left (pivot left), an orange accent edge. Its width is in x out x 1.9."
+     "value": "A navy bar growing from the left (pivot left), an orange accent\nedge. Its width is in x out x 1.9."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 280
+     "x": 1820,
+     "y": 610
     }
    }
   },
@@ -701,8 +701,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 770
+     "x": 680,
+     "y": 910
     }
    }
   },
@@ -718,8 +718,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 840
+     "x": 680,
+     "y": 980
     }
    }
   },
@@ -781,8 +781,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 910
+     "x": 680,
+     "y": 1050
     }
    }
   },
@@ -809,8 +809,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 980
+     "x": 680,
+     "y": 1120
     }
    }
   },
@@ -841,8 +841,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 1050
+     "x": 680,
+     "y": 1190
     }
    }
   },
@@ -876,8 +876,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 1120
+     "x": 680,
+     "y": 1260
     }
    }
   },
@@ -915,8 +915,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 1190
+     "x": 680,
+     "y": 1330
     }
    }
   },
@@ -978,8 +978,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 1260
+     "x": 680,
+     "y": 1400
     }
    }
   },
@@ -1026,8 +1026,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 1330
+     "x": 680,
+     "y": 1470
     }
    }
   },
@@ -1047,7 +1047,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1040,
+     "x": 1360,
      "y": 770
     }
    }
@@ -1064,7 +1064,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1040,
+     "x": 1360,
      "y": 840
     }
    }
@@ -1127,7 +1127,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1040,
+     "x": 1360,
      "y": 910
     }
    }
@@ -1155,7 +1155,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1040,
+     "x": 1360,
      "y": 980
     }
    }
@@ -1187,7 +1187,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1040,
+     "x": 1360,
      "y": 1050
     }
    }
@@ -1222,7 +1222,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1040,
+     "x": 1360,
      "y": 1120
     }
    }
@@ -1261,7 +1261,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1040,
+     "x": 1360,
      "y": 1190
     }
    }
@@ -1324,7 +1324,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1040,
+     "x": 1360,
      "y": 1260
     }
    }
@@ -1372,7 +1372,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1040,
+     "x": 1360,
      "y": 1330
     }
    }
@@ -1387,14 +1387,14 @@
     },
     {
      "name": "text",
-     "value": "TextTexture_v6 renders the variable into a texture (Draw Mesh off) when its Render is triggered: link it into the frame's trigger chain, or it stays empty.\nText is drawn on the CPU and uploaded, but only when the text changes: animate its rectangle (position, width, alpha), which costs the GPU nothing, never the text itself.\nA rectangle as wide as the text's aspect x its height shows it, pivot left.\nEach slides in from the left (MapRange of its keyframe value) and fades with in x out."
+     "value": "TextTexture_v6 renders the variable into a texture (Draw Mesh\noff) when its Render is triggered: link it into the frame's\ntrigger chain, or it stays empty.\nText is drawn on the CPU and uploaded, but only when the text\nchanges: animate its rectangle (position, width, alpha), which\ncosts the GPU nothing, never the text itself.\nA rectangle as wide as the text's aspect x its height shows it,\npivot left.\nEach slides in from the left (MapRange of its keyframe value)\nand fades with in x out."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 770
+     "x": 1820,
+     "y": 934
     }
    }
   }

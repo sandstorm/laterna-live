@@ -18,9 +18,21 @@ const FONT = join(root, "shows/neoscon/29-key-text/SourceCodePro-Bold.otf");
 const LOGO = join(root, "shows/neoscon/26-key-logo-neoscon/neoscon.png");
 const SANDSTORM = join(root, "shows/neoscon/27-key-logo-sandstorm/sandstorm.png");
 
+/** a line broken at spaces into lines of at most `n` characters */
+function wrap(line: string, n: number): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const w of line.split(" ")) {
+    if (cur && cur.length + 1 + w.length > n) { out.push(cur); cur = w; } else cur = cur ? cur + " " + w : w;
+  }
+  return [...out, cur];
+}
+
 // ---- a lesson: a patch builder that lays its ops out in columns ----------------------------------------------------
 
-const COL = 260, ROW = 70;
+const COL = 340, ROW = 70;
+/** notes: wrapped at this many characters; their column starts this far right of the rightmost op */
+const NOTE_CHARS = 64, NOTE_GAP = 120;
 
 class Lesson {
   p = new PatchBuilder();
@@ -35,16 +47,27 @@ class Lesson {
     this.#row = row;
     return this;
   }
+  /** grid cells taken by ops ("col,row"): an op never lands on another, it moves down to the next free row */
+  #taken = new Set<string>();
   op(name: string, values: Record<string, PortValue> = {}): string {
     const id = this.p.op(name, values);
+    if (name !== "Ops.Ui.Comment_v2") {
+      while (this.#taken.has(`${this.#col},${this.#row}`)) this.#row++;
+      this.#taken.add(`${this.#col},${this.#row}`);
+    }
     (this.p.ops.at(-1) as any).uiAttribs = { translate: { x: this.#col * COL, y: this.#row * ROW } };
     this.#row++;
     return id;
   }
-  /** a comment in the patch (two rows high per four lines of text) */
+  /** notes in the order written, with the height (y) they would like to sit at */
+  #notes: { id: string; y: number; lines: number }[] = [];
+  /** a comment in the patch. Notes do not sit between the ops: json() puts them in a column of their own right of
+   *  all ops, each as close to the row it was written at as the notes above it allow, so nothing overlaps. */
   note(title: string, text: string): this {
-    this.op("Ops.Ui.Comment_v2", { title, text: text.trim().replace(/\n\s+/g, "\n") });
-    this.#row += Math.ceil(text.split("\n").length / 4);
+    const lines = text.trim().split(/\n\s*/).flatMap((l) => wrap(l, NOTE_CHARS));
+    const y = this.#row * ROW;
+    const id = this.op("Ops.Ui.Comment_v2", { title, text: lines.join("\n") });
+    this.#notes.push({ id, y, lines: lines.length });
     return this;
   }
   link(from: string, outPort: string, to: string, inPort: string): this {
@@ -79,6 +102,16 @@ class Lesson {
     return this.op("Ops.Vars.VarGetString", { Variable: name });
   }
   json() {
+    const notes = new Set(this.#notes.map((n) => n.id));
+    const pos = (o: any) => o.uiAttribs.translate;
+    const ops = this.p.ops as any[];
+    const right = Math.max(0, ...ops.filter((o) => !notes.has(o.id)).map((o) => pos(o).x)) + COL + NOTE_GAP;
+    let bottom = -Infinity;
+    for (const n of [...this.#notes].sort((a, b) => a.y - b.y)) {
+      const y = Math.max(n.y, bottom + 40);
+      Object.assign(pos(ops.find((o) => o.id === n.id)), { x: right, y });
+      bottom = y + 70 + n.lines * 26;   // the title (big) and the lines of text
+    }
     return this.p.json();
   }
 }

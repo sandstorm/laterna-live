@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "In a dark hall the screen is the brightest thing. Big bright areas blind the audience and wash out the stage.\nBudget: most of the frame dark, the light in thin lines and small shapes; let them glow instead of making them big.\nGlow = the picture blurred, added on top of itself (blend mode add). Thin + glow looks bright but stays dark."
+     "value": "In a dark hall the screen is the brightest thing. Big bright\nareas blind the audience and wash out the stage.\nBudget: most of the frame dark, the light in thin lines and\nsmall shapes; let them glow instead of making them big.\nGlow = the picture blurred, added on top of itself (blend mode\nadd). Thin + glow looks bright but stays dark."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -264,7 +264,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 560
+     "y": 630
     }
    }
   },
@@ -304,7 +304,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 630
+     "y": 700
     }
    }
   },
@@ -336,7 +336,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 700
+     "y": 770
     }
    }
   },
@@ -364,7 +364,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 770
+     "y": 840
     }
    }
   },
@@ -403,7 +403,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 840
+     "y": 910
     }
    }
   },
@@ -443,7 +443,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 910
+     "y": 980
     }
    }
   },
@@ -475,7 +475,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 980
+     "y": 1050
     }
    }
   },
@@ -503,7 +503,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1050
+     "y": 1120
     }
    }
   },
@@ -542,7 +542,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1120
+     "y": 1190
     }
    }
   },
@@ -582,7 +582,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1190
+     "y": 1260
     }
    }
   },
@@ -614,7 +614,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1260
+     "y": 1330
     }
    }
   },
@@ -642,7 +642,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1330
+     "y": 1400
     }
    }
   },
@@ -681,7 +681,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1400
+     "y": 1470
     }
    }
   },
@@ -721,7 +721,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1470
+     "y": 1540
     }
    }
   },
@@ -753,7 +753,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1540
+     "y": 1610
     }
    }
   },
@@ -781,7 +781,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1610
+     "y": 1680
     }
    }
   },
@@ -820,7 +820,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1680
+     "y": 1750
     }
    }
   },
@@ -860,7 +860,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1750
+     "y": 1820
     }
    }
   },
@@ -892,7 +892,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1820
+     "y": 1890
     }
    }
   },
@@ -920,7 +920,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1890
+     "y": 1960
     }
    }
   },
@@ -934,13 +934,13 @@
     },
     {
      "name": "text",
-     "value": "Five lines, 0.012 units thick (~6 px at 1080p), slowly turning, drawn into a texture (RenderToTexture_v3) on opaque black: on a transparent texture the blurred glow would turn transparent too and vanish when added. Each line hangs off the Sequence (transforms nest)."
+     "value": "Five lines, 0.012 units thick (~6 px at 1080p), slowly turning,\ndrawn into a texture (RenderToTexture_v3) on opaque black: on a\ntransparent texture the blurred glow would turn transparent too\nand vanish when added. Each line hangs off the Sequence\n(transforms nest)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 280
     }
    }
@@ -987,7 +987,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -1015,7 +1015,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -1055,7 +1055,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 420
     }
    }
@@ -1070,14 +1070,14 @@
     },
     {
      "name": "text",
-     "value": "A copy of the lines at a quarter of the size (480 x 270), blurred (amount 6 there = 24 at full size) and made 3 x brighter (RgbMath c*x): the halo. A blur costs pixels x radius: at quarter size it is 1/16 of the pixels and 1/4 of the radius, ~60 x cheaper, and a halo has no detail to lose."
+     "value": "A copy of the lines at a quarter of the size (480 x 270),\nblurred (amount 6 there = 24 at full size) and made 3 x brighter\n(RgbMath c*x): the halo. A blur costs pixels x radius: at\nquarter size it is 1/16 of the pixels and 1/4 of the radius, ~60\nx cheaper, and a halo has no detail to lose."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 280
+     "x": 1140,
+     "y": 520
     }
    }
   },
@@ -1111,7 +1111,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 560
     }
    }
@@ -1154,7 +1154,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -1194,7 +1194,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 700
     }
    }
@@ -1209,14 +1209,14 @@
     },
     {
      "name": "text",
-     "value": "The sharp lines with the glow added on top (blend mode add): a bright core in a soft halo. Then the edges black: no light spills on the stage's edges."
+     "value": "The sharp lines with the glow added on top (blend mode add): a\nbright core in a soft halo. Then the edges black: no light\nspills on the stage's edges."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 560
+     "x": 1140,
+     "y": 760
     }
    }
   },
@@ -1250,7 +1250,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 840
     }
    }

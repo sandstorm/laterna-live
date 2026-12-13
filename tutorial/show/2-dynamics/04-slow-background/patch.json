@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "Rules: nothing catches the eye; changes take 20 - 60 s; the brightest part stays dark (the speaker is the light).\nTwo noise layers at different speeds and scales feel organic; one alone looks mechanical.\nGrain hides banding: 8-bit gradients show steps on large dark screens and projectors.\nThe vignette darkens the edges, where projector light spills onto the stage."
+     "value": "Rules: nothing catches the eye; changes take 20 - 60 s; the\nbrightest part stays dark (the speaker is the light).\nTwo noise layers at different speeds and scales feel organic;\none alone looks mechanical.\nGrain hides banding: 8-bit gradients show steps on large dark\nscreens and projectors.\nThe vignette darkens the edges, where projector light spills\nonto the stage."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -220,14 +220,14 @@
     },
     {
      "name": "text",
-     "value": "The SEL control: 0.03 = the noise field drifts by its own size in about a minute."
+     "value": "The SEL control: 0.03 = the noise field drifts by its own size\nin about a minute."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 350
+     "x": 1140,
+     "y": 914
     }
    }
   },
@@ -250,7 +250,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 0
     }
    }
@@ -322,7 +322,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 70
     }
    }
@@ -373,7 +373,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 140
     }
    }
@@ -432,7 +432,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 210
     }
    }
@@ -468,7 +468,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -512,7 +512,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -527,14 +527,14 @@
     },
     {
      "name": "text",
-     "value": "NavY of NeosCon, diagonal, in Oklab (smoother colour steps than RGB)."
+     "value": "NavY of NeosCon, diagonal, in Oklab (smoother colour steps than\nRGB)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 70
+     "x": 1140,
+     "y": 318
     }
    }
   },
@@ -554,8 +554,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 140
+     "x": 1140,
+     "y": 480
     }
    }
   },
@@ -575,8 +575,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 210
+     "x": 1140,
+     "y": 616
     }
    }
   },
@@ -590,14 +590,14 @@
     },
     {
      "name": "text",
-     "value": "5 % animated grain against banding. You do not see it; you see the missing steps."
+     "value": "5 % animated grain against banding. You do not see it; you see\nthe missing steps."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 280
+     "x": 1140,
+     "y": 752
     }
    }
   },
@@ -611,14 +611,14 @@
     },
     {
      "name": "text",
-     "value": "Darker edges. Aspect 0.5625 = 9 / 16 keeps it round on a 16:9 screen."
+     "value": "Darker edges. Aspect 0.5625 = 9 / 16 keeps it round on a 16:9\nscreen."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 350
+     "x": 1140,
+     "y": 1076
     }
    }
   },
@@ -652,7 +652,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 490
     }
    }

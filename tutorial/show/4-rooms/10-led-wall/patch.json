@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels. Fine detail turns into noise there, and cameras film moire on thin lines.\nRender small on purpose: this ImageCompose is 96 x 32 (one LED block = 8 x 8 pixels), drawn up with filter \"nearest\": crisp blocks.\nLEDs are very bright and their black is real black: use saturated colours, keep the maximum at 60 - 80 %, leave black space."
+     "value": "The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels. Fine\ndetail turns into noise there, and cameras film moire on thin\nlines.\nRender small on purpose: this ImageCompose is 96 x 32 (one LED\nblock = 8 x 8 pixels), drawn up with filter \"nearest\": crisp\nblocks.\nLEDs are very bright and their black is real black: use\nsaturated colours, keep the maximum at 60 - 80 %, leave black\nspace."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 460,
      "y": 0
     }
    }
@@ -365,13 +365,13 @@
     },
     {
      "name": "text",
-     "value": "A saturated gradient (cyan, magenta, orange at 75 - 80 %), noise multiplied over it, black stripes cut gaps: bold shapes, slowly sliding, half the wall dark."
+     "value": "A saturated gradient (cyan, magenta, orange at 75 - 80 %), noise\nmultiplied over it, black stripes cut gaps: bold shapes, slowly\nsliding, half the wall dark."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 460,
      "y": 490
     }
    }
@@ -487,13 +487,13 @@
     },
     {
      "name": "text",
-     "value": "SEL control: 1 shows the three panels' borders in green. Check the mapping on the real wall before the show."
+     "value": "SEL control: 1 shows the three panels' borders in green. Check\nthe mapping on the real wall before the show."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 460,
      "y": 840
     }
    }
@@ -547,13 +547,13 @@
     },
     {
      "name": "text",
-     "value": "FullscreenRectangle with Scale Fit: on a 768 x 256 wall the 96 x 32 texture fills it exactly (3:1 both); on a 16:9 screen it shows as a band, a preview of the wall."
+     "value": "FullscreenRectangle with Scale Fit: on a 768 x 256 wall the 96 x\n32 texture fills it exactly (3:1 both); on a 16:9 screen it\nshows as a band, a preview of the wall."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 460,
      "y": 1120
     }
    }

@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "No dots at all: one rectangle over the frame, and a fragment shader that asks for every pixel \"am I inside a dot?\".\nThe cost depends on the pixels, not on the number of dots: 100 or 100 000 cost the same. The CPU does nothing but set 5 uniforms.\nAnd every dot can do its own thing for free: here each twinkles at its own phase (\"twinkle\", an SEL control), which 13a would pay for per dot on the CPU.\nThe positions come from a hash of the grid cell instead of an array: shaders compute, they do not look things up in long lists."
+     "value": "No dots at all: one rectangle over the frame, and a fragment\nshader that asks for every pixel \"am I inside a dot?\".\nThe cost depends on the pixels, not on the number of dots: 100\nor 100 000 cost the same. The CPU does nothing but set 5\nuniforms.\nAnd every dot can do its own thing for free: here each twinkles\nat its own phase (\"twinkle\", an SEL control), which 13a would\npay for per dot on the CPU.\nThe positions come from a hash of the grid cell instead of an\narray: shaders compute, they do not look things up in long\nlists."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -145,14 +145,14 @@
     },
     {
      "name": "text",
-     "value": "SEL control: how many dots. Raise it in the switcher and watch the cost on this patch's button (CPU ms, GPU ms per frame)."
+     "value": "SEL control: how many dots. Raise it in the switcher and watch\nthe cost on this patch's button (CPU ms, GPU ms per frame)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 280
+     "x": 1140,
+     "y": 396
     }
    }
   },
@@ -203,7 +203,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -281,7 +281,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -305,7 +305,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 420
     }
    }
@@ -320,14 +320,14 @@
     },
     {
      "name": "text",
-     "value": "Open Fragment Code: a grid of cells, a random point per cell (a hash), the distance to it = inside the dot or not. fwidth(p.y) = one pixel: the edge is smoothed over it."
+     "value": "Open Fragment Code: a grid of cells, a random point per cell (a\nhash), the distance to it = inside the dot or not. fwidth(p.y) =\none pixel: the edge is smoothed over it."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 280
+     "x": 1140,
+     "y": 558
     }
    }
   }

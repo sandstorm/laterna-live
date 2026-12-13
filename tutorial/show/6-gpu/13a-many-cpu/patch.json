@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "The same dot field three times (13a, 13b, 13c); compare their cost on the patch buttons.\nHere: Repeat_v2 runs its Next \"count\" times a frame. Each run reads the dot's x and y from the array, sets a Transform and draws a circle:\nfor 2000 dots that is 2000 x 5 op evaluations on the CPU and 2000 draw calls, every frame. The GPU is idle most of the time, waiting.\nRepeat is fine for 5 or 50 things; for hundreds use instancing (13b) or a shader (13c)."
+     "value": "The same dot field three times (13a, 13b, 13c); compare their\ncost on the patch buttons.\nHere: Repeat_v2 runs its Next \"count\" times a frame. Each run\nreads the dot's x and y from the array, sets a Transform and\ndraws a circle:\nfor 2000 dots that is 2000 x 5 op evaluations on the CPU and\n2000 draw calls, every frame. The GPU is idle most of the time,\nwaiting.\nRepeat is fine for 5 or 50 things; for hundreds use instancing\n(13b) or a shader (13c)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -145,14 +145,14 @@
     },
     {
      "name": "text",
-     "value": "SEL control: how many dots. Raise it in the switcher and watch the cost on this patch's button (CPU ms, GPU ms per frame)."
+     "value": "SEL control: how many dots. Raise it in the switcher and watch\nthe cost on this patch's button (CPU ms, GPU ms per frame)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 280
+     "x": 1140,
+     "y": 370
     }
    }
   },
@@ -359,7 +359,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -387,7 +387,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -415,7 +415,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 420
     }
    }
@@ -450,7 +450,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 490
     }
    }
@@ -485,7 +485,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 560
     }
    }
@@ -531,7 +531,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -563,7 +563,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 700
     }
    }
@@ -578,14 +578,14 @@
     },
     {
      "name": "text",
-     "value": "index -> x = array[3 i], y = array[3 i + 1] -> Transform -> Circle. Everything below Repeat runs count times a frame."
+     "value": "index -> x = array[3 i], y = array[3 i + 1] -> Transform ->\nCircle. Everything below Repeat runs count times a frame."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 280
+     "x": 1140,
+     "y": 532
     }
    }
   }

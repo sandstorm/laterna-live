@@ -51,13 +51,13 @@
     },
     {
      "name": "text",
-     "value": "Texture_v3 loads logo.png; in the switcher its File is an image control: pick another image from this folder or the show's images/ folder, or upload one from the iPad.\nIN: a keyframed scale with \"back out\" easing (overshoots, then settles). WHILE ON: a very slow LFO, 1.5 % breathing.\nOUT: as in the lower third (outSeconds 0.4)."
+     "value": "Texture_v3 loads logo.png; in the switcher its File is an image\ncontrol: pick another image from this folder or the show's\nimages/ folder, or upload one from the iPad.\nIN: a keyframed scale with \"back out\" easing (overshoots, then\nsettles). WHILE ON: a very slow LFO, 1.5 % breathing.\nOUT: as in the lower third (outSeconds 0.4)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -195,7 +195,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 0
     }
    }
@@ -220,7 +220,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 70
     }
    }
@@ -255,7 +255,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 140
     }
    }
@@ -290,7 +290,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 210
     }
    }
@@ -311,8 +311,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 0
+     "x": 1140,
+     "y": 266
     }
    }
   },
@@ -336,7 +336,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -364,7 +364,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 420
     }
    }
@@ -388,7 +388,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 490
     }
    }
@@ -432,7 +432,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 560
+     "y": 630
     }
    }
   },
@@ -480,7 +480,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 630
+     "y": 700
     }
    }
   },
@@ -528,7 +528,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 700
+     "y": 770
     }
    }
   },
@@ -556,7 +556,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 770
+     "y": 840
     }
    }
   },
@@ -584,7 +584,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 840
+     "y": 910
     }
    }
   },
@@ -598,13 +598,13 @@
     },
     {
      "name": "text",
-     "value": "A light plate, 0.04 larger on every side, at 90 %: a dark logo stays readable over any program. Leave it out (or make it dark) for a white logo."
+     "value": "A light plate, 0.04 larger on every side, at 90 %: a dark logo\nstays readable over any program. Leave it out (or make it dark)\nfor a white logo."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 560
     }
    }
@@ -647,7 +647,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 560
     }
    }
@@ -706,7 +706,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -754,7 +754,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 700
     }
    }
@@ -769,14 +769,14 @@
     },
     {
      "name": "text",
-     "value": "Top right, pivot right / top so it scales from the corner; width = height x the image's aspect, so any logo fits."
+     "value": "Top right, pivot right / top so it scales from the corner; width\n= height x the image's aspect, so any logo fits."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 560
+     "x": 1140,
+     "y": 748
     }
    }
   }

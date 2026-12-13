@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "Thousands of dots on a grid; each asks the logo \"am I inside you?\" and lights up if so: the logo is made of dots.\nThey read the logo through a moving noise field: wide open at the start (the logo condenses out of the noise in 3 s),\nopening while NeosCon flows over into Sandstorm (every \"hold\" seconds) and on every bass hit (\"scatter\").\nEach dot reads the logo at a mipmap level as big as itself (how much of the dot the logo covers), so thin letters survive.\nAll in one shader: 8 000 or 30 000 dots cost the same (lesson 13). The CPU sets time, the bass level and the controls."
+     "value": "Thousands of dots on a grid; each asks the logo \"am I inside\nyou?\" and lights up if so: the logo is made of dots.\nThey read the logo through a moving noise field: wide open at\nthe start (the logo condenses out of the noise in 3 s),\nopening while NeosCon flows over into Sandstorm (every \"hold\"\nseconds) and on every bass hit (\"scatter\").\nEach dot reads the logo at a mipmap level as big as itself (how\nmuch of the dot the logo covers), so thin letters survive.\nAll in one shader: 8 000 or 30 000 dots cost the same (lesson\n13). The CPU sets time, the bass level and the controls."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -265,14 +265,14 @@
     },
     {
      "name": "text",
-     "value": "The level around 100 Hz (lesson 07), fast up, slow down: one number a frame to the shader."
+     "value": "The level around 100 Hz (lesson 07), fast up, slow down: one\nnumber a frame to the shader."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 280
+     "x": 1140,
+     "y": 370
     }
    }
   },
@@ -296,7 +296,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -321,7 +321,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -333,7 +333,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 420
     }
    }
@@ -345,7 +345,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 490
     }
    }
@@ -360,14 +360,14 @@
     },
     {
      "name": "text",
-     "value": "Their alpha is all the shader uses: the shape. Colours come from colA / colB (SEL), so any logo works on the dark: pick other images in SEL."
+     "value": "Their alpha is all the shader uses: the shape. Colours come from\ncolA / colB (SEL), so any logo works on the dark: pick other\nimages in SEL."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 280
+     "x": 1140,
+     "y": 532
     }
    }
   },
@@ -515,7 +515,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -539,7 +539,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 700
     }
    }
@@ -554,14 +554,14 @@
     },
     {
      "name": "text",
-     "value": "Open Fragment Code: the grid, the noise field (flow), the two logos mixed by which, big coloured dots inside, dust outside."
+     "value": "Open Fragment Code: the grid, the noise field (flow), the two\nlogos mixed by which, big coloured dots inside, dust outside."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 630
+     "x": 1140,
+     "y": 720
     }
    }
   }

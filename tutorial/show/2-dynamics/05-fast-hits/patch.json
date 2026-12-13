@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "A hit is an envelope: it jumps up (attack, instant) and decays (150 - 500 ms). Fast things read as music.\nHere an Interval fires on every beat of \"bpm\"; each beat picks a random place and restarts the decay.\nSAFETY: never more than 3 full-screen flashes a second (photosensitive epilepsy). Keep flashes small or partial, like these."
+     "value": "A hit is an envelope: it jumps up (attack, instant) and decays\n(150 - 500 ms). Fast things read as music.\nHere an Interval fires on every beat of \"bpm\"; each beat picks a\nrandom place and restarts the decay.\nSAFETY: never more than 3 full-screen flashes a second\n(photosensitive epilepsy). Keep flashes small or partial, like\nthese."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -197,14 +197,14 @@
     },
     {
      "name": "text",
-     "value": "60000 / bpm = milliseconds per beat (500 ms at 120 bpm): Interval's period."
+     "value": "60000 / bpm = milliseconds per beat (500 ms at 120 bpm):\nInterval's period."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 280
+     "x": 1140,
+     "y": 292
     }
    }
   },
@@ -318,7 +318,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -333,14 +333,14 @@
     },
     {
      "name": "text",
-     "value": "SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on the beat): size and opacity of the hit."
+     "value": "SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on\nthe beat): size and opacity of the hit."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 280
+     "x": 1140,
+     "y": 454
     }
    }
   },
@@ -396,7 +396,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 420
     }
    }
@@ -444,7 +444,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 490
     }
    }
@@ -480,7 +480,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 560
     }
    }
@@ -520,7 +520,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -535,14 +535,14 @@
     },
     {
      "name": "text",
-     "value": "A ring that grows while it fades: the eye reads one hit, not a blink."
+     "value": "A ring that grows while it fades: the eye reads one hit, not a\nblink."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 490
+     "x": 1140,
+     "y": 616
     }
    }
   }

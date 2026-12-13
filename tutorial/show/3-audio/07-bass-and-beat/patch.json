@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "The FFT Array splits the sound into bands: index 0 is the lowest. At FFT size 1024 (48 kHz) each index is 47 Hz wide:\nindex 2 = ~100 Hz (kick drum, bass), index 200 = ~9 kHz (hi-hats).\nA beat is the bass jumping above its own recent average. Comparing with the average (not a fixed level) works for quiet and loud songs alike."
+     "value": "The FFT Array splits the sound into bands: index 0 is the\nlowest. At FFT size 1024 (48 kHz) each index is 47 Hz wide:\nindex 2 = ~100 Hz (kick drum, bass), index 200 = ~9 kHz\n(hi-hats).\nA beat is the bass jumping above its own recent average.\nComparing with the average (not a fixed level) works for quiet\nand loud songs alike."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -257,14 +257,14 @@
     },
     {
      "name": "text",
-     "value": "The level at ~100 Hz (0..1), and the same smoothed over about a second."
+     "value": "The level at ~100 Hz (0..1), and the same smoothed over about a\nsecond."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 420
+     "x": 1140,
+     "y": 512
     }
    }
   },
@@ -410,13 +410,13 @@
     },
     {
      "name": "text",
-     "value": "bass > average + threshold, and TriggerChangedTrue fires once when that becomes true. threshold is an SEL control: lower = more beats."
+     "value": "bass > average + threshold, and TriggerChangedTrue fires once\nwhen that becomes true. threshold is an SEL control: lower =\nmore beats."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 700
     }
    }
@@ -467,7 +467,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -495,7 +495,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -519,7 +519,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 420
     }
    }
@@ -543,7 +543,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 490
     }
    }
@@ -591,7 +591,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 560
     }
    }
@@ -623,7 +623,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -638,13 +638,13 @@
     },
     {
      "name": "text",
-     "value": "A full-frame violet wash at 18 % that decays in 0.4 s: a pulse, not a strobe."
+     "value": "A full-frame violet wash at 18 % that decays in 0.4 s: a pulse,\nnot a strobe."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
+     "x": 1140,
      "y": 350
     }
    }
@@ -691,7 +691,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 700
     }
    }
@@ -723,7 +723,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 770
     }
    }
@@ -758,7 +758,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 840
     }
    }
@@ -798,7 +798,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 910
     }
    }
@@ -834,7 +834,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 980
     }
    }
@@ -862,7 +862,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 1050
     }
    }
@@ -902,7 +902,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 1120
     }
    }
@@ -937,7 +937,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 1190
     }
    }
@@ -977,7 +977,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 1260
     }
    }
@@ -1009,7 +1009,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 1330
     }
    }
@@ -1024,14 +1024,14 @@
     },
     {
      "name": "text",
-     "value": "The ring breathes with the bass (fast rise, slower fall); the dot in the middle flickers with the highs."
+     "value": "The ring breathes with the bass (fast rise, slower fall); the\ndot in the middle flickers with the highs."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
-     "y": 770
+     "x": 1140,
+     "y": 888
     }
    }
   }

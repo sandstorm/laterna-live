@@ -51,13 +51,13 @@
     },
     {
      "name": "text",
-     "value": "Two logos take turns in the corner: \"hold\" seconds each, then a 0.8 s change. style picks the change:\n0 dissolve (noise), 1 pixelate (the swap hides in big blocks), 2 glitch (rows torn sideways).\nA key: fades in and out with onAir (0.5 s). pos is an XY pad, size the logo's width in the frame."
+     "value": "Two logos take turns in the corner: \"hold\" seconds each, then a\n0.8 s change. style picks the change:\n0 dissolve (noise), 1 pixelate (the swap hides in big blocks), 2\nglitch (rows torn sideways).\nA key: fades in and out with onAir (0.5 s). pos is an XY pad,\nsize the logo's width in the frame."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -195,7 +195,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 0
     }
    }
@@ -230,7 +230,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 70
     }
    }
@@ -255,7 +255,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 280
     }
    }
@@ -280,7 +280,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 350
     }
    }
@@ -292,7 +292,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 420
     }
    }
@@ -304,7 +304,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 490
     }
    }
@@ -441,7 +441,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 630
     }
    }
@@ -465,7 +465,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 700
     }
    }
@@ -480,13 +480,13 @@
     },
     {
      "name": "text",
-     "value": "which = A or B by time; style 0 mixes per point through noise, 1 and 2 bend the lookup (blocks, torn rows) and swap in the middle."
+     "value": "which = A or B by time; style 0 mixes per point through noise, 1\nand 2 bend the lookup (blocks, torn rows) and swap in the\nmiddle."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
+     "x": 1140,
      "y": 630
     }
    }

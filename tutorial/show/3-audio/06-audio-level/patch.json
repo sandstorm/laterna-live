@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "AudioInput_v3 is the machine's audio input (the switcher's default input device); AudioAnalyzer_v2 measures it every frame.\nRMS Volume is the loudness (0 = silence). Raw it jitters: Smooth with a fast rise and a slow fall is what our eyes expect from light."
+     "value": "AudioInput_v3 is the machine's audio input (the switcher's\ndefault input device); AudioAnalyzer_v2 measures it every frame.\nRMS Volume is the loudness (0 = silence). Raw it jitters: Smooth\nwith a fast rise and a slow fall is what our eyes expect from\nlight."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 460,
      "y": 0
     }
    }
@@ -282,13 +282,13 @@
     },
     {
      "name": "text",
-     "value": "The SEL control: how much the level counts. Set it at the sound check, with the real PA, not in the office."
+     "value": "The SEL control: how much the level counts. Set it at the sound\ncheck, with the real PA, not in the office."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 460,
      "y": 420
     }
    }
@@ -303,14 +303,14 @@
     },
     {
      "name": "text",
-     "value": "Inc factor 1.5 = follows a rise almost at once; Dec factor 12 = falls back slowly. (Higher factor = slower.)"
+     "value": "Inc factor 1.5 = follows a rise almost at once; Dec factor 12 =\nfalls back slowly. (Higher factor = slower.)"
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 560
+     "x": 460,
+     "y": 582
     }
    }
   },
@@ -626,13 +626,13 @@
     },
     {
      "name": "text",
-     "value": "A soft halo and a core, both scaled by the level: silence = a small calm circle (a good state for pauses)."
+     "value": "A soft halo and a core, both scaled by the level: silence = a\nsmall calm circle (a good state for pauses)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 460,
      "y": 840
     }
    }

@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "The same field with MeshInstancer_v4: the positions array goes to the GPU, the circle's geometry once, and ONE draw call draws every copy.\nThe CPU does the same work for 20 dots as for 20000. The array is computed once and again only when \"count\" changes;\nkeep it that way: an array op that changes every frame loops over all its values on the CPU and uploads them again.\nMoving the whole field (the Transform above) is free. Moving every dot differently: do it in a shader (13c), or with a shader effect on the instancer."
+     "value": "The same field with MeshInstancer_v4: the positions array goes\nto the GPU, the circle's geometry once, and ONE draw call draws\nevery copy.\nThe CPU does the same work for 20 dots as for 20000. The array\nis computed once and again only when \"count\" changes;\nkeep it that way: an array op that changes every frame loops\nover all its values on the CPU and uploads them again.\nMoving the whole field (the Transform above) is free. Moving\nevery dot differently: do it in a shader (13c), or with a shader\neffect on the instancer."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 1140,
      "y": 0
     }
    }
@@ -145,14 +145,14 @@
     },
     {
      "name": "text",
-     "value": "SEL control: how many dots. Raise it in the switcher and watch the cost on this patch's button (CPU ms, GPU ms per frame)."
+     "value": "SEL control: how many dots. Raise it in the switcher and watch\nthe cost on this patch's button (CPU ms, GPU ms per frame)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 280
+     "x": 1140,
+     "y": 370
     }
    }
   },
@@ -405,7 +405,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 680,
      "y": 700
     }
    }
@@ -420,13 +420,13 @@
     },
     {
      "name": "text",
-     "value": "Circle with Draw off only provides its geometry; MeshInstancer_v4 draws it at every position of the array."
+     "value": "Circle with Draw off only provides its geometry;\nMeshInstancer_v4 draws it at every position of the array."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 780,
+     "x": 1140,
      "y": 700
     }
    }

@@ -86,13 +86,13 @@
     },
     {
      "name": "text",
-     "value": "ImageCompose is a canvas in GPU memory: each effect linked below it paints a layer onto it, with a blend mode, like in Photoshop.\nIts \"texture_out\" is the result; FullscreenRectangle draws it over the whole frame.\nMost backgrounds are this: a gradient, some noise, a colour pass."
+     "value": "ImageCompose is a canvas in GPU memory: each effect linked below\nit paints a layer onto it, with a blend mode, like in Photoshop.\nIts \"texture_out\" is the result; FullscreenRectangle draws it\nover the whole frame.\nMost backgrounds are this: a gradient, some noise, a colour\npass."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 800,
      "y": 0
     }
    }
@@ -251,7 +251,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 340,
      "y": 350
     }
    }
@@ -279,7 +279,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
+     "x": 340,
      "y": 420
     }
    }
@@ -300,7 +300,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 800,
      "y": 280
     }
    }
@@ -315,13 +315,13 @@
     },
     {
      "name": "text",
-     "value": "SimplexNoise multiplied over it (blend mode multiply, amount 0.55): darker patches drifting with time x 0.15."
+     "value": "SimplexNoise multiplied over it (blend mode multiply, amount\n0.55): darker patches drifting with time x 0.15."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
+     "x": 800,
      "y": 420
     }
    }
@@ -336,14 +336,14 @@
     },
     {
      "name": "text",
-     "value": "Layers paint top to bottom onto what is already there. Multiply brings no colour, it only darkens what is below.\nSo the gradient (the colour) must come first; the noise then breaks it up. Swapped, the noise darkens an empty black canvas."
+     "value": "Layers paint top to bottom onto what is already there. Multiply\nbrings no colour, it only darkens what is below.\nSo the gradient (the colour) must come first; the noise then\nbreaks it up. Swapped, the noise darkens an empty black canvas."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 520,
-     "y": 560
+     "x": 800,
+     "y": 582
     }
    }
   },
@@ -392,14 +392,14 @@
     },
     {
      "name": "text",
-     "value": "Sequence trigger 0 renders the texture, trigger 1 draws it full screen."
+     "value": "Sequence trigger 0 renders the texture, trigger 1 draws it full\nscreen."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 630
+     "x": 800,
+     "y": 796
     }
    }
   },
@@ -437,14 +437,14 @@
     },
     {
      "name": "text",
-     "value": "VizTexture shows a texture inside the editor, right on the op: link any texture port into it to see that step alone.\nSet the noise's Amount to 0 and watch it: the gradient alone. Zoom in on the patch if the picture is small.\nIt shows only in the editor, nothing on the output; it costs nothing on the show machine."
+     "value": "VizTexture shows a texture inside the editor, right on the op:\nlink any texture port into it to see that step alone.\nSet the noise's Amount to 0 and watch it: the gradient alone.\nZoom in on the patch if the picture is small.\nIt shows only in the editor, nothing on the output; it costs\nnothing on the show machine."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 260,
-     "y": 910
+     "x": 800,
+     "y": 958
     }
    }
   }
