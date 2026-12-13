@@ -13,6 +13,14 @@
 | **16j Organic cells** | | |
 | ![Glowing coral cell walls with sand-coloured nuclei on dark petrol](../img/16j-cells.png) | | |
 
+Six of them also come built from cables ops, no code (the `…2-…-ops` patches next to them):
+
+| 16a2 Iris, ops | 16c2 Contour lines, ops | 16d2 Ring tunnel, ops |
+|---|---|---|
+| ![Yellow rays round a black pupil, from stripes bent by PolarCoords](../img/16a2-iris-ops.png) | ![Purple contour lines with a glow, from noise, Posterize and EdgeDetection](../img/16c2-contours-ops.png) | ![Blue and cyan rings around a dark centre, from circular stripes and Twirl](../img/16d2-ring-tunnel-ops.png) |
+| **16g2 Logo light rays, ops** | **16i2 Blobs, ops** | **16j2 Organic cells, ops** |
+| ![The NeosCon logo with rays from ZoomBlur](../img/16g2-logo-rays-ops.png) | ![Blue blobs melting into each other with a cyan rim, from circles, Blur and Levels](../img/16i2-blobs-ops.png) | ![Coral cell walls from Voronoise and EdgeDetection](../img/16j2-cells-ops.png) |
+
 ## What it shows
 
 Ten looks after the Blender loops of Ducky 3D (YouTube), each redrawn as one 2D fragment shader. Not copies: the
@@ -30,9 +38,9 @@ idea of each, at a fraction of the work. 3D renders take seconds a frame; these 
 - **16i Glass blobs:** blobs of glass drifting and melting into each other; the grid behind bends through them, its colours split a little at the rims.
 - **16j Organic cells:** glowing cell walls with a nucleus in each, a second layer of bigger cells far behind.
 
-## The patches
+## The shader patches
 
-All but 16f have the frame of chapter 8:
+All shader versions but 16f have the frame of chapter 8:
 
 ```
 Sequence ─trigger 0→ AudioAnalyzer (level: Average Volume × gain → Smooth, lesson 06)
@@ -41,6 +49,32 @@ Smooth ─Next→ CustomShader_v2 ─trigger→ FullscreenRectangle
 16e, 16g, 16h: + Texture_v3 (the logo) → logo, logoAspect
 16f: bpm → Interval → random seed + SimpleAnim (1 → 0 in 1.2 s) → env, seed   (the beat of lesson 05)
 ```
+
+## Shader or ops?
+
+Each op version builds the same idea from cables ops, one step per op: ImageCompose, then layers and effects below it.
+Link any `texture_out` into a VizTexture to see one step alone; change a value and watch. No code to read.
+
+| Look | Built from |
+|---|---|
+| 16a2 Iris | Stripes (160 thin lines) × PerlinNoise → PolarCoords (lines become rays) → ZoomBlur → radial Gradient (colour, fade) → CircleTexture (the pupil; Size from the level) |
+| 16c2 Contour lines | PerlinNoise → Posterize (12 steps) → EdgeDetection (the steps' borders) → RgbMath (colour) → glow (Blur at quarter size, add) |
+| 16d2 Ring tunnel | radial Gradient → Stripes (circular, black, Offset moving) → Twirl (spiral) → CircleTexture (dark far end) |
+| 16g2 Logo light rays | DrawImage (the logo) → ZoomBlur (smears it towards a point: the rays; two SineAnims move the point) → the sharp logo on top |
+| 16i2 Blobs | five soft CircleTextures (add), each moved by two SineAnims → Blur → Levels (a hard cut: close circles melt) → colour, EdgeDetection rim, ChromaticAberration, glow |
+| 16j2 Organic cells | Voronoise (cells in random greys) → EdgeDetection (the walls) → Levels → RgbMath → Voronoise centres (nuclei) → Wobble |
+
+What the ops can't do: anything per pixel that depends on a computed shape (the glass in 16i, sparkles on the lines in
+16c, depth that crowds the rings towards the middle in 16d, a ring of fibres that grows from the pupil). The op
+versions are a little coarser, and PolarCoords ignores the frame's aspect, so the iris is an oval.
+
+Cost: every op is one pass over its texture. Six to twelve passes at 1080p are nothing for a GPU; the blurs run at
+quarter size (lesson 09). The shader versions are one pass each. Either is fine for a show; check the switcher's cost
+number (lesson 13) if a machine is weak.
+
+The particle looks (16f burst, 16h embers) and the halftone logo (16e) stay shaders: there are no native particle ops.
+
+## How the shaders work
 
 Three tricks carry most of them:
 

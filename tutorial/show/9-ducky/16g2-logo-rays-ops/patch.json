@@ -1,0 +1,1084 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 452
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 562
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 672
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1074
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1184
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1074
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1184
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 240,
+     "y": 1294
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1.5
+    },
+    {
+     "name": "Dec factor",
+     "value": 12
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Trigger Out",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 145,
+     "y": 1404
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "neoscon.png"
+    },
+    {
+     "name": "Filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1832
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Size",
+     "value": "Manual"
+    },
+    {
+     "name": "Width",
+     "value": 960
+    },
+    {
+     "name": "Height",
+     "value": 540
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Trigger out",
+       "objIn": "op11",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1832
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.DrawImage_v3",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "amount",
+     "value": 1
+    },
+    {
+     "name": "blendMode",
+     "value": "normal"
+    },
+    {
+     "name": "Aspect Ratio",
+     "value": true
+    },
+    {
+     "name": "Position",
+     "value": 0.5
+    },
+    {
+     "name": "Clip Repeat",
+     "value": true
+    },
+    {
+     "name": "Transform",
+     "value": true
+    },
+    {
+     "name": "Scale X",
+     "value": 1.8
+    },
+    {
+     "name": "Scale Y",
+     "value": 1.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Image",
+     "links": [
+      {
+       "portIn": "Image",
+       "portOut": "Texture",
+       "objIn": "op12",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 220,
+     "y": 1942
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SineAnim",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "frequency",
+     "value": 0.31
+    },
+    {
+     "name": "amplitude",
+     "value": 0.35
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 1",
+       "objIn": "op13",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 930,
+     "y": 1858
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SineAnim",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Mode",
+     "value": "Cosine"
+    },
+    {
+     "name": "frequency",
+     "value": 0.23
+    },
+    {
+     "name": "amplitude",
+     "value": 0.2
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Trigger out",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 930,
+     "y": 1968
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Size",
+     "value": "Manual"
+    },
+    {
+     "name": "Width",
+     "value": 960
+    },
+    {
+     "name": "Height",
+     "value": 540
+    },
+    {
+     "name": "Base Texture",
+     "links": [
+      {
+       "portIn": "Base Texture",
+       "portOut": "texture_out",
+       "objIn": "op15",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 2",
+       "objIn": "op15",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1270,
+     "y": 1858
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ZoomBlur_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Strength",
+     "value": 0.85,
+     "links": [
+      {
+       "portIn": "Strength",
+       "portOut": "result",
+       "objIn": "op16",
+       "objOut": "op18"
+      }
+     ]
+    },
+    {
+     "name": "Samples",
+     "value": 40
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "X",
+     "links": [
+      {
+       "portIn": "X",
+       "portOut": "result",
+       "objIn": "op16",
+       "objOut": "op13"
+      }
+     ]
+    },
+    {
+     "name": "Y",
+     "links": [
+      {
+       "portIn": "Y",
+       "portOut": "result",
+       "objIn": "op16",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1195,
+     "y": 2078
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Math.RgbMath",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Operation",
+     "value": "c*x"
+    },
+    {
+     "name": "r",
+     "value": 1.6
+    },
+    {
+     "name": "g",
+     "value": 2.6
+    },
+    {
+     "name": "b",
+     "value": 3.2
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1195,
+     "y": 2188
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.MapRange",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "old max",
+     "value": 1
+    },
+    {
+     "name": "new min",
+     "value": 0.75
+    },
+    {
+     "name": "new max",
+     "value": 0.97
+    },
+    {
+     "name": "value",
+     "links": [
+      {
+       "portIn": "value",
+       "portOut": "Result",
+       "objIn": "op18",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1650,
+     "y": 1858
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Base Texture",
+     "links": [
+      {
+       "portIn": "Base Texture",
+       "portOut": "texture_out",
+       "objIn": "op19",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 3",
+       "objIn": "op19",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2150,
+     "y": 1806
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.DrawImage_v3",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "amount",
+     "value": 1
+    },
+    {
+     "name": "blendMode",
+     "value": "normal"
+    },
+    {
+     "name": "Aspect Ratio",
+     "value": true
+    },
+    {
+     "name": "Position",
+     "value": 0.5
+    },
+    {
+     "name": "Clip Repeat",
+     "value": true
+    },
+    {
+     "name": "Transform",
+     "value": true
+    },
+    {
+     "name": "Scale X",
+     "value": 1.8
+    },
+    {
+     "name": "Scale Y",
+     "value": 1.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    },
+    {
+     "name": "Image",
+     "links": [
+      {
+       "portIn": "Image",
+       "portOut": "Texture",
+       "objIn": "op20",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2150,
+     "y": 1916
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Vignette_v3",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Radius",
+     "value": 0.2
+    },
+    {
+     "name": "Sharp",
+     "value": 0.4
+    },
+    {
+     "name": "Strength",
+     "value": 0.7
+    },
+    {
+     "name": "Aspect",
+     "value": 0.5625
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2150,
+     "y": 2026
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Noise.Grain",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Amount",
+     "value": 0.04
+    },
+    {
+     "name": "Speed",
+     "value": 5
+    },
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Trigger",
+       "objIn": "op22",
+       "objOut": "op21"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2150,
+     "y": 2136
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 4",
+       "objIn": "op23",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op23",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2490,
+     "y": 1916
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16g · Logo light rays, from ops"
+    },
+    {
+     "name": "text",
+     "value": "The look of 16g from ops: the logo drawn into a texture,\nZoomBlur smears it towards a point (the light source) and that\nsmear is the rays;\nthe sharp logo on top. Two SineAnims move the source; the level\nmakes the rays longer.\nEvery step is an op: link any texture_out into a VizTexture to\nsee that step alone; change a value and watch."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 362
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The level"
+    },
+    {
+     "name": "text",
+     "value": "Audio level as in lesson 06: it sets ZoomBlur's strength (the\nrays' length)."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 912
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 862
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 780,
+     "h": 632,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The logo"
+    },
+    {
+     "name": "text",
+     "value": "Texture_v3 loads it. DrawImage: Aspect Ratio keeps its shape,\nTransform / Scale 1.8 makes it smaller (scale is how much of the\ntexture fits)."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op29",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1594
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 780,
+     "h": 438,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The rays"
+    },
+    {
+     "name": "text",
+     "value": "ZoomBlur samples every pixel along the way to a centre and\naverages: bright letters smear outwards into shafts.\nIts X / Y (-1 .. 1) is the light source: two SineAnims move it\nslowly. RgbMath makes the shafts brighter and cyan."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 930,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 880,
+     "y": 1594
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1120,
+     "h": 684,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Together"
+    },
+    {
+     "name": "text",
+     "value": "The rays, the sharp logo over them (DrawImage, normal),\nvignette, grain."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2150,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op33",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2100,
+     "y": 1594
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 632,
+     "id": "area4"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

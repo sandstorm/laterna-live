@@ -1,0 +1,891 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 478
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 588
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 698
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1074
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1184
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1074
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1184
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 240,
+     "y": 1294
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1.5
+    },
+    {
+     "name": "Dec factor",
+     "value": 12
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Trigger Out",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 145,
+     "y": 1404
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 1",
+       "objIn": "op10",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1910
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Gradient_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Type",
+     "value": "Radial"
+    },
+    {
+     "name": "Pos",
+     "value": 0.4
+    },
+    {
+     "name": "Width",
+     "value": 1.1
+    },
+    {
+     "name": "r",
+     "value": 0.02
+    },
+    {
+     "name": "g",
+     "value": 0.03
+    },
+    {
+     "name": "b",
+     "value": 0.25
+    },
+    {
+     "name": "r2",
+     "value": 0.0815686274509804
+    },
+    {
+     "name": "g2",
+     "value": 0.1631372549019608
+    },
+    {
+     "name": "b2",
+     "value": 1.1984313725490197
+    },
+    {
+     "name": "r3",
+     "value": 0.37254901960784315
+    },
+    {
+     "name": "g3",
+     "value": 0.796078431372549
+    },
+    {
+     "name": "b3",
+     "value": 0.9607843137254902
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Stripes_v4",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "Num",
+     "value": 9
+    },
+    {
+     "name": "Width",
+     "value": 0.35
+    },
+    {
+     "name": "Circular",
+     "value": true
+    },
+    {
+     "name": "Gradients",
+     "value": true
+    },
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Offset",
+     "links": [
+      {
+       "portIn": "Offset",
+       "portOut": "result",
+       "objIn": "op12",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 2130
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Stripes_v4",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Num",
+     "value": 3
+    },
+    {
+     "name": "Width",
+     "value": 0.12
+    },
+    {
+     "name": "Circular",
+     "value": true
+    },
+    {
+     "name": "r",
+     "value": 0.36470588235294116
+    },
+    {
+     "name": "g",
+     "value": 0.7098039215686275
+    },
+    {
+     "name": "b",
+     "value": 0.2980392156862745
+    },
+    {
+     "name": "Amount",
+     "value": 0.6
+    },
+    {
+     "name": "Blend Mode",
+     "value": "multiply"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "Offset",
+     "links": [
+      {
+       "portIn": "Offset",
+       "portOut": "result",
+       "objIn": "op13",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 620,
+     "y": 2240
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Twirl_v4",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Twist amount",
+     "value": 80,
+     "links": [
+      {
+       "portIn": "Twist amount",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op19"
+      }
+     ]
+    },
+    {
+     "name": "Radius",
+     "value": 0.6
+    },
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 695,
+     "y": 2350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.CircleTexture_v4",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Size",
+     "value": 0.1
+    },
+    {
+     "name": "fallOff",
+     "value": "SmoothStep"
+    },
+    {
+     "name": "fade Out",
+     "value": 0.25
+    },
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0.02
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 695,
+     "y": 2460
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Vignette_v3",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Radius",
+     "value": 0.2
+    },
+    {
+     "name": "Sharp",
+     "value": 0.4
+    },
+    {
+     "name": "Strength",
+     "value": 0.8
+    },
+    {
+     "name": "Aspect",
+     "value": 0.5625
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 695,
+     "y": 2570
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op17",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1910
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": -0.08
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 810,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.MapRange",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "old max",
+     "value": 1
+    },
+    {
+     "name": "new min",
+     "value": 80
+    },
+    {
+     "name": "new max",
+     "value": 200
+    },
+    {
+     "name": "value",
+     "links": [
+      {
+       "portIn": "value",
+       "portOut": "Result",
+       "objIn": "op19",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1910
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op20",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op20",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 470,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16d · Ring tunnel, from ops"
+    },
+    {
+     "name": "text",
+     "value": "The look of 16d from ops: a radial gradient in three colours,\ncircular black stripes over it moving outwards (their Offset\nruns with time),\nTwirl turns the rings into a spiral, a dark circle in the middle\nis the far end. The rings are evenly spaced (no 1 / r depth):\nflatter than the shader.\nEvery step is an op: link any texture_out into a VizTexture to\nsee that step alone; change a value and watch."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 388
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The level"
+    },
+    {
+     "name": "text",
+     "value": "Audio level as in lesson 06: loud = stronger twist."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 780,
+     "h": 606,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Rings"
+    },
+    {
+     "name": "text",
+     "value": "Gradient (Radial): navy in the middle, blue, cyan outside.\nStripes (Circular, black, Width 0.35): the gaps between the\nrings;\nOffset = time x -0.08 moves them outwards. Twirl: the middle\nturned further than the edge, a spiral. CircleTexture (black,\nsoft): the far end."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1594
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 1066,
+     "id": "area2"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

@@ -1997,13 +1997,13 @@ void main()
     // light shafts: walk from this pixel towards the source and add up the logo's light on the way, fading with distance
     vec3 acc = vec3(0.0);
     float w = 1.0, total = 0.0;
-    float jitter = hash(tc * 913.0 + fract(time)) / 48.0;            // hides the steps
-    for (int i = 0; i < 48; i++)
+    float jitter = hash(tc * 913.0 + fract(time)) / 64.0;            // hides the steps
+    for (int i = 0; i < 64; i++)
     {
-        float k = float(i) / 48.0 + jitter;
-        acc += emit(mix(tc, c, k * len), 8.0) * w;
+        float k = float(i) / 64.0 + jitter;
+        acc += emit(mix(tc, c, k * len), 16.0) * w;
         total += w;
-        w *= 0.955;
+        w *= 0.965;
     }
     vec3 col = bg + acc / total * shine * (1.0 + 0.8 * level);
     col += emit(tc, 64.0) * 0.35;                                    // a soft halo round the letters
@@ -2169,13 +2169,13 @@ void main()
 function logoRays(): Lesson {
   return logoLook("16g · Logo light rays", `
     The logo glows, and shafts of light stream out of its letters, as if a light stood behind it; the source wanders slowly, so the rays sweep.
-    The trick (volumetric light, the 2D way): each pixel walks 48 steps towards the light source and adds up the logo's light it passes.
+    The trick (volumetric light, the 2D way): each pixel walks 64 steps towards the light source and adds up the logo's light it passes.
     Loud = longer, brighter rays. An opener or a sponsor moment.`, RAYS_FRAG,
     { size: 0.55, rays: 0.8, shine: 1.6, ...vec3("colA", NEOS.cyan), ...vec3("colB", NEOS.purple.map((v) => v * 1.8)), ...vec3("bg", [0.005, 0.005, 0.02]) },
     [LOGO, "neoscon.png"],
     { level: "Audio level as in lesson 06: the rays grow longer and brighter when it is loud.",
       shader: `Open Fragment Code: emit() is the logo's light at a place; the loop walks towards the source c and adds it up, weaker with each step.
-        rays (how far the walk goes), shine, size and the colours are SEL controls. 48 texture reads a pixel: still cheap for a GPU.` });
+        rays (how far the walk goes), shine, size and the colours are SEL controls. 64 texture reads a pixel: still cheap for a GPU.` });
 }
 
 function logoEmbers(): Lesson {
@@ -2212,6 +2212,264 @@ function cells(): Lesson {
         cells (how many across), speed and the colours are SEL controls. Try petrol walls on black.` });
 }
 
+// ---- the same looks from cables ops: every step an op you can see (VizTexture) and change, no code ----
+
+const OPS_NOTE = "Every step is an op: link any texture_out into a VizTexture to see that step alone; change a value and watch.";
+
+/** Timer x factor: a slowly running number for noise and stripes */
+function clock(L: Lesson, factor: number): string {
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const mul = L.op("Ops.Math.Multiply", { number2: factor });
+  L.link(timer, "Time", mul, "number1");
+  return mul;
+}
+
+/** the level mapped to a range, for one port of an op */
+function levelTo(L: Lesson, level: string, lo: number, hi: number): string {
+  const map = L.op("Ops.Math.MapRange", { "old min": 0, "old max": 1, "new min": lo, "new max": hi });
+  L.link(level, "Result", map, "value");
+  return map;
+}
+
+/** a colour as the r, g, b values of RgbMath (c*x): tints a grey picture */
+const tint = (c: number[], k = 1) => ({ Operation: "c*x", r: c[0] * k, g: c[1] * k, b: c[2] * k });
+
+/** a quarter-size blurred, brightened copy of a texture: the glow (lesson 09) */
+function glow(L: Lesson, src: [string, string], amount: number, gain: number): [string, string] {
+  const small = L.op(COMPOSE, { Size: "Manual", Width: 480, Height: 270 });
+  const blur = L.op("Ops.Gl.ImageCompose.Blur", { amount });
+  const boost = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint([1, 1, 1], gain));
+  L.link(src[0], src[1], small, "Base Texture").link(small, "Next", blur, "render").link(blur, "trigger", boost, "Render");
+  return [small, boost];
+}
+
+function contoursOps(): Lesson {
+  const L = new Lesson();
+  L.intro("16c · Contour lines, from ops", `
+    The look of 16c without a line of code: a noise landscape (PerlinNoise), cut into 12 steps (Posterize), the steps' edges found (EdgeDetection),
+    coloured (RgbMath), a glow added (lesson 09). Less fine than the shader (no sparkle, no colour by height), but every step is visible.
+    ${OPS_NOTE}`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: it brightens the glow.");
+  const level = loudness(L, seq);
+  L.part("1 · Lines", `PerlinNoise: a landscape (Scale 3, 3 harmonics), Z = time x 0.03 lets it flow. Posterize: 12 flat steps, like a map's height bands.
+    EdgeDetection: only the borders between the steps remain, thin lines. RgbMath c*x: white lines become purple.`);
+  const ic = L.op(COMPOSE);
+  const fbm = L.op("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", { Scale: 3, Harmonics: "3", Amount: 1, "Blend Mode": "normal" });
+  const post = L.op("Ops.Gl.ImageCompose.Posterize_v2", { levels: 12, Amount: 1, "Blend Mode": "normal" });
+  const edge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 4, Width: 0.1, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
+  const col = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(NEOS.purple, 1.3));
+  L.link(ic, "Next", fbm, "render").link(fbm, "trigger", post, "Render").link(post, "Trigger", edge, "Render").link(edge, "Trigger", col, "Render");
+  L.link(clock(L, 0.03), "result", fbm, "Z");
+  L.part("2 · Glow", "A quarter-size copy, blurred and brightened (lesson 09); the level makes it brighter.");
+  const [small, boost] = glow(L, [ic, "texture_out"], 3, 1.2);
+  const g = levelTo(L, level, 1.2, 3);
+  L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
+  L.part("3 · Together", "Lines + glow (DrawImage, add), cyan light from one side (Gradient, screen), vignette, grain.");
+  const fin = L.op(COMPOSE);
+  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
+  const side = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "X", Pos: 0.5, Amount: 0.35, "Blend Mode": "multiply", r: NEOS.cyan[0] * 2, g: NEOS.cyan[1] * 2, b: NEOS.cyan[2] * 2, r2: 1, g2: 1, b2: 1, r3: 1, g3: 0.8, b3: 1.4 });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
+  const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
+  L.link(ic, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", side, "Render").link(side, "Next", vig, "Render").link(vig, "Trigger", grain, "Render");
+  const full = L.op(FULL);
+  L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", small, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
+  return L;
+}
+
+function logoRaysOps(): Lesson {
+  const L = new Lesson();
+  L.intro("16g · Logo light rays, from ops", `
+    The look of 16g from ops: the logo drawn into a texture, ZoomBlur smears it towards a point (the light source) and that smear is the rays;
+    the sharp logo on top. Two SineAnims move the source; the level makes the rays longer.
+    ${OPS_NOTE}`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: it sets ZoomBlur's strength (the rays' length).");
+  const level = loudness(L, seq);
+  L.part("The logo", "Texture_v3 loads it. DrawImage: Aspect Ratio keeps its shape, Transform / Scale 1.8 makes it smaller (scale is how much of the texture fits).");
+  const logo = logoTexture(L, LOGO, "neoscon.png");
+  const draw = (blend: string) => L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: blend, "Aspect Ratio": true, Position: 0.5, "Clip Repeat": true, Transform: true, "Scale X": 1.8, "Scale Y": 1.8 });
+  const icL = L.op(COMPOSE, { Size: "Manual", Width: 960, Height: 540 });
+  const d1 = draw("normal");
+  L.link(icL, "Next", d1, "render").link(logo, "Texture", d1, "Image");
+  L.part("The rays", `ZoomBlur samples every pixel along the way to a centre and averages: bright letters smear outwards into shafts.
+    Its X / Y (-1 .. 1) is the light source: two SineAnims move it slowly. RgbMath makes the shafts brighter and cyan.`);
+  const sx = L.op("Ops.Anim.SineAnim", { frequency: 0.31, amplitude: 0.35 });
+  const sy = L.op("Ops.Anim.SineAnim", { Mode: "Cosine", frequency: 0.23, amplitude: 0.2 });
+  const icR = L.op(COMPOSE, { Size: "Manual", Width: 960, Height: 540 });
+  const zoom = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.85, Samples: 40 });
+  const shine = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x", r: 1.6, g: 2.6, b: 3.2 });
+  L.link(icL, "texture_out", icR, "Base Texture").link(icR, "Next", zoom, "render").link(zoom, "trigger", shine, "Render");
+  L.link(sx, "result", zoom, "X").link(sy, "result", zoom, "Y").link(levelTo(L, level, 0.75, 0.97), "result", zoom, "Strength");
+  L.part("Together", "The rays, the sharp logo over them (DrawImage, normal), vignette, grain.");
+  const fin = L.op(COMPOSE);
+  const d2 = draw("normal");
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.7, Aspect: 0.5625 });
+  const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
+  L.link(icR, "texture_out", fin, "Base Texture").link(fin, "Next", d2, "render").link(logo, "Texture", d2, "Image").link(d2, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
+  const full = L.op(FULL);
+  L.link(seq, "trigger 1", sx, "exe").link(sx, "Trigger out", sy, "exe").link(sy, "Trigger out", icL, "Render");
+  L.link(seq, "trigger 2", icR, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
+  return L;
+}
+
+function tunnelOps(): Lesson {
+  const L = new Lesson();
+  L.intro("16d · Ring tunnel, from ops", `
+    The look of 16d from ops: a radial gradient in three colours, circular black stripes over it moving outwards (their Offset runs with time),
+    Twirl turns the rings into a spiral, a dark circle in the middle is the far end. The rings are evenly spaced (no 1 / r depth): flatter than the shader.
+    ${OPS_NOTE}`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: loud = stronger twist.");
+  const level = loudness(L, seq);
+  L.part("Rings", `Gradient (Radial): navy in the middle, blue, cyan outside. Stripes (Circular, black, Width 0.35): the gaps between the rings;
+    Offset = time x -0.08 moves them outwards. Twirl: the middle turned further than the edge, a spiral. CircleTexture (black, soft): the far end.`);
+  const ic = L.op(COMPOSE);
+  const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.4, Width: 1.1, r: 0.02, g: 0.03, b: 0.25, r2: NEOS.blue[0] * 1.6, g2: NEOS.blue[1] * 1.6, b2: NEOS.blue[2] * 1.6, r3: NEOS.cyan[0], g3: NEOS.cyan[1], b3: NEOS.cyan[2] });
+  const gaps = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 9, Width: 0.35, Circular: true, Gradients: true, r: 0, g: 0, b: 0, Amount: 1, "Blend Mode": "normal" });
+  const green = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 3, Width: 0.12, Circular: true, r: NEOS.green[0], g: NEOS.green[1], b: NEOS.green[2], Amount: 0.6, "Blend Mode": "multiply" });
+  const twirl = L.op("Ops.Gl.ImageCompose.Twirl_v4", { "Twist amount": 80, Radius: 0.6, Amount: 1, "Blend Mode": "normal" });
+  const far = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.1, fallOff: "SmoothStep", "fade Out": 0.25, r: 0, g: 0, b: 0.02, a: 1, Amount: 1, "Blend Mode": "normal" });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
+  L.link(ic, "Next", grad, "Render").link(grad, "Next", gaps, "Render").link(gaps, "trigger", green, "Render").link(green, "trigger", twirl, "Render");
+  L.link(twirl, "Next", far, "Render").link(far, "Next", vig, "Render");
+  const t = clock(L, -0.08);
+  L.link(t, "result", gaps, "Offset").link(t, "result", green, "Offset").link(levelTo(L, level, 80, 200), "result", twirl, "Twist amount");
+  const full = L.op(FULL);
+  L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", full, "render").link(ic, "texture_out", full, "Texture");
+  return L;
+}
+
+function cellsOps(): Lesson {
+  const L = new Lesson();
+  L.intro("16j · Organic cells, from ops", `
+    The look of 16j from ops: Voronoise splits the picture into cells (every pixel belongs to the nearest of 70 points) and fills each
+    with its own grey. EdgeDetection keeps only where the grey changes: the cell walls. A nucleus in each, Wobble bends the walls.
+    ${OPS_NOTE}`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: it brightens the walls.");
+  const level = loudness(L, seq);
+  L.part("Cells", `Voronoise (Num 70, Fill Random, Movement 0.02, Time = time x 0.3): cells in random greys, the points drifting.
+    EdgeDetection (strong): only the walls remain; Levels makes faint walls as bright as the others; RgbMath colours them coral.
+    A second Voronoise (Fill None, Draw Center, blend add): a dot at each point, the nucleus. Wobble: the walls wave.`);
+  const ic = L.op(COMPOSE);
+  const vor = (fill: string, center: number, amount: number, blend: string) =>
+    L.op("Ops.Gl.ImageCompose.Noise.Voronoise_v2", { Num: 70, seed: 3, Movement: 0.02, Fill: fill, "Draw Center": center, Amount: amount, "Blend Mode": blend });
+  const cellsTex = vor("Random", 0, 1, "normal");
+  const edge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 8, Width: 0.15, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
+  const lev = L.op("Ops.Gl.ImageCompose.Levels_v2", { "In Min": 0, Midpoint: 0.5, "In Max": 0.08 });
+  const coral = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(SAND.coral, 1.2));
+  const nuc = vor("None", 0.25, 0.5, "add");
+  const wob = L.op("Ops.Gl.ImageCompose.Wobble_v2", { SpeedX: 0.4, SpeedY: 0.3, RepeatX: 3, RepeatY: 3, Multiply: 0.012 });
+  L.link(ic, "Next", cellsTex, "Render").link(cellsTex, "Trigger", edge, "Render").link(edge, "Trigger", lev, "Render").link(lev, "Next", coral, "Render");
+  L.link(coral, "trigger", nuc, "Render").link(nuc, "Trigger", wob, "Render");
+  const t = clock(L, 0.3);
+  L.link(t, "result", cellsTex, "Time").link(t, "result", nuc, "Time").link(clock(L, 1), "result", wob, "time");
+  L.part("Glow, colour, vignette", "A glow (lesson 09; the level brightens it), the dark petrol of sandstorm behind (blend lighten), vignette, grain.");
+  const [small, boost] = glow(L, [ic, "texture_out"], 4, 1.5);
+  const g = levelTo(L, level, 1.5, 3.5);
+  L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
+  const fin = L.op(COMPOSE);
+  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 0.8, blendMode: "add" });
+  const deep = L.op("Ops.Gl.ImageCompose.Color_v2", { r: SAND.deep[0], g: SAND.deep[1], b: SAND.deep[2], Amount: 1, "Blend Mode": "lighten" });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
+  const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
+  L.link(ic, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", deep, "render").link(deep, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
+  const full = L.op(FULL);
+  L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", small, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
+  return L;
+}
+
+function irisOps(): Lesson {
+  const L = new Lesson();
+  L.intro("16a · Iris, from ops", `
+    The look of 16a from ops: many thin stripes, broken up by noise, become fibres; PolarCoords bends the picture around the centre,
+    so the stripes become rays. A radial Gradient colours and fades them, a soft black CircleTexture is the pupil; ZoomBlur draws the fibres out.
+    ${OPS_NOTE}`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: loud = smaller pupil.");
+  const level = loudness(L, seq);
+  L.part("Fibres", `Stripes (white, 160 of them, soft edges): fine lines across. PerlinNoise multiplied over them (Scale 40, moving slowly):
+    every line bright here, dark there. PolarCoords: left .. right becomes centre .. edge, top .. bottom goes around: the lines are now rays.
+    ZoomBlur (centre) draws them out into fibres.`);
+  const ic = L.op(COMPOSE);
+  const lines = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 160, Width: 0.4, Gradients: true, r: 1, g: 1, b: 1, Amount: 1, "Blend Mode": "normal" });
+  const breakup = L.op("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", { Scale: 40, Harmonics: "2", Amount: 1, "Blend Mode": "multiply" });
+  const polar = L.op("Ops.Gl.ImageCompose.PolarCoords", { "Radius Inner": 0, "Radius Outer": 0.7 });
+  const zoom = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.25, Samples: 24 });
+  L.link(ic, "Next", lines, "Render").link(lines, "trigger", breakup, "render").link(breakup, "trigger", polar, "render").link(polar, "trigger", zoom, "render");
+  L.link(clock(L, 0.1), "result", breakup, "Z");
+  L.part("Colour and pupil", `Gradient (Radial, multiply): yellow near the pupil, coral, black at the edge: colour and fade in one.
+    CircleTexture (black, soft edge): the pupil; its Size follows the level. A thin yellow ring (a second CircleTexture, add) is its rim.`);
+  const col = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.3, Width: 1.4, Amount: 1, "Blend Mode": "multiply", r: NEOS.yellow[0] * 1.6, g: NEOS.yellow[1] * 1.6, b: NEOS.yellow[2] * 1.6, r2: SAND.coral[0], g2: SAND.coral[1], b2: SAND.coral[2], r3: 0, g3: 0, b3: 0 });
+  const rim = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.19, Inner: 0.85, fallOff: "SmoothStep", "fade Out": 0.5, r: NEOS.yellow[0], g: NEOS.yellow[1], b: NEOS.yellow[2], a: 1, Amount: 0.8, "Blend Mode": "add" });
+  const pupil = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.17, fallOff: "SmoothStep", "fade Out": 0.08, r: 0, g: 0, b: 0, a: 1, Amount: 1, "Blend Mode": "normal" });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
+  L.link(zoom, "trigger", col, "Render").link(col, "Next", rim, "Render").link(rim, "Next", pupil, "Render").link(pupil, "Next", vig, "Render");
+  const size = levelTo(L, level, 0.17, 0.09);
+  L.link(size, "result", pupil, "Size");
+  const full = L.op(FULL);
+  L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", full, "render").link(ic, "texture_out", full, "Texture");
+  return L;
+}
+
+function blobsOps(): Lesson {
+  const L = new Lesson();
+  L.intro("16i · Blobs, from ops", `
+    Metaballs from ops: five soft white circles added up, blurred, then Levels cuts at one brightness: where two come close their glow adds up
+    over the cut, and they melt into one. The edge (EdgeDetection) gets a cyan rim, ChromaticAberration splits its colours a little.
+    No glass (that needs the shader, 16i), but the melting is all there. ${OPS_NOTE}`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: loud = bigger blobs.");
+  const level = loudness(L, seq);
+  L.part("1 · Melting", `Five CircleTextures (soft, blend add), each moved by two SineAnims (different speeds, so the paths never repeat quickly).
+    Blur softens the sum; Levels (In 0.55 .. 0.6) turns it hard again: one sharp outline around everything above the cut.
+    This picture is small (480 x 270): it is only a shape.`);
+  const ic = L.op(COMPOSE, { Size: "Manual", Width: 480, Height: 270 });
+  let prev: [string, string] = [ic, "Next"];
+  const size = levelTo(L, level, 0.1, 0.15);
+  let tick: [string, string] = [seq, "trigger 1"];
+  for (let k = 0; k < 5; k++) {
+    L.at(k + 1, 0);
+    const sx = L.op("Ops.Anim.SineAnim", { frequency: 0.13 + 0.05 * k, amplitude: 0.55, phase: k * 1.7 });
+    const sy = L.op("Ops.Anim.SineAnim", { Mode: "Cosine", frequency: 0.11 + 0.04 * k, amplitude: 0.3, phase: k * 2.3 });
+    const c = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.1, fallOff: "SmoothStep", "fade Out": 0.22, r: 1, g: 1, b: 1, a: 1, Amount: 1, "Blend Mode": "add" });
+    L.link(tick[0], tick[1], sx, "exe").link(sx, "Trigger out", sy, "exe").link(sx, "result", c, "Pos X").link(sy, "result", c, "Pos Y").link(size, "result", c, "Size");
+    L.link(prev[0], prev[1], c, "Render");
+    prev = [c, "Next"];
+    tick = [sy, "Trigger out"];
+  }
+  const blur = L.op("Ops.Gl.ImageCompose.Blur", { amount: 3 });
+  const cut = L.op("Ops.Gl.ImageCompose.Levels_v2", { "In Min": 0.55, Midpoint: 0.5, "In Max": 0.6 });
+  L.link(prev[0], prev[1], blur, "render").link(blur, "trigger", cut, "Render");
+  L.link(tick[0], tick[1], ic, "Render");
+  L.part("2 · Colour and rim", `Full size: the shape coloured (RgbMath, blue), a gradient from the top multiplied in (light from above),
+    the outline found (EdgeDetection, blend add, cyan), split a little (ChromaticAberration), a purple glow behind (lesson 09), vignette.`);
+  const fin = L.op(COMPOSE);
+  const draw = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "normal" });
+  const blue = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(NEOS.blue, 1.5));
+  const light = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Y", Pos: 0.5, Amount: 1, "Blend Mode": "multiply", r: 0.5, g: 0.5, b: 0.7, r2: 1, g2: 1, b2: 1, r3: 1.8, g3: 1.9, b3: 2 });
+  const rim = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 3, Width: 0.15, "Mul Color": 0, Amount: 0.9, "Blend Mode": "add" });
+  const ca = L.op("Ops.Gl.ImageCompose.ChromaticAberration_v2", { Pixel: 4, Amount: 1 });
+  L.link(fin, "Next", draw, "render").link(ic, "texture_out", draw, "Image").link(draw, "trigger", blue, "Render").link(blue, "trigger", light, "Render");
+  L.link(light, "Next", rim, "Render").link(rim, "Trigger", ca, "render");
+  const [small, boost] = glow(L, [fin, "texture_out"], 8, 2.5);
+  const out = L.op(COMPOSE);
+  const back = L.op("Ops.Gl.ImageCompose.Color_v2", { r: 0.01, g: 0.008, b: 0.03, Amount: 1, "Blend Mode": "normal" });
+  const halo = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
+  const purple = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(NEOS.purple, 1.4));
+  const sharp = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "lighten" });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
+  L.link(out, "Next", back, "render").link(back, "trigger", halo, "render").link(small, "texture_out", halo, "Image").link(halo, "trigger", purple, "Render");
+  L.link(purple, "trigger", sharp, "render").link(fin, "texture_out", sharp, "Image").link(sharp, "trigger", vig, "Render");
+  void boost;
+  const full = L.op(FULL);
+  L.link(seq, "trigger 2", fin, "Render").link(seq, "trigger 3", small, "Render").link(seq, "trigger 4", out, "Render").link(seq, "trigger 5", full, "render").link(out, "texture_out", full, "Texture");
+  return L;
+}
+
 // ---- the show --------------------------------------------------------------------------------------------------
 
 const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
@@ -2223,7 +2481,7 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["6 GPU, not CPU", "6-gpu", [["13a-many-cpu", manyCpu], ["13b-many-instanced", manyInstanced], ["13c-many-shader", manyShader]]],
   ["7 Playing with logos", "7-logos", [["14a-logo-dots", logoDots], ["14b-logo-light", logoLight], ["key-14c-logo-dissolve", logoDissolve], ["key-14d-logo-morph", logoMorph]], true],
   ["8 Brand looks", "8-brand", [["15a-neos-mosaic", neosMosaic], ["15b-sandstorm-hits", sandstormHits], ["15c-sandstorm-dunes", sandstormDunes], ["15d-glow-columns", glowColumns], ["15e-tile-floor", tileFloor]]],
-  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16b-warp", warp], ["16c-contours", contours], ["16d-ring-tunnel", tunnel], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16j-cells", cells]]],
+  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16a2-iris-ops", irisOps], ["16b-warp", warp], ["16c-contours", contours], ["16c2-contours-ops", contoursOps], ["16d-ring-tunnel", tunnel], ["16d2-ring-tunnel-ops", tunnelOps], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16g2-logo-rays-ops", logoRaysOps], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16i2-blobs-ops", blobsOps], ["16j-cells", cells], ["16j2-cells-ops", cellsOps]]],
 ];
 
 const show = {
