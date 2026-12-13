@@ -1,13 +1,13 @@
 # 10 · LED wall
 
-*Chapter 4 Rooms & walls · patch `tutorial/show/4-rooms/10-led-wall` · ME LED (768 × 256)* — [all lessons](../README.md)
+*Chapter 4 Rooms & walls · patch `tutorial/show/4-rooms/10-led-wall` · ME STAGE (a preview of the wall)* — [all lessons](../README.md)
 
 ![Chunky diagonal stripes in cyan, magenta and orange, 96 × 32 blocks](../img/10-led-wall.png)
 
 ## What it shows
 
 A pattern made for a low-resolution LED wall: rendered at 96 × 32 and blown up with crisp blocks. The NeosCon wall
-is three panels of 256 × 256 = 768 × 256 pixels; run this lesson on the switcher's LED ME.
+is three panels of 256 × 256 = 768 × 256 pixels. On the tutorial's 16:9 screen it shows as a 3:1 band, as on the wall.
 
 ## The patch
 
@@ -27,7 +27,7 @@ On a wall of 768 × 256 LEDs seen from 20 metres, fine detail does not survive: 
 **render at a fraction of the wall's resolution on purpose** and scale up with `filter: nearest`: every block is 8 × 8
 LEDs and stays perfectly crisp, a look that belongs to LED walls.
 
-`Stretch` makes the 96 × 32 texture fill the 768 × 256 wall exactly (both are 3:1).
+`Fit` makes the 96 × 32 texture fill a 768 × 256 wall exactly (both are 3:1) and keeps its shape on any other screen.
 
 ## Brightness and colour
 
@@ -55,6 +55,6 @@ and its performance at once.
 
 ## Show notes
 
-- The LED ME in `tutorial/show/show.json` has no output; in a real show it goes to the wall's HDMI input
-  (`"window": {"display": 1, "fullscreen": true}`, see `shows/neoscon-live/show.json`).
+- In a real show the wall gets an ME of its own at 768 × 256, sent to the wall's HDMI input (see
+  `shows/neoscon-live/show.json`).
 - Test fast movement on the real wall: LED panels with low refresh rates show flicker on camera.

@@ -358,8 +358,18 @@ impl App {
         }
         let mut buses = vec![];
         for (reader, spec) in std::mem::take(&mut self.specs).into_iter().enumerate() {
+            // a display that is not connected (the show's HDMI output on a laptop alone): a plain window on the main
+            // display instead, so the show still starts
+            let mut missing = false;
             let monitor = match (spec.window, el) {
-                (Some((Some(i), _)), Some(el)) => Some(el.available_monitors().nth(i).ok_or(format!("{}: display {}: no such display", spec.name, i))?),
+                (Some((Some(i), _)), Some(el)) => match el.available_monitors().nth(i) {
+                    Some(m) => Some(m),
+                    None => {
+                        self.say(format!("{}: display {} is not connected: output window on the main display, not fullscreen", spec.name, i));
+                        missing = true;
+                        el.primary_monitor().or_else(|| el.available_monitors().next())
+                    }
+                },
                 (_, Some(el)) => el.primary_monitor().or_else(|| el.available_monitors().next()),
                 _ => None,
             };
@@ -382,7 +392,7 @@ impl App {
                 read.push((wrap_texture(&gl.gl, pgm)?, wrap_texture(&gl.gl, pvw)?));
             }
             if let Some((_, full)) = h.window {
-                self.want_output.push((buses.len(), true, full));
+                self.want_output.push((buses.len(), true, full && !missing));
             }
             buses.push(UiBus { h, read, cur: None, out: None, monitor });
         }

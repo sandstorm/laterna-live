@@ -1,5 +1,5 @@
 // Generates tutorial/show: the lesson patches of the show-visuals tutorial (tutorial/README.md), one cables patch per
-// lesson, in chapter folders, as a switcher show (show.json: an LED wall ME and a big-screen ME with keys).
+// lesson, in chapter folders, as a switcher show (show.json: one 1080p ME with keys and an HDMI output window).
 //
 //   node tools/tutorial-show.ts [<out dir>]      (mise r tutorial:show)
 //
@@ -453,7 +453,7 @@ function ledWall(): Lesson {
   const L = new Lesson();
   const seq = start(L, { clear: [0, 0, 0] });
   L.at(1, 0).note("LED walls: every pixel counts", `
-    The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels (the LED ME). Fine detail turns into noise there, and cameras film moire on thin lines.
+    The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels. Fine detail turns into noise there, and cameras film moire on thin lines.
     Render small on purpose: this ImageCompose is 96 x 32 (one LED block = 8 x 8 pixels), drawn up with filter "nearest": crisp blocks.
     LEDs are very bright and their black is real black: use saturated colours, keep the maximum at 60 - 80 %, leave black space.`);
   L.at(0, 5);
@@ -474,9 +474,9 @@ function ledWall(): Lesson {
   L.link(stripes, "trigger", grid, "render").link(panels, "Value", grid, "Amount");
   L.at(1, 12).note("panels", "SEL control: 1 shows the three panels' borders in green. Check the mapping on the real wall before the show.");
   L.at(0, 16);
-  const full = L.op(FULL, { Scale: "Stretch" });
+  const full = L.op(FULL, { Scale: "Fit" });
   L.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", full, "render").link(ic, "texture_out", full, "Texture");
-  L.at(1, 16).note("Stretch", "FullscreenRectangle with Scale Stretch: the 96 x 32 texture fills the 768 x 256 wall exactly (3:1 both).");
+  L.at(1, 16).note("Fit", "FullscreenRectangle with Scale Fit: on a 768 x 256 wall the 96 x 32 texture fills it exactly (3:1 both); on a 16:9 screen it shows as a band, a preview of the wall.");
   return L;
 }
 
@@ -859,7 +859,7 @@ function logoLight(): Lesson {
   const seq = start(L, { clear: [0, 0, 0] });
   L.at(1, 0).note("14b · Light inside the logo", `
     The logo as a window: two colours in slow noise move inside its shape, a shine sweeps across every few seconds,
-    a soft glow around it. Calm enough to hold for a whole break, on STAGE and on the LED wall.
+    a soft glow around it. Calm enough to hold for a whole break, on the big screen and on an LED wall.
     The glow is free: the logo texture has mipmaps (smaller and smaller copies, made once at upload); reading a small
     one back at full size is a blurred logo, without a blur pass. pos is an XY pad in SEL.`);
   L.at(0, 5);
@@ -1026,10 +1026,10 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
 const show = {
   fps: 50,
   clock: "STAGE",
+  onTop: false,
   groups: CHAPTERS.map(([name, folder, , restart]) => (restart ? { name, folder, restart: true } : { name, folder })),
   mes: [
-    { name: "STAGE", width: 1920, height: 1080, keys: 2 },
-    { name: "LED", width: 768, height: 256 },
+    { name: "STAGE", width: 1920, height: 1080, keys: 2, window: { display: 1, fullscreen: true } },
   ],
 };
 

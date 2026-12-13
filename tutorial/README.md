@@ -11,6 +11,7 @@ mise run player:build
 player/target/release/cables-native live --show tutorial/show
 ```
 
+The program goes to a fullscreen window on the second display (HDMI); without one, it opens as a normal window.
 Open the control page the switcher prints. Tap a lesson's **PVW** to see it, **AUTO** to take it on air, **SEL** for
 its controls, **edit** to open it in the cables editor.
 

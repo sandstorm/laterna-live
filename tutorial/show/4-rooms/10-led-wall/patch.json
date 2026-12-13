@@ -86,7 +86,7 @@
     },
     {
      "name": "text",
-     "value": "The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels (the LED ME). Fine detail turns into noise there, and cameras film moire on thin lines.\nRender small on purpose: this ImageCompose is 96 x 32 (one LED block = 8 x 8 pixels), drawn up with filter \"nearest\": crisp blocks.\nLEDs are very bright and their black is real black: use saturated colours, keep the maximum at 60 - 80 %, leave black space."
+     "value": "The NeosCon wall: 3 panels of 256 x 256 = 768 x 256 pixels. Fine detail turns into noise there, and cameras film moire on thin lines.\nRender small on purpose: this ImageCompose is 96 x 32 (one LED block = 8 x 8 pixels), drawn up with filter \"nearest\": crisp blocks.\nLEDs are very bright and their black is real black: use saturated colours, keep the maximum at 60 - 80 %, leave black space."
     }
    ],
    "portsOut": [],
@@ -504,7 +504,7 @@
    "portsIn": [
     {
      "name": "Scale",
-     "value": "Stretch"
+     "value": "Fit"
     },
     {
      "name": "render",
@@ -543,11 +543,11 @@
    "portsIn": [
     {
      "name": "title",
-     "value": "Stretch"
+     "value": "Fit"
     },
     {
      "name": "text",
-     "value": "FullscreenRectangle with Scale Stretch: the 96 x 32 texture fills the 768 x 256 wall exactly (3:1 both)."
+     "value": "FullscreenRectangle with Scale Fit: on a 768 x 256 wall the 96 x 32 texture fills it exactly (3:1 both); on a 16:9 screen it shows as a band, a preview of the wall."
     }
    ],
    "portsOut": [],

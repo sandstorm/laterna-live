@@ -16,13 +16,15 @@ pub struct Show {
     pub groups: Vec<Group>,
     pub fps: Option<f64>,
     pub clock: Option<String>,
+    /// "onTop": false starts the multiview as a normal window (default: above other windows)
+    pub on_top: Option<bool>,
 }
 
 /// `<dir>/show.json`: {"fps": 50, "clock": "VIDEO" | "internal",
 /// "groups": [{"name": "Backgrounds", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "restart": true}],
 /// "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
 /// {"name": "VIDEO", "keys": 2}],
-/// "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, ...]} (live/route.rs).
+/// "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, ...], "onTop": false} (live/route.rs).
 /// Every ME takes any patch of any group. Shows from before the pool give each ME a "folder" instead of "groups":
 /// each folder becomes a group. "buses" is the older name of "mes"; an ME's older "decklink" / "syphon" fields are
 /// program outputs. Every other field of an ME is one of live's flags (width, height, fps, keys).
@@ -104,7 +106,8 @@ pub fn read(dir: &Path) -> Result<Show, String> {
     if let Some(c) = clock.as_deref().filter(|c| *c != "internal" && !names.iter().any(|n| n == c)) {
         return Err(format!("{}: clock {}: \"internal\" or an ME's name", file.display(), c));
     }
-    Ok(Show { mes: out, groups, fps, clock })
+    let on_top = v.get("onTop").and_then(|t| t.as_bool());
+    Ok(Show { mes: out, groups, fps, clock, on_top })
 }
 
 #[cfg(test)]
@@ -131,12 +134,12 @@ mod tests {
     /// Today's shape: groups, MEs with their flags and window, outputs routed to MEs, the clock.
     #[test]
     fn groups_mes_outputs() {
-        let (dir, s) = show(r#"{"fps": 50, "clock": "VIDEO",
+        let (dir, s) = show(r#"{"fps": 50, "clock": "VIDEO", "onTop": false,
             "groups": [{"name": "Backgrounds", "folder": "led"}, {"folder": "video", "restart": true}],
             "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 3}],
             "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, {"syphon": "led", "me": "LED"}]}"#);
         let s = s.unwrap();
-        assert_eq!((s.fps, s.clock.as_deref()), (Some(50.0), Some("VIDEO")));
+        assert_eq!((s.fps, s.clock.as_deref(), s.on_top), (Some(50.0), Some("VIDEO"), Some(false)));
         assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(true))]);
         assert_eq!(s.groups[0].folder, dir.join("led"));
         let led = &s.mes[0];

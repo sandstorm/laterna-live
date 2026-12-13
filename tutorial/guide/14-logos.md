@@ -1,7 +1,7 @@
 # 14 · Playing with logos
 
 *Chapter 7 Playing with logos · patches `tutorial/show/7-logos/14a-logo-dots`, `14b-logo-light`,
-`key-14c-logo-dissolve`, `key-14d-logo-morph` · ME STAGE (14b also on LED)* — [all lessons](../README.md)
+`key-14c-logo-dissolve`, `key-14d-logo-morph` · ME STAGE* — [all lessons](../README.md)
 
 | 14a Logo from dots | 14b Light inside |
 |---|---|
@@ -58,7 +58,7 @@ sweeps across in 1.2 s. Calm enough for a 20-minute break.
 size: a blurred logo, without a blur pass. That is the cheapest glow there is; it works whenever the thing that
 glows is a texture with mipmaps (`Filter: mipmap` on Texture_v3).
 
-`pos` (an XY pad) and `size` place it; on the LED ME it fits the wall's 3:1 by itself.
+`pos` (an XY pad) and `size` place it; on a 3:1 LED wall it fits by itself.
 
 ## key 14c · Dissolve in and out
 

@@ -82,7 +82,7 @@ float on = 1.0 - smoothstep(0.012 - aa, 0.012 + aa, length(p - centre));
 Each patch button shows the patch's cost per frame: CPU ms (and GPU ms where the machine measures it), as a bar
 against the frame (20 ms at 50 frames a second) that turns yellow and red. Put the three patches on PVW in turn and
 watch 13a's CPU time grow with `count` while 13b's and 13c's stay flat. 13c costs GPU time instead, which grows
-with the output size: try it on the LED ME (768 × 256) and on STAGE (1920 × 1080).
+with the output size: 4K costs four times 1080p, a 768 × 256 LED wall a tenth.
 
 Measure on the show machine, not on a laptop: a laptop's GPU, a desktop GPU and software rendering (a VM, a remote
 session) can differ by a factor of a hundred.

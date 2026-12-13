@@ -269,7 +269,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
                 let routes = live::route::from_flags(&name, f);
                 let group = live::pool::Group { name: name.clone(), folder: folder.clone(), restart: None };
                 let me = live::bus::BusSpec { name, folder: Some(folder.clone()), config: live::bus::MeConfig::from_flags(f)?, routes, window };
-                (folder, live::show::Show { mes: vec![me], groups: vec![group], fps: None, clock: None })
+                (folder, live::show::Show { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None })
             }
             _ => return Err("live: --folder <dir> (one bus) or --show <dir> (show.json)".into()),
         };
@@ -306,7 +306,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             pin: f.get("pin").filter(|p| !p.is_empty()).cloned(),
             edit: !f.contains_key("no-edit"),
             edit_pgm: !f.contains_key("no-edit-pgm"),
-            on_top: !f.contains_key("no-on-top"),
+            on_top: !f.contains_key("no-on-top") && sh.on_top.unwrap_or(true),
             show_file: show.map(|d| std::path::Path::new(d).join("show.json")),
             devices: decklink_devices,
         };

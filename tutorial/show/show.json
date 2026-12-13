@@ -1,6 +1,7 @@
 {
   "fps": 50,
   "clock": "STAGE",
+  "onTop": false,
   "groups": [
     {
       "name": "1 Basics",
@@ -38,12 +39,11 @@
       "name": "STAGE",
       "width": 1920,
       "height": 1080,
-      "keys": 2
-    },
-    {
-      "name": "LED",
-      "width": 768,
-      "height": 256
+      "keys": 2,
+      "window": {
+        "display": 1,
+        "fullscreen": true
+      }
     }
   ]
 }

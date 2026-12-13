@@ -86,7 +86,7 @@
     },
     {
      "name": "text",
-     "value": "The logo as a window: two colours in slow noise move inside its shape, a shine sweeps across every few seconds,\na soft glow around it. Calm enough to hold for a whole break, on STAGE and on the LED wall.\nThe glow is free: the logo texture has mipmaps (smaller and smaller copies, made once at upload); reading a small\none back at full size is a blurred logo, without a blur pass. pos is an XY pad in SEL."
+     "value": "The logo as a window: two colours in slow noise move inside its shape, a shine sweeps across every few seconds,\na soft glow around it. Calm enough to hold for a whole break, on the big screen and on an LED wall.\nThe glow is free: the logo texture has mipmaps (smaller and smaller copies, made once at upload); reading a small\none back at full size is a blurred logo, without a blur pass. pos is an XY pad in SEL."
     }
    ],
    "portsOut": [],
