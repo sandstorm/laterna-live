@@ -2759,8 +2759,8 @@ function glassCubesOps(): Lesson {
 function wormholeOps(): Lesson {
   const L = new Lesson();
   L.intro("16l · Wormhole, 3D from ops", `
-    A funnel of light streaks curving away into deep space: 200 thin dashed rings, one behind the other, flying towards you. At the mouth
-    they are wide, further in they shrink fast and their centres drift to the side, so the tube bends away to a light at its far end.
+    A funnel of light streaks curving away into deep space, seen from inside its mouth: 200 thin dashed rings, one behind the other, flying
+    towards you. At the mouth they are wider than the picture, further in they shrink fast and their centres drift to the side, so the tube bends away to a light at its far end.
     Each ring is turned a little more than the one before it, so the dashes line up into spiral streaks; ZoomBlur smears everything
     towards the far end, like speed. Copper on one side, blue-white on the other, dust in the dark. Loud = brighter glow.
     ${OPS_NOTE} ${OPS_CONTROLS}`);
@@ -2771,7 +2771,7 @@ function wormholeOps(): Lesson {
     (the spiral). spin: how fast the spiral turns. bend: how far the tube curves away. colA: copper (left), colB: blue-white (right), bg: the background.`);
   const rings = L.number("rings", 200, [40, 300]);
   const speed = L.number("speed", 3, [0, 12]);
-  const twist = L.number("twist", 2.5, [0, 6]);
+  const twist = L.number("twist", 0.8, [0, 6]);
   const spin = L.number("spin", 12, [-60, 60]);
   const bend = L.number("bend", 1, [0, 1.5]);
   const colA = colorVar(L, "colA", [1, 0.42, 0.12]);
@@ -2790,18 +2790,18 @@ function wormholeOps(): Lesson {
       if (b) L.link(b[0], b[1], m, "B");
       return m;
     };
-    return { x: expr("(b * 1.6 * (1 - (1 - a) ** 2.5) - 0.3) * (2.6 + 24 * a) * 0.58", [bend, "Value"]), y: expr("(b * 0.5 * (1 - (1 - a) ** 2.5) - 0.15) * (2.6 + 24 * a) * 0.58", [bend, "Value"]),
-      z: expr("-0.6 - a * 24"), r: expr("(0.8 * exp(-a * 4.5) + 0.015) * (2.6 + 24 * a) * 0.58") };
+    return { x: expr("b * 1.0 * (1 - (1 - a) ** 2.5) * (2.6 + 24 * a) * 0.58", [bend, "Value"]), y: expr("b * 0.4 * (1 - (1 - a) ** 2.5) * (2.6 + 24 * a) * 0.58", [bend, "Value"]),
+      z: expr("-0.6 - a * 24"), r: expr("(2.6 * exp(-a * 3.5) + 0.03) * (2.6 + 24 * a) * 0.58") };
   };
   L.part("The rings", `Repeat runs its Next "rings" times; index is the ring's number. MathExpression u = (index + 1 - time x speed mod 1) / rings:
     the ring's depth from 0 (at the camera) to 1, every ring moving one place forward per 1 / speed seconds, endlessly.
     From u (four MathExpressions): z = -0.6 - 24 u, one behind the other; the distance to the camera is then 2.6 + 24 u.
-    Size and centre are planned as places in the picture, times that distance x 0.58 (tan 30 degrees), so they land there whatever the depth:
-    size 0.8 exp(-4.5 u) of the picture height (wide at the mouth, then narrowing: the funnel); the centre moves from left of the middle
-    to the upper right, bend x (1 - (1 - u)^2.5): fast at first, then slower, so the tube curves. Turn = u x rings x twist + time x spin.
-    a (alpha) = u x 6, at most 0.5: rings close to the camera fade in, and where many rings overlap (the tube's side) they do not burn out white.
-    Circle_v4: radius 1 (Transform's scale makes the size), innerRadius 0.985 (a thin ring), 240 segments of which every 3rd is drawn
-    (steps 3): 80 short dashes. Ring after ring the dashes line up: the streaks.`);
+    Size and centre are planned as places in the picture (in half picture heights), times that distance x 0.58 (tan 30 degrees), so they land
+    there whatever the depth: size 2.6 exp(-3.5 u): the nearest rings are wider than the picture, you are inside the funnel, which then
+    narrows; the centre moves from the middle to the upper right, bend x (1 - (1 - u)^2.5): fast at first, then slower, so the tube curves. Turn = u x rings x twist + time x spin.
+    a (alpha) = u x 4, at most 0.45: rings close to the camera fade in, and where many rings overlap (the tube's side) they do not burn out white.
+    Circle_v4: radius 1 (Transform's scale makes the size), innerRadius 0.985 (a thin ring), 120 segments of which every 2nd is drawn
+    (steps 2): 60 dashes. Ring after ring the dashes line up: the streaks.`);
   const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 1 });
   const rep = L.op("Ops.Trigger.Repeat_v2", { Repeats: 200 });
   const t = clockVar(L, speed);
@@ -2810,10 +2810,10 @@ function wormholeOps(): Lesson {
   const p = path([u, "Result"]);
   const turn = L.op("Ops.Math.MathExpression", { Expression: "a * b * c + d", A: 0, B: 200, C: 2.5, D: 0 });
   L.link(u, "Result", turn, "A").link(rings, "Value", turn, "B").link(twist, "Value", turn, "C").link(clockVar(L, spin), "result", turn, "D");
-  const fade = L.op("Ops.Math.MathExpression", { Expression: "min(0.5, a * 6)", A: 0 });
+  const fade = L.op("Ops.Math.MathExpression", { Expression: "min(0.45, a * 4)", A: 0 });
   L.link(u, "Result", fade, "A").link(fade, "Result", mat, "a");
   const tr = L.op("Ops.Graphics.Transform");
-  const ring = L.op(CIRCLE, { radius: 1, innerRadius: 0.985, segments: 240, steps: 3 });
+  const ring = L.op(CIRCLE, { radius: 1, innerRadius: 0.985, segments: 120, steps: 2 });
   L.link(parts, "trigger 0", mat, "render").link(mat, "trigger", rep, "Execute").link(rings, "Value", rep, "Repeats").link(rep, "Next", tr, "render");
   L.link(p.x, "Result", tr, "posX").link(p.y, "Result", tr, "posY").link(p.z, "Result", tr, "posZ").link(p.r, "Result", tr, "scale").link(turn, "Result", tr, "rotZ");
   L.link(tr, "trigger", ring, "render");
@@ -2833,24 +2833,24 @@ function wormholeOps(): Lesson {
   L.link(parts, "trigger 2", dustMat, "render").link(dustMat, "trigger", dustT, "render").link(dustT, "trigger", cloud, "exe").link(pts, "Array out", cloud, "Array");
   L.link(clock(L, 3), "result", dustT, "rotZ");
   L.part("Fog and colour", `Fog_v4 by depth (textureDepth): the far rings sink into black from 2 units on, all of it at 34. Near and far plane as in Perspective.
-    ZoomBlur (Strength 0.2) smears every pixel towards the far end of the tube (X, Y: where it lies in the picture, following bend): speed streaks,
-    and the dust becomes little shooting lines. RgbMath x 2.3 brings back the brightness the blur averaged away.
+    ZoomBlur (Strength 0.18) smears every pixel towards the far end of the tube (X, Y: where it lies in the picture, following bend): speed streaks,
+    and the dust becomes little shooting lines. RgbMath x 1.6 brings back the brightness the blur averaged away.
     Then the colour: the streaks are white, Gradient (X, multiply) tints them colA on the left, warm white in the middle, colB on the right.`);
   const fogC = L.op(COMPOSE);
   const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 2, "Fog End": 34, "Fog Density": 1, nearplane: 0.1, farplane: 40, "Fog R": 0, "Fog G": 0, "Fog B": 0, "Fog A": 1 });
   const tintG = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "X", Pos: 0.5, Width: 1, Amount: 1, "Blend Mode": "multiply", r2: 0.95, g2: 0.8, b2: 0.75 });
   linkRGB(L, colA, tintG);
   linkRGB(L, colB, tintG, ["r3", "g3", "b3"]);
-  const zoom = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.2, Samples: 30 });
-  const lift = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint([1, 1, 1], 2.3));
-  const zx = L.op("Ops.Math.MathExpression", { Expression: "(a * 1.6 - 0.3) / 1.78", A: 1 });
-  const zy = L.op("Ops.Math.MathExpression", { Expression: "a * 0.5 - 0.15", A: 1 });
+  const zoom = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.18, Samples: 30 });
+  const lift = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint([1, 1, 1], 1.6));
+  const zx = L.op("Ops.Math.MathExpression", { Expression: "a / 1.78", A: 1 });
+  const zy = L.op("Ops.Math.MathExpression", { Expression: "a * 0.4", A: 1 });
   L.link(bend, "Value", zx, "A").link(bend, "Value", zy, "A").link(zx, "Result", zoom, "X").link(zy, "Result", zoom, "Y");
   L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture").link(fog, "trigger", zoom, "render");
   L.link(zoom, "trigger", lift, "Render").link(lift, "trigger", tintG, "Render");
   L.part("Glow and finish", "A wide glow (lesson 09; the level brightens it) added on top, the background \"bg\" behind (lighten), chromatic aberration, vignette, grain.");
-  const [small, boost] = glow(L, [fogC, "texture_out"], 5, 1.4);
-  const g = levelTo(L, level, 1.4, 2.8);
+  const [small, boost] = glow(L, [fogC, "texture_out"], 5, 1);
+  const g = levelTo(L, level, 1, 2.2);
   L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
   const fin = L.op(COMPOSE);
   const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });

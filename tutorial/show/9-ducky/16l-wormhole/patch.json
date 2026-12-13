@@ -336,7 +336,7 @@
    "portsIn": [
     {
      "name": "Value",
-     "value": 2.5
+     "value": 0.8
     },
     {
      "name": "Variable",
@@ -959,7 +959,7 @@
    "portsIn": [
     {
      "name": "Expression",
-     "value": "(b * 1.6 * (1 - (1 - a) ** 2.5) - 0.3) * (2.6 + 24 * a) * 0.58"
+     "value": "b * 1.0 * (1 - (1 - a) ** 2.5) * (2.6 + 24 * a) * 0.58"
     },
     {
      "name": "A",
@@ -1000,7 +1000,7 @@
    "portsIn": [
     {
      "name": "Expression",
-     "value": "(b * 0.5 * (1 - (1 - a) ** 2.5) - 0.15) * (2.6 + 24 * a) * 0.58"
+     "value": "b * 0.4 * (1 - (1 - a) ** 2.5) * (2.6 + 24 * a) * 0.58"
     },
     {
      "name": "A",
@@ -1074,7 +1074,7 @@
    "portsIn": [
     {
      "name": "Expression",
-     "value": "(0.8 * exp(-a * 4.5) + 0.015) * (2.6 + 24 * a) * 0.58"
+     "value": "(2.6 * exp(-a * 3.5) + 0.03) * (2.6 + 24 * a) * 0.58"
     },
     {
      "name": "A",
@@ -1219,7 +1219,7 @@
    "portsIn": [
     {
      "name": "Expression",
-     "value": "min(0.5, a * 6)"
+     "value": "min(0.45, a * 4)"
     },
     {
      "name": "A",
@@ -1335,11 +1335,11 @@
     },
     {
      "name": "segments",
-     "value": 240
+     "value": 120
     },
     {
      "name": "steps",
-     "value": 3
+     "value": 2
     },
     {
      "name": "render",
@@ -1384,7 +1384,7 @@
    "portsIn": [
     {
      "name": "Expression",
-     "value": "(b * 1.6 * (1 - (1 - a) ** 2.5) - 0.3) * (2.6 + 24 * a) * 0.58"
+     "value": "b * 1.0 * (1 - (1 - a) ** 2.5) * (2.6 + 24 * a) * 0.58"
     },
     {
      "name": "A",
@@ -1425,7 +1425,7 @@
    "portsIn": [
     {
      "name": "Expression",
-     "value": "(b * 0.5 * (1 - (1 - a) ** 2.5) - 0.15) * (2.6 + 24 * a) * 0.58"
+     "value": "b * 0.4 * (1 - (1 - a) ** 2.5) * (2.6 + 24 * a) * 0.58"
     },
     {
      "name": "A",
@@ -1499,7 +1499,7 @@
    "portsIn": [
     {
      "name": "Expression",
-     "value": "(0.8 * exp(-a * 4.5) + 0.015) * (2.6 + 24 * a) * 0.58"
+     "value": "(2.6 * exp(-a * 3.5) + 0.03) * (2.6 + 24 * a) * 0.58"
     },
     {
      "name": "A",
@@ -2076,7 +2076,7 @@
    "portsIn": [
     {
      "name": "Strength",
-     "value": 0.2
+     "value": 0.18
     },
     {
      "name": "Samples",
@@ -2134,15 +2134,15 @@
     },
     {
      "name": "r",
-     "value": 2.3
+     "value": 1.6
     },
     {
      "name": "g",
-     "value": 2.3
+     "value": 1.6
     },
     {
      "name": "b",
-     "value": 2.3
+     "value": 1.6
     },
     {
      "name": "Render",
@@ -2170,7 +2170,7 @@
    "portsIn": [
     {
      "name": "Expression",
-     "value": "(a * 1.6 - 0.3) / 1.78"
+     "value": "a / 1.78"
     },
     {
      "name": "A",
@@ -2199,7 +2199,7 @@
    "portsIn": [
     {
      "name": "Expression",
-     "value": "a * 0.5 - 0.15"
+     "value": "a * 0.4"
     },
     {
      "name": "A",
@@ -2307,7 +2307,7 @@
     },
     {
      "name": "r",
-     "value": 1.4,
+     "value": 1,
      "links": [
       {
        "portIn": "r",
@@ -2319,7 +2319,7 @@
     },
     {
      "name": "g",
-     "value": 1.4,
+     "value": 1,
      "links": [
       {
        "portIn": "g",
@@ -2331,7 +2331,7 @@
     },
     {
      "name": "b",
-     "value": 1.4,
+     "value": 1,
      "links": [
       {
        "portIn": "b",
@@ -2375,11 +2375,11 @@
     },
     {
      "name": "new min",
-     "value": 1.4
+     "value": 1
     },
     {
      "name": "new max",
-     "value": 2.8
+     "value": 2.2
     },
     {
      "name": "value",
@@ -2814,7 +2814,7 @@
     },
     {
      "name": "text",
-     "value": "A funnel of light streaks curving away into deep space: 200 thin\ndashed rings, one behind the other, flying towards you. At the\nmouth\nthey are wide, further in they shrink fast and their centres\ndrift to the side, so the tube bends away to a light at its far\nend.\nEach ring is turned a little more than the one before it, so the\ndashes line up into spiral streaks; ZoomBlur smears everything\ntowards the far end, like speed. Copper on one side, blue-white\non the other, dust in the dark. Loud = brighter glow.\nEvery step is an op: link any texture_out into a VizTexture to\nsee that step alone; change a value and watch. The controls (SEL\nin the switcher) have the names of the shader version's: each is\na variable, linked to the ops' ports."
+     "value": "A funnel of light streaks curving away into deep space, seen\nfrom inside its mouth: 200 thin dashed rings, one behind the\nother, flying\ntowards you. At the mouth they are wider than the picture,\nfurther in they shrink fast and their centres drift to the side,\nso the tube bends away to a light at its far end.\nEach ring is turned a little more than the one before it, so the\ndashes line up into spiral streaks; ZoomBlur smears everything\ntowards the far end, like speed. Copper on one side, blue-white\non the other, dust in the dark. Loud = brighter glow.\nEvery step is an op: link any texture_out into a VizTexture to\nsee that step alone; change a value and watch. The controls (SEL\nin the switcher) have the names of the shader version's: each is\na variable, linked to the ops' ports."
     }
    ],
    "portsOut": [],
@@ -2952,7 +2952,7 @@
     },
     {
      "name": "text",
-     "value": "Repeat runs its Next \"rings\" times; index is the ring's number.\nMathExpression u = (index + 1 - time x speed mod 1) / rings:\nthe ring's depth from 0 (at the camera) to 1, every ring moving\none place forward per 1 / speed seconds, endlessly.\nFrom u (four MathExpressions): z = -0.6 - 24 u, one behind the\nother; the distance to the camera is then 2.6 + 24 u.\nSize and centre are planned as places in the picture, times that\ndistance x 0.58 (tan 30 degrees), so they land there whatever\nthe depth:\nsize 0.8 exp(-4.5 u) of the picture height (wide at the mouth,\nthen narrowing: the funnel); the centre moves from left of the\nmiddle\nto the upper right, bend x (1 - (1 - u)^2.5): fast at first,\nthen slower, so the tube curves. Turn = u x rings x twist + time\nx spin.\na (alpha) = u x 6, at most 0.5: rings close to the camera fade\nin, and where many rings overlap (the tube's side) they do not\nburn out white.\nCircle_v4: radius 1 (Transform's scale makes the size),\ninnerRadius 0.985 (a thin ring), 240 segments of which every 3rd\nis drawn\n(steps 3): 80 short dashes. Ring after ring the dashes line up:\nthe streaks."
+     "value": "Repeat runs its Next \"rings\" times; index is the ring's number.\nMathExpression u = (index + 1 - time x speed mod 1) / rings:\nthe ring's depth from 0 (at the camera) to 1, every ring moving\none place forward per 1 / speed seconds, endlessly.\nFrom u (four MathExpressions): z = -0.6 - 24 u, one behind the\nother; the distance to the camera is then 2.6 + 24 u.\nSize and centre are planned as places in the picture (in half\npicture heights), times that distance x 0.58 (tan 30 degrees),\nso they land\nthere whatever the depth: size 2.6 exp(-3.5 u): the nearest\nrings are wider than the picture, you are inside the funnel,\nwhich then\nnarrows; the centre moves from the middle to the upper right,\nbend x (1 - (1 - u)^2.5): fast at first, then slower, so the\ntube curves. Turn = u x rings x twist + time x spin.\na (alpha) = u x 4, at most 0.45: rings close to the camera fade\nin, and where many rings overlap (the tube's side) they do not\nburn out white.\nCircle_v4: radius 1 (Transform's scale makes the size),\ninnerRadius 0.985 (a thin ring), 120 segments of which every 2nd\nis drawn\n(steps 2): 60 dashes. Ring after ring the dashes line up: the\nstreaks."
     }
    ],
    "portsOut": [],
@@ -3044,7 +3044,7 @@
     },
     {
      "name": "text",
-     "value": "Fog_v4 by depth (textureDepth): the far rings sink into black\nfrom 2 units on, all of it at 34. Near and far plane as in\nPerspective.\nZoomBlur (Strength 0.2) smears every pixel towards the far end\nof the tube (X, Y: where it lies in the picture, following\nbend): speed streaks,\nand the dust becomes little shooting lines. RgbMath x 2.3 brings\nback the brightness the blur averaged away.\nThen the colour: the streaks are white, Gradient (X, multiply)\ntints them colA on the left, warm white in the middle, colB on\nthe right."
+     "value": "Fog_v4 by depth (textureDepth): the far rings sink into black\nfrom 2 units on, all of it at 34. Near and far plane as in\nPerspective.\nZoomBlur (Strength 0.18) smears every pixel towards the far end\nof the tube (X, Y: where it lies in the picture, following\nbend): speed streaks,\nand the dust becomes little shooting lines. RgbMath x 1.6 brings\nback the brightness the blur averaged away.\nThen the colour: the streaks are white, Gradient (X, multiply)\ntints them colA on the left, warm white in the middle, colB on\nthe right."
     }
    ],
    "portsOut": [],
