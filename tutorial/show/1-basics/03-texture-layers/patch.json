@@ -327,8 +327,29 @@
    }
   },
   {
-   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "objName": "Ops.Ui.Comment_v2",
    "id": "op12",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Why this order"
+    },
+    {
+     "name": "text",
+     "value": "Layers paint top to bottom onto what is already there. Multiply brings no colour, it only darkens what is below.\nSo the gradient (the colour) must come first; the noise then breaks it up. Swapped, the noise darkens an empty black canvas."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 560
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op13",
    "portsIn": [
     {
      "name": "render",
@@ -336,7 +357,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 1",
-       "objIn": "op12",
+       "objIn": "op13",
        "objOut": "op3"
       }
      ]
@@ -347,7 +368,7 @@
       {
        "portIn": "Texture",
        "portOut": "texture_out",
-       "objIn": "op12",
+       "objIn": "op13",
        "objOut": "op5"
       }
      ]
@@ -363,7 +384,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op13",
+   "id": "op14",
    "portsIn": [
     {
      "name": "title",
@@ -379,6 +400,51 @@
     "translate": {
      "x": 260,
      "y": 630
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.VizTexture",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Texture In",
+     "links": [
+      {
+       "portIn": "Texture In",
+       "portOut": "texture_out",
+       "objIn": "op15",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 770
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Debugging: VizTexture"
+    },
+    {
+     "name": "text",
+     "value": "VizTexture shows a texture inside the editor, right on the op: link any texture port into it to see that step alone.\nSet the noise's Amount to 0 and watch it: the gradient alone. Zoom in on the patch if the picture is small.\nIt shows only in the editor, nothing on the output; it costs nothing on the show machine."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 910
     }
    }
   }

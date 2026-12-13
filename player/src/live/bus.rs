@@ -924,11 +924,15 @@ impl Bus {
             return self.say("AUTO in progress: cue after the transition");
         }
         let name = self.entries[i].id.clone();
-        if self.pgm.as_ref().is_some_and(|s| s.name == name) {
-            return self.say(format!("{} is on air", name));
-        }
         if self.pvw.as_ref().is_some_and(|s| s.name == name) || self.loading.iter().any(|(s, d)| s.name == name && matches!(d, Dest::Pvw { .. })) {
             return;
+        }
+        // as on an ATEM, the patch on air can be on preview too: the same running copy (restart on take arms a
+        // fresh one for the next take)
+        if self.pgm.as_ref().is_some_and(|s| s.name == name) {
+            self.loading.retain(|(_, d)| !matches!(d, Dest::Pvw { .. }));
+            self.pvw = self.pgm.clone();
+            return self.say(format!("cued: {} (also on air)", name));
         }
         self.load(i, Dest::Pvw { reloaded: false }, false);
     }
@@ -1804,6 +1808,10 @@ mod tests {
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(rows(&a).1, Some(third.clone()), "an unknown id does nothing");
         assert!(log.lock().unwrap().iter().any(|l| l.contains("no/such: no such patch")));
+        // the patch on air can be cued too (as on an ATEM): on both rows
+        a.send(Cmd::Act(Action::CueIndex(key)));
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(rows(&a), (Some(id.clone()), Some(id.clone())), "on air and on preview");
         drop((a, b));
     }
 }

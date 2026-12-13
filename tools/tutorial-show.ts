@@ -170,6 +170,17 @@ function time(): Lesson {
   const c = shape(L, [seq, "trigger 2"], RECT, { width: 0.5, height: 0.5 }, [0.9, 0.9, 1, 0.9], { posX: 1.3 });
   L.link(timer, "Time", deg, "number1").link(deg, "result", c.t, "rotZ");
   L.at(3, 10).note("Steady: a timer", "Timer_v2 counts seconds; times 36 = degrees: one turn every 10 s. A timer never jumps back, an LFO swings.");
+  // seeing the numbers: a graph in the editor
+  L.at(1, 12);
+  const graph = L.op("Ops.Ui.VizGraph");
+  L.link(slow, "Result", graph, "Number 1").link(fast, "Result", graph, "Number 2");
+  L.at(1, 16).note("Debugging: VizGraph", `
+    VizGraph draws its numbers over time, right here in the editor (not on the output): the slow sine and the fast triangle.
+    Link any number into it to see what it really does. Zoom in on the patch if the graph is small. It costs nothing on the show machine.`);
+  L.at(0, 12).note("What an LFO is", `
+    LFO = low frequency oscillator: a number that swings back and forth by itself, forever.
+    Frequency: swings per second. Range Min / Max: where it turns. Waveform: the shape of the swing
+    (sine smooth, triangle even, ramp a sawtooth, square jumps, random / smooth random wanders). Phase shifts it in time.`);
   return L;
 }
 
@@ -191,10 +202,21 @@ function textureStack(): Lesson {
   L.link(timer, "Time", slow, "number1").link(slow, "result", noise, "time");
   L.at(2, 4).note("Layer 1 · Gradient", "Radial: violet in the middle, almost black at the edges.");
   L.at(2, 6).note("Layer 2 · Noise", "SimplexNoise multiplied over it (blend mode multiply, amount 0.55): darker patches drifting with time x 0.15.");
+  L.at(2, 8).note("Why this order", `
+    Layers paint top to bottom onto what is already there. Multiply brings no colour, it only darkens what is below.
+    So the gradient (the colour) must come first; the noise then breaks it up. Swapped, the noise darkens an empty black canvas.`);
   L.at(0, 9);
   const full = L.op(FULL);
   L.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", full, "render").link(ic, "texture_out", full, "Texture");
   L.at(1, 9).note("Draw it", "Sequence trigger 0 renders the texture, trigger 1 draws it full screen.");
+  // seeing a texture: VizTexture in the editor
+  L.at(0, 11);
+  const viz = L.op("Ops.Ui.VizTexture");
+  L.link(ic, "texture_out", viz, "Texture In");
+  L.at(1, 13).note("Debugging: VizTexture", `
+    VizTexture shows a texture inside the editor, right on the op: link any texture port into it to see that step alone.
+    Set the noise's Amount to 0 and watch it: the gradient alone. Zoom in on the patch if the picture is small.
+    It shows only in the editor, nothing on the output; it costs nothing on the show machine.`);
   return L;
 }
 

@@ -586,6 +586,83 @@
      "y": 700
     }
    }
+  },
+  {
+   "objName": "Ops.Ui.VizGraph",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Number 1",
+     "links": [
+      {
+       "portIn": "Number 1",
+       "portOut": "Result",
+       "objIn": "op21",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Number 2",
+     "links": [
+      {
+       "portIn": "Number 2",
+       "portOut": "Result",
+       "objIn": "op21",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 840
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Debugging: VizGraph"
+    },
+    {
+     "name": "text",
+     "value": "VizGraph draws its numbers over time, right here in the editor (not on the output): the slow sine and the fast triangle.\nLink any number into it to see what it really does. Zoom in on the patch if the graph is small. It costs nothing on the show machine."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 1120
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "What an LFO is"
+    },
+    {
+     "name": "text",
+     "value": "LFO = low frequency oscillator: a number that swings back and forth by itself, forever.\nFrequency: swings per second. Range Min / Max: where it turns. Waveform: the shape of the swing\n(sine smooth, triangle even, ramp a sawtooth, square jumps, random / smooth random wanders). Phase shifts it in time."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 840
+    }
+   }
   }
  ],
  "settings": {}

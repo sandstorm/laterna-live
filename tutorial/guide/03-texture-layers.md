@@ -15,6 +15,7 @@ texture over the whole frame.
 Sequence ─trigger 0→ ImageCompose_v4 ─Next→ Gradient_v2 (radial) ─Next→ SimplexNoise_v2 (multiply, 0.55)
          └trigger 1→ FullscreenRectangle_v2  ← texture_out of ImageCompose
 Timer_v2 × 0.15 → SimplexNoise time
+texture_out → VizTexture (the texture, in the editor)
 ```
 
 - **ImageCompose_v4** is a canvas in GPU memory, by default as big as the output. Every effect linked below its
@@ -24,6 +25,22 @@ Timer_v2 × 0.15 → SimplexNoise time
 - **SimplexNoise_v2**: smooth noise. `scale` is how many blobs fit across; `time` moves through it. Multiplied over
   the gradient it makes darker patches.
 - **FullscreenRectangle_v2** draws a texture over the whole frame (Fit, Cover or Stretch).
+
+## Why the gradient comes first
+
+The layers paint in order, from top to bottom, each onto what is already there. The noise is set to **multiply**:
+it does not bring colour of its own, it only darkens what lies below it (white noise keeps the colour, black noise
+makes it black). So something has to be below it first: the gradient gives the colour, the noise then breaks it up
+into drifting patches. Swap them and the noise multiplies onto an empty (black) canvas: black. Then the gradient
+covers it completely (blend mode normal): you see only the gradient.
+
+Rule: colour first (gradients, images), then the layers that change it (multiply, softlight, colour passes).
+
+## Seeing a texture: VizTexture
+
+**VizTexture** (Ops.Ui.VizTexture) shows a texture inside the editor, on the op itself. Link any texture port into
+it to look at that step alone, without drawing it on the output. Set the noise's `Amount` to 0 and the VizTexture
+shows the gradient alone. In the switcher it does nothing and costs nothing.
 
 ## Blend modes for show work
 

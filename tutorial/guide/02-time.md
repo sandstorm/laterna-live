@@ -14,12 +14,24 @@ Three ways to move: a slow swing, a fast swing and a steady turn. Speed is a fre
 LFO_v4  0.1 Hz, 0.7…1.05      → Transform scale   (big circle: breathes once every 10 s)
 LFO_v4  2 Hz triangle, ±0.45  → Transform posY    (small dot: bounces twice a second)
 Timer_v2 × 36                 → Transform rotZ    (square: one turn every 10 s)
+both LFOs                     → VizGraph          (their curves, in the editor)
 ```
 
-- **LFO_v4** swings between `Range Min` and `Range Max`, `Frequency` times a second. Waveforms: sine (smooth),
-  triangle (even speed, sharp turn), ramp, square, random.
+- **LFO_v4** (low frequency oscillator) is a number that swings back and forth by itself, forever.
+  - `Frequency`: swings per second (0.1 = one every 10 s).
+  - `Range Min` / `Range Max`: where it turns.
+  - `Waveform`: the shape. sine is smooth, triangle moves at even speed and turns sharply, ramp is a sawtooth
+    (rises, then jumps back), square jumps between the two, random and smooth random wander.
+  - `Phase`: shifts it in time, so two LFOs at the same frequency can swing one after the other.
 - **Timer_v2** counts seconds since the patch started. Multiplied by 36 it is degrees: 360° in 10 s. A timer never
   goes back, so use it for things that keep going: rotation, scrolling, noise time.
+
+## Seeing the numbers: VizGraph
+
+**VizGraph** (Ops.Ui.VizGraph) plots up to eight numbers over time, inside the editor, on the op itself. Here it
+shows the slow sine and the fast triangle. Link any number into it when something moves wrongly: you see at once
+whether it swings, jumps or stands still. It draws nothing on the output and costs nothing in the switcher. Zoom in
+on the patch if the graph is small.
 
 ## Slow and fast
 
@@ -41,7 +53,7 @@ CPU computes a handful of numbers (time, levels, envelopes), the GPU applies the
 
 - Set the slow LFO to 1 Hz: it stops breathing and starts nervously pulsing. That is the difference between a
   background and an effect.
-- Set the fast LFO's Waveform to sine: the bounce turns into floating.
+- Set the fast LFO's Waveform to sine: the bounce turns into floating. Watch the curve change in the VizGraph.
 - Replace the Timer's × 36 with × 360: one turn a second. Fast rotation reads as a spinner, not as a scene.
 
 ## Show notes

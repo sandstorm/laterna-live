@@ -610,6 +610,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ArrayToTexture_v2", arrays::array_to_texture_v2);
     r.insert("Ops.Ui.Routing.RouteObject", triggers::ui_route_object);
     r.insert("Ops.Ui.VizLogger", triggers::ui_viz_logger);
+    r.insert("Ops.Ui.VizGraph", triggers::ui_viz_graph);
     r.insert("Ops.Color.HexToRGB_v2", logic::hex_to_rgb_v2);
     r.insert("Ops.String.SwitchString", logic::switch_string);
     r.insert("Ops.Number.RouteNumber", logic::route_number);

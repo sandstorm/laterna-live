@@ -5314,6 +5314,25 @@ export const cases: OpCase[] = [
     },
   },
   {
+    // VizGraph plots an LFO (sine and triangle) in the editor and draws nothing; the same LFOs move a square
+    // (posY) and scale it, so the frames show they run.
+    id: "ui-vizgraph",
+    covers: ["Ops.Ui.VizGraph", "Ops.Anim.LFO_v4", TRANSFORM, MATERIAL, RECT],
+    frames: [1, 15, 30, 45],
+    patch: () => {
+      const p = new PatchBuilder();
+      const clear = stage(p);
+      const t = p.op(TRANSFORM);
+      const m = p.op(MATERIAL, { r: 1, g: 0.5, b: 0.2, a: 1 });
+      p.link(clear, "trigger", t, "render").link(t, "trigger", m, "render").link(m, "trigger", p.op(RECT, { width: 0.5, height: 0.5 }), "render");
+      const sine = p.op("Ops.Anim.LFO_v4", { Frequency: 1, "Range Min": -0.6, "Range Max": 0.6 });
+      const tri = p.op("Ops.Anim.LFO_v4", { Frequency: 0.5, Waveform: "triangle", "Range Min": 0.5, "Range Max": 1.5 });
+      const graph = p.op("Ops.Ui.VizGraph");
+      p.link(sine, "Result", t, "posY").link(tri, "Result", t, "scale").link(sine, "Result", graph, "Number 1").link(tri, "Result", graph, "Number 2");
+      return p.json();
+    },
+  },
+  {
     // An index 0..4 (frame / 30, floored) drives:
     // - SwitchString over "#ff0000", "00ff80" (no #), "#3060ffaa", "zz" (not hex: 0) and an empty
     //   String 4, through HexToRGB_v2 into the clear colour;
