@@ -12,8 +12,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 386
+     "x": 50,
+     "y": 426
     }
    }
   },
@@ -36,8 +36,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 456
+     "x": 50,
+     "y": 536
     }
    }
   },
@@ -57,8 +57,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 700
+     "x": 50,
+     "y": 938
     }
    }
   },
@@ -78,8 +78,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 770
+     "x": 390,
+     "y": 938
     }
    }
   },
@@ -95,8 +95,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 840
+     "x": 390,
+     "y": 1048
     }
    }
   },
@@ -142,8 +142,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 910
+     "x": 390,
+     "y": 1158
     }
    }
   },
@@ -174,8 +174,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1140
+     "x": 50,
+     "y": 1560
     }
    }
   },
@@ -199,8 +199,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1210
+     "x": 390,
+     "y": 1560
     }
    }
   },
@@ -234,8 +234,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1280
+     "x": 220,
+     "y": 1670
     }
    }
   },
@@ -269,8 +269,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1350
+     "x": 220,
+     "y": 1780
     }
    }
   },
@@ -294,8 +294,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1580
+     "x": 50,
+     "y": 2260
     }
    }
   },
@@ -322,8 +322,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1650
+     "x": 50,
+     "y": 2370
     }
    }
   },
@@ -346,8 +346,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1720
+     "x": 390,
+     "y": 2260
     }
    }
   },
@@ -389,8 +389,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 380,
-     "y": 1580
+     "x": 390,
+     "y": 2370
     }
    }
   },
@@ -437,8 +437,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 380,
-     "y": 1650
+     "x": 730,
+     "y": 2480
     }
    }
   },
@@ -485,8 +485,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 380,
-     "y": 1720
+     "x": 560,
+     "y": 2590
     }
    }
   },
@@ -513,8 +513,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 380,
-     "y": 1790
+     "x": 50,
+     "y": 2480
     }
    }
   },
@@ -541,8 +541,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 380,
-     "y": 1860
+     "x": 810,
+     "y": 2260
     }
    }
   },
@@ -584,8 +584,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 720,
-     "y": 1580
+     "x": 730,
+     "y": 2370
     }
    }
   },
@@ -643,8 +643,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 720,
-     "y": 1650
+     "x": 390,
+     "y": 2480
     }
    }
   },
@@ -691,8 +691,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 720,
-     "y": 1720
+     "x": 220,
+     "y": 2590
     }
    }
   },
@@ -718,29 +718,8 @@
    }
   },
   {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op23",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": ""
-    },
-    {
-     "name": "text",
-     "value": "MainLoop with Transparent on runs everything below it every\nframe; what the patch draws is laid over the program, keyed by\nits alpha.\nSequence splits the trigger: trigger 0 first, then 1 ..."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 400,
-     "y": 386
-    }
-   }
-  },
-  {
    "objName": "Ops.Ui.Area",
-   "id": "op24",
+   "id": "op23",
    "portsIn": [
     {
      "name": "Title",
@@ -751,25 +730,25 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 316
+     "y": 336
     },
     "hasArea": true,
     "comment_title": "Every frame (a key)",
     "title": "Every frame (a key)",
     "area": {
-     "w": 967,
-     "h": 234,
+     "w": 480,
+     "h": 290,
      "id": "area0"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op25",
+   "id": "op24",
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "Out"
     },
     {
      "name": "text",
@@ -779,43 +758,43 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 700
+     "x": 50,
+     "y": 776
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op26",
+   "id": "op25",
    "portsIn": [
     {
      "name": "Title",
-     "value": "Out"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 630
+     "y": 726
     },
     "hasArea": true,
-    "comment_title": "Out",
-    "title": "Out",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 924.5,
-     "h": 360,
+     "w": 740,
+     "h": 522,
      "id": "area1"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op27",
+   "id": "op26",
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "Scale"
     },
     {
      "name": "text",
@@ -825,43 +804,43 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 1140
+     "x": 50,
+     "y": 1398
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op28",
+   "id": "op27",
    "portsIn": [
     {
      "name": "Title",
-     "value": "Scale"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1070
+     "y": 1348
     },
     "hasArea": true,
-    "comment_title": "Scale",
-    "title": "Scale",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 950,
-     "h": 360,
+     "w": 740,
+     "h": 522,
      "id": "area2"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op29",
+   "id": "op28",
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "Plate and logo"
     },
     {
      "name": "text",
@@ -871,32 +850,32 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1080,
-     "y": 1580
+     "x": 50,
+     "y": 2020
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op30",
+   "id": "op29",
    "portsIn": [
     {
      "name": "Title",
-     "value": "Plate and logo"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1510
+     "y": 1970
     },
     "hasArea": true,
-    "comment_title": "Plate and logo",
-    "title": "Plate and logo",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 1647,
-     "h": 430,
+     "w": 1160,
+     "h": 710,
      "id": "area3"
     }
    }

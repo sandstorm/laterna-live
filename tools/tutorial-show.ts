@@ -36,9 +36,14 @@ const COL = 340, ROW = 70;
 const NOTE_CHARS = 64;
 /** area layout: an op's size, a viz op's height, the area's title bar, its padding, the gap between areas,
  *  a note's character width and line height (editor units) */
-const OP_W = 300, OP_H = 40, VIZ_H = 180, AREA_TITLE = 70, PAD = 40, GAP = 80, CHAR_W = 8.5, LINE_H = 26;
+const OP_W = 300, OP_H = 40, VIZ_H = 180, AREA_TITLE = 90, PAD = 50, GAP = 100, CHAR_W = 8.5, LINE_H = 26;
+/** the flow inside a part: space between two steps (rows) and between ops side by side */
+const STEP = 110, SIDE = 40;
+/** ops wider than OP_W in the editor (many ports) */
+const WIDE: Record<string, number> = { "Ops.Gl.Shader.CustomShader_v2": 460, "Ops.Trigger.Sequence": 380, "Ops.Gl.ImageCompose.Gradient_v2": 380,
+  "Ops.Gl.Textures.TextTexture_v6": 380, "Ops.WebAudio.AudioAnalyzer_v2": 340, "Ops.Gl.ImageCompose.ImageCompose_v4": 340 };
 
-const lines = (text: string) => text.trim().split(/\n\s*/).flatMap((l) => wrap(l, NOTE_CHARS));
+const lines = (text: string) => (text.trim() ? text.trim().split(/\n\s*/).flatMap((l) => wrap(l, NOTE_CHARS)) : []);
 
 /**
  * A lesson patch. It is written as an intro (comments at the top) and parts: `part(title, text)` opens a part, and
@@ -129,22 +134,65 @@ class Lesson {
       this.#ui("Ops.Ui.Comment_v2", { title: n.title, text: n.text.join("\n") }, 0, y);
       y += 80 + n.text.length * LINE_H + GAP;
     }
+    // each part: an area with its explanation on top and its ops below, in the flow. The areas go top to bottom;
+    // a part that takes a texture from the part before it (the picture rendering on: ImageCompose -> the
+    // FullscreenRectangle drawing it) goes right of it instead, as a further column
+    let x = 0, rowH = 0;
+    const texFrom = (k: number) => k > 0 && this.#parts[k].ops.some((id) => byId.get(id).portsIn.some((p: any) =>
+      (p.links ?? []).some((l: any) => /texture/i.test(l.portOut) && this.#parts[k - 1].ops.includes(l.objOut))));
     this.#parts.forEach((part, k) => {
       const own = part.ops.map((id) => byId.get(id));
-      const at = (o: any) => o.uiAttribs.translate;
-      const h = (o: any) => (o.objName.startsWith("Ops.Ui.Viz") && o.objName !== "Ops.Ui.VizNumber" ? VIZ_H : OP_H);
-      const minX = Math.min(...own.map((o) => at(o).x)), minY = Math.min(...own.map((o) => at(o).y));
-      const opsW = own.length ? Math.max(...own.map((o) => at(o).x)) - minX + OP_W : 0;
-      const opsH = own.length ? Math.max(...own.map((o) => at(o).y + h(o))) - minY : 0;
-      const top = y + AREA_TITLE;
-      for (const o of own) Object.assign(at(o), { x: at(o).x - minX + PAD, y: at(o).y - minY + top });
-      const noteX = PAD + (own.length ? opsW + 60 : 0);
-      this.#ui("Ops.Ui.Comment_v2", { title: "", text: part.text.join("\n") }, noteX, top);
-      const w = noteX + width(part.text) + PAD;
-      const hgt = AREA_TITLE + Math.max(opsH, 20 + part.text.length * LINE_H) + PAD;
-      this.#ui("Ops.Ui.Area", { Title: part.title }, 0, y,
-        { hasArea: true, comment_title: part.title, title: part.title, area: { w, h: hgt, id: `area${k}` } });
-      y += hgt + GAP;
+      const inPart = new Set(part.ops);
+      const tall = (o: any) => o.objName.startsWith("Ops.Ui.Viz") && o.objName !== "Ops.Ui.VizNumber";
+      // the flow: an op one step below every op of this part it gets something from (a link, or the variable it reads)
+      const from = new Map<string, Set<string>>(part.ops.map((id) => [id, new Set<string>()]));
+      const varOf = (o: any) => o.portsIn.find((p: any) => p.name === "Variable")?.value;
+      for (const o of own) {
+        for (const p of o.portsIn) for (const l of p.links ?? []) if (inPart.has(l.objOut)) from.get(o.id)!.add(l.objOut);
+        if (/VarGet/.test(o.objName)) for (const w of own) if (/VarSet/.test(w.objName) && varOf(w) === varOf(o)) from.get(o.id)!.add(w.id);
+      }
+      const step = new Map<string, number>();
+      const stepOf = (id: string, seen = new Set<string>()): number => {
+        if (step.has(id)) return step.get(id)!;
+        if (seen.has(id)) return 0;
+        seen.add(id);
+        const v = Math.max(-1, ...[...from.get(id)!].map((p) => stepOf(p, seen))) + 1;
+        step.set(id, v);
+        return v;
+      };
+      own.forEach((o) => stepOf(o.id));
+      const rows: any[][] = [];
+      for (const o of own) (rows[step.get(o.id)!] ??= []).push(o);
+      // positions inside the area (origin: its top left)
+      const noteH = part.text.length ? 80 + part.text.length * LINE_H : 0;
+      const top = part.text.length ? PAD + noteH + 30 : AREA_TITLE;
+      const cx = new Map<string, number>();
+      const local = new Map<string, [number, number]>();
+      let rowY = top, opsW = 0;
+      rows.forEach((row) => {
+        const want = (o: any) => { const xs = [...from.get(o.id)!].map((p) => cx.get(p)!).filter((v) => v !== undefined); return xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : Infinity; };
+        const order = row.map((o, i) => ({ o, w: want(o), i })).sort((p, q) => (p.w === q.w ? p.i - q.i : p.w === Infinity ? 1 : q.w === Infinity ? -1 : p.w - q.w));
+        let ox = PAD;
+        for (const { o, w } of order) {
+          const wd = WIDE[o.objName] ?? OP_W;
+          if (w !== Infinity) ox = Math.max(ox, w - OP_W / 2);
+          local.set(o.id, [ox, rowY]);
+          cx.set(o.id, ox + OP_W / 2);
+          ox += wd + SIDE;
+          opsW = Math.max(opsW, ox - SIDE - PAD);
+        }
+        rowY += (row.some(tall) ? VIZ_H : OP_H) + STEP - OP_H;
+      });
+      const w = PAD + Math.max(opsW, width(part.text), part.text.length ? part.title.length * 22 : 0) + PAD;
+      const h = (own.length ? rowY - (STEP - OP_H) : top) + PAD;
+      if (x > 0 && !texFrom(k)) { x = 0; y += rowH + GAP; rowH = 0; }
+      for (const o of own) { const [lx, ly] = local.get(o.id)!; Object.assign(o.uiAttribs.translate, { x: x + lx, y: y + ly }); }
+      // the explanation under its own title; the area has a title only when there is no explanation
+      if (part.text.length) this.#ui("Ops.Ui.Comment_v2", { title: part.title, text: part.text.join("\n") }, x + PAD, y + PAD);
+      const title = part.text.length ? "" : part.title;
+      this.#ui("Ops.Ui.Area", { Title: title }, x, y, { hasArea: true, comment_title: title || " ", title, area: { w, h, id: `area${k}` } });
+      x += w + GAP;
+      rowH = Math.max(rowH, h);
     });
     return this.p.json();
   }
@@ -152,8 +200,8 @@ class Lesson {
 
 /** The frame's start: MainLoop -> ClearColor (a dark blue-black, not pure black) -> Sequence, as a part of its own
  *  (a transparent MainLoop for keys, no ClearColor); returns the sequence (out "trigger 0..") */
-function start(L: Lesson, opts: { transparent?: boolean; clear?: [number, number, number]; part?: [string, string] } = {}): string {
-  const [title, text] = opts.part ?? (opts.transparent
+function start(L: Lesson, opts: { transparent?: boolean; clear?: [number, number, number]; part?: [string, string]; explain?: boolean } = {}): string {
+  const [title, text] = opts.part ?? (!opts.explain ? [opts.transparent ? "Every frame (a key)" : "Every frame", ""] : opts.transparent
     ? ["Every frame (a key)", `MainLoop with Transparent on runs everything below it every frame; what the patch draws is laid over the program, keyed by its alpha.
        Sequence splits the trigger: trigger 0 first, then 1 ...`]
     : ["Every frame", `MainLoop runs everything below it every frame. ClearColor clears the frame;
@@ -221,7 +269,7 @@ function time(): Lesson {
     A frequency says how often something repeats per second: 0.1 Hz = once every 10 s, 2 Hz = twice a second.
     SLOW (backgrounds, long talks): 0.01 - 0.2 Hz. Nobody should notice it moving, only that it is alive.
     FAST (accents, music): 1 - 4 Hz, or locked to the music's tempo: bpm / 60 Hz.`);
-  const seq = start(L);
+  const seq = start(L, { explain: true });
   L.part("Slow: an LFO breathing", `
     LFO = low frequency oscillator: a number that swings back and forth by itself, forever.
     Frequency: swings per second. Range Min / Max: where it turns. Waveform: the shape of the swing
@@ -267,7 +315,7 @@ function textureStack(): Lesson {
   const timer = L.op("Ops.Anim.Timer_v2");
   const slow = L.op("Ops.Math.Multiply", { number2: 0.15 });
   L.link(timer, "Time", slow, "number1").link(slow, "result", noise, "time");
-  L.part("Draw it", "Sequence trigger 0 renders the texture, trigger 1 draws it full screen.");
+  L.part("Final composition", "Sequence trigger 0 renders the texture, trigger 1 draws it full screen.");
   const full = L.op(FULL);
   L.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", full, "render").link(ic, "texture_out", full, "Texture");
   L.part("Debugging: VizTexture", `
@@ -302,8 +350,7 @@ function slowBackground(): Lesson {
     Big noise, softlight: slow cloudy light and shadow.
     Small noise, screen: a faint second layer, 1.7 x faster: depth.
     Grain: 5 % animated grain against banding. You do not see it; you see the missing steps.
-    Vignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on a 16:9 screen.
-    FullscreenRectangle draws the result over the frame.`);
+    Vignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on a 16:9 screen.`);
   const ic = L.op(COMPOSE);
   const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "XY", Pos: 0.5, r: NAVY[0] * 0.5, g: NAVY[1] * 0.5, b: NAVY[2] * 0.6, r2: NAVY[0], g2: NAVY[1], b2: NAVY[2], r3: 0.02, g3: 0.02, b3: 0.05, "color space": "Oklab" });
   const big = L.op("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", { scale: 1.6, Harmonics: "3", Amount: 0.7, "Blend Mode": "softlight" });
@@ -312,7 +359,7 @@ function slowBackground(): Lesson {
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.25, Sharp: 0.3, Strength: 0.85, Aspect: 0.5625, "Blend Mode": "normal" });
   L.link(ic, "Next", grad, "Render").link(grad, "Next", big, "render").link(big, "trigger", small, "render").link(small, "trigger", grain, "Render").link(grain, "Next", vig, "Render");
   L.link(t1, "result", big, "time").link(t2, "result", small, "time");
-  L.at(0, 7);
+  L.part("Final composition", "Sequence trigger 0 renders the layers into the texture, trigger 1 draws it over the frame.");
   const full = L.op(FULL);
   L.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", full, "render").link(ic, "texture_out", full, "Texture");
   return L;
@@ -509,11 +556,12 @@ function darkRoom(): Lesson {
   const blur = L.op("Ops.Gl.ImageCompose.Blur", { amount: 6 });
   const boost = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x", r: 3, g: 3, b: 3 });
   L.link(rtt, "texture", small, "Base Texture").link(small, "Next", blur, "render").link(blur, "trigger", boost, "Render");
-  L.part("3 · Sharp + glow, vignette", "The sharp lines with the glow added on top (blend mode add): a bright core in a soft halo. Then the edges black: no light spills on the stage's edges. FullscreenRectangle draws it.");
+  L.part("3 · Sharp + glow, vignette", "The sharp lines with the glow added on top (blend mode add): a bright core in a soft halo. Then the edges black: no light spills on the stage's edges.");
   const ic = L.op(COMPOSE);
   const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.1, Sharp: 0.5, Strength: 1, Aspect: 0.5625 });
   L.link(rtt, "texture", ic, "Base Texture").link(ic, "Next", add, "render").link(add, "trigger", vig, "Render").link(small, "texture_out", add, "Image");
+  L.part("Final composition", "The Sequence runs it in order: lines into their texture (trigger 0), the glow (1), sharp + glow (2), then draws the result over the frame (3).");
   const full = L.op(FULL);
   L.link(seq, "trigger 1", small, "Render").link(seq, "trigger 2", ic, "Render").link(seq, "trigger 3", full, "render").link(ic, "texture_out", full, "Texture");
   return L;
@@ -540,7 +588,7 @@ function ledWall(): Lesson {
   const panels = L.number("panels", 0);
   const grid = L.op("Ops.Gl.ImageCompose.GridTexture_v2", { "Cells X": 3, "Cells Y": 1, "Line thickness X": 0.03, "Line thickness Y": 0.06, "Line red": 0, "Line green": 1, "Line Blue": 0 });
   L.link(stripes, "trigger", grid, "render").link(panels, "Value", grid, "Amount");
-  L.part("Fit", "FullscreenRectangle with Scale Fit: on a 768 x 256 wall the 96 x 32 texture fills it exactly (3:1 both); on a 16:9 screen it shows as a band, a preview of the wall.");
+  L.part("Final composition", "FullscreenRectangle with Scale Fit: on a 768 x 256 wall the 96 x 32 texture fills it exactly (3:1 both); on a 16:9 screen it shows as a band, a preview of the wall.");
   const full = L.op(FULL, { Scale: "Fit" });
   L.link(seq, "trigger 0", ic, "Render").link(seq, "trigger 1", full, "render").link(ic, "texture_out", full, "Texture");
   return L;

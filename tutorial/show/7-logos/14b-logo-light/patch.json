@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 438
+     "x": 50,
+     "y": 478
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 508
+     "x": 50,
+     "y": 588
     }
    }
   },
@@ -71,8 +71,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 578
+     "x": 50,
+     "y": 698
     }
    }
   },
@@ -96,8 +96,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 808
+     "x": 50,
+     "y": 1126
     }
    }
   },
@@ -108,8 +108,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 878
+     "x": 390,
+     "y": 1126
     }
    }
   },
@@ -120,8 +120,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 948
+     "x": 730,
+     "y": 1126
     }
    }
   },
@@ -240,8 +240,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1178
+     "x": 1230,
+     "y": 1100
     }
    }
   },
@@ -264,8 +264,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1248
+     "x": 1230,
+     "y": 1210
     }
    }
   },
@@ -291,29 +291,8 @@
    }
   },
   {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op10",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": ""
-    },
-    {
-     "name": "text",
-     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 400,
-     "y": 438
-    }
-   }
-  },
-  {
    "objName": "Ops.Ui.Area",
-   "id": "op11",
+   "id": "op10",
    "portsIn": [
     {
      "name": "Title",
@@ -324,25 +303,25 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 368
+     "y": 388
     },
     "hasArea": true,
     "comment_title": "Every frame",
     "title": "Every frame",
     "area": {
-     "w": 984,
-     "h": 290,
+     "w": 480,
+     "h": 400,
      "id": "area0"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op12",
+   "id": "op11",
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "The logo"
     },
     {
      "name": "text",
@@ -352,43 +331,43 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 808
+     "x": 50,
+     "y": 938
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op13",
+   "id": "op12",
    "portsIn": [
     {
      "name": "Title",
-     "value": "The logo"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 738
+     "y": 888
     },
     "hasArea": true,
-    "comment_title": "The logo",
-    "title": "The logo",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 958.5,
-     "h": 290,
+     "w": 1080,
+     "h": 328,
      "id": "area1"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op14",
+   "id": "op13",
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "The shader"
     },
     {
      "name": "text",
@@ -398,32 +377,32 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 1178
+     "x": 1230,
+     "y": 938
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op15",
+   "id": "op14",
    "portsIn": [
     {
      "name": "Title",
-     "value": "The shader"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1108
+     "x": 1180,
+     "y": 888
     },
     "hasArea": true,
-    "comment_title": "The shader",
-    "title": "The shader",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 984,
-     "h": 220,
+     "w": 644,
+     "h": 412,
      "id": "area2"
     }
    }

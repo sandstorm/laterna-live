@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 490
+     "x": 50,
+     "y": 530
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 560
+     "x": 50,
+     "y": 640
     }
    }
   },
@@ -71,8 +71,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 630
+     "x": 50,
+     "y": 750
     }
    }
   },
@@ -83,8 +83,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 860
+     "x": 50,
+     "y": 1178
     }
    }
   },
@@ -126,8 +126,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 930
+     "x": 50,
+     "y": 1288
     }
    }
   },
@@ -173,8 +173,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1000
+     "x": 50,
+     "y": 1398
     }
    }
   },
@@ -185,8 +185,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1230
+     "x": 794,
+     "y": 1178
     }
    }
   },
@@ -275,8 +275,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1300
+     "x": 794,
+     "y": 1288
     }
    }
   },
@@ -299,8 +299,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1370
+     "x": 794,
+     "y": 1398
     }
    }
   },
@@ -326,29 +326,8 @@
    }
   },
   {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op11",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": ""
-    },
-    {
-     "name": "text",
-     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 400,
-     "y": 490
-    }
-   }
-  },
-  {
    "objName": "Ops.Ui.Area",
-   "id": "op12",
+   "id": "op11",
    "portsIn": [
     {
      "name": "Title",
@@ -359,25 +338,25 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 420
+     "y": 440
     },
     "hasArea": true,
     "comment_title": "Every frame",
     "title": "Every frame",
     "area": {
-     "w": 984,
-     "h": 290,
+     "w": 480,
+     "h": 400,
      "id": "area0"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op13",
+   "id": "op12",
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "Raw values to the GPU"
     },
     {
      "name": "text",
@@ -387,43 +366,43 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 860
+     "x": 50,
+     "y": 990
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op14",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Title",
-     "value": "Raw values to the GPU"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 790
+     "y": 940
     },
     "hasArea": true,
-    "comment_title": "Raw values to the GPU",
-    "title": "Raw values to the GPU",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 984,
-     "h": 290,
+     "w": 644,
+     "h": 548,
      "id": "area1"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op15",
+   "id": "op14",
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "The shader"
     },
     {
      "name": "text",
@@ -433,32 +412,32 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 1230
+     "x": 794,
+     "y": 990
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op16",
+   "id": "op15",
    "portsIn": [
     {
      "name": "Title",
-     "value": "The shader"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 1160
+     "x": 744,
+     "y": 940
     },
     "hasArea": true,
-    "comment_title": "The shader",
-    "title": "The shader",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 975.5,
-     "h": 290,
+     "w": 635.5,
+     "h": 548,
      "id": "area2"
     }
    }

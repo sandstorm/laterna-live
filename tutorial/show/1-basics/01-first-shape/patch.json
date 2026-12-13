@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 70
+     "x": 50,
+     "y": 342
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 140
+     "x": 50,
+     "y": 452
     }
    }
   },
@@ -71,8 +71,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 210
+     "x": 50,
+     "y": 562
     }
    }
   },
@@ -92,8 +92,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 462
+     "x": 50,
+     "y": 1016
     }
    }
   },
@@ -109,8 +109,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 532
+     "x": 50,
+     "y": 1126
     }
    }
   },
@@ -148,8 +148,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 776
+     "x": 50,
+     "y": 1710
     }
    }
   },
@@ -188,8 +188,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 846
+     "x": 50,
+     "y": 1820
     }
    }
   },
@@ -220,8 +220,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 916
+     "x": 50,
+     "y": 1930
     }
    }
   },
@@ -263,8 +263,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 380,
-     "y": 776
+     "x": 390,
+     "y": 1710
     }
    }
   },
@@ -303,8 +303,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 380,
-     "y": 846
+     "x": 390,
+     "y": 1820
     }
    }
   },
@@ -335,8 +335,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 380,
-     "y": 916
+     "x": 390,
+     "y": 1930
     }
    }
   },
@@ -346,7 +346,7 @@
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "1 · The main loop"
     },
     {
      "name": "text",
@@ -356,8 +356,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 70
+     "x": 50,
+     "y": 50
     }
    }
   },
@@ -367,7 +367,7 @@
    "portsIn": [
     {
      "name": "Title",
-     "value": "1 · The main loop"
+     "value": ""
     }
    ],
    "portsOut": [],
@@ -377,11 +377,11 @@
      "y": 0
     },
     "hasArea": true,
-    "comment_title": "1 · The main loop",
-    "title": "1 · The main loop",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 975.5,
-     "h": 312,
+     "w": 635.5,
+     "h": 652,
      "id": "area0"
     }
    }
@@ -392,7 +392,7 @@
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "2 · A variable = a control"
     },
     {
      "name": "text",
@@ -402,8 +402,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 462
+     "x": 50,
+     "y": 802
     }
    }
   },
@@ -413,21 +413,21 @@
    "portsIn": [
     {
      "name": "Title",
-     "value": "2 · A variable = a control"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 392
+     "y": 752
     },
     "hasArea": true,
-    "comment_title": "2 · A variable = a control",
-    "title": "2 · A variable = a control",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 984,
-     "h": 234,
+     "w": 672,
+     "h": 464,
      "id": "area1"
     }
    }
@@ -438,7 +438,7 @@
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "3 · Draw something"
     },
     {
      "name": "text",
@@ -448,8 +448,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 740,
-     "y": 776
+     "x": 50,
+     "y": 1366
     }
    }
   },
@@ -459,21 +459,21 @@
    "portsIn": [
     {
      "name": "Title",
-     "value": "3 · Draw something"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 706
+     "y": 1316
     },
     "hasArea": true,
-    "comment_title": "3 · Draw something",
-    "title": "3 · Draw something",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 1324,
-     "h": 364,
+     "w": 740,
+     "h": 704,
      "id": "area2"
     }
    }

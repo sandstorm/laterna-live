@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 438
+     "x": 50,
+     "y": 478
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 508
+     "x": 50,
+     "y": 588
     }
    }
   },
@@ -71,8 +71,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 578
+     "x": 50,
+     "y": 698
     }
    }
   },
@@ -92,8 +92,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 808
+     "x": 50,
+     "y": 1126
     }
    }
   },
@@ -109,8 +109,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 878
+     "x": 50,
+     "y": 1236
     }
    }
   },
@@ -121,8 +121,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 948
+     "x": 390,
+     "y": 1126
     }
    }
   },
@@ -156,8 +156,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1018
+     "x": 220,
+     "y": 1346
     }
    }
   },
@@ -184,8 +184,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1088
+     "x": 220,
+     "y": 1456
     }
    }
   },
@@ -208,8 +208,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1318
+     "x": 50,
+     "y": 2014
     }
    }
   },
@@ -280,8 +280,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1388
+     "x": 50,
+     "y": 2124
     }
    }
   },
@@ -331,8 +331,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1458
+     "x": 50,
+     "y": 2234
     }
    }
   },
@@ -390,8 +390,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1528
+     "x": 50,
+     "y": 2344
     }
    }
   },
@@ -426,8 +426,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1598
+     "x": 50,
+     "y": 2454
     }
    }
   },
@@ -470,8 +470,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1668
+     "x": 50,
+     "y": 2564
     }
    }
   },
@@ -505,8 +505,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 40,
-     "y": 1808
+     "x": 794,
+     "y": 1858
     }
    }
   },
@@ -532,29 +532,8 @@
    }
   },
   {
-   "objName": "Ops.Ui.Comment_v2",
-   "id": "op17",
-   "portsIn": [
-    {
-     "name": "title",
-     "value": ""
-    },
-    {
-     "name": "text",
-     "value": "MainLoop runs everything below it every frame. ClearColor clears\nthe frame;\nSequence splits the trigger: trigger 0 first, then 1 ..."
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 400,
-     "y": 438
-    }
-   }
-  },
-  {
    "objName": "Ops.Ui.Area",
-   "id": "op18",
+   "id": "op17",
    "portsIn": [
     {
      "name": "Title",
@@ -565,25 +544,25 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 368
+     "y": 388
     },
     "hasArea": true,
     "comment_title": "Every frame",
     "title": "Every frame",
     "area": {
-     "w": 984,
-     "h": 290,
+     "w": 480,
+     "h": 400,
      "id": "area0"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op19",
+   "id": "op18",
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "speed"
     },
     {
      "name": "text",
@@ -593,79 +572,125 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 808
+     "x": 50,
+     "y": 938
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op20",
+   "id": "op19",
    "portsIn": [
     {
      "name": "Title",
-     "value": "speed"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 738
+     "y": 888
     },
     "hasArea": true,
-    "comment_title": "speed",
-    "title": "speed",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 967,
-     "h": 430,
+     "w": 740,
+     "h": 658,
      "id": "area1"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op21",
+   "id": "op20",
    "portsIn": [
     {
      "name": "title",
-     "value": ""
+     "value": "The layers"
     },
     {
      "name": "text",
-     "value": "Gradient: NeosCon navy, diagonal, in Oklab (smoother colour\nsteps than RGB).\nBig noise, softlight: slow cloudy light and shadow.\nSmall noise, screen: a faint second layer, 1.7 x faster: depth.\nGrain: 5 % animated grain against banding. You do not see it;\nyou see the missing steps.\nVignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on\na 16:9 screen.\nFullscreenRectangle draws the result over the frame."
+     "value": "Gradient: NeosCon navy, diagonal, in Oklab (smoother colour\nsteps than RGB).\nBig noise, softlight: slow cloudy light and shadow.\nSmall noise, screen: a faint second layer, 1.7 x faster: depth.\nGrain: 5 % animated grain against banding. You do not see it;\nyou see the missing steps.\nVignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on\na 16:9 screen."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 400,
-     "y": 1318
+     "x": 50,
+     "y": 1696
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op22",
+   "id": "op21",
    "portsIn": [
     {
      "name": "Title",
-     "value": "The layers"
+     "value": ""
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1248
+     "y": 1646
     },
     "hasArea": true,
-    "comment_title": "The layers",
-    "title": "The layers",
+    "comment_title": " ",
+    "title": "",
     "area": {
-     "w": 984,
-     "h": 640,
+     "w": 644,
+     "h": 1008,
      "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Final composition"
+    },
+    {
+     "name": "text",
+     "value": "Sequence trigger 0 renders the layers into the texture, trigger\n1 draws it over the frame."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1696
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 744,
+     "y": 1646
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 635.5,
+     "h": 302,
+     "id": "area3"
     }
    }
   }
