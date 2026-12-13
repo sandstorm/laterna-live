@@ -1582,6 +1582,360 @@ function tileFloor(): Lesson {
   return L;
 }
 
+// ---- 9 after Ducky 3D: looks from his Blender loops, each redrawn as one 2D shader -------------------------------
+
+/** a lesson whose whole picture is one CustomShader fed with the room's level, the time and the frame's aspect */
+function levelLook(title: string, intro: string, frag: string, values: Record<string, PortValue>, opts: { level: string; shader: string }): Lesson {
+  const L = new Lesson();
+  L.intro(title, intro);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", opts.level);
+  const level = loudness(L, seq);
+  L.part("The shader", opts.shader);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": frag, ...values });
+  const full = L.op(FULL);
+  L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
+  L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
+  return L;
+}
+
+/** uniforms every look gets from levelLook */
+const LOOK_HEAD = "IN vec2 texCoord;\n" + `UNI float time; // hidden
+UNI float aspect; // hidden
+UNI float level; // hidden
+`;
+/** vignette and a little grain: depth, and no banding in dark gradients on big screens (needs SHAPES_GLSL) */
+const LOOK_TAIL = `
+vec3 finish(vec3 col, vec2 p, float strength)
+{
+    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));
+    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;
+}
+`;
+
+const IRIS_FRAG = LOOK_HEAD + `UNI float fibers; // range 200 900
+UNI float pupil; // range 0.04 0.3
+UNI vec3 inner; // color
+UNI vec3 outer; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + LOOK_TAIL + `
+// one ring of fibres: n strands around the circle, each with its own brightness and length, waving a little
+float strands(vec2 p, float n, float seed, float start, float lift)
+{
+    float r = length(p);
+    float a = atan(p.y, p.x) / 6.2832 + 0.5 + time * 0.004;
+    a += (vnoise(vec2(r * 9.0 + seed, time * 0.15 + seed)) - 0.5) * 0.012;   // the strands bend
+    float fa = a * n;
+    float id = mod(floor(fa), n);
+    float line = smoothstep(0.5, 0.1, abs(fract(fa) - 0.5));
+    float len = mix(0.18, 0.42, pow(hash(vec2(id, seed)), 1.5)) * lift;
+    float along = (r - start) / len;
+    return line * hash(vec2(id, seed + 3.0)) * smoothstep(0.0, 0.08, along) * (1.0 - smoothstep(0.35, 1.0, along));
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    float r = length(p);
+    // the pupil narrows when it gets loud and breathes a little in silence
+    float pr = pupil * (1.0 - 0.45 * clamp(level, 0.0, 1.0)) * (1.0 + 0.04 * sin(time * 0.8));
+    float lift = 1.0 + 0.35 * level;
+    float f = strands(p, fibers, 1.0, pr, lift) + 0.7 * strands(p, floor(fibers * 0.63), 7.0, pr * 1.1, lift * 0.8);
+    // colour along the radius: hot at the pupil, the outer colour towards the tips
+    float k = smoothstep(pr, pr + 0.3, r);
+    vec3 col = mix(inner * 1.4, outer, k) * f * (0.75 + 0.6 * level);
+    col += inner * 0.9 * exp(-pow((r - pr) / 0.02, 2.0));                    // the bright rim round the pupil
+    col += outer * 0.12 * exp(-r * 4.0);                                      // soft light in the iris
+    col = mix(bg, col + bg, smoothstep(pr - 0.006, pr + 0.004, r));           // the pupil is the dark
+    outColor = vec4(finish(col, p, 0.6), 1.0);
+}`;
+
+const WARP_FRAG = LOOK_HEAD + `UNI float streaks; // range 60 400
+UNI float speed; // range 0 3
+UNI vec3 core; // color
+UNI vec3 tail; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + LOOK_TAIL + `
+// one layer of streaks: each angle cell may hold a streak flying outwards; log(r) makes them speed up near the edge
+vec3 layer(vec2 p, float n, float seed, float t)
+{
+    float r = length(p);
+    float fa = (atan(p.y, p.x) / 6.2832 + 0.5) * n;
+    float id = mod(floor(fa), n);
+    float h = hash(vec2(id, seed));
+    float d = abs(fract(fa) - 0.5) * 6.2832 * r / n;                 // distance to the streak's line, in frame heights
+    float line = smoothstep(0.0006 + 0.003 * r, 0.0, d);
+    float u = fract(log(r + 0.02) * 0.9 - t * (0.5 + h) + h * 9.0);   // where the streak is on its way out
+    float len = 0.25 + 0.4 * hash(vec2(id, seed + 5.0));
+    float body = smoothstep(1.0 - len, 1.0, u) * smoothstep(1.0, 0.985, u); // a bright head, a long tail behind it
+    float on = step(0.35, hash(vec2(id, seed + 9.0)));
+    return mix(tail, core, pow(body, 3.0)) * body * line * on * smoothstep(0.02, 0.25, r);
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    float t = time * speed * (1.0 + 0.8 * level);
+    vec3 col = layer(p, streaks, 1.0, t) + 0.7 * layer(p, floor(streaks * 0.61), 4.0, t * 0.8);
+    float r = length(p);
+    col *= 1.0 + 1.2 * level;
+    col += core * 0.5 * exp(-r * 18.0) * (0.6 + level) + tail * 0.12 * exp(-r * 4.0);  // light at the vanishing point
+    outColor = vec4(finish(bg + col, p, 0.5), 1.0);
+}`;
+
+const CONTOUR_FRAG = LOOK_HEAD + `UNI float lines; // range 8 60
+UNI float speed; // range 0 1
+UNI float scale; // range 0.5 4
+UNI vec3 low; // color
+UNI vec3 high; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + LOOK_TAIL + `
+float fbm(vec2 p)
+{
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+    return v;
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    float t = time * speed;
+    // a height field that flows: noise, pushed around by another noise
+    vec2 q = p * scale;
+    vec2 warp = vec2(fbm(q + vec2(0.0, t)), fbm(q + vec2(5.2, -t * 0.7)));
+    float h = fbm(q + warp * 1.4 + t * 0.2);
+    // contour lines where h crosses a step; every fifth one brighter, like a map
+    float v = h * lines;
+    float d = abs(fract(v + 0.5) - 0.5);
+    float aa = max(fwidth(v), 1e-4);
+    float line = 1.0 - smoothstep(0.0, aa * 1.5, d);
+    float glow = exp(-d / aa * 0.35) * (0.25 + 0.35 * level);
+    float major = step(4.5, mod(floor(v + 0.5), 5.0));
+    float hn = smoothstep(0.32, 0.68, h);
+    vec3 c = mix(low, high, hn);
+    vec3 col = bg + c * (line * (0.45 + 0.55 * major) + glow) * (0.8 + 0.5 * level) + c * 0.07 * hn * hn;   // + a faint fill: the hills glow a little
+    outColor = vec4(finish(col, p, 0.6), 1.0);
+}`;
+
+const TUNNEL_FRAG = LOOK_HEAD + `UNI float rings; // range 2 16
+UNI float twist; // range 0 3
+UNI float speed; // range 0 3
+UNI vec3 colA; // color
+UNI vec3 colB; // color
+UNI vec3 colC; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + LOOK_TAIL + `
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    // the far end drifts slowly: the tunnel bends
+    vec2 c = vec2(sin(time * 0.21), cos(time * 0.17)) * 0.12;
+    p -= c * (1.0 - smoothstep(0.0, 0.7, length(p)));
+    float r = length(p);
+    float z = 0.25 / max(r, 1e-3);                                    // depth: the centre is far away
+    float a = atan(p.y, p.x) / 6.2832 + z * twist * 0.1 + time * 0.02;
+    float u = z * rings - time * speed * (1.0 + level);
+    float id = floor(u);
+    float f = fract(u);
+    // every ring a round tube with a dark gap, three colours in turn, fine grooves along it, a glossy highlight
+    float m = mod(id, 3.0);
+    vec3 band = m < 1.0 ? colA : (m < 2.0 ? colB : colC);
+    float tube = smoothstep(0.12, 0.3, f) * smoothstep(0.98, 0.8, f);
+    float s = sin(clamp((f - 0.12) / 0.86, 0.0, 1.0) * 3.1416);       // 0 at the tube's edges, 1 on its top
+    float groove = 0.6 + 0.4 * pow(abs(sin(a * 3.1416 * 120.0 + id * 3.0)), 2.0);
+    vec3 col = band * tube * groove * (0.25 + 0.75 * s * s);
+    col += vec3(1.0) * 0.35 * pow(s, 24.0) * tube;                     // the highlight along the top of each tube
+    col *= exp(-z * 0.45) * 1.2;                                       // far = dark
+    col += colB * 0.12 * smoothstep(0.08, 0.0, r) * (0.5 + level);
+    outColor = vec4(finish(bg + col, p, 0.8), 1.0);
+}`;
+
+const HALFTONE_FRAG = "IN vec2 texCoord;\n" + `UNI sampler2D logo;
+UNI float logoAspect; // hidden
+UNI float aspect; // hidden
+UNI float time; // hidden
+UNI float level; // hidden
+UNI float rows; // range 30 140
+UNI float size; // range 0.2 0.9
+UNI float wave; // range 0 1
+UNI float split; // range 0 3
+UNI vec3 colA; // color
+UNI vec3 colB; // color
+UNI vec3 bg; // color
+` + LOGO_GLSL + `
+// one print of dots: each dot as big as the logo is dense under it, a slow wave running through the sizes
+float dots(vec2 tc, vec2 shift)
+{
+    vec2 p = (tc + shift) * vec2(aspect, 1.0) * rows;
+    vec2 cell = floor(p);
+    vec2 home = (cell + 0.5) / rows / vec2(aspect, 1.0);
+    float texels = float(textureSize(logo, 0).x) / (size * aspect * rows);
+    float a = logoCover(logo, logoUV(home, vec2(0.5), size, aspect, logoAspect), texels);
+    vec2 c = (home - 0.5) * vec2(aspect, 1.0);
+    float w = 0.5 + 0.5 * sin(length(c) * 14.0 - time * 1.6 + c.x * 3.0);
+    float r = 0.48 * sqrt(a) * (1.0 - wave * 0.55 * w) * (1.0 + 0.25 * level) + 0.06 * (1.0 - a) * w * wave;
+    float aa = fwidth(p.y);
+    return 1.0 - smoothstep(r - aa, r + aa, length(fract(p) - 0.5));
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    // two prints of the same dots, a little apart, like a misregistered print; louder = further apart
+    vec2 o = vec2(0.6 + split * (0.6 + level), 0.3) / rows / vec2(aspect, 1.0) * 0.5;
+    vec3 col = min(bg + colA * dots(tc, o) + colB * dots(tc, -o), vec3(1.0));
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    col *= 1.0 - 0.5 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.0)));
+    outColor = vec4(col, 1.0);
+}`;
+
+const BURST_FRAG = "IN vec2 texCoord;\n" + `UNI float env; // hidden
+UNI float seed; // hidden
+UNI float aspect; // hidden
+UNI float time; // hidden
+UNI float sparks; // range 40 300
+UNI float reach; // range 0.2 1.2
+UNI vec3 hot; // color
+UNI vec3 cool; // color
+UNI vec3 bg; // color
+` + SHAPES_GLSL + `
+// one ring of sparks: each angle cell holds one spark flying out at its own speed, a streak behind it
+float sparksAt(vec2 p, float n, float s, float age)
+{
+    float r = length(p);
+    float fa = (atan(p.y, p.x) / 6.2832 + 0.5) * n + hash(vec2(s, n));
+    float id = mod(floor(fa), n);
+    float h = hash(vec2(id, s));
+    float go = reach * (0.35 + 0.65 * h) * (1.0 - pow(1.0 - age, 3.0));   // fast out, slowing down
+    float side = abs(fract(fa) - 0.5) * 6.2832 * r / n;
+    float back = go - r;                                               // > 0: behind the spark's head
+    float trail = 0.03 + 0.12 * h * (1.0 - age);
+    float head = exp(-(side * side + back * back) / 0.00002);
+    float tail = step(0.0, back) * (1.0 - smoothstep(0.0, trail, back)) * exp(-side * side / 0.000004);
+    return (head * 1.5 + tail * 0.6) * step(0.25, hash(vec2(id, s + 2.0)));
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    float age = 1.0 - env;                                             // 0 at the beat, 1 when it has died away
+    float fade = env * env;
+    float s = sparksAt(p, sparks, seed, age) + sparksAt(p * 1.15, floor(sparks * 0.7), seed + 13.0, age);
+    vec3 col = mix(cool, hot, fade) * s * (0.25 + fade);
+    col += hot * exp(-length(p) * 14.0) * fade * 1.5;                  // the flash at the centre
+    // between beats a slow dust, so the screen is never black
+    vec2 g = p * 40.0 + vec2(time * 0.3, 0.0);
+    float dust = smoothstep(0.08, 0.0, length(fract(g) - 0.5)) * step(0.85, hash(floor(g)));
+    col += cool * dust * 0.25 * (0.6 + 0.4 * sin(time + hash(floor(g)) * 6.0));
+    col = bg + col;
+    col *= 1.0 - 0.5 * smoothstep(0.4, 1.0, length(p * vec2(0.75, 1.0)));
+    col += (hash(tc * 911.0 + fract(time) * 7.0) - 0.5) * 0.02;
+    outColor = vec4(col, 1.0);
+}`;
+
+function iris(): Lesson {
+  return levelLook("16a · Iris", `
+    After Ducky 3D's eye animations: thousands of fine fibres round a dark pupil, like an iris seen up close.
+    The pupil narrows when the room gets loud and the fibres grow and brighten; in silence it breathes slowly.
+    A good calm background for talks: it hardly moves, but it is clearly alive.`, IRIS_FRAG,
+    { fibers: 520, pupil: 0.17, ...vec3("inner", NEOS.yellow), ...vec3("outer", SAND.coral), ...vec3("bg", [0.01, 0.008, 0.01]) },
+    { level: "Audio level as in lesson 06: it narrows the pupil and lengthens the fibres.",
+      shader: `Open Fragment Code: strands() draws one ring of fibres: the angle cut into "fibers" thin cells, each with its own length and brightness.
+        Two rings with different counts hide the pattern. Try the neos colours: inner cyan, outer blue.` });
+}
+
+function warp(): Lesson {
+  return levelLook("16b · Warp", `
+    After Ducky 3D's light-speed intros: streaks of light rushing out of a vanishing point, as if flying through stars.
+    Each streak lives in one thin slice of the circle; log(r) makes it slow far away and fast near the edge, which reads as depth.
+    Loud = faster and brighter. A strong opener or walk-in loop.`, WARP_FRAG,
+    { streaks: 220, speed: 0.6, ...vec3("core", [0.85, 0.95, 1]), ...vec3("tail", NEOS.blue.map((v) => v * 1.6)), ...vec3("bg", [0.005, 0.005, 0.02]) },
+    { level: "Audio level as in lesson 06: it speeds the flight up and makes the streaks brighter.",
+      shader: `Open Fragment Code: layer() is one set of streaks (each angle cell holds a streak or none); two layers with different counts.
+        speed and streaks are SEL controls; core is the colour of a streak's head, tail the colour behind it.` });
+}
+
+function contours(): Lesson {
+  return levelLook("16c · Contour lines", `
+    After Ducky 3D's abstract Eevee loops: glowing contour lines of a slowly flowing landscape, like a living map.
+    The landscape is noise (fbm: noise at four scales added up); each line is where its height crosses a step. Every fifth line is brighter.
+    fwidth() keeps the lines one pixel thin at any size. Very calm: a background for long talks.`, CONTOUR_FRAG,
+    { lines: 32, speed: 0.05, scale: 1.6, ...vec3("low", NEOS.purple.map((v) => v * 1.6)), ...vec3("high", NEOS.cyan), ...vec3("bg", [0.015, 0.01, 0.035]) },
+    { level: "Audio level as in lesson 06: the lines glow brighter when it is loud.",
+      shader: `Open Fragment Code: h is the height; v = h x lines; a line is where v is close to a whole number.
+        lines, speed (very slow: 0.05) and scale are SEL controls; low and high colour the valleys and the hills.` });
+}
+
+function tunnel(): Lesson {
+  return levelLook("16d · Ring tunnel", `
+    After Ducky 3D's tunnel loops: a tunnel of ring bands, three colours in turn, flying towards you, its far end drifting.
+    The trick: depth = 1 / distance from the centre. Bands in depth are rings on the screen, crowding towards the middle.
+    Grooves along the bands and darkness at the far end make it read as a solid tube.`, TUNNEL_FRAG,
+    { rings: 7, twist: 1.5, speed: 0.6, ...vec3("colA", NEOS.blue.map((v) => v * 1.5)), ...vec3("colB", NEOS.cyan), ...vec3("colC", NEOS.green), ...vec3("bg", [0, 0, 0.01]) },
+    { level: "Audio level as in lesson 06: loud = a faster flight.",
+      shader: `Open Fragment Code: z is the depth, u the position along the tunnel; id = which band, f = where in it.
+        rings, twist, speed and the three band colours are SEL controls.` });
+}
+
+function halftone(): Lesson {
+  const L = new Lesson();
+  L.intro("16e · Halftone logo", `
+    After Ducky 3D's graphic-design looks: the logo printed as halftone dots, twice, cyan and pink a little apart, like a misprint.
+    Each dot is as big as the logo is dense under it; a slow wave runs through the dot sizes, and faint dots move outside the logo too.
+    The level of the room pulls the two prints apart. Any logo with alpha works: pick another image in SEL.`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: the two prints split further when it is loud.");
+  const level = loudness(L, seq);
+  L.part("The logo", "Only its alpha (the shape) is used; the colours come from colA and colB.");
+  const logo = logoTexture(L, LOGO, "neoscon.png");
+  L.at(1, 0);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  L.part("The shader", `Open Fragment Code: dots() is one print: a grid "rows" high; each dot asks how much of its cell the logo covers (a mipmap level, lesson 14).
+    The picture adds two prints shifted against each other. rows, size, wave, split and the colours are SEL controls.`);
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": HALFTONE_FRAG, rows: 110, size: 0.7, wave: 0.6, split: 1, ...vec3("colA", NEOS.cyan), ...vec3("colB", [0.95, 0.35, 0.6]), ...vec3("bg", [0.015, 0.012, 0.03]) });
+  const full = L.op(FULL);
+  L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
+  L.link(logo, "Texture", sh, "logo").link(logo, "Aspect Ratio", sh, "logoAspect");
+  L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
+  return L;
+}
+
+function burst(): Lesson {
+  const L = new Lesson();
+  L.intro("16f · Burst on the beat", `
+    After Ducky 3D's audio visualizer: on every beat hundreds of sparks fly out of the centre, slow down and fade, a streak behind each.
+    No particles on the CPU: the shader knows how long ago the beat was (env) and where each spark must be by now.
+    Between beats a faint dust drifts, so the screen is never black.`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The beat", "As in lesson 05: bpm (SEL) -> Interval; on every beat a new random seed (a different burst), and the envelope restarts (1 -> 0 in 1.2 s).");
+  const bpm = L.number("bpm", 60);
+  const ms = L.op("Ops.Math.Divide", { number1: 60000 });
+  const beat = L.op("Ops.Trigger.Interval");
+  L.link(bpm, "Value", ms, "number2").link(ms, "result", beat, "interval");
+  const rnd = L.op("Ops.Math.TriggerRandomNumber_v2", { min: 0, max: 100 });
+  L.link(beat, "trigger", rnd, "Generate");
+  const env = L.op("Ops.Anim.SimpleAnim_v2", { start: 1, end: 0, duration: 1.2, "Wait for Reset": false });
+  L.link(seq, "trigger 0", env, "exe").link(rnd, "next", env, "reset");
+  L.part("The shader", `Open Fragment Code: sparksAt() is one ring of sparks; go is how far a spark has flown (fast out, slowing down), its streak lies behind it.
+    sparks, reach and the colours are SEL controls: hot at the beat, cool as it fades.`);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": BURST_FRAG, sparks: 160, reach: 0.75, ...vec3("hot", SAND.cream), ...vec3("cool", SAND.coral), ...vec3("bg", SAND.dark.map((v) => v * 0.6)) });
+  const full = L.op(FULL);
+  L.link(env, "Next", sh, "render").link(sh, "trigger", full, "render");
+  L.link(env, "result", sh, "env").link(rnd, "result", sh, "seed").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
+  return L;
+}
+
 // ---- the show --------------------------------------------------------------------------------------------------
 
 const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
@@ -1593,6 +1947,7 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["6 GPU, not CPU", "6-gpu", [["13a-many-cpu", manyCpu], ["13b-many-instanced", manyInstanced], ["13c-many-shader", manyShader]]],
   ["7 Playing with logos", "7-logos", [["14a-logo-dots", logoDots], ["14b-logo-light", logoLight], ["key-14c-logo-dissolve", logoDissolve], ["key-14d-logo-morph", logoMorph]], true],
   ["8 Brand looks", "8-brand", [["15a-neos-mosaic", neosMosaic], ["15b-sandstorm-hits", sandstormHits], ["15c-sandstorm-dunes", sandstormDunes], ["15d-glow-columns", glowColumns], ["15e-tile-floor", tileFloor]]],
+  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16b-warp", warp], ["16c-contours", contours], ["16d-ring-tunnel", tunnel], ["16e-halftone-logo", halftone], ["16f-burst", burst]]],
 ];
 
 const show = {

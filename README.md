@@ -3,7 +3,7 @@
 Plays [cables.gl](https://cables.gl) patches natively, without a browser, for live shows: a video switcher
 (like a Blackmagic ATEM) controlled from an iPad, with LED wall, HDMI, DeckLink and Syphon outputs.
 
-**New here? Start with the tutorial: [tutorial/README.md](tutorial/README.md).** Fifteen lessons on show visuals
+**New here? Start with the tutorial: [tutorial/README.md](tutorial/README.md).** Sixteen lessons on show visuals
 (audio, LED walls, lower thirds, logos), each a patch you can run in the switcher.
 
 ## Quick start

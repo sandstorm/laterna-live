@@ -1,6 +1,6 @@
 # Show visuals with cables.gl
 
-Fifteen short lessons on visuals for talks, conferences and concerts. Each is a cables patch you can run, plus one
+Sixteen short lessons on visuals for talks, conferences and concerts. Each is a cables patch you can run, plus one
 page explaining it. You should already know ops, ports and links
 ([cables beginner docs](https://cables.gl/docs/1_beginner/beginner)).
 
@@ -36,6 +36,7 @@ on the left and what they do on the right. Drag a box by its title to move it wi
 | 6 GPU, not CPU | [13 CPU vs GPU](guide/13-cpu-vs-gpu.md) | 2000 dots three ways, and what each costs |
 | 7 Logos | [14 Logos](guide/14-logos.md) | the NeosCon and Sandstorm logos: dots, light, dissolve |
 | 8 Brand looks | [15 Brand looks](guide/15-brand-looks.md) | neos.io and sandstorm.de backgrounds, 3D looks as 2D shaders |
+| 9 After Ducky 3D | [16 After Ducky 3D](guide/16-after-ducky.md) | iris, warp, contour lines, tunnel, halftone logo, beat burst |
 
 ## Rules of thumb
 
