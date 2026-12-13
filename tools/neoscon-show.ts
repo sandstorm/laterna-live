@@ -415,6 +415,9 @@ const KEYS: Key[] = [
       text: "NEOSCON", "Draw Mesh": false, font: "SourceCodePro", weight: "bold", fontSize: 100, "background A": 0, filter: "mipmap",
     });
     p.link(t, "texture", shader, "tex").link(t, "Aspect", shader, "texW");
+    // the text is the patch variable "text" (the switcher's SEL strip shows it as a text field)
+    p.op("Ops.Vars.VarSetString_v2", { Value: "NEOSCON", Variable: "text" });
+    p.link(p.op("Ops.Vars.VarGetString", { Variable: "text" }), "Value", t, "text");
     return t;
   }, { size: 0.9, posX: 0.5, posY: 0.55 })],
   // openrndr's video layer: DROP.mov (a white splash on black) looping on every panel, keyed by its brightness

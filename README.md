@@ -354,7 +354,11 @@ controls show in a strip under the grid: an ISF shader's inputs (sliders, toggle
 patch's number / bool / string variables and the uniforms of its CustomShaders that nothing in the patch
 drives (unlinked: float, int, bool, vec2 as XY, vec3/vec4 with "col" in the name as a colour; once it has run). A
 uniform's line comment sets its slider range or hides it: `UNI float speed; // range 0 4`, `// hidden`, `// color`.
-Shaders declaring the same uniform (passes of one effect) share one control. A change is live at once wherever the patch runs (PVW,
+Shaders declaring the same uniform (passes of one effect) share one control. Two number controls named `<prefix>X` and
+`<prefix>Y` (posX / posY, variables or uniforms) are one XY control, and XY controls are a pad in the ME's aspect (y
+up, as in a shader; double-tap: default). A cables patch's image files (the File port of Texture_v2 / v3, unlinked)
+are image controls: thumbnails of the images in the patch's folder and in the show's `images/` folder, plus an upload
+button that stores a PNG / JPEG / WebP from the iPad in `images/` (value `show:images/<name>`). A change is live at once wherever the patch runs (PVW,
 PGM, a key) and every new copy starts with it. Per patch: 8 preset slots (tap recalls, hold 0.6 s stores), reset (the
 defaults), 🎲 (new floats, colours and points within their ranges; toggles and choices stay). Values and presets are
 saved in layout.json (`"params"`, `"presets"`), half a second after the last change.

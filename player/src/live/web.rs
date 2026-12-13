@@ -313,6 +313,9 @@ fn act(v: &Value, acts: &Sender<WebAct>) -> Value {
     }
 }
 
+/// The largest image the page may upload.
+const MAX_UPLOAD: u64 = 32 << 20;
+
 fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared, acts: &Sender<WebAct>, page: &str) {
     let url = req.url().to_string();
     let path = url.split(['?', '#']).next().unwrap_or("").to_string();
@@ -347,6 +350,33 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
         let mut body = String::new();
         let _ = req.as_reader().read_to_string(&mut body);
         let r = act(&serde_json::from_str(&body).unwrap_or(Value::Null), acts);
+        let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
+        return;
+    }
+    // an image a control can choose (its thumbnail on the page): /api/image?id=<patch>&f=<choice>
+    if path == "/api/image" && *req.method() == Method::Get {
+        let file = editor::query(&url, "id").zip(editor::query(&url, "f")).and_then(|(id, f)| shared.pool.image_file(&id, &f));
+        match file.and_then(|f| std::fs::read(&f).ok().map(|b| (f, b))) {
+            Some((f, bytes)) => {
+                let ct = editor::mime(&f.to_string_lossy());
+                let _ = req.respond(Response::from_data(bytes).with_header(editor::header("Content-Type", ct)).with_header(editor::header("Cache-Control", "max-age=60")));
+            }
+            None => editor::not_found(req),
+        }
+        return;
+    }
+    // an image from the page (the file itself as the body): into the show's images/ folder
+    if path == "/api/upload" && *req.method() == Method::Post {
+        let name = editor::query(&url, "name").unwrap_or_default();
+        let mut bytes = vec![];
+        let r = match std::io::Read::read_to_end(&mut std::io::Read::take(req.as_reader(), MAX_UPLOAD + 1), &mut bytes) {
+            Ok(_) if bytes.len() as u64 > MAX_UPLOAD => json!({"ok": false, "error": format!("{}: larger than {} MB", name, MAX_UPLOAD >> 20)}),
+            Ok(_) => match shared.pool.add_image(&name, &bytes) {
+                Ok(v) => json!({"ok": true, "value": v}),
+                Err(e) => json!({"ok": false, "error": e}),
+            },
+            Err(e) => json!({"ok": false, "error": e.to_string()}),
+        };
         let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
         return;
     }
@@ -450,11 +480,14 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 })
             });
             let kind = super::source::Kind::of(&e.patch);
+            let params = pool.param_defs(&e.id);
+            // an image control's choices (the files of the patch's folder and the show's images/)
+            let images = params.iter().any(|p| p.kind == cables_core::content::ParamKind::Image).then(|| pool.image_choices(&e.id));
             let cost = pool.cost(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "kind": kind.name(),
-                "params": pool.param_defs(&e.id).iter().map(|p| p.to_json()).collect::<Vec<_>>(), "values": pool.values(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
+                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
         .collect();

@@ -12,6 +12,32 @@
    "portsOut": []
   },
   {
+   "objName": "Ops.Vars.VarSetString_v2",
+   "id": "var-text",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": "NEOSCON"
+    },
+    {
+     "name": "Variable",
+     "value": "text"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Vars.VarGetString",
+   "id": "get-text",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "text"
+    }
+   ],
+   "portsOut": []
+  },
+  {
    "objName": "Ops.Trigger.Sequence",
    "id": "op2",
    "portsIn": [
@@ -165,7 +191,15 @@
    "portsIn": [
     {
      "name": "text",
-     "value": "NEOSCON"
+     "value": "NEOSCON",
+     "links": [
+      {
+       "portIn": "text",
+       "portOut": "Value",
+       "objIn": "op7",
+       "objOut": "get-text"
+      }
+     ]
     },
     {
      "name": "Draw Mesh",

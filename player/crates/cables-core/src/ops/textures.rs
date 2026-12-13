@@ -76,8 +76,13 @@ pub fn texture_v2(b: &mut Builder) -> Box<dyn Op> {
 }
 
 /// patch.getFilePath + the player's --assets directory.
+/// An absolute path to an existing file is taken as it is (the switcher's images from the show folder).
 pub fn resolve_asset(e: &Engine, name: &str) -> Option<PathBuf> {
     let base = e.assets_dir.as_ref()?;
+    let abs = std::path::Path::new(name);
+    if abs.is_absolute() && abs.is_file() {
+        return Some(abs.to_path_buf());
+    }
     let clean = name.split('?').next().unwrap_or(name).trim_start_matches('/');
     let mut candidates = vec![base.join(clean)];
     // "/assets/<project>/x.png" with --assets pointing at the folder served as /assets/

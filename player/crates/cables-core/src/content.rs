@@ -25,6 +25,8 @@ pub enum ParamKind {
     Text,
     /// a trigger: true for one frame (ISF "event")
     Event,
+    /// an image file: its name in the patch's folder (as the patch has it), or "show:<path>" in the show's folder
+    Image,
 }
 
 /// A control of a content: its value is JSON (a number, a bool, [r, g, b, a], [x, y], a string).
@@ -60,6 +62,7 @@ impl Param {
             }
             ParamKind::Text => "text",
             ParamKind::Event => "event",
+            ParamKind::Image => "image",
         };
         v["kind"] = json!(kind);
         v
@@ -104,6 +107,8 @@ pub struct Patch {
     params: Vec<Param>,
     /// a uniform control's ports by param name: per shader op that declares it, one port per component
     uniform_ports: std::collections::HashMap<String, Vec<Vec<crate::engine::PortId>>>,
+    /// an XY control made of two number controls (`pair_xy`): its name -> (x name, y name)
+    pairs: std::collections::HashMap<String, (String, String)>,
 }
 
 impl Patch {
@@ -127,7 +132,9 @@ impl Patch {
             uniform_ports.insert(p.name.clone(), ports);
             params.push(p);
         }
-        Ok((Patch { engine: e, base, logged: 0, note, params, uniform_ports }, report))
+        let pairs = pair_xy(&mut params);
+        params.extend(images(&e));
+        Ok((Patch { engine: e, base, logged: 0, note, params, uniform_ports, pairs }, report))
     }
 }
 
@@ -254,6 +261,66 @@ fn shader_uniforms(e: &Engine) -> Vec<(Param, Vec<Vec<crate::engine::PortId>>)> 
     out
 }
 
+/// Two number controls named <prefix>X and <prefix>Y (posX / posY, x / y; variables or uniforms alike) become one
+/// XY control named "<x name>|<y name>", labelled with the prefix, at the place of the X one. Returns its parts.
+fn pair_xy(params: &mut Vec<Param>) -> std::collections::HashMap<String, (String, String)> {
+    let mut pairs = std::collections::HashMap::new();
+    let mut i = 0;
+    while i < params.len() {
+        let x = &params[i];
+        let (ParamKind::Float { min: xmin, max: xmax }, Some(prefix)) = (&x.kind, x.name.strip_suffix('X').or_else(|| x.name.strip_suffix('x'))) else {
+            i += 1;
+            continue;
+        };
+        let up = x.name.ends_with('X');
+        let y_name = format!("{}{}", prefix, if up { 'Y' } else { 'y' });
+        let Some(j) = params.iter().position(|p| p.name == y_name && matches!(p.kind, ParamKind::Float { .. })) else {
+            i += 1;
+            continue;
+        };
+        let ParamKind::Float { min: ymin, max: ymax } = params[j].kind else { unreachable!() };
+        let both = |a: Option<f64>, b: Option<f64>| a.zip(b).map(|(a, b)| [a, b]);
+        let label = x.label.strip_suffix(['X', 'x']).unwrap_or(&x.label).trim_end_matches(['_', ' ', '-']);
+        let xy = Param {
+            name: format!("{}|{}", x.name, y_name),
+            label: if label.is_empty() { "xy".into() } else { label.to_string() },
+            kind: ParamKind::Point { min: both(*xmin, ymin), max: both(*xmax, ymax) },
+            default: json!([x.default.as_f64().unwrap_or(0.0), params[j].default.as_f64().unwrap_or(0.0)]),
+        };
+        pairs.insert(xy.name.clone(), (x.name.clone(), y_name));
+        params[i] = xy;
+        params.remove(j);
+        if j < i {
+            i -= 1;
+        }
+        i += 1;
+    }
+    pairs
+}
+
+/// Ops showing an image file (their port "File").
+const IMAGE_OPS: [&str; 2] = ["Ops.Gl.Texture_v3", "Ops.Gl.Texture_v2"];
+
+/// The image files of a patch's texture ops whose File port nothing links: controls "port/<op id>/File" (the
+/// switcher sets the port), labelled "image" (numbered when there are several).
+fn images(e: &Engine) -> Vec<Param> {
+    let ports: Vec<(String, Json)> = e
+        .ops
+        .iter()
+        .filter(|o| IMAGE_OPS.contains(&o.name.as_str()))
+        .filter_map(|o| {
+            let p = o.ports.iter().copied().find(|&p| e.ports[p].name == "File")?;
+            e.ports[p].links.is_empty().then(|| (o.id.clone(), json!(e.ports[p].value.as_str())))
+        })
+        .collect();
+    let n = ports.len();
+    ports
+        .into_iter()
+        .enumerate()
+        .map(|(k, (op, default))| Param { name: format!("port/{}/File", op), label: if n > 1 { format!("image {}", k + 1) } else { "image".into() }, kind: ParamKind::Image, default })
+        .collect()
+}
+
 fn to_value(v: &Json) -> Option<Value> {
     Some(match v {
         Json::Number(n) => Value::Num(n.as_f64()?),
@@ -278,6 +345,13 @@ impl Content for Patch {
     }
 
     fn set_param(&mut self, name: &str, v: &Json) {
+        if let Some((x, y)) = self.pairs.get(name).cloned() {
+            if let Some([a, b]) = v.as_array().filter(|a| a.len() == 2).map(|a| [a[0].clone(), a[1].clone()]) {
+                self.set_param(&x, &a);
+                self.set_param(&y, &b);
+            }
+            return;
+        }
         // "port/<op id>/<port name>": a port set directly (a value edited in the cables editor)
         if let Some((op, port)) = name.strip_prefix("port/").and_then(|r| r.split_once('/')) {
             let e = &mut self.engine;
@@ -370,6 +444,48 @@ mod tests {
             .map(|o| e.get(e.find_port(o, "text").unwrap()).as_str())
             .collect();
         assert_eq!(texts, ["Ada Lovelace", "Neos Core Team"]);
+    }
+
+    /// The NeosCon text key: its text is a variable, posX / posY one XY control (both uniforms set from it), and a
+    /// logo key's image file a control that takes another file (an absolute path: the show's images).
+    #[test]
+    fn xy_pairs_texts_and_images() {
+        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let ctx = Headless::new(64, 36).unwrap();
+        let show = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/neoscon");
+        let (mut p, _) = Patch::load(&ctx, &show.join("29-key-text/patch.json").to_string_lossy(), None, 10.0).unwrap();
+        let params = p.params();
+        let names: Vec<(&str, &str, Json)> = params.iter().map(|q| (q.name.as_str(), q.label.as_str(), q.to_json()["kind"].clone())).collect();
+        assert!(names.contains(&("text", "text", json!("text"))), "{:?}", names);
+        assert!(names.contains(&("shader/posX|shader/posY", "pos", json!("point"))), "{:?}", names);
+        assert!(!names.iter().any(|n| n.0 == "shader/posX" || n.0 == "shader/posY"));
+        let xy = params.iter().find(|q| q.label == "pos").unwrap();
+        assert_eq!(xy.default, json!([0.5, 0.55]));
+        assert_eq!(xy.kind, ParamKind::Point { min: Some([0.0, 0.0]), max: Some([1.0, 1.0]) });
+        p.set_param("shader/posX|shader/posY", &json!([0.25, 0.75]));
+        p.set_param("text", &json!("HELLO"));
+        p.frame(0.0, 0);
+        let e = &p.engine;
+        let shader = (0..e.ops.len()).find(|&o| SHADER_OPS.contains(&e.ops[o].name.as_str())).unwrap();
+        let num = |n: &str| match e.get(e.find_port(shader, n).unwrap()) { Value::Num(v) => *v, _ => f64::NAN };
+        assert_eq!((num("posX"), num("posY")), (0.25, 0.75));
+        let tt = (0..e.ops.len()).find(|&o| e.ops[o].name.starts_with("Ops.Gl.Textures.TextTexture")).unwrap();
+        assert_eq!(e.get(e.find_port(tt, "text").unwrap()).as_str(), "HELLO");
+
+        let (mut p, _) = Patch::load(&ctx, &show.join("26-key-logo-neoscon/patch.json").to_string_lossy(), None, 10.0).unwrap();
+        let img: Vec<Param> = p.params().into_iter().filter(|q| q.kind == ParamKind::Image).collect();
+        assert_eq!(img.len(), 1);
+        assert_eq!((img[0].label.as_str(), img[0].default.clone()), ("image", json!("neoscon.png")));
+        let e = &p.engine;
+        let tex = (0..e.ops.len()).find(|&o| IMAGE_OPS.contains(&e.ops[o].name.as_str())).unwrap();
+        let width = |e: &Engine| match e.get(e.find_port(tex, "Width").unwrap()) { Value::Num(v) => *v, _ => f64::NAN };
+        let before = width(e);
+        let other = show.join("27-key-logo-sandstorm/sandstorm.png").canonicalize().unwrap();
+        let want = crate::image::decode(&std::fs::read(&other).unwrap()).unwrap().width as f64;
+        assert_ne!(before, want, "the two logos differ in width");
+        p.set_param(&img[0].name, &json!(other.to_string_lossy()));
+        p.frame(0.0, 0);
+        assert_eq!(width(&p.engine), want);
     }
 
     /// TextTexture makes a new texture when its text changes: the old ones are deleted (the number of live

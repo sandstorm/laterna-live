@@ -23,7 +23,9 @@
 //! sets; they are kept in the layout (`"params": {id: {name: value}}`) and reach every running copy of the patch at
 //! once and every new one from its first frame. Eight preset slots per patch (`"presets": {id: {"1".."8": {name:
 //! value}}}`) store and recall all values; reset goes back to the defaults; randomize picks floats, colours and points
-//! within their ranges. Values are saved half a second after the last change (`save_if_due`).
+//! within their ranges. Values are saved half a second after the last change (`save_if_due`). An image control
+//! chooses among the image files in the patch's folder and in the show's `images/` folder ("show:images/x.png",
+//! where the page's uploads go; `image_choices`, `add_image`).
 //!
 //! Sources are shared: an ME asking for a patch that another ME of the same size already runs gets that one
 //! (`source`), so it renders once per show tick. A saved patch file is a new source (the key holds its save time).
@@ -45,6 +47,27 @@ pub const LAYOUT: &str = "layout.json";
 
 /// Preset slots per patch.
 pub const PRESETS: usize = 8;
+
+/// The show's shared images (uploads from the page land here), and how a value names a file in the show's folder.
+pub const IMAGES: &str = "images";
+const SHOW_FILE: &str = "show:";
+const IMAGE_EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+
+/// The image files in `dir` (not the patches' screenshots), sorted.
+fn image_files(dir: &Path) -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.filter_map(|d| d.ok())
+                .filter(|d| d.path().is_file())
+                .filter_map(|d| d.file_name().into_string().ok())
+                .filter(|n| !n.starts_with('.') && !n.starts_with("screenshot."))
+                .filter(|n| n.rsplit_once('.').is_some_and(|(_, x)| IMAGE_EXTS.contains(&x.to_lowercase().as_str())))
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out
+}
 
 #[derive(Clone, Debug)]
 pub struct Group {
@@ -214,6 +237,62 @@ impl Pool {
         }
     }
 
+    /// A value as the content takes it: an image of the show's folder ("show:images/x.png") as its full path.
+    fn for_content(&self, v: Value) -> Value {
+        match v.as_str().and_then(|s| s.strip_prefix(SHOW_FILE)) {
+            Some(rest) => Value::String(self.root.join(rest).to_string_lossy().into_owned()),
+            None => v,
+        }
+    }
+
+    /// The images to choose from for the patch `id`: those in its folder (names as a patch has them), then those in
+    /// the show's images/ folder ("show:images/<name>").
+    pub fn image_choices(&self, id: &str) -> Vec<String> {
+        let mut out = vec![];
+        if let Some(dir) = self.entries().iter().find(|e| e.id == id).and_then(|e| e.patch.parent().map(Path::to_path_buf)) {
+            out.extend(image_files(&dir));
+        }
+        out.extend(image_files(&self.root.join(IMAGES)).into_iter().map(|n| format!("{}{}/{}", SHOW_FILE, IMAGES, n)));
+        out
+    }
+
+    /// The file of an image choice of `id` (for the page's thumbnails): only names `image_choices` lists.
+    pub fn image_file(&self, id: &str, choice: &str) -> Option<PathBuf> {
+        if !self.image_choices(id).iter().any(|c| c == choice) {
+            return None;
+        }
+        Some(match choice.strip_prefix(SHOW_FILE) {
+            Some(rest) => self.root.join(rest),
+            None => self.entries().iter().find(|e| e.id == id)?.patch.parent()?.join(choice),
+        })
+    }
+
+    /// Stores an uploaded image in the show's images/ folder (the name made safe; an existing name gets a number);
+    /// returns its value ("show:images/<name>").
+    pub fn add_image(&self, name: &str, bytes: &[u8]) -> Result<String, String> {
+        let clean: String = name.rsplit(['/', '\\']).next().unwrap_or("").chars().map(|c| if c.is_alphanumeric() || "-_.".contains(c) { c } else { '-' }).collect();
+        let clean = clean.trim_start_matches('.');
+        let (stem, ext) = clean.rsplit_once('.').unwrap_or((clean, ""));
+        let ext = ext.to_lowercase();
+        if !IMAGE_EXTS.contains(&ext.as_str()) || stem.is_empty() {
+            return Err(format!("{}: not a PNG, JPEG or WebP file", name));
+        }
+        cables_core::image::decode(bytes).map_err(|e| format!("{}: {}", name, e))?;
+        let dir = self.root.join(IMAGES);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+        let mut file = format!("{}.{}", stem, ext);
+        let mut k = 2;
+        while dir.join(&file).exists() {
+            if std::fs::read(dir.join(&file)).map(|b| b == bytes).unwrap_or(false) {
+                break;
+            }
+            file = format!("{}-{}.{}", stem, k, ext);
+            k += 1;
+        }
+        std::fs::write(dir.join(&file), bytes).map_err(|e| format!("{}: {}", file, e))?;
+        Ok(format!("{}{}/{}", SHOW_FILE, IMAGES, file))
+    }
+
     fn touched(&self) {
         *self.dirty.lock().unwrap() = Some(std::time::Instant::now());
     }
@@ -277,7 +356,7 @@ impl Pool {
             self.touched();
         }
         for s in self.running(id) {
-            s.set_param(name, v.clone());
+            s.set_param(name, self.for_content(v.clone()));
         }
     }
 
@@ -288,7 +367,7 @@ impl Pool {
         for p in defs.iter().filter(|p| p.kind != ParamKind::Event) {
             let v = values.get(&p.name).cloned().unwrap_or_else(|| p.default.clone());
             for s in &running {
-                s.set_param(&p.name, v.clone());
+                s.set_param(&p.name, self.for_content(v.clone()));
             }
         }
         let mut l = self.layout.lock().unwrap();
@@ -413,7 +492,7 @@ impl Pool {
         let s = Arc::new(Source::spawn(e.id.clone(), e.patch.to_string_lossy().into_owned(), group, size, scale, held, log, tag)?);
         // the values set on the page, from its first frame
         for (n, v) in self.values(&e.id) {
-            s.set_param(&n, v);
+            s.set_param(&n, self.for_content(v));
         }
         self.all.lock().unwrap().push((e.id.clone(), Arc::downgrade(&s)));
         // a copy waiting at its first frame is its ME's own (another ME would get it frozen)
@@ -758,6 +837,37 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
     }
 
     /// A shader folder whose files change (the .fs, a picture) is reported once; cables patches are not watched.
+    /// Image controls: the patch folder's images and the show's images/, uploads into images/ (safe names, no
+    /// overwriting, only images), thumbnails only for listed choices, "show:" values as full paths for the content.
+    #[test]
+    fn images_to_choose_and_upload() {
+        let root = std::env::temp_dir().join(format!("cn-images-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("g/logo")).unwrap();
+        std::fs::write(root.join("g/logo/patch.json"), "{}").unwrap();
+        // three different PNGs: the NeosCon show's logos
+        let logos = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/neoscon");
+        let png = |k: u32| std::fs::read(logos.join(["26-key-logo-neoscon/neoscon.png", "27-key-logo-sandstorm/sandstorm.png", "28-key-logo-passcreator/passcreator.png"][k as usize - 1])).unwrap();
+        std::fs::write(root.join("g/logo/a.png"), png(1)).unwrap();
+        std::fs::write(root.join("g/logo/screenshot.png"), png(1)).unwrap();
+        std::fs::write(root.join("g/logo/notes.txt"), "x").unwrap();
+        let pool = Pool::new(root.clone(), vec![Group { name: "g".into(), folder: root.join("g"), restart: None }], false, &[]).unwrap();
+        assert_eq!(pool.image_choices("g/logo"), ["a.png"]);
+        assert_eq!(pool.add_image("../My Logo.PNG", &png(2)), Ok("show:images/My-Logo.png".to_string()));
+        assert_eq!(pool.add_image("My Logo.png", &png(2)), Ok("show:images/My-Logo.png".to_string()), "the same file again: the same name");
+        assert_eq!(pool.add_image("My Logo.png", &png(3)), Ok("show:images/My-Logo-2.png".to_string()), "another file: a new name");
+        assert!(pool.add_image("x.txt", b"hello").is_err());
+        assert!(pool.add_image("x.png", b"not a png").is_err());
+        assert_eq!(pool.image_choices("g/logo"), ["a.png", "show:images/My-Logo-2.png", "show:images/My-Logo.png"]);
+        assert_eq!(pool.image_file("g/logo", "a.png"), Some(root.join("g/logo/a.png")));
+        assert_eq!(pool.image_file("g/logo", "show:images/My-Logo.png"), Some(root.join("images/My-Logo.png")));
+        assert_eq!(pool.image_file("g/logo", "../../etc/passwd"), None);
+        assert_eq!(pool.image_file("g/logo", "notes.txt"), None);
+        assert_eq!(pool.for_content(json!("show:images/My-Logo.png")), json!(root.join("images/My-Logo.png").to_string_lossy()));
+        assert_eq!(pool.for_content(json!("a.png")), json!("a.png"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn shader_folders_are_watched() {
         let root = std::env::temp_dir().join(format!("cn-watch-{}", std::process::id()));

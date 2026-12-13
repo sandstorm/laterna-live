@@ -183,6 +183,21 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .ctrl .mseg button { height: 34px; }
 .ctrl .fire { height: 34px; }
 .strip .dim { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
+.pad { position: relative; width: 100%; max-height: 220px; background: var(--btn); border-radius: 6px; touch-action: none; cursor: crosshair; overflow: hidden;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 25% 25%; background-position: -1px -1px; }
+.pad .hx, .pad .hy { position: absolute; background: rgba(242,197,20,.35); pointer-events: none; }
+.pad .hx { left: 0; right: 0; height: 1px; }
+.pad .hy { top: 0; bottom: 0; width: 1px; }
+.pad .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 3px rgba(0,0,0,.5); pointer-events: none; }
+.ctrl.wide { grid-column: span 2; }
+@media (max-width: 520px) { .ctrl.wide { grid-column: auto; } }
+.imgs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.imgs button, .imgs label { flex: 0 0 auto; width: 92px; height: 78px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px; font-size: 10px; color: var(--dim); border-radius: 6px; background: var(--btn); border: 2px solid transparent; cursor: pointer; }
+.imgs button.on { border-color: var(--yellow); color: var(--fg); }
+.imgs img { max-width: 100%; height: 52px; object-fit: contain; background: repeating-conic-gradient(#3a3a3a 0 25%, #2a2a2a 0 50%) 0 0 / 12px 12px; }
+.imgs span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imgs label { justify-content: center; font-size: 12px; color: var(--fg); }
+.imgs label input { display: none; }
 .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .top h1 { font-size: 15px; margin: 0; color: var(--dim); font-weight: 600; }
 .top a { color: var(--yellow); font-size: 13px; text-decoration: none; }
@@ -781,6 +796,14 @@ function numberInput(min, max, value, onValue) {
   return inp;
 }
 
+/** a point's range: its own, else 0..1, or 0..the ME's size for one in pixels (an ISF point2D without MIN / MAX) */
+function pointRange(p) {
+  if (Array.isArray(p.min) && Array.isArray(p.max) && p.max[0] > p.min[0] && p.max[1] > p.min[1]) return { min: p.min, max: p.max };
+  const big = (p.default ?? []).some((v) => Math.abs(v) > 1);
+  const size = state?.buses?.[state.active]?.size ?? [1920, 1080];
+  return { min: [0, 0], max: big ? size : [1, 1] };
+}
+
 /** whether patch `id` is on air on any ME: on PGM (or mixing into it) or in a key that is on */
 function onAir(id) {
   return (state?.buses ?? []).some((b) => b.pgm?.name === id || (b.mix != null && b.pvw?.name === id) || (b.dsks ?? []).some((k) => k.src === id && k.level > 0));
@@ -841,14 +864,72 @@ function control(e, p) {
       break;
     }
     case "point": {
+      // a pad in the ME's aspect: x to the right, y up (as in a shader); drag the dot, double-tap for the default
+      const range = pointRange(p);
+      const pad = el("div", "pad");
+      const size = state?.buses?.[state.active]?.size ?? [16, 9];
+      pad.style.aspectRatio = `${size[0]} / ${size[1]}`;
+      const hx = el("div", "hx"), hy = el("div", "hy"), dot = el("div", "dot");
+      pad.append(hx, hy, dot);
       let cur = [0, 0];
-      const axes = [0, 1].map((k) => {
-        const inp = numberInput(p.min?.[k], p.max?.[k], 0, (v) => { cur = k ? [cur[0], v] : [v, cur[1]]; val.textContent = cur.map(fmt).join(", "); send(cur); });
-        hold(inp);
-        return inp;
+      const show = () => {
+        const fx = (cur[0] - range.min[0]) / (range.max[0] - range.min[0]), fy = (cur[1] - range.min[1]) / (range.max[1] - range.min[1]);
+        const l = Math.max(0, Math.min(1, fx)) * 100 + "%", t = (1 - Math.max(0, Math.min(1, fy))) * 100 + "%";
+        dot.style.left = hy.style.left = l;
+        dot.style.top = hx.style.top = t;
+        val.textContent = cur.map(fmt).join(", ");
+      };
+      const at = (ev) => {
+        const r = pad.getBoundingClientRect();
+        const fx = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), fy = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+        cur = [range.min[0] + fx * (range.max[0] - range.min[0]), range.min[1] + fy * (range.max[1] - range.min[1])];
+        show();
+        send(cur);
+      };
+      pad.addEventListener("pointerdown", (ev) => { editing = p.name; pad.setPointerCapture(ev.pointerId); at(ev); });
+      pad.addEventListener("pointermove", (ev) => { if (pad.hasPointerCapture(ev.pointerId)) at(ev); });
+      const done = () => { if (editing === p.name) editing = null; };
+      pad.addEventListener("pointerup", done);
+      pad.addEventListener("pointercancel", done);
+      pad.addEventListener("dblclick", () => { cur = [...p.default]; show(); send(cur); });
+      box.append(pad);
+      sync = (v) => { if (Array.isArray(v)) { cur = [+v[0] || 0, +v[1] || 0]; show(); } };
+      break;
+    }
+    case "image": {
+      // the patch folder's images and the show's (images/), as thumbnails; an upload goes to the show's images/
+      box.classList.add("wide");
+      const row = el("div", "imgs");
+      const name = (c) => c.replace(/^show:images\//, "");
+      const bts = (e.images ?? []).map((c) => {
+        const bt = el("button");
+        bt.title = c;
+        const img = el("img");
+        img.loading = "lazy";
+        img.src = `/api/image?id=${encodeURIComponent(e.id)}&f=${encodeURIComponent(c)}`;
+        bt.append(img, el("span", "", name(c)));
+        bt.onclick = () => { sync(c); send(c); };
+        bt.dataset.choice = c;
+        return bt;
       });
-      box.append(...axes);
-      sync = (v) => { if (Array.isArray(v)) { cur = [+v[0] || 0, +v[1] || 0]; axes.forEach((a, k) => { a.value = cur[k]; }); val.textContent = cur.map(fmt).join(", "); } };
+      const up = el("label");
+      const file = el("input");
+      file.type = "file";
+      file.accept = "image/png,image/jpeg,image/webp";
+      up.append("＋ upload", file);
+      file.onchange = () => {
+        const f = file.files?.[0];
+        if (!f) return;
+        up.firstChild.textContent = "uploading…";
+        fetch(`/api/upload?name=${encodeURIComponent(f.name)}`, { method: "POST", body: f })
+          .then((r) => r.json())
+          .then((r) => { if (r.ok) { sync(r.value); send(r.value); } else $("hint").textContent = r.error; })
+          .catch((err) => { $("hint").textContent = "upload: " + err; })
+          .finally(() => { up.firstChild.textContent = "＋ upload"; file.value = ""; });
+      };
+      row.append(...bts, up);
+      box.append(row);
+      sync = (v) => { val.textContent = name(String(v ?? "")); bts.forEach((b) => b.classList.toggle("on", b.dataset.choice === v)); };
       break;
     }
     case "text": {
@@ -915,7 +996,7 @@ function renderStrip(s) {
     return;
   }
   box.hidden = false;
-  const key = e.id + "#" + JSON.stringify(e.params) + e.paramsKnown;
+  const key = e.id + "#" + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
   if (key !== stripShown) {
     stripShown = key;
     editing = null;
