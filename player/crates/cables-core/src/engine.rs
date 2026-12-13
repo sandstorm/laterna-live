@@ -143,6 +143,8 @@ pub struct OpSlot {
     pub ports: Vec<PortId>,
     pub imp: Option<Box<dyn Op>>,
     pub supported: bool,
+    /// uiAttribs.title: the name given in the editor (empty: none)
+    pub title: String,
 }
 
 pub struct Engine {
@@ -723,7 +725,7 @@ impl Engine {
             let name = o.get("objName").and_then(|v| v.as_str()).unwrap_or("?").to_string();
             let id = o.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
             let op = self.ops.len();
-            self.ops.push(OpSlot { name: name.clone(), id: id.clone(), ports: vec![], imp: None, supported: false });
+            self.ops.push(OpSlot { name: name.clone(), id: id.clone(), ports: vec![], imp: None, supported: false, title: o.pointer("/uiAttribs/title").and_then(|t| t.as_str()).unwrap_or("").to_string() });
             by_id.insert(id, op);
             if let Some(ctor) = registry.get(name.as_str()) {
                 let imp = ctor(&mut Builder { e: self, op, json: Some(o) });

@@ -55,7 +55,8 @@ Each patch button shows what the patch costs per frame (CPU and GPU ms).
   reads `onAir`: the switcher sets `onAir` to 0 and waits that long. See tutorial lesson 11.
 - **Controls:** every number, bool or string variable, and every unlinked shader uniform, shows up in SEL. In
   uniforms, a comment sets the range: `uniform float speed; // range 0 4`. Others are `// color` and `// hidden`.
-  `posX` + `posY` become an XY pad.
+  `posX` + `posY` become an XY pad. For a variable, rename its VarSet op to set the range (`speed  range 0 4`,
+  or `hidden`); three number variables `tint R`, `tint G`, `tint B` become one colour picker.
 - **Images:** an unlinked Texture File port becomes an image picker with upload.
 - **Shaders** work as sources too: ISF (`*.fs`) or Shadertoy (`image.glsl`, single pass).
 

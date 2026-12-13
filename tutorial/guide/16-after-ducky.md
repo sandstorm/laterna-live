@@ -55,6 +55,12 @@ Smooth ─Next→ CustomShader_v2 ─trigger→ FullscreenRectangle
 Each op version builds the same idea from cables ops, one step per op: ImageCompose, then layers and effects below it.
 Link any `texture_out` into a VizTexture to see one step alone; change a value and watch. No code to read.
 
+In the switcher (SEL) the op versions have the controls of their shader twins, under the same names: `rings`,
+`twist`, `speed`, `colA` … Each is a patch variable linked to the ops' ports. Its range is in the title of its
+VarSetNumber op (`rings  range 4 40`); a colour is three variables `colA R`, `colA G`, `colA B`, one colour
+picker in SEL. Not every control has a twin: the blobs' count and speed would need an op per blob, the iris and
+contour lines have no sparkle.
+
 | Look | Built from |
 |---|---|
 | 16a2 Iris | Stripes (160 thin lines) × PerlinNoise → PolarCoords (lines become rays) → ZoomBlur → radial Gradient (colour, fade) → CircleTexture (the pupil; Size from the level) |

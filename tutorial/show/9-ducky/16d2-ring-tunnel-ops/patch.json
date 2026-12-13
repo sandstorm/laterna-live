@@ -7,8 +7,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 478
+     "x": 4290,
+     "y": 530
     }
    }
   },
@@ -47,8 +47,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 588
+     "x": 4290,
+     "y": 640
     }
    }
   },
@@ -71,8 +71,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 698
+     "x": 4290,
+     "y": 750
     }
    }
   },
@@ -83,8 +83,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1074
+     "x": 4290,
+     "y": 1126
     }
    }
   },
@@ -126,8 +126,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1184
+     "x": 4290,
+     "y": 1236
     }
    }
   },
@@ -147,9 +147,10 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 390,
-     "y": 1074
-    }
+     "x": 4630,
+     "y": 1126
+    },
+    "title": "gain  range 0 20"
    }
   },
   {
@@ -164,8 +165,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 430,
-     "y": 1184
+     "x": 4670,
+     "y": 1236
     }
    }
   },
@@ -199,8 +200,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 240,
-     "y": 1294
+     "x": 4480,
+     "y": 1346
     }
    }
   },
@@ -246,14 +247,566 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 145,
-     "y": 1404
+     "x": 4385,
+     "y": 1456
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 16
+    },
+    {
+     "name": "Variable",
+     "value": "rings"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1910
+    },
+    "title": "rings  range 4 40"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "rings"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 1
+    },
+    {
+     "name": "Variable",
+     "value": "twist"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1910
+    },
+    "title": "twist  range 0 3"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "twist"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 1
+    },
+    {
+     "name": "Variable",
+     "value": "speed"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 1910
+    },
+    "title": "speed  range 0 3"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "speed"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.02
+    },
+    {
+     "name": "Variable",
+     "value": "colA R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1070,
+     "y": 1910
+    },
+    "title": "colA R  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "colA R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1070,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.03
+    },
+    {
+     "name": "Variable",
+     "value": "colA G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1410,
+     "y": 1910
+    },
+    "title": "colA G  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "colA G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1410,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.25
+    },
+    {
+     "name": "Variable",
+     "value": "colA B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1750,
+     "y": 1910
+    },
+    "title": "colA B  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "colA B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1750,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.051
+    },
+    {
+     "name": "Variable",
+     "value": "colB R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2090,
+     "y": 1910
+    },
+    "title": "colB R  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "colB R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2090,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 1.6
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op24",
+       "objOut": "op23"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2090,
+     "y": 2130
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.102
+    },
+    {
+     "name": "Variable",
+     "value": "colB G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2430,
+     "y": 1910
+    },
+    "title": "colB G  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "colB G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2430,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 1.6
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op27",
+       "objOut": "op26"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2430,
+     "y": 2130
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.749
+    },
+    {
+     "name": "Variable",
+     "value": "colB B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2770,
+     "y": 1910
+    },
+    "title": "colB B  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op29",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "colB B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2770,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 1.6
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op30",
+       "objOut": "op29"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2770,
+     "y": 2130
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.261
+    },
+    {
+     "name": "Variable",
+     "value": "colC R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3110,
+     "y": 1910
+    },
+    "title": "colC R  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "colC R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3110,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op33",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.557
+    },
+    {
+     "name": "Variable",
+     "value": "colC G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3450,
+     "y": 1910
+    },
+    "title": "colC G  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op34",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "colC G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3450,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op35",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.769
+    },
+    {
+     "name": "Variable",
+     "value": "colC B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3790,
+     "y": 1910
+    },
+    "title": "colC B  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op36",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "colC B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3790,
+     "y": 2020
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op10",
+   "id": "op37",
    "portsIn": [
     {
      "name": "Render",
@@ -261,7 +814,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 1",
-       "objIn": "op10",
+       "objIn": "op37",
        "objOut": "op3"
       }
      ]
@@ -270,14 +823,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 1910
+     "x": 4290,
+     "y": 1988
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Gradient_v2",
-   "id": "op11",
+   "id": "op38",
    "portsIn": [
     {
      "name": "Type",
@@ -293,39 +846,102 @@
     },
     {
      "name": "r",
-     "value": 0.02
+     "links": [
+      {
+       "portIn": "r",
+       "portOut": "Value",
+       "objIn": "op38",
+       "objOut": "op17"
+      }
+     ]
     },
     {
      "name": "g",
-     "value": 0.03
+     "links": [
+      {
+       "portIn": "g",
+       "portOut": "Value",
+       "objIn": "op38",
+       "objOut": "op19"
+      }
+     ]
     },
     {
      "name": "b",
-     "value": 0.25
+     "links": [
+      {
+       "portIn": "b",
+       "portOut": "Value",
+       "objIn": "op38",
+       "objOut": "op21"
+      }
+     ]
     },
     {
      "name": "r2",
-     "value": 0.0815686274509804
+     "links": [
+      {
+       "portIn": "r2",
+       "portOut": "result",
+       "objIn": "op38",
+       "objOut": "op24"
+      }
+     ]
     },
     {
      "name": "g2",
-     "value": 0.1631372549019608
+     "links": [
+      {
+       "portIn": "g2",
+       "portOut": "result",
+       "objIn": "op38",
+       "objOut": "op27"
+      }
+     ]
     },
     {
      "name": "b2",
-     "value": 1.1984313725490197
+     "links": [
+      {
+       "portIn": "b2",
+       "portOut": "result",
+       "objIn": "op38",
+       "objOut": "op30"
+      }
+     ]
     },
     {
      "name": "r3",
-     "value": 0.2607843137254902
+     "links": [
+      {
+       "portIn": "r3",
+       "portOut": "Value",
+       "objIn": "op38",
+       "objOut": "op32"
+      }
+     ]
     },
     {
      "name": "g3",
-     "value": 0.5572549019607842
+     "links": [
+      {
+       "portIn": "g3",
+       "portOut": "Value",
+       "objIn": "op38",
+       "objOut": "op34"
+      }
+     ]
     },
     {
      "name": "b3",
-     "value": 0.7686274509803922
+     "links": [
+      {
+       "portIn": "b3",
+       "portOut": "Value",
+       "objIn": "op38",
+       "objOut": "op36"
+      }
+     ]
     },
     {
      "name": "Render",
@@ -333,8 +949,8 @@
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op11",
-       "objOut": "op10"
+       "objIn": "op38",
+       "objOut": "op37"
       }
      ]
     }
@@ -342,18 +958,26 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2020
+     "x": 4290,
+     "y": 2098
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Stripes_v4",
-   "id": "op12",
+   "id": "op39",
    "portsIn": [
     {
      "name": "Num",
-     "value": 16
+     "value": 16,
+     "links": [
+      {
+       "portIn": "Num",
+       "portOut": "Value",
+       "objIn": "op39",
+       "objOut": "op11"
+      }
+     ]
     },
     {
      "name": "Width",
@@ -389,8 +1013,8 @@
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op39",
+       "objOut": "op38"
       }
      ]
     },
@@ -400,8 +1024,8 @@
       {
        "portIn": "Offset",
        "portOut": "result",
-       "objIn": "op12",
-       "objOut": "op18"
+       "objIn": "op39",
+       "objOut": "op52"
       }
      ]
     }
@@ -409,14 +1033,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 430,
-     "y": 2130
+     "x": 5180,
+     "y": 2318
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Stripes_v4",
-   "id": "op13",
+   "id": "op40",
    "portsIn": [
     {
      "name": "Num",
@@ -456,8 +1080,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op40",
+       "objOut": "op39"
       }
      ]
     },
@@ -467,8 +1091,8 @@
       {
        "portIn": "Offset",
        "portOut": "result",
-       "objIn": "op13",
-       "objOut": "op18"
+       "objIn": "op40",
+       "objOut": "op52"
       }
      ]
     }
@@ -476,14 +1100,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 620,
-     "y": 2240
+     "x": 5625,
+     "y": 2428
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Twirl_v4",
-   "id": "op14",
+   "id": "op41",
    "portsIn": [
     {
      "name": "Twist amount",
@@ -492,8 +1116,8 @@
       {
        "portIn": "Twist amount",
        "portOut": "result",
-       "objIn": "op14",
-       "objOut": "op19"
+       "objIn": "op41",
+       "objOut": "op53"
       }
      ]
     },
@@ -515,8 +1139,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op14",
-       "objOut": "op13"
+       "objIn": "op41",
+       "objOut": "op40"
       }
      ]
     }
@@ -524,14 +1148,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 695,
-     "y": 2350
+     "x": 6017.5,
+     "y": 2538
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.CircleTexture_v4",
-   "id": "op15",
+   "id": "op42",
    "portsIn": [
     {
      "name": "Size",
@@ -546,18 +1170,6 @@
      "value": 0.25
     },
     {
-     "name": "r",
-     "value": 0
-    },
-    {
-     "name": "g",
-     "value": 0
-    },
-    {
-     "name": "b",
-     "value": 0.02
-    },
-    {
      "name": "a",
      "value": 1
     },
@@ -570,13 +1182,46 @@
      "value": "normal"
     },
     {
+     "name": "r",
+     "links": [
+      {
+       "portIn": "r",
+       "portOut": "Value",
+       "objIn": "op42",
+       "objOut": "op44"
+      }
+     ]
+    },
+    {
+     "name": "g",
+     "links": [
+      {
+       "portIn": "g",
+       "portOut": "Value",
+       "objIn": "op42",
+       "objOut": "op46"
+      }
+     ]
+    },
+    {
+     "name": "b",
+     "links": [
+      {
+       "portIn": "b",
+       "portOut": "Value",
+       "objIn": "op42",
+       "objOut": "op48"
+      }
+     ]
+    },
+    {
      "name": "Render",
      "links": [
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op15",
-       "objOut": "op14"
+       "objIn": "op42",
+       "objOut": "op41"
       }
      ]
     }
@@ -584,14 +1229,131 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 695,
-     "y": 2460
+     "x": 5546.875,
+     "y": 2648
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op43",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0
+    },
+    {
+     "name": "Variable",
+     "value": "bg R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4670,
+     "y": 1988
+    },
+    "title": "bg R  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op44",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "bg R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5050,
+     "y": 2098
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op45",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0
+    },
+    {
+     "name": "Variable",
+     "value": "bg G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5010,
+     "y": 1988
+    },
+    "title": "bg G  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op46",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "bg G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5390,
+     "y": 2098
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op47",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.02
+    },
+    {
+     "name": "Variable",
+     "value": "bg B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5350,
+     "y": 1988
+    },
+    "title": "bg B  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op48",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "bg B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5730,
+     "y": 2098
     }
    }
   },
   {
    "objName": "Ops.Gl.ImageCompose.Vignette_v3",
-   "id": "op16",
+   "id": "op49",
    "portsIn": [
     {
      "name": "Radius",
@@ -615,7 +1377,54 @@
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op16",
+       "objIn": "op49",
+       "objOut": "op42"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5546.875,
+     "y": 2758
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op50",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5690,
+     "y": 1988
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op51",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op51",
+       "objOut": "op50"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op51",
        "objOut": "op15"
       }
      ]
@@ -624,26 +1433,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 695,
-     "y": 2570
-    }
-   }
-  },
-  {
-   "objName": "Ops.Anim.Timer_v2",
-   "id": "op17",
-   "portsIn": [],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 430,
-     "y": 1910
+     "x": 6070,
+     "y": 2098
     }
    }
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op18",
+   "id": "op52",
    "portsIn": [
     {
      "name": "number2",
@@ -654,9 +1451,9 @@
      "links": [
       {
        "portIn": "number1",
-       "portOut": "Time",
-       "objIn": "op18",
-       "objOut": "op17"
+       "portOut": "result",
+       "objIn": "op52",
+       "objOut": "op51"
       }
      ]
     }
@@ -664,14 +1461,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 810,
-     "y": 2020
+     "x": 6070,
+     "y": 2208
     }
    }
   },
   {
    "objName": "Ops.Math.MapRange",
-   "id": "op19",
+   "id": "op53",
    "portsIn": [
     {
      "name": "old min",
@@ -682,21 +1479,35 @@
      "value": 1
     },
     {
-     "name": "new min",
-     "value": 80
-    },
-    {
-     "name": "new max",
-     "value": 200
-    },
-    {
      "name": "value",
      "links": [
       {
        "portIn": "value",
        "portOut": "Result",
-       "objIn": "op19",
+       "objIn": "op53",
        "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "new min",
+     "links": [
+      {
+       "portIn": "new min",
+       "portOut": "result",
+       "objIn": "op53",
+       "objOut": "op54"
+      }
+     ]
+    },
+    {
+     "name": "new max",
+     "links": [
+      {
+       "portIn": "new max",
+       "portOut": "result",
+       "objIn": "op53",
+       "objOut": "op55"
       }
      ]
     }
@@ -704,14 +1515,70 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 770,
-     "y": 1910
+     "x": 6410,
+     "y": 2098
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op54",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 80
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op54",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6030,
+     "y": 1988
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op55",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 200
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op55",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6370,
+     "y": 1988
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op20",
+   "id": "op56",
    "portsIn": [
     {
      "name": "render",
@@ -719,7 +1586,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op20",
+       "objIn": "op56",
        "objOut": "op3"
       }
      ]
@@ -730,8 +1597,8 @@
       {
        "portIn": "Texture",
        "portOut": "texture_out",
-       "objIn": "op20",
-       "objOut": "op10"
+       "objIn": "op56",
+       "objOut": "op37"
       }
      ]
     }
@@ -739,14 +1606,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 470,
-     "y": 2020
+     "x": 4710,
+     "y": 2098
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op21",
+   "id": "op57",
    "portsIn": [
     {
      "name": "title",
@@ -754,7 +1621,7 @@
     },
     {
      "name": "text",
-     "value": "The look of 16d from ops: a radial gradient in three colours,\ncircular black stripes over it moving outwards (their Offset\nruns with time),\nTwirl turns the rings into a spiral, a dark circle in the middle\nis the far end. The rings are evenly spaced (no 1 / r depth):\nflatter than the shader.\nEvery step is an op: link any texture_out into a VizTexture to\nsee that step alone; change a value and watch."
+     "value": "The look of 16d from ops: a radial gradient in three colours,\ncircular black stripes over it moving outwards (their Offset\nruns with time),\nTwirl turns the rings into a spiral, a dark circle in the middle\nis the far end. The rings are evenly spaced (no 1 / r depth):\nflatter than the shader.\nEvery step is an op: link any texture_out into a VizTexture to\nsee that step alone; change a value and watch. The controls (SEL\nin the switcher) have the names of the shader version's: each is\na variable, linked to the ops' ports."
     }
    ],
    "portsOut": [],
@@ -767,7 +1634,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op22",
+   "id": "op58",
    "portsIn": [
     {
      "name": "Title",
@@ -777,8 +1644,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 388
+     "x": 4240,
+     "y": 440
     },
     "hasArea": true,
     "comment_title": "Every frame",
@@ -792,7 +1659,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op23",
+   "id": "op59",
    "portsIn": [
     {
      "name": "title",
@@ -806,14 +1673,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 938
+     "x": 4290,
+     "y": 990
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op24",
+   "id": "op60",
    "portsIn": [
     {
      "name": "Title",
@@ -823,8 +1690,8 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 0,
-     "y": 888
+     "x": 4240,
+     "y": 940
     },
     "hasArea": true,
     "comment_title": " ",
@@ -838,7 +1705,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op25",
+   "id": "op61",
    "portsIn": [
     {
      "name": "title",
@@ -846,20 +1713,66 @@
     },
     {
      "name": "text",
-     "value": "Gradient (Radial): navy in the middle, blue, cyan outside.\nStripes (Circular, black, 16 rings, Width 0.3): the gaps between\nthe rings;\nOffset = time x -0.08 moves them outwards. Twirl: the middle\nturned further than the edge, a spiral. CircleTexture (black,\nsoft): the far end."
+     "value": "Gradient (Radial): colA in the middle, colB, colC outside.\nStripes (Circular, black, \"rings\" of them, Width 0.3): the gaps\nbetween\nthe rings; Offset = time x speed x -0.08 moves them outwards.\nTwirl: the middle turned further than the edge, a spiral (twist\nx 80 .. 200\nwith the level). CircleTexture (bg, soft): the far end."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4290,
+     "y": 1696
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op62",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4240,
+     "y": 1646
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 2520,
+     "h": 1202,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op63",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Controls"
+    },
+    {
+     "name": "text",
+     "value": "rings: how many. twist: how much the spiral turns. speed: how\nfast the rings fly. colA, colB, colC: the colours from the\nmiddle\noutwards. bg: the far end."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1644
+     "y": 1696
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op26",
+   "id": "op64",
    "portsIn": [
     {
      "name": "Title",
@@ -870,14 +1783,14 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1594
+     "y": 1646
     },
     "hasArea": true,
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 1160,
-     "h": 1066,
+     "w": 4140,
+     "h": 574,
      "id": "area2"
     }
    }

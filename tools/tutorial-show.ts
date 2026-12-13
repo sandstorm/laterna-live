@@ -112,9 +112,11 @@ class Lesson {
     if (typeof c !== "number") this.link(c[0], c[1], m2, "number2");
     return m2;
   }
-  /** a patch variable (an SEL control in the switcher) and an op reading it: returns the reader (out port "Value") */
-  number(name: string, value: number): string {
+  /** a patch variable (an SEL control in the switcher) and an op reading it: returns the reader (out port "Value").
+   *  A range goes into the setting op's title ("speed  range 0 4"): the switcher makes the control a slider. */
+  number(name: string, value: number, range?: [number, number]): string {
     this.op("Ops.Vars.VarSetNumber_v2", { Value: value, Variable: name });
+    if (range) (this.p.ops.at(-1) as any).uiAttribs.title = `${name}  range ${range[0]} ${range[1]}`;
     return this.op("Ops.Vars.VarGetNumber_v2", { Variable: name });
   }
   text(name: string, value: string): string {
@@ -473,7 +475,7 @@ function firstShape(): Lesson {
   L.part("2 · A variable = a control", `
     VarSetNumber holds a value under a name, VarGetNumber reads it anywhere in the patch.
     The switcher shows every patch variable in its SEL strip: change "size" there while the patch runs.`);
-  const size = L.number("size", 1);
+  const size = L.number("size", 1, [0.2, 3]);
   L.part("3 · Draw something", `
     Transform -> Material -> Mesh: where, in which colour, what.
     The frame is 2.25 units high (y from -1.125 to 1.125); x goes as far as the format is wide (±2 at 16:9, ±3.4 on a 3:1 LED wall).
@@ -566,7 +568,7 @@ function slowBackground(): Lesson {
   L.part("speed", `
     The SEL control: 0.03 = the noise field drifts by its own size in about a minute.
     Timer x speed moves the big noise; x 1.7 more the small one.`);
-  const speed = L.number("speed", 0.03);
+  const speed = L.number("speed", 0.03, [0, 0.2]);
   const timer = L.op("Ops.Anim.Timer_v2");
   const t1 = L.op("Ops.Math.Multiply");
   const t2 = L.op("Ops.Math.Multiply", { number2: 1.7 });
@@ -603,7 +605,7 @@ function fastHits(): Lesson {
   L.part("The beat", `
     bpm (SEL control) -> 60000 / bpm = milliseconds per beat (500 ms at 120 bpm): Interval's period.
     On every beat two random numbers: where the hit lands.`);
-  const bpm = L.number("bpm", 120);
+  const bpm = L.number("bpm", 120, [60, 180]);
   const ms = L.op("Ops.Math.Divide", { number1: 60000 });
   const beat = L.op("Ops.Trigger.Interval");
   L.link(bpm, "Value", ms, "number2").link(ms, "result", beat, "interval");
@@ -651,7 +653,7 @@ function audioLevel(): Lesson {
     Smooth: Inc factor 1.5 = follows a rise almost at once; Dec factor 12 = falls back slowly. (Higher factor = slower.)
     VizNumber shows the level in the editor; MapRange turns it into a size.`);
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.5 });
-  const gain = L.number("gain", 4);
+  const gain = L.number("gain", 4, [0, 20]);
   const amp = L.op("Ops.Math.Multiply");
   L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
   const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1.5, "Dec factor": 12 });
@@ -687,7 +689,7 @@ function bassAndBeat(): Lesson {
   const avg = L.op("Ops.Anim.Smooth", { "Inc factor": 30 });
   L.link(an, "Trigger Out", avg, "Update").link(bass, "result", avg, "Value");
   L.part("beat", "bass > average + threshold, and TriggerChangedTrue fires once when that becomes true. threshold is an SEL control: lower = more beats.");
-  const threshold = L.number("threshold", 0.12);
+  const threshold = L.number("threshold", 0.12, [0, 0.5]);
   const above = L.op("Ops.Math.Sum");
   const isBeat = L.op("Ops.Math.Compare.GreaterThan");
   const onBeat = L.op("Ops.Boolean.TriggerChangedTrue");
@@ -843,7 +845,7 @@ function ledWall(): Lesson {
   L.link(timer, "Time", t, "number1");
   L.link(ic, "Next", grad, "Render").link(grad, "Next", noise, "render").link(noise, "trigger", stripes, "Render").link(t, "result", noise, "time").link(t, "result", stripes, "Offset");
   L.part("panels", "SEL control: 1 shows the three panels' borders in green. Check the mapping on the real wall before the show.");
-  const panels = L.number("panels", 0);
+  const panels = L.number("panels", 0, [0, 1]);
   const grid = L.op("Ops.Gl.ImageCompose.GridTexture_v2", { "Cells X": 3, "Cells Y": 1, "Line thickness X": 0.03, "Line thickness Y": 0.06, "Line red": 0, "Line green": 1, "Line Blue": 0 });
   L.link(stripes, "trigger", grid, "render").link(panels, "Value", grid, "Amount");
   L.part("Final composition", "FullscreenRectangle with Scale Fit: on a 768 x 256 wall the 96 x 32 texture fills it exactly (3:1 both); on a 16:9 screen it shows as a band, a preview of the wall.");
@@ -959,7 +961,7 @@ function field(L: Lesson, title: string, text: string) {
   L.intro(title, text);
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("count, turning", "count: SEL control, how many dots. Raise it in the switcher and watch the cost on this patch's button (CPU ms, GPU ms per frame). Timer x 3 = degrees: the field turns 3° a second.");
-  const count = L.number("count", 2000);
+  const count = L.number("count", 2000, [100, 20000]);
   L.at(1, 0);
   const timer = L.op("Ops.Anim.Timer_v2");
   const turn = L.op("Ops.Math.Multiply", { number2: 3 });
@@ -1376,7 +1378,7 @@ function logoMorph(): Lesson {
 /** The level of the audio input, smoothed (lesson 06) and scaled by a SEL control "gain"; returns the Smooth op (out "Result", trigger "Next") */
 function loudness(L: Lesson, seq: string): string {
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.5 });
-  const gain = L.number("gain", 4);
+  const gain = L.number("gain", 4, [0, 20]);
   const amp = L.op("Ops.Math.Multiply");
   L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
   const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1.5, "Dec factor": 12 });
@@ -1412,7 +1414,7 @@ function sandstormHits(): Lesson {
     The beat of lesson 05, drawn by one shader: on every beat a badge pops up at a random place, grows while it fades and lights the diamond pattern around it.`);
   const seq = start(L, { clear: SAND.dark as [number, number, number] });
   L.part("The beat", "As in lesson 05: bpm (SEL) -> Interval; on every beat a random place and the envelope restarts (1 -> 0 in 0.5 s).");
-  const bpm = L.number("bpm", 120);
+  const bpm = L.number("bpm", 120, [60, 180]);
   const ms = L.op("Ops.Math.Divide", { number1: 60000 });
   const beat = L.op("Ops.Trigger.Interval");
   L.link(bpm, "Value", ms, "number2").link(ms, "result", beat, "interval");
@@ -1925,7 +1927,7 @@ function burst(): Lesson {
     Between beats a faint dust drifts, so the screen is never black.`);
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The beat", "As in lesson 05: bpm (SEL) -> Interval; on every beat a new random seed (a different burst), and the envelope restarts (1 -> 0 in 1.2 s).");
-  const bpm = L.number("bpm", 60);
+  const bpm = L.number("bpm", 60, [30, 180]);
   const ms = L.op("Ops.Math.Divide", { number1: 60000 });
   const beat = L.op("Ops.Trigger.Interval");
   L.link(bpm, "Value", ms, "number2").link(ms, "result", beat, "interval");
@@ -2243,36 +2245,93 @@ function glow(L: Lesson, src: [string, string], amount: number, gain: number): [
   return [small, boost];
 }
 
+/** a colour control: variables "<name> R", "<name> G", "<name> B" (the switcher shows one colour picker). Returns
+ *  the three readers, each times k (a Multiply) when k is not 1: colours above 1 brighten. */
+function colorVar(L: Lesson, name: string, c: number[], k = 1): [string, string][] {
+  return ["R", "G", "B"].map((ch, i) => {
+    const get = L.number(`${name} ${ch}`, Math.round(c[i] * 1000) / 1000, [0, 1]);
+    if (k === 1) return [get, "Value"] as [string, string];
+    const m = L.op("Ops.Math.Multiply", { number2: k });
+    L.link(get, "Value", m, "number1");
+    return [m, "result"] as [string, string];
+  });
+}
+
+/** a colour's three readers into an op's r, g, b ports */
+function linkRGB(L: Lesson, rgb: [string, string][], op: string, ports = ["r", "g", "b"]) {
+  rgb.forEach(([o, p], i) => L.link(o, p, op, ports[i]));
+}
+
+/** a x b (b a number or a port): a Multiply, out "result" */
+function times(L: Lesson, a: [string, string], b: number | [string, string]): string {
+  const m = L.op("Ops.Math.Multiply", typeof b === "number" ? { number2: b } : {});
+  L.link(a[0], a[1], m, "number1");
+  if (typeof b !== "number") L.link(b[0], b[1], m, "number2");
+  return m;
+}
+
+/** Timer x a variable (x k): a running number whose speed is a control */
+function clockVar(L: Lesson, speed: string, k = 1): string {
+  const timer = L.op("Ops.Anim.Timer_v2");
+  return k === 1 ? times(L, [timer, "Time"], [speed, "Value"]) : L.product([timer, "Time"], [speed, "Value"], k);
+}
+
+/** the level mapped from lo x v to hi x v, v a variable: MapRange whose ends follow a control */
+function levelToVar(L: Lesson, level: string, v: string, lo: number, hi: number): string {
+  const map = L.op("Ops.Math.MapRange", { "old min": 0, "old max": 1 });
+  L.link(level, "Result", map, "value").link(times(L, [v, "Value"], lo), "result", map, "new min").link(times(L, [v, "Value"], hi), "result", map, "new max");
+  return map;
+}
+
+/** the background colour under a dark picture: Color_v2, blend lighten (dark parts take it, bright ones stay) */
+function backdrop(L: Lesson, c: number[]): string {
+  const op = L.op("Ops.Gl.ImageCompose.Color_v2", { Amount: 1, "Blend Mode": "lighten" });
+  linkRGB(L, colorVar(L, "bg", c), op);
+  return op;
+}
+
+const OPS_CONTROLS = "The controls (SEL in the switcher) have the names of the shader version's: each is a variable, linked to the ops' ports.";
+
 function contoursOps(): Lesson {
   const L = new Lesson();
   L.intro("16c · Contour lines, from ops", `
     The look of 16c without a line of code: a noise landscape (PerlinNoise), cut into 12 steps (Posterize), the steps' edges found (EdgeDetection),
     coloured (RgbMath), a glow added (lesson 09). Less fine than the shader (no sparkle, no colour by height), but every step is visible.
-    ${OPS_NOTE}`);
+    ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The level", "Audio level as in lesson 06: it brightens the glow.");
   const level = loudness(L, seq);
-  L.part("1 · Lines", `PerlinNoise: a landscape (Scale 1.4, 3 harmonics), Z = time x 0.03 lets it flow. Posterize: 12 flat steps, like a map's height bands.
-    EdgeDetection: only the borders between the steps remain, thin lines. RgbMath c*x: white lines become purple.`);
+  L.part("Controls", `lines: how many height steps. speed: how fast the landscape flows. scale: how big its hills are.
+    low: the lines' colour (x 2), high: the light from the side, bg: the background.`);
+  const lines = L.number("lines", 12, [4, 30]);
+  const speed = L.number("speed", 0.3, [0, 1]);
+  const scale = L.number("scale", 1.4, [0.5, 4]);
+  const low = colorVar(L, "low", NEOS.purple, 2);
+  const high = colorVar(L, "high", NEOS.cyan, 2);
+  L.part("1 · Lines", `PerlinNoise: a landscape (Scale = scale, 3 harmonics), Z = time x speed x 0.1 lets it flow. Posterize: "lines" flat steps,
+    like a map's height bands. EdgeDetection: only the borders between the steps remain, thin lines. RgbMath c*x: white lines take "low".`);
   const ic = L.op(COMPOSE);
   const fbm = L.op("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", { Scale: 1.4, Harmonics: "3", Amount: 1, "Blend Mode": "normal" });
   const post = L.op("Ops.Gl.ImageCompose.Posterize_v2", { levels: 12, Amount: 1, "Blend Mode": "normal" });
   const edge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 4, Width: 0.1, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
-  const col = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(NEOS.purple, 2));
+  const col = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
   L.link(ic, "Next", fbm, "render").link(fbm, "trigger", post, "Render").link(post, "Trigger", edge, "Render").link(edge, "Trigger", col, "Render");
-  L.link(clock(L, 0.03), "result", fbm, "Z");
+  L.link(clockVar(L, speed, 0.1), "result", fbm, "Z").link(scale, "Value", fbm, "Scale").link(lines, "Value", post, "levels");
+  linkRGB(L, low, col);
   L.part("2 · Glow", "A quarter-size copy, blurred and brightened (lesson 09); the level makes it brighter.");
   const [small, boost] = glow(L, [ic, "texture_out"], 3, 1.2);
   const g = levelTo(L, level, 1.2, 3);
   L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
-  L.part("3 · Together", "Lines + glow (DrawImage, add), cyan light from one side (Gradient, screen), vignette, grain.");
+  L.part("3 · Together", "Lines + glow (DrawImage, add), light from one side in \"high\" (Gradient, multiply), the background, vignette, grain.");
   const fin = L.op(COMPOSE);
   const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
-  const side = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "X", Pos: 0.5, Amount: 0.35, "Blend Mode": "multiply", r: NEOS.cyan[0] * 2, g: NEOS.cyan[1] * 2, b: NEOS.cyan[2] * 2, r2: 1, g2: 1, b2: 1, r3: 1, g3: 0.8, b3: 1.4 });
+  const side = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "X", Pos: 0.5, Amount: 0.35, "Blend Mode": "multiply", r2: 1, g2: 1, b2: 1, r3: 1, g3: 0.8, b3: 1.4 });
+  linkRGB(L, high, side);
+  const bgC = backdrop(L, [0.01, 0.005, 0.03]);
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
   const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
   L.link(ic, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
-  L.link(add, "trigger", side, "Render").link(side, "Next", vig, "Render").link(vig, "Trigger", grain, "Render");
+  L.link(add, "trigger", side, "Render").link(side, "Next", bgC, "render").link(bgC, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
   const full = L.op(FULL);
   L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", small, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
   return L;
@@ -2283,31 +2342,47 @@ function logoRaysOps(): Lesson {
   L.intro("16g · Logo light rays, from ops", `
     The look of 16g from ops: the logo drawn into a texture, ZoomBlur smears it towards a point (the light source) and that smear is the rays;
     the sharp logo on top. Two SineAnims move the source; the level makes the rays longer.
-    ${OPS_NOTE}`);
+    ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The level", "Audio level as in lesson 06: it sets ZoomBlur's strength (the rays' length).");
   const level = loudness(L, seq);
-  L.part("The logo", "Texture_v3 loads it. DrawImage: Aspect Ratio keeps its shape, Transform / Scale 1.8 makes it smaller (scale is how much of the texture fits).");
+  L.part("Controls", `size: the logo's width (part of the frame). rays: how long the rays are (0 .. 1). shine: how bright, colA: their colour.
+    bg: the background.`);
+  const size = L.number("size", 0.55, [0.2, 0.9]);
+  const rays = L.number("rays", 1, [0, 1]);
+  const shine = L.number("shine", 3, [0, 6]);
+  const colA = colorVar(L, "colA", [0.55, 0.85, 1]);
+  L.part("The logo", `Texture_v3 loads it. DrawImage: Aspect Ratio keeps its shape, Transform / Scale makes it smaller: Scale is how much of the
+    texture fits, so 1 / size (Divide).`);
   const logo = logoTexture(L, LOGO, "neoscon.png");
-  const draw = (blend: string) => L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: blend, "Aspect Ratio": true, Position: 0.5, "Clip Repeat": true, Transform: true, "Scale X": 1.8, "Scale Y": 1.8 });
+  const inv = L.op("Ops.Math.Divide", { number1: 1 });
+  L.link(size, "Value", inv, "number2");
+  const draw = (blend: string) => {
+    const d = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: blend, "Aspect Ratio": true, Position: 0.5, "Clip Repeat": true, Transform: true, "Scale X": 1.8, "Scale Y": 1.8 });
+    L.link(inv, "result", d, "Scale X").link(inv, "result", d, "Scale Y");
+    return d;
+  };
   const icL = L.op(COMPOSE, { Size: "Manual", Width: 960, Height: 540 });
   const d1 = draw("normal");
   L.link(icL, "Next", d1, "render").link(logo, "Texture", d1, "Image");
   L.part("The rays", `ZoomBlur samples every pixel along the way to a centre and averages: bright letters smear outwards into shafts.
-    Its X / Y (-1 .. 1) is the light source: two SineAnims move it slowly. RgbMath makes the shafts brighter and cyan.`);
+    Its X / Y (-1 .. 1) is the light source: two SineAnims move it slowly. Strength: the level mapped to rays x 0.75 .. rays x 0.97.
+    RgbMath: colA x shine.`);
   const sx = L.op("Ops.Anim.SineAnim", { frequency: 0.31, amplitude: 0.35 });
   const sy = L.op("Ops.Anim.SineAnim", { Mode: "Cosine", frequency: 0.23, amplitude: 0.2 });
   const icR = L.op(COMPOSE, { Size: "Manual", Width: 960, Height: 540 });
   const zoom = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.85, Samples: 40 });
-  const shine = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x", r: 1.6, g: 2.6, b: 3.2 });
-  L.link(icL, "texture_out", icR, "Base Texture").link(icR, "Next", zoom, "render").link(zoom, "trigger", shine, "Render");
-  L.link(sx, "result", zoom, "X").link(sy, "result", zoom, "Y").link(levelTo(L, level, 0.75, 0.97), "result", zoom, "Strength");
-  L.part("Together", "The rays, the sharp logo over them (DrawImage, normal), vignette, grain.");
+  const bright = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
+  L.link(icL, "texture_out", icR, "Base Texture").link(icR, "Next", zoom, "render").link(zoom, "trigger", bright, "Render");
+  L.link(sx, "result", zoom, "X").link(sy, "result", zoom, "Y").link(levelToVar(L, level, rays, 0.75, 0.97), "result", zoom, "Strength");
+  linkRGB(L, colA.map((c) => [times(L, c, [shine, "Value"]), "result"] as [string, string]), bright);
+  L.part("Together", "The rays, the sharp logo over them (DrawImage, normal), the background, vignette, grain.");
   const fin = L.op(COMPOSE);
   const d2 = draw("normal");
+  const bgR = backdrop(L, [0, 0, 0.01]);
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.7, Aspect: 0.5625 });
   const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
-  L.link(icR, "texture_out", fin, "Base Texture").link(fin, "Next", d2, "render").link(logo, "Texture", d2, "Image").link(d2, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
+  L.link(icR, "texture_out", fin, "Base Texture").link(fin, "Next", d2, "render").link(logo, "Texture", d2, "Image").link(d2, "trigger", bgR, "render").link(bgR, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
   const full = L.op(FULL);
   L.link(seq, "trigger 1", sx, "exe").link(sx, "Trigger out", sy, "exe").link(sy, "Trigger out", icL, "Render");
   L.link(seq, "trigger 2", icR, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
@@ -2319,23 +2394,37 @@ function tunnelOps(): Lesson {
   L.intro("16d · Ring tunnel, from ops", `
     The look of 16d from ops: a radial gradient in three colours, circular black stripes over it moving outwards (their Offset runs with time),
     Twirl turns the rings into a spiral, a dark circle in the middle is the far end. The rings are evenly spaced (no 1 / r depth): flatter than the shader.
-    ${OPS_NOTE}`);
+    ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The level", "Audio level as in lesson 06: loud = stronger twist.");
   const level = loudness(L, seq);
-  L.part("Rings", `Gradient (Radial): navy in the middle, blue, cyan outside. Stripes (Circular, black, 16 rings, Width 0.3): the gaps between the rings;
-    Offset = time x -0.08 moves them outwards. Twirl: the middle turned further than the edge, a spiral. CircleTexture (black, soft): the far end.`);
+  L.part("Controls", `rings: how many. twist: how much the spiral turns. speed: how fast the rings fly. colA, colB, colC: the colours from the middle
+    outwards. bg: the far end.`);
+  const rings = L.number("rings", 16, [4, 40]);
+  const twist = L.number("twist", 1, [0, 3]);
+  const speed = L.number("speed", 1, [0, 3]);
+  const colA = colorVar(L, "colA", [0.02, 0.03, 0.25]);
+  const colB = colorVar(L, "colB", NEOS.blue, 1.6);
+  const colC = colorVar(L, "colC", [NEOS.cyan[0] * 0.7, NEOS.cyan[1] * 0.7, NEOS.cyan[2] * 0.8]);
+  L.part("Rings", `Gradient (Radial): colA in the middle, colB, colC outside. Stripes (Circular, black, "rings" of them, Width 0.3): the gaps between
+    the rings; Offset = time x speed x -0.08 moves them outwards. Twirl: the middle turned further than the edge, a spiral (twist x 80 .. 200
+    with the level). CircleTexture (bg, soft): the far end.`);
   const ic = L.op(COMPOSE);
-  const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.4, Width: 1.1, r: 0.02, g: 0.03, b: 0.25, r2: NEOS.blue[0] * 1.6, g2: NEOS.blue[1] * 1.6, b2: NEOS.blue[2] * 1.6, r3: NEOS.cyan[0] * 0.7, g3: NEOS.cyan[1] * 0.7, b3: NEOS.cyan[2] * 0.8 });
+  const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.4, Width: 1.1 });
+  linkRGB(L, colA, grad);
+  linkRGB(L, colB, grad, ["r2", "g2", "b2"]);
+  linkRGB(L, colC, grad, ["r3", "g3", "b3"]);
   const gaps = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 16, Width: 0.3, Circular: true, r: 0, g: 0, b: 0, Amount: 1, "Blend Mode": "normal" });
   const green = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 4, Width: 0.1, Circular: true, r: NEOS.green[0], g: NEOS.green[1], b: NEOS.green[2], Amount: 0.35, "Blend Mode": "multiply" });
   const twirl = L.op("Ops.Gl.ImageCompose.Twirl_v4", { "Twist amount": 80, Radius: 0.6, Amount: 1, "Blend Mode": "normal" });
-  const far = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.1, fallOff: "SmoothStep", "fade Out": 0.25, r: 0, g: 0, b: 0.02, a: 1, Amount: 1, "Blend Mode": "normal" });
+  const far = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.1, fallOff: "SmoothStep", "fade Out": 0.25, a: 1, Amount: 1, "Blend Mode": "normal" });
+  linkRGB(L, colorVar(L, "bg", [0, 0, 0.02]), far);
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
   L.link(ic, "Next", grad, "Render").link(grad, "Next", gaps, "Render").link(gaps, "trigger", green, "Render").link(green, "trigger", twirl, "Render");
   L.link(twirl, "Next", far, "Render").link(far, "Next", vig, "Render");
-  const t = clock(L, -0.08);
-  L.link(t, "result", gaps, "Offset").link(t, "result", green, "Offset").link(levelTo(L, level, 80, 200), "result", twirl, "Twist amount");
+  const t = clockVar(L, speed, -0.08);
+  L.link(t, "result", gaps, "Offset").link(t, "result", green, "Offset").link(levelToVar(L, level, twist, 80, 200), "result", twirl, "Twist amount");
+  L.link(rings, "Value", gaps, "Num");
   const full = L.op(FULL);
   L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", full, "render").link(ic, "texture_out", full, "Texture");
   return L;
@@ -2346,12 +2435,16 @@ function cellsOps(): Lesson {
   L.intro("16j · Organic cells, from ops", `
     The look of 16j from ops: Voronoise splits the picture into cells (every pixel belongs to the nearest of 70 points) and fills each
     with its own grey. EdgeDetection keeps only where the grey changes: the cell walls. A nucleus in each, Wobble bends the walls.
-    ${OPS_NOTE}`);
+    ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The level", "Audio level as in lesson 06: it brightens the walls.");
   const level = loudness(L, seq);
-  L.part("Cells", `Voronoise (Num 70, Fill Random, Movement 0.02, Time = time x 0.3): cells in random greys, the points drifting.
-    EdgeDetection (strong): only the walls remain; Levels makes faint walls as bright as the others; RgbMath colours them coral.
+  L.part("Controls", "cells: how many. speed: how fast they drift. membrane: the walls' colour (x 1.2). bg: the background.");
+  const cells = L.number("cells", 70, [10, 200]);
+  const speed = L.number("speed", 0.3, [0, 1]);
+  const membrane = colorVar(L, "membrane", SAND.coral, 1.2);
+  L.part("Cells", `Voronoise (Num = cells, Fill Random, Movement 0.02, Time = time x speed): cells in random greys, the points drifting.
+    EdgeDetection (strong): only the walls remain; Levels makes faint walls as bright as the others; RgbMath colours them "membrane".
     A second Voronoise (Fill None, Draw Center, blend add): a dot at each point, the nucleus. Wobble: the walls wave.`);
   const ic = L.op(COMPOSE);
   const vor = (fill: string, center: number, amount: number, blend: string) =>
@@ -2359,20 +2452,22 @@ function cellsOps(): Lesson {
   const cellsTex = vor("Random", 0, 1, "normal");
   const edge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 8, Width: 0.15, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
   const lev = L.op("Ops.Gl.ImageCompose.Levels_v2", { "In Min": 0, Midpoint: 0.5, "In Max": 0.08 });
-  const coral = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(SAND.coral, 1.2));
+  const coral = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
+  linkRGB(L, membrane, coral);
   const nuc = vor("None", 0.18, 0.25, "add");
   const wob = L.op("Ops.Gl.ImageCompose.Wobble_v2", { SpeedX: 0.4, SpeedY: 0.3, RepeatX: 3, RepeatY: 3, Multiply: 0.012 });
   L.link(ic, "Next", cellsTex, "Render").link(cellsTex, "Trigger", edge, "Render").link(edge, "Trigger", lev, "Render").link(lev, "Next", coral, "Render");
   L.link(coral, "trigger", nuc, "Render").link(nuc, "Trigger", wob, "Render");
-  const t = clock(L, 0.3);
+  const t = clockVar(L, speed);
   L.link(t, "result", cellsTex, "Time").link(t, "result", nuc, "Time").link(clock(L, 1), "result", wob, "time");
-  L.part("Glow, colour, vignette", "A glow (lesson 09; the level brightens it), the dark petrol of sandstorm behind (blend lighten), vignette, grain.");
+  L.link(cells, "Value", cellsTex, "Num").link(cells, "Value", nuc, "Num");
+  L.part("Glow, colour, vignette", "A glow (lesson 09; the level brightens it), the background \"bg\" behind (blend lighten), vignette, grain.");
   const [small, boost] = glow(L, [ic, "texture_out"], 4, 1.5);
   const g = levelTo(L, level, 1.5, 3.5);
   L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
   const fin = L.op(COMPOSE);
   const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 0.8, blendMode: "add" });
-  const deep = L.op("Ops.Gl.ImageCompose.Color_v2", { r: SAND.deep[0], g: SAND.deep[1], b: SAND.deep[2], Amount: 1, "Blend Mode": "lighten" });
+  const deep = backdrop(L, SAND.deep);
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
   const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
   L.link(ic, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
@@ -2387,11 +2482,16 @@ function irisOps(): Lesson {
   L.intro("16a · Iris, from ops", `
     The look of 16a from ops: many thin stripes, broken up by noise, become fibres; PolarCoords bends the picture around the centre,
     so the stripes become rays. A radial Gradient colours and fades them, a soft black CircleTexture is the pupil; ZoomBlur draws the fibres out.
-    ${OPS_NOTE}`);
+    ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The level", "Audio level as in lesson 06: loud = smaller pupil.");
   const level = loudness(L, seq);
-  L.part("Fibres", `Stripes (white, 160 of them, soft edges): fine lines across. PerlinNoise multiplied over them (Scale 40, moving slowly):
+  L.part("Controls", "fibers: how many stripes become fibres. pupil: its size when quiet. inner, outer: the colours near the pupil and further out. bg: the background.");
+  const fibers = L.number("fibers", 160, [40, 400]);
+  const pupilSize = L.number("pupil", 0.17, [0.04, 0.3]);
+  const inner = colorVar(L, "inner", NEOS.yellow, 1.6);
+  const outer = colorVar(L, "outer", SAND.coral);
+  L.part("Fibres", `Stripes (white, "fibers" of them, soft edges): fine lines across. PerlinNoise multiplied over them (Scale 40, moving slowly):
     every line bright here, dark there. PolarCoords: left .. right becomes centre .. edge, top .. bottom goes around: the lines are now rays.
     ZoomBlur (centre) draws them out into fibres.`);
   const ic = L.op(COMPOSE);
@@ -2400,15 +2500,21 @@ function irisOps(): Lesson {
   const polar = L.op("Ops.Gl.ImageCompose.PolarCoords", { "Radius Inner": 0, "Radius Outer": 0.7 });
   const zoom = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.25, Samples: 24 });
   L.link(ic, "Next", lines, "Render").link(lines, "trigger", breakup, "render").link(breakup, "trigger", polar, "render").link(polar, "trigger", zoom, "render");
-  L.link(clock(L, 0.1), "result", breakup, "Z");
-  L.part("Colour and pupil", `Gradient (Radial, multiply): yellow near the pupil, coral, black at the edge: colour and fade in one.
-    CircleTexture (black, soft edge): the pupil; its Size follows the level. A thin yellow ring (a second CircleTexture, add) is its rim.`);
-  const col = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.3, Width: 1.4, Amount: 1, "Blend Mode": "multiply", r: NEOS.yellow[0] * 1.6, g: NEOS.yellow[1] * 1.6, b: NEOS.yellow[2] * 1.6, r2: SAND.coral[0], g2: SAND.coral[1], b2: SAND.coral[2], r3: 0, g3: 0, b3: 0 });
-  const rim = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.19, Inner: 0.85, fallOff: "SmoothStep", "fade Out": 0.5, r: NEOS.yellow[0], g: NEOS.yellow[1], b: NEOS.yellow[2], a: 1, Amount: 0.8, "Blend Mode": "add" });
+  L.link(clock(L, 0.1), "result", breakup, "Z").link(fibers, "Value", lines, "Num");
+  L.part("Colour and pupil", `Gradient (Radial, multiply): "inner" near the pupil, "outer", black at the edge: colour and fade in one.
+    CircleTexture (black, soft edge): the pupil; its Size is pupil .. pupil x 0.55 with the level. A thin ring in "inner" (a second
+    CircleTexture, add, 1.1 x pupil) is its rim. The background "bg" behind (blend lighten).`);
+  const col = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.3, Width: 1.4, Amount: 1, "Blend Mode": "multiply", r3: 0, g3: 0, b3: 0 });
+  linkRGB(L, inner, col);
+  linkRGB(L, outer, col, ["r2", "g2", "b2"]);
+  const rim = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.19, Inner: 0.85, fallOff: "SmoothStep", "fade Out": 0.5, a: 1, Amount: 0.8, "Blend Mode": "add" });
+  linkRGB(L, inner.map((c) => [times(L, c, 1 / 1.6), "result"] as [string, string]), rim);
+  L.link(times(L, [pupilSize, "Value"], 1.12), "result", rim, "Size");
+  const bgI = backdrop(L, [0, 0, 0]);
   const pupil = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.17, fallOff: "SmoothStep", "fade Out": 0.08, r: 0, g: 0, b: 0, a: 1, Amount: 1, "Blend Mode": "normal" });
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
-  L.link(zoom, "trigger", col, "Render").link(col, "Next", rim, "Render").link(rim, "Next", pupil, "Render").link(pupil, "Next", vig, "Render");
-  const size = levelTo(L, level, 0.17, 0.09);
+  L.link(zoom, "trigger", col, "Render").link(col, "Next", rim, "Render").link(rim, "Next", pupil, "Render").link(pupil, "Next", bgI, "render").link(bgI, "trigger", vig, "Render");
+  const size = levelToVar(L, level, pupilSize, 1, 0.55);
   L.link(size, "result", pupil, "Size");
   const full = L.op(FULL);
   L.link(seq, "trigger 1", ic, "Render").link(seq, "trigger 2", full, "render").link(ic, "texture_out", full, "Texture");
@@ -2424,12 +2530,18 @@ function blobsOps(): Lesson {
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The level", "Audio level as in lesson 06: loud = bigger blobs.");
   const level = loudness(L, seq);
+  L.part("Controls", `size: the blobs' size when quiet. colA: their body, colB: the rim, colC: the glow around them. bg: the background.
+    (The shader's count and speed would take an op per blob each here: change the SineAnims' frequency instead.)`);
+  const blobSize = L.number("size", 0.1, [0.05, 0.2]);
+  const colA = colorVar(L, "colA", NEOS.blue, 1.5);
+  const colB = colorVar(L, "colB", [0.75, 0.9, 1]);
+  const colC = colorVar(L, "colC", NEOS.purple, 1.4);
   L.part("1 · Melting", `Five CircleTextures (soft, blend add), each moved by two SineAnims (different speeds, so the paths never repeat quickly).
     Blur softens the sum; Levels (In 0.55 .. 0.6) turns it hard again: one sharp outline around everything above the cut.
     This picture is small (480 x 270): it is only a shape.`);
   const ic = L.op(COMPOSE, { Size: "Manual", Width: 480, Height: 270 });
   let prev: [string, string] = [ic, "Next"];
-  const size = levelTo(L, level, 0.1, 0.15);
+  const size = levelToVar(L, level, blobSize, 1, 1.5);
   let tick: [string, string] = [seq, "trigger 1"];
   for (let k = 0; k < 5; k++) {
     L.at(k + 1, 0);
@@ -2449,24 +2561,34 @@ function blobsOps(): Lesson {
     the outline found (EdgeDetection, blend add, cyan), split a little (ChromaticAberration), a purple glow behind (lesson 09), vignette.`);
   const fin = L.op(COMPOSE);
   const draw = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "normal" });
-  const blue = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(NEOS.blue, 1.5));
+  const blue = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
+  linkRGB(L, colA, blue);
   const light = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Y", Pos: 0.5, Amount: 1, "Blend Mode": "multiply", r: 0.5, g: 0.5, b: 0.7, r2: 1, g2: 1, b2: 1, r3: 1.8, g3: 1.9, b3: 2 });
-  const rim = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 3, Width: 0.15, "Mul Color": 0, Amount: 0.9, "Blend Mode": "add" });
+  const rimC = L.op(COMPOSE, { Size: "Manual", Width: 480, Height: 270 });
+  const rimDraw = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "normal" });
+  const rimEdge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 3, Width: 0.15, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
+  const rimTint = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
+  linkRGB(L, colB, rimTint);
+  L.link(rimC, "Next", rimDraw, "render").link(ic, "texture_out", rimDraw, "Image").link(rimDraw, "trigger", rimEdge, "Render").link(rimEdge, "Trigger", rimTint, "Render");
+  const rim = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 0.9, blendMode: "add" });
   const ca = L.op("Ops.Gl.ImageCompose.ChromaticAberration_v2", { Pixel: 4, Amount: 1 });
   L.link(fin, "Next", draw, "render").link(ic, "texture_out", draw, "Image").link(draw, "trigger", blue, "Render").link(blue, "trigger", light, "Render");
-  L.link(light, "Next", rim, "Render").link(rim, "Trigger", ca, "render");
+  L.link(light, "Next", rim, "render").link(rimC, "texture_out", rim, "Image").link(rim, "trigger", ca, "render");
   const [small, boost] = glow(L, [fin, "texture_out"], 8, 2.5);
   const out = L.op(COMPOSE);
-  const back = L.op("Ops.Gl.ImageCompose.Color_v2", { r: 0.01, g: 0.008, b: 0.03, Amount: 1, "Blend Mode": "normal" });
+  const back = L.op("Ops.Gl.ImageCompose.Color_v2", { Amount: 1, "Blend Mode": "normal" });
+  linkRGB(L, colorVar(L, "bg", [0.01, 0.008, 0.03]), back);
   const halo = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
-  const purple = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(NEOS.purple, 1.4));
+  const purple = L.op("Ops.Gl.ImageCompose.Math.RgbMath", { Operation: "c*x" });
+  linkRGB(L, colC, purple);
   const sharp = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "lighten" });
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
   L.link(out, "Next", back, "render").link(back, "trigger", halo, "render").link(small, "texture_out", halo, "Image").link(halo, "trigger", purple, "Render");
   L.link(purple, "trigger", sharp, "render").link(fin, "texture_out", sharp, "Image").link(sharp, "trigger", vig, "Render");
   void boost;
   const full = L.op(FULL);
-  L.link(seq, "trigger 2", fin, "Render").link(seq, "trigger 3", small, "Render").link(seq, "trigger 4", out, "Render").link(seq, "trigger 5", full, "render").link(out, "texture_out", full, "Texture");
+  L.link(seq, "trigger 2", rimC, "Render").link(seq, "trigger 3", fin, "Render");
+  L.link(seq, "trigger 4", small, "Render").link(seq, "trigger 5", out, "Render").link(seq, "trigger 6", full, "render").link(out, "texture_out", full, "Texture");
   return L;
 }
 
