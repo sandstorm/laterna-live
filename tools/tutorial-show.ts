@@ -2333,7 +2333,8 @@ function contoursOps(): Lesson {
   const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 3, "Fog End": 11, "Fog Density": 1, nearplane: 0.1, farplane: 40, "Fog A": 1 });
   linkRGB(L, bgRgb, fog, ["Fog R", "Fog G", "Fog B"]);
   L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture");
-  L.part("4 · Glow and finish", "A glow (lesson 09; the level brightens it), light in \"high\" from one side (Gradient, multiply), vignette, grain.");
+  L.part("4 · Glow and finish", `A glow (lesson 09; the level brightens it), light in "high" from one side (Gradient, multiply), a band of "high" light
+    along the horizon (Gradient Y, add: dark, light, dark), vignette, grain.`);
   const [small, boost] = glow(L, [fogC, "texture_out"], 3, 1.2);
   const g = levelTo(L, level, 1.2, 2.5);
   L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
@@ -2341,10 +2342,12 @@ function contoursOps(): Lesson {
   const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
   const side = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "X", Pos: 0.5, Amount: 0.35, "Blend Mode": "multiply", r2: 1, g2: 1, b2: 1, r3: 1, g3: 0.8, b3: 1.4 });
   linkRGB(L, high, side);
+  const sky = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Y", Pos: 0.5, Width: 4, Smoothstep: true, Amount: 0.6, "Blend Mode": "add", r: 0, g: 0, b: 0, r3: 0, g3: 0, b3: 0 });
+  linkRGB(L, high.map((c) => [times(L, c, 0.5), "result"] as [string, string]), sky, ["r2", "g2", "b2"]);
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
   const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
   L.link(fogC, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
-  L.link(add, "trigger", side, "Render").link(side, "Next", vig, "Render").link(vig, "Trigger", grain, "Render");
+  L.link(add, "trigger", side, "Render").link(side, "Next", sky, "Render").link(sky, "Next", vig, "Render").link(vig, "Trigger", grain, "Render");
   const full = L.op(FULL);
   L.link(seq, "trigger 1", hc, "Render").link(seq, "trigger 2", rtt, "render").link(seq, "trigger 3", fogC, "Render").link(seq, "trigger 4", small, "Render");
   L.link(seq, "trigger 5", fin, "Render").link(seq, "trigger 6", full, "render").link(fin, "texture_out", full, "Texture");
