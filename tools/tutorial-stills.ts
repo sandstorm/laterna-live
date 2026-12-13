@@ -1,7 +1,7 @@
 // Renders a still of every tutorial lesson with the native player into tutorial/img/<lesson>.png (the guide's
 // pictures). Needs a built player (mise r player:build).
 //
-//   node tools/tutorial-stills.ts [<show dir>] [<img dir>] [<lesson name filter>]      (mise r tutorial:stills)
+//   node tools/tutorial-stills.ts [<show dir>] [<img dir>] [<lesson name filters, comma separated>]      (mise r tutorial:stills)
 //
 // Each lesson renders at half its ME's size (the LED lesson at the wall's own 768 x 256) at the frame given below,
 // with no audio input (silence: the audio lessons show their resting state). Keys (transparent patches: chapter 5,
@@ -145,7 +145,7 @@ const tmp = mkdtempSync(join(tmpdir(), "cn-stills-"));
 for (const chapter of readdirSync(show, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
   for (const lesson of readdirSync(join(show, chapter)).sort()) {
     const patch = join(show, chapter, lesson, "patch.json");
-    if (!existsSync(patch) || !lesson.includes(only)) continue;
+    if (!existsSync(patch) || !only.split(",").some((f) => lesson.includes(f))) continue;
     const [w, h, frame] = STILLS[lesson] ?? [960, 540, 30];
     const out = join(tmp, lesson);
     execFileSync(player, ["render", "--patch", patch, "--out", out, "--width", String(w), "--height", String(h), "--frames", String(frame), "--seed", "7"], { stdio: ["ignore", "ignore", "inherit"] });

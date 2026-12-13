@@ -186,7 +186,7 @@ description = "Regenerate tutorial/show (the show-visuals tutorial's lesson patc
 run = "node tools/tutorial-show.ts"
 
 [tasks."tutorial:stills"]
-description = "Render the tutorial lessons' pictures into tutorial/img with the native player; [<show dir>] [<img dir>] [<lesson filter>]"
+description = "Render the tutorial lessons' pictures into tutorial/img with the native player; [<show dir>] [<img dir>] [<lesson filters, comma separated>]"
 run = "node tools/tutorial-stills.ts"
 
 [tasks."show:bauchbinde"]

@@ -317,15 +317,15 @@
     },
     {
      "name": "r3",
-     "value": 0.37254901960784315
+     "value": 0.2607843137254902
     },
     {
      "name": "g3",
-     "value": 0.796078431372549
+     "value": 0.5572549019607842
     },
     {
      "name": "b3",
-     "value": 0.9607843137254902
+     "value": 0.7686274509803922
     },
     {
      "name": "Render",
@@ -353,18 +353,14 @@
    "portsIn": [
     {
      "name": "Num",
-     "value": 9
+     "value": 16
     },
     {
      "name": "Width",
-     "value": 0.35
+     "value": 0.3
     },
     {
      "name": "Circular",
-     "value": true
-    },
-    {
-     "name": "Gradients",
      "value": true
     },
     {
@@ -424,11 +420,11 @@
    "portsIn": [
     {
      "name": "Num",
-     "value": 3
+     "value": 4
     },
     {
      "name": "Width",
-     "value": 0.12
+     "value": 0.1
     },
     {
      "name": "Circular",
@@ -448,7 +444,7 @@
     },
     {
      "name": "Amount",
-     "value": 0.6
+     "value": 0.35
     },
     {
      "name": "Blend Mode",
@@ -850,7 +846,7 @@
     },
     {
      "name": "text",
-     "value": "Gradient (Radial): navy in the middle, blue, cyan outside.\nStripes (Circular, black, Width 0.35): the gaps between the\nrings;\nOffset = time x -0.08 moves them outwards. Twirl: the middle\nturned further than the edge, a spiral. CircleTexture (black,\nsoft): the far end."
+     "value": "Gradient (Radial): navy in the middle, blue, cyan outside.\nStripes (Circular, black, 16 rings, Width 0.3): the gaps between\nthe rings;\nOffset = time x -0.08 moves them outwards. Twirl: the middle\nturned further than the edge, a spiral. CircleTexture (black,\nsoft): the far end."
     }
    ],
    "portsOut": [],

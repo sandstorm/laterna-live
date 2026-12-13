@@ -480,11 +480,11 @@
     },
     {
      "name": "Draw Center",
-     "value": 0.25
+     "value": 0.18
     },
     {
      "name": "Amount",
-     "value": 0.5
+     "value": 0.25
     },
     {
      "name": "Blend Mode",

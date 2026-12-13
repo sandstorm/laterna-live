@@ -281,7 +281,7 @@
    "portsIn": [
     {
      "name": "Scale",
-     "value": 3
+     "value": 1.4
     },
     {
      "name": "Harmonics",
@@ -416,15 +416,15 @@
     },
     {
      "name": "r",
-     "value": 0.463921568627451
+     "value": 0.7137254901960784
     },
     {
      "name": "g",
-     "value": 0.27019607843137255
+     "value": 0.41568627450980394
     },
     {
      "name": "b",
-     "value": 0.8564705882352941
+     "value": 1.3176470588235294
     },
     {
      "name": "Render",
@@ -1032,7 +1032,7 @@
     },
     {
      "name": "text",
-     "value": "PerlinNoise: a landscape (Scale 3, 3 harmonics), Z = time x 0.03\nlets it flow. Posterize: 12 flat steps, like a map's height\nbands.\nEdgeDetection: only the borders between the steps remain, thin\nlines. RgbMath c*x: white lines become purple."
+     "value": "PerlinNoise: a landscape (Scale 1.4, 3 harmonics), Z = time x\n0.03 lets it flow. Posterize: 12 flat steps, like a map's height\nbands.\nEdgeDetection: only the borders between the steps remain, thin\nlines. RgbMath c*x: white lines become purple."
     }
    ],
    "portsOut": [],

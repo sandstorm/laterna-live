@@ -2252,13 +2252,13 @@ function contoursOps(): Lesson {
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The level", "Audio level as in lesson 06: it brightens the glow.");
   const level = loudness(L, seq);
-  L.part("1 · Lines", `PerlinNoise: a landscape (Scale 3, 3 harmonics), Z = time x 0.03 lets it flow. Posterize: 12 flat steps, like a map's height bands.
+  L.part("1 · Lines", `PerlinNoise: a landscape (Scale 1.4, 3 harmonics), Z = time x 0.03 lets it flow. Posterize: 12 flat steps, like a map's height bands.
     EdgeDetection: only the borders between the steps remain, thin lines. RgbMath c*x: white lines become purple.`);
   const ic = L.op(COMPOSE);
-  const fbm = L.op("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", { Scale: 3, Harmonics: "3", Amount: 1, "Blend Mode": "normal" });
+  const fbm = L.op("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", { Scale: 1.4, Harmonics: "3", Amount: 1, "Blend Mode": "normal" });
   const post = L.op("Ops.Gl.ImageCompose.Posterize_v2", { levels: 12, Amount: 1, "Blend Mode": "normal" });
   const edge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 4, Width: 0.1, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
-  const col = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(NEOS.purple, 1.3));
+  const col = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(NEOS.purple, 2));
   L.link(ic, "Next", fbm, "render").link(fbm, "trigger", post, "Render").link(post, "Trigger", edge, "Render").link(edge, "Trigger", col, "Render");
   L.link(clock(L, 0.03), "result", fbm, "Z");
   L.part("2 · Glow", "A quarter-size copy, blurred and brightened (lesson 09); the level makes it brighter.");
@@ -2323,12 +2323,12 @@ function tunnelOps(): Lesson {
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The level", "Audio level as in lesson 06: loud = stronger twist.");
   const level = loudness(L, seq);
-  L.part("Rings", `Gradient (Radial): navy in the middle, blue, cyan outside. Stripes (Circular, black, Width 0.35): the gaps between the rings;
+  L.part("Rings", `Gradient (Radial): navy in the middle, blue, cyan outside. Stripes (Circular, black, 16 rings, Width 0.3): the gaps between the rings;
     Offset = time x -0.08 moves them outwards. Twirl: the middle turned further than the edge, a spiral. CircleTexture (black, soft): the far end.`);
   const ic = L.op(COMPOSE);
-  const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.4, Width: 1.1, r: 0.02, g: 0.03, b: 0.25, r2: NEOS.blue[0] * 1.6, g2: NEOS.blue[1] * 1.6, b2: NEOS.blue[2] * 1.6, r3: NEOS.cyan[0], g3: NEOS.cyan[1], b3: NEOS.cyan[2] });
-  const gaps = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 9, Width: 0.35, Circular: true, Gradients: true, r: 0, g: 0, b: 0, Amount: 1, "Blend Mode": "normal" });
-  const green = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 3, Width: 0.12, Circular: true, r: NEOS.green[0], g: NEOS.green[1], b: NEOS.green[2], Amount: 0.6, "Blend Mode": "multiply" });
+  const grad = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.4, Width: 1.1, r: 0.02, g: 0.03, b: 0.25, r2: NEOS.blue[0] * 1.6, g2: NEOS.blue[1] * 1.6, b2: NEOS.blue[2] * 1.6, r3: NEOS.cyan[0] * 0.7, g3: NEOS.cyan[1] * 0.7, b3: NEOS.cyan[2] * 0.8 });
+  const gaps = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 16, Width: 0.3, Circular: true, r: 0, g: 0, b: 0, Amount: 1, "Blend Mode": "normal" });
+  const green = L.op("Ops.Gl.ImageCompose.Stripes_v4", { Num: 4, Width: 0.1, Circular: true, r: NEOS.green[0], g: NEOS.green[1], b: NEOS.green[2], Amount: 0.35, "Blend Mode": "multiply" });
   const twirl = L.op("Ops.Gl.ImageCompose.Twirl_v4", { "Twist amount": 80, Radius: 0.6, Amount: 1, "Blend Mode": "normal" });
   const far = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.1, fallOff: "SmoothStep", "fade Out": 0.25, r: 0, g: 0, b: 0.02, a: 1, Amount: 1, "Blend Mode": "normal" });
   const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
@@ -2360,7 +2360,7 @@ function cellsOps(): Lesson {
   const edge = L.op("Ops.Gl.ImageCompose.EdgeDetection_v4", { Strength: 8, Width: 0.15, "Mul Color": 0, Amount: 1, "Blend Mode": "normal" });
   const lev = L.op("Ops.Gl.ImageCompose.Levels_v2", { "In Min": 0, Midpoint: 0.5, "In Max": 0.08 });
   const coral = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint(SAND.coral, 1.2));
-  const nuc = vor("None", 0.25, 0.5, "add");
+  const nuc = vor("None", 0.18, 0.25, "add");
   const wob = L.op("Ops.Gl.ImageCompose.Wobble_v2", { SpeedX: 0.4, SpeedY: 0.3, RepeatX: 3, RepeatY: 3, Multiply: 0.012 });
   L.link(ic, "Next", cellsTex, "Render").link(cellsTex, "Trigger", edge, "Render").link(edge, "Trigger", lev, "Render").link(lev, "Next", coral, "Render");
   L.link(coral, "trigger", nuc, "Render").link(nuc, "Trigger", wob, "Render");
