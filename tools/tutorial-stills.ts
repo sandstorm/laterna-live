@@ -60,6 +60,9 @@ const STILLS: Record<string, [number, number, number]> = {
   "16i2-blobs-ops": [960, 540, 60],
   "16j-cells": [960, 540, 60],
   "16j2-cells-ops": [960, 540, 60],
+  "16k-glass-cubes": [960, 540, 60],
+  "16l-wormhole": [960, 540, 60],
+  "16m-logo-streaks": [960, 540, 60],
 };
 
 /** the backdrop under keys (premultiplied RGBA from the player): a dark slate */

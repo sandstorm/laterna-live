@@ -1,0 +1,4042 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 608
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 718
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 828
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 1230
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 1340
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5990,
+     "y": 1230
+    },
+    "title": "gain  range 0 20"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6030,
+     "y": 1340
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5840,
+     "y": 1450
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1.5
+    },
+    {
+     "name": "Dec factor",
+     "value": 12
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Trigger Out",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5745,
+     "y": 1560
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 1.6
+    },
+    {
+     "name": "Variable",
+     "value": "size"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 2954
+    },
+    "title": "size  range 0.8 2.4"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "size"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "cells"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 2954
+    },
+    "title": "cells  range 1 8"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "cells"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.012
+    },
+    {
+     "name": "Variable",
+     "value": "line"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2954
+    },
+    "title": "line  range 0.004 0.04"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "line"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 7
+    },
+    {
+     "name": "Variable",
+     "value": "slabs"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1070,
+     "y": 2954
+    },
+    "title": "slabs  range 2 16"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "slabs"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1070,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.85
+    },
+    {
+     "name": "Variable",
+     "value": "glass"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1410,
+     "y": 2954
+    },
+    "title": "glass  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "glass"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1410,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 18
+    },
+    {
+     "name": "Variable",
+     "value": "sway"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1750,
+     "y": 2954
+    },
+    "title": "sway  range 0 35"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "sway"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1750,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.3
+    },
+    {
+     "name": "Variable",
+     "value": "speed"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2090,
+     "y": 2954
+    },
+    "title": "speed  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "speed"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2090,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.365
+    },
+    {
+     "name": "Variable",
+     "value": "lines R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2430,
+     "y": 2954
+    },
+    "title": "lines R  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "lines R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2430,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.71
+    },
+    {
+     "name": "Variable",
+     "value": "lines G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2770,
+     "y": 2954
+    },
+    "title": "lines G  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "lines G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 2770,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.298
+    },
+    {
+     "name": "Variable",
+     "value": "lines B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3110,
+     "y": 2954
+    },
+    "title": "lines B  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op29",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "lines B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3110,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.55
+    },
+    {
+     "name": "Variable",
+     "value": "glow R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3450,
+     "y": 2954
+    },
+    "title": "glow R  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "glow R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3450,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 1
+    },
+    {
+     "name": "Variable",
+     "value": "glow G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3790,
+     "y": 2954
+    },
+    "title": "glow G  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op33",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "glow G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3790,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op34",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.75
+    },
+    {
+     "name": "Variable",
+     "value": "glow B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4130,
+     "y": 2954
+    },
+    "title": "glow B  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op35",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "glow B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4130,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op36",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.006
+    },
+    {
+     "name": "Variable",
+     "value": "bg R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4470,
+     "y": 2954
+    },
+    "title": "bg R  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op37",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "bg R"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4470,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op38",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.022
+    },
+    {
+     "name": "Variable",
+     "value": "bg G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4810,
+     "y": 2954
+    },
+    "title": "bg G  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op39",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "bg G"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 4810,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op40",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.024
+    },
+    {
+     "name": "Variable",
+     "value": "bg B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5150,
+     "y": 2954
+    },
+    "title": "bg B  range 0 1"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op41",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "bg B"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5150,
+     "y": 3064
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op42",
+   "portsIn": [
+    {
+     "name": "Size",
+     "value": "Manual"
+    },
+    {
+     "name": "Width",
+     "value": 256
+    },
+    {
+     "name": "Height",
+     "value": 256
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 1",
+       "objIn": "op42",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 2092
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Color_v2",
+   "id": "op43",
+   "portsIn": [
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "r",
+     "value": 0.12
+    },
+    {
+     "name": "g",
+     "value": 0.12
+    },
+    {
+     "name": "b",
+     "value": 0.12
+    },
+    {
+     "name": "A",
+     "value": 1
+    },
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op43",
+       "objOut": "op42"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 2202
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.GridTexture_v2",
+   "id": "op44",
+   "portsIn": [
+    {
+     "name": "Blend Mode",
+     "value": "lighten"
+    },
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "Cells X",
+     "value": 1
+    },
+    {
+     "name": "Cells Y",
+     "value": 1
+    },
+    {
+     "name": "Line thickness X",
+     "value": 0.46
+    },
+    {
+     "name": "Line thickness Y",
+     "value": 0.47
+    },
+    {
+     "name": "Line red",
+     "value": 1
+    },
+    {
+     "name": "Line green",
+     "value": 1
+    },
+    {
+     "name": "Line Blue",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op44",
+       "objOut": "op43"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 2312
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Gradient_v2",
+   "id": "op45",
+   "portsIn": [
+    {
+     "name": "Type",
+     "value": "Y"
+    },
+    {
+     "name": "Pos",
+     "value": 0.5
+    },
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "Blend Mode",
+     "value": "multiply"
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "r2",
+     "value": 0.8
+    },
+    {
+     "name": "g2",
+     "value": 0.8
+    },
+    {
+     "name": "b2",
+     "value": 0.8
+    },
+    {
+     "name": "r3",
+     "value": 0.45
+    },
+    {
+     "name": "g3",
+     "value": 0.45
+    },
+    {
+     "name": "b3",
+     "value": 0.45
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op45",
+       "objOut": "op44"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 2422
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.RenderToTexture_v3",
+   "id": "op46",
+   "portsIn": [
+    {
+     "name": "MSAA",
+     "value": "4x"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op46",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 3032
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Perspective",
+   "id": "op47",
+   "portsIn": [
+    {
+     "name": "fov y",
+     "value": 45
+    },
+    {
+     "name": "frustum near",
+     "value": 0.1
+    },
+    {
+     "name": "frustum far",
+     "value": 20
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op47",
+       "objOut": "op46"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 3142
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op48",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5990,
+     "y": 3032
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op49",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op49",
+       "objOut": "op48"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op49",
+       "objOut": "op23"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5990,
+     "y": 3142
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sine",
+   "id": "op50",
+   "portsIn": [
+    {
+     "name": "value",
+     "links": [
+      {
+       "portIn": "value",
+       "portOut": "result",
+       "objIn": "op50",
+       "objOut": "op49"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5990,
+     "y": 3252
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Repeat_v2",
+   "id": "op51",
+   "portsIn": [
+    {
+     "name": "Repeats",
+     "value": 2
+    },
+    {
+     "name": "Execute",
+     "links": [
+      {
+       "portIn": "Execute",
+       "portOut": "trigger",
+       "objIn": "op51",
+       "objOut": "op47"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 3252
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op52",
+   "portsIn": [
+    {
+     "name": "rotX",
+     "value": 18
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op52",
+       "objOut": "op51"
+      }
+     ]
+    },
+    {
+     "name": "posX",
+     "links": [
+      {
+       "portIn": "posX",
+       "portOut": "result",
+       "objIn": "op52",
+       "objOut": "op53"
+      }
+     ]
+    },
+    {
+     "name": "posZ",
+     "links": [
+      {
+       "portIn": "posZ",
+       "portOut": "result",
+       "objIn": "op52",
+       "objOut": "op54"
+      }
+     ]
+    },
+    {
+     "name": "rotY",
+     "links": [
+      {
+       "portIn": "rotY",
+       "portOut": "result",
+       "objIn": "op52",
+       "objOut": "op57"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5947.5,
+     "y": 3582
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op53",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": -1.3
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op53",
+       "objOut": "op55"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 3472
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op54",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": -4.2
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op54",
+       "objOut": "op56"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5990,
+     "y": 3472
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op55",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 2.5
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "index",
+       "objIn": "op55",
+       "objOut": "op51"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 3362
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op56",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 1.4
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "index",
+       "objIn": "op56",
+       "objOut": "op51"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5990,
+     "y": 3362
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op57",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op57",
+       "objOut": "op59"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op57",
+       "objOut": "op58"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6500,
+     "y": 3472
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.MapRange",
+   "id": "op58",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "old max",
+     "value": 1
+    },
+    {
+     "name": "new min",
+     "value": 52
+    },
+    {
+     "name": "new max",
+     "value": -52
+    },
+    {
+     "name": "value",
+     "links": [
+      {
+       "portIn": "value",
+       "portOut": "index",
+       "objIn": "op58",
+       "objOut": "op51"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6330,
+     "y": 3362
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op59",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op59",
+       "objOut": "op50"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op59",
+       "objOut": "op21"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6670,
+     "y": 3362
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op60",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op60",
+       "objOut": "op52"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5947.5,
+     "y": 3692
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op61",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.36,
+     "links": [
+      {
+       "portIn": "r",
+       "portOut": "Value",
+       "objIn": "op61",
+       "objOut": "op25"
+      }
+     ]
+    },
+    {
+     "name": "g",
+     "value": 0.71,
+     "links": [
+      {
+       "portIn": "g",
+       "portOut": "Value",
+       "objIn": "op61",
+       "objOut": "op27"
+      }
+     ]
+    },
+    {
+     "name": "b",
+     "value": 0.3,
+     "links": [
+      {
+       "portIn": "b",
+       "portOut": "Value",
+       "objIn": "op61",
+       "objOut": "op29"
+      }
+     ]
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op61",
+       "objOut": "op60"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 4224
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op62",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 1
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op62",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5990,
+     "y": 4224
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Divide",
+   "id": "op63",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op63",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op63",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6330,
+     "y": 4224
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op64",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": -0.5
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op64",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6670,
+     "y": 4224
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Repeat_v2",
+   "id": "op65",
+   "portsIn": [
+    {
+     "name": "Repeats",
+     "value": 5,
+     "links": [
+      {
+       "portIn": "Repeats",
+       "portOut": "result",
+       "objIn": "op65",
+       "objOut": "op62"
+      }
+     ]
+    },
+    {
+     "name": "Execute",
+     "links": [
+      {
+       "portIn": "Execute",
+       "portOut": "trigger",
+       "objIn": "op65",
+       "objOut": "op61"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5820,
+     "y": 4334
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Repeat_v2",
+   "id": "op66",
+   "portsIn": [
+    {
+     "name": "Repeats",
+     "value": 5,
+     "links": [
+      {
+       "portIn": "Repeats",
+       "portOut": "result",
+       "objIn": "op66",
+       "objOut": "op62"
+      }
+     ]
+    },
+    {
+     "name": "Execute",
+     "links": [
+      {
+       "portIn": "Execute",
+       "portOut": "Next",
+       "objIn": "op66",
+       "objOut": "op65"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5905,
+     "y": 4444
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op67",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op67",
+       "objOut": "op68"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op67",
+       "objOut": "op64"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6665,
+     "y": 4554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op68",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "index",
+       "objIn": "op68",
+       "objOut": "op65"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op68",
+       "objOut": "op63"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6245,
+     "y": 4444
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op69",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op69",
+       "objOut": "op70"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op69",
+       "objOut": "op64"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6497.5,
+     "y": 4664
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op70",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "index",
+       "objIn": "op70",
+       "objOut": "op66"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op70",
+       "objOut": "op63"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6325,
+     "y": 4554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op71",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Next",
+       "objIn": "op71",
+       "objOut": "op66"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5905,
+     "y": 4554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op72",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op72",
+       "objOut": "op71"
+      }
+     ]
+    },
+    {
+     "name": "posY",
+     "links": [
+      {
+       "portIn": "posY",
+       "portOut": "result",
+       "objIn": "op72",
+       "objOut": "op67"
+      }
+     ]
+    },
+    {
+     "name": "posZ",
+     "links": [
+      {
+       "portIn": "posZ",
+       "portOut": "result",
+       "objIn": "op72",
+       "objOut": "op69"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6355.833333333333,
+     "y": 4774
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op73",
+   "portsIn": [
+    {
+     "name": "Width",
+     "value": 0.012,
+     "links": [
+      {
+       "portIn": "Width",
+       "portOut": "Value",
+       "objIn": "op73",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "value": 0.012,
+     "links": [
+      {
+       "portIn": "Height",
+       "portOut": "Value",
+       "objIn": "op73",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "Length",
+     "value": 0.012,
+     "links": [
+      {
+       "portIn": "Length",
+       "portOut": "Value",
+       "objIn": "op73",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op73",
+       "objOut": "op72"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6355.833333333333,
+     "y": 4884
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op74",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op74",
+       "objOut": "op71"
+      }
+     ]
+    },
+    {
+     "name": "posX",
+     "links": [
+      {
+       "portIn": "posX",
+       "portOut": "result",
+       "objIn": "op74",
+       "objOut": "op67"
+      }
+     ]
+    },
+    {
+     "name": "posZ",
+     "links": [
+      {
+       "portIn": "posZ",
+       "portOut": "result",
+       "objIn": "op74",
+       "objOut": "op69"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6695.833333333334,
+     "y": 4774
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op75",
+   "portsIn": [
+    {
+     "name": "Width",
+     "value": 0.012,
+     "links": [
+      {
+       "portIn": "Width",
+       "portOut": "Value",
+       "objIn": "op75",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "value": 0.012,
+     "links": [
+      {
+       "portIn": "Height",
+       "portOut": "Value",
+       "objIn": "op75",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Length",
+     "value": 0.012,
+     "links": [
+      {
+       "portIn": "Length",
+       "portOut": "Value",
+       "objIn": "op75",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op75",
+       "objOut": "op74"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6695.833333333334,
+     "y": 4884
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op76",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op76",
+       "objOut": "op71"
+      }
+     ]
+    },
+    {
+     "name": "posX",
+     "links": [
+      {
+       "portIn": "posX",
+       "portOut": "result",
+       "objIn": "op76",
+       "objOut": "op67"
+      }
+     ]
+    },
+    {
+     "name": "posY",
+     "links": [
+      {
+       "portIn": "posY",
+       "portOut": "result",
+       "objIn": "op76",
+       "objOut": "op69"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 7035.833333333334,
+     "y": 4774
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op77",
+   "portsIn": [
+    {
+     "name": "Width",
+     "value": 0.012,
+     "links": [
+      {
+       "portIn": "Width",
+       "portOut": "Value",
+       "objIn": "op77",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "value": 0.012,
+     "links": [
+      {
+       "portIn": "Height",
+       "portOut": "Value",
+       "objIn": "op77",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "Length",
+     "value": 0.012,
+     "links": [
+      {
+       "portIn": "Length",
+       "portOut": "Value",
+       "objIn": "op77",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op77",
+       "objOut": "op76"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 7035.833333333334,
+     "y": 4884
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op78",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "r",
+       "portOut": "result",
+       "objIn": "op78",
+       "objOut": "op84"
+      }
+     ]
+    },
+    {
+     "name": "g",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "g",
+       "portOut": "result",
+       "objIn": "op78",
+       "objOut": "op85"
+      }
+     ]
+    },
+    {
+     "name": "b",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "b",
+       "portOut": "result",
+       "objIn": "op78",
+       "objOut": "op86"
+      }
+     ]
+    },
+    {
+     "name": "a",
+     "value": 0.7,
+     "links": [
+      {
+       "portIn": "a",
+       "portOut": "Value",
+       "objIn": "op78",
+       "objOut": "op19"
+      }
+     ]
+    },
+    {
+     "name": "colorizeTexture",
+     "value": true
+    },
+    {
+     "name": "Alpha Mask Source",
+     "value": "Luminance"
+    },
+    {
+     "name": "texture",
+     "links": [
+      {
+       "portIn": "texture",
+       "portOut": "texture_out",
+       "objIn": "op78",
+       "objOut": "op42"
+      }
+     ]
+    },
+    {
+     "name": "textureOpacity",
+     "links": [
+      {
+       "portIn": "textureOpacity",
+       "portOut": "texture_out",
+       "objIn": "op78",
+       "objOut": "op42"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op78",
+       "objOut": "op60"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6160,
+     "y": 6044
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Repeat_v2",
+   "id": "op79",
+   "portsIn": [
+    {
+     "name": "Repeats",
+     "value": 7,
+     "links": [
+      {
+       "portIn": "Repeats",
+       "portOut": "Value",
+       "objIn": "op79",
+       "objOut": "op17"
+      }
+     ]
+    },
+    {
+     "name": "Execute",
+     "links": [
+      {
+       "portIn": "Execute",
+       "portOut": "trigger",
+       "objIn": "op79",
+       "objOut": "op78"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 5604
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op80",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": -1
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op80",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 5494
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.MapRange",
+   "id": "op81",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "new min",
+     "value": 0.2
+    },
+    {
+     "name": "new max",
+     "value": 1.3
+    },
+    {
+     "name": "value",
+     "links": [
+      {
+       "portIn": "value",
+       "portOut": "index",
+       "objIn": "op81",
+       "objOut": "op79"
+      }
+     ]
+    },
+    {
+     "name": "old max",
+     "links": [
+      {
+       "portIn": "old max",
+       "portOut": "result",
+       "objIn": "op81",
+       "objOut": "op80"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 5714
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.MapRange",
+   "id": "op82",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "old max",
+     "value": 1
+    },
+    {
+     "name": "new min",
+     "value": 0.9
+    },
+    {
+     "name": "new max",
+     "value": 2.2
+    },
+    {
+     "name": "value",
+     "links": [
+      {
+       "portIn": "value",
+       "portOut": "Result",
+       "objIn": "op82",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5990,
+     "y": 5494
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op83",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op83",
+       "objOut": "op81"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op83",
+       "objOut": "op82"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5820,
+     "y": 5824
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op84",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op84",
+       "objOut": "op31"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op84",
+       "objOut": "op83"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5820,
+     "y": 5934
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op85",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op85",
+       "objOut": "op33"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op85",
+       "objOut": "op83"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6160,
+     "y": 5934
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op86",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op86",
+       "objOut": "op35"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op86",
+       "objOut": "op83"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6500,
+     "y": 5934
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Divide",
+   "id": "op87",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op87",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op87",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6330,
+     "y": 5494
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op88",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op88",
+       "objOut": "op90"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op88",
+       "objOut": "op64"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6840,
+     "y": 5934
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op89",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.5
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "index",
+       "objIn": "op89",
+       "objOut": "op79"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5990,
+     "y": 5714
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op90",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op90",
+       "objOut": "op89"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op90",
+       "objOut": "op87"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6160,
+     "y": 5824
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op91",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op91",
+       "objOut": "op79"
+      }
+     ]
+    },
+    {
+     "name": "posZ",
+     "links": [
+      {
+       "portIn": "posZ",
+       "portOut": "result",
+       "objIn": "op91",
+       "objOut": "op88"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6500,
+     "y": 6044
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Cube_v2",
+   "id": "op92",
+   "portsIn": [
+    {
+     "name": "Width",
+     "value": 1.1,
+     "links": [
+      {
+       "portIn": "Width",
+       "portOut": "result",
+       "objIn": "op92",
+       "objOut": "op93"
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "value": 1.4,
+     "links": [
+      {
+       "portIn": "Height",
+       "portOut": "result",
+       "objIn": "op92",
+       "objOut": "op94"
+      }
+     ]
+    },
+    {
+     "name": "Length",
+     "value": 0.02
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op92",
+       "objOut": "op91"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6726.666666666667,
+     "y": 6154
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op93",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.7
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op93",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6670,
+     "y": 5494
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op94",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.85
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Value",
+       "objIn": "op94",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 7010,
+     "y": 5494
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op95",
+   "portsIn": [
+    {
+     "name": "Base Texture",
+     "links": [
+      {
+       "portIn": "Base Texture",
+       "portOut": "texture",
+       "objIn": "op95",
+       "objOut": "op46"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 3",
+       "objIn": "op95",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 6582
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Fog_v4",
+   "id": "op96",
+   "portsIn": [
+    {
+     "name": "Fog Start",
+     "value": 3
+    },
+    {
+     "name": "Fog End",
+     "value": 9
+    },
+    {
+     "name": "Fog Density",
+     "value": 1
+    },
+    {
+     "name": "nearplane",
+     "value": 0.1
+    },
+    {
+     "name": "farplane",
+     "value": 20
+    },
+    {
+     "name": "Fog A",
+     "value": 1
+    },
+    {
+     "name": "Fog R",
+     "links": [
+      {
+       "portIn": "Fog R",
+       "portOut": "Value",
+       "objIn": "op96",
+       "objOut": "op37"
+      }
+     ]
+    },
+    {
+     "name": "Fog G",
+     "links": [
+      {
+       "portIn": "Fog G",
+       "portOut": "Value",
+       "objIn": "op96",
+       "objOut": "op39"
+      }
+     ]
+    },
+    {
+     "name": "Fog B",
+     "links": [
+      {
+       "portIn": "Fog B",
+       "portOut": "Value",
+       "objIn": "op96",
+       "objOut": "op41"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op96",
+       "objOut": "op95"
+      }
+     ]
+    },
+    {
+     "name": "Depth Texture",
+     "links": [
+      {
+       "portIn": "Depth Texture",
+       "portOut": "textureDepth",
+       "objIn": "op96",
+       "objOut": "op46"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 6692
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op97",
+   "portsIn": [
+    {
+     "name": "Size",
+     "value": "Manual"
+    },
+    {
+     "name": "Width",
+     "value": 480
+    },
+    {
+     "name": "Height",
+     "value": 270
+    },
+    {
+     "name": "Base Texture",
+     "links": [
+      {
+       "portIn": "Base Texture",
+       "portOut": "texture_out",
+       "objIn": "op97",
+       "objOut": "op95"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 4",
+       "objIn": "op97",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6368.5,
+     "y": 6608
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Blur",
+   "id": "op98",
+   "portsIn": [
+    {
+     "name": "amount",
+     "value": 5
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op98",
+       "objOut": "op97"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6368.5,
+     "y": 6718
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Math.RgbMath",
+   "id": "op99",
+   "portsIn": [
+    {
+     "name": "Operation",
+     "value": "c*x"
+    },
+    {
+     "name": "r",
+     "value": 1.5,
+     "links": [
+      {
+       "portIn": "r",
+       "portOut": "result",
+       "objIn": "op99",
+       "objOut": "op100"
+      }
+     ]
+    },
+    {
+     "name": "g",
+     "value": 1.5,
+     "links": [
+      {
+       "portIn": "g",
+       "portOut": "result",
+       "objIn": "op99",
+       "objOut": "op100"
+      }
+     ]
+    },
+    {
+     "name": "b",
+     "value": 1.5,
+     "links": [
+      {
+       "portIn": "b",
+       "portOut": "result",
+       "objIn": "op99",
+       "objOut": "op100"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op99",
+       "objOut": "op98"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6558.5,
+     "y": 6828
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.MapRange",
+   "id": "op100",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "old max",
+     "value": 1
+    },
+    {
+     "name": "new min",
+     "value": 1.5
+    },
+    {
+     "name": "new max",
+     "value": 2.8
+    },
+    {
+     "name": "value",
+     "links": [
+      {
+       "portIn": "value",
+       "portOut": "Result",
+       "objIn": "op100",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6748.5,
+     "y": 6608
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op101",
+   "portsIn": [
+    {
+     "name": "Base Texture",
+     "links": [
+      {
+       "portIn": "Base Texture",
+       "portOut": "texture_out",
+       "objIn": "op101",
+       "objOut": "op95"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 5",
+       "objIn": "op101",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 7088.5,
+     "y": 6608
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.DrawImage_v3",
+   "id": "op102",
+   "portsIn": [
+    {
+     "name": "amount",
+     "value": 1
+    },
+    {
+     "name": "blendMode",
+     "value": "add"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op102",
+       "objOut": "op101"
+      }
+     ]
+    },
+    {
+     "name": "Image",
+     "links": [
+      {
+       "portIn": "Image",
+       "portOut": "texture_out",
+       "objIn": "op102",
+       "objOut": "op97"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6728.5,
+     "y": 6718
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Gradient_v2",
+   "id": "op103",
+   "portsIn": [
+    {
+     "name": "Type",
+     "value": "Radial"
+    },
+    {
+     "name": "Pos",
+     "value": 0.4
+    },
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "Blend Mode",
+     "value": "add"
+    },
+    {
+     "name": "r",
+     "value": 0.03
+    },
+    {
+     "name": "g",
+     "value": 0.11
+    },
+    {
+     "name": "b",
+     "value": 0.09
+    },
+    {
+     "name": "r2",
+     "value": 0.01
+    },
+    {
+     "name": "g2",
+     "value": 0.04
+    },
+    {
+     "name": "b2",
+     "value": 0.035
+    },
+    {
+     "name": "r3",
+     "value": 0
+    },
+    {
+     "name": "g3",
+     "value": 0
+    },
+    {
+     "name": "b3",
+     "value": 0
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op103",
+       "objOut": "op102"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6898.5,
+     "y": 6828
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Gradient_v2",
+   "id": "op104",
+   "portsIn": [
+    {
+     "name": "Type",
+     "value": "X"
+    },
+    {
+     "name": "Pos",
+     "value": 0.5
+    },
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "Blend Mode",
+     "value": "multiply"
+    },
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 1
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "r2",
+     "value": 0.75
+    },
+    {
+     "name": "g2",
+     "value": 0.8
+    },
+    {
+     "name": "b2",
+     "value": 0.8
+    },
+    {
+     "name": "r3",
+     "value": 0.35
+    },
+    {
+     "name": "g3",
+     "value": 0.4
+    },
+    {
+     "name": "b3",
+     "value": 0.42
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op104",
+       "objOut": "op103"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6898.5,
+     "y": 6938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ChromaticAberration_v2",
+   "id": "op105",
+   "portsIn": [
+    {
+     "name": "Pixel",
+     "value": 1.5
+    },
+    {
+     "name": "Amount",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op105",
+       "objOut": "op104"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6898.5,
+     "y": 7048
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Vignette_v3",
+   "id": "op106",
+   "portsIn": [
+    {
+     "name": "Radius",
+     "value": 0.2
+    },
+    {
+     "name": "Sharp",
+     "value": 0.4
+    },
+    {
+     "name": "Strength",
+     "value": 0.8
+    },
+    {
+     "name": "Aspect",
+     "value": 0.5625
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op106",
+       "objOut": "op105"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6898.5,
+     "y": 7158
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Noise.Grain",
+   "id": "op107",
+   "portsIn": [
+    {
+     "name": "Amount",
+     "value": 0.04
+    },
+    {
+     "name": "Speed",
+     "value": 5
+    },
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Trigger",
+       "objIn": "op107",
+       "objOut": "op106"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6898.5,
+     "y": 7268
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op108",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 6",
+       "objIn": "op108",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op108",
+       "objOut": "op101"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 7088.5,
+     "y": 6718
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op109",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16k · Glass cubes, 3D from ops"
+    },
+    {
+     "name": "text",
+     "value": "Two big lattice cubes floating in the dark, slowly swaying, and\ninside each a row of thin glass slabs standing one behind the\nother.\nThe lattice is thin boxes (Cube_v2) along the edges of a 4 x 4 x\n4 grid, drawn by two nested loops; the slabs are thin boxes too,\nwith a texture that is bright at the border and dark in the\nmiddle, used as colour and as opacity: glass with glowing edges.\nThe front slabs are the brightest; loud = they flare. Fog and a\nglow do the rest.\nEvery step is an op: link any texture_out into a VizTexture to\nsee that step alone; change a value and watch. The controls (SEL\nin the switcher) have the names of the shader version's: each is\na variable, linked to the ops' ports."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op110",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5600,
+     "y": 518
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op111",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The level"
+    },
+    {
+     "name": "text",
+     "value": "Audio level as in lesson 06: loud = the glass slabs flare up and\nglow more."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 1068
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op112",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5600,
+     "y": 1018
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 780,
+     "h": 632,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op113",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "1 · The glass texture"
+    },
+    {
+     "name": "text",
+     "value": "A small texture (256 x 256) for the slabs: Color fills it dark\ngrey, GridTexture with one cell draws a white frame\naround it (lighten: the frame stays, the inside keeps the grey),\na Gradient darkens it towards the top. The slab material uses it\ntwice:\nas colour and as opacity (its brightness), so the frame is solid\nand the middle is see-through glass."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 1800
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op114",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5600,
+     "y": 1750
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 644,
+     "h": 762,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op115",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "2 · Camera and the two cubes"
+    },
+    {
+     "name": "text",
+     "value": "RenderToTexture (4x MSAA) -> Perspective (45 degrees; cables'\ncamera is at 0, 0, 2 looking down -Z).\nRepeat_v2 runs twice, once per cube: index 0 is the far cube on\nthe left, index 1 the near one on the right (far ones first: the\nglass\nis drawn back to front). Transform places it (x = -1.3 + index x\n2.5, z = -4.2 + index x 1.4), tilts it 18 degrees forward and\nturns it: the sine (Math.Sine) of\ntime x speed, times sway, plus 52 degrees for the left cube and\n-52 for the right. Sequence: first the lattice, then the glass."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 2662
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op116",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5600,
+     "y": 2612
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1420,
+     "h": 1170,
+     "id": "area4"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op117",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "3 · The lattice"
+    },
+    {
+     "name": "text",
+     "value": "BasicMaterial in \"lines\". Two nested Repeat_v2 (cells + 1 times\neach) give every pair i, j of grid positions\na = i x size / cells - size / 2. For each pair three thin boxes:\none along X at (0, a_i, a_j), one along Y at (a_i, 0, a_j), one\nalong Z\nat (a_i, a_j, 0). Each box is a Cube_v2 that is size long and\nline thick: 3 x 25 boxes make the 4 x 4 x 4 lattice."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 3932
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op118",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5600,
+     "y": 3882
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1785.8333333333335,
+     "h": 1092,
+     "id": "area5"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op119",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "4 · The glass slabs"
+    },
+    {
+     "name": "text",
+     "value": "BasicMaterial with the glass texture as texture (colorized by\nthe colour) and as opacity (Luminance): see-through\nglass with solid edges; its alpha is \"glass\". Repeat_v2 (slabs\ntimes) puts slab k at z = (k + 0.5) x size / slabs - size / 2,\nback to front.\nIts colour: glow x brightness x flare. Brightness: MapRange from\n0.2 (the back slab) to 1.3 (the front one); flare: the level\nmapped to 0.9 .. 2.2\n(above 1 the colour saturates to white, and the glow picks it\nup). Cube_v2: 0.7 x size wide, 0.85 x size high, 0.02 thin."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 5124
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op120",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5600,
+     "y": 5074
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1760,
+     "h": 1170,
+     "id": "area6"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op121",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "5 · Fog"
+    },
+    {
+     "name": "text",
+     "value": "Fog_v4 by the depth (RenderToTexture's textureDepth): from 3\nunits on towards bg, all of it at 9. Near and far plane as in\nPerspective."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5650,
+     "y": 6394
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op122",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 5600,
+     "y": 6344
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 618.5,
+     "h": 438,
+     "id": "area7"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op123",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "6 · Glow and finish"
+    },
+    {
+     "name": "text",
+     "value": "A wide glow (lesson 09; the level brightens it), a faint green\nhaze in the middle (a radial Gradient, add), light from the left\n(Gradient, multiply: full on the left, a third on\nthe right), a little chromatic aberration, vignette, grain."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6368.5,
+     "y": 6394
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op124",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 6318.5,
+     "y": 6344
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 1014,
+     "id": "area8"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op125",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Controls"
+    },
+    {
+     "name": "text",
+     "value": "size: the cubes' edge length. cells: the lattice cells per edge.\nline: how thick the lattice lines are. slabs: glass slabs per\ncube.\nglass: how opaque the slabs are. sway: how far the cubes turn\n(degrees), speed: how fast.\nlines: the lattice colour, glow: the slabs' colour, bg: the\nbackground (the fog fades into it)."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 2662
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op126",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 2612
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 5500,
+     "h": 542,
+     "id": "area2"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

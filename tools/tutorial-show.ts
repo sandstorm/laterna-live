@@ -2628,6 +2628,350 @@ function blobsOps(): Lesson {
   return L;
 }
 
+function glassCubesOps(): Lesson {
+  const L = new Lesson();
+  L.intro("16k · Glass cubes, 3D from ops", `
+    Two big lattice cubes floating in the dark, slowly swaying, and inside each a row of thin glass slabs standing one behind the other.
+    The lattice is thin boxes (Cube_v2) along the edges of a 4 x 4 x 4 grid, drawn by two nested loops; the slabs are thin boxes too,
+    with a texture that is bright at the border and dark in the middle, used as colour and as opacity: glass with glowing edges.
+    The front slabs are the brightest; loud = they flare. Fog and a glow do the rest.
+    ${OPS_NOTE} ${OPS_CONTROLS}`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: loud = the glass slabs flare up and glow more.");
+  const level = loudness(L, seq);
+  L.part("Controls", `size: the cubes' edge length. cells: the lattice cells per edge. line: how thick the lattice lines are. slabs: glass slabs per cube.
+    glass: how opaque the slabs are. sway: how far the cubes turn (degrees), speed: how fast.
+    lines: the lattice colour, glow: the slabs' colour, bg: the background (the fog fades into it).`);
+  const size = L.number("size", 1.6, [0.8, 2.4]);
+  const cells = L.number("cells", 4, [1, 8]);
+  const line = L.number("line", 0.012, [0.004, 0.04]);
+  const slabs = L.number("slabs", 7, [2, 16]);
+  const glass = L.number("glass", 0.85, [0, 1]);
+  const sway = L.number("sway", 18, [0, 35]);
+  const speed = L.number("speed", 0.3, [0, 1]);
+  const lineRgb = colorVar(L, "lines", NEOS.green);
+  const glowRgb = colorVar(L, "glow", [0.55, 1, 0.75]);
+  const bgRgb = colorVar(L, "bg", [0.006, 0.022, 0.024]);
+  L.part("1 · The glass texture", `A small texture (256 x 256) for the slabs: Color fills it dark grey, GridTexture with one cell draws a white frame
+    around it (lighten: the frame stays, the inside keeps the grey), a Gradient darkens it towards the top. The slab material uses it twice:
+    as colour and as opacity (its brightness), so the frame is solid and the middle is see-through glass.`);
+  const gc = L.op(COMPOSE, { Size: "Manual", Width: 256, Height: 256 });
+  const fill = L.op("Ops.Gl.ImageCompose.Color_v2", { Amount: 1, r: 0.12, g: 0.12, b: 0.12, A: 1, "Blend Mode": "normal" });
+  const frame = L.op("Ops.Gl.ImageCompose.GridTexture_v2", { "Blend Mode": "lighten", Amount: 1, "Cells X": 1, "Cells Y": 1, "Line thickness X": 0.46, "Line thickness Y": 0.47, "Line red": 1, "Line green": 1, "Line Blue": 1 });
+  const sheen = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Y", Pos: 0.5, Amount: 1, "Blend Mode": "multiply", r: 1, g: 1, b: 1, r2: 0.8, g2: 0.8, b2: 0.8, r3: 0.45, g3: 0.45, b3: 0.45 });
+  L.link(seq, "trigger 1", gc, "Render").link(gc, "Next", fill, "render").link(fill, "trigger", frame, "render").link(frame, "trigger", sheen, "Render");
+  L.part("2 · Camera and the two cubes", `RenderToTexture (4x MSAA) -> Perspective (45 degrees; cables' camera is at 0, 0, 2 looking down -Z).
+    Repeat_v2 runs twice, once per cube: index 0 is the far cube on the left, index 1 the near one on the right (far ones first: the glass
+    is drawn back to front). Transform places it (x = -1.3 + index x 2.5, z = -4.2 + index x 1.4), tilts it 18 degrees forward and turns it: the sine (Math.Sine) of
+    time x speed, times sway, plus 52 degrees for the left cube and -52 for the right. Sequence: first the lattice, then the glass.`);
+  const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
+  const persp = L.op("Ops.Gl.Perspective", { "fov y": 45, "frustum near": 0.1, "frustum far": 20 });
+  const t = clockVar(L, speed);
+  const swing = L.op("Ops.Math.Sine");
+  L.link(t, "result", swing, "value");
+  const cubes = L.op("Ops.Trigger.Repeat_v2", { Repeats: 2 });
+  const place = L.op("Ops.Graphics.Transform", { rotX: 18 });
+  const px = L.op("Ops.Math.Sum", { number2: -1.3 });
+  const pz = L.op("Ops.Math.Sum", { number2: -4.2 });
+  L.link(times(L, [cubes, "index"], 2.5), "result", px, "number1").link(times(L, [cubes, "index"], 1.4), "result", pz, "number1");
+  const ry = L.op("Ops.Math.Sum");
+  const side = L.op("Ops.Math.MapRange", { "old min": 0, "old max": 1, "new min": 52, "new max": -52 });
+  L.link(cubes, "index", side, "value").link(times(L, [swing, "result"], [sway, "Value"]), "result", ry, "number1").link(side, "result", ry, "number2");
+  const parts = L.op("Ops.Trigger.Sequence");
+  L.link(seq, "trigger 2", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", cubes, "Execute").link(cubes, "Next", place, "render");
+  L.link(px, "result", place, "posX").link(pz, "result", place, "posZ").link(ry, "result", place, "rotY").link(place, "trigger", parts, "exe");
+  L.part("3 · The lattice", `BasicMaterial in "lines". Two nested Repeat_v2 (cells + 1 times each) give every pair i, j of grid positions
+    a = i x size / cells - size / 2. For each pair three thin boxes: one along X at (0, a_i, a_j), one along Y at (a_i, 0, a_j), one along Z
+    at (a_i, a_j, 0). Each box is a Cube_v2 that is size long and line thick: 3 x 25 boxes make the 4 x 4 x 4 lattice.`);
+  const latMat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 0.36, g: 0.71, b: 0.3, a: 1 });
+  linkRGB(L, lineRgb, latMat);
+  const n1 = L.op("Ops.Math.Sum", { number2: 1 });
+  L.link(cells, "Value", n1, "number1");
+  const step = L.op("Ops.Math.Divide");
+  L.link(size, "Value", step, "number1").link(cells, "Value", step, "number2");
+  const half = times(L, [size, "Value"], -0.5);
+  const repI = L.op("Ops.Trigger.Repeat_v2", { Repeats: 5 });
+  const repJ = L.op("Ops.Trigger.Repeat_v2", { Repeats: 5 });
+  L.link(parts, "trigger 0", latMat, "render").link(latMat, "trigger", repI, "Execute").link(repI, "Next", repJ, "Execute");
+  L.link(n1, "result", repI, "Repeats").link(n1, "result", repJ, "Repeats");
+  const at = (rep: string) => {
+    const a = L.op("Ops.Math.Sum");
+    L.link(times(L, [rep, "index"], [step, "result"]), "result", a, "number1").link(half, "result", a, "number2");
+    return a;
+  };
+  const ai = at(repI), aj = at(repJ);
+  const axes = L.op("Ops.Trigger.Sequence");
+  L.link(repJ, "Next", axes, "exe");
+  ([["Width", "posY", "posZ"], ["Height", "posX", "posZ"], ["Length", "posX", "posY"]] as const).forEach(([long, p, q], k) => {
+    const tr = L.op("Ops.Graphics.Transform");
+    const bar = L.op("Ops.Graphics.Meshes.Cube_v2", { Width: 0.012, Height: 0.012, Length: 0.012 });
+    for (const dim of ["Width", "Height", "Length"]) L.link(dim === long ? size : line, "Value", bar, dim);
+    L.link(axes, `trigger ${k}`, tr, "render").link(ai, "result", tr, p).link(aj, "result", tr, q).link(tr, "trigger", bar, "Render");
+  });
+  L.part("4 · The glass slabs", `BasicMaterial with the glass texture as texture (colorized by the colour) and as opacity (Luminance): see-through
+    glass with solid edges; its alpha is "glass". Repeat_v2 (slabs times) puts slab k at z = (k + 0.5) x size / slabs - size / 2, back to front.
+    Its colour: glow x brightness x flare. Brightness: MapRange from 0.2 (the back slab) to 1.3 (the front one); flare: the level mapped to 0.9 .. 2.2
+    (above 1 the colour saturates to white, and the glow picks it up). Cube_v2: 0.7 x size wide, 0.85 x size high, 0.02 thin.`);
+  const slabMat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 0.7, colorizeTexture: true, "Alpha Mask Source": "Luminance" });
+  L.link(gc, "texture_out", slabMat, "texture").link(gc, "texture_out", slabMat, "textureOpacity").link(glass, "Value", slabMat, "a");
+  const rep = L.op("Ops.Trigger.Repeat_v2", { Repeats: 7 });
+  L.link(parts, "trigger 1", slabMat, "render").link(slabs, "Value", rep, "Repeats");
+  const last = L.op("Ops.Math.Sum", { number2: -1 });
+  L.link(slabs, "Value", last, "number1");
+  const bright = L.op("Ops.Math.MapRange", { "old min": 0, "new min": 0.2, "new max": 1.3 });
+  L.link(rep, "index", bright, "value").link(last, "result", bright, "old max");
+  const flare = levelTo(L, level, 0.9, 2.2);
+  const shade = times(L, [bright, "result"], [flare, "result"]);
+  linkRGB(L, glowRgb.map((c) => [times(L, c, [shade, "result"]), "result"] as [string, string]), slabMat);
+  const gap = L.op("Ops.Math.Divide");
+  L.link(size, "Value", gap, "number1").link(slabs, "Value", gap, "number2");
+  const z = L.op("Ops.Math.Sum");
+  const z0 = L.op("Ops.Math.Sum", { number2: 0.5 });
+  L.link(rep, "index", z0, "number1").link(times(L, [z0, "result"], [gap, "result"]), "result", z, "number1").link(half, "result", z, "number2");
+  const slabT = L.op("Ops.Graphics.Transform");
+  const slab = L.op("Ops.Graphics.Meshes.Cube_v2", { Width: 1.1, Height: 1.4, Length: 0.02 });
+  L.link(slabMat, "trigger", rep, "Execute").link(rep, "Next", slabT, "render").link(z, "result", slabT, "posZ").link(slabT, "trigger", slab, "Render");
+  L.link(times(L, [size, "Value"], 0.7), "result", slab, "Width").link(times(L, [size, "Value"], 0.85), "result", slab, "Height");
+  L.part("5 · Fog", "Fog_v4 by the depth (RenderToTexture's textureDepth): from 3 units on towards bg, all of it at 9. Near and far plane as in Perspective.");
+  const fogC = L.op(COMPOSE);
+  const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 3, "Fog End": 9, "Fog Density": 1, nearplane: 0.1, farplane: 20, "Fog A": 1 });
+  linkRGB(L, bgRgb, fog, ["Fog R", "Fog G", "Fog B"]);
+  L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture");
+  L.part("6 · Glow and finish", `A wide glow (lesson 09; the level brightens it), a faint green haze in the middle (a radial Gradient, add), light from the left (Gradient, multiply: full on the left, a third on
+    the right), a little chromatic aberration, vignette, grain.`);
+  const [small, boost] = glow(L, [fogC, "texture_out"], 5, 1.5);
+  const g = levelTo(L, level, 1.5, 2.8);
+  L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
+  const fin = L.op(COMPOSE);
+  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
+  const haze = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.4, Amount: 1, "Blend Mode": "add", r: 0.03, g: 0.11, b: 0.09, r2: 0.01, g2: 0.04, b2: 0.035, r3: 0, g3: 0, b3: 0 });
+  const light = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "X", Pos: 0.5, Amount: 1, "Blend Mode": "multiply", r: 1, g: 1, b: 1, r2: 0.75, g2: 0.8, b2: 0.8, r3: 0.35, g3: 0.4, b3: 0.42 });
+  const ca = L.op("Ops.Gl.ImageCompose.ChromaticAberration_v2", { Pixel: 1.5, Amount: 1 });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
+  const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
+  L.link(fogC, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", haze, "Render").link(haze, "Next", light, "Render").link(light, "Next", ca, "render").link(ca, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
+  const full = L.op(FULL);
+  L.link(seq, "trigger 3", fogC, "Render").link(seq, "trigger 4", small, "Render").link(seq, "trigger 5", fin, "Render").link(seq, "trigger 6", full, "render").link(fin, "texture_out", full, "Texture");
+  return L;
+}
+
+function wormholeOps(): Lesson {
+  const L = new Lesson();
+  L.intro("16l · Wormhole, 3D from ops", `
+    A funnel of light streaks curving away into deep space: 200 thin dashed rings, one behind the other, flying towards you. At the mouth
+    they are wide, further in they shrink fast and their centres drift to the side, so the tube bends away to a light at its far end.
+    Each ring is turned a little more than the one before it, so the dashes line up into spiral streaks; ZoomBlur smears everything
+    towards the far end, like speed. Copper on one side, blue-white on the other, dust in the dark. Loud = brighter glow.
+    ${OPS_NOTE} ${OPS_CONTROLS}`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: loud = a brighter glow.");
+  const level = loudness(L, seq);
+  L.part("Controls", `rings: how many. speed: rings per second flying towards you. twist: degrees each ring is turned against the one before
+    (the spiral). spin: how fast the spiral turns. bend: how far the tube curves away. colA: copper (left), colB: blue-white (right), bg: the background.`);
+  const rings = L.number("rings", 200, [40, 300]);
+  const speed = L.number("speed", 3, [0, 12]);
+  const twist = L.number("twist", 2.5, [0, 6]);
+  const spin = L.number("spin", 12, [-60, 60]);
+  const bend = L.number("bend", 1, [0, 1.5]);
+  const colA = colorVar(L, "colA", [1, 0.42, 0.12]);
+  const colB = colorVar(L, "colB", [0.45, 0.75, 1]);
+  L.part("Camera", `RenderToTexture (4x MSAA): everything below is drawn into a texture, with its depth (for the fog). Perspective: 60 degrees;
+    the camera sits at 0, 0, 2 looking down -Z. No lights: the streaks are light themselves (BasicMaterial, white; the colour comes later).`);
+  const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
+  const persp = L.op("Ops.Gl.Perspective", { "fov y": 60, "frustum near": 0.1, "frustum far": 40 });
+  const parts = L.op("Ops.Trigger.Sequence");
+  L.link(seq, "trigger 1", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", parts, "exe");
+  // the tube's path: depth u (0 = at the camera, 1 = the far end) -> position and size, as MathExpressions
+  const path = (u: [string, string]) => {
+    const expr = (e: string, b?: [string, string]) => {
+      const m = L.op("Ops.Math.MathExpression", { Expression: e, A: 0, B: 0 });
+      L.link(u[0], u[1], m, "A");
+      if (b) L.link(b[0], b[1], m, "B");
+      return m;
+    };
+    return { x: expr("(b * 1.6 * (1 - (1 - a) ** 2.5) - 0.3) * (2.6 + 24 * a) * 0.58", [bend, "Value"]), y: expr("(b * 0.5 * (1 - (1 - a) ** 2.5) - 0.15) * (2.6 + 24 * a) * 0.58", [bend, "Value"]),
+      z: expr("-0.6 - a * 24"), r: expr("(0.8 * exp(-a * 4.5) + 0.015) * (2.6 + 24 * a) * 0.58") };
+  };
+  L.part("The rings", `Repeat runs its Next "rings" times; index is the ring's number. MathExpression u = (index + 1 - time x speed mod 1) / rings:
+    the ring's depth from 0 (at the camera) to 1, every ring moving one place forward per 1 / speed seconds, endlessly.
+    From u (four MathExpressions): z = -0.6 - 24 u, one behind the other; the distance to the camera is then 2.6 + 24 u.
+    Size and centre are planned as places in the picture, times that distance x 0.58 (tan 30 degrees), so they land there whatever the depth:
+    size 0.8 exp(-4.5 u) of the picture height (wide at the mouth, then narrowing: the funnel); the centre moves from left of the middle
+    to the upper right, bend x (1 - (1 - u)^2.5): fast at first, then slower, so the tube curves. Turn = u x rings x twist + time x spin.
+    a (alpha) = u x 6, at most 0.5: rings close to the camera fade in, and where many rings overlap (the tube's side) they do not burn out white.
+    Circle_v4: radius 1 (Transform's scale makes the size), innerRadius 0.985 (a thin ring), 240 segments of which every 3rd is drawn
+    (steps 3): 80 short dashes. Ring after ring the dashes line up: the streaks.`);
+  const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 1 });
+  const rep = L.op("Ops.Trigger.Repeat_v2", { Repeats: 200 });
+  const t = clockVar(L, speed);
+  const u = L.op("Ops.Math.MathExpression", { Expression: "(a + 1 - b % 1) / c", A: 0, B: 0, C: 200 });
+  L.link(rep, "index", u, "A").link(t, "result", u, "B").link(rings, "Value", u, "C");
+  const p = path([u, "Result"]);
+  const turn = L.op("Ops.Math.MathExpression", { Expression: "a * b * c + d", A: 0, B: 200, C: 2.5, D: 0 });
+  L.link(u, "Result", turn, "A").link(rings, "Value", turn, "B").link(twist, "Value", turn, "C").link(clockVar(L, spin), "result", turn, "D");
+  const fade = L.op("Ops.Math.MathExpression", { Expression: "min(0.5, a * 6)", A: 0 });
+  L.link(u, "Result", fade, "A").link(fade, "Result", mat, "a");
+  const tr = L.op("Ops.Graphics.Transform");
+  const ring = L.op(CIRCLE, { radius: 1, innerRadius: 0.985, segments: 240, steps: 3 });
+  L.link(parts, "trigger 0", mat, "render").link(mat, "trigger", rep, "Execute").link(rings, "Value", rep, "Repeats").link(rep, "Next", tr, "render");
+  L.link(p.x, "Result", tr, "posX").link(p.y, "Result", tr, "posY").link(p.z, "Result", tr, "posZ").link(p.r, "Result", tr, "scale").link(turn, "Result", tr, "rotZ");
+  L.link(tr, "trigger", ring, "render");
+  L.part("The light at the end", `The same path at u = 1 (a Number op) places a small sphere at the far end of the tube; the glow below makes it shine.
+    Dust: 400 random points in a ball (PointsSphereRandom), drawn as tiny points (PointCloudFromArray, PointMaterial), turning slowly.`);
+  const one = L.op("Ops.Number.Number", { value: 1 });
+  const e = path([one, "result"]);
+  const coreMat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 0.95, b: 0.85, a: 1 });
+  const coreT = L.op("Ops.Graphics.Transform");
+  const core = L.op("Ops.Graphics.Meshes.Sphere_v3", { radius: 0.6 });
+  L.link(parts, "trigger 1", coreMat, "render").link(coreMat, "trigger", coreT, "render").link(coreT, "trigger", core, "render");
+  L.link(e.x, "Result", coreT, "posX").link(e.y, "Result", coreT, "posY").link(e.z, "Result", coreT, "posZ");
+  const dustMat = L.op("Ops.Gl.Shader.PointMaterial_v6", { PointSize: 3, "Size in Pixels": true, r: 1, g: 0.9, b: 0.8, a: 0.7 });
+  const dustT = L.op("Ops.Graphics.Transform", { posZ: -2 });
+  const pts = L.op("Ops.Array.PointArray.PointsSphereRandom", { "Amount of points": 400, "Sphere size": 3, "Random seed": 5, "Random distance from sphere": 1 });
+  const cloud = L.op("Ops.Gl.Meshes.PointCloudFromArray_v2");
+  L.link(parts, "trigger 2", dustMat, "render").link(dustMat, "trigger", dustT, "render").link(dustT, "trigger", cloud, "exe").link(pts, "Array out", cloud, "Array");
+  L.link(clock(L, 3), "result", dustT, "rotZ");
+  L.part("Fog and colour", `Fog_v4 by depth (textureDepth): the far rings sink into black from 2 units on, all of it at 34. Near and far plane as in Perspective.
+    ZoomBlur (Strength 0.2) smears every pixel towards the far end of the tube (X, Y: where it lies in the picture, following bend): speed streaks,
+    and the dust becomes little shooting lines. RgbMath x 2.3 brings back the brightness the blur averaged away.
+    Then the colour: the streaks are white, Gradient (X, multiply) tints them colA on the left, warm white in the middle, colB on the right.`);
+  const fogC = L.op(COMPOSE);
+  const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 2, "Fog End": 34, "Fog Density": 1, nearplane: 0.1, farplane: 40, "Fog R": 0, "Fog G": 0, "Fog B": 0, "Fog A": 1 });
+  const tintG = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "X", Pos: 0.5, Width: 1, Amount: 1, "Blend Mode": "multiply", r2: 0.95, g2: 0.8, b2: 0.75 });
+  linkRGB(L, colA, tintG);
+  linkRGB(L, colB, tintG, ["r3", "g3", "b3"]);
+  const zoom = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.2, Samples: 30 });
+  const lift = L.op("Ops.Gl.ImageCompose.Math.RgbMath", tint([1, 1, 1], 2.3));
+  const zx = L.op("Ops.Math.MathExpression", { Expression: "(a * 1.6 - 0.3) / 1.78", A: 1 });
+  const zy = L.op("Ops.Math.MathExpression", { Expression: "a * 0.5 - 0.15", A: 1 });
+  L.link(bend, "Value", zx, "A").link(bend, "Value", zy, "A").link(zx, "Result", zoom, "X").link(zy, "Result", zoom, "Y");
+  L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture").link(fog, "trigger", zoom, "render");
+  L.link(zoom, "trigger", lift, "Render").link(lift, "trigger", tintG, "Render");
+  L.part("Glow and finish", "A wide glow (lesson 09; the level brightens it) added on top, the background \"bg\" behind (lighten), chromatic aberration, vignette, grain.");
+  const [small, boost] = glow(L, [fogC, "texture_out"], 5, 1.4);
+  const g = levelTo(L, level, 1.4, 2.8);
+  L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
+  const fin = L.op(COMPOSE);
+  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
+  const bgT = backdrop(L, [0.01, 0.008, 0.025]);
+  const ca = L.op("Ops.Gl.ImageCompose.ChromaticAberration_v2", { Pixel: 1.5, Amount: 1 });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
+  const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
+  L.link(fogC, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", bgT, "render").link(bgT, "trigger", ca, "render").link(ca, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
+  const full = L.op(FULL);
+  L.link(seq, "trigger 2", fogC, "Render").link(seq, "trigger 3", small, "Render").link(seq, "trigger 4", fin, "Render").link(seq, "trigger 5", full, "render").link(fin, "texture_out", full, "Texture");
+  return L;
+}
+
+function logoStreaksOps(): Lesson {
+  const L = new Lesson();
+  L.intro("16m · Logo warp, 3D from ops", `
+    The hyperspace look: the logo glows in the middle, more than a thousand thin light streaks shoot past it towards you. In 3D every streak is a long
+    thin box lying along the view (Z); the perspective alone makes them all point out of the centre. One MeshInstancer draws hundreds of them in
+    one go; their places come from random arrays. Fog lets them come out of the dark, a strong glow and ZoomBlur make the light.
+    ${OPS_NOTE} ${OPS_CONTROLS}`);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The level", "Audio level as in lesson 06: loud = faster flight and more glow.");
+  const level = loudness(L, seq);
+  L.part("Controls", `speed: flight speed when quiet (units per second; loud is up to 3x). spread: how far from the axis the streaks fly.
+    size: the logo's width. streakA: most streaks, streakB: the few warm ones, logoCol: the logo. bg: the background and the fog.`);
+  const speed = L.number("speed", 5, [0, 20]);
+  const spread = L.number("spread", 2.2, [0.8, 5]);
+  const size = L.number("size", 1.8, [0.5, 3]);
+  const colA = colorVar(L, "streakA", [0.42, 1, 0.86]);
+  const colB = colorVar(L, "streakB", SAND.sand);
+  const logoCol = colorVar(L, "logoCol", [0.85, 1, 0.97]);
+  const bgRgb = colorVar(L, "bg", [0.004, 0.012, 0.02]);
+  L.part("1 · The flight", `Delta of the Timer: the seconds since the last frame (negative: Delta counts old - new). Times the speed (more when loud,
+    MapRange: -speed .. -3 x speed) gives the way of this frame; AddUp adds it up every frame. That is the distance flown: speeding up never jumps.
+    Modulo 24: the streak field is 24 deep, after 24 it starts over.`);
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const delta = L.op("Ops.Math.Delta");
+  L.link(timer, "Time", delta, "Value");
+  const way = times(L, [delta, "Delta"], [levelToVar(L, level, speed, -1, -3), "result"]);
+  const flown = L.op("Ops.Math.AddUp");
+  const fly = L.op("Ops.Math.Modulo", { number2: 24 });
+  L.link(seq, "trigger 1", flown, "Add").link(way, "result", flown, "Number").link(flown, "Result", fly, "number1");
+  L.part("2 · Camera", `RenderToTexture (4x MSAA) -> Perspective (60 degrees; near plane 0.6: a streak right in front of the lens is cut away
+    instead of filling the frame). The camera is at 0, 0, 2 looking down -Z.`);
+  const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
+  const persp = L.op("Ops.Gl.Perspective", { "fov y": 60, "frustum near": 0.6, "frustum far": 60 });
+  const scene = L.op("Ops.Trigger.Sequence");
+  L.link(seq, "trigger 2", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", scene, "exe");
+  L.part("3 · The streaks", `Places: PointsSphereRandom (points on a ball of size 1), TransformArray3 squashes Z to 0 and scales X, Y by spread:
+    a ring around the axis, few points near the middle. RandomNumbersArray3 (0 .. 1) through a second TransformArray3 (only Z, x 24, -24) gives
+    each a depth; ArrayMathArray + adds both. A third random array (0.3 .. 1) scales each streak: thinner, shorter, all a bit different.
+    Cube_v2 (0.02 x 0.02 x 2.4, Render Mesh off) is only the shape: MeshInstancer draws it at every place. BasicMaterial: plain light, no shading.
+    Repeat (2): the field twice, the second 24 further back; Transform moves both by the flown distance. Two fields: 600 in streakA, 60 in streakB.`);
+  const field = (k: number, count: number, rgb: [string, string][]) => {
+    L.at(k + 1, 0);
+    const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { a: 1 });
+    linkRGB(L, rgb, mat);
+    const rep = L.op("Ops.Trigger.Repeat_v2", { Repeats: 2 });
+    const back = times(L, [rep, "index"], -24);
+    const z = L.op("Ops.Math.Sum");
+    const tr = L.op("Ops.Graphics.Transform");
+    const ring = L.op("Ops.Array.PointArray.PointsSphereRandom", { "Amount of points": count, "Sphere size": 1, "Random seed": 11 + k * 7 });
+    const flat = L.op("Ops.Array.TransformArray3", { "Scale Z": 0 });
+    const depth = L.op("Ops.Array.RandomNumbersArray3_v2", { numValues: count, Min: 0, Max: 1, "random seed": 23 + k * 7 });
+    const deep = L.op("Ops.Array.TransformArray3", { "Scale X": 0, "Scale Y": 0, "Scale Z": 24, "Translate Z": -24 });
+    const pos = L.op("Ops.Array.ArrayMathArray", { "Math function": "+" });
+    const sc = L.op("Ops.Array.RandomNumbersArray3_v2", { numValues: count, Min: 0.3, Max: 1, "random seed": 37 + k * 7 });
+    const box = L.op("Ops.Graphics.Meshes.Cube_v2", { "Render Mesh": false, Width: 0.02, Height: 0.02, Length: 2.4 });
+    const inst = L.op("Ops.Gl.MeshInstancer_v4");
+    L.link(scene, `trigger ${k}`, mat, "render").link(mat, "trigger", flat, "Transform").link(flat, "Next", deep, "Transform").link(deep, "Next", rep, "Execute");
+    L.link(ring, "Array out", flat, "Array").link(spread, "Value", flat, "Scale X").link(spread, "Value", flat, "Scale Y").link(depth, "values", deep, "Array");
+    L.link(flat, "Result", pos, "array 0").link(deep, "Result", pos, "array 1");
+    L.link(fly, "result", z, "number1").link(back, "result", z, "number2");
+    L.link(rep, "Next", tr, "render").link(z, "result", tr, "posZ").link(tr, "trigger", box, "Render").link(box, "Next", inst, "exe");
+    L.link(box, "geometry", inst, "geom").link(pos, "Array result", inst, "positions").link(sc, "values", inst, "Scale Array");
+  };
+  field(0, 600, colA);
+  field(1, 60, colB);
+  L.part("4 · The logo", `Drawn last, in the middle of the scene (z 0, 2 in front of the camera), so streaks fly past it. BasicMaterial in logoCol;
+    the logo only gives the shape: textureOpacity with Alpha Mask Source A. Rectangle: width = size, height = size / the logo's Aspect Ratio.
+    Transform: the logo swells a little when loud.`);
+  L.at(3, 0);
+  const logo = logoTexture(L, LOGO, "neoscon.png");
+  const pulse = levelTo(L, level, 1, 1.08);
+  const lt = L.op("Ops.Graphics.Transform");
+  const lm = L.op("Ops.Gl.Shader.BasicMaterial_v3", { a: 1, "Alpha Mask Source": "A" });
+  linkRGB(L, logoCol, lm);
+  const hgt = L.op("Ops.Math.Divide");
+  const rect = L.op(RECT, { width: 1.5, height: 0.48 });
+  L.link(scene, "trigger 2", lt, "render").link(pulse, "result", lt, "scale").link(lt, "trigger", lm, "render").link(lm, "trigger", rect, "render");
+  L.link(logo, "Texture", lm, "textureOpacity").link(size, "Value", hgt, "number1").link(logo, "Aspect Ratio", hgt, "number2");
+  L.link(size, "Value", rect, "width").link(hgt, "result", rect, "height");
+  L.part("5 · Fog", "Fog_v4 by depth: far streaks fade into bg, from 2 units on, all of it at 22. Near and far plane as in Perspective (0.6, 60).");
+  const fogC = L.op(COMPOSE);
+  const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 2, "Fog End": 22, "Fog Density": 1, nearplane: 0.6, farplane: 60, "Fog A": 1 });
+  linkRGB(L, bgRgb, fog, ["Fog R", "Fog G", "Fog B"]);
+  L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture");
+  L.part("6 · Glow and finish", `A wide glow (lesson 09; the level brightens it), ZoomBlur on it from the centre: the glow is drawn out into rays along
+    the flight. A soft CircleTexture in streakA behind the logo is its light. The background "bg" (lighten), chromatic aberration, vignette, grain.`);
+  const [small, boost] = glow(L, [fogC, "texture_out"], 6, 1.3);
+  const g = levelTo(L, level, 1.3, 3);
+  L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
+  const rays = L.op("Ops.Gl.ImageCompose.ZoomBlur_v2", { Strength: 0.3, Samples: 24 });
+  L.link(boost, "trigger", rays, "render");
+  const fin = L.op(COMPOSE);
+  const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 1, blendMode: "add" });
+  const core = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.3, "fade Out": 1, fallOff: "SmoothStep", Amount: 0.22, a: 1, "Blend Mode": "add" });
+  linkRGB(L, colA, core);
+  const bgT = L.op("Ops.Gl.ImageCompose.Color_v2", { Amount: 1, "Blend Mode": "lighten" });
+  linkRGB(L, bgRgb, bgT);
+  const ca = L.op("Ops.Gl.ImageCompose.ChromaticAberration_v2", { Pixel: 1, Amount: 1 });
+  const vig = L.op("Ops.Gl.ImageCompose.Vignette_v3", { Radius: 0.2, Sharp: 0.4, Strength: 0.8, Aspect: 0.5625 });
+  const grain = L.op("Ops.Gl.ImageCompose.Noise.Grain", { Amount: 0.04, Speed: 5, "Blend Mode": "normal" });
+  L.link(fogC, "texture_out", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
+  L.link(add, "trigger", core, "Render").link(core, "Next", bgT, "render").link(bgT, "trigger", ca, "render").link(ca, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
+  const full = L.op(FULL);
+  L.link(seq, "trigger 3", fogC, "Render").link(seq, "trigger 4", small, "Render").link(seq, "trigger 5", fin, "Render").link(seq, "trigger 6", full, "render").link(fin, "texture_out", full, "Texture");
+  return L;
+}
+
 // ---- the show --------------------------------------------------------------------------------------------------
 
 const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
@@ -2639,7 +2983,7 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["6 GPU, not CPU", "6-gpu", [["13a-many-cpu", manyCpu], ["13b-many-instanced", manyInstanced], ["13c-many-shader", manyShader]]],
   ["7 Playing with logos", "7-logos", [["14a-logo-dots", logoDots], ["14b-logo-light", logoLight], ["key-14c-logo-dissolve", logoDissolve], ["key-14d-logo-morph", logoMorph]], true],
   ["8 Brand looks", "8-brand", [["15a-neos-mosaic", neosMosaic], ["15b-sandstorm-hits", sandstormHits], ["15c-sandstorm-dunes", sandstormDunes], ["15d-glow-columns", glowColumns], ["15e-tile-floor", tileFloor]]],
-  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16a2-iris-ops", irisOps], ["16b-warp", warp], ["16c-contours", contours], ["16c2-contours-ops", contoursOps], ["16d-ring-tunnel", tunnel], ["16d2-ring-tunnel-ops", tunnelOps], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16g2-logo-rays-ops", logoRaysOps], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16i2-blobs-ops", blobsOps], ["16j-cells", cells], ["16j2-cells-ops", cellsOps]]],
+  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16a2-iris-ops", irisOps], ["16b-warp", warp], ["16c-contours", contours], ["16c2-contours-ops", contoursOps], ["16d-ring-tunnel", tunnel], ["16d2-ring-tunnel-ops", tunnelOps], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16g2-logo-rays-ops", logoRaysOps], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16i2-blobs-ops", blobsOps], ["16j-cells", cells], ["16j2-cells-ops", cellsOps], ["16k-glass-cubes", glassCubesOps], ["16l-wormhole", wormholeOps], ["16m-logo-streaks", logoStreaksOps]]],
 ];
 
 const show = {
