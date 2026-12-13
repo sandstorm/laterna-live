@@ -425,6 +425,11 @@ function movePatch(id, target, after) {
 
 // ---- the grid ---------------------------------------------------------------------------------------------------
 
+/** a press on a patch's button (PVW, PGM, key) selects it: the SEL strip shows its controls, opening if closed */
+function follow(id) {
+  if (selected !== id) select(id);
+}
+
 function sourceButton(e, i, row, num) {
   const d = el("button", "src " + (keyRow(row) ? "key" : row));
   if (e.thumb && !keyRow(row)) { d.style.backgroundImage = `url("${e.thumb}")`; d.classList.add("thumb"); }
@@ -440,8 +445,8 @@ function sourceButton(e, i, row, num) {
     const k = +row.slice(3) - 1;
     const h = el("div", "halves");
     const left = el("span", "arm"), right = el("span", "go");
-    left.onclick = (ev) => { ev.stopPropagation(); act("dskarm", i, { dsk: k }); };
-    right.onclick = (ev) => { ev.stopPropagation(); act("dskauto", undefined, { dsk: k }); };
+    left.onclick = (ev) => { ev.stopPropagation(); act("dskarm", i, { dsk: k }); follow(e.id); };
+    right.onclick = (ev) => { ev.stopPropagation(); act("dskauto", undefined, { dsk: k }); follow(e.id); };
     h.append(left, right);
     d.append(h);
   }
@@ -456,6 +461,7 @@ function sourceButton(e, i, row, num) {
   d.onclick = () => {
     if (keyRow(row)) act("dskarm", i, { dsk: +row.slice(3) - 1 });
     else act(row === "pgm" ? "program" : "cue", i);
+    follow(e.id);
   };
   return d;
 }

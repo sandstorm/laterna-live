@@ -349,7 +349,7 @@ for `outSeconds` while the patch animates out, then takes it away. Going on it s
 animation itself comes from restart on take). A patch without `outSeconds` fades at the key's rate; the windows'
 ON AIR (DSK CUT) stays a hard cut.
 
-**SEL: a patch's controls.** Each column has a SEL button above its rows (as on a mixing desk); the selected patch's
+**SEL: a patch's controls.** Each column has a SEL button above its rows (as on a mixing desk), and pressing one of its PVW, PGM or key buttons selects it too; the selected patch's
 controls show in a strip under the grid: an ISF shader's inputs (sliders, toggles, choices, colour, XY), a cables
 patch's number / bool / string variables and the uniforms of its CustomShaders that nothing in the patch
 drives (unlinked: float, int, bool, vec2 as XY, vec3/vec4 with "col" in the name as a colour; once it has run). A
