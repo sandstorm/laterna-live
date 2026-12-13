@@ -7113,8 +7113,8 @@ function lightsMarker(p: PatchBuilder, seq: string, light: string, [r, g, b]: nu
 
 // --- fxfilter ---
 function fxfilterCases(): OpCase[] {
-  Object.assign(TRIGGER_IN, { Sharpen: "Render", Dither_v2: "Render" });
-  Object.assign(TRIGGER_OUT, { Sharpen: "Trigger", Dither_v2: "Trigger", RoundCorners: "next", OnePassBlur: "Next" });
+  Object.assign(TRIGGER_IN, { Sharpen: "Render", Dither_v2: "Render", Vignette_v3: "Render" });
+  Object.assign(TRIGGER_OUT, { Sharpen: "Trigger", Dither_v2: "Trigger", RoundCorners: "next", OnePassBlur: "Next", Vignette_v3: "Trigger" });
   return [
     icCase("fxfilter-sharpen-denoise", "photo.jpg", [["Sharpen", { amount: 1 }], ["Denoise", { Exponent: 0.3 }]]),
     icCase("fxfilter-onepassblur", "photo.jpg", [["OnePassBlur", { Radius: 12, "Blend Mode": "normal", Amount: 0.9 }]]),
@@ -7122,6 +7122,8 @@ function fxfilterCases(): OpCase[] {
     icCase("fxfilter-tonormalmap", "photo.jpg", [["ToNormalMap_v2", { Strength: 2, "Step Multiplier": 2 }]]),
     icCase("fxfilter-fxaa-dither-roundcorners", "testcard.png", [["FXAA", { span: "16" }], ["Dither_v2", { threshold: 0.5, strength: 3, Amount: 0.8 }], ["RoundCorners", { radius: 0.3, r: 1, g: 0.2, b: 0.1 }]]),
     icCase("fxfilter-flares-border", "photo.jpg", [["PseudoLensFlares", { "Num Ghosts": 5, Dispersal: 0.4 }], ["Border_v2", { width: 0.08, r: 1, g: 0.5, b: 0, Smooth: true, "Side B": 0.5 }]]),
+    // a coloured soft vignette (wide, aspect 0.5) and a hard alpha one after it
+    icCase("fxfilter-vignette", "photo.jpg", [["Vignette_v3", { Radius: 0.2, Sharp: 0.6, Strength: 0.9, Aspect: 0.5, r: 0.1, g: 0.05, b: 0.3, "Blend Mode": "multiply", Amount: 0.8 }], ["Vignette_v3", { Radius: 0.4, Sharp: 0.9, Alpha: true }]]),
     icCase("fxfilter-lens-scratches-dirt", "photo.jpg", [["LensScratches_v2", { scale: 6, Layers: 3, "Blend Mode": "add", Amount: 0.7 }], ["LensDirt_v2", { Zoom: 4, Iterations: 40, Seed: 3, "Blend Mode": "screen", Amount: 0.6 }]]),
   ];
 }

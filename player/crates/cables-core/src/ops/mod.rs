@@ -382,6 +382,7 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ImageCompose.Emboss", fxfilter::emboss);
     r.insert("Ops.Gl.ImageCompose.ToNormalMap_v2", fxfilter::to_normal_map_v2);
     r.insert("Ops.Gl.ImageCompose.FXAA", fxfilter::fxaa);
+    r.insert("Ops.Gl.ImageCompose.Vignette_v3", fxfilter::vignette_v3);
     r.insert("Ops.Gl.ImageCompose.Dither_v2", fxfilter::dither_v2);
     r.insert("Ops.Gl.ImageCompose.RoundCorners", fxfilter::round_corners);
     r.insert("Ops.Gl.ImageCompose.Border_v2", fxfilter::border_v2);
