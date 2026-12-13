@@ -2570,44 +2570,49 @@ function blobsOps(): Lesson {
   const L = new Lesson();
   L.intro("16i · Blob, 3D from ops", `
     An organic blob as a real 3D object: a sphere whose surface is pushed in and out by 3D noise (PerlinAreaDeform), slowly flowing.
-    PhongMaterial makes it glossy, two coloured lights shape it, a Fresnel rim glows at its edges. The look of Ducky 3D's wobbly blobs,
+    Its light comes from a MatCap: a small picture of a lit ball, built from ops; a glow surrounds it. The look of Ducky 3D's wobbly blobs,
     without the glass of 16i. ${OPS_NOTE} ${OPS_CONTROLS}`);
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The level", "Audio level as in lesson 06: loud = the surface wobbles more.");
   const level = loudness(L, seq);
   L.part("Controls", `size: the blob's radius. speed: how fast the surface flows and the blob turns. wobble: how far the noise pushes the surface.
-    colA: the blob, colB: its glowing rim, colC: the second light from behind. bg: the background.`);
-  const size = L.number("size", 0.8, [0.3, 1.2]);
+    colA: the blob, colB: its rim light. bg: the background.`);
+  const size = L.number("size", 0.55, [0.3, 1.2]);
   const speed = L.number("speed", 0.3, [0, 1]);
   const wobble = L.number("wobble", 0.3, [0, 0.8]);
   const colA = colorVar(L, "colA", NEOS.blue, 1.3);
-  const colB = colorVar(L, "colB", NEOS.cyan);
-  const colC = colorVar(L, "colC", NEOS.purple, 2);
-  L.part("1 · Camera and lights", `RenderToTexture (4x MSAA) -> Perspective (45 degrees). A white DirectionalLight from top left, a PointLight in
-    colC behind the blob on the right (it lights the edge), a faint AmbientLight so the dark side is not black.`);
+  const colB = colorVar(L, "colB", [0.75, 0.55, 1]);
+  L.part("1 · The light, as a picture", `MatCap ("material capture"): a small round picture says how a surface looks for every direction it faces:
+    its middle is what faces the camera, its edge what turns away. Built from ops (256 x 256): a radial Gradient from colA in the middle,
+    darker, to colB at the edge (the rim light), and a soft white CircleTexture top left (the shine). Change it and the blob's light changes.`);
+  const mc = L.op(COMPOSE, { Size: "Manual", Width: 256, Height: 256 });
+  const shade = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Radial", Pos: 0.65, Width: 1, Smoothstep: true });
+  linkRGB(L, colA, shade);
+  linkRGB(L, colA.map((c) => [times(L, c, 0.25), "result"] as [string, string]), shade, ["r2", "g2", "b2"]);
+  linkRGB(L, colB, shade, ["r3", "g3", "b3"]);
+  const shine = L.op("Ops.Gl.ImageCompose.CircleTexture_v4", { Size: 0.12, "Pos X": -0.3, "Pos Y": 0.3, fallOff: "SmoothStep", "fade Out": 0.18, r: 1, g: 1, b: 1, a: 1, Amount: 0.9, "Blend Mode": "add" });
+  L.link(seq, "trigger 1", mc, "Render").link(mc, "Next", shade, "Render").link(shade, "Next", shine, "Render");
+  L.part("2 · The blob", `RenderToTexture (4x MSAA) -> Perspective (45 degrees) -> Transform turns it (time x speed x 20 degrees). MatCapMaterial with the
+    picture above. PerlinAreaDeform pushes every point of the sphere along its normal by 3D noise (Strength = wobble, more when loud;
+    Scroll Z = time x speed lets it flow; Calc Normals: the light follows the new shape). Sphere_v3: 128 x 128, smooth enough.
+    Calc Normals needs the mesh's tangents, which MatCapMaterial only reads with a normal map: so it gets a flat one (one colour,
+    0.5 0.5 1 = "straight out", intensity 0).`);
   const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
   const persp = L.op("Ops.Gl.Perspective", { "fov y": 45, "frustum near": 0.1, "frustum far": 20 });
-  const sun = L.op("Ops.Gl.Phong.DirectionalLight_v5", { X: -2, Y: 3, Z: 4, Intensity: 1.1, R: 1, G: 1, B: 1, "Specular R": 1, "Specular G": 1, "Specular B": 1 });
-  const back = L.op("Ops.Gl.Phong.PointLight_v5", { X: 2.5, Y: 0.5, Z: -2, Intensity: 2.5, Radius: 15, Falloff: 0.2 });
-  linkRGB(L, colC, back, ["R", "G", "B"]);
-  const amb = L.op("Ops.Gl.Phong.AmbientLight_v4", { R: 0.3, G: 0.3, B: 0.6, Intensity: 0.15 });
-  L.link(seq, "trigger 1", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", sun, "Trigger In");
-  L.link(sun, "Trigger Out", back, "Trigger In").link(back, "Trigger Out", amb, "Trigger In");
-  L.part("2 · The blob", `Transform turns it (time x speed x 20 degrees). PhongMaterial: colour colA, shiny (Shininess 40), Fresnel on: a rim in colB
-    where the surface turns away. PerlinAreaDeform pushes every point of the sphere along its normal by 3D noise (Strength = wobble, more
-    when loud; Scroll Z = time x speed lets it flow; Calc Normals: the light follows the new shape). Sphere_v3: 128 x 128, smooth enough.`);
   const t = clockVar(L, speed);
   const turn = L.op("Ops.Graphics.Transform");
-  L.link(amb, "Trigger Out", turn, "render").link(times(L, [t, "result"], 20), "result", turn, "rotY");
-  const mat = L.op("Ops.Gl.Phong.PhongMaterial_v7", { A: 1, Shininess: 40, "Specular Amount": 0.9, Active: true, "Fresnel Intensity": 1, "Fresnel Width": 1, "Fresnel Exponent": 3 });
-  linkRGB(L, colA, mat, ["R", "G", "B"]);
-  linkRGB(L, colB, mat, ["Fresnel R", "Fresnel G", "Fresnel B"]);
+  L.link(seq, "trigger 2", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", turn, "render").link(times(L, [t, "result"], 20), "result", turn, "rotY");
+  const flat = L.op(COMPOSE, { Size: "Manual", Width: 8, Height: 8 });
+  const up = L.op("Ops.Gl.ImageCompose.Color_v2", { r: 0.5, g: 0.5, b: 1, Amount: 1, "Blend Mode": "normal" });
+  L.link(seq, "trigger 0", flat, "Render").link(flat, "Next", up, "render");
+  const mat = L.op("Ops.Gl.Shader.MatCapMaterial_v3", { "Normal Map Intensity": 0 });
+  L.link(flat, "texture_out", mat, "Normal");
   const deform = L.op("Ops.Gl.ShaderEffects.PerlinAreaDeform_v4", { Scale: 1.3, Size: 10, Strength: 0.3, Falloff: 0.9, "Calc Normals": true });
   const ball = L.op("Ops.Graphics.Meshes.Sphere_v3", { radius: 0.8, stacks: 128, slices: 128 });
-  L.link(turn, "trigger", mat, "Trigger In").link(mat, "Trigger Out", deform, "render").link(deform, "trigger", ball, "render");
+  L.link(turn, "trigger", mat, "Render").link(mc, "texture_out", mat, "MatCap").link(mat, "Next", deform, "render").link(deform, "trigger", ball, "render");
   L.link(size, "Value", ball, "radius").link(t, "result", deform, "Scroll Z").link(levelToVar(L, level, wobble, 1, 1.6), "result", deform, "Strength");
   L.part("3 · Glow and finish", "A glow of the blob (lesson 09), the background behind (lighten), vignette, grain.");
-  const [small] = glow(L, [rtt, "texture"], 8, 1);
+  const [small] = glow(L, [rtt, "texture"], 8, 0.8);
   const fin = L.op(COMPOSE);
   const add = L.op("Ops.Gl.ImageCompose.DrawImage_v3", { amount: 0.8, blendMode: "add" });
   const bgB = backdrop(L, [0.01, 0.008, 0.03]);
@@ -2616,7 +2621,7 @@ function blobsOps(): Lesson {
   L.link(rtt, "texture", fin, "Base Texture").link(fin, "Next", add, "render").link(small, "texture_out", add, "Image");
   L.link(add, "trigger", bgB, "render").link(bgB, "trigger", vig, "Render").link(vig, "Trigger", grain, "Render");
   const full = L.op(FULL);
-  L.link(seq, "trigger 2", small, "Render").link(seq, "trigger 3", fin, "Render").link(seq, "trigger 4", full, "render").link(fin, "texture_out", full, "Texture");
+  L.link(seq, "trigger 3", small, "Render").link(seq, "trigger 4", fin, "Render").link(seq, "trigger 5", full, "render").link(fin, "texture_out", full, "Texture");
   return L;
 }
 
