@@ -1,0 +1,570 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 70
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 140
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "14a · A logo from dots"
+    },
+    {
+     "name": "text",
+     "value": "Thousands of dots on a grid; each asks the logo \"am I inside you?\" and lights up if so: the logo is made of dots.\nThey read the logo through a moving noise field: wide open at the start (the logo condenses out of the noise in 3 s),\nopening while NeosCon flows over into Sandstorm (every \"hold\" seconds) and on every bass hit (\"scatter\").\nEach dot reads the logo at a mipmap level as big as itself (how much of the dot the logo covers), so thin letters survive.\nAll in one shader: 8 000 or 30 000 dots cost the same (lesson 13). The CPU sets time, the bass level and the controls."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op5",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.3
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Array.ArrayGetNumber",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "index",
+     "value": 2
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 420
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.00392156862745098
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "value",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 490
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1
+    },
+    {
+     "name": "Dec factor",
+     "value": 8
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Trigger Out",
+       "objIn": "op9",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 560
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Bass"
+    },
+    {
+     "name": "text",
+     "value": "The level around 100 Hz (lesson 07), fast up, slow down: one number a frame to the shader."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 260,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "neoscon.png"
+    },
+    {
+     "name": "Filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "sandstorm.png"
+    },
+    {
+     "name": "Filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op13",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 420
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op14",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 490
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Two logos"
+    },
+    {
+     "name": "text",
+     "value": "Their alpha is all the shader uses: the shape. Colours come from colA / colB (SEL), so any logo works on the dark: pick other images in SEL."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 780,
+     "y": 280
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI sampler2D logoA;\nUNI sampler2D logoB;\nUNI float aspectA; // hidden\nUNI float aspectB; // hidden\nUNI float aspect; // hidden\nUNI float time; // hidden\nUNI float bass; // hidden\nUNI float dots; // range 30 160\nUNI float size; // range 0.2 0.9\nUNI float hold; // range 3 30\nUNI float scatter; // range 0 3\nUNI float twinkle; // range 0 1\nUNI vec3 colA; // color\nUNI vec3 colB; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// where a frame position (0..1) lies on the logo (0..1 inside): the logo centred at pos, as wide as size x the frame\nvec2 logoUV(vec2 tc, vec2 pos, float size, float aspect, float logoAspect)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / logoAspect) + 0.5;\n}\n// the logo's alpha = its shape (its colours are not used)\nfloat logoAlpha(sampler2D t, vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return texture(t, uv).a;\n}\n// how much of an area \"texels\" logo pixels wide the logo covers: a mipmap level holds exactly that (made at upload)\nfloat logoCover(sampler2D t, vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return textureLod(t, uv, max(0.0, log2(texels))).a;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y); // y up\n    // a grid of dots, \"dots\" rows high; each dot a little off its cell's centre\n    vec2 p = tc * vec2(aspect, 1.0) * dots;\n    vec2 cell = floor(p);\n    vec2 jitter = 0.5 + 0.2 * (vec2(hash(cell), hash(cell + 31.0)) - 0.5);\n    vec2 home = (cell + jitter) / dots / vec2(aspect, 1.0);\n    // which logo: each for \"hold\" seconds, then 1.5 s of flowing over to the other\n    float t = mod(time, 2.0 * hold);\n    float which = smoothstep(hold - 1.5, hold, t) * (1.0 - smoothstep(2.0 * hold - 1.5, 2.0 * hold, t));\n    float changing = 1.0 - abs(which * 2.0 - 1.0);\n    // every dot asks \"is the logo here?\" through a noise field: wide at the start (the logo condenses out of the\n    // noise in 3 s), wider while the logos change and on every bass hit, nearly still otherwise\n    float flow = (1.0 - smoothstep(0.0, 3.0, time)) * 1.2 + changing * 0.25 + scatter * bass * 0.12 + 0.004;\n    vec2 off = (vec2(vnoise(home * 4.0 + time * 0.3), vnoise(home * 4.0 + 17.0 - time * 0.3)) - 0.5) * flow;\n    vec2 q = home + off;\n    // each dot asks how much of its own area the logo covers (a mip level as big as one dot), so thin lines survive\n    float texA = float(textureSize(logoA, 0).x) / (size * aspect * dots);\n    float texB = float(textureSize(logoB, 0).x) / (size * aspect * dots);\n    float a = mix(logoCover(logoA, logoUV(q, vec2(0.5), size, aspect, aspectA), texA),\n                  logoCover(logoB, logoUV(q, vec2(0.5), size, aspect, aspectB), texB), which);\n    float lit = smoothstep(0.12, 0.35, a);\n    // logo dots big and coloured across the frame, the others a faint dust\n    float r = min(0.4, mix(0.1, 0.36, lit) * (1.0 + bass * scatter * 0.3));\n    float aa = fwidth(p.y);\n    float on = 1.0 - smoothstep(r - aa, r + aa, length(fract(p) - jitter));\n    float tw = 1.0 - twinkle * 0.25 * (1.0 + sin(time * 2.0 + hash(cell + 7.0) * 6.2832));\n    vec3 col = mix(colA * 0.18, mix(colA, colB, smoothstep(0.25, 0.75, tc.x)), lit);\n    outColor = vec4(col * on * tw, 1.0);\n}"
+    },
+    {
+     "name": "dots",
+     "value": 90
+    },
+    {
+     "name": "size",
+     "value": 0.62
+    },
+    {
+     "name": "hold",
+     "value": 8
+    },
+    {
+     "name": "scatter",
+     "value": 1
+    },
+    {
+     "name": "twinkle",
+     "value": 0.5
+    },
+    {
+     "name": "colA X",
+     "value": 0.78
+    },
+    {
+     "name": "colA Y",
+     "value": 0.76
+    },
+    {
+     "name": "colA Z",
+     "value": 1
+    },
+    {
+     "name": "colB X",
+     "value": 1
+    },
+    {
+     "name": "colB Y",
+     "value": 0.5
+    },
+    {
+     "name": "colB Z",
+     "value": 0.36
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op16",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "logoA",
+     "links": [
+      {
+       "portIn": "logoA",
+       "portOut": "Texture",
+       "objIn": "op16",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "logoB",
+     "links": [
+      {
+       "portIn": "logoB",
+       "portOut": "Texture",
+       "objIn": "op16",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "aspectA",
+     "links": [
+      {
+       "portIn": "aspectA",
+       "portOut": "Aspect Ratio",
+       "objIn": "op16",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "aspectB",
+     "links": [
+      {
+       "portIn": "aspectB",
+       "portOut": "Aspect Ratio",
+       "objIn": "op16",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op16",
+       "objOut": "op13"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op16",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "bass",
+     "links": [
+      {
+       "portIn": "bass",
+       "portOut": "Result",
+       "objIn": "op16",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 630
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 520,
+     "y": 700
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "Open Fragment Code: the grid, the noise field (flow), the two logos mixed by which, big coloured dots inside, dust outside."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 780,
+     "y": 630
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

@@ -26,6 +26,11 @@
     {
       "name": "6 GPU, not CPU",
       "folder": "6-gpu"
+    },
+    {
+      "name": "7 Playing with logos",
+      "folder": "7-logos",
+      "restart": true
     }
   ],
   "mes": [

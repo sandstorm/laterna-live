@@ -1,6 +1,6 @@
 # Show visuals with cables.gl — a tutorial
 
-Thirteen small lessons for building visuals for live shows: talks, conferences, concerts. Each lesson is a cables patch
+Fourteen small lessons for building visuals for live shows: talks, conferences, concerts. Each lesson is a cables patch
 you can open, play and change, and a page here that explains it. The focus is not cables in general but what works on
 a stage:
 
@@ -8,6 +8,7 @@ a stage:
 - **audio** — loudness, bass, beats and spectra driving the picture;
 - **rooms** — dark halls, projectors and LED walls each want different pictures;
 - **keys** — lower thirds (Bauchbinden) and logos that animate in and out with keyframes, over the program;
+- **logos** — the NeosCon and Sandstorm logos made of dots, filled with light, dissolving and taking turns;
 - **the GPU way** — a show runs for hours at a fixed frame rate: every lesson says what its picture costs and where
   (CPU or GPU), and lesson 13 draws the same picture three ways to show why it matters.
 
@@ -24,7 +25,7 @@ player/target/release/cables-native live --show tutorial/show
 ```
 
 The switcher prints the address of its control page (open it on a laptop or iPad). Every lesson is a column; the
-chapters are groups. Two MEs: **STAGE** (1920 × 1080, the big screen, with two keys for lessons 11 and 12) and
+chapters are groups. Two MEs: **STAGE** (1920 × 1080, the big screen, with two keys for lessons 11, 12 and 14) and
 **LED** (768 × 256, the NeosCon LED wall: three 256 × 256 panels). Tap a lesson's PVW button to see it, CUT or AUTO
 to take it. Tap its SEL button to see its controls: the patch variables you can change live.
 
@@ -33,7 +34,7 @@ To read or change a lesson, open it in the cables editor: the PVW button's **edi
 they explain. Save, and the switcher reloads it.
 
 The pictures on these pages are rendered by the native player (`mise r tutorial:stills`). Audio lessons are
-rendered in silence and show their resting state.
+rendered in silence and show their resting state; keys are shown over a dark slate, as over a program.
 
 ## The lessons
 
@@ -52,6 +53,7 @@ rendered in silence and show their resting state.
 | **5 Keys** | [11 Lower third](guide/11-lower-third.md) | transparent keys, keyframes in, `onAir` / `outSeconds` out, text fields |
 | | [12 Logo bug](guide/12-logo-bug.md) | an image control, overshoot easing, idle motion |
 | **6 GPU, not CPU** | [13 Many things: CPU vs GPU](guide/13-cpu-vs-gpu.md) | the same 2000 dots by Repeat, by instancing and by a shader; reading the cost |
+| **7 Playing with logos** | [14 Logos](guide/14-logos.md) | a logo from dots, light inside a logo, dissolve and sponsor-loop keys; logos as shapes, mipmaps as free blur |
 
 ## GPU, not CPU
 

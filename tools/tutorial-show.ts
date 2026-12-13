@@ -16,6 +16,7 @@ const root = new URL("..", import.meta.url).pathname;
 const out = process.argv[2] || join(root, "tutorial/show");
 const FONT = join(root, "shows/neoscon/29-key-text/SourceCodePro-Bold.otf");
 const LOGO = join(root, "shows/neoscon/26-key-logo-neoscon/neoscon.png");
+const SANDSTORM = join(root, "shows/neoscon/27-key-logo-sandstorm/sandstorm.png");
 
 // ---- a lesson: a patch builder that lays its ops out in columns ----------------------------------------------------
 
@@ -702,6 +703,314 @@ function manyShader(): Lesson {
   return L;
 }
 
+// ---- 7 playing with logos ---------------------------------------------------------------------------------------
+
+/** GLSL shared by the logo shaders: noise, and the logo's place in the frame */
+const LOGO_GLSL = `
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p)
+{
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// where a frame position (0..1) lies on the logo (0..1 inside): the logo centred at pos, as wide as size x the frame
+vec2 logoUV(vec2 tc, vec2 pos, float size, float aspect, float logoAspect)
+{
+    float w = size * aspect;
+    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / logoAspect) + 0.5;
+}
+// the logo's alpha = its shape (its colours are not used)
+float logoAlpha(sampler2D t, vec2 uv)
+{
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+    return texture(t, uv).a;
+}
+// how much of an area "texels" logo pixels wide the logo covers: a mipmap level holds exactly that (made at upload)
+float logoCover(sampler2D t, vec2 uv, float texels)
+{
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+    return textureLod(t, uv, max(0.0, log2(texels))).a;
+}
+`;
+
+/** Texture_v3 for a logo (mipmapped, clamped): an image control in SEL; returns the op (out "Texture", "Aspect Ratio") */
+function logoTexture(L: Lesson, file: string, name: string): string {
+  L.files.push([file, name]);
+  return L.op("Ops.Gl.Texture_v3", { File: name, Filter: "mipmap", Wrap: "clamp to edge" });
+}
+
+const LOGO_LILAC = [0.78, 0.76, 1];
+const LOGO_ORANGE = [1, 0.5, 0.36];
+
+const DOTS_FRAG = "IN vec2 texCoord;\n" + `UNI sampler2D logoA;
+UNI sampler2D logoB;
+UNI float aspectA; // hidden
+UNI float aspectB; // hidden
+UNI float aspect; // hidden
+UNI float time; // hidden
+UNI float bass; // hidden
+UNI float dots; // range 30 160
+UNI float size; // range 0.2 0.9
+UNI float hold; // range 3 30
+UNI float scatter; // range 0 3
+UNI float twinkle; // range 0 1
+UNI vec3 colA; // color
+UNI vec3 colB; // color
+` + LOGO_GLSL + `
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y); // y up
+    // a grid of dots, "dots" rows high; each dot a little off its cell's centre
+    vec2 p = tc * vec2(aspect, 1.0) * dots;
+    vec2 cell = floor(p);
+    vec2 jitter = 0.5 + 0.2 * (vec2(hash(cell), hash(cell + 31.0)) - 0.5);
+    vec2 home = (cell + jitter) / dots / vec2(aspect, 1.0);
+    // which logo: each for "hold" seconds, then 1.5 s of flowing over to the other
+    float t = mod(time, 2.0 * hold);
+    float which = smoothstep(hold - 1.5, hold, t) * (1.0 - smoothstep(2.0 * hold - 1.5, 2.0 * hold, t));
+    float changing = 1.0 - abs(which * 2.0 - 1.0);
+    // every dot asks "is the logo here?" through a noise field: wide at the start (the logo condenses out of the
+    // noise in 3 s), wider while the logos change and on every bass hit, nearly still otherwise
+    float flow = (1.0 - smoothstep(0.0, 3.0, time)) * 1.2 + changing * 0.25 + scatter * bass * 0.12 + 0.004;
+    vec2 off = (vec2(vnoise(home * 4.0 + time * 0.3), vnoise(home * 4.0 + 17.0 - time * 0.3)) - 0.5) * flow;
+    vec2 q = home + off;
+    // each dot asks how much of its own area the logo covers (a mip level as big as one dot), so thin lines survive
+    float texA = float(textureSize(logoA, 0).x) / (size * aspect * dots);
+    float texB = float(textureSize(logoB, 0).x) / (size * aspect * dots);
+    float a = mix(logoCover(logoA, logoUV(q, vec2(0.5), size, aspect, aspectA), texA),
+                  logoCover(logoB, logoUV(q, vec2(0.5), size, aspect, aspectB), texB), which);
+    float lit = smoothstep(0.12, 0.35, a);
+    // logo dots big and coloured across the frame, the others a faint dust
+    float r = min(0.4, mix(0.1, 0.36, lit) * (1.0 + bass * scatter * 0.3));
+    float aa = fwidth(p.y);
+    float on = 1.0 - smoothstep(r - aa, r + aa, length(fract(p) - jitter));
+    float tw = 1.0 - twinkle * 0.25 * (1.0 + sin(time * 2.0 + hash(cell + 7.0) * 6.2832));
+    vec3 col = mix(colA * 0.18, mix(colA, colB, smoothstep(0.25, 0.75, tc.x)), lit);
+    outColor = vec4(col * on * tw, 1.0);
+}`;
+
+function logoDots(): Lesson {
+  const L = new Lesson();
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.at(1, 0).note("14a · A logo from dots", `
+    Thousands of dots on a grid; each asks the logo "am I inside you?" and lights up if so: the logo is made of dots.
+    They read the logo through a moving noise field: wide open at the start (the logo condenses out of the noise in 3 s),
+    opening while NeosCon flows over into Sandstorm (every "hold" seconds) and on every bass hit ("scatter").
+    Each dot reads the logo at a mipmap level as big as itself (how much of the dot the logo covers), so thin letters survive.
+    All in one shader: 8 000 or 30 000 dots cost the same (lesson 13). The CPU sets time, the bass level and the controls.`);
+  L.at(0, 4);
+  const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.3 });
+  const raw = L.op("Ops.Array.ArrayGetNumber", { index: 2 });
+  const norm = L.op("Ops.Math.Multiply", { number2: 1 / 255 });
+  const bass = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1, "Dec factor": 8 });
+  L.link(an, "FFT Array", raw, "array").link(raw, "value", norm, "number1").link(an, "Trigger Out", bass, "Update").link(norm, "result", bass, "Value");
+  L.at(1, 4).note("Bass", "The level around 100 Hz (lesson 07), fast up, slow down: one number a frame to the shader.");
+  L.at(2, 4);
+  const a = logoTexture(L, LOGO, "neoscon.png");
+  const b = logoTexture(L, SANDSTORM, "sandstorm.png");
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  L.at(3, 4).note("Two logos", "Their alpha is all the shader uses: the shape. Colours come from colA / colB (SEL), so any logo works on the dark: pick other images in SEL.");
+  L.at(2, 9);
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": DOTS_FRAG, dots: 90, size: 0.62, hold: 8, scatter: 1, twinkle: 0.5,
+    "colA X": LOGO_LILAC[0], "colA Y": LOGO_LILAC[1], "colA Z": LOGO_LILAC[2], "colB X": LOGO_ORANGE[0], "colB Y": LOGO_ORANGE[1], "colB Z": LOGO_ORANGE[2] });
+  const full = L.op(FULL);
+  L.link(seq, "trigger 1", sh, "render").link(sh, "trigger", full, "render");
+  L.link(a, "Texture", sh, "logoA").link(b, "Texture", sh, "logoB").link(a, "Aspect Ratio", sh, "aspectA").link(b, "Aspect Ratio", sh, "aspectB");
+  L.link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time").link(bass, "Result", sh, "bass");
+  L.at(3, 9).note("The shader", "Open Fragment Code: the grid, the noise field (flow), the two logos mixed by which, big coloured dots inside, dust outside.");
+  return L;
+}
+
+const LIGHT_FRAG = "IN vec2 texCoord;\n" + `UNI sampler2D logo;
+UNI float logoAspect; // hidden
+UNI float aspect; // hidden
+UNI float time; // hidden
+UNI float size; // range 0.2 0.9
+UNI float posX; // range 0 1
+UNI float posY; // range 0 1
+UNI float shine; // range 0 1.5
+UNI float every; // range 2 20
+UNI float glow; // range 0 1
+UNI vec3 colA; // color
+UNI vec3 colB; // color
+` + LOGO_GLSL + `
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y); // y up
+    vec2 uv = logoUV(tc, vec2(posX, posY), size, aspect, logoAspect);
+    float a = logoAlpha(logo, uv);
+    // the glow: a small mipmap level of the logo, read back up = a blurred logo, computed once at upload: free
+    vec2 c = clamp(uv, 0.0, 1.0);
+    float halo = textureLod(logo, c, 5.5).a * exp(-length(uv - c) * 6.0);
+    // inside: the two colours in a slow wave across the logo, bent by noise
+    float n = vnoise(uv * vec2(2.0, 0.8) + vec2(time * 0.05, 0.0));
+    vec3 fill = mix(colA, colB, 0.5 + 0.5 * sin(uv.x * 4.0 - time * 0.4 + n * 3.0)) * 0.8;
+    // a shine sweeping across in 1.2 s, every "every" seconds
+    float sweep = mod(time, every) / 1.2 * 1.8 - 0.4;
+    float band = exp(-pow((uv.x + (uv.y - 0.5) * 0.4 - sweep) * 7.0, 2.0));
+    vec3 col = fill + band * shine;
+    outColor = vec4(mix(colA * halo * glow * 0.5, col, a), 1.0);
+}`;
+
+function logoLight(): Lesson {
+  const L = new Lesson();
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.at(1, 0).note("14b · Light inside the logo", `
+    The logo as a window: two colours in slow noise move inside its shape, a shine sweeps across every few seconds,
+    a soft glow around it. Calm enough to hold for a whole break, on STAGE and on the LED wall.
+    The glow is free: the logo texture has mipmaps (smaller and smaller copies, made once at upload); reading a small
+    one back at full size is a blurred logo, without a blur pass. pos is an XY pad in SEL.`);
+  L.at(0, 5);
+  const logo = logoTexture(L, SANDSTORM, "sandstorm.png");
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  L.at(2, 5);
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": LIGHT_FRAG, size: 0.6, posX: 0.5, posY: 0.5, shine: 0.8, every: 6, glow: 0.6,
+    "colA X": LOGO_LILAC[0], "colA Y": LOGO_LILAC[1], "colA Z": LOGO_LILAC[2], "colB X": LOGO_ORANGE[0], "colB Y": LOGO_ORANGE[1], "colB Z": LOGO_ORANGE[2] });
+  const full = L.op(FULL);
+  L.link(seq, "trigger 0", sh, "render").link(sh, "trigger", full, "render");
+  L.link(logo, "Texture", sh, "logo").link(logo, "Aspect Ratio", sh, "logoAspect").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
+  L.at(3, 5).note("The shader", "uv = where this pixel lies on the logo; a = inside or not; fill, sweep (band) and halo; one pass.");
+  return L;
+}
+
+const DISSOLVE_FRAG = "IN vec2 texCoord;\n" + `UNI sampler2D logo;
+UNI float logoAspect; // hidden
+UNI float aspect; // hidden
+UNI float progress; // hidden
+UNI float size; // range 0.1 0.9
+UNI float posX; // range 0 1
+UNI float posY; // range 0 1
+UNI float grain; // range 3 60
+UNI vec3 col; // color
+UNI vec3 edgeCol; // color
+` + LOGO_GLSL + `
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y); // y up
+    vec2 uv = logoUV(tc, vec2(posX, posY), size, aspect, logoAspect);
+    float a = logoAlpha(logo, uv);
+    // every point of the logo has a noise value; it appears once the front (progress) has passed it
+    vec2 g = uv * vec2(grain, grain / logoAspect);
+    // two noises summed bunch up around 0.5: spread them over 0..1 again, so the dissolve runs evenly
+    float n = smoothstep(0.25, 0.75, vnoise(g) * 0.7 + vnoise(g * 3.1 + 5.0) * 0.3);
+    float front = progress * 1.3 - 0.15;
+    float shown = smoothstep(n - 0.015, n + 0.015, front);
+    // a glowing edge at the front, only while it moves
+    float edge = (1.0 - smoothstep(0.0, 0.1, abs(front - n))) * smoothstep(0.0, 0.05, progress) * (1.0 - smoothstep(0.92, 1.0, progress));
+    outColor = vec4(mix(col, edgeCol * 1.6, edge), a * max(shown, edge));
+}`;
+
+function logoDissolve(): Lesson {
+  const L = new Lesson();
+  const seq = start(L, { transparent: true });
+  L.at(1, 0).note("14c · Dissolve in and out (a key)", `
+    The logo appears through noise with a glowing edge and leaves the same way. A key: transparent, restart on take.
+    progress (0 = nothing, 1 = all) = the keyframes in (0 -> 1 in 1.4 s) x the out animation (onAir, 1 s).
+    Every point of the logo has a noise value and shows once progress has passed it: the dissolve. grain = the noise's size.`);
+  L.at(0, 4);
+  const out = outAnimation(L, [seq, "trigger 0"], 1);
+  L.at(2, 0);
+  const inn = L.op("Ops.Number.Number");
+  L.animate(inn, "value", [[0, 0], [1.4, 1, EASE.cubicOut]]);
+  const progress = L.op("Ops.Math.Multiply");
+  L.link(inn, "result", progress, "number1").link(out, "value", progress, "number2");
+  L.at(2, 4);
+  const logo = logoTexture(L, SANDSTORM, "sandstorm.png");
+  const info = L.op("Ops.Gl.CanvasInfo");
+  L.at(2, 8);
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": DISSOLVE_FRAG, size: 0.5, posX: 0.5, posY: 0.5, grain: 14,
+    "col X": 1, "col Y": 1, "col Z": 1, "edgeCol X": LOGO_ORANGE[0], "edgeCol Y": LOGO_ORANGE[1], "edgeCol Z": LOGO_ORANGE[2] });
+  const full = L.op(FULL);
+  L.link(out, "trigger", sh, "render").link(sh, "trigger", full, "render");
+  L.link(logo, "Texture", sh, "logo").link(logo, "Aspect Ratio", sh, "logoAspect").link(info, "Aspect Ratio", sh, "aspect").link(progress, "result", sh, "progress");
+  L.at(3, 8).note("The shader", "a = the logo's shape; n = noise; shown where progress has passed n; edge = close to the front.");
+  return L;
+}
+
+const MORPH_FRAG = "IN vec2 texCoord;\n" + `UNI sampler2D logoA;
+UNI sampler2D logoB;
+UNI float aspectA; // hidden
+UNI float aspectB; // hidden
+UNI float aspect; // hidden
+UNI float time; // hidden
+UNI float fade; // hidden
+UNI float size; // range 0.05 0.6
+UNI float posX; // range 0 1
+UNI float posY; // range 0 1
+UNI float hold; // range 2 30
+UNI float style; // range 0 2
+UNI vec3 col; // color
+` + LOGO_GLSL + `
+void main()
+{
+    // A for "hold" seconds, 0.8 s change, B for "hold" seconds, change back
+    float t = mod(time, 2.0 * hold);
+    float which = smoothstep(hold - 0.8, hold, t) * (1.0 - smoothstep(2.0 * hold - 0.8, 2.0 * hold, t));
+    float changing = 1.0 - abs(which * 2.0 - 1.0);
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y); // y up
+    float a;
+    if (style < 0.5)
+    {
+        // 0 dissolve: each point swaps when "which" passes its noise value
+        float n = vnoise(tc * vec2(aspect, 1.0) * 60.0);
+        float aA = logoAlpha(logoA, logoUV(tc, vec2(posX, posY), size, aspect, aspectA));
+        float aB = logoAlpha(logoB, logoUV(tc, vec2(posX, posY), size, aspect, aspectB));
+        a = mix(aA, aB, smoothstep(n - 0.05, n + 0.05, which));
+    }
+    else
+    {
+        if (style < 1.5)
+        {
+            // 1 pixelate: big blocks in the middle of the change, the swap hidden in them
+            float block = max(0.0005, changing * 0.03);
+            vec2 b = vec2(block / aspect, block);
+            tc = (floor(tc / b) + 0.5) * b;
+        }
+        else
+        {
+            // 2 glitch: rows torn sideways during the change
+            float row = floor(tc.y * 60.0);
+            tc.x += (hash(vec2(row, floor(time * 24.0))) - 0.5) * 0.2 * changing * step(0.6, hash(vec2(row, 3.0)));
+        }
+        float aA = logoAlpha(logoA, logoUV(tc, vec2(posX, posY), size, aspect, aspectA));
+        float aB = logoAlpha(logoB, logoUV(tc, vec2(posX, posY), size, aspect, aspectB));
+        a = mix(aA, aB, step(0.5, which));
+    }
+    outColor = vec4(col, a * fade);
+}`;
+
+function logoMorph(): Lesson {
+  const L = new Lesson();
+  const seq = start(L, { transparent: true });
+  L.at(1, 0).note("14d · Sponsor loop (a key)", `
+    Two logos take turns in the corner: "hold" seconds each, then a 0.8 s change. style picks the change:
+    0 dissolve (noise), 1 pixelate (the swap hides in big blocks), 2 glitch (rows torn sideways).
+    A key: fades in and out with onAir (0.5 s). pos is an XY pad, size the logo's width in the frame.`);
+  L.at(0, 4);
+  const out = outAnimation(L, [seq, "trigger 0"], 0.5);
+  L.at(2, 0);
+  const inn = L.op("Ops.Number.Number");
+  L.animate(inn, "value", [[0, 0], [0.5, 1, EASE.cubicOut]]);
+  const fade = L.op("Ops.Math.Multiply");
+  L.link(inn, "result", fade, "number1").link(out, "value", fade, "number2");
+  L.at(2, 4);
+  const a = logoTexture(L, LOGO, "neoscon.png");
+  const b = logoTexture(L, SANDSTORM, "sandstorm.png");
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  L.at(2, 9);
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": MORPH_FRAG, size: 0.2, posX: 0.85, posY: 0.88, hold: 8, style: 0, "col X": 1, "col Y": 1, "col Z": 1 });
+  const full = L.op(FULL);
+  L.link(out, "trigger", sh, "render").link(sh, "trigger", full, "render");
+  L.link(a, "Texture", sh, "logoA").link(b, "Texture", sh, "logoB").link(a, "Aspect Ratio", sh, "aspectA").link(b, "Aspect Ratio", sh, "aspectB");
+  L.link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time").link(fade, "result", sh, "fade");
+  L.at(3, 9).note("The shader", "which = A or B by time; style 0 mixes per point through noise, 1 and 2 bend the lookup (blocks, torn rows) and swap in the middle.");
+  return L;
+}
+
 // ---- the show --------------------------------------------------------------------------------------------------
 
 const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
@@ -711,6 +1020,7 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["4 Rooms & walls", "4-rooms", [["09-dark-room", darkRoom], ["10-led-wall", ledWall]]],
   ["5 Keys", "5-keys", [["11-lt-lower-third", lowerThird], ["12-key-logo-bug", logoBug]], true],
   ["6 GPU, not CPU", "6-gpu", [["13a-many-cpu", manyCpu], ["13b-many-instanced", manyInstanced], ["13c-many-shader", manyShader]]],
+  ["7 Playing with logos", "7-logos", [["14a-logo-dots", logoDots], ["14b-logo-light", logoLight], ["key-14c-logo-dissolve", logoDissolve], ["key-14d-logo-morph", logoMorph]], true],
 ];
 
 const show = {
