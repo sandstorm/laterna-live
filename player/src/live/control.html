@@ -9,7 +9,7 @@
 <style>
 :root {
   --bg: #141414; --panel: #1f1f1f; --btn: #2c2c2c; --btn-hi: #3a3a3a; --fg: #e6e6e6; --dim: #8a8a8a;
-  --red: #e0231c; --green: #1fae3c; --yellow: #f2c514; --line: #333;
+  --red: #e0231c; --green: #1fae3c; --yellow: #f2c514; --blue: #2f7df6; --line: #333;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.3 -apple-system, system-ui, sans-serif; }
@@ -158,42 +158,44 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .offline { position: fixed; inset: auto 16px 16px auto; background: var(--red); color: #fff; padding: 6px 10px; border-radius: 6px; display: none; }
 /* SEL: one button per column (above the rows); the selected patch's controls in the strip under the grid */
 .selb { width: 100%; height: 36px; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); }
-.selb.on { background: var(--yellow); color: #000; }
+.selb.on { background: var(--blue); color: #fff; }
 .selb.has::after { content: " ●"; font-size: 8px; vertical-align: 2px; }
-.strip { margin-top: 10px; background: var(--panel); border-radius: 10px; padding: 10px 12px; border-top: 3px solid var(--yellow); }
+.strip { margin-top: 10px; background: var(--panel); border-radius: 10px; padding: 10px 12px; border-top: 3px solid var(--blue); }
 .strip[hidden] { display: none; }
 .shead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .shead .sname { font-weight: 800; font-size: 15px; margin-right: auto; }
 .shead .skind { color: var(--dim); font-size: 11px; font-weight: 600; margin-left: 6px; text-transform: uppercase; letter-spacing: .08em; }
 .slots { display: flex; gap: 4px; }
 .slots button { width: 36px; height: 36px; font-weight: 800; position: relative; overflow: hidden; color: var(--dim); }
-.slots button.full { color: var(--fg); background: var(--btn-hi); box-shadow: inset 0 -3px 0 var(--yellow); }
-.slots button.holding::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: rgba(242,197,20,.35); animation: fill .6s linear; }
+.slots button.full { color: var(--fg); background: var(--btn-hi); box-shadow: inset 0 -3px 0 var(--blue); }
+.slots button.holding::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: rgba(47,125,246,.45); animation: fill .6s linear; }
 @keyframes fill { from { width: 0; } }
-.slots button.flash { background: var(--yellow); color: #000; }
+.slots button.flash { background: var(--blue); color: #fff; }
 .shead .sbtn { height: 36px; padding: 0 12px; font-size: 13px; }
+.shead a.sbtn { display: inline-flex; align-items: center; border-radius: 8px; background: var(--btn); color: var(--fg); text-decoration: none; font-weight: 600; }
 .ctrls { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 16px; margin-top: 10px; }
 .ctrl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ctrl .cl { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); gap: 6px; }
 .ctrl .cl b { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctrl .cl span { font-variant-numeric: tabular-nums; }
-.ctrl input[type=range] { width: 100%; height: 30px; accent-color: var(--yellow); }
+.ctrl input[type=range] { width: 100%; height: 30px; accent-color: var(--blue); }
 .ctrl input[type=number], .ctrl input[type=text] { font: inherit; background: var(--btn); color: var(--fg); border: 0; border-radius: 6px; height: 34px; padding: 0 8px; width: 100%; }
 .ctrl input[type=color] { width: 100%; height: 34px; border: 0; padding: 0; background: none; }
 .ctrl .mseg button { height: 34px; }
+.ctrl .mseg button.on, .ctrl .toggle.on { background: var(--blue); color: #fff; }
 .ctrl .fire { height: 34px; }
 .strip .dim { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
 .pad { position: relative; width: 100%; max-height: 220px; background: var(--btn); border-radius: 6px; touch-action: none; cursor: crosshair; overflow: hidden;
   background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 25% 25%; background-position: -1px -1px; }
-.pad .hx, .pad .hy { position: absolute; background: rgba(242,197,20,.35); pointer-events: none; }
+.pad .hx, .pad .hy { position: absolute; background: rgba(47,125,246,.45); pointer-events: none; }
 .pad .hx { left: 0; right: 0; height: 1px; }
 .pad .hy { top: 0; bottom: 0; width: 1px; }
-.pad .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 3px rgba(0,0,0,.5); pointer-events: none; }
+.pad .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 3px rgba(0,0,0,.5); pointer-events: none; }
 .ctrl.wide { grid-column: span 2; }
 @media (max-width: 520px) { .ctrl.wide { grid-column: auto; } }
 .imgs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
 .imgs button, .imgs label { flex: 0 0 auto; width: 92px; height: 78px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px; font-size: 10px; color: var(--dim); border-radius: 6px; background: var(--btn); border: 2px solid transparent; cursor: pointer; }
-.imgs button.on { border-color: var(--yellow); color: var(--fg); }
+.imgs button.on { border-color: var(--blue); color: var(--fg); }
 .imgs img { max-width: 100%; height: 52px; object-fit: contain; background: repeating-conic-gradient(#3a3a3a 0 25%, #2a2a2a 0 50%) 0 0 / 12px 12px; }
 .imgs span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imgs label { justify-content: center; font-size: 12px; color: var(--fg); }
@@ -1012,7 +1014,13 @@ function renderStrip(s) {
     rnd.onclick = () => message({ randomize: e.id });
     const close = el("button", "sbtn", "✕");
     close.onclick = () => select(null);
-    head.append(name, slots, reset, rnd, close);
+    head.append(name, slots, reset, rnd);
+    if (e.edit) {
+      const ed = el("a", "sbtn", "edit ↗");
+      ed.href = e.edit; ed.target = "_blank";
+      head.append(ed);
+    }
+    head.append(close);
     const ctrls = el("div", "ctrls");
     ctrls.append(...(e.params ?? []).map((p) => { const c = control(e, p); c.dataset.name = p.name; return c; }));
     box.replaceChildren(head, ctrls);
