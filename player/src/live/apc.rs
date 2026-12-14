@@ -56,8 +56,8 @@ const RED: u8 = 5;
 const YELLOW: u8 = 13;
 const GREEN: u8 = 21;
 const BLUE: u8 = 45;
-const DIM: u8 = 0; // 10 %
-const HALF: u8 = 2; // 50 %
+const DIM: u8 = 2; // 50 % (10 % was too faint to see)
+const HALF: u8 = 6; // stored presets, a picked key source: full too
 const FULL: u8 = 6; // 100 %
 const BLINK: u8 = 14; // 1/4
 
