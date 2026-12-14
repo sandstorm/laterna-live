@@ -205,6 +205,8 @@ pub struct BusView {
     pub rate: f64,
     pub ftb: f64,
     pub ftb_on: bool,
+    /// the ME's brightness 0..1
+    pub brightness: f64,
     pub demo: bool,
     /// the last second's frame timing
     pub timing: Option<timing::Window>,
@@ -552,10 +554,12 @@ struct Bus {
     /// the outputs (not the window) with their routes
     outputs: Vec<(Route, Box<dyn Output>)>,
     make_outputs: MakeOutputs,
-    /// what the output window shows: (feed, follows FTB)
-    window_feed: (Feed, bool),
-    /// the feeds besides (program, with FTB), which is the context's framebuffer; made when an output needs one
-    feed_targets: HashMap<(Feed, bool), RenderTarget>,
+    /// what the output window shows
+    window_feed: FeedKey,
+    /// the feeds besides PROGRAM, which is the context's framebuffer; made when an output needs one
+    feed_targets: HashMap<FeedKey, RenderTarget>,
+    /// the ME's brightness 0..1 (everything it sends out; the layout keeps it)
+    brightness: f64,
     name: String,
     gl: Headless,
     width: i32,
@@ -602,7 +606,7 @@ impl Bus {
         let sinks: Vec<Route> = spec.routes.iter().filter(|r| r.sink != Sink::Window).cloned().collect();
         let opened = make_outputs(&sinks)?;
         let outputs: Vec<(Route, Box<dyn Output>)> = sinks.into_iter().zip(opened).collect();
-        let window_feed = spec.routes.iter().find(|r| r.sink == Sink::Window).map(|r| (r.feed, r.ftb)).unwrap_or((Feed::Program, true));
+        let window_feed = spec.routes.iter().find(|r| r.sink == Sink::Window).map(feed_key).unwrap_or(PROGRAM);
         let (width, height) = frame_size(&spec.config, outputs.iter().filter_map(|(_, o)| o.size()))?;
         let gl = Headless::new_shared(&group, width, height)?;
         let group = gl.share_group();
@@ -648,6 +652,7 @@ impl Bus {
             make_outputs,
             window_feed,
             feed_targets: HashMap::new(),
+            brightness: 1.0,
             name: spec.name.clone(),
             fps_default: s.fps,
             gl,
@@ -843,6 +848,7 @@ impl Bus {
         v.rate = self.rate;
         v.ftb = self.ftb;
         v.ftb_on = self.ftb_on;
+        v.brightness = self.brightness;
         v.demo = self.show.is_some();
         v.fps = self.fps;
         v.target_fps = self.fps_cfg;
@@ -1229,6 +1235,7 @@ impl Bus {
                 let d = &mut self.dsks[k];
                 d.rate = if up { (d.rate + 0.25).min(10.0) } else { (d.rate - 0.25).max(0.0) };
             }
+            Action::Brightness(b) => self.brightness = (b as f64).clamp(0.0, 1.0),
             Action::Ftb => {
                 self.ftb_on = !self.ftb_on;
                 self.say(if self.ftb_on { "FTB: to black" } else { "FTB: back" });
@@ -1390,7 +1397,7 @@ impl Bus {
                         Err(e) => res = Err(e),
                     }
                 }
-                self.window_feed = mine.iter().find(|r| r.sink == Sink::Window).map(|r| (r.feed, r.ftb)).unwrap_or((Feed::Program, true));
+                self.window_feed = mine.iter().find(|r| r.sink == Sink::Window).map(|r| feed_key(r)).unwrap_or(PROGRAM);
                 self.clocked = self.outputs.iter().any(|(_, o)| o.frame_rate().is_some());
                 self.fps_cfg = self.outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(self.fps_default);
                 // feeds nobody takes any more
@@ -1409,8 +1416,8 @@ impl Bus {
     }
 
     /// the feeds the outputs and the window take
-    fn used_feeds(&self) -> Vec<(Feed, bool)> {
-        let mut v: Vec<(Feed, bool)> = self.outputs.iter().map(|(r, _)| (r.feed, r.ftb)).collect();
+    fn used_feeds(&self) -> Vec<FeedKey> {
+        let mut v: Vec<FeedKey> = self.outputs.iter().map(|(r, _)| feed_key(r)).collect();
         if self.window.is_some() {
             v.push(self.window_feed);
         }
@@ -1550,8 +1557,9 @@ impl Bus {
         }
     }
 
-    /// Every feed: program = PGM * (1 - mix) + PVW * mix, the keys over it, then FTB (where the feed has it). The
-    /// program goes into the context's framebuffer (the multiview shows it), the other feeds beside it.
+    /// Every feed: program = PGM * (1 - mix) + PVW * mix, the keys over it, then FTB (where the feed has it), then
+    /// the ME's brightness times the output's trim. The program goes into the context's framebuffer (the multiview
+    /// shows it), the other feeds beside it.
     fn compose_feeds(&mut self, mix: f64, tex: &Textures) {
         let keep = (1.0 - self.ftb) as f32;
         let mut layers = vec![];
@@ -1563,13 +1571,22 @@ impl Bus {
         }
         let keys: Vec<Option<(GLuint, f32)>> = self.dsks.iter().zip(&tex.dsks).map(|(d, t)| Some(((*t)?, d.level as f32))).collect();
         self.compose(self.gl.fbo, Feed::Program, keep, &layers, &keys);
-        for (&(feed, ftb), t) in &self.feed_targets {
+        self.dim(self.gl.fbo, self.brightness);
+        for (&(feed, ftb, trim), t) in &self.feed_targets {
             self.compose(t.fbo, feed, if ftb { keep } else { 1.0 }, &layers, &keys);
+            self.dim(t.fbo, self.brightness * trim as f64 / TRIM_STEPS as f64);
+        }
+    }
+
+    /// Darkens a feed's framebuffer (colour only), unless the factor is 1.
+    fn dim(&self, fbo: GLuint, factor: f64) {
+        if factor < 0.999 {
+            self.mixer.dim(&self.gl.gl, fbo, self.width, self.height, factor.max(0.0) as f32);
         }
     }
 
     /// The framebuffer that holds a feed.
-    fn feed_fbo(&self, k: (Feed, bool)) -> GLuint {
+    fn feed_fbo(&self, k: FeedKey) -> GLuint {
         if k == PROGRAM {
             self.gl.fbo
         } else {
@@ -1579,7 +1596,7 @@ impl Bus {
 
     /// Each output its feed; the first error stops.
     fn present_outputs(&mut self) -> Result<(), String> {
-        let fbos: Vec<GLuint> = self.outputs.iter().map(|(r, _)| self.feed_fbo((r.feed, r.ftb))).collect();
+        let fbos: Vec<GLuint> = self.outputs.iter().map(|(r, _)| self.feed_fbo(feed_key(r))).collect();
         for ((_, o), fbo) in self.outputs.iter_mut().zip(fbos) {
             o.present(&self.gl, fbo, self.frame)?;
         }
@@ -1632,8 +1649,19 @@ impl Bus {
     }
 }
 
-/// The program feed with FTB: it lives in the context's framebuffer.
-const PROGRAM: (Feed, bool) = (Feed::Program, true);
+/// A feed as outputs take it: what (feed), whether it fades with FTB, its trim in TRIM_STEPS (outputs with the
+/// same key share one framebuffer).
+type FeedKey = (Feed, bool, u16);
+
+/// trim steps: 1/1000
+const TRIM_STEPS: u16 = 1000;
+
+fn feed_key(r: &Route) -> FeedKey {
+    (r.feed, r.ftb, (r.trim.clamp(0.0, 1.0) * TRIM_STEPS as f64).round() as u16)
+}
+
+/// The program feed with FTB, untrimmed: it lives in the context's framebuffer.
+const PROGRAM: FeedKey = (Feed::Program, true, TRIM_STEPS);
 
 /// The sources' frames taken for this frame (released at its end).
 struct Textures {
@@ -1729,7 +1757,7 @@ mod tests {
         let out = std::env::temp_dir().join(format!("cn-reroute-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
         let frames: Vec<u64> = (1..100_000).collect();
-        let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(out.join(name).to_string_lossy().into_owned(), frames.clone()), me: me.into(), feed, ftb: true };
+        let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(out.join(name).to_string_lossy().into_owned(), frames.clone()), me: me.into(), feed, ftb: true, trim: 1.0 };
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
@@ -1752,6 +1780,17 @@ mod tests {
         assert!(count(&out.join("one")) > n, "B goes on writing one");
         drop((a, b));
         let _ = std::fs::remove_dir_all(&out);
+    }
+
+    /// Outputs with the same feed, FTB and trim share a framebuffer; the program with FTB, untrimmed, is the
+    /// context's own.
+    #[test]
+    fn feed_keys_by_trim() {
+        let r = |trim: f64| Route { sink: Sink::Window, me: "A".into(), feed: Feed::Program, ftb: true, trim };
+        assert_eq!(feed_key(&r(1.0)), PROGRAM);
+        assert_eq!(feed_key(&r(0.5)), (Feed::Program, true, 500));
+        assert_eq!(feed_key(&r(0.5004)), feed_key(&r(0.5)), "steps of 1/1000");
+        assert_eq!(feed_key(&r(2.0)), PROGRAM, "clamped");
     }
 
     /// Two MEs take the same key: one source renders it for both. It restarts on take (an lt- patch), so each ME

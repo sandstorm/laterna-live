@@ -6,7 +6,8 @@
 //! show.json: `"outputs": [{"decklink": "0:1080p50:fill", "me": "VIDEO", "feed": "clean", "ftb": true}, ...]`
 //! (`decklink` is a `--decklink` spec: device, mode, fill | key | fillkey | internal; or `"syphon": "<name>"`,
 //! `"png": "<dir>", "frames": [n, ...]`, `"window": true`). `feed`: program (default), clean, dsk1, dsk2, keys;
-//! `ftb`: the output fades with FTB (default true). The older per-bus `"decklink"` / `"syphon"` fields still load,
+//! `ftb`: the output fades with FTB (default true); `trim`: the output's own brightness, 0..1 (default 1, after the ME's).
+//! The older per-bus `"decklink"` / `"syphon"` fields still load,
 //! as program feeds.
 
 use std::collections::HashMap;
@@ -69,6 +70,8 @@ pub struct Route {
     pub feed: Feed,
     /// fades with FTB
     pub ftb: bool,
+    /// the output's brightness 0..1 (times the ME's): evens out an LED wall against a monitor
+    pub trim: f64,
 }
 
 impl Route {
@@ -90,7 +93,8 @@ impl Route {
         let me = s("me").or(default_me).ok_or(format!("output {}: which \"me\"?", v))?.to_string();
         let feed = Feed::parse(s("feed").unwrap_or(""))?;
         let ftb = o.get("ftb").and_then(|f| f.as_bool()).unwrap_or(true);
-        Ok(Route { sink, me, feed, ftb })
+        let trim = o.get("trim").and_then(|f| f.as_f64()).unwrap_or(1.0).clamp(0.0, 1.0);
+        Ok(Route { sink, me, feed, ftb, trim })
     }
 
     pub fn to_json(&self) -> Value {
@@ -103,6 +107,9 @@ impl Route {
         v["me"] = json!(self.me);
         v["feed"] = json!(self.feed.name());
         v["ftb"] = json!(self.ftb);
+        if self.trim < 1.0 {
+            v["trim"] = json!(self.trim);
+        }
         v
     }
 
@@ -120,10 +127,10 @@ impl Route {
 pub fn from_flags(me: &str, f: &HashMap<String, String>) -> Vec<Route> {
     let mut out = vec![];
     for d in f.get("decklink").map(|s| s.split(['\n', ',']).map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>()).unwrap_or_default() {
-        out.push(Route { sink: Sink::DeckLink(d.to_string()), me: me.to_string(), feed: Feed::Program, ftb: true });
+        out.push(Route { sink: Sink::DeckLink(d.to_string()), me: me.to_string(), feed: Feed::Program, ftb: true, trim: 1.0 });
     }
     if let Some(n) = f.get("syphon") {
-        out.push(Route { sink: Sink::Syphon(if n.is_empty() || n == "true" { "cables-native".into() } else { n.clone() }), me: me.to_string(), feed: Feed::Program, ftb: true });
+        out.push(Route { sink: Sink::Syphon(if n.is_empty() || n == "true" { "cables-native".into() } else { n.clone() }), me: me.to_string(), feed: Feed::Program, ftb: true, trim: 1.0 });
     }
     out
 }
@@ -168,9 +175,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn trim_is_written_only_when_set() {
+        let r = Route::parse(&json!({"syphon": "wall", "me": "LED", "trim": 0.7}), None).unwrap();
+        assert_eq!(r.trim, 0.7);
+        assert_eq!(r.to_json()["trim"], json!(0.7));
+        assert_eq!(Route::parse(&r.to_json(), None).unwrap(), r);
+        let full = Route::parse(&json!({"syphon": "wall", "me": "LED"}), None).unwrap();
+        assert_eq!(full.trim, 1.0);
+        assert!(full.to_json().get("trim").is_none());
+        assert_eq!(Route::parse(&json!({"syphon": "w", "me": "LED", "trim": 3}), None).unwrap().trim, 1.0, "clamped");
+    }
+
+    #[test]
     fn parse_and_write_routes() {
         let r = Route::parse(&json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "keys", "ftb": false}), None).unwrap();
-        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), me: "VIDEO".into(), feed: Feed::Keys, ftb: false });
+        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), me: "VIDEO".into(), feed: Feed::Keys, ftb: false, trim: 1.0 });
         assert_eq!(Route::parse(&r.to_json(), None).unwrap(), r);
         let w = Route::parse(&json!({"window": true, "feed": "clean"}), Some("LED")).unwrap();
         assert_eq!((&w.sink, w.me.as_str(), w.feed, w.ftb), (&Sink::Window, "LED", Feed::Clean, true));

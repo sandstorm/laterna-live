@@ -524,7 +524,7 @@ mod tests {
             assert!(got.contains(&(want.0.to_string(), json!(want.1))), "{:?} in {:?}", want, got);
         }
         let rings = p.params().into_iter().find(|q| q.label == "rings").unwrap();
-        assert_eq!(rings.kind, ParamKind::Float { min: Some(4.0), max: Some(40.0) });
+        assert_eq!(rings.kind, ParamKind::Float { min: Some(9.0), max: Some(90.0) });
     }
 
     /// A lower third of shows/bauchbinde: its two texts are the string variables "name" and "role", text

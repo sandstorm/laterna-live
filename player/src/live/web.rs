@@ -12,7 +12,8 @@
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down)
 //!   POST /api/act     {"bus": 0, "action": "cue", "index": 2, "id": "video/03-lt-bar"}   (index: a pool entry, id: its
-//!                     id, which wins: the ME resolves it; key layer actions: "dsk": k)
+//!                     id, which wins: the ME resolves it; key layer actions: "dsk": k; {"action": "brightness",
+//!                     "value": 0..1}: the ME's brightness)
 //!   POST /api/layout  {"layout": {"order": [ids], "restart": {id: bool}, "vis": {ME: {row: {id: bool}}},
 //!                     "cap": {id: {"fps": 2, "blend": true}}, "scale": {id: {"div": 2 | 4, "dither": bool}},
 //!                     (ME "*": every ME; rows pvw, pgm, dsk1..)}: the show's layout (pool.rs), in effect at once, saved as <show>/layout.json
@@ -304,7 +305,8 @@ fn act(v: &Value, acts: &Sender<WebAct>) -> Value {
     let bus = v.get("bus").and_then(|b| b.as_u64()).map(|b| b as usize);
     let index = v.get("index").and_then(|b| b.as_u64()).map(|b| b as usize);
     let dsk = v.get("dsk").and_then(|b| b.as_u64()).map(|b| b as usize);
-    match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index, dsk) {
+    let value = v.get("value").and_then(|b| b.as_f64());
+    match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index, dsk, value) {
         Some(a) => {
             let _ = acts.send((bus, a, v.get("id").and_then(|x| x.as_str()).map(String::from)));
             json!({"ok": true})
@@ -431,7 +433,7 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
     editor::not_found(req);
 }
 
-fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>) -> Option<Action> {
+fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>, value: Option<f64>) -> Option<Action> {
     if let Some(k) = dsk {
         return Some(match (s, index) {
             ("dsksource", Some(i)) => Action::DskSource(k, i),
@@ -452,6 +454,7 @@ fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>) -> Option<Act
         ("cut", _) => Action::Cut,
         ("auto", _) => Action::Auto,
         ("ftb", _) => Action::Ftb,
+        ("brightness", _) => Action::Brightness(value?.clamp(0.0, 1.0) as f32),
         ("rate+", _) => Action::RateUp,
         ("rate-", _) => Action::RateDown,
         ("rescan", _) => Action::Rescan,
@@ -501,7 +504,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "name": b.name, "size": [b.size.0, b.size.1], "sel": v.sel,
                 "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
-                "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on,
+                "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
                 "demo": v.demo, "fps": v.fps, "error": v.error, "late": v.late, "worstMs": v.worst_ms, "loading": v.loading,
                 "timing": v.timing.as_ref().map(|w| timing_json(w, v.target_fps)),
                 "dsks": v.dsks.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
@@ -530,22 +533,24 @@ mod tests {
 
     #[test]
     fn actions_from_the_page() {
-        assert_eq!(parse_action("cue", Some(2), None), Some(Action::CueIndex(2)));
-        assert_eq!(parse_action("program", Some(0), None), Some(Action::Program(0)));
-        assert_eq!(parse_action("bus", Some(1), None), Some(Action::SelectBus(1)));
-        assert_eq!(parse_action("auto", None, None), Some(Action::Auto));
-        assert_eq!(parse_action("ontop", None, None), Some(Action::OnTop));
-        assert_eq!(parse_action("reloadpgm", None, None), Some(Action::ReloadPgm));
+        assert_eq!(parse_action("cue", Some(2), None, None), Some(Action::CueIndex(2)));
+        assert_eq!(parse_action("program", Some(0), None, None), Some(Action::Program(0)));
+        assert_eq!(parse_action("bus", Some(1), None, None), Some(Action::SelectBus(1)));
+        assert_eq!(parse_action("auto", None, None, None), Some(Action::Auto));
+        assert_eq!(parse_action("ontop", None, None, None), Some(Action::OnTop));
+        assert_eq!(parse_action("reloadpgm", None, None, None), Some(Action::ReloadPgm));
         // the patch id travels with the action
         let (tx, rx) = std::sync::mpsc::channel();
         assert_eq!(act(&json!({"action": "cue", "index": 3, "id": "led/b"}), &tx)["ok"], true);
         assert_eq!(rx.try_recv().unwrap(), (None, Action::CueIndex(3), Some("led/b".to_string())));
-        assert_eq!(parse_action("cue", None, None), None, "cue needs an index");
-        assert_eq!(parse_action("quit", None, None), None, "the page cannot quit the switcher");
-        assert_eq!(parse_action("dsksource", Some(3), Some(1)), Some(Action::DskSource(1, 3)));
-        assert_eq!(parse_action("dskauto", None, Some(0)), Some(Action::DskAuto(0)));
-        assert_eq!(parse_action("dskrate-", None, Some(0)), Some(Action::DskRate(0, false)));
-        assert_eq!(parse_action("cut", None, Some(0)), None, "a DSK action needs a DSK name");
+        assert_eq!(parse_action("cue", None, None, None), None, "cue needs an index");
+        assert_eq!(parse_action("quit", None, None, None), None, "the page cannot quit the switcher");
+        assert_eq!(parse_action("dsksource", Some(3), Some(1), None), Some(Action::DskSource(1, 3)));
+        assert_eq!(parse_action("dskauto", None, Some(0), None), Some(Action::DskAuto(0)));
+        assert_eq!(parse_action("dskrate-", None, Some(0), None), Some(Action::DskRate(0, false)));
+        assert_eq!(parse_action("cut", None, Some(0), None), None, "a DSK action needs a DSK name");
+        assert_eq!(parse_action("brightness", None, None, Some(0.5)), Some(Action::Brightness(0.5)));
+        assert_eq!(parse_action("brightness", None, None, None), None, "brightness needs a value");
     }
 
     #[test]

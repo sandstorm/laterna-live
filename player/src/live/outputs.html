@@ -54,6 +54,9 @@ svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-eve
 .out .src .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mec); }
 .out .ctl { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; font-size: 13px; }
 .out .ctl label { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); }
+.out .ctl label.trim input { width: 140px; accent-color: #5b8cff; }
+.out .ctl label.trim b { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text, #ddd); }
+.out .ctl label.trim.low b { color: #f5c542; }
 .out .route { padding: 6px 10px; }
 .out .rm { background: transparent; color: var(--dim); padding: 4px 8px; }
 .conn { display: flex; gap: 4px; margin-top: 8px; }
@@ -201,7 +204,7 @@ function outCard(r, i) {
   const ftb = el("input"); ftb.type = "checkbox"; ftb.checked = r.ftb;
   ftb.onchange = () => { draft[i].ftb = ftb.checked; render(); };
   ftbl.append(ftb, "fades with FTB");
-  ctl.append(ftbl);
+  ctl.append(ftbl, trimControl(r, i));
   if (!r.window) {
     const rm = el("button", "rm", "remove");
     rm.onclick = (ev) => { ev.stopPropagation(); draft.splice(i, 1); sel = null; render(); };
@@ -276,6 +279,41 @@ function addButtons() {
     box.append(b);
   }
   if (!info.devices.length) box.append(el("span", "note", "no DeckLink devices found (driver installed? card connected?)"));
+}
+
+/** The output's brightness (trim, after the ME's): in effect at once, while dragging too (no apply needed). */
+let trimSent = 0, trimTimer = null;
+function trimControl(r, i) {
+  const l = el("label", "trim");
+  const v = el("b");
+  const range = el("input");
+  range.type = "range"; range.min = "0"; range.max = "1"; range.step = "0.01";
+  range.value = r.trim ?? 1;
+  const show = () => { v.textContent = `${Math.round(range.value * 100)}%`; l.classList.toggle("low", +range.value < 0.995); };
+  show();
+  const push = () => {
+    trimSent = Date.now();
+    // the routing in effect with this trim (other edits stay a draft)
+    const routes = applied.map((a) => ({ ...a }));
+    fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routes }) })
+      .then((x) => x.json())
+      .then((x) => { $("msg").textContent = x.ok ? "" : "brightness not applied: " + x.error; })
+      .catch(() => { $("msg").textContent = "switcher not reachable"; });
+  };
+  range.oninput = () => {
+    const t = +range.value;
+    draft[i].trim = t;
+    const a = applied.find((x) => key(x) === key(r));
+    if (a) a.trim = t;
+    show();
+    clearTimeout(trimTimer);
+    const wait = 150 - (Date.now() - trimSent);
+    if (wait <= 0) push();
+    else trimTimer = setTimeout(push, wait);
+  };
+  range.onchange = () => { clearTimeout(trimTimer); push(); };
+  l.append("brightness", range, v);
+  return l;
 }
 
 function changes() {

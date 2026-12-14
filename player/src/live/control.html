@@ -139,6 +139,11 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .rate { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; align-items: center; }
 .rate button { height: 48px; font-size: 22px; font-weight: 700; }
 .rate .val { text-align: center; font-variant-numeric: tabular-nums; }
+/* the ME's brightness (everything it sends out) */
+.bright { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; color: var(--dim); }
+.bright b { font-variant-numeric: tabular-nums; }
+.bright.low b { color: #f5c542; }
+.bright input { grid-column: 1 / -1; width: 100%; height: 30px; accent-color: var(--blue); margin: 0; }
 .dsk { background: var(--panel); border-radius: 8px; padding: 8px; display: grid; grid-template-columns: 1fr; gap: 6px; }
 .dsk .state { font-size: 11px; font-weight: 800; letter-spacing: .08em; margin-left: 6px; }
 .dsk .state.armed { color: var(--yellow); }
@@ -225,6 +230,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
     <div class="rate"><button id="ratedn">−</button><div class="val" id="rate">1.00 s</div><button id="rateup">+</button></div>
     <button class="big" id="ftb"><span class="hold"></span>FTB<small>hold</small></button>
     <div class="bar"><div id="ftbbar"></div></div>
+    <label class="bright" id="brightbox">brightness <b id="brightval">100%</b><input type="range" id="bright" min="0" max="1" step="0.01" value="1"></label>
     <div id="dsks"></div>
     <button class="toggle" id="demo">demo</button>
     <button class="toggle" id="reloadpgm">reload on air after save</button>
@@ -1082,6 +1088,7 @@ function render(s) {
   $("autobar").style.width = mixing ? `${b.mix * 100}%` : "0";
   $("ftb").classList.toggle("lit", b.ftbOn || b.ftb > 0);
   $("ftbbar").style.width = `${b.ftb * 100}%`;
+  renderBrightness(b.brightness ?? 1);
   $("rate").textContent = `${b.rate.toFixed(2)} s`;
   $("demo").classList.toggle("on", b.demo);
   $("reloadpgm").classList.toggle("on", s.reloadPgm);
@@ -1118,6 +1125,27 @@ $("auto").onclick = () => act("auto");
   b.onpointerdown = (ev) => { ev.preventDefault(); b.classList.add("holding"); t = setTimeout(() => { stop(); act("ftb"); }, 600); };
   b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
   b.oncontextmenu = (ev) => ev.preventDefault();
+}
+// the ME's brightness: sent while dragging (at most every 50 ms), the switcher's value shown otherwise
+let brightDrag = false, brightSent = 0, brightTimer = null;
+function renderBrightness(v) {
+  if (!brightDrag) $("bright").value = v;
+  const shown = brightDrag ? +$("bright").value : v;
+  $("brightval").textContent = `${Math.round(shown * 100)}%`;
+  $("brightbox").classList.toggle("low", shown < 0.995);
+}
+{
+  const r = $("bright");
+  const push = () => { brightSent = Date.now(); act("brightness", undefined, { value: +r.value }); };
+  r.oninput = () => {
+    brightDrag = true;
+    renderBrightness(+r.value);
+    clearTimeout(brightTimer);
+    const wait = 50 - (Date.now() - brightSent);
+    if (wait <= 0) push();
+    else brightTimer = setTimeout(push, wait);
+  };
+  r.onchange = () => { clearTimeout(brightTimer); push(); brightDrag = false; };
 }
 $("ratedn").onclick = () => act("rate-");
 $("rateup").onclick = () => act("rate+");

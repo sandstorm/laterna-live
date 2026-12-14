@@ -216,12 +216,29 @@ impl Pool {
         let mut cur = self.layout.lock().unwrap();
         l["params"] = cur["params"].clone();
         l["presets"] = cur["presets"].clone();
+        l["brightness"] = cur["brightness"].clone();
         write_layout(&self.root, &l)?;
         *self.caps.write().unwrap() = caps_of(&l);
         *self.scales.write().unwrap() = scales_of(&l);
         *cur = l;
         *self.dirty.lock().unwrap() = None;
         Ok(())
+    }
+
+    /// An ME's brightness 0..1 as last set (1 if never).
+    pub fn brightness(&self, me: &str) -> f64 {
+        self.layout.lock().unwrap()["brightness"][me].as_f64().unwrap_or(1.0).clamp(0.0, 1.0)
+    }
+
+    /// Keeps an ME's brightness (saved with the control values).
+    pub fn set_brightness(&self, me: &str, v: f64) {
+        let mut l = self.layout.lock().unwrap();
+        if !l["brightness"].is_object() {
+            l["brightness"] = json!({});
+        }
+        l["brightness"][me] = json!((v.clamp(0.0, 1.0) * 1000.0).round() / 1000.0);
+        drop(l);
+        self.touched();
     }
 
     /// Saves the layout when control values changed at least half a second ago.
@@ -598,7 +615,9 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
         vis.insert(me.clone(), Value::Object(m));
     }
     let objects = |k: &str| -> Map<String, Value> { v.get(k).and_then(|r| r.as_object()).into_iter().flatten().filter(|(_, x)| x.is_object()).map(|(a, b)| (a.clone(), b.clone())).collect() };
-    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets")}))
+    // the MEs' brightness (0..1)
+    let brightness: Map<String, Value> = v.get("brightness").and_then(|r| r.as_object()).into_iter().flatten().filter_map(|(me, b)| Some((me.clone(), json!(b.as_f64()?.clamp(0.0, 1.0))))).collect();
+    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets"), "brightness": brightness}))
 }
 
 /// A version 2 layout (or the per-folder ones merged into that shape) as version 3, for these patches: roles that
@@ -833,6 +852,14 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         pool.save_if_due();
         assert_eq!(saved()["params"]["sh/glow"]["level"], json!(0.25));
         assert!(saved()["presets"]["sh/glow"]["3"].is_object());
+
+        // an ME's brightness: kept like the values, through a layout from the page and a restart
+        assert_eq!(pool.brightness("LED"), 1.0, "full until set");
+        pool.set_brightness("LED", 0.42);
+        pool.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
+        assert_eq!(pool.brightness("LED"), 0.42);
+        let again = Pool::new(root.clone(), vec![Group { name: "sh".into(), folder: root.join("sh"), restart: None }], false, &[]).unwrap();
+        assert_eq!(again.brightness("LED"), 0.42, "after a restart");
         let _ = std::fs::remove_dir_all(&root);
     }
 

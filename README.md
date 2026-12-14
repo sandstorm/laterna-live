@@ -45,7 +45,9 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
 - **setup** shows or hides buttons and reorders them. **⚙** opens a patch's settings: restart on take, frame rate
   cap, render size.
 - **edit** opens the patch in the cables editor. Saving reloads it.
-- **Outputs** (top of the page) routes each ME's feeds to outputs.
+- **Outputs** (top of the page) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
+- **brightness** (under FTB) dims everything the active ME sends out, e.g. the LED wall during a talk. It is
+  kept across restarts.
 
 Each patch button shows what the patch costs per frame (CPU and GPU ms).
 
@@ -74,7 +76,8 @@ Each patch button shows what the patch costs per frame (CPU and GPU ms).
 ```
 
 The feeds are `program`, `clean` (without keys), `keys` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
-mode, `fill` | `key` | `fillkey`), `syphon` or `window`. Use `cables-native decklink-list` to find devices.
+mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
+brightness). Use `cables-native decklink-list` to find devices.
 
 ## Other commands
 

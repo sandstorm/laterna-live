@@ -184,6 +184,34 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
       liquid marble 6 octaves × 3 warps) and how they look on the big screen.
 - [x] Lower thirds: texts are the variables `name` / `role`, SEL text fields (live off air, on Enter on air).
 
+## 3d. Hardware control: APC Mini MK2, OSC, BPM (concept agreed 2026-12-14)
+
+The model is the old openrndr show's `midi/ApcMiniBind.kt`. Build in steps, each reviewed by the owner.
+
+1. [x] **Brightness.** Each ME has a brightness (`Action::Brightness`, kept in layout.json, slider under FTB). Each
+   output has a trim (`"trim"` in show.json, a slider on /outputs, in effect at once). Output = picture × ME brightness
+   × output trim; only the colour is dimmed, alpha stays (keys keep their shape).
+2. [ ] **APC Mini MK2** (crate `midir`; one device, switched between the MEs). The 8 × 8 pads, top to bottom, are
+   fixed: rows never move up when an ME has no keys.
+   - row 0: SEL (the patch whose controls the faders move);
+   - rows 1 to 2: KEY 1 and 2, arm or disarm only (armed blinks), CUT or AUTO takes them;
+   - row 3: PGM;
+   - row 4: PVW;
+   - rows 5 to 6: free;
+   - row 7: SEL presets 1 to 8 (press: recall, Shift + press: store).
+
+   The columns are the patches, 8 per page. The round buttons are fixed:
+   - right, from the top: CUT, AUTO, FTB, DSK1 AUTO, DSK2 AUTO, tap tempo, next ME, Shift;
+   - bottom: page back, page forward.
+
+   Faders 1 to 8 move the SEL patch's first 8 controls. The rightmost fader is the current ME's brightness. All
+   faders use pickup (soft takeover): a fader acts only once it reaches the current value. The control page shows,
+   per fader, the value and the real fader position. LEDs: PGM red, PVW green, SEL white, armed blinking. The
+   row order is shared with the control page and is still open; make it one setting both read.
+3. [ ] **OSC in, with feedback** (tally, values). Chataigne stays the show control; no rebuild of it.
+4. [ ] **BPM** by tap (the APC button) and by MIDI clock; a global value that beat patches can read.
+5. [ ] Later: a cue list (PVW + preset + AUTO steps, one button to go on).
+
 ## 3c. Design review (Dec 2026, read-only; ranked)
 
 Done (12 Dec): Syphon without clients does nothing (glFinish kept while a client is connected: owner decision);

@@ -170,6 +170,7 @@ gl_api! {
     fn Disable(cap: GLenum);
     fn BlendFuncSeparate(a: GLenum, b: GLenum, c: GLenum, d: GLenum);
     fn BlendEquationSeparate(a: GLenum, b: GLenum);
+    fn BlendColor(r: GLfloat, g: GLfloat, b: GLfloat, a: GLfloat);
     fn DepthFunc(f: GLenum);
     fn DepthMask(f: GLboolean);
     fn CullFace(f: GLenum);

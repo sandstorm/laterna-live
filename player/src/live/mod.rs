@@ -23,7 +23,8 @@
 //! Demo mode (`--demo`): every bus operates itself, looping through its folder: cue the next patch, AUTO (every
 //! third take a CUT), hold, and after each round an FTB and back. Any operator action on a bus ends it there.
 //! `--demo "<script>"` plays a fixed script instead, once: "0.5:2 1:space 2.2:snap 3:b 4:tab" presses those keys
-//! at those seconds (names: space, enter, up, down, tab, ctrl+1..9, or the key's character; `snap` writes the
+//! at those seconds (names: space, enter, up, down, tab, ctrl+1..9, dsk1-auto …, bright-50 (the ME at 50 %), or the
+//! key's character; `snap` writes the
 //! multiview to `--snap <dir>`/snap_N.png). `--seconds` quits after that long. Together with `--no-window` this
 //! is the switcher's test.
 //!
@@ -158,6 +159,8 @@ pub enum Action {
     DskArm(usize, usize),
     /// downstream key k's rate: +0.25 s (true) or -0.25 s
     DskRate(usize, bool),
+    /// the ME's brightness 0..1 (all it sends out; kept in the layout)
+    Brightness(f32),
 }
 
 impl Action {
@@ -394,6 +397,8 @@ impl App {
             if let Some((_, full)) = h.window {
                 self.want_output.push((buses.len(), true, full && !missing));
             }
+            // the brightness it had
+            h.send(Cmd::Act(Action::Brightness(pool.brightness(&h.name) as f32)));
             buses.push(UiBus { h, read, cur: None, out: None, monitor });
         }
         let mv_h: i32 = buses.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
@@ -602,6 +607,14 @@ impl App {
                 };
                 self.edit(i, e)
             }
+            Action::Brightness(b) => {
+                if let Some(r) = &self.running {
+                    if let Some(p) = &self.pool {
+                        p.set_brightness(&r.buses[i].h.name, b as f64);
+                    }
+                    r.buses[i].h.send(Cmd::Act(Action::Brightness(b)));
+                }
+            }
             a => {
                 if let Some(r) = &self.running {
                     r.buses[i].h.send(match patch {
@@ -688,6 +701,10 @@ impl App {
         if let Some(rx) = &self.web_acts {
             acts.extend(rx.try_iter());
         }
+        // values changed without the page (a brightness from the script or a controller) are kept too
+        if let Some(p) = &self.pool {
+            p.save_if_due();
+        }
         let mut saved: Vec<String> = vec![];
         for ev in self.saved.as_ref().map(|rx| rx.try_iter().collect::<Vec<_>>()).unwrap_or_default() {
             match ev {
@@ -715,6 +732,7 @@ impl App {
                 "tab" => Some(Action::NextBus),
                 k if k.starts_with("ctrl+") => k[5..].parse::<usize>().ok().filter(|d| (1..=9).contains(d)).map(|d| Action::Program(d - 1)),
                 k if k.starts_with("dsk") => dsk_word(k),
+                k if k.starts_with("bright-") => k[7..].parse::<f32>().ok().filter(|p| (0.0..=100.0).contains(p)).map(|p| Action::Brightness(p / 100.0)),
                 k => k.chars().next().and_then(char_action),
             };
             if let Some(a) = a {

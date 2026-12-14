@@ -238,6 +238,31 @@ impl Mixer {
         }
     }
 
+    /// Multiplies the colour in `fbo` by `factor`, alpha unchanged: a brightness (premultiplied colour gets
+    /// darker, a key keeps its shape). One blend pass, no texture read.
+    pub fn dim(&self, g: &Gl, fbo: GLuint, width: i32, height: i32, factor: f32) {
+        unsafe {
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+            (g.Viewport)(0, 0, width, height);
+            (g.Disable)(gl::DEPTH_TEST);
+            (g.Disable)(gl::CULL_FACE);
+            (g.Disable)(gl::SCISSOR_TEST);
+            (g.ColorMask)(1, 1, 1, 1);
+            (g.Enable)(gl::BLEND);
+            (g.BlendEquationSeparate)(gl::FUNC_ADD, gl::FUNC_ADD);
+            // dst = src * 0 + dst * (factor, factor, factor) for colour, dst * 1 for alpha
+            (g.BlendFuncSeparate)(gl::ZERO, gl::CONSTANT_COLOR, gl::ZERO, gl::ONE);
+            (g.BlendColor)(factor, factor, factor, 1.0);
+            (g.UseProgram)(self.weighted);
+            (g.BindVertexArray)(self.vao);
+            (g.Uniform1f)(self.loc_weight, 0.0);
+            (g.DrawArrays)(gl::TRIANGLES, 0, 3);
+            (g.BindVertexArray)(0);
+            (g.BlendColor)(0.0, 0.0, 0.0, 0.0);
+            (g.Disable)(gl::BLEND);
+        }
+    }
+
     pub fn add_layer(&mut self, mut engine: Engine, width: i32, height: i32) -> Result<usize, String> {
         let target = RenderTarget::new(&engine.cgl.gl, width, height)?;
         engine.cgl.target_fbo = target.fbo;
@@ -277,5 +302,36 @@ impl Crossfade {
         let o = self.curve.apply(p) as f32;
         mixer.layers[self.from].opacity = 1.0 - o;
         mixer.layers[self.to].opacity = o;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gl::Headless;
+
+    /// dim: colour times the factor, alpha as it was (a key keeps its shape).
+    #[test]
+    fn dim_darkens_colour_not_alpha() {
+        let _l = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let h = Headless::new(8, 8).unwrap();
+        let g = &h.gl;
+        let m = Mixer::new(g).unwrap();
+        let t = RenderTarget::new(g, 8, 8).unwrap();
+        unsafe {
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, t.fbo);
+            (g.Viewport)(0, 0, 8, 8);
+            (g.ClearColor)(0.8, 0.4, 0.2, 0.8);
+            (g.Clear)(gl::COLOR_BUFFER_BIT);
+        }
+        m.dim(g, t.fbo, 8, 8, 0.5);
+        let px = h.read_rgba_from(t.fbo);
+        let want = [102.0, 51.0, 25.5, 204.0];
+        for p in px.chunks(4) {
+            for c in 0..4 {
+                assert!((p[c] as f64 - want[c]).abs() <= 1.5, "{:?}", &px[..4]);
+            }
+        }
+        t.delete(g);
     }
 }
