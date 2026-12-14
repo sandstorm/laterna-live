@@ -144,6 +144,15 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .bright b { font-variant-numeric: tabular-nums; }
 .bright.low b { color: #f5c542; }
 .bright input { grid-column: 1 / -1; width: 100%; height: 30px; accent-color: var(--blue); margin: 0; }
+/* the APC Mini MK2: per fader the value (bar) and where the fader is (line); dim until the fader reaches the value */
+.apc { font-size: 11px; color: var(--dim); display: grid; gap: 4px; }
+.apc .faders { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+.fd .tr { position: relative; height: 64px; background: var(--btn); border-radius: 3px; overflow: hidden; }
+.fd .v { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(91, 140, 255, .35); }
+.fd.caught .v { background: #5b8cff; }
+.fd .hw { position: absolute; left: 0; right: 0; height: 3px; margin-bottom: -1px; background: #fff; }
+.fd .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; margin-top: 2px; }
+.fd.none { opacity: .25; }
 .dsk { background: var(--panel); border-radius: 8px; padding: 8px; display: grid; grid-template-columns: 1fr; gap: 6px; }
 .dsk .state { font-size: 11px; font-weight: 800; letter-spacing: .08em; margin-left: 6px; }
 .dsk .state.armed { color: var(--yellow); }
@@ -230,6 +239,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
     <div class="rate"><button id="ratedn">−</button><div class="val" id="rate">1.00 s</div><button id="rateup">+</button></div>
     <button class="big" id="ftb"><span class="hold"></span>FTB<small>hold</small></button>
     <div class="bar"><div id="ftbbar"></div></div>
+    <div class="apc" id="apc" hidden><div>APC <span id="apcinfo"></span></div><div class="faders" id="faders"></div></div>
     <label class="bright" id="brightbox">brightness <b id="brightval">100%</b><input type="range" id="bright" min="0" max="1" step="0.01" value="1"></label>
     <div id="dsks"></div>
     <button class="toggle" id="demo">demo</button>
@@ -1089,6 +1099,7 @@ function render(s) {
   $("ftb").classList.toggle("lit", b.ftbOn || b.ftb > 0);
   $("ftbbar").style.width = `${b.ftb * 100}%`;
   renderBrightness(b.brightness ?? 1);
+  renderController(s.controller);
   $("rate").textContent = `${b.rate.toFixed(2)} s`;
   $("demo").classList.toggle("on", b.demo);
   $("reloadpgm").classList.toggle("on", s.reloadPgm);
@@ -1128,6 +1139,31 @@ $("auto").onclick = () => act("auto");
 }
 // the ME's brightness: sent while dragging (at most every 50 ms), the switcher's value shown otherwise
 let brightDrag = false, brightSent = 0, brightTimer = null;
+/** the controller's faders: the value as a bar, the fader's position as a line (bright once it moves the value) */
+function renderController(c) {
+  const box = $("apc");
+  box.hidden = !c?.device;
+  if (box.hidden) return;
+  $("apcinfo").textContent = `· ${c.me} · page ${c.page}/${c.pages}`;
+  const fs = $("faders");
+  while (fs.children.length < c.faders.length) {
+    const d = el("div", "fd");
+    const tr = el("div", "tr");
+    tr.append(el("div", "v"), el("div", "hw"));
+    d.append(tr, el("div", "l"));
+    fs.append(d);
+  }
+  c.faders.forEach((f, k) => {
+    const d = fs.children[k];
+    d.className = "fd" + (f.caught ? " caught" : "") + (f.label ? "" : " none");
+    d.querySelector(".v").style.height = `${f.value * 100}%`;
+    const hw = d.querySelector(".hw");
+    hw.hidden = f.hw == null;
+    if (f.hw != null) hw.style.bottom = `${f.hw * 100}%`;
+    d.querySelector(".l").textContent = f.label || "–";
+    d.title = f.label ? `${f.label}: ${Math.round(f.value * 100)}%${f.hw == null ? ", fader not moved yet" : f.caught ? "" : `, fader at ${Math.round(f.hw * 100)}%: move it to the value`}` : "nothing on this fader";
+  });
+}
 function renderBrightness(v) {
   if (!brightDrag) $("bright").value = v;
   const shown = brightDrag ? +$("bright").value : v;

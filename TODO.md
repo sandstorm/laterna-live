@@ -191,7 +191,8 @@ The model is the old openrndr show's `midi/ApcMiniBind.kt`. Build in steps, each
 1. [x] **Brightness.** Each ME has a brightness (`Action::Brightness`, kept in layout.json, slider under FTB). Each
    output has a trim (`"trim"` in show.json, a slider on /outputs, in effect at once). Output = picture × ME brightness
    × output trim; only the colour is dimmed, alpha stays (keys keep their shape).
-2. [ ] **APC Mini MK2** (crate `midir`; one device, switched between the MEs). The 8 × 8 pads, top to bottom, are
+2. [x] **APC Mini MK2** (live/apc.rs, crate `midir`; one device, switched between the MEs). Built without the
+   device: needs a test on the real APC (LED colours, port name, hotplug on macOS and Linux). The 8 × 8 pads, top to bottom, are
    fixed: rows never move up when an ME has no keys.
    - row 0: SEL (the patch whose controls the faders move);
    - rows 1 to 2: KEY 1 and 2, arm or disarm only (armed blinks), CUT or AUTO takes them;
@@ -201,7 +202,8 @@ The model is the old openrndr show's `midi/ApcMiniBind.kt`. Build in steps, each
    - row 7: SEL presets 1 to 8 (press: recall, Shift + press: store).
 
    The columns are the patches, 8 per page. The round buttons are fixed:
-   - right, from the top: CUT, AUTO, FTB, DSK1 AUTO, DSK2 AUTO, tap tempo, next ME, Shift;
+   - right, from the top: CUT, AUTO, FTB (hold), DSK1 AUTO, DSK2 AUTO, tap tempo, next ME, (free; Shift is the
+     APC's own button);
    - bottom: page back, page forward.
 
    Faders 1 to 8 move the SEL patch's first 8 controls. The rightmost fader is the current ME's brightness. All

@@ -31,6 +31,7 @@
 //! Every patch renders on its own thread (source.rs): loading one never stalls a program; each bus presents its
 //! outputs, its output window included, from its own thread.
 
+mod apc;
 pub mod bus;
 pub mod clock;
 pub mod pool;
@@ -241,6 +242,8 @@ struct App {
     script: Vec<(f64, String)>,
     pending: Vec<(Option<usize>, Action)>,
     web_acts: Option<Receiver<web::WebAct>>,
+    /// the APC Mini MK2 (looked for while the switcher runs)
+    apc: Option<apc::Handle>,
     saved: Option<Receiver<crate::editor::Event>>,
     /// http://127.0.0.1:<port> and the PIN, for E
     local_web: Option<(String, String)>,
@@ -290,6 +293,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         script,
         pending: vec![],
         web_acts: None,
+        apc: None,
         saved: None,
         local_web: None,
         ctrl: false,
@@ -411,6 +415,22 @@ impl App {
             let _ = w.request_inner_size(LogicalSize::new(960.0, 960.0 * mv_size.1 as f64 / mv_size.0 as f64));
         }
 
+        // operator actions from the web page and the controller
+        let (tx, rx) = channel();
+        self.web_acts = Some(rx);
+        let apc = apc::start(
+            buses.iter().map(|b| apc::Bus { name: b.h.name.clone(), view: b.h.view.clone() }).collect(),
+            self.active.clone(),
+            pool.clone(),
+            tx.clone(),
+            {
+                let log = self.log.clone();
+                move |s| bus::say(&log, s)
+            },
+        );
+        let controller = apc.view.clone();
+        self.apc = Some(apc);
+
         // the web page: control surface + editor
         if let Some(addr) = self.opts.web.clone() {
             let (editor, saved) = if self.opts.edit {
@@ -438,14 +458,13 @@ impl App {
                 log: self.log.clone(),
                 edit_root: editor.is_some().then(|| self.opts.root.clone()),
                 switches: self.switches.clone(),
+                controller,
             });
             let pin = web::persistent_pin(self.opts.pin.clone());
-            let (tx, rx) = channel();
             match web::start(&addr, pin.clone(), editor, shared, tx) {
                 Ok((url, port)) => {
                     self.say(format!("control: {}   (browser / iPad; the PIN is in the address)", url));
                     self.local_web = Some((format!("http://127.0.0.1:{}", port), pin));
-                    self.web_acts = Some(rx);
                     self.saved = saved;
                 }
                 Err(e) => self.say(format!("web page off: {}", e)),

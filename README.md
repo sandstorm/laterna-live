@@ -51,6 +51,23 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
 
 Each patch button shows what the patch costs per frame (CPU and GPU ms).
 
+### APC Mini MK2
+
+Plug it in; the switcher finds it (and finds it again after a replug). It follows the active ME.
+
+- **Pads**, one column per patch (8 per page), top to bottom:
+  - SEL;
+  - KEY 1 and KEY 2 (arm or disarm; armed blinks);
+  - PGM;
+  - PVW;
+  - two free rows;
+  - the SEL patch's presets 1 to 8 (Shift + pad stores).
+- **Right buttons:** CUT, AUTO, FTB (hold), KEY 1 AUTO, KEY 2 AUTO, tap tempo (not yet), next ME.
+- **Bottom buttons:** page back, page forward.
+- **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the ME's brightness.
+- **Pickup:** a fader takes over only once it reaches the current value. The control page shows each fader's value
+  and where the fader is.
+
 ### Writing patches for it
 
 - **A key** uses MainLoop with **Transparent** on. To animate itself out, it sets the variable `outSeconds` and

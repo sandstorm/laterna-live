@@ -122,6 +122,8 @@ pub struct Shared {
     /// the editor's root, the show's (thumbnails: <root>/<id>/screenshot.png)
     pub edit_root: Option<PathBuf>,
     pub switches: Arc<super::Switches>,
+    /// the APC Mini MK2 (apc.rs)
+    pub controller: Arc<Mutex<super::apc::View>>,
 }
 
 /// (bus, action) from the page; bus None = the active one
@@ -516,6 +518,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
     json!({
         "groups": groups, "entries": entries, "layout": pool.layout(),
         "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
+        "controller": shared.controller.lock().unwrap().to_json(),
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
 }
@@ -572,6 +575,7 @@ mod tests {
             log: Arc::new(Mutex::new(Default::default())),
             edit_root: None,
             switches: Default::default(),
+            controller: Default::default(),
         };
         let s = state(&shared, true);
         assert_eq!(s["buses"][0]["pgm"]["name"], "led/a b");
