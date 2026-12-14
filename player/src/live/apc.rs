@@ -56,7 +56,7 @@ const RED: u8 = 5;
 const YELLOW: u8 = 13;
 const GREEN: u8 = 21;
 const BLUE: u8 = 45;
-const DIM: u8 = 2; // 50 % (10 % was too faint to see)
+const DIM: u8 = 1; // 25 %: lit, but clearly apart from 100 % (10 % was too faint, 50 % too close)
 const HALF: u8 = 6; // stored presets, a picked key source: full too
 const FULL: u8 = 6; // 100 %
 const BLINK: u8 = 14; // 1/4
@@ -248,6 +248,8 @@ struct Snap {
     /// pool indexes of the columns (all pages)
     cols: Vec<usize>,
     layout: Value,
+    /// the SEL patch (the pool's, shared with the page)
+    sel: Option<String>,
 }
 
 impl Snap {
@@ -259,7 +261,7 @@ impl Snap {
         visible(&self.layout, &self.me_name, row, e)
     }
     fn sel_id(&self) -> Option<String> {
-        self.entries.get(self.view.sel).map(|e| e.id.clone())
+        self.sel.clone()
     }
 }
 
@@ -324,7 +326,8 @@ impl Surface {
         let layout = self.pool.layout();
         let me_name = self.buses[me].name.clone();
         let cols = columns(&layout, &me_name, &entries, view.dsks.len());
-        Some(Snap { me, me_name, view, entries, cols, layout })
+        let sel = self.pool.sel().filter(|id| entries.iter().any(|e| &e.id == id));
+        Some(Snap { me, me_name, view, entries, cols, layout, sel })
     }
 
     /// the fader targets of the SEL patch (up to 8) and the brightness
@@ -412,7 +415,8 @@ impl Surface {
         let e = &s.entries[i];
         let id = Some(e.id.clone());
         match row {
-            ROW_SEL => self.act(s.me, Action::Select(i), id),
+            // SEL: the shared one (the page's strip follows); again: none
+            ROW_SEL => self.pool.set_sel(if s.sel == id { None } else { id }),
             r if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                 let k = r - ROW_KEY;
                 if k < s.keys() && s.visible(&format!("dsk{}", k + 1), e) {
@@ -520,7 +524,7 @@ impl Surface {
                         }
                     }
                     (_, None) => (0, 0),
-                    (ROW_SEL, Some((i, _))) => (if i == v.sel { FULL } else { DIM }, WHITE),
+                    (ROW_SEL, Some((_, e))) => (if s.sel.as_deref() == Some(e.id.as_str()) { FULL } else { DIM }, WHITE),
                     (r, Some((_, e))) if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                         let k = r - ROW_KEY;
                         match v.dsks.get(k) {
@@ -637,7 +641,10 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         s.midi(&[0x90, pad(ROW_PVW, 0), 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::CueIndex(0));
         s.midi(&[0x90, pad(ROW_SEL, 1), 127]);
-        assert_eq!(rx.try_recv().unwrap().1, Action::Select(1));
+        assert_eq!(s.pool.sel().as_deref(), Some(ids[1].as_str()), "SEL is the shared one");
+        s.midi(&[0x90, pad(ROW_SEL, 1), 127]);
+        assert_eq!(s.pool.sel(), None, "again: none");
+        s.pool.set_sel(Some(ids[0].clone()));
         s.midi(&[0x90, pad(ROW_PGM, 5), 127]);
         assert!(rx.try_recv().is_err(), "an empty column does nothing");
         s.midi(&[0x90, pad(ROW_KEY, 0), 127]);
@@ -661,8 +668,9 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
     /// A fader takes over once it reaches the value; then it sets it. Another SEL patch lets go of it.
     #[test]
     fn faders_pick_up() {
-        let (mut s, rx, view, root) = surface("faders");
+        let (mut s, rx, _view, root) = surface("faders");
         let id = s.pool.entries()[0].id.clone();
+        s.pool.set_sel(Some(id.clone()));
         let level = |s: &Surface| s.pool.values(&id).get("level").and_then(|v| v.as_f64());
         // level is 0 (of 0..2): the fader at the top does nothing
         s.midi(&[0xB0, FADER, 127]);
@@ -679,7 +687,7 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         s.midi(&[0xB0, FADER + 8, 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::Brightness(1.0));
         // another SEL patch: fader 1 lets go, the master stays
-        view.lock().unwrap().sel = 1;
+        s.pool.set_sel(Some(s.pool.entries()[1].id.clone()));
         s.midi(&[0xB0, FADER, 100]);
         assert!(s.pool.values(&s.pool.entries()[1].id).is_empty(), "let go");
         s.midi(&[0xB0, FADER + 8, 100]);

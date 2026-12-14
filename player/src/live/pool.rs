@@ -150,6 +150,8 @@ pub struct Pool {
     rng: Mutex<u64>,
     /// shader folders as last looked at (changed_shaders), and when
     stamps: Mutex<(HashMap<String, Option<SystemTime>>, Option<std::time::Instant>)>,
+    /// the SEL patch: whose controls the page's strip and the controller's faders show (one for all MEs)
+    sel: Mutex<Option<String>>,
 }
 
 impl Pool {
@@ -178,6 +180,7 @@ impl Pool {
             defs: Default::default(),
             dirty: Default::default(),
             stamps: Default::default(),
+            sel: Default::default(),
             rng: Mutex::new(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1),
         })
     }
@@ -223,6 +226,14 @@ impl Pool {
         *cur = l;
         *self.dirty.lock().unwrap() = None;
         Ok(())
+    }
+
+    /// The SEL patch (the page's and the controller's).
+    pub fn sel(&self) -> Option<String> {
+        self.sel.lock().unwrap().clone()
+    }
+    pub fn set_sel(&self, id: Option<String>) {
+        *self.sel.lock().unwrap() = id;
     }
 
     /// An ME's brightness 0..1 as last set (1 if never).

@@ -7,7 +7,8 @@
 //!                     /api/state) pushed whenever it changes (checked 30 times a second), and the page's actions
 //!                     and layout ({"act": {…as /api/act}} / {"layout": {…}}) the other way, without a request each;
 //!                     a patch's controls (the SEL strip, pool.rs): {"param": {"id", "name", "value"}},
-//!                     {"preset": {"id", "slot": 1..8, "op": "store" | "recall"}}, {"reset": id}, {"randomize": id}
+//!                     {"preset": {"id", "slot": 1..8, "op": "store" | "recall"}}, {"reset": id}, {"randomize": id},
+//!                     {"sel": id | null}: the SEL patch (shared with the controller)
 //!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down)
@@ -291,6 +292,10 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
         }
         return None;
     }
+    if let Some(s) = v.get("sel") {
+        pool.set_sel(s.as_str().map(String::from));
+        return None;
+    }
     if let Some(id) = v.get("reset").and_then(|x| x.as_str()) {
         pool.reset(id);
         return None;
@@ -518,7 +523,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
     json!({
         "groups": groups, "entries": entries, "layout": pool.layout(),
         "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
-        "controller": shared.controller.lock().unwrap().to_json(),
+        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(),
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
 }

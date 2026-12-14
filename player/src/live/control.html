@@ -771,11 +771,30 @@ let stripShown = "";
 // the control being dragged or typed in: state updates leave it alone
 let editing = null;
 
+// the SEL patch is the switcher's (shared with the APC): a pick here goes there, one there comes here
+let serverSel, selSentAt = 0;
 function select(id) {
+  serverSel = id;
+  selSentAt = Date.now();
+  message({ sel: id });
+  keepSel(id);
+  if (state) render(state);
+}
+/** the switcher's SEL from a state: taken over (the page's own pick goes there first if the switcher has none) */
+function syncSel(s) {
+  const now = s.sel ?? null;
+  if (serverSel === undefined) {
+    serverSel = now;
+    if (now === null && selected) { serverSel = selected; message({ sel: selected }); return; }
+  }
+  if (now === serverSel || Date.now() - selSentAt < 500) return; // ours on its way
+  serverSel = now;
+  keepSel(now);
+}
+function keepSel(id) {
   selected = id;
   try { id ? localStorage.setItem("cn-sel", id) : localStorage.removeItem("cn-sel"); } catch (e) {}
   stripShown = "";
-  if (state) render(state);
 }
 
 // values sent at most once a frame per control
@@ -1050,6 +1069,7 @@ function renderStrip(s) {
 let shownSetup = null;
 function render(s) {
   state = s;
+  syncSel(s);
   if (pendingLayout && JSON.stringify(s.layout) === JSON.stringify(pendingLayout)) pendingLayout = null;
   renderBuses(s);
   const b = s.buses[s.active];
