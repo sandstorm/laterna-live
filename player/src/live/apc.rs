@@ -50,14 +50,14 @@ const SHIFT: u8 = 0x7A;
 const FADER: u8 = 0x30;
 const FADERS: usize = 9;
 
-/// pad colours (velocity) and brightness / blink (channel)
+/// pad colours (velocity) and brightness / blink (channel). Everything at full brightness (readable in daylight
+/// and in the dark); a pad with nothing on shows grey, the states colour.
+const GREY: u8 = 118; // #757575
 const WHITE: u8 = 3;
 const RED: u8 = 5;
 const YELLOW: u8 = 13;
 const GREEN: u8 = 21;
 const BLUE: u8 = 45;
-const DIM: u8 = 1; // 25 %: lit, but clearly apart from 100 % (10 % was too faint, 50 % too close)
-const HALF: u8 = 6; // stored presets, a picked key source: full too
 const FULL: u8 = 6; // 100 %
 const BLINK: u8 = 14; // 1/4
 
@@ -518,13 +518,13 @@ impl Surface {
                 let led = match (row, e) {
                     (ROW_PRESETS, _) => {
                         if s.sel_id().is_some() && presets[col] {
-                            (HALF, BLUE)
+                            (FULL, BLUE)
                         } else {
                             (0, 0)
                         }
                     }
                     (_, None) => (0, 0),
-                    (ROW_SEL, Some((_, e))) => (if s.sel.as_deref() == Some(e.id.as_str()) { FULL } else { DIM }, WHITE),
+                    (ROW_SEL, Some((_, e))) => (FULL, if s.sel.as_deref() == Some(e.id.as_str()) { WHITE } else { GREY }),
                     (r, Some((_, e))) if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                         let k = r - ROW_KEY;
                         match v.dsks.get(k) {
@@ -534,15 +534,15 @@ impl Surface {
                                 match (mine, air, d.tie) {
                                     (true, _, true) => (BLINK, if air { RED } else { YELLOW }),
                                     (true, true, false) => (FULL, RED),
-                                    (true, false, false) => (HALF, YELLOW),
-                                    _ => (DIM, YELLOW),
+                                    (true, false, false) => (FULL, YELLOW),
+                                    _ => (FULL, GREY),
                                 }
                             }
                             _ => (0, 0),
                         }
                     }
-                    (ROW_PGM, Some((_, e))) if s.visible("pgm", e) => (if v.pgm.as_ref().is_some_and(|p| p.0 == e.id) { FULL } else { DIM }, RED),
-                    (ROW_PVW, Some((_, e))) if s.visible("pvw", e) => (if v.pvw.as_ref().is_some_and(|p| p.0 == e.id) { FULL } else { DIM }, GREEN),
+                    (ROW_PGM, Some((_, e))) if s.visible("pgm", e) => (FULL, if v.pgm.as_ref().is_some_and(|p| p.0 == e.id) { RED } else { GREY }),
+                    (ROW_PVW, Some((_, e))) if s.visible("pvw", e) => (FULL, if v.pvw.as_ref().is_some_and(|p| p.0 == e.id) { GREEN } else { GREY }),
                     _ => (0, 0),
                 };
                 out.push((note, led));

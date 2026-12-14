@@ -208,7 +208,7 @@ The model is the old openrndr show's `midi/ApcMiniBind.kt`. Build in steps, each
 
    Faders 1 to 8 move the SEL patch's first 8 controls. The rightmost fader is the current ME's brightness. All
    faders use pickup (soft takeover): a fader acts only once it reaches the current value. The control page shows,
-   per fader, the value and the real fader position. LEDs: PGM red, PVW green, SEL white, armed blinking. The
+   per fader, the value and the real fader position. LEDs all at full brightness: idle pads grey, PGM red, PVW green, SEL white, picked key yellow, armed blinking. The
    row order is shared with the control page and is still open; make it one setting both read.
 3. [ ] **OSC in, with feedback** (tally, values). Chataigne stays the show control; no rebuild of it.
 4. [ ] **BPM** by tap (the APC button) and by MIDI clock; a global value that beat patches can read.
