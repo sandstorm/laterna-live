@@ -26,8 +26,9 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 **Layers instead of pages**
 - Eight layers per ME, each ME has its own.
 - Free arrangement: gaps, and the same patch on several layers. Default: one after the other, like the pages were.
-- setup opens a screen with all eight layers and all patches: drag, or tap a patch and then a free place; dragging it out
-  removes it. "fill in order" goes back to the default.
+- setup opens a screen with all eight layers and all patches: drag (the others make room and show the result while
+  dragging, as on an iOS home screen), or tap a patch and then a free place; dragging it out removes it. RESET at the bottom
+  right (asks once more) puts all patches into the layers, group by group, hidden ones too.
 - Columns per layer: 8, 10, 12 or 16. The APC has the first 8 (blue line). With fewer columns, what no longer fits goes to
   the next free places.
 - No scrolling by pages any more. Where the columns do not fit (phone, narrow window) the grid scrolls freely; a swipe

@@ -735,8 +735,19 @@ impl Bus {
     fn new(spec: BusSpec, group: ShareGroup, s: BusSettings, make_outputs: MakeOutputs, log: Log, view: Arc<Mutex<BusView>>, tag: String) -> Result<Bus, String> {
         // the outputs first: a DeckLink mode decides the frame size
         let sinks: Vec<Route> = spec.routes.iter().filter(|r| r.sink != Sink::Window && r.on).cloned().collect();
-        let opened = make_outputs(&sinks)?;
-        let outputs: Vec<(Route, Box<dyn Output>)> = sinks.into_iter().zip(opened).collect();
+        // the DeckLink ones together, each other one alone. One that does not open (a card another program uses, not
+        // plugged in) is down, as if it had failed on air: the show starts without it, `retry_step` tries it again
+        let (cards, others): (Vec<Route>, Vec<Route>) = sinks.into_iter().partition(is_card);
+        let (mut outputs, mut down): (Vec<(Route, Box<dyn Output>)>, Vec<(Route, String)>) = (vec![], vec![]);
+        for rs in std::iter::once(cards).chain(others.into_iter().map(|r| vec![r])).filter(|rs| !rs.is_empty()) {
+            match make_outputs(&rs) {
+                Ok(opened) => outputs.extend(rs.into_iter().zip(opened)),
+                Err(e) => down.extend(rs.into_iter().map(|r| (r, e.clone()))),
+            }
+        }
+        for (r, e) in &down {
+            say(&log, format!("{}OUTPUT DOWN: {}: {} (the show starts without it; tried again every few seconds)", tag, super::route::describe(r), e));
+        }
         let window_feed = spec.routes.iter().find(|r| r.sink == Sink::Window).map(feed_key).unwrap_or(PROGRAM);
         let (width, height) = frame_size(&spec.config, outputs.iter().filter_map(|(_, o)| o.size()))?;
         let gl = Headless::new_shared(&group, width, height)?;
@@ -782,7 +793,7 @@ impl Bus {
             frames,
             outputs,
             make_outputs,
-            down: vec![],
+            down,
             reopen: Reopen::default(),
             window_down: None,
             crashed: None,

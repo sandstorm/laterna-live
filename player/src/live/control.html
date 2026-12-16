@@ -113,6 +113,11 @@ button:active { filter: brightness(1.3); }
 .tile.sel { border-color: var(--blue); } .tile.over { border-color: var(--yellow); border-style: solid; }
 .stock { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 8px; background: var(--panel); max-height: 168px; overflow-y: auto; }
 .stock .tile { width: 112px; } .stock .tile.placed { opacity: .45; } .stock.over { outline: 2px solid var(--yellow); }
+body.dragging .lrow .tile { transition: transform .18s ease-out; }
+.hole { position: fixed; z-index: 15; pointer-events: none; border: 2px dashed var(--yellow); border-radius: 6px; background: rgba(242,197,20,.15); }
+.arrange .foot { display: flex; justify-content: flex-end; }
+.resetall { min-width: 260px; min-height: 64px; padding: 10px 20px; font-size: 20px; font-weight: 800; background: #4a1715; color: #ff9b94; }
+.resetall small { display: block; font-size: 12px; font-weight: 600; opacity: .85; } .resetall.sure { background: var(--red); color: #fff; }
 .stock h5 { flex-basis: 100%; margin: 0; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .sets .rowb { height: 36px; padding: 0 10px; font-size: 12px; } .sets .rowb.on { background: var(--blue); color: #fff; }
 .labels { display: grid; gap: 6px; }
@@ -858,8 +863,9 @@ function swipes(gw) {
   });
 }
 
-// ---- setup: all layers of the ME at once. A patch is dragged into a place (two places swap), out of one to the patches
-// below (gone from there), or tapped and then a free place tapped.
+// ---- setup: all layers of the ME at once. A patch is dragged into a place (the others make room, and show it while it is
+// dragged, as on a phone's home screen), out of one to the patches below (gone from there), or tapped and then a free place
+// tapped.
 let drag = null;
 const slotIds = (b) => layersOf(b).map((l) => l.map((i) => (i == null ? null : state.entries[i].id)));
 function saveSlots(b, slots, cols = colsOf(b)) {
@@ -894,12 +900,45 @@ function nameLayer(b, n, name) {
   const names = Array.from({ length: LAYERS }, (_, k) => (k === n ? name : me.names?.[k] ?? ""));
   saveLayout({ ...l, layers: { ...l.layers, [b.name]: { ...me, names } } });
 }
+/** The layers with patch `id` at `to` (null: nowhere), taken from `from` (null: from the patches below). A taken place makes
+ *  room: the patches from there on move up by one, as far as the nearest gap (first the one it left, in the same layer); in a
+ *  full layer the last one goes to the next free place. null: no place for it. */
+function placed(old, id, from, to) {
+  const slots = old.map((l) => [...l]);
+  if (from) slots[from.l][from.k] = null;
+  if (!to) return slots;
+  const l = slots[to.l];
+  if (l[to.k] != null) {
+    let gap = from?.l === to.l ? from.k : l.indexOf(null, to.k);
+    if (gap < 0) gap = l.lastIndexOf(null, to.k);
+    if (gap < 0) {
+      // the layer is full
+      const next = [...slots.slice(to.l + 1), ...slots.slice(0, to.l)].find((x) => x.includes(null));
+      if (!next) return null;
+      gap = l.length - 1;
+      next[next.indexOf(null)] = l[gap];
+    }
+    l.splice(gap, 1);
+    l.splice(to.k, 0, null);
+  }
+  l[to.k] = id;
+  return slots;
+}
 function putPatch(b, id, from, to) {
-  const slots = slotIds(b);
-  const there = to && slots[to.l][to.k];
-  if (to) slots[to.l][to.k] = id;
-  if (from && !(to && from.l === to.l && from.k === to.k)) slots[from.l][from.k] = to ? there : null;
-  saveSlots(b, slots);
+  const slots = placed(slotIds(b), id, from, to);
+  if (slots) saveSlots(b, slots); else render(state);
+}
+/** every patch in the ME's layers, group by group; one that was hidden on all of the ME's rows gets a button again */
+function resetLayers(b) {
+  const l = layout(), own = {};
+  for (const [row, ids] of Object.entries(l.vis[b.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
+  const vis = { ...l.vis, [b.name]: own };
+  for (const e of state.entries) {
+    if (rowsOf(b).some((r) => visible({ ...l, vis }, b, r, e))) continue;
+    for (const r of ["pvw", "pgm"]) (own[r] ??= {})[e.id] = true;
+  }
+  const { slots, ...rest } = l.layers[b.name] ?? { cols: 8 };
+  saveLayout({ ...l, vis, layers: { ...l.layers, [b.name]: rest } });
 }
 function buildArrange(b) {
   const es = state.entries, ls = layersOf(b), cols = colsOf(b), box = $("arrange"), scroll = box.scrollTop, stockScroll = box.querySelector(".stock")?.scrollTop ?? 0;
@@ -909,13 +948,9 @@ function buildArrange(b) {
     x.onclick = () => setCols(b, n);
     count.append(x);
   }
-  const auto = el("button", "", "fill in order");
-  auto.title = "one after the other, group by group (also new patches)";
-  auto.disabled = !layout().layers[b.name]?.slots;
-  auto.onclick = () => saveSlots(b, null);
   const title = el("span", "", "layers of ");
   title.append(el("b", "", b.name));
-  tools.append(title, el("span", "", "columns"), count, auto, el("span", "", cols > 8 ? "the APC has the first 8 (blue line)" : ""));
+  tools.append(title, el("span", "", "columns"), count, el("span", "", cols > 8 ? "the APC has the first 8 (blue line)" : ""));
   const tile = (i, at) => {
     const e = es[i], t = el("div", "tile" + (e.id === selected ? " sel" : ""));
     if (e.thumb) t.style.backgroundImage = `url("${e.thumb}")`;
@@ -952,42 +987,95 @@ function buildArrange(b) {
     stock.append(el("h5", "", g.name));
     for (const i of of) { const t = tile(i, null); t.classList.toggle("placed", used.has(i)); stock.append(t); }
   });
-  box.replaceChildren(tools, ...rows, stock);
+  // (asks once more: an arrangement made by hand is gone after it)
+  const reset = el("button", "resetall", "RESET");
+  reset.append(el("small", "", "put ALL patches into the layers"));
+  reset.onclick = () => {
+    if (reset.classList.contains("sure")) return resetLayers(b);
+    reset.classList.add("sure");
+    reset.replaceChildren("REALLY RESET?", el("small", "", `the layers of ${b.name} are arranged anew, group by group`));
+    setTimeout(() => { if (reset.isConnected) buildArrange(b); }, 4000);
+  };
+  const foot = el("div", "foot");
+  foot.append(reset);
+  box.replaceChildren(tools, ...rows, stock, foot);
   box.scrollTop = scroll;
   stock.scrollTop = stockScroll;
-  $("hint").textContent = "name a layer at its left, a patch (tap it) in its settings below · drag a patch to a place, or tap it and then a free place · drag it out to remove it · the same patch may be on several layers";
+  $("hint").textContent = "name a layer at its left, a patch (tap it) in its settings below · drag a patch to a place (the others make room), or tap it and then a free place · drag it out to remove it · the same patch may be on several layers";
 }
 function dragTile(ev, b, e, from, tile) {
   ev.preventDefault();
-  const x0 = ev.clientX, y0 = ev.clientY, r = tile.getBoundingClientRect();
-  let ghost = null, over = null;
+  const x0 = ev.clientX, y0 = ev.clientY, r = tile.getBoundingClientRect(), box = $("arrange");
+  const old = slotIds(b), stock = box.querySelector(".stock");
+  // the places as they are now: the patches move about while one is dragged, the places do not
+  const cells = [...box.querySelectorAll(".lrow .tile")].map((t) => ({ t, l: +t.dataset.l, k: +t.dataset.k, r: t.getBoundingClientRect() }));
+  const cell = (l, k) => cells.find((c) => c.l === l && c.k === k);
+  const top0 = box.scrollTop, scrolled = () => box.scrollTop - top0;
+  let ghost = null, hole = null, to; // to: a place, null (out), undefined (nowhere: as it was)
   drag = { id: e.id };
-  const target = (m) => document.elementFromPoint(m.clientX, m.clientY)?.closest(".lrow .tile, .stock");
+  const target = (m) => {
+    const y = m.clientY + scrolled(), first = cells[0].r, last = cells.at(-1).r;
+    if (y >= first.top - 8 && y <= last.bottom + 4 && m.clientX >= first.left - 8 && m.clientX <= last.right + 8) {
+      const d = (c) => Math.hypot(m.clientX - (c.r.left + c.r.right) / 2, 3 * (y - (c.r.top + c.r.bottom) / 2));
+      const c = cells.reduce((a, c) => (d(c) < d(a) ? c : a));
+      return { l: c.l, k: c.k };
+    }
+    const s = stock.getBoundingClientRect();
+    return from && m.clientX >= s.left && m.clientX <= s.right && m.clientY >= s.top && m.clientY <= s.bottom ? null : undefined;
+  };
+  /** shows what a drop here would make of it */
+  const preview = () => {
+    const now = to === undefined ? old : placed(old, e.id, from, to);
+    stock.classList.toggle("over", to === null);
+    hole.hidden = !to || !now;
+    if (to) {
+      const c = cell(to.l, to.k).r;
+      Object.assign(hole.style, { left: c.left + "px", top: c.top - scrolled() + "px", width: c.width + "px", height: c.height + "px" });
+    }
+    // the places a patch has now (it may be on several layers: each one to its nearest, the same place first)
+    const free = [];
+    (now ?? old).forEach((l, n) => l.forEach((id, k) => { if (id != null && !(to && now && n === to.l && k === to.k)) free.push({ id, l: n, k }); }));
+    const take = (id, c) => {
+      const at = free.map((p, i) => [p, i]).filter(([p]) => p.id === id)
+        .sort(([p], [q]) => Math.abs(p.l - c.l) * 100 + Math.abs(p.k - c.k) - Math.abs(q.l - c.l) * 100 - Math.abs(q.k - c.k))[0];
+      return at ? free.splice(at[1], 1)[0] : null;
+    };
+    for (const c of cells) {
+      const id = old[c.l][c.k];
+      if (id == null) continue;
+      if (from && c.l === from.l && c.k === from.k) { c.t.style.opacity = to === undefined ? "" : "0"; continue; }
+      const p = take(id, c), n = p && cell(p.l, p.k).r;
+      c.t.style.transform = n ? `translate(${n.left - c.r.left}px, ${n.top - c.r.top}px)` : "";
+    }
+  };
   const move = (m) => {
     if (!ghost) {
       if (Math.hypot(m.clientX - x0, m.clientY - y0) < 8) return;
       ghost = tile.cloneNode(true);
       ghost.classList.add("ghost");
       ghost.style.width = r.width + "px";
-      document.body.append(ghost);
+      hole = el("div", "hole");
+      hole.hidden = true;
+      document.body.append(hole, ghost);
       document.body.classList.add("dragging");
     }
     ghost.style.left = m.clientX - (x0 - r.left) + "px";
     ghost.style.top = m.clientY - (y0 - r.top) + "px";
-    over?.classList.remove("over");
-    over = target(m);
-    over?.classList.add("over");
+    const t = target(m);
+    if (JSON.stringify(t) === JSON.stringify(to)) return;
+    to = t;
+    preview();
   };
   const end = (m) => {
     for (const [n, h] of [["pointermove", move], ["pointerup", end], ["pointercancel", end]]) document.removeEventListener(n, h);
     document.body.classList.remove("dragging");
-    over?.classList.remove("over");
+    stock.classList.remove("over");
     drag = null;
     shown = "";
     if (!ghost) { if (m.type === "pointerup") select(e.id); else render(state); return; }
     ghost.remove();
-    if (m.type === "pointerup" && over?.dataset.l != null) putPatch(b, e.id, from, { l: +over.dataset.l, k: +over.dataset.k });
-    else if (m.type === "pointerup" && over && from) putPatch(b, e.id, from, null);
+    hole.remove();
+    if (m.type === "pointerup" && to !== undefined) putPatch(b, e.id, from, to);
     else render(state);
   };
   for (const [n, h] of [["pointermove", move], ["pointerup", end], ["pointercancel", end]]) document.addEventListener(n, h);
