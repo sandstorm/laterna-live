@@ -37,9 +37,15 @@ and what is known to be imperfect.
   (`TIMER_START_EPS` in engine.rs mirrors it).
 - **What fails takes only itself down** (live/, owner decisions 2026-12-16): a patch that crashes freezes on its last frame
   and the page warns; nothing cuts or reloads by itself (cue it again: a new copy). An output that fails is closed, the ME
-  goes on at the same frame rate, both pages show it in red with "open again"; an ME's DeckLink outputs reopen together
-  (fill + key start on the same frame). The multiview and output windows are tried again every second. When the master ME
+  goes on at the same frame rate, both pages show it in red. It is opened again by itself (reopen.rs): every 3 s, up to
+  every 60 s for one that keeps failing; "try now" does it at once. DeckLink cards open on a thread. An ME's DeckLink
+  outputs reopen together (fill + key start on the same frame), but only once the failed one is known to open. The multiview and output windows are tried again every second. When the master ME
   stops ticking, the other MEs keep the show clock going (clock.rs).
+- **Animation time** (live and `play` with vsync) advances by whole frame periods per tick of the show clock (steady.rs),
+  never from the moment a thread renders: no judder, video shows every frame once. `render` uses frame / fps as before.
+- **GL objects free themselves**: `Mesh` and the program cache of `Cgl` on drop, like textures. Sources share objects with
+  the MEs' contexts, so anything a patch makes and does not free stays until the switcher quits. No GL objects in
+  thread-locals (they are dropped after the context). Test: `dropped_sources_free_their_gl_objects`.
 - **Switcher model** (live/, Dec 2026): sources are one pool per show (groups = folders; ids = paths below the show),
   any ME takes any patch. `pool.rs` shares a running source between MEs of the same size (registry of `Weak<Source>`
   keyed by patch, save time and size; a save makes a new key, so both MEs reload into one new source). A source's

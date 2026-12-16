@@ -320,14 +320,14 @@ function nameOf(id) {
   return state?.entries.find((e) => e.id === id)?.name ?? id;
 }
 
-/** the red bar: what is wrong now in any ME, with a button to open failed outputs again */
+/** the red bar: what is wrong now in any ME; failed outputs come back by themselves, a button tries them at once */
 let alarmShown = "";
 function renderAlarm(s) {
   const lines = s.buses.flatMap((b) => [...(b.error ? ["stopped: " + b.error] : []), ...(b.warnings ?? [])].map((w) => `${b.name}: ${w}`));
   const down = s.buses.some((b) => b.down?.length);
   const key = JSON.stringify([lines, down]);
-  // rebuilt only when it changes (a tap on the button must not lose it)
-  if (key === alarmShown) return;
+  // rebuilt only when it changes (a tap on the button must not lose it); the countdown alone every second
+  if (key === alarmShown) return renderRetry(s);
   alarmShown = key;
   const box = $("alarm");
   box.hidden = lines.length === 0;
@@ -335,17 +335,24 @@ function renderAlarm(s) {
   what.append(...lines.map((l) => el("div", "", l)));
   box.replaceChildren(what);
   if (!down) return;
-  const again = el("button", "", "open the output again");
+  const when = el("span", "");
+  when.id = "retryin";
+  const again = el("button", "", "try now");
   again.title = "an ME's DeckLink outputs restart together: black for about a second";
   again.onclick = () => {
     again.disabled = true;
     fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retry: true }) })
       .then((r) => r.json())
-      .then((r) => { if (!r.ok) $("hint").textContent = "not opened: " + r.error; })
+      .then((r) => { if (!r.ok) $("hint").textContent = "not tried: " + r.error; })
       .catch(() => { $("hint").textContent = "switcher not reachable"; })
       .finally(() => { again.disabled = false; });
   };
-  box.append(again);
+  box.append(when, again);
+  renderRetry(s);
+}
+function renderRetry(s) {
+  const t = s.buses.filter((b) => b.down?.length).map((b) => b.retryIn ?? 0);
+  if (t.length) $("retryin").textContent = Math.min(...t) > 0 ? `trying again in ${Math.min(...t)} s` : "trying again now…";
 }
 
 function renderBuses(s) {

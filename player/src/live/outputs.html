@@ -151,13 +151,13 @@ function withWindows(routes) {
 
 const downOf = (r) => (info.down ?? []).find((d) => key(d.output) === key(r));
 
-/** opens the failed outputs again (the routing in effect; a draft stays) */
+/** tries the failed outputs now, not after the wait (a draft stays); refreshDown shows what came of it */
 function retry(b) {
   b.disabled = true;
-  $("msg").textContent = "opening…";
+  $("msg").textContent = "trying…";
   fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retry: true }) })
     .then((r) => r.json())
-    .then((r) => { status = r.ok ? "opened" : "not opened: " + r.error; refreshDown(true); })
+    .then((r) => { if (!r.ok) $("msg").textContent = "not tried: " + r.error; setTimeout(() => { b.disabled = false; refreshDown(); }, 1500); })
     .catch(() => { b.disabled = false; $("msg").textContent = "switcher not reachable"; });
 }
 
@@ -218,10 +218,10 @@ function outCard(r, i) {
   if (down) {
     d.classList.add("down");
     const box = el("div", "downbox");
-    const again = el("button", "", "open again");
+    const again = el("button", "", "try now");
     again.title = "an ME's DeckLink outputs restart together: black for about a second";
     again.onclick = (ev) => { ev.stopPropagation(); retry(again); };
-    box.append(el("span", "", "OUTPUT DOWN: " + down.error), again);
+    box.append(el("span", "", "OUTPUT DOWN: " + down.error + " · tried again every few seconds"), again);
     d.append(box);
   }
   const ctl = el("div", "ctl");

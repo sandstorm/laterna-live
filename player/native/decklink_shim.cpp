@@ -446,7 +446,8 @@ template <typename F> static int schedule_frame(DLOutput *o, F fill) {
     IDeckLinkMutableVideoFrame *f = nullptr;
     {
         std::unique_lock<std::mutex> g(o->lock);
-        o->cv.wait_for(g, std::chrono::seconds(2), [o] { return !o->free_frames.empty(); });
+        // (the ME that renders for this card waits as long: after a second the output counts as failed)
+        o->cv.wait_for(g, std::chrono::seconds(1), [o] { return !o->free_frames.empty(); });
         if (o->free_frames.empty()) return 1; // the card stopped taking frames
         f = o->free_frames.back();
         o->free_frames.pop_back();

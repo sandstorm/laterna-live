@@ -8,7 +8,7 @@
 //! slots have the multiview's tile size (at most TILE_W wide), not the ME's: less to write and to read each frame.
 //!
 //! What fails takes only itself down: a patch that crashes keeps its last frame on air (source.rs), an output that
-//! fails is closed while the ME goes on at the same frame rate, a crash in the ME's own frame costs that frame. The
+//! fails is closed while the ME goes on at the same frame rate and is opened again by itself (reopen.rs), a crash in the ME's own frame costs that frame. The
 //! web page shows all of it (`BusView::warnings`).
 //!
 //! Key layers (downstream keys, "dskN" in routes; the ME's "keys", default 2) lie over the program, after the
@@ -32,6 +32,7 @@ use super::clock::{Clock, Tick};
 use crate::timing::{self, Lap, Stage, Stats, Times};
 use super::pool::{Entry, Pool};
 use super::source::{catch, Source, Status};
+use super::reopen::{Cards, Reopen};
 use super::route::{Feed, Route, Sink};
 use super::Action;
 
@@ -83,28 +84,25 @@ pub type MakeOutputs = fn(&[Route]) -> Result<Vec<Box<dyn Output>>, String>;
 pub enum RoutePhase {
     Close,
     Open,
-    /// instead of Close, to open the failed outputs again: forgets that they failed; the ME's other DeckLink outputs
-    /// close too when one of them failed (they start together, on the same frame)
+    /// no new routing: the failed outputs are tried again now, not after the wait
     Retry,
 }
 
 /// Applies a routing to running buses: (name, command sender) per bus. Errors of single outputs are collected;
 /// the buses keep running with what opened.
 pub fn apply_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route]) -> Result<(), String> {
-    send_routes(buses, routes, RoutePhase::Close)
+    super::route::check(routes, &buses.iter().map(|b| b.0.clone()).collect::<Vec<_>>())?;
+    send_routes(buses, routes, &[RoutePhase::Close, RoutePhase::Open])
 }
 
-/// Opens the outputs that failed again (`routes`: the routing in effect). MEs without a failed output go on
-/// untouched.
-pub fn retry_outputs(buses: &[(String, Sender<Cmd>)], routes: &[Route]) -> Result<(), String> {
-    send_routes(buses, routes, RoutePhase::Retry)
+/// Every ME tries its failed outputs again now (it does so by itself every few seconds); returns at once.
+pub fn retry_outputs(buses: &[(String, Sender<Cmd>)]) -> Result<(), String> {
+    send_routes(buses, &[], &[RoutePhase::Retry])
 }
 
-fn send_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route], first: RoutePhase) -> Result<(), String> {
-    let names: Vec<String> = buses.iter().map(|b| b.0.clone()).collect();
-    super::route::check(routes, &names)?;
+fn send_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route], phases: &[RoutePhase]) -> Result<(), String> {
     let mut errors = vec![];
-    for phase in [first, RoutePhase::Open] {
+    for &phase in phases {
         let acks: Vec<_> = buses
             .iter()
             .map(|(_, tx)| {
@@ -244,6 +242,8 @@ pub struct BusView {
     pub warnings: Vec<String>,
     /// its failed outputs and why
     pub down: Vec<(Route, String)>,
+    /// seconds until they are tried again (0: trying)
+    pub retry_in: u64,
     pub dsks: Vec<DskView>,
 }
 
@@ -576,8 +576,9 @@ struct Bus {
     outputs: Vec<(Route, Box<dyn Output>)>,
     make_outputs: MakeOutputs,
     /// outputs that failed (while running or to open) and why; still routed here. A routing that keeps them does not
-    /// reopen them, `retry_outputs` does
+    /// reopen them, `retry_step` does
     down: Vec<(Route, String)>,
+    reopen: Reopen,
     /// the output window failed: why, and when it is tried again
     window_down: Option<(String, Instant)>,
     /// a crash in this ME's own frame or commands: what and when (shown for CRASH_SHOWN)
@@ -683,6 +684,7 @@ impl Bus {
             outputs,
             make_outputs,
             down: vec![],
+            reopen: Reopen::default(),
             window_down: None,
             crashed: None,
             crashes: 0,
@@ -832,6 +834,7 @@ impl Bus {
         for (_, o) in self.outputs.iter_mut() {
             o.close(&self.gl);
         }
+        self.reopen.settle();
         crate::output::join_retired();
         for (_, t) in self.feed_targets.drain() {
             t.delete(&self.gl.gl);
@@ -884,6 +887,7 @@ impl Bus {
                 Cmd::Quit => return true,
             }
         }
+        self.retry_step();
         if let Some(a) = self.show_step() {
             self.act(a);
         }
@@ -950,6 +954,7 @@ impl Bus {
         if v.down != self.down {
             v.down = self.down.clone();
         }
+        v.retry_in = self.reopen.seconds();
         v.dsks = self.dsks.iter().map(|d| DskView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.on, level: d.level, tie: d.tie, rate: d.rate }).collect();
     }
 
@@ -1458,11 +1463,15 @@ impl Bus {
         let dl_changed = decklinks(&mut mine.iter().copied()) != decklinks(&mut self.outputs.iter().map(|(r, _)| r).chain(self.down.iter().map(|(r, _)| r)));
         let stays = |r: &Route| mine.iter().any(|m| m.sink == r.sink) && !(dl_changed && matches!(r.sink, Sink::DeckLink(_)));
         match phase {
-            RoutePhase::Close | RoutePhase::Retry => {
-                let card = |r: &Route| matches!(r.sink, Sink::DeckLink(_));
-                let retry = phase == RoutePhase::Retry;
-                let cards = retry && self.down.iter().any(|(r, _)| card(r));
-                let stays = |r: &Route| if retry { !(cards && card(r)) } else { stays(r) };
+            RoutePhase::Retry => {
+                self.reopen.now();
+                Ok(())
+            }
+            RoutePhase::Close => {
+                if dl_changed {
+                    // a card being opened for the old routing: let go of it first
+                    self.reopen.settle();
+                }
                 let (keep, gone): (Vec<_>, Vec<_>) = std::mem::take(&mut self.outputs).into_iter().partition(|(r, _)| stays(r));
                 for (r, mut o) in gone {
                     o.close(&self.gl);
@@ -1470,8 +1479,7 @@ impl Bus {
                     self.say(format!("output closed: {}", super::route::describe(&r)));
                 }
                 self.outputs = keep;
-                // the cards reopen at their own frame rate; until then (and if they do not) it stays
-                self.down.retain(|(r, _)| !retry && stays(r));
+                self.down.retain(|(r, _)| stays(r));
                 Ok(())
             }
             RoutePhase::Open => {
@@ -1488,18 +1496,10 @@ impl Bus {
                 for new in std::iter::once(cards).chain(others.into_iter().map(|r| vec![r])).filter(|n| !n.is_empty()) {
                     match (self.make_outputs)(&new) {
                         Ok(opened) => {
-                            for (r, mut o) in new.into_iter().zip(opened) {
-                                match o.size() {
-                                    Some((w, h)) if (w, h) != (self.width, self.height) => {
-                                        o.close(&self.gl);
-                                        let e = format!("{}x{}, but ME {} is {}x{}", w, h, self.name, self.width, self.height);
-                                        errors.push(format!("{}: {}", super::route::describe(&r), e));
-                                        self.down.push((r, e));
-                                    }
-                                    _ => {
-                                        self.say(format!("output: {} ← {} {}{}", super::route::describe(&r), self.name, r.feed.name(), if r.ftb { "" } else { " (no FTB)" }));
-                                        self.outputs.push((r, o));
-                                    }
+                            for (r, o) in new.into_iter().zip(opened) {
+                                if let Err(e) = self.add_output(r.clone(), o) {
+                                    errors.push(format!("{}: {}", super::route::describe(&r), e));
+                                    self.down.push((r, e));
                                 }
                             }
                         }
@@ -1511,10 +1511,7 @@ impl Bus {
                 }
                 let res = if errors.is_empty() { Ok(()) } else { Err(errors.join("; ")) };
                 self.window_feed = mine.iter().find(|r| r.sink == Sink::Window).map(|r| feed_key(r)).unwrap_or(PROGRAM);
-                self.clocked = self.outputs.iter().any(|(_, o)| o.frame_rate().is_some());
-                // (a failed card: its frame rate stays, see present_outputs)
-                let kept = self.down.iter().any(|(r, _)| matches!(r.sink, Sink::DeckLink(_))).then_some(self.fps_cfg);
-                self.fps_cfg = self.outputs.iter().find_map(|(_, o)| o.frame_rate()).or(kept).unwrap_or(self.fps_default);
+                self.follow_outputs();
                 // feeds nobody takes any more
                 let used = self.used_feeds();
                 for k in self.feed_targets.keys().copied().filter(|k| !used.contains(k)).collect::<Vec<_>>() {
@@ -1528,6 +1525,93 @@ impl Bus {
                 res
             }
         }
+    }
+
+    /// An output that was opened goes on air (if it has the ME's frame size).
+    fn add_output(&mut self, r: Route, mut o: Box<dyn Output>) -> Result<(), String> {
+        if let Some((w, h)) = o.size().filter(|s| *s != (self.width, self.height)) {
+            o.close(&self.gl);
+            return Err(format!("{}x{}, but ME {} is {}x{}", w, h, self.name, self.width, self.height));
+        }
+        self.say(format!("output: {} ← {} {}{}", super::route::describe(&r), self.name, r.feed.name(), if r.ftb { "" } else { " (no FTB)" }));
+        self.outputs.push((r, o));
+        Ok(())
+    }
+
+    /// The ME's frame rate and pace from the outputs it has now (a failed card: its frame rate stays).
+    fn follow_outputs(&mut self) {
+        self.clocked = self.outputs.iter().any(|(_, o)| o.frame_rate().is_some());
+        let kept = self.down.iter().any(|(r, _)| is_card(r)).then_some(self.fps_cfg);
+        self.fps_cfg = self.outputs.iter().find_map(|(_, o)| o.frame_rate()).or(kept).unwrap_or(self.fps_default);
+    }
+
+    /// Tries the failed outputs again every few seconds. DeckLink cards open on a thread. An ME's cards start
+    /// together (fill and key on the same frame), so when one comes back the others restart with it; they stay on
+    /// air until it is known that the failed one opens.
+    fn retry_step(&mut self) {
+        if let Some(a) = self.reopen.finished() {
+            match a.opened {
+                Ok(mut cards) if a.probe => {
+                    let (others, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.outputs).into_iter().partition(|(r, _)| is_card(r));
+                    self.outputs = keep;
+                    for (r, mut o) in others {
+                        o.close(&self.gl);
+                        cards.0.push(o);
+                        self.say(format!("{} restarts together with the output that comes back", super::route::describe(&r)));
+                        self.down.push((r, "restarts together with the ME's other DeckLink outputs".into()));
+                    }
+                    self.follow_outputs();
+                    let all = self.down.iter().map(|(r, _)| r).filter(|r| is_card(r)).cloned().collect();
+                    self.reopen.start(self.make_outputs, all, false, cards);
+                }
+                Ok(cards) => self.back(a.routes, cards.0),
+                Err(e) => self.still_down(&a.routes, e),
+            }
+        }
+        if self.down.is_empty() {
+            return self.reopen.idle();
+        }
+        if !self.reopen.due() {
+            return;
+        }
+        let (cards, others): (Vec<Route>, Vec<Route>) = self.down.iter().map(|(r, _)| r.clone()).partition(is_card);
+        for r in others {
+            let r = vec![r];
+            match (self.make_outputs)(&r) {
+                Ok(o) => self.back(r, o),
+                Err(e) => self.still_down(&r, e),
+            }
+        }
+        self.reopen.again();
+        if !cards.is_empty() {
+            let probe = self.outputs.iter().any(|(r, _)| is_card(r));
+            self.reopen.start(self.make_outputs, cards, probe, Cards(vec![]));
+        }
+    }
+
+    /// Failed outputs that were opened again.
+    fn back(&mut self, routes: Vec<Route>, opened: Vec<Box<dyn Output>>) {
+        for (r, o) in routes.into_iter().zip(opened) {
+            // the route as it is now (its feed or trim may have changed meanwhile)
+            let Some(i) = self.down.iter().position(|(d, _)| d.sink == r.sink) else { continue };
+            let (r, _) = self.down.remove(i);
+            match self.add_output(r.clone(), o) {
+                Ok(()) => self.reopen.opened(),
+                Err(e) => self.down.push((r, e)),
+            }
+        }
+        self.follow_outputs();
+        self.reopen.again();
+    }
+
+    fn still_down(&mut self, routes: &[Route], e: String) {
+        for (r, why) in self.down.iter_mut().filter(|(d, _)| routes.iter().any(|r| r.sink == d.sink)) {
+            if *why != e {
+                say(&self.log, format!("{}still down: {}: {}", self.tag, super::route::describe(r), e));
+                *why = e.clone();
+            }
+        }
+        self.reopen.again();
     }
 
     /// the feeds the outputs and the window take
@@ -1724,6 +1808,7 @@ impl Bus {
             o.retire();
             self.say(format!("OUTPUT DOWN: {}: {} (the ME goes on)", super::route::describe(&r), e));
             self.down.push((r, e));
+            self.reopen.failed();
             self.clocked = self.outputs.iter().any(|(_, o)| o.frame_rate().is_some());
         }
     }
@@ -1788,6 +1873,11 @@ impl Bus {
         }
         self.frames.slots.publish(g, slot, tex.pvw.is_some());
     }
+}
+
+/// A DeckLink output: an ME's cards open and start together.
+fn is_card(r: &Route) -> bool {
+    matches!(r.sink, Sink::DeckLink(_))
 }
 
 /// `src` is the patch `name`, and running: a crashed one is loaded again when it is asked for.
@@ -1893,7 +1983,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
             assert_eq!(a.view.lock().unwrap().down[0].0, trimmed[0], "still down, with its new trim");
             // opened again: it works (its bad frames are over); the other output is not touched
-            retry_outputs(&buses, &routes).unwrap();
+            retry_outputs(&buses).unwrap();
             std::thread::sleep(Duration::from_millis(100));
             assert!(a.view.lock().unwrap().warnings.is_empty(), "back");
             // one that does not open is down too, and keeps no other from opening
@@ -1908,6 +1998,83 @@ mod tests {
             assert!(a.view.lock().unwrap().warnings.is_empty(), "no longer routed: no longer missed");
         }
         let _ = std::fs::remove_dir_all(&out);
+    }
+
+    /// Test cards, by device: "gone" does not open while GONE, "bad" fails once (its third frame after BREAK).
+    static GONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    static BREAK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    static OPENED: Mutex<Vec<Vec<String>>> = Mutex::new(Vec::new());
+    struct Card(bool);
+    impl Output for Card {
+        fn present(&mut self, _: &Headless, _: GLuint, _: u64) -> Result<(), String> {
+            if self.0 && BREAK.swap(false, Ordering::SeqCst) { Err("the card stopped taking frames".into()) } else { Ok(()) }
+        }
+        fn frame_rate(&self) -> Option<f64> {
+            Some(40.0)
+        }
+    }
+    fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, String> {
+        let names: Vec<String> = routes.iter().filter_map(|r| r.decklink_device().map(String::from)).collect();
+        OPENED.lock().unwrap().push(names.clone());
+        std::thread::sleep(Duration::from_millis(300)); // a card is slow to open
+        if names.iter().any(|n| n == "bad") && GONE.load(Ordering::SeqCst) {
+            return Err("bad: no such device".into());
+        }
+        Ok(names.iter().map(|n| Box::new(Card(n == "bad")) as Box<dyn Output>).collect())
+    }
+
+    /// Fill + key on two cards; the key fails and its card is gone for a while: the fill stays on air and the ME keeps
+    /// its pace while the key is tried again; once it opens, both restart together. A routing that changes in the
+    /// middle of a try is not disturbed by it.
+    #[test]
+    fn failed_cards_come_back_by_themselves() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0 };
+        let routes = vec![route("good:1080p50:fill", Feed::Keys), route("bad:1080p50:key", Feed::Keys)];
+        let gl = Headless::new(16, 16).unwrap();
+        let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
+        let log: Log = Default::default();
+        let settings = BusSettings { rate: 1.0, demo: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
+        let spec = BusSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
+        let a = start(spec, gl.share_group(), settings, cards, log.clone(), true).unwrap();
+        let buses = vec![("A".to_string(), a.sender())];
+        let opened = || std::mem::take(&mut *OPENED.lock().unwrap());
+        let view = || a.view.lock().unwrap().clone();
+        let wait = |what: &str, ok: &dyn Fn() -> bool| {
+            let t = Instant::now();
+            while !ok() {
+                assert!(t.elapsed() < Duration::from_secs(8), "{}: {:?} {:?}", what, view().down, log.lock().unwrap());
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        assert_eq!(opened(), [["good", "bad"]]);
+        GONE.store(true, Ordering::SeqCst);
+        BREAK.store(true, Ordering::SeqCst);
+        wait("the key fails", &|| view().down.len() == 1);
+        assert!((1..=3).contains(&view().retry_in), "the page shows when it is tried again");
+        // by itself after 3 s: only the failed one, the fill stays on air
+        wait("tried", &|| view().down[0].1 == "bad: no such device");
+        assert_eq!(opened(), [["bad"]]);
+        assert_eq!((view().down.len(), view().target_fps), (1, 40.0));
+        // its card is back; the operator does not want to wait
+        GONE.store(false, Ordering::SeqCst);
+        retry_outputs(&buses).unwrap();
+        wait("back", &|| view().down.is_empty() && OPENED.lock().unwrap().len() == 2);
+        let o = opened();
+        assert_eq!(o[0], ["bad"]);
+        let mut both = o[1].clone();
+        both.sort();
+        assert_eq!(both, ["bad", "good"], "both restart together");
+        // down again, and the routing drops it while it is being opened
+        BREAK.store(true, Ordering::SeqCst);
+        wait("fails again", &|| view().down.len() == 1);
+        retry_outputs(&buses).unwrap();
+        wait("trying", &|| !OPENED.lock().unwrap().is_empty());
+        apply_routes(&buses, &routes[..1]).unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(view().down.is_empty() && view().error.is_none());
+        assert_eq!(opened(), [vec!["bad"], vec!["good"]]);
+        drop(a);
     }
 
     /// The bauchbinde patches as one group, in a show root of their own (no layout.json: the show's own one,

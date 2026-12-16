@@ -53,11 +53,10 @@ fn outputs_state(shared: &Shared) -> Value {
 }
 
 /// POST /api/outputs {"routes": [...]}: applies the routing to the running MEs, then saves it in show.json.
-/// {"retry": true} instead: opens the outputs that failed again (the routing stays).
+/// {"retry": true} instead: the outputs that failed are tried again now (the routing stays).
 fn set_outputs(shared: &Shared, v: &Value) -> Value {
     if v.get("retry").and_then(|r| r.as_bool()) == Some(true) {
-        let routes = shared.routing.routes.lock().unwrap().clone();
-        return match super::bus::retry_outputs(&shared.routing.buses, &routes) {
+        return match super::bus::retry_outputs(&shared.routing.buses) {
             Ok(()) => json!({"ok": true}),
             Err(e) => json!({"ok": false, "error": e}),
         };
@@ -523,6 +522,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
                 "demo": v.demo, "fps": v.fps, "error": v.error, "warnings": v.warnings, "late": v.late, "worstMs": v.worst_ms, "loading": v.loading,
                 "down": v.down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>(),
+                "retryIn": v.retry_in,
                 "timing": v.timing.as_ref().map(|w| timing_json(w, v.target_fps)),
                 "dsks": v.dsks.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
             })
