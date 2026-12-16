@@ -204,6 +204,8 @@ struct DLOutput {
     bool rec601 = false;                       // SD modes
     int64_t scheduled = 0;
     bool started = false;
+    bool enabled = false;                      // EnableVideoOutput went through: the output is ours to disable
+    HRESULT result = S_OK;                     // of the call that failed
 
     std::mutex lock;
     std::condition_variable cv;
@@ -261,7 +263,7 @@ HRESULT Completion::ScheduledPlaybackHasStopped() {
 }
 
 static void close_output(DLOutput *o) {
-    if (o->output) {
+    if (o->output && o->enabled) {
         if (o->started || o->group) {
             BMDTimeValue actual = 0;
             o->output->StopScheduledPlayback(0, &actual, 0);
@@ -411,6 +413,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
         close_output(o);
         return nullptr;
     }
+    o->enabled = true;
     if (o->keyer) {
         o->keyer->Enable(keying == 1);
         o->keyer->SetLevel(255);
@@ -441,6 +444,17 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
 
 } // extern "C"
 
+/// Right after a change of mode a card may refuse its first calls for a moment: until it plays, they are tried again for
+/// up to a second.
+template <typename F> static bool accepted(DLOutput *o, F call) {
+    for (int tries = 0;; tries++) {
+        o->result = call();
+        if (o->result == S_OK) return true;
+        if (o->started || tries >= 20) return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+}
+
 /// Fills a free frame with `fill(bytes, row_bytes)` and schedules it (see cn_dl_output_frame).
 template <typename F> static int schedule_frame(DLOutput *o, F fill) {
     IDeckLinkMutableVideoFrame *f = nullptr;
@@ -467,7 +481,7 @@ template <typename F> static int schedule_frame(DLOutput *o, F fill) {
     fill((uint8_t *)bytes, (long)f->GetRowBytes());
     buf->EndAccess(bmdBufferAccessWrite);
     buf->Release();
-    if (o->output->ScheduleVideoFrame(f, o->scheduled * o->duration, o->duration, o->scale) != S_OK) {
+    if (!accepted(o, [&] { return o->output->ScheduleVideoFrame(f, o->scheduled * o->duration, o->duration, o->scale); })) {
         std::lock_guard<std::mutex> g(o->lock);
         o->free_frames.push_back(f);
         return 3;
@@ -477,7 +491,7 @@ template <typename F> static int schedule_frame(DLOutput *o, F fill) {
     // by then every member has its preroll queued. Members never start themselves.
     int start_at = o->group ? o->preroll + 1 : o->preroll;
     if (!o->started && o->leader && o->scheduled >= start_at) {
-        if (o->output->StartScheduledPlayback(0, o->scale, 1.0) != S_OK) return 4;
+        if (!accepted(o, [&] { return o->output->StartScheduledPlayback(0, o->scale, 1.0); })) return 4;
         o->started = true;
     }
     return 0;
@@ -534,6 +548,9 @@ void cn_dl_output_stats(void *handle, uint64_t *completed, uint64_t *late, uint6
     *late = o->late;
     *dropped = o->dropped;
 }
+
+/// The SDK's result of the call that made the last frame fail.
+unsigned cn_dl_output_result(void *handle) { return (unsigned)((DLOutput *)handle)->result; }
 
 void cn_dl_output_close(void *handle) { close_output((DLOutput *)handle); }
 

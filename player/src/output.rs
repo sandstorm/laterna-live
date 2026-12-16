@@ -39,11 +39,17 @@ pub fn retire_on_thread<T: Send + 'static>(o: T) {
     }
 }
 
-/// Waits for the failed outputs still closing (at the end: a card is let go of properly).
+/// Waits for the failed outputs still closing (before a card is opened, and at the end). Several threads may wait at once.
 pub fn join_retired() {
-    let all: Vec<_> = RETIRING.lock().unwrap().drain(..).collect();
-    for t in all {
-        let _ = t.join();
+    loop {
+        {
+            let mut all = RETIRING.lock().unwrap();
+            all.retain(|t| !t.is_finished());
+            if all.is_empty() {
+                return;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
     }
 }
 
@@ -66,5 +72,26 @@ impl Output for PngSequence {
         let file = format!("{}/frame_{:04}.png", self.dir, index);
         let rgba = gl.read_rgba_from(src);
         std::fs::write(&file, png::encode_rgba(gl.width as u32, gl.height as u32, &rgba)).map_err(|e| format!("{}: {}", file, e))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn opening_waits_for_what_still_closes() {
+        static CLOSED: AtomicBool = AtomicBool::new(false);
+        struct Slow;
+        impl Drop for Slow {
+            fn drop(&mut self) {
+                std::thread::sleep(std::time::Duration::from_millis(150));
+                CLOSED.store(true, Ordering::Relaxed);
+            }
+        }
+        retire_on_thread(Slow);
+        let waits: Vec<_> = (0..2).map(|_| std::thread::spawn(|| { join_retired(); CLOSED.load(Ordering::Relaxed) })).collect();
+        assert!(waits.into_iter().all(|t| t.join().unwrap()), "both that wait");
     }
 }

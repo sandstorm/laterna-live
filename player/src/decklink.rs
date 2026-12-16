@@ -39,6 +39,7 @@ extern "C" {
     fn cn_dl_output_packed(h: *mut c_void, src: *const u8, stride: c_long) -> c_int;
     fn cn_dl_output_format(h: *mut c_void, rec601: *mut c_int) -> c_int;
     fn cn_dl_output_stats(h: *mut c_void, completed: *mut u64, late: *mut u64, dropped: *mut u64);
+    fn cn_dl_output_result(h: *mut c_void) -> u32;
     fn cn_dl_output_close(h: *mut c_void);
 }
 
@@ -97,6 +98,16 @@ unsafe impl Send for DeckLinkOutput {}
 struct Handle(*mut c_void);
 unsafe impl Send for Handle {}
 
+/// The card did not take a frame: what it was asked, and the SDK's answer.
+fn refused(name: &str, step: c_int, handle: *mut c_void) -> String {
+    let what = match step {
+        3 => "it did not take a frame",
+        4 => "it did not start playing",
+        _ => "no memory for a frame",
+    };
+    format!("--decklink {}: {} (error {:08x})", name, what, unsafe { cn_dl_output_result(handle) })
+}
+
 /// What the sender thread hands back to an output: its spent buffers (reused: no 4 MB allocation per frame)
 /// and the first error.
 #[derive(Default)]
@@ -137,7 +148,7 @@ impl Sender {
                                 b.failed = true;
                                 b.err = Some(match r {
                                     1 => format!("--decklink {}: the card stopped taking frames", name),
-                                    n => format!("--decklink {}: scheduling a frame failed ({})", name, n),
+                                    n => refused(&name, n, handle.0),
                                 });
                             }
                             if b.pool.len() < 3 {
@@ -185,6 +196,8 @@ impl DeckLinkOutput {
     /// Opens several outputs; without a keyer they share a playback group and start on the same frame (devices
     /// of one card; others start one after another).
     pub fn open_all(specs: &[&str]) -> Result<Vec<DeckLinkOutput>, String> {
+        // a card that failed may still be closing: that would switch off the output opened here
+        crate::output::join_retired();
         let group = if specs.len() > 1 { 1 } else { 0 };
         let sender = Arc::new(Sender::new(specs.len()));
         let mut outs = vec![];
@@ -279,7 +292,7 @@ impl DeckLinkOutput {
     pub fn send_cpu(&mut self, bgra: &[u8], stride: usize) -> Result<(), String> {
         match unsafe { cn_dl_output_frame(self.handle, bgra.as_ptr(), stride as c_long, 0, self.key_only as c_int) } {
             0 => Ok(()),
-            n => Err(format!("--decklink {}: scheduling a frame failed ({})", self.name, n)),
+            n => Err(refused(&self.name, n, self.handle)),
         }
     }
 }

@@ -551,8 +551,23 @@ function drawWires() {
   }
 }
 
+// A menu that is open stays open: drawing the cards again would close it, so that waits until it is closed.
+let menuAt = 0, stale = false; // when it was opened (0: none is)
+function menuClosed() {
+  menuAt = 0;
+  if (stale) setTimeout(() => { if (stale && !menuAt) render(); }, 300);
+}
+document.addEventListener("pointerdown", (ev) => { if (ev.target.tagName === "SELECT") menuAt = Date.now(); else menuClosed(); }, true);
+document.addEventListener("keydown", (ev) => { if (ev.target.tagName === "SELECT" && ev.key !== "Tab" && ev.key !== "Escape") menuAt = Date.now(); }, true);
+document.addEventListener("change", menuClosed, true);
+document.addEventListener("focusout", menuClosed, true);
+// (the page hears of the pointer only once the menu is gone)
+document.addEventListener("pointermove", () => { if (menuAt && Date.now() - menuAt > 500) menuClosed(); }, true);
+
 function render() {
   if (!info) return;
+  if (menuAt) { stale = true; return; }
+  stale = false;
   drawFps();
   $("mes").replaceChildren(...info.mes.map(meCard));
   if (info.show) { const b = el("button", "", "+ ME"); b.id = "addme"; b.onclick = () => openMe(null); $("mes").append(b); }
