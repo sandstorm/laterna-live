@@ -43,7 +43,7 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
 - **KEY rows** put a patch over the program, keyed by its alpha. Patches named `key-…` or `lt-…` show up there.
 - **SEL** shows a patch's controls: its variables and shader uniforms, with 8 presets.
 - **setup** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
-  show under the grid; in setup they can be changed there (**⚙** selects a patch).
+  show under the grid; its **⚙** changes them.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
   `--no-restore` starts black.
 - Each ME shows whether it plays **smoothly**, how many **frames were dropped** in the last minute (and why), and the
