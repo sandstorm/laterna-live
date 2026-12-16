@@ -29,8 +29,8 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 - setup opens a screen with all eight layers and all patches: drag (the others make room and show the result while
   dragging, as on an iOS home screen), or tap a patch and then a free place; dragging it out removes it. RESET at the bottom
   right (asks once more) puts all patches into the layers, group by group, hidden ones too.
-- Columns per layer: 8, 10, 12 or 16. The APC has the first 8 (blue line). With fewer columns, what no longer fits goes to
-  the next free places.
+- Columns per layer, for each ME on its own: 8, 10, 12 or 16. The APC has the first 8 (blue line). Another number moves no
+  patch: with fewer columns the ones further right are not shown, and are back with more. Only RESET arranges anew.
 - No scrolling by pages any more. Where the columns do not fit (phone, narrow window) the grid scrolls freely; a swipe
   turns to the next layer where they all fit.
 

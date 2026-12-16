@@ -2,7 +2,7 @@
 //! pads. Which patch sits where is free (a patch on several layers, gaps); an ME without an own arrangement has its patches
 //! one after the other, as many to a layer as it has columns. In the layout:
 //! `"layers": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after the
-//! other; no name: the page shows the groups the layer's patches are from).
+//! other; patches in columns past "cols" are kept but not shown; no name: the page shows the groups the layer's patches are from).
 
 use serde_json::{json, Map, Value};
 
@@ -56,7 +56,7 @@ pub fn clean(v: &Value) -> Map<String, Value> {
         let mut o = json!({"cols": cols});
         if let Some(ls) = l["slots"].as_array() {
             let slot = |s: &Value| if s.is_string() { s.clone() } else { Value::Null };
-            o["slots"] = ls.iter().take(LAYERS).map(|l| l.as_array().into_iter().flatten().take(cols as usize).map(slot).collect::<Value>()).collect();
+            o["slots"] = ls.iter().take(LAYERS).map(|l| l.as_array().into_iter().flatten().take(*COLS.end() as usize).map(slot).collect::<Value>()).collect();
         }
         if let Some(ns) = l["names"].as_array().filter(|ns| ns.iter().any(|n| name(n).is_some())) {
             o["names"] = ns.iter().take(LAYERS).map(|n| json!(name(n).unwrap_or_default())).collect();
@@ -104,6 +104,8 @@ mod tests {
         assert_eq!(l[0], [Some(1), None, None, Some(0)], "gaps stay, a patch that is gone leaves one");
         assert_eq!(l[1], [Some(1)], "on two layers");
         assert_eq!(clean(&json!({"LED": {"cols": 99}}))["LED"], json!({"cols": 16}));
+        let far = json!({"cols": 8, "slots": [[null, null, null, null, null, null, null, null, null, "a"]]});
+        assert_eq!(clean(&json!({"LED": far}))["LED"], far, "fewer columns: what is further right is kept");
         assert_eq!(clean(&json!({"LED": {"names": [" Opener ", 3, ""]}}))["LED"], json!({"cols": 8, "names": ["Opener", "", ""]}));
         assert_eq!(clean(&json!({"LED": {"names": ["", " "]}}))["LED"], json!({"cols": 8}));
     }

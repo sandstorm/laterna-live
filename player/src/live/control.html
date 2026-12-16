@@ -868,24 +868,16 @@ function swipes(gw) {
 // tapped.
 let drag = null;
 const slotIds = (b) => layersOf(b).map((l) => l.map((i) => (i == null ? null : state.entries[i].id)));
+/** `slots`: the columns shown now; what is in columns beyond them stays there */
 function saveSlots(b, slots, cols = colsOf(b)) {
-  const l = layout();
-  const names = l.layers[b.name]?.names;
-  saveLayout({ ...l, layers: { ...l.layers, [b.name]: { cols, ...(slots && { slots }), ...(names && { names }) } } });
+  const l = layout(), me = l.layers[b.name];
+  const all = slots.map((x, k) => [...x, ...(me?.slots?.[k] ?? []).slice(x.length)]);
+  saveLayout({ ...l, layers: { ...l.layers, [b.name]: { cols, slots: all, ...(me?.names && { names: me.names }) } } });
 }
-/** another number of columns: what no longer fits goes to the next free places */
-function setCols(b, cols) {
-  if (!layout().layers[b.name]?.slots) return saveSlots(b, null, cols);
-  const old = slotIds(b), slots = old.map((l) => Array.from({ length: cols }, (_, k) => l[k] ?? null));
-  old.forEach((l, k) => l.slice(cols).forEach((id) => {
-    if (id == null) return;
-    for (const to of [...slots.slice(k + 1), ...slots.slice(0, k + 1)]) {
-      const at = to.indexOf(null);
-      if (at >= 0) { to[at] = id; return; }
-    }
-  }));
-  saveSlots(b, slots, cols);
-}
+/** another number of columns, for this ME: every patch stays where it is. The columns past the last are only not shown */
+const setCols = (b, cols) => saveSlots(b, slotIds(b), cols);
+/** the patches in columns that are not shown */
+const beyond = (b) => (layout().layers[b.name]?.slots ?? []).flatMap((l) => l.slice(colsOf(b))).filter((id) => id != null && state.entries.some((e) => e.id === id)).length;
 /** a field for a name; `usual`: what it is called without one. Saved a moment after it was left, so that the tap that left it
  *  still meets its button */
 function nameField(cls, value, usual, save) {
@@ -950,7 +942,8 @@ function buildArrange(b) {
   }
   const title = el("span", "", "layers of ");
   title.append(el("b", "", b.name));
-  tools.append(title, el("span", "", "columns"), count, el("span", "", cols > 8 ? "the APC has the first 8 (blue line)" : ""));
+  const more = beyond(b);
+  tools.append(title, el("span", "", "columns"), count, el("span", "", more ? `${more} ${more === 1 ? "patch" : "patches"} further right not shown: more columns bring them back` : cols > 8 ? "the APC has the first 8 (blue line)" : ""));
   const tile = (i, at) => {
     const e = es[i], t = el("div", "tile" + (e.id === selected ? " sel" : ""));
     if (e.thumb) t.style.backgroundImage = `url("${e.thumb}")`;
