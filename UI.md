@@ -34,7 +34,7 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
   turns to the next layer where they all fit.
 
 - Names: in setup, a layer's at its left, a patch's in its settings (also behind the strip's ⚙). Empty: the usual name.
-- A patch's name is in the SEL row (and on the key rows); PGM and PVW show only the picture. Layers are round tabs, SEL heads
+- A patch's name is on its PVW button and on the keys; PGM shows only the picture. Layers are round tabs, SEL heads
   its column in blue.
 
 **APC and page alike**

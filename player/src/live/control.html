@@ -183,9 +183,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   color: var(--dim); max-height: 14em; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .offline { position: fixed; inset: auto 16px 16px auto; background: var(--red); color: #fff; padding: 6px 10px; border-radius: 6px; display: none; }
 /* SEL: one button per column (above the rows); the selected patch's controls in the strip under the grid */
-/* (the layers above are tabs, round and flat; these head their column: the patch's name) */
-.selb { width: 100%; height: 100%; padding: 3px 6px 3px 9px; text-align: left; font-size: 12px; line-height: 1.2; font-weight: 600; border-radius: 4px 4px 8px 8px; background: #1d2a3f; box-shadow: inset 3px 0 0 var(--blue); overflow: hidden; }
-.selb span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* (the layers above are tabs, round and flat; these belong to their column) */
+.selb { width: 100%; height: 100%; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #7fb0ff; border-radius: 4px 4px 8px 8px; background: #1d2a3f; box-shadow: inset 0 3px 0 var(--blue); }
 .rule { align-self: center; height: 1px; background: #3a3a3a; } .rule.all { grid-column: 1 / -1; } .rl.sel { color: #7fb0ff; }
 .nm { font: inherit; font-size: 16px; background: var(--btn); color: var(--fg); border: 0; border-radius: 6px; padding: 0 8px; min-width: 0; } .nm::placeholder { color: #777; }
 .lname { height: 44px; width: 100%; } .pname { height: 40px; width: 220px; }
@@ -759,9 +758,9 @@ function sourceButton(e, i, row, num) {
   if (cap) top.append(el("span", "capb", `${cap.fps}/s${cap.blend ? " ⇢" : ""}`));
   const sc = layout().scale[e.id];
   if (sc) top.append(el("span", "capb", sc.div === 2 ? "½" : "¼"));
-  // its name is in the SEL row above; a key has no picture, so it says it itself
+  // its name is on PVW and on the keys; PGM, right above PVW, shows only the picture
   d.title = nameOf(e.id);
-  d.append(top, ...(keyRow(row) ? [el("span", "label", nameOf(e.id))] : []), el("span", "ms"), costBar());
+  d.append(top, ...(row !== "pgm" ? [el("span", "label", nameOf(e.id))] : []), el("span", "ms"), costBar());
   if (keyRow(row) && !setup) {
     const k = +row.slice(3) - 1;
     const h = el("div", "halves");
@@ -796,7 +795,7 @@ function buildGrid(b) {
   g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   g.style.minWidth = `${cols * 78 - 6}px`;
   $("strip").style.setProperty("--cols", cols);
-  const tracks = ["34px", "5px", "46px"], labels = [el("div", "rl", "LAYER"), el("div", "rule"), el("div", "rl sel", "SEL")], cells = [];
+  const tracks = ["34px", "5px", "42px"], labels = [el("div", "rl", "LAYER"), el("div", "rule"), el("div", "rl sel", "SEL")], cells = [];
   for (let k = 0; k < cols; k++) {
     if (k >= LAYERS) { cells.push(el("div")); continue; }
     const name = layerName(b, k, ls[k]);
@@ -809,8 +808,7 @@ function buildGrid(b) {
   cells.push(el("div", "rule all"));
   for (const i of all) {
     if (i == null) { cells.push(el("div")); continue; }
-    const id = es[i].id, bt = el("button", "selb");
-    bt.append(el("span", "", nameOf(id)));
+    const id = es[i].id, bt = el("button", "selb", "SEL");
     bt.title = nameOf(id);
     bt.dataset.sel = id;
     bt.onclick = () => select(selected === id ? null : id);
