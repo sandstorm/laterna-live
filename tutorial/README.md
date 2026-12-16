@@ -17,6 +17,7 @@ normal one. Choose the ME at the right of the grid; every lesson can go on both.
 `"display"` in `tutorial/show/show.json` (0 is the main one).
 Open the control page the switcher prints. Tap a lesson's **PVW** to see it, **AUTO** to take it on air, **SEL** for
 its controls, **edit** to open it in the cables editor.
+Groups 10 to 16 are not lessons: they are the patches of the other shows (LED wall, big screen, lower thirds, shaders).
 In the editor every lesson reads top to bottom: what it is about, then one box (an Area) per part, with its ops
 on the left and what they do on the right. Drag a box by its title to move it with everything in it.
 

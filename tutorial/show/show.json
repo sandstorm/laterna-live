@@ -39,6 +39,35 @@
     {
       "folder": "9-ducky",
       "name": "9 After Ducky 3D"
+    },
+    {
+      "folder": "10-led-tixy",
+      "name": "10 LED tixy"
+    },
+    {
+      "folder": "11-led-scenes",
+      "name": "11 LED scenes"
+    },
+    {
+      "folder": "12-led-audio",
+      "name": "12 LED audio"
+    },
+    {
+      "folder": "13-keys-logos",
+      "name": "13 Keys & logos"
+    },
+    {
+      "folder": "14-bigscreen",
+      "name": "14 Big screen"
+    },
+    {
+      "folder": "15-lowerthirds",
+      "name": "15 Lower thirds",
+      "restart": true
+    },
+    {
+      "folder": "16-shaders",
+      "name": "16 Shaders"
     }
   ],
   "mes": [

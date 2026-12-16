@@ -1,0 +1,221 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op3",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.RenderToTexture_v3",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Depth",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op5",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float resX;\nUNI float resY;\nUNI float time;\nUNI float bpm; // range 40 200\n{{MODULES_HEAD}}\n\n// Shadertoy's inputs; time in beats (at 60 bpm Shadertoy's own speed)\n#define iResolution vec3(resX, resY, 1.0)\n#define fragCoord (texCoord * vec2(resX, resY))\n#define fragColor outColor\n#define iTime (time * bpm / 60.0)\n// no mouse on the wall (openrndr: 0 until dragged)\n#define iMouse vec4(0.0)\n\n// Fork of \"Sphere and Volumetrics\" by Hei149. https://shadertoy.com/view/WlVSRW\n// 2024-05-14 15:59:42\n\n#define rotate(angle) mat2(cos(angle), sin(angle), sin(-angle), cos(angle))\n\nfloat sdSphere(vec3 p, float r)\n{\n    return length(p) - r;\n}\n\nfloat mat = 0.0;\nfloat glow = 1.0;\nfloat map(vec3 p, bool shadow)\n{\n    p.yz *= rotate(iTime);\n    p.xz *= rotate(iTime);\n    float d = abs(sdSphere(p, 6.0)) - 0.01;\n    vec3 rp = p;\n    for(int i = 0; i < 10; ++i)\n    rp = abs(rp) - 0.2+0.1*cos(iTime);\n\n    float d1 = sdSphere(rp + vec3(0.0, 0.0, 0.0), 0.015);\n    d = max(d, -d1);\n    d = min(d, abs(sdSphere(p, 2.0) - 0.1));\n\n    float d2 = sdSphere(p, 0.1);\n    glow += 0.21 / (0.01 + d2 * d2);\n\n\n\n    return d1/d2;\n\n}\n\nfloat shadow(vec3 r0, vec3 rd, float maxDist)\n{\n    float d = 0.05;\n    float shadow = 1.0;\n    while(d < maxDist)\n    {\n        float t = map(r0 + d * rd, true);\n        if(t < 0.01) return 0.0;\n        d += t;\n        shadow = min(shadow, 30.0 * (t / d));\n    }\n    return shadow;\n}\n\nvec3 norm(vec3 p)\n{\n    vec2 e = vec2(0.001, 0.0);\n    return normalize(vec3(\n                         map(p + e.xyy, false) - map(p - e.xyy, false),\n                         map(p + e.yxy, false) - map(p - e.yxy, false),\n                         map(p + e.yyx, false) - map(p - e.yyx, false)\n                     ));\n}\n\nfloat rand(vec2 uv)\n{\n    return fract(sin(dot(uv, vec2(13.549, 55.392))) * 312.93);\n}\n\nvoid main()\n{\n    vec2 uv = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;\n    float t = iTime * .1 + ((.25 + .05 * sin(iTime * .1))/(length(uv.xy) + .07)) * 2.2;\n    float si = sin(t);\n    float co = cos(t);\n    mat2 ma = mat2(co, si, -si, co);\n    uv*=ma;\n    vec3 r0 = vec3(0.0, 2.4, -3.0);\n    vec3 tgt = vec3(0.0);\n    vec3 ww = normalize(tgt - r0);\n    vec3 uu = normalize(cross(vec3(0,1,0), ww));\n    vec3 vv = normalize(cross(ww, uu));\n    vec3 rd = normalize(uv.x * uu + uv.y * vv + 0.95 * ww);\n\n    vec3 col = vec3(0.0);\n    float d = 0.0;\n    vec3 p = vec3(0.0);\n    vec3 lp = normalize(vec3(0.0));\n    float matId = 0.0;\n    for(int i = 0; i < 100; ++i)\n    {\n        p = r0 + d * rd;\n        float t = map(p, false);\n        d += t;\n        if(abs(t) < 0.001){\n            vec3 albedo = vec3(1.0);\n            if(matId < 0.5) albedo = vec3(1.0, 0.0, 0.2);\n            vec3 n = norm(p);\n            vec3 ld = normalize(lp - p);\n            vec3 diff = max(dot(n, ld), 0.0) * vec3(0.4, 0.2, 0.8);\n            float shad = shadow(p, ld, 8.0);\n            col += diff * shad;\n\n            break;\n        }\n        if(d > 100.0)\n        {\n            break;\n        }\n    }\n\n    const int numIter = 100;\n    vec3 vD = rd;\n    vD = normalize(vD);\n    float stepSize = length(p - r0) / float(numIter);\n    vec3 vO = r0 + stepSize * vD * rand(uv) * 0.8;\n\n    float accum = 0.0;\n    for(int i = 0; i  < numIter; ++i)\n    {\n        vec3 ld = normalize(lp - vO);\n        float shad = shadow(vO, ld, 4.0);\n        float d = dot(vO, vO);\n        accum += (0.004 / d ) ;\n        col += accum * vec3(0.4, 0.2, 0.8) * 16.0;\n        vO += stepSize * vD;\n    }\n    col += glow * vec3(0.4, 0.2, 0.8);\n    col = accum * vec3(0.4, 0.2, 0.8) * 16.0;\n    fragColor = vec4(col, 1.0);\n}\n"
+    },
+    {
+     "name": "bpm",
+     "value": 88
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op6",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI sampler2D tex;\nUNI float resX;\nUNI float resY;\nUNI float segments; // range 0 12\nUNI bool mirror;\n{{MODULES_HEAD}}\n\nvoid main()\n{\n    vec2 uv = texCoord;\n    // mirror: every third of the width shows the middle one\n    if (mirror) uv.x = mod(uv.x, 1.0 / 3.0) + 1.0 / 3.0;\n    if (segments > 0.01)\n    {\n        // square panels (as wide as the output is high), each the kaleidoscope of the middle panel\n        float pw = min(resY / resX, 1.0);\n        vec2 s = vec2(mod(texCoord.x, pw) / pw, texCoord.y) - 0.5;\n        float r = length(s);\n        float a = atan(s.y, s.x);\n        float seg = 6.28318530718 / segments;\n        a -= seg * floor(a / seg);\n        a = min(a, seg - a);\n        vec2 k = vec2(cos(a), sin(a)) * r + 0.5;\n        k = max(min(k, 2.0 - k), -k);\n        uv = vec2(0.5 + (k.x - 0.5) * pw, k.y);\n    }\n    vec4 col = texture(tex, uv);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
+    },
+    {
+     "name": "segments",
+     "value": 0
+    },
+    {
+     "name": "mirror",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op8",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "tex",
+     "links": [
+      {
+       "portIn": "tex",
+       "portOut": "texture",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  }
+ ],
+ "settings": {}
+}

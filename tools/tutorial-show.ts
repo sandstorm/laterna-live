@@ -3083,11 +3083,14 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16a2-iris-ops", irisOps], ["16b-warp", warp], ["16c-contours", contours], ["16c2-contours-ops", contoursOps], ["16d-ring-tunnel", tunnel], ["16d2-ring-tunnel-ops", tunnelOps], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16g2-logo-rays-ops", logoRaysOps], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16i2-blobs-ops", blobsOps], ["16j-cells", cells], ["16j2-cells-ops", cellsOps], ["16k-glass-cubes", glassCubesOps], ["16l-wormhole", wormholeOps], ["16m-logo-streaks", logoStreaksOps]]],
 ];
 
+// the groups that are not lessons (patches of other shows) stay
+const others = existsSync(join(out, "show.json")) ? JSON.parse(readFileSync(join(out, "show.json"), "utf8")).groups.filter((g: { folder: string }) => !CHAPTERS.some((c) => c[1] === g.folder)) : [];
+
 const show = {
   fps: 50,
   clock: "STAGE",
   onTop: false,
-  groups: CHAPTERS.map(([name, folder, , restart]) => (restart ? { name, folder, restart: true } : { name, folder })),
+  groups: [...CHAPTERS.map(([name, folder, , restart]) => (restart ? { name, folder, restart: true } : { name, folder })), ...others],
   mes: [
     { name: "STAGE", width: 1920, height: 1080, keys: 2, window: { display: 1, fullscreen: true } },
     // an LED wall of three panels of 256 x 256; without a third display it opens as a normal window
@@ -3095,11 +3098,10 @@ const show = {
   ],
 };
 
-// kept: the layout, and the pictures on the control page's buttons (tutorial/img/<lesson>.png, 320 wide)
+// kept: the pictures on the control page's buttons (tutorial/img/<lesson>.png, 320 wide)
 const shots = CHAPTERS.flatMap(([, folder, lessons]) => lessons.map(([name]) => join(out, folder, name, "screenshot.jpg")))
   .filter((f) => existsSync(f)).map((f) => [f, readFileSync(f)] as const);
-const layout = existsSync(join(out, "layout.json")) ? readFileSync(join(out, "layout.json")) : null;
-rmSync(out, { recursive: true, force: true });
+for (const [, folder] of CHAPTERS) rmSync(join(out, folder), { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "show.json"), JSON.stringify(show, null, 2) + "\n");
 let n = 0;
@@ -3114,5 +3116,4 @@ for (const [, folder, lessons] of CHAPTERS) {
   }
 }
 for (const [f, data] of shots) writeFileSync(f, data);
-if (layout) writeFileSync(join(out, "layout.json"), layout);
 console.log(`wrote ${n} lessons in ${CHAPTERS.length} chapters to ${out}`);

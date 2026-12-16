@@ -1,0 +1,363 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [
+    {
+     "name": "Transparent",
+     "value": true
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op3",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Textures.TextTexture_v6",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "text",
+     "value": "Jamie Muster",
+     "links": [
+      {
+       "portIn": "text",
+       "portOut": "Value",
+       "objIn": "op5",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "Draw Mesh",
+     "value": false
+    },
+    {
+     "name": "font",
+     "value": "Arial"
+    },
+    {
+     "name": "weight",
+     "value": "bold"
+    },
+    {
+     "name": "fontSize",
+     "value": 100
+    },
+    {
+     "name": "align",
+     "value": "left"
+    },
+    {
+     "name": "background A",
+     "value": 0
+    },
+    {
+     "name": "filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Auto Line Breaks",
+     "value": false
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Textures.TextTexture_v6",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "text",
+     "value": "Moderation",
+     "links": [
+      {
+       "portIn": "text",
+       "portOut": "Value",
+       "objIn": "op6",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "Draw Mesh",
+     "value": false
+    },
+    {
+     "name": "font",
+     "value": "Arial"
+    },
+    {
+     "name": "weight",
+     "value": "normal"
+    },
+    {
+     "name": "fontSize",
+     "value": 100
+    },
+    {
+     "name": "align",
+     "value": "left"
+    },
+    {
+     "name": "background A",
+     "value": 0
+    },
+    {
+     "name": "filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Auto Line Breaks",
+     "value": false
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Vars.VarSetString_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": "Jamie Muster"
+    },
+    {
+     "name": "Variable",
+     "value": "name"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Vars.VarGetString",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "name"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Vars.VarSetString_v2",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": "Moderation"
+    },
+    {
+     "name": "Variable",
+     "value": "role"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Vars.VarGetString",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "role"
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float time;\nUNI float resX;\nUNI float resY;\nUNI sampler2D nameTex;\nUNI float nameAspect;\nUNI sampler2D roleTex;\nUNI float roleAspect;\n{{MODULES_HEAD}}\n\n// TextTexture's texture is the line box: its height is the font size plus padding; texts are drawn by that height\nfloat textA(sampler2D t, float aspect, vec2 P, vec2 origin, float h)\n{\n    vec2 uv = (P - origin) / vec2(h * max(aspect, 1e-3), h);\n    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;\n    return texture(t, uv).a;\n}\nfloat textW(float aspect, float h) { return h * aspect; }\n// 0..1 from t0 over d seconds, eased out\nfloat ease(float t0, float d) { float x = clamp((time - t0) / d, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0); }\nfloat box(vec2 P, vec2 lo, vec2 hi) { return step(lo.x, P.x) * step(lo.y, P.y) * step(P.x, hi.x) * step(P.y, hi.y); }\n// premultiplied \"over\": colour c with coverage a over pm\nvec4 over(vec4 pm, vec3 c, float a) { return vec4(c * a, a) + pm * (1.0 - a); }\nUNI vec3 accent; // color\nUNI vec3 ink; // color\n\nvoid main()\n{\n    float u = resY / 1080.0;\n    vec2 P = vec2(texCoord.x, 1.0 - texCoord.y) * vec2(resX, resY) / u;\n    float W = resX / u;\n    vec4 pm = vec4(0.0);\n\n    float x0 = 140.0, nameH = 70.0, roleH = 44.0, pad = 26.0;\n    float nw = textW(nameAspect, nameH) + 2.0 * pad, rw = textW(roleAspect, roleH) + 2.0 * pad;\n    float a = ease(0.0, 0.45), b = ease(0.2, 0.45);\n    vec2 nlo = vec2(x0, 170.0), nhi = vec2(x0 + nw * a, 170.0 + 80.0);\n    vec2 rlo = vec2(x0, 118.0), rhi = vec2(x0 + rw * b, 118.0 + 52.0);\n    pm = over(pm, vec3(1.0), box(P, nlo, nhi));\n    pm = over(pm, ink, box(P, nlo, nhi) * textA(nameTex, nameAspect, P, vec2(x0 + pad, 170.0 + 6.0), nameH));\n    pm = over(pm, accent, box(P, rlo, rhi));\n    pm = over(pm, vec3(1.0), box(P, rlo, rhi) * textA(roleTex, roleAspect, P, vec2(x0 + pad, 118.0 + 4.0), roleH));\n    vec4 col = vec4(pm.a > 0.0 ? pm.rgb / pm.a : vec3(0.0), pm.a);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
+    },
+    {
+     "name": "accent X",
+     "value": 0.78
+    },
+    {
+     "name": "accent Y",
+     "value": 0.07
+    },
+    {
+     "name": "accent Z",
+     "value": 0.12
+    },
+    {
+     "name": "ink X",
+     "value": 0.08
+    },
+    {
+     "name": "ink Y",
+     "value": 0.08
+    },
+    {
+     "name": "ink Z",
+     "value": 0.1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op11",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op11",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op11",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op11",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "nameTex",
+     "links": [
+      {
+       "portIn": "nameTex",
+       "portOut": "texture",
+       "objIn": "op11",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "nameAspect",
+     "links": [
+      {
+       "portIn": "nameAspect",
+       "portOut": "Aspect",
+       "objIn": "op11",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "roleTex",
+     "links": [
+      {
+       "portIn": "roleTex",
+       "portOut": "texture",
+       "objIn": "op11",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "roleAspect",
+     "links": [
+      {
+       "portIn": "roleAspect",
+       "portOut": "Aspect",
+       "objIn": "op11",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  }
+ ],
+ "settings": {}
+}

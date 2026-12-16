@@ -1,0 +1,594 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op3",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.RenderToTexture_v3",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Depth",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op5",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float resX;\nUNI float resY;\nUNI float time;\nUNI float bpm; // range 40 200\nUNI float param1; // range 0 4\nUNI vec3 color1;\nUNI vec3 color2;\nUNI sampler2D iChannel0;\nUNI float beat;\nUNI float shade1Sensitivity; // range 0 1\nUNI float shade2Sensitivity; // range 0 1\n{{MODULES_HEAD}}\n\n#define PI 3.14159265\n\nvec3 c1;\nvec3 c2;\n\n// > 0: color1 scaled by the value (full from 1), < 0: color2 scaled by -value\nvec3 tixy(float v)\n{\n    if (v >= 0.0) return c1 * min(v, 1.0);\n    return c2 * min(-v, 1.0);\n}\n\nvoid main()\n{\n    // the sound: shade1 the level around 100 Hz, shade2 1 on a beat, else 0.2\n    float shade1 = clamp((texture(iChannel0, vec2(2.5 / 512.0, 0.25)).r - 0.3) / 0.6, 0.0, 1.0);\n    float shade2 = beat > 0.5 ? 1.0 : 0.2;\n    c1 = color1 * ((1.0 - shade1Sensitivity) + shade1Sensitivity * shade1);\n    c2 = color2 * ((1.0 - shade2Sensitivity) + shade2Sensitivity * shade2);\n\n    // pixels of a wall 256 px high, (0,0) bottom left; t in beats\n    float x = floor(texCoord.x * resX * 256.0 / resY);\n    float y = floor(texCoord.y * 256.0);\n    float t = time * bpm / 60.0;\n    float i = y * 256.0 + x;\n    int xInt = int(x);\n    int yInt = int(y);\n    int iInt = int(i);\n    int tInt = int(t);\n    vec3 col;\n    col = tixy(sin(x / 15.0 + sin(y / 10.0 + t)) * cos(y / 20.0 + cos(x / 15.0 + t * 0.7)));\n    {{MODULE_COLOR}}\n    outColor = vec4(col, 1.0);\n}\n"
+    },
+    {
+     "name": "bpm",
+     "value": 88
+    },
+    {
+     "name": "param1",
+     "value": 1
+    },
+    {
+     "name": "color1 X",
+     "value": 1
+    },
+    {
+     "name": "color1 Y",
+     "value": 0
+    },
+    {
+     "name": "color1 Z",
+     "value": 0
+    },
+    {
+     "name": "color2 X",
+     "value": 0
+    },
+    {
+     "name": "color2 Y",
+     "value": 0
+    },
+    {
+     "name": "color2 Z",
+     "value": 0
+    },
+    {
+     "name": "shade1Sensitivity",
+     "value": 0.1
+    },
+    {
+     "name": "shade2Sensitivity",
+     "value": 0.1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op6",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "iChannel0",
+     "links": [
+      {
+       "portIn": "iChannel0",
+       "portOut": "Texture out",
+       "objIn": "op6",
+       "objOut": "op15"
+      }
+     ]
+    },
+    {
+     "name": "beat",
+     "links": [
+      {
+       "portIn": "beat",
+       "portOut": "result",
+       "objIn": "op6",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI sampler2D tex;\nUNI float resX;\nUNI float resY;\nUNI float segments; // range 0 12\nUNI bool mirror;\n{{MODULES_HEAD}}\n\nvoid main()\n{\n    vec2 uv = texCoord;\n    // mirror: every third of the width shows the middle one\n    if (mirror) uv.x = mod(uv.x, 1.0 / 3.0) + 1.0 / 3.0;\n    if (segments > 0.01)\n    {\n        // square panels (as wide as the output is high), each the kaleidoscope of the middle panel\n        float pw = min(resY / resX, 1.0);\n        vec2 s = vec2(mod(texCoord.x, pw) / pw, texCoord.y) - 0.5;\n        float r = length(s);\n        float a = atan(s.y, s.x);\n        float seg = 6.28318530718 / segments;\n        a -= seg * floor(a / seg);\n        a = min(a, seg - a);\n        vec2 k = vec2(cos(a), sin(a)) * r + 0.5;\n        k = max(min(k, 2.0 - k), -k);\n        uv = vec2(0.5 + (k.x - 0.5) * pw, k.y);\n    }\n    vec4 col = texture(tex, uv);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
+    },
+    {
+     "name": "segments",
+     "value": 0
+    },
+    {
+     "name": "mirror",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op8",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "tex",
+     "links": [
+      {
+       "portIn": "tex",
+       "portOut": "texture",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "resX",
+     "links": [
+      {
+       "portIn": "resX",
+       "portOut": "width",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "resY",
+     "links": [
+      {
+       "portIn": "resY",
+       "portOut": "height",
+       "objIn": "op8",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op10",
+   "portsIn": [],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.8
+    },
+    {
+     "name": "Min",
+     "value": -100
+    },
+    {
+     "name": "Max",
+     "value": -30
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op11",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Array.MapRangeArray",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "old max",
+     "value": 255
+    },
+    {
+     "name": "new min",
+     "value": 0
+    },
+    {
+     "name": "new max",
+     "value": 1
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Array.MapRangeArray",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 0
+    },
+    {
+     "name": "old max",
+     "value": 255
+    },
+    {
+     "name": "new min",
+     "value": 0
+    },
+    {
+     "name": "new max",
+     "value": 1
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "Waveform Array",
+       "objIn": "op13",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Array.ArrayMerge_v3",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Array 0",
+     "links": [
+      {
+       "portIn": "Array 0",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "Array 1",
+     "links": [
+      {
+       "portIn": "Array 1",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Gl.ArrayToTexture_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Source Structure",
+     "value": "MONO"
+    },
+    {
+     "name": "width",
+     "value": 512
+    },
+    {
+     "name": "height",
+     "value": 2
+    },
+    {
+     "name": "Pixel Format",
+     "value": "RGBA 8bit ubyte"
+    },
+    {
+     "name": "Filter",
+     "value": "linear"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "Result",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Next",
+       "objIn": "op15",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Array.ArrayGetNumber",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "index",
+     "value": 2
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op16",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": false
+    },
+    {
+     "name": "Inc factor",
+     "value": 8
+    },
+    {
+     "name": "Dec factor",
+     "value": 8
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "value",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Trigger Out",
+       "objIn": "op17",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Math.Subtract",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "value",
+       "objIn": "op18",
+       "objOut": "op16"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Result",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  },
+  {
+   "objName": "Ops.Math.Compare.GreaterThan",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 12
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": []
+  }
+ ],
+ "settings": {}
+}

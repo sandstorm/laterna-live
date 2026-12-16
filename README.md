@@ -25,7 +25,7 @@ A show is a folder: one subfolder per patch (`patch.json` plus its assets), grou
 
 | Show | What it is |
 |---|---|
-| `tutorial/show` | the tutorial lessons |
+| `tutorial/show` | **everything in one show**: the tutorial lessons (groups 1 to 9) and the patches of the shows below (10 to 16) |
 | `shows/neoscon-live` | the NeosCon show: LED wall + stage with lower thirds |
 | `shows/neoscon` | LED wall scenes (tixy, Shadertoy) |
 | `shows/bauchbinde` | lower thirds |
