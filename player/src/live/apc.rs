@@ -6,7 +6,7 @@
 //!   row 1-2 KEY 1, KEY 2: arm / disarm the patch as that key (armed blinks); CUT or AUTO takes it
 //!   row 3   PGM: straight on air
 //!   row 4   PVW: cue
-//!   row 7   the SEL patch's presets 1..8: press recalls, Shift + press stores
+//!   row 7   the SEL patch's presets 1..8: a press recalls (on letting go), held 0.6 s or with Shift it stores
 //! Round buttons, right from the top (the first five as on the control page): CUT, AUTO, (free), page forward, page
 //! back, tap tempo, next ME, (free); bottom: page back, page forward, KEY 1 AUTO, KEY 2 AUTO; Shift is the APC's own.
 //! The page is the control page's too (pool.rs `page`). No FTB here: a stray press must not black out the show.
@@ -61,6 +61,8 @@ const BLUE: u8 = 45;
 const FULL: u8 = 6; // 100 %
 const BLINK: u8 = 14; // 1/4
 
+/// a preset pad held this long stores, as on the page
+const HOLD: Duration = Duration::from_millis(600);
 /// a fader closer than this to the value takes over
 const CATCH: f64 = 0.02;
 
@@ -123,7 +125,7 @@ impl Drop for Handle {
 pub fn start(buses: Vec<Bus>, active: Arc<AtomicUsize>, pool: Arc<Pool>, acts: Sender<WebAct>, say: impl Fn(String) + Send + 'static) -> Handle {
     let stop = Arc::new(AtomicBool::new(false));
     let view = Arc::new(Mutex::new(View::default()));
-    let mut s = Surface { buses, active, pool, acts, view: view.clone(), shift: false, faders: Default::default(), bound: None, leds: HashMap::new() };
+    let mut s = Surface { buses, active, pool, acts, view: view.clone(), shift: false, held: None, stored: None, faders: Default::default(), bound: None, leds: HashMap::new() };
     let st = stop.clone();
     let thread = std::thread::Builder::new()
         .name("apc".into())
@@ -286,6 +288,11 @@ fn columns(layout: &Value, me: &str, entries: &[Entry], keys: usize) -> Vec<usiz
     cols.into_iter().filter(|&i| rows.iter().any(|r| visible(layout, me, r, &entries[i]))).collect()
 }
 
+/// The note of the pad at (row from the top, column).
+fn pad_note(row: usize, col: usize) -> u8 {
+    ((7 - row) * 8 + col) as u8
+}
+
 fn pages(cols: usize) -> usize {
     cols.div_ceil(8).max(1)
 }
@@ -297,6 +304,10 @@ struct Surface {
     acts: Sender<WebAct>,
     view: Arc<Mutex<View>>,
     shift: bool,
+    /// the preset pad held now: its column, the SEL patch and since when
+    held: Option<(usize, String, Instant)>,
+    /// the preset just stored: its pad lights up green
+    stored: Option<(usize, Instant)>,
     faders: [Fader; FADERS],
     /// (ME, SEL patch) the faders were bound to: another lets go of them
     bound: Option<(usize, Option<String>)>,
@@ -314,6 +325,7 @@ impl Surface {
     fn disconnected(&mut self) {
         self.leds.clear();
         self.shift = false;
+        self.held = None;
         self.view.lock().unwrap().device = None;
     }
 
@@ -369,6 +381,12 @@ impl Surface {
         if note == SHIFT {
             self.shift = false;
         }
+        // let go before it stored: recall
+        if let Some((col, id, _)) = self.held.take_if(|h| pad_note(ROW_PRESETS, h.0) == note) {
+            if self.pool.presets(&id)[col] {
+                self.pool.recall_preset(&id, col + 1);
+            }
+        }
     }
 
     /// The page shown, of `cols` columns.
@@ -400,13 +418,25 @@ impl Surface {
         }
     }
 
+    fn store(&mut self, id: &str, col: usize) {
+        self.pool.store_preset(id, col + 1);
+        self.stored = Some((col, Instant::now()));
+    }
+
+    /// A preset pad held long enough stores.
+    fn held(&mut self) {
+        if let Some((col, id, _)) = self.held.take_if(|h| h.2.elapsed() >= HOLD) {
+            self.store(&id, col);
+        }
+    }
+
     fn pad(&mut self, s: &Snap, row: usize, col: usize) {
         if row == ROW_PRESETS {
             if let Some(id) = s.sel_id() {
                 if self.shift {
-                    self.pool.store_preset(&id, col + 1);
-                } else if self.pool.presets(&id)[col] {
-                    self.pool.recall_preset(&id, col + 1);
+                    self.store(&id, col);
+                } else {
+                    self.held = Some((col, id, Instant::now()));
                 }
             }
             return;
@@ -483,6 +513,7 @@ impl Surface {
     }
 
     fn tick(&mut self, c: &mut Conn) {
+        self.held();
         let Some(s) = self.snap() else { return };
         let (page, pages) = (self.page(s.cols.len()), pages(s.cols.len()));
         self.rebind(&s);
@@ -518,11 +549,15 @@ impl Surface {
         let presets = s.sel_id().map(|id| self.pool.presets(&id)).unwrap_or([false; PRESETS]);
         for row in 0..8 {
             for col in 0..8 {
-                let note = ((7 - row) * 8 + col) as u8;
+                let note = pad_note(row, col);
                 let e = s.cols.get(page * 8 + col).map(|&i| (i, &s.entries[i]));
                 let led = match (row, e) {
                     (ROW_PRESETS, _) => {
-                        if s.sel_id().is_some() && presets[col] {
+                        if self.stored.is_some_and(|(c, t)| c == col && t.elapsed() < Duration::from_millis(700)) {
+                            (FULL, GREEN)
+                        } else if self.held.as_ref().is_some_and(|h| h.0 == col) {
+                            (FULL, YELLOW)
+                        } else if s.sel_id().is_some() && presets[col] {
                             (FULL, BLUE)
                         } else {
                             (0, 0)
@@ -629,6 +664,8 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
             acts: tx,
             view: Default::default(),
             shift: false,
+            held: None,
+            stored: None,
             faders: Default::default(),
             bound: None,
             leds: HashMap::new(),
@@ -636,10 +673,7 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         (s, rx, view, root)
     }
 
-    /// note of the pad at (row from the top, column)
-    fn pad(row: usize, col: usize) -> u8 {
-        ((7 - row) * 8 + col) as u8
-    }
+    use super::pad_note as pad;
 
     #[test]
     fn pads_and_buttons_act() {
@@ -673,6 +707,19 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         s.midi(&[0x90, pad(ROW_PRESETS, 2), 127]);
         s.midi(&[0x80, SHIFT, 0]);
         assert!(s.pool.presets(&ids[0])[2]);
+        // held: stores too; let go early: recalls
+        s.midi(&[0x90, pad(ROW_PRESETS, 4), 127]);
+        s.held();
+        assert!(!s.pool.presets(&ids[0])[4], "not yet");
+        s.held.as_mut().unwrap().2 -= HOLD;
+        s.held();
+        s.midi(&[0x80, pad(ROW_PRESETS, 4), 0]);
+        assert!(s.pool.presets(&ids[0])[4]);
+        s.pool.set_param(&ids[0], "level", json!(1.5));
+        s.midi(&[0x90, pad(ROW_PRESETS, 4), 127]);
+        assert_eq!(s.pool.values(&ids[0])["level"], json!(1.5), "on letting go");
+        s.midi(&[0x90, pad(ROW_PRESETS, 4), 0]);
+        assert_ne!(s.pool.values(&ids[0]).get("level"), Some(&json!(1.5)), "recalled");
         let _ = std::fs::remove_dir_all(&root);
     }
 

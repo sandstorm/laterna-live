@@ -221,6 +221,8 @@ pub(crate) const TILE_W: i32 = 640;
 const STRIPE: i32 = 8;
 /// the line under the pictures: tempo, beat, levels
 const BEAT_H: i32 = 36;
+/// The column right of the program: the ME's brightness.
+const BRIGHT_W: i32 = 44;
 
 /// What the UI thread has of a bus: the handle and framebuffers on its shared textures (per slot: pgm, pvw).
 struct UiBus {
@@ -449,7 +451,7 @@ impl App {
             buses.push(UiBus { h, read, cur: None, out: None, monitor, fps });
         }
         let mv_h: i32 = buses.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
-        let mv_size = (STRIPE + 2 * TILE_W, mv_h.max(1) + BEAT_H);
+        let mv_size = (STRIPE + 2 * TILE_W + BRIGHT_W, mv_h.max(1) + BEAT_H);
         let multiview = {
             let _turn = gl.turn();
             RenderTarget::new(&gl.gl, mv_size.0, mv_size.1)?
@@ -988,10 +990,11 @@ impl App {
                 let (w, h) = (b.h.frames.tex_w, b.h.frames.tex_h);
                 let y = top - th;
                 top = y;
-                let (auto, has_pvw, reloaded) = {
+                let (auto, has_pvw, reloaded, brightness) = {
                     let v = b.h.view.lock().unwrap();
-                    (v.mix.is_some(), v.pvw.is_some(), v.reloaded.is_some_and(|t| t.elapsed().as_secs_f64() < RELOADED_SECS))
+                    (v.mix.is_some(), v.pvw.is_some(), v.reloaded.is_some_and(|t| t.elapsed().as_secs_f64() < RELOADED_SECS), v.brightness)
                 };
+                bright_bar(&rect, brightness, STRIPE + 2 * TILE_W, y, th);
                 if reloaded && has_pvw {
                     labels.push((STRIPE + 3 + 6, y + th - 3 - 6));
                 }
@@ -1176,6 +1179,23 @@ fn pixel_text(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), text: &str, x: i32, t
             }
         }
     }
+}
+
+/// How bright an ME's outputs are, right of its program (the pictures here are not darkened): a bar and per cent,
+/// yellow below full.
+fn bright_bar(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), brightness: f64, x: i32, y: i32, h: i32) {
+    rect(x, y, BRIGHT_W, h, [0.0; 3]);
+    let c = if brightness < 0.995 { [0.95, 0.8, 0.1] } else { [0.45, 0.45, 0.45] };
+    let (bottom, full) = (y + 24, h - 24 - 6);
+    rect(x + 16, bottom, 12, full, [0.16, 0.16, 0.16]);
+    let lit = (brightness * full as f64).round() as i32;
+    if lit > 0 {
+        rect(x + 16, bottom, 12, lit, c);
+    }
+    let text = format!("{:.0}", brightness * 100.0);
+    // 12 px a digit and 8 around them
+    let w = text.len() as i32 * 12 + 6;
+    pixel_text(rect, &text, x + (BRIGHT_W - w) / 2, y + 22, 2, [0.0; 3], c);
 }
 
 /// The tempo, the beat of the bar and the levels, in the line under the multiview's pictures (once there is any).

@@ -24,7 +24,13 @@ body { display: flex; flex-direction: column; gap: 8px; touch-action: manipulati
   padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(10px + env(safe-area-inset-left)); }
 /* (Safari types nothing into a field that cannot be selected) */
 input, textarea { user-select: text; -webkit-user-select: text; }
-input[type=range] { touch-action: pan-y; }
+input[type=range] { --thumb: 26px; --p: 0; touch-action: pan-y; appearance: none; -webkit-appearance: none; background: transparent; }
+/* (the two engines want rules of their own) the track is blue up to the middle of the thumb */
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--blue) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p)), #444 0); }
+input[type=range]::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -10px; border-radius: 50%; background: #e6e6e6; border: 0; }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--blue) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p)), #444 0); }
+input[type=range]::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border-radius: 50%; background: #e6e6e6; border: 0; }
+input[type=range]:disabled { opacity: .6; }
 button { font: inherit; color: inherit; border: 0; border-radius: 8px; background: var(--btn); cursor: pointer; }
 button:active { filter: brightness(1.3); }
 /* the top line: MEs, beat, setup, the rest behind ⋯ */
@@ -40,9 +46,10 @@ button:active { filter: brightness(1.3); }
 .me .bus { flex: 1; min-width: 0; text-align: left; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; }
 .me .name { font-weight: 800; font-size: 15px; }
 .me .on { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.me .hb { flex: none; width: 74px; padding: 0 8px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); border-left: 1px solid #000; }
-.me .hb.bad { color: #fff; background: var(--red); } .me .hb.full { color: var(--yellow); }
-@media (max-width: 760px) { .topbar { height: auto; flex-wrap: wrap; } .buses { flex-basis: 100%; height: 44px; } .me .hb { width: 58px; } }
+#more { position: relative; }
+#more.drops::after { content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #ff6a60; }
+#health { opacity: .75; }
+@media (max-width: 760px) { .topbar { height: auto; flex-wrap: wrap; } .buses { order: -1; flex-basis: 100%; height: 44px; } }
 /* what is not needed all the time, over the page next to its button */
 .fly { position: fixed; z-index: 30; width: min(430px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; background: #262626; border: 1px solid #4a4a4a;
   border-radius: 12px; padding: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.7); }
@@ -145,7 +152,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .src.hiddenbtn { opacity: .35; background-image: none !important; border-style: dashed; border-color: #555; }
 .src.hiddenbtn .label { text-decoration: line-through; }
 /* the selected patch's settings in the strip: one line, as text or (the ⚙ at its start, or setup) to choose */
-.sets { color: var(--dim); font-size: 12px; margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.sets { color: var(--dim); font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
 .sets label, .sets > span { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
 .sets b { color: var(--fg); font-weight: 600; }
 .sets select { font: inherit; font-size: 16px; font-weight: 600; height: 40px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--btn-hi); color: var(--fg); }
@@ -159,20 +166,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .rate { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; align-items: center; }
 .rate button { height: 44px; font-size: 22px; font-weight: 700; }
 .rate .val { text-align: center; font-variant-numeric: tabular-nums; }
-/* the ME's brightness (everything it sends out) */
-.bright { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; color: var(--dim); }
-.bright b { font-variant-numeric: tabular-nums; }
-.bright.low b { color: #f5c542; }
-.bright input { grid-column: 1 / -1; width: 100%; height: 44px; accent-color: var(--blue); margin: 0; }
-/* the APC Mini MK2: per fader the value (bar) and where the fader is (line); dim until the fader reaches the value */
-.apc { font-size: 11px; color: var(--dim); display: grid; gap: 4px; }
-.apc .faders { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
-.fd .tr { position: relative; height: 64px; background: var(--btn); border-radius: 3px; overflow: hidden; }
-.fd .v { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(91, 140, 255, .35); }
-.fd.caught .v { background: #5b8cff; }
-.fd .hw { position: absolute; left: 0; right: 0; height: 3px; margin-bottom: -1px; background: #fff; }
-.fd .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; margin-top: 2px; }
-.fd.none { opacity: .25; }
+.apc { font-size: 12px; color: var(--dim); }
 .dsk { background: var(--panel); border-radius: 8px; padding: 8px; display: grid; grid-template-columns: 1fr; gap: 6px; }
 .dsk .state { font-size: 11px; font-weight: 800; letter-spacing: .08em; margin-left: 6px; }
 .dsk .state.armed { color: var(--yellow); }
@@ -192,9 +186,12 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 /* SEL: one button per column (above the rows); the selected patch's controls in the strip under the grid */
 .selb { width: 100%; height: 100%; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); }
 .selb.on { background: var(--blue); color: #fff; }
-.strip { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--panel); border-radius: 10px 10px 0 0; padding: 0 12px 12px; border-top: 3px solid var(--blue); }
+/* under the grid, in its columns: the SEL patch's settings (its faders 1 to 8 under the 8 columns, as on the APC) and the brightness at the right */
+.desk { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 34px minmax(0, 1fr) 84px; gap: 8px; }
+.strip { grid-column: 1 / 3; min-height: 0; scrollbar-width: none; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--panel); border-radius: 10px 10px 0 0; padding: 0 0 12px 42px; border-top: 3px solid var(--blue); }
+.strip::-webkit-scrollbar { display: none; }
 .strip[hidden] { display: none; }
-.shead { position: sticky; top: 0; z-index: 3; background: var(--panel); padding: 8px 0 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.shead { position: sticky; top: 0; z-index: 3; background: var(--panel); padding: 8px 12px 2px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .shead .sname { font-weight: 800; font-size: 15px; margin-right: auto; }
 .shead .skind { color: var(--dim); font-size: 11px; font-weight: 600; margin-left: 6px; text-transform: uppercase; letter-spacing: .08em; }
 .slots { display: flex; gap: 4px; }
@@ -205,7 +202,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .slots button.flash { background: var(--blue); color: #fff; }
 .shead .sbtn { height: 42px; padding: 0 12px; font-size: 13px; }
 .shead a.sbtn { display: inline-flex; align-items: center; border-radius: 8px; background: var(--btn); color: var(--fg); text-decoration: none; font-weight: 600; }
-.ctrls { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 18px; margin-top: 6px; }
+.ctrls { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 18px; margin-top: 10px; padding-right: 12px; } .ctrls:empty { display: none; }
 .ctrl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ctrl .cl { display: flex; align-items: center; min-height: 34px; font-size: 12px; color: var(--dim); gap: 6px; }
 .ctrl .cl b { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -227,9 +224,27 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .ctrl .cl .v { margin-left: auto; min-width: 5ch; text-align: right; }
 .ctrl .cl .fb { flex: none; min-width: 44px; height: 34px; padding: 0 10px; font-size: 13px; color: var(--dim); }
 .ctrl.follows .cl .fb { background: var(--blue); color: #fff; font-weight: 700; }
-.rng { position: relative; }
-/* the APC's fader for this value: where it stands; bright once it moves the value */
-.rng .hw { position: absolute; bottom: 0; width: 3px; height: 12px; margin-left: -1px; background: #8a8a8a; pointer-events: none; } .rng .hw.caught { background: #fff; height: 40px; opacity: .8; }
+/* a fader as on the APC, up is more. A drag moves it from where it is, wherever the finger lands: a touch alone changes nothing */
+.vf { position: relative; width: 100%; height: clamp(120px, 21vh, 220px); touch-action: none; cursor: ns-resize; outline: none; }
+.vf::before, .vf .fill { content: ""; position: absolute; left: 50%; width: 8px; margin-left: -4px; bottom: 0; border-radius: 4px; }
+.vf::before { top: 0; background: #444; }
+.vf .fill { height: calc(12px + (100% - 24px) * var(--p, 0)); background: var(--blue); }
+.vf .cap { position: absolute; left: 50%; width: 52px; max-width: 100%; height: 24px; transform: translateX(-50%); bottom: calc((100% - 24px) * var(--p, 0)); border-radius: 5px; background: linear-gradient(#e6e6e6 11px, #555 11px 13px, #e6e6e6 13px); }
+.vf:focus-visible .cap { box-shadow: 0 0 0 2px var(--yellow); }
+.vf.off { opacity: .6; cursor: default; }
+/* where the APC's fader is, until it has the value: at the height of the cap's middle */
+.vf .hw { position: absolute; left: 50%; width: 68px; max-width: 100%; height: 2px; transform: translateX(-50%); bottom: calc(11px + (100% - 24px) * var(--hw, 0)); background: var(--yellow); } .vf .hw[hidden] { display: none; }
+.fn { height: 12px; font-size: 9px; line-height: 12px; text-align: center; color: #6a6a6a; } .fn.caught { color: var(--blue); }
+.faders { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px 6px; margin-top: 4px; }
+.vert { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: center; font-size: 12px; }
+.vert b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vert .v { color: var(--dim); font-variant-numeric: tabular-nums; }
+.vert .fb { width: 100%; height: 36px; padding: 0 4px; font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vert.follows .fb { background: var(--blue); color: #fff; font-weight: 700; }
+.master { grid-column: 3; min-height: 0; background: var(--panel); border-radius: 10px 10px 0 0; border-top: 3px solid #555; padding: 8px 6px; }
+.master.low .v { color: var(--yellow); font-weight: 700; }
+.master .vf { flex: 1; min-height: 100px; height: auto; max-height: 320px; }
+@media (max-width: 759px) { .faders { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ends { display: grid; grid-template-columns: 5.5em 1fr; gap: 4px 10px; align-items: center; font-size: 13px; }
 .ends input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--blue); }
 .ends input[type=number] { font: inherit; font-size: 16px; height: 44px; width: 100%; background: var(--btn); color: var(--fg); border: 0; border-radius: 6px; padding: 0 8px; }
@@ -260,15 +275,15 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .imgs label { justify-content: center; font-size: 12px; color: var(--fg); }
 .imgs label input { display: none; }
 /* a screen too low for grid and strip: the page scrolls as a whole */
-@media (max-height: 560px) { html { overflow-y: auto; } body { height: auto; min-height: 100%; overflow: visible; } .strip { flex: none; overflow: visible; } .shead { position: static; } }
+@media (max-height: 560px) { html { overflow-y: auto; } body { height: auto; min-height: 100%; overflow: visible; } .desk { flex: none; } .strip { overflow: visible; } .shead { position: static; } }
 </style>
 </head>
 <body>
 <div class="topbar">
+  <button id="setup">setup</button>
   <div class="buses" id="buses"></div>
   <div class="beat" id="beat"></div>
-  <button id="setup">setup</button>
-  <button id="more" title="outputs, editor, times, brightness, windows, log">⋯</button>
+  <button id="more" title="outputs, editor, times, windows, log">⋯</button>
 </div>
 <div class="alarm" id="alarm" hidden></div>
 <div class="deck">
@@ -283,16 +298,17 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   </div>
 </div>
 <div class="hint" id="hint"></div>
-<div class="strip" id="strip" hidden></div>
+<div class="desk">
+  <div class="strip" id="strip" hidden></div>
+  <div class="master vert" id="master" title="dims everything this ME sends out (not the multiview)"><b>bright</b><span class="v" id="brightval">100%</span></div>
+</div>
 <div class="fly" id="flybeat" hidden></div>
-<div class="fly" id="flyhealth" hidden></div>
 <div class="fly" id="flyfollow" hidden></div>
 <div class="fly" id="flymore" hidden>
   <div class="links"><a href="/outputs">outputs</a><a id="editall" href="/edit" target="_blank" hidden>editor ↗</a></div>
   <div class="rate"><button id="ratedn">−</button><div class="val">AUTO <span id="rate">1.00 s</span></div><button id="rateup">+</button></div>
-  <label class="bright" id="brightbox">brightness <b id="brightval">100%</b><input type="range" id="bright" min="0" max="1" step="0.01" value="1"></label>
   <div id="dsks"></div>
-  <div class="apc" id="apc" hidden><div>APC <span id="apcinfo"></span></div><div class="faders" id="faders"></div></div>
+  <div class="apc" id="apc" hidden><div>APC <span id="apcinfo"></span></div></div>
   <button class="toggle" id="demo">demo</button>
   <button class="toggle" id="reloadpgm">reload on air after save</button>
   <button class="toggle" id="ontop">multiview on top</button>
@@ -301,6 +317,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
     <button id="fullscreen">fullscreen</button>
     <button id="rescan">rescan</button>
   </div>
+  <div id="health"></div>
   <div class="log" id="log"></div>
 </div>
 <div class="offline" id="offline">switcher not reachable</div>
@@ -441,6 +458,30 @@ function closeFly() {
   flyFor = null;
 }
 // a tap beside it closes it (and does what it does)
+// The tablet's display stays on. The browser's wake lock needs https, which this page does not have in the LAN; there a
+// silent black video does it (one with sound: iPadOS ignores a muted one). It may only start with a touch.
+const awake = { lock: null, video: null };
+async function stayAwake() {
+  if (document.visibilityState === "hidden") return;
+  if (navigator.wakeLock) {
+    if (awake.lock && !awake.lock.released) return;
+    try { awake.lock = await navigator.wakeLock.request("screen"); return; } catch { /* the video then */ }
+  }
+  if (!matchMedia("(pointer: coarse)").matches) return;
+  if (!awake.video) {
+    const v = awake.video = document.createElement("video");
+    v.setAttribute("playsinline", "");
+    v.loop = true;
+    v.disableRemotePlayback = true;
+    v.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none";
+    v.src = "data:video/mp4;base64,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LSBDb3B5bGVmdCAyMDAzLTIwMjUgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDE6MHgxMTEgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0yIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTUxLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAXZYiEBfyYoAAhfycnJ1111111111114AAAAAGQZo4C/hGAAAAB0GaVAL+EYAAAAAGQZpgF/CMAAAABkGagBfwjAAAAAZBmqAX8IwAAAAGQZrAF/CMAAAABkGa4BfwjAAAAAZBmwAX8IwAAAAGQZsgF/CMARggBwAAAAZBm0AX8IwBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGbYBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGbgBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGboBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGbwBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGb4BfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZoAF/CMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZogF/CMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZpAFvCMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZpgFfCMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAc=";
+    document.body.append(v);
+  }
+  if (awake.video.paused) awake.video.play().catch(() => {});
+}
+document.addEventListener("pointerup", stayAwake);
+document.addEventListener("visibilitychange", stayAwake);
+
 document.addEventListener("pointerdown", (ev) => {
   if (flyFor && !ev.target.closest(".fly") && !flyFor.contains(ev.target)) closeFly();
 }, true);
@@ -451,11 +492,9 @@ function renderBuses(s) {
   const box = $("buses");
   while (box.children.length > s.buses.length) box.children[box.children.length - 1].remove();
   while (box.children.length < s.buses.length) {
-    const i = box.children.length, d = el("div", "me"), b = el("button", "bus"), h = el("button", "hb");
+    const i = box.children.length, d = el("div", "me"), b = el("button", "bus");
     b.onclick = () => act("bus", i, { bus: i });
-    h.onclick = () => { if (fly($("flyhealth"), h)) renderHealth(state); };
-    h.title = "load, dropped frames";
-    d.append(b, h);
+    d.append(b);
     box.append(d);
   }
   s.buses.forEach((b, i) => {
@@ -468,17 +507,14 @@ function renderBuses(s) {
     if (b.loading?.length) t.push(el("span", "tag warn", "loading"));
     d.children[0].replaceChildren(...t);
     recordLoad(b);
-    const h = b.health, hb = d.children[1], used = h?.headroom != null ? 1 - h.headroom : null;
-    hb.hidden = !h;
-    const bad = h && (b.error || !h.smooth);
-    hb.className = "hb" + (bad ? " bad" : used >= 0.8 ? " full" : "");
-    hb.textContent = (bad ? "✕ " : "✓ ") + (used == null ? "–" : percent(used));
   });
-  if (!$("flyhealth").hidden) renderHealth(s);
+  // how it plays is behind ⋯; a small dot there while an ME drops frames
+  $("more").classList.toggle("drops", s.buses.some((b) => b.health && (b.error || !b.health.smooth)));
+  if (!$("flymore").hidden) renderHealth(s);
 }
 
 function renderHealth(s) {
-  $("flyhealth").replaceChildren(...s.buses.filter((b) => b.health).flatMap((b) => [el("h4", "", `${b.name} · ${b.size[0]}×${b.size[1]} · ${b.fps.toFixed(0)} fps`), healthLine(b)]));
+  $("health").replaceChildren(...s.buses.filter((b) => b.health).flatMap((b) => [el("h4", "", `${b.name} · ${b.size[0]}×${b.size[1]} · ${b.fps.toFixed(0)} fps`), healthLine(b)]));
 }
 
 // ---- does it play well? ----------------------------------------------------------------------------------------
@@ -1054,16 +1090,52 @@ const toHex = (c) => "#" + [0, 1, 2].map((k) => Math.round(clamp01(c?.[k] ?? 0) 
 const fromHex = (h, a) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255).concat([a ?? 1]);
 const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 
+/** the blue part of a slider, after its value was set */
+function fillTrack(r) {
+  if (r.type === "range") r.style.setProperty("--p", Math.max(0, Math.min(1, (r.value - r.min) / (r.max - r.min))) || 0);
+}
+// (dragged: whichever it is)
+document.addEventListener("input", (ev) => fillTrack(ev.target), true);
+
 /** a slider (when the range is known) or a number field */
 function numberInput(min, max, value, onValue) {
-  const ranged = min != null && max != null && max > min;
+  const slides = min != null && max != null && max > min;
   const inp = el("input");
-  inp.type = ranged ? "range" : "number";
-  if (ranged) { inp.min = min; inp.max = max; inp.step = (max - min) / 1000; } else inp.step = "any";
+  inp.type = slides ? "range" : "number";
+  if (slides) { inp.min = min; inp.max = max; inp.step = (max - min) / 1000; } else inp.step = "any";
   inp.value = value;
+  fillTrack(inp);
   inp.oninput = () => { const v = parseFloat(inp.value); if (Number.isFinite(v)) onValue(v); };
   return inp;
 }
+
+/** a vertical fader, up is more; .show(value) */
+function fader(min, max, value, onValue, onHold = () => {}) {
+  const f = el("div", "vf"), hw = el("i", "hw");
+  hw.hidden = true;
+  f.append(el("i", "fill"), hw, el("i", "cap"));
+  f.tabIndex = 0;
+  f.setAttribute("role", "slider");
+  let p = 0, from = null;
+  f.show = (v) => { p = clamp01((v - min) / (max - min)) || 0; f.style.setProperty("--p", p); };
+  const move = (to) => { f.show(min + clamp01(to) * (max - min)); onValue(min + p * (max - min)); };
+  f.onpointerdown = (ev) => {
+    if (f.classList.contains("off")) return;
+    f.setPointerCapture(ev.pointerId);
+    from = { y: ev.clientY, p };
+    onHold(true);
+  };
+  // (the cap is 24 px high: it goes the fader's height less that)
+  f.onpointermove = (ev) => { if (from && ev.clientY !== from.y) move(from.p + (from.y - ev.clientY) / (f.clientHeight - 24)); };
+  f.onpointerup = f.onpointercancel = () => { if (from) { from = null; onHold(false); } };
+  f.onkeydown = (ev) => {
+    const d = { ArrowUp: 0.01, ArrowDown: -0.01 }[ev.key];
+    if (d && !f.classList.contains("off")) { ev.preventDefault(); move(p + d); }
+  };
+  f.show(value);
+  return f;
+}
+const ranged = (p) => p.kind === "float" && p.min != null && p.max != null && p.max > p.min;
 
 /** a point's range: its own, else 0..1, or 0..the ME's size for one in pixels (an ISF point2D without MIN / MAX) */
 function pointRange(p) {
@@ -1120,7 +1192,7 @@ function beatBar() {
     const secs = () => Math.max(0.001, max * r.value ** 3);
     r.oninput = () => { b.textContent = `${Math.round(secs() * 1000)} ms`; say({ [name]: secs() }); };
     more.append(name, r, b);
-    return (v) => { if (document.activeElement !== r) r.value = Math.cbrt(v / max); b.textContent = `${Math.round(v * 1000)} ms`; };
+    return (v) => { if (document.activeElement !== r) { r.value = Math.cbrt(v / max); fillTrack(r); } b.textContent = `${Math.round(v * 1000)} ms`; };
   };
   const attack = slider("attack", "how fast animated values go up", 1), release = slider("release", "how fast they go down again", 3);
   const err = el("div", "err"), says = el("div", "says");
@@ -1294,15 +1366,22 @@ function control(e, p) {
     case "float": {
       const follows = !!e.anims?.[p.name];
       val.className = "v";
+      if (ranged(p)) {
+        const f = fader(p.min, p.max, p.default, (v) => { val.textContent = fmt(v); send(v); }, (on) => { editing = on ? p.name : null; });
+        f.classList.toggle("off", follows);
+        box.className = "ctrl vert" + (follows ? " follows" : "");
+        const name = el("b", "", p.label);
+        name.title = p.label;
+        box.replaceChildren(name, val, f, el("span", "fn"), followButton(e, p));
+        sync = (v) => { if (typeof v === "number") { f.show(v); val.textContent = fmt(v); } };
+        break;
+      }
       head.append(followButton(e, p));
       box.classList.toggle("follows", follows);
       const inp = numberInput(p.min, p.max, p.default, (v) => { val.textContent = fmt(v); send(v); });
       hold(inp);
       inp.disabled = follows;
-      const rng = el("div", "rng");
-      rng.append(inp);
-      if (inp.type === "range") { const hw = el("i", "hw"); hw.hidden = true; rng.append(hw); }
-      box.append(rng);
+      box.append(inp);
       sync = (v) => { if (typeof v === "number") { inp.value = v; val.textContent = fmt(v); } };
       break;
     }
@@ -1498,9 +1577,15 @@ function renderStrip(s) {
       head.append(ed);
     }
     head.append(close);
-    const ctrls = el("div", "ctrls");
-    ctrls.append(...(e.params ?? []).map((p) => { const c = control(e, p); c.dataset.name = p.name; return c; }));
-    box.replaceChildren(head, settings(e), el("div", "dim scost"), ctrls);
+    const faders = el("div", "faders"), ctrls = el("div", "ctrls");
+    for (const p of e.params ?? []) {
+      const c = control(e, p);
+      c.dataset.name = p.name;
+      (ranged(p) ? faders : ctrls).append(c);
+    }
+    const sets = settings(e);
+    sets.append(el("span", "scost"));
+    box.replaceChildren(head, sets, faders, ctrls);
     if (!(e.params ?? []).length) {
       box.append(el("p", "dim", e.kind !== "cables" ? "No controls." : !e.paramsKnown ? "Its variables show here once it has loaded (cue it)."
         : "No controls: this patch has no variables. Add them in the editor (Ops.Vars.VarSetNumber / Bool / String) and read them where needed."));
@@ -1602,61 +1687,40 @@ function poll() {
 $("cut").onclick = () => act("cut");
 $("auto").onclick = () => act("auto");
 // the ME's brightness: sent while dragging (at most every 50 ms), the switcher's value shown otherwise
-let brightDrag = false, brightSent = 0, brightTimer = null;
-/** the controller's faders: the value as a bar, the fader's position as a line (bright once it moves the value) */
+let brightDrag = false, brightNow = 1, brightSent = 0, brightTimer = null;
 function renderController(c) {
-  const box = $("apc");
-  box.hidden = !c?.device;
-  if (box.hidden) return;
-  $("apcinfo").textContent = `· ${c.me} · page ${c.page}/${c.pages}`;
-  const fs = $("faders");
-  while (fs.children.length < c.faders.length) {
-    const d = el("div", "fd");
-    const tr = el("div", "tr");
-    tr.append(el("div", "v"), el("div", "hw"));
-    d.append(tr, el("div", "l"));
-    fs.append(d);
-  }
-  c.faders.forEach((f, k) => {
-    const d = fs.children[k];
-    d.className = "fd" + (f.caught ? " caught" : "") + (f.label ? "" : " none");
-    d.querySelector(".v").style.height = `${f.value * 100}%`;
-    const hw = d.querySelector(".hw");
-    hw.hidden = f.hw == null;
-    if (f.hw != null) hw.style.bottom = `${f.hw * 100}%`;
-    d.querySelector(".l").textContent = f.label || "–";
-    d.title = f.label ? `${f.label}: ${Math.round(f.value * 100)}%${f.hw == null ? ", fader not moved yet" : f.caught ? "" : `, fader at ${Math.round(f.hw * 100)}%: move it to the value`}` : "nothing on this fader";
-  });
+  $("apc").hidden = !c?.device;
+  if (c?.device) $("apcinfo").textContent = `· ${c.me} · page ${c.page}/${c.pages}`;
 }
-/** the APC's faders 1 to 8 on the strip: the SEL patch's first sliders, in order */
+/** the APC's faders 1 to 8 on the strip: the SEL patch's first sliders, in order; the last one is the brightness */
 function renderFaders(c) {
-  const on = c?.device && c.sel === selected;
-  [...$("strip").querySelectorAll(".hw")].forEach((hw, k) => {
-    const f = on && k < 8 ? c.faders[k] : null;
-    hw.hidden = f?.hw == null;
-    if (hw.hidden) return;
-    hw.style.left = `${f.hw * 100}%`;
-    hw.classList.toggle("caught", f.caught);
-  });
-}
-function renderBrightness(v) {
-  if (!brightDrag) $("bright").value = v;
-  const shown = brightDrag ? +$("bright").value : v;
-  $("brightval").textContent = `${Math.round(shown * 100)}%`;
-  $("brightbox").classList.toggle("low", shown < 0.995);
-}
-{
-  const r = $("bright");
-  const push = () => { brightSent = Date.now(); act("brightness", undefined, { value: +r.value }); };
-  r.oninput = () => {
-    brightDrag = true;
-    renderBrightness(+r.value);
-    clearTimeout(brightTimer);
-    const wait = 50 - (Date.now() - brightSent);
-    if (wait <= 0) push();
-    else brightTimer = setTimeout(push, wait);
+  const mark = (box, f, n) => {
+    const hw = box.querySelector(".hw"), fn = box.querySelector(".fn");
+    // (it has the value: the cap is where it is)
+    hw.hidden = f?.hw == null || f.caught;
+    hw.style.setProperty("--hw", f?.hw ?? 0);
+    fn.textContent = f ? `fader ${n}` : "";
+    fn.classList.toggle("caught", !!f?.caught);
   };
-  r.onchange = () => { clearTimeout(brightTimer); push(); brightDrag = false; };
+  const on = c?.device && c.sel === selected;
+  [...$("strip").querySelectorAll(".vert")].forEach((d, k) => mark(d, on && k < 8 ? c.faders[k] : null, k + 1));
+  mark($("master"), c?.device ? c.faders[8] : null, 9);
+}
+const bright = fader(0, 1, 1, (v) => {
+  brightNow = v;
+  renderBrightness(v);
+  clearTimeout(brightTimer);
+  const push = () => { brightSent = Date.now(); act("brightness", undefined, { value: brightNow }); };
+  const wait = 50 - (Date.now() - brightSent);
+  if (wait <= 0) push();
+  else brightTimer = setTimeout(push, wait);
+}, (on) => { brightDrag = on; });
+$("master").append(bright, el("span", "fn"));
+function renderBrightness(v) {
+  const shown = brightDrag ? brightNow : v;
+  if (!brightDrag) bright.show(v);
+  $("brightval").textContent = `${Math.round(shown * 100)}%`;
+  $("master").classList.toggle("low", shown < 0.995);
 }
 $("ratedn").onclick = () => act("rate-");
 $("rateup").onclick = () => act("rate+");
@@ -1668,7 +1732,7 @@ $("fullscreen").onclick = () => act("fullscreen");
 $("rescan").onclick = () => act("rescan");
 $("next").onclick = () => turn(1);
 $("prev").onclick = () => turn(-1);
-$("more").onclick = () => fly($("flymore"), $("more"));
+$("more").onclick = () => { if (state) renderHealth(state); fly($("flymore"), $("more")); };
 // (an on-screen keyboard pushes the page up; it stays there without this)
 document.addEventListener("focusout", () => scrollTo(0, 0));
 $("setup").onclick = () => { setup = !setup; closeFly(); if (state) render(state); };

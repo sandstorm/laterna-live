@@ -41,7 +41,7 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
 
 - **On an iPad:** Safari, Share, *Add to Home Screen*. It then opens without Safari's bars, with the PIN.
 - **PVW / PGM / CUT / AUTO** work as on an ATEM. One column per patch, 8 per page: swipe, or ▶ ◀. The controller turns along.
-- **⋯** holds what is not needed all the time: outputs, editor, the AUTO and key times, brightness, windows, the log.
+- **⋯** holds what is not needed all the time: outputs, editor, the AUTO and key times, windows, the log.
 - **FTB** is only key **B** in the switcher's windows; while faded, the page has a button to fade up.
 - **KEY rows** put a patch over the program, keyed by its alpha. Patches named `key-…` or `lt-…` show up there.
 - **SEL** shows a patch's controls: its variables and shader uniforms, with 8 presets.
@@ -49,7 +49,7 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
   show under the grid; its **⚙** changes them.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
   `--no-restore` starts black.
-- Each ME shows its load at the top; a tap opens the last minute as two sparklines: **dropped frames** (smooth: none in the last 10 seconds; and why the
+- **⋯** also shows each ME's last minute as two sparklines (a small red dot on ⋯: frames are dropping now): **dropped frames** (smooth: none in the last 10 seconds; and why the
   last one was) and **load** (how much of a frame's time is used; at 100 % frames drop).
 - **Beat and sound:** a tap on the tempo at the top chooses the sound input and its channels (one for the whole show; patches
   that listen themselves get it too), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it (four taps; yellow: by hand, red: the input is silent);
@@ -60,7 +60,8 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
   with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 8 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (under ⋯) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
-- **brightness** (under ⋯) dims everything the active ME sends out, e.g. the LED wall during a talk. It is
+- **bright** (the fader at the bottom right) dims everything the active ME sends out, e.g. the LED wall during a talk. The multiview stays
+  undimmed and shows the value as a bar to the right of the program. It is
   kept across restarts.
 
 Each patch button shows what the patch costs per frame (CPU and GPU ms).
@@ -75,12 +76,13 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
   - PGM;
   - PVW;
   - two free rows;
-  - the SEL patch's presets 1 to 8 (Shift + pad stores).
+  - the SEL patch's presets 1 to 8 (hold a pad to store, or Shift + pad).
 - **Right buttons:** CUT, AUTO, (free), page forward, page back (as on the control page), tap tempo (lit on the beat), next ME.
 - **Bottom buttons:** page back, page forward, KEY 1 AUTO, KEY 2 AUTO.
 - **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the ME's brightness.
-- **Pickup:** a fader takes over only once it reaches the current value. The control page shows each fader's value
-  and where the fader is.
+- **Pickup:** a fader takes over only once it reaches the current value. On the control page the SEL
+  patch's values are vertical faders in the same order, each with its number (blue: the APC has the value) and, until
+  then, a yellow line where the APC's fader is.
 
 ### Writing patches for it
 

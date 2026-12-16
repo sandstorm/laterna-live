@@ -216,7 +216,7 @@ The model is the old openrndr show's `midi/ApcMiniBind.kt`. Build in steps, each
    - row 3: PGM;
    - row 4: PVW;
    - rows 5 to 6: free;
-   - row 7: SEL presets 1 to 8 (press: recall, Shift + press: store).
+   - row 7: SEL presets 1 to 8 (press: recall, hold or Shift + press: store).
 
    The columns are the patches, 8 per page. The round buttons are fixed:
    - right, from the top: CUT, AUTO, (free), page forward, page back, tap tempo, next ME, (free; Shift is the

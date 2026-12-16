@@ -665,6 +665,8 @@ struct Bus {
     feed_targets: HashMap<FeedKey, RenderTarget>,
     /// the ME's brightness 0..1 (everything it sends out; the layout keeps it)
     brightness: f64,
+    /// the multiview slot this frame goes into
+    slot: usize,
     name: String,
     gl: Headless,
     width: i32,
@@ -782,6 +784,7 @@ impl Bus {
             window_feed,
             feed_targets: HashMap::new(),
             brightness: 1.0,
+            slot: 0,
             name: spec.name.clone(),
             fps_default: s.fps,
             gl,
@@ -1976,7 +1979,7 @@ impl Bus {
 
     /// Every feed: program = PGM * (1 - mix) + PVW * mix, the keys over it, then FTB (where the feed has it), then
     /// the ME's brightness times the output's trim. The program goes into the context's framebuffer (the multiview
-    /// shows it), the other feeds beside it.
+    /// shows it as it was before the brightness), the other feeds beside it.
     fn compose_feeds(&mut self, mix: f64, tex: &Textures) {
         let keep = (1.0 - self.ftb) as f32;
         let mut layers = vec![];
@@ -1988,6 +1991,7 @@ impl Bus {
         }
         let keys: Vec<Option<(GLuint, f32)>> = self.dsks.iter().zip(&tex.dsks).map(|(d, t)| Some(((*t)?, d.level as f32))).collect();
         self.compose(self.gl.fbo, Feed::Program, keep, &layers, &keys);
+        self.multiview_program();
         self.dim(self.gl.fbo, self.brightness);
         for (&(feed, ftb, trim), t) in &self.feed_targets {
             self.compose(t.fbo, feed, if ftb { keep } else { 1.0 }, &layers, &keys);
@@ -2103,34 +2107,43 @@ impl Bus {
         false
     }
 
-    /// The frame for the UI: program and preview (with what the next take shows) shrunk into a slot that is
-    /// neither the newest nor being read; then the sources' frames are released.
+    /// The program for the UI, shrunk into a slot that is neither the newest nor being read: before the brightness, so
+    /// that the multiview can be judged while the outputs are dark.
+    fn multiview_program(&mut self) {
+        self.slot = self.frames.slots.begin_write(&self.gl.gl).unwrap_or(0);
+        self.shrink(self.gl.fbo, self.slots[self.slot].0.fbo);
+    }
+
+    /// A full frame into a texture of the multiview's tile size.
+    fn shrink(&self, from: GLuint, to: GLuint) {
+        let g = &self.gl.gl;
+        let (w, h, tw, th) = (self.width, self.height, self.frames.tex_w, self.frames.tex_h);
+        let filter = if (tw, th) == (w, h) { gl::NEAREST } else { gl::LINEAR };
+        unsafe {
+            (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, from);
+            (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, to);
+            (g.BlitFramebuffer)(0, 0, w, h, 0, 0, tw, th, gl::COLOR_BUFFER_BIT, filter as u32);
+        }
+    }
+
+    /// The rest of the frame for the UI: the preview (with what the next take shows) beside the program; then the
+    /// sources' frames are released.
     fn multiview(&mut self, tex: &Textures) {
         let g = &self.gl.gl;
         let (w, h) = (self.width, self.height);
-        let slot = self.frames.slots.begin_write(g).unwrap_or(0);
-        let (pgm_t, pvw_t) = &self.slots[slot];
-        let (tw, th) = (self.frames.tex_w, self.frames.tex_h);
-        let shrink = |from: GLuint, to: GLuint| unsafe {
-            (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, from);
-            (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, to);
-            let filter = if (tw, th) == (w, h) { gl::NEAREST } else { gl::LINEAR };
-            (g.BlitFramebuffer)(0, 0, w, h, 0, 0, tw, th, gl::COLOR_BUFFER_BIT, filter as u32);
-        };
-        shrink(self.gl.fbo, pgm_t.fbo);
         if let Some(t) = tex.pvw {
             self.mixer.weighted_sum(g, self.pvw_full.fbo, w, h, &[(t, 1.0)]);
             // what the next take shows: the keys that stay on, and the tied ones switched
             let after: Vec<(GLuint, f32)> = self.dsks.iter().zip(&tex.dsks).filter(|(d, _)| d.on != d.tie).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
             self.mixer.over(g, self.pvw_full.fbo, w, h, &after);
-            shrink(self.pvw_full.fbo, pvw_t.fbo);
+            self.shrink(self.pvw_full.fbo, self.slots[self.slot].1.fbo);
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
         // fences, no glFinish: the UI's GPU waits for this frame, the sources' GPUs for these reads
         for src in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
             src.release(g, self.reader);
         }
-        self.frames.slots.publish(g, slot, tex.pvw.is_some());
+        self.frames.slots.publish(g, self.slot, tex.pvw.is_some());
     }
 }
 
