@@ -18,8 +18,13 @@
 //! the MEs that show it, and loading the patch again makes a new source. Not caught: a stack overflow, a crash in
 //! the GL driver or FFmpeg.
 //!
+//! A patch that hangs: endless triggers end in a crash (`Content::set_live`), counts and sizes from ports are capped
+//! (`Engine::limit`). A thread stuck anywhere else (a video, the GL driver) cannot be ended: `stuck` says so, its last
+//! frame stays, and cueing the patch again loads a new copy. With serialized GL it can hold the GL turn, and then all
+//! MEs wait for it.
+//!
 //! Dropping the last handle ends the thread without waiting for it (it frees its GL objects and needs GL turns
-//! for that); `join_orphans` waits for those at the end.
+//! for that); `join_orphans` waits for those at the end (not for a stuck one).
 
 use cables_core::content::{Content, Param};
 use std::sync::{Arc, Condvar, Mutex};
@@ -84,8 +89,16 @@ pub(super) fn catch<T>(f: impl FnOnce() -> T) -> Result<T, String> {
     })
 }
 
+/// A frame that takes longer than this is stuck.
+const STUCK: Duration = Duration::from_secs(3);
+
+/// How long the end waits for the threads of dropped sources.
+const ORPHANS_WAIT: Duration = Duration::from_secs(10);
+
 struct State {
     status: Status,
+    /// since when it renders its current frame (waiting for a GL turn does not count)
+    busy: Option<Instant>,
     /// the bus's frame counter: a new value asks for a frame
     tick: Tick,
     /// a tick its thread has not rendered yet (two MEs showing it ask for the same one)
@@ -134,6 +147,7 @@ impl Source {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 status: Status::Loading,
+                busy: None,
                 tick: Tick::default(),
                 fresh: false,
                 quit: false,
@@ -240,6 +254,17 @@ impl Source {
         self.shared.frames.release(g, reader);
     }
 
+    /// Its frame takes longer than STUCK (it may still end).
+    pub fn stuck(&self) -> bool {
+        let s = self.shared.state.lock().unwrap();
+        s.status == Status::Ready && s.busy.is_some_and(|t| t.elapsed() > STUCK)
+    }
+
+    /// Neither failed nor stuck: a use of the patch can share it (else it is loaded anew).
+    pub fn healthy(&self) -> bool {
+        !self.failed() && !self.stuck()
+    }
+
     /// Failed to load, or loading / running.
     pub fn failed(&self) -> bool {
         self.error().is_some()
@@ -270,9 +295,21 @@ static ORPHANS: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new())
 
 /// Waits for the threads of dropped sources (at the end, outside a GL turn).
 pub fn join_orphans() {
+    join_within(ORPHANS_WAIT);
+}
+
+fn join_within(wait: Duration) {
     let all: Vec<_> = ORPHANS.lock().unwrap().drain(..).collect();
+    let until = Instant::now() + wait;
     for t in all {
-        let _ = t.join();
+        while !t.is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        if t.is_finished() {
+            let _ = t.join();
+        } else {
+            eprintln!("{}: does not end, left behind", t.thread().name().unwrap_or("source"));
+        }
     }
 }
 
@@ -363,6 +400,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         // every slot being read (MEs behind): skip this tick
         let Some(slot) = sh.frames.begin_write(g) else { continue };
         let t = Instant::now();
+        sh.state.lock().unwrap().busy = Some(t);
         if let Some(gt) = gpu.as_mut() {
             gt.poll(g, &mut gpu_out);
             if let Some(ms) = gpu_out[0] {
@@ -470,6 +508,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         }
         let out = content.number("outSeconds").filter(|n| *n > 0.0);
         let mut s = sh.state.lock().unwrap();
+        s.busy = None;
         s.out_seconds = out;
         if due {
             s.ms = ms;
@@ -567,6 +606,24 @@ impl Content for TimesTest {
     }
 }
 
+/// Tests: a "patch" whose third frame takes until STUCK_GO is set.
+#[cfg(test)]
+pub const STUCK_TEST: &str = "stuck-test";
+#[cfg(test)]
+pub static STUCK_GO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(test)]
+struct StuckTest(u32);
+
+#[cfg(test)]
+impl Content for StuckTest {
+    fn frame(&mut self, _time: f64, _fbo: GLuint) {
+        self.0 += 1;
+        while self.0 == 3 && !STUCK_GO.load(std::sync::atomic::Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
 type Loaded = (Box<dyn Content>, RenderTarget, Vec<RenderTarget>);
 
 pub use crate::sources::{content_file, open, stamp, Kind};
@@ -574,13 +631,15 @@ pub use crate::sources::{content_file, open, stamp, Kind};
 /// The content with its work target at the render size, the slots at the output size.
 fn load(ctx: &Headless, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) -> Result<Loaded, String> {
     #[cfg(test)]
-    let content: Box<dyn Content> = match file {
+    let mut content: Box<dyn Content> = match file {
         CRASH_TEST => Box::new(CrashTest(ctx.gl, 0)),
         TIMES_TEST => Box::new(TimesTest),
+        STUCK_TEST => Box::new(StuckTest(0)),
         _ => open(ctx, file)?,
     };
     #[cfg(not(test))]
-    let content = open(ctx, file)?;
+    let mut content = open(ctx, file)?;
+    content.set_live();
     let work = RenderTarget::new(&ctx.gl, rw, rh)?;
     let mut slots = vec![];
     for _ in 0..SLOTS {
@@ -630,6 +689,47 @@ mod tests {
         }
         drop(s);
         join_orphans();
+    }
+
+    /// A patch whose frame does not end: the source says so, its last frame stays, dropping it does not hold up the
+    /// end; and it is fine again once the frame ends.
+    #[test]
+    fn a_stuck_frame_is_noticed() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let gl = Headless::new(16, 16).unwrap();
+        STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
+        let s = Source::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), Scale::default(), false, Default::default(), String::new()).unwrap();
+        let mut n = 0;
+        let mut until = |s: &Source, done: &dyn Fn(&Source) -> bool| {
+            let t = Instant::now();
+            while !done(s) && t.elapsed() < Duration::from_secs(10) {
+                n += 1;
+                s.tick(Tick::frame(n, 50.0), Cap::default());
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            t.elapsed()
+        };
+        let took = until(&s, &|s| s.stuck());
+        assert!(s.stuck() && !s.healthy() && !s.failed() && took >= STUCK, "{:?}", took);
+        assert!(s.acquire(&gl.gl, 0).is_some(), "its last frame");
+        s.release(&gl.gl, 0);
+        STUCK_GO.store(true, std::sync::atomic::Ordering::Relaxed);
+        until(&s, &|s| s.healthy());
+        assert!(s.healthy());
+        drop(s);
+        join_orphans();
+
+        // one that is still stuck at the end
+        STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
+        let s = Source::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), Scale::default(), false, Default::default(), String::new()).unwrap();
+        until(&s, &|s| s.stuck());
+        drop(s);
+        let t = Instant::now();
+        join_within(Duration::from_millis(200));
+        assert!(t.elapsed() < Duration::from_secs(2));
+        // let it go before the test's context does
+        STUCK_GO.store(true, std::sync::atomic::Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(500));
     }
 
     /// Sources come and go (restart on take makes a new one per take): nothing of them stays in the share group, also

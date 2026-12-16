@@ -587,6 +587,8 @@ struct Bus {
     crashes: u32,
     /// crashed patches already reported to the pool
     noted: Vec<String>,
+    /// the patches whose frame is stuck (logged)
+    stuck: Vec<String>,
     /// what the output window shows
     window_feed: FeedKey,
     /// the feeds besides PROGRAM, which is the context's framebuffer; made when an output needs one
@@ -689,6 +691,7 @@ impl Bus {
             crashed: None,
             crashes: 0,
             noted: vec![],
+            stuck: vec![],
             window_feed,
             feed_targets: HashMap::new(),
             brightness: 1.0,
@@ -905,18 +908,30 @@ impl Bus {
     /// What is wrong now (BusView::warnings); a patch that crashed is noted in the pool once (its button's dot).
     fn warnings(&mut self) -> Vec<String> {
         let mut crashed: Vec<(String, String)> = vec![];
+        let mut stuck: Vec<String> = vec![];
         for s in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
             if let Some(e) = s.error().filter(|_| !crashed.iter().any(|(n, _)| *n == s.name)) {
                 crashed.push((s.name.clone(), e));
+            }
+            if s.stuck() && !stuck.contains(&s.name) {
+                stuck.push(s.name.clone());
             }
         }
         for (n, e) in crashed.iter().filter(|(n, _)| !self.noted.contains(n)) {
             self.pool.set_note(n, Some(e.clone()));
         }
         self.noted = crashed.iter().map(|(n, _)| n.clone()).collect();
+        for n in stuck.iter().filter(|n| !self.stuck.contains(n)) {
+            self.say(format!("{}: hangs (a frame takes more than 3 s; its last frame stays, cue it again for a new copy)", n));
+        }
+        for n in self.stuck.iter().filter(|n| !stuck.contains(n)) {
+            self.say(format!("{}: no longer hangs", n));
+        }
+        self.stuck = stuck;
         let mut v: Vec<String> = self.down.iter().map(|(r, e)| format!("OUTPUT DOWN: {}: {}", super::route::describe(r), e)).collect();
         v.extend(self.window_down.iter().map(|(e, _)| format!("OUTPUT DOWN: window: {} (tried again every second)", e)));
         v.extend(crashed.into_iter().map(|(n, e)| format!("{}: {}; its last frame stays, cue it again for a new copy", n, e)));
+        v.extend(self.stuck.iter().map(|n| format!("{}: hangs; its last frame stays, cue it again for a new copy", n)));
         self.crashed.take_if(|(_, t)| t.elapsed() > CRASH_SHOWN);
         v.extend(self.crashed.iter().map(|(e, _)| format!("the ME itself {}", e)));
         v
@@ -1880,9 +1895,9 @@ fn is_card(r: &Route) -> bool {
     matches!(r.sink, Sink::DeckLink(_))
 }
 
-/// `src` is the patch `name`, and running: a crashed one is loaded again when it is asked for.
+/// `src` is the patch `name`, and running: a crashed or stuck one is loaded again when it is asked for.
 fn runs(src: &Option<Arc<Source>>, name: &str) -> bool {
-    src.as_ref().is_some_and(|s| s.name == name && !s.failed())
+    src.as_ref().is_some_and(|s| s.name == name && s.healthy())
 }
 
 /// Frames in a row an ME may crash in before it stops.

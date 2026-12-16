@@ -172,8 +172,11 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [x] Failed outputs are opened again by themselves (reopen.rs), countdown on the control page. Not checked on hardware.
 - [x] A dropped source frees its programs, meshes and mixer (S3); tick-based animation time (P1); the editor's file
       routes stay inside their folders (S9).
-- [ ] Open from REVIEW-2026-12-16.md, in this order: S14 (a source that hangs is not noticed), S12 (array sizes from ports),
-      P7 (all system fonts read per source), S11 (one audio stream per source), S6 (PIN length, lockout).
+- [x] A patch that hangs or asks for huge arrays no longer takes the show down (S12, S14): see HANDOFF "A patch that hangs".
+      Left: with serialized GL a video that blocks in `frame_at` still holds up all MEs (P9: show the previous frame
+      until the new one is there); the trigger limit starts with the first frame, not while a patch loads.
+- [ ] Open from REVIEW-2026-12-16.md, in this order: P7 (all system fonts read per source), S11 (one audio stream per
+      source), S6 (PIN length, lockout).
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
 - [ ] Setup: DeckLink wizard on the web page (then drop the terminal `decklink-setup`).

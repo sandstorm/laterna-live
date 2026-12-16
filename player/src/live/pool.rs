@@ -522,7 +522,7 @@ impl Pool {
         let mut map = self.sources.lock().unwrap();
         map.retain(|_, w| w.strong_count() > 0);
         if !fresh {
-            if let Some(s) = map.get(&key).and_then(|w| w.upgrade()).filter(|s| !s.failed()) {
+            if let Some(s) = map.get(&key).and_then(|w| w.upgrade()).filter(|s| s.healthy()) {
                 return Ok(s);
             }
         }

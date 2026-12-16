@@ -911,6 +911,12 @@ impl App {
     }
 
     fn close(&mut self) {
+        // a stuck patch can hold the GL turn all of this waits for
+        let _ = std::thread::Builder::new().name("quit".into()).spawn(|| {
+            std::thread::sleep(QUIT_WAIT);
+            eprintln!("quit: something hangs, ending anyway");
+            std::process::exit(1);
+        });
         if let Some(r) = self.running.take() {
             let guard = r.gl.turn();
             let g = &r.gl.gl;
@@ -930,6 +936,9 @@ impl App {
         }
     }
 }
+
+/// How long quitting may take before the process ends anyway (longer than the sources' own wait).
+const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
 /// The multiview tile height for a w × h bus.
 fn tile_h(w: i32, h: i32) -> i32 {

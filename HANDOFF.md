@@ -41,6 +41,11 @@ and what is known to be imperfect.
   every 60 s for one that keeps failing; "try now" does it at once. DeckLink cards open on a thread. An ME's DeckLink
   outputs reopen together (fill + key start on the same frame), but only once the failed one is known to open. The multiview and output windows are tried again every second. When the master ME
   stops ticking, the other MEs keep the show clock going (clock.rs).
+- **A patch that hangs**: counts and sizes an op takes from a port go through `Engine::limit` (capped, logged once per op;
+  use it in every new op that loops over or allocates by a port's number). A live frame with more than 250,000 triggers that
+  goes on for 2 s longer panics, so it freezes like a crash. A frame stuck elsewhere (a vanished video file, the GL
+  driver) cannot be ended: after 3 s the page says "hangs", and cueing the patch again loads a new copy. With serialized GL
+  such a frame still holds up all MEs. Quitting takes at most 20 s.
 - **Animation time** (live and `play` with vsync) advances by whole frame periods per tick of the show clock (steady.rs),
   never from the moment a thread renders: no judder, video shows every frame once. `render` uses frame / fps as before.
 - **GL objects free themselves**: `Mesh` and the program cache of `Cgl` on drop, like textures. Sources share objects with
