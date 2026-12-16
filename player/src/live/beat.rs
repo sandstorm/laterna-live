@@ -147,8 +147,9 @@ impl Detector {
         }
     }
 
-    /// The tempo of the last seconds (None: too little sound so far, or silence).
-    pub fn estimate(&self) -> Option<Estimate> {
+    /// The tempo of the last seconds (None: too little sound so far, or silence). `known`: the tempo so far, which stays
+    /// unless another fits clearly better (three against two and the like always fit a little).
+    pub fn estimate(&self, known: Option<f64>) -> Option<Estimate> {
         let fps = self.per_second();
         let n = self.onsets.len();
         if (n as f64) < 4.0 * fps {
@@ -175,7 +176,8 @@ impl Detector {
                 let s = repeats(l) + 0.5 * repeats(2 * l) + 0.25 * repeats(4 * l);
                 // of two that fit (half, double), the one nearer to 120
                 let far = (60.0 * fps / l as f64 / 120.0).log2() / 0.8;
-                (l, s as f64 * (-0.5 * far * far).exp())
+                let same = known.is_some_and(|k| (60.0 * fps / l as f64 / k - 1.0).abs() < 0.03);
+                (l, s as f64 * (-0.5 * far * far).exp() * if same { 1.6 } else { 1.0 })
             })
             .max_by(|a, b| a.1.total_cmp(&b.1))?
             .0 as f64;
@@ -237,15 +239,22 @@ struct Tempo {
     taps: Vec<f64>,
     /// estimates in a row that tell another tempo / another phase
     other: (u32, u32),
+    /// that other tempo
+    other_bpm: f64,
 }
 
 impl Default for Tempo {
     fn default() -> Tempo {
-        Tempo { grid: None, auto: true, factor: 1.0, confidence: 0.0, taps: vec![], other: (0, 0) }
+        Tempo { grid: None, auto: true, factor: 1.0, confidence: 0.0, taps: vec![], other: (0, 0), other_bpm: 0.0 }
     }
 }
 
 impl Tempo {
+    /// The tempo so far as the detector finds it (without ×2 / ÷2).
+    fn known(&self) -> Option<f64> {
+        self.grid.as_ref().filter(|_| self.auto).map(|g| g.bpm / self.factor)
+    }
+
     fn heard(&mut self, e: Option<Estimate>, now: f64) {
         self.confidence = e.map_or(0.0, |e| e.confidence);
         let Some(e) = e.filter(|e| self.auto && e.confidence > 0.15) else { return };
@@ -257,8 +266,11 @@ impl Tempo {
         // at ÷2 every second beat heard is a half one
         let unit = self.factor.min(1.0);
         if (bpm / g.bpm - 1.0).abs() > 0.04 {
-            self.other.0 += 1;
-            if self.other.0 < 3 {
+            // another one only when it is heard for some seconds, always the same
+            let again = (bpm / self.other_bpm - 1.0).abs() < 0.03;
+            self.other.0 = if again { self.other.0 + 1 } else { 1 };
+            self.other_bpm = bpm;
+            if self.other.0 < 8 || e.confidence < 0.25 {
                 return;
             }
             g.tempo(now, bpm);
@@ -298,7 +310,9 @@ impl Tempo {
             self.taps.remove(0);
         }
         let n = self.taps.len();
-        if n >= 2 && now > self.taps[0] {
+        // a stray tap or two must not turn the sound's tempo off
+        let enough = if self.auto && self.grid.is_some() { 4 } else { 2 };
+        if n >= enough && now > self.taps[0] {
             self.set(now, 60.0 * (n - 1) as f64 / (now - self.taps[0]));
             let g = self.grid.as_mut().unwrap();
             g.beat = g.beat.round();
@@ -375,6 +389,8 @@ struct State {
     devices: Vec<(String, u16)>,
     look: bool,
     error: Option<String>,
+    /// the input is open and delivers nothing but silence
+    silent: bool,
 }
 
 /// The show's beat and sound.
@@ -398,7 +414,7 @@ pub struct Now {
 
 impl Beat {
     pub fn new(settings: Settings) -> Beat {
-        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), levels: [0.0; 4], hits: [(0, 0.0); 4], devices: vec![], look: true, error: None }) }
+        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), levels: [0.0; 4], hits: [(0, 0.0); 4], devices: vec![], look: true, error: None, silent: false }) }
     }
 
     /// Seconds, as `now` takes them.
@@ -459,6 +475,7 @@ impl Beat {
         v["levels"] = json!(s.levels);
         v["devices"] = s.devices.iter().map(|(n, c)| json!({"name": n, "channels": c})).collect();
         v["error"] = json!(s.error);
+        v["silent"] = json!(s.silent);
         v
     }
 }
@@ -491,6 +508,8 @@ fn run(beat: &Beat, stop: &AtomicBool) {
     let mut again = Instant::now();
     let mut detector = Detector::new(48000.0);
     let (mut heard, mut asked) = (0, Instant::now());
+    // when there was something to hear
+    let mut sound = Instant::now();
     while !stop.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_millis(5));
         let (settings, look) = {
@@ -507,7 +526,9 @@ fn run(beat: &Beat, stop: &AtomicBool) {
             let mut s = beat.state.lock().unwrap();
             s.error = r.as_ref().err().cloned();
             s.levels = [0.0; 4];
+            s.silent = false;
             drop(s);
+            sound = Instant::now();
             input = r.ok().flatten();
             open = want;
             again = Instant::now() + Duration::from_secs(3);
@@ -521,13 +542,18 @@ fn run(beat: &Beat, stop: &AtomicBool) {
         let samples = i.since(&mut heard);
         let before = detector.hits;
         detector.push(&samples, settings.attack, settings.release);
+        if samples.iter().any(|s| s.abs() > 0.001) {
+            sound = Instant::now();
+        }
         let e = (asked.elapsed() >= Duration::from_millis(500)).then(|| {
             asked = Instant::now();
-            detector.estimate()
+            let known = beat.state.lock().unwrap().tempo.known();
+            detector.estimate(known)
         });
         let now = beat.time();
         let mut s = beat.state.lock().unwrap();
         s.levels = detector.levels;
+        s.silent = sound.elapsed() > Duration::from_secs(2);
         for (k, h) in s.hits.iter_mut().enumerate().filter(|(k, _)| detector.hits[*k] != before[*k]) {
             *h = (h.0 + detector.hits[k] - before[k], now);
         }
@@ -761,7 +787,7 @@ mod tests {
             let mut d = Detector::new(rate);
             let secs = 10.3;
             d.push(&music(bpm, secs, rate), 0.01, 0.2);
-            let e = d.estimate().unwrap();
+            let e = d.estimate(None).unwrap();
             let found = if (e.bpm * 2.0 - bpm).abs() < 2.0 { e.bpm * 2.0 } else { e.bpm };
             assert!((found - bpm).abs() < 0.5, "{} found as {:?}", bpm, e);
             assert!(e.confidence > 0.3, "{}: {:?}", bpm, e);
@@ -771,15 +797,49 @@ mod tests {
         }
     }
 
+    /// What it makes of a recording, as it would live: CN_AUDIO=<48 kHz mono f32 raw file> cargo test recording -- --ignored
+    /// --nocapture. (ffmpeg -i x.ogg -ac 1 -ar 48000 -f f32le x.raw)
+    #[test]
+    #[ignore]
+    fn recording() {
+        let bytes = std::fs::read(std::env::var("CN_AUDIO").expect("CN_AUDIO")).unwrap();
+        let x: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+        let (mut d, mut tempo) = (Detector::new(48000.0), Tempo::default());
+        for (k, half) in x.chunks(24000).enumerate() {
+            d.push(half, 0.01, 0.25);
+            let now = (k + 1) as f64 * 0.5;
+            let e = d.estimate(tempo.known());
+            let heard = e.map_or("-".into(), |e| format!("{:6.1} ({:.2})", e.bpm, e.confidence));
+            tempo.heard(e, now);
+            if k % 4 == 3 {
+                let g = tempo.grid.as_ref().map_or("-".into(), |g| format!("{:6.1} beat {:.2}", g.bpm, g.beat(now)));
+                println!("{:5.1} s  heard {}  shown {}  hits {:?}", now, heard, g, d.hits);
+            }
+        }
+    }
+
     #[test]
     fn noise_and_silence_have_no_tempo() {
         let mut d = Detector::new(48000.0);
         d.push(&vec![0.0; 48000 * 9], 0.01, 0.2);
-        assert_eq!(d.estimate(), None);
+        assert_eq!(d.estimate(None), None);
         assert!(d.levels.iter().all(|l| *l < 0.01));
         let mut d = Detector::new(48000.0);
         d.push(&(0..48000 * 9).map(|i| 0.2 * noise(i)).collect::<Vec<_>>(), 0.01, 0.2);
-        assert!(d.estimate().is_none_or(|e| e.confidence <= 0.15), "{:?}", d.estimate());
+        assert!(d.estimate(None).is_none_or(|e| e.confidence <= 0.15), "{:?}", d.estimate(None));
+    }
+
+    /// Two stray taps leave the sound's tempo alone; four set it.
+    #[test]
+    fn stray_taps() {
+        let mut t = Tempo::default();
+        t.heard(Some(Estimate { bpm: 128.0, ago: 0.0, confidence: 0.8 }), 10.0);
+        t.tap(11.0);
+        t.tap(12.2);
+        assert!(t.auto && (t.grid.as_ref().unwrap().bpm - 128.0).abs() < 0.1);
+        t.tap(13.4);
+        t.tap(14.6);
+        assert!(!t.auto && (t.grid.as_ref().unwrap().bpm - 50.0).abs() < 0.1);
     }
 
     /// The kicks of a bar are the bass's hits, one each; steady noise has (almost) none.

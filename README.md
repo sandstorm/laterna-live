@@ -52,7 +52,7 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
 - Each ME shows its load at the top; a tap opens the last minute as two sparklines: **dropped frames** (smooth: none in the last 10 seconds; and why the
   last one was) and **load** (how much of a frame's time is used; at 100 % frames drop).
 - **Beat and sound:** a tap on the tempo at the top chooses the sound input and its channels (one for the whole show; patches
-  that listen themselves get it too), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it;
+  that listen themselves get it too), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it (four taps; yellow: by hand, red: the input is silent);
   **1 = now** sets the one, ÷2 / ×2 correct it. The multiview shows tempo, beat and levels under its pictures. macOS asks
   once whether the terminal may use the microphone.
 - **A value or colour can move by itself:** **♩** at a slider or colour opens the choice: *fixed*, *beat* (sine, triangle,

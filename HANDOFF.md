@@ -55,7 +55,9 @@ and what is known to be imperfect.
   there is one logic. `Routing.routes` keeps the old routing while the wizard has the cards; whatever ends it (cancel, error,
   panic, no page for 3 min) applies that again. A switched card profile is switched back first when it was not finished.
 - **Beat** (live/beat.rs): own detector on `rustfft`; the crates found were very young or GPL (aubio). Onsets are weighted to
-  the bass: with all bins equal it locked onto the hats between the kicks. Tested on made-up music only. A value that
+  the bass: with all bins equal it locked onto the hats between the kicks. Try it on a recording with the ignored test
+  `recording` (CN_AUDIO=…); two librosa examples (136 and 130 BPM) are found after 4 s and held. The tempo so far gets a
+  bonus, and another one has to be heard for 4 s: without that it fell to 3:2 and 4:5 relatives in unclear passages. A value that
   follows is worked out in the source's thread at its frame, from the show clock's time, so it is as even as the picture.
   `audio::select` redirects every open input to the chosen one, so running patches change too.
 - **Output windows wait for the refresh outside GL** (macOS, display.rs `Link`, bus.rs `wait_refresh`): a swap that waits
