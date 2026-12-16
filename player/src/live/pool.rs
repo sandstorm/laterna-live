@@ -1258,10 +1258,12 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(next("level")["mode"], "beat");
         assert_eq!(next("level"), up, "kept by an earlier version");
         next("level");
-        // a colour's fader: blue is two thirds around, the top is white
-        assert!((pool.hues("sh/glow")["tint"].as_f64().unwrap() - 0.6).abs() < 1e-9);
+        // a colour's fader: blue is two thirds around, the top is white, the bottom black
+        assert!((pool.hues("sh/glow")["tint"].as_f64().unwrap() - (0.1 + 0.8 * 2.0 / 3.0)).abs() < 1e-9);
         pool.set_hue("sh/glow", "tint", 1.0);
         assert_eq!(pool.values("sh/glow")["tint"], json!([1.0, 1.0, 1.0, 0.5]));
+        pool.set_hue("sh/glow", "tint", 0.0);
+        assert_eq!(pool.values("sh/glow")["tint"], json!([0.0, 0.0, 0.0, 0.5]));
         pool.set_hue("sh/glow", "tint", 0.97);
         assert_eq!(pool.hues("sh/glow")["tint"], json!(0.97), "where it was put");
 

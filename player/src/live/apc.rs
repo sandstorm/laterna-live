@@ -771,7 +771,7 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         assert_eq!(s.pool.values(&id)[super::super::source::AUDIO], json!(2.0));
         // a colour: its hue; caught at green, up to blue
         s.midi(&[0xB0, FADER + 2, 0]);
-        s.midi(&[0xB0, FADER + 2, 76]);
+        s.midi(&[0xB0, FADER + 2, 80]);
         let c = s.pool.values(&id)["tint"].clone();
         assert!(c[2].as_f64().unwrap() > 0.95 && c[0].as_f64().unwrap() < 0.1, "{}", c);
         s.midi(&[0xB0, FADER + 2, 127]);

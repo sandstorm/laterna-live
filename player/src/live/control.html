@@ -266,8 +266,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .vert .fb { width: 100%; height: 36px; padding: 0 4px; font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vert .nobeat { height: 36px; line-height: 36px; font-size: 11px; color: var(--dim); }
 .vert .fb.on { background: var(--red); color: #fff; font-weight: 700; }
-/* a colour: around the hues (at the height of the cap's middle), white at the top */
-.vf.hue::before { width: 16px; margin-left: -8px; border-radius: 8px; background: linear-gradient(to top, #f00 12px, #ff0 calc(12px + (100% - 24px) * .15), #0f0 calc(12px + (100% - 24px) * .3), #0ff calc(12px + (100% - 24px) * .45), #00f calc(12px + (100% - 24px) * .6), #f0f calc(12px + (100% - 24px) * .75), #f00 calc(12px + (100% - 24px) * .9), #fff calc(100% - 12px)); }
+/* a colour: around the hues (at the height of the cap's middle), white at the top, black at the bottom */
+.vf.hue::before { width: 16px; margin-left: -8px; border-radius: 8px; background: linear-gradient(to top, #000 12px, #f00 calc(12px + (100% - 24px) * .1), #ff0 calc(12px + (100% - 24px) * .2333), #0f0 calc(12px + (100% - 24px) * .3667), #0ff calc(12px + (100% - 24px) * .5), #00f calc(12px + (100% - 24px) * .6333), #f0f calc(12px + (100% - 24px) * .7667), #f00 calc(12px + (100% - 24px) * .9), #fff calc(100% - 12px)); box-shadow: 0 0 0 1px #555; }
 .vf.hue .fill { display: none; }
 /* the controls without a fader, beside the faders: switches as wide as one, what needs more room as wide as two */
 .faders .other { grid-column: span 2; text-align: left; } .faders .other.bool, .faders .other.event, .faders .other.float { grid-column: span 1; }
@@ -1590,7 +1590,7 @@ function control(e, p) {
       break;
     }
     case "color": {
-      // the fader turns the hue, white at the top (hue.rs); any other colour: a tap on the field below it
+      // the fader turns the hue, white at the top, black at the bottom (hue.rs); any other colour: a tap on the field below it
       const follows = !!e.anims?.[p.name];
       const inp = el("input");
       inp.type = "color";

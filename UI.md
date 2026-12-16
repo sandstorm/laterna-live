@@ -62,8 +62,8 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 - One beat button per fader; it opens the flyout with all settings. On the APC the red button goes on at once: off, beat (lit), audio
   (blinks; the bass, unless set otherwise), off. Beat and audio keep their settings.
 
-- Colours have a fader too: the hue, white at the top end. Strength and brightness stay; a colour that is nearly grey or black
-  gets enough of both to show. Back from white the colour it came from returns. Any other colour: tap the field below.
+- Colours have a fader too: the hue, white at the top end, black at the bottom end. Strength and brightness stay; a colour that is nearly grey or black
+  gets enough of both to show. Back from white or black the colour it came from returns. Any other colour: tap the field below.
 - All controls of a patch side by side: numbers and colours in the patch's own order (so on the APC's faders), then the others.
 
 **More**

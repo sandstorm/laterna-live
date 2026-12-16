@@ -1,12 +1,14 @@
-//! A colour on one fader: the hue from the bottom up, white at the top end. How strong and bright the colour is stays; one
+//! A colour on one fader: black at the bottom end, the hue from there up, white at the top end. How strong and bright the colour is stays; one
 //! that is nearly grey or black gets enough of both to show a hue.
 
 use serde_json::{json, Value};
 
-/// up to here the hue goes once around, above it the colour fades to white
+/// below this the colour fades to black
+const DARK: f64 = 0.1;
+/// from DARK up to here the hue goes once around, above it the colour fades to white
 const HUES: f64 = 0.9;
 
-/// A colour as a fader set it: while it is still that, the fader is where it was, and the way back from white leads to the
+/// A colour as a fader set it: while it is still that, the fader is where it was, and the way back from white or black leads to the
 /// colour it came from.
 #[derive(Clone, Copy, Debug)]
 pub struct Set {
@@ -32,7 +34,13 @@ pub fn pos(now: [f64; 4], set: Option<&Set>) -> f64 {
         return s.pos;
     }
     let (hue, strong, bright) = hsv(now);
-    if strong < 0.02 && bright > 0.98 { 1.0 } else { hue * HUES }
+    if bright < 0.02 {
+        0.0
+    } else if strong < 0.02 && bright > 0.98 {
+        1.0
+    } else {
+        DARK + hue * (HUES - DARK)
+    }
 }
 
 /// The colour `now` with its fader moved to `pos`.
@@ -46,7 +54,9 @@ pub fn moved(now: [f64; 4], set: Option<&Set>, pos: f64) -> Set {
     };
     let pos = pos.clamp(0.0, 1.0);
     let white = ((pos - HUES) / (1.0 - HUES)).max(0.0);
-    let [r, g, b] = rgb((pos / HUES).min(1.0), strong * (1.0 - white), bright + (1.0 - bright) * white);
+    let light = (pos / DARK).min(1.0);
+    let hue = ((pos - DARK) / (HUES - DARK)).clamp(0.0, 1.0);
+    let [r, g, b] = rgb(hue, strong * (1.0 - white), (bright + (1.0 - bright) * white) * light);
     Set { color: [r, g, b, now[3]], pos, strong, bright }
 }
 
@@ -84,11 +94,12 @@ mod tests {
     }
 
     #[test]
-    fn around_and_to_white() {
+    fn around_to_white_and_to_black() {
+        let at = |hue: f64| DARK + hue * (HUES - DARK);
         let red = [1.0, 0.0, 0.0, 0.5];
-        assert_eq!(pos(red, None), 0.0);
-        assert!(near(moved(red, None, HUES / 3.0).color, [0.0, 1.0, 0.0, 0.5]), "green, as opaque as before");
-        assert!(near(moved(red, None, HUES * 2.0 / 3.0).color, [0.0, 0.0, 1.0, 0.5]));
+        assert_eq!(pos(red, None), DARK);
+        assert!(near(moved(red, None, at(1.0 / 3.0)).color, [0.0, 1.0, 0.0, 0.5]), "green, as opaque as before");
+        assert!(near(moved(red, None, at(2.0 / 3.0)).color, [0.0, 0.0, 1.0, 0.5]));
         // a fader that is where the colour says does not change it
         let navy = [0.16, 0.14, 0.31, 1.0];
         assert!(near(moved(navy, None, pos(navy, None)).color, navy));
@@ -99,8 +110,14 @@ mod tests {
         let half = moved(white.color, Some(&white), 0.95);
         assert_eq!(pos(half.color, Some(&half)), 0.95);
         assert!(near(moved(half.color, Some(&half), pos(navy, None)).color, navy));
+        // to black and back likewise
+        let black = moved(navy, None, 0.0);
+        assert!(near(black.color, [0.0, 0.0, 0.0, 1.0]));
+        assert_eq!(pos(black.color, None), 0.0, "any black");
+        assert!(near(moved(black.color, Some(&black), pos(navy, None)).color, navy));
+        assert!(near(moved(red, None, DARK / 2.0).color, [0.5, 0.0, 0.0, 0.5]), "dark red on the way");
         // changed from elsewhere: what was set is over
-        assert_eq!(pos(red, Some(&half)), 0.0);
+        assert_eq!(pos(red, Some(&half)), DARK);
     }
 
     #[test]
