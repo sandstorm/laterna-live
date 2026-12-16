@@ -54,6 +54,9 @@ and what is known to be imperfect.
 - **Output windows wait for the refresh outside GL** (macOS, display.rs `Link`, bus.rs `wait_refresh`): a swap that waits
   for vsync holds ANGLE's lock, and every patch's GL calls (own threads, same share group) wait with it; patches with many
   passes missed frames at a few ms of work. A patch's cost tells computing (thread CPU time) and waiting apart.
+- **A window's queue that is full stays full** at one frame a refresh (it fills while the window opens), and then every
+  swap waits again: `present_window` leaves out one frame when a swap waited over 4 ms. Suspected from a measuring run
+  (the first patches after the start waited 16–39 ms a frame, all later ones under 1); the log line tells if it is so.
 - **Output displays, macOS** (display.rs; owner decision 2026-12-16): fullscreen outputs switch their display to the show's
   mode for the life of the app (`ConfigureForAppOnly`), look at it every second and warn. A display that was unplugged comes
   back with its own mode: the page warns, F switches it again after the output was closed (O). Output windows are opaque

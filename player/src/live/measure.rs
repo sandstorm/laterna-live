@@ -3,7 +3,8 @@
 //! preview / SEL are neither used nor changed, and operator actions are ignored meanwhile (Q twice ends it early).
 //!
 //! The same patch goes on preview too (the same running copy), so nothing else renders. The first second and a half on
-//! air does not count (shaders compile, files load).
+//! air does not count (shaders compile, files load). A patch that dropped frames is measured again at the end: if it
+//! runs then, something else was in its way (the start, another program).
 
 use std::fmt::Write;
 use std::path::PathBuf;
@@ -39,6 +40,8 @@ struct Row {
     /// the seconds measured, or why not
     result: Result<Vec<Sample>, String>,
     cause: String,
+    /// measured again: the frames dropped a second the first time
+    first: Option<f32>,
 }
 
 enum Phase {
@@ -54,6 +57,8 @@ pub struct Measure {
     pub me: usize,
     settings: Settings,
     ids: Vec<String>,
+    /// so many patches; the ids after them are measured again
+    patches: usize,
     at: usize,
     phase: Option<Phase>,
     rows: Vec<Row>,
@@ -72,13 +77,21 @@ impl Measure {
         if ids.is_empty() {
             return Err(format!("measure: no patch matches {}", settings.only.join(", ")));
         }
-        Ok(Measure { me, settings, ids, at: 0, phase: None, rows: vec![] })
+        Ok(Measure { me, settings, patches: ids.len(), ids, at: 0, phase: None, rows: vec![] })
     }
 
     fn finish(&mut self, result: Result<Vec<Sample>, String>, cause: String) -> Next {
-        let row = Row { id: self.ids[self.at].clone(), result, cause };
+        let mut row = Row { id: self.ids[self.at].clone(), result, cause, first: None };
         let text = format!("measured {}/{}: {}", self.at + 1, self.ids.len(), row.line(0).trim_end());
-        self.rows.push(row);
+        if self.at < self.patches {
+            if row.dropped() > 0.0 {
+                self.ids.push(row.id.clone());
+            }
+            self.rows.push(row);
+        } else if let Some(r) = self.rows.iter_mut().find(|r| r.id == row.id) {
+            row.first = Some(r.dropped());
+            *r = row;
+        }
         self.at += 1;
         self.phase = None;
         Next::Say(text)
@@ -99,6 +112,7 @@ impl Measure {
                 Next::Act(Action::Program(0), id)
             }
             Some(Phase::Loading(since, cued)) => {
+                // (measured again right after itself: it is still on, and settles again)
                 let on_air = here(v.pgm.as_ref().map(|p| &p.0));
                 if on_air && !*cued {
                     *cued = true;
@@ -144,10 +158,13 @@ impl Measure {
     pub fn report(&mut self, about: &str) -> String {
         self.rows.sort_by(|a, b| b.badness().total_cmp(&a.badness()));
         let wide = self.rows.iter().map(|r| r.id.chars().count()).max().unwrap_or(0).max(5);
-        let mut t = format!("{}\n{} of {} patches measured, {} s each, the worst first\n\n", about, self.rows.len(), self.ids.len(), self.settings.each);
+        let mut t = format!("{}\n{} of {} patches measured, {} s each, the worst first\nsmooth: no frame dropped (a dropped frame: the picture before it stays on for one more)\n\n", about, self.rows.len(), self.patches, self.settings.each);
         let _ = writeln!(t, "{:wide$}  smooth  dropped/s  frames/s  headroom  limit    ms/frame   max  computing  waiting   GPU", "patch");
         for r in &self.rows {
             t.push_str(&r.line(wide));
+            if let Some(n) = r.first {
+                let _ = writeln!(t, "{:wide$}    measured twice; {:.1} dropped/s the first time{}", "", n, if r.dropped() > 0.0 { "" } else { ": something else was in its way" });
+            }
             if !r.cause.is_empty() {
                 let _ = writeln!(t, "{:wide$}    {}", "", r.cause.replace(&format!("{} ", r.id), ""));
             }
@@ -172,6 +189,10 @@ fn mean(s: &[Sample], f: impl Fn(&Sample) -> f32) -> f32 {
 }
 
 impl Row {
+    fn dropped(&self) -> f32 {
+        self.result.as_ref().map_or(0.0, |s| mean(s, |s| s.dropped as f32))
+    }
+
     /// Failed first, then by dropped frames, then by how full it is.
     fn badness(&self) -> f32 {
         match &self.result {
@@ -215,18 +236,27 @@ mod tests {
     #[test]
     fn the_worst_comes_first() {
         let s = |dropped, ms, cpu| Sample { fps: 50.0, dropped, cost: Cost { mean_ms: ms, cpu_ms: cpu, ..Default::default() }, load: Load { patch: ms / 20.0, mixer: 0.1, gpu: None } };
-        let row = |id: &str, result| Row { id: id.into(), result, cause: String::new() };
+        let row = |id: &str, result| Row { id: id.into(), result, cause: String::new(), first: None };
         let out = std::env::temp_dir().join(format!("cn-measure-{}/a/t.txt", std::process::id()));
         let mut m = Measure {
             me: 0,
             settings: Settings { each: 2, only: vec![], out: Some(out.clone()) },
             ids: vec![String::new(); 4],
+            patches: 4,
             at: 4,
             phase: None,
             rows: vec![row("light", Ok(vec![s(0, 1.0, 1.0)])), row("full", Ok(vec![s(0, 15.0, 14.0)])), row("drops", Ok(vec![s(4, 18.0, 2.0), s(0, 18.0, 2.0)])), row("broken", Err("no file".into()))],
         };
+        // one that runs the second time replaces its first result
+        m.ids = vec!["start".into()];
+        (m.at, m.patches) = (0, 1);
+        m.finish(Ok(vec![s(9, 18.0, 2.0)]), "x".into());
+        assert_eq!(m.ids, ["start", "start"]);
+        m.finish(Ok(vec![s(0, 0.5, 0.5)]), String::new());
+        assert_eq!((m.ids.len(), m.rows.len()), (2, 5));
         let t = m.report("STAGE");
-        let order: Vec<&str> = t.lines().skip(4).filter_map(|l| l.split_whitespace().next()).take(4).collect();
+        assert!(t.contains("9.0 dropped/s the first time: something else"), "{}", t);
+        let order: Vec<&str> = t.lines().skip(5).filter_map(|l| l.split_whitespace().next()).take(4).collect();
         assert_eq!(order, ["broken", "drops", "full", "light"], "{}", t);
         let drops = t.lines().find(|l| l.starts_with("drops")).unwrap();
         assert!(drops.contains("NO") && drops.contains("2.0") && drops.contains("waiting"), "{}", drops);

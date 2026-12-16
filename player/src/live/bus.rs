@@ -665,6 +665,9 @@ struct Bus {
     swap_ms: f64,
     /// the last frame waited for the display's refresh itself, not in the swap
     linked: bool,
+    /// the window's queue was full at the last swap, which waited (ms); and when a frame was last left out for that
+    queue_full: Option<f64>,
+    queue_drained: Option<Instant>,
     #[cfg(target_os = "macos")]
     link: Option<crate::display::Link>,
     /// no refreshes came: the link is tried again then
@@ -770,6 +773,8 @@ impl Bus {
             vsync: s.vsync,
             swap_ms: 0.0,
             linked: false,
+            queue_full: None,
+            queue_drained: None,
             #[cfg(target_os = "macos")]
             link: None,
             #[cfg(target_os = "macos")]
@@ -965,6 +970,7 @@ impl Bus {
                     self.window = w;
                     self.window_down = None;
                     self.linked = false;
+                    self.queue_full = None;
                     #[cfg(target_os = "macos")]
                     {
                         self.link = None;
@@ -1992,9 +1998,20 @@ impl Bus {
         // the display's refresh is waited for here; the swap (which would hold ANGLE's lock while it waits, and so every
         // patch) then finds a free buffer
         self.linked = self.vsync && !self.clocked && self.wait_refresh(&win);
+        // A full queue stays full at one frame a refresh, and every swap waits (with ANGLE's lock): leaving out one
+        // frame empties it for good. At most once a second, should the swap wait for another reason.
+        if let Some(ms) = self.queue_full.take().filter(|_| self.linked && self.queue_drained.is_none_or(|t| t.elapsed().as_secs() >= 1)) {
+            self.queue_drained = Some(Instant::now());
+            self.skipped += 1;
+            self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
+            self.say(format!("output window: its queue was full (the swap waited {:.0} ms), one frame left out", ms));
+            return;
+        }
+        let swap = Instant::now();
         let interval = if !self.vsync || self.clocked { 0 } else if self.linked { 1 } else { win.interval(self.fps_cfg) };
         let res = self.gl.present_from(&win.surface, ww, wh, fbo, self.width, self.height, Some(interval));
         self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
+        self.queue_full = Some(swap.elapsed().as_secs_f64() * 1000.0).filter(|ms| self.linked && *ms > 4.0);
         match res {
             Ok(()) => {
                 if self.window_down.take().is_some() {
