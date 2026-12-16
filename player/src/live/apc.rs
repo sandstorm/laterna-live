@@ -7,7 +7,8 @@
 //!   row 2-3 KEY 1, KEY 2: arm / disarm the patch as that key (armed blinks); CUT or AUTO takes it
 //!   row 4   PGM: straight on air
 //!   row 5   PVW: cue
-//!   row 7   the SEL patch's presets 1..8: a press recalls (on letting go), held 0.6 s or with Shift it stores
+//!   row 6-7 the SEL patch's presets 1..7 and 8..14: a press recalls (on letting go), held 0.6 s or with Shift it stores; the last
+//!           pads of these rows: the randomizer, and below it reset (the patch's defaults)
 //! Round buttons, right from the top: ME 1, ME 2, two free, tap tempo, (free), CUT, AUTO (the MEs, CUT and AUTO as on the
 //! control page). Bottom, over the faders: that fader's value follows the beat (red) or is fixed; with Shift the first two
 //! are KEY 1 AUTO and KEY 2 AUTO. No FTB here: a stray press must not black out the show.
@@ -45,7 +46,9 @@ const ROW_KEY: usize = 2;
 const KEY_ROWS: usize = 2;
 const ROW_PGM: usize = 4;
 const ROW_PVW: usize = 5;
-const ROW_PRESETS: usize = 7;
+const ROW_PRESETS: usize = 6;
+/// presets in each of the two rows; after them the randomizer, below it reset
+const PRESET_COLS: usize = 7;
 
 /// round buttons
 const TRACK: u8 = 0x64;
@@ -66,6 +69,8 @@ const RED: u8 = 5;
 const YELLOW: u8 = 13;
 const GREEN: u8 = 21;
 const BLUE: u8 = 45;
+const PURPLE: u8 = 53;
+const ORANGE: u8 = 9;
 const FULL: u8 = 6; // 100 %
 const BLINK: u8 = 14; // 1/4
 
@@ -284,6 +289,10 @@ fn pad_note(row: usize, col: usize) -> u8 {
     ((7 - row) * 8 + col) as u8
 }
 
+/// The pad of a preset slot (0..).
+fn preset_note(slot: usize) -> u8 {
+    pad_note(ROW_PRESETS + slot / PRESET_COLS, slot % PRESET_COLS)
+}
 
 struct Surface {
     buses: Vec<Bus>,
@@ -292,9 +301,9 @@ struct Surface {
     acts: Sender<WebAct>,
     view: Arc<Mutex<View>>,
     shift: bool,
-    /// the preset pad held now: its column, the SEL patch and since when
+    /// the preset pad held now: its slot (0..), the SEL patch and since when
     held: Option<(usize, String, Instant)>,
-    /// the preset just stored: its pad lights up green
+    /// the preset just stored (its slot): its pad lights up green
     stored: Option<(usize, Instant)>,
     faders: [Fader; FADERS],
     /// (ME, SEL patch) the faders were bound to: another lets go of them
@@ -372,9 +381,9 @@ impl Surface {
             self.shift = false;
         }
         // let go before it stored: recall
-        if let Some((col, id, _)) = self.held.take_if(|h| pad_note(ROW_PRESETS, h.0) == note) {
-            if self.pool.presets(&id)[col] {
-                self.pool.recall_preset(&id, col + 1);
+        if let Some((slot, id, _)) = self.held.take_if(|h| preset_note(h.0) == note) {
+            if self.pool.presets(&id)[slot] {
+                self.pool.recall_preset(&id, slot + 1);
             }
         }
     }
@@ -408,25 +417,28 @@ impl Surface {
         }
     }
 
-    fn store(&mut self, id: &str, col: usize) {
-        self.pool.store_preset(id, col + 1);
-        self.stored = Some((col, Instant::now()));
+    fn store(&mut self, id: &str, slot: usize) {
+        self.pool.store_preset(id, slot + 1);
+        self.stored = Some((slot, Instant::now()));
     }
 
     /// A preset pad held long enough stores.
     fn held(&mut self) {
-        if let Some((col, id, _)) = self.held.take_if(|h| h.2.elapsed() >= HOLD) {
-            self.store(&id, col);
+        if let Some((slot, id, _)) = self.held.take_if(|h| h.2.elapsed() >= HOLD) {
+            self.store(&id, slot);
         }
     }
 
     fn pad(&mut self, s: &Snap, row: usize, col: usize) {
-        if row == ROW_PRESETS {
+        if row >= ROW_PRESETS {
             if let Some(id) = s.sel_id() {
-                if self.shift {
-                    self.store(&id, col);
+                let slot = (row - ROW_PRESETS) * PRESET_COLS + col;
+                if col == PRESET_COLS {
+                    if row == ROW_PRESETS { self.pool.randomize(&id) } else { self.pool.reset(&id) }
+                } else if self.shift {
+                    self.store(&id, slot);
                 } else {
-                    self.held = Some((col, id, Instant::now()));
+                    self.held = Some((slot, id, Instant::now()));
                 }
             }
             return;
@@ -543,12 +555,17 @@ impl Surface {
                 let note = pad_note(row, col);
                 let e = s.at(col).map(|i| (i, &s.entries[i]));
                 let led = match (row, e) {
-                    (ROW_PRESETS, _) => {
-                        if self.stored.is_some_and(|(c, t)| c == col && t.elapsed() < Duration::from_millis(700)) {
+                    (ROW_PRESETS.., _) if col == PRESET_COLS => match s.sel_id() {
+                        Some(_) => (FULL, if row == ROW_PRESETS { PURPLE } else { ORANGE }),
+                        None => (0, 0),
+                    },
+                    (ROW_PRESETS.., _) => {
+                        let slot = (row - ROW_PRESETS) * PRESET_COLS + col;
+                        if self.stored.is_some_and(|(c, t)| c == slot && t.elapsed() < Duration::from_millis(700)) {
                             (FULL, GREEN)
-                        } else if self.held.as_ref().is_some_and(|h| h.0 == col) {
+                        } else if self.held.as_ref().is_some_and(|h| h.0 == slot) {
                             (FULL, YELLOW)
-                        } else if s.sel_id().is_some() && presets[col] {
+                        } else if s.sel_id().is_some() && presets[slot] {
                             (FULL, BLUE)
                         } else {
                             (0, 0)
@@ -714,6 +731,17 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         assert_eq!(s.pool.values(&ids[0])["level"], json!(1.5), "on letting go");
         s.midi(&[0x90, pad(ROW_PRESETS, 4), 0]);
         assert_ne!(s.pool.values(&ids[0]).get("level"), Some(&json!(1.5)), "recalled");
+        // the second row: 8 to 14; at the right the randomizer, below it reset
+        s.midi(&[0x90, SHIFT, 127]);
+        s.midi(&[0x90, pad(ROW_PRESETS + 1, 0), 127]);
+        s.midi(&[0x90, pad(ROW_PRESETS + 1, 6), 127]);
+        s.midi(&[0x80, SHIFT, 0]);
+        assert_eq!(s.pool.presets(&ids[0]), std::array::from_fn(|k| [2, 4, 7, 13].contains(&k)));
+        s.midi(&[0x90, pad(ROW_PRESETS, 7), 127]);
+        assert!(s.pool.values(&ids[0]).contains_key("level"));
+        s.midi(&[0x90, pad(ROW_PRESETS + 1, 7), 127]);
+        assert!(s.pool.values(&ids[0]).is_empty(), "the defaults");
+        assert_eq!(s.pool.presets(&ids[0]).iter().filter(|p| **p).count(), 4, "the presets stay");
         let _ = std::fs::remove_dir_all(&root);
     }
 

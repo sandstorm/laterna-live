@@ -42,8 +42,8 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 | 3, 4 | KEY 1, KEY 2 |
 | 5 | PGM |
 | 6 | PVW |
-| 7 | free |
-| 8 | presets |
+| 7 | presets 1 to 7, randomizer |
+| 8 | presets 8 to 14, reset |
 
 - Right, from the top: ME 1, ME 2, free, free, TAP, free, CUT, AUTO. On the page: the MEs at the top right, CUT and AUTO
   at the bottom right.

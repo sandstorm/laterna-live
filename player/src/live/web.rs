@@ -8,7 +8,7 @@
 //!                     and layout ({"act": {…as /api/act}} / {"layout": {…}}) the other way, without a request each;
 //!                     a patch's controls (the SEL strip, pool.rs): {"param": {"id", "name", "value"}},
 //!                     {"hue": {"id", "name", "pos": 0..1}}: a colour's fader (hue.rs),
-//!                     {"preset": {"id", "slot": 1..8, "op": "store" | "recall"}}, {"reset": id}, {"randomize": id},
+//!                     {"preset": {"id", "slot": 1..14, "op": "store" | "recall"}}, {"reset": id}, {"randomize": id},
 //!                     {"sel": id | null}: the SEL patch, {"layer": {"me", "n"}}: the layer it shows (shared with the controller)
 //!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)

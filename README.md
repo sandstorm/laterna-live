@@ -44,7 +44,7 @@ cables-native live --show shows/neoscon --demo   # runs itself (automix), to try
 - **⋯** holds what is not needed all the time: outputs, editor, the AUTO and key times, windows, the log.
 - **FTB** is only key **B** in the switcher's windows; while faded, the page has a button to fade up.
 - **KEY rows** put a patch over the program, keyed by its alpha. Patches named `key-…` or `lt-…` show up there.
-- **SEL** shows a patch's controls: its variables and shader uniforms, with 8 presets.
+- **SEL** shows a patch's controls: its variables and shader uniforms, with 14 presets.
 - **setup** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
@@ -57,7 +57,7 @@ cables-native live --show shows/neoscon --demo   # runs itself (automix), to try
   once whether the terminal may use the microphone.
 - **A value or colour can move by itself:** **♩** at a slider or colour opens the choice: *fixed*, *beat* (sine, triangle,
   on / off, ramps, hit, a random value, curve or colour each time, over 1/4 to 16 beats) or *audio* (bass, mid, high, all:
-  with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 8 keep it.
+  with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 14 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (under ⋯) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
 - **automix** (under ⋯, key D) lets the active ME run itself: every 8 to 64 beats another random scene of those visible on
@@ -79,7 +79,8 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
   - PGM;
   - PVW;
   - two free rows;
-  - the SEL patch's presets 1 to 8 (hold a pad to store, or Shift + pad).
+  - the two lowest rows: the SEL patch's presets 1 to 7 and 8 to 14 (hold a pad to store, or Shift + pad); at their right end the
+    randomizer and, below it, reset.
 - **Right buttons:** CUT, AUTO, (free), page forward, page back (as on the control page), tap tempo (lit on the beat), next ME.
 - **Buttons over the faders** (red): that fader's value follows the beat, as chosen last on the page, or is fixed. Shift + the
   first two: KEY 1 AUTO, KEY 2 AUTO.

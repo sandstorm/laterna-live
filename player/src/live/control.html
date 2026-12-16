@@ -193,11 +193,13 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .shead { position: sticky; top: 0; z-index: 3; background: var(--panel); padding: 8px 12px 2px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .shead .sname { font-weight: 800; font-size: 15px; margin-right: auto; }
 .shead .skind { color: var(--dim); font-size: 11px; font-weight: 600; margin-left: 6px; text-transform: uppercase; letter-spacing: .08em; }
-.slots { display: flex; gap: 4px; }
-.slots button { width: 42px; height: 42px; touch-action: none; font-weight: 800; position: relative; overflow: hidden; color: var(--dim); }
+/* as the APC's two lowest rows: 7 presets and the randomizer, 7 presets and reset */
+.slots { display: grid; grid-template-columns: repeat(8, 42px); gap: 4px; }
+.slots button { height: 38px; padding: 0; touch-action: none; font-weight: 800; position: relative; overflow: hidden; color: var(--dim); }
 .slots button.full { color: var(--fg); background: var(--btn-hi); box-shadow: inset 0 -3px 0 var(--blue); }
 .slots button.holding::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: rgba(47,125,246,.45); animation: fill .6s linear; }
 @keyframes fill { from { width: 0; } }
+.slots button.rnd { font-size: 18px; } .slots button.reset { font-size: 11px; color: #ff9b3d; }
 .slots button.flash { background: var(--blue); color: #fff; }
 .shead .sbtn { height: 42px; padding: 0 12px; font-size: 13px; }
 .shead a.sbtn { display: inline-flex; align-items: center; border-radius: 8px; background: var(--btn); color: var(--fg); text-decoration: none; font-weight: 600; }
@@ -1053,7 +1055,7 @@ function renderDsks(b) {
   });
 }
 
-// ---- SEL: the selected patch's controls (pool.rs: values live wherever it runs, saved per patch; 8 preset
+// ---- SEL: the selected patch's controls (pool.rs: values live wherever it runs, saved per patch; 14 preset
 // slots: tap recalls, hold stores; reset; 🎲 picks new floats, colours and points within their ranges)
 let selected = (() => { try { return localStorage.getItem("cn-sel"); } catch (e) { return null; } })();
 let stripShown = "";
@@ -1556,7 +1558,7 @@ function control(e, p) {
 
 /** a preset slot: tap recalls, holding 0.6 s stores the current values */
 function slotButton(e, k) {
-  const bt = el("button", "", String(k));
+  const bt = el("button", "slot", String(k));
   let t = null, stored = false;
   const stop = () => { clearTimeout(t); t = null; bt.classList.remove("holding"); };
   bt.onpointerdown = (ev) => {
@@ -1605,15 +1607,17 @@ function renderStrip(s) {
     const name = el("div", "sname", e.name);
     name.append(el("span", "skind", e.kind));
     const slots = el("div", "slots");
-    for (let k = 1; k <= 8; k++) slots.append(slotButton(e, k));
-    const reset = el("button", "sbtn", "reset");
+    const reset = el("button", "reset", "reset");
+    reset.title = "the patch's own values, nothing follows the beat";
     reset.onclick = () => message({ reset: e.id });
-    const rnd = el("button", "sbtn", "🎲");
+    const rnd = el("button", "rnd", "🎲");
     rnd.title = "new floats, colours and points within their ranges";
     rnd.onclick = () => message({ randomize: e.id });
+    for (let k = 1; k <= 14; k++) { slots.append(slotButton(e, k)); if (k === 7) slots.append(rnd); }
+    slots.append(reset);
     const close = el("button", "sbtn", "✕");
     close.onclick = () => select(null);
-    head.append(name, slots, reset, rnd);
+    head.append(name, slots);
     if (e.edit) {
       const ed = el("a", "sbtn", "edit ↗");
       ed.href = e.edit; ed.target = "_blank";
@@ -1645,7 +1649,7 @@ function renderStrip(s) {
     if (!p || c.dataset.name === editing) continue;
     c.sync(e.animValues?.[p.name] ?? e.values?.[p.name] ?? p.default, e.hues?.[p.name]);
   }
-  box.querySelectorAll(".slots button").forEach((b, k) => b.classList.toggle("full", !!e.presets?.[k]));
+  box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!e.presets?.[k]));
 }
 
 function render(s) {

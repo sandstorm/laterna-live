@@ -21,7 +21,7 @@
 //!
 //! Controls (the page's SEL strip): a patch's params (its ISF inputs, its cables variables) take values the page
 //! sets; they are kept in the layout (`"params": {id: {name: value}}`) and reach every running copy of the patch at
-//! once and every new one from its first frame. Eight preset slots per patch (`"presets": {id: {"1".."8": {name:
+//! once and every new one from its first frame. 14 preset slots per patch (`"presets": {id: {"1".."14": {name:
 //! value}}}`) store and recall all values; reset goes back to the defaults; randomize picks floats, colours and points
 //! within their ranges. Values are saved half a second after the last change (`save_if_due`). An image control
 //! chooses among the image files in the patch's folder and in the show's `images/` folder ("show:images/x.png",
@@ -51,7 +51,7 @@ pub const LAYOUT: &str = "layout.json";
 pub type LastOn = (Option<String>, Option<String>);
 
 /// Preset slots per patch.
-pub const PRESETS: usize = 8;
+pub const PRESETS: usize = 14;
 
 /// The show's shared images (uploads from the page land here), and how a value names a file in the show's folder.
 pub const IMAGES: &str = "images";
@@ -704,7 +704,7 @@ impl Pool {
         self.set_all(id, Map::new());
     }
 
-    /// Stores the current values, and what they follow, in slot `k` (1..=8).
+    /// Stores the current values, and what they follow, in slot `k` (1..=14).
     pub fn store_preset(&self, id: &str, k: usize) {
         if !(1..=PRESETS).contains(&k) {
             return;
@@ -1169,7 +1169,7 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         drop((a, b));
 
         pool.store_preset("sh/glow", 3);
-        assert_eq!(pool.presets("sh/glow"), [false, false, true, false, false, false, false, false]);
+        assert_eq!(pool.presets("sh/glow"), std::array::from_fn(|k| k == 2));
         pool.reset("sh/glow");
         assert!(pool.values("sh/glow").is_empty());
         pool.recall_preset("sh/glow", 3);
