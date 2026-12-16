@@ -1,4 +1,6 @@
 /.deps
+# a patch that gave no picture (player/src/live/shots.rs)
+.screenshot.none
 /.corpus
 /out/
 /player/target/

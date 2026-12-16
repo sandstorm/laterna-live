@@ -110,7 +110,7 @@ fn main() {
 
 /// The flags each command reads; any other is an error (a typo like --fullscren would otherwise be ignored).
 const KNOWN_FLAGS: [(&str, &[&str]); 8] = [
-    ("render", &["patch", "out", "width", "height", "frames", "assets", "load-frames", "no-draw", "seed", "params"]),
+    ("render", &["patch", "out", "width", "height", "frames", "assets", "load-frames", "no-draw", "seed", "params", "pace"]),
     ("bench", &["patch", "out", "width", "height", "frames", "warmup", "assets", "no-draw"]),
     ("mix", &["patch", "out", "width", "height", "frames", "fade", "curve", "assets", "seed"]),
     ("play", &[
@@ -647,6 +647,15 @@ fn mix(f: &HashMap<String, String>) -> Result<(), String> {
     Ok(())
 }
 
+/// `render --pace <ms>`: a pause after each frame, at least that long and five times what the frame took, so that the GPU
+/// is free for a show most of the time (its scheduler knows no priority of ours).
+fn pause(gl: &gl::Headless, began: Instant, pace: u64) {
+    if pace > 0 {
+        unsafe { (gl.gl.Finish)() };
+        std::thread::sleep(std::time::Duration::from_millis(pace).max(began.elapsed() * 5));
+    }
+}
+
 /// `render` for a shader (an ISF .fs, Shadertoy image.glsl): frame k at k / FPS seconds, as for patches;
 /// `--params '{"name": value}'` sets its controls before the first frame. report.json as for patches (no ops).
 fn render_shader(f: &HashMap<String, String>, path: &str) -> Result<(), String> {
@@ -664,10 +673,13 @@ fn render_shader(f: &HashMap<String, String>, path: &str) -> Result<(), String> 
     headless.bind_default();
     let mut sink = output::PngSequence { dir: out.clone(), frames: frames.clone() };
     let mut errors = vec![];
+    let pace = flag(f, "pace", Some(0))?;
     for k in 1..=*frames.iter().max().unwrap_or(&0) {
+        let began = Instant::now();
         c.frame(k as f64 / FPS, headless.fbo);
         errors.extend(c.take_log());
         sink.present(&headless, headless.fbo, k)?;
+        pause(&headless, began, pace);
     }
     errors.extend(c.note());
     let list = errors.iter().map(|s| json_string(s)).collect::<Vec<_>>().join(",");
@@ -698,12 +710,15 @@ fn render(f: &HashMap<String, String>) -> Result<(), String> {
         e.frame(CLOCK_BASE);
     }
     e.loading = false;
+    let pace = flag(f, "pace", Some(0))?;
     for k in 1..=last {
+        let began = Instant::now();
         e.frame(CLOCK_BASE + k as f64 / FPS);
         if trace {
             eprintln!("random draws after frame {}: {}", k, engine::random_draws());
         }
         sink.present(&headless, headless.fbo, k)?;
+        pause(&headless, began, pace);
     }
     let mut errors = e.log.clone();
     errors.extend(e.cgl.errors.iter().cloned());

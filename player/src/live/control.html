@@ -145,8 +145,8 @@ body.dragging .lrow .tile { transition: transform .18s ease-out; }
 @keyframes armed { 50% { border-color: #8a7a20; } }
 /* a key's current source: two halves, [secondary | primary] */
 .src .halves { position: absolute; inset: 0; display: none; }
-.src.key.on .halves { display: flex; }
-.halves > span { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; letter-spacing: .04em;
+.src.key.on .halves { display: flex; } .src.key.on .ms { display: none; }
+.halves > span { flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; letter-spacing: .04em;
   background: rgba(0,0,0,.55); text-align: center; padding: 0 4px; line-height: 1.1; }
 .halves > span + span { border-left: 1px solid rgba(255,255,255,.25); }
 .halves > span.go { background: rgba(180,30,25,.75); color: #fff; }
@@ -191,6 +191,13 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .log { flex: none; background: #141414; user-select: text; -webkit-user-select: text; border-radius: 8px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Menlo, monospace;
   color: var(--dim); max-height: 14em; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .offline { position: fixed; inset: auto 16px 16px auto; background: var(--red); color: #fff; padding: 6px 10px; border-radius: 6px; display: none; }
+/* narrow columns: short words, names on two lines */
+.cell { container-type: inline-size; }
+@container (max-width: 110px) {
+  .src { padding: 4px 5px; } .src .label, .src.key .label { font-size: 11px; line-height: 1.15; padding-right: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: normal; overflow-wrap: anywhere; }
+  .src .ms { display: none; }
+  .halves > span { padding: 0; font-size: 0; } .halves > span::after { content: attr(data-short); font-size: 11px; letter-spacing: 0; }
+}
 /* SEL: one button per column (above the rows); the selected patch's controls in the strip under the grid */
 /* (the layers above are tabs, round and flat; these belong to their column) */
 .selb { width: 100%; height: 100%; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #7fb0ff; border-radius: 4px 4px 8px 8px; background: #1d2a3f; box-shadow: inset 0 3px 0 var(--blue); }
@@ -1846,6 +1853,8 @@ function render(s) {
         // [secondary | primary]: armed: disarm | fade in now (TO PGM); on air: off with the take | fade out now (OFF)
         h.children[0].textContent = k.tie ? "✕ disarm" : "off with take";
         h.children[1].textContent = air ? "OFF" : "TO PGM";
+        h.children[0].dataset.short = k.tie ? "✕" : "take";
+        h.children[1].dataset.short = air ? "OFF" : "PGM";
       }
     }
   }

@@ -317,6 +317,25 @@ pub struct Shared {
 /// (ME, action, the id of the patch it names)
 pub type WebAct = (Option<usize>, Action, Option<String>);
 
+/// Another switcher has the page's port: the browser would go on showing that one, and both would write the same
+/// layout and want the same cards. One that is just quitting gets `wait` for it.
+pub fn port_free(addr: &str, wait: std::time::Duration) -> Result<(), String> {
+    let until = std::time::Instant::now() + wait;
+    loop {
+        match std::net::TcpListener::bind(addr) {
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                if std::time::Instant::now() >= until {
+                    let port = addr.rsplit(':').next().unwrap_or_default();
+                    return Err(format!("another switcher is still running (port {port} is taken). End it: Ctrl+C in its terminal, or if it hangs: lsof -ti tcp:{port} -sTCP:LISTEN | xargs kill -9"));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            // (anything else: `start` says so, and the show runs without its page)
+            _ => return Ok(()),
+        }
+    }
+}
+
 /// Starts the server; returns the address to print (with the PIN) and the port.
 pub fn start(addr: &str, pin: String, editor: Option<Backend>, shared: Arc<Shared>, acts: Sender<WebAct>) -> Result<(String, u16), String> {
     let server = Server::http(addr).map_err(|e| format!("web: {}: {}", addr, e))?;
@@ -878,6 +897,18 @@ pub mod tests {
             controller: Default::default(),
             built: Default::default(),
         }
+    }
+
+    #[test]
+    fn not_beside_another_switcher() {
+        // (a sandbox may allow no ports)
+        let Ok(l) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
+        let addr = l.local_addr().unwrap().to_string();
+        assert!(port_free(&addr, std::time::Duration::ZERO).unwrap_err().contains("another switcher"));
+        let t = std::thread::spawn(move || port_free(&addr, std::time::Duration::from_secs(5)));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        drop(l);
+        t.join().unwrap().unwrap();
     }
 
     #[test]

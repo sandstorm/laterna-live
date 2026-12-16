@@ -1,21 +1,29 @@
 //! The pictures on the PVW buttons: a patch without a `screenshot.*` in its folder gets one after the start
 //! (`screenshot.png`), one patch after the other. Each is rendered by this program in a process of its own (`render`, at
 //! low priority): a patch that crashes or hangs cannot touch the show. One that stays black gets none.
+//!
+//! The show comes first: they wait until it has run without loading, mixing or late frames for a while, are small, and
+//! leave the GPU alone most of the time. A patch that gave no picture is not tried again until it changes (NONE).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use super::bus::{say, Log};
+use super::bus::{say, BusView, Log};
 use super::pool::{Entry, Pool};
 
 /// the show starts first
-const AFTER: Duration = Duration::from_secs(5);
-const BETWEEN: Duration = Duration::from_millis(500);
-const AT_MOST: Duration = Duration::from_secs(60);
+const AFTER: Duration = Duration::from_secs(20);
+/// the show has run undisturbed for this long before each one
+const QUIET: Duration = Duration::from_secs(5);
+const AT_MOST: Duration = Duration::from_secs(90);
+/// between two frames, at least (ms)
+const PACE: u32 = 30;
+/// in a patch's folder: it gave no picture
+const NONE: &str = ".screenshot.none";
 /// at 60 a second: the clearest of them is taken (some patches fade in, some flash)
 const FRAMES: [u32; 3] = [40, 90, 200];
 /// about this wide
@@ -38,11 +46,11 @@ impl Drop for Shots {
     }
 }
 
-/// `mes`: the MEs' names and sizes.
-pub fn start(pool: Arc<Pool>, root: PathBuf, mes: Vec<(String, (i32, i32))>, log: Log) -> Shots {
+/// `mes`: the MEs' names and sizes; `views`: what they are doing.
+pub fn start(pool: Arc<Pool>, root: PathBuf, mes: Vec<(String, (i32, i32))>, views: Vec<Arc<Mutex<BusView>>>, log: Log) -> Shots {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
-    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&pool, &root, &mes, &log, &st)).ok();
+    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&pool, &root, &mes, &views, &log, &st)).ok();
     Shots { stop, thread }
 }
 
@@ -55,18 +63,45 @@ fn wait(d: Duration, stop: &AtomicBool) -> bool {
     !stop.load(Ordering::Relaxed)
 }
 
-fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], log: &Log, stop: &AtomicBool) {
+fn busy(v: &BusView) -> bool {
+    !v.loading.is_empty() || v.mix.is_some() || v.timing.as_ref().is_none_or(|t| t.late > 0)
+}
+
+/// Until no ME was busy for QUIET; false: stopped meanwhile.
+fn wait_quiet(views: &[Arc<Mutex<BusView>>], stop: &AtomicBool) -> bool {
+    let mut since = Instant::now();
+    while since.elapsed() < QUIET {
+        if !wait(Duration::from_millis(250), stop) {
+            return false;
+        }
+        if views.iter().any(|v| busy(&v.lock().unwrap())) {
+            since = Instant::now();
+        }
+    }
+    true
+}
+
+/// It gave no picture, and has not changed since.
+fn gave_none(patch: &Path) -> bool {
+    let time = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    matches!((time(&patch.with_file_name(NONE)), time(patch)), (Some(none), Some(patch)) if none >= patch)
+}
+
+fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mutex<BusView>>], log: &Log, stop: &AtomicBool) {
     let Ok(exe) = std::env::current_exe() else { return };
     if !wait(AFTER, stop) {
         return;
     }
-    let todo: Vec<Entry> = pool.entries().iter().filter(|e| pool.screenshot(root, &e.id).is_none()).cloned().collect();
+    let todo: Vec<Entry> = pool.entries().iter().filter(|e| pool.screenshot(root, &e.id).is_none() && !gave_none(&e.patch)).cloned().collect();
     if todo.is_empty() {
         return;
     }
-    say(log, format!("screenshots: {} patches have none; making them in the background", todo.len()));
+    say(log, format!("screenshots: {} patches have none; making them in the background while the show is quiet", todo.len()));
     let (mut made, mut without) = (0, vec![]);
     for e in &todo {
+        if !wait_quiet(views, stop) {
+            return;
+        }
         let size = size_for(&pool.groups[e.group].folder, mes);
         match shot(&exe, &e.patch, size, stop).and_then(|png| {
             let dir = root.join(&e.id);
@@ -79,10 +114,11 @@ fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], log: &Log, stop: 
             std::fs::write(&part, png).and_then(|_| std::fs::rename(&part, dir.join("screenshot.png"))).map_err(|e| e.to_string())
         }) {
             Ok(()) => made += 1,
-            Err(why) => without.push(format!("{} ({})", e.id, why)),
-        }
-        if !wait(BETWEEN, stop) {
-            return;
+            Err(_) if stop.load(Ordering::Relaxed) => return,
+            Err(why) => {
+                let _ = std::fs::write(e.patch.with_file_name(NONE), &why);
+                without.push(format!("{} ({})", e.id, why));
+            }
         }
     }
     say(log, format!("screenshots: {} made{}", made, if without.is_empty() { String::new() } else { format!("; none for {}", without.join(", ")) }));
@@ -97,14 +133,15 @@ fn size_for(folder: &Path, mes: &[(String, (i32, i32))]) -> (i32, i32) {
 
 /// The patch's picture as a PNG.
 fn shot(exe: &Path, patch: &Path, (w, h): (i32, i32), stop: &AtomicBool) -> Result<Vec<u8>, String> {
-    let half = if w > 1000 { 2 } else { 1 };
+    // (more than WIDTH: fine lines stay)
+    let part = (w / 480).max(1);
     let out = std::env::temp_dir().join(format!("cn-shot-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
     let frames = FRAMES.map(|f| f.to_string()).join(",");
     let mut child = Command::new("nice")
         .args(["-n", "15"])
         .arg(exe)
-        .args(["render", "--seed", "7", "--frames", &frames, "--width", &(w / half).to_string(), "--height", &(h / half).to_string()])
+        .args(["render", "--seed", "7", "--frames", &frames, "--width", &(w / part).to_string(), "--height", &(h / part).to_string(), "--pace", &PACE.to_string()])
         .arg("--patch")
         .arg(patch)
         .arg("--out")
@@ -177,6 +214,21 @@ fn contrast((_, _, px): &Picture) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn not_tried_again_until_it_changes() {
+        let dir = std::env::temp_dir().join(format!("cn-none-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let patch = dir.join("patch.json");
+        std::fs::write(&patch, "{}").unwrap();
+        assert!(!gave_none(&patch));
+        std::fs::write(dir.join(NONE), "black").unwrap();
+        assert!(gave_none(&patch));
+        let later = std::time::SystemTime::now() + Duration::from_secs(5);
+        std::fs::File::options().write(true).open(&patch).unwrap().set_modified(later).unwrap();
+        assert!(!gave_none(&patch));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn sizes() {

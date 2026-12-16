@@ -336,6 +336,9 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         return Err("no buses".into());
     }
     crate::stop::install();
+    if let Some(addr) = &opts.web {
+        web::port_free(addr, Duration::from_secs(8))?;
+    }
     let script = match std::mem::replace(&mut opts.demo, Demo::Off) {
         Demo::Script(s) => s,
         Demo::Show => {
@@ -579,7 +582,7 @@ impl App {
             // (a measuring run measures, and tests have no player to render with)
             if self.opts.edit && !pool.measuring.load(Ordering::Relaxed) && !cfg!(test) {
                 let mes = buses.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
-                self.shots = Some(shots::start(pool.clone(), self.opts.root.clone(), mes, self.log.clone()));
+                self.shots = Some(shots::start(pool.clone(), self.opts.root.clone(), mes, buses.iter().map(|b| b.h.view.clone()).collect(), self.log.clone()));
             }
             let pin = web::persistent_pin(self.opts.pin.clone());
             match web::start(&addr, pin.clone(), editor, shared, tx) {

@@ -2,7 +2,8 @@
 //! program just ends without that can stay taken until it is unplugged.
 //!
 //! One Ctrl+C can arrive twice in the same moment (the terminal sends it to `mise` and to us, and mise passes it on), so
-//! a second one means "now, at once" only well after the first.
+//! a second one means "now, at once" only well after the first. A program that hangs never gets to look whether it was
+//! asked: a thread ends it then, or it would go on in the background and keep the card and the web page's port.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -11,6 +12,9 @@ static ASKED: AtomicU64 = AtomicU64::new(0);
 
 /// A Ctrl+C this long after the first ends the process although it is still closing its outputs.
 const FORCE_MS: u64 = 5000;
+
+/// Asked this long ago and still here: something hangs.
+const HANGS_MS: u64 = 15_000;
 
 /// (allowed in a signal handler)
 fn now_ms() -> u64 {
@@ -37,6 +41,22 @@ pub fn install() {
     for s in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
         unsafe { libc::signal(s, on_signal as *const () as usize) };
     }
+    let _ = std::thread::Builder::new().name("stop".into()).spawn(|| {
+        let mut said = false;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let first = ASKED.load(Ordering::Relaxed);
+            let since = if first == 0 { 0 } else { now_ms().saturating_sub(first) };
+            if since >= HANGS_MS {
+                eprintln!("quit: something hangs, ending anyway");
+                unsafe { libc::_exit(1) };
+            }
+            if since >= FORCE_MS && !said {
+                said = true;
+                eprintln!("still closing the outputs (Ctrl+C again: end at once)");
+            }
+        }
+    });
 }
 
 /// The run loop ends when this is true.
