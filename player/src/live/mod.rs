@@ -36,6 +36,7 @@ mod automix;
 mod beat;
 mod beat_net;
 mod hue;
+mod shots;
 mod layers;
 pub mod measure;
 pub mod bus;
@@ -299,6 +300,8 @@ struct App {
     measure: Option<measure::Measure>,
     /// the beat's thread
     listener: Option<beat::Listener>,
+    /// makes the missing pictures of the patches
+    shots: Option<shots::Shots>,
 }
 
 pub fn run(mut opts: Options) -> Result<(), String> {
@@ -349,6 +352,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         mv_down: None,
         measure: None,
         listener: None,
+        shots: None,
     };
     if no_window {
         let r = app.run_headless();
@@ -522,6 +526,11 @@ impl App {
                 built: Default::default(),
                 controller,
             });
+            // (a measuring run measures, and tests have no player to render with)
+            if self.opts.edit && !pool.measuring.load(Ordering::Relaxed) && !cfg!(test) {
+                let mes = buses.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
+                self.shots = Some(shots::start(pool.clone(), self.opts.root.clone(), mes, self.log.clone()));
+            }
             let pin = web::persistent_pin(self.opts.pin.clone());
             match web::start(&addr, pin.clone(), editor, shared, tx) {
                 Ok((url, port)) => {

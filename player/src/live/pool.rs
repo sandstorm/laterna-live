@@ -559,20 +559,23 @@ impl Pool {
     /// The value `name` follows this from now on (null: fixed again, at what it was set to).
     pub fn set_anim(&self, id: &str, name: &str, v: &Value) -> Result<(), String> {
         let mut all = self.anims(id);
-        if v.is_null() {
-            // kept for `toggle_anim`
-            if let Some(a) = all.remove(name) {
-                let mut l = self.layout.lock().unwrap();
-                if !l["animsOff"][id].is_object() {
-                    if !l["animsOff"].is_object() {
-                        l["animsOff"] = json!({});
-                    }
-                    l["animsOff"][id] = json!({});
-                }
-                l["animsOff"][id][name] = a;
-            }
-        } else {
+        if !v.is_null() {
             Anim::parse(v).ok_or("anim {mode: beat | audio, curve, beats | band, each, soft, from, to}")?;
+        }
+        // what it followed is kept, one per mode, for `next_anim`
+        if let Some(old) = all.remove(name).filter(|old| old["mode"] != v["mode"]) {
+            let mut kept = self.kept_anims(id, name);
+            kept.insert(old["mode"].as_str().unwrap_or_default().to_string(), old);
+            let mut l = self.layout.lock().unwrap();
+            if !l["animsOff"].is_object() {
+                l["animsOff"] = json!({});
+            }
+            if !l["animsOff"][id].is_object() {
+                l["animsOff"][id] = json!({});
+            }
+            l["animsOff"][id][name] = Value::Object(kept);
+        }
+        if !v.is_null() {
             all.insert(name.to_string(), v.clone());
         }
         self.set_anims(id, all);
@@ -587,28 +590,53 @@ impl Pool {
         Ok(())
     }
 
-    /// The value `name` is fixed, or follows the beat again: as it did last, else a number goes up and down over 4 beats between
-    /// its value and the farther end of its range, a colour is another one on each beat.
-    pub fn toggle_anim(&self, id: &str, name: &str) {
-        let to = if self.anims(id).contains_key(name) {
-            Value::Null
-        } else {
-            let last = self.layout.lock().unwrap()["animsOff"][id][name].clone();
-            if Anim::parse(&last).is_some() {
-                last
-            } else {
-                let Some(p) = self.own_params(id).into_iter().find(|p| p.name == name) else { return };
-                if p.kind == ParamKind::Color {
-                    let Some(c) = super::hue::color_of(self.values(id).get(name).unwrap_or(&p.default)) else { return };
-                    let to = [1.0 - c[0], 1.0 - c[1], 1.0 - c[2], c[3]];
-                    return self.follow(id, name, &json!({"mode": "beat", "curve": "randomColor", "beats": 1, "from": c, "to": to}));
-                }
-                let ParamKind::Float { min: Some(min), max: Some(max) } = p.kind else { return };
-                let now = self.values(id).get(name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
-                json!({"mode": "beat", "curve": "sine", "beats": 4, "from": now, "to": if max - now >= now - min { max } else { min }})
-            }
+    /// What `name` followed last, per mode ({"beat": …, "audio": …}).
+    fn kept_anims(&self, id: &str, name: &str) -> Map<String, Value> {
+        let l = self.layout.lock().unwrap();
+        let kept = &l["animsOff"][id][name];
+        // (layouts from before: the last one only)
+        match kept["mode"].as_str() {
+            Some(m) => Map::from_iter([(m.to_string(), kept.clone())]),
+            None => kept.as_object().cloned().unwrap_or_default(),
+        }
+    }
+
+    /// The button over a fader: fixed, then with the beat, then with the sound, then fixed again. Beat and sound as they
+    /// were last for this value, else: a number goes up and down over 4 beats, or with the level of the bass, between its
+    /// value and the farther end of its range; a colour is another one on each beat, or at each hit of the bass.
+    pub fn next_anim(&self, id: &str, name: &str) {
+        let now = self.anims(id).get(name).cloned();
+        let mode = match now.as_ref().and_then(|a| a["mode"].as_str()) {
+            None => "beat",
+            Some("beat") => "audio",
+            Some(_) => return self.follow(id, name, &Value::Null),
         };
-        self.follow(id, name, &to);
+        if let Some(last) = self.kept_anims(id, name).get(mode).filter(|a| Anim::parse(a).is_some()) {
+            return self.follow(id, name, last);
+        }
+        let Some(p) = self.own_params(id).into_iter().find(|p| p.name == name) else { return };
+        let value = self.values(id).get(name).cloned().unwrap_or_else(|| p.default.clone());
+        let color = p.kind == ParamKind::Color;
+        let (from, to) = match (now, &p.kind) {
+            // the ends it has
+            (Some(a), _) => (a["from"].clone(), a["to"].clone()),
+            (None, ParamKind::Color) => {
+                let Some(c) = super::hue::color_of(&value) else { return };
+                (json!(c), json!([1.0 - c[0], 1.0 - c[1], 1.0 - c[2], c[3]]))
+            }
+            (None, ParamKind::Float { min: Some(min), max: Some(max) }) => {
+                let v = value.as_f64().unwrap_or(*min);
+                (json!(v), json!(if max - v >= v - min { max } else { min }))
+            }
+            _ => return,
+        };
+        let a = match (mode, color) {
+            ("beat", false) => json!({"mode": "beat", "curve": "sine", "beats": 4, "from": from, "to": to}),
+            ("beat", true) => json!({"mode": "beat", "curve": "randomColor", "beats": 1, "from": from, "to": to}),
+            (_, false) => json!({"mode": "audio", "band": "bass", "each": "level", "from": from, "to": to}),
+            (_, true) => json!({"mode": "audio", "band": "bass", "each": "randomColor", "from": from, "to": to}),
+        };
+        self.follow(id, name, &a);
     }
 
     fn follow(&self, id: &str, name: &str, to: &Value) {
@@ -1197,19 +1225,27 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(pool.anims("sh/glow")["level"], up, "a layout from the page keeps it");
         pool.set_anim("sh/glow", "level", &Value::Null).unwrap();
         assert!(pool.anims("sh/glow").is_empty());
-        // the button over the fader: as it was, off, and for one that never followed anything a first choice
-        pool.toggle_anim("sh/glow", "level");
-        assert_eq!(pool.anims("sh/glow")["level"], up);
-        pool.toggle_anim("sh/glow", "level");
-        assert!(pool.anims("sh/glow").is_empty());
-        pool.layout.lock().unwrap()["animsOff"] = json!({});
-        pool.toggle_anim("sh/glow", "level");
-        assert_eq!(pool.anims("sh/glow")["level"]["curve"], "sine");
-        pool.toggle_anim("sh/glow", "level");
-
-        pool.toggle_anim("sh/glow", "tint");
-        assert_eq!(pool.anims("sh/glow")["tint"]["curve"], "randomColor");
-        pool.toggle_anim("sh/glow", "tint");
+        // the button over the fader: fixed, beat, sound, fixed; each as it was last
+        let next = |n: &str| {
+            pool.next_anim("sh/glow", n);
+            pool.anims("sh/glow").get(n).cloned().unwrap_or(Value::Null)
+        };
+        assert_eq!(next("level")["curve"], "sine", "never followed the beat: a first choice");
+        let beat = json!({"mode": "beat", "curve": "up", "beats": 2, "from": 0.2, "to": 0.4});
+        pool.set_anim("sh/glow", "level", &beat).unwrap();
+        assert_eq!(next("level"), up, "the sound as it was set");
+        assert_eq!(next("level"), Value::Null);
+        assert_eq!(next("level"), beat);
+        next("level");
+        next("level");
+        assert_eq!(next("tint")["curve"], "randomColor");
+        let a = next("tint");
+        assert_eq!((&a["mode"], &a["band"], &a["each"]), (&json!("audio"), &json!("bass"), &json!("randomColor")));
+        assert_eq!(next("tint"), Value::Null);
+        pool.layout.lock().unwrap()["animsOff"] = json!({"sh/glow": {"level": up}});
+        assert_eq!(next("level")["mode"], "beat");
+        assert_eq!(next("level"), up, "kept by an earlier version");
+        next("level");
         // a colour's fader: blue is two thirds around, the top is white
         assert!((pool.hues("sh/glow")["tint"].as_f64().unwrap() - 0.6).abs() < 1e-9);
         pool.set_hue("sh/glow", "tint", 1.0);

@@ -82,7 +82,8 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
   - the two lowest rows: the SEL patch's presets 1 to 7 and 8 to 14 (hold a pad to store, or Shift + pad); at their right end the
     randomizer and, below it, reset.
 - **Right buttons:** CUT, AUTO, (free), page forward, page back (as on the control page), tap tempo (lit on the beat), next ME.
-- **Buttons over the faders** (red): that fader's value follows the beat, as chosen last on the page, or is fixed. Shift + the
+- **Buttons over the faders** (red): one press after the other: that fader's value follows the beat (lit), the sound (blinks; the bass, unless
+  chosen otherwise on the page), or is fixed (dark). Shift + the
   first two: KEY 1 AUTO, KEY 2 AUTO.
 - **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the ME's brightness.
 - **Pickup:** a fader takes over only once it reaches the current value. On the control page the SEL

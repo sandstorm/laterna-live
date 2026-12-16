@@ -356,7 +356,7 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
     }
     if let Some(p) = v.get("follow") {
         let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "follow {id, name}"})) };
-        pool.toggle_anim(&id, &name);
+        pool.next_anim(&id, &name);
         return None;
     }
     if let Some(b) = v.get("beat") {

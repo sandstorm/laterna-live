@@ -10,7 +10,8 @@
 //!   row 6-7 the SEL patch's presets 1..7 and 8..14: a press recalls (on letting go), held 0.6 s or with Shift it stores; the last
 //!           pads of these rows: the randomizer, and below it reset (the patch's defaults)
 //! Round buttons, right from the top: ME 1, ME 2, two free, CUT beside the PGM row, AUTO beside PVW (as on the control
-//! page), (free), tap tempo (away from AUTO). Bottom, over the faders: that fader's value follows the beat (red) or is fixed; with Shift the first two
+//! page), (free), tap tempo (away from AUTO). Bottom, over the faders: that fader's value is fixed (dark), follows the beat (red) or the sound (blinks; the bass, unless set
+//! otherwise), one after the other; with Shift the first two
 //! are KEY 1 AUTO and KEY 2 AUTO. No FTB here: a stray press must not black out the show.
 //! Faders 1..8: the SEL patch's first eight sliders (numbers with a range and colours, whose hue they turn: hue.rs); the ninth: the ME's brightness.
 //! A fader takes over only once it reaches the current value (pickup); the control page shows both.
@@ -411,7 +412,7 @@ impl Surface {
                         self.act(me, Action::DskAuto(k), None);
                     }
                 } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &self.targets(&s)[k] {
-                    self.pool.toggle_anim(id, name);
+                    self.pool.next_anim(id, name);
                 }
             }
             _ => {}
@@ -613,7 +614,7 @@ impl Surface {
         for (k, t) in self.targets(s).iter().take(8).enumerate() {
             let led = match t {
                 _ if self.shift => dsk(k),
-                Some(Target::Param { name, .. } | Target::Hue { name, .. }) => btn(follows.contains_key(name), false),
+                Some(Target::Param { name, .. } | Target::Hue { name, .. }) => btn(follows.contains_key(name), follows.get(name).is_some_and(|a| a["mode"] == "audio")),
                 _ => (0, 0),
             };
             out.push((TRACK + k as u8, led));
@@ -698,7 +699,9 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         assert!(s.pool.anims(&ids[0]).is_empty(), "the intensity itself follows nothing");
         s.midi(&[0x90, TRACK + 1, 127]);
         assert!(rx.try_recv().is_err());
-        assert_eq!(s.pool.anims(&ids[0]).len(), 1);
+        assert_eq!(s.pool.anims(&ids[0])["level"]["mode"], "beat");
+        s.midi(&[0x90, TRACK + 1, 127]);
+        assert_eq!(s.pool.anims(&ids[0])["level"]["band"], "bass");
         s.midi(&[0x90, TRACK + 1, 127]);
         assert!(s.pool.anims(&ids[0]).is_empty());
         s.midi(&[0x90, SHIFT, 127]);

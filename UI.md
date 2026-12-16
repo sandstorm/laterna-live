@@ -34,7 +34,8 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
   turns to the next layer where they all fit.
 
 - Names: in setup, a layer's at its left, a patch's in its settings (also behind the strip's ⚙). Empty: the usual name.
-- A patch's name is on its PVW button and on the keys; PGM shows only the picture. Layers are round tabs, SEL heads
+- A patch's picture and name are on its PVW button, the name on the keys too; PGM is plain. A patch without a picture
+  (`screenshot.*` in its folder) gets one after the start, rendered in the background; delete the file for a new one. Layers are round tabs, SEL heads
   its column in blue.
 
 **APC and page alike**
@@ -55,7 +56,8 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 **Faders**
 - Fader 1 is always the audio intensity of the SEL patch (0 to 200 %, normally 100 %): for the values that follow the beat
   or the sound, and for what the patch hears itself. The patch's own values start at fader 2.
-- One beat button per fader; it opens the flyout with all settings. On the APC the red button switches at once.
+- One beat button per fader; it opens the flyout with all settings. On the APC the red button goes on at once: off, beat (lit), audio
+  (blinks; the bass, unless set otherwise), off. Beat and audio keep their settings.
 
 - Colours have a fader too: the hue, white at the top end. Strength and brightness stay; a colour that is nearly grey or black
   gets enough of both to show. Back from white the colour it came from returns. Any other colour: tap the field below.

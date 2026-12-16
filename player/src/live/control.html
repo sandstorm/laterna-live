@@ -750,7 +750,7 @@ function follow(id) {
 
 function sourceButton(e, i, row, num) {
   const d = el("button", "src " + (keyRow(row) ? "key" : row));
-  if (e.thumb && !keyRow(row)) { d.style.backgroundImage = `url("${e.thumb}")`; d.classList.add("thumb"); }
+  if (e.thumb && row === "pvw") { d.style.backgroundImage = `url("${e.thumb}")`; d.classList.add("thumb"); }
   const top = el("span", "num");
   if (num !== undefined) top.append(row === "pgm" ? `⌃${num}` : `${num}`);
   if (e.note) { const n = el("span", "note"); n.title = e.note; top.append(n); }
@@ -758,7 +758,7 @@ function sourceButton(e, i, row, num) {
   if (cap) top.append(el("span", "capb", `${cap.fps}/s${cap.blend ? " ⇢" : ""}`));
   const sc = layout().scale[e.id];
   if (sc) top.append(el("span", "capb", sc.div === 2 ? "½" : "¼"));
-  // its name is on PVW and on the keys; PGM, right above PVW, shows only the picture
+  // its picture and name are on PVW, the name on the keys too; PGM, right above PVW, is plain
   d.title = nameOf(e.id);
   d.append(top, ...(row !== "pgm" ? [el("span", "label", nameOf(e.id))] : []), el("span", "ms"), costBar());
   if (keyRow(row) && !setup) {
