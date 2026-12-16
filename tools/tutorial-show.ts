@@ -3095,6 +3095,9 @@ const show = {
   ],
 };
 
+// kept: the layout, and the pictures on the control page's buttons (tutorial/img/<lesson>.png, 320 wide)
+const shots = CHAPTERS.flatMap(([, folder, lessons]) => lessons.map(([name]) => join(out, folder, name, "screenshot.jpg")))
+  .filter((f) => existsSync(f)).map((f) => [f, readFileSync(f)] as const);
 const layout = existsSync(join(out, "layout.json")) ? readFileSync(join(out, "layout.json")) : null;
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -3110,5 +3113,6 @@ for (const [, folder, lessons] of CHAPTERS) {
     n++;
   }
 }
+for (const [f, data] of shots) writeFileSync(f, data);
 if (layout) writeFileSync(join(out, "layout.json"), layout);
 console.log(`wrote ${n} lessons in ${CHAPTERS.length} chapters to ${out}`);
