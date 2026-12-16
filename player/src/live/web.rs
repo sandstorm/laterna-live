@@ -93,7 +93,7 @@ fn save_routes(file: &std::path::Path, routes: &[Route]) -> Result<(), String> {
         }
     }
     v["outputs"] = Value::Array(routes.iter().map(|r| r.to_json()).collect());
-    std::fs::write(file, serde_json::to_string_pretty(&v).unwrap_or_default() + "\n").map_err(|e| format!("{}: {}", file.display(), e))
+    super::pool::write_json(file, &v)
 }
 
 /// What the page shows of a bus.

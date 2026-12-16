@@ -131,6 +131,9 @@ pub struct Pool {
     /// per id: the last load error or unsupported ops
     notes: Mutex<HashMap<String, String>>,
     layout: Mutex<Value>,
+    /// held while layout.json is written: one writer at a time, each writes the layout as it is by then. Not the
+    /// layout's own lock, which the MEs take every frame
+    writing: Mutex<()>,
     /// the layout's caps, by id
     caps: RwLock<HashMap<String, Cap>>,
     /// the layout's render scales, by id
@@ -174,6 +177,7 @@ impl Pool {
             entries: RwLock::new(Arc::new(entries)),
             notes: Default::default(),
             layout: Mutex::new(layout),
+            writing: Default::default(),
             restart_scenes,
             sources: Default::default(),
             all: Default::default(),
@@ -212,7 +216,7 @@ impl Pool {
         self.layout.lock().unwrap().clone()
     }
 
-    /// A layout from the page (cleaned), in effect at once and saved. The control values and presets stay as
+    /// A layout from the page (cleaned), in effect at once and saved (an error: in effect, but not saved). The control values and presets stay as
     /// they are (the page changes them one by one: set_param, preset, …).
     pub fn set_layout(&self, v: &Value) -> Result<(), String> {
         let mut l = clean_layout(v).ok_or("layout {order, restart, cap, vis} needed")?;
@@ -220,12 +224,18 @@ impl Pool {
         l["params"] = cur["params"].clone();
         l["presets"] = cur["presets"].clone();
         l["brightness"] = cur["brightness"].clone();
-        write_layout(&self.root, &l)?;
         *self.caps.write().unwrap() = caps_of(&l);
         *self.scales.write().unwrap() = scales_of(&l);
         *cur = l;
-        *self.dirty.lock().unwrap() = None;
-        Ok(())
+        drop(cur);
+        self.save()
+    }
+
+    /// Writes layout.json, without holding the layout's lock during the write.
+    fn save(&self) -> Result<(), String> {
+        let _one = self.writing.lock().unwrap();
+        let l = self.layout();
+        write_layout(&self.root, &l)
     }
 
     /// The SEL patch (the page's and the controller's).
@@ -258,8 +268,7 @@ impl Pool {
         if d.is_some_and(|t| t.elapsed().as_secs_f32() >= 0.5) {
             *d = None;
             drop(d);
-            let l = self.layout();
-            if let Err(e) = write_layout(&self.root, &l) {
+            if let Err(e) = self.save() {
                 eprintln!("{}", e);
             }
         }
@@ -672,8 +681,33 @@ fn upgrade(l: Value, entries: &[Entry]) -> Value {
 }
 
 fn write_layout(root: &Path, l: &Value) -> Result<(), String> {
-    let file = root.join(LAYOUT);
-    std::fs::write(&file, serde_json::to_string_pretty(l).unwrap_or_default() + "\n").map_err(|e| format!("{}: {}", file.display(), e))
+    write_json(&root.join(LAYOUT), l)
+}
+
+/// Writes a JSON file in one step (a new file beside it, then renamed over it): whoever reads it, also after a
+/// crash in the middle, finds the old or the new one, never a half.
+pub fn write_json(file: &Path, v: &Value) -> Result<(), String> {
+    // a link stays a link: the file it names is replaced
+    let file = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
+    let mut tmp = file.clone().into_os_string();
+    tmp.push(".tmp");
+    let text = serde_json::to_string_pretty(v).map_err(|e| e.to_string())? + "\n";
+    std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &file)).map_err(|e| format!("{}: {}", file.display(), e))
+}
+
+/// A layout.json that is no JSON object (cut off, a typo) is kept as layout.json.broken: the next save would
+/// overwrite it.
+fn keep_broken(file: &Path) {
+    let Ok(text) = std::fs::read_to_string(file) else { return };
+    if serde_json::from_str::<Value>(&text).is_ok_and(|v| v.is_object()) {
+        return;
+    }
+    let mut to = file.to_path_buf().into_os_string();
+    to.push(".broken");
+    match std::fs::copy(file, &to) {
+        Ok(_) => eprintln!("{}: not readable as a layout, starting without it; kept as {}", file.display(), Path::new(&to).display()),
+        Err(e) => eprintln!("{}: not readable as a layout, starting without it ({})", file.display(), e),
+    }
 }
 
 /// `<root>/layout.json`, or the earlier per-folder ones merged (`legacy`: ME name and its folder; with
@@ -683,6 +717,7 @@ fn load_layout(root: &Path, legacy: &[(String, PathBuf)]) -> Value {
     if let Some(v) = read(&root.join(LAYOUT)).filter(|v| v["version"] == 2 || v["version"] == 3) {
         return v;
     }
+    keep_broken(&root.join(LAYOUT));
     let (mut order, mut keys, mut scenes) = (vec![], vec![], vec![]);
     let mut stars = Map::new();
     let mut seen: Vec<&PathBuf> = vec![];
@@ -871,6 +906,37 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(pool.brightness("LED"), 0.42);
         let again = Pool::new(root.clone(), vec![Group { name: "sh".into(), folder: root.join("sh"), restart: None }], false, &[]).unwrap();
         assert_eq!(again.brightness("LED"), 0.42, "after a restart");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Several threads save at once: the file is whole and holds the last state, no temporary file stays. A
+    /// layout.json cut in half is kept aside.
+    #[test]
+    fn layout_is_saved_whole() {
+        let root = std::env::temp_dir().join(format!("cn-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("g/a")).unwrap();
+        std::fs::write(root.join("g/a/patch.json"), "{}").unwrap();
+        let open = || Pool::new(root.clone(), vec![Group { name: "g".into(), folder: root.join("g"), restart: None }], false, &[]).unwrap();
+        let pool = open();
+        let file = root.join(LAYOUT);
+        std::thread::scope(|s| {
+            for t in 0..4 {
+                let (pool, file) = (&pool, &file);
+                s.spawn(move || {
+                    for k in 0..50 {
+                        pool.set_layout(&json!({"order": [format!("{}-{}", t, k)]})).unwrap();
+                        serde_json::from_str::<Value>(&std::fs::read_to_string(file).unwrap()).expect("whole at any time");
+                    }
+                });
+            }
+        });
+        let saved: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(saved["order"], pool.layout()["order"], "the last one in effect is the one saved");
+        assert!(!root.join("layout.json.tmp").exists());
+        std::fs::write(&file, r#"{"version": 3, "ord"#).unwrap();
+        assert_eq!(open().layout()["order"], json!([]));
+        assert_eq!(std::fs::read_to_string(root.join("layout.json.broken")).unwrap(), r#"{"version": 3, "ord"#);
         let _ = std::fs::remove_dir_all(&root);
     }
 
