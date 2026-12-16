@@ -21,7 +21,7 @@
 //! Live switcher (ATEM-style: PVW / PGM, CUT, AUTO, FTB; web control page + multiview window, see live/):
 //!   cables-native live --folder <dir with one subfolder per patch> | --show <dir with show.json>
 //!                      [--rate 1.0] [--restart-at-take] [--clock internal|<ME>] [--demo [<script>]] [--snap <dir>] [--seconds <s>]
-//!                      [--no-window [--fps 60]] [--web <[host:]port> | --no-web] [--pin <n>] [--no-edit] [--no-edit-pgm] [--no-on-top]
+//!                      [--no-window [--fps 60]] [--web <[host:]port> | --no-web] [--pin <n>] [--no-edit] [--no-edit-pgm] [--no-on-top] [--no-restore]
 //!                      [--output-window | --fullscreen [--display n]]  (--folder; else the output window opens with O)
 //!                      [--width --height --no-vsync --syphon --decklink as for play]  (--folder; show.json per bus)
 //!
@@ -116,7 +116,7 @@ const KNOWN_FLAGS: [(&str, &[&str]); 8] = [
     ]),
     ("live", &[
         "folder", "show", "rate", "restart-at-take", "clock", "demo", "snap", "seconds", "no-window", "fps", "web", "edit", "no-web", "pin",
-        "no-edit", "no-edit-pgm", "no-on-top", "output-window", "fullscreen", "display", "width", "height", "keys", "no-vsync", "syphon",
+        "no-edit", "no-edit-pgm", "no-on-top", "no-restore", "output-window", "fullscreen", "display", "width", "height", "keys", "no-vsync", "syphon",
         "decklink", "audio-in", "seed",
     ]),
     ("gpu-probe", &["width", "height", "patch", "frames", "assets"]),
@@ -310,6 +310,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             edit_pgm: !f.contains_key("no-edit-pgm"),
             on_top: !f.contains_key("no-on-top") && sh.on_top.unwrap_or(true),
             keep_display_mode: sh.keep_display_mode,
+            restore: !f.contains_key("no-restore"),
             show_file: show.map(|d| std::path::Path::new(d).join("show.json")),
             devices: decklink_devices,
         };

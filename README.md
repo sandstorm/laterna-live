@@ -42,8 +42,10 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
 - **PVW / PGM / CUT / AUTO / FTB** work as on an ATEM. One column per patch.
 - **KEY rows** put a patch over the program, keyed by its alpha. Patches named `key-…` or `lt-…` show up there.
 - **SEL** shows a patch's controls: its variables and shader uniforms, with 8 presets.
-- **setup** shows or hides buttons and reorders them. **⚙** opens a patch's settings: restart on take, frame rate
-  cap, render size.
+- **setup** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
+  show under the grid; in setup they can be changed there (**⚙** selects a patch).
+- A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
+  `--no-restore` starts black.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (top of the page) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
 - **brightness** (under FTB) dims everything the active ME sends out, e.g. the LED wall during a talk. It is

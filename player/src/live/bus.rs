@@ -256,6 +256,14 @@ pub struct BusView {
     pub dsks: Vec<DskView>,
 }
 
+impl BusView {
+    /// What is on program and preview, once nothing is loading (None: not settled, or both black).
+    pub fn on(&self) -> Option<super::pool::LastOn> {
+        let on = (self.pgm.as_ref().map(|p| p.0.clone()), self.pvw.as_ref().map(|p| p.0.clone()));
+        (self.loading.is_empty() && on != (None, None)).then_some(on)
+    }
+}
+
 /// The bus's frames for the UI: triple-buffered (slots.rs; the slot's flag: it has a preview).
 pub struct Frames {
     /// the ME's frame size
@@ -736,10 +744,24 @@ impl Bus {
         };
         b.gpu = crate::gpu_timer::GpuTimers::new(&b.gl, GPU_STAGES.len());
         b.say(format!("{}x{} on {}", width, height, b.gl.gl.string(gl::RENDERER)));
-        // as on a switcher after power-up: black on program, the first scene on preview
-        let first = b.entries.iter().position(|e| !super::pool::key_by_name(&e.name)).unwrap_or(0);
-        b.cue(first);
+        b.power_up();
         Ok(b)
+    }
+
+    /// Program and preview as they were when the show last ran. The first time (or if those patches are gone): black
+    /// on program, the first scene on preview. Keys and FTB start off.
+    fn power_up(&mut self) {
+        if let Some((pgm, pvw)) = self.pool.last_on(&self.name) {
+            // the program first: it lands first, so a patch on both is one running copy
+            for (id, dest) in [(pgm, Dest::Pgm), (pvw, Dest::Pvw { reloaded: false })] {
+                if let Some(i) = id.and_then(|id| self.index_of(&id)) {
+                    self.load(i, dest, false);
+                }
+            }
+        }
+        if self.loading.is_empty() {
+            self.cue(self.entries.iter().position(|e| !super::pool::key_by_name(&e.name)).unwrap_or(0));
+        }
     }
 
     fn say(&self, s: impl Into<String>) {
@@ -1019,7 +1041,10 @@ impl Bus {
             match dest {
                 Dest::Pvw { reloaded } => {
                     if runs(&self.pgm, &s.name) {
-                        // went on air meanwhile
+                        // went on air meanwhile; with nothing on preview it is on both
+                        if self.pvw.is_none() {
+                            self.pvw = self.pgm.clone();
+                        }
                         continue;
                     }
                     if reloaded {
@@ -2194,6 +2219,27 @@ mod tests {
         assert!(count(&out.join("one")) > n, "B goes on writing one");
         drop((a, b));
         let _ = std::fs::remove_dir_all(&out);
+    }
+
+    /// A show started again has its last program and preview, also the same patch on both.
+    #[test]
+    fn starts_as_it_was() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let pool = test_pool();
+        let ids: Vec<String> = pool.entries().iter().map(|e| e.id.clone()).collect();
+        let gl = Headless::new(16, 16).unwrap();
+        for (pgm, pvw) in [(0, 1), (1, 1)] {
+            let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
+            pool.set_last_on("A", want.clone());
+            let settings = BusSettings { rate: 1.0, demo: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: Default::default(), master: true, reader: 0 };
+            let spec = BusSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
+            let a = start(spec, gl.share_group(), settings, png_outputs, Default::default(), false).unwrap();
+            let until = Instant::now() + Duration::from_secs(20);
+            while a.view.lock().unwrap().on() != Some(want.clone()) {
+                assert!(Instant::now() < until, "{:?} is not {:?}", a.view.lock().unwrap().on(), want);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
     }
 
     /// Outputs with the same feed, FTB and trim share a framebuffer; the program with FTB, untrimmed, is the

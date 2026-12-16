@@ -108,6 +108,7 @@ button:active { filter: brightness(1.3); }
 .head .hname { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .head .handle { touch-action: none; cursor: grab; font-size: 20px; color: var(--fg); padding: 4px 8px; line-height: 1; background: var(--btn); border-radius: 6px; }
 .head .gear { width: 34px; height: 30px; padding: 0; font-size: 16px; background: transparent; }
+.head.sel { box-shadow: inset 0 -3px 0 var(--blue); }
 .head.lifted { opacity: .35; }
 .head.before { box-shadow: inset 4px 0 0 var(--yellow); }
 .head.after { box-shadow: inset -4px 0 0 var(--yellow); }
@@ -117,24 +118,15 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .src.vis .eye.on { color: var(--fg); }
 .src.hiddenbtn { opacity: .35; background-image: none !important; border-style: dashed; border-color: #555; }
 .src.hiddenbtn .label { text-decoration: line-through; }
-/* the gear's dialog */
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
-.modal[hidden] { display: none; }
-.panel { background: var(--panel); border-radius: 12px; max-width: 560px; width: 100%; max-height: 90vh; overflow: auto; padding: 16px 18px; box-shadow: 0 10px 40px #000; }
-.mhead { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
-.mtitle { font-size: 18px; font-weight: 800; flex: 1; }
-.mhead .mid { color: var(--dim); font-size: 12px; flex-basis: 100%; order: 3; }
-.mhead { flex-wrap: wrap; }
-.mclose { width: 36px; height: 36px; font-size: 16px; }
-.msec { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
-.msec h3 { margin: 0 0 8px; font-size: 14px; }
-.msec h4 { margin: 10px 0 6px; font-size: 12px; color: var(--dim); }
-.msec p { margin: 8px 0 0; font-size: 13px; line-height: 1.45; }
-.msec p.dim { color: var(--dim); font-size: 12px; margin-top: 6px; }
+/* the selected patch's settings in the strip: text, in setup buttons */
+.sets { color: var(--dim); font-size: 12px; margin-top: 8px; }
+.sets b { color: var(--fg); font-weight: 600; }
+.sets.edit { display: flex; flex-wrap: wrap; gap: 12px 24px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.sets h3 { margin: 0 0 6px; font-size: 12px; color: var(--fg); }
+.sets p { margin: 6px 0 0; max-width: 320px; line-height: 1.4; }
 .mseg { display: flex; gap: 4px; flex-wrap: wrap; }
 .mseg button { height: 38px; padding: 0 12px; font-size: 13px; }
 .mseg button.on { background: var(--yellow); color: #000; font-weight: 700; }
-.medit { display: inline-block; margin-top: 8px; color: var(--yellow); text-decoration: none; font-size: 13px; }
 .side { display: flex; flex-direction: column; gap: 8px; }
 .trans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .big { height: 76px; font-size: 20px; font-weight: 800; letter-spacing: .05em; }
@@ -260,7 +252,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 </div>
 <div class="log" id="log"></div>
 <div class="offline" id="offline">switcher not reachable</div>
-<div class="modal" id="modal" hidden></div>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -385,7 +376,7 @@ function renderBuses(s) {
 
 // ---- frame timing ----------------------------------------------------------------------------------------------
 const STAGE_COLOR = { "gpu turn": "#8a6cff", commands: "#9a9a9a", sources: "#2f9bff", mix: "#1fae3c", outputs: "#f2c514",
-  window: "#ff8c1a", multiview: "#d64fd6" };
+  window: "#555", multiview: "#d64fd6" };
 
 /** the ME's last second: the work per stage (mean) as segments of the frame period, a tick at the busiest frame */
 function timingBar(t) {
@@ -395,8 +386,10 @@ function timingBar(t) {
   const fps = Math.round(1000 / t.periodMs);
   const box = el("div", "timing");
   const bar = el("div", "tbar" + (t.worstWork > t.periodMs || t.late > 0 ? " over" : ""));
-  bar.title = `one frame: ${t.periodMs.toFixed(1)} ms at ${fps}/s (red line); work past it drops frames. Colours: the stages (mean), white: the busiest frame`;
+  bar.title = `one frame: ${t.periodMs.toFixed(1)} ms at ${fps}/s (red line); work past it drops frames. Colours: the stages (mean), grey: waiting for the display (no work), white: the longest frame`;
   const work = t.stages.filter((s) => !s.idle && s.mean > 0);
+  // the output window's swap: nearly all of it waits for the display's next refresh
+  const wait = work.find((s) => s.name === "window")?.mean ?? 0;
   for (const s of work) {
     const seg = el("span");
     seg.style.width = pct(s.mean);
@@ -411,11 +404,11 @@ function timingBar(t) {
   const axis = el("div", "taxis");
   axis.append(el("span", "", "0"), el("span", "lim", `${t.periodMs.toFixed(1)} ms = ${fps}/s · drops past here`));
   const legend = el("div", "tlegend");
-  legend.append(el("span", "", `CPU ${t.work.toFixed(1)} ms a frame · busiest ${t.worstWork.toFixed(1)} (white)${t.gpu != null ? ` · GPU ${t.gpu.toFixed(1)}` : ""}${t.late ? ` · ${t.late} dropped` : ""}`));
+  legend.append(el("span", "", `work ${(t.work - wait).toFixed(1)} ms a frame · longest ${t.worstWork.toFixed(1)} with waiting (white)${t.gpu != null ? ` · GPU ${t.gpu.toFixed(1)}` : ""}${t.late ? ` · ${t.late} dropped` : ""}`));
   for (const s of work.filter((s) => s.mean >= 0.05 || s.worst >= 0.5 || (s.gpu ?? 0) >= 0.05)) {
     const it = el("span");
     const sw = el("i"); sw.style.background = STAGE_COLOR[s.name] ?? "#666";
-    it.append(sw, `${s.name} ${s.mean.toFixed(1)}${s.gpu != null ? ` / ${s.gpu.toFixed(1)}` : ""}`);
+    it.append(sw, `${s.name === "window" ? "waiting for the display" : s.name} ${s.mean.toFixed(1)}${s.gpu != null ? ` / ${s.gpu.toFixed(1)}` : ""}`);
     legend.append(it);
   }
   box.append(bar, axis, legend);
@@ -472,12 +465,20 @@ function columns(group) {
   return cols.filter((i) => group === undefined || es[i].group === group);
 }
 
+let pendingAt = 0;
+/** the page's fields of two layouts, whatever the order of their keys */
+function sameLayout(a, b) {
+  const sorted = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+  const text = (l) => JSON.stringify(["order", "restart", "cap", "scale", "vis"].map((k) => sorted(l?.[k] ?? {})));
+  return text(a) === text(b);
+}
+
 function saveLayout(l) {
   const out = { order: l.order.length ? l.order : columns().map((i) => state.entries[i].id), restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis };
   pendingLayout = out;
+  pendingAt = Date.now();
   shown = "";
   render(state);
-  if (modalId) openModal(modalId);
   send({ layout: out }, "/api/layout", { layout: out });
 }
 
@@ -613,9 +614,10 @@ function setupHead(e) {
   handle.title = "drag to move the column";
   handle.onpointerdown = (ev) => startDrag(ev, e);
   const gear = el("button", "gear", "⚙");
-  gear.title = "settings: restart on take, frame rate";
-  gear.onclick = () => openModal(e.id);
-  h.append(handle, el("span", "hname", e.name), gear);
+  gear.title = "settings: restart on take, frame rate, resolution";
+  const name = el("span", "hname", e.name);
+  gear.onclick = name.onclick = () => select(e.id);
+  h.append(handle, name, gear);
   return h;
 }
 
@@ -699,86 +701,63 @@ function buildGrid(b, animate) {
       else if (Math.abs(from - to) > 1) c.animate?.([{ transform: `translateX(${from - to}px)` }, { transform: "none" }], fx);
     }
   }
-  $("hint").textContent = setup ? `tap to show or hide (PVW and PGM together) on ${b.name} · drag ⠿ to move · ⚙ settings` : "";
+  $("hint").textContent = setup ? `tap to show or hide (PVW and PGM together) on ${b.name} · drag ⠿ to move · ⚙ settings (below)` : "";
 }
 
-// ---- the settings of one patch (the gear) -------------------------------------------------------------------------
-let modalId = null;
+// ---- the settings of one patch (in the SEL strip) -----------------------------------------------------------------
 const CAPS = [0, 30, 15, 10, 5, 2, 1];
 
-function openModal(id) {
-  const e = state.entries.find((x) => x.id === id);
-  if (!e) return closeModal();
-  modalId = id;
-  const b = state.buses[state.active];
+/** restart on take, frame rate, resolution: as text, in setup as buttons */
+function settings(e) {
   const l = layout();
-  const box = $("modal");
-  const p = el("div", "panel");
-  const head = el("div", "mhead");
-  head.append(el("div", "mtitle", e.name), el("div", "mid", `${state.groups?.[e.group]?.name ?? ""} · ${e.id}`));
-  const close = el("button", "mclose", "✕");
-  close.onclick = closeModal;
-  head.append(close);
-  p.append(head);
-
+  const rs = restartOf(l, e), cap = l.cap[e.id], sc = l.scale[e.id];
+  const box = el("div", "sets" + (setup ? " edit" : ""));
+  if (!setup) {
+    const rate = cap ? `${cap.fps}/s, ${cap.blend ? "crossfade" : "hold"}` : "every frame";
+    const res = sc ? (sc.div === 2 ? "half" : "quarter") + (sc.dither ? ", dither" : "") : "full";
+    box.append("on take ", el("b", "", rs ? "restart" : "keep running"), " · frame rate ", el("b", "", rate), " · resolution ", el("b", "", res));
+    return box;
+  }
   const section = (title, options, cur, pick, explain) => {
-    const sec = el("div", "msec");
+    const sec = el("div");
     sec.append(el("h3", "", title));
     const seg = el("div", "mseg");
     for (const [v, label] of options) {
       const bt = el("button", v === cur ? "on" : "", label);
-      bt.onclick = () => pick(v);
+      bt.onclick = () => { if (v !== cur) pick(v); };
       seg.append(bt);
     }
     sec.append(seg);
-    if (explain) sec.append(el("p", "dim", explain));
-    return sec;
+    if (explain) sec.append(el("p", "", explain));
+    box.append(sec);
   };
-  const rs = restartOf(l, e);
-  p.append(section("Restart on take", [[true, "restart"], [false, "keep running"]], rs,
-    (v) => saveLayout({ ...layout(), restart: { ...layout().restart, [e.id]: v } }),
-    rs ? "Runs on preview; at the take a fresh copy starts from its first frame." : "Goes on air as it runs on preview."));
-  const cap = l.cap[e.id];
-  p.append(section("Frame rate", CAPS.map((f) => [f, f ? `${f}/s` : "every frame"]), cap?.fps ?? 0, (fps) => {
-    const c = { ...layout().cap };
-    if (fps) c[e.id] = { fps, blend: cap?.blend ?? true }; else delete c[e.id];
-    saveLayout({ ...layout(), cap: c });
-  }, cap ? `Renders ${cap.fps} times a second, for slow pictures.` : ""));
+  // one field of the layout ("restart", "cap", "scale") for this patch; undefined: the default
+  const set = (field, v) => {
+    const now = layout(), m = { ...now[field] };
+    if (v === undefined) delete m[e.id]; else m[e.id] = v;
+    saveLayout({ ...now, [field]: m });
+  };
+  section("Restart on take", [[true, "restart"], [false, "keep running"]], rs, (v) => set("restart", v),
+    rs ? "Runs on preview; at the take a fresh copy starts from its first frame." : "Goes on air as it runs on preview.");
+  section("Frame rate", CAPS.map((f) => [f, f ? `${f}/s` : "every frame"]), cap?.fps ?? 0,
+    (fps) => set("cap", fps ? { fps, blend: cap?.blend ?? true } : undefined));
   if (cap) {
-    p.append(section("Between renders", [[true, "crossfade"], [false, "hold"]], cap.blend,
-      (v) => saveLayout({ ...layout(), cap: { ...layout().cap, [e.id]: { ...cap, blend: v } } }),
-      cap.blend ? "Blends from one render to the next (one render behind)." : "Shows the last render until the next."));
+    section("Between renders", [[true, "crossfade"], [false, "hold"]], cap.blend, (blend) => set("cap", { ...cap, blend }),
+      cap.blend ? "Blends from one render to the next (one render behind)." : "Shows the last render until the next.");
   }
-
-  const sc = l.scale[e.id];
-  p.append(section("Resolution", [[1, "full"], [2, "half"], [4, "quarter"]], sc?.div ?? 1, (div) => {
-    const m = { ...layout().scale };
-    if (div > 1) m[e.id] = { div, dither: sc?.dither ?? false }; else delete m[e.id];
-    saveLayout({ ...layout(), scale: m });
-  }, sc ? `Renders at ${sc.div === 2 ? "half" : "a quarter of"} the size, scaled up smoothly; a change reloads the patch.` : ""));
+  section("Resolution", [[1, "full"], [2, "half"], [4, "quarter"]], sc?.div ?? 1,
+    (div) => set("scale", div > 1 ? { div, dither: sc?.dither ?? false } : undefined), "A change reloads the patch.");
   if (sc) {
-    p.append(section("Dither", [[false, "off"], [true, "noise"]], sc.dither,
-      (v) => saveLayout({ ...layout(), scale: { ...layout().scale, [e.id]: { ...sc, dither: v } } }),
-      sc.dither ? "A fine noise so soft gradients show no steps." : ""));
+    section("Dither", [[false, "off"], [true, "noise"]], sc.dither, (dither) => set("scale", { ...sc, dither }),
+      sc.dither ? "A fine noise so soft gradients show no steps." : "");
   }
-
-  // cost
-  const c = e.cost?.live ? e.cost : null;
-  const sec4 = el("div", "msec");
-  sec4.append(el("p", "dim", c ? `CPU ${c.ms.toFixed(2)} ms per frame (max ${c.maxMs.toFixed(1)}), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames a second` : "Not running: the cost shows while it runs."));
-  if (e.edit) {
-    const a = el("a", "medit", "open in the editor ↗");
-    a.href = e.edit; a.target = "_blank";
-    sec4.append(a);
-  }
-  p.append(sec4);
-  box.replaceChildren(p);
-  box.hidden = false;
+  return box;
 }
 
-function closeModal() {
-  modalId = null;
-  $("modal").hidden = true;
+function costText(e) {
+  const c = e.cost?.live ? e.cost : null;
+  return c ? `CPU ${c.ms.toFixed(2)} ms per frame (max ${c.maxMs.toFixed(1)}), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames a second`
+    : "Not running: the cost shows while it runs.";
 }
 
 /** per key: its source, armed / on air, the level, the rate (switching happens in the grid's KEY rows) */
@@ -1057,7 +1036,8 @@ function slotButton(e, k) {
 
 function renderStrip(s) {
   const box = $("strip");
-  const e = setup ? null : s.entries.find((x) => x.id === selected);
+  const e = s.entries.find((x) => x.id === selected);
+  for (const h of $("grid").querySelectorAll(".head")) h.classList.toggle("sel", h.dataset.id === selected);
   for (const b of $("grid").querySelectorAll(".selb")) {
     b.classList.toggle("on", b.dataset.sel === selected);
     b.classList.toggle("has", (s.entries.find((x) => x.id === b.dataset.sel)?.params ?? []).length > 0);
@@ -1068,7 +1048,8 @@ function renderStrip(s) {
     return;
   }
   box.hidden = false;
-  const key = e.id + "#" + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
+  const l = layout();
+  const key = JSON.stringify([e.id, setup, restartOf(l, e), l.cap[e.id], l.scale[e.id]]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
   if (key !== stripShown) {
     stripShown = key;
     editing = null;
@@ -1093,13 +1074,14 @@ function renderStrip(s) {
     head.append(close);
     const ctrls = el("div", "ctrls");
     ctrls.append(...(e.params ?? []).map((p) => { const c = control(e, p); c.dataset.name = p.name; return c; }));
-    box.replaceChildren(head, ctrls);
+    box.replaceChildren(head, settings(e), el("div", "dim scost"), ctrls);
     if (!(e.params ?? []).length) {
       box.append(el("p", "dim", e.kind !== "cables" ? "No controls." : !e.paramsKnown ? "Its variables show here once it has loaded (cue it)."
         : "No controls: this patch has no variables. Add them in the editor (Ops.Vars.VarSetNumber / Bool / String) and read them where needed."));
       head.querySelectorAll(".slots button, .sbtn:not(:last-child)").forEach((b) => { b.disabled = true; });
     }
   }
+  box.querySelector(".scost").textContent = costText(e);
   // the values (as the switcher has them; the control in hand stays as it is)
   for (const c of box.querySelectorAll(".ctrl")) {
     const p = (e.params ?? []).find((q) => q.name === c.dataset.name);
@@ -1113,7 +1095,8 @@ let shownSetup = null;
 function render(s) {
   state = s;
   syncSel(s);
-  if (pendingLayout && JSON.stringify(s.layout) === JSON.stringify(pendingLayout)) pendingLayout = null;
+  // a change of ours until the switcher has it (or did not take it): then its layout, with the other pages' changes
+  if (pendingLayout && (sameLayout(s.layout, pendingLayout) || Date.now() - pendingAt > 3000)) pendingLayout = null;
   renderBuses(s);
   const b = s.buses[s.active];
   if (!b) return;
@@ -1254,14 +1237,12 @@ $("demo").onclick = () => act("demo");
 $("output").onclick = () => act("output");
 $("fullscreen").onclick = () => act("fullscreen");
 $("rescan").onclick = () => act("rescan");
-$("setup").onclick = () => { setup = !setup; if (!setup) closeModal(); if (state) render(state); };
-$("modal").onclick = (ev) => { if (ev.target === $("modal")) closeModal(); };
+$("setup").onclick = () => { setup = !setup; if (state) render(state); };
 
 // the same keys as in the switcher's windows, for a keyboard (or an iPad keyboard)
 document.addEventListener("keydown", (ev) => {
   if (!state || ev.target.tagName === "INPUT") return;
-  if (ev.key === "Escape" && !modalId && selected) return select(null);
-  if (ev.key === "Escape") return closeModal();
+  if (ev.key === "Escape" && selected) return select(null);
   const k = ev.key;
   const map = { " ": "auto", c: "cut", b: "ftb", "+": "rate+", "=": "rate+", "-": "rate-", d: "demo", s: "rescan", o: "output", f: "fullscreen" };
   if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.buses.length; act("bus", n, { bus: n }); return; }

@@ -45,6 +45,9 @@ use crate::gl::ShareGroup;
 
 pub const LAYOUT: &str = "layout.json";
 
+/// The patches an ME has on program and preview (ids; None: black).
+pub type LastOn = (Option<String>, Option<String>);
+
 /// Preset slots per patch.
 pub const PRESETS: usize = 8;
 
@@ -200,6 +203,7 @@ impl Pool {
         let layout = upgrade(load_layout(&root, legacy), &entries);
         let caps = RwLock::new(caps_of(&layout));
         let scales = RwLock::new(scales_of(&layout));
+        let sel = layout["sel"].as_str().filter(|id| entries.iter().any(|e| e.id == *id)).map(String::from);
         Ok(Pool {
             caps,
             scales,
@@ -216,7 +220,7 @@ impl Pool {
             defs: Default::default(),
             dirty: Default::default(),
             stamps: Default::default(),
-            sel: Default::default(),
+            sel: Mutex::new(sel),
             saved: Default::default(),
             screenshots: Default::default(),
             choices: Default::default(),
@@ -261,7 +265,9 @@ impl Pool {
         let mut cur = self.layout.lock().unwrap();
         l["params"] = cur["params"].clone();
         l["presets"] = cur["presets"].clone();
-        l["brightness"] = cur["brightness"].clone();
+        for k in ["brightness", "on", "sel"] {
+            l[k] = cur[k].clone();
+        }
         *self.caps.write().unwrap() = caps_of(&l);
         *self.scales.write().unwrap() = scales_of(&l);
         *cur = l;
@@ -281,7 +287,52 @@ impl Pool {
         self.sel.lock().unwrap().clone()
     }
     pub fn set_sel(&self, id: Option<String>) {
-        *self.sel.lock().unwrap() = id;
+        let mut sel = self.sel.lock().unwrap();
+        if *sel == id {
+            return;
+        }
+        *sel = id.clone();
+        drop(sel);
+        self.layout.lock().unwrap()["sel"] = json!(id);
+        self.touched();
+    }
+
+    /// What an ME had on program and preview when the show last ran (None: nothing known).
+    pub fn last_on(&self, me: &str) -> Option<LastOn> {
+        let l = self.layout.lock().unwrap();
+        let o = l["on"][me].as_object()?;
+        let id = |k: &str| o.get(k).and_then(|v| v.as_str()).map(String::from);
+        Some((id("pgm"), id("pvw")))
+    }
+
+    /// Keeps what an ME has on program and preview, for the next start (saved with the control values).
+    pub fn set_last_on(&self, me: &str, (pgm, pvw): LastOn) {
+        let new = json!({"pgm": pgm, "pvw": pvw});
+        let mut l = self.layout.lock().unwrap();
+        if l["on"][me] == new {
+            return;
+        }
+        if !l["on"].is_object() {
+            l["on"] = json!({});
+        }
+        l["on"][me] = new;
+        drop(l);
+        self.touched();
+    }
+
+    /// --no-restore: starts with black programs and nothing selected, as if the show never ran.
+    pub fn forget_last(&self) {
+        self.layout.lock().unwrap()["on"] = json!({});
+        self.set_sel(None);
+    }
+
+    /// Saves what is not saved yet (quitting).
+    pub fn save_now(&self) {
+        if self.dirty.lock().unwrap().take().is_some() {
+            if let Err(e) = self.save() {
+                eprintln!("{}", e);
+            }
+        }
     }
 
     /// An ME's brightness 0..1 as last set (1 if never).
@@ -691,7 +742,9 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
     let objects = |k: &str| -> Map<String, Value> { v.get(k).and_then(|r| r.as_object()).into_iter().flatten().filter(|(_, x)| x.is_object()).map(|(a, b)| (a.clone(), b.clone())).collect() };
     // the MEs' brightness (0..1)
     let brightness: Map<String, Value> = v.get("brightness").and_then(|r| r.as_object()).into_iter().flatten().filter_map(|(me, b)| Some((me.clone(), json!(b.as_f64()?.clamp(0.0, 1.0))))).collect();
-    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets"), "brightness": brightness}))
+    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets"), "brightness": brightness,
+        // what was on program / preview per ME, and the SEL patch: they come back at the next start
+        "on": objects("on"), "sel": v.get("sel").and_then(|s| s.as_str())}))
 }
 
 /// A version 2 layout (or the per-folder ones merged into that shape) as version 3, for these patches: roles that
@@ -958,8 +1011,21 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         pool.set_brightness("LED", 0.42);
         pool.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
         assert_eq!(pool.brightness("LED"), 0.42);
+        // program, preview and SEL too; a SEL patch that is gone is none
+        assert_eq!(pool.last_on("LED"), None);
+        let on = (Some("sh/glow".to_string()), None);
+        pool.set_last_on("LED", on.clone());
+        pool.set_sel(Some("sh/glow".into()));
+        pool.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
         let again = Pool::new(root.clone(), vec![Group { name: "sh".into(), folder: root.join("sh"), restart: None }], false, &[]).unwrap();
         assert_eq!(again.brightness("LED"), 0.42, "after a restart");
+        assert_eq!((again.last_on("LED"), again.sel().as_deref()), (Some(on), Some("sh/glow")));
+        again.set_sel(Some("sh/gone".into()));
+        again.save_now();
+        let again = Pool::new(root.clone(), vec![Group { name: "sh".into(), folder: root.join("sh"), restart: None }], false, &[]).unwrap();
+        assert_eq!(again.sel(), None);
+        again.forget_last();
+        assert_eq!(again.last_on("LED"), None);
         let _ = std::fs::remove_dir_all(&root);
     }
 

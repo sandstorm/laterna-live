@@ -85,6 +85,8 @@ pub struct Options {
     /// show.json "keepDisplayMode": an output's display is not switched to the show's mode
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub keep_display_mode: bool,
+    /// program, preview and SEL as they were when the show last ran (--no-restore: black, the first patch on preview)
+    pub restore: bool,
     pub fps: f64,
     /// the web page (control surface + editor) on this address; None = off (--no-web)
     pub web: Option<String>,
@@ -364,6 +366,9 @@ impl App {
         let legacy: Vec<(String, std::path::PathBuf)> = self.specs.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
         let pool = Arc::new(pool::Pool::new(self.opts.root.clone(), self.opts.groups.clone(), self.opts.restart_at_take, &legacy)?);
         self.say(format!("{} patches in {} group{}", pool.entries().len(), pool.groups.len(), if pool.groups.len() == 1 { "" } else { "s" }));
+        if !self.opts.restore {
+            pool.forget_last();
+        }
         self.pool = Some(pool.clone());
         // the show clock: an ME drives it, or a thread
         let clock = Arc::new(clock::Clock::default());
@@ -787,6 +792,12 @@ impl App {
         }
         // values changed without the page (a brightness from the script or a controller) are kept too
         if let Some(p) = &self.pool {
+            for b in self.running.iter().flat_map(|r| &r.buses) {
+                let on = b.h.view.lock().unwrap().on();
+                if let Some(on) = on {
+                    p.set_last_on(&b.h.name, on);
+                }
+            }
             p.save_if_due();
         }
         let mut saved: Vec<String> = vec![];
@@ -978,6 +989,9 @@ impl App {
             eprintln!("quit: something hangs, ending anyway");
             std::process::exit(1);
         });
+        if let Some(p) = &self.pool {
+            p.save_now();
+        }
         if let Some(r) = self.running.take() {
             let guard = r.gl.turn();
             let g = &r.gl.gl;
