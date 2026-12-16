@@ -35,6 +35,8 @@ struct Shown {
 #[derive(Default)]
 pub struct Identify {
     asked: Vec<Ask>,
+    /// the frame rate in the pictures (a card in another mode has it only once it is open again)
+    fps: f64,
     shown: Vec<Shown>,
     until: Option<Instant>,
 }
@@ -43,7 +45,7 @@ impl Identify {
     /// These outputs of the ME show it now (none: all show their feeds again).
     pub fn set(&mut self, g: &Gl, asked: Vec<Ask>, (w, h): (i32, i32), fps: f64) -> Result<(), String> {
         self.until = Some(Instant::now() + LASTS);
-        if asked == self.asked {
+        if asked == self.asked && fps == self.fps {
             return Ok(());
         }
         self.clear(g);
@@ -58,7 +60,7 @@ impl Identify {
             }
             self.shown.push(Shown { sink: a.route.sink.clone(), still, target: RenderTarget::new(g, w, h)? });
         }
-        self.asked = asked;
+        (self.asked, self.fps) = (asked, fps);
         Ok(())
     }
 

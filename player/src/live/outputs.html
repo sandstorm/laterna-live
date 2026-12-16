@@ -63,7 +63,6 @@ svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-eve
 .out .rm { background: #4a1715; color: #ff9b94; padding: 6px 12px; font-weight: 700; }
 .out .id { min-height: 44px; padding: 6px 12px; font-weight: 700; touch-action: none; -webkit-touch-callout: none; } .out .id:active { background: var(--yellow); color: #000; } .out .id:disabled { opacity: .35; }
 #testall.on { background: var(--yellow); color: #000; }
-.out .was { color: #888; font-size: 12px; text-decoration: line-through; }
 .out .sw { min-width: 64px; min-height: 44px; padding: 6px 12px; font-weight: 800; color: var(--dim); } .out .sw.on { background: var(--green); color: #000; }
 .out.off .title, .out.off .icon, .out.off .src, .out.off .ctl, .out.off .conn { opacity: .4; }
 .conn { display: flex; gap: 4px; margin-top: 8px; }
@@ -274,9 +273,7 @@ function outCard(r, i) {
   const src = el("span", "src"); src.append(el("span", "dot"), `${r.me} · ${FEEDS.find((f) => f.id === r.feed)?.label ?? r.feed}${r.ftb ? "" : " · no FTB"}`);
   const route = el("button", "route", sel === i ? "tap a feed…" : "route");
   route.onclick = (ev) => { ev.stopPropagation(); sel = sel === i ? null : i; render(); };
-  const old = oldWire(r);
   row.append(el("div", "icon", icon), t, src);
-  if (old) row.append(el("span", "was", `was: ${old.me} · ${FEEDS.find((f) => f.id === old.feed)?.label ?? old.feed}`));
   row.append(route);
   const id = el("button", "id", "IDENTIFY");
   id.title = "hold: this output shows its name, connection, size and frame rate on a test image";
