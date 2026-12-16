@@ -10,7 +10,6 @@ pub mod glsl;
 use std::collections::HashMap;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 
 use cables_core::content::{Content, Param, ParamKind};
 use cables_core::gl::{self, GLint, GLuint, Gl, Headless};
@@ -53,7 +52,7 @@ pub struct Isf {
     targets: Vec<Target>,
     frame_index: i32,
     last_time: Option<f64>,
-    audio: Option<Rc<cables_core::audio::AudioIn>>,
+    audio: Option<std::sync::Arc<cables_core::audio::AudioIn>>,
     analyser: cables_core::audio::Analyser,
     log: Vec<String>,
     note: Option<String>,

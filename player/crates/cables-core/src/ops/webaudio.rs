@@ -15,7 +15,7 @@ fn node_of(v: &Value) -> Option<Rc<AudioNode>> {
     }
 }
 
-fn node_value(input: Option<Rc<audio::AudioIn>>, gain: f64) -> Value {
+fn node_value(input: Option<std::sync::Arc<audio::AudioIn>>, gain: f64) -> Value {
     Value::Obj(Rc::new(AudioNode { input, gain }))
 }
 
@@ -24,7 +24,7 @@ fn node_value(input: Option<Rc<audio::AudioIn>>, gain: f64) -> Value {
 fn audio_input(b: &mut Builder, v3: bool) -> Box<dyn Op> {
     let ports = [S("Audio Input", if v3 { "Default" } else { "None" }), F("Volume", 1.0), B("Mute", false), OO("Audio Out"), T("Start"), ON("Listening", 0.0), OA("List of Input Devices"), OS("Error")];
     let ports = if v3 { &ports[..] } else { &ports[..7] };
-    let mut input: Option<Rc<audio::AudioIn>> = None;
+    let mut input: Option<std::sync::Arc<audio::AudioIn>> = None;
     func(b, ports, false, move |c, ev| {
         let gain = |c: &super::mathx::Cx| if c.b(2) { 0.0 } else { c.n(1) };
         match ev {

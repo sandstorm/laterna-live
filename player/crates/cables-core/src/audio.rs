@@ -6,30 +6,138 @@
 //! or "default"; channels 1-based, "1" or "1,2" or "3-4"; default: all channels averaged). Without it,
 //! an AudioInput op's "Audio Input" device label is used when a device has that name, else the system
 //! default input. `cables-native audio-list` lists the inputs.
+//!
+//! One stream per device for the process, on a thread of its own: every patch reads the same ring, so one that just
+//! loaded (a take) has the last samples at once. It stays open. A device that fails or stops delivering (unplugged)
+//! is silent, and opened again as soon as it is back.
 
-use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
-use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 /// samples kept (the largest AnalyserNode fftSize)
 const RING: usize = 32768;
 
-pub struct AudioIn {
-    ring: Arc<Mutex<VecDeque<f32>>>,
-    pub sample_rate: f64,
-    pub name: String,
-    _stream: cpal::Stream,
+/// What a device's callbacks write.
+struct Sink {
+    ring: Mutex<VecDeque<f32>>,
+    /// bits of an f64 (the device may come back at another rate)
+    sample_rate: AtomicU64,
+    /// callbacks so far
+    delivered: AtomicU64,
+    failed: AtomicBool,
 }
 
+impl Sink {
+    fn new() -> Arc<Sink> {
+        Arc::new(Sink { ring: Mutex::new(VecDeque::with_capacity(RING)), sample_rate: AtomicU64::new(48000f64.to_bits()), delivered: AtomicU64::new(0), failed: AtomicBool::new(false) })
+    }
+    /// On the audio thread: never more than RING samples, so the ring never grows (no allocation there).
+    fn push(&self, frames: impl Iterator<Item = f32>) {
+        let mut r = self.ring.lock().unwrap_or_else(|e| e.into_inner());
+        for s in frames {
+            if r.len() == RING {
+                r.pop_front();
+            }
+            r.push_back(s);
+        }
+        drop(r);
+        self.delivered.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+pub struct AudioIn {
+    sink: Arc<Sink>,
+}
+
+/// An open device: what keeps it running, its sample rate and what to log.
+type Opened<S> = (S, f64, String);
+
+/// How an input watches its device.
+#[derive(Clone, Copy)]
+struct Watch {
+    /// looked at this often
+    every: Duration,
+    /// nothing delivered for this long: it is gone
+    stall: Duration,
+    /// between two tries to open it again
+    retry: Duration,
+}
+
+const WATCH: Watch = Watch { every: Duration::from_millis(250), stall: Duration::from_secs(3), retry: Duration::from_secs(2) };
+
+/// How long a patch waits for a device to open.
+const OPEN_WAIT: Duration = Duration::from_secs(10);
+
 impl AudioIn {
+    /// Opens a device with `open` on a thread that keeps it (streams cannot change threads) and opens it again when
+    /// it fails. An error: it did not open the first time, and the thread is gone.
+    fn start<S>(label: String, watch: Watch, open: impl Fn(&Arc<Sink>) -> Result<Opened<S>, String> + Send + 'static) -> Result<Arc<AudioIn>, String> {
+        let sink = Sink::new();
+        let input = Arc::new(AudioIn { sink: sink.clone() });
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("audio input".into())
+            .spawn(move || {
+                let mut stream = match open(&sink) {
+                    Ok((s, rate, what)) => {
+                        sink.sample_rate.store(rate.to_bits(), Ordering::Relaxed);
+                        eprintln!("audio input: {}", what);
+                        let _ = tx.send(Ok(()));
+                        Some(s)
+                    }
+                    Err(e) => {
+                        let _ = tx.send(Err(e));
+                        return;
+                    }
+                };
+                let (mut seen, mut since, mut gone) = (0, Instant::now(), false);
+                loop {
+                    std::thread::sleep(watch.every);
+                    let n = sink.delivered.load(Ordering::Relaxed);
+                    if n != seen {
+                        (seen, since) = (n, Instant::now());
+                        if std::mem::take(&mut gone) {
+                            eprintln!("audio input \"{}\": back", label);
+                        }
+                    }
+                    if !sink.failed.load(Ordering::Relaxed) && since.elapsed() < watch.stall {
+                        continue;
+                    }
+                    if !std::mem::replace(&mut gone, true) {
+                        eprintln!("audio input \"{}\": no sound any more; silent until it is back", label);
+                    }
+                    drop(stream.take());
+                    sink.ring.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                    seen = sink.delivered.load(Ordering::Relaxed);
+                    sink.failed.store(false, Ordering::Relaxed);
+                    while stream.is_none() {
+                        std::thread::sleep(watch.retry);
+                        if let Ok((s, rate, _)) = open(&sink) {
+                            sink.sample_rate.store(rate.to_bits(), Ordering::Relaxed);
+                            stream = Some(s);
+                        }
+                    }
+                    since = Instant::now();
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        rx.recv_timeout(OPEN_WAIT).unwrap_or_else(|_| Err("does not open".into()))?;
+        Ok(input)
+    }
+
+    pub fn sample_rate(&self) -> f64 {
+        f64::from_bits(self.sink.sample_rate.load(Ordering::Relaxed))
+    }
+
     /// the last `n` mono samples, oldest first (zeros before the stream delivered enough). The audio thread
     /// waits for this lock, so it is held for two copies only (allocated before).
     pub fn latest(&self, n: usize) -> Vec<f32> {
         let mut out = vec![0.0; n];
-        let ring = self.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let ring = self.sink.ring.lock().unwrap_or_else(|e| e.into_inner());
         let (front, back) = ring.as_slices();
         newest_into(front, back, &mut out);
         out
@@ -82,7 +190,7 @@ fn find_device(name: &str) -> Result<cpal::Device, String> {
     Err(format!("no audio input matching \"{}\" (inputs: {})", name, names.join(", ")))
 }
 
-pub fn open(spec: &str) -> Result<AudioIn, String> {
+fn open(spec: &str, sink: &Arc<Sink>) -> Result<Opened<cpal::Stream>, String> {
     let (name, channels) = parse_spec(spec)?;
     let device = find_device(&name)?;
     let config = device.default_input_config().map_err(|e| e.to_string())?;
@@ -91,38 +199,34 @@ pub fn open(spec: &str) -> Result<AudioIn, String> {
         return Err(format!("audio input has {} channels, channel {} requested", n_ch, c + 1));
     }
     let pick: Vec<usize> = if channels.is_empty() { (0..n_ch).collect() } else { channels };
-    let ring = Arc::new(Mutex::new(VecDeque::with_capacity(RING)));
-    let sink = ring.clone();
-    // on the audio thread: never more than RING samples, so the ring never grows (no allocation there)
-    let push = move |frames: &mut dyn Iterator<Item = f32>| {
-        let mut r = sink.lock().unwrap_or_else(|e| e.into_inner());
-        for s in frames {
-            if r.len() == RING {
-                r.pop_front();
-            }
-            r.push_back(s);
+    let push = sink.clone();
+    let failing = sink.clone();
+    let err = move |e: cpal::StreamError| {
+        // (a lost buffer is no reason to open it again)
+        if matches!(e, cpal::StreamError::DeviceNotAvailable) {
+            failing.failed.store(true, Ordering::Relaxed);
+        } else {
+            eprintln!("audio input: {}", e);
         }
     };
-    let err = |e: cpal::StreamError| eprintln!("audio input: {}", e);
     let stream_config: cpal::StreamConfig = config.clone().into();
     let stream = match config.sample_format() {
         cpal::SampleFormat::F32 => {
             let pick = pick.clone();
-            let push = push.clone();
             device.build_input_stream(&stream_config, move |data: &[f32], _| {
-                push(&mut data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c]).sum::<f32>() / pick.len() as f32));
+                push.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c]).sum::<f32>() / pick.len() as f32));
             }, err, None)
         }
         cpal::SampleFormat::I16 => {
             let pick = pick.clone();
             device.build_input_stream(&stream_config, move |data: &[i16], _| {
-                push(&mut data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 32768.0).sum::<f32>() / pick.len() as f32));
+                push.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 32768.0).sum::<f32>() / pick.len() as f32));
             }, err, None)
         }
         cpal::SampleFormat::I32 => {
             let pick = pick.clone();
             device.build_input_stream(&stream_config, move |data: &[i32], _| {
-                push(&mut data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 2147483648.0).sum::<f32>() / pick.len() as f32));
+                push.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 2147483648.0).sum::<f32>() / pick.len() as f32));
             }, err, None)
         }
         f => return Err(format!("unsupported audio sample format {:?}", f)),
@@ -130,8 +234,8 @@ pub fn open(spec: &str) -> Result<AudioIn, String> {
     .map_err(|e| e.to_string())?;
     stream.play().map_err(|e| e.to_string())?;
     let name = device.name().unwrap_or_default();
-    eprintln!("audio input: {} ({} Hz, {} of {} channels)", name, config.sample_rate().0, pick.len(), n_ch);
-    Ok(AudioIn { ring, sample_rate: config.sample_rate().0 as f64, name, _stream: stream })
+    let what = format!("{} ({} Hz, {} of {} channels)", name, config.sample_rate().0, pick.len(), n_ch);
+    Ok((stream, config.sample_rate().0 as f64, what))
 }
 
 pub fn list() -> Result<(), String> {
@@ -152,13 +256,12 @@ pub static LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 /// --audio-in: overrides the devices named in the patch (set once at startup)
 pub static SPEC: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-thread_local! {
-    /// inputs opened so far, by device spec: shared by all engines (patch reloads, mixer layers)
-    static OPENED: RefCell<HashMap<String, Option<Rc<AudioIn>>>> = RefCell::new(HashMap::new());
-}
+/// The inputs opened so far, by device spec: shared by all engines of the process. One that did not open is not kept
+/// (the next patch that wants it tries again).
+static OPENED: Mutex<Option<HashMap<String, Arc<AudioIn>>>> = Mutex::new(None);
 
 /// The input for an AudioInput op whose device dropdown says `label` ("Default"/"None": the system input).
-pub fn input(label: &str) -> Option<Rc<AudioIn>> {
+pub fn input(label: &str) -> Option<Arc<AudioIn>> {
     if !LIVE.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
@@ -168,28 +271,32 @@ pub fn input(label: &str) -> Option<Rc<AudioIn>> {
         None if label.is_empty() || label == "Default" || label == "None" => "default".into(),
         None => label.to_string(),
     };
-    if let Some(a) = OPENED.with(|o| o.borrow().get(&spec).cloned()) {
-        return a;
-    }
-    let a = match open(&spec) {
-        Ok(a) => Some(Rc::new(a)),
-        // a device named in the patch that is not here: the default input
-        Err(e) if forced.is_none() && spec != "default" => {
-            eprintln!("audio input \"{}\": {}; using the default input", spec, e);
-            input("Default")
+    // held while it opens: two patches that load at once open it once
+    let mut opened = OPENED.lock().unwrap_or_else(|e| e.into_inner());
+    let opened = opened.get_or_insert_with(HashMap::new);
+    let mut get = |spec: &str| -> Option<Arc<AudioIn>> {
+        if let Some(a) = opened.get(spec) {
+            return Some(a.clone());
         }
-        Err(e) => {
-            eprintln!("audio input \"{}\": {}", spec, e);
-            None
+        let of = spec.to_string();
+        match AudioIn::start(of.clone(), WATCH, move |sink| open(&of, sink)) {
+            Ok(a) => {
+                opened.insert(spec.to_string(), a.clone());
+                Some(a)
+            }
+            Err(e) => {
+                eprintln!("audio input \"{}\": {}", spec, e);
+                None
+            }
         }
     };
-    OPENED.with(|o| o.borrow_mut().insert(spec, a.clone()));
-    a
+    // a device named in the patch that is not here: the default input
+    get(&spec).or_else(|| (forced.is_none() && spec != "default").then(|| get("default")).flatten())
 }
 
 /// An "audioNode" port value: a source and the gain applied on the way (Gain ops, volume, mute).
 pub struct AudioNode {
-    pub input: Option<Rc<AudioIn>>,
+    pub input: Option<Arc<AudioIn>>,
     pub gain: f64,
 }
 
@@ -201,7 +308,7 @@ impl AudioNode {
         }
     }
     pub fn sample_rate(&self) -> f64 {
-        self.input.as_ref().map_or(48000.0, |i| i.sample_rate)
+        self.input.as_ref().map_or(48000.0, |i| i.sample_rate())
     }
 }
 
@@ -228,7 +335,9 @@ impl Analyser {
     /// (frequency bytes, time domain bytes) from the latest fftSize samples
     pub fn analyse(&mut self, samples: &[f32]) -> (Vec<u8>, Vec<u8>) {
         let n = self.fft_size;
-        if self.magnitudes.len() != n / 2 {
+        // the first window counts in full (a browser's rises from 0): a patch that just loaded does not dip
+        let first = self.magnitudes.len() != n / 2;
+        if first {
             self.magnitudes = vec![0.0; n / 2];
         }
         // Blackman window (alpha 0.16)
@@ -242,7 +351,7 @@ impl Analyser {
             })
             .collect();
         self.planner.plan_fft_forward(n).process(&mut buf);
-        let k = self.smoothing.clamp(0.0, 1.0);
+        let k = if first { 0.0 } else { self.smoothing.clamp(0.0, 1.0) };
         let scale = 1.0 / n as f64;
         for (i, m) in self.magnitudes.iter_mut().enumerate() {
             let v = buf[i].norm() * scale;
@@ -287,6 +396,68 @@ mod tests {
             }
             assert_eq!(out, want, "n = {}", n);
         }
+    }
+
+    /// A device that goes away: silence, then its sound again once it is back; what reads it keeps its handle.
+    #[test]
+    fn an_unplugged_device_comes_back() {
+        static PLUGGED: AtomicBool = AtomicBool::new(true);
+        /// a device that delivers its value every 2 ms while it is open and plugged in
+        struct Fake(Arc<AtomicBool>);
+        impl Drop for Fake {
+            fn drop(&mut self) {
+                self.0.store(true, Ordering::Relaxed);
+            }
+        }
+        let opened = Arc::new(AtomicU64::new(0));
+        let count = opened.clone();
+        let watch = Watch { every: Duration::from_millis(5), stall: Duration::from_millis(100), retry: Duration::from_millis(10) };
+        let a = AudioIn::start("fake".into(), watch, move |sink| {
+            if !PLUGGED.load(Ordering::Relaxed) {
+                return Err("not there".into());
+            }
+            let n = count.fetch_add(1, Ordering::Relaxed) + 1;
+            let closed = Arc::new(AtomicBool::new(false));
+            let (c, s) = (closed.clone(), sink.clone());
+            std::thread::spawn(move || {
+                while !c.load(Ordering::Relaxed) {
+                    if PLUGGED.load(Ordering::Relaxed) {
+                        s.push([n as f32; 4].into_iter());
+                    }
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+            });
+            Ok((Fake(closed), 44100.0 * n as f64, "fake".into()))
+        })
+        .unwrap();
+        let until = |v: f32| {
+            let t = Instant::now();
+            while a.latest(1)[0] != v && t.elapsed() < Duration::from_secs(5) {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            assert_eq!(a.latest(1), [v]);
+        };
+        until(1.0);
+        assert_eq!(a.sample_rate(), 44100.0);
+        PLUGGED.store(false, Ordering::Relaxed);
+        until(0.0);
+        PLUGGED.store(true, Ordering::Relaxed);
+        until(2.0);
+        assert_eq!((a.sample_rate(), opened.load(Ordering::Relaxed)), (88200.0, 2));
+        // one that is not there at the start
+        assert!(AudioIn::start::<()>("none".into(), watch, |_| Err("no".into())).is_err());
+    }
+
+    /// The first window has its full level, the ones after it are smoothed.
+    #[test]
+    fn analyser_starts_at_the_level() {
+        let s: Vec<f32> = (0..256).map(|i| (2.0 * std::f64::consts::PI * 16.0 * i as f64 / 256.0).sin() as f32 * 0.01).collect();
+        let mut a = Analyser { fft_size: 256, smoothing: 0.9, ..Analyser::default() };
+        let first = a.analyse(&s).0[16];
+        assert!(first > 0);
+        assert_eq!(a.analyse(&s).0[16], first);
+        let quieter = a.analyse(&vec![0.0; 256]).0[16];
+        assert!(quieter > 0 && quieter < first);
     }
 
     #[test]
