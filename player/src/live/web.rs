@@ -8,7 +8,7 @@
 //!                     and layout ({"act": {…as /api/act}} / {"layout": {…}}) the other way, without a request each;
 //!                     a patch's controls (the SEL strip, pool.rs): {"param": {"id", "name", "value"}},
 //!                     {"preset": {"id", "slot": 1..8, "op": "store" | "recall"}}, {"reset": id}, {"randomize": id},
-//!                     {"sel": id | null}: the SEL patch (shared with the controller)
+//!                     {"sel": id | null}: the SEL patch, {"page": n}: the page of columns (shared with the controller)
 //!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down)
@@ -128,6 +128,27 @@ fn save_routes(file: &std::path::Path, routes: &[Route]) -> Result<(), String> {
     super::pool::write_json(file, &v)
 }
 
+/// The app's icon, `n` pixels wide: the grid's pads (blue SEL, red PGM, green PVW) on black. PNG.
+fn icon(n: u32) -> Vec<u8> {
+    const PADS: [[[u8; 3]; 3]; 3] = [
+        [[58, 58, 58], [47, 125, 246], [58, 58, 58]],
+        [[58, 58, 58], [224, 35, 28], [58, 58, 58]],
+        [[31, 174, 60], [58, 58, 58], [58, 58, 58]],
+    ];
+    let mut px = Vec::with_capacity((n * n * 4) as usize);
+    for y in 0..n {
+        for x in 0..n {
+            // the pads within the middle 64 % (a round mask cuts the corners), each 80 % of its cell
+            let at = |v: u32| (v as f32 / n as f32 - 0.18) / 0.64 * 3.0;
+            let (u, v) = (at(x), at(y));
+            let inside = |v: f32| (0.0..3.0).contains(&v) && (0.1..0.9).contains(&v.fract());
+            let c = if inside(u) && inside(v) { PADS[v as usize][u as usize] } else { [20, 20, 20] };
+            px.extend([c[0], c[1], c[2], 255]);
+        }
+    }
+    crate::png::encode_rgba(n, n, &px)
+}
+
 /// What the page shows of a bus.
 pub struct BusInfo {
     pub name: String,
@@ -190,7 +211,7 @@ pub fn start(addr: &str, pin: String, editor: Option<Backend>, shared: Arc<Share
             }
         });
     }
-    let page = Arc::new(CONTROL_HTML.replace("__WS_PORT__", &ws_port.to_string()));
+    let page = Arc::new(CONTROL_HTML.replace("__WS_PORT__", &ws_port.to_string()).replace("__PIN__", &pin));
     for _ in 0..4 {
         let (server, editor, shared, acts, pin, page) = (server.clone(), editor.clone(), shared.clone(), acts.clone(), pin.clone(), page.clone());
         std::thread::spawn(move || {
@@ -343,6 +364,10 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
         pool.set_sel(s.as_str().map(String::from));
         return None;
     }
+    if let Some(n) = v.get("page").and_then(|x| x.as_u64()) {
+        pool.set_page(n as usize);
+        return None;
+    }
     if let Some(id) = v.get("reset").and_then(|x| x.as_str()) {
         pool.reset(id);
         return None;
@@ -394,6 +419,22 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<Sh
             r = r.with_header(cookie);
         }
         let _ = req.respond(r);
+        return;
+    }
+    // on a tablet's home screen: the page as an app. It starts with the PIN (an app there has cookies of its own), and
+    // the system fetches both without the page's cookie, so their addresses carry it too
+    if path == "/app.webmanifest" {
+        let icon = |n: u32| json!({"src": format!("/icon-{}.png?pin={}", n, pin), "sizes": format!("{0}x{0}", n), "type": "image/png", "purpose": "any maskable"});
+        let m = json!({
+            "name": "cables switcher", "short_name": "Switcher", "id": "/", "start_url": format!("/?pin={}", pin), "scope": "/",
+            "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "background_color": "#141414", "theme_color": "#141414",
+            "icons": [icon(192), icon(512)],
+        });
+        let _ = req.respond(Response::from_string(m.to_string()).with_header(editor::header("Content-Type", "application/manifest+json")));
+        return;
+    }
+    if let Some(n) = path.strip_prefix("/icon-").and_then(|p| p.strip_suffix(".png")).and_then(|n| n.parse::<u32>().ok()).filter(|n| [180, 192, 512].contains(n)) {
+        let _ = req.respond(Response::from_data(icon(n)).with_header(editor::header("Content-Type", "image/png")).with_header(editor::header("Cache-Control", "max-age=86400")));
         return;
     }
     if path == "/api/state" {
@@ -603,7 +644,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
     json!({
         "groups": groups, "entries": entries, "layout": pool.layout(),
         "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
-        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(), "beat": pool.beat.to_json(), "setupOffAir": shared.setup.off_air(),
+        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(), "page": pool.page(), "beat": pool.beat.to_json(), "setupOffAir": shared.setup.off_air(),
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
 }

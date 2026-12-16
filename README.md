@@ -39,25 +39,28 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
 
 ### The control page
 
-- **PVW / PGM / CUT / AUTO / FTB** work as on an ATEM. One column per patch.
+- **On an iPad:** Safari, Share, *Add to Home Screen*. It then opens without Safari's bars, with the PIN.
+- **PVW / PGM / CUT / AUTO** work as on an ATEM. One column per patch, 8 per page: swipe, or ▶ ◀. The controller turns along.
+- **⋯** holds what is not needed all the time: outputs, editor, the AUTO and key times, brightness, windows, the log.
+- **FTB** is only key **B** in the switcher's windows; while faded, the page has a button to fade up.
 - **KEY rows** put a patch over the program, keyed by its alpha. Patches named `key-…` or `lt-…` show up there.
 - **SEL** shows a patch's controls: its variables and shader uniforms, with 8 presets.
 - **setup** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
   `--no-restore` starts black.
-- Each ME shows the last minute as two sparklines: **dropped frames** (smooth: none in the last 10 seconds; and why the
+- Each ME shows its load at the top; a tap opens the last minute as two sparklines: **dropped frames** (smooth: none in the last 10 seconds; and why the
   last one was) and **load** (how much of a frame's time is used; at 100 % frames drop).
-- **Beat and sound:** the line above the grid. ⚙ chooses the sound input and its channels (one for the whole show; patches
+- **Beat and sound:** a tap on the tempo at the top chooses the sound input and its channels (one for the whole show; patches
   that listen themselves get it too), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it;
-  **resync** says "now is the one", ÷2 / ×2 correct it. The multiview shows tempo, beat and levels in its corner. macOS asks
+  **1 = now** sets the one, ÷2 / ×2 correct it. The multiview shows tempo, beat and levels under its pictures. macOS asks
   once whether the terminal may use the microphone.
-- **A value can move by itself:** each slider has a menu: *fixed*, *beat* (sine, triangle, on / off, ramps, hit, a random
-  value or a random curve each time, over 1/4 to 16 beats) or *audio* (bass, mid, high, all), between two ends. The preset
-  slots 1 to 8 keep it.
+- **A value or colour can move by itself:** **♩** at a slider or colour opens the choice: *fixed*, *beat* (sine, triangle,
+  on / off, ramps, hit, a random value, curve or colour each time, over 1/4 to 16 beats) or *audio* (bass, mid, high, all:
+  with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 8 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
-- **Outputs** (top of the page) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
-- **brightness** (under FTB) dims everything the active ME sends out, e.g. the LED wall during a talk. It is
+- **Outputs** (under ⋯) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
+- **brightness** (under ⋯) dims everything the active ME sends out, e.g. the LED wall during a talk. It is
   kept across restarts.
 
 Each patch button shows what the patch costs per frame (CPU and GPU ms).
@@ -67,14 +70,14 @@ Each patch button shows what the patch costs per frame (CPU and GPU ms).
 Plug it in; the switcher finds it (and finds it again after a replug). It follows the active ME.
 
 - **Pads**, one column per patch (8 per page), top to bottom:
-  - SEL;
+  - SEL (blue; switching a patch selects it too);
   - KEY 1 and KEY 2 (arm or disarm; armed blinks);
   - PGM;
   - PVW;
   - two free rows;
   - the SEL patch's presets 1 to 8 (Shift + pad stores).
-- **Right buttons:** CUT, AUTO, FTB (hold), KEY 1 AUTO, KEY 2 AUTO, tap tempo (lit on the beat), next ME.
-- **Bottom buttons:** page back, page forward.
+- **Right buttons:** CUT, AUTO, (free), page forward, page back (as on the control page), tap tempo (lit on the beat), next ME.
+- **Bottom buttons:** page back, page forward, KEY 1 AUTO, KEY 2 AUTO.
 - **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the ME's brightness.
 - **Pickup:** a fader takes over only once it reaches the current value. The control page shows each fader's value
   and where the fader is.

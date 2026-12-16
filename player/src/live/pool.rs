@@ -32,12 +32,13 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::SystemTime;
 
 use serde_json::{json, Map, Value};
 
-use super::beat::{Anim, Beat};
+use super::beat::{Anim, Beat, Ends};
 use super::bus::Log;
 use super::source::{Cap, Kind, Scale, Source};
 use cables_core::content::{Param, ParamKind};
@@ -187,6 +188,7 @@ pub struct Pool {
     stamps: Mutex<(HashMap<String, Option<SystemTime>>, Option<std::time::Instant>)>,
     /// the SEL patch: whose controls the page's strip and the controller's faders show (one for all MEs)
     sel: Mutex<Option<String>>,
+    page: AtomicUsize,
     /// the show's beat and sound (beat.rs), which values can follow (`"anims"`)
     pub beat: Arc<Beat>,
     /// a measuring run (measure.rs): what was on air last is neither used nor changed
@@ -227,6 +229,7 @@ impl Pool {
             dirty: Default::default(),
             stamps: Default::default(),
             sel: Mutex::new(sel),
+            page: AtomicUsize::new(0),
             beat,
             measuring: Default::default(),
             saved: Default::default(),
@@ -288,6 +291,14 @@ impl Pool {
         let _one = self.writing.lock().unwrap();
         let l = self.layout();
         write_layout(&self.root, &l)
+    }
+
+    /// The page of the columns shown (8 each), the same on the control page and the controller.
+    pub fn page(&self) -> usize {
+        self.page.load(Ordering::Relaxed)
+    }
+    pub fn set_page(&self, n: usize) {
+        self.page.store(n, Ordering::Relaxed);
     }
 
     /// The SEL patch (the page's and the controller's).
@@ -501,17 +512,17 @@ impl Pool {
         self.layout.lock().unwrap()["anims"][id].as_object().cloned().unwrap_or_default()
     }
 
-    /// The same for a source; only of controls that are numbers.
+    /// The same for a source; only of controls that are numbers or colours, with ends of their kind.
     fn anims_of(&self, id: &str) -> super::source::Anims {
         let defs = self.param_defs(id);
-        let number = |n: &str| defs.iter().find(|p| p.name == n).is_none_or(|p| matches!(p.kind, ParamKind::Float { .. }));
-        Arc::new(self.anims(id).iter().filter(|(n, _)| number(n)).filter_map(|(n, v)| Some((n.clone(), Anim::parse(v)?))).collect())
+        let fits = |n: &str, a: &Anim| defs.iter().find(|p| p.name == n).is_none_or(|p| matches!((&p.kind, a.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..))));
+        Arc::new(self.anims(id).iter().filter_map(|(n, v)| Some((n.clone(), Anim::parse(v)?))).filter(|(n, a)| fits(n, a)).collect())
     }
 
     /// The animated values of `id` as they are now.
     pub fn anim_values(&self, id: &str) -> Map<String, Value> {
         let now = self.beat.now(self.beat.time());
-        self.anims_of(id).iter().map(|(n, a)| (n.clone(), json!(a.value(n, &now)))).collect()
+        self.anims_of(id).iter().map(|(n, a)| (n.clone(), a.value(n, &now))).collect()
     }
 
     fn set_anims(&self, id: &str, anims: Map<String, Value>) {
@@ -539,7 +550,7 @@ impl Pool {
         if v.is_null() {
             all.remove(name);
         } else {
-            Anim::parse(v).ok_or("anim {mode: beat | audio, curve, beats | band, from, to}")?;
+            Anim::parse(v).ok_or("anim {mode: beat | audio, curve, beats | band, each, soft, from, to}")?;
             all.insert(name.to_string(), v.clone());
         }
         self.set_anims(id, all);

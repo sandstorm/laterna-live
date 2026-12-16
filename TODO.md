@@ -219,18 +219,19 @@ The model is the old openrndr show's `midi/ApcMiniBind.kt`. Build in steps, each
    - row 7: SEL presets 1 to 8 (press: recall, Shift + press: store).
 
    The columns are the patches, 8 per page. The round buttons are fixed:
-   - right, from the top: CUT, AUTO, FTB (hold), DSK1 AUTO, DSK2 AUTO, tap tempo, next ME, (free; Shift is the
-     APC's own button);
-   - bottom: page back, page forward.
+   - right, from the top: CUT, AUTO, (free), page forward, page back, tap tempo, next ME, (free; Shift is the
+     APC's own button); the first five as on the control page (owner, 2026-12-16; no FTB);
+   - bottom: page back, page forward, KEY 1 AUTO, KEY 2 AUTO.
 
    Faders 1 to 8 move the SEL patch's first 8 controls. The rightmost fader is the current ME's brightness. All
    faders use pickup (soft takeover): a fader acts only once it reaches the current value. The control page shows,
-   per fader, the value and the real fader position. LEDs all at full brightness: idle pads grey, PGM red, PVW green, SEL white, picked key yellow, armed blinking. The
+   per fader, the value and the real fader position. LEDs all at full brightness: idle pads grey, PGM red, PVW green, SEL blue, picked key yellow, armed blinking. The
    row order is shared with the control page and is still open; make it one setting both read.
 3. [ ] **OSC in, with feedback** (tally, values). Chataigne stays the show control; no rebuild of it.
 4. [x] **Beat** (live/beat.rs, owner decisions 2026-12-16): tempo from the sound, TAP (page, APC), resync, ×2 / ÷2; values
    follow the beat or the sound; one attack and release for all.
-   - [ ] MIDI clock; colours that follow; the beat as a variable patches can read.
+   - [ ] MIDI clock; the beat as a variable patches can read; hits tried with real music.
+   - [ ] Check the tablet layout of the control page on the real iPad (home screen app, swipe, flyouts).
 5. [ ] Later: a cue list (PVW + preset + AUTO steps, one button to go on).
 
 ## 3c. Design review (Dec 2026, read-only; ranked)

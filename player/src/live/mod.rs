@@ -219,6 +219,8 @@ extern "C" fn on_sigint(_: libc::c_int) {
 /// The multiview: per bus a row of two tiles (PVW | PGM) this wide each, after the active-bus stripe.
 pub(crate) const TILE_W: i32 = 640;
 const STRIPE: i32 = 8;
+/// the line under the pictures: tempo, beat, levels
+const BEAT_H: i32 = 36;
 
 /// What the UI thread has of a bus: the handle and framebuffers on its shared textures (per slot: pgm, pvw).
 struct UiBus {
@@ -447,7 +449,7 @@ impl App {
             buses.push(UiBus { h, read, cur: None, out: None, monitor, fps });
         }
         let mv_h: i32 = buses.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
-        let mv_size = (STRIPE + 2 * TILE_W, mv_h.max(1));
+        let mv_size = (STRIPE + 2 * TILE_W, mv_h.max(1) + BEAT_H);
         let multiview = {
             let _turn = gl.turn();
             RenderTarget::new(&gl.gl, mv_size.0, mv_size.1)?
@@ -1176,27 +1178,30 @@ fn pixel_text(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), text: &str, x: i32, t
     }
 }
 
-/// The tempo, the beat of the bar and the levels, in the multiview's lower right corner (once there is any).
+/// The tempo, the beat of the bar and the levels, in the line under the multiview's pictures (once there is any).
 fn beat_panel(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), beat: &beat::Beat, mw: i32) {
+    rect(0, 0, mw, BEAT_H, [0.0; 3]);
     if !beat.on() {
         return;
     }
     let now = beat.now(beat.time());
-    let (w, h, m) = (132, 46, 6);
-    let x = mw - w - m;
-    rect(x, m, w, h, [0.06, 0.06, 0.06]);
+    let (y, h) = (9, 18);
+    let mut x = mw - 300;
     let text = if now.beat.is_some() { format!("{:>3.0} BPM", now.bpm) } else { "--- BPM".into() };
-    pixel_text(rect, &text, x, m + h, 2, [0.06, 0.06, 0.06], [1.0, 1.0, 1.0]);
+    pixel_text(rect, &text, x, y + h + 4, 2, [0.0; 3], [1.0, 1.0, 1.0]);
+    x += 100;
     for k in 0..4 {
         let lit = now.beat.is_some_and(|b| b.rem_euclid(4.0) as i32 == k && b.rem_euclid(1.0) < 0.6);
         let c = if !lit { [0.2, 0.2, 0.2] } else if k == 0 { [0.95, 0.3, 0.2] } else { [0.95, 0.8, 0.1] };
-        rect(x + 6 + k * 20, m + 6, 16, 12, c);
+        rect(x + k * 28, y, 24, h, c);
     }
+    x += 4 * 28 + 10;
     for (k, l) in now.levels.iter().take(3).enumerate() {
-        rect(x + 94 + k as i32 * 11, m + 6, 8, 34, [0.16, 0.16, 0.16]);
-        let l = (l * 34.0) as i32;
+        let x = x + k as i32 * 24;
+        rect(x, y, 20, h, [0.16, 0.16, 0.16]);
+        let l = (l * h as f32) as i32;
         if l > 0 {
-            rect(x + 94 + k as i32 * 11, m + 6, 8, l, [0.2, 0.75, 0.35]);
+            rect(x, y, 20, l, [0.2, 0.75, 0.35]);
         }
     }
 }

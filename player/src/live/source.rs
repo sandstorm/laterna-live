@@ -466,7 +466,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
                 let a = ahead.map_or(d, |a| if (d - a).abs() > 0.2 { d } else { a + 0.05 * (d - a) });
                 ahead = Some(a);
                 let now = b.now(tick.time + a);
-                vars.extend(anims.iter().map(|(n, a)| (n.clone(), serde_json::json!(a.value(n, &now)))));
+                vars.extend(anims.iter().map(|(n, a)| (n.clone(), a.value(n, &now))));
             }
             let r = catch(|| {
                 for (n, v) in vars.drain(..) {

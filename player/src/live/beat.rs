@@ -48,6 +48,37 @@ pub struct Detector {
     onsets: VecDeque<f32>,
     loudest: [f32; 4],
     levels: [f32; 4],
+    /// per band (as the levels): how often it hit so far, and what finds the hits
+    hits: [i64; 4],
+    growth: [Growth; 4],
+}
+
+/// How fast a band gets louder, to tell a hit from what goes on all the time.
+#[derive(Clone, Copy, Default)]
+struct Growth {
+    /// its loudness the last two times (a hit takes two to be in the window)
+    was: [f32; 2],
+    mean: f32,
+    top: f32,
+    /// seconds since the last hit
+    since: f64,
+}
+
+impl Growth {
+    /// One hop of `dt` seconds: whether the band, `loud` now (1: its loudest), hits.
+    fn hit(&mut self, loud: f32, dt: f64) -> bool {
+        let grown = (loud - self.was[0]).max(0.0);
+        self.was = [self.was[1], loud];
+        let usual = self.mean;
+        self.mean += (grown - self.mean) * (1.0 - (-dt).exp()) as f32;
+        self.top = grown.max(self.top * (-dt / 4.0).exp() as f32);
+        self.since += dt;
+        let hit = grown > 0.15 && grown > 0.5 * self.top && grown > 3.0 * usual && self.since > 0.12;
+        if hit {
+            self.since = 0.0;
+        }
+        hit
+    }
 }
 
 impl Detector {
@@ -63,6 +94,8 @@ impl Detector {
             onsets: VecDeque::new(),
             loudest: [QUIET; 4],
             levels: [0.0; 4],
+            hits: [0; 4],
+            growth: Default::default(),
         }
     }
 
@@ -92,6 +125,7 @@ impl Detector {
             let m = mags[bin(*from)..bin(*to).max(bin(*from) + 1)].iter().map(|m| m * m).sum::<f32>().sqrt();
             self.loudest[k] = m.max(self.loudest[k] * (-dt / 8.0).exp() as f32).max(QUIET);
             let l = m / self.loudest[k];
+            self.hits[k] += self.growth[k].hit(l, dt) as i64;
             let t = if l > self.levels[k] { attack } else { release };
             self.levels[k] += (l - self.levels[k]) * (1.0 - (-dt / t.max(1e-4)).exp()) as f32;
         }
@@ -335,6 +369,8 @@ struct State {
     settings: Settings,
     tempo: Tempo,
     levels: [f32; 4],
+    /// per band: how often it hit, and when last (`Beat::time`)
+    hits: [(i64, f64); 4],
     /// the inputs of this computer: name, channels
     devices: Vec<(String, u16)>,
     look: bool,
@@ -354,13 +390,15 @@ pub struct Now {
     pub beat: Option<f64>,
     pub bpm: f64,
     pub levels: [f32; 4],
+    /// per band: how often it hit, and how many seconds ago last
+    pub hits: [(i64, f64); 4],
     pub attack: f64,
     pub release: f64,
 }
 
 impl Beat {
     pub fn new(settings: Settings) -> Beat {
-        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), levels: [0.0; 4], devices: vec![], look: true, error: None }) }
+        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), levels: [0.0; 4], hits: [(0, 0.0); 4], devices: vec![], look: true, error: None }) }
     }
 
     /// Seconds, as `now` takes them.
@@ -370,7 +408,7 @@ impl Beat {
 
     pub fn now(&self, t: f64) -> Now {
         let s = self.state.lock().unwrap();
-        Now { beat: s.tempo.grid.map(|g| g.beat(t)), bpm: s.tempo.grid.map_or(0.0, |g| g.bpm), levels: s.levels, attack: s.settings.attack, release: s.settings.release }
+        Now { beat: s.tempo.grid.map(|g| g.beat(t)), bpm: s.tempo.grid.map_or(0.0, |g| g.bpm), levels: s.levels, hits: s.hits.map(|(n, at)| (n, (t - at).max(0.0))), attack: s.settings.attack, release: s.settings.release }
     }
 
     pub fn tap(&self) {
@@ -481,6 +519,7 @@ fn run(beat: &Beat, stop: &AtomicBool) {
             detector = Detector::new(i.sample_rate());
         }
         let samples = i.since(&mut heard);
+        let before = detector.hits;
         detector.push(&samples, settings.attack, settings.release);
         let e = (asked.elapsed() >= Duration::from_millis(500)).then(|| {
             asked = Instant::now();
@@ -489,6 +528,9 @@ fn run(beat: &Beat, stop: &AtomicBool) {
         let now = beat.time();
         let mut s = beat.state.lock().unwrap();
         s.levels = detector.levels;
+        for (k, h) in s.hits.iter_mut().enumerate().filter(|(k, _)| detector.hits[*k] != before[*k]) {
+            *h = (h.0 + detector.hits[k] - before[k], now);
+        }
         if let Some(e) = e {
             s.tempo.heard(e, now);
         }
@@ -506,11 +548,13 @@ pub enum Curve {
     Hit,
     /// another value each time
     Random,
+    /// another colour each time, whatever the two ends are (only for colours)
+    RandomColor,
     /// another curve each time
     RandomCurve,
 }
 
-const CURVES: [(&str, Curve); 8] = [
+const CURVES: [(&str, Curve); 9] = [
     ("sine", Curve::Sine),
     ("triangle", Curve::Triangle),
     ("square", Curve::Square),
@@ -519,6 +563,7 @@ const CURVES: [(&str, Curve); 8] = [
     ("hit", Curve::Hit),
     ("random", Curve::Random),
     ("randomCurve", Curve::RandomCurve),
+    ("randomColor", Curve::RandomColor),
 ];
 const LEVELS: [&str; 4] = ["bass", "mid", "high", "all"];
 
@@ -526,32 +571,95 @@ const LEVELS: [&str; 4] = ["bass", "mid", "high", "all"];
 pub enum Follow {
     Beat { curve: Curve, beats: f64 },
     Level(usize),
+    /// another step at each hit in a band: the other end, a random value or colour
+    Hits { band: usize, each: Each },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Each {
+    Switch,
+    Random,
+    RandomColor,
+}
+
+/// The two ends: numbers, or colours [r, g, b, a].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ends {
+    Numbers(f64, f64),
+    Colors([f64; 4], [f64; 4]),
 }
 
 /// What a value follows, between `from` and `to`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Anim {
     pub follow: Follow,
-    pub from: f64,
-    pub to: f64,
+    pub ends: Ends,
+    /// what changes in steps (random, at each hit) glides there instead of jumping
+    pub soft: bool,
 }
 
 impl Anim {
-    /// {"mode": "beat", "curve": "sine", "beats": 4, "from": 0, "to": 1} | {"mode": "audio", "band": "bass", …}
+    /// {"mode": "beat", "curve": "sine", "beats": 4, "from": 0, "to": 1} | {"mode": "audio", "band": "bass", …}; audio also
+    /// with "each": "switch" | "random" | "randomColor" (a step at each hit, else the level); steps with "soft": true glide.
+    /// The ends of a colour are [r, g, b, a].
     pub fn parse(v: &Value) -> Option<Anim> {
         let num = |k: &str| v[k].as_f64().filter(|n| n.is_finite());
         let follow = match v["mode"].as_str()? {
             "beat" => Follow::Beat { curve: CURVES.iter().find(|(n, _)| v["curve"] == *n)?.1, beats: num("beats").filter(|b| (0.05..=256.0).contains(b))? },
-            "audio" => Follow::Level(LEVELS.iter().position(|n| v["band"] == *n)?),
+            "audio" => {
+                let band = LEVELS.iter().position(|n| v["band"] == *n)?;
+                match v["each"].as_str() {
+                    None | Some("level") => Follow::Level(band),
+                    Some("switch") => Follow::Hits { band, each: Each::Switch },
+                    Some("random") => Follow::Hits { band, each: Each::Random },
+                    Some("randomColor") => Follow::Hits { band, each: Each::RandomColor },
+                    _ => return None,
+                }
+            }
             _ => return None,
         };
-        Some(Anim { follow, from: num("from")?, to: num("to")? })
+        let color = |k: &str| -> Option<[f64; 4]> {
+            let c: Vec<f64> = v[k].as_array()?.iter().map(|x| x.as_f64().filter(|n| n.is_finite())).collect::<Option<_>>()?;
+            (c.len() >= 3).then(|| [c[0], c[1], c[2], c.get(3).copied().unwrap_or(1.0)])
+        };
+        let ends = match (num("from"), num("to")) {
+            (Some(a), Some(b)) => Ends::Numbers(a, b),
+            _ => Ends::Colors(color("from")?, color("to")?),
+        };
+        let any_color = matches!(follow, Follow::Beat { curve: Curve::RandomColor, .. } | Follow::Hits { each: Each::RandomColor, .. });
+        if any_color && matches!(ends, Ends::Numbers(..)) {
+            return None;
+        }
+        Some(Anim { follow, ends, soft: v["soft"] == true })
     }
 
     /// `name`: the value's own; two that are random do not go together.
-    pub fn value(&self, name: &str, now: &Now) -> f64 {
+    pub fn value(&self, name: &str, now: &Now) -> Value {
         let k = match self.follow {
             Follow::Level(b) => now.levels[b] as f64,
+            Follow::Hits { band, each } => {
+                let (n, ago) = now.hits[band];
+                let p = (ago / if self.soft { now.release.max(0.4) } else { now.attack }).min(1.0);
+                match each {
+                    Each::Switch => {
+                        let at = |n: i64| n.rem_euclid(2) as f64;
+                        at(n - 1) + (at(n) - at(n - 1)) * p
+                    }
+                    Each::Random => step(name, n, p),
+                    Each::RandomColor => return self.any_color(name, n, p),
+                }
+            }
+            Follow::Beat { curve: curve @ (Curve::Random | Curve::RandomColor), beats } => {
+                // (no tempo yet: the first one)
+                let b = now.beat.unwrap_or(0.0) / beats;
+                let (n, secs) = (b.floor(), beats * 60.0 / now.bpm.max(1.0));
+                let p = if self.soft { b - n } else { ((b - n) * secs / now.attack).min(1.0) };
+                match curve {
+                    Curve::Random if now.beat.is_none() => 0.0,
+                    Curve::Random => step(name, n as i64, p),
+                    _ => return self.any_color(name, n as i64, p),
+                }
+            }
             Follow::Beat { curve, beats } => match now.beat {
                 Some(b) => {
                     let n = (b / beats).floor();
@@ -560,8 +668,38 @@ impl Anim {
                 None => 0.0,
             },
         };
-        self.from + (self.to - self.from) * k
+        match self.ends {
+            Ends::Numbers(a, b) => json!(a + (b - a) * k),
+            Ends::Colors(a, b) => json!(between(a, b, k)),
+        }
     }
+
+    /// On the way (`p`: 0..1) from one random colour to the `n`-th; as opaque as the first end.
+    fn any_color(&self, name: &str, n: i64, p: f64) -> Value {
+        let alpha = if let Ends::Colors(a, _) = self.ends { a[3] } else { 1.0 };
+        json!(between(random_color(name, n - 1, alpha), random_color(name, n, alpha), p))
+    }
+}
+
+fn between(a: [f64; 4], b: [f64; 4], k: f64) -> [f64; 4] {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k)
+}
+
+/// On the way (`p`: 0..1) from one random number to the `n`-th.
+fn step(name: &str, n: i64, p: f64) -> f64 {
+    let (a, b) = (chance(name, n - 1), chance(name, n));
+    a + (b - a) * p
+}
+
+/// The `n`-th random colour of `name`: strong, and clearly another hue than the one before.
+fn random_color(name: &str, n: i64, alpha: f64) -> [f64; 4] {
+    let hue = (chance(name, 0) + n as f64 * 0.381_966 + 0.16 * chance(name, n)).rem_euclid(1.0);
+    let pale = 0.25 * chance(name, n ^ 0x5555);
+    let part = |off: f64| {
+        let h = ((hue + off).fract() * 6.0 - 3.0).abs() - 1.0;
+        pale + (1.0 - pale) * h.clamp(0.0, 1.0)
+    };
+    [part(0.0), part(2.0 / 3.0), part(1.0 / 3.0), alpha]
 }
 
 /// `curve` at `p` (0..1) of its `n`-th time, which takes `secs`: 0..1.
@@ -576,10 +714,7 @@ fn along(curve: Curve, p: f64, n: i64, secs: f64, name: &str, now: &Now) -> f64 
             let t = p * secs;
             if t < now.attack { t / now.attack } else { (-(t - now.attack) / now.release).exp() }
         }
-        Curve::Random => {
-            let (a, b) = (chance(name, n - 1), chance(name, n));
-            a + (b - a) * (p * secs / now.attack).min(1.0)
-        }
+        Curve::Random | Curve::RandomColor => step(name, n, (p * secs / now.attack).min(1.0)),
         Curve::RandomCurve => {
             let one = CURVES[(chance(name, n) * 6.0) as usize].1;
             along(one, p, n, secs, name, now)
@@ -647,6 +782,17 @@ mod tests {
         assert!(d.estimate().is_none_or(|e| e.confidence <= 0.15), "{:?}", d.estimate());
     }
 
+    /// The kicks of a bar are the bass's hits, one each; steady noise has (almost) none.
+    #[test]
+    fn hits_are_the_kicks() {
+        let mut d = Detector::new(48000.0);
+        d.push(&music(120.0, 10.0, 48000.0), 0.01, 0.25);
+        assert!((18..=21).contains(&d.hits[0]), "{:?}", d.hits);
+        let mut d = Detector::new(48000.0);
+        d.push(&(0..480_000).map(noise).collect::<Vec<_>>(), 0.01, 0.25);
+        assert!(d.hits[3] <= 2, "{:?}", d.hits);
+    }
+
     #[test]
     fn levels_follow_their_band() {
         let mut d = Detector::new(48000.0);
@@ -694,24 +840,42 @@ mod tests {
 
     #[test]
     fn values_follow() {
-        let now = |beat: f64| Now { beat: Some(beat), bpm: 120.0, levels: [0.5, 0.0, 0.0, 1.0], attack: 0.1, release: 0.2 };
+        let now = |beat: f64| Now { beat: Some(beat), bpm: 120.0, levels: [0.5, 0.0, 0.0, 1.0], hits: [(0, 9.0); 4], attack: 0.1, release: 0.2 };
+        let number = |a: &Anim, name: &str, now: &Now| a.value(name, now).as_f64().unwrap();
         let a = |v: Value| Anim::parse(&v).unwrap();
         let beat = |curve: &str, beats: f64| a(json!({"mode": "beat", "curve": curve, "beats": beats, "from": 10, "to": 20}));
-        assert_eq!(a(json!({"mode": "audio", "band": "bass", "from": 2, "to": 0})).value("x", &now(0.0)), 1.0, "also downwards");
-        assert!((beat("sine", 4.0).value("x", &now(2.0)) - 20.0).abs() < 1e-9);
-        assert_eq!(beat("up", 4.0).value("x", &now(5.0)), 12.5);
-        assert_eq!((beat("square", 1.0).value("x", &now(3.2)), beat("square", 1.0).value("x", &now(3.7))), (20.0, 10.0));
-        assert!((beat("hit", 1.0).value("x", &now(8.2)) - 20.0).abs() < 1e-6, "0.1 s after the beat: the attack is over");
-        assert!(beat("hit", 1.0).value("x", &now(8.9)) < 13.0);
-        assert_eq!(beat("sine", 4.0).value("x", &Now::default()), 10.0, "no tempo yet");
+        assert_eq!(number(&a(json!({"mode": "audio", "band": "bass", "from": 2, "to": 0})), "x", &now(0.0)), 1.0, "also downwards");
+        assert!((number(&beat("sine", 4.0), "x", &now(2.0)) - 20.0).abs() < 1e-9);
+        assert_eq!(number(&beat("up", 4.0), "x", &now(5.0)), 12.5);
+        assert_eq!((number(&beat("square", 1.0), "x", &now(3.2)), number(&beat("square", 1.0), "x", &now(3.7))), (20.0, 10.0));
+        assert!((number(&beat("hit", 1.0), "x", &now(8.2)) - 20.0).abs() < 1e-6, "0.1 s after the beat: the attack is over");
+        assert!(number(&beat("hit", 1.0), "x", &now(8.9)) < 13.0);
+        assert_eq!(number(&beat("sine", 4.0), "x", &Now::default()), 10.0, "no tempo yet");
         // random: within the range, stays during its time, differs between times and names
         let r = beat("random", 1.0);
-        let v: Vec<f64> = (0..50).map(|k| r.value("x", &now(k as f64 + 0.5))).collect();
+        let v: Vec<f64> = (0..50).map(|k| number(&r, "x", &now(k as f64 + 0.5))).collect();
         assert!(v.iter().all(|v| (10.0..=20.0).contains(v)) && v.windows(2).all(|w| w[0] != w[1]));
-        assert_eq!(r.value("x", &now(3.5)), r.value("x", &now(3.9)));
-        assert_ne!(r.value("x", &now(3.5)), r.value("y", &now(3.5)));
+        assert_eq!(number(&r, "x", &now(3.5)), number(&r, "x", &now(3.9)));
+        assert_ne!(number(&r, "x", &now(3.5)), number(&r, "y", &now(3.5)));
+        // soft: on the way all the time
+        let soft = a(json!({"mode": "beat", "curve": "random", "beats": 1, "from": 10, "to": 20, "soft": true}));
+        let (x, y, z) = (number(&soft, "x", &now(3.0)), number(&soft, "x", &now(3.5)), number(&soft, "x", &now(4.0)));
+        assert!((y - (x + z) / 2.0).abs() < 1e-9 && x != z);
+        // colours: between two, or any; the next one is clearly another
+        let c = a(json!({"mode": "beat", "curve": "up", "beats": 1, "from": [0, 0, 0, 1], "to": [1, 0.5, 0, 1]}));
+        assert_eq!(c.value("x", &now(0.5)), json!([0.5, 0.25, 0.0, 1.0]));
+        let any = a(json!({"mode": "beat", "curve": "randomColor", "beats": 1, "from": [0, 0, 0, 0.5], "to": [1, 1, 1, 1]}));
+        let cs: Vec<Vec<f64>> = (0..60).map(|k| serde_json::from_value(any.value("x", &now(k as f64 + 0.5))).unwrap()).collect();
+        assert!(cs.iter().all(|c| c[3] == 0.5 && c[..3].iter().all(|v| (0.0..=1.0).contains(v))));
+        assert!(cs.windows(2).all(|w| (0..3).map(|i| (w[0][i] - w[1][i]).abs()).sum::<f64>() > 0.4), "{:?}", cs);
+        assert_eq!(Anim::parse(&json!({"mode": "beat", "curve": "randomColor", "beats": 1, "from": 0, "to": 1})), None, "a number has no colour");
+        // a step at each hit: the other end, at once or gliding
+        let hit = |n: i64, ago: f64| Now { hits: [(n, ago); 4], attack: 0.1, release: 0.4, ..Default::default() };
+        let sw = |soft: bool| a(json!({"mode": "audio", "band": "bass", "each": "switch", "soft": soft, "from": 10, "to": 20}));
+        assert_eq!((number(&sw(false), "x", &hit(3, 0.2)), number(&sw(false), "x", &hit(4, 0.2))), (20.0, 10.0));
+        assert_eq!(number(&sw(true), "x", &hit(3, 0.2)), 15.0);
         let m = beat("randomCurve", 1.0);
-        let at: std::collections::BTreeSet<i64> = (0..60).map(|k| (m.value("x", &now(k as f64 + 0.3)) * 1000.0) as i64).collect();
+        let at: std::collections::BTreeSet<i64> = (0..60).map(|k| (number(&m, "x", &now(k as f64 + 0.3)) * 1000.0) as i64).collect();
         assert!(at.len() >= 4, "several curves: {:?}", at);
         assert_eq!(Anim::parse(&json!({"mode": "beat", "curve": "nope", "beats": 1, "from": 0, "to": 1})), None);
         assert_eq!(Anim::parse(&json!(null)), None);

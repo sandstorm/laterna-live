@@ -100,6 +100,10 @@ dialog .btns .go { background: var(--red); color: #fff; font-weight: 700; }
 .card .clock { opacity: .4; } .card b { display: block; color: var(--dim); } .card span { display: block; min-height: 2.7em; font-weight: 700; }
 .card .now { background: #4a3d08; } .card .now .plug { border-color: var(--yellow); }
 #setup .where { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+/* a finger's size */
+select, .out .route, .out .rm, .feed { min-height: 44px; } select { font-size: 16px; }
+.out .ctl label { min-height: 44px; } .out .ctl input[type=checkbox] { width: 24px; height: 24px; } .out .ctl label.trim input { height: 44px; width: 180px; }
+.top a { padding: 10px 0 10px 24px; } .bar { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 </style>
 </head>
 <body>
