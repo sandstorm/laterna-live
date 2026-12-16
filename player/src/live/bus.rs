@@ -220,6 +220,9 @@ pub enum Cmd {
 /// the stages whose GPU time an ME measures
 const GPU_STAGES: [Stage; 3] = [Stage::Compose, Stage::Outputs, Stage::Multiview];
 
+/// so many swaps in a row that wait mean that the window's queue is full
+const SLOW_SWAPS: u32 = 10;
+
 /// key layers an ME can have
 pub const MAX_KEYS: usize = 8;
 
@@ -665,9 +668,13 @@ struct Bus {
     swap_ms: f64,
     /// the last frame waited for the display's refresh itself, not in the swap
     linked: bool,
-    /// the window's queue was full at the last swap, which waited (ms); and when a frame was last left out for that
-    queue_full: Option<f64>,
+    /// refreshes of the display that came without a new picture, since the last frame
+    refreshes_missed: u32,
+    /// so many swaps in a row have waited: the window's queue is full; when a frame was last left out for that, and
+    /// whether in this second
+    slow_swaps: u32,
     queue_drained: Option<Instant>,
+    left_out: bool,
     #[cfg(target_os = "macos")]
     link: Option<crate::display::Link>,
     /// no refreshes came: the link is tried again then
@@ -773,8 +780,10 @@ impl Bus {
             vsync: s.vsync,
             swap_ms: 0.0,
             linked: false,
-            queue_full: None,
+            refreshes_missed: 0,
+            slow_swaps: 0,
             queue_drained: None,
+            left_out: false,
             #[cfg(target_os = "macos")]
             link: None,
             #[cfg(target_os = "macos")]
@@ -840,9 +849,12 @@ impl Bus {
             last = Instant::now();
             // stutter: a frame later than 1.5 periods (after the first second: loading the first patch)
             let pace = self.pace();
-            let late = self.frame > 0 && dt > 1.5 * pace && self.started.elapsed().as_secs_f64() > 1.0;
+            // where the display's refreshes are known, those that came without a new picture are what counts
+            let missed = std::mem::take(&mut self.refreshes_missed);
+            let missed = if self.linked { missed } else if dt > 1.5 * pace { ((dt / pace).round() as u32).saturating_sub(1).max(1) } else { 0 };
+            let late = self.frame > 0 && missed > 0 && self.started.elapsed().as_secs_f64() > 1.0;
             if late {
-                self.skipped += ((dt / pace).round() as u32).saturating_sub(1).max(1);
+                self.skipped += missed;
             }
             let res = match catch(|| self.frame(dt)) {
                 Ok(r) => {
@@ -901,6 +913,7 @@ impl Bus {
                 let cause = if n > 0 { self.drop_cause(&w) } else { String::new() };
                 self.drops.add(Instant::now(), n, cause);
                 self.missed_by = None;
+                self.left_out = false;
                 let mut v = self.view.lock().unwrap();
                 v.timing = Some(w);
                 v.drops = self.drops.clone();
@@ -970,7 +983,7 @@ impl Bus {
                     self.window = w;
                     self.window_down = None;
                     self.linked = false;
-                    self.queue_full = None;
+                    self.slow_swaps = 0;
                     #[cfg(target_os = "macos")]
                     {
                         self.link = None;
@@ -1085,6 +1098,9 @@ impl Bus {
         if work > pace {
             let most = Stage::ALL.into_iter().filter(|s| !s.idle()).max_by(|a, b| w.worst.get(*a).total_cmp(&w.worst.get(*b))).unwrap();
             return format!("the mixer took {:.0} ms ({}), a frame has {:.0}", work, most.name(), pace);
+        }
+        if self.left_out {
+            return "the output window's queue was full, one frame was left out to empty it".into();
         }
         format!("not the patch or the mixer: the GPU, {} or the system", if self.window.is_some() { "the display" } else { "an output" })
     }
@@ -2000,18 +2016,21 @@ impl Bus {
         self.linked = self.vsync && !self.clocked && self.wait_refresh(&win);
         // A full queue stays full at one frame a refresh, and every swap waits (with ANGLE's lock): leaving out one
         // frame empties it for good. At most once a second, should the swap wait for another reason.
-        if let Some(ms) = self.queue_full.take().filter(|_| self.linked && self.queue_drained.is_none_or(|t| t.elapsed().as_secs() >= 1)) {
+        // (A single slow swap is no full queue: its picture still comes in time.)
+        if self.linked && self.slow_swaps >= SLOW_SWAPS && self.queue_drained.is_none_or(|t| t.elapsed().as_secs() >= 1) {
+            self.slow_swaps = 0;
+            self.left_out = true;
             self.queue_drained = Some(Instant::now());
             self.skipped += 1;
             self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
-            self.say(format!("output window: its queue was full (the swap waited {:.0} ms), one frame left out", ms));
+            self.say(format!("output window: its queue was full ({} swaps in a row waited), one frame left out", SLOW_SWAPS));
             return;
         }
         let swap = Instant::now();
         let interval = if !self.vsync || self.clocked { 0 } else if self.linked { 1 } else { win.interval(self.fps_cfg) };
         let res = self.gl.present_from(&win.surface, ww, wh, fbo, self.width, self.height, Some(interval));
         self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
-        self.queue_full = Some(swap.elapsed().as_secs_f64() * 1000.0).filter(|ms| self.linked && *ms > 4.0);
+        self.slow_swaps = if self.linked && swap.elapsed().as_secs_f64() > 0.004 { self.slow_swaps + 1 } else { 0 };
         match res {
             Ok(()) => {
                 if self.window_down.take().is_some() {
@@ -2042,13 +2061,15 @@ impl Bus {
             self.link = crate::display::Link::new(id);
         }
         let n = win.interval(self.fps_cfg) as u64;
-        let came = self.link.as_mut().is_some_and(|l| gl::without_turn(|| l.wait(n)));
+        let more = self.link.as_mut().and_then(|l| gl::without_turn(|| l.wait(n)));
         self.link_again = None;
-        if !came {
+        if let Some(more) = more {
+            self.refreshes_missed = more.div_ceil(n.max(1)) as u32;
+        } else {
             self.link = None;
             self.link_again = Some(Instant::now() + Duration::from_secs(2));
         }
-        came
+        more.is_some()
     }
     #[cfg(not(target_os = "macos"))]
     fn wait_refresh(&mut self, _: &OutSurface) -> bool {

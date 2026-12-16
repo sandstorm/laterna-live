@@ -193,6 +193,31 @@ mod mac {
         came: Condvar,
     }
 
+    impl Refreshes {
+        /// Until `n` refreshes after `last` (at once if they have passed), and how many more than `n` it were: those
+        /// showed the old picture again. None: none came (the display sleeps or is gone).
+        fn wait(&self, last: &mut u64, n: u64) -> Option<u64> {
+            let due = *last + n;
+            let (now, _) = self.came.wait_timeout_while(self.n.lock().unwrap(), Duration::from_millis(150), |now| *now < due).unwrap();
+            *last = *now;
+            now.checked_sub(due)
+        }
+    }
+
+    #[test]
+    fn counts_the_refreshes_without_a_new_picture() {
+        let r = Refreshes::default();
+        let mut last = 0;
+        let come = |n| *r.n.lock().unwrap() += n;
+        come(1);
+        assert_eq!(r.wait(&mut last, 1), Some(0), "in time");
+        come(3);
+        assert_eq!(r.wait(&mut last, 1), Some(2), "two were missed");
+        come(2);
+        assert_eq!(r.wait(&mut last, 2), Some(0), "a picture every second refresh");
+        assert_eq!(r.wait(&mut last, 1), None, "the display sleeps");
+    }
+
     extern "C" fn refreshed(_: *mut c_void, _: *const c_void, _: *const c_void, _: u64, _: *mut u64, ctx: *mut c_void) -> i32 {
         let r = unsafe { &*(ctx as *const Refreshes) };
         *r.n.lock().unwrap() += 1;
@@ -222,13 +247,9 @@ mod mac {
             ok.then_some(link)
         }
 
-        /// Until `n` refreshes after the last wait's (at once if they have passed); false: none came (the display
-        /// sleeps or is gone).
-        pub fn wait(&mut self, n: u64) -> bool {
-            let due = self.last + n;
-            let (now, _) = self.refreshes.came.wait_timeout_while(self.refreshes.n.lock().unwrap(), Duration::from_millis(150), |now| *now < due).unwrap();
-            self.last = *now;
-            *now >= due
+        /// See `Refreshes::wait`.
+        pub fn wait(&mut self, n: u64) -> Option<u64> {
+            self.refreshes.wait(&mut self.last, n)
         }
     }
 
@@ -311,7 +332,7 @@ mod tests {
         // (no display in a sandbox: no link)
         if let Some(mut l) = Link::new(id) {
             let t = std::time::Instant::now();
-            let came = (0..5).filter(|_| l.wait(1)).count();
+            let came = (0..5).filter(|_| l.wait(1).is_some()).count();
             println!("{} refreshes in {:?}", came, t.elapsed());
         }
     }

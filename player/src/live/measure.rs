@@ -159,7 +159,7 @@ impl Measure {
         self.rows.sort_by(|a, b| b.badness().total_cmp(&a.badness()));
         let wide = self.rows.iter().map(|r| r.id.chars().count()).max().unwrap_or(0).max(5);
         let mut t = format!("{}\n{} of {} patches measured, {} s each, the worst first\nsmooth: no frame dropped (a dropped frame: the picture before it stays on for one more)\n\n", about, self.rows.len(), self.patches, self.settings.each);
-        let _ = writeln!(t, "{:wide$}  smooth  dropped/s  frames/s  headroom  limit    ms/frame   max  computing  waiting   GPU", "patch");
+        let _ = writeln!(t, "{:wide$}  smooth  dropped/s  frames/s  headroom  limit    ms/frame   max  computing  waiting   GPU  mixer GPU", "patch");
         for r in &self.rows {
             t.push_str(&r.line(wide));
             if let Some(n) = r.first {
@@ -212,8 +212,10 @@ impl Row {
         let (room, limit) = load.headroom();
         let limit = if limit == "patch" && cpu < 0.5 * ms { "waiting" } else { limit };
         let gpu = s[0].cost.gpu_ms.map_or("–".into(), |_| format!("{:.1}", mean(s, |s| s.cost.gpu_ms.unwrap_or(0.0))));
+        // the rest of the GPU's time goes to the mixes and the multiview
+        let mixer_gpu = s[0].load.gpu.map_or("–".into(), |_| format!("{:.1}", mean(s, |s| (s.load.gpu.unwrap_or(0.0) * 1000.0 / s.cost.fps.max(1.0) - s.cost.gpu_ms.unwrap_or(0.0)).max(0.0))));
         format!(
-            "{:wide$}  {:<6}  {:>9.1}  {:>8.1}  {:>6.0} %  {:<9}{:>7.1}  {:>5.1}  {:>9.1}  {:>7.1}  {:>4}\n",
+            "{:wide$}  {:<6}  {:>9.1}  {:>8.1}  {:>6.0} %  {:<9}{:>7.1}  {:>5.1}  {:>9.1}  {:>7.1}  {:>4}  {:>9}\n",
             self.id,
             if dropped > 0.0 { "NO" } else { "yes" },
             dropped,
@@ -224,7 +226,8 @@ impl Row {
             s.iter().map(|s| s.cost.max_ms).fold(0.0, f32::max),
             cpu,
             (ms - cpu).max(0.0),
-            gpu
+            gpu,
+            mixer_gpu
         )
     }
 }
