@@ -2505,7 +2505,7 @@ mod tests {
             std::fs::read(&files[files.len() - 2]).unwrap()
         };
         let empty = last("two");
-        let ask = super::super::identify::Ask { route: png("two", "A", Feed::Keys), lines: ["PNG".into(), "two".into()] };
+        let ask = super::super::identify::Ask { route: png("two", "A", Feed::Keys), lines: ["PNG".into(), "two".into()], flash: false };
         for (_, tx) in &buses {
             tx.send(Cmd::Identify(vec![ask.clone()])).unwrap();
         }

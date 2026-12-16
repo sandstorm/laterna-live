@@ -49,6 +49,7 @@ fn outputs_state(shared: &Shared) -> Value {
         // per ME: its output window (null: started without windows)
         "windows": shared.switches.multiview.load(Ordering::Relaxed).then(|| shared.buses.iter().zip(shared.switches.windows.lock().unwrap().iter()).map(|(b, w)| (b.name.clone(), json!({"open": w.open, "has": w.has, "display": w.display}))).collect::<Map<_, _>>()),
         "displays": *shared.switches.displays.lock().unwrap(),
+        "fps": *shared.switches.fps.lock().unwrap(),
         "show": show_mes(shared), "run": run_id(),
         "down": shared.buses.iter().flat_map(|b| b.view.lock().unwrap().down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "devices": devices,
@@ -60,6 +61,7 @@ fn outputs_state(shared: &Shared) -> Value {
 }
 
 /// POST /api/outputs {"routes": [...]}: applies the routing to the running MEs, then saves it in show.json.
+/// With "fps": the show's frame rate from now on, too.
 /// {"retry": true} instead: the outputs that failed are tried again now (the routing stays).
 fn set_outputs(shared: &Shared, v: &Value) -> Value {
     if shared.setup.running() {
@@ -80,6 +82,13 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
         Err(e) => return json!({"ok": false, "error": e}),
     };
     let mut routes = routes;
+    let fps = match &v["fps"] {
+        Value::Null => None,
+        f => match f.as_f64().filter(|f| (1.0..=240.0).contains(f)) {
+            Some(f) => Some(f),
+            None => return json!({"ok": false, "error": "the show's frame rate is 1 to 240"}),
+        },
+    };
     // the output windows: which display, open or not
     let now = shared.switches.windows.lock().unwrap().clone();
     let displays = shared.switches.displays.lock().unwrap().len();
@@ -114,7 +123,7 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
         .filter(|(i, w)| (w.has, w.display) != (now[*i].has, now[*i].display))
         .map(|(i, w)| (shared.buses[*i].name.clone(), if !w.has { Value::Null } else { w.display.map_or(json!(true), |d| json!({"display": d, "fullscreen": true})) }))
         .collect();
-    let answer = put_routes(shared, &routes, &configs);
+    let mut answer = put_routes(shared, &routes, &configs);
     if answer["ok"] == true || answer["partly"] == true {
         for (i, w) in windows {
             if (w.open, w.display) != (now[i].open, now[i].display) {
@@ -123,15 +132,21 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
             // what the page asks for next; right again should it not open
             shared.switches.windows.lock().unwrap()[i] = w;
         }
+        if let Some(fps) = fps {
+            *shared.switches.want_fps.lock().unwrap() = Some(fps);
+            if let Some(Err(e)) = shared.routing.show_file.as_ref().map(|f| save_fps(f, fps)) {
+                answer = json!({"ok": false, "error": e, "partly": true});
+            }
+        }
     }
     answer
 }
 
-/// POST /api/identify {"outputs": [{"output": a route, "lines": [name, connection]}]}: these show the test image for the
+/// POST /api/identify {"outputs": [{"output": a route, "lines": [name, connection]}], "flash": bool}: these show the test image for the
 /// next moment, all others their feeds (identify.rs); the page repeats it as long as it wants it.
 fn identify(shared: &Shared, v: &Value) -> Value {
     let line = |v: &Value| v.as_str().unwrap_or_default().chars().take(60).collect::<String>();
-    let asked: Result<Vec<_>, String> = v["outputs"].as_array().into_iter().flatten().map(|o| Ok(super::identify::Ask { route: Route::parse(&o["output"], None)?, lines: [line(&o["lines"][0]), line(&o["lines"][1])] })).collect();
+    let asked: Result<Vec<_>, String> = v["outputs"].as_array().into_iter().flatten().map(|o| Ok(super::identify::Ask { route: Route::parse(&o["output"], None)?, lines: [line(&o["lines"][0]), line(&o["lines"][1])], flash: v["flash"] == true })).collect();
     match asked {
         Ok(a) => {
             for (_, tx) in &shared.routing.buses {
@@ -207,6 +222,14 @@ pub fn setup_request(shared: &Arc<Shared>, v: &Value) -> Value {
         shared.setup.answer(n, v["answer"].clone());
     }
     shared.setup.page()
+}
+
+/// Writes the show's frame rate into show.json.
+fn save_fps(file: &std::path::Path, fps: f64) -> Result<(), String> {
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
+    let mut v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
+    v["fps"] = if fps.fract() == 0.0 { json!(fps as u64) } else { json!(fps) };
+    super::pool::write_json(file, &v)
 }
 
 /// Writes the routing into show.json as "outputs"; the MEs' older "decklink" / "syphon" fields go (they are in
@@ -855,6 +878,33 @@ pub mod tests {
             controller: Default::default(),
             built: Default::default(),
         }
+    }
+
+    #[test]
+    fn the_shows_frame_rate() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        // the ME: takes every routing
+        std::thread::spawn(move || {
+            for c in rx {
+                if let super::super::bus::Cmd::Route(_, _, ack) = c {
+                    let _ = ack.send(Ok(()));
+                }
+            }
+        });
+        let mut shared = shared_with("A", tx);
+        let file = std::env::temp_dir().join(format!("cn-fps-{}.json", std::process::id()));
+        std::fs::write(&file, r#"{"fps": 50, "mes": [{"name": "A"}]}"#).unwrap();
+        shared.routing.show_file = Some(file.clone());
+        let saved = || serde_json::from_str::<Value>(&std::fs::read_to_string(&file).unwrap()).unwrap()["fps"].clone();
+        let r = set_outputs(&shared, &json!({"routes": [], "fps": 0}));
+        assert_eq!((r["ok"].as_bool(), saved()), (Some(false), json!(50)));
+        assert_eq!(set_outputs(&shared, &json!({"routes": []}))["ok"], true);
+        assert_eq!(*shared.switches.want_fps.lock().unwrap(), None, "not asked for");
+        for fps in [json!(25), json!(59.94)] {
+            assert_eq!(set_outputs(&shared, &json!({"routes": [], "fps": fps}))["ok"], true);
+            assert_eq!((shared.switches.want_fps.lock().unwrap().take(), saved()), (fps.as_f64(), fps));
+        }
+        std::fs::remove_file(&file).unwrap();
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //! on all outputs): which output it is, its connection, what it shows, size and frame rate, over colour bars, a grey ramp
 //! and a frame at the very edge (what of it is missing, the screen cuts off). A line runs across once in 2 seconds, with
 //! a flash and a counter (seconds:frame) at the bottom, all from the show clock: outputs in step show the same at the
-//! same time.
+//! same time. With IDENTIFY the image flashes.
 //!
 //! The key signal (alpha) of a card shows it too: the texts white on black, the bars in grey.
 
@@ -18,15 +18,26 @@ const LASTS: Duration = Duration::from_millis(1800);
 /// The line's way across, seconds.
 const SWEEP: f64 = 2.0;
 
+/// Flashing: this long per flash, and dark for this long of it. Two a second: more than three can set off seizures.
+const FLASH: f64 = 0.5;
+const DARK: f64 = 0.17;
+
+fn dark(time: f64) -> bool {
+    time.rem_euclid(FLASH) >= FLASH - DARK
+}
+
 /// An output that shows it: its route, and the page's words for it (name, connection).
 #[derive(Clone, PartialEq, Debug)]
 pub struct Ask {
     pub route: Route,
     pub lines: [String; 2],
+    /// it flashes (IDENTIFY: which one of these screens is it?)
+    pub flash: bool,
 }
 
 struct Shown {
     sink: Sink,
+    flash: bool,
     /// the picture without what moves
     still: RenderTarget,
     target: RenderTarget,
@@ -58,7 +69,7 @@ impl Identify {
                 (g.BindTexture)(gl::TEXTURE_2D, still.texture);
                 (g.TexImage2D)(gl::TEXTURE_2D, 0, gl::RGBA8 as i32, w, h, 0, gl::RGBA, gl::UNSIGNED_BYTE, px.as_ptr() as *const _);
             }
-            self.shown.push(Shown { sink: a.route.sink.clone(), still, target: RenderTarget::new(g, w, h)? });
+            self.shown.push(Shown { sink: a.route.sink.clone(), flash: a.flash, still, target: RenderTarget::new(g, w, h)? });
         }
         (self.asked, self.fps) = (asked, fps);
         Ok(())
@@ -84,6 +95,12 @@ impl Identify {
             unsafe {
                 (g.Disable)(gl::SCISSOR_TEST);
                 (g.ColorMask)(1, 1, 1, 1);
+                if s.flash && dark(time) {
+                    (g.BindFramebuffer)(gl::FRAMEBUFFER, s.target.fbo);
+                    (g.ClearColor)(0.0, 0.0, 0.0, 0.0);
+                    (g.Clear)(gl::COLOR_BUFFER_BIT);
+                    continue;
+                }
                 (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, s.still.fbo);
                 (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, s.target.fbo);
                 (g.BlitFramebuffer)(0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST as _);
@@ -185,6 +202,13 @@ fn picture(w: usize, h: usize, lines: &[&str], opaque: bool) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flashes_twice_a_second() {
+        let dark: Vec<bool> = (0..50).map(|k| dark(k as f64 / 50.0)).collect();
+        assert_eq!(dark.windows(2).filter(|d| !d[0] && d[1]).count(), 2);
+        assert!(!dark[0] && dark.iter().filter(|d| **d).count() < 20, "mostly the picture");
+    }
 
     #[test]
     fn says_what_and_moves_with_the_clock() {

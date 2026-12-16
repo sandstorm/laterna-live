@@ -220,6 +220,9 @@ pub struct Switches {
     pub want_windows: Mutex<Vec<(usize, bool, Option<usize>)>>,
     /// the displays connected now, as show.json counts them
     pub displays: Mutex<Vec<String>>,
+    /// the show's frame rate, and the one the Outputs page wants from now on
+    pub fps: Mutex<f64>,
+    pub want_fps: Mutex<Option<f64>>,
     /// quit and start again (mes.rs)
     pub restart: AtomicBool,
 }
@@ -252,6 +255,8 @@ struct UiBus {
     monitor: Option<MonitorHandle>,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     fps: f64,
+    /// show.json gives the ME a frame rate of its own: the show's does not change it
+    own_fps: bool,
     /// its output window goes fullscreen (show.json, and the display is there)
     full: bool,
 }
@@ -279,6 +284,8 @@ struct App {
     opts: Options,
     pool: Option<Arc<pool::Pool>>,
     /// the internal show clock's thread and its stop flag
+    /// the internal show clock, if that is what drives the show
+    clock: Option<Arc<clock::Clock>>,
     clock_thread: Option<(std::thread::JoinHandle<()>, Arc<AtomicBool>)>,
     switches: Arc<Switches>,
     specs: Vec<BusSpec>,
@@ -345,12 +352,14 @@ pub fn run(mut opts: Options) -> Result<(), String> {
     }
     let no_window = opts.no_window;
     let switches = Arc::new(Switches::default());
+    *switches.fps.lock().unwrap() = opts.fps;
     switches.reload_pgm.store(opts.edit_pgm, Ordering::Relaxed);
     switches.on_top.store(opts.on_top, Ordering::Relaxed);
     switches.multiview.store(!no_window, Ordering::Relaxed);
     let mut app = App {
         opts,
         pool: None,
+        clock: None,
         clock_thread: None,
         switches,
         specs,
@@ -444,6 +453,7 @@ impl App {
             Some(m) => self.say(format!("show clock: ME {}", self.specs[m].name)),
             None => {
                 let stop = Arc::new(AtomicBool::new(false));
+                self.clock = Some(clock.clone());
                 self.clock_thread = Some((clock.run_internal(self.opts.fps, stop.clone()), stop));
                 self.say(format!("show clock: internal, {} fps", self.opts.fps));
             }
@@ -476,6 +486,7 @@ impl App {
                 reader,
             };
             let fps = settings.fps;
+            let own_fps = spec.config.fps.is_some();
             let name = spec.name.clone();
             let off = spec.routes.iter().any(|r| r.sink == route::Sink::Window && !r.on);
             let h = bus::start(spec, group, settings, self.opts.make_outputs, self.log.clone(), multi).map_err(|e| format!("bus {}: {}", name, e))?;
@@ -496,7 +507,7 @@ impl App {
             self.switches.windows.lock().unwrap().push(OutputWindow { open: open && el.is_some(), has: h.window.is_some(), display: h.window.and_then(|w| w.0) });
             // the brightness it had
             h.send(Cmd::Act(Action::Brightness(pool.brightness(&h.name) as f32)));
-            buses.push(UiBus { h, read, cur: None, out: None, monitor, fps, full });
+            buses.push(UiBus { h, read, cur: None, out: None, monitor, fps, own_fps, full });
         }
         let mv_h: i32 = buses.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
         let mv_size = (STRIPE + 2 * TILE_W + BRIGHT_W, mv_h.max(1) + BEAT_H);
@@ -750,6 +761,45 @@ impl App {
         self.say("the display's refresh rate is set in the system's settings here");
     }
 
+    /// The show runs at this rate from now on: its internal clock, the MEs without a rate of their own (one with a
+    /// DeckLink card keeps the card's), and the displays their outputs are full screen on.
+    fn set_show_fps(&mut self, fps: f64) {
+        self.opts.fps = fps;
+        *self.switches.fps.lock().unwrap() = fps;
+        if let Some((t, stop)) = self.clock_thread.take() {
+            stop.store(true, Ordering::Relaxed);
+            let _ = t.join();
+            if let Some(clock) = self.clock.clone() {
+                let stop = Arc::new(AtomicBool::new(false));
+                self.clock_thread = Some((clock.run_internal(fps, stop.clone()), stop));
+            }
+        }
+        let mut said = vec![format!("the show runs at {} fps", fps)];
+        for b in self.running.iter_mut().flat_map(|r| &mut r.buses).filter(|b| !b.own_fps) {
+            b.fps = fps;
+            b.h.send(Cmd::Fps(fps));
+            #[cfg(target_os = "macos")]
+            if let Some(o) = b.out.as_mut().filter(|o| o.visible && !self.opts.keep_display_mode) {
+                use winit::platform::macos::MonitorHandleExtMacOS;
+                let Some(m) = o.window.fullscreen().and(o.window.current_monitor()) else { continue };
+                match crate::display::switch(m.native_id(), crate::display::wanted_size((b.h.frames.width, b.h.frames.height)), fps) {
+                    Ok(Some(s)) => {
+                        o.switched = Some(match o.switched.take() {
+                            Some(old) => s.after(old),
+                            None => s,
+                        });
+                        said.push(format!("{}: output display switched for {} fps", b.h.name, fps));
+                    }
+                    Ok(None) => {}
+                    Err(e) => said.push(format!("{}: output display: {}", b.h.name, e)),
+                }
+            }
+        }
+        for s in said {
+            self.say(s);
+        }
+    }
+
     fn show_rate(&mut self, i: usize) {
         let Some(r) = self.running.as_mut() else { return };
         let hz = r.buses[i].out.as_ref().map_or(0.0f64, |o| o.surface.hz()).round();
@@ -757,8 +807,10 @@ impl App {
             return;
         }
         if self.clock_thread.is_some() {
-            return self.say("the show has an internal clock: its frame rate is set in show.json (\"fps\")");
+            return self.say("the show has an internal clock: its frame rate is set on the Outputs page");
         }
+        self.opts.fps = hz;
+        *self.switches.fps.lock().unwrap() = hz;
         // an ME with a DeckLink card keeps the card's rate
         for b in &mut r.buses {
             b.fps = hz;
@@ -947,6 +999,10 @@ impl App {
             mes::again();
             self.quit = true;
             return;
+        }
+        let fps = self.switches.want_fps.lock().unwrap().take();
+        if let Some(fps) = fps {
+            self.set_show_fps(fps);
         }
         let now = self.started.elapsed().as_secs_f64();
         if self.opts.seconds.is_some_and(|s| now >= s) || crate::stop::asked() {
