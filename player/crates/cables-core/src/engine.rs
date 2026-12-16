@@ -187,6 +187,9 @@ pub struct Engine {
     /// Live: a frame that still triggers this long after its first 250,000 triggers panics (a Repeat with a huge
     /// count; the patch's source catches it). None: no limit (a render may take its time).
     pub trigger_limit: Option<std::time::Duration>,
+    /// Live: files an op is given while the patch runs are read in the background, what it shows stays until then. Off
+    /// (loading, renders): the op waits for them.
+    pub background_loading: bool,
     /// this frame's triggers, and when they became many
     triggers: u64,
     many_since: Option<std::time::Instant>,
@@ -446,7 +449,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, fps_limit: 0.0, fps_limit_slack_ms: 0.0, frame_next: 0.0, frame_interval: 0.0, log: vec![], limited: Default::default(), trigger_limit: None, triggers: 0, many_since: None, random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, fps_limit: 0.0, fps_limit_slack_ms: 0.0, frame_next: 0.0, frame_interval: 0.0, log: vec![], limited: Default::default(), trigger_limit: None, background_loading: false, triggers: 0, many_since: None, random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
     }
 
     /// cgl.addNextFrameOnceCallback(cb): queue `op`'s frame_once once (already queued: no-op)
@@ -769,6 +772,7 @@ impl Engine {
         self.free_start = self.now + TIMER_START_EPS;
 
         for o in ops {
+            crate::gl::let_others();
             let name = o.get("objName").and_then(|v| v.as_str()).unwrap_or("?").to_string();
             let id = o.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
             let op = self.ops.len();
@@ -894,6 +898,7 @@ impl Engine {
         // Patch.deSerialize order: op.onLoaded() for all ops, then op.init(), then op.initVarPorts()
         // (each op's ports in creation order)
         for op in 0..self.ops.len() {
+            crate::gl::let_others();
             self.with_op(op, |o, e| o.patch_loaded(e));
         }
         for op in 0..self.ops.len() {

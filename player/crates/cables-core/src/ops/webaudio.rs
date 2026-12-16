@@ -29,7 +29,8 @@ fn audio_input(b: &mut Builder, v3: bool) -> Box<dyn Op> {
         let gain = |c: &super::mathx::Cx| if c.b(2) { 0.0 } else { c.n(1) };
         match ev {
             Ev::Loaded | Ev::Trigger(4) => {
-                input = audio::input(&c.s(0));
+                let label = c.s(0);
+                input = crate::gl::without_turn(|| audio::input(&label));
                 let g = gain(c);
                 c.setv(3, node_value(input.clone(), g));
                 c.set_bool(5, input.is_some());

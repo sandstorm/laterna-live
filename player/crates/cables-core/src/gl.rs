@@ -377,13 +377,84 @@ pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 static GL_TICKETS: std::sync::Mutex<(u64, u64)> = std::sync::Mutex::new((0, 0));
 static GL_TURN: std::sync::Condvar = std::sync::Condvar::new();
 
+thread_local! {
+    /// since when this thread has the turn
+    static TURN_SINCE: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
 pub struct SerialGuard(());
 
 impl Drop for SerialGuard {
     fn drop(&mut self) {
-        let mut t = GL_TICKETS.lock().unwrap_or_else(|e| e.into_inner());
-        t.1 += 1;
-        GL_TURN.notify_all();
+        end_turn();
+    }
+}
+
+fn begin_turn() {
+    let mut t = GL_TICKETS.lock().unwrap_or_else(|e| e.into_inner());
+    let mine = t.0;
+    t.0 += 1;
+    while t.1 != mine {
+        t = GL_TURN.wait(t).unwrap_or_else(|e| e.into_inner());
+    }
+    TURN_SINCE.set(Some(std::time::Instant::now()));
+}
+
+fn end_turn() {
+    TURN_SINCE.set(None);
+    let mut t = GL_TICKETS.lock().unwrap_or_else(|e| e.into_inner());
+    t.1 += 1;
+    GL_TURN.notify_all();
+}
+
+/// What is current on a thread, to put it back.
+#[derive(Clone, Copy)]
+struct EglCurrent {
+    display: unsafe extern "C" fn() -> *mut c_void,
+    context: unsafe extern "C" fn() -> *mut c_void,
+    surface: unsafe extern "C" fn(c_int) -> *mut c_void,
+    make_current: EglMakeCurrent,
+}
+
+static EGL_CURRENT: std::sync::OnceLock<EglCurrent> = std::sync::OnceLock::new();
+
+/// Runs `f`, which uses no GL (it reads a file, decodes, waits for another thread), without this thread's GL turn, so
+/// that the others render on; the context is current again afterwards. Just `f` when GL is not serialized.
+pub fn without_turn<T>(f: impl FnOnce() -> T) -> T {
+    if TURN_SINCE.get().is_none() {
+        return f();
+    }
+    /// takes the turn again, also when `f` panics (the turn's guard ends it then)
+    struct Back(Option<(EglCurrent, [*mut c_void; 4])>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            begin_turn();
+            if let Some((e, [dpy, draw, read, ctx])) = self.0 {
+                unsafe { (e.make_current)(dpy, draw, read, ctx) };
+            }
+        }
+    }
+    let was = EGL_CURRENT.get().and_then(|e| unsafe {
+        const DRAW: c_int = 0x3059;
+        const READ: c_int = 0x305A;
+        let was = [(e.display)(), (e.surface)(DRAW), (e.surface)(READ), (e.context)()];
+        if was[3].is_null() {
+            return None;
+        }
+        (e.make_current)(was[0], std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+        Some((*e, was))
+    });
+    end_turn();
+    let _back = Back(was);
+    f()
+}
+
+/// In long GL work (loading a patch, compiling its shaders): lets the threads that wait for a turn go first once this
+/// one has had it for a while.
+pub fn let_others() {
+    const SLICE: std::time::Duration = std::time::Duration::from_millis(3);
+    if TURN_SINCE.get().is_some_and(|t| t.elapsed() > SLICE) {
+        without_turn(|| ());
     }
 }
 
@@ -392,12 +463,7 @@ pub fn serial() -> Option<SerialGuard> {
     if !SERIALIZE.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
-    let mut t = GL_TICKETS.lock().unwrap_or_else(|e| e.into_inner());
-    let mine = t.0;
-    t.0 += 1;
-    while t.1 != mine {
-        t = GL_TURN.wait(t).unwrap_or_else(|e| e.into_inner());
-    }
+    begin_turn();
     Some(SerialGuard(()))
 }
 
@@ -504,6 +570,12 @@ impl Headless {
                 return Err(format!("eglMakeCurrent failed (0x{:x})", egl_error()));
             }
 
+            EGL_CURRENT.get_or_init(|| EglCurrent {
+                display: std::mem::transmute(egl_fn("eglGetCurrentDisplay")),
+                context: std::mem::transmute(egl_fn("eglGetCurrentContext")),
+                surface: std::mem::transmute(egl_fn("eglGetCurrentSurface")),
+                make_current: std::mem::transmute(egl_fn("eglMakeCurrent")),
+            });
             let gl = Gl::load(&|name| {
                 let p = sym(gles, name);
                 if p.is_null() { get_proc(cstr(name).as_ptr()) } else { p }

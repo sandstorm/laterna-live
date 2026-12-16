@@ -73,7 +73,8 @@ impl Param {
 pub trait Content {
     /// Renders the frame `time` seconds after the start into `fbo` (at the size it was loaded for).
     fn frame(&mut self, time: f64, fbo: GLuint);
-    /// It runs live: a frame that never ends (a Repeat with a huge count) panics instead of holding up the show.
+    /// It runs live (called once it has loaded): a frame that never ends (a Repeat with a huge count) panics instead of
+    /// holding up the show, and images it is given from now on are read in the background.
     fn set_live(&mut self) {}
     /// Its controls.
     fn params(&self) -> Vec<Param> {
@@ -397,6 +398,7 @@ const LIVE_TRIGGERS: std::time::Duration = std::time::Duration::from_secs(2);
 impl Content for Patch {
     fn set_live(&mut self) {
         self.engine.trigger_limit = Some(LIVE_TRIGGERS);
+        self.engine.background_loading = true;
     }
 
     fn frame(&mut self, time: f64, fbo: GLuint) {
@@ -644,6 +646,93 @@ mod tests {
         p.set_param(&img[0].name, &json!(other.to_string_lossy()));
         p.frame(0.0, 0);
         assert_eq!(width(&p.engine), want);
+    }
+
+    /// Live, an image set while the patch runs is read in the background: the old one stays until then, of several
+    /// changes in a row the last one is shown in the end, and a file that is no image changes nothing.
+    #[test]
+    fn live_images_load_in_the_background() {
+        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("cn-bg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for w in [2u32, 300, 5, 7] {
+            std::fs::write(dir.join(format!("{}.png", w)), crate::png::encode_rgba(w, 300, &vec![9u8; (w * 300 * 4) as usize])).unwrap();
+        }
+        std::fs::write(dir.join("bad.png"), "no").unwrap();
+        let ctx = Headless::new(16, 16).unwrap();
+        let path = dir.join("patch.json");
+        std::fs::write(&path, json!({"ops": [{"id": "t", "objName": "Ops.Gl.Texture_v2", "portsIn": [{"name": "File", "value": "2.png"}]}]}).to_string()).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        p.set_live();
+        let (file, width) = (p.engine.find_port(0, "File").unwrap(), p.engine.find_port(0, "Width").unwrap());
+        let set = |p: &mut Patch, n: &str| p.engine.set(file, Value::Str(n.into()));
+        p.frame(0.0, ctx.fbo);
+        assert_eq!(p.engine.num(width), 2.0, "there from the first frame");
+        for n in ["300.png", "5.png", "7.png"] {
+            set(&mut p, n);
+            assert_eq!(p.engine.num(width), 2.0, "the old one stays");
+        }
+        let mut seen = vec![2.0];
+        let t = std::time::Instant::now();
+        while *seen.last().unwrap() != 7.0 && t.elapsed().as_secs() < 10 {
+            p.frame(t.elapsed().as_secs_f64(), ctx.fbo);
+            let w = p.engine.num(width);
+            if *seen.last().unwrap() != w {
+                seen.push(w);
+            }
+        }
+        assert_eq!(seen, [2.0, 300.0, 7.0]);
+        set(&mut p, "bad.png");
+        let t = std::time::Instant::now();
+        while !p.engine.log.iter().any(|l| l.contains("bad.png")) && t.elapsed().as_secs() < 10 {
+            p.frame(20.0 + t.elapsed().as_secs_f64(), ctx.fbo);
+        }
+        assert!(p.engine.log.iter().any(|l| l.contains("bad.png")) && p.engine.num(width) == 7.0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Serialized GL: a thread gives its turn up while it reads or waits, another one renders meanwhile, and the first
+    /// one's context is current again afterwards (also when what it did panicked).
+    #[test]
+    fn others_render_without_the_turn() {
+        use crate::gl::{self, SERIALIZE};
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let ctx = Headless::new(4, 4).unwrap();
+        let group = ctx.share_group();
+        ctx.release_current();
+        SERIALIZE.store(true, std::sync::atomic::Ordering::Relaxed);
+        let clear = |c: &Headless, v: f32| unsafe {
+            (c.gl.BindFramebuffer)(gl::FRAMEBUFFER, c.fbo);
+            (c.gl.ClearColor)(v, v, v, 1.0);
+            (c.gl.Clear)(gl::COLOR_BUFFER_BIT);
+        };
+        let turn = ctx.turn().unwrap();
+        clear(&ctx, 1.0);
+        // it waits for the other thread's frame, which needs the turn: without giving it up this never ends
+        let px = gl::without_turn(|| {
+            std::thread::scope(|s| {
+                s.spawn(move || {
+                    let group = group;
+                    let guard = gl::serial();
+                    let other = Headless::new_shared(&group, 4, 4).unwrap();
+                    clear(&other, 0.0);
+                    let px = other.read_rgba()[0];
+                    other.destroy();
+                    drop(guard);
+                    px
+                })
+                .join()
+                .unwrap()
+            })
+        });
+        assert_eq!((px, ctx.read_rgba()[0]), (0, 255));
+        let r = std::panic::catch_unwind(|| gl::without_turn(|| panic!("while reading")));
+        assert!(r.is_err());
+        assert_eq!(ctx.read_rgba()[0], 255);
+        drop(turn);
+        assert!(gl::serial().is_some(), "the next one gets its turn");
+        SERIALIZE.store(false, std::sync::atomic::Ordering::Relaxed);
+        ctx.make_current_surfaceless();
     }
 
     /// TextTexture makes a new texture when its text changes: the old ones are deleted (the number of live

@@ -698,6 +698,7 @@ impl Shader {
             self.needs_compile = false;
             return;
         }
+        gl::let_others();
         unsafe {
             let compile = |kind, src: &str| -> Result<GLuint, String> {
                 let s = (gl.CreateShader)(kind);

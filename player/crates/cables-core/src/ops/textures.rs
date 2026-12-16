@@ -1,6 +1,8 @@
 //! Image file textures: Ops.Gl.Texture_v3 (current) and Ops.Gl.Texture_v2.
 //! Files load synchronously when the File port changes; the browser loads asynchronously,
 //! but the conformance protocol waits for loading to finish before the first frame.
+//! Live (`Engine::background_loading`), a file set while the patch runs is read and decoded on a thread; the last
+//! texture stays until it is there.
 
 use crate::engine::{Builder, Engine, Op, PortId};
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
@@ -22,6 +24,18 @@ struct TextureFile {
     /// set once the patch finished loading; before that, changes just mark the file dirty
     ready: bool,
     v2: bool,
+    /// the file being read in the background
+    pending: Option<Pending>,
+    /// the ports changed since `pending` started: load again once it is done (one at a time, so that a port that
+    /// changes every frame still shows something)
+    again: bool,
+}
+
+struct Pending {
+    name: String,
+    filter: Filter,
+    wrap: Wrap,
+    image: std::sync::mpsc::Receiver<Result<crate::image::Rgba, String>>,
 }
 
 pub fn texture_v3(b: &mut Builder) -> Box<dyn Op> {
@@ -45,9 +59,12 @@ pub fn texture_v3(b: &mut Builder) -> Box<dyn Op> {
         loaded_name: None,
         ready: false,
         v2: false,
+        pending: None,
+        again: false,
     };
     let empty = b.e.cgl.empty_texture();
     b.e.set_texture(op.out, Some(empty));
+    b.before_frame();
     Box::new(op)
 }
 
@@ -69,9 +86,12 @@ pub fn texture_v2(b: &mut Builder) -> Box<dyn Op> {
         loaded_name: None,
         ready: false,
         v2: true,
+        pending: None,
+        again: false,
     };
     let empty = b.e.cgl.empty_texture();
     b.e.set_texture(op.out, Some(empty));
+    b.before_frame();
     Box::new(op)
 }
 
@@ -96,32 +116,41 @@ pub fn resolve_asset(e: &Engine, name: &str) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
-/// An encoded image (PNG, JPEG, WebP) as an RGBA8 texture, uploaded like CGL.Texture.initTexture: GL's
-/// first row is the bottom one, so images are flipped unless `flip` (UNPACK_FLIP_Y_WEBGL when !flip),
-/// colours premultiplied with `premultiply` (UNPACK_PREMULTIPLY_ALPHA_WEBGL). Returns (texture, w, h).
-pub fn image_texture(e: &mut Engine, bytes: &[u8], filter: Filter, wrap: Wrap, flip: bool, premultiply: bool) -> Result<(std::rc::Rc<Texture>, usize, usize), String> {
-    let img = crate::image::decode(bytes)?;
+/// An encoded image (PNG, JPEG, WebP) as the rows and colours CGL.Texture.initTexture uploads: GL's first row is the
+/// bottom one, so images are flipped unless `flip` (UNPACK_FLIP_Y_WEBGL when !flip), colours premultiplied with
+/// `premultiply` (UNPACK_PREMULTIPLY_ALPHA_WEBGL).
+fn decode(bytes: &[u8], flip: bool, premultiply: bool) -> Result<crate::image::Rgba, String> {
+    let mut img = crate::image::decode(bytes)?;
     let (w, h) = (img.width as usize, img.height as usize);
-    let mut data = img.data;
     if !flip {
         let row = w * 4;
-        let mut flipped = vec![0u8; data.len()];
+        let mut flipped = vec![0u8; img.data.len()];
         for y in 0..h {
-            flipped[y * row..(y + 1) * row].copy_from_slice(&data[(h - 1 - y) * row..(h - y) * row]);
+            flipped[y * row..(y + 1) * row].copy_from_slice(&img.data[(h - 1 - y) * row..(h - y) * row]);
         }
-        data = flipped;
+        img.data = flipped;
     }
     if premultiply {
-        for px in data.chunks_mut(4) {
+        for px in img.data.chunks_mut(4) {
             let a = px[3] as u32;
             for c in &mut px[..3] {
                 *c = ((*c as u32 * a + 127) / 255) as u8;
             }
         }
     }
-    let tex = Texture::new(&e.cgl.gl, w as i32, h as i32, filter, wrap, PixelFormat::Rgba8, Some(&data));
+    Ok(img)
+}
+
+fn upload(e: &mut Engine, img: &crate::image::Rgba, filter: Filter, wrap: Wrap) -> std::rc::Rc<Texture> {
+    let tex = Texture::new(&e.cgl.gl, img.width as i32, img.height as i32, filter, wrap, PixelFormat::Rgba8, Some(&img.data));
     e.cgl.state.vao = 0;
-    Ok((tex, w, h))
+    tex
+}
+
+/// An encoded image as an RGBA8 texture (see `decode`). Returns (texture, w, h).
+pub fn image_texture(e: &mut Engine, bytes: &[u8], filter: Filter, wrap: Wrap, flip: bool, premultiply: bool) -> Result<(std::rc::Rc<Texture>, usize, usize), String> {
+    let img = crate::gl::without_turn(|| decode(bytes, flip, premultiply))?;
+    Ok((upload(e, &img, filter, wrap), img.width as usize, img.height as usize))
 }
 
 impl TextureFile {
@@ -139,17 +168,40 @@ impl TextureFile {
         // Texture_v3 uploads an ImageBitmap (premultiplyAlpha "none"); WebGL ignores
         // UNPACK_PREMULTIPLY_ALPHA for ImageBitmaps, so only the v2 image path premultiplies.
         let premultiply = e.bool(self.premultiply) && self.v2;
-        let loaded = std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| image_texture(e, &b, filter, wrap, e.bool(self.flip), premultiply));
-        let (tex, w, h) = match loaded {
-            Ok(t) => t,
+        let flip = e.bool(self.flip);
+        let read = move || std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| decode(&b, flip, premultiply));
+        if !e.background_loading {
+            let img = crate::gl::without_turn(read);
+            return self.show(e, name, filter, wrap, img);
+        }
+        if self.pending.is_some() {
+            self.again = true;
+            return;
+        }
+        let (tx, image) = std::sync::mpsc::channel();
+        let thread = std::thread::Builder::new().name("image".into()).spawn(move || {
+            let _ = tx.send(read());
+        });
+        match thread {
+            Ok(_) => self.pending = Some(Pending { name, filter, wrap, image }),
+            Err(err) => e.log.push(format!("texture {}: {}", name, err)),
+        }
+    }
+
+    /// The decoded file `name` on the outputs.
+    fn show(&mut self, e: &mut Engine, name: String, filter: Filter, wrap: Wrap, img: Result<crate::image::Rgba, String>) {
+        let img = match img {
+            Ok(i) => i,
             Err(err) => {
                 e.log.push(format!("texture {}: {}", name, err));
                 return;
             }
         };
-        e.set_num(self.width, w as f64);
-        e.set_num(self.height, h as f64);
-        e.set_num(self.ratio, w as f64 / h as f64);
+        let tex = upload(e, &img, filter, wrap);
+        let (w, h) = (img.width as f64, img.height as f64);
+        e.set_num(self.width, w);
+        e.set_num(self.height, h);
+        e.set_num(self.ratio, w / h);
         e.set_texture(self.out, Some(tex));
         e.set_num(self.loaded, 1.0);
         self.loaded_name = Some(name);
@@ -157,6 +209,23 @@ impl TextureFile {
 }
 
 impl Op for TextureFile {
+    fn before_frame(&mut self, e: &mut Engine, _now: f64) {
+        use std::sync::mpsc::TryRecvError;
+        let Some(p) = &self.pending else { return };
+        let img = match p.image.try_recv() {
+            Err(TryRecvError::Empty) => return,
+            Ok(i) => i,
+            Err(TryRecvError::Disconnected) => Err("decoding crashed".into()),
+        };
+        let p = self.pending.take().unwrap();
+        // switched off meanwhile: loaded when it is switched on again
+        if e.bool(self.active) {
+            self.show(e, p.name, p.filter, p.wrap, img);
+        }
+        if std::mem::take(&mut self.again) {
+            self.load(e);
+        }
+    }
     fn patch_loaded(&mut self, e: &mut Engine) {
         self.ready = true;
         self.load(e);

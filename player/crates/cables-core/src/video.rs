@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
 use std::sync::Arc;
 
 use ffmpeg_next as ff;
@@ -55,7 +55,7 @@ impl Video {
             .name("video".into())
             .spawn(move || decode_thread(p, looping, s, meta_tx, tx))
             .map_err(|e| e.to_string())?;
-        let meta = meta_rx.recv().map_err(|_| "video: decoder thread ended".to_string())??;
+        let meta = crate::gl::without_turn(|| meta_rx.recv()).map_err(|_| "video: decoder thread ended".to_string())??;
         Ok(Video { width: meta.width, height: meta.height, duration: meta.duration, rx, seek, gen: 0, cur: None, next: None, ended: false, pass_offset: 0.0, looping })
     }
 
@@ -70,7 +70,12 @@ impl Video {
 
     fn recv(&mut self) -> Option<Frame> {
         loop {
-            match self.rx.recv() {
+            // a frame that is not there yet: the others render while this waits
+            let got = match self.rx.try_recv() {
+                Err(TryRecvError::Empty) => crate::gl::without_turn(|| self.rx.recv()).map_err(|_| TryRecvError::Disconnected),
+                r => r,
+            };
+            match got {
                 Ok(Ok(mut f)) if f.seek_gen == self.gen => {
                     f.time += self.pass_offset;
                     return Some(f);

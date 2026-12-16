@@ -257,7 +257,7 @@ impl GltfSceneV4 {
         };
         let parsed = match super::textures::resolve_asset(e, &name) {
             None => Err(format!("file not found: {}", name)),
-            Some(path) => std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| Gltf::parse(&b, opts)),
+            Some(path) => crate::gl::without_turn(|| std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| Gltf::parse(&b, opts))),
         };
         // v5: the materials' textures (GltfTexture: ImageBitmap, flipped, anisotropic 4), loaded before
         // finishLoading continues (gltf.loadingTextures)
