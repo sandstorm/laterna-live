@@ -243,6 +243,9 @@ gl_api! {
     fn GetIntegerv(p: GLenum, out: *mut GLint);
     fn IsEnabled(cap: GLenum) -> u8;
     fn DeleteProgram(p: GLuint);
+    fn IsProgram(p: GLuint) -> u8;
+    fn IsBuffer(b: GLuint) -> u8;
+    fn IsTexture(t: GLuint) -> u8;
     fn DrawArraysInstanced(mode: GLenum, first: GLint, count: GLsizei, n: GLsizei);
     fn FenceSync(condition: GLenum, flags: GLuint) -> *mut c_void;
     fn WaitSync(sync: *mut c_void, flags: GLuint, timeout: u64);
@@ -250,6 +253,12 @@ gl_api! {
 }
 
 impl Gl {
+    /// How many programs, buffers and textures there are in the context's share group (tests for leaks; names up to
+    /// 20000).
+    pub fn live_objects(&self) -> [usize; 3] {
+        [self.IsProgram, self.IsBuffer, self.IsTexture].map(|is| (1..20_000).filter(|n| unsafe { is(*n) } != 0).count())
+    }
+
     /// A program from a vertex and a fragment shader; a compile or link error is the driver's log.
     pub fn program(&self, vs: &str, fs: &str) -> Result<GLuint, String> {
         let v = self.shader(VERTEX_SHADER, vs, "vertex")?;

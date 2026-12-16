@@ -15,7 +15,7 @@ mod mathx;
 mod imagecompose;
 mod textures;
 mod meshes;
-mod text;
+pub(crate) mod text;
 mod timeline;
 mod values;
 // --- anim ---

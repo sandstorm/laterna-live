@@ -25,21 +25,13 @@ struct AtlasChar {
 }
 
 #[derive(Default)]
-struct Atlas {
+pub(crate) struct Atlas {
     characters: Vec<char>,
     chars: HashMap<char, AtlasChar>,
     texture: Option<Rc<Texture>>,
     filter: Option<Filter>,
     /// font.lastChange: bumped on every re-render so other ops sharing the atlas rebuild meshes
     version: u64,
-}
-
-thread_local! {
-    static ATLASES: RefCell<HashMap<String, Rc<RefCell<Atlas>>>> = RefCell::new(HashMap::new());
-}
-
-fn atlas_for(font: &str) -> Rc<RefCell<Atlas>> {
-    ATLASES.with(|a| a.borrow_mut().entry(font.to_string()).or_default().clone())
 }
 
 impl Atlas {
@@ -203,8 +195,9 @@ fn text_mesh(b: &mut Builder, v3: bool) -> Box<dyn Op> {
 }
 
 impl TextMeshV2 {
-    fn atlas(&self, e: &Engine) -> Rc<RefCell<Atlas>> {
-        atlas_for(&e.get(self.font).as_str())
+    fn atlas(&self, e: &mut Engine) -> Rc<RefCell<Atlas>> {
+        let font = e.get(self.font).as_str();
+        e.cgl.atlases.entry(font).or_default().clone()
     }
 
     fn generate_texture(&mut self, e: &mut Engine) {

@@ -842,6 +842,7 @@ impl Bus {
             b.delete(&self.gl.gl);
         }
         self.pvw_full.delete(&self.gl.gl);
+        self.mixer.delete(&self.gl.gl);
     }
 
     /// The commands waiting, and the demo show's next move; true: quit.

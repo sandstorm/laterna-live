@@ -151,6 +151,15 @@ impl Mixer {
         }
     }
 
+    /// Deletes its programs and vertex array (its layers free theirs when they are dropped).
+    pub fn delete(&self, g: &Gl) {
+        unsafe {
+            (g.DeleteProgram)(self.weighted);
+            (g.DeleteProgram)(self.up);
+            (g.DeleteVertexArrays)(1, &self.vao);
+        }
+    }
+
     /// Draws `tex` (a smaller render) over all of `fbo`, scaled up bilinearly; `dither`: with a fine noise, new
     /// every frame (`seed`).
     pub fn upscale(&self, g: &Gl, fbo: GLuint, width: i32, height: i32, tex: GLuint, dither: bool, seed: f32) {

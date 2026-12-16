@@ -69,7 +69,9 @@ pub fn attribute_slot(name: &str) -> Option<GLuint> {
     ATTRIBUTES.iter().find(|(n, _)| *n == name).map(|(_, s)| *s)
 }
 
+/// Its vertex array and buffers are deleted with it (or by `dispose` before).
 pub struct Mesh {
+    gl: Gl,
     vao: GLuint,
     buffers: Vec<GLuint>,
     count: i32,
@@ -122,7 +124,7 @@ impl Mesh {
                 buffers.push(b);
             }
             (gl.BindVertexArray)(0);
-            Mesh { vao, buffers, count: if indexed { g.indices.len() as i32 } else { n as i32 }, indexed, instances: 0, instance_buffers: vec![], prim: None, source: Some(Box::new(g.clone())), wire: Default::default() }
+            Mesh { gl: *gl, vao, buffers, count: if indexed { g.indices.len() as i32 } else { n as i32 }, indexed, instances: 0, instance_buffers: vec![], prim: None, source: Some(Box::new(g.clone())), wire: Default::default() }
         }
     }
 
@@ -193,6 +195,8 @@ impl Mesh {
             (gl.DeleteVertexArrays)(1, &self.vao);
         }
         self.buffers.clear();
+        self.instance_buffers.clear();
+        self.vao = 0;
     }
 
     /// mesh.render with shader.wireframe: draws an unindexed copy (geom.unIndex(), which
@@ -221,6 +225,15 @@ impl Mesh {
             }
         }
         self.wire.borrow()
+    }
+}
+
+impl Drop for Mesh {
+    fn drop(&mut self) {
+        if self.vao != 0 {
+            let gl = self.gl;
+            self.dispose(&gl);
+        }
     }
 }
 
@@ -688,7 +701,7 @@ impl Shader {
         unsafe {
             let compile = |kind, src: &str| -> Result<GLuint, String> {
                 let s = (gl.CreateShader)(kind);
-                let c = CString::new(src).unwrap();
+                let c = CString::new(src).map_err(|e| e.to_string())?;
                 (gl.ShaderSource)(s, 1, &c.as_ptr(), std::ptr::null());
                 (gl.CompileShader)(s);
                 let mut ok = 0;
@@ -697,11 +710,18 @@ impl Shader {
                     let mut log = vec![0u8; 4096];
                     let mut len = 0;
                     (gl.GetShaderInfoLog)(s, 4096, &mut len, log.as_mut_ptr() as *mut _);
+                    (gl.DeleteShader)(s);
                     return Err(String::from_utf8_lossy(&log[..len as usize]).into_owned());
                 }
                 Ok(s)
             };
-            let result = compile(gl::VERTEX_SHADER, &vs).and_then(|v| compile(gl::FRAGMENT_SHADER, &fs).map(|f| (v, f)));
+            let result = compile(gl::VERTEX_SHADER, &vs).and_then(|v| match compile(gl::FRAGMENT_SHADER, &fs) {
+                Ok(f) => Ok((v, f)),
+                Err(e) => {
+                    (gl.DeleteShader)(v);
+                    Err(e)
+                }
+            });
             let (v, f) = match result {
                 Ok(x) => x,
                 Err(e) => {
@@ -890,6 +910,8 @@ pub struct Cgl {
     cull_stack: Vec<bool>,
     cull_facing_stack: Vec<gl::GLenum>,
     pub fonts: crate::fonts::FontDb,
+    /// the character atlases of the TextMesh ops, by font
+    pub(crate) atlases: std::collections::HashMap<String, std::rc::Rc<std::cell::RefCell<crate::ops::text::Atlas>>>,
     blend_stack: Vec<bool>,
     fb_stack: Vec<GLuint>,
     /// cgl.currentTextureEffect (set by ImageCompose ops while their children run)
@@ -983,6 +1005,7 @@ impl Cgl {
             cull_stack: vec![],
             cull_facing_stack: vec![],
             fonts: Default::default(),
+            atlases: Default::default(),
             blend_stack: vec![],
             fb_stack: vec![],
             current_effect: None,
@@ -1380,6 +1403,15 @@ impl Cgl {
             } else {
                 (self.gl.DrawArrays)(prim, 0, mesh.count);
             }
+        }
+    }
+}
+
+impl Drop for Cgl {
+    /// The programs are shared with the other contexts of the group: they would outlive this one.
+    fn drop(&mut self) {
+        for (_, p) in self.programs.drain() {
+            unsafe { (self.gl.DeleteProgram)(p) };
         }
     }
 }

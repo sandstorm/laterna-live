@@ -511,7 +511,9 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     if let Some(m) = mid.take() {
         m.delete(&ctx.gl);
     }
-    drop(mixer);
+    if let Some(m) = mixer.take() {
+        m.delete(&ctx.gl);
+    }
     for s in slots {
         s.delete(&ctx.gl);
     }
@@ -599,6 +601,54 @@ mod tests {
         }
         drop(s);
         join_orphans();
+    }
+
+    /// Sources come and go (restart on take makes a new one per take): nothing of them stays in the share group, also
+    /// not of one that renders smaller (a mixer scales it up), one that crashed, or one that does not load.
+    #[test]
+    fn dropped_sources_free_their_gl_objects() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("cn-source-leak-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let link = |a: &str, p: &str, b: &str, q: &str| serde_json::json!({"objOut": a, "portOut": p, "objIn": b, "portIn": q});
+        let patch = serde_json::json!({"ops": [
+            {"id": "loop", "objName": "Ops.Gl.MainLoop_v2", "portsOut": [{"name": "trigger", "links": [link("loop", "trigger", "text", "Render"), link("loop", "trigger", "mat", "Render")]}]},
+            {"id": "text", "objName": "Ops.Gl.Meshes.TextMesh_v2", "portsIn": [{"name": "Text", "value": "take"}]},
+            {"id": "mat", "objName": "Ops.Gl.Shader.BasicMaterial_v3", "portsOut": [{"name": "Next", "links": [link("mat", "Next", "rect", "render")]}]},
+            {"id": "rect", "objName": "Ops.Graphics.Meshes.Rectangle_v4"}
+        ]});
+        let file = dir.join("patch.json");
+        std::fs::write(&file, patch.to_string()).unwrap();
+        let file = file.to_string_lossy().into_owned();
+        let gl = Headless::new(16, 16).unwrap();
+        let before = gl.gl.live_objects();
+        let mut during = before;
+        for k in 0..12 {
+            let (patch, scale) = match k % 4 {
+                0 | 1 => (file.as_str(), Scale::default()),
+                2 => (file.as_str(), Scale { div: 2, dither: false }),
+                _ if k < 8 => (CRASH_TEST, Scale::default()),
+                _ => ("/no/such/patch.json", Scale::default()),
+            };
+            let s = Source::spawn("leak".into(), patch.into(), gl.share_group(), (64, 36), scale, false, Default::default(), String::new()).unwrap();
+            for t in 1..6 {
+                s.tick(t, Cap::default());
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let t = Instant::now();
+            while s.status() == Status::Loading && t.elapsed() < Duration::from_secs(10) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            if k == 0 {
+                assert_eq!(s.status(), Status::Ready);
+                during = gl.gl.live_objects();
+            }
+            drop(s);
+            join_orphans();
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(during[0] > before[0] && during[1] > before[1] && during[2] > before[2], "they do make some: {:?} {:?}", before, during);
+        assert_eq!(gl.gl.live_objects(), before, "programs, buffers, textures (with one source: {:?})", during);
     }
 
     /// The example shaders in shows/shaders load and render.
