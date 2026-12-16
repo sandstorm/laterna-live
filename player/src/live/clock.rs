@@ -3,36 +3,67 @@
 //! start of each of its frames; the others wait for the next tick and render then. Or no ME is the master and a
 //! thread advances it at the frame rate ("clock": "internal"). Sources are ticked with the tick, so a source
 //! used by two MEs renders once per tick.
+//!
+//! When the master stops ticking (it hangs or ended), the first follower that has waited long enough advances the
+//! clock itself, so the other MEs and their sources go on; the master's next tick takes over again.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-#[derive(Default)]
+/// Frame periods without a tick after which the master counts as stopped.
+const MASTER_LOST: u32 = 3;
+
+struct State {
+    tick: u64,
+    /// when the last tick came
+    at: Instant,
+    /// the last tick came from a follower: the master is gone, the followers keep the pace
+    lost: bool,
+}
+
 pub struct Clock {
-    tick: Mutex<u64>,
+    state: Mutex<State>,
     cv: Condvar,
+}
+
+impl Default for Clock {
+    fn default() -> Clock {
+        Clock { state: Mutex::new(State { tick: 0, at: Instant::now(), lost: false }), cv: Condvar::new() }
+    }
 }
 
 impl Clock {
     /// The next tick (the master, at the start of its frame).
     pub fn advance(&self) -> u64 {
-        let mut t = self.tick.lock().unwrap();
-        *t += 1;
+        self.step(&mut self.state.lock().unwrap(), false)
+    }
+
+    fn step(&self, s: &mut State, lost: bool) -> u64 {
+        s.tick += 1;
+        s.at = Instant::now();
+        s.lost = lost;
         self.cv.notify_all();
-        *t
+        s.tick
     }
 
     pub fn now(&self) -> u64 {
-        *self.tick.lock().unwrap()
+        self.state.lock().unwrap().tick
     }
 
-    /// Waits for a tick after `last` (a follower); after `timeout` without one (the master stopped), the current
-    /// one.
-    pub fn wait_after(&self, last: u64, timeout: Duration) -> u64 {
-        let t = self.tick.lock().unwrap();
-        let (t, _) = self.cv.wait_timeout_while(t, timeout, |t| *t <= last).unwrap();
-        *t
+    /// Waits for a tick after `last` (a follower). Without one for MASTER_LOST frame periods (the master stopped) it
+    /// advances the clock itself, from then on every `period` until the master ticks again.
+    pub fn wait_after(&self, last: u64, period: Duration) -> u64 {
+        let mut s = self.state.lock().unwrap();
+        while s.tick <= last {
+            let due = s.at + if s.lost { period } else { period * MASTER_LOST };
+            let now = Instant::now();
+            if now >= due {
+                return self.step(&mut s, true);
+            }
+            s = self.cv.wait_timeout(s, due - now).unwrap().0;
+        }
+        s.tick
     }
 
     /// Advances the clock at `fps` on a thread until `stop` is set (the internal clock).
@@ -65,7 +96,6 @@ mod tests {
     #[test]
     fn followers_wait_for_the_next_tick() {
         let c = Arc::new(Clock::default());
-        assert_eq!(c.wait_after(0, Duration::from_millis(1)), 0, "no tick yet: times out");
         let c2 = c.clone();
         let t = std::thread::spawn(move || c2.wait_after(0, Duration::from_secs(5)));
         std::thread::sleep(Duration::from_millis(20));
@@ -77,5 +107,34 @@ mod tests {
         assert!(t > 1);
         stop.store(true, Ordering::Relaxed);
         h.join().unwrap();
+    }
+
+    /// The master stops: two followers keep the clock going at about the frame rate (one tick per period, not one
+    /// each); the master takes over again with its next tick.
+    #[test]
+    fn followers_keep_the_clock_going_without_the_master() {
+        let c = Arc::new(Clock::default());
+        c.advance();
+        let period = Duration::from_millis(20);
+        let start = Instant::now();
+        let follow = || {
+            let c = c.clone();
+            std::thread::spawn(move || {
+                let mut last = 1;
+                while start.elapsed() < Duration::from_millis(600) {
+                    let t = c.wait_after(last, period);
+                    assert!(t > last, "always a new tick");
+                    last = t;
+                }
+            })
+        };
+        let (a, b) = (follow(), follow());
+        a.join().unwrap();
+        b.join().unwrap();
+        let n = c.now();
+        // 600 ms: 3 periods until the master counts as lost, then one tick per period (30 at most; a busy machine: fewer)
+        assert!((8..=32).contains(&n), "{} ticks", n);
+        assert_eq!(c.advance(), n + 1);
+        assert!(!c.state.lock().unwrap().lost, "the master is back");
     }
 }

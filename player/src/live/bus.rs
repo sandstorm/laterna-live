@@ -705,7 +705,7 @@ impl Bus {
             self.tick = if self.master {
                 self.clock.advance()
             } else {
-                self.clock.wait_after(self.tick, Duration::from_secs_f64(3.0 * period))
+                self.clock.wait_after(self.tick, Duration::from_secs_f64(period))
             };
             self.lap.mark(&mut self.times, Stage::Clock);
             self.entries = self.pool.entries();
