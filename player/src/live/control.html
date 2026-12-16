@@ -46,9 +46,10 @@ button:active { filter: brightness(1.3); }
 .me .bus { flex: 1; min-width: 0; text-align: left; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; }
 .me .name { font-weight: 800; font-size: 15px; }
 .me .on { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#more { position: relative; }
-#more.drops::after { content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #ff6a60; }
 #health { opacity: .75; }
+/* its load, and in red the pictures that did not come; always the same width */
+.me .hb { flex: none; width: 84px; padding: 0 8px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); white-space: nowrap; }
+.me .hb.had { color: var(--yellow); } .me .hb.bad { color: #fff; background: var(--red); }
 @media (max-width: 760px) { .topbar { height: auto; flex-wrap: wrap; } .buses { order: -1; flex-basis: 100%; height: 44px; } }
 /* what is not needed all the time, over the page next to its button */
 .fly { position: fixed; z-index: 30; width: min(430px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; background: #262626; border: 1px solid #4a4a4a;
@@ -85,21 +86,35 @@ button:active { filter: brightness(1.3); }
 .src .cost.hot > span { background: var(--red); }
 .src .ms { position: absolute; bottom: 7px; right: 7px; font-size: 9px; color: rgba(255,255,255,.4); font-variant-numeric: tabular-nums; pointer-events: none; }
 .src .capb { display: inline-block; margin-left: 5px; padding: 0 4px; border-radius: 3px; background: rgba(0,0,0,.6); color: var(--yellow); font-size: 10px; }
-/* the grid with its labels at the left, the APC's first five round buttons at the right */
-.deck { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) 84px; gap: 8px; }
-.side { display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.side button { position: relative; overflow: hidden; font-weight: 800; font-size: 19px; letter-spacing: .04em; min-height: 0; padding: 0; }
+/* the grid with its labels at the left; at the right, as on the APC, the MEs at the top, CUT and AUTO at the bottom */
+.deck { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) 84px; gap: 8px; } .deck[hidden] { display: none; }
+.side { display: flex; flex-direction: column; gap: 6px; }
+.side button { position: relative; overflow: hidden; font-weight: 800; font-size: 19px; letter-spacing: .04em; height: 84px; padding: 0; flex: none; }
 .side button small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--dim); }
 .side button.lit { background: var(--red); color: #fff; } .side button.lit small { color: #fff; }
-.side button:disabled { opacity: .35; }
-.side .turn { font-size: 24px; line-height: 1.05; }
 .side .prog { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: #fff; }
-.hint { flex: none; color: var(--dim); font-size: 13px; } .hint:empty { display: none; }
-/* one column per patch, 8 to a page (4 on a phone); swiped by whole pages */
-.gridwrap { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+#mes { display: flex; flex-direction: column; gap: 6px; margin-bottom: auto; }
+#mes button { height: 42px; font-size: 13px; letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; } #mes button.on { background: var(--yellow); color: #000; }
+/* one column per patch of the layer; they keep a width one can hit: a small screen scrolls sideways */
+.gridwrap { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .gridwrap::-webkit-scrollbar { display: none; }
-.gridwrap.free { scroll-snap-type: none; }
-.gridwrap .snap { scroll-snap-align: start; scroll-snap-stop: always; }
+.layb { height: 100%; width: 100%; padding: 2px 4px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 16px; min-width: 0; }
+.layb small { font-size: 10px; font-weight: 600; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.layb.none { opacity: .35; } .layb.on { background: var(--yellow); color: #000; opacity: 1; } .layb.on small { color: #333; }
+/* setup: every layer of the ME at once, and all patches to put there */
+.arrange { flex: none; max-height: 72vh; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 6px; } .arrange[hidden] { display: none; }
+.arrange .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--dim); } .arrange .tools b { color: var(--fg); }
+.arrange .tools > button { height: 42px; padding: 0 12px; font-size: 13px; }
+.lrow { display: grid; gap: 6px; align-items: stretch; }
+.lrow > button { height: 44px; padding: 0; font-weight: 800; } .lrow > button.on { background: var(--yellow); color: #000; }
+.tile { position: relative; height: 44px; min-width: 0; border-radius: 6px; background: var(--btn) center / cover; border: 2px solid transparent; padding: 0 6px; display: flex; align-items: flex-end; font-size: 11px; font-weight: 600; cursor: grab; touch-action: none; }
+.tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 6px #000; padding-bottom: 3px; pointer-events: none; }
+.tile.free { background: none; border: 2px dashed #333; cursor: default; touch-action: auto; } .tile.more { margin-left: 0; } .tile.apcend { box-shadow: 4px 0 0 -2px var(--blue); }
+.tile.sel { border-color: var(--blue); } .tile.over { border-color: var(--yellow); border-style: solid; }
+.stock { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 8px; background: var(--panel); max-height: 168px; overflow-y: auto; }
+.stock .tile { width: 112px; } .stock .tile.placed { opacity: .45; } .stock.over { outline: 2px solid var(--yellow); }
+.stock h5 { flex-basis: 100%; margin: 0; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.sets .rowb { height: 36px; padding: 0 10px; font-size: 12px; } .sets .rowb.on { background: var(--blue); color: #fff; }
 .labels { display: grid; gap: 6px; }
 .grid, .labels { row-gap: 6px; }
 .grid { display: grid; column-gap: 6px; align-items: stretch; }
@@ -132,25 +147,9 @@ button:active { filter: brightness(1.3); }
 .edit { position: absolute; bottom: 4px; right: 4px; padding: 2px 7px; font-size: 12px; background: rgba(0,0,0,.55); border-radius: 5px; color: var(--yellow); text-decoration: none; }
 .src.key .label { padding-right: 26px; }
 .empty { height: 100%; border-radius: 8px; border: 1px dashed #2a2a2a; }
-/* one grid: group bands, (setup) column heads, rows PVW, PGM, KEY 1..n */
-.band { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); text-transform: uppercase;
-  border-bottom: 2px solid #333; white-space: nowrap; line-height: 15px; min-width: 0; }
-.band span { position: sticky; left: 0; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .rowgap { height: 4px; }
-.head { height: 100%; background: var(--panel); border-radius: 8px; padding: 0 4px 0 2px; display: flex; align-items: center; gap: 4px; font-size: 12px; cursor: default; }
-.head .hname { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.head .handle { touch-action: none; cursor: grab; font-size: 22px; color: var(--fg); padding: 9px 10px; line-height: 1; background: var(--btn); border-radius: 6px; }
-.head .gear { width: 36px; height: 40px; padding: 0; font-size: 16px; background: transparent; }
-.head.sel { box-shadow: inset 0 -3px 0 var(--blue); }
-.head.lifted { opacity: .35; }
-.head.before { box-shadow: inset 4px 0 0 var(--yellow); }
-.head.after { box-shadow: inset -4px 0 0 var(--yellow); }
 .ghost { position: fixed; z-index: 20; pointer-events: none; opacity: .9; box-shadow: 0 8px 24px #000; transform: rotate(-2deg); outline: 2px solid var(--yellow); }
 body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
-.src.vis .eye { position: absolute; top: 3px; right: 6px; font-size: 15px; text-shadow: 0 1px 2px #000; }
-.src.vis .eye.on { color: var(--fg); }
-.src.hiddenbtn { opacity: .35; background-image: none !important; border-style: dashed; border-color: #555; }
-.src.hiddenbtn .label { text-decoration: line-through; }
 /* the selected patch's settings in the strip: one line, as text or (the ⚙ at its start, or setup) to choose */
 .sets { color: var(--dim); font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
 .sets label, .sets > span { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
@@ -202,7 +201,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .slots button.flash { background: var(--blue); color: #fff; }
 .shead .sbtn { height: 42px; padding: 0 12px; font-size: 13px; }
 .shead a.sbtn { display: inline-flex; align-items: center; border-radius: 8px; background: var(--btn); color: var(--fg); text-decoration: none; font-weight: 600; }
-.ctrls { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 18px; margin-top: 10px; padding-right: 12px; } .ctrls:empty { display: none; }
 .ctrl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ctrl .cl { display: flex; align-items: center; min-height: 34px; font-size: 12px; color: var(--dim); gap: 6px; }
 .ctrl .cl b { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -235,13 +233,19 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 /* where the APC's fader is, until it has the value: at the height of the cap's middle */
 .vf .hw { position: absolute; left: 50%; width: 68px; max-width: 100%; height: 2px; transform: translateX(-50%); bottom: calc(11px + (100% - 24px) * var(--hw, 0)); background: var(--yellow); } .vf .hw[hidden] { display: none; }
 .fn { height: 12px; font-size: 9px; line-height: 12px; text-align: center; color: #6a6a6a; } .fn.caught { color: var(--blue); }
-.faders { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px 6px; margin-top: 4px; }
+.faders { display: grid; grid-template-columns: repeat(var(--cols, 8), minmax(0, 1fr)); gap: 10px 6px; margin-top: 4px; }
 .vert { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: center; font-size: 12px; }
 .vert b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vert .v { color: var(--dim); font-variant-numeric: tabular-nums; }
 .vert .fb { width: 100%; height: 36px; padding: 0 4px; font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vert .beatb { width: 100%; height: 36px; padding: 0; font-size: 12px; font-weight: 700; color: var(--dim); border-radius: 6px; } .vert .beatb.on { background: var(--red); color: #fff; }
-.vert.follows .fb { background: var(--blue); color: #fff; font-weight: 700; }
+.vert .nobeat { height: 36px; line-height: 36px; font-size: 11px; color: var(--dim); }
+.vert .fb.on { background: var(--red); color: #fff; font-weight: 700; }
+/* a colour: around the hues (at the height of the cap's middle), white at the top */
+.vf.hue::before { width: 16px; margin-left: -8px; border-radius: 8px; background: linear-gradient(to top, #f00 12px, #ff0 calc(12px + (100% - 24px) * .15), #0f0 calc(12px + (100% - 24px) * .3), #0ff calc(12px + (100% - 24px) * .45), #00f calc(12px + (100% - 24px) * .6), #f0f calc(12px + (100% - 24px) * .75), #f00 calc(12px + (100% - 24px) * .9), #fff calc(100% - 12px)); }
+.vf.hue .fill { display: none; }
+/* the controls without a fader, beside the faders: switches as wide as one, what needs more room as wide as two */
+.faders .other { grid-column: span 2; text-align: left; } .faders .other.bool, .faders .other.event, .faders .other.float { grid-column: span 1; }
+
 .master { grid-column: 3; min-height: 0; background: var(--panel); border-radius: 10px 10px 0 0; border-top: 3px solid #555; padding: 8px 6px; }
 .master.low .v { color: var(--yellow); font-weight: 700; }
 .master .vf { flex: 1; min-height: 100px; height: auto; max-height: 320px; }
@@ -287,17 +291,16 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   <button id="more" title="outputs, editor, times, windows, log">⋯</button>
 </div>
 <div class="alarm" id="alarm" hidden></div>
-<div class="deck">
+<div class="deck" id="deck">
   <div class="labels" id="labels"></div>
   <div id="grid"></div>
   <div class="side">
+    <div id="mes"></div>
     <button id="cut">CUT</button>
     <button id="auto">AUTO<small id="autorate"></small><span class="prog" id="autobar"></span></button>
-    <span></span>
-    <button class="turn" id="next">▶<small class="pageno"></small></button>
-    <button class="turn" id="prev">◀<small class="pageno"></small></button>
   </div>
 </div>
+<div class="arrange" id="arrange" hidden></div>
 <div class="hint" id="hint"></div>
 <div class="desk">
   <div class="strip" id="strip" hidden></div>
@@ -324,6 +327,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 <div class="offline" id="offline">switcher not reachable</div>
 <script>
 "use strict";
+const BUILD = "__BUILD__";
 const $ = (id) => document.getElementById(id);
 let state = null;
 let shown = ""; // the grid's last build key (rebuilt only when it changes)
@@ -495,7 +499,10 @@ function renderBuses(s) {
   while (box.children.length < s.buses.length) {
     const i = box.children.length, d = el("div", "me"), b = el("button", "bus");
     b.onclick = () => act("bus", i, { bus: i });
-    d.append(b);
+    const h = el("button", "hb");
+    h.title = "load; in red: pictures that did not come in the last minute. Tap: the last minute";
+    h.onclick = () => $("more").onclick();
+    d.append(b, h);
     box.append(d);
   }
   s.buses.forEach((b, i) => {
@@ -508,9 +515,13 @@ function renderBuses(s) {
     if (b.loading?.length) t.push(el("span", "tag warn", "loading"));
     d.children[0].replaceChildren(...t);
     recordLoad(b);
+    const hb = d.children[1], h = b.health, lost = h?.dropped ?? 0;
+    hb.className = "hb" + (h && !h.smooth ? " bad" : lost ? " had" : "");
+    hb.textContent = (lost ? `${lost} ✕  ` : "") + (h?.headroom != null ? percent(1 - h.headroom) : "–");
   });
-  // how it plays is behind ⋯; a small dot there while an ME drops frames
-  $("more").classList.toggle("drops", s.buses.some((b) => b.health && (b.error || !b.health.smooth)));
+  const mes = $("mes");
+  if (mes.children.length !== s.buses.length) mes.replaceChildren(...s.buses.map((b, i) => { const x = el("button", "", b.name); x.title = b.name; x.onclick = () => act("bus", i, { bus: i }); return x; }));
+  [...mes.children].forEach((x, i) => x.classList.toggle("on", i === s.active));
   if (!$("flymore").hidden) renderHealth(s);
 }
 
@@ -641,7 +652,7 @@ function showCost(d, e, periodMs, cap) {
 
 function layout() {
   const l = pendingLayout ?? state.layout ?? {};
-  return { order: l.order ?? [], restart: l.restart ?? {}, cap: l.cap ?? {}, scale: l.scale ?? {}, vis: l.vis ?? {} };
+  return { order: l.order ?? [], restart: l.restart ?? {}, cap: l.cap ?? {}, scale: l.scale ?? {}, vis: l.vis ?? {}, layers: l.layers ?? {} };
 }
 
 const keyRow = (row) => row.startsWith("dsk");
@@ -672,12 +683,12 @@ let pendingAt = 0;
 /** the page's fields of two layouts, whatever the order of their keys */
 function sameLayout(a, b) {
   const sorted = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
-  const text = (l) => JSON.stringify(["order", "restart", "cap", "scale", "vis"].map((k) => sorted(l?.[k] ?? {})));
+  const text = (l) => JSON.stringify(["order", "restart", "cap", "scale", "vis", "layers"].map((k) => sorted(l?.[k] ?? {})));
   return text(a) === text(b);
 }
 
 function saveLayout(l) {
-  const out = { order: l.order.length ? l.order : columns().map((i) => state.entries[i].id), restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis };
+  const out = { order: l.order.length ? l.order : columns().map((i) => state.entries[i].id), restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, layers: l.layers };
   pendingLayout = out;
   pendingAt = Date.now();
   shown = "";
@@ -692,14 +703,36 @@ function setVisible(b, row, e, on) {
   saveLayout({ ...l, vis: { ...l.vis, [b.name]: me } });
 }
 
-/** moves patch `id` before or after `target` */
-function movePatch(id, target, after) {
-  const order = columns().map((i) => state.entries[i].id);
-  if (id === target || !order.includes(id) || !order.includes(target)) return;
-  order.splice(order.indexOf(id), 1);
-  order.splice(order.indexOf(target) + (after ? 1 : 0), 0, id);
-  saveLayout({ ...layout(), order });
+// ---- layers: eight sets of columns per ME, as the switcher has them (layers.rs), one of them shown
+const LAYERS = 8;
+const colsOf = (b) => layout().layers[b.name]?.cols ?? 8;
+/** per layer, per column: the patch's entry index or null */
+function layersOf(b) {
+  const l = layout(), es = state.entries, cols = colsOf(b), own = l.layers[b.name]?.slots;
+  let ls;
+  if (own) {
+    const idx = new Map(es.map((e, i) => [e.id, i]));
+    ls = own.map((x) => x.map((id) => idx.get(id) ?? null));
+  } else {
+    const rows = rowsOf(b), all = (state.groups ?? []).flatMap((_, g) => columns(g)).filter((i) => rows.some((r) => visible(l, b, r, es[i])));
+    ls = Array.from({ length: LAYERS }, (_, k) => all.slice(k * cols, (k + 1) * cols));
+  }
+  return Array.from({ length: LAYERS }, (_, k) => Array.from({ length: cols }, (_, c) => ls[k]?.[c] ?? null));
 }
+let layerSet = null; // ours until the switcher has it: {me, n, at}
+function layerOf(b) {
+  if (layerSet && (layerSet.me !== b.name || b.layer === layerSet.n || Date.now() - layerSet.at > 600)) layerSet = null;
+  return layerSet?.n ?? b.layer ?? 0;
+}
+function showLayer(n) {
+  const b = state.buses[state.active];
+  if (n < 0 || n >= LAYERS) return;
+  layerSet = { me: b.name, n, at: Date.now() };
+  message({ layer: { me: b.name, n } });
+  render(state);
+}
+/** the groups a layer's patches are from */
+const layerName = (l) => [...new Set(l.filter((i) => i != null).map((i) => state.groups?.[state.entries[i].group]?.name))].join(", ");
 
 // ---- the grid ---------------------------------------------------------------------------------------------------
 
@@ -744,222 +777,194 @@ function costBar() {
   return c;
 }
 
-/** setup: the button greyed when hidden, with its eye; a tap shows or hides it (no switching in setup) */
-function setupCell(b, e, i, row) {
-  const l = layout();
-  const on = visible(l, b, row, e);
-  const d = sourceButton(e, i, row);
-  d.classList.add("vis");
-  d.classList.toggle("hiddenbtn", !on);
-  const eye = el("span", "eye" + (on ? " on" : ""), on ? "👁" : "⊘");
-  d.append(eye);
-  d.title = on ? "visible: tap to hide" : "hidden: tap to show";
-  d.onclick = () => setVisible(b, row, e, !on);
-  return d;
-}
-
-// dragging a column by its handle (pointer events: mouse and touch alike): a ghost of the head follows the
-// pointer, a yellow line shows where it lands (before / after a column of the same group)
-let drag = null;
-function startDrag(ev, e) {
-  ev.preventDefault();
-  const head = ev.currentTarget.closest(".head");
-  const r = head.getBoundingClientRect();
-  const ghost = head.cloneNode(true);
-  ghost.classList.add("ghost");
-  ghost.style.width = r.width + "px";
-  document.body.append(ghost);
-  const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
-  drag = { id: e.id, group: e.group, over: null, after: false };
-  head.classList.add("lifted");
-  document.body.classList.add("dragging");
-  const wrap = gridWrap();
-  const clear = () => document.querySelectorAll(".head.before, .head.after").forEach((h) => h.classList.remove("before", "after"));
-  const move = (m) => {
-    ghost.style.left = m.clientX - dx + "px";
-    ghost.style.top = m.clientY - dy + "px";
-    // near the grid's edges it scrolls
-    const wr = wrap.getBoundingClientRect();
-    if (m.clientX < wr.left + 40) wrap.scrollLeft -= 12; else if (m.clientX > wr.right - 40) wrap.scrollLeft += 12;
-    clear();
-    const t = [...document.querySelectorAll(".grid .head")].find((h) => { const b = h.getBoundingClientRect(); return m.clientX >= b.left - 4 && m.clientX <= b.right + 4; });
-    drag.over = null;
-    if (t && t.dataset.group == drag.group && t.dataset.id !== drag.id) {
-      const b = t.getBoundingClientRect();
-      drag.over = t.dataset.id;
-      drag.after = m.clientX > b.left + b.width / 2;
-      t.classList.add(drag.after ? "after" : "before");
-    }
-  };
-  const up = () => {
-    document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerup", up);
-    document.removeEventListener("pointercancel", up);
-    document.body.classList.remove("dragging");
-    ghost.remove();
-    clear();
-    const d = drag;
-    drag = null;
-    if (d?.over) movePatch(d.id, d.over, d.after);
-    else { shown = ""; render(state); }
-  };
-  move(ev);
-  document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", up);
-  document.addEventListener("pointercancel", up);
-}
-
-function setupHead(e) {
-  const h = el("div", "head");
-  h.dataset.id = e.id;
-  h.dataset.group = e.group;
-  const handle = el("span", "handle", "⠿");
-  handle.title = "drag to move the column";
-  handle.onpointerdown = (ev) => startDrag(ev, e);
-  const gear = el("button", "gear", "⚙");
-  gear.title = "settings: restart on take, frame rate, resolution";
-  const name = el("span", "hname", e.name);
-  gear.onclick = name.onclick = () => select(e.id);
-  h.append(handle, name, gear);
-  return h;
-}
-
-/** one grid: the groups' columns side by side under a band with the group name; rows PVW, PGM, KEY 1..n.
- *  A rebuild keeps the horizontal scroll; with `animate` (setup on / off) the columns slide from where they were to
- *  where they are now, new ones fade in. */
+/** the layer's columns: the layers, SEL, KEY 1..n, PGM, PVW (the rows of the APC) */
 let sceneOrder = [];
-
-// ---- pages of 8 columns: the same on the controller (state.page), turned here by a swipe or ▶ ◀
-const GAP = 6;
-let gridPages = 1, page = 0, pageSentAt = 0, scrollTimer = null;
-const perScreen = () => (innerWidth < 760 ? 4 : 8);
-const gridWrap = () => document.querySelector(".gridwrap");
-/** the width of a screenful with the gap after it */
-const stride = () => gridWrap().clientWidth + GAP;
-const pageAt = () => Math.floor((Math.round(gridWrap().scrollLeft / stride()) * perScreen()) / 8);
-
-function showPage(smooth) {
-  const w = gridWrap();
-  if (w && pageAt() !== page) w.scrollTo({ left: page * (8 / perScreen()) * stride(), behavior: smooth ? "smooth" : "instant" });
-  for (const n of document.querySelectorAll(".pageno")) n.textContent = `${page + 1} / ${gridPages}`;
-  $("prev").disabled = !setup && page === 0;
-  $("next").disabled = !setup && page >= gridPages - 1;
-}
-function turnTo(n) {
-  page = Math.max(0, Math.min(gridPages - 1, n));
-  pageSentAt = Date.now();
-  message({ page });
-  showPage(true);
-}
-/** ▶ ◀; in setup the columns scroll freely and only here */
-function turn(by) {
-  if (setup) gridWrap().scrollBy({ left: by * stride(), behavior: "smooth" });
-  else turnTo(page + by);
-}
-/** a swipe has come to rest: its page for the controller too */
-function scrolled() {
-  clearTimeout(scrollTimer);
-  scrollTimer = setTimeout(() => { if (!setup && gridWrap() && pageAt() !== page) turnTo(pageAt()); }, 120);
-}
-/** the page from the switcher (turned on the controller or another tablet) */
-function syncPage(s) {
-  const now = Math.min(s.page ?? 0, gridPages - 1);
-  if (setup || now === page || Date.now() - pageSentAt < 600) return;
-  page = now;
-  showPage(true);
-}
-addEventListener("resize", () => { shown = ""; if (state) render(state); });
-function buildGrid(b, animate) {
-  const oldWrap = gridWrap();
-  const scroll = oldWrap?.scrollLeft ?? 0;
-  const before = new Map();
-  if (animate) for (const c of $("grid").querySelectorAll("[data-col]")) if (!before.has(c.dataset.col)) before.set(c.dataset.col, c.getBoundingClientRect().left);
-  const l = layout();
-  const es = state.entries;
-  const rows = rowsOf(b);
-  const groups = state.groups ?? [];
-  // the columns, per group; outside setup only those with a visible button
-  const cols = [];
-  groups.forEach((g, gi) => {
-    const c = columns(gi).filter((i) => setup || rows.some((r) => visible(l, b, r, es[i])));
-    if (c.length) cols.push({ group: gi, items: c });
-  });
-  const all = cols.flatMap((c) => c.items);
+function buildGrid(b) {
+  const l = layout(), es = state.entries, rows = rowsOf(b), ls = layersOf(b), now = layerOf(b), cols = colsOf(b), all = ls[now];
+  const scroll = document.querySelector(".gridwrap")?.scrollLeft ?? 0;
   const g = el("div", "grid");
-  // whole pages of 8 columns, as on the APC; on a narrow screen each in two halves
-  const per = perScreen(), pages = Math.max(1, Math.ceil(all.length / 8)), screens = pages * 8 / per;
-  g.style.gridTemplateColumns = `repeat(${pages * 8}, minmax(0, 1fr))`;
-  g.style.width = `calc(${screens * 100}% + ${(screens - 1) * GAP}px)`;
-  const tracks = ["17px", "42px"], labels = [el("div", "rl"), el("div", "rl", setup ? "" : "SEL")];
-  const cells = [];
-  const fill = (cls) => { for (let k = all.length; k < pages * 8; k++) cells.push(el("div", cls)); };
-  // the group bands
-  for (const c of cols) {
-    const band = el("div", "band");
-    band.append(el("span", "", groups[c.group].name));
-    band.style.gridColumn = `span ${c.items.length}`;
-    cells.push(band);
+  g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  g.style.minWidth = `${cols * 78 - 6}px`;
+  $("strip").style.setProperty("--cols", cols);
+  const tracks = ["42px", "42px"], labels = [el("div", "rl", "LAYER"), el("div", "rl", "SEL")], cells = [];
+  for (let k = 0; k < cols; k++) {
+    if (k >= LAYERS) { cells.push(el("div")); continue; }
+    const name = layerName(ls[k]);
+    const bt = el("button", "layb" + (k === now ? " on" : "") + (name ? "" : " none"), String(k + 1));
+    if (name) bt.append(el("small", "", name));
+    bt.title = name;
+    bt.onclick = () => showLayer(k);
+    cells.push(bt);
   }
-  fill("");
-  if (setup) {
-    for (const i of all) { const h = setupHead(es[i]); h.dataset.col = es[i].id; cells.push(h); }
-  } else {
-    for (const i of all) {
-      const e = es[i];
-      const bt = el("button", "selb", "SEL");
-      bt.dataset.sel = e.id;
-      bt.dataset.col = e.id;
-      bt.onclick = () => select(selected === e.id ? null : e.id);
-      cells.push(bt);
-    }
+  for (const i of all) {
+    if (i == null) { cells.push(el("div")); continue; }
+    const id = es[i].id, bt = el("button", "selb", "SEL");
+    bt.dataset.sel = id;
+    bt.onclick = () => select(selected === id ? null : id);
+    cells.push(bt);
   }
-  fill("");
-  cells.slice(-pages * 8).forEach((c, k) => c.classList.toggle("snap", k % per === 0));
-  // numbers 1-9: the visible PVW buttons in page order
-  sceneOrder = all.filter((i) => visible(l, b, "pvw", es[i]));
+  // numbers 1-9: the visible PVW buttons of the layer
+  sceneOrder = all.filter((i) => i != null && visible(l, b, "pvw", es[i]));
   for (const row of rows) {
     if (row === "pgm" && rows[0] !== "pgm") {
-      for (let k = 0; k < pages * 8; k++) cells.push(el("div", "rowgap"));
+      for (let k = 0; k < cols; k++) cells.push(el("div", "rowgap"));
       labels.push(el("div", "rowgap"));
       tracks.push("4px");
     }
     labels.push(el("div", "rl", rowLabel(row)));
     tracks.push(keyRow(row) ? "48px" : "76px");
     for (const i of all) {
-      const e = es[i];
       const cell = el("div", "cell");
-      cell.dataset.col = e.id;
-      if (setup) cell.append(setupCell(b, e, i, row));
-      else if (!visible(l, b, row, e)) cell.append(el("div", "empty"));
+      if (i == null || !visible(l, b, row, es[i])) cell.append(el("div", "empty"));
       else {
         const n = sceneOrder.indexOf(i) + 1;
-        cell.append(sourceButton(e, i, row, !keyRow(row) && n > 0 && n <= 9 ? n : undefined));
+        cell.append(sourceButton(es[i], i, row, !keyRow(row) && n > 0 && n <= 9 ? n : undefined));
       }
       cells.push(cell);
     }
-    fill("");
   }
   g.replaceChildren(...cells);
   g.style.gridTemplateRows = $("labels").style.gridTemplateRows = tracks.join(" ");
   $("labels").replaceChildren(...labels);
-  const gw = el("div", "gridwrap" + (setup ? " free" : ""));
+  const gw = el("div", "gridwrap");
   gw.append(g);
-  gw.onscroll = scrolled;
+  swipes(gw);
   $("grid").replaceChildren(gw);
-  gridPages = pages;
-  if (setup) gw.scrollLeft = scroll;
-  else showPage(false);
-  if (animate) {
-    const now = new Map();
-    for (const c of g.querySelectorAll("[data-col]")) {
-      if (!now.has(c.dataset.col)) now.set(c.dataset.col, c.getBoundingClientRect().left);
-      const from = before.get(c.dataset.col), to = now.get(c.dataset.col);
-      const fx = { duration: 220, easing: "ease-out" };
-      if (from === undefined) c.animate?.([{ opacity: 0 }, { opacity: 1 }], fx);
-      else if (Math.abs(from - to) > 1) c.animate?.([{ transform: `translateX(${from - to}px)` }, { transform: "none" }], fx);
+  gw.scrollLeft = scroll;
+}
+
+/** a swipe over the columns: the next layer (where they all fit; else it scrolls) */
+function swipes(gw) {
+  let from = null;
+  gw.addEventListener("touchstart", (ev) => { const t = ev.touches[0]; from = ev.touches.length === 1 && gw.scrollWidth <= gw.clientWidth + 2 ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+  gw.addEventListener("touchend", (ev) => {
+    if (!from) return;
+    const t = ev.changedTouches[0], dx = t.clientX - from.x, dy = t.clientY - from.y;
+    from = null;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    ev.preventDefault(); // no press of the button it began on
+    showLayer(layerOf(state.buses[state.active]) + (dx < 0 ? 1 : -1));
+  });
+}
+
+// ---- setup: all layers of the ME at once. A patch is dragged into a place (two places swap), out of one to the patches
+// below (gone from there), or tapped and then a free place tapped.
+let drag = null;
+const slotIds = (b) => layersOf(b).map((l) => l.map((i) => (i == null ? null : state.entries[i].id)));
+function saveSlots(b, slots, cols = colsOf(b)) {
+  const l = layout();
+  saveLayout({ ...l, layers: { ...l.layers, [b.name]: slots ? { cols, slots } : { cols } } });
+}
+/** another number of columns: what no longer fits goes to the next free places */
+function setCols(b, cols) {
+  if (!layout().layers[b.name]?.slots) return saveSlots(b, null, cols);
+  const old = slotIds(b), slots = old.map((l) => Array.from({ length: cols }, (_, k) => l[k] ?? null));
+  old.forEach((l, k) => l.slice(cols).forEach((id) => {
+    if (id == null) return;
+    for (const to of [...slots.slice(k + 1), ...slots.slice(0, k + 1)]) {
+      const at = to.indexOf(null);
+      if (at >= 0) { to[at] = id; return; }
     }
+  }));
+  saveSlots(b, slots, cols);
+}
+function putPatch(b, id, from, to) {
+  const slots = slotIds(b);
+  const there = to && slots[to.l][to.k];
+  if (to) slots[to.l][to.k] = id;
+  if (from && !(to && from.l === to.l && from.k === to.k)) slots[from.l][from.k] = to ? there : null;
+  saveSlots(b, slots);
+}
+function buildArrange(b) {
+  const es = state.entries, ls = layersOf(b), cols = colsOf(b), box = $("arrange"), scroll = box.scrollTop, stockScroll = box.querySelector(".stock")?.scrollTop ?? 0;
+  const tools = el("div", "tools"), count = el("div", "mseg");
+  for (const n of [8, 10, 12, 16]) {
+    const x = el("button", n === cols ? "on" : "", String(n));
+    x.onclick = () => setCols(b, n);
+    count.append(x);
   }
-  $("hint").textContent = setup ? `tap to show or hide (PVW and PGM together) on ${b.name} · drag ⠿ to move · ⚙ settings (below)` : "";
+  const auto = el("button", "", "fill in order");
+  auto.title = "one after the other, group by group (also new patches)";
+  auto.disabled = !layout().layers[b.name]?.slots;
+  auto.onclick = () => saveSlots(b, null);
+  const title = el("span", "", "layers of ");
+  title.append(el("b", "", b.name));
+  tools.append(title, el("span", "", "columns"), count, auto, el("span", "", cols > 8 ? "the APC has the first 8 (blue line)" : ""));
+  const tile = (i, at) => {
+    const e = es[i], t = el("div", "tile" + (e.id === selected ? " sel" : ""));
+    if (e.thumb) t.style.backgroundImage = `url("${e.thumb}")`;
+    t.title = e.name;
+    t.append(el("span", "", e.name));
+    t.onpointerdown = (ev) => dragTile(ev, b, e, at, t);
+    return t;
+  };
+  const rows = ls.map((l, n) => {
+    const r = el("div", "lrow");
+    r.style.gridTemplateColumns = `34px repeat(${cols}, minmax(0, 1fr))`;
+    const go = el("button", n === layerOf(b) ? "on" : "", String(n + 1));
+    go.title = "show this layer";
+    go.onclick = () => showLayer(n);
+    r.append(go);
+    l.forEach((i, k) => {
+      let t;
+      if (i != null) t = tile(i, { l: n, k });
+      else {
+        t = el("div", "tile free");
+        t.onclick = () => { if (selected) putPatch(b, selected, null, { l: n, k }); };
+      }
+      t.dataset.l = n;
+      t.dataset.k = k;
+      if (k === 7 && cols > 8) t.classList.add("apcend");
+      r.append(t);
+    });
+    return r;
+  });
+  const stock = el("div", "stock"), used = new Set(ls.flat());
+  (state.groups ?? []).forEach((g, gi) => {
+    const of = columns(gi);
+    if (!of.length) return;
+    stock.append(el("h5", "", g.name));
+    for (const i of of) { const t = tile(i, null); t.classList.toggle("placed", used.has(i)); stock.append(t); }
+  });
+  box.replaceChildren(tools, ...rows, stock);
+  box.scrollTop = scroll;
+  stock.scrollTop = stockScroll;
+  $("hint").textContent = "drag a patch to a place, or tap it and then a free place · drag it out to remove it · the same patch may be on several layers";
+}
+function dragTile(ev, b, e, from, tile) {
+  ev.preventDefault();
+  const x0 = ev.clientX, y0 = ev.clientY, r = tile.getBoundingClientRect();
+  let ghost = null, over = null;
+  drag = { id: e.id };
+  const target = (m) => document.elementFromPoint(m.clientX, m.clientY)?.closest(".lrow .tile, .stock");
+  const move = (m) => {
+    if (!ghost) {
+      if (Math.hypot(m.clientX - x0, m.clientY - y0) < 8) return;
+      ghost = tile.cloneNode(true);
+      ghost.classList.add("ghost");
+      ghost.style.width = r.width + "px";
+      document.body.append(ghost);
+      document.body.classList.add("dragging");
+    }
+    ghost.style.left = m.clientX - (x0 - r.left) + "px";
+    ghost.style.top = m.clientY - (y0 - r.top) + "px";
+    over?.classList.remove("over");
+    over = target(m);
+    over?.classList.add("over");
+  };
+  const end = (m) => {
+    for (const [n, h] of [["pointermove", move], ["pointerup", end], ["pointercancel", end]]) document.removeEventListener(n, h);
+    document.body.classList.remove("dragging");
+    over?.classList.remove("over");
+    drag = null;
+    shown = "";
+    if (!ghost) { if (m.type === "pointerup") select(e.id); else render(state); return; }
+    ghost.remove();
+    if (m.type === "pointerup" && over?.dataset.l != null) putPatch(b, e.id, from, { l: +over.dataset.l, k: +over.dataset.k });
+    else if (m.type === "pointerup" && over && from) putPatch(b, e.id, from, null);
+    else render(state);
+  };
+  for (const [n, h] of [["pointermove", move], ["pointerup", end], ["pointercancel", end]]) document.addEventListener(n, h);
 }
 
 // ---- the settings of one patch (in the SEL strip) -----------------------------------------------------------------
@@ -995,6 +1000,15 @@ function settings(e) {
     } else item.append(el("b", "", options.find(([v]) => v === cur)?.[1] ?? `${cur}`));
     box.append(item);
   };
+  if (setup) {
+    const b = state.buses[state.active], item = el("span", "", `on ${b.name} as`);
+    for (const row of ["pvw", ...rowsOf(b).filter(keyRow)]) {
+      const on = visible(l, b, row, e), x = el("button", "rowb" + (on ? " on" : ""), row === "pvw" ? "PGM / PVW" : rowLabel(row));
+      x.onclick = () => setVisible(b, row, e, !on);
+      item.append(x);
+    }
+    box.append(item);
+  }
   choice("on take", [[true, "restart"], [false, "keep running"]], rs, (v) => set("restart", v),
     rs ? "runs on preview; at the take a fresh copy starts from its first frame" : "goes on air as it runs on preview");
   const rates = CAPS.includes(cap?.fps ?? 0) ? CAPS : [...CAPS, cap.fps];
@@ -1078,10 +1092,13 @@ function keepSel(id) {
 const pendingParams = new Map();
 let paramFrame = 0;
 function setParam(id, name, value) {
-  pendingParams.set(id + "\n" + name, { id, name, value });
+  sendSoon(id + "\n" + name, { param: { id, name, value } });
+}
+function sendSoon(key, m) {
+  pendingParams.set(key, m);
   if (!paramFrame) paramFrame = requestAnimationFrame(() => {
     paramFrame = 0;
-    for (const p of pendingParams.values()) message({ param: p });
+    for (const m of pendingParams.values()) message(m);
     pendingParams.clear();
   });
 }
@@ -1136,7 +1153,11 @@ function fader(min, max, value, onValue, onHold = () => {}) {
   f.show(value);
   return f;
 }
+/** every patch's first control: how strongly the beat and the sound move it */
+const AUDIO = "@audio";
 const ranged = (p) => p.kind === "float" && p.min != null && p.max != null && p.max > p.min;
+/** it has a vertical fader, on the page and on the APC (apc.rs `targets`) */
+const hasFader = (p) => ranged(p) || p.kind === "color";
 
 /** a point's range: its own, else 0..1, or 0..the ME's size for one in pixels (an ISF point2D without MIN / MAX) */
 function pointRange(p) {
@@ -1346,7 +1367,7 @@ function followEditor(id, p, at) {
   draw();
 }
 
-/** one control; .sync(value) shows a value from the switcher */
+/** one control; .sync(value, hue) shows a value from the switcher (a colour: with where its fader is) */
 function control(e, p) {
   const box = el("div", "ctrl");
   const head = el("div", "cl");
@@ -1368,19 +1389,20 @@ function control(e, p) {
       const follows = !!e.anims?.[p.name];
       val.className = "v";
       if (ranged(p)) {
-        const f = fader(p.min, p.max, p.default, (v) => { val.textContent = fmt(v); send(v); }, (on) => { editing = on ? p.name : null; });
+        const f = fader(p.min, p.max, p.default, (v) => { show(v); send(v); }, (on) => { editing = on ? p.name : null; });
         f.classList.toggle("off", follows);
         box.className = "ctrl vert" + (follows ? " follows" : "");
         const name = el("b", "", p.label);
         name.title = p.label;
-        // as on the APC: red over the fader, on or off; what exactly it follows below
-        const beat = el("button", "beatb" + (follows ? " on" : ""), "beat");
-        beat.title = "follow the beat (as chosen last), or fixed";
-        beat.onclick = () => message({ follow: { id: e.id, name: p.name } });
-        const how = followButton(e, p);
-        if (!follows) how.textContent = "fixed";
-        box.replaceChildren(name, val, beat, f, el("span", "fn"), how);
-        sync = (v) => { if (typeof v === "number") { f.show(v); val.textContent = fmt(v); } };
+        // over the fader as on the APC, red while it follows: what and how in the flyout
+        const audio = p.name === AUDIO, beat = audio ? el("span", "nobeat", "intensity") : followButton(e, p);
+        if (!audio) {
+          beat.className = "fb beatb" + (follows ? " on" : "");
+          if (!follows) beat.textContent = "♩ beat";
+        }
+        const show = (v) => { val.textContent = audio ? percent(v) : fmt(v); };
+        box.replaceChildren(name, val, beat, f, el("span", "fn"));
+        sync = (v) => { if (typeof v === "number") { f.show(v); show(v); } };
         break;
       }
       head.append(followButton(e, p));
@@ -1412,17 +1434,32 @@ function control(e, p) {
       break;
     }
     case "color": {
+      // the fader turns the hue, white at the top (hue.rs); any other colour: a tap on the field below it
+      const follows = !!e.anims?.[p.name];
       const inp = el("input");
       inp.type = "color";
-      inp.disabled = !!e.anims?.[p.name];
+      inp.title = "any colour";
+      inp.disabled = follows;
       val.className = "v";
-      head.append(followButton(e, p));
-      box.classList.toggle("follows", inp.disabled);
-      let alpha = 1;
+      let alpha = 1, dragging = false;
       inp.oninput = () => { val.textContent = inp.value; send(fromHex(inp.value, alpha)); };
       hold(inp);
-      box.append(inp);
-      sync = (v) => { if (Array.isArray(v)) { alpha = v[3] ?? 1; inp.value = toHex(v); val.textContent = inp.value; } };
+      const f = fader(0, 1, 0, (pos) => sendSoon(e.id + "\n" + p.name, { hue: { id: e.id, name: p.name, pos } }), (on) => { dragging = on; });
+      f.classList.add("hue");
+      f.classList.toggle("off", follows);
+      box.className = "ctrl vert" + (follows ? " follows" : "");
+      const name = el("b", "", p.label), beat = followButton(e, p);
+      name.title = p.label;
+      beat.className = "fb beatb" + (follows ? " on" : "");
+      if (!follows) beat.textContent = "♩ beat";
+      box.replaceChildren(name, val, beat, f, el("span", "fn"), inp);
+      sync = (v, hue) => {
+        if (!Array.isArray(v)) return;
+        alpha = v[3] ?? 1;
+        inp.value = toHex(v);
+        val.textContent = inp.value;
+        if (!dragging && hue != null) f.show(hue);
+      };
       break;
     }
     case "point": {
@@ -1548,7 +1585,6 @@ function slotButton(e, k) {
 function renderStrip(s) {
   const box = $("strip");
   const e = s.entries.find((x) => x.id === selected);
-  for (const h of $("grid").querySelectorAll(".head")) h.classList.toggle("sel", h.dataset.id === selected);
   for (const b of $("grid").querySelectorAll(".selb")) {
     b.classList.toggle("on", b.dataset.sel === selected);
   }
@@ -1561,7 +1597,7 @@ function renderStrip(s) {
   box.hidden = false;
   const l = layout();
   // (of what a value follows only its button shows something: not rebuilt while the ends are dragged)
-  const key = JSON.stringify((e.params ?? []).map((p) => followText(e.anims?.[p.name]))) + JSON.stringify([e.id, setup, setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id]]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
+  const key = JSON.stringify((e.params ?? []).map((p) => followText(e.anims?.[p.name]))) + JSON.stringify([e.id, setup, setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id], l.vis, setup && s.active]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
   if (key !== stripShown) {
     stripShown = key;
     editing = null;
@@ -1584,19 +1620,22 @@ function renderStrip(s) {
       head.append(ed);
     }
     head.append(close);
-    const faders = el("div", "faders"), ctrls = el("div", "ctrls");
+    // all side by side: the faders in the patch's order, as on the APC, then the other controls
+    const faders = el("div", "faders"), others = [];
     for (const p of e.params ?? []) {
       const c = control(e, p);
       c.dataset.name = p.name;
-      (ranged(p) ? faders : ctrls).append(c);
+      if (hasFader(p)) faders.append(c);
+      else { c.classList.add("other", p.kind); others.push(c); }
     }
+    faders.append(...others);
     const sets = settings(e);
     sets.append(el("span", "scost"));
-    box.replaceChildren(head, sets, faders, ctrls);
-    if (!(e.params ?? []).length) {
+    box.replaceChildren(head, sets, faders);
+    if (!(e.params ?? []).some((p) => p.name !== AUDIO)) {
       box.append(el("p", "dim", e.kind !== "cables" ? "No controls." : !e.paramsKnown ? "Its variables show here once it has loaded (cue it)."
         : "No controls: this patch has no variables. Add them in the editor (Ops.Vars.VarSetNumber / Bool / String) and read them where needed."));
-      head.querySelectorAll(".slots button, .sbtn:not(:last-child)").forEach((b) => { b.disabled = true; });
+      
     }
   }
   box.querySelector(".scost").textContent = costText(e);
@@ -1604,13 +1643,14 @@ function renderStrip(s) {
   for (const c of box.querySelectorAll(".ctrl")) {
     const p = (e.params ?? []).find((q) => q.name === c.dataset.name);
     if (!p || c.dataset.name === editing) continue;
-    c.sync(e.animValues?.[p.name] ?? e.values?.[p.name] ?? p.default);
+    c.sync(e.animValues?.[p.name] ?? e.values?.[p.name] ?? p.default, e.hues?.[p.name]);
   }
   box.querySelectorAll(".slots button").forEach((b, k) => b.classList.toggle("full", !!e.presets?.[k]));
 }
 
-let shownSetup = null;
 function render(s) {
+  // a switcher with a newer page (it was built and started again meanwhile)
+  if (s.build && s.build !== BUILD) return location.reload();
   state = s;
   syncSel(s);
   // a change of ours until the switcher has it (or did not take it): then its layout, with the other pages' changes
@@ -1620,14 +1660,14 @@ function render(s) {
   if (!b) return;
   $("editall").hidden = !s.editor;
   // what's on air only colours buttons: the grid is rebuilt for layout changes, never for a take
-  const key = [s.active, setup, JSON.stringify(layout()), (b.dsks ?? []).length, JSON.stringify(s.groups),
+  const key = [s.active, setup, setup ? selected : "", layerOf(b), JSON.stringify(layout()), (b.dsks ?? []).length, JSON.stringify(s.groups),
     s.entries.map((e) => e.id + (e.thumb ?? "") + (e.note ?? "") + e.restart).join("|")].join("#");
+  $("arrange").hidden = !setup;
+  $("deck").hidden = setup;
   if (key !== shown && !drag) {
-    // setup on or off: the columns slide apart / together
-    const animate = shownSetup !== null && shownSetup !== setup;
     shown = key;
-    shownSetup = setup;
-    buildGrid(b, animate);
+    if (setup) buildArrange(b);
+    else { buildGrid(b); $("hint").textContent = ""; }
   }
   const mixing = b.mix !== null && b.mix !== undefined;
   const byId = new Map(s.entries.map((e) => [e.id, e]));
@@ -1655,7 +1695,6 @@ function render(s) {
       }
     }
   }
-  syncPage(s);
   renderDsks(b);
   renderBeat(s.beat);
   renderStrip(s);
@@ -1697,9 +1736,9 @@ $("auto").onclick = () => act("auto");
 let brightDrag = false, brightNow = 1, brightSent = 0, brightTimer = null;
 function renderController(c) {
   $("apc").hidden = !c?.device;
-  if (c?.device) $("apcinfo").textContent = `· ${c.me} · page ${c.page}/${c.pages}`;
+  if (c?.device) $("apcinfo").textContent = `· ${c.me} · layer ${c.layer}`;
 }
-/** the APC's faders 1 to 8 on the strip: the SEL patch's first sliders, in order; the last one is the brightness */
+/** the APC's faders 1 to 8 on the strip: the SEL patch's first sliders and colours, in order; the last one is the brightness */
 function renderFaders(c) {
   const mark = (box, f, n) => {
     const hw = box.querySelector(".hw"), fn = box.querySelector(".fn");
@@ -1742,8 +1781,6 @@ for (const n of [0, 8, 16, 32, 64]) {
 $("output").onclick = () => act("output");
 $("fullscreen").onclick = () => act("fullscreen");
 $("rescan").onclick = () => act("rescan");
-$("next").onclick = () => turn(1);
-$("prev").onclick = () => turn(-1);
 $("more").onclick = () => { if (state) renderHealth(state); fly($("flymore"), $("more")); };
 // (an on-screen keyboard pushes the page up; it stays there without this)
 document.addEventListener("focusout", () => scrollTo(0, 0));
@@ -1754,7 +1791,7 @@ document.addEventListener("keydown", (ev) => {
   if (!state || ["INPUT", "SELECT"].includes(ev.target.tagName)) return;
   if (ev.key === "Escape" && flyFor) return closeFly();
   if (ev.key === "Escape" && selected) return select(null);
-  if (ev.key === "PageDown" || ev.key === "PageUp") { ev.preventDefault(); return turn(ev.key === "PageDown" ? 1 : -1); }
+  if (ev.key === "PageDown" || ev.key === "PageUp") { ev.preventDefault(); return showLayer(layerOf(state.buses[state.active]) + (ev.key === "PageDown" ? 1 : -1)); }
   const k = ev.key;
   const map = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
   if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.buses.length; act("bus", n, { bus: n }); return; }

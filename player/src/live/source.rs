@@ -355,6 +355,10 @@ fn join_within(wait: Duration) {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Every patch's first control: how strongly the beat and the sound move it, both the values that follow them and what the
+/// patch hears itself (0..2, 1: as it is).
+pub const AUDIO: &str = "@audio";
+
 fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i32), scale: Scale, log: &Log, tag: &str) -> Result<(), String> {
     let t0 = Instant::now();
     let guard = gl::serial();
@@ -402,6 +406,8 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         let s = sh.state.lock().unwrap();
         (s.anims.clone(), s.beat.clone())
     };
+    // how strongly the beat and the sound move it (`AUDIO`)
+    let mut level = 1.0;
     // the beat's time minus the show clock's (which is even; the moment a frame gets to render is not)
     let mut ahead: Option<f64> = None;
     // why it stopped rendering, if it did not end because nobody needs it any more
@@ -461,12 +467,19 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         }
         if due {
             let time = if first { 0.0 } else { (tick.time - start).max(0.0) };
+            vars.retain(|(n, v)| {
+                if n == AUDIO {
+                    level = v.as_f64().unwrap_or(1.0);
+                    cables_core::audio::set_level(level as f32);
+                }
+                n != AUDIO
+            });
             if let Some(b) = beat.as_ref().filter(|_| !anims.is_empty()) {
                 let d = b.time() - tick.time;
                 let a = ahead.map_or(d, |a| if (d - a).abs() > 0.2 { d } else { a + 0.05 * (d - a) });
                 ahead = Some(a);
                 let now = b.now(tick.time + a);
-                vars.extend(anims.iter().map(|(n, a)| (n.clone(), a.value(n, &now))));
+                vars.extend(anims.iter().map(|(n, a)| (n.clone(), a.value(n, &now, level))));
             }
             let r = catch(|| {
                 for (n, v) in vars.drain(..) {

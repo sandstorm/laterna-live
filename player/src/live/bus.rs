@@ -1665,7 +1665,7 @@ impl Bus {
         if let Some(p) = &self.pgm {
             self.recent.push_back(p.name.clone());
         }
-        let mut of: Vec<usize> = (0..self.entries.len()).filter(|&i| super::apc::visible(&layout, &self.name, "pvw", &self.entries[i])).collect();
+        let mut of: Vec<usize> = (0..self.entries.len()).filter(|&i| super::layers::visible(&layout, &self.name, "pvw", &self.entries[i])).collect();
         while self.recent.len() > 4.min(of.len().saturating_sub(1)) {
             self.recent.pop_front();
         }

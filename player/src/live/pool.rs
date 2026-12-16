@@ -32,13 +32,13 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::SystemTime;
 
 use serde_json::{json, Map, Value};
 
 use super::beat::{Anim, Beat, Ends};
+use super::source::AUDIO;
 use super::bus::Log;
 use super::source::{Cap, Kind, Scale, Source};
 use cables_core::content::{Param, ParamKind};
@@ -184,11 +184,14 @@ pub struct Pool {
     /// control values changed and not yet saved (since)
     dirty: Mutex<Option<std::time::Instant>>,
     rng: Mutex<u64>,
+    /// per id and control: the colour as its fader set it
+    hues: Mutex<HashMap<(String, String), super::hue::Set>>,
     /// shader folders as last looked at (changed_shaders), and when
     stamps: Mutex<(HashMap<String, Option<SystemTime>>, Option<std::time::Instant>)>,
     /// the SEL patch: whose controls the page's strip and the controller's faders show (one for all MEs)
     sel: Mutex<Option<String>>,
-    page: AtomicUsize,
+    /// the layer shown, per ME
+    layer: Mutex<HashMap<String, usize>>,
     /// the show's beat and sound (beat.rs), which values can follow (`"anims"`)
     pub beat: Arc<Beat>,
     /// a measuring run (measure.rs): what was on air last is neither used nor changed
@@ -227,9 +230,10 @@ impl Pool {
             all: Default::default(),
             defs: Default::default(),
             dirty: Default::default(),
+            hues: Default::default(),
             stamps: Default::default(),
             sel: Mutex::new(sel),
-            page: AtomicUsize::new(0),
+            layer: Default::default(),
             beat,
             measuring: Default::default(),
             saved: Default::default(),
@@ -293,12 +297,12 @@ impl Pool {
         write_layout(&self.root, &l)
     }
 
-    /// The page of the columns shown (8 each), the same on the control page and the controller.
-    pub fn page(&self) -> usize {
-        self.page.load(Ordering::Relaxed)
+    /// The layer (layers.rs) an ME shows, on the control page and the controller alike.
+    pub fn layer(&self, me: &str) -> usize {
+        self.layer.lock().unwrap().get(me).copied().unwrap_or(0)
     }
-    pub fn set_page(&self, n: usize) {
-        self.page.store(n, Ordering::Relaxed);
+    pub fn set_layer(&self, me: &str, n: usize) {
+        self.layer.lock().unwrap().insert(me.to_string(), n.min(super::layers::LAYERS - 1));
     }
 
     /// The SEL patch (the page's and the controller's).
@@ -466,7 +470,14 @@ impl Pool {
 
     /// The controls of the patch `id`: what its running content offers, an ISF file's inputs, else none known yet
     /// (a cables patch's variables show once it ran).
+    /// Its controls: first, for every patch, how strongly the sound moves it.
     pub fn param_defs(&self, id: &str) -> Vec<Param> {
+        let audio = Param { name: AUDIO.into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: json!(1.0) };
+        std::iter::once(audio).chain(self.own_params(id)).collect()
+    }
+
+    /// The patch's own controls (empty while they are not known).
+    pub fn own_params(&self, id: &str) -> Vec<Param> {
         let Some(e) = self.entries().iter().find(|e| e.id == id).cloned() else { return vec![] };
         let mtime = self.saved.get(id, || super::source::stamp(&e.patch));
         if let Some((t, d)) = self.defs.lock().unwrap().get(id) {
@@ -522,7 +533,8 @@ impl Pool {
     /// The animated values of `id` as they are now.
     pub fn anim_values(&self, id: &str) -> Map<String, Value> {
         let now = self.beat.now(self.beat.time());
-        self.anims_of(id).iter().map(|(n, a)| (n.clone(), a.value(n, &now))).collect()
+        let level = self.values(id).get(AUDIO).and_then(|v| v.as_f64()).unwrap_or(1.0);
+        self.anims_of(id).iter().map(|(n, a)| (n.clone(), a.value(n, &now, level))).collect()
     }
 
     fn set_anims(&self, id: &str, anims: Map<String, Value>) {
@@ -575,8 +587,8 @@ impl Pool {
         Ok(())
     }
 
-    /// The number `name` is fixed, or follows the beat again: as it did last, else up and down over 4 beats between its value
-    /// and the farther end of its range.
+    /// The value `name` is fixed, or follows the beat again: as it did last, else a number goes up and down over 4 beats between
+    /// its value and the farther end of its range, a colour is another one on each beat.
     pub fn toggle_anim(&self, id: &str, name: &str) {
         let to = if self.anims(id).contains_key(name) {
             Value::Null
@@ -585,13 +597,22 @@ impl Pool {
             if Anim::parse(&last).is_some() {
                 last
             } else {
-                let Some(p) = self.param_defs(id).into_iter().find(|p| p.name == name) else { return };
+                let Some(p) = self.own_params(id).into_iter().find(|p| p.name == name) else { return };
+                if p.kind == ParamKind::Color {
+                    let Some(c) = super::hue::color_of(self.values(id).get(name).unwrap_or(&p.default)) else { return };
+                    let to = [1.0 - c[0], 1.0 - c[1], 1.0 - c[2], c[3]];
+                    return self.follow(id, name, &json!({"mode": "beat", "curve": "randomColor", "beats": 1, "from": c, "to": to}));
+                }
                 let ParamKind::Float { min: Some(min), max: Some(max) } = p.kind else { return };
                 let now = self.values(id).get(name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
                 json!({"mode": "beat", "curve": "sine", "beats": 4, "from": now, "to": if max - now >= now - min { max } else { min }})
             }
         };
-        if let Err(e) = self.set_anim(id, name, &to) {
+        self.follow(id, name, &to);
+    }
+
+    fn follow(&self, id: &str, name: &str, to: &Value) {
+        if let Err(e) = self.set_anim(id, name, to) {
             eprintln!("{} {}: {}", id, name, e);
         }
     }
@@ -622,6 +643,35 @@ impl Pool {
         for s in self.running(id) {
             s.set_param(name, self.for_content(v.clone()));
         }
+    }
+
+    /// Where the fader of each colour of `id` is (hue.rs), as it is now: {name: 0..1}.
+    pub fn hues(&self, id: &str) -> Map<String, Value> {
+        let defs = self.own_params(id);
+        if !defs.iter().any(|p| p.kind == ParamKind::Color) {
+            return Map::new();
+        }
+        let (values, anims) = (self.values(id), self.anim_values(id));
+        let set = self.hues.lock().unwrap();
+        let pos = |p: &Param| {
+            let now = super::hue::color_of(anims.get(&p.name).or(values.get(&p.name)).unwrap_or(&p.default))?;
+            Some((p.name.clone(), json!(super::hue::pos(now, set.get(&(id.to_string(), p.name.clone()))))))
+        };
+        defs.iter().filter(|p| p.kind == ParamKind::Color).filter_map(pos).collect()
+    }
+
+    /// Moves the fader of the colour `name` to `pos` (0..1).
+    pub fn set_hue(&self, id: &str, name: &str, pos: f64) {
+        let Some(p) = self.own_params(id).into_iter().find(|p| p.name == name && p.kind == ParamKind::Color) else { return };
+        let Some(now) = super::hue::color_of(self.values(id).get(name).unwrap_or(&p.default)) else { return };
+        let key = (id.to_string(), name.to_string());
+        let set = {
+            let mut hues = self.hues.lock().unwrap();
+            let set = super::hue::moved(now, hues.get(&key), pos);
+            hues.insert(key, set);
+            set
+        };
+        self.set_param(id, name, set.value());
     }
 
     /// Sets all controls of `id` to `values`, the ones missing there to their defaults.
@@ -706,7 +756,7 @@ impl Pool {
             *r ^= *r << 17;
             (*r >> 11) as f64 / (1u64 << 53) as f64
         };
-        for p in self.param_defs(id) {
+        for p in self.own_params(id) {
             let v = match &p.kind {
                 ParamKind::Float { min: Some(a), max: Some(b) } => json!(a + (b - a) * rnd()),
                 ParamKind::Color => {
@@ -878,7 +928,8 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
     let objects = |k: &str| -> Map<String, Value> { v.get(k).and_then(|r| r.as_object()).into_iter().flatten().filter(|(_, x)| x.is_object()).map(|(a, b)| (a.clone(), b.clone())).collect() };
     // the MEs' brightness (0..1)
     let brightness: Map<String, Value> = v.get("brightness").and_then(|r| r.as_object()).into_iter().flatten().filter_map(|(me, b)| Some((me.clone(), json!(b.as_f64()?.clamp(0.0, 1.0))))).collect();
-    Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets"), "brightness": brightness,
+    let layers = super::layers::clean(&v["layers"]);
+    Some(json!({"version": 3, "layers": layers, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets"), "brightness": brightness,
         // what was on program / preview per ME, and the SEL patch: they come back at the next start
         "on": objects("on"), "anims": objects("anims"), "animsOff": objects("animsOff"), "presetAnims": objects("presetAnims"), "beat": v.get("beat").filter(|b| b.is_object()), "sel": v.get("sel").and_then(|s| s.as_str())}))
 }
@@ -1081,7 +1132,8 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         let groups = vec![Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
         let pool = Pool::new(root.clone(), groups, false, &[]).unwrap();
         let e = pool.entries()[0].clone();
-        assert_eq!(pool.param_defs("sh/glow").len(), 3, "read from the file before it runs");
+        assert_eq!(pool.param_defs("sh/glow").iter().map(|p| p.name.as_str()).collect::<Vec<_>>()[..1], [AUDIO], "first, for every patch");
+        assert_eq!(pool.own_params("sh/glow").len(), 3, "read from the file before it runs");
 
         let gl = crate::gl::Headless::new(8, 8).unwrap();
         let red = |s: &Source| {
@@ -1152,6 +1204,16 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         pool.toggle_anim("sh/glow", "level");
         assert_eq!(pool.anims("sh/glow")["level"]["curve"], "sine");
         pool.toggle_anim("sh/glow", "level");
+
+        pool.toggle_anim("sh/glow", "tint");
+        assert_eq!(pool.anims("sh/glow")["tint"]["curve"], "randomColor");
+        pool.toggle_anim("sh/glow", "tint");
+        // a colour's fader: blue is two thirds around, the top is white
+        assert!((pool.hues("sh/glow")["tint"].as_f64().unwrap() - 0.6).abs() < 1e-9);
+        pool.set_hue("sh/glow", "tint", 1.0);
+        assert_eq!(pool.values("sh/glow")["tint"], json!([1.0, 1.0, 1.0, 0.5]));
+        pool.set_hue("sh/glow", "tint", 0.97);
+        assert_eq!(pool.hues("sh/glow")["tint"], json!(0.97), "where it was put");
 
         pool.randomize("sh/glow");
         let v = pool.values("sh/glow");

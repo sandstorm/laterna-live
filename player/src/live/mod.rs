@@ -34,6 +34,9 @@
 mod apc;
 mod automix;
 mod beat;
+mod beat_net;
+mod hue;
+mod layers;
 pub mod measure;
 pub mod bus;
 pub mod clock;
@@ -948,6 +951,7 @@ impl App {
         let mut down = None;
         let guard = self.running.as_ref().unwrap().gl.turn();
         let active = self.active.load(Ordering::Relaxed);
+        let faders = self.apc.as_ref().map(|a| a.view.lock().unwrap().clone()).filter(|v| v.device.is_some()).map_or(vec![], |v| v.faders);
         let r = self.running.as_mut().unwrap();
         let g = &r.gl.gl;
 
@@ -996,7 +1000,7 @@ impl App {
                     let v = b.h.view.lock().unwrap();
                     (v.mix.is_some(), v.pvw.is_some(), v.reloaded.is_some_and(|t| t.elapsed().as_secs_f64() < RELOADED_SECS), v.brightness)
                 };
-                bright_bar(&rect, brightness, STRIPE + 2 * TILE_W, y, th);
+                bright_bar(&rect, brightness, faders.get(8).filter(|_| i == active).and_then(waits), STRIPE + 2 * TILE_W, y, th);
                 if reloaded && has_pvw {
                     labels.push((STRIPE + 3 + 6, y + th - 3 - 6));
                 }
@@ -1025,6 +1029,7 @@ impl App {
             (g.Enable)(gl::SCISSOR_TEST);
             if let Some(p) = &self.pool {
                 beat_panel(&rect, &p.beat, mw);
+                fader_panel(&rect, &faders);
             }
             for (x, top) in labels {
                 pixel_text(&rect, "RELOADED", x, top, 3, [0.1, 0.45, 0.95], [1.0, 1.0, 1.0]);
@@ -1185,7 +1190,7 @@ fn pixel_text(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), text: &str, x: i32, t
 
 /// How bright an ME's outputs are, right of its program (the pictures here are not darkened): a bar and per cent,
 /// yellow below full.
-fn bright_bar(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), brightness: f64, x: i32, y: i32, h: i32) {
+fn bright_bar(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), brightness: f64, fader: Option<f64>, x: i32, y: i32, h: i32) {
     rect(x, y, BRIGHT_W, h, [0.0; 3]);
     let c = if brightness < 0.995 { [0.95, 0.8, 0.1] } else { [0.45, 0.45, 0.45] };
     let (bottom, full) = (y + 24, h - 24 - 6);
@@ -1194,10 +1199,36 @@ fn bright_bar(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), brightness: f64, x: i
     if lit > 0 {
         rect(x + 16, bottom, 12, lit, c);
     }
+    // the controller's fader, until it has the value
+    if let Some(hw) = fader {
+        rect(x + 8, bottom + (hw * (full - 2) as f64) as i32, 28, 2, [0.95, 0.8, 0.1]);
+    }
     let text = format!("{:.0}", brightness * 100.0);
     // 12 px a digit and 8 around them
     let w = text.len() as i32 * 12 + 6;
     pixel_text(rect, &text, x + (BRIGHT_W - w) / 2, y + 22, 2, [0.0; 3], c);
+}
+
+/// The controller's faders 1 to 8 under the preview, where they move something: the value, and a yellow mark where the fader
+/// is until it has the value.
+fn fader_panel(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), faders: &[apc::FaderView]) {
+    let (w, y) = (TILE_W / 8, 16);
+    for (k, f) in faders.iter().take(8).enumerate().filter(|(_, f)| !f.label.is_empty()) {
+        let (x, long) = (STRIPE + k as i32 * w + 4, w - 12);
+        rect(x, y, long, 4, [0.16, 0.16, 0.16]);
+        let v = (f.value * long as f64) as i32;
+        if v > 0 {
+            rect(x, y, v, 4, if f.caught { [0.3, 0.5, 0.85] } else { [0.35, 0.35, 0.35] });
+        }
+        if let Some(hw) = waits(f) {
+            rect(x + (hw * (long - 2) as f64) as i32, y - 6, 2, 16, [0.95, 0.8, 0.1]);
+        }
+    }
+}
+
+/// Where a fader is that does not have its value yet.
+fn waits(f: &apc::FaderView) -> Option<f64> {
+    f.hw.filter(|_| !f.caught)
 }
 
 /// The tempo, the beat of the bar and the levels, in the line under the multiview's pictures (once there is any).

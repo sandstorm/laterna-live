@@ -7,8 +7,9 @@
 //!                     /api/state) pushed whenever it changes (checked 30 times a second), and the page's actions
 //!                     and layout ({"act": {…as /api/act}} / {"layout": {…}}) the other way, without a request each;
 //!                     a patch's controls (the SEL strip, pool.rs): {"param": {"id", "name", "value"}},
+//!                     {"hue": {"id", "name", "pos": 0..1}}: a colour's fader (hue.rs),
 //!                     {"preset": {"id", "slot": 1..8, "op": "store" | "recall"}}, {"reset": id}, {"randomize": id},
-//!                     {"sel": id | null}: the SEL patch, {"page": n}: the page of columns (shared with the controller)
+//!                     {"sel": id | null}: the SEL patch, {"layer": {"me", "n"}}: the layer it shows (shared with the controller)
 //!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down)
@@ -211,7 +212,7 @@ pub fn start(addr: &str, pin: String, editor: Option<Backend>, shared: Arc<Share
             }
         });
     }
-    let page = Arc::new(CONTROL_HTML.replace("__WS_PORT__", &ws_port.to_string()).replace("__PIN__", &pin));
+    let page = Arc::new(CONTROL_HTML.replace("__WS_PORT__", &ws_port.to_string()).replace("__PIN__", &pin).replace("__BUILD__", &page_build()));
     for _ in 0..4 {
         let (server, editor, shared, acts, pin, page) = (server.clone(), editor.clone(), shared.clone(), acts.clone(), pin.clone(), page.clone());
         std::thread::spawn(move || {
@@ -344,6 +345,11 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
         pool.set_param(&id, &name, p.get("value").cloned().unwrap_or(Value::Null));
         return None;
     }
+    if let Some(p) = v.get("hue") {
+        let (Some(id), Some(name), Some(pos)) = (str_of(p, "id"), str_of(p, "name"), p["pos"].as_f64()) else { return Some(json!({"ok": false, "error": "hue {id, name, pos}"})) };
+        pool.set_hue(&id, &name, pos);
+        return None;
+    }
     if let Some(p) = v.get("anim") {
         let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "anim {id, name, anim}"})) };
         return pool.set_anim(&id, &name, &p["anim"]).err().map(|e| json!({"ok": false, "error": e}));
@@ -369,8 +375,10 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
         pool.set_sel(s.as_str().map(String::from));
         return None;
     }
-    if let Some(n) = v.get("page").and_then(|x| x.as_u64()) {
-        pool.set_page(n as usize);
+    if let Some(p) = v.get("layer") {
+        if let (Some(me), Some(n)) = (str_of(p, "me"), p["n"].as_u64()) {
+            pool.set_layer(&me, n as usize);
+        }
         return None;
     }
     if let Some(id) = v.get("reset").and_then(|x| x.as_str()) {
@@ -583,6 +591,14 @@ fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>, value: Option
     })
 }
 
+/// Which control page this program has: an open one loads itself again when it meets another.
+fn page_build() -> String {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    CONTROL_HTML.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
 /// How long the pages share one build of the state (a socket looks every 33 ms).
 const SHARE_STATE: std::time::Duration = std::time::Duration::from_millis(30);
 
@@ -615,7 +631,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "kind": kind.name(),
-                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "anims": pool.anims(&e.id), "animValues": pool.anim_values(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
+                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "anims": pool.anims(&e.id), "animValues": pool.anim_values(&e.id), "hues": pool.hues(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
         .collect();
@@ -635,7 +651,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
-                "automix": v.automix, "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
+                "automix": v.automix, "layer": pool.layer(&b.name), "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
                 "down": v.down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>(),
                 "retryIn": v.retry_in, "wrongHz": v.wrong_hz, "targetFps": v.target_fps, "gpuParts": gpu_parts(&v, pool),
                 "health": health(&v, v.pgm.as_ref().and_then(|p| pool.cost(&p.0)).filter(|(_, live)| *live).map(|(c, _)| c), v.pgm.as_ref().map_or(0.0, |p| pool.cap(&p.0).fps), gpu),
@@ -647,9 +663,9 @@ fn state(shared: &Shared, editor: bool) -> Value {
     let log: Vec<String> = shared.log.lock().unwrap().iter().rev().take(40).rev().cloned().collect();
     let sw = &shared.switches;
     json!({
-        "groups": groups, "entries": entries, "layout": pool.layout(),
+        "groups": groups, "entries": entries, "layout": pool.layout(), "build": page_build(),
         "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
-        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(), "page": pool.page(), "beat": pool.beat.to_json(), "setupOffAir": shared.setup.off_air(),
+        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(), "beat": pool.beat.to_json(), "setupOffAir": shared.setup.off_air(),
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
 }

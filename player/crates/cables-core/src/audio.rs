@@ -162,14 +162,29 @@ impl AudioIn {
 
     /// the last `n` mono samples, oldest first (zeros before the stream delivered enough). The audio thread
     /// waits for this lock, so it is held for two copies only (allocated before).
+    /// At the thread's level (`set_level`).
     pub fn latest(&self, n: usize) -> Vec<f32> {
         let mut out = vec![0.0; n];
         let sink = self.sink();
         let ring = sink.ring.lock().unwrap_or_else(|e| e.into_inner());
         let (front, back) = ring.as_slices();
         newest_into(front, back, &mut out);
+        drop(ring);
+        let level = LEVEL.get();
+        if level != 1.0 {
+            out.iter_mut().for_each(|s| *s *= level);
+        }
         out
     }
+}
+
+thread_local! {
+    static LEVEL: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
+}
+
+/// How loud this thread hears the inputs (`latest`; 1: as they are). A live patch runs on a thread of its own.
+pub fn set_level(level: f32) {
+    LEVEL.set(level);
 }
 
 /// The newest samples of a ring held as two slices (front, then back) into the end of `out`; what the ring lacks

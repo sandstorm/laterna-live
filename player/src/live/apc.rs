@@ -1,17 +1,17 @@
 //! Akai APC Mini MK2 as the switcher's hardware surface (one device; it follows the active ME and switches it).
 //!
 //! The 8 × 8 pads, top to bottom (fixed: rows never move up when an ME has fewer keys), the columns the ME's
-//! patches as the control page shows them, 8 per page:
-//!   row 0   SEL (blue): the patch whose controls the faders move; a press on a pad of rows 1 to 4 selects it too
-//!   row 1-2 KEY 1, KEY 2: arm / disarm the patch as that key (armed blinks); CUT or AUTO takes it
-//!   row 3   PGM: straight on air
-//!   row 4   PVW: cue
+//! patches as the control page shows them (the first 8 of the layer):
+//!   row 0   the layer (layers.rs): which patches the columns are
+//!   row 1   SEL (blue): the patch whose controls the faders move; a press on a pad of rows 2 to 5 selects it too
+//!   row 2-3 KEY 1, KEY 2: arm / disarm the patch as that key (armed blinks); CUT or AUTO takes it
+//!   row 4   PGM: straight on air
+//!   row 5   PVW: cue
 //!   row 7   the SEL patch's presets 1..8: a press recalls (on letting go), held 0.6 s or with Shift it stores
-//! Round buttons, right from the top (the first five as on the control page): CUT, AUTO, (free), page forward, page
-//! back, tap tempo, next ME, (free). Bottom, over the faders: that fader's value follows the beat (red) or is fixed; with
-//! Shift the first two are KEY 1 AUTO and KEY 2 AUTO.
-//! The page is the control page's too (pool.rs `page`). No FTB here: a stray press must not black out the show.
-//! Faders 1..8: the SEL patch's first eight sliders (number controls with a range); the ninth: the ME's brightness.
+//! Round buttons, right from the top: ME 1, ME 2, two free, tap tempo, (free), CUT, AUTO (the MEs, CUT and AUTO as on the
+//! control page). Bottom, over the faders: that fader's value follows the beat (red) or is fixed; with Shift the first two
+//! are KEY 1 AUTO and KEY 2 AUTO. No FTB here: a stray press must not black out the show.
+//! Faders 1..8: the SEL patch's first eight sliders (numbers with a range and colours, whose hue they turn: hue.rs); the ninth: the ME's brightness.
 //! A fader takes over only once it reaches the current value (pickup); the control page shows both.
 //!
 //! MIDI (as the old openrndr show used it): pads are notes 0..63 from the bottom left; a pad's LED is a note-on with
@@ -30,7 +30,8 @@ use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use serde_json::{json, Value};
 
 use super::bus::BusView;
-use super::pool::{key_by_name, Entry, Pool, PRESETS};
+use super::layers::{layers, visible, Slots};
+use super::pool::{Entry, Pool, PRESETS};
 use super::web::WebAct;
 use super::Action;
 
@@ -38,16 +39,22 @@ use super::Action;
 const PORT: &str = "apc mini mk2";
 
 /// pad rows from the top
-const ROW_SEL: usize = 0;
-const ROW_KEY: usize = 1;
+const ROW_LAYER: usize = 0;
+const ROW_SEL: usize = 1;
+const ROW_KEY: usize = 2;
 const KEY_ROWS: usize = 2;
-const ROW_PGM: usize = 3;
-const ROW_PVW: usize = 4;
+const ROW_PGM: usize = 4;
+const ROW_PVW: usize = 5;
 const ROW_PRESETS: usize = 7;
 
 /// round buttons
 const TRACK: u8 = 0x64;
 const SCENE: u8 = 0x70;
+/// the first of them: the MEs
+const MES: u8 = 2;
+const TAP: u8 = SCENE + 4;
+const CUT: u8 = SCENE + 6;
+const AUTO: u8 = SCENE + 7;
 const SHIFT: u8 = 0x7A;
 const FADER: u8 = 0x30;
 const FADERS: usize = 9;
@@ -73,8 +80,7 @@ pub struct View {
     /// the connected device's port, None when none is
     pub device: Option<String>,
     pub me: String,
-    pub page: usize,
-    pub pages: usize,
+    pub layer: usize,
     /// the SEL patch
     pub sel: Option<String>,
     pub faders: Vec<FaderView>,
@@ -94,7 +100,7 @@ pub struct FaderView {
 impl View {
     pub fn to_json(&self) -> Value {
         json!({
-            "device": self.device, "me": self.me, "page": self.page + 1, "pages": self.pages, "sel": self.sel,
+            "device": self.device, "me": self.me, "layer": self.layer + 1, "sel": self.sel,
             "faders": self.faders.iter().map(|f| json!({"label": f.label, "value": f.value, "hw": f.hw, "caught": f.caught})).collect::<Vec<_>>(),
         })
     }
@@ -217,10 +223,11 @@ struct Fader {
     set: Option<(f64, Instant)>,
 }
 
-/// What the faders move: a number control of the SEL patch, or the ME's brightness.
+/// What the faders move: a number or a colour's hue of the SEL patch, or the ME's brightness.
 #[derive(Clone)]
 enum Target {
     Param { id: String, name: String, label: String, min: f64, max: f64, value: f64 },
+    Hue { id: String, name: String, label: String, pos: f64 },
     Brightness(f64),
 }
 
@@ -229,12 +236,13 @@ impl Target {
     fn norm(&self) -> f64 {
         match self {
             Target::Param { min, max, value, .. } => ((value - min) / (max - min)).clamp(0.0, 1.0),
+            Target::Hue { pos, .. } => *pos,
             Target::Brightness(b) => b.clamp(0.0, 1.0),
         }
     }
     fn label(&self) -> String {
         match self {
-            Target::Param { label, .. } => label.clone(),
+            Target::Param { label, .. } | Target::Hue { label, .. } => label.clone(),
             Target::Brightness(_) => "brightness".into(),
         }
     }
@@ -246,14 +254,19 @@ struct Snap {
     me_name: String,
     view: BusView,
     entries: Arc<Vec<Entry>>,
-    /// pool indexes of the columns (all pages)
-    cols: Vec<usize>,
+    layers: Slots,
+    /// the one shown
+    layer: usize,
     layout: Value,
     /// the SEL patch (the pool's, shared with the page)
     sel: Option<String>,
 }
 
 impl Snap {
+    /// the patch in a column of the layer shown
+    fn at(&self, col: usize) -> Option<usize> {
+        *self.layers[self.layer].get(col)?
+    }
     fn keys(&self) -> usize {
         self.view.dsks.len()
     }
@@ -266,37 +279,11 @@ impl Snap {
     }
 }
 
-/// The page's rule (control.html `visible`): the ME's setting, else "*", else by name (key- / lt- on the key rows,
-/// the others on PVW / PGM); PGM follows PVW.
-pub fn visible(layout: &Value, me: &str, row: &str, e: &Entry) -> bool {
-    let row = if row == "pgm" { "pvw" } else { row };
-    let own = layout["vis"][me][row][&e.id].as_bool();
-    let all = layout["vis"]["*"][row][&e.id].as_bool();
-    own.or(all).unwrap_or(if row.starts_with("dsk") { key_by_name(&e.name) } else { !key_by_name(&e.name) })
-}
-
-/// The columns, group by group as on the page: the layout's order first, the rest as the pool lists them; only patches
-/// with a button on this ME.
-fn columns(layout: &Value, me: &str, entries: &[Entry], keys: usize) -> Vec<usize> {
-    let mut cols: Vec<usize> = layout["order"].as_array().into_iter().flatten().filter_map(|id| entries.iter().position(|e| Some(e.id.as_str()) == id.as_str())).collect();
-    for i in 0..entries.len() {
-        if !cols.contains(&i) {
-            cols.push(i);
-        }
-    }
-    cols.sort_by_key(|&i| entries[i].group);
-    let rows: Vec<String> = std::iter::once("pvw".to_string()).chain((1..=keys).map(|k| format!("dsk{}", k))).collect();
-    cols.into_iter().filter(|&i| rows.iter().any(|r| visible(layout, me, r, &entries[i]))).collect()
-}
-
 /// The note of the pad at (row from the top, column).
 fn pad_note(row: usize, col: usize) -> u8 {
     ((7 - row) * 8 + col) as u8
 }
 
-fn pages(cols: usize) -> usize {
-    cols.div_ceil(8).max(1)
-}
 
 struct Surface {
     buses: Vec<Bus>,
@@ -339,21 +326,23 @@ impl Surface {
         let entries = self.pool.entries();
         let layout = self.pool.layout();
         let me_name = self.buses[me].name.clone();
-        let cols = columns(&layout, &me_name, &entries, view.dsks.len());
+        let layers = layers(&layout, &me_name, &entries, view.dsks.len());
+        let layer = self.pool.layer(&me_name);
         let sel = self.pool.sel().filter(|id| entries.iter().any(|e| &e.id == id));
-        Some(Snap { me, me_name, view, entries, cols, layout, sel })
+        Some(Snap { me, me_name, view, entries, layers, layer, layout, sel })
     }
 
     /// the fader targets of the SEL patch (up to 8) and the brightness
     fn targets(&self, s: &Snap) -> Vec<Option<Target>> {
         let mut t: Vec<Option<Target>> = vec![None; FADERS];
         if let Some(id) = s.sel_id() {
-            let values = self.pool.values(&id);
+            let (values, hues) = (self.pool.values(&id), self.pool.hues(&id));
             let ranged = self.pool.param_defs(&id).into_iter().filter_map(|p| match p.kind {
                 ParamKind::Float { min: Some(min), max: Some(max) } if max > min => {
                     let value = values.get(&p.name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
                     Some(Target::Param { id: id.clone(), name: p.name, label: p.label, min, max, value })
                 }
+                ParamKind::Color => hues.get(&p.name).and_then(|h| h.as_f64()).map(|pos| Target::Hue { id: id.clone(), name: p.name, label: p.label, pos }),
                 _ => None,
             });
             for (k, x) in ranged.take(FADERS - 1).enumerate() {
@@ -390,35 +379,31 @@ impl Surface {
         }
     }
 
-    /// The page shown, of `cols` columns.
-    fn page(&self, cols: usize) -> usize {
-        self.pool.page().min(pages(cols) - 1)
-    }
-
     fn press(&mut self, note: u8) {
         let Some(s) = self.snap() else { return };
         let me = s.me;
         match note {
             SHIFT => self.shift = true,
             0..=63 => self.pad(&s, 7 - note as usize / 8, note as usize % 8),
-            n if n == SCENE => self.act(me, Action::Cut, None),
-            n if n == SCENE + 1 => self.act(me, Action::Auto, None),
+            n if n == CUT => self.act(me, Action::Cut, None),
+            n if n == AUTO => self.act(me, Action::Auto, None),
+            n if n == TAP => self.pool.beat.tap(),
+            n if (SCENE..SCENE + MES).contains(&n) => {
+                let k = (n - SCENE) as usize;
+                if k < self.buses.len() {
+                    let _ = self.acts.send((None, Action::SelectBus(k), None));
+                }
+            }
             n if (TRACK..TRACK + 8).contains(&n) => {
                 let k = (n - TRACK) as usize;
                 if self.shift {
                     if k < s.keys() {
                         self.act(me, Action::DskAuto(k), None);
                     }
-                } else if let Some(Target::Param { id, name, .. }) = &self.targets(&s)[k] {
+                } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &self.targets(&s)[k] {
                     self.pool.toggle_anim(id, name);
                 }
             }
-            n if n == SCENE + 5 => self.pool.beat.tap(),
-            n if n == SCENE + 6 => {
-                let _ = self.acts.send((None, Action::NextBus, None));
-            }
-            n if n == SCENE + 4 => self.pool.set_page(self.page(s.cols.len()).saturating_sub(1)),
-            n if n == SCENE + 3 => self.pool.set_page((self.page(s.cols.len()) + 1).min(pages(s.cols.len()) - 1)),
             _ => {}
         }
     }
@@ -446,7 +431,10 @@ impl Surface {
             }
             return;
         }
-        let Some(&i) = s.cols.get(self.page(s.cols.len()) * 8 + col) else { return };
+        if row == ROW_LAYER {
+            return self.pool.set_layer(&s.me_name, col);
+        }
+        let Some(i) = s.at(col) else { return };
         let e = &s.entries[i];
         let id = Some(e.id.clone());
         // switching selects, as on the page
@@ -498,6 +486,7 @@ impl Surface {
         f.set = Some((hw, Instant::now()));
         match t {
             Target::Param { id, name, min, max, .. } => self.pool.set_param(id, name, json!(min + hw * (max - min))),
+            Target::Hue { id, name, .. } => self.pool.set_hue(id, name, hw),
             Target::Brightness(_) => self.act(s.me, Action::Brightness(hw as f32), None),
         }
     }
@@ -520,14 +509,12 @@ impl Surface {
     fn tick(&mut self, c: &mut Conn) {
         self.held();
         let Some(s) = self.snap() else { return };
-        let (page, pages) = (self.page(s.cols.len()), pages(s.cols.len()));
         self.rebind(&s);
         let targets = self.targets(&s);
         {
             let mut v = self.view.lock().unwrap();
             v.me = s.me_name.clone();
-            v.page = page;
-            v.pages = pages;
+            v.layer = s.layer;
             v.sel = s.sel_id();
             v.faders = targets
                 .iter()
@@ -550,12 +537,11 @@ impl Surface {
     fn leds_of(&self, s: &Snap) -> Vec<(u8, (u8, u8))> {
         let mut out = vec![];
         let v = &s.view;
-        let (page, pages) = (self.page(s.cols.len()), pages(s.cols.len()));
         let presets = s.sel_id().map(|id| self.pool.presets(&id)).unwrap_or([false; PRESETS]);
         for row in 0..8 {
             for col in 0..8 {
                 let note = pad_note(row, col);
-                let e = s.cols.get(page * 8 + col).map(|&i| (i, &s.entries[i]));
+                let e = s.at(col).map(|i| (i, &s.entries[i]));
                 let led = match (row, e) {
                     (ROW_PRESETS, _) => {
                         if self.stored.is_some_and(|(c, t)| c == col && t.elapsed() < Duration::from_millis(700)) {
@@ -568,6 +554,8 @@ impl Surface {
                             (0, 0)
                         }
                     }
+                    (ROW_LAYER, _) if s.layer == col => (FULL, YELLOW),
+                    (ROW_LAYER, _) => (if s.layers[col].iter().any(|c| c.is_some()) { FULL } else { 0 }, if s.layers[col].iter().any(|c| c.is_some()) { GREY } else { 0 }),
                     (_, None) => (0, 0),
                     (ROW_SEL, Some((_, e))) => (FULL, if s.sel.as_deref() == Some(e.id.as_str()) { BLUE } else { GREY }),
                     (r, Some((_, e))) if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
@@ -595,23 +583,19 @@ impl Surface {
         }
         let btn = |on: bool, blink: bool| (0, if blink { 2 } else if on { 1 } else { 0 });
         let dsk = |k: usize| v.dsks.get(k).map(|d| btn(d.on || d.level > 0.0, d.tie)).unwrap_or((0, 0));
-        let (back, on) = (btn(page > 0, false), btn(page + 1 < pages, false));
         out.extend([
-            (SCENE, btn(v.pvw.is_some(), false)),
-            (SCENE + 1, btn(v.pvw.is_some(), v.mix.is_some())),
-            (SCENE + 2, (0, 0)),
-            (SCENE + 3, on),
-            (SCENE + 4, back),
+            (CUT, btn(v.pvw.is_some(), false)),
+            (AUTO, btn(v.pvw.is_some(), v.mix.is_some())),
             // lit on the beat
-            (SCENE + 5, btn(self.pool.beat.now(self.pool.beat.time()).beat.is_some_and(|b| b.rem_euclid(1.0) < 0.3), false)),
-            (SCENE + 6, btn(self.buses.len() > 1, false)),
-            (SCENE + 7, (0, 0)),
+            (TAP, btn(self.pool.beat.now(self.pool.beat.time()).beat.is_some_and(|b| b.rem_euclid(1.0) < 0.3), false)),
         ]);
+        out.extend((0..MES).map(|k| (SCENE + k, btn(k as usize == s.me, false))));
+        out.extend((SCENE + MES..CUT).filter(|n| *n != TAP).map(|n| (n, (0, 0))));
         let follows = s.sel_id().map(|id| self.pool.anims(&id)).unwrap_or_default();
         for (k, t) in self.targets(s).iter().take(8).enumerate() {
             let led = match t {
                 _ if self.shift => dsk(k),
-                Some(Target::Param { name, .. }) => btn(follows.contains_key(name), false),
+                Some(Target::Param { name, .. } | Target::Hue { name, .. }) => btn(follows.contains_key(name), false),
                 _ => (0, 0),
             };
             out.push((TRACK + k as u8, led));
@@ -628,27 +612,12 @@ impl Surface {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    fn entry(id: &str) -> Entry {
+    pub fn entry(id: &str) -> Entry {
         Entry { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, patch: PathBuf::new() }
-    }
-
-    /// Columns as the page shows them: the layout's order first, scenes on PVW / PGM, keys by name on the key rows,
-    /// hidden ones left out; a patch hidden on this ME but shown on "*" follows the ME's setting.
-    #[test]
-    fn columns_follow_the_layout() {
-        let es = vec![entry("g/01-a"), entry("g/02-key-logo"), entry("g/03-b"), entry("g/04-c")];
-        let layout = json!({"order": ["g/03-b"], "vis": {"LED": {"pvw": {"g/04-c": false}}, "*": {"pvw": {"g/01-a": false}}}});
-        assert_eq!(columns(&layout, "LED", &es, 2), vec![2, 1], "03-b first; 01-a hidden on *, 04-c on LED; the key on its rows");
-        assert_eq!(columns(&layout, "LED", &es, 0), vec![2], "no key rows: the key has no button");
-        assert_eq!(columns(&layout, "STAGE", &es, 0), vec![2, 3]);
-        assert!(visible(&layout, "STAGE", "pgm", &es[3]), "PGM follows PVW");
-        let mut two = vec![entry("b/x"), entry("a/y"), entry("b/z")];
-        (two[0].group, two[2].group) = (1, 1);
-        assert_eq!(columns(&json!({"order": ["b/z"]}), "LED", &two, 0), vec![1, 2, 0], "group by group, as on the page");
     }
 
     /// A surface on a pool of two shaders (each with a "level" slider), one ME with two key layers.
@@ -657,7 +626,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         for n in ["a", "b"] {
             std::fs::create_dir_all(root.join("sh").join(n)).unwrap();
-            std::fs::write(root.join("sh").join(n).join("x.fs"), r#"/*{"ISFVSN": "2", "INPUTS": [{"NAME": "level", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 2.0}]}*/
+            std::fs::write(root.join("sh").join(n).join("x.fs"), r#"/*{"ISFVSN": "2", "INPUTS": [{"NAME": "level", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 2.0}, {"NAME": "tint", "TYPE": "color", "DEFAULT": [0, 1, 0, 1]}]}*/
 void main() { gl_FragColor = vec4(level); }"#).unwrap();
         }
         let groups = vec![super::super::pool::Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
@@ -700,23 +669,33 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         assert!(rx.try_recv().is_err(), "an empty column does nothing");
         s.midi(&[0x90, pad(ROW_KEY, 0), 127]);
         assert!(rx.try_recv().is_err(), "a scene has no button on the key rows");
-        s.midi(&[0x90, SCENE, 127]);
+        s.midi(&[0x90, CUT, 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::Cut);
+        s.midi(&[0x90, SCENE, 127]);
+        assert_eq!(rx.try_recv().unwrap(), (None, Action::SelectBus(0), None));
+        s.midi(&[0x90, SCENE + 1, 127]);
+        assert!(rx.try_recv().is_err(), "there is one ME");
         // the buttons over the faders: the beat for that value, with Shift the keys
         s.midi(&[0x90, TRACK, 127]);
+        assert!(s.pool.anims(&ids[0]).is_empty(), "the intensity itself follows nothing");
+        s.midi(&[0x90, TRACK + 1, 127]);
         assert!(rx.try_recv().is_err());
         assert_eq!(s.pool.anims(&ids[0]).len(), 1);
-        s.midi(&[0x90, TRACK, 127]);
+        s.midi(&[0x90, TRACK + 1, 127]);
         assert!(s.pool.anims(&ids[0]).is_empty());
         s.midi(&[0x90, SHIFT, 127]);
         s.midi(&[0x90, TRACK + 1, 127]);
         s.midi(&[0x80, SHIFT, 0]);
         assert_eq!(rx.try_recv().unwrap().1, Action::DskAuto(1));
-        // one page of two patches: no other to turn to
-        s.midi(&[0x90, SCENE + 2, 127]);
-        s.midi(&[0x90, SCENE + 3, 127]);
-        assert!(rx.try_recv().is_err(), "the third is free");
-        assert_eq!(s.pool.page(), 0);
+        // another layer: empty until the second patch is put there
+        s.midi(&[0x90, pad(ROW_LAYER, 1), 127]);
+        assert_eq!(s.pool.layer("LED"), 1);
+        s.midi(&[0x90, pad(ROW_PVW, 2), 127]);
+        assert!(rx.try_recv().is_err());
+        s.pool.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}, "layers": {"LED": {"cols": 8, "slots": [[], [null, null, ids[1]]]}}})).unwrap();
+        s.midi(&[0x90, pad(ROW_PVW, 2), 127]);
+        assert_eq!(rx.try_recv().unwrap().1, Action::CueIndex(1));
+        s.pool.set_sel(Some(ids[0].clone()));
         // presets of the SEL patch (pool entry 0): Shift + pad stores, pad recalls
         s.midi(&[0x90, SHIFT, 127]);
         s.midi(&[0x90, pad(ROW_PRESETS, 2), 127]);
@@ -746,22 +725,33 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         s.pool.set_sel(Some(id.clone()));
         let level = |s: &Surface| s.pool.values(&id).get("level").and_then(|v| v.as_f64());
         // level is 0 (of 0..2): the fader at the top does nothing
-        s.midi(&[0xB0, FADER, 127]);
+        s.midi(&[0xB0, FADER + 1, 127]);
         assert_eq!(level(&s), None);
-        s.midi(&[0xB0, FADER, 64]);
+        s.midi(&[0xB0, FADER + 1, 64]);
         assert_eq!(level(&s), None, "not there yet");
-        s.midi(&[0xB0, FADER, 0]);
+        s.midi(&[0xB0, FADER + 1, 0]);
         assert_eq!(level(&s), Some(0.0), "crossed the value: caught");
-        s.midi(&[0xB0, FADER, 127]);
+        s.midi(&[0xB0, FADER + 1, 127]);
         assert_eq!(level(&s), Some(2.0), "the range");
+        // the first one: how strongly the sound moves the patch, for every patch
+        s.midi(&[0xB0, FADER, 0]);
+        s.midi(&[0xB0, FADER, 127]);
+        assert_eq!(s.pool.values(&id)[super::super::source::AUDIO], json!(2.0));
+        // a colour: its hue; caught at green, up to blue
+        s.midi(&[0xB0, FADER + 2, 0]);
+        s.midi(&[0xB0, FADER + 2, 76]);
+        let c = s.pool.values(&id)["tint"].clone();
+        assert!(c[2].as_f64().unwrap() > 0.95 && c[0].as_f64().unwrap() < 0.1, "{}", c);
+        s.midi(&[0xB0, FADER + 2, 127]);
+        assert_eq!(s.pool.values(&id)["tint"], json!([1.0, 1.0, 1.0, 1.0]), "still caught, white at the top");
         // the master fader: the ME's brightness (1.0), caught at the top
         s.midi(&[0xB0, FADER + 8, 30]);
         assert!(rx.try_recv().is_err());
         s.midi(&[0xB0, FADER + 8, 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::Brightness(1.0));
-        // another SEL patch: fader 1 lets go, the master stays
+        // another SEL patch: its faders let go, the master stays
         s.pool.set_sel(Some(s.pool.entries()[1].id.clone()));
-        s.midi(&[0xB0, FADER, 100]);
+        s.midi(&[0xB0, FADER + 1, 100]);
         assert!(s.pool.values(&s.pool.entries()[1].id).is_empty(), "let go");
         s.midi(&[0xB0, FADER + 8, 100]);
         assert!(rx.try_recv().is_ok(), "the brightness fader still holds");
