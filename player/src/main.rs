@@ -327,7 +327,8 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
             wizard: None,
         };
-        live::run(opts)
+        let file = opts.show_file.clone();
+        live::mes::after(live::run(opts), file.as_deref())
     }
     #[cfg(not(feature = "live"))]
     {

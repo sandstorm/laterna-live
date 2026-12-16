@@ -34,7 +34,12 @@ pub struct Show {
 pub fn read(dir: &Path) -> Result<Show, String> {
     let file = dir.join("show.json");
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file.display(), e))?;
-    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
+    parse(dir, &serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?)
+}
+
+/// `read` for the content of `<dir>/show.json`.
+pub fn parse(dir: &Path, v: &serde_json::Value) -> Result<Show, String> {
+    let file = dir.join("show.json");
     let buses = v.get("mes").or(v.get("buses")).and_then(|b| b.as_array()).ok_or(format!("{}: no \"mes\" list", file.display()))?;
     let mut out = vec![];
     for (i, b) in buses.iter().enumerate() {

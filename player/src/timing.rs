@@ -72,11 +72,11 @@ impl Times {
 }
 
 /// Measures consecutive stages: each `mark` books the time since the previous one.
-pub struct Lap(Instant);
+pub struct Lap(Instant, std::sync::Arc<std::sync::atomic::AtomicU64>);
 
 impl Default for Lap {
     fn default() -> Self {
-        Lap(Instant::now())
+        Lap(Instant::now(), Default::default())
     }
 }
 
@@ -85,6 +85,13 @@ impl Lap {
         let now = Instant::now();
         times.0[s as usize] += (now - self.0).as_secs_f32() * 1000.0;
         self.0 = now;
+        let n = self.1.load(std::sync::atomic::Ordering::Relaxed) >> 8;
+        self.1.store((n + 1) << 8 | s as u64, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Changes with every mark; its lowest 8 bits are the stage marked last (live/watchdog.rs).
+    pub fn last(&self) -> std::sync::Arc<std::sync::atomic::AtomicU64> {
+        self.1.clone()
     }
 }
 

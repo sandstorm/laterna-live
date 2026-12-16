@@ -57,8 +57,11 @@ svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-eve
 .out .ctl label.trim input { width: 140px; accent-color: #5b8cff; }
 .out .ctl label.trim b { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text, #ddd); }
 .out .ctl label.trim.low b { color: #f5c542; }
+.out .ctl.both { display: grid; grid-template-columns: 150px minmax(0, 1fr); } .out .ctl.both label.trim input { flex: 1; width: auto; min-width: 60px; max-width: 320px; }
+.out .ctl select { flex: 1 1 160px; max-width: 320px; }
 .out .route { padding: 6px 10px; }
 .out .rm { background: #4a1715; color: #ff9b94; padding: 6px 12px; font-weight: 700; }
+.out .was { color: #888; font-size: 12px; text-decoration: line-through; }
 .out .sw { min-width: 64px; min-height: 44px; padding: 6px 12px; font-weight: 800; color: var(--dim); } .out .sw.on { background: var(--green); color: #000; }
 .out.off .title, .out.off .icon, .out.off .src, .out.off .ctl, .out.off .conn { opacity: .4; }
 .conn { display: flex; gap: 4px; margin-top: 8px; }
@@ -87,6 +90,12 @@ dialog li.warn { color: var(--yellow); }
 dialog .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 dialog .btns button { padding: 10px 16px; }
 dialog .btns .go { background: var(--red); color: #fff; font-weight: 700; }
+.me .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .me .head button { min-height: 44px; padding: 6px 12px; }
+#addme { width: 100%; min-height: 48px; background: transparent; border: 1px dashed #555; color: var(--dim); }
+#me { padding: 18px; } #me label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; color: var(--dim); }
+#me input { font: 16px/1 system-ui; color: var(--fg); background: #000; border: 1px solid #444; border-radius: 8px; padding: 10px; width: 9em; }
+#me .sizes { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0; } #me .sizes button { padding: 8px 12px; min-height: 44px; }
+#me p { color: var(--dim); font-size: 13px; } #me .btns { flex-wrap: wrap; } #me .rmme { background: #4a1715; color: #ff9b94; margin-right: auto; }
 /* the DeckLink wizard (setup.rs): one question at a time */
 #setup { max-width: 720px; padding: 18px; }
 #setup .step { font-size: 11px; letter-spacing: .12em; color: var(--dim); font-weight: 800; text-transform: uppercase; margin-bottom: 8px; }
@@ -112,7 +121,7 @@ select, .out .route, .out .rm, .feed { min-height: 44px; } select { font-size: 1
 <div class="top"><h1>Outputs</h1><a href="/">← switcher</a></div>
 <p class="lead">Every ME sends feeds: the whole program, the program without keys (clean), each key alone or both keys
 (on transparent, for fill + key). Tap an output, then the feed it should show; its button at the right switches it on or off.
-Changes go live only when you apply them.</p>
+Changes go live only when you apply them. HDMI goes full screen on a display connected to the computer.</p>
 <div class="board" id="board">
   <svg class="wires" id="wires"></svg>
   <div class="col"><h2>MEs AND THEIR FEEDS</h2><div id="mes"></div></div>
@@ -122,6 +131,7 @@ Changes go live only when you apply them.</p>
 <dialog id="confirm"><h3>Apply these changes live?</h3><ul id="changes"></ul>
   <div class="btns"><button id="cancel">cancel</button><button class="go" id="go">apply now</button></div></dialog>
 <dialog id="setup"></dialog>
+<dialog id="me"></dialog>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -165,13 +175,16 @@ function parseDl(spec) {
 const dlSpec = (d) => [d.dev, d.mode, d.signal].join(":") + (d.psf ? ":psf" : "");
 const devName = (id) => info.devices.find((d) => d.id === id)?.name ?? `device ${id} (not found now)`;
 
-/** every ME gets a window route (program, FTB) unless it has one */
+/** the HDMI output of an ME that has one but no routing for it (opened at the computer) */
+const windowRoute = (me) => ({ window: true, me, feed: "program", ftb: true, on: info.windows[me].open, display: info.windows[me].display });
+/** the routing with the HDMI outputs as they are now */
 function withWindows(routes) {
-  const open = (me) => info.windows?.[me] ?? false;
-  const out = routes.map((r) => ({ ...r, on: r.window ? open(r.me) : r.on !== false }));
-  for (const m of info.mes) if (!out.some((r) => r.window && r.me === m.name)) out.push({ window: true, me: m.name, feed: "program", ftb: true, on: open(m.name) });
+  const w = info.windows ?? {};
+  const out = routes.map((r) => ({ ...r, on: r.window ? !!w[r.me]?.open : r.on !== false, ...(r.window ? { display: w[r.me]?.display ?? null } : {}) }));
+  for (const m of info.mes) if (w[m.name]?.has && !out.some((r) => r.window && r.me === m.name)) out.push(windowRoute(m.name));
   return out;
 }
+const displayName = (d) => d === null || d === undefined ? "a window on the main display" : info.displays?.[d] ?? `display ${d} (not connected now)`;
 
 const downOf = (r) => (info.down ?? []).find((d) => key(d.output) === key(r));
 
@@ -193,8 +206,14 @@ function refreshDown(force) {
     info.down = s.down;
     info.windows = s.windows;
     // a window opened or closed at the computer meanwhile
+    info.displays = s.displays;
+    for (const m of info.mes) if (s.windows?.[m.name]?.open && !applied.some((r) => r.window && r.me === m.name)) {
+      applied.push(windowRoute(m.name));
+      if (!draft.some((r) => r.window && r.me === m.name)) draft.push(windowRoute(m.name));
+      force = true;
+    }
     for (const a of applied.filter((r) => r.window)) {
-      const is = s.windows?.[a.me] ?? false, d = draft.find((r) => key(r) === key(a));
+      const is = s.windows?.[a.me]?.open ?? false, d = draft.find((r) => key(r) === key(a));
       if (a.on === is) continue;
       if (d && d.on === a.on) d.on = is;
       a.on = is;
@@ -218,7 +237,7 @@ function load() {
 }
 
 function title(r) {
-  if (r.window) return ["HDMI", `${r.me} output window`, "the window opened from the multiview (O / F) or show.json"];
+  if (r.window) return ["HDMI", `HDMI ${r.me}`, displayName(r.display)];
   if (r.decklink !== undefined) { const d = parseDl(r.decklink); return ["SDI", `DeckLink ${d.dev}`, devName(d.dev)]; }
   if (r.syphon !== undefined) return ["SY", `Syphon “${r.syphon}”`, "for other apps on this Mac"];
   return ["PNG", "PNG frames", r.png];
@@ -247,8 +266,11 @@ function outCard(r, i) {
   const src = el("span", "src"); src.append(el("span", "dot"), `${r.me} · ${FEEDS.find((f) => f.id === r.feed)?.label ?? r.feed}${r.ftb ? "" : " · no FTB"}`);
   const route = el("button", "route", sel === i ? "tap a feed…" : "route");
   route.onclick = (ev) => { ev.stopPropagation(); sel = sel === i ? null : i; render(); };
-  row.append(el("div", "icon", icon), t, src, route);
-  if (!r.window) {
+  const old = oldWire(r);
+  row.append(el("div", "icon", icon), t, src);
+  if (old) row.append(el("span", "was", `was: ${old.me} · ${FEEDS.find((f) => f.id === old.feed)?.label ?? old.feed}`));
+  row.append(route);
+  {
     const rm = el("button", "rm", "✕ remove");
     rm.onclick = (ev) => { ev.stopPropagation(); draft.splice(i, 1); sel = null; render(); };
     row.append(rm);
@@ -286,12 +308,24 @@ function outCard(r, i) {
     sig.onchange = () => { draft[i].decklink = dlSpec({ ...dl, signal: sig.value }); render(); };
     ctl.append(mode, sig);
   }
+  if (r.window && info.displays?.length) {
+    const on = el("select");
+    const free = (k) => !draft.some((x) => x !== r && x.window && x.on && x.display === k);
+    if (r.display === null || r.display === undefined || !info.displays[r.display]) on.append(new Option(displayName(r.display), "", false, true));
+    info.displays.forEach((d, k) => { if (free(k)) on.append(new Option(d, k, false, r.display === k)); });
+    on.onchange = () => { if (on.value !== "") draft[i].display = +on.value; render(); };
+    ctl.append(on);
+  }
   const ftbl = el("label");
   const ftb = el("input"); ftb.type = "checkbox"; ftb.checked = r.ftb;
   ftb.onchange = () => { draft[i].ftb = ftb.checked; render(); };
   ftbl.append(ftb, "fades with FTB");
-  ctl.append(ftbl, trimControl(r, i));
-  d.append(ctl);
+  // the same line on every card
+  const same2 = el("div", "ctl both");
+  same2.onclick = ctl.onclick;
+  same2.append(ftbl, trimControl(r, i));
+  if (ctl.children.length) d.append(ctl);
+  d.append(same2);
   const c = connectors(r);
   if (c) d.append(c);
   if (r.decklink !== undefined) {
@@ -311,7 +345,9 @@ function outCard(r, i) {
 function meCard(m) {
   const d = el("div", "me");
   d.style.setProperty("--mec", meColor(m.name));
-  const h = el("div"); h.append(el("span", "name", m.name), el("span", "meta", `${m.size[0]}×${m.size[1]}`));
+  const h = el("div", "head"), n = el("div"); n.append(el("span", "name", m.name), el("span", "meta", `${m.size[0]}×${m.size[1]}`));
+  h.append(n);
+  if (info.show) { const b = el("button", "", "settings"); b.onclick = () => openMe(m); h.append(b); }
   d.append(h);
   const fs = el("div", "feeds");
   for (const f of feedsOf(m.keys ?? 2)) {
@@ -326,7 +362,7 @@ function meCard(m) {
     b.onclick = () => {
       if (sel === null) { $("msg").textContent = "first tap an output (or its “route” button), then the feed"; return; }
       const r = draft[sel];
-      if (r.window && r.me !== m.name) { $("msg").textContent = `the ${r.me} window shows ${r.me}'s feeds only`; return; }
+      if (r.window && r.me !== m.name && draft.some((x) => x.window && x.me === m.name)) { $("msg").textContent = `${m.name} has an HDMI output already (one per ME)`; return; }
       r.me = m.name; r.feed = f.id; sel = null; render();
     };
     fs.append(b);
@@ -350,6 +386,14 @@ function addButtons() {
     };
     box.append(b);
   }
+  // one HDMI output per ME, on a display no other one uses
+  const without = info.mes.find((m) => !draft.some((r) => r.window && r.me === m.name))?.name;
+  if (info.windows && without !== undefined) (info.displays ?? []).forEach((d, k) => {
+    if (draft.some((r) => r.window && r.on && r.display === k)) return;
+    const b = el("button", "", `+ HDMI: ${d}`);
+    b.onclick = () => { draft.push({ window: true, me: without, feed: "program", ftb: true, on: true, display: k }); sel = draft.length - 1; render(); };
+    box.append(b);
+  });
   if (info.syphon) {
     const b = el("button", "", "+ Syphon");
     b.onclick = () => {
@@ -382,7 +426,7 @@ function trimControl(r, i) {
     trimSent = Date.now();
     // the routing in effect with this trim (other edits stay a draft)
     const routes = applied.map((a) => ({ ...a }));
-    fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routes }) })
+    fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routes, trim: true }) })
       .then((x) => x.json())
       .then((x) => { $("msg").textContent = x.ok ? "" : "brightness not applied: " + x.error; })
       .catch(() => { $("msg").textContent = "switcher not reachable"; });
@@ -406,7 +450,7 @@ function trimControl(r, i) {
 function changes() {
   const out = [];
   const name = (r) => title(r)[1];
-  const what = (r) => `${r.me} ${FEEDS.find((f) => f.id === r.feed)?.label ?? r.feed}${r.ftb ? "" : " (no FTB)"}`;
+  const what = (r) => `${r.me} ${FEEDS.find((f) => f.id === r.feed)?.label ?? r.feed}${r.window ? ` on ${displayName(r.display)}` : ""}${r.ftb ? "" : " (no FTB)"}`;
   const dl = (d) => (d.signal ? `${d.signal} ${d.mode}` : "");
   for (const r of draft) {
     const a = applied.find((x) => key(x) === key(r));
@@ -427,29 +471,42 @@ function changes() {
   return out;
 }
 
+/** what this output shows until the changes are applied, if that is something else */
+function oldWire(r) {
+  const was = applied.find((a) => key(a) === key(r));
+  return was?.on && (!r.on || was.me !== r.me || was.feed !== r.feed) ? was : null;
+}
+
 function drawWires() {
   const svg = $("wires");
   const box = $("board").getBoundingClientRect();
   svg.replaceChildren();
+  // the grey ones first: they lie under the others
+  const wires = [];
   for (const o of document.querySelectorAll(".out")) {
-    const r = draft[+o.dataset.i];
-    if (!r.on) continue;
+    const r = draft[+o.dataset.i], was = oldWire(r);
+    if (was) wires.unshift([o, was, true]);
+    if (r.on) wires.push([o, r, false]);
+  }
+  for (const [o, r, old] of wires) {
     const f = document.querySelector(`.feed[data-me="${CSS.escape(r.me)}"][data-feed="${r.feed}"]`);
     if (!f) continue;
     const a = f.getBoundingClientRect(), b = o.getBoundingClientRect();
+    const color = old ? "#777" : getComputedStyle(o).getPropertyValue("--mec");
     const x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top;
     const x2 = b.left - box.left, y2 = b.top + 24 - box.top;
     const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
     const dx = Math.max(40, (x2 - x1) / 2);
     p.setAttribute("d", `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`);
     p.setAttribute("fill", "none");
-    p.setAttribute("stroke", getComputedStyle(o).getPropertyValue("--mec"));
-    p.setAttribute("stroke-width", sel === +o.dataset.i ? "4" : "2.5");
-    if (!r.ftb) p.setAttribute("stroke-dasharray", "6 5");
+    p.setAttribute("stroke", color);
+    p.setAttribute("stroke-width", old ? "2" : sel === +o.dataset.i ? "4" : "2.5");
+    if (old) p.setAttribute("opacity", "0.6");
+    if (old || !r.ftb) p.setAttribute("stroke-dasharray", old ? "3 5" : "6 5");
     svg.append(p);
     const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     dot.setAttribute("cx", x2); dot.setAttribute("cy", y2); dot.setAttribute("r", 4);
-    dot.setAttribute("fill", getComputedStyle(o).getPropertyValue("--mec"));
+    dot.setAttribute("fill", color);
     svg.append(dot);
   }
 }
@@ -457,6 +514,7 @@ function drawWires() {
 function render() {
   if (!info) return;
   $("mes").replaceChildren(...info.mes.map(meCard));
+  if (info.show) { const b = el("button", "", "+ ME"); b.id = "addme"; b.onclick = () => openMe(null); $("mes").append(b); }
   // windows first per ME, then the rest as listed
   const order = draft.map((r, i) => i).sort((a, b) => (draft[b].window ? 1 : 0) - (draft[a].window ? 1 : 0) || a - b);
   $("outs").replaceChildren(...order.map((i) => outCard(draft[i], i)));
@@ -487,6 +545,70 @@ $("go").onclick = () => {
     })
     .catch(() => { $("msg").textContent = "switcher not reachable"; });
 };
+// ---- an ME's settings ------------------------------------------------------------------------------------------------
+
+/** the MEs as they are, to send back with one changed */
+function meList() {
+  return info.mes.map((m) => {
+    const c = info.show.mes.find((x) => x.name === m.name);
+    return { was: m.name, name: m.name, width: m.size[0], height: m.size[1], keys: c?.keys ?? null, fps: c?.fps ?? null };
+  });
+}
+
+/** m: the ME, or null for a new one */
+function openMe(m) {
+  if (changes().length) { $("msg").textContent = "first apply or revert the changed outputs: the switcher starts again after this"; return; }
+  const box = $("me"), list = meList(), k = m ? info.mes.indexOf(m) : -1;
+  const now = m ? list[k] : { was: null, name: `ME ${list.length + 1}`, width: 1920, height: 1080, keys: null, fps: null };
+  const field = (label, value, number) => {
+    const l = el("label", "", label), i = el("input");
+    if (number) { i.type = "number"; i.inputMode = "decimal"; }
+    i.value = value ?? ""; l.append(i); return [l, i];
+  };
+  const [nl, name] = field("Name", now.name), [wl, width] = field("Width", now.width, true), [hl, height] = field("Height", now.height, true);
+  const [kl, keys] = field("Keys", now.keys ?? 2, true), [fl, fps] = field("Frames per second", now.fps, true);
+  name.maxLength = 24; fps.placeholder = `${info.show.fps ?? 60} (the show's)`;
+  const sizes = el("div", "sizes");
+  for (const [w, h] of [[1920, 1080], [3840, 2160], [1280, 720], [1080, 1920]]) sizes.append(button(`${w}×${h}`, "", () => { width.value = w; height.value = h; }));
+  const err = el("div", "err");
+  const send = (mes) => {
+    err.textContent = "";
+    for (const b of box.querySelectorAll("button")) b.disabled = true;
+    const again = (t) => { err.textContent = t; for (const b of box.querySelectorAll("button")) b.disabled = false; };
+    fetch("/api/mes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mes }) })
+      .then((r) => r.json()).then((r) => { if (!r.ok) return again(r.error); box.close(); waitForStart(); }).catch(() => again("switcher not reachable"));
+  };
+  const num = (i) => i.value === "" ? null : +i.value;
+  const save = () => {
+    const me = { was: now.was, name: name.value.trim(), width: num(width), height: num(height), keys: num(keys), fps: num(fps) };
+    send(m ? list.map((x, j) => j === k ? me : x) : [...list, me]);
+  };
+  const btns = buttons(button("cancel", "", () => box.close()), button("save and restart", "go", save));
+  if (m && list.length > 1) {
+    const rm = button("remove ME", "rmme", () => {
+      if (rm.textContent === "remove ME") { rm.textContent = `really remove ${m.name} and its outputs?`; return; }
+      send(list.filter((_, j) => j !== k));
+    });
+    btns.prepend(rm);
+  }
+  box.replaceChildren(el("h3", "", m ? `Settings of ${m.name}` : "New ME"), nl, wl, hl, sizes, kl, fl,
+    el("p", "", "The switcher restarts with this: every output of every ME is black for some seconds. Program and preview come back, keys start off."), err, btns);
+  box.showModal();
+}
+
+/** the switcher starts again: the page goes on with the new one */
+function waitForStart() {
+  const run = info.run, since = Date.now();
+  const look = () => fetch("/api/outputs", { cache: "no-store" }).then((r) => r.json()).then((s) => {
+    if (s.run === run) throw 0;
+    status = "started again"; load();
+  }).catch(() => {
+    $("msg").textContent = Date.now() - since < 60000 ? "the switcher starts again…" : "the switcher does not come back: look at the computer";
+    setTimeout(look, 700);
+  });
+  look();
+}
+
 // ---- the DeckLink wizard --------------------------------------------------------------------------------------------
 
 let setupTimer = null, setupShown = "";

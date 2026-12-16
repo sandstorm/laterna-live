@@ -39,6 +39,7 @@ mod hue;
 mod shots;
 mod layers;
 pub mod measure;
+pub mod mes;
 pub mod bus;
 pub mod clock;
 pub mod pool;
@@ -48,6 +49,7 @@ pub mod route;
 pub mod setup;
 mod slots;
 mod source;
+mod watchdog;
 mod web;
 
 use std::collections::VecDeque;
@@ -211,10 +213,24 @@ pub struct Switches {
     pub on_top: AtomicBool,
     /// there is a multiview window (not --no-window)
     pub multiview: AtomicBool,
-    /// per ME: its output window is open
-    pub windows: Mutex<Vec<bool>>,
-    /// the Outputs page opens or closes these (ME, open)
-    pub want_windows: Mutex<Vec<(usize, bool)>>,
+    /// per ME: its output window
+    pub windows: Mutex<Vec<OutputWindow>>,
+    /// the Outputs page opens or closes these (ME, open, on this display from now on)
+    pub want_windows: Mutex<Vec<(usize, bool, Option<usize>)>>,
+    /// the displays connected now, as show.json counts them
+    pub displays: Mutex<Vec<String>>,
+    /// quit and start again (mes.rs)
+    pub restart: AtomicBool,
+}
+
+/// An ME's output window (HDMI) as the Outputs page sees it.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct OutputWindow {
+    pub open: bool,
+    /// the ME has one (perhaps closed)
+    pub has: bool,
+    /// the display it goes to (None: a window on the main one)
+    pub display: Option<usize>,
 }
 
 /// Ctrl+C: quit cleanly (outputs closed); a second one ends the process at once.
@@ -294,6 +310,11 @@ struct App {
     /// the multiview's next frame (it is drawn at MULTIVIEW_FPS, without waiting for the display: a swap that
     /// waits holds ANGLE's lock and would stall the buses)
     next_mv: Instant,
+    /// when the connected displays are listed again
+    next_displays: Instant,
+    /// the UI's frames (watchdog.rs)
+    mark: Arc<std::sync::atomic::AtomicU64>,
+    watchdog: Option<watchdog::Watchdog>,
     /// when the output windows' displays are looked at again (`check_displays`)
     #[cfg(target_os = "macos")]
     next_check: Instant,
@@ -324,6 +345,11 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         Demo::Off => vec![],
     };
     let specs = std::mem::take(&mut opts.buses);
+    if !cfg!(test) {
+        if let Some(f) = watchdog::open_log() {
+            eprintln!("log: {}", f.display());
+        }
+    }
     let no_window = opts.no_window;
     let switches = Arc::new(Switches::default());
     switches.reload_pgm.store(opts.edit_pgm, Ordering::Relaxed);
@@ -350,6 +376,9 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         want_output: vec![],
         started: Instant::now(),
         next_mv: Instant::now(),
+        next_displays: Instant::now(),
+        mark: Default::default(),
+        watchdog: None,
         #[cfg(target_os = "macos")]
         next_check: Instant::now(),
         snaps: 0,
@@ -381,6 +410,9 @@ impl App {
     /// Starts the buses (sharing textures with `gl`), the multiview and the web page.
     fn init(&mut self, gl: Headless, mv_window: Option<(WindowSurface, Window)>, el: Option<&ActiveEventLoop>) -> Result<(), String> {
         crate::display::stay_awake();
+        if let Some(n) = mes::note() {
+            self.say(n);
+        }
         let renderer = gl.gl.string(gl::RENDERER);
         self.say(format!("renderer: {}", renderer));
         // ANGLE on its OpenGL backend breaks with contexts used from several threads at once: take turns there
@@ -467,7 +499,7 @@ impl App {
             for r in routes.iter_mut().filter(|r| r.sink == route::Sink::Window && r.me == h.name) {
                 r.on = open;
             }
-            self.switches.windows.lock().unwrap().push(open && el.is_some());
+            self.switches.windows.lock().unwrap().push(OutputWindow { open: open && el.is_some(), has: h.window.is_some(), display: h.window.and_then(|w| w.0) });
             // the brightness it had
             h.send(Cmd::Act(Action::Brightness(pool.brightness(&h.name) as f32)));
             buses.push(UiBus { h, read, cur: None, out: None, monitor, fps, full });
@@ -555,6 +587,10 @@ impl App {
             }
         }
         self.started = Instant::now();
+        let mut watched: Vec<watchdog::Watched> = buses.iter().map(|b| watchdog::Watched { name: b.h.name.clone(), mark: b.h.frames.mark.clone(), view: Some(b.h.view.clone()) }).collect();
+        watched.push(watchdog::Watched { name: "multiview and control".into(), mark: self.mark.clone(), view: None });
+        self.watchdog = Some(watchdog::start(watched, self.log.clone()));
+        mes::started();
         self.running = Some(Running { buses, multiview, mv_size, gl, mv_window });
         Ok(())
     }
@@ -912,6 +948,12 @@ impl App {
         if self.running.is_none() {
             return;
         }
+        self.mark.fetch_add(0x100, Ordering::Relaxed);
+        if self.switches.restart.load(Ordering::Relaxed) {
+            mes::again();
+            self.quit = true;
+            return;
+        }
         let now = self.started.elapsed().as_secs_f64();
         if self.opts.seconds.is_some_and(|s| now >= s) || INTERRUPTED.load(Ordering::Relaxed) {
             self.quit = true;
@@ -950,6 +992,11 @@ impl App {
             let a = match k.as_str() {
                 "snap" => {
                     snap = true; // after this frame's multiview
+                    None
+                }
+                // (as after new MEs from the Outputs page)
+                "restart" => {
+                    self.switches.restart.store(true, Ordering::Relaxed);
                     None
                 }
                 "space" => Some(Action::Auto),
@@ -1126,11 +1173,13 @@ impl App {
     }
 
     fn close(&mut self) {
+        self.watchdog = None;
         self.measure_report();
         // a stuck patch can hold the GL turn all of this waits for
         let _ = std::thread::Builder::new().name("quit".into()).spawn(|| {
             std::thread::sleep(QUIT_WAIT);
             eprintln!("quit: something hangs, ending anyway");
+            mes::start_again_if_asked();
             std::process::exit(1);
         });
         if let Some(p) = &self.pool {
@@ -1340,10 +1389,29 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        for (i, open) in std::mem::take(&mut *self.switches.want_windows.lock().unwrap()) {
-            if let Some(b) = self.running.as_ref().and_then(|r| r.buses.get(i)) {
-                self.want_output.push((i, open, b.full));
+        let wanted = std::mem::take(&mut *self.switches.want_windows.lock().unwrap());
+        for (i, open, display) in wanted {
+            let Some(b) = self.running.as_mut().and_then(|r| r.buses.get_mut(i)) else { continue };
+            if let Some(m) = display.and_then(|d| el.available_monitors().nth(d)) {
+                // to another display: closed first (that one gets its mode back)
+                if b.monitor.as_ref() != Some(&m) && b.out.as_ref().is_some_and(|o| o.visible) {
+                    self.want_output.push((i, false, false));
+                }
+                (b.monitor, b.full) = (Some(m), true);
             }
+            self.want_output.push((i, open, b.full));
+        }
+        if Instant::now() >= self.next_displays {
+            self.next_displays = Instant::now() + std::time::Duration::from_secs(1);
+            let main = el.primary_monitor();
+            *self.switches.displays.lock().unwrap() = el
+                .available_monitors()
+                .enumerate()
+                .map(|(k, m)| {
+                    let (name, s) = (m.name().unwrap_or(format!("display {}", k)), m.size());
+                    format!("{} {}×{}{}", name, s.width, s.height, if main.as_ref() == Some(&m) { " (main display)" } else { "" })
+                })
+                .collect();
         }
         for (i, open, full) in std::mem::take(&mut self.want_output) {
             let name = self.running.as_ref().and_then(|r| r.buses.get(i)).map(|b| b.h.name.clone()).unwrap_or_default();
@@ -1353,7 +1421,8 @@ impl ApplicationHandler for App {
             }
             let is = self.running.as_ref().and_then(|r| r.buses.get(i)).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
             if let Some(w) = self.switches.windows.lock().unwrap().get_mut(i) {
-                *w = is;
+                w.open = is;
+                w.has |= is;
             }
         }
         #[cfg(target_os = "macos")]

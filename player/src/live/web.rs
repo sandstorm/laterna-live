@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use tiny_http::{Method, Request, Response, Server};
 
 use super::bus::{BusView, Log};
@@ -46,8 +46,10 @@ fn outputs_state(shared: &Shared) -> Value {
     json!({
         "mes": shared.buses.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1], "keys": b.view.lock().unwrap().dsks.len()})).collect::<Vec<_>>(),
         "routes": routes,
-        // per ME: its output window is open (null: there are no windows)
-        "windows": shared.switches.multiview.load(Ordering::Relaxed).then(|| shared.buses.iter().map(|b| b.name.clone()).zip(shared.switches.windows.lock().unwrap().iter().map(|w| json!(w))).collect::<serde_json::Map<_, _>>()),
+        // per ME: its output window (null: started without windows)
+        "windows": shared.switches.multiview.load(Ordering::Relaxed).then(|| shared.buses.iter().zip(shared.switches.windows.lock().unwrap().iter()).map(|(b, w)| (b.name.clone(), json!({"open": w.open, "has": w.has, "display": w.display}))).collect::<Map<_, _>>()),
+        "displays": *shared.switches.displays.lock().unwrap(),
+        "show": show_mes(shared), "run": run_id(),
         "down": shared.buses.iter().flat_map(|b| b.view.lock().unwrap().down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "devices": devices,
         // the wizard: there, and running now (the page shows it)
@@ -78,29 +80,87 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
         Err(e) => return json!({"ok": false, "error": e}),
     };
     let mut routes = routes;
-    let open = shared.switches.windows.lock().unwrap().clone();
-    let is_open = |me: &str| shared.buses.iter().position(|b| b.name == me).and_then(|i| open.get(i).map(|o| (i, *o)));
-    for (r, v) in routes.iter_mut().zip(v["routes"].as_array().into_iter().flatten()).filter(|(r, _)| r.sink == Sink::Window) {
-        // (a page that does not say: as it is)
-        if v["on"].as_bool().is_none() {
-            r.on = is_open(&r.me).is_none_or(|w| w.1);
+    // the output windows: which display, open or not
+    let now = shared.switches.windows.lock().unwrap().clone();
+    let displays = shared.switches.displays.lock().unwrap().len();
+    let mut windows = vec![];
+    // (brightness only: the windows stay as they are)
+    if v["trim"] != true {
+        let mut taken: Vec<(usize, String)> = vec![];
+        for (i, (b, is)) in shared.buses.iter().zip(&now).enumerate() {
+            let k = routes.iter().position(|r| r.sink == Sink::Window && r.me == b.name);
+            let Some(k) = k else {
+                windows.push((i, super::OutputWindow::default()));
+                continue;
+            };
+            let asked = &v["routes"][k];
+            // (a page that does not say: as it is)
+            routes[k].on = asked["on"].as_bool().unwrap_or(is.open);
+            let display = asked["display"].as_u64().map(|d| d as usize).or(is.display);
+            if let Some(d) = display.filter(|_| routes[k].on) {
+                if let Some((_, me)) = taken.iter().find(|(t, _)| *t == d) {
+                    return json!({"ok": false, "error": format!("{} and {} both go to the HDMI display {}", me, b.name, d)});
+                }
+                if d >= displays && !is.open {
+                    return json!({"ok": false, "error": format!("{}: the HDMI display {} is not connected", b.name, d)});
+                }
+                taken.push((d, b.name.clone()));
+            }
+            windows.push((i, super::OutputWindow { open: routes[k].on, has: true, display }));
         }
     }
-    let answer = put_routes(shared, &routes);
+    let configs: Map<String, Value> = windows
+        .iter()
+        .filter(|(i, w)| (w.has, w.display) != (now[*i].has, now[*i].display))
+        .map(|(i, w)| (shared.buses[*i].name.clone(), if !w.has { Value::Null } else { w.display.map_or(json!(true), |d| json!({"display": d, "fullscreen": true})) }))
+        .collect();
+    let answer = put_routes(shared, &routes, &configs);
     if answer["ok"] == true || answer["partly"] == true {
-        for r in routes.iter().filter(|r| r.sink == Sink::Window) {
-            if let Some((i, _)) = is_open(&r.me).filter(|w| w.1 != r.on) {
-                shared.switches.want_windows.lock().unwrap().push((i, r.on));
-                // what the page asks for next; right again should it not open
-                shared.switches.windows.lock().unwrap()[i] = r.on;
+        for (i, w) in windows {
+            if (w.open, w.display) != (now[i].open, now[i].display) {
+                shared.switches.want_windows.lock().unwrap().push((i, w.open, w.display.filter(|_| w.has)));
             }
+            // what the page asks for next; right again should it not open
+            shared.switches.windows.lock().unwrap()[i] = w;
         }
     }
     answer
 }
 
+/// POST /api/mes {"mes": [...]}: the show's MEs from now on (mes.rs); the switcher starts again.
+fn set_mes(shared: &Shared, v: &Value) -> Value {
+    if shared.setup.running() {
+        return json!({"ok": false, "error": "the DeckLink setup is running"});
+    }
+    let Some(file) = &shared.routing.show_file else {
+        return json!({"ok": false, "error": "no show.json: start the switcher with --show"});
+    };
+    match super::mes::save(file, &v["mes"]) {
+        Ok(renamed) => {
+            shared.pool.rename_mes(&renamed);
+            shared.switches.restart.store(true, Ordering::Relaxed);
+            json!({"ok": true})
+        }
+        Err(e) => json!({"ok": false, "error": e}),
+    }
+}
+
+/// The MEs as show.json has them (for their settings).
+fn show_mes(shared: &Shared) -> Option<Value> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(shared.routing.show_file.as_ref()?).ok()?).ok()?;
+    let mes = v["mes"].as_array().or(v["buses"].as_array())?;
+    Some(json!({"fps": v["fps"], "mes": mes.iter().map(|m| json!({"name": m["name"].as_str().or(m["folder"].as_str()), "keys": m["keys"], "fps": m["fps"]})).collect::<Vec<_>>()}))
+}
+
+/// This run of the switcher (a page that waits for the next one sees it change).
+fn run_id() -> u64 {
+    static ID: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *ID.get_or_init(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64))
+}
+
 /// Applies a routing and saves it: {"ok", "saved" | "error", "partly": the outputs that opened run}.
-pub fn put_routes(shared: &Shared, routes: &[Route]) -> Value {
+/// `windows`: the MEs whose output window changes, as show.json has it (null: none any more).
+pub fn put_routes(shared: &Shared, routes: &[Route], windows: &Map<String, Value>) -> Value {
     let applied = super::bus::apply_routes(&shared.routing.buses, routes);
     if let Err(e) = &applied {
         // nothing applied when the routing itself is wrong; else the outputs that opened run
@@ -110,7 +170,7 @@ pub fn put_routes(shared: &Shared, routes: &[Route]) -> Value {
     }
     *shared.routing.routes.lock().unwrap() = routes.to_vec();
     let saved = match &shared.routing.show_file {
-        Some(f) => save_routes(f, routes).map(|_| true),
+        Some(f) => save_routes(f, routes, windows).map(|_| true),
         None => Ok(false),
     };
     match (applied, saved) {
@@ -135,7 +195,7 @@ pub fn setup_request(shared: &Arc<Shared>, v: &Value) -> Value {
 
 /// Writes the routing into show.json as "outputs"; the MEs' older "decklink" / "syphon" fields go (they are in
 /// "outputs" now). Everything else in the file stays.
-fn save_routes(file: &std::path::Path, routes: &[Route]) -> Result<(), String> {
+fn save_routes(file: &std::path::Path, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
     let mut v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
     for key in ["mes", "buses"] {
@@ -143,10 +203,11 @@ fn save_routes(file: &std::path::Path, routes: &[Route]) -> Result<(), String> {
             for b in list.iter_mut().filter_map(|b| b.as_object_mut()) {
                 b.remove("decklink");
                 b.remove("syphon");
-                // a window opened on the page opens at the next start too
-                let open = routes.iter().any(|r| r.sink == Sink::Window && r.on && b.get("name").or(b.get("folder")).and_then(|n| n.as_str()) == Some(r.me.as_str()));
-                if open && b.get("window").is_none_or(|w| w.is_null() || *w == false) {
-                    b.insert("window".into(), json!(true));
+                let me = b.get("name").or(b.get("folder")).and_then(|n| n.as_str()).unwrap_or_default().to_string();
+                match windows.get(&me) {
+                    Some(Value::Null) => drop(b.remove("window")),
+                    Some(w) => drop(b.insert("window".into(), w.clone())),
+                    None => {}
                 }
             }
         }
@@ -544,6 +605,13 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<Sh
         let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
         return;
     }
+    if path == "/api/mes" && *req.method() == Method::Post {
+        let mut body = String::new();
+        let _ = req.as_reader().read_to_string(&mut body);
+        let r = set_mes(shared, &serde_json::from_str(&body).unwrap_or(Value::Null));
+        let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
+        return;
+    }
     // any socket message over HTTP (the page while its socket is down)
     if path == "/api/message" && *req.method() == Method::Post {
         let mut body = String::new();
@@ -622,6 +690,8 @@ fn page_build() -> String {
     use std::hash::{DefaultHasher, Hash, Hasher};
     let mut h = DefaultHasher::new();
     CONTROL_HTML.hash(&mut h);
+    // (started again: the MEs may be others)
+    run_id().hash(&mut h);
     format!("{:016x}", h.finish())
 }
 
@@ -896,18 +966,20 @@ pub mod tests {
         let file = dir.join("show.json");
         std::fs::write(&file, r#"{"buses": [{"name": "KEY", "folder": "k", "decklink": "0:1080p50:fillkey", "width": 1920}], "x": 1}"#).unwrap();
         let routes = vec![Route::parse(&json!({"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}), None).unwrap()];
-        save_routes(&file, &routes).unwrap();
+        save_routes(&file, &routes, &Map::new()).unwrap();
         let v: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         assert_eq!(v["x"], 1);
         assert_eq!(v["buses"][0], json!({"name": "KEY", "folder": "k", "width": 1920}));
         assert_eq!(v["outputs"], json!([{"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}]));
-        // windows: one switched on opens at the next start, one switched off does not
-        let window = |on: bool| [Route::parse(&json!({"window": true, "me": "KEY", "on": on}), None).unwrap()];
+        // the output windows: one that is new or on another display, one that is gone
         let read = || serde_json::from_str::<Value>(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        save_routes(&file, &window(false)).unwrap();
-        assert_eq!((&read()["buses"][0]["window"], &read()["outputs"][0]["on"]), (&Value::Null, &json!(false)));
-        save_routes(&file, &window(true)).unwrap();
-        assert_eq!((&read()["buses"][0]["window"], &read()["outputs"][0]["on"]), (&json!(true), &Value::Null));
+        let at1 = json!({"display": 1, "fullscreen": true});
+        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), at1.clone())])).unwrap();
+        assert_eq!(read()["buses"][0]["window"], at1);
+        save_routes(&file, &routes, &Map::new()).unwrap();
+        assert_eq!(read()["buses"][0]["window"], at1, "not asked for: stays");
+        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), Value::Null)])).unwrap();
+        assert!(read()["buses"][0].get("window").is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -349,6 +349,18 @@ impl Pool {
         self.touched();
     }
 
+    /// These MEs (old name, new name) keep their layers, buttons, brightness and what was on them.
+    pub fn rename_mes(&self, renamed: &[(String, String)]) {
+        let mut l = self.layout.lock().unwrap();
+        for k in ["layers", "vis", "brightness", "on"] {
+            let Some(o) = l[k].as_object_mut() else { continue };
+            let moved: Vec<(String, Value)> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), o.remove(old)?))).collect();
+            o.extend(moved);
+        }
+        drop(l);
+        self.touched();
+    }
+
     /// --no-restore: starts with black programs and nothing selected, as if the show never ran.
     pub fn forget_last(&self) {
         self.layout.lock().unwrap()["on"] = json!({});
@@ -1278,6 +1290,10 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(pool.brightness("LED"), 0.42);
         // program, preview and SEL too; a SEL patch that is gone is none
         assert_eq!(pool.last_on("LED"), None);
+        let one: LastOn = (Some("sh/glow".into()), None);
+        pool.set_last_on("A", one.clone());
+        pool.rename_mes(&[("A".into(), "B".into()), ("B".into(), "A".into())]);
+        assert_eq!((pool.last_on("A"), pool.last_on("B")), (None, Some(one)), "renamed, also crosswise");
         let on = (Some("sh/glow".to_string()), None);
         pool.set_last_on("LED", on.clone());
         pool.set_sel(Some("sh/glow".into()));

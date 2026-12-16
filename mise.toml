@@ -226,7 +226,8 @@ description = "Build the native player (release); copies ANGLE from .deps/angle 
 dir = "player"
 run = [
   "cargo build --release",
-  "[ ! -d ../.deps/angle ] || cp ../.deps/angle/libEGL.dylib ../.deps/angle/libGLESv2.dylib target/release/",
+  # a new file, and only when it changed: a switcher that runs has the old one mapped
+  "[ ! -d ../.deps/angle ] || for l in libEGL libGLESv2; do cmp -s ../.deps/angle/$l.dylib target/release/$l.dylib || { cp ../.deps/angle/$l.dylib target/release/$l.new && mv -f target/release/$l.new target/release/$l.dylib; }; done",
 ]
 
 # Conformance: the same cases rendered by the original cables runtime (Chrome) and the native

@@ -333,6 +333,8 @@ pub struct Frames {
     /// per slot: (program texture, preview texture), shared with the UI context
     pub textures: [(GLuint, GLuint); SLOTS],
     pub slots: Slots,
+    /// how far the bus got (timing.rs `Lap::last`)
+    pub mark: Arc<std::sync::atomic::AtomicU64>,
 }
 
 pub struct BusHandle {
@@ -367,6 +369,7 @@ pub type Log = Arc<Mutex<VecDeque<String>>>;
 
 pub fn say(log: &Log, s: String) {
     eprintln!("{}", s);
+    super::watchdog::write(&s);
     let mut l = log.lock().unwrap();
     l.push_back(s);
     while l.len() > 200 {
@@ -752,7 +755,8 @@ impl Bus {
         let pvw_full = RenderTarget::new(&gl.gl, width, height)?;
         let textures = std::array::from_fn(|i| (slots[i].0.texture, slots[i].1.texture));
         unsafe { (gl.gl.Finish)() };
-        let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, slots: Slots::default() });
+        let lap = Lap::default();
+        let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, slots: Slots::default(), mark: lap.last() });
         let clocked = outputs.iter().any(|(_, o)| o.frame_rate().is_some());
         let fps = outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(s.fps);
         let keys = spec.config.keys.unwrap_or(2);
@@ -827,7 +831,7 @@ impl Bus {
             missed_by: None,
             on_air: vec![],
             times: Times::default(),
-            lap: Lap::default(),
+            lap,
             stats: Stats::default(),
             gpu: None,
         };

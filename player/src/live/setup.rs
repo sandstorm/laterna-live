@@ -163,7 +163,7 @@ fn run(shared: &Shared, wizard: Wizard, simulate: bool) -> Result<String, String
         return chosen.map(|_| "simulated card: nothing was changed".into());
     }
     let applied = chosen.and_then(|v| new_routes(&old, &v)).and_then(|routes| {
-        let r = put_routes(shared, &routes);
+        let r = put_routes(shared, &routes, &Default::default());
         let error = r["error"].as_str().unwrap_or("").to_string();
         match (r["ok"] == true, r["partly"] == true) {
             (true, _) => Ok(if r["saved"] == true { "outputs on air, saved in show.json".to_string() } else { "outputs on air".to_string() }),
