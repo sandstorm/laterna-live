@@ -2,7 +2,7 @@
 //! TriggerOnChangeBoolean, Interval, TimedSequence, RandomNumbers, TriggerRandomNumber_v2,
 //! ColorPalettes.
 
-use crate::engine::{Builder, Engine, Op, PortId, Value};
+use crate::engine::{Builder, Engine, Op, PortId, Value, MAX_ELEMENTS, MAX_TRIES};
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
 use std::rc::Rc;
 
@@ -312,7 +312,7 @@ impl RandomNumbers {
         e.random_seed = e.num(self.seed);
         let integer = e.bool(self.integer.port);
         let (min, max) = (e.num(self.min), e.num(self.max));
-        let n = (self.num_values * 3.0).floor();
+        let n = e.limit("RandomNumbers", (self.num_values * 3.0).floor(), MAX_ELEMENTS);
         let len = if n.is_nan() || n == 0.0 { 300 } else { n as usize };
         self.arr.clear();
         for _ in 0..len {
@@ -323,7 +323,7 @@ impl RandomNumbers {
     fn update(&mut self, e: &mut Engine) {
         let idx = e.num(self.index).floor();
         let idx = if idx.is_nan() { 0.0 } else { idx };
-        if idx * 3.0 >= self.arr.len() as f64 {
+        if idx * 3.0 >= self.arr.len() as f64 && (self.arr.len() as f64) < MAX_ELEMENTS {
             self.num_values = idx + 100.0;
             self.init(e);
         }
@@ -406,7 +406,10 @@ impl TriggerRandomNumberV2 {
             r = self.rand_int(e);
         }
         if min != max && max > min {
-            while e.bool(self.no_dupe) && r == e.num(self.result) {
+            for _ in 0..MAX_TRIES {
+                if !(e.bool(self.no_dupe) && r == e.num(self.result)) {
+                    break;
+                }
                 r = self.rand_int(e);
             }
         }

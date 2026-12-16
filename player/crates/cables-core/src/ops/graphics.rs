@@ -1,7 +1,7 @@
 //! Main loop, clearing, transforms and materials.
 
 use crate::cgl::{Shader, ShaderId, Stage, UniformValue};
-use crate::engine::{Builder, Engine, Op, PortId};
+use crate::engine::{Builder, Engine, Op, PortId, MAX_CELLS, MAX_TRIES};
 use crate::gl;
 use crate::glm::{self, DEG2RAD};
 
@@ -514,13 +514,17 @@ impl RandomCluster {
         let size = e.num(self.size);
         let deg2rad = std::f64::consts::PI / 180.0;
         let mut i = 0.0;
-        while i < e.num(self.num) {
+        let num = e.limit("RandomCluster", e.num(self.num), MAX_CELLS);
+        while i < num {
             let f = e.seeded_random();
             self.floats.push(f);
             let mut v = self.random_pos(e);
             let len = |v: &[f32; 3]| (v.iter().map(|x| (*x as f64) * (*x as f64)).sum::<f64>()).sqrt();
             if make_round && size > 0.0 {
-                while len(&v) > size / 2.0 {
+                for _ in 0..MAX_TRIES {
+                    if !(len(&v) > size / 2.0) {
+                        break;
+                    }
                     v = self.random_pos(e);
                 }
             }

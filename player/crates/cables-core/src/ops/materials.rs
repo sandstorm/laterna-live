@@ -976,8 +976,9 @@ impl Op for NoiseTexture {
     }
     fn frame_once(&mut self, e: &mut Engine) {
         let is_fp = e.get(self.pixel).as_str().contains("float");
-        let w = (e.num(self.size[0]).ceil() as i64).max(1) as usize;
-        let h = (e.num(self.size[1]).ceil() as i64).max(1) as usize;
+        let max = e.cgl.max_tex_size as f64;
+        let w = (e.limit("RandomTexture width", e.num(self.size[0]).ceil(), max) as i64).max(1) as usize;
+        let h = (e.limit("RandomTexture height", e.num(self.size[1]).ceil(), max) as i64).max(1) as usize;
         let num = w * 4 * h;
         let ch = self.channels.map(|(o, min, max)| (e.bool(o), e.num(min), e.num(max) - e.num(min)));
         e.random_seed = e.num(self.seed);

@@ -2,7 +2,7 @@
 //! texture coordinates) so shaders that use texCoord or the vertex index see the same input.
 
 use crate::cgl::{Geometry, Mesh};
-use crate::engine::{Builder, Engine, Op, PortId};
+use crate::engine::{Builder, Engine, Op, PortId, MAX_CELLS};
 use crate::glm::DEG2RAD;
 use crate::engine::Value; // gl3
 use std::rc::Rc; // gl3
@@ -66,8 +66,9 @@ impl RectangleV4 {
         }
         let x = match e.get(self.pivot[0]).as_str().as_str() { "right" => -w / 2.0, "left" => w / 2.0, _ => 0.0 };
         let y = match e.get(self.pivot[1]).as_str().as_str() { "top" => -h / 2.0, "bottom" => h / 2.0, _ => 0.0 };
-        let rows = e.num(self.grid[1]).round().max(1.0) as usize;
-        let cols = e.num(self.grid[0]).round().max(1.0) as usize;
+        let cols = e.limit("Rectangle columns", e.num(self.grid[0]).round().max(1.0), MAX_CELLS);
+        let rows = e.limit("Rectangle rows", e.num(self.grid[1]).round().max(1.0), (MAX_CELLS / cols).floor()) as usize;
+        let cols = cols as usize;
         let (sc, sr) = (w / cols as f64, h / rows as f64);
         let mut g = Geometry::default();
         for r in 0..=rows {
@@ -194,8 +195,9 @@ impl RectangleV2 {
         let (w, h) = (e.num(self.width), e.num(self.height));
         let x = match e.get(self.pivot[0]).as_str().as_str() { "right" => -w / 2.0, "left" => w / 2.0, _ => 0.0 };
         let y = match e.get(self.pivot[1]).as_str().as_str() { "top" => -h / 2.0, "bottom" => h / 2.0, _ => 0.0 };
-        let rows = super::math::js_round(e.num(self.grid[1])).max(1.0) as usize;
-        let cols = super::math::js_round(e.num(self.grid[0])).max(1.0) as usize;
+        let cols = e.limit("Rectangle columns", super::math::js_round(e.num(self.grid[0])).max(1.0), MAX_CELLS);
+        let rows = e.limit("Rectangle rows", super::math::js_round(e.num(self.grid[1])).max(1.0), (MAX_CELLS / cols).floor()) as usize;
+        let cols = cols as usize;
         let (sc, sr) = (w / cols as f64, h / rows as f64);
         let mut g = Geometry::default();
         for r in 0..=rows {
@@ -314,8 +316,8 @@ fn normalize_f32(a: [f32; 3]) -> [f32; 3] {
 impl SphereV2 {
     fn rebuild(&mut self, e: &mut Engine) {
         let tau = std::f64::consts::PI * 2.0;
-        let stacks = e.num(self.stacks).max(2.0).ceil();
-        let slices = e.num(self.slices).max(3.0).ceil();
+        let stacks = e.limit("Sphere stacks", e.num(self.stacks).max(2.0).ceil(), MAX_CELLS / 4.0);
+        let slices = e.limit("Sphere slices", e.num(self.slices).max(3.0).ceil(), (MAX_CELLS / stacks).floor());
         let limit = (e.num(self.limit) * stacks).max(1.0).min(stacks);
         let radius = if self.do_scale(e) { 1.0 } else { e.num(self.radius) };
         let (ns, nl) = (stacks as usize, slices as usize);
@@ -444,11 +446,12 @@ impl CircleV4 {
         if e.bool(self.spline) {
             return Err("Circle_v4: Spline mode not implemented".into());
         }
-        let segs = e.num(self.segments).floor().max(3.0);
+        let segs = e.limit("Circle segments", e.num(self.segments).floor().max(3.0), MAX_CELLS);
         let radius = e.num(self.radius);
         let inner = e.num(self.inner);
         let perc = e.num(self.percent).max(0.0);
         let round = e.get(self.mapping).as_str() == "round";
+        let end = e.limit("Circle segments", segs * perc, MAX_CELLS);
         let mut faces: Vec<[f32; 3]> = vec![];
         let mut tc: Vec<f32> = vec![];
         let (mut normals, mut tangents, mut bitangents) = (vec![], vec![], vec![]);
@@ -457,7 +460,7 @@ impl CircleV4 {
         let mut g;
         if inner <= 0.0 {
             let mut i = 0.0;
-            while i <= segs * perc {
+            while i <= end {
                 let rad = (360.0 / segs) * i * DEG2RAD;
                 let (x, y) = (rad.cos() * radius, rad.sin() * radius);
                 let (tx, ty, tix, tiy) = if round && self.v3 {
@@ -484,7 +487,7 @@ impl CircleV4 {
             let (mut tx, mut txi) = (0.0f64, 0.0f64);
             let mut count = 0i64;
             let mut i = 0.0;
-            while i <= segs * perc {
+            while i <= end {
                 count += 1;
                 let rad = (360.0 / segs) * i * DEG2RAD;
                 let (x, y) = (rad.cos() * radius, rad.sin() * radius);
@@ -792,8 +795,8 @@ impl LinesArray {
         let (w, h) = (e.num(self.size[0]), e.num(self.size[1]));
         let x = match e.get(self.pivot[0]).as_str().as_str() { "right" => -w / 2.0, "left" => w / 2.0, _ => 0.0 };
         let y = match e.get(self.pivot[1]).as_str().as_str() { "top" => -h / 2.0, "bottom" => h / 2.0, _ => 0.0 };
-        let num_cols = e.num(self.grid[0]).trunc();
-        let num_rows = e.num(self.grid[1]).trunc();
+        let num_cols = e.limit("LinesArray columns", e.num(self.grid[0]).trunc(), MAX_CELLS);
+        let num_rows = e.limit("LinesArray rows", e.num(self.grid[1]).trunc(), (MAX_CELLS / num_cols.max(1.0)).floor());
         let (step_col, step_row) = (w / num_cols, h / num_rows);
         let do_log = e.bool(self.log);
         let xz = e.get(self.axis).as_str() == "xz";
@@ -870,7 +873,7 @@ impl Grid {
     /// init(): lines as vertex pairs (no indices), drawn with the shader's primitive set to LINES
     fn init(&mut self, e: &mut Engine) {
         let space = e.num(self.spacing);
-        let num = e.num(self.num).floor();
+        let num = e.limit("Grid", e.num(self.num).floor(), MAX_CELLS);
         let l = space * num / 2.0;
         let xy = e.get(self.axis).as_str() == "XY";
         let mut v: Vec<f64> = vec![];

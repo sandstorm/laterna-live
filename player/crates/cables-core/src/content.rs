@@ -73,6 +73,8 @@ impl Param {
 pub trait Content {
     /// Renders the frame `time` seconds after the start into `fbo` (at the size it was loaded for).
     fn frame(&mut self, time: f64, fbo: GLuint);
+    /// It runs live: a frame that never ends (a Repeat with a huge count) panics instead of holding up the show.
+    fn set_live(&mut self) {}
     /// Its controls.
     fn params(&self) -> Vec<Param> {
         vec![]
@@ -389,7 +391,14 @@ fn to_value(v: &Json) -> Option<Value> {
     })
 }
 
+/// How long a live frame may go on triggering once it has triggered very often (`Engine::trigger_limit`).
+const LIVE_TRIGGERS: std::time::Duration = std::time::Duration::from_secs(2);
+
 impl Content for Patch {
+    fn set_live(&mut self) {
+        self.engine.trigger_limit = Some(LIVE_TRIGGERS);
+    }
+
     fn frame(&mut self, time: f64, fbo: GLuint) {
         self.engine.cgl.target_fbo = fbo;
         self.engine.loading = false;
@@ -462,6 +471,53 @@ impl Content for Patch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn load(name: &str, patch: Json) -> (Headless, Patch) {
+        let ctx = Headless::new(16, 16).unwrap();
+        let path = std::env::temp_dir().join(format!("cn-{}-{}.json", name, std::process::id()));
+        std::fs::write(&path, patch.to_string()).unwrap();
+        let p = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap().0;
+        let _ = std::fs::remove_file(&path);
+        (ctx, p)
+    }
+
+    /// Repeats in repeats: the live frame ends with a panic (the source catches it) instead of never.
+    #[test]
+    fn endless_triggers_end_a_live_frame() {
+        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let link = |a: &str, p: &str, b: &str, q: &str| json!({"objOut": a, "portOut": p, "objIn": b, "portIn": q});
+        let repeat = |id: &str, n: f64, out: Json| json!({"id": id, "objName": "Ops.Trigger.Repeat_v2", "portsIn": [{"name": "Repeats", "value": n}], "portsOut": [{"name": "Next", "links": out}]});
+        let patch = |n: f64| json!({"ops": [
+            {"id": "loop", "objName": "Ops.Gl.MainLoop_v2", "portsOut": [{"name": "trigger", "links": [link("loop", "trigger", "a", "Execute")]}]},
+            repeat("a", n, json!([link("a", "Next", "b", "Execute")])),
+            repeat("b", n, json!([])),
+        ]});
+        let (ctx, mut p) = load("repeat", patch(1e6));
+        p.set_live();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| p.frame(0.0, ctx.fbo)));
+        let e = *r.expect_err("it ends").downcast::<String>().unwrap();
+        assert!(e.contains("endless triggers") && e.contains("Ops.Trigger.Repeat_v2"), "{}", e);
+        // many, but not endless
+        let (ctx, mut p) = load("repeat", patch(600.0));
+        p.set_live();
+        p.frame(0.0, ctx.fbo);
+        p.frame(0.02, ctx.fbo);
+    }
+
+    /// Absurd counts and sizes: each is limited and logged once, and the patch goes on.
+    #[test]
+    fn counts_from_ports_are_limited() {
+        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let op = |id: &str, name: &str, port: &str, v: f64| json!({"id": id, "objName": name, "portsIn": [{"name": port, "value": v}]});
+        let (_ctx, p) = load("limits", json!({"ops": [
+            op("a", "Ops.Array.Array_v2", "Array length", 1e15),
+            op("b", "Ops.String.LeftPad_v2", "Num", 1e15),
+            op("c", "Ops.Math.GaussianRandomArray", "Num", 1e15),
+        ]}));
+        for what in ["Array", "LeftPad", "GaussianRandomArray"] {
+            assert_eq!(p.engine.log.iter().filter(|l| l.starts_with(&format!("{}: ", what))).count(), 1, "{}: {:?}", what, p.engine.log);
+        }
+    }
 
     /// A patch's variables are its controls (not the switcher's own); a value set shows in the next frame.
     #[test]

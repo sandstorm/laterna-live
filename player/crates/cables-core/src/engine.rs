@@ -147,6 +147,19 @@ pub struct OpSlot {
     pub title: String,
 }
 
+/// The most elements an op makes from a port's number (an array's length, vertices' components): 200 MB of numbers.
+/// Above a 2048 x 2048 RGBA picture; cables itself would be out of memory or unusable well before.
+pub const MAX_ELEMENTS: f64 = (3 << 23) as f64;
+/// The same for a mesh's cells, each of them several vertices and indices.
+pub const MAX_CELLS: f64 = (3 << 21) as f64;
+/// The longest text an op makes from a port's number.
+pub const MAX_TEXT: f64 = (1 << 20) as f64;
+/// Tries of an op that draws random numbers until one fits.
+pub const MAX_TRIES: usize = 1000;
+
+/// A frame with more triggers than this is looked at (`Engine::trigger_limit`).
+const MANY_TRIGGERS: u64 = 250_000;
+
 pub struct Engine {
     pub ops: Vec<OpSlot>,
     pub ports: Vec<Port>,
@@ -169,6 +182,14 @@ pub struct Engine {
     frame_next: f64,
     frame_interval: f64,
     pub log: Vec<String>,
+    /// what `limit` has logged
+    limited: std::collections::HashSet<&'static str>,
+    /// Live: a frame that still triggers this long after its first 250,000 triggers panics (a Repeat with a huge
+    /// count; the patch's source catches it). None: no limit (a render may take its time).
+    pub trigger_limit: Option<std::time::Duration>,
+    /// this frame's triggers, and when they became many
+    triggers: u64,
+    many_since: Option<std::time::Instant>,
     pub random: Lcg,
     /// where patch assets (textures, ...) are looked up
     pub assets_dir: Option<std::path::PathBuf>,
@@ -425,7 +446,7 @@ pub struct LoadReport {
 
 impl Engine {
     pub fn new(cgl: Cgl) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, fps_limit: 0.0, fps_limit_slack_ms: 0.0, frame_next: 0.0, frame_interval: 0.0, log: vec![], random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, fps_limit: 0.0, fps_limit_slack_ms: 0.0, frame_next: 0.0, frame_interval: 0.0, log: vec![], limited: Default::default(), trigger_limit: None, triggers: 0, many_since: None, random: Lcg::new(RANDOM_SEED.load(std::sync::atomic::Ordering::Relaxed)), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
     }
 
     /// cgl.addNextFrameOnceCallback(cb): queue `op`'s frame_once once (already queued: no-op)
@@ -579,8 +600,34 @@ impl Engine {
         self.set(p, Value::Num(v));
     }
 
+    /// A count or size from a port, at most `max` (logged once per `what`): a typo or an animation that runs away
+    /// must not take all memory or hang the patch. NaN stays.
+    pub fn limit(&mut self, what: &'static str, n: f64, max: f64) -> f64 {
+        if !(n > max) {
+            return n;
+        }
+        if self.limited.insert(what) {
+            self.log.push(format!("{}: {} is too many, limited to {}", what, n, max));
+        }
+        max
+    }
+
+    /// Many triggers in this frame: too many for `trigger_limit`?
+    #[cold]
+    fn check_triggers(&mut self, p: PortId) {
+        let since = *self.many_since.get_or_insert_with(std::time::Instant::now);
+        if self.trigger_limit.is_some_and(|l| since.elapsed() > l) {
+            let op = &self.ops[self.ports[p].op].name;
+            panic!("endless triggers: {} in one frame so far, the last from {}", self.triggers, op);
+        }
+    }
+
     /// outTrigger.trigger()
     pub fn trigger(&mut self, p: PortId) {
+        self.triggers += 1;
+        if self.triggers >= MANY_TRIGGERS && self.triggers % 256 == 0 {
+            self.check_triggers(p);
+        }
         for i in 0..self.ports[p].links.len() {
             let target = self.ports[p].links[i];
             let op = self.ports[target].op;
@@ -889,6 +936,8 @@ impl Engine {
     pub fn frame(&mut self, now: f64) {
         self.now = now;
         self.timer_now = None;
+        self.triggers = 0;
+        self.many_since = None;
         self.frame += 1;
         // browser timers and next-frame callbacks, before the frame (requestAnimationFrame)
         for i in 0..self.before_frame_ops.len() {

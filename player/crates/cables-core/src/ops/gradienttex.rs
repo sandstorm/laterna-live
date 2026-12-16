@@ -176,7 +176,7 @@ impl GradientTexture {
 
     fn build(&mut self, e: &mut Engine) {
         let Some(keys) = self.keys(e) else { return };
-        let width = js_round(e.num(self.size));
+        let width = e.limit("GradientTexture size", js_round(e.num(self.size)), e.cgl.max_tex_size as f64);
         let width = if width < 4.0 || width.is_nan() { 4usize } else { width as usize };
         let filter = match e.get(self.filter).as_str().as_str() { "nearest" => Filter::Nearest, "mipmap" => Filter::Mipmap, _ => Filter::Linear };
         let wrap = match e.get(self.wrap).as_str().as_str() { "repeat" => Wrap::Repeat, "mirrored repeat" => Wrap::MirroredRepeat, _ => Wrap::ClampToEdge };

@@ -2,7 +2,7 @@
 //! and one closure handles every event (value change, trigger, link change, load). Used for the many
 //! Ops.Math.* (and other) ops whose JavaScript is a few lines of arithmetic.
 
-use crate::engine::{Builder, Engine, Op, PortId, Value};
+use crate::engine::{Builder, Engine, Op, PortId, Value, MAX_TRIES};
 use std::rc::Rc;
 
 /// A port, in the op's creation order.
@@ -63,6 +63,10 @@ impl Cx<'_> {
     }
     pub fn s(&self, i: usize) -> String {
         self.e.get(self.p[i]).as_str()
+    }
+    /// Engine::limit
+    pub fn limit(&mut self, what: &'static str, n: f64, max: f64) -> f64 {
+        self.e.limit(what, n, max)
     }
     pub fn v(&self, i: usize) -> Value {
         self.e.get(self.p[i]).clone()
@@ -741,7 +745,10 @@ pub fn trigger_random_number_v4(b: &mut Builder) -> Box<dyn Op> {
             r = rand_int(c);
         }
         if min != max && max > min {
-            while c.b(6) && r == c.n(4) {
+            for _ in 0..MAX_TRIES {
+                if !(c.b(6) && r == c.n(4)) {
+                    break;
+                }
                 r = rand_int(c);
             }
         }

@@ -1006,6 +1006,9 @@ struct FastBlurV2 {
     shader: ShaderId,
 }
 
+/// Passes of a blur: each reaches further (1 + i * i pixels), so more than this only cost time.
+pub const MAX_PASSES: f64 = 1000.0;
+
 pub fn fast_blur_v2(b: &mut Builder) -> Box<dyn Op> {
     b.in_trigger("render");
     let next = b.out_trigger("trigger");
@@ -1026,7 +1029,7 @@ impl Op for FastBlurV2 {
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
         let Some(fx) = e.cgl.current_effect.clone() else { return };
         let src = fx.borrow().current_source();
-        let num_passes = e.num(self.passes);
+        let num_passes = e.limit("FastBlur passes", e.num(self.passes), MAX_PASSES);
         let mask = e.texture(self.mask);
         {
             let (linked, clamp, inv) = (e.is_linked(self.mask), e.bool(self.clamp), e.bool(self.mask_invert));

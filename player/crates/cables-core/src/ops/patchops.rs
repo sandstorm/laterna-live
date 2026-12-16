@@ -3,7 +3,7 @@
 
 use super::arrays::StrArray;
 use super::mathx::{func, Cx, Ev, P::*};
-use crate::engine::{Builder, Engine, Op, PortId, Value};
+use crate::engine::{Builder, Engine, Op, PortId, Value, MAX_ELEMENTS, MAX_TEXT};
 use std::rc::Rc;
 
 /// Ops.Trigger.TriggerLimiter: passes a trigger at most every n ms (CABLES.now(): the patch clock in ms)
@@ -190,7 +190,7 @@ pub fn gaussian_random_array(b: &mut Builder) -> Box<dyn Op> {
         }
         let sd = c.n(2);
         c.e.random_seed = c.n(3);
-        let n = c.n(0).floor();
+        let n = c.limit("GaussianRandomArray", c.n(0).floor(), MAX_ELEMENTS);
         let n = if n.is_nan() || n < 0.0 { 0 } else { n as usize };
         let mut arr = Vec::with_capacity(n);
         for _ in 0..n {
@@ -203,7 +203,8 @@ pub fn gaussian_random_array(b: &mut Builder) -> Box<dyn Op> {
                     x1 = c.e.seeded_random() * 2.0 - 1.0;
                     x2 = c.e.seeded_random() * 2.0 - 1.0;
                     w = x1 * x1 + x2 * x2;
-                    if w < 1.0 {
+                    // (NaN: a seed that is none; JavaScript hangs here)
+                    if w < 1.0 || w.is_nan() {
                         break;
                     }
                 }
@@ -425,7 +426,9 @@ impl Op for ArrayToTexture {
         if !self.needs_update {
             return e.trigger(self.next);
         }
-        let (mut w, mut h) = (e.num(self.width), e.num(self.height));
+        let max = e.cgl.max_tex_size as f64;
+        let mut w = e.limit("ArrayToTexture width", e.num(self.width), max);
+        let mut h = e.limit("ArrayToTexture height", e.num(self.height), max);
         let stride = match e.get(self.stride).as_str().as_str() {
             "RGBA" => 4usize,
             "MONO" => 1,
@@ -1081,7 +1084,7 @@ pub fn random_string_v2(b: &mut Builder) -> Box<dyn Op> {
             let mut s = String::new();
             if !chars.is_empty() {
                 let num = (chars.len() - 1) as f64;
-                let len = c.n(1).abs();
+                let len = c.limit("RandomString", c.n(1).abs(), MAX_TEXT);
                 let mut i = 0.0;
                 while i < len {
                     let k = (c.e.random.next() * num).round() as usize;
@@ -1147,6 +1150,7 @@ pub fn array_random_selection(b: &mut Builder) -> Box<dyn Op> {
             c.set(4, 0.0);
             return;
         };
+        let num = c.limit("ArrayRandomSelection", num, MAX_ELEMENTS);
         arr.resize(if num.is_nan() { 0 } else { num.floor() as usize }, f64::NAN);
         let n = arr.len().max(old.len());
         let mut nums: Vec<f64> = (0..n).map(|i| if old.is_empty() { f64::NAN } else { (i % old.len()) as f64 }).collect();
@@ -1179,6 +1183,7 @@ pub fn array3_random_selection(b: &mut Builder) -> Box<dyn Op> {
             c.set(5, 0.0);
             return;
         };
+        let num = c.limit("Array3RandomSelection", num, MAX_ELEMENTS / 3.0);
         let len = (num * 3.0).floor();
         arr.resize(if len.is_nan() { 0 } else { len as usize }, f64::NAN);
         let points = old.len() as f64 / 3.0;
@@ -1703,7 +1708,7 @@ pub fn left_pad_v2(b: &mut Builder) -> Box<dyn Op> {
         }
         let s = c.s(0);
         let ch = c.s(1);
-        let n = c.n(2);
+        let n = c.limit("LeftPad", c.n(2), MAX_TEXT / ch.len().max(1) as f64);
         let mut pad = String::new();
         let mut i = 0.0;
         while i < n {

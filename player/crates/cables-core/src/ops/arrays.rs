@@ -1,6 +1,6 @@
 //! Array ops (number arrays carried as `Value::Arr`).
 
-use crate::engine::{Builder, Engine, Op, PortId, Value};
+use crate::engine::{Builder, Engine, Op, PortId, Value, MAX_ELEMENTS};
 use std::rc::Rc;
 
 // Ops.Array.Array_v3 -----------------------------------------------------------------------------
@@ -46,7 +46,7 @@ impl ArrayV3 {
     }
 
     fn reset(&mut self, e: &mut Engine) {
-        let len = e.num(self.length);
+        let len = e.limit("Array", e.num(self.length), MAX_ELEMENTS);
         let value = e.num(self.default_value);
         let mut arr = Vec::new();
         // `for (i = 0; i < arrLength; i++)` with a possibly fractional / NaN length
@@ -122,7 +122,7 @@ impl RandomNumbersArrayV4 {
         let mode = e.get(self.mode).as_str();
         // modes.indexOf(mode) + 1; an unknown mode gives dimension 0
         let dimension = MODES.iter().position(|m| *m == mode).map_or(0, |i| i + 1);
-        let n = e.num(self.num_values).abs().floor();
+        let n = e.limit("RandomNumbersArray", e.num(self.num_values).abs().floor(), MAX_ELEMENTS / 4.0);
         e.random_seed = e.num(self.seed);
 
         let length = if n.is_finite() && n > 0.0 { n as usize * dimension } else { 0 };
@@ -623,6 +623,7 @@ impl RandomNumbersArray3 {
         if !len.is_finite() {
             return; // arr.length = NaN throws in JavaScript
         }
+        let len = e.limit("RandomNumbersArray3", len, MAX_ELEMENTS);
         let len = len as usize;
         if self.v2 && len == 0 {
             e.set(self.values, Value::None);
@@ -696,7 +697,7 @@ pub fn points_sphere_random(b: &mut Builder) -> Box<dyn Op> {
 
 impl PointsSphereRandom {
     fn generate(&mut self, e: &mut Engine) {
-        let num = e.num(self.num);
+        let num = e.limit("PointsSphereRandom", e.num(self.num), MAX_ELEMENTS / 3.0);
         let len = js_round(num) * 3.0;
         if len.is_nan() {
             return; // verts.length = NaN throws in JavaScript
@@ -879,7 +880,7 @@ impl ArrayV2 {
     }
 
     fn reset(&mut self, e: &mut Engine) {
-        let len = e.num(self.length);
+        let len = e.limit("Array", e.num(self.length), MAX_ELEMENTS);
         let value = e.num(self.default_value);
         let idx = (0..js_loop_count(len)).map(|i| i as f64);
         let arr: Vec<f64> = match self.select {
@@ -1163,7 +1164,7 @@ pub fn array_buffer(b: &mut Builder) -> Box<dyn Op> {
 impl ArrayBuffer {
     fn do_reset(&mut self, e: &mut Engine) {
         let n = e.num(self.max_length).floor().abs();
-        let n = if n.is_finite() { n as usize } else { 0 };
+        let n = if n.is_finite() { e.limit("ArrayBuffer", n, MAX_ELEMENTS) as usize } else { 0 };
         self.arr = vec![0.0; n];
         set_array_twice(e, self.out, Value::Arr(Rc::new(self.arr.clone())));
         e.set_num(self.out_length, 0.0);
@@ -1253,7 +1254,8 @@ impl CircularPointsV2 {
         let mut points = Vec::new();
         let mut rots = Vec::new();
         let mut i = 0.0;
-        while i < segs * percent {
+        let end = e.limit("CircularPoints", segs * percent, MAX_ELEMENTS / 3.0);
+        while i < end {
             let progress = i * point_offset + offset;
             let radius_off = (i / segs).floor() * round_off;
             let mut a = (360.0 / segs) * (i + progress) * deg;
@@ -1388,7 +1390,7 @@ pub fn array3(b: &mut Builder) -> Box<dyn Op> {
 
 impl Array3 {
     fn update(&mut self, e: &mut Engine) {
-        let num = (e.num(self.num) * 3.0).floor().max(0.0);
+        let num = e.limit("Array3", (e.num(self.num) * 3.0).floor().max(0.0), MAX_ELEMENTS);
         let [x, y, z] = self.xyz.map(|p| e.num(p));
         // the loop writes whole triplets, so a count that is not a multiple of 3 grows the array
         let n = num as usize;
@@ -1794,8 +1796,9 @@ impl ArrayToTextureV2 {
     /// false: error (no texture data; the empty texture goes out and Next is not triggered)
     fn build(&mut self, e: &mut Engine) -> bool {
         use crate::texture::{Filter, PixelFormat, Texture, Wrap};
-        let mut w = e.num(self.width).trunc();
-        let mut h = e.num(self.height).trunc();
+        let max = e.cgl.max_tex_size as f64;
+        let mut w = e.limit("ArrayToTexture width", e.num(self.width).trunc(), max);
+        let mut h = e.limit("ArrayToTexture height", e.num(self.height).trunc(), max);
         let stride = match e.get(self.stride).as_str().as_str() {
             "RGBA" => 4,
             "MONO" => 1,

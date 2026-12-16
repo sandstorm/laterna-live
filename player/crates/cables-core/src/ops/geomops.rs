@@ -3,7 +3,7 @@
 
 use super::mathx::{func, Ev, P::*};
 use crate::cgl::{Geometry, Mesh};
-use crate::engine::{Builder, Engine, Op, PortId, Value};
+use crate::engine::{Builder, Engine, Op, PortId, Value, MAX_ELEMENTS};
 use std::rc::Rc;
 
 const DEG2RAD: f64 = std::f64::consts::PI / 180.0;
@@ -325,10 +325,10 @@ pub fn subdivide_array3_v2(b: &mut Builder) -> Box<dyn Op> {
             c.setv(5, Value::None);
             return;
         };
-        let subd = c.n(1).floor();
         if pts.len() < 3 {
             return;
         }
+        let subd = c.limit("SubdivideArray3", c.n(1).floor(), (MAX_ELEMENTS / pts.len() as f64).floor().max(1.0));
         let at = |i: isize| if i >= 0 { pts.get(i as usize).copied().unwrap_or(f64::NAN) } else { f64::NAN };
         let len = pts.len() as isize;
         if subd > 0.0 && !c.b(2) {

@@ -9,7 +9,7 @@
 use super::framebuffer::Framebuffer2;
 use super::imagecompose::{blend_defines, Spec, P, U};
 use crate::cgl::{Geometry, Mesh, Shader, ShaderId, Stage, UniformValue};
-use crate::engine::{Builder, Engine, Op, PortId, Value};
+use crate::engine::{Builder, Engine, Op, PortId, Value, MAX_CELLS};
 use crate::gl;
 use crate::glm::{self, DEG2RAD};
 use crate::texture::{Filter, PixelFormat, Texture, TextureEffect, Wrap};
@@ -380,7 +380,7 @@ impl Op for FastBlurV1 {
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
         let Some(fx) = e.cgl.current_effect.clone() else { return };
         let src = fx.borrow().current_source();
-        let t = e.num(self.amount);
+        let t = e.limit("FastBlur amount", e.num(self.amount), super::imagecompose::MAX_PASSES);
         {
             let s = &mut e.cgl.shaders[self.shader];
             s.set_uniform("width", UniformValue::F1(src.width as f32));
@@ -856,10 +856,11 @@ pub fn circle_v1(b: &mut Builder) -> Box<dyn Op> {
 
 impl CircleV1 {
     fn calc(&mut self, e: &mut Engine) {
-        let t = e.num(self.segments).floor().max(3.0);
+        let t = e.limit("Circle segments", e.num(self.segments).floor().max(3.0), MAX_CELLS);
         let radius = e.num(self.radius);
         let inner = e.num(self.inner);
         let perc = e.num(self.percent).max(0.0);
+        let end = e.limit("Circle segments", t * perc, MAX_CELLS);
         let mapping = e.get(self.mapping).as_str();
         let mut faces: Vec<[f64; 3]> = vec![];
         let (mut tc, mut normals, mut tangents, mut bitangents) = (vec![], vec![], vec![], vec![]);
@@ -875,7 +876,7 @@ impl CircleV1 {
             let mut verts = vec![];
             let (mut px, mut py) = (0.0f64, 0.0f64);
             let mut l = 0.0;
-            while l <= t * perc {
+            while l <= end {
                 let s = 360.0 / t * l * DEG2RAD;
                 let (cx, sy) = (s.cos() * radius, s.sin() * radius);
                 if l > 0.0 {
@@ -892,7 +893,7 @@ impl CircleV1 {
             g.indices = (0..n as u32).collect();
         } else if inner <= 0.0 {
             let mut l = 0.0;
-            while l <= t * perc {
+            while l <= end {
                 let s = 360.0 / t * l * DEG2RAD;
                 let (cx, sy) = (s.cos() * radius, s.sin() * radius);
                 if mapping == "flat" {
@@ -922,7 +923,7 @@ impl CircleV1 {
             let invert = e.bool(self.invert_steps);
             let mut count = 0.0f64;
             let mut l = 0.0;
-            while l <= t * perc {
+            while l <= end {
                 count += 1.0;
                 let s = 360.0 / t * l * DEG2RAD;
                 let (cx, sy) = (s.cos() * radius, s.sin() * radius);
