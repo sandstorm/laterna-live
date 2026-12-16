@@ -105,6 +105,12 @@ at the show's frame rate, and back when the output closes. `"keepDisplayMode": t
 says which mode the display has; the control page warns if it does not fit the show. The main display and a laptop's own
 are never switched. The Mac does not sleep while the switcher or `play` runs.
 
+### Measuring a show
+
+`mise r player:measure --show <dir>` puts every patch on air for a few seconds and prints a table, the worst first:
+dropped frames, headroom, and whether a patch computes or waits. It also goes to `out/measure/`. `--only 16i2,16c2`
+measures some of them. The patches really go out on the show's outputs: not during a show.
+
 ## Other commands
 
 ```sh

@@ -186,6 +186,8 @@ pub struct Pool {
     stamps: Mutex<(HashMap<String, Option<SystemTime>>, Option<std::time::Instant>)>,
     /// the SEL patch: whose controls the page's strip and the controller's faders show (one for all MEs)
     sel: Mutex<Option<String>>,
+    /// a measuring run (measure.rs): what was on air last is neither used nor changed
+    pub measuring: std::sync::atomic::AtomicBool,
     /// by id: the patch file's save time, the thumbnail (extension, save time in s), the image choices
     saved: Looked<Option<SystemTime>>,
     screenshots: Looked<Option<(&'static str, u64)>>,
@@ -221,6 +223,7 @@ impl Pool {
             dirty: Default::default(),
             stamps: Default::default(),
             sel: Mutex::new(sel),
+            measuring: Default::default(),
             saved: Default::default(),
             screenshots: Default::default(),
             choices: Default::default(),
@@ -299,6 +302,9 @@ impl Pool {
 
     /// What an ME had on program and preview when the show last ran (None: nothing known).
     pub fn last_on(&self, me: &str) -> Option<LastOn> {
+        if self.measuring.load(std::sync::atomic::Ordering::Relaxed) {
+            return None;
+        }
         let l = self.layout.lock().unwrap();
         let o = l["on"][me].as_object()?;
         let id = |k: &str| o.get(k).and_then(|v| v.as_str()).map(String::from);
@@ -307,6 +313,9 @@ impl Pool {
 
     /// Keeps what an ME has on program and preview, for the next start (saved with the control values).
     pub fn set_last_on(&self, me: &str, (pgm, pvw): LastOn) {
+        if self.measuring.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         let new = json!({"pgm": pgm, "pvw": pvw});
         let mut l = self.layout.lock().unwrap();
         if l["on"][me] == new {

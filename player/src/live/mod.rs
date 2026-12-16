@@ -32,6 +32,7 @@
 //! outputs, its output window included, from its own thread.
 
 mod apc;
+pub mod measure;
 pub mod bus;
 pub mod clock;
 pub mod pool;
@@ -87,6 +88,8 @@ pub struct Options {
     pub keep_display_mode: bool,
     /// program, preview and SEL as they were when the show last ran (--no-restore: black, the first patch on preview)
     pub restore: bool,
+    /// --measure: every patch on air for a moment, then a table of how they run, and the end
+    pub measure: Option<measure::Settings>,
     pub fps: f64,
     /// the web page (control surface + editor) on this address; None = off (--no-web)
     pub web: Option<String>,
@@ -276,6 +279,7 @@ struct App {
     error: Option<String>,
     /// the multiview window failed: when it is tried again
     mv_down: Option<Instant>,
+    measure: Option<measure::Measure>,
 }
 
 pub fn run(mut opts: Options) -> Result<(), String> {
@@ -324,6 +328,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         snap_pending: false,
         error: None,
         mv_down: None,
+        measure: None,
     };
     if no_window {
         let r = app.run_headless();
@@ -366,6 +371,7 @@ impl App {
         let legacy: Vec<(String, std::path::PathBuf)> = self.specs.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
         let pool = Arc::new(pool::Pool::new(self.opts.root.clone(), self.opts.groups.clone(), self.opts.restart_at_take, &legacy)?);
         self.say(format!("{} patches in {} group{}", pool.entries().len(), pool.groups.len(), if pool.groups.len() == 1 { "" } else { "s" }));
+        pool.measuring.store(self.opts.measure.is_some(), Ordering::Relaxed);
         if !self.opts.restore {
             pool.forget_last();
         }
@@ -439,6 +445,14 @@ impl App {
             let _ = w.request_inner_size(LogicalSize::new(960.0, 960.0 * mv_size.1 as f64 / mv_size.0 as f64));
         }
 
+        if let Some(s) = self.opts.measure.take() {
+            // the ME with the largest picture, with an output window: as demanding as it gets
+            let me = (0..buses.len()).max_by_key(|&i| buses[i].h.frames.width as i64 * buses[i].h.frames.height as i64).unwrap_or(0);
+            if el.is_some() && buses[me].h.window.is_none() {
+                self.want_output.push((me, true, false));
+            }
+            self.measure = Some(measure::Measure::new(me, s, &pool)?);
+        }
         // operator actions from the web page and the controller
         let (tx, rx) = channel();
         self.web_acts = Some(rx);
@@ -636,6 +650,34 @@ impl App {
         }
     }
 
+    /// A measuring run's next move; it alone switches.
+    fn measure_step(&mut self, acts: &mut Vec<(Option<usize>, Action, Option<String>)>) {
+        let (Some(m), Some(pool), Some(r)) = (self.measure.as_mut(), &self.pool, &self.running) else { return };
+        acts.retain(|(_, a, _)| *a == Action::Quit);
+        let b = &r.buses[m.me];
+        let v = b.h.view.lock().unwrap().clone();
+        match m.step(&v, pool) {
+            measure::Next::Wait => {}
+            measure::Next::Act(a, id) => acts.push((Some(m.me), a, Some(id))),
+            measure::Next::Say(s) => self.say(s),
+            measure::Next::Done => self.quit = true,
+        }
+    }
+
+    /// The end of a measuring run, also an early one: its table.
+    fn measure_report(&mut self) {
+        let (Some(mut m), Some(r)) = (self.measure.take(), &self.running) else { return };
+        let b = &r.buses[m.me];
+        let v = b.h.view.lock().unwrap().clone();
+        let _turn = r.gl.turn();
+        let window = match &b.out {
+            Some(o) if o.visible => format!("output window {}", if o.window.fullscreen().is_some() { "fullscreen" } else { "(not fullscreen)" }),
+            _ => "no output window".into(),
+        };
+        let about = format!("{} {}x{}, {:.1} ms a frame ({:.0}/s), {}, {}", b.h.name, b.h.frames.width, b.h.frames.height, v.pace_ms, 1000.0 / v.pace_ms.max(0.001), window, r.gl.gl.string(gl::RENDERER));
+        println!("\n{}", m.report(&about));
+    }
+
     fn bus_count(&self) -> usize {
         self.running.as_ref().map_or(0, |r| r.buses.len())
     }
@@ -790,6 +832,7 @@ impl App {
         if let Some(rx) = &self.web_acts {
             acts.extend(rx.try_iter());
         }
+        self.measure_step(&mut acts);
         // values changed without the page (a brightness from the script or a controller) are kept too
         if let Some(p) = &self.pool {
             for b in self.running.iter().flat_map(|r| &r.buses) {
@@ -988,6 +1031,7 @@ impl App {
     }
 
     fn close(&mut self) {
+        self.measure_report();
         // a stuck patch can hold the GL turn all of this waits for
         let _ = std::thread::Builder::new().name("quit".into()).spawn(|| {
             std::thread::sleep(QUIT_WAIT);

@@ -557,21 +557,25 @@ fn state(shared: &Shared, editor: bool) -> Value {
     })
 }
 
+/// What the patch on air and its ME use of a frame (None: not measured yet). `cost`, `cap`, `gpu`: see `health`.
+pub fn load(v: &BusView, cost: &crate::timing::Cost, cap: f32, gpu: f32) -> Option<crate::timing::Load> {
+    let w = v.timing.as_ref().filter(|_| v.pace_ms > 0.0)?;
+    let pace = v.pace_ms as f32;
+    // a DeckLink card's queue is waited for in the outputs stage
+    let work = w.mean.work() - if v.clocked { w.mean.get(Stage::Outputs) } else { 0.0 };
+    let per_render = if cap > 0.0 { pace.max(1000.0 / cap) } else { pace };
+    Some(crate::timing::Load { patch: cost.mean_ms / per_render, mixer: work / pace, gpu: cost.gpu_ms.map(|_| gpu) })
+}
+
 /// The operator's three questions: are frames dropped (how many in the last minute, why), does it play smoothly, and
 /// how much room does the patch on air leave (0..1, and what limits it). `cost`, `cap`: the patch on air's; `gpu`: the
 /// part of the GPU's time that everything running takes.
 fn health(v: &BusView, cost: Option<crate::timing::Cost>, cap: f32, gpu: f32) -> Value {
     let now = std::time::Instant::now();
     let last = v.drops.last(now);
-    let load = v.timing.as_ref().zip(cost).filter(|_| v.pace_ms > 0.0).map(|(w, c)| {
-        let pace = v.pace_ms as f32;
-        // a DeckLink card's queue is waited for in the outputs stage
-        let work = w.mean.work() - if v.clocked { w.mean.get(Stage::Outputs) } else { 0.0 };
-        let per_render = if cap > 0.0 { pace.max(1000.0 / cap) } else { pace };
-        (crate::timing::Load { patch: c.mean_ms / per_render, mixer: work / pace, gpu: c.gpu_ms.map(|_| gpu) }, c.cpu_ms / per_render)
-    });
+    let load = cost.and_then(|c| load(v, &c, cap, gpu).map(|l| (l, if c.mean_ms > 0.0 { l.patch * c.cpu_ms / c.mean_ms } else { 0.0 })));
     json!({
-        "dropped": v.drops.last_minute(now), "lastDrop": last, "cause": last.map(|_| v.drops.cause.clone()),
+        "dropped": v.drops.last_minute(now), "recent": v.drops.recent(now), "lastDrop": last, "cause": last.map(|_| v.drops.cause.clone()),
         "smooth": last.is_none_or(|s| s > 10.0) && v.uneven_hz.is_none() && v.error.is_none(),
         "unevenHz": v.uneven_hz, "paceMs": v.pace_ms,
         "headroom": load.map(|(l, _)| l.headroom().0), "limit": load.map(|(l, _)| l.headroom().1),

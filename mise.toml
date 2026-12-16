@@ -89,6 +89,26 @@ done
 exec player/target/release/cables-native "${args[@]}"
 '''
 
+[tasks."player:measure"]
+description = "Measure every patch of a show: each goes on air for a few seconds (on the show's real outputs!), then a table, the worst first -> out/measure/<show>.txt"
+depends = ["player:build"]
+quiet = true
+usage = '''
+flag "--show <dir>" default="tutorial/show" help="the show (a folder with show.json, or one subfolder per patch)"
+flag "--each <s>" default="3" help="seconds each patch is measured (plus about 2 to load and settle)"
+flag "--only <text>" help="only patches whose name contains this (several separated by commas), e.g. 16i2,16c2"
+flag "--no-window" help="without windows (no display to wait for)"
+'''
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+out="out/measure/$(echo "${usage_show%/}" | tr '/' '-').txt"
+args=(live --show "$usage_show" --measure "$usage_each" --measure-out "$out" --no-web)
+[ -n "${usage_only:-}" ] && args+=(--measure-only "$usage_only")
+[ "${usage_no_window:-false}" = true ] && args+=(--no-window)
+exec player/target/release/cables-native "${args[@]}"
+'''
+
 [tasks."play:url"]
 description = "Play a public cables.gl patch from its URL and follow its saves: mise r play:url -- <url> [--poll 3] [--no-live] [-- <play flags>]"
 depends = ["player:build"]

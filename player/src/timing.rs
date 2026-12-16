@@ -165,10 +165,15 @@ pub struct Drops {
     seconds: VecDeque<(Instant, u32)>,
     /// what the last ones came from
     pub cause: String,
+    /// since the start: all of them, and how many times (once a second) they were counted
+    pub total: u64,
+    pub seconds_seen: u64,
 }
 
 impl Drops {
     pub fn add(&mut self, now: Instant, n: u32, cause: String) {
+        self.total += n as u64;
+        self.seconds_seen += 1;
         self.seconds.retain(|(t, _)| now - *t < Duration::from_secs(60));
         if n > 0 {
             self.seconds.push_back((now, n));
@@ -177,6 +182,17 @@ impl Drops {
     }
     pub fn last_minute(&self, now: Instant) -> u32 {
         self.seconds.iter().filter(|(t, _)| now.saturating_duration_since(*t) < Duration::from_secs(60)).map(|(_, n)| n).sum()
+    }
+    /// Each of the last ten seconds, the oldest first.
+    pub fn recent(&self, now: Instant) -> [u32; 10] {
+        let mut r = [0; 10];
+        for (t, n) in &self.seconds {
+            let ago = now.saturating_duration_since(*t).as_secs() as usize;
+            if ago < r.len() {
+                r[r.len() - 1 - ago] += n;
+            }
+        }
+        r
     }
     /// Seconds since the last one (None: none in the last minute).
     pub fn last(&self, now: Instant) -> Option<f64> {
@@ -291,6 +307,9 @@ mod tests {
         d.add(s(30), 1, "b".into());
         d.add(s(31), 0, "c".into());
         assert_eq!((d.last_minute(s(40)), d.last(s(40)), d.cause.as_str()), (3, Some(10.0), "b"));
+        assert_eq!(d.recent(s(30)), [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+        assert_eq!(d.recent(s(39)), [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(d.recent(s(40)), [0; 10]);
         assert_eq!(d.last_minute(s(62)), 1, "the first are over a minute old");
         assert_eq!((d.last_minute(s(95)), d.last(s(95))), (0, None));
     }
