@@ -89,6 +89,13 @@ pub(super) fn catch<T>(f: impl FnOnce() -> T) -> Result<T, String> {
     })
 }
 
+/// What this thread has computed so far, ms (waiting does not count).
+fn thread_cpu_ms() -> f64 {
+    let mut t: libc::timespec = unsafe { std::mem::zeroed() };
+    unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t) };
+    t.tv_sec as f64 * 1000.0 + t.tv_nsec as f64 / 1e6
+}
+
 /// A frame that takes longer than this is stuck.
 const STUCK: Duration = Duration::from_secs(3);
 
@@ -418,6 +425,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         // every slot being read (MEs behind): skip this tick
         let Some(slot) = sh.frames.begin_write(g) else { continue };
         let t = Instant::now();
+        let cpu = thread_cpu_ms();
         sh.state.lock().unwrap().busy = Some(t);
         if let Some(gt) = gpu.as_mut() {
             gt.poll(g, &mut gpu_out);
@@ -518,11 +526,12 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         sh.frames.publish(g, slot, false);
         drop(turn);
         let ms = t.elapsed().as_secs_f64() * 1000.0;
+        let cpu_end = thread_cpu_ms();
         for l in content.take_log() {
             say(log, format!("{}{}: {}", tag, name, l));
         }
         if due {
-            meter.add(ms as f32, turn_ms);
+            meter.add(ms as f32, (cpu_end - cpu) as f32, turn_ms);
         }
         let out = content.number("outSeconds").filter(|n| *n > 0.0);
         let mut s = sh.state.lock().unwrap();
@@ -669,6 +678,17 @@ fn load(ctx: &Headless, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn waiting_is_not_computing() {
+        let t = thread_cpu_ms();
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(thread_cpu_ms() - t < 20.0);
+        let (from, t) = (thread_cpu_ms(), Instant::now());
+        while thread_cpu_ms() - from < 5.0 {
+            assert!(t.elapsed() < Duration::from_secs(10));
+        }
+    }
 
     /// A frame counts as missed when the next one is due before the thread began it.
     #[test]

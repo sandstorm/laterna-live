@@ -173,6 +173,74 @@ mod mac {
         advice(&mode(&d.display_mode()?), own(&d), d.is_in_mirror_set(), size, fps)
     }
 
+    use std::ffi::c_void;
+    use std::sync::{Condvar, Mutex};
+    use std::time::Duration;
+
+    type Callback = extern "C" fn(*mut c_void, *const c_void, *const c_void, u64, *mut u64, *mut c_void) -> i32;
+    #[link(name = "CoreVideo", kind = "framework")]
+    extern "C" {
+        fn CVDisplayLinkCreateWithCGDisplay(id: u32, out: *mut *mut c_void) -> i32;
+        fn CVDisplayLinkSetOutputCallback(link: *mut c_void, f: Callback, ctx: *mut c_void) -> i32;
+        fn CVDisplayLinkStart(link: *mut c_void) -> i32;
+        fn CVDisplayLinkStop(link: *mut c_void) -> i32;
+        fn CVDisplayLinkRelease(link: *mut c_void);
+    }
+
+    #[derive(Default)]
+    struct Refreshes {
+        n: Mutex<u64>,
+        came: Condvar,
+    }
+
+    extern "C" fn refreshed(_: *mut c_void, _: *const c_void, _: *const c_void, _: u64, _: *mut u64, ctx: *mut c_void) -> i32 {
+        let r = unsafe { &*(ctx as *const Refreshes) };
+        *r.n.lock().unwrap() += 1;
+        r.came.notify_all();
+        0
+    }
+
+    /// Waits for a display's refreshes without GL. A swap that waits for them holds ANGLE's lock meanwhile, and every
+    /// other thread's GL calls wait with it.
+    pub struct Link {
+        pub id: u32,
+        raw: *mut c_void,
+        /// never freed (a few bytes per link): the callback may still run while the link ends
+        refreshes: &'static Refreshes,
+        last: u64,
+    }
+
+    impl Link {
+        pub fn new(id: u32) -> Option<Link> {
+            let mut raw = std::ptr::null_mut();
+            if unsafe { CVDisplayLinkCreateWithCGDisplay(id, &mut raw) } != 0 || raw.is_null() {
+                return None;
+            }
+            let refreshes: &'static Refreshes = Box::leak(Box::default());
+            let link = Link { id, raw, refreshes, last: 0 };
+            let ok = unsafe { CVDisplayLinkSetOutputCallback(raw, refreshed, refreshes as *const Refreshes as *mut c_void) == 0 && CVDisplayLinkStart(raw) == 0 };
+            ok.then_some(link)
+        }
+
+        /// Until `n` refreshes after the last wait's (at once if they have passed); false: none came (the display
+        /// sleeps or is gone).
+        pub fn wait(&mut self, n: u64) -> bool {
+            let due = self.last + n;
+            let (now, _) = self.refreshes.came.wait_timeout_while(self.refreshes.n.lock().unwrap(), Duration::from_millis(150), |now| *now < due).unwrap();
+            self.last = *now;
+            *now >= due
+        }
+    }
+
+    impl Drop for Link {
+        fn drop(&mut self) {
+            unsafe {
+                CVDisplayLinkStop(self.raw);
+                CVDisplayLinkRelease(self.raw);
+            }
+        }
+    }
+
     /// Until the process ends: no display or system sleep, and no App Nap (macOS slows down an app whose windows are
     /// covered).
     pub fn stay_awake() {
@@ -240,5 +308,11 @@ mod tests {
         println!("{} modes", n);
         assert!((0..20).all(|_| mode_count(id) == n));
         stay_awake();
+        // (no display in a sandbox: no link)
+        if let Some(mut l) = Link::new(id) {
+            let t = std::time::Instant::now();
+            let came = (0..5).filter(|_| l.wait(1)).count();
+            println!("{} refreshes in {:?}", came, t.elapsed());
+        }
     }
 }

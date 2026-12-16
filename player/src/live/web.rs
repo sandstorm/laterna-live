@@ -514,7 +514,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
             let params = pool.param_defs(&e.id);
             // an image control's choices (the files of the patch's folder and the show's images/)
             let images = params.iter().any(|p| p.kind == cables_core::content::ParamKind::Image).then(|| pool.image_choices(&e.id));
-            let cost = pool.cost(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
+            let cost = pool.cost(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "cpuMs": c.cpu_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "kind": kind.name(),
@@ -568,14 +568,14 @@ fn health(v: &BusView, cost: Option<crate::timing::Cost>, cap: f32, gpu: f32) ->
         // a DeckLink card's queue is waited for in the outputs stage
         let work = w.mean.work() - if v.clocked { w.mean.get(Stage::Outputs) } else { 0.0 };
         let per_render = if cap > 0.0 { pace.max(1000.0 / cap) } else { pace };
-        crate::timing::Load { patch: c.mean_ms / per_render, mixer: work / pace, gpu: c.gpu_ms.map(|_| gpu) }
+        (crate::timing::Load { patch: c.mean_ms / per_render, mixer: work / pace, gpu: c.gpu_ms.map(|_| gpu) }, c.cpu_ms / per_render)
     });
     json!({
         "dropped": v.drops.last_minute(now), "lastDrop": last, "cause": last.map(|_| v.drops.cause.clone()),
         "smooth": last.is_none_or(|s| s > 10.0) && v.uneven_hz.is_none() && v.error.is_none(),
         "unevenHz": v.uneven_hz, "paceMs": v.pace_ms,
-        "headroom": load.map(|l| l.headroom().0), "limit": load.map(|l| l.headroom().1),
-        "load": load.map(|l| json!({"patch": l.patch, "mixer": l.mixer, "gpu": l.gpu})),
+        "headroom": load.map(|(l, _)| l.headroom().0), "limit": load.map(|(l, _)| l.headroom().1),
+        "load": load.map(|(l, work)| json!({"patch": l.patch, "patchWork": work, "mixer": l.mixer, "gpu": l.gpu})),
     })
 }
 

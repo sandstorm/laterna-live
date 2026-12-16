@@ -148,13 +148,27 @@ pub struct OutSurface {
     size: AtomicU64,
     /// its display's refresh rate in mHz (0: unknown), kept current by the UI thread
     refresh_mhz: AtomicU64,
+    /// its display (macOS: CGDirectDisplayID; 0: unknown)
+    #[cfg(target_os = "macos")]
+    display: std::sync::atomic::AtomicU32,
     /// what is wrong with its display's mode (display.rs), looked at by the UI thread
     advice: Mutex<Option<String>>,
 }
 
 impl OutSurface {
     pub fn new(surface: WindowSurface) -> OutSurface {
-        OutSurface { surface, size: AtomicU64::new(0), refresh_mhz: AtomicU64::new(0), advice: Mutex::new(None) }
+        OutSurface {
+            surface,
+            size: AtomicU64::new(0),
+            refresh_mhz: AtomicU64::new(0),
+            #[cfg(target_os = "macos")]
+            display: Default::default(),
+            advice: Mutex::new(None),
+        }
+    }
+    #[cfg(target_os = "macos")]
+    pub fn set_display(&self, id: u32) {
+        self.display.store(id, Ordering::Relaxed);
     }
     /// Notes what is wrong with the display; whether that is new.
     pub fn set_advice(&self, a: Option<String>) -> bool {
@@ -649,6 +663,13 @@ struct Bus {
     vsync: bool,
     /// how long the last swap of the output window took (long: it waited for the display)
     swap_ms: f64,
+    /// the last frame waited for the display's refresh itself, not in the swap
+    linked: bool,
+    #[cfg(target_os = "macos")]
+    link: Option<crate::display::Link>,
+    /// no refreshes came: the link is tried again then
+    #[cfg(target_os = "macos")]
+    link_again: Option<Instant>,
     drops: timing::Drops,
     /// since the last second: frames the ME itself missed, and those of patches on air (with the last patch's name)
     skipped: u32,
@@ -748,6 +769,11 @@ impl Bus {
             window: None,
             vsync: s.vsync,
             swap_ms: 0.0,
+            linked: false,
+            #[cfg(target_os = "macos")]
+            link: None,
+            #[cfg(target_os = "macos")]
+            link_again: None,
             drops: Default::default(),
             skipped: 0,
             missed: 0,
@@ -938,6 +964,12 @@ impl Bus {
                     }
                     self.window = w;
                     self.window_down = None;
+                    self.linked = false;
+                    #[cfg(target_os = "macos")]
+                    {
+                        self.link = None;
+                        self.link_again = None;
+                    }
                 }
                 Cmd::Route(routes, phase, ack) => {
                     let _ = ack.send(self.reroute(&routes, phase));
@@ -996,7 +1028,7 @@ impl Bus {
     /// The sources' cost of the last second to the pool (the page shows it on their buttons).
     /// The output window's display sets this ME's pace (its swap waits for the refresh).
     fn vsynced(&self) -> bool {
-        self.master && self.window.is_some() && self.vsync && !self.clocked && self.swap_ms > 2.0
+        self.master && self.window.is_some() && self.vsync && !self.clocked && (self.linked || self.swap_ms > 2.0)
     }
 
     /// Seconds from one frame to the next: the display's refreshes if its window sets the pace, else the show's rate.
@@ -1033,11 +1065,12 @@ impl Bus {
         let pace = (self.pace() * 1000.0) as f32;
         // a patch on air that alone fills the GPU
         let air = self.missed_by.iter().chain(&self.pgm).chain(self.dsks.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_ref()));
-        if let Some((s, ms)) = air.filter_map(|s| Some((s, s.cost()?.gpu_ms?))).find(|(_, ms)| *ms > 0.8 * pace) {
+        if let Some((s, ms)) = air.filter_map(|s| s.cost().and_then(|c| c.gpu_ms.filter(|g| *g > c.mean_ms)).map(|g| (s, g))).find(|(_, ms)| *ms > 0.8 * pace) {
             return format!("{} needs {:.0} ms of GPU, a frame has {:.0}", s.name, ms, pace);
         }
         if let Some(s) = &self.missed_by {
             return match s.cost() {
+                Some(c) if c.max_ms > pace && c.waits() => format!("{} took up to {:.0} ms, a frame has {:.0}; it computes {:.1} ms, the rest is waiting for the graphics driver", s.name, c.max_ms, pace, c.cpu_ms),
                 Some(c) if c.max_ms > pace => format!("{} took up to {:.0} ms, a frame has {:.0}", s.name, c.max_ms, pace),
                 _ => format!("{} was not done in time", s.name),
             };
@@ -1950,13 +1983,16 @@ impl Bus {
     /// A window that fails is tried again every second.
     fn present_window(&mut self) {
         let fbo = self.feed_fbo(self.window_feed);
-        let Some(win) = &self.window else { return };
+        let Some(win) = self.window.clone() else { return };
         let (ww, wh) = win.size();
         if ww == 0 || wh == 0 || self.window_down.as_ref().is_some_and(|(_, again)| Instant::now() < *again) {
             return;
         }
         let t = Instant::now();
-        let interval = if self.vsync && !self.clocked { win.interval(self.fps_cfg) } else { 0 };
+        // the display's refresh is waited for here; the swap (which would hold ANGLE's lock while it waits, and so every
+        // patch) then finds a free buffer
+        self.linked = self.vsync && !self.clocked && self.wait_refresh(&win);
+        let interval = if !self.vsync || self.clocked { 0 } else if self.linked { 1 } else { win.interval(self.fps_cfg) };
         let res = self.gl.present_from(&win.surface, ww, wh, fbo, self.width, self.height, Some(interval));
         self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
         match res {
@@ -1975,6 +2011,31 @@ impl Bus {
                 self.window_down = Some((e, Instant::now() + Duration::from_secs(1)));
             }
         }
+    }
+
+    /// Waits for the refresh the next frame is for; false: not possible here (the swap has to wait).
+    #[cfg(target_os = "macos")]
+    fn wait_refresh(&mut self, win: &OutSurface) -> bool {
+        let id = win.display.load(Ordering::Relaxed);
+        if id == 0 || self.link_again.is_some_and(|t| Instant::now() < t) {
+            return false;
+        }
+        if self.link.as_ref().is_none_or(|l| l.id != id) {
+            self.link = None;
+            self.link = crate::display::Link::new(id);
+        }
+        let n = win.interval(self.fps_cfg) as u64;
+        let came = self.link.as_mut().is_some_and(|l| gl::without_turn(|| l.wait(n)));
+        self.link_again = None;
+        if !came {
+            self.link = None;
+            self.link_again = Some(Instant::now() + Duration::from_secs(2));
+        }
+        came
+    }
+    #[cfg(not(target_os = "macos"))]
+    fn wait_refresh(&mut self, _: &OutSurface) -> bool {
+        false
     }
 
     /// The frame for the UI: program and preview (with what the next take shows) shrunk into a slot that is

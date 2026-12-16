@@ -188,7 +188,7 @@ impl Drops {
 /// how much room is left.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Load {
-    /// CPU of the patch on air (its own thread), of the time it has per render
+    /// the patch on air (its own thread, computing or waiting), of the time it has per render
     pub patch: f32,
     /// CPU of the ME's thread (mix, outputs)
     pub mixer: f32,
@@ -199,7 +199,7 @@ pub struct Load {
 impl Load {
     /// What is left, and the part that limits it.
     pub fn headroom(&self) -> (f32, &'static str) {
-        let all = [(self.gpu.unwrap_or(0.0), "GPU"), (self.patch, "patch CPU"), (self.mixer, "mixer CPU")];
+        let all = [(self.gpu.unwrap_or(0.0), "GPU"), (self.patch, "patch"), (self.mixer, "mixer CPU")];
         let (used, what) = all.into_iter().fold((0.0, "GPU"), |a, b| if b.0 > a.0 { b } else { a });
         ((1.0 - used).max(0.0), what)
     }
@@ -213,7 +213,10 @@ pub fn describe(t: &Times) -> String {
 /// A source's cost over the last second: CPU ms per rendered frame and frames rendered per second.
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct Cost {
+    /// from the start of a frame to its end
     pub mean_ms: f32,
+    /// of that, what its thread computed (the rest it waited: locks in the graphics driver, files)
+    pub cpu_ms: f32,
     pub max_ms: f32,
     /// waiting for the GPU turn before rendering (serialized GL)
     pub turn_ms: f32,
@@ -222,11 +225,19 @@ pub struct Cost {
     pub gpu_ms: Option<f32>,
 }
 
+impl Cost {
+    /// Most of a frame's time is waiting, not work.
+    pub fn waits(&self) -> bool {
+        self.cpu_ms < 0.5 * self.mean_ms
+    }
+}
+
 /// Collects a source's frames into a `Cost` once a second.
 pub struct CostMeter {
     since: Instant,
     n: u32,
     sum: f64,
+    cpu: f64,
     max: f32,
     turn: f64,
     gpu: f64,
@@ -235,12 +246,13 @@ pub struct CostMeter {
 
 impl Default for CostMeter {
     fn default() -> Self {
-        CostMeter { since: Instant::now(), n: 0, sum: 0.0, max: 0.0, turn: 0.0, gpu: 0.0, gpu_n: 0 }
+        CostMeter { since: Instant::now(), n: 0, sum: 0.0, cpu: 0.0, max: 0.0, turn: 0.0, gpu: 0.0, gpu_n: 0 }
     }
 }
 
 impl CostMeter {
-    pub fn add(&mut self, ms: f32, turn_ms: f32) {
+    pub fn add(&mut self, ms: f32, cpu_ms: f32, turn_ms: f32) {
+        self.cpu += cpu_ms as f64;
         self.n += 1;
         self.sum += ms as f64;
         self.max = self.max.max(ms);
@@ -258,7 +270,7 @@ impl CostMeter {
         }
         let n = self.n.max(1) as f64;
         let gpu_ms = (self.gpu_n > 0).then(|| (self.gpu / self.gpu_n as f64) as f32);
-        let c = Cost { mean_ms: (self.sum / n) as f32, max_ms: self.max, turn_ms: (self.turn / n) as f32, fps: (self.n as f64 / el) as f32, gpu_ms };
+        let c = Cost { mean_ms: (self.sum / n) as f32, cpu_ms: (self.cpu / n) as f32, max_ms: self.max, turn_ms: (self.turn / n) as f32, fps: (self.n as f64 / el) as f32, gpu_ms };
         *self = CostMeter::default();
         Some(c)
     }
@@ -286,8 +298,8 @@ mod tests {
     #[test]
     fn headroom_is_what_the_fullest_part_leaves() {
         assert_eq!(Load { patch: 0.25, mixer: 0.1, gpu: Some(0.5) }.headroom(), (0.5, "GPU"));
-        assert_eq!(Load { patch: 0.75, mixer: 0.1, gpu: None }.headroom(), (0.25, "patch CPU"));
-        assert_eq!(Load { patch: 1.5, mixer: 0.1, gpu: None }.headroom(), (0.0, "patch CPU"));
+        assert_eq!(Load { patch: 0.75, mixer: 0.1, gpu: None }.headroom(), (0.25, "patch"));
+        assert_eq!(Load { patch: 1.5, mixer: 0.1, gpu: None }.headroom(), (0.0, "patch"));
     }
 
     #[test]

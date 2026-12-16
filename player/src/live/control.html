@@ -389,7 +389,7 @@ function healthLine(b) {
   if (h.unevenHz) box.append(el("span", "why", `uneven motion: the display refreshes at ${Math.round(h.unevenHz)} Hz, this ME sends ${Math.round(1000 / b.health.paceMs)} frames a second`));
   const cap = b.pgm && layout().cap[b.pgm.name];
   if (cap) box.append(el("span", "why", `${nameOf(b.pgm.name)} is set to ${cap.fps} renders a second`));
-  if (h.load) box.append(el("span", "parts", `used: GPU ${h.load.gpu != null ? percent(h.load.gpu) + " (all patches and MEs)" : "not measured"} · patch CPU ${percent(h.load.patch)} · mixer CPU ${percent(h.load.mixer)}`));
+  if (h.load) box.append(el("span", "parts", `used: GPU ${h.load.gpu != null ? percent(h.load.gpu) + " (all patches and MEs)" : "not measured"} · patch ${percent(h.load.patch)} (computing ${percent(h.load.patchWork)}, waiting ${percent(Math.max(0, h.load.patch - h.load.patchWork))}) · mixer CPU ${percent(h.load.mixer)}`));
   return box;
 }
 
@@ -404,7 +404,7 @@ function showCost(d, e, periodMs, cap) {
   bar.style.width = `${Math.min(100, frac * 100)}%`;
   bar.parentElement.className = "cost" + (frac > 0.75 ? " hot" : frac > 0.4 ? " warm" : "");
   txt.textContent = !c ? "" : `${Math.max(c.ms, c.gpuMs ?? 0).toFixed(1)}${cap || c.fps < 0.9 * (1000 / periodMs) ? ` · ${c.fps.toFixed(0)}/s` : ""}`;
-  txt.title = c ? `CPU per frame ${c.ms.toFixed(2)} ms (max ${c.maxMs.toFixed(1)}), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames/s, waited for the GPU turn ${c.turnMs.toFixed(1)} ms` : "";
+  txt.title = c ? `per frame ${c.ms.toFixed(2)} ms (max ${c.maxMs.toFixed(1)}; ${c.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames/s, waited for the GPU turn ${c.turnMs.toFixed(1)} ms` : "";
 }
 
 // ---- layout: the show's (one for every ME) ------------------------------------------------------------------------
@@ -734,7 +734,7 @@ function settings(e) {
 
 function costText(e) {
   const c = e.cost?.live ? e.cost : null;
-  return c ? `CPU ${c.ms.toFixed(2)} ms per frame (max ${c.maxMs.toFixed(1)}), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames a second`
+  return c ? `${c.ms.toFixed(2)} ms per frame (max ${c.maxMs.toFixed(1)}; ${c.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured"}, ${c.fps.toFixed(1)} frames a second`
     : "Not running: the cost shows while it runs.";
 }
 

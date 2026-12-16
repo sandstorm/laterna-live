@@ -51,6 +51,9 @@ and what is known to be imperfect.
 - **Serialized GL**: a thread that reads a file, decodes or waits gives its turn up with `gl::without_turn` (do it in every
   new op that does so); loading gives it up between ops and before each shader compile (`gl::let_others`). One op or one
   compile still holds it. On ANGLE/Metal there are no turns and both do nothing.
+- **Output windows wait for the refresh outside GL** (macOS, display.rs `Link`, bus.rs `wait_refresh`): a swap that waits
+  for vsync holds ANGLE's lock, and every patch's GL calls (own threads, same share group) wait with it; patches with many
+  passes missed frames at a few ms of work. A patch's cost tells computing (thread CPU time) and waiting apart.
 - **Output displays, macOS** (display.rs; owner decision 2026-12-16): fullscreen outputs switch their display to the show's
   mode for the life of the app (`ConfigureForAppOnly`), look at it every second and warn. A display that was unplugged comes
   back with its own mode: the page warns, F switches it again after the output was closed (O). Output windows are opaque

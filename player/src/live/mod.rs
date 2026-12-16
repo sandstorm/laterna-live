@@ -933,6 +933,11 @@ impl App {
             if let Some(o) = b.out.as_ref().filter(|o| o.visible) {
                 let size = o.window.inner_size();
                 o.surface.set_size(size.width, size.height);
+                #[cfg(target_os = "macos")]
+                if let Some(m) = o.window.current_monitor() {
+                    use winit::platform::macos::MonitorHandleExtMacOS;
+                    o.surface.set_display(m.native_id());
+                }
                 o.surface.set_refresh(o.window.current_monitor().and_then(|m| m.refresh_rate_millihertz()).unwrap_or(0));
             }
         }
