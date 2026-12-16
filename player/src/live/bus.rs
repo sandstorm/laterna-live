@@ -181,7 +181,7 @@ impl OutSurface {
         self.refresh_mhz.store(mhz as u64, Ordering::Relaxed);
     }
     /// The display's refresh rate (0: unknown).
-    fn hz(&self) -> f64 {
+    pub fn hz(&self) -> f64 {
         self.refresh_mhz.load(Ordering::Relaxed) as f64 / 1000.0
     }
     /// Swaps at every n-th refresh, so a 120 Hz display shows a 60 fps bus without rendering twice as often.
@@ -212,6 +212,8 @@ pub enum Cmd {
     Edit { patch: String, param: String, value: serde_json::Value, on_air: bool },
     /// the output window shown (presented by the bus from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
+    /// another frame rate (an output with a clock keeps its own)
+    Fps(f64),
     /// a new routing (all MEs' routes; the bus takes its own), one step of apply_routes; answers when done
     Route(Vec<Route>, RoutePhase, Sender<Result<(), String>>),
     Quit,
@@ -281,6 +283,8 @@ pub struct BusView {
     pub timing: Option<timing::Window>,
     /// the frame rate the ME aims at
     pub target_fps: f64,
+    /// the output window's display refreshes at this rate, which does not fit the frame rate
+    pub wrong_hz: Option<f64>,
     pub fps: f64,
     /// when a save in the editor last reloaded the patch on PVW (the multiview shows RELOADED for a while)
     pub reloaded: Option<Instant>,
@@ -996,6 +1000,12 @@ impl Bus {
                 Cmd::ActOn(..) => {}
                 Cmd::Saved(name) => self.reload_saved(&name),
                 Cmd::Edit { patch, param, value, on_air } => self.edit_value(&patch, &param, value, on_air),
+                Cmd::Fps(fps) => {
+                    self.fps_default = fps;
+                    if !self.clocked {
+                        self.fps_cfg = fps;
+                    }
+                }
                 Cmd::Window(w) => {
                     if w.is_none() {
                         // the window's surface is no longer this context's
@@ -1150,6 +1160,7 @@ impl Bus {
         v.demo = self.show.is_some();
         v.fps = self.fps;
         v.target_fps = self.fps_cfg;
+        v.wrong_hz = self.window.as_ref().map(|w| w.hz()).filter(|hz| *hz > 0.0 && !self.clocked && crate::display::refreshes(*hz, self.fps_cfg).is_none());
         v.reloaded = self.reloaded_at;
         v.pace_ms = self.pace() * 1000.0;
         v.clocked = self.clocked;

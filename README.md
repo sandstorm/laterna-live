@@ -48,6 +48,13 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
   `--no-restore` starts black.
 - Each ME shows the last minute as two sparklines: **dropped frames** (smooth: none in the last 10 seconds; and why the
   last one was) and **load** (how much of a frame's time is used; at 100 % frames drop).
+- **Beat and sound:** the line above the grid. ⚙ chooses the sound input and its channels (one for the whole show; patches
+  that listen themselves get it too), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it;
+  **resync** says "now is the one", ÷2 / ×2 correct it. The multiview shows tempo, beat and levels in its corner. macOS asks
+  once whether the terminal may use the microphone.
+- **A value can move by itself:** each slider has a menu: *fixed*, *beat* (sine, triangle, on / off, ramps, hit, a random
+  value or a random curve each time, over 1/4 to 16 beats) or *audio* (bass, mid, high, all), between two ends. The preset
+  slots 1 to 8 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (top of the page) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
 - **brightness** (under FTB) dims everything the active ME sends out, e.g. the LED wall during a talk. It is
@@ -66,7 +73,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
   - PVW;
   - two free rows;
   - the SEL patch's presets 1 to 8 (Shift + pad stores).
-- **Right buttons:** CUT, AUTO, FTB (hold), KEY 1 AUTO, KEY 2 AUTO, tap tempo (not yet), next ME.
+- **Right buttons:** CUT, AUTO, FTB (hold), KEY 1 AUTO, KEY 2 AUTO, tap tempo (lit on the beat), next ME.
 - **Bottom buttons:** page back, page forward.
 - **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the ME's brightness.
 - **Pickup:** a fader takes over only once it reaches the current value. The control page shows each fader's value

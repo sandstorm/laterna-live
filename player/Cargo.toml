@@ -18,7 +18,7 @@ syphon = []
 # macOS + Linux: Blackmagic DeckLink output; headers vendored in vendor/decklink, driver (Desktop Video) loaded at run time
 decklink = ["dep:ratatui"]
 # live: the switcher (terminal UI + multiview window)
-live = ["dep:libc", "dep:tiny_http", "dep:midir", "dep:cap-std", "dep:percent-encoding"]
+live = ["dep:libc", "dep:tiny_http", "dep:midir", "dep:cap-std", "dep:percent-encoding", "dep:rustfft"]
 # Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
 video = ["cables-core/video"]
 
@@ -39,6 +39,7 @@ libc = { version = "0.2", optional = true } # live: stderr into the terminal UI'
 tiny_http = { version = "0.12", optional = true } # live: the cables editor (browser page) served by the switcher
 midir = { version = "0.11", optional = true } # live: the APC Mini MK2 controller (Linux: libasound2-dev)
 cap-std = { version = "4.0.3", optional = true } # live: files served to the browser cannot leave their folder
+rustfft = { version = "6", optional = true } # live: the beat in the sound
 percent-encoding = { version = "2.3.2", optional = true } # live: URLs
 
 [build-dependencies]

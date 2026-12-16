@@ -29,28 +29,36 @@ struct Sink {
     /// callbacks so far
     delivered: AtomicU64,
     failed: AtomicBool,
+    /// samples so far
+    samples: AtomicU64,
 }
 
 impl Sink {
     fn new() -> Arc<Sink> {
-        Arc::new(Sink { ring: Mutex::new(VecDeque::with_capacity(RING)), sample_rate: AtomicU64::new(48000f64.to_bits()), delivered: AtomicU64::new(0), failed: AtomicBool::new(false) })
+        Arc::new(Sink { ring: Mutex::new(VecDeque::with_capacity(RING)), sample_rate: AtomicU64::new(48000f64.to_bits()), delivered: AtomicU64::new(0), failed: AtomicBool::new(false), samples: AtomicU64::new(0) })
     }
     /// On the audio thread: never more than RING samples, so the ring never grows (no allocation there).
     fn push(&self, frames: impl Iterator<Item = f32>) {
         let mut r = self.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let mut n = 0;
         for s in frames {
+            n += 1;
             if r.len() == RING {
                 r.pop_front();
             }
             r.push_back(s);
         }
+        self.samples.fetch_add(n, Ordering::Relaxed);
         drop(r);
         self.delivered.fetch_add(1, Ordering::Relaxed);
     }
 }
 
 pub struct AudioIn {
-    sink: Arc<Sink>,
+    /// its device's
+    own: Arc<Sink>,
+    /// the one it reads: its own, or the selected input's (`select`)
+    reads: Mutex<Arc<Sink>>,
 }
 
 /// An open device: what keeps it running, its sample rate and what to log.
@@ -77,7 +85,7 @@ impl AudioIn {
     /// it fails. An error: it did not open the first time, and the thread is gone.
     fn start<S>(label: String, watch: Watch, open: impl Fn(&Arc<Sink>) -> Result<Opened<S>, String> + Send + 'static) -> Result<Arc<AudioIn>, String> {
         let sink = Sink::new();
-        let input = Arc::new(AudioIn { sink: sink.clone() });
+        let input = Arc::new(AudioIn { own: sink.clone(), reads: Mutex::new(sink.clone()) });
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("audio input".into())
@@ -129,15 +137,35 @@ impl AudioIn {
         Ok(input)
     }
 
+    fn sink(&self) -> Arc<Sink> {
+        self.reads.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// The samples that came so far (for `since`).
+    pub fn delivered(&self) -> u64 {
+        self.sink().samples.load(Ordering::Relaxed)
+    }
+
+    /// The mono samples after the `seen`-th, oldest first (of those still held); `seen` is brought up to date.
+    pub fn since(&self, seen: &mut u64) -> Vec<f32> {
+        let sink = self.sink();
+        let ring = sink.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let now = sink.samples.load(Ordering::Relaxed);
+        let n = (now.saturating_sub(*seen) as usize).min(ring.len());
+        *seen = now;
+        ring.range(ring.len() - n..).copied().collect()
+    }
+
     pub fn sample_rate(&self) -> f64 {
-        f64::from_bits(self.sink.sample_rate.load(Ordering::Relaxed))
+        f64::from_bits(self.sink().sample_rate.load(Ordering::Relaxed))
     }
 
     /// the last `n` mono samples, oldest first (zeros before the stream delivered enough). The audio thread
     /// waits for this lock, so it is held for two copies only (allocated before).
     pub fn latest(&self, n: usize) -> Vec<f32> {
         let mut out = vec![0.0; n];
-        let ring = self.sink.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let sink = self.sink();
+        let ring = sink.ring.lock().unwrap_or_else(|e| e.into_inner());
         let (front, back) = ring.as_slices();
         newest_into(front, back, &mut out);
         out
@@ -249,6 +277,12 @@ pub fn list() -> Result<(), String> {
     Ok(())
 }
 
+/// The inputs of this computer: name, channels.
+pub fn devices() -> Vec<(String, u16)> {
+    let Ok(all) = cpal::default_host().input_devices() else { return vec![] };
+    all.filter_map(|d| Some((d.name().ok()?, d.default_input_config().ok()?.channels()))).collect()
+}
+
 /// Only `play` opens devices; `render` (conformance, ProRes) analyses silence, like the reference
 /// page, where nobody clicks the microphone's Start.
 pub static LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -260,30 +294,48 @@ pub static SPEC: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// (the next patch that wants it tries again).
 static OPENED: Mutex<Option<HashMap<String, Arc<AudioIn>>>> = Mutex::new(None);
 
+/// The input all patches listen to, whatever device they name (`select`).
+static SELECTED: Mutex<Option<String>> = Mutex::new(None);
+
+fn opened<'a>(all: &'a mut HashMap<String, Arc<AudioIn>>, spec: &str) -> Result<&'a Arc<AudioIn>, String> {
+    if !all.contains_key(spec) {
+        let of = spec.to_string();
+        all.insert(spec.to_string(), AudioIn::start(of.clone(), WATCH, move |sink| open(&of, sink))?);
+    }
+    Ok(&all[spec])
+}
+
+/// Every patch listens to this device from now on, also those that run; None: each to its own again. Returns it.
+pub fn select(spec: Option<&str>) -> Result<Option<Arc<AudioIn>>, String> {
+    let mut all = OPENED.lock().unwrap_or_else(|e| e.into_inner());
+    let all = all.get_or_insert_with(HashMap::new);
+    let to = spec.map(|s| opened(all, s).cloned()).transpose();
+    let one = to.as_ref().ok().and_then(|t| t.as_ref());
+    *SELECTED.lock().unwrap_or_else(|e| e.into_inner()) = one.and(spec).map(String::from);
+    for a in all.values() {
+        *a.reads.lock().unwrap_or_else(|e| e.into_inner()) = one.unwrap_or(a).own.clone();
+    }
+    to
+}
+
 /// The input for an AudioInput op whose device dropdown says `label` ("Default"/"None": the system input).
 pub fn input(label: &str) -> Option<Arc<AudioIn>> {
     if !LIVE.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
-    let forced = SPEC.get();
+    let selected = SELECTED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let forced = selected.as_ref().or(SPEC.get());
     let spec = match forced {
         Some(s) => s.clone(),
         None if label.is_empty() || label == "Default" || label == "None" => "default".into(),
         None => label.to_string(),
     };
     // held while it opens: two patches that load at once open it once
-    let mut opened = OPENED.lock().unwrap_or_else(|e| e.into_inner());
-    let opened = opened.get_or_insert_with(HashMap::new);
+    let mut all = OPENED.lock().unwrap_or_else(|e| e.into_inner());
+    let all = all.get_or_insert_with(HashMap::new);
     let mut get = |spec: &str| -> Option<Arc<AudioIn>> {
-        if let Some(a) = opened.get(spec) {
-            return Some(a.clone());
-        }
-        let of = spec.to_string();
-        match AudioIn::start(of.clone(), WATCH, move |sink| open(&of, sink)) {
-            Ok(a) => {
-                opened.insert(spec.to_string(), a.clone());
-                Some(a)
-            }
+        match opened(all, spec) {
+            Ok(a) => Some(a.clone()),
             Err(e) => {
                 eprintln!("audio input \"{}\": {}", spec, e);
                 None
@@ -443,6 +495,10 @@ mod tests {
         until(0.0);
         PLUGGED.store(true, Ordering::Relaxed);
         until(2.0);
+        let mut seen = a.delivered();
+        std::thread::sleep(Duration::from_millis(30));
+        let new = a.since(&mut seen);
+        assert!(!new.is_empty() && new.len() % 4 == 0 && new.iter().all(|s| *s == 2.0), "{:?}", new);
         assert_eq!((a.sample_rate(), opened.load(Ordering::Relaxed)), (88200.0, 2));
         // one that is not there at the start
         assert!(AudioIn::start::<()>("none".into(), watch, |_| Err("no".into())).is_err());

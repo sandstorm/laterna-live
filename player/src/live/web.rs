@@ -295,6 +295,14 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
         pool.set_param(&id, &name, p.get("value").cloned().unwrap_or(Value::Null));
         return None;
     }
+    if let Some(p) = v.get("anim") {
+        let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "anim {id, name, anim}"})) };
+        return pool.set_anim(&id, &name, &p["anim"]).err().map(|e| json!({"ok": false, "error": e}));
+    }
+    if let Some(b) = v.get("beat") {
+        pool.beat_message(b);
+        return None;
+    }
     if let Some(p) = v.get("preset") {
         let (Some(id), Some(slot)) = (str_of(p, "id"), p.get("slot").and_then(|x| x.as_u64())) else { return Some(json!({"ok": false, "error": "preset {id, slot, op}"})) };
         match p.get("op").and_then(|x| x.as_str()) {
@@ -469,6 +477,8 @@ fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>, value: Option
         ("program", Some(i)) => Action::Program(i),
         ("select", Some(i)) => Action::Select(i),
         ("bus", Some(i)) => Action::SelectBus(i),
+        ("displayrate", _) => Action::DisplayRate,
+        ("showrate", _) => Action::ShowRate,
         ("cut", _) => Action::Cut,
         ("auto", _) => Action::Auto,
         ("ftb", _) => Action::Ftb,
@@ -518,7 +528,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "kind": kind.name(),
-                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
+                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "anims": pool.anims(&e.id), "animValues": pool.anim_values(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
         .collect();
@@ -540,7 +550,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
                 "demo": v.demo, "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
                 "down": v.down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>(),
-                "retryIn": v.retry_in,
+                "retryIn": v.retry_in, "wrongHz": v.wrong_hz, "targetFps": v.target_fps, "gpuParts": gpu_parts(&v, pool),
                 "health": health(&v, v.pgm.as_ref().and_then(|p| pool.cost(&p.0)).filter(|(_, live)| *live).map(|(c, _)| c), v.pgm.as_ref().map_or(0.0, |p| pool.cap(&p.0).fps), gpu),
                 "timing": v.timing.as_ref().map(|w| timing_json(w, v.target_fps)),
                 "dsks": v.dsks.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
@@ -552,9 +562,19 @@ fn state(shared: &Shared, editor: bool) -> Value {
     json!({
         "groups": groups, "entries": entries, "layout": pool.layout(),
         "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
-        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(),
+        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(), "beat": pool.beat.to_json(),
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
+}
+
+/// The GPU's load (1.0: all of it) by the patches this ME has on air and by the one only on preview.
+fn gpu_parts(v: &BusView, pool: &Pool) -> Value {
+    let mut air: Vec<&str> = v.pgm.iter().map(|p| p.0.as_str()).chain(v.dsks.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_deref())).collect();
+    air.sort();
+    air.dedup();
+    let of = |id: &str| pool.cost(id).filter(|(_, live)| *live).map_or(0.0, |(c, _)| c.gpu_ms.unwrap_or(0.0) * c.fps / 1000.0);
+    let pvw = v.pvw.as_ref().map(|p| p.0.as_str()).filter(|p| !air.contains(p));
+    json!({"air": air.iter().map(|id| of(id)).sum::<f32>(), "preview": pvw.map_or(0.0, of)})
 }
 
 /// What the patch on air and its ME use of a frame (None: not measured yet). `cost`, `cap`, `gpu`: see `health`.

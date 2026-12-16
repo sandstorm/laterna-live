@@ -34,8 +34,8 @@ button:active { filter: brightness(1.3); }
 .alarm button { padding: 10px 14px; font-weight: 700; background: #fff; color: #000; }
 /* does it play smoothly, how full is it: two sparklines over the last minute. Every part has a fixed size: the values
    change all the time, and nothing may move for it */
-.health { display: grid; grid-template-columns: repeat(auto-fill, 370px); gap: 6px 28px; margin-top: 10px; font-size: 13px; color: var(--dim); }
-.spark { display: grid; grid-template-columns: 240px 120px; gap: 2px 10px; align-items: center; height: 46px; overflow: hidden; }
+.health { display: grid; grid-template-columns: repeat(auto-fill, 400px); gap: 6px 28px; margin-top: 10px; font-size: 13px; color: var(--dim); }
+.spark { display: grid; grid-template-columns: 240px 150px; gap: 2px 10px; align-items: center; height: 46px; overflow: hidden; }
 .spark .cap { grid-column: 1 / -1; font-size: 11px; line-height: 14px; white-space: nowrap; }
 .spark svg { display: block; width: 240px; height: 30px; background: #191919; border-radius: 4px; }
 .spark .val { color: var(--fg); font-weight: 700; font-size: 15px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -164,7 +164,6 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 /* SEL: one button per column (above the rows); the selected patch's controls in the strip under the grid */
 .selb { width: 100%; height: 36px; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); }
 .selb.on { background: var(--blue); color: #fff; }
-.selb.has::after { content: " ●"; font-size: 8px; vertical-align: 2px; }
 .strip { margin-top: 10px; background: var(--panel); border-radius: 10px; padding: 10px 12px; border-top: 3px solid var(--blue); }
 .strip[hidden] { display: none; }
 .shead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -196,6 +195,26 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .pad .hx { left: 0; right: 0; height: 1px; }
 .pad .hy { top: 0; bottom: 0; width: 1px; }
 .pad .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 3px rgba(0,0,0,.5); pointer-events: none; }
+/* what a value follows: the mode in its head, then curve / band and the two ends */
+.ctrl .cl select, .follow select, .beat select { font: inherit; font-size: 12px; height: 24px; padding: 0 4px; border: 0; border-radius: 5px; background: var(--btn-hi); color: var(--fg); }
+.ctrl .cl select { margin-left: auto; color: var(--dim); background: var(--btn); }
+.ctrl.follows .cl select { background: var(--blue); color: #fff; }
+.ctrl .cl .v { min-width: 5ch; text-align: right; }
+.follow { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; font-size: 11px; color: var(--dim); }
+.follow .pick { grid-column: 1 / -1; display: flex; gap: 6px; }
+.follow .pick select { flex: 1; min-width: 0; }
+.ctrl .follow input[type=range] { height: 22px; }
+/* the beat: one line of fixed parts; ⚙ opens the input, attack and release */
+.beat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: var(--dim); }
+.beat button { height: 36px; padding: 0 12px; font-weight: 700; } .beat button.on { background: var(--blue); color: #fff; }
+.beat input[type=number] { width: 84px; height: 36px; font: inherit; font-size: 18px; font-weight: 700; text-align: right; background: var(--btn); color: var(--fg); border: 0; border-radius: 6px; padding: 0 6px; }
+.beat .dots { display: inline-flex; gap: 5px; } .beat .dots i { width: 16px; height: 16px; border-radius: 4px; background: #333; }
+.beat .dots i.lit { background: var(--yellow); } .beat .dots i.lit:first-child { background: #ff6a60; }
+.beat .levels { display: inline-flex; gap: 4px; height: 28px; align-items: flex-end; } .beat .levels span { width: 8px; height: 100%; background: #333; border-radius: 2px; display: flex; align-items: flex-end; overflow: hidden; }
+.beat .levels i { display: block; width: 100%; background: var(--green); }
+.beat .more { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; } .beat .more[hidden] { display: none; }
+.beat .more label { display: inline-flex; align-items: center; gap: 6px; } .beat .more input[type=range] { width: 120px; accent-color: var(--blue); } .beat .more b { min-width: 6ch; color: var(--fg); font-variant-numeric: tabular-nums; }
+.beat .err { color: #ff6a60; }
 .ctrl.wide { grid-column: span 2; }
 @media (max-width: 520px) { .ctrl.wide { grid-column: auto; } }
 .imgs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
@@ -220,6 +239,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
       <button id="setup">setup</button>
       <span class="hint" id="hint"></span>
     </div>
+    <div class="beat" id="beat"></div>
     <div id="grid"></div>
     <div class="strip" id="strip" hidden></div>
   </div>
@@ -311,7 +331,8 @@ let alarmShown = "";
 function renderAlarm(s) {
   const lines = s.buses.flatMap((b) => [...(b.error ? ["stopped: " + b.error] : []), ...(b.warnings ?? [])].map((w) => `${b.name}: ${w}`));
   const down = s.buses.some((b) => b.down?.length);
-  const key = JSON.stringify([lines, down]);
+  const rate = s.buses.findIndex((b) => b.wrongHz);
+  const key = JSON.stringify([lines, down, rate, s.buses[rate]?.wrongHz, s.buses[rate]?.targetFps]);
   // rebuilt only when it changes (a tap on the button must not lose it); the countdown alone every second
   if (key === alarmShown) return renderRetry(s);
   alarmShown = key;
@@ -320,6 +341,15 @@ function renderAlarm(s) {
   const what = el("div", "what");
   what.append(...lines.map((l) => el("div", "", l)));
   box.replaceChildren(what);
+  if (rate >= 0) {
+    const b = s.buses[rate], fps = +b.targetFps.toFixed(2), hz = Math.round(b.wrongHz);
+    const display = el("button", "", `display → ${fps} Hz`), show = el("button", "", `show → ${hz} fps`);
+    display.title = "the output display goes black for a moment";
+    show.title = "until the switcher ends; for good: \"fps\" in show.json";
+    display.onclick = () => act("displayrate", undefined, { bus: rate });
+    show.onclick = () => act("showrate", undefined, { bus: rate });
+    box.append(display, show);
+  }
   if (!down) return;
   const when = el("span", "");
   when.id = "retryin";
@@ -373,9 +403,10 @@ function renderBuses(s) {
 const percent = (x) => `${Math.round(x * 100)} %`;
 
 const SVG = "http://www.w3.org/2000/svg";
-const GOOD = "#4cd06a", WARN = "#e8c547", BAD = "#ff6a60";
+const ON_AIR = "#d63a2e", PREVIEW = "#3fa34d", REST = "#8a8a8a", WARN = "#e8c547", BAD = "#ff6a60";
 
-/** the load of each ME, one value a second for the last minute (this page's own record): name -> [[second, load]] */
+/** the load of each ME, one value a second for the last minute (this page's own record): name -> [[second, load, on air, preview, rest]] (the
+    last three: the GPU's) */
 const loads = new Map();
 
 /** a sparkline with its title and, beside it, its value now: `marks` = [element, attributes, tooltip] */
@@ -389,7 +420,9 @@ function spark(title, hint, marks, value, note) {
     svg.append(m);
   }
   const val = el("span", "val", value);
-  val.append(el("small", "", note));
+  const small = el("small");
+  small.append(...[note].flat());
+  val.append(small);
   box.title = hint;
   box.append(el("span", "cap", title), svg, val);
   return box;
@@ -415,19 +448,38 @@ function healthLine(b) {
   // the load against what a frame has time for (the top)
   const now = Math.floor(Date.now() / 1000), used = h.headroom != null ? 1 - h.headroom : null;
   const past = (loads.get(b.name) ?? []).filter(([s]) => now - s < 60);
-  if (used != null && past.at(-1)?.[0] !== now) past.push([now, used]);
+  if (used != null && past.at(-1)?.[0] !== now) {
+    const g = b.gpuParts ?? { air: 0, preview: 0 };
+    past.push([now, used, g.air, g.preview, Math.max(0, (h.load?.gpu ?? 0) - g.air - g.preview)]);
+  }
   loads.set(b.name, past);
   const x = (s) => 238 - (now - s) * 4, y = (u) => 28 - Math.min(1, u) * 26;
   const line = [["line", { x1: 0, x2: 240, y1: 2, y2: 2, stroke: "#5a5a5a", "stroke-dasharray": "2 3" }]];
+  // what uses the GPU, stacked: on air (red), preview (green), the rest (grey)
+  for (const [s, , ...parts] of past) {
+    let top = 28;
+    parts.forEach((u, k) => {
+      const hgt = Math.min(u * 26, top - 2);
+      if (hgt <= 0) return;
+      top -= hgt;
+      line.push(["rect", { x: x(s) - 2, width: 4, y: top.toFixed(1), height: hgt.toFixed(1), fill: [ON_AIR, PREVIEW, REST][k] }, `${ago(now - s)}: ${["on air", "preview", "mixer and the rest"][k]} ${percent(u)}`]);
+    });
+  }
+  // the fullest part, where that is not the GPU
   let path = "";
-  past.forEach(([s, u], i) => { path += `${i && s - past[i - 1][0] < 4 ? "L" : "M"}${x(s)} ${y(u).toFixed(1)}`; });
-  const last = past.slice(-5), mean = last.reduce((a, [, u]) => a + u, 0) / (last.length || 1);
-  const color = mean >= 0.9 ? BAD : mean >= 0.7 ? WARN : GOOD;
-  if (path) line.push(["path", { d: path, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }]);
+  past.forEach(([s, u, ...parts], i) => { if (u > parts.reduce((a, c) => a + c, 0) + 0.02) path += `${path && s - past[i - 1][0] < 4 ? "L" : "M"}${x(s)} ${y(u).toFixed(1)}`; });
+  const last = past.slice(-5), over = (k) => last.reduce((a, v) => a + v[k], 0) / (last.length || 1), mean = over(1);
+  if (path) line.push(["path", { d: path, fill: "none", stroke: "#e6e6e6", "stroke-width": 1.5, "stroke-linejoin": "round", "stroke-linecap": "round" }]);
   const l = h.load;
   const parts = l ? `\n\nGPU ${l.gpu != null ? percent(l.gpu) + " (all patches and MEs)" : "not measured"}\npatch ${percent(l.patch)} (computing ${percent(l.patchWork)}, waiting ${percent(Math.max(0, l.patch - l.patchWork))})\nmixer CPU ${percent(l.mixer)}` : "";
-  box.append(spark("Load · last minute", "how much of a frame's time is used; at the dashed line (100 %) frames drop. With little to do the Mac slows its GPU down, so a light patch can show 30 % too" + parts, line,
-    used == null ? "–" : (mean >= 0.9 ? "⚠ " : "") + percent(mean), used == null ? (b.pgm ? "measuring" : "nothing on air") : `most: ${h.limit}`));
+  box.append(spark("Load · last minute", "how much of a frame's time is used; at the dashed line (100 %) frames drop. Red: the patches on air, green: preview, grey: the mixer and the rest (all GPU); a white line: the CPU, where it is the limit. With little to do the Mac slows its GPU down, so a light patch can show 30 % too" + parts, line,
+    used == null ? "–" : (mean >= 0.9 ? "⚠ " : "") + percent(mean), used == null ? (b.pgm ? "measuring" : "nothing on air") : h.limit !== "GPU" ? `limit: ${h.limit}` : [[ON_AIR, 2, "PGM"], [PREVIEW, 3, "PVW"], [REST, 4, "rest"]].map(([c, k, n]) => {
+      const sp = el("span", "", "■");
+      sp.style.color = c;
+      const part = el("span");
+      part.append(sp, `${n} ${Math.round(over(k) * 100)} `);
+      return part;
+    })));
 
   const why = [];
   if (h.unevenHz) why.push(`uneven motion: the display refreshes at ${Math.round(h.unevenHz)} Hz, this ME sends ${Math.round(1000 / h.paceMs)} frames a second`);
@@ -880,6 +932,144 @@ function onAir(id) {
   return (state?.buses ?? []).some((b) => b.pgm?.name === id || (b.mix != null && b.pvw?.name === id) || (b.dsks ?? []).some((k) => k.src === id && k.level > 0));
 }
 
+// ---- beat and sound (beat.rs) -------------------------------------------------------------------------------------
+
+/** the beat as last told, to go on from between two states */
+let beatAt = null;
+let beatUi = null;
+
+function beatBar() {
+  const box = $("beat"), say = (m) => message({ beat: m });
+  const button = (text, title, m) => { const b = el("button", "", text); b.title = title; b.onclick = () => say(m()); return b; };
+  const dots = el("span", "dots");
+  for (let k = 0; k < 4; k++) dots.append(el("i"));
+  const bpm = el("input");
+  bpm.type = "number"; bpm.min = 20; bpm.max = 400; bpm.step = "any";
+  bpm.title = "the tempo, beats a minute (a typed one turns auto off)";
+  bpm.onchange = () => { if (+bpm.value >= 20) say({ bpm: +bpm.value }); bpm.blur(); };
+  const tap = el("button", "", "TAP");
+  tap.title = "tap along: sets the tempo (and turns auto off)";
+  tap.onpointerdown = (ev) => { ev.preventDefault(); say({ tap: true }); };
+  const auto = button("auto", "the tempo follows the sound", () => ({ auto: !auto.classList.contains("on") }));
+  const levels = el("span", "levels");
+  levels.title = "bass, mid, high, all";
+  for (let k = 0; k < 4; k++) { const s = el("span"); s.append(el("i")); levels.append(s); }
+  const more = el("div", "more");
+  more.hidden = true;
+  const gear = el("button", "", "⚙");
+  gear.title = "sound input, attack, release";
+  gear.onclick = () => { more.hidden = !more.hidden; gear.classList.toggle("on", !more.hidden); if (!more.hidden) say({ look: true }); };
+  const label = (text, ...x) => { const l = el("label", "", text); l.append(...x); more.append(l); return l; };
+  const input = el("select"), channels = el("select");
+  input.onchange = () => say({ input: input.value, channels: "" });
+  channels.onchange = () => say({ channels: channels.value });
+  label("input", input);
+  label("channels", channels);
+  const slider = (name, title, max) => {
+    const r = el("input"), b = el("b");
+    r.type = "range"; r.min = 0; r.max = 1; r.step = 0.005;
+    // finer where it is short
+    const secs = () => Math.max(0.001, max * r.value ** 3);
+    r.oninput = () => { b.textContent = `${Math.round(secs() * 1000)} ms`; say({ [name]: secs() }); };
+    label(name, r, b).title = title;
+    return (v) => { if (document.activeElement !== r) r.value = Math.cbrt(v / max); b.textContent = `${Math.round(v * 1000)} ms`; };
+  };
+  const attack = slider("attack", "how fast animated values go up", 1), release = slider("release", "how fast they go down again", 3);
+  const err = el("span", "err");
+  more.append(err);
+  box.replaceChildren(dots, bpm, tap, button("resync", "now is the one (beat 1)", () => ({ resync: true })), button("÷2", "half the tempo", () => ({ scale: 0.5 })), button("×2", "twice the tempo", () => ({ scale: 2 })), auto, levels, gear, more);
+  let offered = "";
+  const pick = (sel, options, value) => {
+    sel.replaceChildren(...options.map(([v, t]) => { const o = el("option", "", t); o.value = v; return o; }));
+    sel.value = value;
+  };
+  beatUi = (b) => {
+    if (document.activeElement !== bpm) bpm.value = b.bpm == null ? "" : b.bpm.toFixed(1);
+    auto.classList.toggle("on", b.auto);
+    [...levels.children].forEach((s, k) => { s.children[0].style.height = `${Math.round(b.levels[k] * 100)}%`; });
+    attack(b.attack);
+    release(b.release);
+    err.textContent = b.error ?? "";
+    const key = JSON.stringify([b.devices, b.input, b.channels]);
+    if (key === offered) return;
+    offered = key;
+    const known = b.devices.some((d) => d.name === b.input);
+    pick(input, [["", "none"], ...b.devices.map((d) => [d.name, d.name]), ...(b.input && !known ? [[b.input, b.input + " (not there)"]] : [])], b.input);
+    const n = b.devices.find((d) => d.name === b.input)?.channels ?? 0, ch = [["", "all"]];
+    for (let k = 1; k <= n; k++) ch.push([`${k}`, `${k}`]);
+    for (let k = 1; k < n; k += 2) ch.push([`${k}-${k + 1}`, `${k} + ${k + 1}`]);
+    if (!ch.some(([v]) => v === b.channels)) ch.push([b.channels, b.channels]);
+    pick(channels, ch, b.channels);
+  };
+  const tick = () => {
+    const now = beatAt && beatAt.beat != null ? beatAt.beat + (performance.now() - beatAt.t) / 60000 * beatAt.bpm : null;
+    [...dots.children].forEach((d, k) => d.classList.toggle("lit", now != null && Math.floor(((now % 4) + 4) % 4) === k && now - Math.floor(now) < 0.6));
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+function renderBeat(b) {
+  if (!b) return;
+  if (!beatUi) beatBar();
+  beatAt = { beat: b.beat, bpm: b.bpm, t: performance.now() };
+  beatUi(b);
+}
+
+const CURVE_NAMES = [["sine", "sine"], ["triangle", "triangle"], ["square", "on / off"], ["up", "ramp up"], ["down", "ramp down"], ["hit", "hit"], ["random", "random value"], ["randomCurve", "random curve"]];
+const BEAT_STEPS = [[0.25, "1/4 beat"], [0.5, "1/2 beat"], [1, "1 beat"], [2, "2 beats"], [4, "4 beats"], [8, "8 beats"], [16, "16 beats"]];
+const BAND_NAMES = [["bass", "bass"], ["mid", "mid"], ["high", "high"], ["all", "all"]];
+
+// sent at most once a frame per value
+const pendingAnims = new Map();
+let animFrame = 0;
+function setAnim(id, name, anim) {
+  pendingAnims.set(id + "\n" + name, { id, name, anim });
+  if (!animFrame) animFrame = requestAnimationFrame(() => {
+    animFrame = 0;
+    for (const a of pendingAnims.values()) message({ anim: a });
+    pendingAnims.clear();
+  });
+}
+
+function options(list, value, onPick) {
+  const s = el("select");
+  for (const [, label] of list) s.append(el("option", "", label));
+  s.selectedIndex = list.findIndex(([v]) => v === value);
+  s.onchange = () => onPick(list[s.selectedIndex][0]);
+  return s;
+}
+
+/** fixed / beat / audio, for a number's head */
+function followMode(e, p) {
+  const a = e.anims?.[p.name];
+  const cur = +(e.values?.[p.name] ?? p.default) || 0;
+  const min = p.min ?? Math.min(0, cur), max = p.max ?? (Math.max(cur * 2, 0) || 1);
+  return options([["fixed", "fixed"], ["beat", "♩ beat"], ["audio", "≋ audio"]], a?.mode ?? "fixed", (mode) => {
+    // from where it stands to the farther end
+    const ends = a ? { from: a.from, to: a.to } : { from: cur, to: max - cur >= cur - min ? max : min };
+    setAnim(e.id, p.name, mode === "fixed" ? null : mode === "beat" ? { mode, curve: "sine", beats: 4, ...ends } : { mode, band: "bass", ...ends });
+  });
+}
+
+/** curve and beats, or the band; from and to */
+function followBox(e, p) {
+  const a = { ...e.anims[p.name] }, box = el("div", "follow"), pick = el("div", "pick");
+  const set = (k, v) => { a[k] = v; setAnim(e.id, p.name, { ...a }); };
+  if (a.mode === "beat") pick.append(options(CURVE_NAMES, a.curve, (v) => set("curve", v)), options(BEAT_STEPS, a.beats, (v) => set("beats", v)));
+  else pick.append(options(BAND_NAMES, a.band, (v) => set("band", v)));
+  box.append(pick);
+  for (const k of ["from", "to"]) {
+    const t = el("span");
+    const name = (v) => { t.textContent = `${k} ${fmt(v)}`; };
+    const inp = numberInput(p.min, p.max, a[k], (v) => { name(v); set(k, v); });
+    name(a[k]);
+    inp.addEventListener("pointerdown", () => { editing = p.name; });
+    for (const ev of ["pointerup", "pointercancel", "blur"]) inp.addEventListener(ev, () => { if (editing === p.name) editing = null; });
+    box.append(t, inp);
+  }
+  return box;
+}
+
 /** one control; .sync(value) shows a value from the switcher */
 function control(e, p) {
   const box = el("div", "ctrl");
@@ -899,9 +1089,15 @@ function control(e, p) {
   let sync = () => {};
   switch (p.kind) {
     case "float": {
+      const follows = !!e.anims?.[p.name];
+      val.className = "v";
+      head.insertBefore(followMode(e, p), val);
+      box.classList.toggle("follows", follows);
       const inp = numberInput(p.min, p.max, p.default, (v) => { val.textContent = fmt(v); send(v); });
       hold(inp);
+      inp.disabled = follows;
       box.append(inp);
+      if (follows) box.append(followBox(e, p));
       sync = (v) => { if (typeof v === "number") { inp.value = v; val.textContent = fmt(v); } };
       break;
     }
@@ -1054,13 +1250,13 @@ function slotButton(e, k) {
   return bt;
 }
 
+let stripFollow = { id: null, anims: "" };
 function renderStrip(s) {
   const box = $("strip");
   const e = s.entries.find((x) => x.id === selected);
   for (const h of $("grid").querySelectorAll(".head")) h.classList.toggle("sel", h.dataset.id === selected);
   for (const b of $("grid").querySelectorAll(".selb")) {
     b.classList.toggle("on", b.dataset.sel === selected);
-    b.classList.toggle("has", (s.entries.find((x) => x.id === b.dataset.sel)?.params ?? []).length > 0);
   }
   if (!e) {
     box.hidden = true;
@@ -1069,7 +1265,10 @@ function renderStrip(s) {
   }
   box.hidden = false;
   const l = layout();
-  const key = JSON.stringify([e.id, setup, setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id]]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
+  // (an animation's ends while they are dragged here: not rebuilt)
+  const follow = editing && stripFollow.id === e.id ? stripFollow.anims : JSON.stringify(e.anims ?? {});
+  stripFollow = { id: e.id, anims: follow };
+  const key = follow + JSON.stringify([e.id, setup, setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id]]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
   if (key !== stripShown) {
     stripShown = key;
     editing = null;
@@ -1106,7 +1305,7 @@ function renderStrip(s) {
   for (const c of box.querySelectorAll(".ctrl")) {
     const p = (e.params ?? []).find((q) => q.name === c.dataset.name);
     if (!p || c.dataset.name === editing) continue;
-    c.sync(e.values?.[p.name] ?? p.default);
+    c.sync(e.animValues?.[p.name] ?? e.values?.[p.name] ?? p.default);
   }
   box.querySelectorAll(".slots button").forEach((b, k) => b.classList.toggle("full", !!e.presets?.[k]));
 }
@@ -1158,6 +1357,7 @@ function render(s) {
     }
   }
   renderDsks(b);
+  renderBeat(s.beat);
   renderStrip(s);
   $("setup").classList.toggle("on", setup);
   $("auto").classList.toggle("lit", mixing);

@@ -226,7 +226,10 @@ The model is the old openrndr show's `midi/ApcMiniBind.kt`. Build in steps, each
    per fader, the value and the real fader position. LEDs all at full brightness: idle pads grey, PGM red, PVW green, SEL white, picked key yellow, armed blinking. The
    row order is shared with the control page and is still open; make it one setting both read.
 3. [ ] **OSC in, with feedback** (tally, values). Chataigne stays the show control; no rebuild of it.
-4. [ ] **BPM** by tap (the APC button) and by MIDI clock; a global value that beat patches can read.
+4. [x] **Beat** (live/beat.rs, owner decisions 2026-12-16): tempo from the sound, TAP (page, APC), resync, ×2 / ÷2; values
+   follow the beat or the sound; one attack and release for all.
+   - [ ] MIDI clock; colours that follow; the beat as a variable patches can read.
+   - [ ] The `decklink-setup` wizard as a page of the switcher (owner asked 2026-12-16; scope open).
 5. [ ] Later: a cue list (PVW + preset + AUTO steps, one button to go on).
 
 ## 3c. Design review (Dec 2026, read-only; ranked)

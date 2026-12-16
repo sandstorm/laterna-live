@@ -37,6 +37,7 @@ use std::time::SystemTime;
 
 use serde_json::{json, Map, Value};
 
+use super::beat::{Anim, Beat};
 use super::bus::Log;
 use super::source::{Cap, Kind, Scale, Source};
 use cables_core::content::{Param, ParamKind};
@@ -186,6 +187,8 @@ pub struct Pool {
     stamps: Mutex<(HashMap<String, Option<SystemTime>>, Option<std::time::Instant>)>,
     /// the SEL patch: whose controls the page's strip and the controller's faders show (one for all MEs)
     sel: Mutex<Option<String>>,
+    /// the show's beat and sound (beat.rs), which values can follow (`"anims"`)
+    pub beat: Arc<Beat>,
     /// a measuring run (measure.rs): what was on air last is neither used nor changed
     pub measuring: std::sync::atomic::AtomicBool,
     /// by id: the patch file's save time, the thumbnail (extension, save time in s), the image choices
@@ -205,6 +208,7 @@ impl Pool {
         let layout = upgrade(load_layout(&root, legacy), &entries);
         let caps = RwLock::new(caps_of(&layout));
         let scales = RwLock::new(scales_of(&layout));
+        let beat = Arc::new(Beat::new(super::beat::Settings::default().with(&layout["beat"])));
         let sel = layout["sel"].as_str().filter(|id| entries.iter().any(|e| e.id == *id)).map(String::from);
         Ok(Pool {
             caps,
@@ -223,6 +227,7 @@ impl Pool {
             dirty: Default::default(),
             stamps: Default::default(),
             sel: Mutex::new(sel),
+            beat,
             measuring: Default::default(),
             saved: Default::default(),
             screenshots: Default::default(),
@@ -268,7 +273,7 @@ impl Pool {
         let mut cur = self.layout.lock().unwrap();
         l["params"] = cur["params"].clone();
         l["presets"] = cur["presets"].clone();
-        for k in ["brightness", "on", "sel"] {
+        for k in ["brightness", "on", "sel", "anims", "presetAnims", "beat"] {
             l[k] = cur[k].clone();
         }
         *self.caps.write().unwrap() = caps_of(&l);
@@ -491,6 +496,72 @@ impl Pool {
         std::array::from_fn(|k| l["presets"][id][(k + 1).to_string()].is_object())
     }
 
+    /// What the values of `id` follow: {name: `Anim`'s JSON} (the others are fixed).
+    pub fn anims(&self, id: &str) -> Map<String, Value> {
+        self.layout.lock().unwrap()["anims"][id].as_object().cloned().unwrap_or_default()
+    }
+
+    /// The same for a source; only of controls that are numbers.
+    fn anims_of(&self, id: &str) -> super::source::Anims {
+        let defs = self.param_defs(id);
+        let number = |n: &str| defs.iter().find(|p| p.name == n).is_none_or(|p| matches!(p.kind, ParamKind::Float { .. }));
+        Arc::new(self.anims(id).iter().filter(|(n, _)| number(n)).filter_map(|(n, v)| Some((n.clone(), Anim::parse(v)?))).collect())
+    }
+
+    /// The animated values of `id` as they are now.
+    pub fn anim_values(&self, id: &str) -> Map<String, Value> {
+        let now = self.beat.now(self.beat.time());
+        self.anims_of(id).iter().map(|(n, a)| (n.clone(), json!(a.value(n, &now)))).collect()
+    }
+
+    fn set_anims(&self, id: &str, anims: Map<String, Value>) {
+        let mut l = self.layout.lock().unwrap();
+        if !l["anims"].is_object() {
+            l["anims"] = json!({});
+        }
+        let m = l["anims"].as_object_mut().unwrap();
+        if anims.is_empty() {
+            m.remove(id);
+        } else {
+            m.insert(id.to_string(), Value::Object(anims));
+        }
+        drop(l);
+        self.touched();
+        let a = self.anims_of(id);
+        for s in self.running(id) {
+            s.set_anims(&self.beat, a.clone());
+        }
+    }
+
+    /// The value `name` follows this from now on (null: fixed again, at what it was set to).
+    pub fn set_anim(&self, id: &str, name: &str, v: &Value) -> Result<(), String> {
+        let mut all = self.anims(id);
+        if v.is_null() {
+            all.remove(name);
+        } else {
+            Anim::parse(v).ok_or("anim {mode: beat | audio, curve, beats | band, from, to}")?;
+            all.insert(name.to_string(), v.clone());
+        }
+        self.set_anims(id, all);
+        if v.is_null() {
+            let fixed = self.values(id).get(name).cloned().or_else(|| self.param_defs(id).iter().find(|p| p.name == name).map(|p| p.default.clone()));
+            if let Some(v) = fixed {
+                for s in self.running(id) {
+                    s.set_param(name, self.for_content(v.clone()));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A message to the beat; its settings are kept.
+    pub fn beat_message(&self, v: &Value) {
+        if let Some(s) = self.beat.message(v) {
+            self.layout.lock().unwrap()["beat"] = s.to_json();
+            self.touched();
+        }
+    }
+
     /// Sets a control of the patch `id` (live wherever it runs). An event fires once and is not kept.
     pub fn set_param(&self, id: &str, name: &str, v: Value) {
         let event = self.param_defs(id).iter().any(|p| p.name == name && p.kind == ParamKind::Event);
@@ -535,12 +606,13 @@ impl Pool {
         self.touched();
     }
 
-    /// Back to the defaults.
+    /// Back to the defaults, nothing animated.
     pub fn reset(&self, id: &str) {
+        self.set_anims(id, Map::new());
         self.set_all(id, Map::new());
     }
 
-    /// Stores the current values in slot `k` (1..=8).
+    /// Stores the current values, and what they follow, in slot `k` (1..=8).
     pub fn store_preset(&self, id: &str, k: usize) {
         if !(1..=PRESETS).contains(&k) {
             return;
@@ -558,14 +630,26 @@ impl Pool {
             l["presets"][id] = json!({});
         }
         l["presets"][id][k.to_string()] = Value::Object(snap);
+        let follow = l["anims"][id].clone();
+        if !l["presetAnims"].is_object() {
+            l["presetAnims"] = json!({});
+        }
+        if !l["presetAnims"][id].is_object() {
+            l["presetAnims"][id] = json!({});
+        }
+        l["presetAnims"][id][k.to_string()] = follow;
         drop(l);
         self.touched();
     }
 
     /// Recalls slot `k` (an empty slot does nothing).
     pub fn recall_preset(&self, id: &str, k: usize) {
-        let p = self.layout.lock().unwrap()["presets"][id][k.to_string()].as_object().cloned();
+        let (p, follow) = {
+            let l = self.layout.lock().unwrap();
+            (l["presets"][id][k.to_string()].as_object().cloned(), l["presetAnims"][id][k.to_string()].as_object().cloned())
+        };
         if let Some(values) = p {
+            self.set_anims(id, follow.unwrap_or_default());
             self.set_all(id, values);
         }
     }
@@ -645,6 +729,7 @@ impl Pool {
         for (n, v) in self.values(&e.id) {
             s.set_param(&n, self.for_content(v));
         }
+        s.set_anims(&self.beat, self.anims_of(&e.id));
         self.all.lock().unwrap().push((e.id.clone(), Arc::downgrade(&s)));
         // a copy waiting at its first frame is its ME's own (another ME would get it frozen)
         if !held {
@@ -753,7 +838,7 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
     let brightness: Map<String, Value> = v.get("brightness").and_then(|r| r.as_object()).into_iter().flatten().filter_map(|(me, b)| Some((me.clone(), json!(b.as_f64()?.clamp(0.0, 1.0))))).collect();
     Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets"), "brightness": brightness,
         // what was on program / preview per ME, and the SEL patch: they come back at the next start
-        "on": objects("on"), "sel": v.get("sel").and_then(|s| s.as_str())}))
+        "on": objects("on"), "anims": objects("anims"), "presetAnims": objects("presetAnims"), "beat": v.get("beat").filter(|b| b.is_object()), "sel": v.get("sel").and_then(|s| s.as_str())}))
 }
 
 /// A version 2 layout (or the per-folder ones merged into that shape) as version 3, for these patches: roles that
@@ -996,6 +1081,26 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         pool.recall_preset("sh/glow", 3);
         assert_eq!(pool.values("sh/glow")["level"], json!(1.0));
         assert_eq!(pool.values("sh/glow")["on"], json!(true), "a preset holds every value");
+
+        // a value that follows the beat: on a running copy and a new one, kept by presets, fixed again with null
+        let up = json!({"mode": "audio", "band": "all", "from": 0.5, "to": 1.0});
+        pool.set_anim("sh/glow", "level", &up).unwrap();
+        assert!(pool.set_anim("sh/glow", "level", &json!({"mode": "nope"})).is_err());
+        let c = pool.source(&e, (8, 8), true, false, gl.share_group(), Default::default(), String::new()).unwrap();
+        assert!((127..=128).contains(&red(&c)), "silence: where it starts");
+        assert_eq!(pool.anim_values("sh/glow")["level"], json!(0.5));
+        drop(c);
+        pool.store_preset("sh/glow", 4);
+        pool.recall_preset("sh/glow", 3);
+        assert!(pool.anims("sh/glow").is_empty(), "stored before it was animated");
+        pool.recall_preset("sh/glow", 4);
+        assert_eq!(pool.anims("sh/glow")["level"], up);
+        pool.beat_message(&json!({"attack": 0.5}));
+        pool.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
+        assert_eq!(pool.layout()["beat"]["attack"], json!(0.5));
+        assert_eq!(pool.anims("sh/glow")["level"], up, "a layout from the page keeps it");
+        pool.set_anim("sh/glow", "level", &Value::Null).unwrap();
+        assert!(pool.anims("sh/glow").is_empty());
 
         pool.randomize("sh/glow");
         let v = pool.values("sh/glow");

@@ -301,6 +301,7 @@ dependencies = [
  "percent-encoding",
  "ratatui",
  "raw-window-handle",
+ "rustfft",
  "serde_json",
  "shadertoy",
  "tiny_http",

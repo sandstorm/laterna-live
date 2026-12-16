@@ -7,7 +7,7 @@
 //!   row 3   PGM: straight on air
 //!   row 4   PVW: cue
 //!   row 7   the SEL patch's presets 1..8: press recalls, Shift + press stores
-//! Round buttons, right from the top: CUT, AUTO, FTB (hold 0.6 s), KEY 1 AUTO, KEY 2 AUTO, tap tempo (later), next
+//! Round buttons, right from the top: CUT, AUTO, FTB (hold 0.6 s), KEY 1 AUTO, KEY 2 AUTO, tap tempo, next
 //! ME, (free); bottom: page back, page forward; Shift is the APC's own.
 //! Faders 1..8: the SEL patch's first eight sliders (number controls with a range); the ninth: the ME's brightness.
 //! A fader takes over only once it reaches the current value (pickup); the control page shows both.
@@ -387,6 +387,7 @@ impl Surface {
                     self.act(me, Action::DskAuto(k), None);
                 }
             }
+            n if n == SCENE + 5 => self.pool.beat.tap(),
             n if n == SCENE + 6 => {
                 let _ = self.acts.send((None, Action::NextBus, None));
             }
@@ -557,7 +558,8 @@ impl Surface {
             (SCENE + 2, btn(false, v.ftb_on || v.ftb > 0.0)),
             (SCENE + 3, dsk(0)),
             (SCENE + 4, dsk(1)),
-            (SCENE + 5, (0, 0)),
+            // lit on the beat
+            (SCENE + 5, btn(self.pool.beat.now(self.pool.beat.time()).beat.is_some_and(|b| b.rem_euclid(1.0) < 0.3), false)),
             (SCENE + 6, btn(self.buses.len() > 1, false)),
             (SCENE + 7, (0, 0)),
             (TRACK, btn(self.page > 0, false)),

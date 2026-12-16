@@ -34,6 +34,7 @@ use crate::gl::{self, GLuint, Headless, ShareGroup};
 use crate::mixer::{Mixer, RenderTarget};
 use crate::timing::{Cost, CostMeter};
 
+use super::beat::{Anim, Beat};
 use super::bus::{say, Log};
 use super::clock::Tick;
 use super::slots::{Slots, SLOTS};
@@ -96,6 +97,9 @@ fn thread_cpu_ms() -> f64 {
     t.tv_sec as f64 * 1000.0 + t.tv_nsec as f64 / 1e6
 }
 
+/// name -> what it follows
+pub type Anims = Arc<Vec<(String, Anim)>>;
+
 /// A frame that takes longer than this is stuck.
 const STUCK: Duration = Duration::from_secs(3);
 
@@ -127,6 +131,9 @@ struct State {
     note: Option<String>,
     /// parameter values to set (the switcher's `onAir`, the SEL strip's controls), before the next frame
     vars: Vec<(String, serde_json::Value)>,
+    /// the values that follow the beat or the sound, worked out at each frame
+    anims: Anims,
+    beat: Option<Arc<Beat>>,
     /// its controls (after loading)
     params: Vec<Param>,
     /// the patch's out animation: the number variable `outSeconds` it sets (as of its last frame)
@@ -153,6 +160,8 @@ impl State {
         load_ms: 0.0,
         note: None,
         vars: vec![],
+        anims: Default::default(),
+        beat: None,
         params: vec![],
         out_seconds: None,
             missed: 0,
@@ -246,6 +255,13 @@ impl Source {
         let mut s = self.shared.state.lock().unwrap();
         s.vars.retain(|(n, _)| n != name);
         s.vars.push((name.to_string(), v));
+    }
+
+    /// The values that follow the beat or the sound from its next frame on (all of them).
+    pub fn set_anims(&self, beat: &Arc<Beat>, anims: Anims) {
+        let mut s = self.shared.state.lock().unwrap();
+        s.anims = anims;
+        s.beat = Some(beat.clone());
     }
 
     /// Its controls (empty while loading).
@@ -382,6 +398,12 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let mut rendered: Option<f64> = None;
     // values set before it loaded apply from its first frame
     let mut vars: Vec<(String, serde_json::Value)> = std::mem::take(&mut sh.state.lock().unwrap().vars);
+    let (mut anims, beat) = {
+        let s = sh.state.lock().unwrap();
+        (s.anims.clone(), s.beat.clone())
+    };
+    // the beat's time minus the show clock's (which is even; the moment a frame gets to render is not)
+    let mut ahead: Option<f64> = None;
     // why it stopped rendering, if it did not end because nobody needs it any more
     let mut failed: Option<String> = None;
     loop {
@@ -410,6 +432,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             }
             cap = s.cap;
             vars.append(&mut s.vars);
+            anims = s.anims.clone();
         }
         // capped: render once the interval is over (a little early rather than a tick late)
         let interval = if cap.fps > 0.0 { 1.0 / cap.fps as f64 } else { 0.0 };
@@ -438,6 +461,13 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         }
         if due {
             let time = if first { 0.0 } else { (tick.time - start).max(0.0) };
+            if let Some(b) = beat.as_ref().filter(|_| !anims.is_empty()) {
+                let d = b.time() - tick.time;
+                let a = ahead.map_or(d, |a| if (d - a).abs() > 0.2 { d } else { a + 0.05 * (d - a) });
+                ahead = Some(a);
+                let now = b.now(tick.time + a);
+                vars.extend(anims.iter().map(|(n, a)| (n.clone(), serde_json::json!(a.value(n, &now)))));
+            }
             let r = catch(|| {
                 for (n, v) in vars.drain(..) {
                     content.set_param(&n, &v);

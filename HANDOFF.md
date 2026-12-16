@@ -51,6 +51,10 @@ and what is known to be imperfect.
 - **Serialized GL**: a thread that reads a file, decodes or waits gives its turn up with `gl::without_turn` (do it in every
   new op that does so); loading gives it up between ops and before each shader compile (`gl::let_others`). One op or one
   compile still holds it. On ANGLE/Metal there are no turns and both do nothing.
+- **Beat** (live/beat.rs): own detector on `rustfft`; the crates found were very young or GPL (aubio). Onsets are weighted to
+  the bass: with all bins equal it locked onto the hats between the kicks. Tested on made-up music only. A value that
+  follows is worked out in the source's thread at its frame, from the show clock's time, so it is as even as the picture.
+  `audio::select` redirects every open input to the chosen one, so running patches change too.
 - **Output windows wait for the refresh outside GL** (macOS, display.rs `Link`, bus.rs `wait_refresh`): a swap that waits
   for vsync holds ANGLE's lock, and every patch's GL calls (own threads, same share group) wait with it; patches with many
   passes missed frames at a few ms of work. A patch's cost tells computing (thread CPU time) and waiting apart.

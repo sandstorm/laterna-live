@@ -32,6 +32,7 @@
 //! outputs, its output window included, from its own thread.
 
 mod apc;
+mod beat;
 pub mod measure;
 pub mod bus;
 pub mod clock;
@@ -171,6 +172,10 @@ pub enum Action {
     DskRate(usize, bool),
     /// the ME's brightness 0..1 (all it sends out; kept in the layout)
     Brightness(f32),
+    /// the ME's output display gets a refresh rate that fits the show
+    DisplayRate,
+    /// the show runs at the refresh rate of the ME's output display (until it ends)
+    ShowRate,
 }
 
 impl Action {
@@ -280,6 +285,8 @@ struct App {
     /// the multiview window failed: when it is tried again
     mv_down: Option<Instant>,
     measure: Option<measure::Measure>,
+    /// the beat's thread
+    listener: Option<beat::Listener>,
 }
 
 pub fn run(mut opts: Options) -> Result<(), String> {
@@ -329,6 +336,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         error: None,
         mv_down: None,
         measure: None,
+        listener: None,
     };
     if no_window {
         let r = app.run_headless();
@@ -454,6 +462,7 @@ impl App {
             self.measure = Some(measure::Measure::new(me, s, &pool)?);
         }
         // operator actions from the web page and the controller
+        self.listener = Some(beat::listen(pool.beat.clone()));
         let (tx, rx) = channel();
         self.web_acts = Some(rx);
         let apc = apc::start(
@@ -650,6 +659,48 @@ impl App {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    fn display_rate(&mut self, i: usize) {
+        use winit::platform::macos::MonitorHandleExtMacOS;
+        let Some(r) = self.running.as_mut() else { return };
+        let b = &mut r.buses[i];
+        let fps = b.fps;
+        let Some(o) = b.out.as_mut().filter(|o| o.visible) else { return };
+        let Some(m) = o.window.current_monitor() else { return };
+        let text = match crate::display::set_rate(m.native_id(), fps) {
+            Ok(s) => {
+                o.switched = Some(match o.switched.take() {
+                    Some(old) => s.after(old),
+                    None => s,
+                });
+                format!("{}: output display set to {} fps", b.h.name, fps)
+            }
+            Err(e) => format!("{}: output display: {}", b.h.name, e),
+        };
+        self.say(text);
+    }
+    #[cfg(not(target_os = "macos"))]
+    fn display_rate(&mut self, _: usize) {
+        self.say("the display's refresh rate is set in the system's settings here");
+    }
+
+    fn show_rate(&mut self, i: usize) {
+        let Some(r) = self.running.as_mut() else { return };
+        let hz = r.buses[i].out.as_ref().map_or(0.0f64, |o| o.surface.hz()).round();
+        if hz < 1.0 {
+            return;
+        }
+        if self.clock_thread.is_some() {
+            return self.say("the show has an internal clock: its frame rate is set in show.json (\"fps\")");
+        }
+        // an ME with a DeckLink card keeps the card's rate
+        for b in &mut r.buses {
+            b.fps = hz;
+            b.h.send(Cmd::Fps(hz));
+        }
+        self.say(format!("the show runs at {} fps until it ends (show.json: \"fps\": {})", hz, hz));
+    }
+
     /// A measuring run's next move; it alone switches.
     fn measure_step(&mut self, acts: &mut Vec<(Option<usize>, Action, Option<String>)>) {
         let (Some(m), Some(pool), Some(r)) = (self.measure.as_mut(), &self.pool, &self.running) else { return };
@@ -711,6 +762,8 @@ impl App {
                     self.say("press Q again to quit");
                 }
             }
+            Action::DisplayRate => self.display_rate(i),
+            Action::ShowRate => self.show_rate(i),
             Action::Snap => self.snap_pending = true,
             Action::OnTop => {
                 let on = !self.switches.on_top.fetch_xor(true, Ordering::Relaxed);
@@ -958,6 +1011,9 @@ impl App {
             // RELOADED on a PVW a save just reloaded (top left of the tile)
             (g.BindFramebuffer)(gl::FRAMEBUFFER, r.multiview.fbo);
             (g.Enable)(gl::SCISSOR_TEST);
+            if let Some(p) = &self.pool {
+                beat_panel(&rect, &p.beat, mw);
+            }
             for (x, top) in labels {
                 pixel_text(&rect, "RELOADED", x, top, 3, [0.1, 0.45, 0.95], [1.0, 1.0, 1.0]);
             }
@@ -1088,6 +1144,20 @@ fn pixel_text(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), text: &str, x: i32, t
             'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
             'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
             'D' => [0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110],
+            'B' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110],
+            'P' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
+            'M' => [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
+            '-' => [0, 0, 0, 0b11111, 0, 0, 0],
+            '0' => [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
+            '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+            '2' => [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
+            '3' => [0b01110, 0b10001, 0b00001, 0b00110, 0b00001, 0b10001, 0b01110],
+            '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
+            '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
+            '6' => [0b01110, 0b10000, 0b11110, 0b10001, 0b10001, 0b10001, 0b01110],
+            '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
+            '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
+            '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110],
             _ => [0; 7],
         };
         let gx = x + pad + k as i32 * 6 * scale;
@@ -1097,6 +1167,31 @@ fn pixel_text(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), text: &str, x: i32, t
                     rect(gx + col * scale, top - pad - (row as i32 + 1) * scale, scale, scale, fg);
                 }
             }
+        }
+    }
+}
+
+/// The tempo, the beat of the bar and the levels, in the multiview's lower right corner (once there is any).
+fn beat_panel(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), beat: &beat::Beat, mw: i32) {
+    if !beat.on() {
+        return;
+    }
+    let now = beat.now(beat.time());
+    let (w, h, m) = (132, 46, 6);
+    let x = mw - w - m;
+    rect(x, m, w, h, [0.06, 0.06, 0.06]);
+    let text = if now.beat.is_some() { format!("{:>3.0} BPM", now.bpm) } else { "--- BPM".into() };
+    pixel_text(rect, &text, x, m + h, 2, [0.06, 0.06, 0.06], [1.0, 1.0, 1.0]);
+    for k in 0..4 {
+        let lit = now.beat.is_some_and(|b| b.rem_euclid(4.0) as i32 == k && b.rem_euclid(1.0) < 0.6);
+        let c = if !lit { [0.2, 0.2, 0.2] } else if k == 0 { [0.95, 0.3, 0.2] } else { [0.95, 0.8, 0.1] };
+        rect(x + 6 + k * 20, m + 6, 16, 12, c);
+    }
+    for (k, l) in now.levels.iter().take(3).enumerate() {
+        rect(x + 94 + k as i32 * 11, m + 6, 8, 34, [0.16, 0.16, 0.16]);
+        let l = (l * 34.0) as i32;
+        if l > 0 {
+            rect(x + 94 + k as i32 * 11, m + 6, 8, l, [0.2, 0.75, 0.35]);
         }
     }
 }
