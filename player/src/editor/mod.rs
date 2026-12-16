@@ -141,14 +141,15 @@ pub(crate) fn not_found(req: Request) {
     text(req, 404, "text/plain", "not found");
 }
 
-/// A file below `base`; None when `rel` leaves it.
+/// A file below `base`; None when `rel` (percent-encoded) leaves it. Decoded before it is checked: an encoded ".."
+/// or "/" counts like a plain one.
 pub(crate) fn safe_join(base: &Path, rel: &str) -> Option<PathBuf> {
     let mut p = base.to_path_buf();
-    for part in rel.split('/') {
+    for part in percent_decode(rel).split('/') {
         match part {
             "" | "." => {}
             ".." => return None,
-            s => p.push(percent_decode(s)),
+            s => p.push(s),
         }
     }
     Some(p)
@@ -804,6 +805,12 @@ mod tests {
     #[test]
     fn paths_stay_inside() {
         assert!(safe_join(Path::new("/x"), "a/../../etc").is_none());
+        for out in ["%2e%2e/etc", "a/%2E%2e/%2e./etc", "..%2fetc", "a%2f..%2f..%2fetc"] {
+            assert!(safe_join(Path::new("/x"), out).is_none(), "{}", out);
+        }
+        // an encoded absolute path stays below the base
+        assert_eq!(safe_join(Path::new("/x"), "%2fetc%2fpasswd").unwrap(), PathBuf::from("/x/etc/passwd"));
+        assert_eq!(safe_join(Path::new("/x"), "a%2fb.png").unwrap(), PathBuf::from("/x/a/b.png"));
         assert_eq!(safe_join(Path::new("/x"), "a/b%20c.png").unwrap(), PathBuf::from("/x/a/b c.png"));
         assert_eq!(query("/a?patch=my%20show&x=1", "patch").as_deref(), Some("my show"));
     }
