@@ -166,6 +166,11 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 
 - [x] Model: one source pool in groups, scene / key per patch, restart on take per patch / group, any number of key
       layers per ME, sources shared between MEs (render once), one show clock (Dec 2026). The Operate page shows it.
+- [x] Failure containment (REVIEW-2026-12-16.md S1, S2, S5, S8, S10, P2): see HANDOFF "What fails takes only itself down".
+      Not checked on hardware: pull a DeckLink cable / the reference while on air, unplug the LED display; does the second
+      output of a synchronized pair go on when the first one is closed?
+- [ ] Failed outputs: automatic retry every few seconds in the background (owner decision), state on the web page.
+- [ ] Free programs, meshes and mixers of a dropped source (S3); tick-based animation time (P1).
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
 - [ ] Setup: DeckLink wizard on the web page (then drop the terminal `decklink-setup`).

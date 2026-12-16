@@ -27,6 +27,11 @@ button:active { filter: brightness(1.3); }
 .tag.pvw { background: var(--green); color: #000; }
 .tag.warn { background: var(--yellow); color: #000; }
 .err { color: var(--red); font-size: 12px; margin-top: 4px; }
+/* what is wrong now, over everything: failed outputs, crashed patches */
+.alarm { position: sticky; top: 0; z-index: 20; background: var(--red); color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; font-weight: 700; font-size: 15px; }
+.alarm[hidden] { display: none; }
+.alarm .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.alarm button { padding: 10px 14px; font-weight: 700; background: #fff; color: #000; }
 /* frame timing: one bar per ME, the axis 0 .. 1.5 frame periods; the red line is the frame period (work past it
    drops frames); a segment per stage (mean), a white tick at the busiest frame */
 .timing { margin-top: 8px; }
@@ -220,6 +225,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 </head>
 <body>
 <div class="top"><h1>cables-native switcher</h1><span><a href="/outputs">outputs</a> &nbsp; <a id="editall" href="/edit" target="_blank" hidden>editor ↗</a></span></div>
+<div class="alarm" id="alarm" hidden></div>
 <div class="buses" id="buses"></div>
 <div class="main">
   <div>
@@ -314,7 +320,36 @@ function nameOf(id) {
   return state?.entries.find((e) => e.id === id)?.name ?? id;
 }
 
+/** the red bar: what is wrong now in any ME, with a button to open failed outputs again */
+let alarmShown = "";
+function renderAlarm(s) {
+  const lines = s.buses.flatMap((b) => [...(b.error ? ["stopped: " + b.error] : []), ...(b.warnings ?? [])].map((w) => `${b.name}: ${w}`));
+  const down = s.buses.some((b) => b.down?.length);
+  const key = JSON.stringify([lines, down]);
+  // rebuilt only when it changes (a tap on the button must not lose it)
+  if (key === alarmShown) return;
+  alarmShown = key;
+  const box = $("alarm");
+  box.hidden = lines.length === 0;
+  const what = el("div", "what");
+  what.append(...lines.map((l) => el("div", "", l)));
+  box.replaceChildren(what);
+  if (!down) return;
+  const again = el("button", "", "open the output again");
+  again.title = "an ME's DeckLink outputs restart together: black for about a second";
+  again.onclick = () => {
+    again.disabled = true;
+    fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retry: true }) })
+      .then((r) => r.json())
+      .then((r) => { if (!r.ok) $("hint").textContent = "not opened: " + r.error; })
+      .catch(() => { $("hint").textContent = "switcher not reachable"; })
+      .finally(() => { again.disabled = false; });
+  };
+  box.append(again);
+}
+
 function renderBuses(s) {
+  renderAlarm(s);
   const box = $("buses");
   box.hidden = s.buses.length < 1;
   box.replaceChildren(...s.buses.map((b, i) => {
@@ -335,6 +370,7 @@ function renderBuses(s) {
     d.append(head, t);
     if (b.timing) d.append(timingBar(b.timing));
     if (b.error) d.append(el("div", "err", "stopped: " + b.error));
+    for (const w of b.warnings ?? []) d.append(el("div", "err", w));
     d.onclick = () => act("bus", i, { bus: i });
     return d;
   }));

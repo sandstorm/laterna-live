@@ -46,7 +46,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -260,6 +260,8 @@ struct App {
     /// P / a web snap: taken in the next frame (with the GL lock)
     snap_pending: bool,
     error: Option<String>,
+    /// the multiview window failed: when it is tried again
+    mv_down: Option<Instant>,
 }
 
 pub fn run(mut opts: Options) -> Result<(), String> {
@@ -305,6 +307,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         snaps: 0,
         snap_pending: false,
         error: None,
+        mv_down: None,
     };
     if no_window {
         let r = app.run_headless();
@@ -762,6 +765,7 @@ impl App {
             self.act_on(b, a, patch);
         }
         let mut stopped = None;
+        let mut down = None;
         let guard = self.running.as_ref().unwrap().gl.turn();
         let active = self.active.load(Ordering::Relaxed);
         let r = self.running.as_mut().unwrap();
@@ -780,8 +784,12 @@ impl App {
                 }
                 (b.read[slot].0, has_pvw.then_some(b.read[slot].1))
             });
-            if let Some(e) = &b.h.view.lock().unwrap().error {
+            let v = b.h.view.lock().unwrap();
+            if let Some(e) = &v.error {
                 stopped = Some(format!("bus {}: {}", b.h.name, e));
+            }
+            if let Some((r, e)) = v.down.first() {
+                down = Some(format!("bus {}: {}: {}", b.h.name, route::describe(r), e));
             }
         }
 
@@ -856,9 +864,13 @@ impl App {
             }
         }
         let mut res = Ok(());
-        if let Some((surface, window)) = &r.mv_window {
+        let shown = self.mv_down.is_none_or(|again| Instant::now() >= again);
+        if let Some((surface, window)) = r.mv_window.as_ref().filter(|_| shown) {
             let size = window.inner_size();
             res = r.gl.present_from(surface, size.width as i32, size.height as i32, r.multiview.fbo, mw, mh, Some(0));
+            if res.is_err() {
+                r.gl.make_current_surfaceless();
+            }
         }
         if snap {
             self.snap();
@@ -871,13 +883,29 @@ impl App {
             }
         }
         drop(guard);
-        if let Err(e) = res {
-            self.error = Some(e);
-            self.quit = true;
-        } else if let (Some(e), true) = (stopped, self.opts.no_window) {
+        // the multiview shows the show, it is not the show: the MEs go on, its window is tried again every second
+        match res {
+            Ok(()) if shown => {
+                if self.mv_down.take().is_some() {
+                    self.say("multiview: back");
+                }
+            }
+            Ok(()) => {}
+            Err(e) => {
+                if self.mv_down.is_none() {
+                    self.say(format!("multiview: {} (the MEs go on)", e));
+                }
+                self.mv_down = Some(Instant::now() + Duration::from_secs(1));
+                down.get_or_insert(format!("multiview: {}", e));
+            }
+        }
+        if let (Some(e), true) = (stopped, self.opts.no_window) {
             // a test run (no windows) fails when a bus stops; with windows the operator sees it and goes on
             self.error = Some(e);
             self.quit = true;
+        } else if self.opts.seconds.is_some() && self.error.is_none() {
+            // a test run goes on without a failed output, and fails at its end
+            self.error = down;
         }
     }
 

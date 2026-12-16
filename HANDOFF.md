@@ -35,6 +35,11 @@ and what is known to be imperfect.
 - **Deterministic frame protocol** (PROTOCOL.md): virtual clock at 10 s + k/60, performance.now +0.1 µs per call,
   seeded LCG Math.random, preserveDrawingBuffer. The patch timer therefore reads k/60 − 1.1 µs at frame k
   (`TIMER_START_EPS` in engine.rs mirrors it).
+- **What fails takes only itself down** (live/, owner decisions 2026-12-16): a patch that crashes freezes on its last frame
+  and the page warns; nothing cuts or reloads by itself (cue it again: a new copy). An output that fails is closed, the ME
+  goes on at the same frame rate, both pages show it in red with "open again"; an ME's DeckLink outputs reopen together
+  (fill + key start on the same frame). The multiview and output windows are tried again every second. When the master ME
+  stops ticking, the other MEs keep the show clock going (clock.rs).
 - **Switcher model** (live/, Dec 2026): sources are one pool per show (groups = folders; ids = paths below the show),
   any ME takes any patch. `pool.rs` shares a running source between MEs of the same size (registry of `Weak<Source>`
   keyed by patch, save time and size; a save makes a new key, so both MEs reload into one new source). A source's

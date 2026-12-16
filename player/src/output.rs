@@ -14,6 +14,9 @@ pub trait Output {
     fn present(&mut self, gl: &Headless, src: GLuint, index: u64) -> Result<(), String>;
     /// Releases GL resources; called once while the context is still current.
     fn close(&mut self, _gl: &Headless) {}
+    /// Lets go of an output that failed, after `close`, without making the caller wait (a card can take seconds to
+    /// stop: see `retire_on_thread`).
+    fn retire(self: Box<Self>) {}
     /// Outputs with their own clock (DeckLink) pace the render loop: present() blocks at this rate.
     fn frame_rate(&self) -> Option<f64> {
         None
@@ -21,6 +24,26 @@ pub trait Output {
     /// Outputs that need a fixed frame size (a DeckLink video mode).
     fn size(&self) -> Option<(i32, i32)> {
         None
+    }
+}
+
+/// Threads closing failed outputs.
+static RETIRING: std::sync::Mutex<Vec<std::thread::JoinHandle<()>>> = std::sync::Mutex::new(Vec::new());
+
+/// Drops `o` on a thread of its own.
+pub fn retire_on_thread<T: Send + 'static>(o: T) {
+    if let Ok(t) = std::thread::Builder::new().name("close output".into()).spawn(move || drop(o)) {
+        let mut all = RETIRING.lock().unwrap();
+        all.retain(|t| !t.is_finished());
+        all.push(t);
+    }
+}
+
+/// Waits for the failed outputs still closing (at the end: a card is let go of properly).
+pub fn join_retired() {
+    let all: Vec<_> = RETIRING.lock().unwrap().drain(..).collect();
+    for t in all {
+        let _ = t.join();
     }
 }
 

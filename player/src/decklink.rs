@@ -88,6 +88,10 @@ pub struct DeckLinkOutput {
     back: Arc<Mutex<Back>>,
 }
 
+// the SDK's output calls are thread-safe, and the packer's GL objects are gone (`close`) before an output moves to
+// the thread that closes the card (`retire`)
+unsafe impl Send for DeckLinkOutput {}
+
 /// A card handle that crosses to the sender thread (the SDK's output calls are thread-safe).
 #[derive(Clone, Copy)]
 struct Handle(*mut c_void);
@@ -99,6 +103,9 @@ unsafe impl Send for Handle {}
 struct Back {
     pool: Vec<Vec<u8>>,
     err: Option<String>,
+    /// the card did not take a frame: what is still queued for it is dropped (each frame would wait for the card
+    /// again and hold up the group's other outputs)
+    failed: bool,
 }
 
 enum Job {
@@ -123,9 +130,11 @@ impl Sender {
                 for job in rx {
                     match job {
                         Job::Frame { handle, name, buf, stride, back } => {
-                            let r = unsafe { cn_dl_output_packed(handle.0, buf.as_ptr(), stride as c_long) };
+                            let skip = back.lock().unwrap().failed;
+                            let r = if skip { 0 } else { unsafe { cn_dl_output_packed(handle.0, buf.as_ptr(), stride as c_long) } };
                             let mut b = back.lock().unwrap();
-                            if r != 0 && b.err.is_none() {
+                            if r != 0 {
+                                b.failed = true;
                                 b.err = Some(match r {
                                     1 => format!("--decklink {}: the card stopped taking frames", name),
                                     n => format!("--decklink {}: scheduling a frame failed ({})", name, n),
@@ -309,6 +318,10 @@ impl Output for DeckLinkOutput {
         if let Some(p) = self.packer.take() {
             p.delete(&h.gl);
         }
+    }
+
+    fn retire(self: Box<Self>) {
+        crate::output::retire_on_thread(self);
     }
 
     fn frame_rate(&self) -> Option<f64> {

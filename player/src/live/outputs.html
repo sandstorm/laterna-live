@@ -67,6 +67,10 @@ svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-eve
 .add button { padding: 10px 12px; background: transparent; border: 1px dashed #555; color: var(--dim); }
 .note { color: var(--dim); font-size: 12px; }
 .err { color: #ff6b63; font-size: 13px; }
+.out.down { outline: 3px solid var(--red); }
+.downbox { background: var(--red); color: #fff; font-weight: 700; padding: 8px 10px; border-radius: 6px; margin-top: 8px; display: flex; gap: 10px; align-items: center; }
+.downbox span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.downbox button { background: #fff; color: #000; padding: 8px 12px; font-weight: 700; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px; background: #0c0c0c; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
 .bar .msg { flex: 1; font-size: 14px; }
 .bar button { padding: 12px 18px; font-weight: 700; }
@@ -145,6 +149,29 @@ function withWindows(routes) {
   return out;
 }
 
+const downOf = (r) => (info.down ?? []).find((d) => key(d.output) === key(r));
+
+/** opens the failed outputs again (the routing in effect; a draft stays) */
+function retry(b) {
+  b.disabled = true;
+  $("msg").textContent = "opening…";
+  fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retry: true }) })
+    .then((r) => r.json())
+    .then((r) => { status = r.ok ? "opened" : "not opened: " + r.error; refreshDown(true); })
+    .catch(() => { b.disabled = false; $("msg").textContent = "switcher not reachable"; });
+}
+
+/** which outputs are down, now; the cards again when that changed */
+function refreshDown(force) {
+  if (!info) return;
+  fetch("/api/outputs", { cache: "no-store" }).then((r) => r.json()).then((s) => {
+    const changed = JSON.stringify(s.down) !== JSON.stringify(info.down);
+    info.down = s.down;
+    if (changed || force === true) render();
+  }).catch(() => {});
+}
+setInterval(refreshDown, 2000);
+
 function load() {
   fetch("/api/outputs", { cache: "no-store" }).then((r) => r.json()).then((s) => {
     info = s;
@@ -187,6 +214,16 @@ function outCard(r, i) {
   route.onclick = (ev) => { ev.stopPropagation(); sel = sel === i ? null : i; render(); };
   row.append(el("div", "icon", icon), t, src, route);
   d.append(row);
+  const down = downOf(r);
+  if (down) {
+    d.classList.add("down");
+    const box = el("div", "downbox");
+    const again = el("button", "", "open again");
+    again.title = "an ME's DeckLink outputs restart together: black for about a second";
+    again.onclick = (ev) => { ev.stopPropagation(); retry(again); };
+    box.append(el("span", "", "OUTPUT DOWN: " + down.error), again);
+    d.append(box);
+  }
   const ctl = el("div", "ctl");
   if (r.decklink !== undefined) {
     const dl = parseDl(r.decklink);

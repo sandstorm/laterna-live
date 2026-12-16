@@ -45,6 +45,7 @@ fn outputs_state(shared: &Shared) -> Value {
     json!({
         "mes": shared.buses.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1], "keys": b.view.lock().unwrap().dsks.len()})).collect::<Vec<_>>(),
         "routes": routes,
+        "down": shared.buses.iter().flat_map(|b| b.view.lock().unwrap().down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "devices": devices,
         "syphon": cfg!(all(target_os = "macos", feature = "syphon")),
         "saves": shared.routing.show_file.is_some(),
@@ -52,7 +53,15 @@ fn outputs_state(shared: &Shared) -> Value {
 }
 
 /// POST /api/outputs {"routes": [...]}: applies the routing to the running MEs, then saves it in show.json.
+/// {"retry": true} instead: opens the outputs that failed again (the routing stays).
 fn set_outputs(shared: &Shared, v: &Value) -> Value {
+    if v.get("retry").and_then(|r| r.as_bool()) == Some(true) {
+        let routes = shared.routing.routes.lock().unwrap().clone();
+        return match super::bus::retry_outputs(&shared.routing.buses, &routes) {
+            Ok(()) => json!({"ok": true}),
+            Err(e) => json!({"ok": false, "error": e}),
+        };
+    }
     let routes: Result<Vec<Route>, String> = match v.get("routes").and_then(|r| r.as_array()) {
         Some(a) => a.iter().map(|r| Route::parse(r, None)).collect(),
         None => Err("{\"routes\": [...]} needed".into()),
@@ -512,7 +521,8 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
-                "demo": v.demo, "fps": v.fps, "error": v.error, "late": v.late, "worstMs": v.worst_ms, "loading": v.loading,
+                "demo": v.demo, "fps": v.fps, "error": v.error, "warnings": v.warnings, "late": v.late, "worstMs": v.worst_ms, "loading": v.loading,
+                "down": v.down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>(),
                 "timing": v.timing.as_ref().map(|w| timing_json(w, v.target_fps)),
                 "dsks": v.dsks.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
             })

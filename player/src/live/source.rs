@@ -14,6 +14,10 @@
 //! cheap blend per tick instead of the whole patch. Each second the source sums up its cost (CPU ms per frame,
 //! frames rendered) for the page.
 //!
+//! A patch that crashes (a panic in an op) takes only itself down: its status is Failed, its last frame stays for
+//! the MEs that show it, and loading the patch again makes a new source. Not caught: a stack overflow, a crash in
+//! the GL driver or FFmpeg.
+//!
 //! Dropping the last handle ends the thread without waiting for it (it frees its GL objects and needs GL turns
 //! for that); `join_orphans` waits for those at the end.
 
@@ -63,7 +67,20 @@ impl Scale {
 pub enum Status {
     Loading,
     Ready,
+    /// did not load, or crashed later (then its last frame is still there)
     Failed(String),
+}
+
+/// The stack of a source's thread: triggers recurse one level per op of a chain, so a long patch needs more than a
+/// thread's default 2 MB (the main thread, where `render` runs, has 8). Only what is used takes memory.
+const STACK: usize = 16 << 20;
+
+/// Runs `f`; a panic in it is an error with the panic's message (the panic hook has printed where).
+pub(super) fn catch<T>(f: impl FnOnce() -> T) -> Result<T, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(|p| {
+        let text = p.downcast_ref::<String>().map(String::as_str).or(p.downcast_ref::<&str>().copied());
+        format!("crashed: {}", text.unwrap_or("unknown panic"))
+    })
 }
 
 struct State {
@@ -135,9 +152,11 @@ impl Source {
         let n = name.clone();
         let thread = std::thread::Builder::new()
             .name(format!("source {}", name))
+            .stack_size(STACK)
             .spawn(move || {
-                if let Err(e) = run(&sh, &n, &patch, group, size, scale, &log, &tag) {
-                    sh.state.lock().unwrap().status = Status::Failed(e);
+                let r = catch(|| run(&sh, &n, &patch, group, size, scale, &log, &tag));
+                if let Err(e) = r.and_then(|r| r) {
+                    sh.state.lock().unwrap_or_else(|e| e.into_inner()).status = Status::Failed(e);
                 }
             })
             .map_err(|e| e.to_string())?;
@@ -215,7 +234,14 @@ impl Source {
 
     /// Failed to load, or loading / running.
     pub fn failed(&self) -> bool {
-        matches!(self.status(), Status::Failed(_))
+        self.error().is_some()
+    }
+    /// Why it failed.
+    pub fn error(&self) -> Option<String> {
+        match &self.shared.state.lock().unwrap().status {
+            Status::Failed(e) => Some(e.clone()),
+            _ => None,
+        }
     }
 }
 
@@ -250,7 +276,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let (rw, rh) = scale.of(w, h);
     let scaled = (rw, rh) != (w, h);
     let ctx = Headless::new_shared(&group, rw, rh)?;
-    let res = load(&ctx, patch, (rw, rh), (w, h));
+    let res = catch(|| load(&ctx, patch, (rw, rh), (w, h))).and_then(|r| r);
     let (mut content, work, slots) = match res {
         Ok(v) => v,
         Err(e) => {
@@ -283,6 +309,8 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let mut rendered: Option<Instant> = None;
     // values set before it loaded apply from its first frame
     let mut vars: Vec<(String, serde_json::Value)> = std::mem::take(&mut sh.state.lock().unwrap().vars);
+    // why it stopped rendering, if it did not end because nobody needs it any more
+    let mut failed: Option<String> = None;
     loop {
         // the first frame at once (also when held), then one per tick
         if !first {
@@ -331,10 +359,17 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             }
         }
         if due {
-            for (n, v) in vars.drain(..) {
-                content.set_param(&n, &v);
+            let time = start.elapsed().as_secs_f64();
+            let r = catch(|| {
+                for (n, v) in vars.drain(..) {
+                    content.set_param(&n, &v);
+                }
+                content.frame(time, work.fbo);
+            });
+            if let Err(e) = r {
+                failed = Some(e);
+                break;
             }
-            content.frame(start.elapsed().as_secs_f64(), work.fbo);
             rendered = Some(Instant::now());
         }
         // a copy at the render size
@@ -344,12 +379,24 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             (g.BlitFramebuffer)(0, 0, rw, rh, 0, 0, rw, rh, gl::COLOR_BUFFER_BIT, gl::NEAREST as u32);
         };
         if (scaled || cap.blend) && mixer.is_none() {
-            mixer = Some(Mixer::new(g)?);
+            match Mixer::new(g) {
+                Ok(m) => mixer = Some(m),
+                Err(e) => {
+                    failed = Some(e);
+                    break;
+                }
+            }
         }
         let seed = (last_tick % 997) as f32 * 0.618;
         if cap.blend && cap.fps > 0.0 {
             if blend.is_none() {
-                blend = Some((RenderTarget::new(g, rw, rh)?, RenderTarget::new(g, rw, rh)?));
+                match RenderTarget::new(g, rw, rh).and_then(|a| Ok((a, RenderTarget::new(g, rw, rh)?))) {
+                    Ok(b) => blend = Some(b),
+                    Err(e) => {
+                        failed = Some(e);
+                        break;
+                    }
+                }
             }
             let (prev, cur) = blend.as_mut().unwrap();
             if due {
@@ -365,7 +412,13 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             let pair = [(prev.texture, 1.0 - k), (cur.texture, k)];
             if scaled {
                 if mid.is_none() {
-                    mid = Some(RenderTarget::new(g, rw, rh)?);
+                    match RenderTarget::new(g, rw, rh) {
+                        Ok(m) => mid = Some(m),
+                        Err(e) => {
+                            failed = Some(e);
+                            break;
+                        }
+                    }
                 }
                 let m = mid.as_ref().unwrap();
                 mx.weighted_sum(g, m.fbo, rw, rh, &pair);
@@ -422,6 +475,24 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
         }
     }
 
+    // it failed: the MEs may still show its last frame, so its slots stay until the last one lets go of it; what
+    // the patch itself holds is freed now
+    let mut content = Some(content);
+    if let Some(e) = failed {
+        sh.state.lock().unwrap().status = Status::Failed(e.clone());
+        if !first {
+            say(log, format!("{}{}: {} (its last frame stays; cue it again for a new copy)", tag, name, e));
+        }
+        {
+            let _turn = ctx.turn();
+            let _ = catch(|| drop(content.take()));
+        }
+        let mut s = sh.state.lock().unwrap();
+        while !s.quit {
+            s = sh.wake.wait(s).unwrap();
+        }
+    }
+
     // free what this source made (textures are shared: they would outlive the context)
     let turn = ctx.turn();
     if turn.is_none() {
@@ -449,12 +520,35 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     Ok(())
 }
 
+/// Tests: a "patch" that renders red and crashes in its third frame.
+#[cfg(test)]
+pub const CRASH_TEST: &str = "crash-test";
+
+#[cfg(test)]
+struct CrashTest(crate::gl::Gl, u32);
+
+#[cfg(test)]
+impl Content for CrashTest {
+    fn frame(&mut self, _time: f64, fbo: GLuint) {
+        self.1 += 1;
+        assert!(self.1 < 3, "third frame");
+        unsafe {
+            (self.0.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+            (self.0.ClearColor)(1.0, 0.0, 0.0, 1.0);
+            (self.0.Clear)(gl::COLOR_BUFFER_BIT);
+        }
+    }
+}
+
 type Loaded = (Box<dyn Content>, RenderTarget, Vec<RenderTarget>);
 
 pub use crate::sources::{content_file, open, stamp, Kind};
 
 /// The content with its work target at the render size, the slots at the output size.
 fn load(ctx: &Headless, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) -> Result<Loaded, String> {
+    #[cfg(test)]
+    let content = if file == CRASH_TEST { Box::new(CrashTest(ctx.gl, 0)) as Box<dyn Content> } else { open(ctx, file)? };
+    #[cfg(not(test))]
     let content = open(ctx, file)?;
     let work = RenderTarget::new(&ctx.gl, rw, rh)?;
     let mut slots = vec![];
@@ -467,6 +561,45 @@ fn load(ctx: &Headless, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A patch that crashes while it runs: the source says so, its last frame stays readable (the MEs show it on),
+    /// and its thread ends once it is dropped.
+    #[test]
+    fn a_crash_keeps_the_last_frame() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let gl = Headless::new(16, 16).unwrap();
+        let log: Log = Default::default();
+        let s = Source::spawn("boom".into(), CRASH_TEST.into(), gl.share_group(), (16, 16), Scale::default(), false, log.clone(), String::new()).unwrap();
+        let t = Instant::now();
+        let mut tick = 0;
+        while !s.failed() && t.elapsed() < Duration::from_secs(10) {
+            tick += 1;
+            s.tick(tick, Cap::default());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(s.error().as_deref(), Some("crashed: third frame"));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(log.lock().unwrap().iter().any(|l| l.contains("boom: crashed: third frame")));
+        // two MEs read on, again and again
+        for k in 0..6 {
+            let g = &gl.gl;
+            let tex = s.acquire(g, k % 2).expect("its last frame");
+            let mut px = [0u8; 4];
+            unsafe {
+                let mut fbo = 0;
+                (g.GenFramebuffers)(1, &mut fbo);
+                (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+                (g.FramebufferTexture2D)(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0, gl::TEXTURE_2D, tex, 0);
+                (g.ReadPixels)(8, 8, 1, 1, gl::RGBA, gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut _);
+                (g.BindFramebuffer)(gl::FRAMEBUFFER, 0);
+                (g.DeleteFramebuffers)(1, &fbo);
+            }
+            s.release(g, k % 2);
+            assert_eq!(px, [255, 0, 0, 255]);
+        }
+        drop(s);
+        join_orphans();
+    }
 
     /// The example shaders in shows/shaders load and render.
     #[test]
