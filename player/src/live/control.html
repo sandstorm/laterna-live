@@ -330,6 +330,7 @@ function nameOf(id) {
 let alarmShown = "";
 function renderAlarm(s) {
   const lines = s.buses.flatMap((b) => [...(b.error ? ["stopped: " + b.error] : []), ...(b.warnings ?? [])].map((w) => `${b.name}: ${w}`));
+  if (s.setupOffAir) lines.unshift("DeckLink setup is running (outputs page): the DeckLink outputs are off air until it ends");
   const down = s.buses.some((b) => b.down?.length);
   const rate = s.buses.findIndex((b) => b.wrongHz);
   const key = JSON.stringify([lines, down, rate, s.buses[rate]?.wrongHz, s.buses[rate]?.targetFps]);

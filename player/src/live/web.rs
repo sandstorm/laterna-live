@@ -47,6 +47,8 @@ fn outputs_state(shared: &Shared) -> Value {
         "routes": routes,
         "down": shared.buses.iter().flat_map(|b| b.view.lock().unwrap().down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "devices": devices,
+        // the wizard: there, and running now (the page shows it)
+        "setup": shared.routing.wizard.map(|_| json!({"running": shared.setup.running()})),
         "syphon": cfg!(all(target_os = "macos", feature = "syphon")),
         "saves": shared.routing.show_file.is_some(),
     })
@@ -55,6 +57,9 @@ fn outputs_state(shared: &Shared) -> Value {
 /// POST /api/outputs {"routes": [...]}: applies the routing to the running MEs, then saves it in show.json.
 /// {"retry": true} instead: the outputs that failed are tried again now (the routing stays).
 fn set_outputs(shared: &Shared, v: &Value) -> Value {
+    if shared.setup.running() {
+        return json!({"ok": false, "error": "the DeckLink setup is running"});
+    }
     if v.get("retry").and_then(|r| r.as_bool()) == Some(true) {
         return match super::bus::retry_outputs(&shared.routing.buses) {
             Ok(()) => json!({"ok": true}),
@@ -69,22 +74,41 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
         Ok(r) => r,
         Err(e) => return json!({"ok": false, "error": e}),
     };
-    let applied = super::bus::apply_routes(&shared.routing.buses, &routes);
+    put_routes(shared, &routes)
+}
+
+/// Applies a routing and saves it: {"ok", "saved" | "error", "partly": the outputs that opened run}.
+pub fn put_routes(shared: &Shared, routes: &[Route]) -> Value {
+    let applied = super::bus::apply_routes(&shared.routing.buses, routes);
     if let Err(e) = &applied {
         // nothing applied when the routing itself is wrong; else the outputs that opened run
-        if super::route::check(&routes, &shared.buses.iter().map(|b| b.name.clone()).collect::<Vec<_>>()).is_err() {
+        if super::route::check(routes, &shared.routing.buses.iter().map(|b| b.0.clone()).collect::<Vec<_>>()).is_err() {
             return json!({"ok": false, "error": e});
         }
     }
-    *shared.routing.routes.lock().unwrap() = routes.clone();
+    *shared.routing.routes.lock().unwrap() = routes.to_vec();
     let saved = match &shared.routing.show_file {
-        Some(f) => save_routes(f, &routes).map(|_| true),
+        Some(f) => save_routes(f, routes).map(|_| true),
         None => Ok(false),
     };
     match (applied, saved) {
         (Ok(()), Ok(s)) => json!({"ok": true, "saved": s}),
         (Err(e), _) | (_, Err(e)) => json!({"ok": false, "error": e, "partly": true}),
     }
+}
+
+/// POST /api/setup {"start": true, "simulate": bool} | {"n": question, "answer": {..}} | {"cancel": true}: what to show now.
+pub fn setup_request(shared: &Arc<Shared>, v: &Value) -> Value {
+    if v["start"] == true {
+        if let Err(e) = super::setup::start(shared, v["simulate"] == true) {
+            return json!({"error": e});
+        }
+    } else if v["cancel"] == true {
+        shared.setup.cancel();
+    } else if let Some(n) = v["n"].as_u64() {
+        shared.setup.answer(n, v["answer"].clone());
+    }
+    shared.setup.page()
 }
 
 /// Writes the routing into show.json as "outputs"; the MEs' older "decklink" / "syphon" fields go (they are in
@@ -120,10 +144,14 @@ pub struct Routing {
     /// where it is saved (show.json), if anywhere
     pub show_file: Option<PathBuf>,
     pub devices: fn() -> Vec<(String, String, Vec<String>)>,
+    /// the DeckLink wizard (None: built without DeckLink)
+    pub wizard: Option<super::setup::Wizard>,
 }
 
 pub struct Shared {
     pub routing: Routing,
+    /// the DeckLink wizard's run
+    pub setup: super::setup::Setup,
     pub buses: Vec<BusInfo>,
     pub pool: Arc<Pool>,
     pub active: Arc<AtomicUsize>,
@@ -344,7 +372,7 @@ fn act(v: &Value, acts: &Sender<WebAct>) -> Value {
 /// The largest image the page may upload.
 const MAX_UPLOAD: u64 = 32 << 20;
 
-fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared, acts: &Sender<WebAct>, page: &str) {
+fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<Shared>, acts: &Sender<WebAct>, page: &str) {
     let url = req.url().to_string();
     let path = url.split(['?', '#']).next().unwrap_or("").to_string();
     let query_pin = editor::query(&url, "pin");
@@ -410,6 +438,19 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
     }
     if path == "/outputs" && *req.method() == Method::Get {
         let _ = req.respond(Response::from_string(OUTPUTS_HTML).with_header(editor::header("Content-Type", "text/html; charset=utf-8")).with_header(editor::header("Cache-Control", "no-cache")));
+        return;
+    }
+    // the DeckLink wizard: GET what to show, POST: setup_request
+    if path == "/api/setup" {
+        let r = if *req.method() == Method::Post {
+            let mut body = String::new();
+            let _ = req.as_reader().read_to_string(&mut body);
+            let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+            setup_request(shared, &v)
+        } else {
+            shared.setup.page()
+        };
+        let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
         return;
     }
     if path == "/api/outputs" {
@@ -562,7 +603,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
     json!({
         "groups": groups, "entries": entries, "layout": pool.layout(),
         "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
-        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(), "beat": pool.beat.to_json(),
+        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(), "beat": pool.beat.to_json(), "setupOffAir": shared.setup.off_air(),
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
 }
@@ -611,8 +652,29 @@ fn timing_json(w: &Window, target_fps: f64) -> Value {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+
+    /// A switcher with one ME and an empty patch.
+    pub fn shared_with(me: &str, tx: std::sync::mpsc::Sender<super::super::bus::Cmd>) -> Shared {
+        static N: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!("cn-shared-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        std::fs::create_dir_all(root.join("one")).unwrap();
+        std::fs::write(root.join("one").join("patch.json"), "{}").unwrap();
+        let groups = vec![super::super::pool::Group { name: "G".into(), folder: root.clone(), restart: None }];
+        Shared {
+            routing: Routing { buses: vec![(me.into(), tx)], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
+            setup: Default::default(),
+            buses: vec![],
+            pool: Arc::new(Pool::new(root, groups, false, &[]).unwrap()),
+            active: Default::default(),
+            log: Default::default(),
+            edit_root: None,
+            switches: Default::default(),
+            controller: Default::default(),
+            built: Default::default(),
+        }
+    }
 
     #[test]
     fn actions_from_the_page() {
@@ -648,7 +710,8 @@ mod tests {
         let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
         let view = Arc::new(Mutex::new(BusView { pgm: Some(("led/a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
         let shared = Shared {
-            routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![] },
+            routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
+            setup: Default::default(),
             buses: vec![BusInfo { name: "LED".into(), size: (768, 256), view }],
             pool,
             active: Arc::new(AtomicUsize::new(0)),
@@ -719,7 +782,8 @@ mod tests {
         let root = PathBuf::from(std::env::var("CN_SHOW").unwrap());
         let groups = std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()).map(|e| super::super::pool::Group { name: e.file_name().to_string_lossy().into(), folder: e.path(), restart: None }).collect();
         let shared = Shared {
-            routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![] },
+            routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
+            setup: Default::default(),
             buses: vec![],
             pool: Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap()),
             active: Default::default(),

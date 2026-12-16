@@ -1,5 +1,5 @@
-//! `decklink-setup`: an interactive wizard for DeckLink playout (ratatui in a terminal, numbered questions on
-//! plain lines otherwise).
+//! The wizard for DeckLink playout: on the switcher's Outputs page (`page`, live/setup.rs), or as `decklink-setup` in a
+//! terminal (ratatui; numbered questions on plain lines otherwise).
 //!
 //! 1. Connectors: a test pattern naming each signal ("DUO (3)", "FILL - DUO (1)") goes to every output of the card;
 //!    the user says, connector by connector from left to right on a pictogram of the bracket, what each monitor
@@ -8,7 +8,7 @@
 //! 2. Video format (whether the card's keyer can be used: Duo 2 has no BGRA, so no keyer, in 1080p50/59.94/60).
 //! 3. What should come out: fill + key by the keyer, fill + key as two outputs, or fill only. Switches the card's
 //!    profile when needed, then asks for the connectors again.
-//! Then it prints the cabling and the `play` command.
+//! Then it prints the cabling and the `play` command; on the page it shows the cabling and the outputs go on air.
 //!
 //! Flags (all optional): --goal synced|separate|fill, --mode 1080p50, --yes (accept the profile switch),
 //! --test 0 (skip the test pattern), --simulate duo2-4dhd|duo2-2dfd|none (no card: fake configuration; the test
@@ -19,6 +19,8 @@ use std::ffi::{c_char, c_int, CStr, CString};
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+
+use serde_json::{json, Value};
 
 use crate::decklink::{self, DeckLinkOutput};
 
@@ -76,6 +78,12 @@ impl Source {
             d.connectors = connectors(d, n);
         }
         devs
+    }
+
+    /// the card's configuration now
+    #[cfg(feature = "live")]
+    fn profile(&self) -> Option<String> {
+        self.devices().first().map(|d| d.profile.clone())
     }
 
     fn set_profile(&mut self, dev: &Device, id: &str) -> Result<(), String> {
@@ -388,6 +396,10 @@ impl Pic {
         out
     }
 
+    fn to_json(&self) -> Value {
+        json!({"labels": self.labels, "clock": self.duo2, "below": self.below, "current": self.current})
+    }
+
     fn plain(&self) -> String {
         self.lines()
             .iter()
@@ -422,19 +434,34 @@ struct Screen {
     arrows: bool,
 }
 
+impl Screen {
+    fn to_json(&self, notes: &[String]) -> Value {
+        json!({
+            "step": self.step, "text": self.text, "pic": self.pic.as_ref().map(Pic::to_json), "prompt": self.prompt,
+            "items": self.items.iter().map(|i| json!({"label": i.label, "hint": i.hint, "disabled": i.disabled})).collect::<Vec<_>>(),
+            "initial": self.initial, "arrows": self.arrows, "notes": notes,
+        })
+    }
+}
+
 enum Choice {
     Pick(usize),
     Left,
     Right,
 }
 
+type Ask<'a> = dyn FnMut(Value) -> Result<Value, String> + 'a;
+
 /// Full-screen ratatui UI in a terminal; numbered questions on plain lines otherwise (pipes, scripted runs).
-enum Ui {
+enum Ui<'a> {
+    /// the switcher's page: a question as JSON, its answer {"pick": n} | {"go": "left" | "right"}
+    #[cfg_attr(not(feature = "live"), allow(dead_code))]
+    Page { ask: &'a mut Ask<'a>, notes: Vec<String> },
     Tui { term: ratatui::DefaultTerminal, notes: Vec<String> },
     Plain(std::io::Lines<std::io::StdinLock<'static>>),
 }
 
-impl Drop for Ui {
+impl Drop for Ui<'_> {
     fn drop(&mut self) {
         if let Ui::Tui { .. } = self {
             ratatui::restore();
@@ -442,8 +469,8 @@ impl Drop for Ui {
     }
 }
 
-impl Ui {
-    fn new() -> Ui {
+impl Ui<'_> {
+    fn new() -> Ui<'static> {
         use std::io::IsTerminal;
         if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
             Ui::Tui { term: ratatui::init(), notes: vec![] }
@@ -455,7 +482,7 @@ impl Ui {
     /// A message shown with the next question.
     fn note(&mut self, s: impl Into<String>) {
         match self {
-            Ui::Tui { notes, .. } => notes.push(s.into()),
+            Ui::Tui { notes, .. } | Ui::Page { notes, .. } => notes.push(s.into()),
             Ui::Plain(_) => println!("  {}", s.into()),
         }
     }
@@ -471,6 +498,17 @@ impl Ui {
     fn select(&mut self, s: &Screen) -> Result<Choice, String> {
         match self {
             Ui::Plain(lines) => plain_select(lines, s),
+            Ui::Page { ask, notes } => loop {
+                let a = ask(s.to_json(notes))?;
+                let choice = match (a["pick"].as_u64(), a["go"].as_str()) {
+                    (Some(i), _) if s.items.get(i as usize).is_some_and(|it| it.disabled.is_none()) => Choice::Pick(i as usize),
+                    (_, Some("left")) if s.arrows => Choice::Left,
+                    (_, Some("right")) if s.arrows => Choice::Right,
+                    _ => continue,
+                };
+                notes.clear();
+                return Ok(choice);
+            },
             Ui::Tui { term, notes } => {
                 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
                 let mut sel = s.initial.min(s.items.len().saturating_sub(1));
@@ -638,7 +676,7 @@ impl Map {
 /// Shows a test pattern with its name on every output of the card and asks, connector by connector from left to
 /// right, what the monitor there shows. Without the test: what the device names suggest (Duo 2), unchecked.
 fn identify(
-    src: &Source, devs: &[Device], ui: &mut Ui, f: &HashMap<String, String>, simulated: bool, step: &str, intro: &[String],
+    src: &Source, devs: &[Device], ui: &mut Ui<'_>, f: &HashMap<String, String>, simulated: bool, step: &str, intro: &[String],
 ) -> Result<Map, String> {
     let active: Vec<&Device> = devs.iter().filter(|d| usable(d)).collect();
     if active.is_empty() {
@@ -665,9 +703,7 @@ fn identify(
         None => {
             let mut text = intro.to_vec();
             text.extend([
-                "Which connector a device sends on depends on Blackmagic Desktop Video Setup (Connectors tab), so".to_string(),
-                "the wizard doesn't guess: every output shows a test pattern with its name, and you say, connector".to_string(),
-                "by connector from left to right, what the monitor plugged into it shows.".to_string(),
+                "Which connector a device sends on depends on Blackmagic Desktop Video Setup (Connectors tab), so the wizard doesn't guess: every output shows a test pattern with its name, and you say, connector by connector from left to right, what the monitor plugged into it shows.".to_string(),
             ]);
             let items = vec![item("Yes, show it", "then say what each monitor shows"), item("No, skip", "use the expected mapping, not checked")];
             let prompt = format!("Show the test pattern ({}) on all outputs now?", mode);
@@ -792,20 +828,91 @@ fn identify(
     }
     on_air.stop()?;
     map.tested = true;
-    remember(&key, &map.seen.iter().map(|s| s.as_ref().map_or(String::new(), |s| s.text.clone())).collect::<Vec<_>>());
+    // (a simulated card has the real one's name)
+    if !simulated {
+        remember(&key, &map.seen.iter().map(|s| s.as_ref().map_or(String::new(), |s| s.text.clone())).collect::<Vec<_>>());
+    }
     if map.seen.iter().all(|s| s.is_none()) {
         ui.note(format!("Nothing seen: check that the monitors take {} and the connector mapping in Desktop Video Setup.", mode));
     }
     Ok(map)
 }
 
+/// What came out of the questions.
+struct Outcome {
+    devs: Vec<Device>,
+    map: Map,
+    mode: String,
+    goal: usize,
+    outs: Vec<Out>,
+    /// per connector: the monitor input its cable goes to
+    below: Vec<String>,
+    /// the same in words, a line per cable
+    lines: Vec<String>,
+}
+
 pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
-    let mut src = match f.get("simulate").map(|s| s.as_str()) {
+    let mut src = source(f);
+    let o = wizard(f, &mut src, Ui::new)?;
+    report(&o);
+    Ok(())
+}
+
+/// The wizard on the switcher's page. Its last question is {"result": {"mode", "goal", "checked", "found", "cables" (pictograms),
+/// "lines", "outputs": [{"decklink": spec, "names": [what a spec may call the device]}], "switched"}}; its answer
+/// (which ME and feed) comes back merged into the result. Not finished: a switched card is switched back.
+#[cfg(feature = "live")]
+pub fn page(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
+    let mut f = HashMap::new();
+    if simulate {
+        f.insert("simulate".to_string(), "duo2-4dhd".to_string());
+        f.insert("out".to_string(), std::env::temp_dir().to_string_lossy().into_owned());
+    }
+    page_with(&mut source(&f), &f, ask)
+}
+
+#[cfg(feature = "live")]
+fn page_with(src: &mut Source, f: &HashMap<String, String>, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
+    let before = src.profile();
+    let r = wizard(f, src, || Ui::Page { ask: &mut *ask, notes: vec![] }).and_then(|o| {
+        let goal = ["synced", "separate", "fill"][o.goal];
+        let pic = |below: Vec<String>| Pic { labels: o.map.labels.clone(), duo2: o.map.duo2, below, current: None }.to_json();
+        let outputs: Vec<Value> = o
+            .outs
+            .iter()
+            .map(|x| json!({"decklink": format!("{}:{}:{}", x.device.index, o.mode, x.kind), "names": [x.device.index.to_string(), short_name(&x.device), x.device.name]}))
+            .collect();
+        let mut result = json!({
+            "mode": o.mode, "goal": goal, "checked": o.map.tested,
+            "found": pic(o.found()), "cables": pic(o.below.clone()), "lines": o.lines.iter().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>(),
+            "outputs": outputs, "switched": src.profile() != before,
+        });
+        let a = ask(json!({"result": result.clone()}))?;
+        for k in ["me", "feed"] {
+            result[k] = a[k].clone();
+        }
+        Ok(result)
+    });
+    r.map_err(|e| match (&before, src.profile()) {
+        (Some(b), Some(now)) if *b != now => match src.devices().first().map(|d| src.set_profile(d, b)) {
+            Some(Ok(())) => format!("{}; the card is switched back to \"{}\"", e, b),
+            _ => format!("{}; the card stays switched to \"{}\"", e, now),
+        },
+        _ => e,
+    })
+}
+
+fn source(f: &HashMap<String, String>) -> Source {
+    match f.get("simulate").map(|s| s.as_str()) {
         Some("none") => Source::Sim { profile: String::new(), empty: true },
         Some("duo2-2dfd") => Source::Sim { profile: "2dfd".into(), empty: false },
         Some(_) => Source::Sim { profile: "4dhd".into(), empty: false },
         None => Source::Driver,
-    };
+    }
+}
+
+/// Asks everything; `open`: where (only once there is a card).
+fn wizard<'a>(f: &HashMap<String, String>, src: &mut Source, open: impl FnOnce() -> Ui<'a>) -> Result<Outcome, String> {
     let simulated = matches!(src, Source::Sim { .. });
     let driver = if simulated {
         "Simulated card: nothing is sent to hardware.".to_string()
@@ -823,11 +930,11 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
             .into());
     }
 
-    let mut ui = Ui::new();
+    let mut ui = open();
     let mut intro = vec![driver];
     intro.extend(state_lines(&devs));
     intro.push(String::new());
-    let mut map = identify(&src, &devs, &mut ui, f, simulated, "Step 1 of 3: Connectors", &intro)?;
+    let mut map = identify(src, &devs, &mut ui, f, simulated, "Step 1 of 3: Connectors", &intro)?;
 
     // step 2: video format: it decides whether the card's keyer can be used
     let first = devs.iter().find(|d| usable(d)).unwrap().clone();
@@ -836,10 +943,8 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
         Some(m) => m.clone(),
         None => {
             let text = vec![
-                "Every device on an SDI line has to run the same format: check what your mixer, recorder or monitor".to_string(),
-                "is set to. p = progressive (full frames), i = interlaced (half frames).".to_string(),
-                "Formats with the keyer can make fill + key on the card itself (frame-exact). Without it (1080p50/59.94/60".to_string(),
-                "on the Duo 2), fill + key goes out as two separate outputs, which works too.".to_string(),
+                "Every device on an SDI line has to run the same format: check what your mixer, recorder or monitor is set to. p = progressive (full frames), i = interlaced (half frames).".to_string(),
+                "Formats with the keyer can make fill + key on the card itself (frame-exact). Without it (1080p50/59.94/60 on the Duo 2), fill + key goes out as two separate outputs, which works too.".to_string(),
             ];
             let items =
                 modes.iter().map(|(m, k)| item(m.clone(), if *k { "keyer possible" } else { "no keyer: fill + key as two outputs" })).collect();
@@ -859,9 +964,7 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
             let text = vec![
                 format!("Format: {}", mode),
                 String::new(),
-                "Fill = the picture itself. Key = a black-and-white picture of the transparency: white where the".to_string(),
-                "graphic is visible, black where it is transparent. A keyer or vision mixer combines both over the".to_string(),
-                "camera picture. Fill + key always needs two SDI cables; the question is who makes the key signal.".to_string(),
+                "Fill = the picture itself. Key = a black-and-white picture of the transparency: white where the graphic is visible, black where it is transparent. A keyer or vision mixer combines both over the camera picture. Fill + key always needs two SDI cables; the question is who makes the key signal.".to_string(),
             ];
             let mut synced = item("fill + key from the card's keyer", "2 SDI cables, always frame-exact");
             if !keyer_mode {
@@ -916,7 +1019,7 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
         let mut intro = vec![format!("Switched to \"{}\".", want)];
         intro.extend(state_lines(&devs));
         intro.push(String::new());
-        map = identify(&src, &devs, &mut ui, f, simulated, "Connectors again (new configuration)", &intro)?;
+        map = identify(src, &devs, &mut ui, f, simulated, "Connectors again (new configuration)", &intro)?;
     }
     drop(ui);
 
@@ -942,7 +1045,6 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
         _ => vec![Out { device: (*order.first().ok_or("no output seen")?).clone(), kind: "fill" }],
     };
 
-    // result, printed so it stays in the terminal
     let mut below = vec!["-".to_string(); map.labels.len()];
     let mut lines = vec![];
     for o in &outs {
@@ -969,12 +1071,24 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
             }
         }
     }
+    Ok(Outcome { devs, map, mode, goal, outs, below, lines })
+}
+
+impl Outcome {
+    /// What each connector sends.
+    fn found(&self) -> Vec<String> {
+        self.map.seen.iter().map(|s| s.as_ref().map_or("-".to_string(), |s| s.text.clone())).collect()
+    }
+}
+
+/// The result, printed so it stays in the terminal.
+fn report(o: &Outcome) {
+    let Outcome { devs, map, mode, goal, outs, below, lines } = o;
     println!("DeckLink setup: {}\n", mode);
     // everything found on the card, then the cabling for this setup
     let name_of = |i: usize| devs.iter().find(|d| d.index == i).map_or(String::new(), |d| d.name.clone());
     println!("  {}:\n", if map.tested { "What each connector sends (as you saw it on the monitors)" } else { "What each connector sends (expected, not checked)" });
-    let found: Vec<String> = map.seen.iter().map(|s| s.as_ref().map_or("-".to_string(), |s| s.text.clone())).collect();
-    println!("{}\n", Pic { labels: map.labels.clone(), duo2: map.duo2, below: found, current: None }.plain());
+    println!("{}\n", Pic { labels: map.labels.clone(), duo2: map.duo2, below: o.found(), current: None }.plain());
     for (p, s) in map.seen.iter().enumerate() {
         let what = match s {
             Some(s) if s.role == "KEY" => format!("{}: key of the keyer", name_of(s.device)),
@@ -986,11 +1100,11 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
         println!("    connector {} from the left (labelled \"{}\"):  {}", p + 1, map.labels[p], what);
     }
     println!("\n  Your cables for this setup:\n");
-    println!("{}\n", Pic { labels: map.labels.clone(), duo2: map.duo2, below, current: None }.plain());
-    for l in &lines {
+    println!("{}\n", Pic { labels: map.labels.clone(), duo2: map.duo2, below: below.clone(), current: None }.plain());
+    for l in lines {
         println!("{}", l);
     }
-    if goal != 2 {
+    if *goal != 2 {
         println!("\n  For a useful key the patch needs a transparent background: MainLoop \"Transparent\" on, ClearColor alpha 0.");
         println!("  The fill is premultiplied: set the keyer / mixer to \"premultiplied\" (\"shaped\") fill.");
     }
@@ -998,7 +1112,6 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
     println!("\n  Play the fill + key test patch (alpha steps 100 / 50 / 25 %, a lower third, a moving circle):\n");
     println!("    mise r player:play --no-window --decklink \"{}\"\n", specs.join(","));
     println!("  Your own patch: add --patch <patch.json>. Stop with Ctrl+C.\n");
-    Ok(())
 }
 
 /// The running test pattern: a thread sends it until stopped (also when dropped).
@@ -1184,6 +1297,46 @@ fn glyph(c: char) -> [&'static str; 7] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Through all questions as the page answers them, with a simulated card that has to be switched for the keyer;
+    /// cancelled at the end, it is switched back.
+    #[cfg(feature = "live")]
+    #[test]
+    fn asks_the_page() {
+        let dir = std::env::temp_dir().join(format!("cn-setup-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = HashMap::from([("out".to_string(), dir.to_string_lossy().into_owned())]);
+        for cancel in [false, true] {
+            let mut src = Source::Sim { profile: "4dhd".into(), empty: false };
+            let mut steps = vec![];
+            let r = page_with(&mut src, &f, &mut |q| {
+                if let Some(r) = q.get("result") {
+                    assert_eq!((&r["switched"], &r["goal"], &r["checked"]), (&json!(true), &json!("synced"), &json!(true)), "{}", r);
+                    assert_eq!(r["outputs"].as_array().unwrap().len(), 1);
+                    assert!(r["outputs"][0]["decklink"].as_str().unwrap().ends_with(":1080p25:fillkey"), "{}", r);
+                    return if cancel { Err("cancelled".into()) } else { Ok(json!({"me": "A", "feed": "keys"})) };
+                }
+                let step = q["step"].as_str().unwrap().to_string();
+                if steps.last() != Some(&step) {
+                    steps.push(step);
+                }
+                let pick = match q["prompt"].as_str().unwrap() {
+                    "Format:" => q["items"].as_array().unwrap().iter().position(|i| i["label"] == "1080p25").unwrap() as u64,
+                    _ => q["initial"].as_u64().unwrap(),
+                };
+                Ok(json!({"pick": pick}))
+            });
+            assert_eq!(steps.len(), 5, "{:?}", steps);
+            if cancel {
+                assert!(r.unwrap_err().contains("switched back"));
+                assert_eq!(src.profile().as_deref(), Some("4dhd"));
+            } else {
+                assert_eq!(r.unwrap()["me"], "A");
+                assert_eq!(src.profile().as_deref(), Some("2dfd"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The connector question as the terminal UI draws it.
     #[test]

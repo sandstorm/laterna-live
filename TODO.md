@@ -183,7 +183,9 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Open from REVIEW-2026-12-16.md: S6 (PIN length, lockout), then P9 (video decoder threads, measure).
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
-- [ ] Setup: DeckLink wizard on the web page (then drop the terminal `decklink-setup`).
+- [x] Setup: DeckLink wizard on the web page (live/setup.rs).
+- [ ] Check the wizard on the page with the real card (profile switch and back, outputs return after cancel); then drop the
+      terminal `decklink-setup`?
 - [ ] Cross-feed: an ME's program as a source of another ME.
 - [ ] Shared sources only between MEs of the same frame size; MEs of different sizes each render their own.
 - [x] Frame timing per stage and cost per patch on the web page; per-patch frame rate caps with hold / crossfade.
@@ -229,7 +231,6 @@ The model is the old openrndr show's `midi/ApcMiniBind.kt`. Build in steps, each
 4. [x] **Beat** (live/beat.rs, owner decisions 2026-12-16): tempo from the sound, TAP (page, APC), resync, ×2 / ÷2; values
    follow the beat or the sound; one attack and release for all.
    - [ ] MIDI clock; colours that follow; the beat as a variable patches can read.
-   - [ ] The `decklink-setup` wizard as a page of the switcher (owner asked 2026-12-16; scope open).
 5. [ ] Later: a cue list (PVW + preset + AUTO steps, one button to go on).
 
 ## 3c. Design review (Dec 2026, read-only; ranked)

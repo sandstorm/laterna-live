@@ -40,6 +40,7 @@ pub mod pool;
 mod reopen;
 pub mod show;
 pub mod route;
+pub mod setup;
 mod slots;
 mod source;
 mod web;
@@ -106,6 +107,8 @@ pub struct Options {
     pub show_file: Option<PathBuf>,
     /// the DeckLink devices there are: (index, name, output modes), for the Outputs page
     pub devices: fn() -> Vec<(String, String, Vec<String>)>,
+    /// the DeckLink wizard, for the Outputs page (None: built without DeckLink)
+    pub wizard: Option<setup::Wizard>,
 }
 
 pub enum Demo {
@@ -498,7 +501,9 @@ impl App {
                     routes: Mutex::new(routes),
                     show_file: self.opts.show_file.clone(),
                     devices: self.opts.devices,
+                    wizard: self.opts.wizard,
                 },
+                setup: Default::default(),
                 buses: buses.iter().map(|b| web::BusInfo { name: b.h.name.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone() }).collect(),
                 pool: pool.clone(),
                 active: self.active.clone(),

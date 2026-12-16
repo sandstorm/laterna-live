@@ -322,6 +322,10 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             },
             show_file: show.map(|d| std::path::Path::new(d).join("show.json")),
             devices: decklink_devices,
+            #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+            wizard: Some(decklink_setup::page),
+            #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
+            wizard: None,
         };
         live::run(opts)
     }

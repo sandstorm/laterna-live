@@ -107,6 +107,11 @@ The feeds are `program`, `clean` (without keys), `keys` and `dsk1`, `dsk2`, ….
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
 brightness). Use `cables-native decklink-list` to find devices.
 
+**DeckLink setup…** on the Outputs page goes through the card step by step: every connector shows a test picture with its
+name, you say what each monitor shows, then choose the format and fill or fill + key. At the end the new outputs go on air
+and into show.json. While it runs the show's DeckLink outputs are off; after a cancel, or when no page shows the wizard for
+three minutes, they come back as they were. `/outputs?simulate` tries it with a made-up card.
+
 **HDMI on a Mac:** when an output goes fullscreen on a second display, that display is switched to 1920 × 1080 (no scaling)
 at the show's frame rate, and back when the output closes. `"keepDisplayMode": true` in show.json turns this off. The log
 says which mode the display has; the control page warns if it does not fit the show. The main display and a laptop's own
