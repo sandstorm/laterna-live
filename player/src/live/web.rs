@@ -348,6 +348,11 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
         let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "anim {id, name, anim}"})) };
         return pool.set_anim(&id, &name, &p["anim"]).err().map(|e| json!({"ok": false, "error": e}));
     }
+    if let Some(p) = v.get("follow") {
+        let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "follow {id, name}"})) };
+        pool.toggle_anim(&id, &name);
+        return None;
+    }
     if let Some(b) = v.get("beat") {
         pool.beat_message(b);
         return None;
@@ -568,7 +573,7 @@ fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>, value: Option
         ("rate+", _) => Action::RateUp,
         ("rate-", _) => Action::RateDown,
         ("rescan", _) => Action::Rescan,
-        ("demo", _) => Action::Demo,
+        ("automix", _) => Action::Automix(value.map(|v| v.clamp(0.0, 256.0) as u16)),
         ("output", _) => Action::OutputWindow,
         ("fullscreen", _) => Action::Fullscreen,
         ("snap", _) => Action::Snap,
@@ -630,7 +635,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
-                "demo": v.demo, "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
+                "automix": v.automix, "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
                 "down": v.down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>(),
                 "retryIn": v.retry_in, "wrongHz": v.wrong_hz, "targetFps": v.target_fps, "gpuParts": gpu_parts(&v, pool),
                 "health": health(&v, v.pgm.as_ref().and_then(|p| pool.cost(&p.0)).filter(|(_, live)| *live).map(|(c, _)| c), v.pgm.as_ref().map_or(0.0, |p| pool.cap(&p.0).fps), gpu),

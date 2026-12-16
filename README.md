@@ -34,7 +34,7 @@ A show is a folder: one subfolder per patch (`patch.json` plus its assets), grou
 ```sh
 cables-native live --show shows/neoscon-live     # all MEs and outputs from show.json
 cables-native live --folder shows/x              # one folder, one ME, a window
-cables-native live --show shows/neoscon --demo   # runs itself, to try it out
+cables-native live --show shows/neoscon --demo   # runs itself (automix), to try it out
 ```
 
 ### The control page
@@ -60,6 +60,9 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
   with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 8 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (under ⋯) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
+- **automix** (under ⋯, key D) lets the active ME run itself: every 8 to 64 beats another random scene of those visible on
+  it, on the one (a CUT or an AUTO that ends there), and at once when the bass comes back after a break. Without a tempo it
+  counts at 120 BPM. You can cue and take as usual meanwhile.
 - **bright** (the fader at the bottom right) dims everything the active ME sends out, e.g. the LED wall during a talk. The multiview stays
   undimmed and shows the value as a bar to the right of the program. It is
   kept across restarts.
@@ -78,7 +81,8 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
   - two free rows;
   - the SEL patch's presets 1 to 8 (hold a pad to store, or Shift + pad).
 - **Right buttons:** CUT, AUTO, (free), page forward, page back (as on the control page), tap tempo (lit on the beat), next ME.
-- **Bottom buttons:** page back, page forward, KEY 1 AUTO, KEY 2 AUTO.
+- **Buttons over the faders** (red): that fader's value follows the beat, as chosen last on the page, or is fixed. Shift + the
+  first two: KEY 1 AUTO, KEY 2 AUTO.
 - **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the ME's brightness.
 - **Pickup:** a fader takes over only once it reaches the current value. On the control page the SEL
   patch's values are vertical faders in the same order, each with its number (blue: the APC has the value) and, until

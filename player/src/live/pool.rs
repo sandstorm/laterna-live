@@ -276,7 +276,7 @@ impl Pool {
         let mut cur = self.layout.lock().unwrap();
         l["params"] = cur["params"].clone();
         l["presets"] = cur["presets"].clone();
-        for k in ["brightness", "on", "sel", "anims", "presetAnims", "beat"] {
+        for k in ["brightness", "on", "sel", "anims", "animsOff", "presetAnims", "beat"] {
             l[k] = cur[k].clone();
         }
         *self.caps.write().unwrap() = caps_of(&l);
@@ -548,7 +548,17 @@ impl Pool {
     pub fn set_anim(&self, id: &str, name: &str, v: &Value) -> Result<(), String> {
         let mut all = self.anims(id);
         if v.is_null() {
-            all.remove(name);
+            // kept for `toggle_anim`
+            if let Some(a) = all.remove(name) {
+                let mut l = self.layout.lock().unwrap();
+                if !l["animsOff"][id].is_object() {
+                    if !l["animsOff"].is_object() {
+                        l["animsOff"] = json!({});
+                    }
+                    l["animsOff"][id] = json!({});
+                }
+                l["animsOff"][id][name] = a;
+            }
         } else {
             Anim::parse(v).ok_or("anim {mode: beat | audio, curve, beats | band, each, soft, from, to}")?;
             all.insert(name.to_string(), v.clone());
@@ -563,6 +573,27 @@ impl Pool {
             }
         }
         Ok(())
+    }
+
+    /// The number `name` is fixed, or follows the beat again: as it did last, else up and down over 4 beats between its value
+    /// and the farther end of its range.
+    pub fn toggle_anim(&self, id: &str, name: &str) {
+        let to = if self.anims(id).contains_key(name) {
+            Value::Null
+        } else {
+            let last = self.layout.lock().unwrap()["animsOff"][id][name].clone();
+            if Anim::parse(&last).is_some() {
+                last
+            } else {
+                let Some(p) = self.param_defs(id).into_iter().find(|p| p.name == name) else { return };
+                let ParamKind::Float { min: Some(min), max: Some(max) } = p.kind else { return };
+                let now = self.values(id).get(name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
+                json!({"mode": "beat", "curve": "sine", "beats": 4, "from": now, "to": if max - now >= now - min { max } else { min }})
+            }
+        };
+        if let Err(e) = self.set_anim(id, name, &to) {
+            eprintln!("{} {}: {}", id, name, e);
+        }
     }
 
     /// A message to the beat; its settings are kept.
@@ -849,7 +880,7 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
     let brightness: Map<String, Value> = v.get("brightness").and_then(|r| r.as_object()).into_iter().flatten().filter_map(|(me, b)| Some((me.clone(), json!(b.as_f64()?.clamp(0.0, 1.0))))).collect();
     Some(json!({"version": 3, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets"), "brightness": brightness,
         // what was on program / preview per ME, and the SEL patch: they come back at the next start
-        "on": objects("on"), "anims": objects("anims"), "presetAnims": objects("presetAnims"), "beat": v.get("beat").filter(|b| b.is_object()), "sel": v.get("sel").and_then(|s| s.as_str())}))
+        "on": objects("on"), "anims": objects("anims"), "animsOff": objects("animsOff"), "presetAnims": objects("presetAnims"), "beat": v.get("beat").filter(|b| b.is_object()), "sel": v.get("sel").and_then(|s| s.as_str())}))
 }
 
 /// A version 2 layout (or the per-folder ones merged into that shape) as version 3, for these patches: roles that
@@ -1112,6 +1143,15 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(pool.anims("sh/glow")["level"], up, "a layout from the page keeps it");
         pool.set_anim("sh/glow", "level", &Value::Null).unwrap();
         assert!(pool.anims("sh/glow").is_empty());
+        // the button over the fader: as it was, off, and for one that never followed anything a first choice
+        pool.toggle_anim("sh/glow", "level");
+        assert_eq!(pool.anims("sh/glow")["level"], up);
+        pool.toggle_anim("sh/glow", "level");
+        assert!(pool.anims("sh/glow").is_empty());
+        pool.layout.lock().unwrap()["animsOff"] = json!({});
+        pool.toggle_anim("sh/glow", "level");
+        assert_eq!(pool.anims("sh/glow")["level"]["curve"], "sine");
+        pool.toggle_anim("sh/glow", "level");
 
         pool.randomize("sh/glow");
         let v = pool.values("sh/glow");

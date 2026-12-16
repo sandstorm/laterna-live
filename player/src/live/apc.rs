@@ -8,7 +8,8 @@
 //!   row 4   PVW: cue
 //!   row 7   the SEL patch's presets 1..8: a press recalls (on letting go), held 0.6 s or with Shift it stores
 //! Round buttons, right from the top (the first five as on the control page): CUT, AUTO, (free), page forward, page
-//! back, tap tempo, next ME, (free); bottom: page back, page forward, KEY 1 AUTO, KEY 2 AUTO; Shift is the APC's own.
+//! back, tap tempo, next ME, (free). Bottom, over the faders: that fader's value follows the beat (red) or is fixed; with
+//! Shift the first two are KEY 1 AUTO and KEY 2 AUTO.
 //! The page is the control page's too (pool.rs `page`). No FTB here: a stray press must not black out the show.
 //! Faders 1..8: the SEL patch's first eight sliders (number controls with a range); the ninth: the ME's brightness.
 //! A fader takes over only once it reaches the current value (pickup); the control page shows both.
@@ -267,7 +268,7 @@ impl Snap {
 
 /// The page's rule (control.html `visible`): the ME's setting, else "*", else by name (key- / lt- on the key rows,
 /// the others on PVW / PGM); PGM follows PVW.
-fn visible(layout: &Value, me: &str, row: &str, e: &Entry) -> bool {
+pub fn visible(layout: &Value, me: &str, row: &str, e: &Entry) -> bool {
     let row = if row == "pgm" { "pvw" } else { row };
     let own = layout["vis"][me][row][&e.id].as_bool();
     let all = layout["vis"]["*"][row][&e.id].as_bool();
@@ -402,18 +403,22 @@ impl Surface {
             0..=63 => self.pad(&s, 7 - note as usize / 8, note as usize % 8),
             n if n == SCENE => self.act(me, Action::Cut, None),
             n if n == SCENE + 1 => self.act(me, Action::Auto, None),
-            n if n == TRACK + 2 || n == TRACK + 3 => {
-                let k = (n - TRACK - 2) as usize;
-                if k < s.keys() {
-                    self.act(me, Action::DskAuto(k), None);
+            n if (TRACK..TRACK + 8).contains(&n) => {
+                let k = (n - TRACK) as usize;
+                if self.shift {
+                    if k < s.keys() {
+                        self.act(me, Action::DskAuto(k), None);
+                    }
+                } else if let Some(Target::Param { id, name, .. }) = &self.targets(&s)[k] {
+                    self.pool.toggle_anim(id, name);
                 }
             }
             n if n == SCENE + 5 => self.pool.beat.tap(),
             n if n == SCENE + 6 => {
                 let _ = self.acts.send((None, Action::NextBus, None));
             }
-            n if n == TRACK || n == SCENE + 4 => self.pool.set_page(self.page(s.cols.len()).saturating_sub(1)),
-            n if n == TRACK + 1 || n == SCENE + 3 => self.pool.set_page((self.page(s.cols.len()) + 1).min(pages(s.cols.len()) - 1)),
+            n if n == SCENE + 4 => self.pool.set_page(self.page(s.cols.len()).saturating_sub(1)),
+            n if n == SCENE + 3 => self.pool.set_page((self.page(s.cols.len()) + 1).min(pages(s.cols.len()) - 1)),
             _ => {}
         }
     }
@@ -601,13 +606,15 @@ impl Surface {
             (SCENE + 5, btn(self.pool.beat.now(self.pool.beat.time()).beat.is_some_and(|b| b.rem_euclid(1.0) < 0.3), false)),
             (SCENE + 6, btn(self.buses.len() > 1, false)),
             (SCENE + 7, (0, 0)),
-            (TRACK, back),
-            (TRACK + 1, on),
-            (TRACK + 2, dsk(0)),
-            (TRACK + 3, dsk(1)),
         ]);
-        for k in 4..8 {
-            out.push((TRACK + k, (0, 0)));
+        let follows = s.sel_id().map(|id| self.pool.anims(&id)).unwrap_or_default();
+        for (k, t) in self.targets(s).iter().take(8).enumerate() {
+            let led = match t {
+                _ if self.shift => dsk(k),
+                Some(Target::Param { name, .. }) => btn(follows.contains_key(name), false),
+                _ => (0, 0),
+            };
+            out.push((TRACK + k as u8, led));
         }
         out
     }
@@ -695,7 +702,15 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         assert!(rx.try_recv().is_err(), "a scene has no button on the key rows");
         s.midi(&[0x90, SCENE, 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::Cut);
-        s.midi(&[0x90, TRACK + 3, 127]);
+        // the buttons over the faders: the beat for that value, with Shift the keys
+        s.midi(&[0x90, TRACK, 127]);
+        assert!(rx.try_recv().is_err());
+        assert_eq!(s.pool.anims(&ids[0]).len(), 1);
+        s.midi(&[0x90, TRACK, 127]);
+        assert!(s.pool.anims(&ids[0]).is_empty());
+        s.midi(&[0x90, SHIFT, 127]);
+        s.midi(&[0x90, TRACK + 1, 127]);
+        s.midi(&[0x80, SHIFT, 0]);
         assert_eq!(rx.try_recv().unwrap().1, Action::DskAuto(1));
         // one page of two patches: no other to turn to
         s.midi(&[0x90, SCENE + 2, 127]);

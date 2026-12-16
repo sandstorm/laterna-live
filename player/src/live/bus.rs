@@ -1,5 +1,5 @@
 //! One switcher bus (an ME) on its own thread: PGM and PVW from the show's source pool (pool.rs), AUTO / CUT /
-//! FTB, its key layers, the demo show, its outputs (DeckLink, Syphon, the output window) and its own GL context.
+//! FTB, its key layers, automix, its outputs (DeckLink, Syphon, the output window) and its own GL context.
 //! Every patch renders on a thread of its own (source.rs): loading one never stalls the program; the bus mixes
 //! the newest frames and presents them. The show clock (clock.rs) paces the MEs together: the master ME advances
 //! it, the others render at each tick.
@@ -27,6 +27,7 @@ use crate::gl::{self, GLuint, Headless, ShareGroup, WindowSurface};
 use crate::mixer::{Mixer, RenderTarget};
 use crate::output::Output;
 
+use super::automix::{Automix, Move, Sees};
 use super::slots::{Slots, SLOTS};
 use super::clock::{Clock, Tick};
 use crate::timing::{self, Lap, Stage, Stats, Times};
@@ -128,7 +129,8 @@ fn send_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route], phases: &[Rout
 
 pub struct BusSettings {
     pub rate: f64,
-    pub demo: bool,
+    /// starts with automix on
+    pub automix: bool,
     pub fps: f64,
     /// swaps of the output window wait for the display (and pace the bus)
     pub vsync: bool,
@@ -278,7 +280,8 @@ pub struct BusView {
     pub ftb_on: bool,
     /// the ME's brightness 0..1
     pub brightness: f64,
-    pub demo: bool,
+    /// automix takes another scene every so many beats (0: off)
+    pub automix: u16,
     /// the last second's frame timing
     pub timing: Option<timing::Window>,
     /// the frame rate the ME aims at
@@ -432,11 +435,8 @@ fn frame_size(c: &MeConfig, mut needed: impl Iterator<Item = (i32, i32)>) -> Res
     Ok((c.width.unwrap_or(dw), c.height.unwrap_or(dh)))
 }
 
-struct Show {
-    next: f64,
-    phase: u8,
-    takes: usize,
-}
+/// Automix: beats between two takes, unless chosen.
+const AUTOMIX_BEATS: u16 = 16;
 
 /// Where a patch that is loading goes once it is ready.
 #[derive(Clone, Copy, PartialEq)]
@@ -678,7 +678,9 @@ struct Bus {
     rate: f64,
     /// see BusView::reloaded
     reloaded_at: Option<Instant>,
-    show: Option<Show>,
+    automix: Option<Automix>,
+    /// the scenes automix had last
+    recent: VecDeque<String>,
     started: Instant,
     log: Log,
     tag: String,
@@ -796,7 +798,8 @@ impl Bus {
             ftb: 0.0,
             rate: s.rate,
             reloaded_at: None,
-            show: s.demo.then_some(Show { next: 1.0, phase: 0, takes: 0 }),
+            automix: s.automix.then(|| Automix::new(AUTOMIX_BEATS, false)),
+            recent: Default::default(),
             started: Instant::now(),
             log,
             tag,
@@ -978,7 +981,7 @@ impl Bus {
         self.mixer.delete(&self.gl.gl);
     }
 
-    /// The commands waiting, and the demo show's next move; true: quit.
+    /// The commands waiting, and automix's next move; true: quit.
     fn commands(&mut self, rx: &Receiver<Cmd>) -> bool {
         for c in rx.try_iter() {
             let c = match c {
@@ -993,9 +996,12 @@ impl Bus {
             };
             match c {
                 Cmd::Act(a) => {
-                    if self.show.is_some() && a != Action::Demo {
-                        self.show = None;
-                        self.say("demo off (operator)");
+                    if let Some(m) = &mut self.automix {
+                        match a {
+                            Action::Cut | Action::Auto | Action::Program(_) => m.operator_took(),
+                            Action::Cue | Action::CueIndex(_) => m.operator_cued(),
+                            _ => {}
+                        }
                     }
                     self.act(a)
                 }
@@ -1031,7 +1037,7 @@ impl Bus {
             }
         }
         self.retry_step();
-        if let Some(a) = self.show_step() {
+        if let Some(a) = self.automix_step() {
             self.act(a);
         }
         false
@@ -1160,7 +1166,7 @@ impl Bus {
         v.ftb = self.ftb;
         v.ftb_on = self.ftb_on;
         v.brightness = self.brightness;
-        v.demo = self.show.is_some();
+        v.automix = self.automix.as_ref().map_or(0, |m| m.every);
         v.fps = self.fps;
         v.target_fps = self.fps_cfg;
         v.wrong_hz = self.window.as_ref().map(|w| w.hz()).filter(|hz| *hz > 0.0 && !self.clocked && crate::display::refreshes(*hz, self.fps_cfg).is_none());
@@ -1577,13 +1583,14 @@ impl Bus {
                     Err(e) => self.say(e),
                 }
             }
-            Action::Demo => {
-                if self.show.take().is_some() {
-                    self.say("demo off");
-                } else {
-                    self.show = Some(Show { next: self.started.elapsed().as_secs_f64() + 0.5, phase: 0, takes: 0 });
-                    self.say("demo on");
+            Action::Automix(every) => {
+                let every = every.unwrap_or(if self.automix.is_some() { 0 } else { AUTOMIX_BEATS });
+                match &mut self.automix {
+                    _ if every == 0 => self.automix = None,
+                    Some(m) => m.every = every,
+                    None => self.automix = Some(Automix::new(every, self.pvw.is_some())),
                 }
+                self.say(if every == 0 { "automix off".to_string() } else { format!("automix: another scene every {} beats", every) });
             }
             // UI actions
             _ => {}
@@ -1627,47 +1634,44 @@ impl Bus {
         self.start_keys();
     }
 
-    /// The built-in show's next move, if it is time.
-    fn show_step(&mut self) -> Option<Action> {
-        let now = self.started.elapsed().as_secs_f64();
-        let n = self.entries.len();
-        let rate = self.rate.max(0.0);
-        let on_air = self.pgm.as_ref().and_then(|s| self.index_of(&s.name));
-        let has_pgm = self.pgm.is_some();
-        let busy = self.auto.is_some();
-        let show = self.show.as_mut()?;
-        if now < show.next || busy {
-            return None;
-        }
-        let (action, wait) = match show.phase {
-            // cue the patch after the one on air
-            0 => {
-                let next = on_air.map_or(0, |i| (i + 1) % n);
-                show.phase = 1;
-                if has_pgm && n < 2 {
-                    (None, 1.0)
-                } else {
-                    (Some(Action::CueIndex(next)), 1.5)
-                }
-            }
-            // take: AUTO, every third take a CUT
-            1 => {
-                show.takes += 1;
-                show.phase = if show.takes % n.max(1) == 0 { 2 } else { 0 };
-                (Some(if show.takes % 3 == 0 { Action::Cut } else { Action::Auto }), rate + 4.0)
-            }
-            // after a round: fade to black and back
-            2 => {
-                show.phase = 3;
-                (Some(Action::Ftb), rate + 1.5)
-            }
-            _ => {
-                show.phase = 0;
-                (Some(Action::Ftb), rate + 1.0)
-            }
+    /// What automix does now, if it is on and it is time.
+    fn automix_step(&mut self) -> Option<Action> {
+        let mut m = self.automix.take()?;
+        let now = self.pool.beat.now(self.pool.beat.time());
+        let loading = self.loading.iter().any(|(_, d)| matches!(d, Dest::Pvw { .. }));
+        let other = self.pvw.as_ref().is_some_and(|v| self.pgm.as_ref().is_none_or(|g| g.name != v.name));
+        let sees = Sees {
+            beat: now.beat.map(|b| (b, now.bpm)),
+            secs: self.started.elapsed().as_secs_f64(),
+            hits: now.hits[0].0,
+            ready: other && !loading,
+            empty: self.pgm.is_none(),
+            busy: self.auto.is_some(),
+            rate: self.rate,
         };
-        show.next = now + wait;
-        action
+        let act = match m.step(sees) {
+            Some(Move::Cue) => self.another_scene(m.takes).map(Action::CueIndex),
+            Some(Move::Cut) => Some(Action::Cut),
+            Some(Move::Auto) => Some(Action::Auto),
+            None => None,
+        };
+        self.automix = Some(m);
+        act
+    }
+
+    /// A random scene for automix: one with a PVW button on this ME, none of the last few.
+    fn another_scene(&mut self, n: usize) -> Option<usize> {
+        let layout = self.pool.layout();
+        if let Some(p) = &self.pgm {
+            self.recent.push_back(p.name.clone());
+        }
+        let mut of: Vec<usize> = (0..self.entries.len()).filter(|&i| super::apc::visible(&layout, &self.name, "pvw", &self.entries[i])).collect();
+        while self.recent.len() > 4.min(of.len().saturating_sub(1)) {
+            self.recent.pop_front();
+        }
+        of.retain(|&i| !self.recent.contains(&self.entries[i].id));
+        let seed = format!("{}{:?}", self.name, self.started);
+        (!of.is_empty()).then(|| of[(super::beat::chance(&seed, n as i64) * of.len() as f64) as usize])
     }
 
     /// One step of a new routing (apply_routes). An output stays open when its route's sink is still this ME's;
@@ -2257,7 +2261,7 @@ mod tests {
             let dir = out.join(name);
             let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Png(dir.to_string_lossy().into_owned(), frames.clone()))];
             let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-            let settings = BusSettings { rate: 1.0, demo: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
+            let settings = BusSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
             let spec = BusSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
             let a = start(spec, gl.share_group(), settings, png_outputs, Default::default(), true).unwrap();
             std::thread::sleep(Duration::from_millis(1000));
@@ -2330,7 +2334,7 @@ mod tests {
         let gl = Headless::new(16, 16).unwrap();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         let log: Log = Default::default();
-        let settings = BusSettings { rate: 1.0, demo: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
+        let settings = BusSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
         let spec = BusSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
         let a = start(spec, gl.share_group(), settings, cards, log.clone(), true).unwrap();
         let buses = vec![("A".to_string(), a.sender())];
@@ -2446,7 +2450,7 @@ mod tests {
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-        let settings = |reader: usize| BusSettings { rate: 1.0, demo: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
+        let settings = |reader: usize| BusSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str, routes| BusSpec { name: name.into(), folder: None, config: config.clone(), routes, window: None };
         let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B", vec![]), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
@@ -2477,7 +2481,7 @@ mod tests {
         for (pgm, pvw) in [(0, 1), (1, 1)] {
             let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
             pool.set_last_on("A", want.clone());
-            let settings = BusSettings { rate: 1.0, demo: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: Default::default(), master: true, reader: 0 };
+            let settings = BusSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: Default::default(), master: true, reader: 0 };
             let spec = BusSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
             let a = start(spec, gl.share_group(), settings, png_outputs, Default::default(), false).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
@@ -2512,7 +2516,7 @@ mod tests {
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
-        let settings = |reader: usize| BusSettings { rate: 0.1, demo: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
+        let settings = |reader: usize| BusSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str| BusSpec { name: name.into(), folder: None, config: config.clone(), routes: vec![], window: None };
         let a = start(spec("A"), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B"), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();

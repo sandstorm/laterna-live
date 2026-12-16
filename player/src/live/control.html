@@ -240,6 +240,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .vert b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vert .v { color: var(--dim); font-variant-numeric: tabular-nums; }
 .vert .fb { width: 100%; height: 36px; padding: 0 4px; font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vert .beatb { width: 100%; height: 36px; padding: 0; font-size: 12px; font-weight: 700; color: var(--dim); border-radius: 6px; } .vert .beatb.on { background: var(--red); color: #fff; }
 .vert.follows .fb { background: var(--blue); color: #fff; font-weight: 700; }
 .master { grid-column: 3; min-height: 0; background: var(--panel); border-radius: 10px 10px 0 0; border-top: 3px solid #555; padding: 8px 6px; }
 .master.low .v { color: var(--yellow); font-weight: 700; }
@@ -309,7 +310,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   <div class="rate"><button id="ratedn">−</button><div class="val">AUTO <span id="rate">1.00 s</span></div><button id="rateup">+</button></div>
   <div id="dsks"></div>
   <div class="apc" id="apc" hidden><div>APC <span id="apcinfo"></span></div></div>
-  <button class="toggle" id="demo">demo</button>
+  <div><h4>automix: another scene by itself, on the beat</h4><div class="mseg" id="automix"></div></div>
   <button class="toggle" id="reloadpgm">reload on air after save</button>
   <button class="toggle" id="ontop">multiview on top</button>
   <div class="small">
@@ -503,7 +504,7 @@ function renderBuses(s) {
     const on = (cls, tag, p) => { const x = el("span", "on"); x.append(el("span", "tag " + cls, tag), " " + (p ? nameOf(p.name) : "black")); return x; };
     const t = [el("span", "name", b.name), on("pgm", mixing ? `${Math.round(b.mix * 100)}%` : "PGM", b.pgm), on(mixing ? "pgm" : "pvw", "PVW", b.pvw)];
     (b.dsks ?? []).forEach((k, n) => { if (k.level > 0) t.push(el("span", "tag pgm", `KEY ${n + 1}`)); });
-    if (b.demo) t.push(el("span", "tag warn", "DEMO"));
+    if (b.automix) t.push(el("span", "tag warn", "AUTOMIX"));
     if (b.loading?.length) t.push(el("span", "tag warn", "loading"));
     d.children[0].replaceChildren(...t);
     recordLoad(b);
@@ -1372,7 +1373,13 @@ function control(e, p) {
         box.className = "ctrl vert" + (follows ? " follows" : "");
         const name = el("b", "", p.label);
         name.title = p.label;
-        box.replaceChildren(name, val, f, el("span", "fn"), followButton(e, p));
+        // as on the APC: red over the fader, on or off; what exactly it follows below
+        const beat = el("button", "beatb" + (follows ? " on" : ""), "beat");
+        beat.title = "follow the beat (as chosen last), or fixed";
+        beat.onclick = () => message({ follow: { id: e.id, name: p.name } });
+        const how = followButton(e, p);
+        if (!follows) how.textContent = "fixed";
+        box.replaceChildren(name, val, beat, f, el("span", "fn"), how);
         sync = (v) => { if (typeof v === "number") { f.show(v); val.textContent = fmt(v); } };
         break;
       }
@@ -1659,7 +1666,7 @@ function render(s) {
   renderController(s.controller);
   renderFaders(s.controller);
   $("rate").textContent = $("autorate").textContent = `${b.rate.toFixed(2)} s`;
-  $("demo").classList.toggle("on", b.demo);
+  [...$("automix").children].forEach((x) => x.classList.toggle("on", +x.dataset.beats === b.automix));
   $("reloadpgm").classList.toggle("on", s.reloadPgm);
   $("reloadpgm").hidden = !s.editor && !s.entries.some((e) => e.kind !== "cables");
   $("ontop").classList.toggle("on", s.onTop);
@@ -1726,7 +1733,12 @@ $("ratedn").onclick = () => act("rate-");
 $("rateup").onclick = () => act("rate+");
 $("reloadpgm").onclick = () => act("reloadpgm");
 $("ontop").onclick = () => act("ontop");
-$("demo").onclick = () => act("demo");
+for (const n of [0, 8, 16, 32, 64]) {
+  const x = el("button", "", n ? `${n} beats` : "off");
+  x.dataset.beats = n;
+  x.onclick = () => act("automix", undefined, { value: n });
+  $("automix").append(x);
+}
 $("output").onclick = () => act("output");
 $("fullscreen").onclick = () => act("fullscreen");
 $("rescan").onclick = () => act("rescan");
@@ -1744,7 +1756,7 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && selected) return select(null);
   if (ev.key === "PageDown" || ev.key === "PageUp") { ev.preventDefault(); return turn(ev.key === "PageDown" ? 1 : -1); }
   const k = ev.key;
-  const map = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "demo", s: "rescan", o: "output", f: "fullscreen" };
+  const map = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
   if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.buses.length; act("bus", n, { bus: n }); return; }
   // 1-9: the visible PVW buttons as numbered on the page
   if (/^[1-9]$/.test(k)) {

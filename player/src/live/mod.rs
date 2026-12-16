@@ -15,13 +15,13 @@
 //! makes it fullscreen on the display it is on; show.json `window` or `--fullscreen` / `--output-window` open
 //! it at start). Keys in the windows act on the active bus:
 //!   Tab: next bus   ↑/↓ select   Enter or 1-9: cue to PVW   Ctrl+1-9: straight to PGM (a hot cut; PVW stays)
-//!   Space: AUTO   C: CUT   B: FTB   +/-: rate   E: the selected patch in the editor   D: demo   S: rescan
+//!   Space: AUTO   C: CUT   B: FTB   +/-: rate   E: the selected patch in the editor   D: automix   S: rescan
 //!   P: snap   Q twice: quit   (restart on take is set per patch on the web page)
 //! The terminal shows the log; Ctrl+C quits. `--no-window` runs without windows (outputs: Syphon, DeckLink,
 //! --snap), the UI paced at --fps.
 //!
-//! Demo mode (`--demo`): every bus operates itself, looping through its folder: cue the next patch, AUTO (every
-//! third take a CUT), hold, and after each round an FTB and back. Any operator action on a bus ends it there.
+//! Automix (`--demo` starts with it): an ME runs itself on the beat (automix.rs). The operator's own cues and takes go on as
+//! usual: what they cue is next, what they take stays its time.
 //! `--demo "<script>"` plays a fixed script instead, once: "0.5:2 1:space 2.2:snap 3:b 4:tab" presses those keys
 //! at those seconds (names: space, enter, up, down, tab, ctrl+1..9, dsk1-auto …, bright-50 (the ME at 50 %), or the
 //! key's character; `snap` writes the
@@ -32,6 +32,7 @@
 //! outputs, its output window included, from its own thread.
 
 mod apc;
+mod automix;
 mod beat;
 pub mod measure;
 pub mod bus;
@@ -152,7 +153,8 @@ pub enum Action {
     Rescan,
     Fullscreen,
     OutputWindow,
-    Demo,
+    /// another scene by itself every so many beats (0: off; None: on or off)
+    Automix(Option<u16>),
     Snap,
     Quit,
     NextBus,
@@ -426,7 +428,7 @@ impl App {
             };
             let settings = BusSettings {
                 rate: self.opts.rate,
-                demo: matches!(self.opts.demo, Demo::Show),
+                automix: matches!(self.opts.demo, Demo::Show),
                 fps: spec.config.fps.unwrap_or(self.opts.fps),
                 vsync: self.opts.vsync,
                 pool: pool.clone(),
@@ -1359,7 +1361,7 @@ fn char_action(c: char) -> Option<Action> {
         's' => Action::Rescan,
         'f' => Action::Fullscreen,
         'o' => Action::OutputWindow,
-        'd' => Action::Demo,
+        'd' => Action::Automix(None),
         'p' => Action::Snap,
         't' => Action::OnTop,
         'q' => Action::Quit,
