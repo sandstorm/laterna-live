@@ -376,7 +376,7 @@ function renderBuses(s) {
 
 // ---- frame timing ----------------------------------------------------------------------------------------------
 const STAGE_COLOR = { "gpu turn": "#8a6cff", commands: "#9a9a9a", sources: "#2f9bff", mix: "#1fae3c", outputs: "#f2c514",
-  window: "#555", multiview: "#d64fd6" };
+  multiview: "#d64fd6" };
 
 /** the ME's last second: the work per stage (mean) as segments of the frame period, a tick at the busiest frame */
 function timingBar(t) {
@@ -386,10 +386,8 @@ function timingBar(t) {
   const fps = Math.round(1000 / t.periodMs);
   const box = el("div", "timing");
   const bar = el("div", "tbar" + (t.worstWork > t.periodMs || t.late > 0 ? " over" : ""));
-  bar.title = `one frame: ${t.periodMs.toFixed(1)} ms at ${fps}/s (red line); work past it drops frames. Colours: the stages (mean), grey: waiting for the display (no work), white: the longest frame`;
+  bar.title = `one frame: ${t.periodMs.toFixed(1)} ms at ${fps}/s (red line); work past it drops frames. Colours: the stages (mean), white: the frame with the most work`;
   const work = t.stages.filter((s) => !s.idle && s.mean > 0);
-  // the output window's swap: nearly all of it waits for the display's next refresh
-  const wait = work.find((s) => s.name === "window")?.mean ?? 0;
   for (const s of work) {
     const seg = el("span");
     seg.style.width = pct(s.mean);
@@ -404,11 +402,11 @@ function timingBar(t) {
   const axis = el("div", "taxis");
   axis.append(el("span", "", "0"), el("span", "lim", `${t.periodMs.toFixed(1)} ms = ${fps}/s · drops past here`));
   const legend = el("div", "tlegend");
-  legend.append(el("span", "", `work ${(t.work - wait).toFixed(1)} ms a frame · longest ${t.worstWork.toFixed(1)} with waiting (white)${t.gpu != null ? ` · GPU ${t.gpu.toFixed(1)}` : ""}${t.late ? ` · ${t.late} dropped` : ""}`));
+  legend.append(el("span", "", `work ${t.work.toFixed(1)} ms a frame · most ${t.worstWork.toFixed(1)} (white)${t.gpu != null ? ` · GPU ${t.gpu.toFixed(1)}` : ""}${t.late ? ` · ${t.late} dropped` : ""}`));
   for (const s of work.filter((s) => s.mean >= 0.05 || s.worst >= 0.5 || (s.gpu ?? 0) >= 0.05)) {
     const it = el("span");
     const sw = el("i"); sw.style.background = STAGE_COLOR[s.name] ?? "#666";
-    it.append(sw, `${s.name === "window" ? "waiting for the display" : s.name} ${s.mean.toFixed(1)}${s.gpu != null ? ` / ${s.gpu.toFixed(1)}` : ""}`);
+    it.append(sw, `${s.name} ${s.mean.toFixed(1)}${s.gpu != null ? ` / ${s.gpu.toFixed(1)}` : ""}`);
     legend.append(it);
   }
   box.append(bar, axis, legend);

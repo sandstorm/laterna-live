@@ -3,7 +3,7 @@
 //! thread: GPU work shows up where something waits for it (a swap, a readback, a fence).
 //!
 //! The switcher's MEs (live/bus.rs) mark these stages; the web page draws them as a bar against the frame period.
-//! Idle stages (waiting for the show clock or for the next frame) are time the ME has to spare, not cost.
+//! Idle stages (waiting for the show clock, the next frame or the display's refresh) are time the ME has to spare, not cost.
 //! GPU time (gpu_timer.rs) is added per stage where the context can measure it; it arrives a frame or two late,
 //! so it is averaged over the results that came in during the second.
 
@@ -23,7 +23,7 @@ pub enum Stage {
     Compose,
     /// DeckLink, Syphon, PNG (a DeckLink card's full queue paces the ME here)
     Outputs,
-    /// the output window's swap (with vsync the display paces the ME here)
+    /// the output window's swap: with vsync nearly all of it waits for the display's next refresh
     Window,
     /// the copy for the multiview and the web page's tally
     Multiview,
@@ -52,7 +52,7 @@ impl Stage {
 
     /// Spare time, not work.
     pub fn idle(self) -> bool {
-        matches!(self, Stage::Clock | Stage::Pace)
+        matches!(self, Stage::Clock | Stage::Window | Stage::Pace)
     }
 }
 
