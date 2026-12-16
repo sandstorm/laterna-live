@@ -214,7 +214,10 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn about_to_wait(&mut self, _el: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        if crate::stop::asked() {
+            el.exit();
+        }
         if let Some(r) = &self.running {
             r.window.request_redraw();
         }
@@ -231,6 +234,8 @@ impl ApplicationHandler for App {
                 eprintln!("{}", e);
             }
         }
+        // let go of the cards here: after Cmd+Q the process ends without coming back from the event loop
+        self.outputs.clear();
     }
 }
 

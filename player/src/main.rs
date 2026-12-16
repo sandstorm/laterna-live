@@ -51,6 +51,7 @@ use output::Output;
 #[cfg(feature = "live")]
 mod timing;
 mod steady;
+mod stop;
 mod window;
 mod display;
 mod gpu_probe;
@@ -220,6 +221,7 @@ fn play(f: &HashMap<String, String>) -> Result<(), String> {
         let _ = audio::SPEC.set(spec.clone());
     }
     let assets = f.get("assets").cloned();
+    stop::install();
     let outputs = live_outputs(f)?;
     if f.contains_key("no-window") {
         return play_headless(f, &path, assets.as_ref(), outputs);
@@ -482,7 +484,7 @@ fn play_headless(f: &HashMap<String, String>, path: &str, assets: Option<&String
         }
         // the card's clock: frame k is shown at k / rate (scheduled back to back); else the system clock
         let elapsed = if clocked.is_some() { (k - first) as f64 / fps } else { start.elapsed().as_secs_f64() };
-        if seconds.is_some_and(|s| elapsed >= s) {
+        if seconds.is_some_and(|s| elapsed >= s) || stop::asked() {
             break;
         }
         if let Some(c) = &control {

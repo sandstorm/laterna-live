@@ -234,15 +234,6 @@ pub struct OutputWindow {
     pub display: Option<usize>,
 }
 
-/// Ctrl+C: quit cleanly (outputs closed); a second one ends the process at once.
-static INTERRUPTED: AtomicBool = AtomicBool::new(false);
-
-extern "C" fn on_sigint(_: libc::c_int) {
-    if INTERRUPTED.swap(true, Ordering::Relaxed) {
-        unsafe { libc::_exit(130) };
-    }
-}
-
 /// The multiview: per bus a row of two tiles (PVW | PGM) this wide each, after the active-bus stripe.
 pub(crate) const TILE_W: i32 = 640;
 const STRIPE: i32 = 8;
@@ -305,6 +296,7 @@ struct App {
     ctrl: bool,
     quit_armed: Option<Instant>,
     quit: bool,
+    closed: bool,
     /// (bus, open, fullscreen) at the next chance (needs the event loop)
     want_output: Vec<(usize, bool, bool)>,
     started: Instant,
@@ -336,7 +328,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
     if opts.buses.is_empty() {
         return Err("no buses".into());
     }
-    unsafe { libc::signal(libc::SIGINT, on_sigint as *const () as usize) };
+    crate::stop::install();
     let script = match std::mem::replace(&mut opts.demo, Demo::Off) {
         Demo::Script(s) => s,
         Demo::Show => {
@@ -374,6 +366,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         ctrl: false,
         quit_armed: None,
         quit: false,
+        closed: false,
         want_output: vec![],
         started: Instant::now(),
         next_mv: Instant::now(),
@@ -956,7 +949,7 @@ impl App {
             return;
         }
         let now = self.started.elapsed().as_secs_f64();
-        if self.opts.seconds.is_some_and(|s| now >= s) || INTERRUPTED.load(Ordering::Relaxed) {
+        if self.opts.seconds.is_some_and(|s| now >= s) || crate::stop::asked() {
             self.quit = true;
             return;
         }
@@ -1173,7 +1166,11 @@ impl App {
         }
     }
 
+    /// Lets go of everything, the outputs above all; a second call does nothing.
     fn close(&mut self) {
+        if std::mem::replace(&mut self.closed, true) {
+            return;
+        }
         self.watchdog = None;
         self.measure_report();
         // a stuck patch can hold the GL turn all of this waits for
@@ -1197,7 +1194,9 @@ impl App {
             r.multiview.delete(g);
             drop(guard);
             // dropping the bus handles ends their threads (outputs closed, GL objects freed)
+            self.say("quitting: closing the outputs");
             drop(r);
+            self.say("outputs closed");
         }
         if let Some((t, stop)) = self.clock_thread.take() {
             stop.store(true, Ordering::Relaxed);
@@ -1428,7 +1427,7 @@ impl ApplicationHandler for App {
         }
         #[cfg(target_os = "macos")]
         self.check_displays();
-        if INTERRUPTED.load(Ordering::Relaxed) {
+        if crate::stop::asked() {
             el.exit();
         }
         if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
@@ -1445,6 +1444,7 @@ impl ApplicationHandler for App {
         }
     }
 
+    /// (after Cmd+Q the process ends without coming back from the event loop: the outputs are closed here)
     fn exiting(&mut self, _el: &ActiveEventLoop) {
         self.close();
     }
