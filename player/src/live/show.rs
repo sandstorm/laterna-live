@@ -18,6 +18,9 @@ pub struct Show {
     pub clock: Option<String>,
     /// "onTop": false starts the multiview as a normal window (default: above other windows)
     pub on_top: Option<bool>,
+    /// "keepDisplayMode": true leaves the display of a fullscreen output as it is set (default, macOS: full HD at the
+    /// show's frame rate while the output is open)
+    pub keep_display_mode: bool,
 }
 
 /// `<dir>/show.json`: {"fps": 50, "clock": "VIDEO" | "internal",
@@ -107,7 +110,8 @@ pub fn read(dir: &Path) -> Result<Show, String> {
         return Err(format!("{}: clock {}: \"internal\" or an ME's name", file.display(), c));
     }
     let on_top = v.get("onTop").and_then(|t| t.as_bool());
-    Ok(Show { mes: out, groups, fps, clock, on_top })
+    let keep_display_mode = v.get("keepDisplayMode").and_then(|t| t.as_bool()).unwrap_or(false);
+    Ok(Show { mes: out, groups, fps, clock, on_top, keep_display_mode })
 }
 
 #[cfg(test)]
@@ -140,6 +144,7 @@ mod tests {
             "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, {"syphon": "led", "me": "LED"}]}"#);
         let s = s.unwrap();
         assert_eq!((s.fps, s.clock.as_deref(), s.on_top), (Some(50.0), Some("VIDEO"), Some(false)));
+        assert!(!s.keep_display_mode);
         assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(true))]);
         assert_eq!(s.groups[0].folder, dir.join("led"));
         let led = &s.mes[0];

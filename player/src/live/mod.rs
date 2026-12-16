@@ -82,6 +82,9 @@ pub struct Options {
     pub seconds: Option<f64>,
     /// --no-window: outputs only
     pub no_window: bool,
+    /// show.json "keepDisplayMode": an output's display is not switched to the show's mode
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub keep_display_mode: bool,
     pub fps: f64,
     /// the web page (control surface + editor) on this address; None = off (--no-web)
     pub web: Option<String>,
@@ -212,6 +215,8 @@ struct UiBus {
     cur: Option<(GLuint, Option<GLuint>)>,
     out: Option<OutWin>,
     monitor: Option<MonitorHandle>,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    fps: f64,
 }
 
 struct OutWin {
@@ -219,6 +224,9 @@ struct OutWin {
     surface: Arc<bus::OutSurface>,
     window: Window,
     visible: bool,
+    /// its display, switched to the show's mode while it is fullscreen
+    #[cfg(target_os = "macos")]
+    switched: Option<crate::display::Switched>,
 }
 
 /// Field order = drop order: the buses (their threads end and free their GL objects) before the context.
@@ -257,6 +265,9 @@ struct App {
     /// the multiview's next frame (it is drawn at MULTIVIEW_FPS, without waiting for the display: a swap that
     /// waits holds ANGLE's lock and would stall the buses)
     next_mv: Instant,
+    /// when the output windows' displays are looked at again (`check_displays`)
+    #[cfg(target_os = "macos")]
+    next_check: Instant,
     snaps: usize,
     /// P / a web snap: taken in the next frame (with the GL lock)
     snap_pending: bool,
@@ -305,6 +316,8 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         want_output: vec![],
         started: Instant::now(),
         next_mv: Instant::now(),
+        #[cfg(target_os = "macos")]
+        next_check: Instant::now(),
         snaps: 0,
         snap_pending: false,
         error: None,
@@ -330,6 +343,7 @@ impl App {
 
     /// Starts the buses (sharing textures with `gl`), the multiview and the web page.
     fn init(&mut self, gl: Headless, mv_window: Option<(WindowSurface, Window)>, el: Option<&ActiveEventLoop>) -> Result<(), String> {
+        crate::display::stay_awake();
         let renderer = gl.gl.string(gl::RENDERER);
         self.say(format!("renderer: {}", renderer));
         // ANGLE on its OpenGL backend breaks with contexts used from several threads at once: take turns there
@@ -394,6 +408,7 @@ impl App {
                 master: master == Some(reader),
                 reader,
             };
+            let fps = settings.fps;
             let name = spec.name.clone();
             let h = bus::start(spec, group, settings, self.opts.make_outputs, self.log.clone(), multi).map_err(|e| format!("bus {}: {}", name, e))?;
             // framebuffers in this context on the bus's textures
@@ -407,7 +422,7 @@ impl App {
             }
             // the brightness it had
             h.send(Cmd::Act(Action::Brightness(pool.brightness(&h.name) as f32)));
-            buses.push(UiBus { h, read, cur: None, out: None, monitor });
+            buses.push(UiBus { h, read, cur: None, out: None, monitor, fps });
         }
         let mv_h: i32 = buses.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
         let mv_size = (STRIPE + 2 * TILE_W, mv_h.max(1));
@@ -526,6 +541,8 @@ impl App {
     /// Opens (first time: creates) or hides a bus's output window. Fullscreen goes to its display.
     fn set_output(&mut self, el: &ActiveEventLoop, i: usize, open: bool, fullscreen: bool) -> Result<(), String> {
         let vsync = self.opts.vsync;
+        #[allow(unused_mut)]
+        let mut said: Vec<String> = vec![];
         let Some(r) = self.running.as_mut() else { return Ok(()) };
         let Some(b) = r.buses.get_mut(i) else { return Ok(()) };
         if !open {
@@ -534,6 +551,9 @@ impl App {
                 o.window.set_fullscreen(None);
                 o.window.set_visible(false);
                 o.visible = false;
+                o.surface.set_advice(None);
+                #[cfg(target_os = "macos")]
+                drop(o.switched.take());
             }
             return Ok(());
         }
@@ -550,14 +570,29 @@ impl App {
             let surface = {
                 let _turn = r.gl.turn();
                 let s = r.gl.create_window_surface(crate::window::native_window(&window)?, vsync)?;
+                crate::window::plain_output(&window);
                 // the bus thread makes it current with its context
                 r.gl.make_current_surfaceless();
                 s
             };
-            b.out = Some(OutWin { surface: Arc::new(bus::OutSurface::new(surface)), window, visible: false });
+            b.out = Some(OutWin { surface: Arc::new(bus::OutSurface::new(surface)), window, visible: false, #[cfg(target_os = "macos")] switched: None });
         }
         let o = b.out.as_mut().unwrap();
         o.window.set_visible(true);
+        #[cfg(target_os = "macos")]
+        if let Some(m) = b.monitor.as_ref().filter(|_| fullscreen) {
+            use winit::platform::macos::MonitorHandleExtMacOS;
+            let (id, size, fps) = (m.native_id(), crate::display::wanted_size((b.h.frames.width, b.h.frames.height)), b.fps);
+            if !self.opts.keep_display_mode && o.switched.is_none() {
+                match crate::display::switch(id, size, fps) {
+                    Ok(s) => o.switched = s,
+                    Err(e) => said.push(format!("{}: {}", b.h.name, e)),
+                }
+            }
+            if let Some(m) = crate::display::current(id) {
+                said.push(format!("{}: output display {}{}", b.h.name, m, if o.switched.is_some() { " (switched for the show)" } else { "" }));
+            }
+        }
         if fullscreen {
             o.window.set_fullscreen(Some(Fullscreen::Borderless(b.monitor.clone())));
         }
@@ -568,7 +603,32 @@ impl App {
             b.h.send(Cmd::Window(Some(o.surface.clone())));
         }
         o.visible = true;
+        for s in said {
+            self.say(s);
+        }
         Ok(())
+    }
+
+    /// Every second: do the fullscreen outputs' displays fit the show? The control page and the log say what is wrong.
+    #[cfg(target_os = "macos")]
+    fn check_displays(&mut self) {
+        use winit::platform::macos::MonitorHandleExtMacOS;
+        if Instant::now() < self.next_check {
+            return;
+        }
+        self.next_check = Instant::now() + Duration::from_secs(1);
+        let mut said = vec![];
+        for b in self.running.iter().flat_map(|r| &r.buses) {
+            let Some(o) = b.out.as_ref().filter(|o| o.visible) else { continue };
+            let id = o.window.fullscreen().and(o.window.current_monitor()).map(|m| m.native_id());
+            let advice = id.and_then(|id| crate::display::check(id, crate::display::wanted_size((b.h.frames.width, b.h.frames.height)), b.fps));
+            if o.surface.set_advice(advice.clone()) {
+                said.push(format!("{}: output display: {}", b.h.name, advice.unwrap_or("fits the show".into())));
+            }
+        }
+        for s in said {
+            self.say(s);
+        }
     }
 
     fn bus_count(&self) -> usize {
@@ -1013,6 +1073,11 @@ impl ApplicationHandler for App {
             // closing an output window hides it; closing the multiview is a quit request like Q
             WindowEvent::CloseRequested if out_bus.is_some() => self.want_output.push((out_bus.unwrap(), false, false)),
             WindowEvent::CloseRequested => self.pending.push((None, Action::Quit)),
+            WindowEvent::ScaleFactorChanged { .. } => {
+                if let Some(o) = out_bus.and_then(|i| r.buses[i].out.as_ref()) {
+                    crate::window::plain_output(&o.window);
+                }
+            }
             WindowEvent::ModifiersChanged(m) => self.ctrl = m.state().control_key() || m.state().super_key(),
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
                 if let Some(a) = window_key(&logical_key, self.ctrl) {
@@ -1039,6 +1104,8 @@ impl ApplicationHandler for App {
                 Err(e) => self.say(format!("{}: output window: {}", name, e)),
             }
         }
+        #[cfg(target_os = "macos")]
+        self.check_displays();
         if INTERRUPTED.load(Ordering::Relaxed) {
             el.exit();
         }

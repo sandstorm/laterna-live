@@ -148,11 +148,20 @@ pub struct OutSurface {
     size: AtomicU64,
     /// its display's refresh rate in mHz (0: unknown), kept current by the UI thread
     refresh_mhz: AtomicU64,
+    /// what is wrong with its display's mode (display.rs), looked at by the UI thread
+    advice: Mutex<Option<String>>,
 }
 
 impl OutSurface {
     pub fn new(surface: WindowSurface) -> OutSurface {
-        OutSurface { surface, size: AtomicU64::new(0), refresh_mhz: AtomicU64::new(0) }
+        OutSurface { surface, size: AtomicU64::new(0), refresh_mhz: AtomicU64::new(0), advice: Mutex::new(None) }
+    }
+    /// Notes what is wrong with the display; whether that is new.
+    pub fn set_advice(&self, a: Option<String>) -> bool {
+        let mut now = self.advice.lock().unwrap();
+        let new = *now != a;
+        *now = a;
+        new
     }
     pub fn set_refresh(&self, mhz: u32) {
         self.refresh_mhz.store(mhz as u64, Ordering::Relaxed);
@@ -930,6 +939,7 @@ impl Bus {
         self.stuck = stuck;
         let mut v: Vec<String> = self.down.iter().map(|(r, e)| format!("OUTPUT DOWN: {}: {}", super::route::describe(r), e)).collect();
         v.extend(self.window_down.iter().map(|(e, _)| format!("OUTPUT DOWN: window: {} (tried again every second)", e)));
+        v.extend(self.window.as_ref().and_then(|w| w.advice.lock().unwrap().clone()).map(|a| format!("output display: {}", a)));
         v.extend(crashed.into_iter().map(|(n, e)| format!("{}: {}; its last frame stays, cue it again for a new copy", n, e)));
         v.extend(self.stuck.iter().map(|n| format!("{}: hangs; its last frame stays, cue it again for a new copy", n)));
         self.crashed.take_if(|(_, t)| t.elapsed() > CRASH_SHOWN);

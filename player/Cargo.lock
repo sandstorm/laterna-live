@@ -291,6 +291,7 @@ dependencies = [
  "cables-core",
  "cap-std",
  "cc",
+ "core-graphics",
  "gltf",
  "isf",
  "libc",

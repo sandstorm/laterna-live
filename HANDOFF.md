@@ -51,6 +51,10 @@ and what is known to be imperfect.
 - **Serialized GL**: a thread that reads a file, decodes or waits gives its turn up with `gl::without_turn` (do it in every
   new op that does so); loading gives it up between ops and before each shader compile (`gl::let_others`). One op or one
   compile still holds it. On ANGLE/Metal there are no turns and both do nothing.
+- **Output displays, macOS** (display.rs; owner decision 2026-12-16): fullscreen outputs switch their display to the show's
+  mode for the life of the app (`ConfigureForAppOnly`), look at it every second and warn. A display that was unplugged comes
+  back with its own mode: the page warns, F switches it again after the output was closed (O). Output windows are opaque
+  (window.rs `plain_output`), so macOS can show them without compositing; whether that happens is not measured.
 - **Images set live** (`Engine::background_loading`, texture ops): decoded on a thread, the old one stays until then.
   Loading a patch and renders still wait for them. glTF files, GltfTexture and FontFile are read on the source's thread.
 - **Animation time** (live and `play` with vsync) advances by whole frame periods per tick of the show clock (steady.rs),

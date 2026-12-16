@@ -134,6 +134,8 @@ impl App {
 
         let gl = Headless::for_windows(self.opts.width, self.opts.height, native_display(&window)?)?;
         let surface = gl.create_window_surface(native_window(&window)?, self.opts.vsync)?;
+        plain_output(&window);
+        crate::display::stay_awake();
         eprintln!("renderer: {}", gl.gl.string(crate::gl::RENDERER));
         let patch = (self.load)(&gl)?;
         gl.bind_default();
@@ -165,6 +167,7 @@ impl ApplicationHandler for App {
         let Some(r) = self.running.as_mut() else { return };
         match event {
             WindowEvent::CloseRequested => el.exit(),
+            WindowEvent::ScaleFactorChanged { .. } => plain_output(&r.window),
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, repeat: false, .. }, .. } => {
                 match logical_key.as_ref() {
                     Key::Named(NamedKey::Escape) => el.exit(),
@@ -240,6 +243,40 @@ pub(crate) fn native_display(window: &Window) -> Result<Option<NativeDisplay>, S
         }),
         _ => None,
     })
+}
+
+/// Output windows show their picture as it is, without what is behind them: macOS then need not mix them with other
+/// windows. Called again when the window moved to a display with another scale (its pixels follow).
+pub(crate) fn plain_output(window: &Window) {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2::runtime::AnyObject;
+        use objc2::{class, msg_send};
+        let Ok(handle) = window.window_handle() else { return };
+        let RawWindowHandle::AppKit(h) = handle.as_raw() else { return };
+        unsafe {
+            let host = metal_host_layer(h.ns_view.as_ptr(), window.scale_factor()) as *mut AnyObject;
+            let _: () = msg_send![&*host, setOpaque: true];
+            // the CAMetalLayer ANGLE made
+            let layers: *mut AnyObject = msg_send![&*host, sublayers];
+            if !layers.is_null() {
+                let n: usize = msg_send![layers, count];
+                for i in 0..n {
+                    let l: *mut AnyObject = msg_send![layers, objectAtIndex: i];
+                    let _: () = msg_send![l, setOpaque: true];
+                }
+            }
+            let view = &*(h.ns_view.as_ptr() as *const AnyObject);
+            let win: *mut AnyObject = msg_send![view, window];
+            if !win.is_null() {
+                let black: *mut AnyObject = msg_send![class!(NSColor), blackColor];
+                let _: () = msg_send![win, setOpaque: true];
+                let _: () = msg_send![win, setBackgroundColor: black];
+            }
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
 }
 
 pub(crate) fn native_window(window: &Window) -> Result<*mut c_void, String> {

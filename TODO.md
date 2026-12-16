@@ -178,8 +178,8 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
       decoded in the background (P10), serialized GL gives way while loading (P3). Not checked: unplug an audio interface
       on air; late frames while a heavy patch loads, on the show machine (P3: if shader compiles show on ANGLE/Metal, a
       program binary cache).
-- [ ] Late frames with an output window on a laptop: single missed refreshes ("window 33 ms") while the patches need
-      under 1 ms. See whether they stay with the output fullscreen on its own display.
+- [ ] Check on a Mac with an HDMI display: the mode switch (and back), the warnings on the control page, and whether single
+      missed refreshes ("window 33 ms") stay with the output fullscreen and opaque on its own display.
 - [ ] Open from REVIEW-2026-12-16.md: S6 (PIN length, lockout), then P9 (video decoder threads, measure).
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).

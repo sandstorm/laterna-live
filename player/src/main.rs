@@ -50,6 +50,7 @@ use output::Output;
 mod timing;
 mod steady;
 mod window;
+mod display;
 mod gpu_probe;
 #[cfg(feature = "live")]
 mod gpu_timer;
@@ -270,7 +271,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
                 let routes = live::route::from_flags(&name, f);
                 let group = live::pool::Group { name: name.clone(), folder: folder.clone(), restart: None };
                 let me = live::bus::BusSpec { name, folder: Some(folder.clone()), config: live::bus::MeConfig::from_flags(f)?, routes, window };
-                (folder, live::show::Show { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None })
+                (folder, live::show::Show { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None, keep_display_mode: false })
             }
             _ => return Err("live: --folder <dir> (one bus) or --show <dir> (show.json)".into()),
         };
@@ -308,6 +309,7 @@ fn live(f: &HashMap<String, String>) -> Result<(), String> {
             edit: !f.contains_key("no-edit"),
             edit_pgm: !f.contains_key("no-edit-pgm"),
             on_top: !f.contains_key("no-on-top") && sh.on_top.unwrap_or(true),
+            keep_display_mode: sh.keep_display_mode,
             show_file: show.map(|d| std::path::Path::new(d).join("show.json")),
             devices: decklink_devices,
         };
