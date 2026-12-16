@@ -198,7 +198,7 @@ fn new_routes(old: &[Route], result: &Value) -> Result<Vec<Route>, String> {
     let mut routes: Vec<Route> = old.iter().filter(|r| stays(r, result)).cloned().collect();
     for o in result["outputs"].as_array().into_iter().flatten() {
         let spec = o["decklink"].as_str().ok_or("an output without a device")?;
-        routes.push(Route { sink: Sink::DeckLink(spec.into()), me: me.into(), feed, ftb: true, trim: 1.0 });
+        routes.push(Route { sink: Sink::DeckLink(spec.into()), me: me.into(), feed, ftb: true, trim: 1.0, on: true });
     }
     Ok(routes)
 }

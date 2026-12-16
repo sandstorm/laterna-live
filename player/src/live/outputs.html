@@ -58,7 +58,9 @@ svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-eve
 .out .ctl label.trim b { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text, #ddd); }
 .out .ctl label.trim.low b { color: #f5c542; }
 .out .route { padding: 6px 10px; }
-.out .rm { background: transparent; color: var(--dim); padding: 4px 8px; }
+.out .rm { background: #4a1715; color: #ff9b94; padding: 6px 12px; font-weight: 700; }
+.out .sw { min-width: 64px; min-height: 44px; padding: 6px 12px; font-weight: 800; color: var(--dim); } .out .sw.on { background: var(--green); color: #000; }
+.out.off .title, .out.off .icon, .out.off .src, .out.off .ctl, .out.off .conn { opacity: .4; }
 .conn { display: flex; gap: 4px; margin-top: 8px; }
 .conn span { font: 11px/1 ui-monospace, Menlo, monospace; padding: 4px 6px; border-radius: 4px; background: #000; color: var(--dim); border: 1px solid #333; }
 .conn span.fill { color: #fff; border-color: #666; }
@@ -109,7 +111,8 @@ select, .out .route, .out .rm, .feed { min-height: 44px; } select { font-size: 1
 <body>
 <div class="top"><h1>Outputs</h1><a href="/">← switcher</a></div>
 <p class="lead">Every ME sends feeds: the whole program, the program without keys (clean), each key alone or both keys
-(on transparent, for fill + key). Tap an output, then the feed it should show. Changes go live only when you apply them.</p>
+(on transparent, for fill + key). Tap an output, then the feed it should show; its button at the right switches it on or off.
+Changes go live only when you apply them.</p>
 <div class="board" id="board">
   <svg class="wires" id="wires"></svg>
   <div class="col"><h2>MEs AND THEIR FEEDS</h2><div id="mes"></div></div>
@@ -164,8 +167,9 @@ const devName = (id) => info.devices.find((d) => d.id === id)?.name ?? `device $
 
 /** every ME gets a window route (program, FTB) unless it has one */
 function withWindows(routes) {
-  const out = routes.map((r) => ({ ...r }));
-  for (const m of info.mes) if (!out.some((r) => r.window && r.me === m.name)) out.push({ window: true, me: m.name, feed: "program", ftb: true });
+  const open = (me) => info.windows?.[me] ?? false;
+  const out = routes.map((r) => ({ ...r, on: r.window ? open(r.me) : r.on !== false }));
+  for (const m of info.mes) if (!out.some((r) => r.window && r.me === m.name)) out.push({ window: true, me: m.name, feed: "program", ftb: true, on: open(m.name) });
   return out;
 }
 
@@ -187,6 +191,15 @@ function refreshDown(force) {
   fetch("/api/outputs", { cache: "no-store" }).then((r) => r.json()).then((s) => {
     const changed = JSON.stringify(s.down) !== JSON.stringify(info.down);
     info.down = s.down;
+    info.windows = s.windows;
+    // a window opened or closed at the computer meanwhile
+    for (const a of applied.filter((r) => r.window)) {
+      const is = s.windows?.[a.me] ?? false, d = draft.find((r) => key(r) === key(a));
+      if (a.on === is) continue;
+      if (d && d.on === a.on) d.on = is;
+      a.on = is;
+      force = true;
+    }
     if (s.setup?.running && !$("setup").open) showSetup();
     if (changed || force === true) render();
   }).catch(() => {});
@@ -224,7 +237,7 @@ function connectors(r) {
 
 function outCard(r, i) {
   const [icon, name, sub] = title(r);
-  const d = el("div", "out" + (sel === i ? " sel" : ""));
+  const d = el("div", "out" + (sel === i ? " sel" : "") + (r.on ? "" : " off"));
   d.style.setProperty("--mec", meColor(r.me));
   const was = applied.find((a) => key(a) === key(r));
   if (!was || !same(was, r)) d.classList.add("changed");
@@ -235,6 +248,18 @@ function outCard(r, i) {
   const route = el("button", "route", sel === i ? "tap a feed…" : "route");
   route.onclick = (ev) => { ev.stopPropagation(); sel = sel === i ? null : i; render(); };
   row.append(el("div", "icon", icon), t, src, route);
+  if (!r.window) {
+    const rm = el("button", "rm", "✕ remove");
+    rm.onclick = (ev) => { ev.stopPropagation(); draft.splice(i, 1); sel = null; render(); };
+    row.append(rm);
+  }
+  // (without windows there is nothing to open)
+  if (!r.window || info.windows) {
+    const sw = el("button", "sw" + (r.on ? " on" : ""), r.on ? "ON" : "OFF");
+    sw.title = r.on ? "switch it off; its settings stay" : "switch it on";
+    sw.onclick = (ev) => { ev.stopPropagation(); draft[i].on = !r.on; sel = null; render(); };
+    row.append(sw);
+  }
   d.append(row);
   const down = downOf(r);
   if (down) {
@@ -247,6 +272,8 @@ function outCard(r, i) {
     d.append(box);
   }
   const ctl = el("div", "ctl");
+  // a tap on a menu or slider is not one on the card: that draws the cards again, and the open menu is gone
+  ctl.onclick = (ev) => ev.stopPropagation();
   if (r.decklink !== undefined) {
     const dl = parseDl(r.decklink);
     const dev = info.devices.find((x) => x.id === dl.dev);
@@ -264,11 +291,6 @@ function outCard(r, i) {
   ftb.onchange = () => { draft[i].ftb = ftb.checked; render(); };
   ftbl.append(ftb, "fades with FTB");
   ctl.append(ftbl, trimControl(r, i));
-  if (!r.window) {
-    const rm = el("button", "rm", "remove");
-    rm.onclick = (ev) => { ev.stopPropagation(); draft.splice(i, 1); sel = null; render(); };
-    ctl.append(rm);
-  }
   d.append(ctl);
   const c = connectors(r);
   if (c) d.append(c);
@@ -295,7 +317,7 @@ function meCard(m) {
   for (const f of feedsOf(m.keys ?? 2)) {
     const b = el("button", "feed");
     b.dataset.me = m.name; b.dataset.feed = f.id;
-    if (draft.some((r) => r.me === m.name && r.feed === f.id)) b.classList.add("used");
+    if (draft.some((r) => r.on && r.me === m.name && r.feed === f.id)) b.classList.add("used");
     if (sel !== null) b.classList.add("target");
     const txt = el("div"); txt.append(el("b", "", f.label), el("br"), el("small", "", f.desc));
     const pic = el("div", "pic" + (f.pic.includes("bg") ? "" : " checker"));
@@ -323,7 +345,7 @@ function addButtons() {
     const b = el("button", "", `+ DeckLink ${d.id}: ${d.name}`);
     b.onclick = () => {
       const mode = d.modes.find((m) => m === "1080p50") ?? d.modes[0] ?? "1080p50";
-      draft.push({ decklink: `${d.id}:${mode}:fill`, me, feed: "program", ftb: true });
+      draft.push({ decklink: `${d.id}:${mode}:fill`, me, feed: "program", ftb: true, on: true });
       sel = draft.length - 1; render();
     };
     box.append(b);
@@ -333,7 +355,7 @@ function addButtons() {
     b.onclick = () => {
       let n = "cables-native", k = 2;
       while (draft.some((r) => r.syphon === n)) n = `cables-native ${k++}`;
-      draft.push({ syphon: n, me, feed: "program", ftb: true }); sel = draft.length - 1; render();
+      draft.push({ syphon: n, me, feed: "program", ftb: true, on: true }); sel = draft.length - 1; render();
     };
     box.append(b);
   }
@@ -389,6 +411,7 @@ function changes() {
   for (const r of draft) {
     const a = applied.find((x) => key(x) === key(r));
     if (!a) out.push({ text: `${name(r)}: new, shows ${what(r)}`, warn: false });
+    else if (a.on !== r.on) out.push({ text: `${name(r)}: ${r.on ? `on, shows ${what(r)}` : "off"}`, warn: !r.on });
     else if (!same(a, r)) {
       const sig = r.decklink !== undefined && a.decklink !== r.decklink ? ` (${dl(parseDl(a.decklink))} → ${dl(parseDl(r.decklink))})` : "";
       out.push({ text: `${name(r)}: ${what(a)} → ${what(r)}${sig}`, warn: false });
@@ -396,7 +419,7 @@ function changes() {
   }
   for (const a of applied) if (!draft.some((r) => key(r) === key(a))) out.push({ text: `${name(a)}: removed (stops sending)`, warn: false });
   // an ME whose set of DeckLink outputs changes reopens all of them (they start together, in sync)
-  const set = (rs, me) => rs.filter((r) => r.me === me && r.decklink !== undefined).map((r) => r.decklink).sort().join("|");
+  const set = (rs, me) => rs.filter((r) => r.me === me && r.on && r.decklink !== undefined).map((r) => r.decklink).sort().join("|");
   for (const m of info.mes) {
     if (set(applied, m.name) !== set(draft, m.name) && set(applied, m.name) !== "")
       out.push({ text: `the DeckLink outputs of ${m.name} restart: black for about a second`, warn: true });
@@ -410,6 +433,7 @@ function drawWires() {
   svg.replaceChildren();
   for (const o of document.querySelectorAll(".out")) {
     const r = draft[+o.dataset.i];
+    if (!r.on) continue;
     const f = document.querySelector(`.feed[data-me="${CSS.escape(r.me)}"][data-feed="${r.feed}"]`);
     if (!f) continue;
     const a = f.getBoundingClientRect(), b = o.getBoundingClientRect();

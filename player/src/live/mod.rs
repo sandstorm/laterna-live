@@ -211,6 +211,10 @@ pub struct Switches {
     pub on_top: AtomicBool,
     /// there is a multiview window (not --no-window)
     pub multiview: AtomicBool,
+    /// per ME: its output window is open
+    pub windows: Mutex<Vec<bool>>,
+    /// the Outputs page opens or closes these (ME, open)
+    pub want_windows: Mutex<Vec<(usize, bool)>>,
 }
 
 /// Ctrl+C: quit cleanly (outputs closed); a second one ends the process at once.
@@ -240,6 +244,8 @@ struct UiBus {
     monitor: Option<MonitorHandle>,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     fps: f64,
+    /// its output window goes fullscreen (show.json, and the display is there)
+    full: bool,
 }
 
 struct OutWin {
@@ -391,7 +397,7 @@ impl App {
         let group = gl.share_group();
         let multi = self.specs.len() > 1;
         // the routing as show.json / the command line gave it (the Outputs page shows and changes it)
-        let routes: Vec<route::Route> = self.specs.iter().flat_map(|s| s.routes.iter().cloned()).collect();
+        let mut routes: Vec<route::Route> = self.specs.iter().flat_map(|s| s.routes.iter().cloned()).collect();
         let legacy: Vec<(String, std::path::PathBuf)> = self.specs.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
         let pool = Arc::new(pool::Pool::new(self.opts.root.clone(), self.opts.groups.clone(), self.opts.restart_at_take, &legacy)?);
         self.say(format!("{} patches in {} group{}", pool.entries().len(), pool.groups.len(), if pool.groups.len() == 1 { "" } else { "s" }));
@@ -406,7 +412,7 @@ impl App {
             Some("internal") => None,
             Some(name) => Some(self.specs.iter().position(|s| s.name == name).ok_or(format!("clock: no ME {}", name))?),
             None if self.specs.len() == 1 => Some(0),
-            None => self.specs.iter().position(|s| s.routes.iter().any(|r| matches!(r.sink, route::Sink::DeckLink(_)))),
+            None => self.specs.iter().position(|s| s.routes.iter().any(|r| r.on && matches!(r.sink, route::Sink::DeckLink(_)))),
         };
         match master {
             Some(m) => self.say(format!("show clock: ME {}", self.specs[m].name)),
@@ -445,6 +451,7 @@ impl App {
             };
             let fps = settings.fps;
             let name = spec.name.clone();
+            let off = spec.routes.iter().any(|r| r.sink == route::Sink::Window && !r.on);
             let h = bus::start(spec, group, settings, self.opts.make_outputs, self.log.clone(), multi).map_err(|e| format!("bus {}: {}", name, e))?;
             // framebuffers in this context on the bus's textures
             let _turn = gl.turn();
@@ -452,12 +459,18 @@ impl App {
             for &(pgm, pvw) in &h.frames.textures {
                 read.push((wrap_texture(&gl.gl, pgm)?, wrap_texture(&gl.gl, pvw)?));
             }
-            if let Some((_, full)) = h.window {
-                self.want_output.push((buses.len(), true, full && !missing));
+            let full = h.window.is_some_and(|w| w.1) && !missing;
+            let open = h.window.is_some() && !off;
+            if open {
+                self.want_output.push((buses.len(), true, full));
             }
+            for r in routes.iter_mut().filter(|r| r.sink == route::Sink::Window && r.me == h.name) {
+                r.on = open;
+            }
+            self.switches.windows.lock().unwrap().push(open && el.is_some());
             // the brightness it had
             h.send(Cmd::Act(Action::Brightness(pool.brightness(&h.name) as f32)));
-            buses.push(UiBus { h, read, cur: None, out: None, monitor, fps });
+            buses.push(UiBus { h, read, cur: None, out: None, monitor, fps, full });
         }
         let mv_h: i32 = buses.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
         let mv_size = (STRIPE + 2 * TILE_W + BRIGHT_W, mv_h.max(1) + BEAT_H);
@@ -1327,11 +1340,20 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        for (i, open) in std::mem::take(&mut *self.switches.want_windows.lock().unwrap()) {
+            if let Some(b) = self.running.as_ref().and_then(|r| r.buses.get(i)) {
+                self.want_output.push((i, open, b.full));
+            }
+        }
         for (i, open, full) in std::mem::take(&mut self.want_output) {
             let name = self.running.as_ref().and_then(|r| r.buses.get(i)).map(|b| b.h.name.clone()).unwrap_or_default();
             match self.set_output(el, i, open, full) {
                 Ok(()) => self.say(format!("{}: output window {}", name, if open { "open" } else { "hidden" })),
                 Err(e) => self.say(format!("{}: output window: {}", name, e)),
+            }
+            let is = self.running.as_ref().and_then(|r| r.buses.get(i)).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
+            if let Some(w) = self.switches.windows.lock().unwrap().get_mut(i) {
+                *w = is;
             }
         }
         #[cfg(target_os = "macos")]

@@ -93,7 +93,9 @@ pub enum RoutePhase {
 /// the buses keep running with what opened.
 pub fn apply_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route]) -> Result<(), String> {
     super::route::check(routes, &buses.iter().map(|b| b.0.clone()).collect::<Vec<_>>())?;
-    send_routes(buses, routes, &[RoutePhase::Close, RoutePhase::Open])
+    // (one that is switched off is closed as one that is gone)
+    let on: Vec<Route> = routes.iter().filter(|r| r.on).cloned().collect();
+    send_routes(buses, &on, &[RoutePhase::Close, RoutePhase::Open])
 }
 
 /// Every ME tries its failed outputs again now (it does so by itself every few seconds); returns at once.
@@ -729,7 +731,7 @@ impl Bus {
     #[allow(clippy::too_many_arguments)]
     fn new(spec: BusSpec, group: ShareGroup, s: BusSettings, make_outputs: MakeOutputs, log: Log, view: Arc<Mutex<BusView>>, tag: String) -> Result<Bus, String> {
         // the outputs first: a DeckLink mode decides the frame size
-        let sinks: Vec<Route> = spec.routes.iter().filter(|r| r.sink != Sink::Window).cloned().collect();
+        let sinks: Vec<Route> = spec.routes.iter().filter(|r| r.sink != Sink::Window && r.on).cloned().collect();
         let opened = make_outputs(&sinks)?;
         let outputs: Vec<(Route, Box<dyn Output>)> = sinks.into_iter().zip(opened).collect();
         let window_feed = spec.routes.iter().find(|r| r.sink == Sink::Window).map(feed_key).unwrap_or(PROGRAM);
@@ -2255,7 +2257,7 @@ mod tests {
         let out = std::env::temp_dir().join(format!("cn-failing-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
         let frames: Vec<u64> = (1..100_000).collect();
-        let route = |sink| Route { sink, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0 };
+        let route = |sink| Route { sink, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
         let gl = Headless::new(16, 16).unwrap();
         for name in ["fails", "panics"] {
             let dir = out.join(name);
@@ -2329,7 +2331,7 @@ mod tests {
     #[test]
     fn failed_cards_come_back_by_themselves() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0 };
+        let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0, on: true };
         let routes = vec![route("good:1080p50:fill", Feed::Keys), route("bad:1080p50:key", Feed::Keys)];
         let gl = Headless::new(16, 16).unwrap();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
@@ -2446,7 +2448,7 @@ mod tests {
         let out = std::env::temp_dir().join(format!("cn-reroute-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
         let frames: Vec<u64> = (1..100_000).collect();
-        let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(out.join(name).to_string_lossy().into_owned(), frames.clone()), me: me.into(), feed, ftb: true, trim: 1.0 };
+        let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(out.join(name).to_string_lossy().into_owned(), frames.clone()), me: me.into(), feed, ftb: true, trim: 1.0, on: true };
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
@@ -2496,7 +2498,7 @@ mod tests {
     /// context's own.
     #[test]
     fn feed_keys_by_trim() {
-        let r = |trim: f64| Route { sink: Sink::Window, me: "A".into(), feed: Feed::Program, ftb: true, trim };
+        let r = |trim: f64| Route { sink: Sink::Window, me: "A".into(), feed: Feed::Program, ftb: true, trim, on: true };
         assert_eq!(feed_key(&r(1.0)), PROGRAM);
         assert_eq!(feed_key(&r(0.5)), (Feed::Program, true, 500));
         assert_eq!(feed_key(&r(0.5004)), feed_key(&r(0.5)), "steps of 1/1000");

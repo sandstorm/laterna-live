@@ -32,7 +32,7 @@ use tiny_http::{Method, Request, Response, Server};
 use super::bus::{BusView, Log};
 use crate::timing::{Stage, Window};
 use super::pool::Pool;
-use super::route::Route;
+use super::route::{Route, Sink};
 use super::Action;
 use crate::editor::{self, Backend};
 
@@ -46,6 +46,8 @@ fn outputs_state(shared: &Shared) -> Value {
     json!({
         "mes": shared.buses.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1], "keys": b.view.lock().unwrap().dsks.len()})).collect::<Vec<_>>(),
         "routes": routes,
+        // per ME: its output window is open (null: there are no windows)
+        "windows": shared.switches.multiview.load(Ordering::Relaxed).then(|| shared.buses.iter().map(|b| b.name.clone()).zip(shared.switches.windows.lock().unwrap().iter().map(|w| json!(w))).collect::<serde_json::Map<_, _>>()),
         "down": shared.buses.iter().flat_map(|b| b.view.lock().unwrap().down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "devices": devices,
         // the wizard: there, and running now (the page shows it)
@@ -75,7 +77,26 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
         Ok(r) => r,
         Err(e) => return json!({"ok": false, "error": e}),
     };
-    put_routes(shared, &routes)
+    let mut routes = routes;
+    let open = shared.switches.windows.lock().unwrap().clone();
+    let is_open = |me: &str| shared.buses.iter().position(|b| b.name == me).and_then(|i| open.get(i).map(|o| (i, *o)));
+    for (r, v) in routes.iter_mut().zip(v["routes"].as_array().into_iter().flatten()).filter(|(r, _)| r.sink == Sink::Window) {
+        // (a page that does not say: as it is)
+        if v["on"].as_bool().is_none() {
+            r.on = is_open(&r.me).is_none_or(|w| w.1);
+        }
+    }
+    let answer = put_routes(shared, &routes);
+    if answer["ok"] == true || answer["partly"] == true {
+        for r in routes.iter().filter(|r| r.sink == Sink::Window) {
+            if let Some((i, _)) = is_open(&r.me).filter(|w| w.1 != r.on) {
+                shared.switches.want_windows.lock().unwrap().push((i, r.on));
+                // what the page asks for next; right again should it not open
+                shared.switches.windows.lock().unwrap()[i] = r.on;
+            }
+        }
+    }
+    answer
 }
 
 /// Applies a routing and saves it: {"ok", "saved" | "error", "partly": the outputs that opened run}.
@@ -122,6 +143,11 @@ fn save_routes(file: &std::path::Path, routes: &[Route]) -> Result<(), String> {
             for b in list.iter_mut().filter_map(|b| b.as_object_mut()) {
                 b.remove("decklink");
                 b.remove("syphon");
+                // a window opened on the page opens at the next start too
+                let open = routes.iter().any(|r| r.sink == Sink::Window && r.on && b.get("name").or(b.get("folder")).and_then(|n| n.as_str()) == Some(r.me.as_str()));
+                if open && b.get("window").is_none_or(|w| w.is_null() || *w == false) {
+                    b.insert("window".into(), json!(true));
+                }
             }
         }
     }
@@ -875,6 +901,13 @@ pub mod tests {
         assert_eq!(v["x"], 1);
         assert_eq!(v["buses"][0], json!({"name": "KEY", "folder": "k", "width": 1920}));
         assert_eq!(v["outputs"], json!([{"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}]));
+        // windows: one switched on opens at the next start, one switched off does not
+        let window = |on: bool| [Route::parse(&json!({"window": true, "me": "KEY", "on": on}), None).unwrap()];
+        let read = || serde_json::from_str::<Value>(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        save_routes(&file, &window(false)).unwrap();
+        assert_eq!((&read()["buses"][0]["window"], &read()["outputs"][0]["on"]), (&Value::Null, &json!(false)));
+        save_routes(&file, &window(true)).unwrap();
+        assert_eq!((&read()["buses"][0]["window"], &read()["outputs"][0]["on"]), (&json!(true), &Value::Null));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
