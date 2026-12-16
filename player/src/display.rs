@@ -33,7 +33,7 @@ fn rate(hz: f64) -> String {
 }
 
 /// How many refreshes a frame lasts, if it is a whole number (59.94 Hz counts as 60).
-fn refreshes(hz: f64, fps: f64) -> Option<u32> {
+pub fn refreshes(hz: f64, fps: f64) -> Option<u32> {
     let n = (hz / fps).round();
     (n >= 1.0 && (hz - n * fps).abs() <= 0.1 * n).then_some(n as u32)
 }
@@ -60,7 +60,7 @@ fn pick(modes: &[Mode], size: (u64, u64), fps: f64) -> Option<usize> {
 fn advice(m: &Mode, own: bool, mirrored: bool, size: (u64, u64), fps: f64) -> Option<String> {
     let mut v = vec![];
     if m.hz > 0.0 && refreshes(m.hz, fps).is_none() {
-        v.push(format!("it refreshes at {} Hz, the show runs at {} fps: uneven motion, set it to {} Hz", rate(m.hz), rate(fps), rate(fps)));
+        v.push(format!("it refreshes at {} Hz, the show is set to {} fps: set it to {} Hz", rate(m.hz), rate(fps), rate(fps)));
     }
     if !own {
         if m.pixels != m.size {
@@ -219,7 +219,7 @@ mod tests {
     fn says_what_is_wrong() {
         assert_eq!(advice(&m(HD, 1, 50.0), false, false, HD, 50.0), None);
         assert_eq!(advice(&m(HD, 1, 59.94), false, false, HD, 60.0), None);
-        assert!(advice(&m(HD, 1, 60.0), false, false, HD, 50.0).unwrap().contains("60 Hz, the show runs at 50 fps"));
+        assert!(advice(&m(HD, 1, 60.0), false, false, HD, 50.0).unwrap().contains("60 Hz, the show is set to 50 fps"));
         assert!(advice(&m(HD, 2, 50.0), false, false, HD, 50.0).unwrap().contains("scaled"));
         assert!(advice(&m((1280, 720), 1, 50.0), false, false, HD, 50.0).unwrap().contains("1280 × 720, not 1920 × 1080"));
         assert!(advice(&m(HD, 1, 50.0), false, true, HD, 50.0).unwrap().contains("mirrored"));

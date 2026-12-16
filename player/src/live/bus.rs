@@ -166,9 +166,13 @@ impl OutSurface {
     pub fn set_refresh(&self, mhz: u32) {
         self.refresh_mhz.store(mhz as u64, Ordering::Relaxed);
     }
+    /// The display's refresh rate (0: unknown).
+    fn hz(&self) -> f64 {
+        self.refresh_mhz.load(Ordering::Relaxed) as f64 / 1000.0
+    }
     /// Swaps at every n-th refresh, so a 120 Hz display shows a 60 fps bus without rendering twice as often.
     fn interval(&self, fps: f64) -> i32 {
-        let hz = self.refresh_mhz.load(Ordering::Relaxed) as f64 / 1000.0;
+        let hz = self.hz();
         if hz <= 0.0 || fps <= 0.0 {
             return 1;
         }
@@ -241,10 +245,14 @@ pub struct BusView {
     pub reloaded: Option<Instant>,
     /// patches loading (in the background)
     pub loading: Vec<String>,
-    /// frames that came later than 1.5 frame periods (since start)
-    pub late: u64,
-    /// the longest frame interval of the last second, ms
-    pub worst_ms: f64,
+    /// pictures that did not come, over the last minute
+    pub drops: timing::Drops,
+    /// the time between two frames, ms: the show's, or the display's if the output window sets the pace
+    pub pace_ms: f64,
+    /// a DeckLink card sets the pace: the outputs stage mostly waits for it
+    pub clocked: bool,
+    /// the window's display refreshes at this rate, which the ME's frames do not divide evenly
+    pub uneven_hz: Option<f64>,
     /// the bus stopped: why
     pub error: Option<String>,
     /// what is wrong now while the bus goes on: crashed patches it shows, failed outputs, a crash of its own
@@ -641,8 +649,13 @@ struct Bus {
     vsync: bool,
     /// how long the last swap of the output window took (long: it waited for the display)
     swap_ms: f64,
-    late: u64,
-    worst_ms: f64,
+    drops: timing::Drops,
+    /// since the last second: frames the ME itself missed, and those of patches on air (with the last patch's name)
+    skipped: u32,
+    missed: u32,
+    missed_by: Option<Arc<Source>>,
+    /// the sources on air and how many frames each had missed by now
+    on_air: Vec<(*const Source, u64)>,
     /// this frame's stages so far, the clock that marks them, the per-second sums
     times: Times,
     lap: Lap,
@@ -735,8 +748,11 @@ impl Bus {
             window: None,
             vsync: s.vsync,
             swap_ms: 0.0,
-            late: 0,
-            worst_ms: 0.0,
+            drops: Default::default(),
+            skipped: 0,
+            missed: 0,
+            missed_by: None,
+            on_air: vec![],
             times: Times::default(),
             lap: Lap::default(),
             stats: Stats::default(),
@@ -792,8 +808,11 @@ impl Bus {
             let dt = last.elapsed().as_secs_f64();
             last = Instant::now();
             // stutter: a frame later than 1.5 periods (after the first second: loading the first patch)
-            let late = self.frame > 0 && dt > 1.5 * period && self.started.elapsed().as_secs_f64() > 1.0;
-            self.late += late as u64;
+            let pace = self.pace();
+            let late = self.frame > 0 && dt > 1.5 * pace && self.started.elapsed().as_secs_f64() > 1.0;
+            if late {
+                self.skipped += ((dt / pace).round() as u32).saturating_sub(1).max(1);
+            }
             let res = match catch(|| self.frame(dt)) {
                 Ok(r) => {
                     self.crashes = 0;
@@ -822,8 +841,7 @@ impl Bus {
             self.publish_view();
             // pacing: DeckLink's clock, or the output window's vsync (its swap waited), else the frame rate; a
             // follower waits for the clock's next tick instead
-            let vsynced = self.window.is_some() && self.vsync && !self.clocked && self.swap_ms > 2.0;
-            if !self.master || self.clocked || vsynced {
+            if !self.master || self.clocked || self.vsynced() {
                 next = Instant::now();
             } else {
                 next += Duration::from_secs_f64(period);
@@ -838,7 +856,6 @@ impl Bus {
             self.lap.mark(&mut self.times, Stage::Pace);
             if let Some(w) = self.stats.end_frame(&self.times, (dt * 1000.0) as f32, late) {
                 self.fps = w.fps as f64;
-                self.worst_ms = w.worst_ms as f64;
                 if w.late > 0 {
                     self.say(format!(
                         "{} late frame{} in the last second ({:.0} fps, the longest {:.0} ms; the busiest frame, ms: {})",
@@ -849,7 +866,14 @@ impl Bus {
                         timing::describe(&w.worst)
                     ));
                 }
-                self.view.lock().unwrap().timing = Some(w);
+                let n = std::mem::take(&mut self.skipped) + std::mem::take(&mut self.missed);
+                let cause = if n > 0 { self.drop_cause(&w) } else { String::new() };
+                self.drops.add(Instant::now(), n, cause);
+                self.missed_by = None;
+                let mut v = self.view.lock().unwrap();
+                v.timing = Some(w);
+                v.drops = self.drops.clone();
+                drop(v);
                 self.publish_costs();
             }
         }
@@ -970,6 +994,62 @@ impl Bus {
     }
 
     /// The sources' cost of the last second to the pool (the page shows it on their buttons).
+    /// The output window's display sets this ME's pace (its swap waits for the refresh).
+    fn vsynced(&self) -> bool {
+        self.master && self.window.is_some() && self.vsync && !self.clocked && self.swap_ms > 2.0
+    }
+
+    /// Seconds from one frame to the next: the display's refreshes if its window sets the pace, else the show's rate.
+    fn pace(&self) -> f64 {
+        match &self.window {
+            Some(w) if w.hz() > 0.0 && self.vsynced() => w.interval(self.fps_cfg) as f64 / w.hz(),
+            _ => 1.0 / self.fps_cfg.max(1.0),
+        }
+    }
+
+    /// Counts the frames that patches on air did not get to since the ME's last frame.
+    fn count_missed(&mut self) {
+        let keys = self.dsks.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_ref());
+        let pvw = self.pvw.as_ref().filter(|_| self.auto.is_some());
+        let mut now: Vec<(*const Source, u64)> = vec![];
+        for s in self.pgm.iter().chain(pvw).chain(keys) {
+            let (p, n) = (Arc::as_ptr(s), s.missed());
+            if now.iter().any(|(q, _)| *q == p) {
+                continue;
+            }
+            // one that just went on air starts counting here
+            let new = self.on_air.iter().find(|(q, _)| *q == p).map_or(0, |(_, m)| n.saturating_sub(*m));
+            if new > 0 {
+                self.missed += new as u32;
+                self.missed_by = Some(s.clone());
+            }
+            now.push((p, n));
+        }
+        self.on_air = now;
+    }
+
+    /// Where the last second's drops came from, as far as it is known.
+    fn drop_cause(&self, w: &timing::Window) -> String {
+        let pace = (self.pace() * 1000.0) as f32;
+        // a patch on air that alone fills the GPU
+        let air = self.missed_by.iter().chain(&self.pgm).chain(self.dsks.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_ref()));
+        if let Some((s, ms)) = air.filter_map(|s| Some((s, s.cost()?.gpu_ms?))).find(|(_, ms)| *ms > 0.8 * pace) {
+            return format!("{} needs {:.0} ms of GPU, a frame has {:.0}", s.name, ms, pace);
+        }
+        if let Some(s) = &self.missed_by {
+            return match s.cost() {
+                Some(c) if c.max_ms > pace => format!("{} took up to {:.0} ms, a frame has {:.0}", s.name, c.max_ms, pace),
+                _ => format!("{} was not done in time", s.name),
+            };
+        }
+        let work = w.worst.work() - if self.clocked { w.worst.get(Stage::Outputs) } else { 0.0 };
+        if work > pace {
+            let most = Stage::ALL.into_iter().filter(|s| !s.idle()).max_by(|a, b| w.worst.get(*a).total_cmp(&w.worst.get(*b))).unwrap();
+            return format!("the mixer took {:.0} ms ({}), a frame has {:.0}", work, most.name(), pace);
+        }
+        format!("not the patch or the mixer: the GPU, {} or the system", if self.window.is_some() { "the display" } else { "an output" })
+    }
+
     fn publish_costs(&self) {
         for s in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
             if let Some(c) = s.cost() {
@@ -995,8 +1075,10 @@ impl Bus {
         v.fps = self.fps;
         v.target_fps = self.fps_cfg;
         v.reloaded = self.reloaded_at;
-        v.late = self.late;
-        v.worst_ms = self.worst_ms;
+        v.pace_ms = self.pace() * 1000.0;
+        v.clocked = self.clocked;
+        // a window that sets the pace itself is even at any rate
+        v.uneven_hz = self.window.as_ref().map(|w| w.hz()).filter(|hz| *hz > 0.0 && !self.vsynced() && crate::display::refreshes(*hz, self.fps_cfg).is_none());
         v.warnings = warnings;
         if v.down != self.down {
             v.down = self.down.clone();
@@ -1764,6 +1846,7 @@ impl Bus {
                 tick(s);
             }
         }
+        self.count_missed();
         // the feeds' framebuffers, made when first taken
         for k in self.used_feeds() {
             if k != PROGRAM && !self.feed_targets.contains_key(&k) {

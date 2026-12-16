@@ -523,19 +523,25 @@ fn state(shared: &Shared, editor: bool) -> Value {
         })
         .collect();
     let groups: Vec<Value> = pool.groups.iter().map(|g| json!({"name": g.name, "restart": g.restart})).collect();
+    let views: Vec<BusView> = shared.buses.iter().map(|b| b.view.lock().unwrap().clone()).collect();
+    // the GPU time of everything that runs, per second
+    let patches: f32 = pool.entries().iter().filter_map(|e| pool.cost(&e.id)).filter(|(_, live)| *live).filter_map(|(c, _)| Some(c.gpu_ms? * c.fps)).sum();
+    let mixers: f32 = views.iter().filter_map(|v| v.timing.as_ref()).map(|w| w.gpu.iter().flatten().sum::<f32>() * w.fps).sum();
+    let gpu = (patches + mixers) / 1000.0;
     let buses: Vec<Value> = shared
         .buses
         .iter()
-        .map(|b| {
-            let v = b.view.lock().unwrap().clone();
+        .zip(views)
+        .map(|(b, v)| {
             json!({
                 "name": b.name, "size": [b.size.0, b.size.1], "sel": v.sel,
                 "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
-                "demo": v.demo, "fps": v.fps, "error": v.error, "warnings": v.warnings, "late": v.late, "worstMs": v.worst_ms, "loading": v.loading,
+                "demo": v.demo, "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
                 "down": v.down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>(),
                 "retryIn": v.retry_in,
+                "health": health(&v, v.pgm.as_ref().and_then(|p| pool.cost(&p.0)).filter(|(_, live)| *live).map(|(c, _)| c), v.pgm.as_ref().map_or(0.0, |p| pool.cap(&p.0).fps), gpu),
                 "timing": v.timing.as_ref().map(|w| timing_json(w, v.target_fps)),
                 "dsks": v.dsks.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
             })
@@ -548,6 +554,28 @@ fn state(shared: &Shared, editor: bool) -> Value {
         "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
         "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(),
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
+    })
+}
+
+/// The operator's three questions: are frames dropped (how many in the last minute, why), does it play smoothly, and
+/// how much room does the patch on air leave (0..1, and what limits it). `cost`, `cap`: the patch on air's; `gpu`: the
+/// part of the GPU's time that everything running takes.
+fn health(v: &BusView, cost: Option<crate::timing::Cost>, cap: f32, gpu: f32) -> Value {
+    let now = std::time::Instant::now();
+    let last = v.drops.last(now);
+    let load = v.timing.as_ref().zip(cost).filter(|_| v.pace_ms > 0.0).map(|(w, c)| {
+        let pace = v.pace_ms as f32;
+        // a DeckLink card's queue is waited for in the outputs stage
+        let work = w.mean.work() - if v.clocked { w.mean.get(Stage::Outputs) } else { 0.0 };
+        let per_render = if cap > 0.0 { pace.max(1000.0 / cap) } else { pace };
+        crate::timing::Load { patch: c.mean_ms / per_render, mixer: work / pace, gpu: c.gpu_ms.map(|_| gpu) }
+    });
+    json!({
+        "dropped": v.drops.last_minute(now), "lastDrop": last, "cause": last.map(|_| v.drops.cause.clone()),
+        "smooth": last.is_none_or(|s| s > 10.0) && v.uneven_hz.is_none() && v.error.is_none(),
+        "unevenHz": v.uneven_hz, "paceMs": v.pace_ms,
+        "headroom": load.map(|l| l.headroom().0), "limit": load.map(|l| l.headroom().1),
+        "load": load.map(|l| json!({"patch": l.patch, "mixer": l.mixer, "gpu": l.gpu})),
     })
 }
 
@@ -623,7 +651,18 @@ mod tests {
         let w = Window { fps: 50.0, mean: crate::timing::Times([1.0; crate::timing::STAGES]), ..Default::default() };
         let t = timing_json(&w, 50.0);
         assert_eq!(t["periodMs"], 20.0);
-        assert_eq!(t["work"], 7.0, "idle stages (clock, pace) left out");
+        assert_eq!(t["work"], 6.0, "waiting (clock, display, pace) left out");
+        // smooth, dropped, headroom
+        let mut v = BusView { pace_ms: 20.0, timing: Some(w), ..Default::default() };
+        let cost = crate::timing::Cost { mean_ms: 5.0, gpu_ms: Some(1.0), ..Default::default() };
+        let h = health(&v, Some(cost), 0.0, 0.5);
+        assert_eq!((&h["smooth"], &h["dropped"], &h["headroom"], &h["limit"]), (&json!(true), &json!(0), &json!(0.5), &json!("GPU")));
+        assert_eq!(h["load"]["patch"], 0.25);
+        assert_eq!(health(&v, Some(cost), 10.0, 0.5)["load"]["patch"], json!(5.0f32 / 100.0), "capped: 100 ms per render");
+        assert_eq!(health(&v, None, 0.0, 0.5)["headroom"], Value::Null, "nothing on air");
+        v.drops.add(std::time::Instant::now(), 2, "a took 30 ms".into());
+        let h = health(&v, Some(cost), 0.0, 0.5);
+        assert_eq!((&h["smooth"], &h["dropped"], &h["cause"]), (&json!(false), &json!(2), &json!("a took 30 ms")));
         assert_eq!(t["stages"][0]["name"], "clock");
         // the pages share a build; one that changed something gets its own
         let (a, b) = (state_text(&shared, true, false), state_text(&shared, true, false));

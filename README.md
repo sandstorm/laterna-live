@@ -46,6 +46,8 @@ cables-native live --show shows/neoscon --demo   # runs itself, to try it out
   show under the grid; in setup they can be changed there (**⚙** selects a patch).
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
   `--no-restore` starts black.
+- Each ME shows whether it plays **smoothly**, how many **frames were dropped** in the last minute (and why), and the
+  **headroom** the patch on air leaves.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (top of the page) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
 - **brightness** (under FTB) dims everything the active ME sends out, e.g. the LED wall during a talk. It is

@@ -32,21 +32,15 @@ button:active { filter: brightness(1.3); }
 .alarm[hidden] { display: none; }
 .alarm .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .alarm button { padding: 10px 14px; font-weight: 700; background: #fff; color: #000; }
-/* frame timing: one bar per ME, the axis 0 .. 1.5 frame periods; the red line is the frame period (work past it
-   drops frames); a segment per stage (mean), a white tick at the busiest frame */
-.timing { margin-top: 8px; }
-.tbar { position: relative; height: 12px; border-radius: 3px; overflow: hidden; display: flex;
-  background: linear-gradient(to right, #2a2a2a 66.67%, #3d1b1a 66.67%); }
-.tbar.over { box-shadow: 0 0 0 2px var(--red); }
-.tbar > span { height: 100%; }
-.tbar .limit { position: absolute; top: 0; bottom: 0; left: 66.67%; width: 2px; background: var(--red); }
-.tbar .worst { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
-.taxis { position: relative; height: 14px; font-size: 10px; color: var(--dim); font-variant-numeric: tabular-nums; }
-.taxis span { position: absolute; top: 1px; white-space: nowrap; }
-.taxis .lim { left: 66.67%; transform: translateX(-50%); color: #e88; }
-.taxis .end { right: 0; }
-.tlegend { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
-.tlegend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+/* does it play smoothly, are frames dropped, how much room is left */
+.health { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 8px; font-size: 13px; color: var(--dim); align-items: center; }
+.health b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.health .good { color: #4cd06a; } .health .warn { color: var(--yellow); } .health .bad { color: #ff6a60; }
+.health .why, .health .parts { flex-basis: 100%; font-size: 11px; }
+.health .why { color: var(--yellow); font-size: 12px; }
+.room { display: inline-block; vertical-align: middle; width: 120px; height: 8px; border-radius: 4px; background: #333; overflow: hidden; margin: 0 6px; }
+.room > span { display: block; height: 100%; background: #4cd06a; }
+.room.warn > span { background: var(--yellow); } .room.bad > span { background: var(--red); }
 /* a patch's cost on its button: CPU ms per frame against the frame period, frames rendered a second */
 .src .cost { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0,0,0,.5); }
 .src .cost > span { display: block; height: 100%; width: 0; background: var(--green); }
@@ -353,7 +347,7 @@ function renderBuses(s) {
   box.replaceChildren(...s.buses.map((b, i) => {
     const d = el("button", "bus" + (i === s.active ? " active" : ""));
     const head = el("div");
-    head.append(el("span", "name", b.name), el("span", "meta", `${b.size[0]}×${b.size[1]} · ${b.fps.toFixed(0)} fps · longest ${b.worstMs.toFixed(0)} ms`));
+    head.append(el("span", "name", b.name), el("span", "meta", `${b.size[0]}×${b.size[1]} · ${b.fps.toFixed(0)} fps`));
     const t = el("div", "tally");
     const pgm = el("span"); pgm.append(el("span", "tag pgm", "PGM"), " " + (b.pgm ? nameOf(b.pgm.name) : "black"));
     const pvw = el("span"); pvw.append(el("span", "tag " + (b.mix !== null && b.mix !== undefined ? "pgm" : "pvw"), "PVW"), " " + (b.pvw ? nameOf(b.pvw.name) : "black"));
@@ -364,9 +358,8 @@ function renderBuses(s) {
     if (b.ftbOn || b.ftb > 0) t.append(el("span", "tag pgm", `FTB ${Math.round(b.ftb * 100)}%`));
     if (b.demo) t.append(el("span", "tag warn", "DEMO"));
     for (const n of b.loading ?? []) t.append(el("span", "tag warn", "loading " + nameOf(n)));
-    if (b.late > 0) t.append(el("span", "tag warn", `${b.late} late frames`));
     d.append(head, t);
-    if (b.timing) d.append(timingBar(b.timing));
+    if (b.health) d.append(healthLine(b));
     if (b.error) d.append(el("div", "err", "stopped: " + b.error));
     for (const w of b.warnings ?? []) d.append(el("div", "err", w));
     d.onclick = () => act("bus", i, { bus: i });
@@ -374,42 +367,29 @@ function renderBuses(s) {
   }));
 }
 
-// ---- frame timing ----------------------------------------------------------------------------------------------
-const STAGE_COLOR = { "gpu turn": "#8a6cff", commands: "#9a9a9a", sources: "#2f9bff", mix: "#1fae3c", outputs: "#f2c514",
-  multiview: "#d64fd6" };
+// ---- does it play well? ----------------------------------------------------------------------------------------
 
-/** the ME's last second: the work per stage (mean) as segments of the frame period, a tick at the busiest frame */
-function timingBar(t) {
-  // the axis: 0 .. 1.5 frame periods; the red line is the frame period (at the ME's frame rate): work past it
-  // makes the frame late, it drops
-  const scale = t.periodMs * 1.5, pct = (ms) => `${Math.min(100, (ms / scale) * 100)}%`;
-  const fps = Math.round(1000 / t.periodMs);
-  const box = el("div", "timing");
-  const bar = el("div", "tbar" + (t.worstWork > t.periodMs || t.late > 0 ? " over" : ""));
-  bar.title = `one frame: ${t.periodMs.toFixed(1)} ms at ${fps}/s (red line); work past it drops frames. Colours: the stages (mean), white: the frame with the most work`;
-  const work = t.stages.filter((s) => !s.idle && s.mean > 0);
-  for (const s of work) {
-    const seg = el("span");
-    seg.style.width = pct(s.mean);
-    seg.style.background = STAGE_COLOR[s.name] ?? "#666";
-    seg.title = `${s.name}: CPU ${s.mean.toFixed(2)} ms (busiest frame ${s.worst.toFixed(1)})${s.gpu != null ? `, GPU ${s.gpu.toFixed(2)} ms` : ""}`;
-    bar.append(seg);
-  }
-  bar.append(el("span", "limit"));
-  const w = el("span", "worst");
-  w.style.left = pct(t.worstWork);
-  bar.append(w);
-  const axis = el("div", "taxis");
-  axis.append(el("span", "", "0"), el("span", "lim", `${t.periodMs.toFixed(1)} ms = ${fps}/s · drops past here`));
-  const legend = el("div", "tlegend");
-  legend.append(el("span", "", `work ${t.work.toFixed(1)} ms a frame · most ${t.worstWork.toFixed(1)} (white)${t.gpu != null ? ` · GPU ${t.gpu.toFixed(1)}` : ""}${t.late ? ` · ${t.late} dropped` : ""}`));
-  for (const s of work.filter((s) => s.mean >= 0.05 || s.worst >= 0.5 || (s.gpu ?? 0) >= 0.05)) {
-    const it = el("span");
-    const sw = el("i"); sw.style.background = STAGE_COLOR[s.name] ?? "#666";
-    it.append(sw, `${s.name} ${s.mean.toFixed(1)}${s.gpu != null ? ` / ${s.gpu.toFixed(1)}` : ""}`);
-    legend.append(it);
-  }
-  box.append(bar, axis, legend);
+const percent = (x) => `${Math.round(x * 100)} %`;
+
+/** smooth? dropped frames? headroom of the patch on air (the bar: what is used) */
+function healthLine(b) {
+  const h = b.health, box = el("div", "health");
+  const item = (label, ...x) => { const s = el("span"); s.append(label + " ", ...x); box.append(s); };
+  item("Smooth", el("b", h.smooth ? "good" : "bad", h.smooth ? "✓ yes" : "✕ no"));
+  item("Dropped frames", el("b", h.dropped ? "warn" : "", `${h.dropped}`), " in the last minute");
+  if (h.headroom != null) {
+    const used = 1 - h.headroom, cls = used >= 0.9 ? "bad" : used >= 0.7 ? "warn" : "good";
+    const bar = el("span", "room " + cls), fill = el("span");
+    fill.style.width = `${Math.min(100, used * 100)}%`;
+    bar.append(fill);
+    item("Headroom", bar, el("b", cls, percent(h.headroom)), ` (limit: ${h.limit})`);
+    box.title = "headroom: what the patch on air leaves free. The GPU is shared by everything that runs; at low load the Mac slows it down, so the real headroom can be larger";
+  } else item("Headroom", el("b", "", b.pgm ? "measuring…" : "nothing on air"));
+  if (h.cause) box.append(el("span", "why", `dropped ${Math.round(h.lastDrop)} s ago: ${h.cause}`));
+  if (h.unevenHz) box.append(el("span", "why", `uneven motion: the display refreshes at ${Math.round(h.unevenHz)} Hz, this ME sends ${Math.round(1000 / b.health.paceMs)} frames a second`));
+  const cap = b.pgm && layout().cap[b.pgm.name];
+  if (cap) box.append(el("span", "why", `${nameOf(b.pgm.name)} is set to ${cap.fps} renders a second`));
+  if (h.load) box.append(el("span", "parts", `used: GPU ${h.load.gpu != null ? percent(h.load.gpu) + " (all patches and MEs)" : "not measured"} · patch CPU ${percent(h.load.patch)} · mixer CPU ${percent(h.load.mixer)}`));
   return box;
 }
 

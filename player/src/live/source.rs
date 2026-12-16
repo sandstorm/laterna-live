@@ -124,6 +124,33 @@ struct State {
     params: Vec<Param>,
     /// the patch's out animation: the number variable `outSeconds` it sets (as of its last frame)
     out_seconds: Option<f64>,
+    /// frames it did not get to: the next one was due while it had not begun (not counted for a capped patch, which
+    /// does not render every one)
+    missed: u64,
+}
+
+impl State {
+    fn new(held: bool) -> State {
+        State {
+        status: Status::Loading,
+        busy: None,
+        tick: Tick::default(),
+        fresh: false,
+        quit: false,
+        held,
+        restart_clock: false,
+        textures: [0; SLOTS],
+        cap: Cap::default(),
+        ms: 0.0,
+        cost: None,
+        load_ms: 0.0,
+        note: None,
+        vars: vec![],
+        params: vec![],
+        out_seconds: None,
+            missed: 0,
+        }
+    }
 }
 
 struct Shared {
@@ -145,24 +172,7 @@ impl Source {
     /// Starts loading `patch` on a new thread (returns at once; see `status`).
     pub fn spawn(name: String, patch: String, group: ShareGroup, size: (i32, i32), scale: Scale, held: bool, log: Log, tag: String) -> Result<Source, String> {
         let shared = Arc::new(Shared {
-            state: Mutex::new(State {
-                status: Status::Loading,
-                busy: None,
-                tick: Tick::default(),
-                fresh: false,
-                quit: false,
-                held,
-                restart_clock: false,
-                textures: [0; SLOTS],
-                cap: Cap::default(),
-                ms: 0.0,
-                cost: None,
-                load_ms: 0.0,
-                note: None,
-                vars: vec![],
-                params: vec![],
-                out_seconds: None,
-            }),
+            state: Mutex::new(State::new(held)),
             wake: Condvar::new(),
             frames: Slots::default(),
         });
@@ -193,6 +203,10 @@ impl Source {
     pub fn ms(&self) -> f64 {
         self.shared.state.lock().unwrap().ms
     }
+    /// Frames it did not get to, since it was loaded.
+    pub fn missed(&self) -> u64 {
+        self.shared.state.lock().unwrap().missed
+    }
     /// The last second's cost (None in the first second).
     pub fn cost(&self) -> Option<Cost> {
         self.shared.state.lock().unwrap().cost
@@ -204,7 +218,11 @@ impl Source {
     /// Asks for the next frame (`cap`: how often the patch renders).
     pub fn tick(&self, tick: Tick, cap: Cap) {
         let mut s = self.shared.state.lock().unwrap();
-        s.fresh |= tick.n != s.tick.n;
+        if tick.n != s.tick.n {
+            let runs = s.status == Status::Ready && !s.held && cap.fps <= 0.0;
+            s.missed += (s.fresh && runs) as u64;
+            s.fresh = true;
+        }
         s.tick = tick;
         s.cap = cap;
         self.shared.wake.notify_all();
@@ -651,6 +669,29 @@ fn load(ctx: &Headless, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A frame counts as missed when the next one is due before the thread began it.
+    #[test]
+    fn counts_missed_frames() {
+        let shared = Arc::new(Shared { state: Mutex::new(State::new(false)), wake: Condvar::new(), frames: Slots::default() });
+        let s = Source { name: "x".into(), scale: Scale::default(), shared: shared.clone(), thread: None };
+        let tick = |n, cap| s.tick(Tick::frame(n, 50.0), Cap { fps: cap, ..Default::default() });
+        let began = || shared.state.lock().unwrap().fresh = false;
+        tick(1, 0.0);
+        tick(2, 0.0);
+        assert_eq!(s.missed(), 0, "still loading");
+        shared.state.lock().unwrap().status = Status::Ready;
+        began();
+        tick(3, 0.0);
+        tick(3, 0.0);
+        assert_eq!(s.missed(), 0, "a second ME asks for the same frame");
+        tick(4, 0.0);
+        assert_eq!(s.missed(), 1);
+        began();
+        tick(5, 0.0);
+        tick(6, 10.0);
+        assert_eq!(s.missed(), 1, "capped: it does not render every frame");
+    }
 
     /// A patch that crashes while it runs: the source says so, its last frame stays readable (the MEs show it on),
     /// and its thread ends once it is dropped.

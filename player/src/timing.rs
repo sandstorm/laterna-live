@@ -7,7 +7,8 @@
 //! GPU time (gpu_timer.rs) is added per stage where the context can measure it; it arrives a frame or two late,
 //! so it is averaged over the results that came in during the second.
 
-use std::time::Instant;
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Stage {
@@ -157,6 +158,53 @@ impl Stats {
     }
 }
 
+/// Pictures that were due on air and did not come (the ME missed its time, or the patch was not done with its frame),
+/// over the last minute.
+#[derive(Clone, Default, Debug)]
+pub struct Drops {
+    seconds: VecDeque<(Instant, u32)>,
+    /// what the last ones came from
+    pub cause: String,
+}
+
+impl Drops {
+    pub fn add(&mut self, now: Instant, n: u32, cause: String) {
+        self.seconds.retain(|(t, _)| now - *t < Duration::from_secs(60));
+        if n > 0 {
+            self.seconds.push_back((now, n));
+            self.cause = cause;
+        }
+    }
+    pub fn last_minute(&self, now: Instant) -> u32 {
+        self.seconds.iter().filter(|(t, _)| now.saturating_duration_since(*t) < Duration::from_secs(60)).map(|(_, n)| n).sum()
+    }
+    /// Seconds since the last one (None: none in the last minute).
+    pub fn last(&self, now: Instant) -> Option<f64> {
+        self.seconds.back().map(|(t, _)| now.saturating_duration_since(*t).as_secs_f64()).filter(|s| *s < 60.0)
+    }
+}
+
+/// How much of its limit (1.0) each part of a frame uses. The parts run at the same time, so the fullest one decides
+/// how much room is left.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Load {
+    /// CPU of the patch on air (its own thread), of the time it has per render
+    pub patch: f32,
+    /// CPU of the ME's thread (mix, outputs)
+    pub mixer: f32,
+    /// the GPU, for everything that runs: all patches and MEs share it (None: the patch's is not measured)
+    pub gpu: Option<f32>,
+}
+
+impl Load {
+    /// What is left, and the part that limits it.
+    pub fn headroom(&self) -> (f32, &'static str) {
+        let all = [(self.gpu.unwrap_or(0.0), "GPU"), (self.patch, "patch CPU"), (self.mixer, "mixer CPU")];
+        let (used, what) = all.into_iter().fold((0.0, "GPU"), |a, b| if b.0 > a.0 { b } else { a });
+        ((1.0 - used).max(0.0), what)
+    }
+}
+
 /// "sources 3.1, mix 1.2, …" (the stages over 0.05 ms).
 pub fn describe(t: &Times) -> String {
     Stage::ALL.iter().filter(|s| t.get(**s) >= 0.05).map(|s| format!("{} {:.1}", s.name(), t.get(*s))).collect::<Vec<_>>().join(", ")
@@ -219,6 +267,28 @@ impl CostMeter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drops_of_the_last_minute() {
+        let t = Instant::now();
+        let s = |n| t + Duration::from_secs(n);
+        let mut d = Drops::default();
+        d.add(s(0), 0, "nothing".into());
+        assert_eq!((d.last_minute(s(1)), d.last(s(1))), (0, None));
+        d.add(s(1), 2, "a".into());
+        d.add(s(30), 1, "b".into());
+        d.add(s(31), 0, "c".into());
+        assert_eq!((d.last_minute(s(40)), d.last(s(40)), d.cause.as_str()), (3, Some(10.0), "b"));
+        assert_eq!(d.last_minute(s(62)), 1, "the first are over a minute old");
+        assert_eq!((d.last_minute(s(95)), d.last(s(95))), (0, None));
+    }
+
+    #[test]
+    fn headroom_is_what_the_fullest_part_leaves() {
+        assert_eq!(Load { patch: 0.25, mixer: 0.1, gpu: Some(0.5) }.headroom(), (0.5, "GPU"));
+        assert_eq!(Load { patch: 0.75, mixer: 0.1, gpu: None }.headroom(), (0.25, "patch CPU"));
+        assert_eq!(Load { patch: 1.5, mixer: 0.1, gpu: None }.headroom(), (0.0, "patch CPU"));
+    }
 
     #[test]
     fn stages_add_up_per_second() {
