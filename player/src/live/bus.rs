@@ -220,8 +220,32 @@ pub enum Cmd {
 /// the stages whose GPU time an ME measures
 const GPU_STAGES: [Stage; 3] = [Stage::Compose, Stage::Outputs, Stage::Multiview];
 
-/// so many swaps in a row that wait mean that the window's queue is full
-const SLOW_SWAPS: u32 = 10;
+/// How long after the display's refresh the window's frame is swapped. The window's queue may be full and free a buffer
+/// only some ms after the refresh is announced; the swap would wait for it with ANGLE's lock (and so every patch). The
+/// same time waited before the swap costs nothing.
+#[derive(Default)]
+struct SwapDelay {
+    s: f64,
+    /// so many swaps in a row have waited (a single one is no sign of a full queue)
+    slow: u32,
+}
+
+impl SwapDelay {
+    /// A swap took `waited` seconds; `refresh`: the display's period.
+    fn swapped(&mut self, waited: f64, refresh: f64) {
+        if waited < 0.001 {
+            self.slow = 0;
+            // back slowly, to find out when it is no longer needed
+            self.s = (self.s - 0.000_01).max(0.0);
+            return;
+        }
+        self.slow += 1;
+        if self.slow >= 3 {
+            // the rest of the period is for a late frame
+            self.s = (self.s + waited).min(0.6 * refresh);
+        }
+    }
+}
 
 /// key layers an ME can have
 pub const MAX_KEYS: usize = 8;
@@ -670,11 +694,9 @@ struct Bus {
     linked: bool,
     /// refreshes of the display that came without a new picture, since the last frame
     refreshes_missed: u32,
-    /// so many swaps in a row have waited: the window's queue is full; when a frame was last left out for that, and
-    /// whether in this second
-    slow_swaps: u32,
-    queue_drained: Option<Instant>,
-    left_out: bool,
+    swap_delay: SwapDelay,
+    /// the longest a swap itself took in this second, ms
+    swap_worst: f64,
     #[cfg(target_os = "macos")]
     link: Option<crate::display::Link>,
     /// no refreshes came: the link is tried again then
@@ -781,9 +803,8 @@ impl Bus {
             swap_ms: 0.0,
             linked: false,
             refreshes_missed: 0,
-            slow_swaps: 0,
-            queue_drained: None,
-            left_out: false,
+            swap_delay: SwapDelay::default(),
+            swap_worst: 0.0,
             #[cfg(target_os = "macos")]
             link: None,
             #[cfg(target_os = "macos")]
@@ -913,7 +934,7 @@ impl Bus {
                 let cause = if n > 0 { self.drop_cause(&w) } else { String::new() };
                 self.drops.add(Instant::now(), n, cause);
                 self.missed_by = None;
-                self.left_out = false;
+                self.swap_worst = 0.0;
                 let mut v = self.view.lock().unwrap();
                 v.timing = Some(w);
                 v.drops = self.drops.clone();
@@ -983,7 +1004,7 @@ impl Bus {
                     self.window = w;
                     self.window_down = None;
                     self.linked = false;
-                    self.slow_swaps = 0;
+                    self.swap_delay = SwapDelay::default();
                     #[cfg(target_os = "macos")]
                     {
                         self.link = None;
@@ -1099,8 +1120,8 @@ impl Bus {
             let most = Stage::ALL.into_iter().filter(|s| !s.idle()).max_by(|a, b| w.worst.get(*a).total_cmp(&w.worst.get(*b))).unwrap();
             return format!("the mixer took {:.0} ms ({}), a frame has {:.0}", work, most.name(), pace);
         }
-        if self.left_out {
-            return "the output window's queue was full, one frame was left out to empty it".into();
+        if self.swap_worst > 4.0 {
+            return format!("not the patch or the mixer: handing a frame to the display took up to {:.0} ms", self.swap_worst);
         }
         format!("not the patch or the mixer: the GPU, {} or the system", if self.window.is_some() { "the display" } else { "an output" })
     }
@@ -2014,23 +2035,18 @@ impl Bus {
         // the display's refresh is waited for here; the swap (which would hold ANGLE's lock while it waits, and so every
         // patch) then finds a free buffer
         self.linked = self.vsync && !self.clocked && self.wait_refresh(&win);
-        // A full queue stays full at one frame a refresh, and every swap waits (with ANGLE's lock): leaving out one
-        // frame empties it for good. At most once a second, should the swap wait for another reason.
-        // (A single slow swap is no full queue: its picture still comes in time.)
-        if self.linked && self.slow_swaps >= SLOW_SWAPS && self.queue_drained.is_none_or(|t| t.elapsed().as_secs() >= 1) {
-            self.slow_swaps = 0;
-            self.left_out = true;
-            self.queue_drained = Some(Instant::now());
-            self.skipped += 1;
-            self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
-            self.say(format!("output window: its queue was full ({} swaps in a row waited), one frame left out", SLOW_SWAPS));
-            return;
+        if self.linked && self.swap_delay.s > 0.0 {
+            gl::without_turn(|| std::thread::sleep(Duration::from_secs_f64(self.swap_delay.s)));
         }
         let swap = Instant::now();
         let interval = if !self.vsync || self.clocked { 0 } else if self.linked { 1 } else { win.interval(self.fps_cfg) };
         let res = self.gl.present_from(&win.surface, ww, wh, fbo, self.width, self.height, Some(interval));
         self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
-        self.slow_swaps = if self.linked && swap.elapsed().as_secs_f64() > 0.004 { self.slow_swaps + 1 } else { 0 };
+        if self.linked {
+            let waited = swap.elapsed().as_secs_f64();
+            self.swap_worst = self.swap_worst.max(waited * 1000.0);
+            self.swap_delay.swapped(waited, 1.0 / Some(win.hz()).filter(|hz| *hz > 0.0).unwrap_or(60.0));
+        }
         match res {
             Ok(()) => {
                 if self.window_down.take().is_some() {
@@ -2181,6 +2197,30 @@ mod tests {
 
     /// An output that fails is closed and reported; the ME goes on with the others at the failed one's frame rate, and
     /// a routing that only changes a trim does not touch it. A crash in the ME's own frame costs that frame.
+    #[test]
+    fn swaps_later_when_the_queue_is_full() {
+        let mut d = SwapDelay::default();
+        d.swapped(0.030, 0.02);
+        d.swapped(0.0002, 0.02);
+        assert_eq!(d.s, 0.0, "a single slow swap changes nothing");
+        // a buffer comes free 7 ms after the refresh
+        let mut waits = 0;
+        for _ in 0..200 {
+            let w = (0.007 - d.s).max(0.0) + 0.0002;
+            waits += (w > 0.001) as u32;
+            d.swapped(w, 0.02);
+        }
+        assert!(waits <= 10, "{} of 200 swaps waited", waits);
+        for _ in 0..10 {
+            d.swapped(0.02, 0.02);
+        }
+        assert!(d.s <= 0.012 + 1e-9, "never the whole period");
+        for _ in 0..1500 {
+            d.swapped(0.0002, 0.02);
+        }
+        assert_eq!(d.s, 0.0);
+    }
+
     #[test]
     fn an_me_survives_failing_outputs() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());

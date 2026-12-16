@@ -183,13 +183,13 @@ impl Drops {
     pub fn last_minute(&self, now: Instant) -> u32 {
         self.seconds.iter().filter(|(t, _)| now.saturating_duration_since(*t) < Duration::from_secs(60)).map(|(_, n)| n).sum()
     }
-    /// Each of the last ten seconds, the oldest first.
-    pub fn recent(&self, now: Instant) -> [u32; 10] {
-        let mut r = [0; 10];
+    /// Each second of the last minute, the oldest first.
+    pub fn recent(&self, now: Instant) -> Vec<u32> {
+        let mut r = vec![0; 60];
         for (t, n) in &self.seconds {
             let ago = now.saturating_duration_since(*t).as_secs() as usize;
             if ago < r.len() {
-                r[r.len() - 1 - ago] += n;
+                r[59 - ago] += n;
             }
         }
         r
@@ -307,9 +307,8 @@ mod tests {
         d.add(s(30), 1, "b".into());
         d.add(s(31), 0, "c".into());
         assert_eq!((d.last_minute(s(40)), d.last(s(40)), d.cause.as_str()), (3, Some(10.0), "b"));
-        assert_eq!(d.recent(s(30)), [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
-        assert_eq!(d.recent(s(39)), [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        assert_eq!(d.recent(s(40)), [0; 10]);
+        let r = d.recent(s(31));
+        assert_eq!((r.len(), r[58], r[29], r.iter().sum::<u32>()), (60, 1, 2, 3));
         assert_eq!(d.last_minute(s(62)), 1, "the first are over a minute old");
         assert_eq!((d.last_minute(s(95)), d.last(s(95))), (0, None));
     }

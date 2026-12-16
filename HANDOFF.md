@@ -55,8 +55,8 @@ and what is known to be imperfect.
   for vsync holds ANGLE's lock, and every patch's GL calls (own threads, same share group) wait with it; patches with many
   passes missed frames at a few ms of work. A patch's cost tells computing (thread CPU time) and waiting apart.
 - **A window's queue that is full stays full** at one frame a refresh (it fills while the window opens), and then every
-  swap waits again: `present_window` leaves out one frame when ten swaps in a row waited over 4 ms. Single slow swaps
-  (5–30 ms) happen and are harmless: leaving out a frame for each made the stutter it should cure. With a `Link`, dropped
+  swap waits again: `SwapDelay` waits that time before the swap, without the lock. (Leaving out a frame to empty the
+  queue does not work: it was full again after 3 s. Single slow swaps of 5–30 ms happen.) With a `Link`, dropped
   frames are the refreshes that came without a new picture, not loops over 1.5 periods.
 - **Output displays, macOS** (display.rs; owner decision 2026-12-16): fullscreen outputs switch their display to the show's
   mode for the life of the app (`ConfigureForAppOnly`), look at it every second and warn. A display that was unplugged comes
