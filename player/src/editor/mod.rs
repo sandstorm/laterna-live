@@ -141,38 +141,31 @@ pub(crate) fn not_found(req: Request) {
     text(req, 404, "text/plain", "not found");
 }
 
-/// A file below `base`; None when `rel` (percent-encoded) leaves it. Decoded before it is checked: an encoded ".."
-/// or "/" counts like a plain one.
-pub(crate) fn safe_join(base: &Path, rel: &str) -> Option<PathBuf> {
-    let mut p = base.to_path_buf();
-    for part in percent_decode(rel).split('/') {
-        match part {
-            "" | "." => {}
-            ".." => return None,
-            s => p.push(s),
-        }
-    }
-    Some(p)
+/// Reads the file `rel` (decoded) below `base`; None when there is none or it is elsewhere: the folder is opened as a
+/// capability, so "..", an absolute path or a symlink cannot leave it.
+fn read_below(base: &Path, rel: &str) -> Option<Vec<u8>> {
+    let dir = cap_std::fs::Dir::open_ambient_dir(base, cap_std::ambient_authority()).ok()?;
+    let rel = rel.trim_start_matches('/');
+    // (a pipe or a device would block)
+    dir.metadata(rel).ok().filter(|m| m.is_file())?;
+    dir.read(rel).ok()
 }
 
+/// Answers with the file `rel` (as in the URL, percent-encoded) below `base`.
+fn file_below(req: Request, base: &Path, rel: &str) {
+    let rel = percent_decode(rel);
+    match read_below(base, &rel) {
+        Some(data) => text(req, 200, mime(&rel), data),
+        None => not_found(req),
+    }
+}
+
+/// A URL path's %XX.
 pub(crate) fn percent_decode(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or(""), 16) {
-                out.push(v);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(if b[i] == b'+' { b' ' } else { b[i] });
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
+    percent_encoding::percent_decode_str(s).decode_utf8_lossy().into_owned()
 }
 
+/// A file the switcher itself names.
 pub(crate) fn file(req: Request, path: Option<PathBuf>) {
     match path.filter(|p| p.is_file()).and_then(|p| std::fs::read(&p).ok().map(|d| (p, d))) {
         Some((p, data)) => {
@@ -187,7 +180,8 @@ pub(crate) fn query<'a>(url: &'a str, key: &str) -> Option<String> {
     let q = url.split_once('?')?.1;
     q.split('&').find_map(|kv| {
         let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
-        (k == key).then(|| percent_decode(v))
+        // in a query a space can be a "+"
+        (k == key).then(|| percent_decode(&v.replace('+', " ")))
     })
 }
 
@@ -231,7 +225,7 @@ fn handle(ctx: &Ctx, mut req: Request) -> Option<Request> {
     }
     if let Some(rel) = path.strip_prefix("/ui/") {
         {
-            file(req, safe_join(&ctx.deps.ui_dist, rel));
+            file_below(req, &ctx.deps.ui_dist, rel);
             return None;
         }
     }
@@ -260,11 +254,8 @@ fn handle(ctx: &Ctx, mut req: Request) -> Option<Request> {
         return None;
     }
     if let Some(name) = path.strip_prefix("/api/corelib/") {
-        let name = percent_decode(name.trim_end_matches(".js"));
-        {
-            file(req, safe_join(&ctx.deps.corelibs, &format!("{}.js", name)));
-            return None;
-        }
+        file_below(req, &ctx.deps.corelibs, &format!("{}.js", name.trim_end_matches(".js")));
+        return None;
     }
     if path == "/api/changelog.json" {
         {
@@ -288,7 +279,7 @@ fn handle(ctx: &Ctx, mut req: Request) -> Option<Request> {
         };
         // cables asks for "/assets/<file>" style paths too: the patch folder is its asset folder
         let rel = file_rel.strip_prefix("assets/").filter(|r| !dir.join("assets").exists() && !r.is_empty()).unwrap_or(&file_rel);
-        file(req, safe_join(&dir, rel));
+        file_below(req, &dir, rel);
         return None;
     }
     if path == "/favicon.ico" {
@@ -804,14 +795,32 @@ mod tests {
 
     #[test]
     fn paths_stay_inside() {
-        assert!(safe_join(Path::new("/x"), "a/../../etc").is_none());
-        for out in ["%2e%2e/etc", "a/%2E%2e/%2e./etc", "..%2fetc", "a%2f..%2f..%2fetc"] {
-            assert!(safe_join(Path::new("/x"), out).is_none(), "{}", out);
+        let root = std::env::temp_dir().join(format!("cn-paths-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let base = root.join("base");
+        std::fs::create_dir_all(base.join("a")).unwrap();
+        std::fs::write(root.join("secret"), "secret").unwrap();
+        std::fs::write(base.join("a/b c+d.png"), "png").unwrap();
+        let get = |url: &str| read_below(&base, &percent_decode(url)).map(|d| String::from_utf8(d).unwrap());
+        for url in ["a/b%20c+d.png", "a%2fb%20c%2Bd.png", "/a/b%20c+d.png"] {
+            assert_eq!(get(url).as_deref(), Some("png"), "{}", url);
         }
-        // an encoded absolute path stays below the base
-        assert_eq!(safe_join(Path::new("/x"), "%2fetc%2fpasswd").unwrap(), PathBuf::from("/x/etc/passwd"));
-        assert_eq!(safe_join(Path::new("/x"), "a%2fb.png").unwrap(), PathBuf::from("/x/a/b.png"));
-        assert_eq!(safe_join(Path::new("/x"), "a/b%20c.png").unwrap(), PathBuf::from("/x/a/b c.png"));
-        assert_eq!(query("/a?patch=my%20show&x=1", "patch").as_deref(), Some("my show"));
+        let absolute = root.join("secret").to_string_lossy().replace('/', "%2f");
+        for url in ["../secret", "a/../../secret", "%2e%2e/secret", "a/%2E%2e/%2e./secret", "..%2fsecret", "a%2f..%2f..%2fsecret", &absolute, "a", "", "none"] {
+            assert_eq!(get(url), None, "{}", url);
+        }
+        // a link inside is followed, one that leads out is not
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("a/b c+d.png", base.join("in")).unwrap();
+            std::os::unix::fs::symlink(root.join("secret"), base.join("out")).unwrap();
+            std::os::unix::fs::symlink(&root, base.join("up")).unwrap();
+            assert_eq!(get("in").as_deref(), Some("png"));
+            assert_eq!(get("out"), None);
+            assert_eq!(get("up/secret"), None);
+        }
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(query("/a?patch=my%20show&x=1+2%2B3", "patch").as_deref(), Some("my show"));
+        assert_eq!(query("/a?patch=my%20show&x=1+2%2B3", "x").as_deref(), Some("1 2+3"));
     }
 }
