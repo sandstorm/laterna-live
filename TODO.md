@@ -173,10 +173,14 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [x] A dropped source frees its programs, meshes and mixer (S3); tick-based animation time (P1); the editor's file
       routes stay inside their folders (S9).
 - [x] A patch that hangs or asks for huge arrays no longer takes the show down (S12, S14): see HANDOFF "A patch that hangs".
-      Left: with serialized GL a video that blocks in `frame_at` still holds up all MEs (P9: show the previous frame
-      until the new one is there); the trigger limit starts with the first frame, not while a patch loads.
-- [ ] Open from REVIEW-2026-12-16.md, in this order: P7 (all system fonts read per source), S11 (one audio stream per
-      source), S6 (PIN length, lockout).
+      Left: the trigger limit starts with the first frame, not while a patch loads.
+- [x] Fonts and audio inputs shared by the process (P7, S11), the web state built once for all pages (P8, P4), live images
+      decoded in the background (P10), serialized GL gives way while loading (P3). Not checked: unplug an audio interface
+      on air; late frames while a heavy patch loads, on the show machine (P3: if shader compiles show on ANGLE/Metal, a
+      program binary cache).
+- [ ] Late frames with an output window on a laptop: single missed refreshes ("window 33 ms") while the patches need
+      under 1 ms. See whether they stay with the output fullscreen on its own display.
+- [ ] Open from REVIEW-2026-12-16.md: S6 (PIN length, lockout), then P9 (video decoder threads, measure).
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
 - [ ] Setup: DeckLink wizard on the web page (then drop the terminal `decklink-setup`).

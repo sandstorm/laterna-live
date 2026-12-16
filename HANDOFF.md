@@ -44,8 +44,15 @@ and what is known to be imperfect.
 - **A patch that hangs**: counts and sizes an op takes from a port go through `Engine::limit` (capped, logged once per op;
   use it in every new op that loops over or allocates by a port's number). A live frame with more than 250,000 triggers that
   goes on for 2 s longer panics, so it freezes like a crash. A frame stuck elsewhere (a vanished video file, the GL
-  driver) cannot be ended: after 3 s the page says "hangs", and cueing the patch again loads a new copy. With serialized GL
-  such a frame still holds up all MEs. Quitting takes at most 20 s.
+  driver) cannot be ended: after 3 s the page says "hangs", and cueing the patch again loads a new copy. Quitting takes at most 20 s.
+- **Shared by the process**: the index of the system's fonts and the loaded font files (fonts.rs; a font installed later is
+  found after a restart), and one audio input per device (audio.rs: stays open, silent while the device is gone, opened
+  again by itself). Every take makes a new engine, so what is slow to get must not belong to one.
+- **Serialized GL**: a thread that reads a file, decodes or waits gives its turn up with `gl::without_turn` (do it in every
+  new op that does so); loading gives it up between ops and before each shader compile (`gl::let_others`). One op or one
+  compile still holds it. On ANGLE/Metal there are no turns and both do nothing.
+- **Images set live** (`Engine::background_loading`, texture ops): decoded on a thread, the old one stays until then.
+  Loading a patch and renders still wait for them. glTF files, GltfTexture and FontFile are read on the source's thread.
 - **Animation time** (live and `play` with vsync) advances by whole frame periods per tick of the show clock (steady.rs),
   never from the moment a thread renders: no judder, video shows every frame once. `render` uses frame / fps as before.
 - **GL objects free themselves**: `Mesh` and the program cache of `Cgl` on drop, like textures. Sources share objects with
