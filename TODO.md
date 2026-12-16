@@ -3,6 +3,37 @@
 Ordered by value for running real-world patches. Each op port = Rust op in `player/crates/cables-core/src/ops/`,
 registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise r conformance --suite ops`.
 
+## Switcher UX: what is next (2026-12-16)
+
+The owner's notes up to today are built (UI.md). Suggested order; details in 3b and 3d.
+
+To build:
+
+1. [ ] **Show page:** audio, clock, MEs and groups in one place. The frame rate is on the Outputs page already; clock and groups
+   are only in `show.json`.
+2. [ ] **Cue list:** steps of PVW + preset + AUTO, one button to go on.
+3. [ ] **Signal flow page:** MEs, feeds and outputs as a picture with live tally, edited in place; replaces the Outputs page.
+4. [ ] **OSC in, with feedback** (tally, values) for Chataigne.
+5. [ ] **Cross-feed:** an ME's program as a source of another ME.
+6. [ ] **MIDI clock:** wanted at first, not chosen in the beat decisions of 2026-12-16; ask before building.
+
+To check on the real devices (owner):
+
+- [ ] iPad: layout, swipe, flyouts, above all dragging in setup.
+- [ ] APC: fader pickup, LED colours, holding a preset pad to store.
+- [ ] Multiview: the small faders under the preview (never rendered by the agent).
+- [ ] DeckLink: frame rate change, Ctrl+C, the wizard with the real card.
+- [ ] Beat detection with real music at the input; measure the 59 songs again with the raised limits.
+
+To confirm (placed without asking): TAP is the lowest button on the right of the APC; KEY 1 / 2 AUTO are on Shift + red
+button 1 / 2.
+
+To tidy up:
+
+- [ ] README, TODO and HANDOFF partly describe the old pages and the old beat detection.
+- [ ] The old shows beside `tutorial/show` (their patches are copies there): keep or delete? Not carried over: the preset of
+  `09-tixy-organic-blob` and the quarter resolution of `25-key-smoke`.
+
 ## Plan (Dec 2026): the owner's scenes in the player
 
 Goal: the **inner subpatches** of the owner's patch https://cables.gl/p/yJBR4l run as standalone scenes in this
