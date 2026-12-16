@@ -292,6 +292,7 @@ dependencies = [
  "cap-std",
  "cc",
  "core-graphics",
+ "foreign-types",
  "gltf",
  "isf",
  "libc",

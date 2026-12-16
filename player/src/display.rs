@@ -90,6 +90,35 @@ mod mac {
         Mode { size: (m.width(), m.height()), pixels: (m.pixel_width(), m.pixel_height()), hz: m.refresh_rate() }
     }
 
+    /// The display's modes. Not core-graphics' own all_display_modes (0.23): it frees the list and with it the modes it
+    /// returns, so dropping them crashes.
+    fn modes(id: u32) -> Vec<CGDisplayMode> {
+        use core_graphics::display::{CFArrayGetCount, CFArrayGetValueAtIndex, CFRelease, CGDisplayCopyAllDisplayModes, CGDisplayModeRetain};
+        use foreign_types::ForeignType;
+        unsafe {
+            let list = CGDisplayCopyAllDisplayModes(id, std::ptr::null());
+            if list.is_null() {
+                return vec![];
+            }
+            let modes = (0..CFArrayGetCount(list))
+                .map(|i| {
+                    // the list's: retained, as the CGDisplayMode releases it when dropped
+                    let m = CFArrayGetValueAtIndex(list, i) as *mut _;
+                    CGDisplayModeRetain(m);
+                    CGDisplayMode::from_ptr(m)
+                })
+                .collect();
+            CFRelease(list as *const _);
+            modes
+        }
+    }
+
+    /// How many modes the display has (a test: they are freed once).
+    #[cfg(test)]
+    pub fn mode_count(id: u32) -> usize {
+        modes(id).iter().map(mode).count()
+    }
+
     fn own(d: &CGDisplay) -> bool {
         d.is_main() || d.is_builtin()
     }
@@ -129,7 +158,7 @@ mod mac {
         if own(&d) || d.is_in_mirror_set() {
             return Ok(None);
         }
-        let modes: Vec<CGDisplayMode> = CGDisplayMode::all_display_modes(id, std::ptr::null()).unwrap_or_default().into_iter().filter(|m| m.io_flags() & INTERLACED == 0).collect();
+        let modes: Vec<CGDisplayMode> = modes(id).into_iter().filter(|m| m.io_flags() & INTERLACED == 0).collect();
         let Some(to) = pick(&modes.iter().map(mode).collect::<Vec<_>>(), size, fps).map(|i| &modes[i]) else { return Ok(None) };
         if mode(to) == mode(&was) {
             return Ok(None);
@@ -207,6 +236,9 @@ mod tests {
         let id = core_graphics::display::CGDisplay::main().id;
         println!("main display: {:?}, {:?}", current(id).map(|m| m.to_string()), check(id, HD, 50.0));
         assert!(switch(id, HD, 50.0).unwrap().is_none());
+        let n = mode_count(id);
+        println!("{} modes", n);
+        assert!((0..20).all(|_| mode_count(id) == n));
         stay_awake();
     }
 }
