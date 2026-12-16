@@ -34,8 +34,9 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 - No scrolling by pages any more. Where the columns do not fit (phone, narrow window) the grid scrolls freely; a swipe
   turns to the next layer where they all fit.
 
-- Names: in setup, a layer's at its left, a patch's in its settings (the strip's ⚙, with the rows it has a
-  button on; setup has the whole page for the layers). Empty: the usual name.
+- Names: in setup, a layer's at its left, a patch's in its settings (the strip's ⚙, a panel over the
+  faders). Which rows it has a button on (PGM / PVW, KEY n): there too, and at the top of setup for the patch that was
+  tapped; a tile says so if it is not just PGM / PVW. Empty: the usual name.
 - A patch's picture and name are on its PVW button, the name on the keys too; PGM is plain. A patch without a picture
   (`screenshot.*` in its folder) gets one after the start, rendered in the background; delete the file for a new one. Layers are round tabs, SEL heads
   its column in blue.

@@ -142,11 +142,11 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
     answer
 }
 
-/// POST /api/identify {"outputs": [{"output": a route, "lines": [name, connection]}], "flash": bool}: these show the test image for the
+/// POST /api/identify {"outputs": [{"output": a route, "lines": [name, connection], "flash": bool}]}: these show the test image for the
 /// next moment, all others their feeds (identify.rs); the page repeats it as long as it wants it.
 fn identify(shared: &Shared, v: &Value) -> Value {
     let line = |v: &Value| v.as_str().unwrap_or_default().chars().take(60).collect::<String>();
-    let asked: Result<Vec<_>, String> = v["outputs"].as_array().into_iter().flatten().map(|o| Ok(super::identify::Ask { route: Route::parse(&o["output"], None)?, lines: [line(&o["lines"][0]), line(&o["lines"][1])], flash: v["flash"] == true })).collect();
+    let asked: Result<Vec<_>, String> = v["outputs"].as_array().into_iter().flatten().map(|o| Ok(super::identify::Ask { route: Route::parse(&o["output"], None)?, lines: [line(&o["lines"][0]), line(&o["lines"][1])], flash: o["flash"] == true })).collect();
     match asked {
         Ok(a) => {
             for (_, tx) in &shared.routing.buses {

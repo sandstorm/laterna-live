@@ -56,7 +56,13 @@ impl Identify {
     /// These outputs of the ME show it now (none: all show their feeds again).
     pub fn set(&mut self, g: &Gl, asked: Vec<Ask>, (w, h): (i32, i32), fps: f64) -> Result<(), String> {
         self.until = Some(Instant::now() + LASTS);
-        if asked == self.asked && fps == self.fps {
+        // (the same pictures: only which of them flash)
+        let same = |a: &Ask, b: &Ask| (&a.route, &a.lines) == (&b.route, &b.lines);
+        if asked.len() == self.asked.len() && asked.iter().zip(&self.asked).all(|(a, b)| same(a, b)) && fps == self.fps {
+            for (s, a) in self.shown.iter_mut().zip(&asked) {
+                s.flash = a.flash;
+            }
+            self.asked = asked;
             return Ok(());
         }
         self.clear(g);
