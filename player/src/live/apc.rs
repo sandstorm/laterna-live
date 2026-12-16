@@ -9,8 +9,8 @@
 //!   row 5   PVW: cue
 //!   row 6-7 the SEL patch's presets 1..7 and 8..14: a press recalls (on letting go), held 0.6 s or with Shift it stores; the last
 //!           pads of these rows: the randomizer, and below it reset (the patch's defaults)
-//! Round buttons, right from the top: ME 1, ME 2, two free, tap tempo, (free), CUT, AUTO (the MEs, CUT and AUTO as on the
-//! control page). Bottom, over the faders: that fader's value follows the beat (red) or is fixed; with Shift the first two
+//! Round buttons, right from the top: ME 1, ME 2, two free, CUT beside the PGM row, AUTO beside PVW (as on the control
+//! page), (free), tap tempo (away from AUTO). Bottom, over the faders: that fader's value follows the beat (red) or is fixed; with Shift the first two
 //! are KEY 1 AUTO and KEY 2 AUTO. No FTB here: a stray press must not black out the show.
 //! Faders 1..8: the SEL patch's first eight sliders (numbers with a range and colours, whose hue they turn: hue.rs); the ninth: the ME's brightness.
 //! A fader takes over only once it reaches the current value (pickup); the control page shows both.
@@ -55,9 +55,10 @@ const TRACK: u8 = 0x64;
 const SCENE: u8 = 0x70;
 /// the first of them: the MEs
 const MES: u8 = 2;
-const TAP: u8 = SCENE + 4;
-const CUT: u8 = SCENE + 6;
-const AUTO: u8 = SCENE + 7;
+/// beside their rows
+const CUT: u8 = SCENE + ROW_PGM as u8;
+const AUTO: u8 = SCENE + ROW_PVW as u8;
+const TAP: u8 = SCENE + 7;
 const SHIFT: u8 = 0x7A;
 const FADER: u8 = 0x30;
 const FADERS: usize = 9;
@@ -607,7 +608,7 @@ impl Surface {
             (TAP, btn(self.pool.beat.now(self.pool.beat.time()).beat.is_some_and(|b| b.rem_euclid(1.0) < 0.3), false)),
         ]);
         out.extend((0..MES).map(|k| (SCENE + k, btn(k as usize == s.me, false))));
-        out.extend((SCENE + MES..CUT).filter(|n| *n != TAP).map(|n| (n, (0, 0))));
+        out.extend((SCENE + MES..SCENE + 8).filter(|n| ![CUT, AUTO, TAP].contains(n)).map(|n| (n, (0, 0))));
         let follows = s.sel_id().map(|id| self.pool.anims(&id)).unwrap_or_default();
         for (k, t) in self.targets(s).iter().take(8).enumerate() {
             let led = match t {

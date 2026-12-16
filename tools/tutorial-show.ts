@@ -1,5 +1,5 @@
 // Generates tutorial/show: the lesson patches of the show-visuals tutorial (tutorial/README.md), one cables patch per
-// lesson, in chapter folders, as a switcher show (show.json: one 1080p ME with keys and an HDMI output window).
+// lesson, in chapter folders, as a switcher show (show.json: a 1080p ME with keys and one for an LED wall, each with an HDMI output window).
 //
 //   node tools/tutorial-show.ts [<out dir>]      (mise r tutorial:show)
 //
@@ -3090,6 +3090,8 @@ const show = {
   groups: CHAPTERS.map(([name, folder, , restart]) => (restart ? { name, folder, restart: true } : { name, folder })),
   mes: [
     { name: "STAGE", width: 1920, height: 1080, keys: 2, window: { display: 1, fullscreen: true } },
+    // an LED wall of three panels of 256 x 256; without a third display it opens as a normal window
+    { name: "LED", width: 768, height: 256, window: { display: 2, fullscreen: true } },
   ],
 };
 

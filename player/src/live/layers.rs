@@ -1,7 +1,8 @@
 //! Layers, as on a mixing desk: eight sets of columns per ME, one of them on the control page and under the controller's
 //! pads. Which patch sits where is free (a patch on several layers, gaps); an ME without an own arrangement has its patches
 //! one after the other, as many to a layer as it has columns. In the layout:
-//! `"layers": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …]}}` (no "slots": one after the other).
+//! `"layers": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after the
+//! other; no name: the page shows the groups the layer's patches are from).
 
 use serde_json::{json, Map, Value};
 
@@ -57,9 +58,18 @@ pub fn clean(v: &Value) -> Map<String, Value> {
             let slot = |s: &Value| if s.is_string() { s.clone() } else { Value::Null };
             o["slots"] = ls.iter().take(LAYERS).map(|l| l.as_array().into_iter().flatten().take(cols as usize).map(slot).collect::<Value>()).collect();
         }
+        if let Some(ns) = l["names"].as_array().filter(|ns| ns.iter().any(|n| name(n).is_some())) {
+            o["names"] = ns.iter().take(LAYERS).map(|n| json!(name(n).unwrap_or_default())).collect();
+        }
         out.insert(me.clone(), o);
     }
     out
+}
+
+/// A name from the page: one short line (None: empty, so the usual one).
+pub fn name(v: &Value) -> Option<String> {
+    let s: String = v.as_str()?.trim().chars().filter(|c| !c.is_control()).take(60).collect();
+    (!s.is_empty()).then_some(s)
 }
 
 #[cfg(test)]
@@ -94,5 +104,7 @@ mod tests {
         assert_eq!(l[0], [Some(1), None, None, Some(0)], "gaps stay, a patch that is gone leaves one");
         assert_eq!(l[1], [Some(1)], "on two layers");
         assert_eq!(clean(&json!({"LED": {"cols": 99}}))["LED"], json!({"cols": 16}));
+        assert_eq!(clean(&json!({"LED": {"names": [" Opener ", 3, ""]}}))["LED"], json!({"cols": 8, "names": ["Opener", "", ""]}));
+        assert_eq!(clean(&json!({"LED": {"names": ["", " "]}}))["LED"], json!({"cols": 8}));
     }
 }

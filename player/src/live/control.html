@@ -47,9 +47,9 @@ button:active { filter: brightness(1.3); }
 .me .name { font-weight: 800; font-size: 15px; }
 .me .on { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #health { opacity: .75; }
-/* its load, and in red the pictures that did not come; always the same width */
-.me .hb { flex: none; width: 84px; padding: 0 8px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); white-space: nowrap; }
-.me .hb.had { color: var(--yellow); } .me .hb.bad { color: #fff; background: var(--red); }
+/* small: the pictures that did not come in the last minute, and its load; always the same width */
+.me .hb { flex: none; width: 112px; padding: 0 8px; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); white-space: nowrap; }
+.me .hb.had b { color: var(--yellow); } .me .hb.bad b { color: #ff6a60; } .me .hb b { font-weight: 600; }
 @media (max-width: 760px) { .topbar { height: auto; flex-wrap: wrap; } .buses { order: -1; flex-basis: 100%; height: 44px; } }
 /* what is not needed all the time, over the page next to its button */
 .fly { position: fixed; z-index: 30; width: min(430px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; background: #262626; border: 1px solid #4a4a4a;
@@ -86,10 +86,10 @@ button:active { filter: brightness(1.3); }
 .src .cost.hot > span { background: var(--red); }
 .src .ms { position: absolute; bottom: 7px; right: 7px; font-size: 9px; color: rgba(255,255,255,.4); font-variant-numeric: tabular-nums; pointer-events: none; }
 .src .capb { display: inline-block; margin-left: 5px; padding: 0 4px; border-radius: 3px; background: rgba(0,0,0,.6); color: var(--yellow); font-size: 10px; }
-/* the grid with its labels at the left; at the right, as on the APC, the MEs at the top, CUT and AUTO at the bottom */
+/* the grid with its labels at the left; at the right, as on the APC, the MEs at the top, CUT beside PGM and AUTO beside PVW */
 .deck { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) 84px; gap: 8px; } .deck[hidden] { display: none; }
 .side { display: flex; flex-direction: column; gap: 6px; }
-.side button { position: relative; overflow: hidden; font-weight: 800; font-size: 19px; letter-spacing: .04em; height: 84px; padding: 0; flex: none; }
+.side button { position: relative; overflow: hidden; font-weight: 800; font-size: 19px; letter-spacing: .04em; height: 76px; padding: 0; flex: none; }
 .side button small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--dim); }
 .side button.lit { background: var(--red); color: #fff; } .side button.lit small { color: #fff; }
 .side .prog { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: #fff; }
@@ -98,9 +98,9 @@ button:active { filter: brightness(1.3); }
 /* one column per patch of the layer; they keep a width one can hit: a small screen scrolls sideways */
 .gridwrap { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .gridwrap::-webkit-scrollbar { display: none; }
-.layb { height: 100%; width: 100%; padding: 2px 4px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 16px; min-width: 0; }
+.layb { height: 100%; width: 100%; padding: 2px 8px; border-radius: 17px; background: none; box-shadow: inset 0 0 0 1px #4a4a4a; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 13px; min-width: 0; }
 .layb small { font-size: 10px; font-weight: 600; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.layb.none { opacity: .35; } .layb.on { background: var(--yellow); color: #000; opacity: 1; } .layb.on small { color: #333; }
+.layb.none { opacity: .35; } .layb.on { background: var(--yellow); box-shadow: none; color: #000; opacity: 1; } .layb.on small { color: #333; }
 /* setup: every layer of the ME at once, and all patches to put there */
 .arrange { flex: none; max-height: 72vh; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 6px; } .arrange[hidden] { display: none; }
 .arrange .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--dim); } .arrange .tools b { color: var(--fg); }
@@ -183,7 +183,12 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   color: var(--dim); max-height: 14em; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .offline { position: fixed; inset: auto 16px 16px auto; background: var(--red); color: #fff; padding: 6px 10px; border-radius: 6px; display: none; }
 /* SEL: one button per column (above the rows); the selected patch's controls in the strip under the grid */
-.selb { width: 100%; height: 100%; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); }
+/* (the layers above are tabs, round and flat; these head their column: the patch's name) */
+.selb { width: 100%; height: 100%; padding: 3px 6px 3px 9px; text-align: left; font-size: 12px; line-height: 1.2; font-weight: 600; border-radius: 4px 4px 8px 8px; background: #1d2a3f; box-shadow: inset 3px 0 0 var(--blue); overflow: hidden; }
+.selb span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.rule { align-self: center; height: 1px; background: #3a3a3a; } .rule.all { grid-column: 1 / -1; } .rl.sel { color: #7fb0ff; }
+.nm { font: inherit; font-size: 16px; background: var(--btn); color: var(--fg); border: 0; border-radius: 6px; padding: 0 8px; min-width: 0; } .nm::placeholder { color: #777; }
+.lname { height: 44px; width: 100%; } .pname { height: 40px; width: 220px; }
 .selb.on { background: var(--blue); color: #fff; }
 /* under the grid, in its columns: the SEL patch's settings (its faders 1 to 8 under the 8 columns, as on the APC) and the brightness at the right */
 .desk { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 34px minmax(0, 1fr) 84px; gap: 8px; }
@@ -384,7 +389,7 @@ function el(tag, cls, text) {
 
 /** a patch's name for its id (sources on air are named by id: "video/03-lt-bar") */
 function nameOf(id) {
-  return state?.entries.find((e) => e.id === id)?.name ?? id;
+  return (state && layout().names[id]) || (state?.entries.find((e) => e.id === id)?.name ?? id);
 }
 
 /** the red bar: what is wrong now in any ME; failed outputs come back by themselves, a button tries them at once */
@@ -502,7 +507,7 @@ function renderBuses(s) {
     const i = box.children.length, d = el("div", "me"), b = el("button", "bus");
     b.onclick = () => act("bus", i, { bus: i });
     const h = el("button", "hb");
-    h.title = "load; in red: pictures that did not come in the last minute. Tap: the last minute";
+    h.title = "dropped frames in the last minute (red: it stutters now) · load. Tap: the last minute";
     h.onclick = () => $("more").onclick();
     d.append(b, h);
     box.append(d);
@@ -519,7 +524,7 @@ function renderBuses(s) {
     recordLoad(b);
     const hb = d.children[1], h = b.health, lost = h?.dropped ?? 0;
     hb.className = "hb" + (h && !h.smooth ? " bad" : lost ? " had" : "");
-    hb.textContent = (lost ? `${lost} ✕  ` : "") + (h?.headroom != null ? percent(1 - h.headroom) : "–");
+    hb.replaceChildren(el("b", "", `${lost} dropped`), " · " + (h?.headroom != null ? percent(1 - h.headroom) : "–"));
   });
   const mes = $("mes");
   if (mes.children.length !== s.buses.length) mes.replaceChildren(...s.buses.map((b, i) => { const x = el("button", "", b.name); x.title = b.name; x.onclick = () => act("bus", i, { bus: i }); return x; }));
@@ -654,7 +659,7 @@ function showCost(d, e, periodMs, cap) {
 
 function layout() {
   const l = pendingLayout ?? state.layout ?? {};
-  return { order: l.order ?? [], restart: l.restart ?? {}, cap: l.cap ?? {}, scale: l.scale ?? {}, vis: l.vis ?? {}, layers: l.layers ?? {} };
+  return { order: l.order ?? [], restart: l.restart ?? {}, cap: l.cap ?? {}, scale: l.scale ?? {}, vis: l.vis ?? {}, layers: l.layers ?? {}, names: l.names ?? {} };
 }
 
 const keyRow = (row) => row.startsWith("dsk");
@@ -685,12 +690,12 @@ let pendingAt = 0;
 /** the page's fields of two layouts, whatever the order of their keys */
 function sameLayout(a, b) {
   const sorted = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
-  const text = (l) => JSON.stringify(["order", "restart", "cap", "scale", "vis", "layers"].map((k) => sorted(l?.[k] ?? {})));
+  const text = (l) => JSON.stringify(["order", "restart", "cap", "scale", "vis", "layers", "names"].map((k) => sorted(l?.[k] ?? {})));
   return text(a) === text(b);
 }
 
 function saveLayout(l) {
-  const out = { order: l.order.length ? l.order : columns().map((i) => state.entries[i].id), restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, layers: l.layers };
+  const out = { order: l.order.length ? l.order : columns().map((i) => state.entries[i].id), restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, layers: l.layers, names: l.names };
   pendingLayout = out;
   pendingAt = Date.now();
   shown = "";
@@ -733,8 +738,9 @@ function showLayer(n) {
   message({ layer: { me: b.name, n } });
   render(state);
 }
-/** the groups a layer's patches are from */
-const layerName = (l) => [...new Set(l.filter((i) => i != null).map((i) => state.groups?.[state.entries[i].group]?.name))].join(", ");
+/** a layer's name: its own (setup), else the groups its patches are from */
+const layerName = (b, n, l) => layout().layers[b.name]?.names?.[n] || groupsOf(l);
+const groupsOf = (l) => [...new Set(l.filter((i) => i != null).map((i) => state.groups?.[state.entries[i].group]?.name))].join(", ");
 
 // ---- the grid ---------------------------------------------------------------------------------------------------
 
@@ -753,7 +759,9 @@ function sourceButton(e, i, row, num) {
   if (cap) top.append(el("span", "capb", `${cap.fps}/s${cap.blend ? " ⇢" : ""}`));
   const sc = layout().scale[e.id];
   if (sc) top.append(el("span", "capb", sc.div === 2 ? "½" : "¼"));
-  d.append(top, el("span", "label", e.name), el("span", "ms"), costBar());
+  // its name is in the SEL row above; a key has no picture, so it says it itself
+  d.title = nameOf(e.id);
+  d.append(top, ...(keyRow(row) ? [el("span", "label", nameOf(e.id))] : []), el("span", "ms"), costBar());
   if (keyRow(row) && !setup) {
     const k = +row.slice(3) - 1;
     const h = el("div", "halves");
@@ -788,19 +796,22 @@ function buildGrid(b) {
   g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   g.style.minWidth = `${cols * 78 - 6}px`;
   $("strip").style.setProperty("--cols", cols);
-  const tracks = ["42px", "42px"], labels = [el("div", "rl", "LAYER"), el("div", "rl", "SEL")], cells = [];
+  const tracks = ["34px", "5px", "46px"], labels = [el("div", "rl", "LAYER"), el("div", "rule"), el("div", "rl sel", "SEL")], cells = [];
   for (let k = 0; k < cols; k++) {
     if (k >= LAYERS) { cells.push(el("div")); continue; }
-    const name = layerName(ls[k]);
+    const name = layerName(b, k, ls[k]);
     const bt = el("button", "layb" + (k === now ? " on" : "") + (name ? "" : " none"), String(k + 1));
     if (name) bt.append(el("small", "", name));
     bt.title = name;
     bt.onclick = () => showLayer(k);
     cells.push(bt);
   }
+  cells.push(el("div", "rule all"));
   for (const i of all) {
     if (i == null) { cells.push(el("div")); continue; }
-    const id = es[i].id, bt = el("button", "selb", "SEL");
+    const id = es[i].id, bt = el("button", "selb");
+    bt.append(el("span", "", nameOf(id)));
+    bt.title = nameOf(id);
     bt.dataset.sel = id;
     bt.onclick = () => select(selected === id ? null : id);
     cells.push(bt);
@@ -855,7 +866,8 @@ let drag = null;
 const slotIds = (b) => layersOf(b).map((l) => l.map((i) => (i == null ? null : state.entries[i].id)));
 function saveSlots(b, slots, cols = colsOf(b)) {
   const l = layout();
-  saveLayout({ ...l, layers: { ...l.layers, [b.name]: slots ? { cols, slots } : { cols } } });
+  const names = l.layers[b.name]?.names;
+  saveLayout({ ...l, layers: { ...l.layers, [b.name]: { cols, ...(slots && { slots }), ...(names && { names }) } } });
 }
 /** another number of columns: what no longer fits goes to the next free places */
 function setCols(b, cols) {
@@ -869,6 +881,20 @@ function setCols(b, cols) {
     }
   }));
   saveSlots(b, slots, cols);
+}
+/** a field for a name; `usual`: what it is called without one. Saved a moment after it was left, so that the tap that left it
+ *  still meets its button */
+function nameField(cls, value, usual, save) {
+  const inp = el("input", "nm " + cls);
+  inp.type = "text"; inp.maxLength = 60; inp.value = value; inp.placeholder = usual; inp.enterKeyHint = "done";
+  inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === "Enter") inp.blur(); };
+  inp.onchange = () => setTimeout(() => save(inp.value.trim()), 250);
+  return inp;
+}
+function nameLayer(b, n, name) {
+  const l = layout(), me = l.layers[b.name] ?? { cols: 8 };
+  const names = Array.from({ length: LAYERS }, (_, k) => (k === n ? name : me.names?.[k] ?? ""));
+  saveLayout({ ...l, layers: { ...l.layers, [b.name]: { ...me, names } } });
 }
 function putPatch(b, id, from, to) {
   const slots = slotIds(b);
@@ -895,18 +921,18 @@ function buildArrange(b) {
   const tile = (i, at) => {
     const e = es[i], t = el("div", "tile" + (e.id === selected ? " sel" : ""));
     if (e.thumb) t.style.backgroundImage = `url("${e.thumb}")`;
-    t.title = e.name;
-    t.append(el("span", "", e.name));
+    t.title = nameOf(e.id);
+    t.append(el("span", "", nameOf(e.id)));
     t.onpointerdown = (ev) => dragTile(ev, b, e, at, t);
     return t;
   };
   const rows = ls.map((l, n) => {
     const r = el("div", "lrow");
-    r.style.gridTemplateColumns = `34px repeat(${cols}, minmax(0, 1fr))`;
+    r.style.gridTemplateColumns = `34px minmax(90px, 1.4fr) repeat(${cols}, minmax(0, 1fr))`;
     const go = el("button", n === layerOf(b) ? "on" : "", String(n + 1));
     go.title = "show this layer";
     go.onclick = () => showLayer(n);
-    r.append(go);
+    r.append(go, nameField("lname", layout().layers[b.name]?.names?.[n] ?? "", groupsOf(l) || "name", (v) => nameLayer(b, n, v)));
     l.forEach((i, k) => {
       let t;
       if (i != null) t = tile(i, { l: n, k });
@@ -931,7 +957,7 @@ function buildArrange(b) {
   box.replaceChildren(tools, ...rows, stock);
   box.scrollTop = scroll;
   stock.scrollTop = stockScroll;
-  $("hint").textContent = "drag a patch to a place, or tap it and then a free place · drag it out to remove it · the same patch may be on several layers";
+  $("hint").textContent = "name a layer at its left, a patch (tap it) in its settings below · drag a patch to a place, or tap it and then a free place · drag it out to remove it · the same patch may be on several layers";
 }
 function dragTile(ev, b, e, from, tile) {
   ev.preventDefault();
@@ -1002,6 +1028,15 @@ function settings(e) {
     } else item.append(el("b", "", options.find(([v]) => v === cur)?.[1] ?? `${cur}`));
     box.append(item);
   };
+  if (setup || setsOpen) {
+    const item = el("label", "", "name");
+    item.append(nameField("pname", l.names[e.id] ?? "", e.name, (v) => {
+      const now = layout(), names = { ...now.names };
+      if (v && v !== e.name) names[e.id] = v; else delete names[e.id];
+      saveLayout({ ...now, names });
+    }));
+    box.append(item);
+  }
   if (setup) {
     const b = state.buses[state.active], item = el("span", "", `on ${b.name} as`);
     for (const row of ["pvw", ...rowsOf(b).filter(keyRow)]) {
@@ -1599,12 +1634,12 @@ function renderStrip(s) {
   box.hidden = false;
   const l = layout();
   // (of what a value follows only its button shows something: not rebuilt while the ends are dragged)
-  const key = JSON.stringify((e.params ?? []).map((p) => followText(e.anims?.[p.name]))) + JSON.stringify([e.id, setup, setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id], l.vis, setup && s.active]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
+  const key = JSON.stringify((e.params ?? []).map((p) => followText(e.anims?.[p.name]))) + JSON.stringify([e.id, l.names[e.id], setup, setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id], l.vis, setup && s.active]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
   if (key !== stripShown) {
     stripShown = key;
     editing = null;
     const head = el("div", "shead");
-    const name = el("div", "sname", e.name);
+    const name = el("div", "sname", nameOf(e.id));
     name.append(el("span", "skind", e.kind));
     const slots = el("div", "slots");
     const reset = el("button", "reset", "reset");
@@ -1668,7 +1703,7 @@ function render(s) {
     s.entries.map((e) => e.id + (e.thumb ?? "") + (e.note ?? "") + e.restart).join("|")].join("#");
   $("arrange").hidden = !setup;
   $("deck").hidden = setup;
-  if (key !== shown && !drag) {
+  if (key !== shown && !drag && !document.activeElement?.classList?.contains("lname")) {
     shown = key;
     if (setup) buildArrange(b);
     else { buildGrid(b); $("hint").textContent = ""; }

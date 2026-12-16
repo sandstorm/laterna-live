@@ -33,6 +33,10 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 - No scrolling by pages any more. Where the columns do not fit (phone, narrow window) the grid scrolls freely; a swipe
   turns to the next layer where they all fit.
 
+- Names: in setup, a layer's at its left, a patch's in its settings (also behind the strip's ⚙). Empty: the usual name.
+- A patch's name is in the SEL row (and on the key rows); PGM and PVW show only the picture. Layers are round tabs, SEL heads
+  its column in blue.
+
 **APC and page alike**
 
 | APC row, from the top | |
@@ -45,8 +49,8 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 | 7 | presets 1 to 7, randomizer |
 | 8 | presets 8 to 14, reset |
 
-- Right, from the top: ME 1, ME 2, free, free, TAP, free, CUT, AUTO. On the page: the MEs at the top right, CUT and AUTO
-  at the bottom right.
+- Right, from the top: ME 1, ME 2, free, free, CUT (beside PGM), AUTO (beside PVW), free, TAP. On the page the same: the MEs
+  at the top right, CUT beside PGM, AUTO beside PVW.
 
 **Faders**
 - Fader 1 is always the audio intensity of the SEL patch (0 to 200 %, normally 100 %): for the values that follow the beat
@@ -58,7 +62,7 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 - All controls of a patch side by side: numbers and colours in the patch's own order (so on the APC's faders), then the others.
 
 **More**
-- Load back in each ME's top bar, small and grey, with the number of dropped frames in yellow or red; a tap opens the details.
+- Dropped frames and load in each ME's top bar, small and grey; the number turns yellow, or red while it stutters.
 - The page reloads itself after a reconnect when the switcher has a newer one.
 - Multiview: the 8 faders small under the preview, with a yellow mark until the APC's fader has the value; the same mark on
   the brightness bar. Only with an APC connected.
@@ -90,7 +94,7 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 
 ## Choices made without asking
 
-- TAP is the fifth button on the right of the APC.
+- TAP is the lowest button on the right of the APC, away from AUTO.
 - KEY 1 / 2 AUTO are on Shift + red button 1 / 2.
 - The network's model files are committed to the repository (about 11 MB).
 - The sliders inside the flyouts stay horizontal.

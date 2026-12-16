@@ -929,7 +929,9 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
     // the MEs' brightness (0..1)
     let brightness: Map<String, Value> = v.get("brightness").and_then(|r| r.as_object()).into_iter().flatten().filter_map(|(me, b)| Some((me.clone(), json!(b.as_f64()?.clamp(0.0, 1.0))))).collect();
     let layers = super::layers::clean(&v["layers"]);
-    Some(json!({"version": 3, "layers": layers, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets"), "brightness": brightness,
+    // what the page calls a patch instead of its folder's name
+    let names: Map<String, Value> = v["names"].as_object().into_iter().flatten().filter_map(|(id, n)| Some((id.clone(), json!(super::layers::name(n)?)))).collect();
+    Some(json!({"version": 3, "layers": layers, "names": names, "order": strings(v.get("order")?)?, "restart": restart, "cap": cap, "scale": scale, "vis": vis, "params": objects("params"), "presets": objects("presets"), "brightness": brightness,
         // what was on program / preview per ME, and the SEL patch: they come back at the next start
         "on": objects("on"), "anims": objects("anims"), "animsOff": objects("animsOff"), "presetAnims": objects("presetAnims"), "beat": v.get("beat").filter(|b| b.is_object()), "sel": v.get("sel").and_then(|s| s.as_str())}))
 }

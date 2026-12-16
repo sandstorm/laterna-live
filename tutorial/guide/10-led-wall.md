@@ -1,13 +1,13 @@
 # 10 · LED wall
 
-*Chapter 4 Rooms & walls · patch `tutorial/show/4-rooms/10-led-wall` · ME STAGE (a preview of the wall)* — [all lessons](../README.md)
+*Chapter 4 Rooms & walls · patch `tutorial/show/4-rooms/10-led-wall` · ME LED (the wall, 768 × 256), or STAGE (a preview of it)* — [all lessons](../README.md)
 
 ![Chunky diagonal stripes in cyan, magenta and orange, 96 × 32 blocks](../img/10-led-wall.png)
 
 ## What it shows
 
 A pattern made for a low-resolution LED wall: rendered at 96 × 32 and blown up with crisp blocks. The NeosCon wall
-is three panels of 256 × 256 = 768 × 256 pixels. On the tutorial's 16:9 screen it shows as a 3:1 band, as on the wall.
+is three panels of 256 × 256 = 768 × 256 pixels. On the ME LED it fills the picture; on the 16:9 screen of STAGE it shows as a 3:1 band, as on the wall.
 
 ## The patch
 

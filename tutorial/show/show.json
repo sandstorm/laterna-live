@@ -1,57 +1,79 @@
 {
-  "fps": 50,
   "clock": "STAGE",
-  "onTop": false,
+  "fps": 50,
   "groups": [
     {
-      "name": "1 Basics",
-      "folder": "1-basics"
+      "folder": "1-basics",
+      "name": "1 Basics"
     },
     {
-      "name": "2 Slow & fast",
-      "folder": "2-dynamics"
+      "folder": "2-dynamics",
+      "name": "2 Slow & fast"
     },
     {
-      "name": "3 Audio",
-      "folder": "3-audio"
+      "folder": "3-audio",
+      "name": "3 Audio"
     },
     {
-      "name": "4 Rooms & walls",
-      "folder": "4-rooms"
+      "folder": "4-rooms",
+      "name": "4 Rooms & walls"
     },
     {
-      "name": "5 Keys",
       "folder": "5-keys",
+      "name": "5 Keys",
       "restart": true
     },
     {
-      "name": "6 GPU, not CPU",
-      "folder": "6-gpu"
+      "folder": "6-gpu",
+      "name": "6 GPU, not CPU"
     },
     {
-      "name": "7 Playing with logos",
       "folder": "7-logos",
+      "name": "7 Playing with logos",
       "restart": true
     },
     {
-      "name": "8 Brand looks",
-      "folder": "8-brand"
+      "folder": "8-brand",
+      "name": "8 Brand looks"
     },
     {
-      "name": "9 After Ducky 3D",
-      "folder": "9-ducky"
+      "folder": "9-ducky",
+      "name": "9 After Ducky 3D"
     }
   ],
   "mes": [
     {
-      "name": "STAGE",
-      "width": 1920,
       "height": 1080,
       "keys": 2,
+      "name": "STAGE",
+      "width": 1920,
       "window": {
         "display": 1,
         "fullscreen": true
       }
+    },
+    {
+      "height": 256,
+      "name": "LED",
+      "width": 768,
+      "window": {
+        "display": 2,
+        "fullscreen": true
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "feed": "program",
+      "ftb": true,
+      "me": "STAGE",
+      "window": true
+    },
+    {
+      "feed": "program",
+      "ftb": true,
+      "me": "LED",
+      "window": true
     }
   ]
 }
