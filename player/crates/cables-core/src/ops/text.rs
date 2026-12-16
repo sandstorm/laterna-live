@@ -793,7 +793,7 @@ impl Canvas {
 }
 
 /// ctx.font = weight + size + "px " + family, resolved like the canvas font shorthand
-fn canvas_font(e: &mut Engine, family: &str, weight: &str) -> Option<Rc<fonts::LoadedFont>> {
+fn canvas_font(e: &mut Engine, family: &str, weight: &str) -> Option<std::sync::Arc<fonts::LoadedFont>> {
     e.cgl.fonts.get_weight(family, fonts::css_weight(weight))
 }
 

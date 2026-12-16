@@ -1,10 +1,17 @@
 //! Font lookup and glyph rasterization for the text ops (ttf-parser for names, ab_glyph for
 //! outlines). Stands in for the browser's canvas 2D text: `measure` is ctx.measureText().width,
 //! `fill_text` is ctx.fillText() with textAlign "left" and textBaseline "alphabetic".
+//!
+//! The system's fonts are looked at once per process (`system_faces`: the few tables with names and weights, not the
+//! whole files), and a loaded font file is shared by all engines: the switcher makes a new engine at every take. A font
+//! installed later is found after a restart.
 
 use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
 use std::collections::HashMap;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::SystemTime;
 
 /// Families the browser would substitute (CSS generic names, metric-compatible clones).
 const ALIASES: &[(&str, &[&str])] = &[
@@ -39,8 +46,26 @@ impl std::ops::Deref for LoadedFont {
 }
 
 impl LoadedFont {
-    fn load(path: &Path) -> Option<LoadedFont> {
-        Self::from_data(std::fs::read(path).ok()?)
+    /// The font file `path` (.ttf, .otf, .ttc, .woff), read once per process as long as it does not change.
+    fn load(path: &Path) -> Result<Arc<LoadedFont>, String> {
+        static FILES: Mutex<Vec<(PathBuf, Option<SystemTime>, Arc<LoadedFont>)>> = Mutex::new(Vec::new());
+        let at = |e: std::io::Error| format!("{}: {}", path.display(), e);
+        let time = std::fs::metadata(path).map_err(at)?.modified().ok();
+        let known = |files: &Vec<(PathBuf, Option<SystemTime>, Arc<LoadedFont>)>| files.iter().find(|(p, t, _)| p == path && *t == time).map(|x| x.2.clone());
+        if let Some(f) = known(&FILES.lock().unwrap()) {
+            return Ok(f);
+        }
+        // read outside the lock: another source may need a font that is there
+        let data = std::fs::read(path).map_err(at)?;
+        let data = if data.starts_with(b"wOF") { decode_font_file(&data)? } else { data };
+        let font = Arc::new(LoadedFont::from_data(data).ok_or_else(|| format!("{}: not a font", path.display()))?);
+        let mut files = FILES.lock().unwrap();
+        if let Some(f) = known(&files) {
+            return Ok(f);
+        }
+        files.retain(|(p, ..)| p != path);
+        files.push((path.to_path_buf(), time, font.clone()));
+        Ok(font)
     }
 
     fn from_data(data: Vec<u8>) -> Option<LoadedFont> {
@@ -67,7 +92,84 @@ impl LoadedFont {
     }
 }
 
-struct FaceEntry {
+/// The faces of the system's font folders, sorted by path (read at the first use, then kept).
+pub fn system_faces() -> &'static [FaceEntry] {
+    static FACES: OnceLock<Vec<FaceEntry>> = OnceLock::new();
+    FACES.get_or_init(|| font_files().into_iter().filter_map(FaceEntry::read).collect())
+}
+
+/// The font files in the system's font folders, sorted by path.
+fn font_files() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = FONT_DIRS.iter().map(PathBuf::from).collect();
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(Path::new(&home).join(".fonts"));
+        dirs.push(Path::new(&home).join(".local/share/fonts"));
+        dirs.push(Path::new(&home).join("Library/Fonts"));
+    }
+    let mut files = vec![];
+    while let Some(d) = dirs.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for p in rd.flatten().map(|e| e.path()) {
+            if p.is_dir() {
+                dirs.push(p);
+            } else if p.extension().and_then(|e| e.to_str()).is_some_and(|e| ["ttf", "otf", "ttc"].contains(&e.to_ascii_lowercase().as_str())) {
+                files.push(p);
+            }
+        }
+    }
+    // deterministic choice between duplicates
+    files.sort();
+    files
+}
+
+impl FaceEntry {
+    /// The (first) face of a font file, from its tables with names and weights only.
+    fn read(path: PathBuf) -> Option<FaceEntry> {
+        let mut f = std::fs::File::open(&path).ok()?;
+        let size = f.metadata().ok()?.len();
+        let mut part = |at: u64, len: u64| -> Option<Vec<u8>> {
+            if at.checked_add(len)? > size {
+                return None;
+            }
+            let mut b = vec![0; len as usize];
+            f.seek(SeekFrom::Start(at)).ok()?;
+            f.read_exact(&mut b).ok()?;
+            Some(b)
+        };
+        let be32 = |b: &[u8], o: usize| u32::from_be_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]) as u64;
+        let mut start = 0;
+        let mut head = part(0, 16)?;
+        if head.starts_with(b"ttcf") {
+            start = be32(&head, 12);
+            head = part(start, 12)?;
+        }
+        let count = u16::from_be_bytes([head[4], head[5]]) as u64;
+        let dir = part(start + 12, count * 16)?;
+        let mut table = |tag: &[u8; 4]| dir.chunks_exact(16).find(|r| r.starts_with(tag)).and_then(|r| part(be32(r, 8), be32(r, 12)));
+        let (head, hhea, maxp) = (table(b"head")?, table(b"hhea")?, table(b"maxp")?);
+        let (name, os2, post) = (table(b"name"), table(b"OS/2"), table(b"post"));
+        let raw = ttf_parser::RawFaceTables { head: &head, hhea: &hhea, maxp: &maxp, name: name.as_deref(), os2: os2.as_deref(), post: post.as_deref(), ..Default::default() };
+        Self::of(path, &ttf_parser::Face::from_raw_tables(raw).ok()?)
+    }
+
+    fn of(path: PathBuf, face: &ttf_parser::Face) -> Option<FaceEntry> {
+        let mut family = None;
+        for n in face.names() {
+            if !n.is_unicode() {
+                continue;
+            }
+            match n.name_id {
+                ttf_parser::name_id::FAMILY if family.is_none() => family = n.to_string(),
+                ttf_parser::name_id::TYPOGRAPHIC_FAMILY => family = n.to_string(),
+                _ => {}
+            }
+        }
+        Some(FaceEntry { family: family?.to_lowercase(), path, weight: face.weight().to_number(), italic: face.is_italic() })
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct FaceEntry {
     family: String,
     path: PathBuf,
     weight: u16,
@@ -76,15 +178,11 @@ struct FaceEntry {
 
 #[derive(Default)]
 pub struct FontDb {
-    faces: Vec<FaceEntry>,
-    loaded: HashMap<(String, u16), Option<std::rc::Rc<LoadedFont>>>,
-    scanned: bool,
-    /// fonts registered by patches (FontFile ops) or the --assets folder
-    pub extra_dirs: Vec<PathBuf>,
+    loaded: HashMap<(String, u16), Option<Arc<LoadedFont>>>,
     // --- text ---
     /// document.fonts FontFace entries added by Ops.Html.FontFile: (css family, lowercase) -> font.
     /// They win over system fonts of the same name.
-    registered: Vec<(String, std::rc::Rc<LoadedFont>)>,
+    registered: Vec<(String, Arc<LoadedFont>)>,
     /// bumped whenever a FontFace is added or removed (the "fontLoaded" patch event)
     pub version: u64,
 }
@@ -99,60 +197,12 @@ pub fn css_weight(w: &str) -> u16 {
 }
 
 impl FontDb {
-    fn scan(&mut self) {
-        if self.scanned {
-            return;
-        }
-        self.scanned = true;
-        let mut dirs: Vec<PathBuf> = FONT_DIRS.iter().map(PathBuf::from).collect();
-        if let Some(home) = std::env::var_os("HOME") {
-            dirs.push(Path::new(&home).join(".fonts"));
-            dirs.push(Path::new(&home).join(".local/share/fonts"));
-            dirs.push(Path::new(&home).join("Library/Fonts"));
-        }
-        dirs.extend(self.extra_dirs.clone());
-        let mut stack = dirs;
-        while let Some(d) = stack.pop() {
-            let Ok(rd) = std::fs::read_dir(&d) else { continue };
-            for entry in rd.flatten() {
-                let p = entry.path();
-                if p.is_dir() {
-                    stack.push(p);
-                    continue;
-                }
-                let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-                if !matches!(ext.as_str(), "ttf" | "otf" | "ttc") {
-                    continue;
-                }
-                let Ok(data) = std::fs::read(&p) else { continue };
-                let Ok(face) = ttf_parser::Face::parse(&data, 0) else { continue };
-                let mut family = None;
-                for n in face.names() {
-                    if !n.is_unicode() {
-                        continue;
-                    }
-                    match n.name_id {
-                        ttf_parser::name_id::FAMILY if family.is_none() => family = n.to_string(),
-                        ttf_parser::name_id::TYPOGRAPHIC_FAMILY => family = n.to_string(),
-                        _ => {}
-                    }
-                }
-                if let Some(f) = family {
-                    self.faces.push(FaceEntry { family: f.to_lowercase(), path: p.clone(), weight: face.weight().to_number(), italic: face.is_italic() });
-                }
-            }
-        }
-        // deterministic choice between duplicates
-        self.faces.sort_by(|a, b| a.path.cmp(&b.path));
-    }
-
     /// Resolves a CSS font family list at a weight (regular = 400), with fallbacks.
-    pub fn get_weight(&mut self, css_family: &str, weight: u16) -> Option<std::rc::Rc<LoadedFont>> {
+    pub fn get_weight(&mut self, css_family: &str, weight: u16) -> Option<Arc<LoadedFont>> {
         let key = (css_family.to_string(), weight);
         if let Some(f) = self.loaded.get(&key) {
             return f.clone();
         }
-        self.scan();
         let mut candidates: Vec<String> = vec![];
         for fam in css_family.split(',').map(|s| s.trim().trim_matches(|c| c == '"' || c == '\'').to_lowercase()) {
             candidates.push(fam.clone());
@@ -168,17 +218,17 @@ impl FontDb {
             return font;
         }
         let face = candidates.iter().find_map(|c| {
-            self.faces
+            system_faces()
                 .iter()
                 .filter(|f| &f.family == c)
                 .min_by_key(|f| (f.italic, (f.weight as i32 - weight as i32).abs()))
         });
-        let font = face.and_then(|f| LoadedFont::load(&f.path)).map(std::rc::Rc::new);
+        let font = face.and_then(|f| LoadedFont::load(&f.path).ok());
         self.loaded.insert(key, font.clone());
         font
     }
 
-    pub fn get(&mut self, css_family: &str) -> Option<std::rc::Rc<LoadedFont>> {
+    pub fn get(&mut self, css_family: &str) -> Option<Arc<LoadedFont>> {
         self.get_weight(css_family, 400)
     }
 
@@ -186,12 +236,10 @@ impl FontDb {
     /// document.fonts.add(new FontFace(family, url)): the file (.ttf/.otf/.woff) becomes
     /// available under `family`, whatever names the font itself carries.
     pub fn register(&mut self, family: &str, path: &Path) -> Result<(), String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("{}: {}", path.display(), e))?;
-        let sfnt = decode_font_file(&bytes)?;
-        let font = LoadedFont::from_data(sfnt).ok_or_else(|| format!("{}: not a font", path.display()))?;
+        let font = LoadedFont::load(path)?;
         let fam = family.trim().to_lowercase();
         self.registered.retain(|(n, _)| *n != fam);
-        self.registered.push((fam, std::rc::Rc::new(font)));
+        self.registered.push((fam, font));
         self.loaded.clear();
         self.version += 1;
         Ok(())
@@ -353,5 +401,46 @@ mod tests {
         assert!(measure(&f, 100.0, "cables") > 100.0);
         db.unregister("my font");
         assert_eq!(db.version, 2);
+
+        // another engine gets the same font, not a copy
+        let mut other = FontDb::default();
+        other.register("Theirs", &p).unwrap();
+        assert!(Arc::ptr_eq(&other.get("Theirs").unwrap(), &f));
+    }
+
+    /// A face read from its tables is the one read from the whole file: on a few of the system's fonts of each kind.
+    #[test]
+    fn faces_from_their_tables() {
+        let mut seen = HashMap::new();
+        for e in system_faces() {
+            let kind = (e.path.extension().map(|x| x.to_ascii_lowercase()), e.italic, e.weight);
+            let n = seen.entry(kind).or_insert(0);
+            *n += 1;
+            if *n <= 3 && std::fs::metadata(&e.path).is_ok_and(|m| m.len() < 5_000_000) {
+                let data = std::fs::read(&e.path).unwrap();
+                assert_eq!(FaceEntry::of(e.path.clone(), &ttf_parser::Face::parse(&data, 0).unwrap()).as_ref(), Some(e));
+            }
+        }
+        // two engines share a system font
+        let (a, b) = (FontDb::default().get("sans-serif"), FontDb::default().get("sans-serif"));
+        if let (Some(a), Some(b)) = (a, b) {
+            assert!(Arc::ptr_eq(&a, &b));
+        }
+    }
+
+    /// All of them against the whole files, with the time both take.
+    #[test]
+    #[ignore]
+    fn all_system_faces() {
+        let t = std::time::Instant::now();
+        let faces = system_faces();
+        println!("{} faces from their tables: {:?}", faces.len(), t.elapsed());
+        let t = std::time::Instant::now();
+        let whole: Vec<FaceEntry> = font_files().into_iter().filter_map(|p| {
+            let data = std::fs::read(&p).unwrap();
+            FaceEntry::of(p, &ttf_parser::Face::parse(&data, 0).ok()?)
+        }).collect();
+        assert_eq!(faces, whole);
+        println!("from the whole files: {:?}", t.elapsed());
     }
 }
