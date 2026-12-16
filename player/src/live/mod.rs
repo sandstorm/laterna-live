@@ -462,6 +462,7 @@ impl App {
                 log: self.log.clone(),
                 edit_root: editor.is_some().then(|| self.opts.root.clone()),
                 switches: self.switches.clone(),
+                built: Default::default(),
                 controller,
             });
             let pin = web::persistent_pin(self.opts.pin.clone());

@@ -133,6 +133,8 @@ pub struct Shared {
     pub switches: Arc<super::Switches>,
     /// the APC Mini MK2 (apc.rs)
     pub controller: Arc<Mutex<super::apc::View>>,
+    /// the state as last built: all pages get the same one (`state_text`)
+    pub built: Mutex<Option<(std::time::Instant, Arc<str>)>>,
 }
 
 /// (bus, action) from the page; bus None = the active one
@@ -246,8 +248,9 @@ fn socket(stream: std::net::TcpStream, pin: &str, shared: &Shared, acts: &Sender
     };
     let Ok(mut ws) = tungstenite::accept_hdr(stream, check) else { return };
     let _ = ws.get_ref().set_read_timeout(Some(std::time::Duration::from_millis(33)));
-    let mut last = String::new();
+    let mut last: Arc<str> = "".into();
     loop {
+        let mut changed = false;
         match ws.read() {
             Ok(tungstenite::Message::Text(t)) => {
                 let v: Value = serde_json::from_str(t.as_str()).unwrap_or(Value::Null);
@@ -257,7 +260,7 @@ fn socket(stream: std::net::TcpStream, pin: &str, shared: &Shared, acts: &Sender
                     }
                 }
                 // the change shows at once, not a tick later
-                last.clear();
+                changed = true;
             }
             Ok(tungstenite::Message::Close(_)) => return,
             Ok(_) => {}
@@ -265,9 +268,9 @@ fn socket(stream: std::net::TcpStream, pin: &str, shared: &Shared, acts: &Sender
             Err(_) => return,
         }
         shared.pool.save_if_due();
-        let now = state(shared, editor).to_string();
-        if now != last {
-            if ws.send(tungstenite::Message::text(now.clone())).is_err() {
+        let now = state_text(shared, editor, changed);
+        if changed || (!Arc::ptr_eq(&now, &last) && now != last) {
+            if ws.send(tungstenite::Message::text(&*now)).is_err() {
                 return;
             }
             last = now;
@@ -359,8 +362,8 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Shared
     }
     if path == "/api/state" {
         shared.pool.save_if_due();
-        let body = state(shared, editor.is_some()).to_string();
-        let _ = req.respond(Response::from_string(body).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
+        let body = state_text(shared, editor.is_some(), true);
+        let _ = req.respond(Response::from_string(&*body).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
         return;
     }
     if path == "/api/act" && *req.method() == Method::Post {
@@ -483,6 +486,22 @@ fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>, value: Option
     })
 }
 
+/// How long the pages share one build of the state (a socket looks every 33 ms).
+const SHARE_STATE: std::time::Duration = std::time::Duration::from_millis(30);
+
+/// The state as JSON text, built at most every SHARE_STATE however many pages are open; `fresh`: built now (the page
+/// changed something and shall see it).
+fn state_text(shared: &Shared, editor: bool, fresh: bool) -> Arc<str> {
+    // held during the build: another page waits for this one instead of building its own
+    let mut built = shared.built.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, text)) = built.as_ref().filter(|(t, _)| !fresh && t.elapsed() < SHARE_STATE) {
+        return text.clone();
+    }
+    let text: Arc<str> = state(shared, editor).to_string().into();
+    *built = Some((std::time::Instant::now(), text.clone()));
+    text
+}
+
 fn state(shared: &Shared, editor: bool) -> Value {
     let pool = &shared.pool;
     let entries: Vec<Value> = pool
@@ -490,13 +509,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
         .iter()
         .map(|e| {
             let url = e.id.replace(' ', "%20");
-            let thumb = shared.edit_root.as_ref().and_then(|root| {
-                ["png", "jpg", "webp"].iter().find_map(|x| {
-                    let f = root.join(&e.id).join(format!("screenshot.{}", x));
-                    let t = f.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-                    Some(format!("/patch/{}/screenshot.{}?t={}", url, x, t))
-                })
-            });
+            let thumb = shared.edit_root.as_ref().and_then(|root| pool.screenshot(root, &e.id)).map(|(x, t)| format!("/patch/{}/screenshot.{}?t={}", url, x, t));
             let kind = super::source::Kind::of(&e.patch);
             let params = pool.param_defs(&e.id);
             // an image control's choices (the files of the patch's folder and the show's images/)
@@ -591,6 +604,7 @@ mod tests {
             edit_root: None,
             switches: Default::default(),
             controller: Default::default(),
+            built: Default::default(),
         };
         let s = state(&shared, true);
         assert_eq!(s["buses"][0]["pgm"]["name"], "led/a b");
@@ -611,6 +625,11 @@ mod tests {
         assert_eq!(t["periodMs"], 20.0);
         assert_eq!(t["work"], 7.0, "idle stages (clock, pace) left out");
         assert_eq!(t["stages"][0]["name"], "clock");
+        // the pages share a build; one that changed something gets its own
+        let (a, b) = (state_text(&shared, true, false), state_text(&shared, true, false));
+        assert!(Arc::ptr_eq(&a, &b));
+        shared.pool.set_sel(Some("led/lt-x".into()));
+        assert!(state_text(&shared, true, true).contains("\"sel\":\"led/lt-x\""));
         // the socket's messages: an action to the ME (no answer), a layout (an answer only when it is refused)
         let (tx, rx) = std::sync::mpsc::channel();
         assert_eq!(message(&shared, &json!({"act": {"bus": 0, "action": "dskarm", "index": 1, "dsk": 0}}), &tx), None);
@@ -628,6 +647,31 @@ mod tests {
         let r = set_outputs(&shared, &json!({"routes": [{"syphon": "x", "me": "NOPE"}]}));
         assert_eq!(r["ok"], false);
         assert!(r["error"].as_str().unwrap().contains("NOPE"), "{}", r);
+    }
+
+    /// What a state build costs, on a show: CN_SHOW=<folder with groups> cargo test state_cost -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn state_cost() {
+        let root = PathBuf::from(std::env::var("CN_SHOW").unwrap());
+        let groups = std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()).map(|e| super::super::pool::Group { name: e.file_name().to_string_lossy().into(), folder: e.path(), restart: None }).collect();
+        let shared = Shared {
+            routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![] },
+            buses: vec![],
+            pool: Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap()),
+            active: Default::default(),
+            log: Default::default(),
+            edit_root: Some(root),
+            switches: Default::default(),
+            controller: Default::default(),
+            built: Default::default(),
+        };
+        let mut len = 0;
+        let t = std::time::Instant::now();
+        for _ in 0..200 {
+            len = state(&shared, true).to_string().len();
+        }
+        println!("{} patches, {} bytes, {:.2} ms a build", shared.pool.entries().len(), len, t.elapsed().as_secs_f64() * 5.0);
     }
 
     #[test]

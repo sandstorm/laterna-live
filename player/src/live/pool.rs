@@ -124,6 +124,34 @@ pub fn key_by_name(name: &str) -> bool {
 /// A running source is shared by the patch file, its save time, the output size and the render scale.
 type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), Scale);
 
+/// What was found in the file system, by key, looked at again after LOOK: the pages and the controller ask for it many
+/// times a second.
+struct Looked<T>(Mutex<HashMap<String, (std::time::Instant, T)>>);
+
+/// How old an answer about a file may be.
+const LOOK: std::time::Duration = std::time::Duration::from_millis(500);
+
+impl<T> Default for Looked<T> {
+    fn default() -> Self {
+        Looked(Default::default())
+    }
+}
+
+impl<T: Clone> Looked<T> {
+    fn get(&self, key: &str, look: impl FnOnce() -> T) -> T {
+        if let Some((_, v)) = self.0.lock().unwrap().get(key).filter(|(t, _)| t.elapsed() < LOOK) {
+            return v.clone();
+        }
+        // (not under the lock: a slow disk holds up this caller only)
+        let v = look();
+        self.0.lock().unwrap().insert(key.to_string(), (std::time::Instant::now(), v.clone()));
+        v
+    }
+    fn forget(&self) {
+        self.0.lock().unwrap().clear();
+    }
+}
+
 pub struct Pool {
     pub root: PathBuf,
     pub groups: Vec<Group>,
@@ -155,6 +183,10 @@ pub struct Pool {
     stamps: Mutex<(HashMap<String, Option<SystemTime>>, Option<std::time::Instant>)>,
     /// the SEL patch: whose controls the page's strip and the controller's faders show (one for all MEs)
     sel: Mutex<Option<String>>,
+    /// by id: the patch file's save time, the thumbnail (extension, save time in s), the image choices
+    saved: Looked<Option<SystemTime>>,
+    screenshots: Looked<Option<(&'static str, u64)>>,
+    choices: Looked<Vec<String>>,
 }
 
 impl Pool {
@@ -185,6 +217,9 @@ impl Pool {
             dirty: Default::default(),
             stamps: Default::default(),
             sel: Default::default(),
+            saved: Default::default(),
+            screenshots: Default::default(),
+            choices: Default::default(),
             rng: Mutex::new(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1),
         })
     }
@@ -198,6 +233,9 @@ impl Pool {
         let v = scan(&self.root, &self.groups)?;
         let n = v.len();
         *self.entries.write().unwrap() = Arc::new(v);
+        self.saved.forget();
+        self.screenshots.forget();
+        self.choices.forget();
         Ok(n)
     }
 
@@ -285,6 +323,10 @@ impl Pool {
     /// The images to choose from for the patch `id`: those in its folder (names as a patch has them), then those in
     /// the show's images/ folder ("show:images/<name>").
     pub fn image_choices(&self, id: &str) -> Vec<String> {
+        self.choices.get(id, || self.find_images(id))
+    }
+
+    fn find_images(&self, id: &str) -> Vec<String> {
         let mut out = vec![];
         if let Some(dir) = self.entries().iter().find(|e| e.id == id).and_then(|e| e.patch.parent().map(Path::to_path_buf)) {
             out.extend(image_files(&dir));
@@ -327,7 +369,19 @@ impl Pool {
             k += 1;
         }
         std::fs::write(dir.join(&file), bytes).map_err(|e| format!("{}: {}", file, e))?;
+        self.choices.forget();
         Ok(format!("{}{}/{}", SHOW_FILE, IMAGES, file))
+    }
+
+    /// The patch's thumbnail in `root`, <id>/screenshot.*: its extension and save time (s).
+    pub fn screenshot(&self, root: &Path, id: &str) -> Option<(&'static str, u64)> {
+        self.screenshots.get(id, || {
+            ["png", "jpg", "webp"].into_iter().find_map(|x| {
+                let f = root.join(id).join(format!("screenshot.{}", x));
+                let t = f.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+                Some((x, t))
+            })
+        })
     }
 
     fn touched(&self) {
@@ -338,7 +392,7 @@ impl Pool {
     /// (a cables patch's variables show once it ran).
     pub fn param_defs(&self, id: &str) -> Vec<Param> {
         let Some(e) = self.entries().iter().find(|e| e.id == id).cloned() else { return vec![] };
-        let mtime = super::source::stamp(&e.patch);
+        let mtime = self.saved.get(id, || super::source::stamp(&e.patch));
         if let Some((t, d)) = self.defs.lock().unwrap().get(id) {
             if *t == mtime {
                 return d.clone();
