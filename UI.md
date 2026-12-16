@@ -28,13 +28,14 @@ Also done, in the main checkout itself and not committed: `"onTop": false` remov
 - Free arrangement: gaps, and the same patch on several layers. Default: one after the other, like the pages were.
 - setup opens a screen with all eight layers and all patches: drag (the others make room and show the result while
   dragging, as on an iOS home screen), or tap a patch and then a free place; dragging it out removes it. RESET at the bottom
-  right (asks once more) puts all patches into the layers, group by group, hidden ones too.
+  right, over the patches (asks once more) puts all patches into the layers, group by group, hidden ones too.
 - Columns per layer, for each ME on its own: 8, 10, 12 or 16. The APC has the first 8 (blue line). Another number moves no
   patch: with fewer columns the ones further right are not shown, and are back with more. Only RESET arranges anew.
 - No scrolling by pages any more. Where the columns do not fit (phone, narrow window) the grid scrolls freely; a swipe
   turns to the next layer where they all fit.
 
-- Names: in setup, a layer's at its left, a patch's in its settings (also behind the strip's ⚙). Empty: the usual name.
+- Names: in setup, a layer's at its left, a patch's in its settings (the strip's ⚙, with the rows it has a
+  button on; setup has the whole page for the layers). Empty: the usual name.
 - A patch's picture and name are on its PVW button, the name on the keys too; PGM is plain. A patch without a picture
   (`screenshot.*` in its folder) gets one after the start, rendered in the background; delete the file for a new one. Layers are round tabs, SEL heads
   its column in blue.

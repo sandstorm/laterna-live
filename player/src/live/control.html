@@ -102,7 +102,7 @@ button:active { filter: brightness(1.3); }
 .layb small { font-size: 10px; font-weight: 600; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .layb.none { opacity: .35; } .layb.on { background: var(--yellow); box-shadow: none; color: #000; opacity: 1; } .layb.on small { color: #333; }
 /* setup: every layer of the ME at once, and all patches to put there */
-.arrange { flex: none; max-height: 72vh; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 6px; } .arrange[hidden] { display: none; }
+.arrange { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; } .arrange > * { flex: none; } .arrange[hidden] { display: none; }
 .arrange .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--dim); } .arrange .tools b { color: var(--fg); }
 .arrange .tools > button { height: 42px; padding: 0 12px; font-size: 13px; }
 .lrow { display: grid; gap: 6px; align-items: stretch; }
@@ -111,13 +111,15 @@ button:active { filter: brightness(1.3); }
 .tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 6px #000; padding-bottom: 3px; pointer-events: none; }
 .tile.free { background: none; border: 2px dashed #333; cursor: default; touch-action: auto; } .tile.more { margin-left: 0; } .tile.apcend { box-shadow: 4px 0 0 -2px var(--blue); }
 .tile.sel { border-color: var(--blue); } .tile.over { border-color: var(--yellow); border-style: solid; }
-.stock { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 8px; background: var(--panel); max-height: 168px; overflow-y: auto; }
+.stock { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 8px; background: var(--panel); position: absolute; inset: 0; align-content: flex-start; padding-right: 300px; overflow-y: auto; }
 .stock .tile { width: 112px; } .stock .tile.placed { opacity: .45; } .stock.over { outline: 2px solid var(--yellow); }
 body.dragging .lrow .tile { transition: transform .18s ease-out; }
 .hole { position: fixed; z-index: 15; pointer-events: none; border: 2px dashed var(--yellow); border-radius: 6px; background: rgba(242,197,20,.15); }
-.arrange .foot { display: flex; justify-content: flex-end; }
-.resetall { min-width: 260px; min-height: 64px; padding: 10px 20px; font-size: 20px; font-weight: 800; background: #4a1715; color: #ff9b94; }
+/* all patches, down to the bottom of the page; RESET floats over them at the right */
+.arrange .gallery { position: relative; flex: 1 0 200px; }
+.resetall { position: absolute; right: 18px; top: 10px; box-shadow: 0 4px 16px #000; width: 264px; min-height: 64px; padding: 10px 20px; font-size: 20px; font-weight: 800; background: #4a1715; color: #ff9b94; }
 .resetall small { display: block; font-size: 12px; font-weight: 600; opacity: .85; } .resetall.sure { background: var(--red); color: #fff; }
+@media (max-width: 700px) { .stock { padding-right: 8px; padding-bottom: 92px; } .resetall { top: auto; bottom: 10px; } }
 .stock h5 { flex-basis: 100%; margin: 0; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .sets .rowb { height: 36px; padding: 0 10px; font-size: 12px; } .sets .rowb.on { background: var(--blue); color: #fff; }
 .labels { display: grid; gap: 6px; }
@@ -155,7 +157,7 @@ body.dragging .lrow .tile { transition: transform .18s ease-out; }
 .rowgap { height: 4px; }
 .ghost { position: fixed; z-index: 20; pointer-events: none; opacity: .9; box-shadow: 0 8px 24px #000; transform: rotate(-2deg); outline: 2px solid var(--yellow); }
 body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
-/* the selected patch's settings in the strip: one line, as text or (the ⚙ at its start, or setup) to choose */
+/* the selected patch's settings in the strip: one line, as text or (the ⚙ at its start) to choose */
 .sets { color: var(--dim); font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
 .sets label, .sets > span { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
 .sets b { color: var(--fg); font-weight: 600; }
@@ -196,6 +198,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .selb.on { background: var(--blue); color: #fff; }
 /* under the grid, in its columns: the SEL patch's settings (its faders 1 to 8 under the 8 columns, as on the APC) and the brightness at the right */
 .desk { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 34px minmax(0, 1fr) 84px; gap: 8px; }
+.desk[hidden] { display: none; }
 .strip { grid-column: 1 / 3; min-height: 0; scrollbar-width: none; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--panel); border-radius: 10px 10px 0 0; padding: 0 0 12px 42px; border-top: 3px solid var(--blue); }
 .strip::-webkit-scrollbar { display: none; }
 .strip[hidden] { display: none; }
@@ -313,7 +316,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 </div>
 <div class="arrange" id="arrange" hidden></div>
 <div class="hint" id="hint"></div>
-<div class="desk">
+<div class="desk" id="desk">
   <div class="strip" id="strip" hidden></div>
   <div class="master vert" id="master" title="dims everything this ME sends out (not the multiview)"><b>bright</b><span class="v" id="brightval">100%</span></div>
 </div>
@@ -989,12 +992,12 @@ function buildArrange(b) {
     reset.replaceChildren("REALLY RESET?", el("small", "", `the layers of ${b.name} are arranged anew, group by group`));
     setTimeout(() => { if (reset.isConnected) buildArrange(b); }, 4000);
   };
-  const foot = el("div", "foot");
-  foot.append(reset);
-  box.replaceChildren(tools, ...rows, stock, foot);
+  const gallery = el("div", "gallery");
+  gallery.append(stock, reset);
+  box.replaceChildren(tools, ...rows, gallery);
   box.scrollTop = scroll;
   stock.scrollTop = stockScroll;
-  $("hint").textContent = "name a layer at its left, a patch (tap it) in its settings below · drag a patch to a place (the others make room), or tap it and then a free place · drag it out to remove it · the same patch may be on several layers";
+  $("hint").textContent = "name a layer at its left, a patch in its settings (⚙, outside setup) · drag a patch to a place (the others make room), or tap it and then a free place · drag it out to remove it · the same patch may be on several layers";
 }
 function dragTile(ev, b, e, from, tile) {
   ev.preventDefault();
@@ -1077,7 +1080,7 @@ function dragTile(ev, b, e, from, tile) {
 // ---- the settings of one patch (in the SEL strip) -----------------------------------------------------------------
 const CAPS = [0, 30, 15, 10, 5, 2, 1];
 
-// the strip's ⚙: its settings can be changed (always in setup)
+// the strip's ⚙: its settings can be changed
 let setsOpen = false;
 
 /** restart on take, frame rate, resolution: one line, as text or to choose */
@@ -1085,8 +1088,8 @@ function settings(e) {
   const l = layout();
   const rs = restartOf(l, e), cap = l.cap[e.id], sc = l.scale[e.id];
   const box = el("div", "sets");
-  const gear = el("button", "gearb" + (setsOpen || setup ? " on" : ""), "⚙");
-  gear.title = "change restart on take, frame rate, resolution";
+  const gear = el("button", "gearb" + (setsOpen ? " on" : ""), "⚙");
+  gear.title = "change its name, the rows it is on, restart on take, frame rate, resolution";
   gear.onclick = () => { setsOpen = !setsOpen; render(state); };
   box.append(gear);
   // one field of the layout ("restart", "cap", "scale") for this patch; undefined: the default
@@ -1096,9 +1099,9 @@ function settings(e) {
     saveLayout({ ...now, [field]: m });
   };
   const choice = (title, options, cur, pick, hint) => {
-    const item = el(setsOpen || setup ? "label" : "span", "", title);
+    const item = el(setsOpen ? "label" : "span", "", title);
     if (hint) item.title = hint;
-    if (setsOpen || setup) {
+    if (setsOpen) {
       const s = el("select");
       for (const [, label] of options) s.append(el("option", "", label));
       s.selectedIndex = options.findIndex(([v]) => v === cur);
@@ -1107,7 +1110,7 @@ function settings(e) {
     } else item.append(el("b", "", options.find(([v]) => v === cur)?.[1] ?? `${cur}`));
     box.append(item);
   };
-  if (setup || setsOpen) {
+  if (setsOpen) {
     const item = el("label", "", "name");
     item.append(nameField("pname", l.names[e.id] ?? "", e.name, (v) => {
       const now = layout(), names = { ...now.names };
@@ -1116,7 +1119,7 @@ function settings(e) {
     }));
     box.append(item);
   }
-  if (setup) {
+  if (setsOpen) {
     const b = state.buses[state.active], item = el("span", "", `on ${b.name} as`);
     for (const row of ["pvw", ...rowsOf(b).filter(keyRow)]) {
       const on = visible(l, b, row, e), x = el("button", "rowb" + (on ? " on" : ""), row === "pvw" ? "PGM / PVW" : rowLabel(row));
@@ -1713,7 +1716,7 @@ function renderStrip(s) {
   box.hidden = false;
   const l = layout();
   // (of what a value follows only its button shows something: not rebuilt while the ends are dragged)
-  const key = JSON.stringify((e.params ?? []).map((p) => followText(e.anims?.[p.name]))) + JSON.stringify([e.id, l.names[e.id], setup, setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id], l.vis, setup && s.active]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
+  const key = JSON.stringify((e.params ?? []).map((p) => followText(e.anims?.[p.name]))) + JSON.stringify([e.id, l.names[e.id], setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id], l.vis, s.active]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
   if (key !== stripShown) {
     stripShown = key;
     editing = null;
@@ -1781,7 +1784,7 @@ function render(s) {
   const key = [s.active, setup, setup ? selected : "", layerOf(b), JSON.stringify(layout()), (b.dsks ?? []).length, JSON.stringify(s.groups),
     s.entries.map((e) => e.id + (e.thumb ?? "") + (e.note ?? "") + e.restart).join("|")].join("#");
   $("arrange").hidden = !setup;
-  $("deck").hidden = setup;
+  $("deck").hidden = $("desk").hidden = setup;
   if (key !== shown && !drag && !document.activeElement?.classList?.contains("lname")) {
     shown = key;
     if (setup) buildArrange(b);
