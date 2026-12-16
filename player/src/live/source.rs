@@ -30,6 +30,7 @@ use crate::mixer::{Mixer, RenderTarget};
 use crate::timing::{Cost, CostMeter};
 
 use super::bus::{say, Log};
+use super::clock::Tick;
 use super::slots::{Slots, SLOTS};
 
 /// How often a patch renders.
@@ -86,7 +87,9 @@ pub(super) fn catch<T>(f: impl FnOnce() -> T) -> Result<T, String> {
 struct State {
     status: Status,
     /// the bus's frame counter: a new value asks for a frame
-    tick: u64,
+    tick: Tick,
+    /// a tick its thread has not rendered yet (two MEs showing it ask for the same one)
+    fresh: bool,
     quit: bool,
     /// restart at take: render nothing after the first frame until taken
     held: bool,
@@ -131,7 +134,8 @@ impl Source {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 status: Status::Loading,
-                tick: 0,
+                tick: Tick::default(),
+                fresh: false,
                 quit: false,
                 held,
                 restart_clock: false,
@@ -184,9 +188,10 @@ impl Source {
     }
 
     /// Asks for the next frame (`cap`: how often the patch renders).
-    pub fn tick(&self, frame: u64, cap: Cap) {
+    pub fn tick(&self, tick: Tick, cap: Cap) {
         let mut s = self.shared.state.lock().unwrap();
-        s.tick = frame;
+        s.fresh |= tick.n != s.tick.n;
+        s.tick = tick;
         s.cap = cap;
         self.shared.wake.notify_all();
     }
@@ -218,6 +223,9 @@ impl Source {
         let mut s = self.shared.state.lock().unwrap();
         s.held = false;
         s.restart_clock = true;
+        // its time starts with the next tick, not with one from before
+        s.tick = Tick::default();
+        s.fresh = false;
         self.shared.wake.notify_all();
     }
 
@@ -294,9 +302,11 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     sh.state.lock().unwrap().params = content.params();
     say(log, format!("{}loaded {} ({:.0} ms){}", tag, name, load_ms, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default()));
 
-    let mut start = Instant::now();
+    // the patch's time is the show clock's since `start`; to be set: its next frame is one step after its first
+    let mut start = 0.0;
+    let mut restart = true;
     let mut first = true;
-    let mut last_tick = 0;
+    let mut tick = Tick::default();
     let mut cap = Cap::default();
     let mut meter = CostMeter::default();
     // with a capped blend: the previous and the newest render (at the render size); scaled: their blend before it
@@ -306,7 +316,8 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
     let mut mixer: Option<Mixer> = None;
     let mut gpu = crate::gpu_timer::GpuTimers::new(&ctx, 1);
     let mut gpu_out = [None];
-    let mut rendered: Option<Instant> = None;
+    // the tick it rendered last (a capped one does not render every tick)
+    let mut rendered: Option<f64> = None;
     // values set before it loaded apply from its first frame
     let mut vars: Vec<(String, serde_json::Value)> = std::mem::take(&mut sh.state.lock().unwrap().vars);
     // why it stopped rendering, if it did not end because nobody needs it any more
@@ -319,11 +330,8 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
                 if s.quit {
                     break;
                 }
-                if s.restart_clock {
-                    s.restart_clock = false;
-                    start = Instant::now();
-                }
-                if s.tick != last_tick && !s.held {
+                restart |= std::mem::take(&mut s.restart_clock);
+                if s.fresh && !s.held {
                     break;
                 }
                 s = sh.wake.wait_timeout(s, Duration::from_millis(200)).unwrap().0;
@@ -331,13 +339,19 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             if s.quit {
                 break;
             }
-            last_tick = s.tick;
+            s.fresh = false;
+            tick = s.tick;
+            if std::mem::take(&mut restart) {
+                start = tick.time - tick.step;
+                // a capped patch shows its start at once
+                rendered = None;
+            }
             cap = s.cap;
             vars.append(&mut s.vars);
         }
         // capped: render once the interval is over (a little early rather than a tick late)
         let interval = if cap.fps > 0.0 { 1.0 / cap.fps as f64 } else { 0.0 };
-        let since = rendered.map_or(f64::MAX, |r| r.elapsed().as_secs_f64());
+        let since = rendered.map_or(f64::MAX, |r| tick.time - r);
         let due = first || since >= interval * 0.95;
         if !due && !cap.blend {
             continue;
@@ -359,7 +373,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             }
         }
         if due {
-            let time = start.elapsed().as_secs_f64();
+            let time = if first { 0.0 } else { (tick.time - start).max(0.0) };
             let r = catch(|| {
                 for (n, v) in vars.drain(..) {
                     content.set_param(&n, &v);
@@ -370,7 +384,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
                 failed = Some(e);
                 break;
             }
-            rendered = Some(Instant::now());
+            rendered = Some(tick.time);
         }
         // a copy at the render size
         let blit = |from: GLuint, to: GLuint| unsafe {
@@ -387,7 +401,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
                 }
             }
         }
-        let seed = (last_tick % 997) as f32 * 0.618;
+        let seed = (tick.n % 997) as f32 * 0.618;
         if cap.blend && cap.fps > 0.0 {
             if blend.is_none() {
                 match RenderTarget::new(g, rw, rh).and_then(|a| Ok((a, RenderTarget::new(g, rw, rh)?))) {
@@ -407,7 +421,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
                     blit(work.fbo, prev.fbo);
                 }
             }
-            let k = (rendered.map_or(0.0, |r| r.elapsed().as_secs_f64()) / interval).clamp(0.0, 1.0) as f32;
+            let k = (rendered.map_or(0.0, |r| tick.time - r) / interval).clamp(0.0, 1.0) as f32;
             let mx = mixer.as_ref().unwrap();
             let pair = [(prev.texture, 1.0 - k), (cur.texture, k)];
             if scaled {
@@ -468,10 +482,6 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             s.load_ms = load_ms;
             s.note = note.clone();
             s.status = Status::Ready;
-            if s.restart_clock {
-                s.restart_clock = false;
-            }
-            start = Instant::now();
         }
     }
 
@@ -542,6 +552,21 @@ impl Content for CrashTest {
     }
 }
 
+/// Tests: a "patch" that notes the time of every frame.
+#[cfg(test)]
+pub const TIMES_TEST: &str = "times-test";
+#[cfg(test)]
+static TIMES: Mutex<Vec<f64>> = Mutex::new(Vec::new());
+#[cfg(test)]
+struct TimesTest;
+
+#[cfg(test)]
+impl Content for TimesTest {
+    fn frame(&mut self, time: f64, _fbo: GLuint) {
+        TIMES.lock().unwrap().push(time);
+    }
+}
+
 type Loaded = (Box<dyn Content>, RenderTarget, Vec<RenderTarget>);
 
 pub use crate::sources::{content_file, open, stamp, Kind};
@@ -549,7 +574,11 @@ pub use crate::sources::{content_file, open, stamp, Kind};
 /// The content with its work target at the render size, the slots at the output size.
 fn load(ctx: &Headless, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) -> Result<Loaded, String> {
     #[cfg(test)]
-    let content = if file == CRASH_TEST { Box::new(CrashTest(ctx.gl, 0)) as Box<dyn Content> } else { open(ctx, file)? };
+    let content: Box<dyn Content> = match file {
+        CRASH_TEST => Box::new(CrashTest(ctx.gl, 0)),
+        TIMES_TEST => Box::new(TimesTest),
+        _ => open(ctx, file)?,
+    };
     #[cfg(not(test))]
     let content = open(ctx, file)?;
     let work = RenderTarget::new(&ctx.gl, rw, rh)?;
@@ -576,7 +605,7 @@ mod tests {
         let mut tick = 0;
         while !s.failed() && t.elapsed() < Duration::from_secs(10) {
             tick += 1;
-            s.tick(tick, Cap::default());
+            s.tick(Tick::frame(tick, 50.0), Cap::default());
             std::thread::sleep(Duration::from_millis(10));
         }
         assert_eq!(s.error().as_deref(), Some("crashed: third frame"));
@@ -632,7 +661,7 @@ mod tests {
             };
             let s = Source::spawn("leak".into(), patch.into(), gl.share_group(), (64, 36), scale, false, Default::default(), String::new()).unwrap();
             for t in 1..6 {
-                s.tick(t, Cap::default());
+                s.tick(Tick::frame(t, 50.0), Cap::default());
                 std::thread::sleep(Duration::from_millis(20));
             }
             let t = Instant::now();
@@ -649,6 +678,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(during[0] > before[0] && during[1] > before[1] && during[2] > before[2], "they do make some: {:?} {:?}", before, during);
         assert_eq!(gl.gl.live_objects(), before, "programs, buffers, textures (with one source: {:?})", during);
+    }
+
+    /// A held source taken late runs on the show clock from its start: its frames get whole frame periods, whenever
+    /// its thread renders them, and the ticks from before the take do not count.
+    #[test]
+    fn its_time_is_the_show_clocks() {
+        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let gl = Headless::new(16, 16).unwrap();
+        let s = Source::spawn("times".into(), TIMES_TEST.into(), gl.share_group(), (16, 16), Scale::default(), true, Default::default(), String::new()).unwrap();
+        let t0 = Instant::now();
+        while s.status() == Status::Loading && t0.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        s.tick(Tick::frame(1000, 50.0), Cap::default());
+        std::thread::sleep(Duration::from_millis(30));
+        s.start();
+        std::thread::sleep(Duration::from_millis(30));
+        for (k, ms) in [12, 31, 18, 25, 14].into_iter().enumerate() {
+            // two MEs ask for the same frame
+            s.tick(Tick::frame(1004 + k as u64, 50.0), Cap::default());
+            s.tick(Tick::frame(1004 + k as u64, 50.0), Cap::default());
+            std::thread::sleep(Duration::from_millis(ms));
+        }
+        drop(s);
+        join_orphans();
+        let times: Vec<i64> = std::mem::take(&mut *TIMES.lock().unwrap()).iter().map(|t| (t * 1e6).round() as i64).collect();
+        assert_eq!(times, [0, 20_000, 40_000, 60_000, 80_000, 100_000]);
     }
 
     /// The example shaders in shows/shaders load and render.
@@ -751,7 +807,7 @@ mod tests {
         let mut tick = 0;
         while s.cost().is_none_or(|_| t.elapsed() < Duration::from_millis(2300)) && t.elapsed() < Duration::from_secs(10) {
             tick += 1;
-            s.tick(tick, cap);
+            s.tick(Tick::frame(tick, 30.0), cap);
             std::thread::sleep(Duration::from_millis(33));
         }
         let c = s.cost().expect("a cost after a second");

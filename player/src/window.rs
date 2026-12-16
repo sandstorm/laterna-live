@@ -102,7 +102,11 @@ struct Running {
     gl: Headless,
     window: Window,
     monitor: Option<MonitorHandle>,
-    start: Instant,
+    /// animation time: even steps of the display's frame period (None: no vsync, the wall clock)
+    steady: Option<(crate::steady::Steady, f64)>,
+    epoch: Instant,
+    /// when the patch's time started
+    start: f64,
     frame: u64,
     watch: Option<Watch>,
     /// kept across patch reloads (op ids stay the same)
@@ -135,7 +139,9 @@ impl App {
         gl.bind_default();
         let watch = self.opts.watch.clone().map(Watch::new);
         let control = self.opts.control.as_deref().map(|a| crate::control::Control::listen(a, patch.engine.ops.len())).transpose()?;
-        Ok(Running { patch, surface, gl, window, monitor, start: Instant::now(), frame: 0, watch, control })
+        let refresh = window.current_monitor().or(monitor.clone()).and_then(|m| m.refresh_rate_millihertz()).filter(|r| *r > 0);
+        let steady = refresh.filter(|_| self.opts.vsync).map(|r| (Default::default(), 1000.0 / r as f64));
+        Ok(Running { patch, surface, gl, window, monitor, steady, epoch: Instant::now(), start: 0.0, frame: 0, watch, control })
     }
 
     fn fail(&mut self, el: &ActiveEventLoop, e: String) {
@@ -177,7 +183,7 @@ impl ApplicationHandler for App {
                         Ok(patch) => {
                             r.gl.bind_default();
                             r.patch = patch;
-                            r.start = Instant::now();
+                            r.start = r.epoch.elapsed().as_secs_f64().max(r.steady.as_ref().map_or(0.0, |(s, _)| s.time()));
                             eprintln!("patch reloaded");
                         }
                         Err(e) => eprintln!("reload failed, keeping the running patch: {}", e),
@@ -186,7 +192,12 @@ impl ApplicationHandler for App {
                 if let Some(c) = &r.control {
                     c.apply(&mut r.patch.engine);
                 }
-                r.patch.frame(r.start.elapsed().as_secs_f64(), r.gl.fbo);
+                let now = r.epoch.elapsed().as_secs_f64();
+                let now = match &mut r.steady {
+                    Some((s, period)) => s.advance(now, *period),
+                    None => now,
+                };
+                r.patch.frame((now - r.start).max(0.0), r.gl.fbo);
                 r.frame += 1;
                 if let Err(e) = crate::output::present_all(&mut self.outputs, &r.gl, r.gl.fbo, r.frame) {
                     return self.fail(el, e);

@@ -11,11 +11,32 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::steady::Steady;
+
 /// Frame periods without a tick after which the master counts as stopped.
 const MASTER_LOST: u32 = 3;
 
+/// A tick of the show clock: the same for every ME and source that renders it.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Tick {
+    pub n: u64,
+    /// show time in seconds, evenly spaced (steady.rs): what animations run on, not the moment a thread gets to render
+    pub time: f64,
+    /// since the tick before
+    pub step: f64,
+}
+
+impl Tick {
+    /// Frame `n` at `fps`.
+    #[cfg(test)]
+    pub fn frame(n: u64, fps: f64) -> Tick {
+        Tick { n, time: n as f64 / fps, step: 1.0 / fps }
+    }
+}
+
 struct State {
-    tick: u64,
+    tick: Tick,
+    steady: Steady,
     /// when the last tick came
     at: Instant,
     /// the last tick came from a follower: the master is gone, the followers keep the pace
@@ -23,43 +44,47 @@ struct State {
 }
 
 pub struct Clock {
+    epoch: Instant,
     state: Mutex<State>,
     cv: Condvar,
 }
 
 impl Default for Clock {
     fn default() -> Clock {
-        Clock { state: Mutex::new(State { tick: 0, at: Instant::now(), lost: false }), cv: Condvar::new() }
+        let now = Instant::now();
+        Clock { epoch: now, state: Mutex::new(State { tick: Tick::default(), steady: Steady::default(), at: now, lost: false }), cv: Condvar::new() }
     }
 }
 
 impl Clock {
     /// The next tick (the master, at the start of its frame).
-    pub fn advance(&self) -> u64 {
-        self.step(&mut self.state.lock().unwrap(), false)
+    pub fn advance(&self, period: Duration) -> Tick {
+        self.step(&mut self.state.lock().unwrap(), period, false)
     }
 
-    fn step(&self, s: &mut State, lost: bool) -> u64 {
-        s.tick += 1;
+    fn step(&self, s: &mut State, period: Duration, lost: bool) -> Tick {
         s.at = Instant::now();
+        let before = s.steady.time();
+        let time = s.steady.advance((s.at - self.epoch).as_secs_f64(), period.as_secs_f64());
+        s.tick = Tick { n: s.tick.n + 1, time, step: time - before };
         s.lost = lost;
         self.cv.notify_all();
         s.tick
     }
 
     pub fn now(&self) -> u64 {
-        self.state.lock().unwrap().tick
+        self.state.lock().unwrap().tick.n
     }
 
     /// Waits for a tick after `last` (a follower). Without one for MASTER_LOST frame periods (the master stopped) it
     /// advances the clock itself, from then on every `period` until the master ticks again.
-    pub fn wait_after(&self, last: u64, period: Duration) -> u64 {
+    pub fn wait_after(&self, last: u64, period: Duration) -> Tick {
         let mut s = self.state.lock().unwrap();
-        while s.tick <= last {
+        while s.tick.n <= last {
             let due = s.at + if s.lost { period } else { period * MASTER_LOST };
             let now = Instant::now();
             if now >= due {
-                return self.step(&mut s, true);
+                return self.step(&mut s, period, true);
             }
             s = self.cv.wait_timeout(s, due - now).unwrap().0;
         }
@@ -75,7 +100,7 @@ impl Clock {
                 let period = Duration::from_secs_f64(1.0 / fps.max(1.0));
                 let mut next = Instant::now();
                 while !stop.load(Ordering::Relaxed) {
-                    clock.advance();
+                    clock.advance(period);
                     next += period;
                     let now = Instant::now();
                     if next > now {
@@ -99,12 +124,13 @@ mod tests {
         let c2 = c.clone();
         let t = std::thread::spawn(move || c2.wait_after(0, Duration::from_secs(5)));
         std::thread::sleep(Duration::from_millis(20));
-        assert_eq!(c.advance(), 1);
-        assert_eq!(t.join().unwrap(), 1);
+        let tick = c.advance(Duration::from_millis(20));
+        assert_eq!(tick.n, 1);
+        assert_eq!(t.join().unwrap(), tick, "the same time for both");
         let stop = Arc::new(AtomicBool::new(false));
         let h = c.run_internal(200.0, stop.clone());
         let t = c.wait_after(1, Duration::from_secs(1));
-        assert!(t > 1);
+        assert!(t.n > 1);
         stop.store(true, Ordering::Relaxed);
         h.join().unwrap();
     }
@@ -114,15 +140,15 @@ mod tests {
     #[test]
     fn followers_keep_the_clock_going_without_the_master() {
         let c = Arc::new(Clock::default());
-        c.advance();
         let period = Duration::from_millis(20);
+        c.advance(period);
         let start = Instant::now();
         let follow = || {
             let c = c.clone();
             std::thread::spawn(move || {
                 let mut last = 1;
                 while start.elapsed() < Duration::from_millis(600) {
-                    let t = c.wait_after(last, period);
+                    let t = c.wait_after(last, period).n;
                     assert!(t > last, "always a new tick");
                     last = t;
                 }
@@ -134,7 +160,7 @@ mod tests {
         let n = c.now();
         // 600 ms: 3 periods until the master counts as lost, then one tick per period (30 at most; a busy machine: fewer)
         assert!((8..=32).contains(&n), "{} ticks", n);
-        assert_eq!(c.advance(), n + 1);
+        assert_eq!(c.advance(period).n, n + 1);
         assert!(!c.state.lock().unwrap().lost, "the master is back");
     }
 }

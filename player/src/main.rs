@@ -48,6 +48,7 @@ mod decklink_setup;
 use output::Output;
 #[cfg(feature = "live")]
 mod timing;
+mod steady;
 mod window;
 mod gpu_probe;
 #[cfg(feature = "live")]

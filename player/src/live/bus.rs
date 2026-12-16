@@ -28,7 +28,7 @@ use crate::mixer::{Mixer, RenderTarget};
 use crate::output::Output;
 
 use super::slots::{Slots, SLOTS};
-use super::clock::Clock;
+use super::clock::{Clock, Tick};
 use crate::timing::{self, Lap, Stage, Stats, Times};
 use super::pool::{Entry, Pool};
 use super::source::{catch, Source, Status};
@@ -564,7 +564,7 @@ struct Bus {
     master: bool,
     reader: usize,
     /// the show clock's tick of this frame
-    tick: u64,
+    tick: Tick,
     group: ShareGroup,
     mixer: Mixer,
     /// (program target, preview target) per slot, made in this context, at the tile size
@@ -674,7 +674,7 @@ impl Bus {
             clock: s.clock,
             master: s.master,
             reader: s.reader,
-            tick: 0,
+            tick: Tick::default(),
             group,
             mixer,
             slots,
@@ -740,9 +740,9 @@ impl Bus {
             // the show clock: the master advances it, a follower waits for its next tick (in time with the master)
             let period = 1.0 / self.fps_cfg.max(1.0);
             self.tick = if self.master {
-                self.clock.advance()
+                self.clock.advance(Duration::from_secs_f64(period))
             } else {
-                self.clock.wait_after(self.tick, Duration::from_secs_f64(period))
+                self.clock.wait_after(self.tick.n, Duration::from_secs_f64(period))
             };
             self.lap.mark(&mut self.times, Stage::Clock);
             self.entries = self.pool.entries();
@@ -1946,7 +1946,7 @@ mod tests {
         src.set_var("outSeconds", 0.2);
         let mut t = 0;
         while src.out_seconds().is_none() && t < 200 {
-            src.tick(t + 1, Default::default());
+            src.tick(Tick::frame(t + 1, 50.0), Default::default());
             std::thread::sleep(Duration::from_millis(20));
             t += 1;
         }
