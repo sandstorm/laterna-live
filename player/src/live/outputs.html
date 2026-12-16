@@ -61,6 +61,8 @@ svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-eve
 .out .ctl select { flex: 1 1 160px; max-width: 320px; }
 .out .route { padding: 6px 10px; }
 .out .rm { background: #4a1715; color: #ff9b94; padding: 6px 12px; font-weight: 700; }
+.out .id { min-height: 44px; padding: 6px 12px; font-weight: 700; touch-action: none; -webkit-touch-callout: none; } .out .id:active { background: var(--yellow); color: #000; } .out .id:disabled { opacity: .35; }
+#testall.on { background: var(--yellow); color: #000; }
 .out .was { color: #888; font-size: 12px; text-decoration: line-through; }
 .out .sw { min-width: 64px; min-height: 44px; padding: 6px 12px; font-weight: 800; color: var(--dim); } .out .sw.on { background: var(--green); color: #000; }
 .out.off .title, .out.off .icon, .out.off .src, .out.off .ctl, .out.off .conn { opacity: .4; }
@@ -121,15 +123,13 @@ select, .out .route, .out .rm, .feed { min-height: 44px; } select { font-size: 1
 <div class="top"><h1>Outputs</h1><a href="/">← switcher</a></div>
 <p class="lead">Every ME sends feeds: the whole program, the program without keys (clean), each key alone or both keys
 (on transparent, for fill + key). Tap an output, then the feed it should show; its button at the right switches it on or off.
-Changes go live only when you apply them. HDMI goes full screen on a display connected to the computer.</p>
+Every change is live at once; undo takes the last one back. HDMI goes full screen on a display connected to the computer.</p>
 <div class="board" id="board">
   <svg class="wires" id="wires"></svg>
   <div class="col"><h2>MEs AND THEIR FEEDS</h2><div id="mes"></div></div>
   <div class="col"><h2>OUTPUTS</h2><div class="outs" id="outs"></div><div class="add" id="add" style="margin-top:12px"></div></div>
 </div>
-<div class="bar"><div class="msg" id="msg"></div><button id="revert">revert</button><button class="apply" id="apply">apply…</button></div>
-<dialog id="confirm"><h3>Apply these changes live?</h3><ul id="changes"></ul>
-  <div class="btns"><button id="cancel">cancel</button><button class="go" id="go">apply now</button></div></dialog>
+<div class="bar"><button id="testall">TEST IMAGE: ALL OUTPUTS</button><div class="msg" id="msg"></div><button class="apply" id="undo" disabled>undo</button></div>
 <dialog id="setup"></dialog>
 <dialog id="me"></dialog>
 <script>
@@ -161,6 +161,10 @@ let applied = [];     // the routing in effect
 let draft = [];       // being edited
 let sel = null;       // index of the selected output in draft
 let status = "";
+let undo = [];        // the routings before the last changes: {routes, what}
+let undoing = null;   // what the change on its way takes back
+let sending = false, sends = 0;
+const copy = (rs) => rs.map((r) => ({ ...r }));
 
 const meColor = (name) => `var(--me${Math.max(0, info.mes.findIndex((m) => m.name === name)) % 4})`;
 const key = (r) => r.window ? "window:" + r.me : r.decklink !== undefined ? "decklink:" + r.decklink.split(":")[0] : r.syphon !== undefined ? "syphon:" + r.syphon : "png:" + r.png;
@@ -188,7 +192,7 @@ const displayName = (d) => d === null || d === undefined ? "a window on the main
 
 const downOf = (r) => (info.down ?? []).find((d) => key(d.output) === key(r));
 
-/** tries the failed outputs now, not after the wait (a draft stays); refreshDown shows what came of it */
+/** tries the failed outputs now, not after the wait; refreshDown shows what came of it */
 function retry(b) {
   b.disabled = true;
   $("msg").textContent = "trying…";
@@ -200,8 +204,11 @@ function retry(b) {
 
 /** which outputs are down, now; the cards again when that changed */
 function refreshDown(force) {
-  if (!info) return;
+  if (!info || sending) return;
+  const before = sends;
   fetch("/api/outputs", { cache: "no-store" }).then((r) => r.json()).then((s) => {
+    // (the state from before a change that went out meanwhile)
+    if (sending || sends !== before) return;
     const changed = JSON.stringify(s.down) !== JSON.stringify(info.down);
     info.down = s.down;
     info.windows = s.windows;
@@ -229,7 +236,8 @@ function load() {
   fetch("/api/outputs", { cache: "no-store" }).then((r) => r.json()).then((s) => {
     info = s;
     applied = withWindows(s.routes);
-    draft = applied.map((r) => ({ ...r }));
+    draft = copy(applied);
+    undo = [];
     sel = null;
     render();
     if (s.setup?.running) showSetup();
@@ -270,6 +278,13 @@ function outCard(r, i) {
   row.append(el("div", "icon", icon), t, src);
   if (old) row.append(el("span", "was", `was: ${old.me} · ${FEEDS.find((f) => f.id === old.feed)?.label ?? old.feed}`));
   row.append(route);
+  const id = el("button", "id", "IDENTIFY");
+  id.title = "hold: this output shows its name, connection, size and frame rate on a test image";
+  id.disabled = !r.on || !!downOf(r);
+  id.onpointerdown = (ev) => { ev.preventDefault(); if (testing !== "all") test(key(r)); };
+  id.onclick = (ev) => ev.stopPropagation();
+  id.oncontextmenu = (ev) => ev.preventDefault();
+  row.append(id);
   {
     const rm = el("button", "rm", "✕ remove");
     rm.onclick = (ev) => { ev.stopPropagation(); draft.splice(i, 1); sel = null; render(); };
@@ -420,6 +435,7 @@ function trimControl(r, i) {
   const range = el("input");
   range.type = "range"; range.min = "0"; range.max = "1"; range.step = "0.01";
   range.value = r.trim ?? 1;
+  let dragged = false;
   const show = () => { v.textContent = `${Math.round(range.value * 100)}%`; l.classList.toggle("low", +range.value < 0.995); };
   show();
   const push = () => {
@@ -433,6 +449,7 @@ function trimControl(r, i) {
   };
   range.oninput = () => {
     const t = +range.value;
+    if (!dragged) { dragged = true; undo.push({ routes: copy(applied), what: `${title(r)[1]}: brightness` }); $("undo").disabled = false; }
     draft[i].trim = t;
     const a = applied.find((x) => key(x) === key(r));
     if (a) a.trim = t;
@@ -442,7 +459,7 @@ function trimControl(r, i) {
     if (wait <= 0) push();
     else trimTimer = setTimeout(push, wait);
   };
-  range.onchange = () => { clearTimeout(trimTimer); push(); };
+  range.onchange = () => { clearTimeout(trimTimer); dragged = false; push(); };
   l.append("brightness", range, v);
   return l;
 }
@@ -471,9 +488,9 @@ function changes() {
   return out;
 }
 
-/** what this output shows until the changes are applied, if that is something else */
+/** what this output showed before the last change (where undo goes back to), if that is something else */
 function oldWire(r) {
-  const was = applied.find((a) => key(a) === key(r));
+  const was = undo.at(-1)?.routes.find((a) => key(a) === key(r));
   return was?.on && (!r.on || was.me !== r.me || was.feed !== r.feed) ? was : null;
 }
 
@@ -519,32 +536,58 @@ function render() {
   const order = draft.map((r, i) => i).sort((a, b) => (draft[b].window ? 1 : 0) - (draft[a].window ? 1 : 0) || a - b);
   $("outs").replaceChildren(...order.map((i) => outCard(draft[i], i)));
   addButtons();
-  const ch = changes();
-  $("apply").disabled = ch.length === 0;
-  $("revert").disabled = ch.length === 0;
-  $("msg").textContent = status || (sel !== null ? `now tap the feed for ${title(draft[sel])[1]}` : ch.length ? `${ch.length} change${ch.length > 1 ? "s" : ""} not applied yet` : info.saves ? "in effect, saved in show.json" : "in effect (no show.json: until the switcher quits)");
+  if (!sending && changes().length) send();
+  const last = undo.at(-1);
+  $("undo").disabled = !last;
+  $("undo").textContent = undo.length > 1 ? `undo (${undo.length})` : "undo";
+  $("msg").textContent = sel !== null ? `now tap the feed for ${title(draft[sel])[1]}` : status || (last ? last.what : info.saves ? "every change is live at once and saved in show.json" : "every change is live at once (no show.json: until the switcher quits)");
   status = "";
   requestAnimationFrame(drawWires);
 }
 
-$("revert").onclick = () => { draft = applied.map((r) => ({ ...r })); sel = null; render(); };
-$("apply").onclick = () => {
-  $("changes").replaceChildren(...changes().map((c) => el("li", c.warn ? "warn" : "", c.text)));
-  $("confirm").showModal();
+$("undo").onclick = () => {
+  const u = undo.pop();
+  if (!u) return;
+  draft = u.routes.map((r) => ({ ...r }));
+  sel = null;
+  undoing = u.what;
+  render();
 };
-$("cancel").onclick = () => $("confirm").close();
-$("go").onclick = () => {
-  $("confirm").close();
-  $("msg").textContent = "applying…";
-  fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routes: draft }) })
+
+/** what was changed on the page goes to the switcher (one at a time; what changed meanwhile goes after it) */
+function send() {
+  const from = applied, want = copy(draft), what = changes().map((c) => c.text).join(" · "), back = undoing;
+  undoing = null;
+  sending = true;
+  fetch("/api/outputs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routes: want }) })
     .then((r) => r.json())
     .then((r) => {
-      if (r.ok) { status = r.saved ? "applied and saved in show.json" : "applied"; load(); }
-      else if (r.partly) { status = "applied in part: " + r.error; load(); }
-      else { $("msg").textContent = "not applied: " + r.error; }
+      if (!r.ok && !r.partly) throw r.error;
+      applied = want;
+      if (back === null) { undo.push({ routes: from, what }); undo.splice(0, undo.length - 50); }
+      status = (back !== null ? "undone: " + back : what) + (r.ok ? "" : " · in part: " + r.error);
     })
-    .catch(() => { $("msg").textContent = "switcher not reachable"; });
-};
+    .catch((e) => { draft = copy(from); sel = null; status = "not changed: " + (typeof e === "string" ? e : "switcher not reachable"); })
+    .then(() => { sending = false; sends++; render(); });
+}
+
+// ---- the test image (identify.rs): the switcher shows it as long as it is asked for again and again
+let testing = null, testTimer = null; // null, "all" or the key of one output
+function ask() {
+  const rs = testing === null ? [] : draft.filter((r) => r.on && (testing === "all" || key(r) === testing));
+  const outputs = rs.map((r) => { const [, name, sub] = title(r); return { output: r, lines: [name, r.decklink !== undefined ? `${sub} ${r.decklink.split(":").slice(1).join(" ")}` : sub] }; });
+  fetch("/api/identify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ outputs }) }).catch(() => {});
+}
+function test(what) {
+  testing = what;
+  clearInterval(testTimer);
+  if (what !== null) testTimer = setInterval(ask, 600);
+  ask();
+  $("testall").classList.toggle("on", what === "all");
+}
+$("testall").onclick = () => test(testing === "all" ? null : "all");
+for (const n of ["pointerup", "pointercancel", "blur"]) window.addEventListener(n, () => { if (testing !== null && testing !== "all") test(null); });
+
 // ---- an ME's settings ------------------------------------------------------------------------------------------------
 
 /** the MEs as they are, to send back with one changed */
@@ -557,7 +600,7 @@ function meList() {
 
 /** m: the ME, or null for a new one */
 function openMe(m) {
-  if (changes().length) { $("msg").textContent = "first apply or revert the changed outputs: the switcher starts again after this"; return; }
+  if (sending) return;
   const box = $("me"), list = meList(), k = m ? info.mes.indexOf(m) : -1;
   const now = m ? list[k] : { was: null, name: `ME ${list.length + 1}`, width: 1920, height: 1080, keys: null, fps: null };
   const field = (label, value, number) => {

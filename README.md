@@ -118,6 +118,14 @@ The feeds are `program`, `clean` (without keys), `keys` and `dsk1`, `dsk2`, ….
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
 brightness). Use `cables-native decklink-list` to find devices.
 
+**The Outputs page** changes all of this while the show runs: what each output shows, on or off, HDMI displays added and
+removed. Every change is live at once and saved; **undo** takes it back. **IDENTIFY** (hold) puts a test image on one output,
+**TEST IMAGE: ALL OUTPUTS** on all: its name, connection, ME and feed, size and frame rate over colour bars, with a line and a
+counter that run in step on every output. An ME's **settings** (name, size, keys, frame rate), **+ ME** and **remove ME**
+start the switcher again; if it does not start with them, it goes back to the show.json before. An output that does not open
+(a card another program uses) is shown as down and tried again; the show runs without it. The log of the last runs is in
+`~/Library/Logs/cables-native` (Linux: `~/.local/state/cables-native`).
+
 **DeckLink setup…** on the Outputs page goes through the card step by step: every connector shows a test picture with its
 name, you say what each monitor shows, then choose the format and fill or fill + key. At the end the new outputs go on air
 and into show.json. While it runs the show's DeckLink outputs are off; after a cancel, or when no page shows the wizard for

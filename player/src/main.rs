@@ -38,6 +38,7 @@ mod editor;
 #[cfg(feature = "live")]
 mod live;
 mod output;
+mod pixelfont;
 mod sources;
 #[cfg(all(target_os = "macos", feature = "syphon"))]
 mod syphon;

@@ -127,6 +127,22 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
     answer
 }
 
+/// POST /api/identify {"outputs": [{"output": a route, "lines": [name, connection]}]}: these show the test image for the
+/// next moment, all others their feeds (identify.rs); the page repeats it as long as it wants it.
+fn identify(shared: &Shared, v: &Value) -> Value {
+    let line = |v: &Value| v.as_str().unwrap_or_default().chars().take(60).collect::<String>();
+    let asked: Result<Vec<_>, String> = v["outputs"].as_array().into_iter().flatten().map(|o| Ok(super::identify::Ask { route: Route::parse(&o["output"], None)?, lines: [line(&o["lines"][0]), line(&o["lines"][1])] })).collect();
+    match asked {
+        Ok(a) => {
+            for (_, tx) in &shared.routing.buses {
+                let _ = tx.send(super::bus::Cmd::Identify(a.clone()));
+            }
+            json!({"ok": true})
+        }
+        Err(e) => json!({"ok": false, "error": e}),
+    }
+}
+
 /// POST /api/mes {"mes": [...]}: the show's MEs from now on (mes.rs); the switcher starts again.
 fn set_mes(shared: &Shared, v: &Value) -> Value {
     if shared.setup.running() {
@@ -603,6 +619,13 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<Sh
             outputs_state(shared)
         };
         let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
+        return;
+    }
+    if path == "/api/identify" && *req.method() == Method::Post {
+        let mut body = String::new();
+        let _ = req.as_reader().read_to_string(&mut body);
+        let r = identify(shared, &serde_json::from_str(&body).unwrap_or(Value::Null));
+        let _ = req.respond(Response::from_string(r.to_string()).with_header(editor::header("Content-Type", "application/json")));
         return;
     }
     if path == "/api/mes" && *req.method() == Method::Post {

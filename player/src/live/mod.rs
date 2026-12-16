@@ -36,6 +36,7 @@ mod automix;
 mod beat;
 mod beat_net;
 mod hue;
+pub mod identify;
 mod shots;
 mod layers;
 pub mod measure;

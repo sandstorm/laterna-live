@@ -220,6 +220,8 @@ pub enum Cmd {
     Fps(f64),
     /// a new routing (all MEs' routes; the bus takes its own), one step of apply_routes; answers when done
     Route(Vec<Route>, RoutePhase, Sender<Result<(), String>>),
+    /// these outputs (the bus takes its own) show the test image instead of their feeds; asked again all the time
+    Identify(Vec<super::identify::Ask>),
     Quit,
 }
 
@@ -668,6 +670,8 @@ struct Bus {
     window_feed: FeedKey,
     /// the feeds besides PROGRAM, which is the context's framebuffer; made when an output needs one
     feed_targets: HashMap<FeedKey, RenderTarget>,
+    /// the outputs that show the test image
+    identify: super::identify::Identify,
     /// the ME's brightness 0..1 (everything it sends out; the layout keeps it)
     brightness: f64,
     /// the multiview slot this frame goes into
@@ -802,6 +806,7 @@ impl Bus {
             stuck: vec![],
             window_feed,
             feed_targets: HashMap::new(),
+            identify: Default::default(),
             brightness: 1.0,
             slot: 0,
             name: spec.name.clone(),
@@ -986,6 +991,7 @@ impl Bus {
         }
         self.reopen.settle();
         crate::output::join_retired();
+        self.identify.clear(&self.gl.gl);
         for (_, t) in self.feed_targets.drain() {
             t.delete(&self.gl.gl);
         }
@@ -1049,6 +1055,12 @@ impl Bus {
                 }
                 Cmd::Route(routes, phase, ack) => {
                     let _ = ack.send(self.reroute(&routes, phase));
+                }
+                Cmd::Identify(asked) => {
+                    let mine = asked.into_iter().filter(|a| a.route.me == self.name).collect();
+                    if let Err(e) = self.identify.set(&self.gl.gl, mine, (self.width, self.height), self.fps_cfg) {
+                        self.say(format!("test image: {}", e));
+                    }
                 }
                 Cmd::Quit => return true,
             }
@@ -2040,7 +2052,8 @@ impl Bus {
     /// down; the others and the ME go on, at the same frame rate, paced by the system clock when the card that failed
     /// was the one that clocked them.
     fn present_outputs(&mut self) {
-        let fbos: Vec<GLuint> = self.outputs.iter().map(|(r, _)| self.feed_fbo(feed_key(r))).collect();
+        self.identify.draw(&self.gl.gl, (self.width, self.height), self.tick.time, self.fps_cfg, self.gl.fbo);
+        let fbos: Vec<GLuint> = self.outputs.iter().map(|(r, _)| self.identify.of(&r.sink).unwrap_or_else(|| self.feed_fbo(feed_key(r)))).collect();
         let mut failed = vec![];
         for (i, ((_, o), fbo)) in self.outputs.iter_mut().zip(fbos).enumerate() {
             if let Err(e) = o.present(&self.gl, fbo, self.frame) {
@@ -2061,7 +2074,7 @@ impl Bus {
     /// The output window (HDMI): with vsync (unless DeckLink clocks the bus) the swap paces the bus.
     /// A window that fails is tried again every second.
     fn present_window(&mut self) {
-        let fbo = self.feed_fbo(self.window_feed);
+        let fbo = self.identify.of(&Sink::Window).unwrap_or_else(|| self.feed_fbo(self.window_feed));
         let Some(win) = self.window.clone() else { return };
         let (ww, wh) = win.size();
         if ww == 0 || wh == 0 || self.window_down.as_ref().is_some_and(|(_, again)| Instant::now() < *again) {
@@ -2484,6 +2497,25 @@ mod tests {
         std::thread::sleep(Duration::from_millis(400));
         assert!(count(&out.join("two")) > 0, "A writes two");
         assert!(count(&out.join("one")) > n, "B goes on writing one");
+        // the test image on one output (its feed is empty), while it is asked for
+        let last = |name: &str| {
+            let mut files: Vec<_> = std::fs::read_dir(out.join(name)).unwrap().flatten().map(|f| f.path()).collect();
+            files.sort();
+            // (the last one may still be written)
+            std::fs::read(&files[files.len() - 2]).unwrap()
+        };
+        let empty = last("two");
+        let ask = super::super::identify::Ask { route: png("two", "A", Feed::Keys), lines: ["PNG".into(), "two".into()] };
+        for (_, tx) in &buses {
+            tx.send(Cmd::Identify(vec![ask.clone()])).unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        // (the frame at its edge: white, opaque)
+        let white = |png: &[u8]| png.windows(64).any(|w| w.iter().all(|b| *b == 255));
+        assert!(white(&last("two")) && !white(&empty), "the test image");
+        assert!(!white(&last("one")), "the other output shows its feed");
+        std::thread::sleep(Duration::from_millis(2200));
+        assert!(last("two") == empty, "nobody asks any more: its feed again");
         drop((a, b));
         let _ = std::fs::remove_dir_all(&out);
     }
