@@ -1,0 +1,1238 @@
+{
+  "anims": {
+    "3-audio/08-spectrum-shader": {
+      "shader/bg": {
+        "band": "bass",
+        "each": "randomColor",
+        "from": [
+          0.5529411764705883,
+          0.5254901960784314,
+          0.00784313725490196,
+          1
+        ],
+        "mode": "audio",
+        "soft": false,
+        "to": [
+          0.4470588235294118,
+          0.4745098039215686,
+          0.992156862745098,
+          1
+        ]
+      }
+    },
+    "7-logos/14a-logo-dots": {
+      "shader/scatter": {
+        "band": "bass",
+        "each": "level",
+        "from": 3,
+        "mode": "audio",
+        "soft": false,
+        "to": 0
+      }
+    },
+    "8-brand/15a-neos-mosaic": {
+      "shader/accent": {
+        "beats": 4,
+        "curve": "randomColor",
+        "from": [
+          0.9137254901960784,
+          0.7686274509803922,
+          0.25098039215686274,
+          1
+        ],
+        "mode": "beat",
+        "soft": true,
+        "to": [
+          0.0862745098039216,
+          0.2313725490196078,
+          0.7490196078431373,
+          1
+        ]
+      },
+      "shader/blue": {
+        "band": "bass",
+        "each": "randomColor",
+        "from": [
+          0.050980392156862744,
+          0.10196078431372547,
+          0.7490196078431373,
+          1
+        ],
+        "mode": "audio",
+        "soft": true,
+        "to": [
+          0.9490196078431372,
+          0.8980392156862745,
+          0.25098039215686274,
+          1
+        ]
+      },
+      "shader/lit": {
+        "band": "bass",
+        "each": "level",
+        "from": [
+          0.37254901960784315,
+          0.796078431372549,
+          0.9607843137254902,
+          1
+        ],
+        "mode": "audio",
+        "soft": false,
+        "to": [
+          0.6274509803921569,
+          0.20392156862745103,
+          0.039215686274509776,
+          1
+        ]
+      }
+    },
+    "9-ducky/16c-contours": {
+      "shader/scale": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 2.0984251968503935,
+        "mode": "beat",
+        "to": 4.0
+      }
+    },
+    "9-ducky/16c2-contours-ops": {
+      "lines": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 103.77952755905513,
+        "mode": "beat",
+        "to": 20.0
+      }
+    },
+    "9-ducky/16h-logo-embers": {
+      "shader/size": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 0.9,
+        "mode": "beat",
+        "to": 0.2
+      }
+    },
+    "9-ducky/16i-blobs": {
+      "shader/blobs": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 10.0,
+        "mode": "beat",
+        "to": 2.0
+      }
+    },
+    "9-ducky/16i2-blobs-ops": {
+      "colA R|colA G|colA B": {
+        "band": "bass",
+        "each": "randomColor",
+        "from": [
+          0.749,
+          0.051000000000000045,
+          0.7215196850393701,
+          1.0
+        ],
+        "mode": "audio",
+        "to": [
+          0.251,
+          0.949,
+          0.27848031496062986,
+          1.0
+        ]
+      }
+    }
+  },
+  "animsOff": {
+    "2-dynamics/05-fast-hits": {
+      "bpm": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 120.0,
+        "mode": "beat",
+        "to": 180.0
+      }
+    },
+    "7-logos/14a-logo-dots": {
+      "shader/hold": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 18.51968503937008,
+        "mode": "beat",
+        "to": 3.0
+      },
+      "shader/scatter": {
+        "band": "bass",
+        "each": "level",
+        "from": 3,
+        "mode": "audio",
+        "soft": false,
+        "to": 0
+      }
+    },
+    "7-logos/key-14c-logo-dissolve": {
+      "shader/col": {
+        "band": "bass",
+        "each": "randomColor",
+        "from": [
+          0.28662139097838824,
+          0.6065953934023409,
+          0.9375703373038394,
+          1
+        ],
+        "mode": "audio",
+        "soft": false,
+        "to": [
+          0.7133786090216118,
+          0.3934046065976591,
+          0.06242966269616057,
+          1
+        ]
+      }
+    },
+    "8-brand/15a-neos-mosaic": {
+      "gain": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 1.1023622047244095,
+        "mode": "beat",
+        "to": 20.0
+      }
+    },
+    "8-brand/15e-tile-floor": {
+      "shader/base": {
+        "beats": 1,
+        "curve": "randomColor",
+        "from": [
+          0.13058823529411767,
+          0.20388142658638264,
+          0.2823529411764706,
+          1.0
+        ],
+        "mode": "beat",
+        "to": [
+          0.8694117647058823,
+          0.7961185734136174,
+          0.7176470588235294,
+          1.0
+        ]
+      },
+      "shader/reach": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 2.04,
+        "mode": "beat",
+        "to": 6.0
+      },
+      "shader/speed": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 1.5433070866141732,
+        "mode": "beat",
+        "to": 0.0
+      }
+    },
+    "9-ducky/16c-contours": {
+      "shader/scale": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 2.0984251968503935,
+        "mode": "beat",
+        "to": 4.0
+      },
+      "shader/sparkle": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 0.5,
+        "mode": "beat",
+        "to": 1.0
+      }
+    },
+    "9-ducky/16c2-contours-ops": {
+      "lines": {
+        "beats": 4,
+        "curve": "sine",
+        "from": 103.77952755905513,
+        "mode": "beat",
+        "to": 20.0
+      }
+    },
+    "9-ducky/16i2-blobs-ops": {
+      "colA R|colA G|colA B": {
+        "beat": {
+          "beats": 1,
+          "curve": "randomColor",
+          "from": [
+            0.749,
+            0.051000000000000045,
+            0.7215196850393701,
+            1.0
+          ],
+          "mode": "beat",
+          "to": [
+            0.251,
+            0.949,
+            0.27848031496062986,
+            1.0
+          ]
+        }
+      }
+    }
+  },
+  "beat": {
+    "attack": 0.01,
+    "channels": "",
+    "input": "test loopback",
+    "release": 0.25
+  },
+  "brightness": {
+    "LED": 0.724,
+    "STAGE": 1.0
+  },
+  "cap": {},
+  "layers": {
+    "LED": {
+      "cols": 8
+    },
+    "STAGE": {
+      "cols": 12
+    }
+  },
+  "names": {},
+  "on": {
+    "LED": {
+      "pgm": "8-brand/15b-sandstorm-hits",
+      "pvw": "8-brand/15a-neos-mosaic"
+    },
+    "ME 3": {
+      "pgm": null,
+      "pvw": "1-basics/01-first-shape"
+    },
+    "STAGE": {
+      "pgm": "14-bigscreen/06-horizon",
+      "pvw": "14-bigscreen/06-horizon"
+    }
+  },
+  "order": [
+    "1-basics/01-first-shape",
+    "1-basics/02-time",
+    "1-basics/03-texture-layers",
+    "2-dynamics/04-slow-background",
+    "2-dynamics/05-fast-hits",
+    "3-audio/06-audio-level",
+    "3-audio/07-bass-and-beat",
+    "3-audio/08-spectrum-shader",
+    "4-rooms/09-dark-room",
+    "4-rooms/10-led-wall",
+    "5-keys/12-key-logo-bug",
+    "5-keys/11-lt-lower-third",
+    "6-gpu/13a-many-cpu",
+    "6-gpu/13b-many-instanced",
+    "6-gpu/13c-many-shader",
+    "7-logos/14a-logo-dots",
+    "7-logos/14b-logo-light",
+    "7-logos/key-14c-logo-dissolve",
+    "7-logos/key-14d-logo-morph",
+    "8-brand/15a-neos-mosaic",
+    "8-brand/15b-sandstorm-hits",
+    "8-brand/15c-sandstorm-dunes",
+    "8-brand/15d-glow-columns",
+    "8-brand/15e-tile-floor",
+    "9-ducky/16a-iris",
+    "9-ducky/16a2-iris-ops",
+    "9-ducky/16b-warp",
+    "9-ducky/16c-contours",
+    "9-ducky/16c2-contours-ops",
+    "9-ducky/16d-ring-tunnel",
+    "9-ducky/16d2-ring-tunnel-ops",
+    "9-ducky/16e-halftone-logo",
+    "9-ducky/16f-burst",
+    "9-ducky/16g-logo-rays",
+    "9-ducky/16g2-logo-rays-ops",
+    "9-ducky/16h-logo-embers",
+    "9-ducky/16i-blobs",
+    "9-ducky/16i2-blobs-ops",
+    "9-ducky/16j-cells",
+    "9-ducky/16j2-cells-ops",
+    "9-ducky/16k-glass-cubes",
+    "9-ducky/16l-wormhole",
+    "9-ducky/16m-logo-streaks"
+  ],
+  "params": {
+    "10-led-tixy/11-tixy-ripples": {
+      "shader/color1": [
+        0.0,
+        1.0,
+        0.8346456692913384,
+        1.0
+      ],
+      "shader/color2": [
+        0.7916010498687661,
+        0.15999999999999992,
+        0.8,
+        1.0
+      ]
+    },
+    "11-led-scenes/12-shader-intro": {
+      "@audio": 2.0,
+      "shader/bpm": 200.0,
+      "shader/mirror": false,
+      "shader/segments": 0.0
+    },
+    "12-led-audio/21-audio-sound-clipse": {
+      "@audio": 2.0
+    },
+    "14-bigscreen/06-horizon": {
+      "@audio": 1.2283464566929134,
+      "density": 4.913385826771654,
+      "glow": 1.5118110236220472,
+      "horizon": 0.3968503937007874,
+      "line": [
+        0.5747716535433072,
+        0.77,
+        0.15399999999999991,
+        1.0
+      ],
+      "night": [
+        0.294,
+        0.15486811023622044,
+        0.133,
+        1.0
+      ],
+      "speed": 2.1968503937007875,
+      "sun": [
+        0.29999999999999993,
+        0.6388779527559056,
+        0.85,
+        1.0
+      ]
+    },
+    "16-shaders/isf-plasma": {
+      "colorA": [
+        0.13090551181102386,
+        0.04999999999999999,
+        0.35,
+        1.0
+      ]
+    },
+    "2-dynamics/04-slow-background": {
+      "speed": 0.08818897637795275
+    },
+    "3-audio/07-bass-and-beat": {
+      "threshold": 0.27165354330708663
+    },
+    "3-audio/08-spectrum-shader": {
+      "shader/bars": 96.0,
+      "shader/bg": [
+        0.5529411764705883,
+        0.5254901960784314,
+        0.00784313725490196,
+        1
+      ],
+      "shader/colHigh": [
+        0.9137254901960784,
+        0.7686274509803922,
+        0.25098039215686274,
+        1.0
+      ],
+      "shader/colLow": [
+        0.15,
+        0.25,
+        1.0,
+        1.0
+      ],
+      "shader/colMid": [
+        0.37254901960784315,
+        0.796078431372549,
+        0.9607843137254902,
+        1.0
+      ],
+      "shader/gain": 1.3858267716535433,
+      "shader/idle": 0.08031496062992126,
+      "shader/mirror": 0.8661417322834646
+    },
+    "7-logos/14a-logo-dots": {
+      "@audio": 2.0,
+      "shader/colA": [
+        0.6115485564304464,
+        0.19999999999999996,
+        1.0,
+        1.0
+      ],
+      "shader/colB": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "shader/dots": 160.0,
+      "shader/hold": 18.51968503937008,
+      "shader/scatter": 3.0,
+      "shader/twinkle": 1.0
+    },
+    "7-logos/14b-logo-light": {
+      "shader/every": 4.9763779527559056,
+      "shader/glow": 0.47244094488188976,
+      "shader/posX|shader/posY": [
+        0.4670525297082724,
+        0.5101585492925136
+      ],
+      "shader/shine": 0.8503937007874016,
+      "shader/size": 0.8669291338582676
+    },
+    "7-logos/key-14c-logo-dissolve": {
+      "shader/col": [
+        0.28662139097838824,
+        0.6065953934023409,
+        0.9375703373038394,
+        1.0
+      ],
+      "shader/edgeCol": [
+        0.3592637310944282,
+        0.6973860960958811,
+        0.829699812174557,
+        1.0
+      ],
+      "shader/grain": 48.196318738531936,
+      "shader/posX|shader/posY": [
+        0.8363554333691223,
+        0.47535408629782905
+      ],
+      "shader/size": 0.5094488188976378
+    },
+    "7-logos/key-14d-logo-morph": {
+      "@audio": 2.0,
+      "shader/col": [
+        0.6535433070866133,
+        0.19999999999999996,
+        1.0,
+        1.0
+      ],
+      "shader/size": 0.5523622047244094
+    },
+    "8-brand/15a-neos-mosaic": {
+      "gain": 0.0,
+      "shader/accent": [
+        0.9137254901960784,
+        0.7686274509803922,
+        0.25098039215686274,
+        1.0
+      ],
+      "shader/blue": [
+        0.050980392156862744,
+        0.10196078431372547,
+        0.7490196078431373,
+        1.0
+      ],
+      "shader/lit": [
+        0.37254901960784315,
+        0.796078431372549,
+        0.9607843137254902,
+        1.0
+      ],
+      "shader/navy": [
+        0.16470588235294115,
+        0.1450980392156863,
+        0.3137254901960784,
+        1.0
+      ],
+      "shader/tiles": 24
+    },
+    "8-brand/15b-sandstorm-hits": {
+      "bpm": 151.19331953863576,
+      "shader/bg": [
+        0.507830796112131,
+        0.9518649374178332,
+        0.9468631617493444,
+        1.0
+      ],
+      "shader/colA": [
+        0.5959635303992015,
+        0.5204170505399285,
+        0.515265363671127,
+        1.0
+      ],
+      "shader/colB": [
+        0.7281801451664457,
+        0.858463083467953,
+        0.4189654954812997,
+        1.0
+      ],
+      "shader/dots": [
+        0.878300041283284,
+        0.6088076829439454,
+        0.016453257718544556,
+        1.0
+      ]
+    },
+    "8-brand/15c-sandstorm-dunes": {
+      "gain": 19.42
+    },
+    "8-brand/15d-glow-columns": {
+      "gain": 16.142579783733442,
+      "shader/columns": 76.67575403160347,
+      "shader/hot": [
+        0.8543395658765144,
+        0.2369834534876003,
+        0.9878705988832096,
+        1.0
+      ],
+      "shader/speed": 0.5223687650919969,
+      "shader/warm": [
+        0.4214050787162511,
+        0.4981670493907575,
+        0.004183787437242348,
+        1.0
+      ]
+    },
+    "8-brand/15e-tile-floor": {
+      "gain": 5.090495042068818,
+      "shader/base": [
+        0.028678157878883948,
+        0.053395652035317154,
+        0.5968020055224256,
+        1.0
+      ],
+      "shader/bg": [
+        0.9393907679058212,
+        0.8009058008183348,
+        0.09642004892730384,
+        1.0
+      ],
+      "shader/lit": [
+        0.3561503192099186,
+        0.12324196720487224,
+        0.011925141647855408,
+        1.0
+      ],
+      "shader/reach": 1.8099782631077144,
+      "shader/rim": [
+        0.5288686098195278,
+        0.09832676239972936,
+        0.7101608487832417,
+        1.0
+      ],
+      "shader/speed": 0.487726386753999,
+      "shader/tiles": 8.800608176702253
+    },
+    "9-ducky/16a-iris": {
+      "gain": 4.78,
+      "shader/fibers": 804.1,
+      "shader/pupil": 0.14218
+    },
+    "9-ducky/16a2-iris-ops": {
+      "fibers": 165.7,
+      "gain": 20,
+      "pupil": 0.12
+    },
+    "9-ducky/16b-warp": {
+      "gain": 16.16955028796005,
+      "shader/bg": [
+        0.1397369191780743,
+        0.3210517296572565,
+        0.6797049771310527,
+        1.0
+      ],
+      "shader/core": [
+        0.912318749227794,
+        0.6232963439930937,
+        0.6172535707503629,
+        1.0
+      ],
+      "shader/speed": 0.46441285568858914,
+      "shader/streaks": 370.7054573436537,
+      "shader/tail": [
+        0.4894789839186553,
+        0.14817615811749651,
+        0.017876725583074737,
+        1.0
+      ]
+    },
+    "9-ducky/16c-contours": {
+      "gain": 3.503574537345082,
+      "shader/bg": [
+        0.15858490179370666,
+        0.25351256749620754,
+        0.33363096214013943,
+        1.0
+      ],
+      "shader/high": [
+        0.8983289451329142,
+        0.653108135339101,
+        0.7424216252485872,
+        1.0
+      ],
+      "shader/lines": 22.096357076096673,
+      "shader/low": [
+        0.04345734617831842,
+        0.01370204109649642,
+        0.355992130502199,
+        1.0
+      ],
+      "shader/scale": 3.654656004230685,
+      "shader/sparkle": 0.6921484011351334,
+      "shader/speed": 0.6878214516141167
+    },
+    "9-ducky/16c2-contours-ops": {
+      "bg R|bg G|bg B": [
+        0.01,
+        0.005,
+        0.03,
+        1.0
+      ],
+      "gain": 13.385826771653544,
+      "high R|high G|high B": [
+        0.373,
+        0.796,
+        0.961,
+        1.0
+      ],
+      "lines": 103.77952755905513,
+      "low R|low G|low B": [
+        0.357,
+        0.208,
+        0.659,
+        1.0
+      ],
+      "scale": 3.0,
+      "speed": 0.0
+    },
+    "9-ducky/16e-halftone-logo": {
+      "gain": 20,
+      "shader/rows": 83.68,
+      "shader/size": 0.8181,
+      "shader/wave": 0
+    },
+    "9-ducky/16f-burst": {
+      "bpm": 59.756856067334446,
+      "shader/bg": [
+        0.3518877599476199,
+        0.291867715660195,
+        0.4800594268912533,
+        1.0
+      ],
+      "shader/cool": [
+        0.3062569235109378,
+        0.33181927253833976,
+        0.7897406903567308,
+        1.0
+      ],
+      "shader/hot": [
+        0.557638782496781,
+        0.15085419890827378,
+        0.3629419409000581,
+        1.0
+      ],
+      "shader/reach": 0.4619822111253072,
+      "shader/sparks": 108.2066922343296
+    },
+    "9-ducky/16g-logo-rays": {
+      "gain": 20
+    },
+    "9-ducky/16g2-logo-rays-ops": {
+      "gain": 20
+    },
+    "9-ducky/16h-logo-embers": {
+      "gain": 20,
+      "shader/density": 20,
+      "shader/size": 0.9
+    },
+    "9-ducky/16i-blobs": {
+      "gain": 7.716535433070866,
+      "shader/blobs": 10.0,
+      "shader/soft": 0.08283464566929134,
+      "shader/speed": 1.0
+    },
+    "9-ducky/16i2-blobs-ops": {
+      "colA R|colA G|colA B": [
+        0.749,
+        0.051000000000000045,
+        0.7215196850393701,
+        1.0
+      ],
+      "wobble": 0.8
+    },
+    "9-ducky/16j-cells": {
+      "gain": 20
+    },
+    "9-ducky/16j2-cells-ops": {
+      "gain": 20
+    },
+    "9-ducky/16k-glass-cubes": {
+      "bg R|bg G|bg B": [
+        0.19999999999999996,
+        0.8,
+        0.2315315315315315,
+        1.0
+      ]
+    },
+    "9-ducky/16l-wormhole": {
+      "gain": 10.92,
+      "rings": 278.42,
+      "spin": 2.88,
+      "twist": 0
+    },
+    "9-ducky/16m-logo-streaks": {
+      "size": 1.7625
+    }
+  },
+  "presetAnims": {
+    "3-audio/08-spectrum-shader": {
+      "1": {
+        "shader/bg": {
+          "band": "bass",
+          "each": "randomColor",
+          "from": [
+            0.5529411764705883,
+            0.5254901960784314,
+            0.00784313725490196,
+            1
+          ],
+          "mode": "audio",
+          "soft": false,
+          "to": [
+            0.4470588235294118,
+            0.4745098039215686,
+            0.992156862745098,
+            1
+          ]
+        }
+      }
+    },
+    "8-brand/15a-neos-mosaic": {
+      "1": {
+        "shader/accent": {
+          "beats": 4,
+          "curve": "randomColor",
+          "from": [
+            0.9137254901960784,
+            0.7686274509803922,
+            0.25098039215686274,
+            1
+          ],
+          "mode": "beat",
+          "soft": true,
+          "to": [
+            0.0862745098039216,
+            0.2313725490196078,
+            0.7490196078431373,
+            1
+          ]
+        },
+        "shader/blue": {
+          "band": "bass",
+          "each": "randomColor",
+          "from": [
+            0.050980392156862744,
+            0.10196078431372547,
+            0.7490196078431373,
+            1
+          ],
+          "mode": "audio",
+          "soft": true,
+          "to": [
+            0.9490196078431372,
+            0.8980392156862745,
+            0.25098039215686274,
+            1
+          ]
+        },
+        "shader/lit": {
+          "band": "bass",
+          "each": "level",
+          "from": [
+            0.37254901960784315,
+            0.796078431372549,
+            0.9607843137254902,
+            1
+          ],
+          "mode": "audio",
+          "soft": false,
+          "to": [
+            0.6274509803921569,
+            0.20392156862745103,
+            0.039215686274509776,
+            1
+          ]
+        }
+      },
+      "2": {
+        "shader/accent": {
+          "beats": 4,
+          "curve": "randomColor",
+          "from": [
+            0.9137254901960784,
+            0.7686274509803922,
+            0.25098039215686274,
+            1
+          ],
+          "mode": "beat",
+          "soft": true,
+          "to": [
+            0.0862745098039216,
+            0.2313725490196078,
+            0.7490196078431373,
+            1
+          ]
+        },
+        "shader/blue": {
+          "band": "bass",
+          "each": "randomColor",
+          "from": [
+            0.050980392156862744,
+            0.10196078431372547,
+            0.7490196078431373,
+            1
+          ],
+          "mode": "audio",
+          "soft": true,
+          "to": [
+            0.9490196078431372,
+            0.8980392156862745,
+            0.25098039215686274,
+            1
+          ]
+        },
+        "shader/lit": {
+          "band": "bass",
+          "each": "level",
+          "from": [
+            0.37254901960784315,
+            0.796078431372549,
+            0.9607843137254902,
+            1
+          ],
+          "mode": "audio",
+          "soft": false,
+          "to": [
+            0.6274509803921569,
+            0.20392156862745103,
+            0.039215686274509776,
+            1
+          ]
+        }
+      }
+    },
+    "8-brand/15e-tile-floor": {
+      "1": {
+        "shader/reach": {
+          "band": "bass",
+          "each": "switch",
+          "from": 2.04,
+          "mode": "audio",
+          "soft": false,
+          "to": 6
+        }
+      },
+      "8": {
+        "shader/reach": {
+          "band": "bass",
+          "each": "switch",
+          "from": 2.04,
+          "mode": "audio",
+          "soft": false,
+          "to": 6
+        }
+      }
+    },
+    "9-ducky/16b-warp": {
+      "1": null
+    },
+    "9-ducky/16c2-contours-ops": {
+      "1": null,
+      "2": null
+    },
+    "9-ducky/16i-blobs": {
+      "1": null
+    }
+  },
+  "presets": {
+    "3-audio/08-spectrum-shader": {
+      "1": {
+        "shader/bars": 96.0,
+        "shader/bg": [
+          0.5529411764705883,
+          0.5254901960784314,
+          0.00784313725490196,
+          1
+        ],
+        "shader/colHigh": [
+          0.9137254901960784,
+          0.7686274509803922,
+          0.25098039215686274,
+          1.0
+        ],
+        "shader/colLow": [
+          0.15,
+          0.25,
+          1.0,
+          1.0
+        ],
+        "shader/colMid": [
+          0.37254901960784315,
+          0.796078431372549,
+          0.9607843137254902,
+          1.0
+        ],
+        "shader/gain": 1.3858267716535433,
+        "shader/idle": 0.08031496062992126,
+        "shader/mirror": 0.8661417322834646
+      }
+    },
+    "8-brand/15a-neos-mosaic": {
+      "1": {
+        "gain": 2.96,
+        "shader/accent": [
+          0.9137254901960784,
+          0.7686274509803922,
+          0.25098039215686274,
+          1.0
+        ],
+        "shader/blue": [
+          0.050980392156862744,
+          0.10196078431372547,
+          0.7490196078431373,
+          1.0
+        ],
+        "shader/lit": [
+          0.37254901960784315,
+          0.796078431372549,
+          0.9607843137254902,
+          1.0
+        ],
+        "shader/navy": [
+          0.16470588235294115,
+          0.1450980392156863,
+          0.3137254901960784,
+          1.0
+        ],
+        "shader/tiles": 24
+      },
+      "2": {
+        "gain": 1.48,
+        "shader/accent": [
+          0.9137254901960784,
+          0.7686274509803922,
+          0.25098039215686274,
+          1.0
+        ],
+        "shader/blue": [
+          0.050980392156862744,
+          0.10196078431372547,
+          0.7490196078431373,
+          1.0
+        ],
+        "shader/lit": [
+          0.37254901960784315,
+          0.796078431372549,
+          0.9607843137254902,
+          1.0
+        ],
+        "shader/navy": [
+          0.16470588235294115,
+          0.1450980392156863,
+          0.3137254901960784,
+          1.0
+        ],
+        "shader/tiles": 24
+      }
+    },
+    "8-brand/15e-tile-floor": {
+      "1": {
+        "@audio": 1.1496062992125984,
+        "gain": 4.302427584234381,
+        "shader/base": [
+          0.6525031349027486,
+          0.11449577243781496,
+          0.3117722365740836,
+          1.0
+        ],
+        "shader/bg": [
+          0.5224800619170238,
+          0.9172649116161457,
+          0.6417549600336326,
+          1.0
+        ],
+        "shader/lit": [
+          0.44002362278759866,
+          0.4577398801076237,
+          0.2557620365180139,
+          1.0
+        ],
+        "shader/reach": 4.0984101652642515,
+        "shader/rim": [
+          0.277764046529943,
+          0.04454069076946687,
+          0.5868362986956275,
+          1.0
+        ],
+        "shader/speed": 0.798760838559337,
+        "shader/tiles": 21.679117997256057
+      },
+      "8": {
+        "@audio": 1.1496062992125984,
+        "gain": 8.503937007874017,
+        "shader/base": [
+          0.13058823529411767,
+          0.20388142658638264,
+          0.2823529411764706,
+          1.0
+        ],
+        "shader/bg": [
+          0.01,
+          0.01,
+          0.04,
+          1.0
+        ],
+        "shader/lit": [
+          0.7060367454068236,
+          0.37254901960784315,
+          0.9607843137254902,
+          1.0
+        ],
+        "shader/reach": 0.5,
+        "shader/rim": [
+          0.25,
+          0.4,
+          1.0,
+          1.0
+        ],
+        "shader/speed": 1.5433070866141732,
+        "shader/tiles": 30.0
+      }
+    },
+    "9-ducky/16b-warp": {
+      "1": {
+        "gain": 0.7874015748031495,
+        "shader/bg": [
+          0.005,
+          0.005,
+          0.02,
+          1.0
+        ],
+        "shader/core": [
+          0.85,
+          0.95,
+          1.0,
+          1.0
+        ],
+        "shader/speed": 0.6,
+        "shader/streaks": 220.0,
+        "shader/tail": [
+          0.0815686274509804,
+          0.1631372549019608,
+          1.1984313725490197,
+          1.0
+        ]
+      }
+    },
+    "9-ducky/16c2-contours-ops": {
+      "1": {
+        "bg R|bg G|bg B": [
+          0.01,
+          0.005,
+          0.03,
+          1.0
+        ],
+        "gain": 13.385826771653544,
+        "high R|high G|high B": [
+          0.373,
+          0.796,
+          0.961,
+          1.0
+        ],
+        "lines": 70.0,
+        "low R|low G|low B": [
+          0.357,
+          0.208,
+          0.659,
+          1.0
+        ],
+        "scale": 3.0,
+        "speed": 1
+      },
+      "2": {
+        "bg R|bg G|bg B": [
+          0.01,
+          0.005,
+          0.03,
+          1.0
+        ],
+        "gain": 13.385826771653544,
+        "high R|high G|high B": [
+          0.373,
+          0.796,
+          0.961,
+          1.0
+        ],
+        "lines": 160.0,
+        "low R|low G|low B": [
+          0.357,
+          0.208,
+          0.659,
+          1.0
+        ],
+        "scale": 3.0,
+        "speed": 1
+      }
+    },
+    "9-ducky/16i-blobs": {
+      "1": {
+        "gain": 7.716535433070866,
+        "shader/bg": [
+          0.01,
+          0.008,
+          0.03,
+          1.0
+        ],
+        "shader/blobs": 10,
+        "shader/colA": [
+          0.06627450980392156,
+          0.13254901960784313,
+          0.9737254901960783,
+          1.0
+        ],
+        "shader/colB": [
+          0.37254901960784315,
+          0.796078431372549,
+          0.9607843137254902,
+          1.0
+        ],
+        "shader/colC": [
+          0.6423529411764706,
+          0.3741176470588235,
+          1.1858823529411764,
+          1.0
+        ],
+        "shader/soft": 0.07852,
+        "shader/speed": 0.25
+      }
+    }
+  },
+  "restart": {},
+  "scale": {},
+  "sel": "14-bigscreen/06-horizon",
+  "version": 3,
+  "vis": {
+    "*": {},
+    "STAGE": {
+      "dsk1": {
+        "9-ducky/16k-glass-cubes": true
+      },
+      "dsk2": {},
+      "pgm": {
+        "1-basics/02-time": true,
+        "16-shaders/isf-plasma": true,
+        "3-audio/08-spectrum-shader": true,
+        "4-rooms/09-dark-room": true,
+        "4-rooms/10-led-wall": true
+      },
+      "pvw": {
+        "1-basics/02-time": true,
+        "16-shaders/isf-plasma": true,
+        "3-audio/08-spectrum-shader": true,
+        "4-rooms/09-dark-room": true,
+        "4-rooms/10-led-wall": true
+      }
+    }
+  }
+}

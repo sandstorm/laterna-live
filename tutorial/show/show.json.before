@@ -1,0 +1,92 @@
+{
+  "clock": "STAGE",
+  "fps": 50,
+  "groups": [
+    {
+      "folder": "1-basics",
+      "name": "1 Basics"
+    },
+    {
+      "folder": "2-dynamics",
+      "name": "2 Slow & fast"
+    },
+    {
+      "folder": "3-audio",
+      "name": "3 Audio"
+    },
+    {
+      "folder": "4-rooms",
+      "name": "4 Rooms & walls"
+    },
+    {
+      "folder": "5-keys",
+      "name": "5 Keys",
+      "restart": true
+    },
+    {
+      "folder": "6-gpu",
+      "name": "6 GPU, not CPU"
+    },
+    {
+      "folder": "7-logos",
+      "name": "7 Playing with logos",
+      "restart": true
+    },
+    {
+      "folder": "8-brand",
+      "name": "8 Brand looks"
+    },
+    {
+      "folder": "9-ducky",
+      "name": "9 After Ducky 3D"
+    }
+  ],
+  "mes": [
+    {
+      "height": 1080,
+      "keys": 2,
+      "name": "STAGE",
+      "width": 1920,
+      "window": {
+        "display": 1,
+        "fullscreen": true
+      }
+    },
+    {
+      "height": 256,
+      "name": "LED",
+      "width": 768,
+      "window": {
+        "display": 2,
+        "fullscreen": true
+      }
+    },
+    {
+      "height": 1080,
+      "keys": 2,
+      "name": "ME 3",
+      "width": 1920
+    }
+  ],
+  "outputs": [
+    {
+      "feed": "program",
+      "ftb": true,
+      "me": "STAGE",
+      "window": true
+    },
+    {
+      "decklink": "3:1080p50:fill",
+      "feed": "program",
+      "ftb": true,
+      "me": "STAGE"
+    },
+    {
+      "feed": "clean",
+      "ftb": true,
+      "me": "LED",
+      "trim": 0.06,
+      "window": true
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "cap": {
+    "video/02-bg-studio": {
+      "blend": true,
+      "fps": 5.0
+    }
+  },
+  "order": [
+    "video/03-lt-neoscon-bar",
+    "video/02-bg-studio",
+    "video/04-lt-neoscon-line",
+    "video/05-lt-neoscon-minimal",
+    "video/06-lt-neutral-classic",
+    "video/07-lt-neutral-block",
+    "video/08-lt-neutral-news",
+    "video/01-bg-gradient"
+  ],
+  "restart": {
+    "video/01-bg-gradient": true,
+    "video/02-bg-studio": false,
+    "video/03-lt-neoscon-bar": false,
+    "video/04-lt-neoscon-line": true
+  },
+  "version": 3,
+  "vis": {
+    "*": {
+      "dsk1": {
+        "video/01-bg-gradient": true,
+        "video/03-lt-neoscon-bar": false
+      },
+      "dsk2": {
+        "video/01-bg-gradient": true,
+        "video/03-lt-neoscon-bar": false
+      },
+      "dsk3": {
+        "video/01-bg-gradient": true,
+        "video/03-lt-neoscon-bar": false
+      },
+      "dsk4": {
+        "video/01-bg-gradient": true,
+        "video/03-lt-neoscon-bar": false
+      },
+      "dsk5": {
+        "video/01-bg-gradient": true,
+        "video/03-lt-neoscon-bar": false
+      },
+      "dsk6": {
+        "video/01-bg-gradient": true,
+        "video/03-lt-neoscon-bar": false
+      },
+      "dsk7": {
+        "video/01-bg-gradient": true,
+        "video/03-lt-neoscon-bar": false
+      },
+      "dsk8": {
+        "video/01-bg-gradient": true,
+        "video/03-lt-neoscon-bar": false
+      },
+      "pgm": {
+        "video/01-bg-gradient": false,
+        "video/03-lt-neoscon-bar": true
+      },
+      "pvw": {
+        "video/01-bg-gradient": false,
+        "video/03-lt-neoscon-bar": true
+      }
+    },
+    "VIDEO": {
+      "dsk1": {
+        "video/01-bg-gradient": false,
+        "video/02-bg-studio": false,
+        "video/03-lt-neoscon-bar": true,
+        "video/04-lt-neoscon-line": false,
+        "video/05-lt-neoscon-minimal": false,
+        "video/06-lt-neutral-classic": false,
+        "video/07-lt-neutral-block": false,
+        "video/08-lt-neutral-news": false
+      },
+      "dsk2": {
+        "video/01-bg-gradient": false,
+        "video/02-bg-studio": false,
+        "video/03-lt-neoscon-bar": false,
+        "video/04-lt-neoscon-line": true,
+        "video/05-lt-neoscon-minimal": false,
+        "video/06-lt-neutral-classic": false,
+        "video/07-lt-neutral-block": false,
+        "video/08-lt-neutral-news": false
+      },
+      "pgm": {
+        "video/01-bg-gradient": true,
+        "video/02-bg-studio": true,
+        "video/03-lt-neoscon-bar": false,
+        "video/04-lt-neoscon-line": true,
+        "video/05-lt-neoscon-minimal": true,
+        "video/06-lt-neutral-classic": false,
+        "video/07-lt-neutral-block": false,
+        "video/08-lt-neutral-news": false
+      },
+      "pvw": {
+        "video/01-bg-gradient": true,
+        "video/02-bg-studio": true,
+        "video/03-lt-neoscon-bar": false,
+        "video/04-lt-neoscon-line": true,
+        "video/05-lt-neoscon-minimal": true,
+        "video/06-lt-neutral-classic": false,
+        "video/07-lt-neutral-block": false,
+        "video/08-lt-neutral-news": false
+      }
+    }
+  }
+}

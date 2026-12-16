@@ -99,10 +99,23 @@
       "window": true
     },
     {
+      "decklink": "3:1080p50:fill",
       "feed": "program",
       "ftb": true,
+      "me": "STAGE"
+    },
+    {
+      "feed": "clean",
+      "ftb": true,
       "me": "LED",
+      "trim": 0.06,
       "window": true
+    },
+    {
+      "decklink": "0:1080p50:fill",
+      "feed": "keys",
+      "ftb": true,
+      "me": "STAGE"
     }
   ]
 }
