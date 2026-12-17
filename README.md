@@ -1,5 +1,8 @@
 # Laterna Live
 
+> [!WARNING]
+> **Alpha.** Built with a lot of AI help. Use at your own risk.
+
 A native live video and shader tool. It plays [cables.gl](https://cables.gl) patches, ISF and
 Shadertoy shaders without a browser, for live shows: a video switcher
 (like a Blackmagic ATEM) controlled from an iPad, with LED wall, HDMI, DeckLink and Syphon outputs.
