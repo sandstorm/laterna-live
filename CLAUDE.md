@@ -45,7 +45,7 @@ mise run bench                # JS vs native frame times (needs a GPU machine to
 node conformance/reference.ts --suite ops --only <case-id>   # one case, reference side
 node conformance/native.ts    --suite ops --only <case-id>   # one case, native side
 node conformance/report.ts    # → out/report/index.html + results.json
-node tools/vendor-shaders.ts  # copy op shader attachments from .deps/cables into player/crates/cables-core/shaders (add op names in the list)
+node tools/vendor-shaders.ts  # copy op shader attachments from .deps/cables into player/crates/laterna-cables/shaders (add op names in the list)
 cd player && cargo test --release
 CONF_DEBUG_EVAL='<js expr>' node conformance/reference.ts --only <id>   # print a JS value from the reference page after the last frame
 CONF_TRACE_RANDOM=1 node conformance/reference.ts --only <id> --force   # Math.random draws by caller (reference); the player prints its counts per frame with the same variable
@@ -62,12 +62,12 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 ## Porting an op (the loop)
 
 1. Read the JS source: `.deps/cables/src/ops/base/<ObjName>/<ObjName>.js` (+ `att_*` shader attachments).
-2. Port 1:1 into `player/crates/cables-core/src/ops/<area>.rs`: create ports in the **same order and names** as the JS
+2. Port 1:1 into `player/crates/laterna-cables/src/ops/<area>.rs`: create ports in the **same order and names** as the JS
    (`b.in_float("name", default)` …), defaults identical, `b.random()` where JS calls Math.random at construction.
    Logic in `changed` (onChange), `triggered` (onTriggered), `anim_frame` (onAnimFrame), `patch_loaded`.
-3. Shaders: add the op to `tools/vendor-shaders.ts`, run it, `include_str!` from `player/crates/cables-core/shaders/ops/<Op>/`.
+3. Shaders: add the op to `tools/vendor-shaders.ts`, run it, `include_str!` from `player/crates/laterna-cables/shaders/ops/<Op>/`.
    `Shader::add_uniform` skips declarations already in the source; `toggle_define` for `#define`s.
-4. Register in `player/crates/cables-core/src/ops/mod.rs`.
+4. Register in `player/crates/laterna-cables/src/ops/mod.rs`.
 5. Add a case in `conformance/cases/index.ts` (PatchBuilder: `p.op`, `p.link`, `p.animate` for keyframes;
    optional `frames: [...]`). Ask the owner to run the reference for that id; then run native + report yourself and
    look at the images when SSIM < 1.
@@ -94,7 +94,9 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - `player/Cargo.lock` is committed. `mise run deps` also pins Chrome for Testing (reference browser) and, on macOS,
   ANGLE (`.deps/angle`); `player:build` copies ANGLE next to the binary, where `gl.rs` looks first.
 - `out/` holds generated references/reports (not needed; regenerate).
-- The original shaders in `player/crates/cables-core/shaders/` are copied unchanged from cables (MIT).
-- `player/` is a Cargo workspace: `crates/cables-core` (cables.gl in Rust: engine, ops, shaders, the `Content` trait; no
-  switcher code), `crates/isf` and `crates/shadertoy` (shader sources as Content) and the `laterna` binary
-  (players, switcher, outputs, editor backend). `cargo test` in `player/` runs them all.
+- The original shaders in `player/crates/laterna-cables/shaders/` are copied unchanged from cables (MIT).
+- `player/` is a Cargo workspace: `crates/laterna-core` (GL, the `Content` trait, images, audio, video, mixer, output
+  packing), the content crates `crates/laterna-cables` (cables.gl in Rust: engine, ops, shaders), `crates/laterna-isf` and
+  `crates/laterna-shadertoy`, and the `laterna` binary (players, switcher, outputs, editor backend). Content crates depend
+  only on `laterna-core`; laterna-cables imports its modules under the old paths (`crate::gl`, `crate::image`, …).
+  `cargo test` in `player/` runs them all.

@@ -1,7 +1,7 @@
 //! OpenGL ES 3 through EGL, loaded at runtime with dlopen (no build-time GL dependency).
 //!
 //! Linux: Mesa's libEGL/libGLESv2. macOS: ANGLE's libEGL.dylib / libGLESv2.dylib (Metal backend),
-//! bundled next to the binary (see open_lib); CABLES_EGL / CABLES_GLES override. The headless path renders into an
+//! bundled next to the binary (see open_lib); LATERNA_EGL / LATERNA_GLES override. The headless path renders into an
 //! offscreen framebuffer; a windowed fullscreen path would only swap the surface.
 #![allow(non_snake_case, clippy::too_many_arguments)]
 
@@ -497,8 +497,8 @@ impl Headless {
 
     fn create(width: i32, height: i32, native: Option<NativeDisplay>, windows: bool) -> Result<Headless, String> {
         unsafe {
-            let egl = open_lib("CABLES_EGL", &["libEGL.so.1", "libEGL.so", "libEGL.dylib"])?;
-            let gles = open_lib("CABLES_GLES", &["libGLESv2.so.2", "libGLESv2.so", "libGLESv2.dylib"])?;
+            let egl = open_lib("LATERNA_EGL", &["libEGL.so.1", "libEGL.so", "libEGL.dylib"])?;
+            let gles = open_lib("LATERNA_GLES", &["libGLESv2.so.2", "libGLESv2.so", "libGLESv2.dylib"])?;
             let sym = |h: *mut c_void, n: &str| dlsym(h, cstr(n).as_ptr());
             let get_proc: EglGetProc = std::mem::transmute(sym(egl, "eglGetProcAddress"));
             let egl_fn = |n: &str| {

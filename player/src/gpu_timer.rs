@@ -5,7 +5,7 @@
 //!
 //! On ANGLE/Metal (checked with `gpu-probe` on an M4 Max) the results follow the load with a floor of about
 //! 0.3 ms per range: good to see which patch or stage takes the frame, not for fractions of a millisecond.
-//! Off with `CN_GPU_TIMING=0`, and where the extension or its counter is missing.
+//! Off with `LATERNA_GPU_TIMING=0`, and where the extension or its counter is missing.
 
 use std::ffi::c_void;
 
@@ -34,9 +34,9 @@ struct Fns {
 }
 
 impl Fns {
-    /// None when this context cannot time itself (or CN_GPU_TIMING=0).
+    /// None when this context cannot time itself (or LATERNA_GPU_TIMING=0).
     fn load(h: &Headless) -> Option<Fns> {
-        if std::env::var("CN_GPU_TIMING").is_ok_and(|v| v == "0") {
+        if std::env::var("LATERNA_GPU_TIMING").is_ok_and(|v| v == "0") {
             return None;
         }
         if !h.gl.string(crate::gl::EXTENSIONS).split_whitespace().any(|e| e == "GL_EXT_disjoint_timer_query") {

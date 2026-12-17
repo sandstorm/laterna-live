@@ -16,7 +16,8 @@ use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId};
 
-use cables_core::content::{Content, Patch};
+use laterna_cables::Patch;
+use laterna_core::content::Content;
 use crate::gl::{Headless, NativeDisplay, WindowSurface};
 use crate::output::Output;
 

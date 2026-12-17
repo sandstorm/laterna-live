@@ -6,8 +6,9 @@ and what is known to be imperfect.
 
 **Name (2026-12-17):** the project is now **Laterna Live** (binary `laterna`, config `~/.config/laterna`, logs
 `~/Library/Logs/laterna`). It is a live video and shader tool; cables is one content source
-next to ISF and Shadertoy, so `cables-core` keeps its name. The text "cables native" inside conformance cases stays,
-so the references stay valid. `CABLES_EGL` and the `CN_*` variables keep their names.
+next to ISF and Shadertoy. Crates: `laterna-core` (GL, the `Content` trait, images, audio, video, mixer, output packing),
+`laterna-cables` (cables.gl in Rust), `laterna-isf`, `laterna-shadertoy`. Environment variables start with `LATERNA_`.
+The text "cables native" inside conformance cases stays, so the references stay valid.
 
 ## What was asked, in order
 
@@ -33,7 +34,7 @@ so the references stay valid. `CABLES_EGL` and the `CN_*` variables keep their n
   placeholders, blend/depth/framebuffer stacks), so op shaders from cables are used unchanged.
 - **GL via dlopen** of EGL + GLES3 (`gl.rs`): Mesa on Linux; ANGLE (Metal) on macOS: a pinned prebuilt from
   kivy/angle-builder (`conformance/fetch.ts`; Chromium ≥ 151 links ANGLE statically, so Chrome/Electron can't supply
-  it), copied next to the binary; `CABLES_EGL`/`CABLES_GLES` override.
+  it), copied next to the binary; `LATERNA_EGL`/`LATERNA_GLES` override.
   Headless uses EGL surfaceless + an FBO. A windowed output will need a window surface (winit + EGL/ANGLE).
 - **Reference = current cables from git**, loaded as native ES modules in headless Chrome via a small static server
   that wraps shader text as modules (no webpack). Driven over the DevTools protocol with Node's WebSocket.
@@ -61,7 +62,7 @@ so the references stay valid. `CABLES_EGL` and the `CN_*` variables keep their n
   panic, no page for 3 min) applies that again. A switched card profile is switched back first when it was not finished.
 - **Beat** (live/beat.rs): own detector on `rustfft`; the crates found were very young or GPL (aubio). Onsets are weighted to
   the bass: with all bins equal it locked onto the hats between the kicks. Try it on a recording with the ignored test
-  `recording` (CN_AUDIO=…); two librosa examples (136 and 130 BPM) are found after 4 s and held. The tempo so far gets a
+  `recording` (LATERNA_AUDIO=…); two librosa examples (136 and 130 BPM) are found after 4 s and held. The tempo so far gets a
   bonus, and another one has to be heard for 4 s: without that it fell to 3:2 and 4:5 relatives in unclear passages. A value that
   follows is worked out in the source's thread at its frame, from the show clock's time, so it is as even as the picture.
   `audio::select` redirects every open input to the chosen one, so running patches change too.

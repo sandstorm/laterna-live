@@ -1,8 +1,9 @@
 //! What a show folder can hold and how it becomes content: a cables patch (`patch.json`), an ISF shader
 //! (`<name>.fs`) or Shadertoy code (`image.glsl`). Used by the switcher's sources and by `render`.
 
-use cables_core::content::{Content, Patch};
-use cables_core::gl::Headless;
+use laterna_cables::Patch;
+use laterna_core::content::Content;
+use laterna_core::gl::Headless;
 
 /// The frame protocol's clock base for cables patches (main.rs).
 const CLOCK_BASE: f64 = crate::CLOCK_BASE;
@@ -62,7 +63,7 @@ pub fn open(ctx: &Headless, file: &str) -> Result<Box<dyn Content>, String> {
     let path = std::path::Path::new(file);
     Ok(match Kind::of(path) {
         Kind::Cables => Box::new(Patch::load(ctx, file, None, CLOCK_BASE)?.0),
-        Kind::Isf => Box::new(isf::Isf::load(ctx, path)?),
-        Kind::Shadertoy => Box::new(shadertoy::load(ctx, path)?),
+        Kind::Isf => Box::new(laterna_isf::Isf::load(ctx, path)?),
+        Kind::Shadertoy => Box::new(laterna_shadertoy::load(ctx, path)?),
     })
 }

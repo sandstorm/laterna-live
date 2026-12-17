@@ -422,8 +422,8 @@ impl App {
         let renderer = gl.gl.string(gl::RENDERER);
         self.say(format!("renderer: {}", renderer));
         // ANGLE on its OpenGL backend breaks with contexts used from several threads at once: take turns there
-        // (CN_GL_SERIAL=1 / 0 forces it on / off)
-        let serial = match std::env::var("CN_GL_SERIAL").as_deref() {
+        // (LATERNA_GL_SERIAL=1 / 0 forces it on / off)
+        let serial = match std::env::var("LATERNA_GL_SERIAL").as_deref() {
             Ok("1") => true,
             Ok("0") => false,
             _ => renderer.contains("ANGLE") && renderer.contains("OpenGL"),

@@ -26,7 +26,7 @@
 //! Dropping the last handle ends the thread without waiting for it (it frees its GL objects and needs GL turns
 //! for that); `join_orphans` waits for those at the end (not for a stuck one).
 
-use cables_core::content::{Content, Param};
+use laterna_core::content::{Content, Param};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -470,7 +470,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             vars.retain(|(n, v)| {
                 if n == AUDIO {
                     level = v.as_f64().unwrap_or(1.0);
-                    cables_core::audio::set_level(level as f32);
+                    laterna_core::audio::set_level(level as f32);
                 }
                 n != AUDIO
             });

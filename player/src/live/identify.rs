@@ -235,7 +235,7 @@ mod tests {
         }
     }
 
-    /// CN_PICTURE=<file.png> cargo test identify_png -- --ignored
+    /// LATERNA_PICTURE=<file.png> cargo test identify_png -- --ignored
     #[test]
     #[ignore]
     fn identify_png() {
@@ -249,6 +249,6 @@ mod tests {
             }
         }
         let down: Vec<u8> = px.chunks(w * 4).rev().flatten().copied().collect();
-        std::fs::write(std::env::var("CN_PICTURE").unwrap(), crate::png::encode_rgba(w as u32, h as u32, &down)).unwrap();
+        std::fs::write(std::env::var("LATERNA_PICTURE").unwrap(), crate::png::encode_rgba(w as u32, h as u32, &down)).unwrap();
     }
 }

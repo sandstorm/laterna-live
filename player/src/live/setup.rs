@@ -256,7 +256,7 @@ mod tests {
         Ok(v)
     }
 
-    /// The page's side for a test of outputs.html: CN_SETUP_PIPE=1 cargo test page_pipe -- --ignored --nocapture; a request
+    /// The page's side for a test of outputs.html: LATERNA_SETUP_PIPE=1 cargo test page_pipe -- --ignored --nocapture; a request
     /// per line in (as POST /api/setup), the answer per line out.
     #[cfg(feature = "decklink")]
     #[test]

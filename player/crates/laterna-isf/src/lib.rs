@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
-use cables_core::content::{Content, Param, ParamKind};
-use cables_core::gl::{self, GLint, GLuint, Gl, Headless};
+use laterna_core::content::{Content, Param, ParamKind};
+use laterna_core::gl::{self, GLint, GLuint, Gl, Headless};
 use serde_json::{json, Value as Json};
 
 use doc::{Doc, Kind};
@@ -52,8 +52,8 @@ pub struct Isf {
     targets: Vec<Target>,
     frame_index: i32,
     last_time: Option<f64>,
-    audio: Option<std::sync::Arc<cables_core::audio::AudioIn>>,
-    analyser: cables_core::audio::Analyser,
+    audio: Option<std::sync::Arc<laterna_core::audio::AudioIn>>,
+    analyser: laterna_core::audio::Analyser,
     log: Vec<String>,
     note: Option<String>,
 }
@@ -83,7 +83,7 @@ fn texture(g: &Gl, w: i32, h: i32, float: bool, data: Option<&[u8]>) -> GLuint {
 
 /// An image file as a texture (bottom row first, as ISF samples it); a missing or unreadable file: black, logged.
 fn image_file(g: &Gl, path: &Path, log: &mut Vec<String>) -> Tex {
-    let img = gl::without_turn(|| std::fs::read(path).map_err(|e| e.to_string()).and_then(|b| cables_core::image::decode(&b)));
+    let img = gl::without_turn(|| std::fs::read(path).map_err(|e| e.to_string()).and_then(|b| laterna_core::image::decode(&b)));
     match img {
         Ok(i) => {
             let row = i.width as usize * 4;
@@ -156,7 +156,7 @@ impl Isf {
         let mut vao = 0;
         unsafe { (g.GenVertexArrays)(1, &mut vao) };
         let values = doc.inputs.iter().filter(|i| !i.is_image()).map(|i| (i.name.clone(), default_of(i))).collect();
-        let audio = if audio_wanted { gl::without_turn(|| cables_core::audio::input("Default")) } else { None };
+        let audio = if audio_wanted { gl::without_turn(|| laterna_core::audio::input("Default")) } else { None };
         let note = (audio_wanted && audio.is_none()).then(|| "no audio input: audio inputs are silent".to_string());
         Ok(Isf { g, w: ctx.width, h: ctx.height, doc, program, vao, locs: HashMap::new(), units, values, fired: vec![], images, targets: vec![], frame_index: 0, last_time: None, audio, analyser: Default::default(), log, note })
     }

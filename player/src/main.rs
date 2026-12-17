@@ -59,9 +59,9 @@ mod paths;
 #[cfg(feature = "live")]
 mod gpu_timer;
 
-// cables.gl in Rust (crates/cables-core), under the names the modules had before the split
-use cables_core::{audio, engine, gl, image, mixer, ops, pack, png};
-use cables_core::content::{Content, Patch};
+use laterna_cables::{engine, mix, ops, Patch};
+use laterna_core::content::Content;
+use laterna_core::{audio, gl, image, mixer, pack, png};
 
 use std::collections::HashMap;
 use std::time::Instant;
@@ -197,7 +197,7 @@ fn load(f: &HashMap<String, String>) -> Result<(engine::Engine, gl::Headless, en
 /// One patch engine on an existing GL context.
 fn load_patch(headless: &gl::Headless, path: &str, assets: Option<&String>) -> Result<(engine::Engine, engine::LoadReport), String> {
     // assets resolve against --assets, or the patch file's folder
-    let (p, report) = cables_core::content::Patch::load(headless, path, assets.map(std::path::Path::new), CLOCK_BASE)?;
+    let (p, report) = Patch::load(headless, path, assets.map(std::path::Path::new), CLOCK_BASE)?;
     Ok((p.engine, report))
 }
 
@@ -619,7 +619,7 @@ fn mix(f: &HashMap<String, String>) -> Result<(), String> {
         Some("smooth") => mixer::Curve::Smooth,
         _ => mixer::Curve::Linear,
     };
-    let xf = mixer::Crossfade {
+    let xf = mix::Crossfade {
         from: 0,
         to: 1,
         start: start.parse().map_err(|_| "bad fade start")?,
@@ -628,7 +628,7 @@ fn mix(f: &HashMap<String, String>) -> Result<(), String> {
     };
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let headless = gl::Headless::new(width, height)?;
-    let mut m = mixer::Mixer::new(&headless.gl)?;
+    let mut m = mix::Mix::new(&headless.gl)?;
     let mut unsupported = vec![];
     for p in &patches {
         let (e, report) = load_patch(&headless, p, f.get("assets"))?;

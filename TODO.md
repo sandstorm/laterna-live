@@ -1,6 +1,6 @@
 # TODO
 
-Ordered by value for running real-world patches. Each op port = Rust op in `player/crates/cables-core/src/ops/`,
+Ordered by value for running real-world patches. Each op port = Rust op in `player/crates/laterna-cables/src/ops/`,
 registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise r conformance --suite ops`.
 
 ## Switcher UX: what is next (2026-12-16)

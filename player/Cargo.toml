@@ -1,9 +1,10 @@
-# The workspace: cables-core (cables.gl in Rust: engine, ops, shaders) and this package, the laterna binary (Laterna Live)
-# (players, live switcher, outputs, editor backend). The binary and target/ stay here.
+# The workspace: laterna-core (GL, the Content trait, images, audio, video, mixing), the content crates laterna-cables
+# (cables.gl in Rust), laterna-isf and laterna-shadertoy, and this package, the laterna binary (players, live switcher,
+# outputs, editor backend). The binary and target/ stay here.
 [workspace]
-members = ["crates/cables-core", "crates/isf", "crates/shadertoy"]
-# cargo build / test in player/ cover both
-default-members = [".", "crates/cables-core", "crates/isf", "crates/shadertoy"]
+members = ["crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy"]
+# cargo build / test in player/ cover them all
+default-members = [".", "crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy"]
 
 [package]
 name = "laterna"
@@ -20,12 +21,13 @@ decklink = ["dep:ratatui"]
 # live: the switcher (terminal UI + multiview window)
 live = ["dep:libc", "dep:tiny_http", "dep:midir", "dep:cap-std", "dep:percent-encoding", "dep:rustfft", "dep:rten", "dep:rten-tensor", "dep:rubato"]
 # Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
-video = ["cables-core/video"]
+video = ["laterna-core/video", "laterna-cables/video"]
 
 [dependencies]
-cables-core = { path = "crates/cables-core", default-features = false }
-isf = { path = "crates/isf" }
-shadertoy = { path = "crates/shadertoy" }
+laterna-core = { path = "crates/laterna-core", default-features = false }
+laterna-cables = { path = "crates/laterna-cables", default-features = false }
+laterna-isf = { path = "crates/laterna-isf" }
+laterna-shadertoy = { path = "crates/laterna-shadertoy" }
 serde_json = "1"
 zune-core = "0.5"
 zune-png = "0.5.2"

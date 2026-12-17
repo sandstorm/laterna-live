@@ -164,8 +164,9 @@ mise run conformance          # → out/report/index.html
 
 ## Development
 
-- `player/`: Rust. `crates/cables-core` is cables rebuilt in Rust (engine, ops, shaders). The binary holds the
-  switcher, outputs and editor backend.
+- `player/`: Rust. `crates/laterna-core` is the base (GL, the `Content` trait, images, audio, video, mixer).
+  Content crates build on it: `crates/laterna-cables` (cables rebuilt in Rust: engine, ops, shaders),
+  `crates/laterna-isf` and `crates/laterna-shadertoy`. The binary holds the switcher, outputs and editor backend.
 - `conformance/`: the test harness, TypeScript on Node 22, no npm packages.
 - `tutorial/`: the tutorial. `tools/`: generators for the shows and assets.
 

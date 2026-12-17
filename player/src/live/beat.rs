@@ -13,7 +13,7 @@ use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use cables_core::audio;
+use laterna_core::audio;
 use rustfft::{num_complex::Complex, Fft, FftPlanner};
 use serde_json::{json, Value};
 
@@ -780,12 +780,12 @@ mod tests {
         }
     }
 
-    /// What it makes of a recording, as it would live: CN_AUDIO=<48 kHz mono f32 raw file> cargo test recording -- --ignored
+    /// What it makes of a recording, as it would live: LATERNA_AUDIO=<48 kHz mono f32 raw file> cargo test recording -- --ignored
     /// --nocapture. (ffmpeg -i x.ogg -ac 1 -ar 48000 -f f32le x.raw)
     #[test]
     #[ignore]
     fn recording() {
-        let bytes = std::fs::read(std::env::var("CN_AUDIO").expect("CN_AUDIO")).unwrap();
+        let bytes = std::fs::read(std::env::var("LATERNA_AUDIO").expect("LATERNA_AUDIO")).unwrap();
         let x: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
         let (net, mut tempo) = (Net::new().unwrap(), Tempo::default());
         for secs in 1..=x.len() / 48000 {

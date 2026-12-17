@@ -302,26 +302,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
-name = "cables-core"
-version = "0.1.0"
-dependencies = [
- "ab_glyph",
- "cpal",
- "ffmpeg-next",
- "gltf",
- "image-webp",
- "moxcms",
- "rustfft",
- "serde",
- "serde_json",
- "ttf-parser",
- "zune-core",
- "zune-inflate",
- "zune-jpeg",
- "zune-png",
-]
-
-[[package]]
 name = "calloop"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1140,14 +1120,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
-name = "isf"
-version = "0.1.0"
-dependencies = [
- "cables-core",
- "serde_json",
-]
-
-[[package]]
 name = "itertools"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1307,13 +1279,15 @@ dependencies = [
 name = "laterna"
 version = "0.1.0"
 dependencies = [
- "cables-core",
  "cap-std",
  "cc",
  "core-graphics",
  "foreign-types",
  "gltf",
- "isf",
+ "laterna-cables",
+ "laterna-core",
+ "laterna-isf",
+ "laterna-shadertoy",
  "libc",
  "midir",
  "objc2 0.6.5",
@@ -1325,13 +1299,57 @@ dependencies = [
  "rubato",
  "rustfft",
  "serde_json",
- "shadertoy",
  "tiny_http",
  "tungstenite",
  "winit",
  "zune-core",
  "zune-inflate",
  "zune-png",
+]
+
+[[package]]
+name = "laterna-cables"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "gltf",
+ "laterna-core",
+ "serde",
+ "serde_json",
+ "ttf-parser",
+ "zune-inflate",
+]
+
+[[package]]
+name = "laterna-core"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "ffmpeg-next",
+ "image-webp",
+ "moxcms",
+ "rustfft",
+ "serde_json",
+ "zune-core",
+ "zune-jpeg",
+ "zune-png",
+]
+
+[[package]]
+name = "laterna-isf"
+version = "0.1.0"
+dependencies = [
+ "laterna-core",
+ "serde_json",
+]
+
+[[package]]
+name = "laterna-shadertoy"
+version = "0.1.0"
+dependencies = [
+ "laterna-core",
+ "laterna-isf",
+ "serde_json",
 ]
 
 [[package]]
@@ -2579,15 +2597,6 @@ dependencies = [
  "cfg-if",
  "cpufeatures",
  "digest",
-]
-
-[[package]]
-name = "shadertoy"
-version = "0.1.0"
-dependencies = [
- "cables-core",
- "isf",
- "serde_json",
 ]
 
 [[package]]

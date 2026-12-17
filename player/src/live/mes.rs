@@ -18,9 +18,9 @@ static AGAIN: AtomicBool = AtomicBool::new(false);
 /// The MEs run: an error from here on is not one of their setup.
 static STARTED: AtomicBool = AtomicBool::new(false);
 /// In the environment of a switcher that was started again: a failed start takes back show.json.
-const TRIAL: &str = "CN_TRIAL_START";
+const TRIAL: &str = "LATERNA_TRIAL_START";
 /// ... and what the one after that says.
-const NOTE: &str = "CN_START_NOTE";
+const NOTE: &str = "LATERNA_START_NOTE";
 
 /// show.json with these MEs ([{"was": its name now or null, "name", "width", "height", "keys", "fps"}]; null: not
 /// set), and the renamed ones (old, new). What else an ME has stays; the outputs follow a new name, those of a removed

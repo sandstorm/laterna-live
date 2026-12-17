@@ -784,7 +784,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
             let kind = super::source::Kind::of(&e.patch);
             let params = pool.param_defs(&e.id);
             // an image control's choices (the files of the patch's folder and the show's images/)
-            let images = params.iter().any(|p| p.kind == cables_core::content::ParamKind::Image).then(|| pool.image_choices(&e.id));
+            let images = params.iter().any(|p| p.kind == laterna_core::content::ParamKind::Image).then(|| pool.image_choices(&e.id));
             let cost = pool.cost(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "cpuMs": c.cpu_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
@@ -1034,11 +1034,11 @@ pub mod tests {
         assert!(r["error"].as_str().unwrap().contains("NOPE"), "{}", r);
     }
 
-    /// What a state build costs, on a show: CN_SHOW=<folder with groups> cargo test state_cost -- --ignored --nocapture
+    /// What a state build costs, on a show: LATERNA_SHOW=<folder with groups> cargo test state_cost -- --ignored --nocapture
     #[test]
     #[ignore]
     fn state_cost() {
-        let root = PathBuf::from(std::env::var("CN_SHOW").unwrap());
+        let root = PathBuf::from(std::env::var("LATERNA_SHOW").unwrap());
         let groups = std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()).map(|e| super::super::pool::Group { name: e.file_name().to_string_lossy().into(), folder: e.path(), restart: None }).collect();
         let shared = Shared {
             routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },

@@ -41,7 +41,7 @@ use super::beat::{Anim, Beat, Ends};
 use super::source::AUDIO;
 use super::bus::Log;
 use super::source::{Cap, Kind, Scale, Source};
-use cables_core::content::{Param, ParamKind};
+use laterna_core::content::{Param, ParamKind};
 use crate::timing::Cost;
 use crate::gl::ShareGroup;
 
@@ -448,7 +448,7 @@ impl Pool {
         if !IMAGE_EXTS.contains(&ext.as_str()) || stem.is_empty() {
             return Err(format!("{}: not a PNG, JPEG or WebP file", name));
         }
-        cables_core::image::decode(bytes).map_err(|e| format!("{}: {}", name, e))?;
+        laterna_core::image::decode(bytes).map_err(|e| format!("{}: {}", name, e))?;
         let dir = self.root.join(IMAGES);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
         let mut file = format!("{}.{}", stem, ext);
@@ -501,7 +501,7 @@ impl Pool {
         let running = self.running(id).into_iter().find(|s| s.status() == super::source::Status::Ready).map(|s| s.params());
         let d = match running {
             Some(p) => p,
-            None if Kind::of(&e.patch) == Kind::Isf => isf::file_params(&e.patch).unwrap_or_default(),
+            None if Kind::of(&e.patch) == Kind::Isf => laterna_isf::file_params(&e.patch).unwrap_or_default(),
             None => return vec![],
         };
         self.defs.lock().unwrap().insert(id.to_string(), (mtime, d.clone()));
