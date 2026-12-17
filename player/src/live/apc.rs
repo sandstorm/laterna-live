@@ -185,7 +185,7 @@ pub fn start(buses: Vec<Bus>, active: Arc<AtomicUsize>, pool: Arc<Pool>, acts: S
 
 /// The MIDI input ports now (a fresh client: one made earlier may not see a device plugged in later).
 fn port_names() -> Vec<String> {
-    let Ok(m) = MidiInput::new("cables-native scan") else { return vec![] };
+    let Ok(m) = MidiInput::new("laterna scan") else { return vec![] };
     m.ports().iter().filter_map(|p| m.port_name(p).ok()).collect()
 }
 
@@ -203,16 +203,16 @@ impl Conn {
             let cands: Vec<usize> = (0..names.len()).filter(|&i| names[i].to_lowercase().contains(PORT)).collect();
             cands.iter().copied().find(|&i| names[i].to_lowercase().contains("control")).or(cands.first().copied())
         };
-        let input = MidiInput::new("cables-native").map_err(|e| e.to_string())?;
+        let input = MidiInput::new("laterna").map_err(|e| e.to_string())?;
         let ins = input.ports();
         let i = pick(ins.iter().map(|p| input.port_name(p).unwrap_or_default()).collect()).ok_or("no input port")?;
         let name = input.port_name(&ins[i]).unwrap_or_default();
-        let output = MidiOutput::new("cables-native").map_err(|e| e.to_string())?;
+        let output = MidiOutput::new("laterna").map_err(|e| e.to_string())?;
         let outs = output.ports();
         let o = pick(outs.iter().map(|p| output.port_name(p).unwrap_or_default()).collect()).ok_or("no output port")?;
         let (tx, rx) = channel();
-        let _input = input.connect(&ins[i], "cables-native-in", move |_, m, _| drop(tx.send(m.to_vec())), ()).map_err(|e| e.to_string())?;
-        let out = output.connect(&outs[o], "cables-native-out").map_err(|e| e.to_string())?;
+        let _input = input.connect(&ins[i], "laterna-in", move |_, m, _| drop(tx.send(m.to_vec())), ()).map_err(|e| e.to_string())?;
+        let out = output.connect(&outs[o], "laterna-out").map_err(|e| e.to_string())?;
         Ok(Conn { name, _input, out, rx })
     }
 

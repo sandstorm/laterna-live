@@ -75,7 +75,7 @@ const ringS = addAccessor(sc, "VEC3", 5126);
 const colT = addAccessor([0, -0.75, 0, 0, -0.25, 0, 0, 0.25, 0, 0, 0.75, 0], "VEC3", 5126);
 
 const json = {
-  asset: { version: "2.0", generator: "cables-native gltf-instanced-asset.ts" },
+  asset: { version: "2.0", generator: "Laterna Live gltf-instanced-asset.ts" },
   extensionsUsed: ["EXT_mesh_gpu_instancing"],
   scene: 0,
   scenes: [{ nodes: [0, 1, 2] }],

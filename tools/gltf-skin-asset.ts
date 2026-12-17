@@ -69,7 +69,7 @@ const rootIn = addAccessor([0, 1.5, 3], "SCALAR", 5126, undefined, true);
 const rootOut = addAccessor([0, 40, 0].flatMap(qy), "VEC4", 5126);
 
 const json = {
-  asset: { version: "2.0", generator: "cables-native gltf-skin-asset.ts" },
+  asset: { version: "2.0", generator: "Laterna Live gltf-skin-asset.ts" },
   scene: 0,
   scenes: [{ nodes: [0, 2] }],
   nodes: [

@@ -21,5 +21,5 @@ export const paths = {
   /** its reference page (WebGL2), kept out of static/ so it does not touch the other references' keys */
   shaderRef: resolve(root, "conformance", "shader-ref"),
   out: env("CONFORMANCE_OUT", "out"),
-  player: env("PLAYER", "player/target/release/cables-native"),
+  player: env("PLAYER", "player/target/release/laterna"),
 };

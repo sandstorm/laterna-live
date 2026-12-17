@@ -1,25 +1,25 @@
 #![allow(dead_code)] // parts of the CGL port are not used by the current op set yet
-//! cables-native: runs cables patches without a browser or JavaScript engine.
+//! laterna (Laterna Live): live video and shader player; runs cables patches, ISF and Shadertoy shaders without a browser or JavaScript engine.
 //!
 //! Conformance CLI (see PROTOCOL.md):
-//!   cables-native list-ops
-//!   cables-native render --patch <file> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>]
-//!   cables-native bench  --patch <file> --out <file.json> --width <w> --height <h> --frames <n> [--warmup <n>] [--no-draw]
+//!   laterna list-ops
+//!   laterna render --patch <file> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>]
+//!   laterna bench  --patch <file> --out <file.json> --width <w> --height <h> --frames <n> [--warmup <n>] [--no-draw]
 //!
 //! Window (real time, F = fullscreen, Esc = quit):
-//!   cables-native play --patch <file> [--assets <dir>] [--width 1920 --height 1080] [--fullscreen] [--display <n>] [--no-vsync]
+//!   laterna play --patch <file> [--assets <dir>] [--width 1920 --height 1080] [--fullscreen] [--display <n>] [--no-vsync]
 //!                      [--syphon <server name>] [--decklink <device>[:<mode>][:fill|key|fillkey|internal]]...
 //!                      [--no-window [--fps 60] [--seconds <s>]]
 //!
-//! DeckLink: cables-native decklink-list | decklink-setup [--simulate duo2-4dhd|duo2-2dfd|none] (wizard)
+//! DeckLink: laterna decklink-list | decklink-setup [--simulate duo2-4dhd|duo2-2dfd|none] (wizard)
 //! (--decklink may also hold several specs separated by commas)
 //!
 //! Syphon (macOS) diagnostics:
-//!   cables-native syphon-list
-//!   cables-native syphon-grab [--server <name | app/name>] --out <file.png> [--timeout <s>]
+//!   laterna syphon-list
+//!   laterna syphon-grab [--server <name | app/name>] --out <file.png> [--timeout <s>]
 //!
 //! Live switcher (ATEM-style: PVW / PGM, CUT, AUTO, FTB; web control page + multiview window, see live/):
-//!   cables-native live --folder <dir with one subfolder per patch> | --show <dir with show.json>
+//!   laterna live --folder <dir with one subfolder per patch> | --show <dir with show.json>
 //!                      [--rate 1.0] [--restart-at-take] [--clock internal|<ME>] [--demo [<script>]] [--snap <dir>] [--seconds <s>]
 //!                      [--no-window [--fps 60]] [--web <[host:]port> | --no-web] [--pin <n>] [--no-edit] [--no-edit-pgm] [--no-on-top] [--no-restore]
 //!                      [--measure [<seconds each>] [--measure-only <text,…>] [--measure-out <file>]]   (live/measure.rs)
@@ -27,10 +27,10 @@
 //!                      [--width --height --no-vsync --syphon --decklink as for play]  (--folder; show.json per bus)
 //!
 //! GPU timing probe (can this GPU measure its own time? timer queries vs a fence vs glFinish; see gpu_probe.rs):
-//!   cables-native gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
+//!   laterna gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
 //!
 //! Mixer:
-//!   cables-native mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
+//!   laterna mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
 
 mod control;
 #[cfg(feature = "live")]
@@ -55,6 +55,7 @@ mod stop;
 mod window;
 mod display;
 mod gpu_probe;
+mod paths;
 #[cfg(feature = "live")]
 mod gpu_timer;
 
@@ -100,7 +101,7 @@ fn main() {
             let img = image::decode(&std::fs::read(src).map_err(|e| e.to_string())?)?;
             std::fs::write(dst, png::encode_rgba(img.width, img.height, &img.data)).map_err(|e| e.to_string())
         })(),
-        _ => Err("usage: cables-native list-ops | render ... | bench ... | play ... | live ... | mix ... | gpu-probe (see PROTOCOL.md)".into()),
+        _ => Err("usage: laterna list-ops | render ... | bench ... | play ... | live ... | mix ... | gpu-probe (see PROTOCOL.md)".into()),
     };
     if let Err(e) = result {
         eprintln!("error: {}", e);
@@ -233,7 +234,7 @@ fn play(f: &HashMap<String, String>) -> Result<(), String> {
         fullscreen: f.contains_key("fullscreen"),
         display: f.get("display").map(|d| d.parse().map_err(|_| format!("bad --display: {}", d))).transpose()?,
         vsync: !f.contains_key("no-vsync"),
-        title: format!("cables-native — {}", path),
+        title: format!("Laterna Live — {}", path),
         watch: f.contains_key("watch").then(|| std::path::PathBuf::from(&path)),
         control: control_addr(f),
     };
@@ -363,7 +364,7 @@ fn live_outputs(f: &HashMap<String, String>) -> Result<Vec<Box<dyn Output>>, Str
     }
     if let Some(name) = f.get("syphon") {
         #[cfg(all(target_os = "macos", feature = "syphon"))]
-        outputs.push(Box::new(syphon::SyphonServer::new(if name.is_empty() { "cables-native" } else { name })?));
+        outputs.push(Box::new(syphon::SyphonServer::new(if name.is_empty() { "Laterna" } else { name })?));
         #[cfg(not(all(target_os = "macos", feature = "syphon")))]
         return Err(format!("--syphon {}: Syphon needs macOS and the \"syphon\" feature", name));
     }

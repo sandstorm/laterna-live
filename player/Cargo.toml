@@ -1,4 +1,4 @@
-# The workspace: cables-core (cables.gl in Rust: engine, ops, shaders) and this package, the cables-native binary
+# The workspace: cables-core (cables.gl in Rust: engine, ops, shaders) and this package, the laterna binary (Laterna Live)
 # (players, live switcher, outputs, editor backend). The binary and target/ stay here.
 [workspace]
 members = ["crates/cables-core", "crates/isf", "crates/shadertoy"]
@@ -6,7 +6,7 @@ members = ["crates/cables-core", "crates/isf", "crates/shadertoy"]
 default-members = [".", "crates/cables-core", "crates/isf", "crates/shadertoy"]
 
 [package]
-name = "cables-native"
+name = "laterna"
 version = "0.1.0"
 edition = "2021"
 build = "build.rs"

@@ -1,7 +1,7 @@
 /*{
   "ISFVSN": "2",
   "DESCRIPTION": "Bokeh: soft out-of-focus lights drifting upwards in three depths",
-  "CREDIT": "cables-native, NeosCon",
+  "CREDIT": "Laterna Live, NeosCon",
   "INPUTS": [
     {"NAME": "speed", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 2.0},
     {"NAME": "density", "TYPE": "float", "DEFAULT": 0.55, "MIN": 0.1, "MAX": 1.0},

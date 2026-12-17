@@ -226,13 +226,9 @@ fn connectors(d: &Device, devices: usize) -> Option<Vec<u32>> {
 // ---- remembered answers -------------------------------------------------------------------------------------------
 
 /// The connectors the user identified, per card and configuration, so the next run offers them first:
-/// ~/.config/cables-native/decklink-connectors.json, { "<model>|<profile>|<devices>": ["FILL - DUO (2)", "", …] }.
+/// ~/.config/laterna/decklink-connectors.json, { "<model>|<profile>|<devices>": ["FILL - DUO (2)", "", …] }.
 fn memory_file() -> Option<std::path::PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|v| !v.is_empty())
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))?;
-    Some(base.join("cables-native").join("decklink-connectors.json"))
+    crate::paths::config_file("decklink-connectors.json")
 }
 
 fn memory_key(devs: &[Device]) -> String {

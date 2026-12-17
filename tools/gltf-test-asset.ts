@@ -73,7 +73,7 @@ const quat = (axis: number[], deg: number) => {
 };
 
 const json = {
-  asset: { version: "2.0", generator: "cables-native gltf-test-asset.ts" },
+  asset: { version: "2.0", generator: "Laterna Live gltf-test-asset.ts" },
   scene: 0,
   scenes: [{ nodes: [0, 4, 5] }],
   nodes: [

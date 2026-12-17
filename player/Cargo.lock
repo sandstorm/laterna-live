@@ -322,37 +322,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cables-native"
-version = "0.1.0"
-dependencies = [
- "cables-core",
- "cap-std",
- "cc",
- "core-graphics",
- "foreign-types",
- "gltf",
- "isf",
- "libc",
- "midir",
- "objc2 0.6.5",
- "percent-encoding",
- "ratatui",
- "raw-window-handle",
- "rten",
- "rten-tensor",
- "rubato",
- "rustfft",
- "serde_json",
- "shadertoy",
- "tiny_http",
- "tungstenite",
- "winit",
- "zune-core",
- "zune-inflate",
- "zune-png",
-]
-
-[[package]]
 name = "calloop"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1332,6 +1301,37 @@ dependencies = [
  "hashbrown",
  "portable-atomic",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "laterna"
+version = "0.1.0"
+dependencies = [
+ "cables-core",
+ "cap-std",
+ "cc",
+ "core-graphics",
+ "foreign-types",
+ "gltf",
+ "isf",
+ "libc",
+ "midir",
+ "objc2 0.6.5",
+ "percent-encoding",
+ "ratatui",
+ "raw-window-handle",
+ "rten",
+ "rten-tensor",
+ "rubato",
+ "rustfft",
+ "serde_json",
+ "shadertoy",
+ "tiny_http",
+ "tungstenite",
+ "winit",
+ "zune-core",
+ "zune-inflate",
+ "zune-png",
 ]
 
 [[package]]

@@ -1,7 +1,7 @@
 /*{
   "ISFVSN": "2",
   "DESCRIPTION": "Liquid marble: domain-warped noise flowing like ink in water",
-  "CREDIT": "cables-native, NeosCon (domain warping after Inigo Quilez)",
+  "CREDIT": "Laterna Live, NeosCon (domain warping after Inigo Quilez)",
   "INPUTS": [
     {"NAME": "speed", "TYPE": "float", "DEFAULT": 0.12, "MIN": 0.0, "MAX": 1.0},
     {"NAME": "scale", "TYPE": "float", "DEFAULT": 2.2, "MIN": 0.5, "MAX": 6.0},

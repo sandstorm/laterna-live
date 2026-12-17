@@ -1,7 +1,7 @@
 /*{
   "ISFVSN": "2",
   "DESCRIPTION": "NeosCon live background: slow flowing light in the NeosCon colours, calm enough to sit behind speakers",
-  "CREDIT": "cables-native, NeosCon",
+  "CREDIT": "Laterna Live, NeosCon",
   "INPUTS": [
     {"NAME": "speed", "TYPE": "float", "DEFAULT": 0.06, "MIN": 0.0, "MAX": 0.4},
     {"NAME": "scale", "TYPE": "float", "DEFAULT": 1.6, "MIN": 0.5, "MAX": 4.0},

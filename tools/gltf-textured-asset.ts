@@ -102,7 +102,7 @@ const stripes = image(8, 32, (_x, y) => {
 });
 
 const json = {
-  asset: { version: "2.0", generator: "cables-native gltf-textured-asset.ts" },
+  asset: { version: "2.0", generator: "Laterna Live gltf-textured-asset.ts" },
   scene: 0,
   scenes: [{ nodes: [0, 1, 2] }],
   nodes: [

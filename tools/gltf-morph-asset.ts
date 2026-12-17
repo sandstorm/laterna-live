@@ -61,7 +61,7 @@ const tIn = addAccessor(times, "SCALAR", 5126, undefined, true);
 const tOut = addAccessor([0, 0, 1, 0, 0, 1, 1, 1, 0, 0], "SCALAR", 5126);
 
 const json = {
-  asset: { version: "2.0", generator: "cables-native gltf-morph-asset.ts" },
+  asset: { version: "2.0", generator: "Laterna Live gltf-morph-asset.ts" },
   scene: 0,
   scenes: [{ nodes: [0, 1] }],
   nodes: [

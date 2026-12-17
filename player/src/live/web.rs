@@ -397,12 +397,9 @@ fn local_name() -> Option<String> {
 }
 
 /// The PIN, the same on every start so a bookmark keeps working: `--pin` (and remembered), else the remembered
-/// one, else a new random one (remembered). Kept in ~/.config/cables-native/switcher-pin.
+/// one, else a new random one (remembered). Kept in ~/.config/laterna/switcher-pin.
 pub fn persistent_pin(cli: Option<String>) -> String {
-    let file = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .map(|d| d.join("cables-native").join("switcher-pin"));
+    let file = crate::paths::config_file("switcher-pin");
     let saved = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let pin = cli.or_else(|| saved.clone()).unwrap_or_else(random_pin);
     if let (Some(f), true) = (&file, saved.as_ref() != Some(&pin)) {
@@ -584,7 +581,7 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<Sh
     if path == "/app.webmanifest" {
         let icon = |n: u32| json!({"src": format!("/icon-{}.png?pin={}", n, pin), "sizes": format!("{0}x{0}", n), "type": "image/png", "purpose": "any maskable"});
         let m = json!({
-            "name": "cables switcher", "short_name": "Switcher", "id": "/", "start_url": format!("/?pin={}", pin), "scope": "/",
+            "name": "Laterna Live Switcher", "short_name": "Switcher", "id": "/", "start_url": format!("/?pin={}", pin), "scope": "/",
             "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "background_color": "#141414", "theme_color": "#141414",
             "icons": [icon(192), icon(512)],
         });

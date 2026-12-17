@@ -1,7 +1,7 @@
 //! What to look at when the show hangs: the log in a file (the last runs', with the time of each line), and a thread
 //! that says which ME or window no longer gets anywhere, and where it stopped.
 //!
-//! The files: ~/Library/Logs/cables-native/live.log (macOS), ~/.local/state/cables-native/live.log (Linux); the runs
+//! The files: ~/Library/Logs/laterna/live.log (macOS), ~/.local/state/laterna/live.log (Linux); the runs
 //! before it are live.1.log to live.5.log.
 
 use std::fs::File;
@@ -24,7 +24,7 @@ static FILE: OnceLock<(Mutex<File>, Instant)> = OnceLock::new();
 
 fn folder() -> Option<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME")?);
-    Some(if cfg!(target_os = "macos") { home.join("Library/Logs/cables-native") } else { home.join(".local/state/cables-native") })
+    Some(if cfg!(target_os = "macos") { home.join("Library/Logs/laterna") } else { home.join(".local/state/laterna") })
 }
 
 /// Starts this run's file; its path. None: it cannot be written (the terminal still shows the log).

@@ -88,10 +88,10 @@ function html(o: typeof out): string {
     <td>${f(r.reference.total.median)} / ${f(r.reference.total.p95)}</td><td>${f(r.native.total.median)} / ${f(r.native.total.p95)}</td><td>${sp(r.reference.total.median, r.native.total.median)}</td>
     <td>${f(r.reference.loadMs)}</td><td>${f(r.native.loadMs)}</td></tr>`).join("");
   const renderers = [...new Set(o.cases.flatMap((r) => [`reference: ${r.reference.renderer}`, `native: ${r.native.renderer}`]))].join("<br>");
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>cables native benchmark</title>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Laterna Live benchmark</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:0 auto;padding:24px 16px}table{border-collapse:collapse;width:100%;font-size:14px}
 td,th{padding:5px 8px;border-bottom:1px solid #ddd;text-align:right}td:first-child,th:first-child{text-align:left}.muted{color:#777}</style></head><body>
-<h1>cables native benchmark${o.noDraw ? " (patch graph only, no draw calls)" : ""}</h1>
+<h1>Laterna Live benchmark${o.noDraw ? " (patch graph only, no draw calls)" : ""}</h1>
 <p class="muted">${o.frames} frames after ${o.warmup} warm-up frames, ${o.width}×${o.height}, frames rendered back to back. Times in ms per frame, median / 95th percentile.
 CPU = running the patch and issuing GL calls; total = CPU plus waiting for the GPU (glFinish). Load = creating the patch.<br>${renderers}</p>
 <table><tr><th>Patch</th><th>Ops</th><th>JS CPU</th><th>Native CPU</th><th>Speedup</th><th>JS total</th><th>Native total</th><th>Speedup</th><th>JS load</th><th>Native load</th></tr>${body}</table>

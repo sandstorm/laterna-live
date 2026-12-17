@@ -34,7 +34,7 @@ const indices = addAccessor([0, 1, 2, 0, 2, 3], "SCALAR", 5123, 34963);
 const colors: [string, number[]][] = [["Red", [0.9, 0.15, 0.1, 1]], ["Green", [0.15, 0.8, 0.2, 1]], ["Blue", [0.15, 0.3, 0.95, 1]]];
 
 const json = {
-  asset: { version: "2.0", generator: "cables-native gltf-ordered-asset.ts" },
+  asset: { version: "2.0", generator: "Laterna Live gltf-ordered-asset.ts" },
   scene: 0,
   scenes: [{ nodes: [0] }],
   nodes: [

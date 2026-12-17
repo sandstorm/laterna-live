@@ -3,7 +3,7 @@
 //! EGL + GLES loaded at run time, ANGLE on macOS). The conformance suite compares it frame by frame with the real
 //! cables runtime.
 //!
-//! The players and the live switcher (the `cables-native` binary) build on this crate.
+//! The players and the live switcher (the `laterna` binary) build on this crate.
 
 #![allow(dead_code)] // parts of the CGL port are not used by the current op set yet
 

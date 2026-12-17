@@ -1,6 +1,6 @@
-// cables-native live control bridge (browser side).
+// Laterna Live control bridge (browser side).
 //
-// Runs in a page that has the same patch loaded as `cables-native play --control`: an exported patch page
+// Runs in a page that has the same patch loaded as `laterna play --control`: an exported patch page
 // (`mise r bridge:serve -- <export dir>` injects this file) or the cables.gl editor (paste into the DevTools
 // console). It forwards port changes to the native player over a WebSocket; the player applies them before its
 // next frame. Ops are addressed by op id + port name, which are the same in both runtimes.

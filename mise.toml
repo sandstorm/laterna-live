@@ -23,7 +23,7 @@ run = "node tools/editor/setup.ts"
 description = "Run the player binary with any arguments: mise r player -- <command> [args] (see player/src/main.rs)"
 depends = ["player:build"]
 quiet = true
-run = "player/target/release/cables-native"
+run = "player/target/release/laterna"
 
 [tasks."player:play"]
 description = "Play a patch in real time (window, fullscreen, Syphon, DeckLink); --folder / --show / --demo: the live switcher (ATEM-style PVW/PGM, CUT, AUTO, FTB; web control page)"
@@ -57,7 +57,7 @@ flag "--fps <n>" help="frame rate with --no-window and no DeckLink (default 60)"
 flag "--seconds <s>" help="stop after this long"
 flag "--syphon <name>" help="publish as Syphon server (macOS)"
 flag "--decklink <spec>" help="<device>:<mode>[:fill|key|fillkey|internal][:psf], several separated by commas; see decklink:setup"
-complete "spec" run="player/target/release/cables-native decklink-specs 2>/dev/null"
+complete "spec" run="player/target/release/laterna decklink-specs 2>/dev/null"
 '''
 run = '''
 #!/usr/bin/env bash
@@ -77,7 +77,7 @@ if [ -n "$folder" ] || [ -n "$show" ]; then
   done
   if [ -n "${usage_script:-}" ]; then args+=(--demo "$usage_script")
   elif [ "${usage_demo:-false}" = true ]; then args+=(--demo); fi
-  exec player/target/release/cables-native "${args[@]}"
+  exec player/target/release/laterna "${args[@]}"
 fi
 args=(play --patch "$usage_patch")
 for f in assets width height display fps seconds syphon decklink audio_in control; do
@@ -86,7 +86,7 @@ done
 for f in fullscreen no_vsync no_window watch; do
   v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
 done
-exec player/target/release/cables-native "${args[@]}"
+exec player/target/release/laterna "${args[@]}"
 '''
 
 [tasks."player:measure"]
@@ -106,7 +106,7 @@ out="out/measure/$(echo "${usage_show%/}" | tr '/' '-').txt"
 args=(live --show "$usage_show" --measure "$usage_each" --measure-out "$out" --no-web)
 [ -n "${usage_only:-}" ] && args+=(--measure-only "$usage_only")
 [ "${usage_no_window:-false}" = true ] && args+=(--no-window)
-exec player/target/release/cables-native "${args[@]}"
+exec player/target/release/laterna "${args[@]}"
 '''
 
 [tasks."play:url"]
@@ -139,13 +139,13 @@ exec node tools/bridge-serve.ts "${args[@]}"
 description = "List audio inputs (for play --audio-in)"
 depends = ["player:build"]
 quiet = true
-run = "player/target/release/cables-native audio-list"
+run = "player/target/release/laterna audio-list"
 
 [tasks."syphon:list"]
 description = "List the Syphon servers on this Mac"
 depends = ["player:build"]
 quiet = true
-run = "player/target/release/cables-native syphon-list"
+run = "player/target/release/laterna syphon-list"
 
 [tasks."syphon:grab"]
 description = "Grab one frame from a Syphon server as PNG (checks --syphon from a second terminal)"
@@ -155,7 +155,7 @@ usage = '''
 flag "--server <name>" help="server name or app/name (default: the first)"
 flag "--out <file>" required=#true help="PNG to write"
 '''
-run = 'player/target/release/cables-native syphon-grab --server "${usage_server:-}" --out "$usage_out"'
+run = 'player/target/release/laterna syphon-grab --server "${usage_server:-}" --out "$usage_out"'
 
 [tasks."syphon:vendor"]
 description = "Update the vendored Syphon core (player/vendor/syphon) to a commit: mise r syphon:vendor -- <commit>"
@@ -165,7 +165,7 @@ run = "node tools/syphon-vendor.ts"
 description = "DeckLink devices, keying support and output modes"
 depends = ["player:build"]
 quiet = true
-run = "player/target/release/cables-native decklink-list"
+run = "player/target/release/laterna decklink-list"
 
 [tasks."decklink:setup"]
 description = "Wizard: reads the card's configuration, asks what to output, shows what to connect where, test pattern"
@@ -190,7 +190,7 @@ for f in goal mode test simulate; do
   v="usage_$f"; [ -n "${!v:-}" ] && args+=("--$f" "${!v}")
 done
 [ "${usage_yes:-false}" = true ] && args+=(--yes)
-exec player/target/release/cables-native "${args[@]}"
+exec player/target/release/laterna "${args[@]}"
 '''
 
 [tasks."decklink:sdk"]
@@ -297,7 +297,7 @@ run = "node tools/render-prores.ts"
 [tasks."play"]
 description = "Play a patch in real time in a window (F fullscreen, Esc quit), e.g. mise r play -- --patch p.json [--fullscreen --display 1]"
 depends = ["player:build"]
-run = "player/target/release/cables-native play"
+run = "player/target/release/laterna play"
 
 [tasks."corpus:ops"]
 description = "Per op: how many corpus patches use it and whether the native player supports it (static, no browser); --json for JSON"
@@ -317,5 +317,5 @@ flag "--height <px>" default="1080"
 run = '''
 args="--width ${usage_width} --height ${usage_height}"
 [ -n "${usage_patch:-}" ] && args="$args --patch ${usage_patch} --frames ${usage_frames}"
-player/target/release/cables-native gpu-probe $args
+player/target/release/laterna gpu-probe $args
 '''

@@ -1,6 +1,7 @@
-# CLAUDE.md — working on cables-native
+# CLAUDE.md — working on Laterna Live
 
-Native (Rust, no JS engine) player for cables.gl patches + a conformance suite that compares it frame by frame
+Laterna Live (binary `laterna`): native (Rust, no JS engine) live video and shader tool. It plays
+cables.gl patches, ISF and Shadertoy shaders, and ships a conformance suite that compares it frame by frame
 against the real cables runtime in headless Chrome. Read README.md (what exists), TODO.md (what's next),
 HANDOFF.md (decisions, history, gotchas), PROTOCOL.md (frame protocol + player CLI contract).
 
@@ -95,5 +96,5 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - `out/` holds generated references/reports (not needed; regenerate).
 - The original shaders in `player/crates/cables-core/shaders/` are copied unchanged from cables (MIT).
 - `player/` is a Cargo workspace: `crates/cables-core` (cables.gl in Rust: engine, ops, shaders, the `Content` trait; no
-  switcher code), `crates/isf` and `crates/shadertoy` (shader sources as Content) and the `cables-native` binary
+  switcher code), `crates/isf` and `crates/shadertoy` (shader sources as Content) and the `laterna` binary
   (players, switcher, outputs, editor backend). `cargo test` in `player/` runs them all.

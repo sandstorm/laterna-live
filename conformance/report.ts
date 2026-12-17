@@ -222,7 +222,7 @@ function html(): string {
   };
 
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cables native conformance</title>
+<title>Laterna Live conformance</title>
 <style>
   :root { --bg:#fafafa; --fg:#1d1d1f; --muted:#6e6e73; --line:#e3e3e6; --match:#1f8a4c; --close:#b07d00; --differ:#c4372b; --missing:#7a7a80; --blank:#444; }
   @media (prefers-color-scheme: dark) { :root { --bg:#141416; --fg:#ececef; --muted:#9a9aa2; --line:#2c2c31; } }
@@ -246,7 +246,7 @@ function html(): string {
   table { border-collapse: collapse; width: 100%; font-size: 14px; } td, th { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
   @media (max-width: 640px) { .trio { grid-template-columns: 1fr; } }
 </style></head><body>
-<h1>cables native conformance</h1>
+<h1>Laterna Live conformance</h1>
 <p class="muted">Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC. A frame <b>matches</b> at SSIM ≥ ${THRESHOLDS.match.ssim} with at most ${pct(THRESHOLDS.match.badPixels)} of pixels off by more than ${PIXEL_TOLERANCE}/255; <b>close</b> at SSIM ≥ ${THRESHOLDS.close.ssim} and at most ${pct(THRESHOLDS.close.badPixels)}. A case takes its worst frame.</p>
 <div class="tiles">
   <div class="tile"><b>${opCoverage.supportedOpTypes}</b>op types in the native player</div>

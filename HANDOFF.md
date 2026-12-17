@@ -4,6 +4,11 @@ This project was built in a cloud VM (2 cores, **no GPU**, Mesa llvmpipe, headle
 This file collects the context a new session needs: what was asked, what was decided and why, what was verified,
 and what is known to be imperfect.
 
+**Name (2026-12-17):** the project is now **Laterna Live** (binary `laterna`, config `~/.config/laterna`, logs
+`~/Library/Logs/laterna`). It is a live video and shader tool; cables is one content source
+next to ISF and Shadertoy, so `cables-core` keeps its name. The text "cables native" inside conformance cases stays,
+so the references stay valid. `CABLES_EGL` and the `CN_*` variables keep their names.
+
 ## What was asked, in order
 
 1. A native macOS/Linux renderer for cables.gl that can output fullscreen; UI stays in the browser.
@@ -14,7 +19,7 @@ and what is known to be imperfect.
 3. No Python; mise tasks in a readable language → TypeScript on Node 22, no npm deps.
 4. Before/after performance measurement, mainly for big patches → `mise run bench` with generated stress patches.
    (Can't be measured meaningfully in the VM; owner will benchmark on real hardware.)
-5. Outer Rust logic to blend between patch files (cross-dissolve / Überblendung) → `mixer.rs`, `cables-native mix`.
+5. Outer Rust logic to blend between patch files (cross-dissolve / Überblendung) → `mixer.rs`, `laterna mix`.
 6. Outputs: Syphon, HDMI, Blackmagic DeckLink (1 channel without alpha, or 2 channels fill+key), alpha also via two
    HDMI outputs, and ProRes 4444 with alpha for BMD hardware players → ProRes offline render done; live outputs
    designed (README "Live outputs", `output.rs`) but need hardware/SDKs.

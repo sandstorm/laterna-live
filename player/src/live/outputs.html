@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Outputs</title>
+<title>Outputs · Laterna Live</title>
 <style>
 :root {
   --bg: #141414; --panel: #1f1f1f; --btn: #2c2c2c; --btn-hi: #3a3a3a; --fg: #e6e6e6; --dim: #8a8a8a;
@@ -410,8 +410,8 @@ function addButtons() {
   if (info.syphon) {
     const b = el("button", "", "+ Syphon");
     b.onclick = () => {
-      let n = "cables-native", k = 2;
-      while (draft.some((r) => r.syphon === n)) n = `cables-native ${k++}`;
+      let n = "Laterna", k = 2;
+      while (draft.some((r) => r.syphon === n)) n = `Laterna ${k++}`;
       draft.push({ syphon: n, me, feed: "program", ftb: true, on: true }); sel = draft.length - 1; render();
     };
     box.append(b);

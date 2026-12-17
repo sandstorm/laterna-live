@@ -1,7 +1,7 @@
 /*{
   "ISFVSN": "2",
   "DESCRIPTION": "Aurora: slow curtains of light over a dark sky",
-  "CREDIT": "cables-native, NeosCon",
+  "CREDIT": "Laterna Live, NeosCon",
   "INPUTS": [
     {"NAME": "speed", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.5},
     {"NAME": "curtains", "TYPE": "long", "VALUES": [2, 3, 4, 5], "LABELS": ["2", "3", "4", "5"], "DEFAULT": 3},

@@ -438,7 +438,7 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
             let name = ctx.ops.resolve(ident).unwrap_or_else(|| ident.to_string());
             let mut warns = vec![];
             if ctx.ops.has(&name) && !ctx.ops.is_native(&name) {
-                warns.push(json!({"type": "native", "id": "", "text": "not supported by the native player (cables-native): it renders nothing for this op"}));
+                warns.push(json!({"type": "native", "id": "", "text": "not supported by the native player (Laterna Live): it renders nothing for this op"}));
             }
             ok(json!({"warns": warns, "attachmentFiles": ctx.ops.attachment_files(&name)}))
         }
@@ -479,12 +479,9 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
 }
 
 /// The editor's user settings (the UI's preferences), kept across starts in
-/// ~/.config/cables-native/editor-settings.json; the intro tour counts as done.
+/// ~/.config/laterna/editor-settings.json; the intro tour counts as done.
 fn settings_file() -> Option<PathBuf> {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .map(|d| d.join("cables-native").join("editor-settings.json"))
+    crate::paths::config_file("editor-settings.json")
 }
 
 fn load_settings() -> Value {

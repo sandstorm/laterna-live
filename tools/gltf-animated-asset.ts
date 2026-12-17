@@ -83,7 +83,7 @@ const pulOut = addAccessor([
 ], "VEC3", 5126);
 
 const json = {
-  asset: { version: "2.0", generator: "cables-native gltf-animated-asset.ts" },
+  asset: { version: "2.0", generator: "Laterna Live gltf-animated-asset.ts" },
   scene: 0,
   scenes: [{ nodes: [0, 1, 2] }],
   nodes: [

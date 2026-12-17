@@ -3,7 +3,7 @@
 // Fetches Syphon-Framework at COMMIT (or the commit given as argument) into .deps/syphon and copies the parts the
 // player compiles (no OpenGL/Metal renderers; see player/vendor/syphon/README.md) into player/vendor/syphon,
 // unchanged. To update: run with the new commit, build (`mise run player:build`), check Syphon output
-// (`cables-native play --no-window --syphon t` + `cables-native syphon-grab --server t --out f.png`), then put the
+// (`laterna play --no-window --syphon t` + `laterna syphon-grab --server t --out f.png`), then put the
 // new commit into COMMIT below and commit both.
 
 import { spawnSync } from "node:child_process";

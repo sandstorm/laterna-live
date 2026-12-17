@@ -1,7 +1,7 @@
 /*{
   "ISFVSN": "2",
   "DESCRIPTION": "Horizon: a glowing grid floor running towards a soft horizon light",
-  "CREDIT": "cables-native, NeosCon",
+  "CREDIT": "Laterna Live, NeosCon",
   "INPUTS": [
     {"NAME": "speed", "TYPE": "float", "DEFAULT": 0.4, "MIN": 0.0, "MAX": 3.0},
     {"NAME": "horizon", "TYPE": "float", "DEFAULT": 0.42, "MIN": 0.2, "MAX": 0.7},

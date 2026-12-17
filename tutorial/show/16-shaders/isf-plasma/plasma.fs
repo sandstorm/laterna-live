@@ -1,7 +1,7 @@
 /*{
   "ISFVSN": "2",
-  "DESCRIPTION": "Soft plasma bands; an example ISF generator for cables-native",
-  "CREDIT": "cables-native",
+  "DESCRIPTION": "Soft plasma bands; an example ISF generator for Laterna Live",
+  "CREDIT": "Laterna Live",
   "CATEGORIES": ["Generator"],
   "INPUTS": [
     {"NAME": "speed", "LABEL": "Speed", "TYPE": "float", "DEFAULT": 0.4, "MIN": 0.0, "MAX": 2.0},

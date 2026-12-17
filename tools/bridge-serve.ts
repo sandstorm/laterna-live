@@ -1,5 +1,5 @@
 // Serves an exported cables patch (a folder with index.html) with bridge/native-bridge.js injected, so its
-// sidebar / variables drive a running `cables-native play --control`.
+// sidebar / variables drive a running `laterna play --control`.
 //
 //   node tools/bridge-serve.ts <export dir> [--port 8090] [--native ws://127.0.0.1:9123] [--mode sidebar|vars|all] [--pause]
 //

@@ -136,7 +136,7 @@ pub fn from_flags(me: &str, f: &HashMap<String, String>) -> Vec<Route> {
         out.push(Route { sink: Sink::DeckLink(d.to_string()), me: me.to_string(), feed: Feed::Program, ftb: true, trim: 1.0, on: true });
     }
     if let Some(n) = f.get("syphon") {
-        out.push(Route { sink: Sink::Syphon(if n.is_empty() || n == "true" { "cables-native".into() } else { n.clone() }), me: me.to_string(), feed: Feed::Program, ftb: true, trim: 1.0, on: true });
+        out.push(Route { sink: Sink::Syphon(if n.is_empty() || n == "true" { "Laterna".into() } else { n.clone() }), me: me.to_string(), feed: Feed::Program, ftb: true, trim: 1.0, on: true });
     }
     out
 }
@@ -209,7 +209,7 @@ mod tests {
         let old = from_flags("KEY", &f);
         assert_eq!(old.len(), 3);
         assert_eq!(old[1].sink, Sink::DeckLink("1:1080p50:key".into()));
-        assert_eq!(old[2].sink, Sink::Syphon("cables-native".into()));
+        assert_eq!(old[2].sink, Sink::Syphon("Laterna".into()));
         let mes = vec!["VIDEO".to_string(), "LED".to_string()];
         assert!(check(&[r.clone(), w.clone()], &mes).is_ok());
         let clash = Route { sink: Sink::DeckLink("1:1080p50:fill".into()), ..r.clone() };

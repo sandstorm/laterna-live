@@ -124,7 +124,7 @@ scene reads, so scenes are independent and can run as separate engines.
       `player:build`. Linux: Mesa EGL works out of the box.
 - [ ] `mise run bench` on the target machine with a GPU — the VM numbers in README are software GL only.
 - [ ] Try your own patches: export from cables, then
-      `cables-native render --patch patch.json --out out/ --frames 1-120 --assets <export dir>`; the report.json
+      `laterna render --patch patch.json --out out/ --frames 1-120 --assets <export dir>`; the report.json
       lists unsupported ops → prioritise below.
 
 ## 1. Ops (real-world coverage)

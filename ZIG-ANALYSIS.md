@@ -1,4 +1,4 @@
-# Should cables-native be rewritten in Zig?
+# Should Laterna Live be rewritten in Zig?
 
 2026-12-16. Based on the code in `player/` as of today.
 

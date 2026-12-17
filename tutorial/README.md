@@ -8,7 +8,7 @@ page explaining it. You should already know ops, ports and links
 
 ```sh
 mise run player:build
-player/target/release/cables-native live --show tutorial/show
+player/target/release/laterna live --show tutorial/show
 ```
 
 The show has two MEs with a program of their own: **STAGE** (1920 × 1080) goes to a fullscreen window on the second display

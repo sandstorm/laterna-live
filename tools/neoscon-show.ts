@@ -1,5 +1,5 @@
 // Writes shows/neoscon/: the NeosCon LED wall scenes of the openrndr show (openrndr-neosconviz), one cables patch
-// per scene, for `cables-native live --folder shows/neoscon` (and the editor). Run once to (re)generate; after that
+// per scene, for `laterna live --folder shows/neoscon` (and the editor). Run once to (re)generate; after that
 // the patches are edited in the cables editor, not here.
 //   node tools/neoscon-show.ts [<openrndr-neosconviz dir>] [<out dir>]
 //

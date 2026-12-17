@@ -1,6 +1,7 @@
-# cables-native
+# Laterna Live
 
-Plays [cables.gl](https://cables.gl) patches natively, without a browser, for live shows: a video switcher
+A native live video and shader tool. It plays [cables.gl](https://cables.gl) patches, ISF and
+Shadertoy shaders without a browser, for live shows: a video switcher
 (like a Blackmagic ATEM) controlled from an iPad, with LED wall, HDMI, DeckLink and Syphon outputs.
 
 **New here? Start with the tutorial: [tutorial/README.md](tutorial/README.md).** Sixteen lessons on show visuals
@@ -12,8 +13,8 @@ Needs [mise](https://mise.jdx.dev) (it installs Node 22 and Rust).
 
 ```sh
 mise run deps                 # pinned dependencies (cables, ANGLE on macOS)
-mise run player:build         # builds player/target/release/cables-native
-player/target/release/cables-native live --show tutorial/show
+mise run player:build         # builds player/target/release/laterna
+player/target/release/laterna live --show tutorial/show
 ```
 
 The switcher prints the address of its control page, e.g. `http://<machine>.local:8600/?pin=1234`. Open it on a
@@ -32,9 +33,9 @@ A show is a folder: one subfolder per patch (`patch.json` plus its assets), grou
 | `shows/shaders` | ISF and Shadertoy shaders as sources |
 
 ```sh
-cables-native live --show shows/neoscon-live     # all MEs and outputs from show.json
-cables-native live --folder shows/x              # one folder, one ME, a window
-cables-native live --show shows/neoscon --demo   # runs itself (automix), to try it out
+laterna live --show shows/neoscon-live     # all MEs and outputs from show.json
+laterna live --folder shows/x              # one folder, one ME, a window
+laterna live --show shows/neoscon --demo   # runs itself (automix), to try it out
 ```
 
 ### The control page
@@ -116,7 +117,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
 
 The feeds are `program`, `clean` (without keys), `keys` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
-brightness). Use `cables-native decklink-list` to find devices.
+brightness). Use `laterna decklink-list` to find devices.
 
 **The Outputs page** changes all of this while the show runs: what each output shows, on or off, HDMI displays added and
 removed. At the top: the **show's frame rate**; DeckLink outputs (where the card has that mode) and HDMI displays follow it, an
@@ -125,7 +126,7 @@ ME with a frame rate of its own does not. Every change is live at once and saved
 counter that run in step on every output. An ME's **settings** (name, size, keys, frame rate), **+ ME** and **remove ME**
 start the switcher again; if it does not start with them, it goes back to the show.json before. An output that does not open
 (a card another program uses) is shown as down and tried again; the show runs without it. The log of the last runs is in
-`~/Library/Logs/cables-native` (Linux: `~/.local/state/cables-native`).
+`~/Library/Logs/laterna` (Linux: `~/.local/state/laterna`).
 
 **DeckLink setup…** on the Outputs page goes through the card step by step: every connector shows a test picture with its
 name, you say what each monitor shows, then choose the format and fill or fill + key. At the end the new outputs go on air
@@ -146,7 +147,7 @@ measures some of them. The patches really go out on the show's outputs: not duri
 ## Other commands
 
 ```sh
-cables-native play --patch p.json [--fullscreen --display 1 | --syphon name | --decklink 0:1080p50]
+laterna play --patch p.json [--fullscreen --display 1 | --syphon name | --decklink 0:1080p50]
 mise run render:prores -- --patch p.json --out clip.mov --seconds 10   # ProRes 4444 with alpha, for HyperDeck
 mise run editor:setup                                                  # once, for the edit links
 ```

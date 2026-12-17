@@ -4,7 +4,7 @@
 //! time). Usable timer queries grow with the load and stay at or below the other two. `--patch` times frames of a
 //! real patch the same way, and what a timer query costs: the same frames with and without one around them.
 //!
-//!   cables-native gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
+//!   laterna gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
 
 use std::collections::HashMap;
 use std::ffi::c_void;

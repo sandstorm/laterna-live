@@ -626,7 +626,7 @@ impl App {
 
     fn open_windows(&mut self, el: &ActiveEventLoop) -> Result<(), String> {
         let attrs = Window::default_attributes()
-            .with_title("cables-native live — multiview")
+            .with_title("Laterna Live — multiview")
             .with_inner_size(LogicalSize::new(960.0, 540.0))
             .with_window_level(if self.switches.on_top.load(Ordering::Relaxed) { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
         // no title bar: the picture fills the window, which still moves (drag anywhere) and resizes (edges)
@@ -673,7 +673,7 @@ impl App {
                 (s.width * 0.5 / w).min(s.height * 0.5 / h).min(1.0)
             });
             let window = el
-                .create_window(Window::default_attributes().with_title(format!("cables-native live — {} output", b.h.name)).with_inner_size(LogicalSize::new(w * fit, h * fit)))
+                .create_window(Window::default_attributes().with_title(format!("Laterna Live — {} output", b.h.name)).with_inner_size(LogicalSize::new(w * fit, h * fit)))
                 .map_err(|e| e.to_string())?;
             let surface = {
                 let _turn = r.gl.turn();

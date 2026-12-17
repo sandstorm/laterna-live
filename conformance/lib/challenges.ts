@@ -17,7 +17,7 @@ const API = "https://cables.gl/api";
 const SITE = "https://cables.gl";
 const ASSETS = "https://sandbox.cables.gl"; // asset files are served from the sandbox host
 const TAG = "monthlychallenge";
-const UA = { "user-agent": "cables-native-conformance" };
+const UA = { "user-agent": "laterna-live-conformance" };
 
 export const challengesManifest = join(paths.root, "corpus", "challenges.json");
 export const challengesDir = join(paths.corpusDir, "challenges");

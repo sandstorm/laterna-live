@@ -5,7 +5,7 @@
 //
 // Each lesson is built from cables core ops only (what you would drag into the editor), laid out top to bottom with
 // Ops.Ui.Comment_v2 notes beside the parts they explain, so the patch reads like a page of the guide when opened in
-// the editor (`cables-native live --show tutorial/show`, then "edit"). Values a show operator would change are patch
+// the editor (`laterna live --show tutorial/show`, then "edit"). Values a show operator would change are patch
 // variables (VarSetNumber_v2 / VarSetString_v2): they are the switcher's SEL controls. The show's layout.json (the
 // operator's columns and values) is kept when regenerating.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
