@@ -6,9 +6,9 @@
   "cap": {},
   "banks": {},
   "names": {},
-  "on": {},
+  "onAir": {},
   "order": [],
-  "params": {},
+  "values": {},
   "presetAnims": {},
   "presets": {},
   "autoRestart": {},
@@ -27,7 +27,7 @@
     "lowerthirds/08-lt-neutral-news": "key"
   },
   "scale": {},
-  "sel": null,
+  "selected": null,
   "version": 3,
   "vis": {}
 }

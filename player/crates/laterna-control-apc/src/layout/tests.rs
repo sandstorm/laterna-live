@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, PresetSlot, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, ValueCommand};
 use laterna_core::api::me_view::{DskView, MeView, OnProgram};
 use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
 use laterna_core::show::brightness::Brightness;
@@ -35,8 +35,8 @@ fn show(state: ShowState) -> Snapshot {
     }
 }
 
-fn sel(id: Option<&str>) -> Snapshot {
-    show(ShowState::default().with_sel(id.map(String::from)))
+fn selected(id: Option<&str>) -> Snapshot {
+    show(ShowState::default().with_selected(id.map(String::from)))
 }
 
 /// A layout and the show it reads; `press` etc. return what it asks the show to do.
@@ -75,7 +75,7 @@ fn pads_and_buttons_act() {
     assert_eq!(a.press(ROW_PGM, 1), [select("sh/b"), me(MeCommand::Program("sh/b".into()))], "switching selects");
     assert_eq!(a.press(ROW_PVW, 0)[1], me(MeCommand::Cue("sh/a".into())));
     assert_eq!(a.press(ROW_SEL, 1), [select("sh/b")], "SEL is the shared one");
-    a.s = sel(Some("sh/b"));
+    a.s = selected(Some("sh/b"));
     assert_eq!(a.press(ROW_SEL, 1), [Command::Show(ShowCommand::Select(None))], "again: none");
     assert!(a.press(ROW_PGM, 5).is_empty(), "an empty column does nothing");
     assert!(a.press(ROW_DSK, 0).is_empty(), "a background has no button on the DSK rows");
@@ -105,7 +105,7 @@ fn presets_of_the_sel_scene() {
     let mut a = Apc::new();
     let values = |c| Command::Values("sh/a".into(), c);
     assert!(a.press(ROW_PRESETS, 2).is_empty(), "no SEL scene: nothing");
-    a.s = sel(Some("sh/a"));
+    a.s = selected(Some("sh/a"));
     // Shift + pad stores
     a.button(Button::Shift, true);
     assert_eq!(a.press(ROW_PRESETS, 2), [values(ValueCommand::StorePreset(PresetSlot(3)))]);
@@ -118,7 +118,7 @@ fn presets_of_the_sel_scene() {
     // let go early: recalls, if it holds something
     a.press(ROW_PRESETS + 1, 0);
     assert!(a.release(ROW_PRESETS + 1, 0).is_empty(), "an empty slot");
-    let state = ShowState::default().with_sel(Some("sh/a".into())).with_preset("sh/a", 8, Default::default());
+    let state = ShowState::default().with_selected(Some("sh/a".into())).with_preset("sh/a", 8, Default::default());
     a.s = show(state);
     assert!(a.press(ROW_PRESETS + 1, 0).is_empty(), "on letting go");
     assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(ValueCommand::RecallPreset(PresetSlot(8)))]);
@@ -131,7 +131,7 @@ fn presets_of_the_sel_scene() {
 #[test]
 fn faders_pick_up() {
     let mut a = Apc::new();
-    a.s = sel(Some("sh/a"));
+    a.s = selected(Some("sh/a"));
     let set = |name: &str, v: f64| Command::Values("sh/a".into(), ValueCommand::Set { name: name.into(), value: ParamValue::Float(v) });
     // level is 0 (of 0..2): the fader at the top does nothing
     a.fader(1, 127);
@@ -148,7 +148,7 @@ fn faders_pick_up() {
     assert!(a.fader(8, 30).is_empty());
     assert_eq!(a.fader(8, 127), [Command::Me(MeId(0), MeCommand::Brightness(Brightness::FULL))]);
     // another SEL scene: its faders let go, the master stays
-    a.s = sel(Some("sh/b"));
+    a.s = selected(Some("sh/b"));
     assert!(a.fader(1, 100).is_empty(), "let go");
     assert_eq!(a.fader(8, 100).len(), 1, "the brightness fader still holds");
 }
@@ -156,9 +156,9 @@ fn faders_pick_up() {
 /// What the faders move, for any view to show.
 #[test]
 fn the_controller_view() {
-    let a = Apc { s: sel(Some("sh/a")), ..Apc::new() };
+    let a = Apc { s: selected(Some("sh/a")), ..Apc::new() };
     let view = a.l.controller(&a.s, "APC mini mk2 Control").unwrap();
-    assert_eq!((view.me.as_str(), view.sel.as_deref()), ("LED", Some("sh/a")));
+    assert_eq!((view.me.as_str(), view.selected.as_ref().map(SceneId::as_str)), ("LED", Some("sh/a")));
     assert_eq!((view.faders[1].label.as_str(), view.faders[8].label.as_str()), ("level", "brightness"));
     assert!(a.l.controller(&Snapshot::default(), "APC").is_none(), "no ME");
 }
@@ -166,7 +166,7 @@ fn the_controller_view() {
 /// Tally: PGM red, PVW green, SEL blue; CUT lit once something is cued.
 #[test]
 fn leds_show_the_me() {
-    let mut s = sel(Some("sh/b"));
+    let mut s = selected(Some("sh/b"));
     s.mes[0].view = Arc::new(MeView { program: Some(OnProgram { scene: "sh/a".into(), render_time: Default::default() }), ..(*s.mes[0].view).clone() });
     let leds = Layout::default().leds(&s, Instant::now());
     let pad = |row, col| leds.iter().find_map(|l| match l {

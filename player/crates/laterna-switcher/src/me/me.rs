@@ -160,10 +160,10 @@ impl Me {
     /// Program and preview as they were when the show last ran. The first time (or if those scenes are gone): black
     /// on program, the first background on preview. Keys and FTB start off.
     pub(super) fn power_up(&mut self) {
-        if let Some((pgm, pvw)) = self.show.state.last_on(&self.name) {
+        if let Some(on_air) = self.show.state.on_air(&self.name) {
             // the program first: it lands first, so a scene on both is one running copy
-            for (id, dest) in [(pgm, Dest::Pgm), (pvw, Dest::Pvw { reloaded: false })] {
-                if let Some(index) = id.and_then(|id| self.index_of(&id)) {
+            for (id, dest) in [(on_air.program, Dest::Pgm), (on_air.preview, Dest::Pvw { reloaded: false })] {
+                if let Some(index) = id.and_then(|id| self.index_of(id.as_str())) {
                     self.load(index, dest, false);
                 }
             }

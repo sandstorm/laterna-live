@@ -15,7 +15,7 @@ use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
 use crate::show::config::MeName;
-use crate::show::state::{Follows, LastOn, Layout, PRESETS, PerFrame, ShowState, Values};
+use crate::show::state::{Follows, Layout, OnAir, PRESETS, PerFrame, ShowState, Values};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
@@ -34,8 +34,8 @@ impl State {
     /// The state `store` kept; a SEL scene that is gone is none.
     pub fn load(store: Box<dyn Store>, scenes: &[Scene], auto_restart_all: AutoRestart) -> Result<State, String> {
         let mut state = store.load()?;
-        if state.sel().is_some_and(|id| !scenes.iter().any(|scene| scene.id == id)) {
-            state = state.with_sel(None);
+        if state.selected().is_some_and(|id| !scenes.iter().any(|scene| scene.id == id)) {
+            state = state.with_selected(None);
         }
         Ok(State {
             per_frame: ArcSwap::from_pointee(state.per_frame(auto_restart_all)),
@@ -99,12 +99,12 @@ impl State {
     }
 
     /// The SEL scene (whose controls are shown).
-    pub fn sel(&self) -> Option<String> {
-        self.read(|s| s.sel().map(String::from))
+    pub fn selected(&self) -> Option<String> {
+        self.read(|s| s.selected().map(String::from))
     }
-    pub fn set_sel(&self, id: Option<String>) {
-        if self.sel() != id {
-            self.change(|s| s.clone().with_sel(id));
+    pub fn set_selected(&self, id: Option<String>) {
+        if self.selected() != id {
+            self.change(|s| s.clone().with_selected(id));
         }
     }
 
@@ -118,19 +118,19 @@ impl State {
     }
 
     /// What an ME had on program and preview when the show last ran (None: nothing known).
-    pub fn last_on(&self, me: &str) -> Option<LastOn> {
+    pub fn on_air(&self, me: &str) -> Option<OnAir> {
         if self.measuring.load(Ordering::Relaxed) {
             return None;
         }
-        self.read(|s| s.last_on(me))
+        self.read(|s| s.on_air(me))
     }
 
     /// Keeps what an ME has on program and preview, for the next start.
-    pub fn set_last_on(&self, me: &str, on: LastOn) {
-        if self.measuring.load(Ordering::Relaxed) || self.read(|s| s.last_on(me)).as_ref() == Some(&on) {
+    pub fn set_on_air(&self, me: &str, on_air: OnAir) {
+        if self.measuring.load(Ordering::Relaxed) || self.read(|s| s.on_air(me)).as_ref() == Some(&on_air) {
             return;
         }
-        self.change(|s| s.clone().with_last_on(me, on));
+        self.change(|s| s.clone().with_on_air(me, on_air));
     }
 
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
@@ -140,7 +140,7 @@ impl State {
 
     /// --fresh: starts with black programs and nothing selected, as if the show never ran.
     pub fn forget_last(&self) {
-        self.change(|s| s.clone().without_on_air().with_sel(None));
+        self.change(|s| s.clone().without_on_air().with_selected(None));
     }
 
     /// An ME's brightness as last set (full if never).
@@ -182,25 +182,25 @@ pub mod tests {
     fn changes_reach_the_store_and_the_frame_loop() {
         let (st, store) = in_memory(&[]);
         let before = st.per_frame();
-        st.set_sel(Some("x".into()));
+        st.set_selected(Some("x".into()));
         assert!(Arc::ptr_eq(&before, &st.per_frame()), "nothing the MEs read: the same");
-        assert_eq!(store.saved().sel(), Some("x"));
+        assert_eq!(store.saved().selected(), Some("x"));
         st.set_layout(Layout::parse(&serde_json::json!({"order": [], "cap": {"g/a": {"fps": 5}}})).unwrap());
         assert_eq!(st.per_frame().cap("g/a").fps, 5.0);
         let n = store.saves();
-        st.set_last_on("A", (None, None));
-        st.set_last_on("A", (None, None));
+        st.set_on_air("A", OnAir::default());
+        st.set_on_air("A", OnAir::default());
         assert_eq!(store.saves(), n + 1, "the same again: not saved again");
         st.start_measuring();
-        st.set_last_on("A", (Some("x".into()), None));
-        assert_eq!(st.last_on("A"), None, "measuring: neither used nor changed");
+        st.set_on_air("A", OnAir { program: Some("x".into()), preview: None });
+        assert_eq!(st.on_air("A"), None, "measuring: neither used nor changed");
         st.stop_measuring();
-        assert_eq!(st.last_on("A"), Some((None, None)));
+        assert_eq!(st.on_air("A"), Some(OnAir::default()));
     }
 
     #[test]
     fn sel_that_is_gone_is_none() {
-        let store = MemoryStore::new(ShowState::default().with_sel(Some("g/gone".into())));
-        assert_eq!(State::load(Box::new(store), &[], AutoRestart(false)).unwrap().sel(), None);
+        let store = MemoryStore::new(ShowState::default().with_selected(Some("g/gone".into())));
+        assert_eq!(State::load(Box::new(store), &[], AutoRestart(false)).unwrap().selected(), None);
     }
 }

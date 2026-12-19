@@ -42,7 +42,7 @@ pub struct UiState {
     pub editor: bool,
     pub controller: Controller,
     /// the selected scene (SEL), shared with the APC
-    pub sel: Option<String>,
+    pub selected: Option<SceneId>,
     pub beat: BeatPage,
     /// the DeckLink setup runs and has taken the DeckLink outputs off air
     pub setup_off_air: bool,
@@ -122,7 +122,7 @@ pub struct Controller {
     pub device: Option<String>,
     pub me: MeName,
     pub bank: BankId,
-    pub sel: Option<String>,
+    pub selected: Option<SceneId>,
     /// faders 1..9 (the last one the ME's brightness)
     pub faders: Vec<ControllerFader>,
 }
@@ -150,7 +150,7 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
         log: snapshot.log.clone(),
         editor: extra.editor,
         controller: controller(&snapshot.controller),
-        sel: snapshot.sel().map(String::from),
+        selected: snapshot.selected().map(SceneId::from),
         beat: snapshot.beat.page.clone(),
         setup_off_air: snapshot.outputs.setup.as_ref().is_some_and(|setup| setup.off_air),
         editor_reload: snapshot.editor_reload,
@@ -192,7 +192,7 @@ pub fn controller(view: &ControllerView) -> Controller {
         device: view.device.clone(),
         me: view.me.clone(),
         bank: view.bank,
-        sel: view.sel.clone(),
+        selected: view.selected.clone(),
         faders: view.faders.iter().map(|fader| ControllerFader { label: fader.label.clone(), value: fader.value, hw: fader.hw, caught: fader.caught }).collect(),
     }
 }

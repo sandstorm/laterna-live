@@ -36,19 +36,19 @@ let selSentAt = 0;
 export function select(id: string | null): void {
   showsSel = id;
   selSentAt = Date.now();
-  message({ sel: id });
+  message({ selected: id });
   keepSelected(id);
   redraw();
 }
 
 /** Takes over the show's SEL from a state; the page's own pick goes there first if the show has none. */
 export function syncSelected(s: UiState): void {
-  const now = s.sel ?? null;
+  const now = s.selected ?? null;
   if (showsSel === undefined) {
     showsSel = now;
     if (now === null && selected) {
       showsSel = selected;
-      message({ sel: selected });
+      message({ selected });
     } else if (now !== selected) keepSelected(now);
     return;
   }

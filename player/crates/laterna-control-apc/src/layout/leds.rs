@@ -48,7 +48,7 @@ impl Layout {
 
     fn pad_light(&self, view: &ApcView, row: usize, col: usize, now: Instant) -> Light {
         let me = &view.show.mes[view.me].view;
-        let sel = view.sel();
+        let sel = view.selected();
         match (row, view.at(col)) {
             (ROW_PRESETS.., _) if col == PRESET_COLS => match sel {
                 Some(_) => Light::On(if row == ROW_PRESETS { Colour::Purple } else { Colour::Orange }),
@@ -72,13 +72,13 @@ impl Layout {
 
     /// Just stored: green for a moment; held: yellow; a stored preset: blue.
     fn preset_light(&self, view: &ApcView, slot: usize, now: Instant) -> Light {
-        let presets = view.sel().map(|id| view.show.state.presets(&id)).unwrap_or([false; PRESETS]);
+        let presets = view.selected().map(|id| view.show.state.presets(&id)).unwrap_or([false; PRESETS]);
         let just_stored = self.stored.is_some_and(|(stored, at)| stored == slot && now.saturating_duration_since(at) < STORED_SHOWN);
         if just_stored {
             Light::On(Colour::Green)
         } else if self.held.as_ref().is_some_and(|held| held.0 == slot) {
             Light::On(Colour::Yellow)
-        } else if view.sel().is_some() && presets[slot] {
+        } else if view.selected().is_some() && presets[slot] {
             Light::On(Colour::Blue)
         } else {
             Light::Off
@@ -103,7 +103,7 @@ impl Layout {
     /// Over each fader: its value follows the beat (on) or the sound (blinks); with Shift: the DSKs on air.
     fn fader_buttons(&self, view: &ApcView) -> Vec<Led> {
         let me = &view.show.mes[view.me].view;
-        let follows = view.sel().map(|id| view.show.state.follows(&id)).unwrap_or_default();
+        let follows = view.selected().map(|id| view.show.state.follows(&id)).unwrap_or_default();
         let key_on_air = |k: usize| me.dsks.get(k).map(|key| button_light(key.shows(), key.tie)).unwrap_or(ButtonLight::Off);
         let mut out = vec![];
         for (k, target) in view.targets().iter().take(8).enumerate() {

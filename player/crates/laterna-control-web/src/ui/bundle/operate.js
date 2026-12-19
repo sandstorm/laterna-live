@@ -2775,17 +2775,17 @@ var selSentAt = 0;
 function select(id) {
   showsSel = id;
   selSentAt = Date.now();
-  message({ sel: id });
+  message({ selected: id });
   keepSelected(id);
   redraw();
 }
 function syncSelected(s) {
-  const now = s.sel ?? null;
+  const now = s.selected ?? null;
   if (showsSel === void 0) {
     showsSel = now;
     if (now === null && selected) {
       showsSel = selected;
-      message({ sel: selected });
+      message({ selected });
     } else if (now !== selected) keepSelected(now);
     return;
   }
@@ -3492,7 +3492,7 @@ function markFader(box, apcFader, n) {
   number.classList.toggle("caught", !!apcFader?.caught);
 }
 function renderFaders(controller) {
-  const playsThisScene = controller?.device && controller.sel === selected;
+  const playsThisScene = controller?.device && controller.selected === selected;
   byId("strip").querySelectorAll(".vert").forEach((box, k) => markFader(box, playsThisScene && k < 8 ? controller.faders[k] : null, k + 1));
   markFader(byId("brightness"), controller?.device ? controller.faders[8] : null, 9);
 }

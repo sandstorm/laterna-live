@@ -105,8 +105,8 @@ impl Desk {
     /// What is on air is kept, also when it changed without a command (automix, a script).
     fn keep_on_air(&self) {
         for me in &self.mes {
-            if let Some(on) = me.view().on() {
-                self.show.state.set_last_on(&me.name, on);
+            if let Some(on) = me.view().on_air() {
+                self.show.state.set_on_air(&me.name, on);
             }
         }
     }

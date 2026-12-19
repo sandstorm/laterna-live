@@ -19,5 +19,5 @@ pub use layout::{row_name, Layout, MeBanks};
 pub use live::State;
 pub use per_frame::PerFrame;
 pub use scene::{FrameRateCap, RenderScale, Role};
-pub use show_state::{LastOn, OnAir, ShowState, VERSION};
+pub use show_state::{OnAir, ShowState, VERSION};
 pub use values::{for_source, Follows, Values, PRESETS, SHOW_FILE};

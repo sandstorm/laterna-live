@@ -2,6 +2,7 @@
 import type { BankId } from "./BankId.ts";
 import type { ControllerFader } from "./ControllerFader.ts";
 import type { MeName } from "./MeName.ts";
+import type { SceneId } from "./SceneId.ts";
 
 /**
  * The hardware controller (the APC).
@@ -10,7 +11,7 @@ export type Controller = {
 /**
  * the device's name; null: none connected
  */
-device: string | null, me: MeName, bank: BankId, sel: string | null, 
+device: string | null, me: MeName, bank: BankId, selected: SceneId | null, 
 /**
  * faders 1..9 (the last one the ME's brightness)
  */

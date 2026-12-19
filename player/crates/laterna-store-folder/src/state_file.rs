@@ -114,7 +114,7 @@ mod tests {
                 assert!(back.get(k).is_some(), "{}: \"{}\" is not read", show, k);
             }
             assert_eq!(back["banks"], v["banks"], "{}", show);
-            for k in ["params", "presets", "anims", "animsOff", "presetAnims"] {
+            for k in ["values", "presets", "anims", "animsOff", "presetAnims"] {
                 assert_eq!(floats(&back[k]), floats(&v[k]), "{}: {} as read", show, k);
             }
         }

@@ -7,6 +7,7 @@ use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::api::command::{DskCommand, DskId, MeCommand, SceneId};
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::{MeConfig, MeSpec};
+use laterna_core::show::state::OnAir;
 use laterna_core::testing::{capture_log, log_lines};
 
 use crate::clock::Clock;
@@ -66,14 +67,14 @@ fn starts_as_it_was() {
     let ids: Vec<String> = show.catalog.scenes().iter().map(|e| e.id.clone()).collect();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     for (pgm, pvw) in [(0, 1), (1, 1)] {
-        let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
-        show.state.set_last_on("A", want.clone());
+        let want = OnAir { program: Some(SceneId(ids[pgm].clone())), preview: Some(SceneId(ids[pvw].clone())) };
+        show.state.set_on_air("A", want.clone());
         let settings = MeSettings { transition_rate: Default::default(), automix: false, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0 };
         let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
         let a = start(spec, gl.share_group(), settings, recording()).unwrap();
         let until = Instant::now() + Duration::from_secs(20);
-        while a.view().on() != Some(want.clone()) {
-            assert!(Instant::now() < until, "{:?} is not {:?}", a.view().on(), want);
+        while a.view().on_air() != Some(want.clone()) {
+            assert!(Instant::now() < until, "{:?} is not {:?}", a.view().on_air(), want);
             std::thread::sleep(Duration::from_millis(20));
         }
     }

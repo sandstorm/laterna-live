@@ -59,8 +59,8 @@ impl Snapshot {
     }
 
     /// The SEL scene, if it is there.
-    pub fn sel(&self) -> Option<&str> {
-        self.state.sel().filter(|id| self.scenes.iter().any(|s| s.id == *id))
+    pub fn selected(&self) -> Option<&str> {
+        self.state.selected().filter(|id| self.scenes.iter().any(|s| s.id == *id))
     }
 }
 

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::api::command::SceneId;
 use crate::show::banks;
 use crate::show::catalog::Scene;
 use crate::show::brightness::Brightness;
@@ -19,17 +20,13 @@ use super::values::{Follows, Values};
 /// The format's version, written into every file.
 pub const VERSION: u32 = 3;
 
-/// What an ME has on program and preview (scene ids; None: black).
-pub type LastOn = (Option<String>, Option<String>);
-
-/// What was on an ME's program and preview.
+/// What an ME has on program and preview (None: black).
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OnAir {
-    #[serde(default)]
-    pub pgm: Option<String>,
-    #[serde(default)]
-    pub pvw: Option<String>,
+    pub program: Option<SceneId>,
+    pub preview: Option<SceneId>,
 }
 
 /// What a show keeps between two runs. Its JSON, field by field (the page reads it as "layout"):
@@ -37,16 +34,16 @@ pub struct OnAir {
 /// ```json
 /// {"version": 3, "order": [id], "roles": {id: "key"}, "autoRestart": {id: bool}, "cap": {id: {"fps", "blend"}},
 ///  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "dskN": {id: bool}}}, "banks": {ME: …},
-///  "names": {id: name}, "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
+///  "names": {id: name}, "values": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
 ///  "anims": {id: {name: follow}}, "animsOff": {id: {name: {mode: follow}}},
-///  "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness": {ME: 0..1}, "on": {ME: {"pgm", "pvw"}},
-///  "beat": {…} | null, "sel": id | null}
+///  "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness": {ME: 0..1}, "onAir": {ME: {"program", "preview"}},
+///  "beat": {…} | null, "selected": id | null}
 /// ```
 /// A scene not in "roles" is a background. A value or follow that does not parse is left out with a warning
 /// (`lenient`). A field this version does not know is kept as it is (`other`), so a newer version's data survives a
 /// run of an older one.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ShowState {
     pub(super) version: u32,
@@ -55,7 +52,6 @@ pub struct ShowState {
     /// background or key, by id (a scene not named: a background)
     pub(super) roles: BTreeMap<String, Role>,
     /// restart on take, by id (else the group's, else by role)
-    #[serde(rename = "autoRestart")]
     pub(super) auto_restart: BTreeMap<String, AutoRestart>,
     pub(super) cap: BTreeMap<String, FrameRateCap>,
     pub(super) scale: BTreeMap<String, RenderScale>,
@@ -65,7 +61,7 @@ pub struct ShowState {
     /// what the page calls a scene instead of its folder's name, by id (strings)
     pub(super) names: BTreeMap<String, String>,
     /// control values set, by id
-    pub(super) params: BTreeMap<String, Values>,
+    pub(super) values: BTreeMap<String, Values>,
     /// by id, by slot "1".."14": every control value
     pub(super) presets: BTreeMap<String, BTreeMap<String, Values>>,
     /// what values follow, by id: {name: follow}
@@ -80,10 +76,10 @@ pub struct ShowState {
     /// per ME
     pub(super) brightness: BTreeMap<String, Brightness>,
     /// per ME: what was on program and preview
-    pub(super) on: BTreeMap<String, OnAir>,
+    pub(super) on_air: BTreeMap<String, OnAir>,
     pub(super) beat: Option<BeatSettings>,
     /// the SEL scene
-    pub(super) sel: Option<String>,
+    pub(super) selected: Option<String>,
     /// fields this version does not know: kept as they are
     #[serde(flatten)]
     #[cfg_attr(feature = "ts", ts(skip))]
@@ -102,15 +98,15 @@ impl Default for ShowState {
             vis: Default::default(),
             banks: Default::default(),
             names: Default::default(),
-            params: Default::default(),
+            values: Default::default(),
             presets: Default::default(),
             follows: Default::default(),
             follows_off: Default::default(),
             preset_follows: Default::default(),
             brightness: Default::default(),
-            on: Default::default(),
+            on_air: Default::default(),
             beat: None,
-            sel: None,
+            selected: None,
             other: Default::default(),
         }
     }
@@ -172,17 +168,17 @@ impl ShowState {
     }
 
     /// The SEL scene.
-    pub fn sel(&self) -> Option<&str> {
-        self.sel.as_deref()
+    pub fn selected(&self) -> Option<&str> {
+        self.selected.as_deref()
     }
 
-    pub fn with_sel(self, sel: Option<String>) -> ShowState {
-        ShowState { sel, ..self }
+    pub fn with_selected(self, selected: Option<String>) -> ShowState {
+        ShowState { selected, ..self }
     }
 
     /// With nothing known on the MEs' programs and previews.
     pub fn without_on_air(self) -> ShowState {
-        ShowState { on: BTreeMap::new(), ..self }
+        ShowState { on_air: BTreeMap::new(), ..self }
     }
 
     /// The scene's role (not set: a background).
@@ -210,13 +206,13 @@ impl ShowState {
     }
 
     /// What an ME had on program and preview (None: nothing known).
-    pub fn last_on(&self, me: &str) -> Option<LastOn> {
-        self.on.get(me).map(|on| (on.pgm.clone(), on.pvw.clone()))
+    pub fn on_air(&self, me: &str) -> Option<OnAir> {
+        self.on_air.get(me).cloned()
     }
 
     /// With what an ME has on program and preview.
-    pub fn with_last_on(mut self, me: &str, (pgm, pvw): LastOn) -> ShowState {
-        self.on.insert(me.to_string(), OnAir { pgm, pvw });
+    pub fn with_on_air(mut self, me: &str, on_air: OnAir) -> ShowState {
+        self.on_air.insert(me.to_string(), on_air);
         self
     }
 
@@ -229,7 +225,7 @@ impl ShowState {
         moved(&mut self.banks, renamed);
         moved(&mut self.vis, renamed);
         moved(&mut self.brightness, renamed);
-        moved(&mut self.on, renamed);
+        moved(&mut self.on_air, renamed);
         self
     }
 
@@ -256,15 +252,15 @@ mod tests {
         let audio = json!({"mode": "audio", "band": "bass", "each": "level", "from": 1.0, "to": 0.0, "soft": true});
         let v = json!({"version": 3, "order": ["g/a"], "roles": {"g/a": "key"}, "autoRestart": {"g/a": true}, "cap": {"g/a": {"fps": 2.0, "blend": false}},
             "scale": {"g/a": {"div": 2, "dither": true}}, "vis": {"*": {"pvw": {"g/a": false}}}, "banks": {"LED": {"cols": 8, "slots": [["g/a", null]]}},
-            "names": {"g/a": "Opener"}, "params": {"g/a": {"level": 0.5, "tint": [1.0, 0.5, 0.0, 1.0]}}, "presets": {"g/a": {"3": {"level": 1.0}}},
+            "names": {"g/a": "Opener"}, "values": {"g/a": {"level": 0.5, "tint": [1.0, 0.5, 0.0, 1.0]}}, "presets": {"g/a": {"3": {"level": 1.0}}},
             "anims": {"g/a": {"level": beat}}, "animsOff": {"g/a": {"level": {"audio": audio}}},
-            "presetAnims": {"g/a": {"3": null}}, "brightness": {"LED": 0.5}, "on": {"LED": {"pgm": "g/a", "pvw": null}},
-            "beat": {"input": "x", "channels": "1,2", "attack": 0.5, "release": 0.25}, "sel": "g/a", "future": {"keep": [1, 2]}});
+            "presetAnims": {"g/a": {"3": null}}, "brightness": {"LED": 0.5}, "onAir": {"LED": {"program": "g/a", "preview": null}},
+            "beat": {"input": "x", "channels": "1,2", "attack": 0.5, "release": 0.25}, "selected": "g/a", "future": {"keep": [1, 2]}});
         let s = ShowState::from_json(&v).unwrap();
         assert_eq!(s.other["future"], json!({"keep": [1, 2]}), "an unknown field is kept");
         assert_eq!(s.to_json(), v, "written as read");
         assert_eq!(ShowState::from_json(&s.to_json()).unwrap(), s);
-        assert_eq!(s.last_on("LED"), Some((Some("g/a".into()), None)));
+        assert_eq!(s.on_air("LED"), Some(OnAir { program: Some("g/a".into()), preview: None }));
         assert_eq!(s.preset("g/a", 3), Some((Values::from([("level".to_string(), ParamValue::Float(1.0))]), Follows::new())));
         assert_eq!(s.values("g/a")["tint"], ParamValue::Color([1.0, 0.5, 0.0, 1.0]));
         assert_eq!(s.follows("g/a")["level"].mode(), "beat");
@@ -297,9 +293,9 @@ mod tests {
 
     #[test]
     fn mes_renamed_crosswise() {
-        let s = ShowState::default().with_last_on("A", (Some("x".into()), None)).with_brightness("B", Brightness::new(0.5));
+        let s = ShowState::default().with_on_air("A", OnAir { program: Some("x".into()), preview: None }).with_brightness("B", Brightness::new(0.5));
         let s = s.with_mes_renamed(&[("A".into(), "B".into()), ("B".into(), "A".into())]);
-        assert_eq!((s.last_on("A"), s.last_on("B")), (None, Some((Some("x".into()), None))));
+        assert_eq!((s.on_air("A"), s.on_air("B")), (None, Some(OnAir { program: Some("x".into()), preview: None })));
         assert_eq!(s.brightness("A"), Brightness::new(0.5));
     }
 

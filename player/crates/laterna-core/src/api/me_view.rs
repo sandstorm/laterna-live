@@ -10,7 +10,7 @@ use crate::api::command::SceneId;
 use crate::show::brightness::Brightness;
 use crate::show::route::Route;
 use crate::show::settings::TransitionRate;
-use crate::show::state::LastOn;
+use crate::show::state::OnAir;
 
 #[derive(Clone, Default, Debug)]
 pub struct MeView {
@@ -55,9 +55,9 @@ pub struct MeView {
 
 impl MeView {
     /// What is on program and preview, once nothing is loading (None: not settled, or both black).
-    pub fn on(&self) -> Option<LastOn> {
-        let on = (self.program.as_ref().map(|p| p.scene.0.clone()), self.preview.as_ref().map(|p| p.scene.0.clone()));
-        (self.loading.is_empty() && on != (None, None)).then_some(on)
+    pub fn on_air(&self) -> Option<OnAir> {
+        let on_air = OnAir { program: self.program.as_ref().map(|p| p.scene.clone()), preview: self.preview.as_ref().map(|p| p.scene.clone()) };
+        (self.loading.is_empty() && on_air != OnAir::default()).then_some(on_air)
     }
 
     /// What the scene on air and this ME use of a frame (None: not measured yet). `cost`: the scene's; `cap`: its

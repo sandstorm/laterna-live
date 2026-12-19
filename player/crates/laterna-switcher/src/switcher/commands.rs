@@ -47,7 +47,7 @@ impl Desk {
             ShowCommand::Layout(layout) => show.state.set_layout(layout),
             ShowCommand::Role(id, role) => show.state.change(|state| state.clone().with_role(id.as_str(), role)),
             ShowCommand::Beat(beat) => show.controls.beat(beat),
-            ShowCommand::Select(id) => show.state.set_sel(id.map(|id| id.0)),
+            ShowCommand::Select(id) => show.state.set_selected(id.map(|id| id.0)),
             ShowCommand::ActiveMe(me) => self.set_active_me(me),
             ShowCommand::Bank(MeId(i), bank) => {
                 if let Some(me) = self.mes.get(i) {

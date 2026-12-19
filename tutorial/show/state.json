@@ -335,18 +335,18 @@
     }
   },
   "names": {},
-  "on": {
+  "onAir": {
     "LED": {
-      "pgm": "8-brand/15b-sandstorm-hits",
-      "pvw": "8-brand/15a-neos-mosaic"
+      "program": "8-brand/15b-sandstorm-hits",
+      "preview": "8-brand/15a-neos-mosaic"
     },
     "ME 3": {
-      "pgm": null,
-      "pvw": "1-basics/01-first-shape"
+      "program": null,
+      "preview": "1-basics/01-first-shape"
     },
     "STAGE": {
-      "pgm": "14-bigscreen/06-horizon",
-      "pvw": "14-bigscreen/06-horizon"
+      "program": "14-bigscreen/06-horizon",
+      "preview": "14-bigscreen/06-horizon"
     }
   },
   "order": [
@@ -394,7 +394,7 @@
     "9-ducky/16l-wormhole",
     "9-ducky/16m-logo-streaks"
   ],
-  "params": {
+  "values": {
     "10-led-tixy/11-tixy-ripples": {
       "shader/color1": [
         0.0,
@@ -1265,7 +1265,7 @@
     "7-logos/key-14d-logo-morph": "key"
   },
   "scale": {},
-  "sel": "14-bigscreen/06-horizon",
+  "selected": "14-bigscreen/06-horizon",
   "version": 3,
   "vis": {
     "STAGE": {

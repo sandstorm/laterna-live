@@ -185,7 +185,7 @@ mod tests {
         let store = FolderStore::open(root.path().to_path_buf());
         let t = Instant::now();
         while !file.exists() && t.elapsed() < AT_MOST * 2 {
-            store.save(&ShowState::default().with_sel(Some(format!("{:?}", t.elapsed()))));
+            store.save(&ShowState::default().with_selected(Some(format!("{:?}", t.elapsed()))));
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(file.exists());

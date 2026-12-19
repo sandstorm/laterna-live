@@ -74,7 +74,7 @@ impl Layout {
 
     fn pad(&mut self, v: &ApcView, row: usize, col: usize, now: Instant) -> Vec<Command> {
         if row >= ROW_PRESETS {
-            let Some(id) = v.sel() else { return vec![] };
+            let Some(id) = v.selected() else { return vec![] };
             let slot = preset_slot(row, col);
             if col == PRESET_COLS {
                 return vec![values(&id, if row == ROW_PRESETS { ValueCommand::Randomize } else { ValueCommand::Reset })];
@@ -94,7 +94,7 @@ impl Layout {
         let select = Command::Show(ShowCommand::Select(Some(id.clone())));
         match row {
             // SEL: the shared one; again: none
-            ROW_SEL => vec![Command::Show(ShowCommand::Select((v.sel().as_deref() != Some(id.as_str())).then_some(id)))],
+            ROW_SEL => vec![Command::Show(ShowCommand::Select((v.selected().as_deref() != Some(id.as_str())).then_some(id)))],
             r if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&r) => {
                 let k = r - ROW_DSK;
                 if k < v.dsks() && v.visible(&DskId(k as u8).name(), e) {
@@ -111,7 +111,7 @@ impl Layout {
 
     fn fader(&mut self, k: usize, hw: f64, s: &Snapshot, now: Instant) -> Vec<Command> {
         let Some(v) = ApcView::of(s) else { return vec![] };
-        self.faders.bind(v.me, v.sel());
+        self.faders.bind(v.me, v.selected());
         let targets = v.targets();
         if !self.faders.moved(k, hw, targets[k].as_ref(), now) {
             return vec![];

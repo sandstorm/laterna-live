@@ -16,10 +16,10 @@ import type { Role } from "./Role.ts";
  * ```json
  * {"version": 3, "order": [id], "roles": {id: "key"}, "autoRestart": {id: bool}, "cap": {id: {"fps", "blend"}},
  *  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "dskN": {id: bool}}}, "banks": {ME: …},
- *  "names": {id: name}, "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
+ *  "names": {id: name}, "values": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
  *  "anims": {id: {name: follow}}, "animsOff": {id: {name: {mode: follow}}},
- *  "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness": {ME: 0..1}, "on": {ME: {"pgm", "pvw"}},
- *  "beat": {…} | null, "sel": id | null}
+ *  "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness": {ME: 0..1}, "onAir": {ME: {"program", "preview"}},
+ *  "beat": {…} | null, "selected": id | null}
  * ```
  * A scene not in "roles" is a background. A value or follow that does not parse is left out with a warning
  * (`lenient`). A field this version does not know is kept as it is (`other`), so a newer version's data survives a
@@ -49,7 +49,7 @@ names: { [key in string]: string },
 /**
  * control values set, by id
  */
-params: { [key in string]: { [key in string]: ParamValue } }, 
+values: { [key in string]: { [key in string]: ParamValue } }, 
 /**
  * by id, by slot "1".."14": every control value
  */
@@ -73,8 +73,8 @@ brightness: { [key in string]: Brightness },
 /**
  * per ME: what was on program and preview
  */
-on: { [key in string]: OnAir }, beat: BeatSettings | null, 
+onAir: { [key in string]: OnAir }, beat: BeatSettings | null, 
 /**
  * the SEL scene
  */
-sel: string | null, };
+selected: string | null, };

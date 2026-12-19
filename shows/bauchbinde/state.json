@@ -11,7 +11,7 @@
   },
   "banks": {},
   "names": {},
-  "on": {},
+  "onAir": {},
   "order": [
     "video/03-lt-neoscon-bar",
     "video/02-bg-studio",
@@ -22,7 +22,7 @@
     "video/08-lt-neutral-news",
     "video/01-bg-gradient"
   ],
-  "params": {},
+  "values": {},
   "presetAnims": {},
   "presets": {},
   "autoRestart": {},
@@ -35,7 +35,7 @@
     "video/08-lt-neutral-news": "key"
   },
   "scale": {},
-  "sel": null,
+  "selected": null,
   "version": 3,
   "vis": {
     "VIDEO": {

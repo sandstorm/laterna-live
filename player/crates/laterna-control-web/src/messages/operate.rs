@@ -33,7 +33,7 @@ pub enum Message {
     Randomize(String),
     Beat(BeatMessage),
     /// the SEL scene (null: none)
-    Sel(Option<String>),
+    Selected(Option<SceneId>),
     /// the bank an ME shows
     Bank(BankMessage),
     Role(RoleMessage),
@@ -174,7 +174,7 @@ impl Message {
             Message::Reset(id) => values(id, ValueCommand::Reset),
             Message::Randomize(id) => values(id, ValueCommand::Randomize),
             Message::Beat(beat) => show(ShowCommand::Beat(beat.into())),
-            Message::Sel(id) => show(ShowCommand::Select(id.map(SceneId))),
+            Message::Selected(id) => show(ShowCommand::Select(id)),
             Message::Bank(bank) => {
                 let me = snapshot.mes.iter().position(|me| me.name == bank.me.as_str()).ok_or("bank {me, n}: no such ME")?;
                 show(ShowCommand::Bank(MeId(me), bank.n))

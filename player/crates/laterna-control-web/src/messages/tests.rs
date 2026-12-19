@@ -67,8 +67,8 @@ fn messages_from_operate() {
     assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "recall"}}), &s), values(ValueCommand::RecallPreset(PresetSlot(3))));
     assert_eq!(message(json!({"reset": "sh/a"}), &s), values(ValueCommand::Reset));
     assert_eq!(message(json!({"randomize": "sh/a"}), &s), values(ValueCommand::Randomize));
-    assert_eq!(message(json!({"sel": "sh/a"}), &s), Ok(Command::Show(ShowCommand::Select(Some("sh/a".into())))));
-    assert_eq!(message(json!({"sel": null}), &s), Ok(Command::Show(ShowCommand::Select(None))));
+    assert_eq!(message(json!({"selected": "sh/a"}), &s), Ok(Command::Show(ShowCommand::Select(Some("sh/a".into())))));
+    assert_eq!(message(json!({"selected": null}), &s), Ok(Command::Show(ShowCommand::Select(None))));
     assert_eq!(message(json!({"bank": {"me": "STAGE", "n": 2}}), &s), Ok(Command::Show(ShowCommand::Bank(MeId(1), BankId(2)))));
     assert!(message(json!({"bank": {"me": "NOPE", "n": 2}}), &s).is_err());
     assert_eq!(message(json!({"role": {"id": "sh/a", "role": "key"}}), &s), Ok(Command::Show(ShowCommand::Role("sh/a".into(), Role::Key))));

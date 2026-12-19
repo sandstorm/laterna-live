@@ -67,7 +67,7 @@ fn busy_show() -> Snapshot {
         .with_value("led/a b", "tint", ParamValue::Color([1.0, 0.5, 0.0, 1.0]))
         .with_follows("led/a b", [("tint".to_string(), up)].into())
         .with_preset("led/a b", 3, Values::from([("speed".to_string(), ParamValue::Float(1.0))]))
-        .with_sel(Some("led/a b".into()))
+        .with_selected(Some("led/a b".into()))
         .with_brightness("LED", Brightness::new(0.8));
     let params = vec![
         param("speed", ParamKind::Float { min: Some(0.0), max: Some(4.0) }, ParamValue::Float(1.0)),
@@ -117,7 +117,7 @@ fn busy_show() -> Snapshot {
             show_mes: Some(json!({"frameRate": 50, "mes": [{"name": "LED", "dsks": 2, "frameRate": null}, {"name": "STAGE", "dsks": null, "frameRate": "60000/1001"}]})),
             setup: Some(setup),
         },
-        controller: ControllerView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), sel: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hw: Some(0.25), caught: false }] },
+        controller: ControllerView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), selected: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hw: Some(0.25), caught: false }] },
         ..Default::default()
     }
 }

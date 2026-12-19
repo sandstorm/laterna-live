@@ -11,8 +11,9 @@ import type { Layout } from "./Layout.ts";
 import type { ParamMessage } from "./ParamMessage.ts";
 import type { PresetMessage } from "./PresetMessage.ts";
 import type { RoleMessage } from "./RoleMessage.ts";
+import type { SceneId } from "./SceneId.ts";
 
 /**
  * One message: `{"act": …}`, `{"layout": …}`, `{"param": …}`, … (one key, its name in camelCase).
  */
-export type Message = { "act": Act } | { "layout": Layout } | { "param": ParamMessage } | { "hue": HueMessage } | { "anim": AnimMessage } | { "follow": ControlName } | { "preset": PresetMessage } | { "reset": string } | { "randomize": string } | { "beat": BeatMessage } | { "sel": string | null } | { "bank": BankMessage } | { "role": RoleMessage } | { "alwaysOnTop": AlwaysOnTop } | { "editorReload": EditorReload };
+export type Message = { "act": Act } | { "layout": Layout } | { "param": ParamMessage } | { "hue": HueMessage } | { "anim": AnimMessage } | { "follow": ControlName } | { "preset": PresetMessage } | { "reset": string } | { "randomize": string } | { "beat": BeatMessage } | { "selected": SceneId | null } | { "bank": BankMessage } | { "role": RoleMessage } | { "alwaysOnTop": AlwaysOnTop } | { "editorReload": EditorReload };

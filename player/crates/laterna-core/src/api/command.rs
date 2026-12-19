@@ -319,7 +319,8 @@ pub struct ControllerView {
     pub device: Option<String>,
     pub me: MeName,
     pub bank: BankId,
-    pub sel: Option<String>,
+    /// the SEL scene
+    pub selected: Option<SceneId>,
     pub faders: Vec<FaderView>,
 }
 

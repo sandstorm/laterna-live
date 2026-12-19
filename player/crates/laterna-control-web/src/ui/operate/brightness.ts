@@ -61,7 +61,7 @@ function markFader(box: Element, apcFader: ControllerFader | null, n: number): v
 /** The APC's faders 1 to 8 on the strip: the SEL scene's first sliders and colours, in order; the last one is the
  *  brightness. */
 export function renderFaders(controller: Controller): void {
-  const playsThisScene = controller?.device && controller.sel === selected;
+  const playsThisScene = controller?.device && controller.selected === selected;
   byId("strip")
     .querySelectorAll(".vert")
     .forEach((box, k) => markFader(box, playsThisScene && k < 8 ? controller.faders[k] : null, k + 1));

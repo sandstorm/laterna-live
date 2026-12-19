@@ -7,6 +7,7 @@ import type { Group } from "./Group.ts";
 import type { Me } from "./Me.ts";
 import type { MeId } from "./MeId.ts";
 import type { Scene } from "./Scene.ts";
+import type { SceneId } from "./SceneId.ts";
 import type { ShowState } from "./ShowState.ts";
 import type { WindowMode } from "./WindowMode.ts";
 
@@ -33,7 +34,7 @@ editor: boolean, controller: Controller,
 /**
  * the selected scene (SEL), shared with the APC
  */
-sel: string | null, beat: BeatPage, 
+selected: SceneId | null, beat: BeatPage, 
 /**
  * the DeckLink setup runs and has taken the DeckLink outputs off air
  */

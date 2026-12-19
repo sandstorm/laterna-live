@@ -6,7 +6,7 @@
   "cap": {},
   "banks": {},
   "names": {},
-  "on": {},
+  "onAir": {},
   "order": [
     "01-tixy-test-circles",
     "02-tixy-random",
@@ -39,7 +39,7 @@
     "29-key-text",
     "30-key-video-drop"
   ],
-  "params": {
+  "values": {
     "09-tixy-organic-blob": {
       "shader/bpm": 42.72684388155923,
       "shader/color1": [
@@ -132,7 +132,7 @@
       "div": 4
     }
   },
-  "sel": null,
+  "selected": null,
   "version": 3,
   "vis": {
     "neoscon": {

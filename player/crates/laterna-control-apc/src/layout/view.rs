@@ -39,8 +39,8 @@ impl<'a> ApcView<'a> {
     pub(super) fn visible(&self, row: &str, e: &Scene) -> bool {
         self.show.state.visible(self.me_name(), row, e)
     }
-    pub(super) fn sel(&self) -> Option<String> {
-        self.show.sel().map(String::from)
+    pub(super) fn selected(&self) -> Option<String> {
+        self.show.selected().map(String::from)
     }
     pub(super) fn act(&self, c: MeCommand) -> Command {
         Command::Me(MeId(self.me), c)
@@ -49,7 +49,7 @@ impl<'a> ApcView<'a> {
     /// the fader targets of the SEL scene (up to 8) and the brightness
     pub(super) fn targets(&self) -> Vec<Option<Target>> {
         let mut targets: Vec<Option<Target>> = vec![None; FADERS];
-        let sel = self.sel().and_then(|id| Some((id.clone(), self.show.scene(&id)?.1)));
+        let sel = self.selected().and_then(|id| Some((id.clone(), self.show.scene(&id)?.1)));
         if let Some((id, info)) = sel {
             let values = self.show.state.values(&id);
             let ranged = info.params.iter().filter_map(|p| match p.kind {
