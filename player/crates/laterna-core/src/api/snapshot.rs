@@ -13,7 +13,7 @@ use serde_json::Value;
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
-use crate::api::command::ControllerView;
+use crate::api::command::{ControllerView, MeId};
 use crate::api::me_view::MeView;
 use crate::api::wizard::SetupView;
 use crate::show::catalog::Scene;
@@ -26,7 +26,7 @@ use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
 pub struct Snapshot {
     pub mes: Vec<MeSnapshot>,
     /// the ME control surfaces act on
-    pub active: usize,
+    pub active_me: MeId,
     pub scenes: Arc<Vec<Scene>>,
     pub groups: Vec<Group>,
     /// per scene, in the order of `scenes`

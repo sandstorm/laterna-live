@@ -6,7 +6,7 @@ use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 use std::time::Instant;
 
-use laterna_core::api::command::{MeCommand, WindowCommand};
+use laterna_core::api::command::{MeCommand, MeId, WindowCommand};
 use laterna_core::api::handle::{self, Handle};
 use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::config::Reference;
@@ -88,7 +88,7 @@ impl Switcher {
             displays: vec![],
             controller: Default::default(),
             answers: Default::default(),
-            active: 0,
+            active_me: MeId(0),
             published: Instant::now(),
             shared: shared.clone(),
             mark,

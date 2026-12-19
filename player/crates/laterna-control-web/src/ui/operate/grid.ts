@@ -157,7 +157,7 @@ function swipeBetweenBanks(wrap: HTMLElement): void {
     if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
     ev.preventDefault(); // no press of the button it began on
     const state = currentState();
-    showBank(bankOf(state.mes[state.active]) + (dx < 0 ? 1 : -1));
+    showBank(bankOf(state.mes[state.activeMe]) + (dx < 0 ? 1 : -1));
   });
 }
 

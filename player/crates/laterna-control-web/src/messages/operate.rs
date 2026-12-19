@@ -48,7 +48,7 @@ pub enum Message {
 pub struct Act {
     pub action: Action,
     #[ts(optional)]
-    pub me: Option<usize>,
+    pub me: Option<MeId>,
     #[ts(optional)]
     pub id: Option<String>,
     #[ts(optional)]
@@ -190,7 +190,7 @@ impl Act {
     /// The command. `snapshot`: the show as Operate saw it (the toggles, the active ME).
     pub fn command(self, snapshot: &Snapshot) -> Result<Command, String> {
         use Action::*;
-        let me = MeId(self.me.unwrap_or(snapshot.active));
+        let me = self.me.unwrap_or(snapshot.active_me);
         if let Some(dsk) = self.dsk {
             return Ok(Command::Me(me, MeCommand::Dsk(dsk, self.dsk_command()?)));
         }

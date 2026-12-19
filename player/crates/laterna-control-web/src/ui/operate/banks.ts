@@ -51,7 +51,7 @@ export function bankOf(me: Me): number {
 
 /** Shows bank `n` of the active ME. */
 export function showBank(n: number): void {
-  const me = currentState().mes[currentState().active];
+  const me = currentState().mes[currentState().activeMe];
   if (n < 0 || n >= BANKS) return;
   bankChosen = { me: me.name, n, at: Date.now() };
   message({ bank: { me: me.name, n } });

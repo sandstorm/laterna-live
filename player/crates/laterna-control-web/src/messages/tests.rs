@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use super::*;
 
 fn show() -> Snapshot {
-    Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }, MeSnapshot { name: "STAGE".into(), ..Default::default() }], active: 1, ..Default::default() }
+    Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }, MeSnapshot { name: "STAGE".into(), ..Default::default() }], active_me: MeId(1), ..Default::default() }
 }
 
 fn act(v: Value, s: &Snapshot) -> Result<Command, String> {

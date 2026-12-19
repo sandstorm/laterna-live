@@ -1722,7 +1722,7 @@ function message(sent) {
   send(sent, "/api/message", sent);
 }
 function act(action, extra = {}) {
-  const body = { action, me: state?.active ?? 0, ...extra };
+  const body = { action, me: state?.activeMe ?? 0, ...extra };
   send({ act: body }, "/api/act", body);
 }
 function sendLayout(layout2) {
@@ -1862,7 +1862,7 @@ function bankOf(me) {
   return bankChosen?.n ?? me.bank ?? 0;
 }
 function showBank(n) {
-  const me = currentState().mes[currentState().active];
+  const me = currentState().mes[currentState().activeMe];
   if (n < 0 || n >= BANKS) return;
   bankChosen = { me: me.name, n, at: Date.now() };
   message({ bank: { me: me.name, n } });
@@ -2213,8 +2213,8 @@ function meSummary(me, index, active) {
 function renderMes(state2) {
   renderAlarm(state2);
   state2.mes.forEach(recordLoad);
-  morphChildren(byId("mebar"), state2.mes.map((me, i) => meSummary(me, i, i === state2.active)));
-  morphChildren(byId("mes"), state2.mes.map((me, i) => html2`<button class=${i === state2.active ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
+  morphChildren(byId("mebar"), state2.mes.map((me, i) => meSummary(me, i, i === state2.activeMe)));
+  morphChildren(byId("mes"), state2.mes.map((me, i) => html2`<button class=${i === state2.activeMe ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
   if (!byId("flymore").hidden) renderHealth(state2);
 }
 
@@ -2481,7 +2481,7 @@ function colorControl(scene, param, send2) {
 
 // src/ui/operate/pad.ts
 function meSize(fallback) {
-  return state?.mes?.[state.active]?.size ?? fallback;
+  return state?.mes?.[state.activeMe]?.size ?? fallback;
 }
 function pointRange(param) {
   const { min, max } = param;
@@ -2737,7 +2737,7 @@ function settings(scene, edit) {
     settingsOpen = !settingsOpen;
     redraw();
   };
-  const me = currentState().mes[currentState().active];
+  const me = currentState().mes[currentState().activeMe];
   const restartHint = restarts ? "runs on preview; at the take a fresh copy starts from its first frame" : "goes on air as it runs on preview";
   const rates = CAPS.includes(cap?.fps ?? 0) ? CAPS : [...CAPS, cap.fps];
   const rateOptions = rates.map((fps) => [fps, fps ? `${fps}/s` : "every frame"]);
@@ -2869,8 +2869,8 @@ function buildStrip(box, scene) {
 function builtFromOf(s, scene) {
   const now = layout();
   const follows = (scene.params ?? []).map((param) => followText(scene.anims?.[param.name]));
-  const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.active];
-  const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.active]?.size ?? ""];
+  const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.activeMe];
+  const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.activeMe]?.size ?? ""];
   return JSON.stringify([follows, own, controls]);
 }
 function renderStrip(s) {
@@ -3024,7 +3024,7 @@ function swipeBetweenBanks(wrap) {
     if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
     ev.preventDefault();
     const state2 = currentState();
-    showBank(bankOf(state2.mes[state2.active]) + (dx < 0 ? 1 : -1));
+    showBank(bankOf(state2.mes[state2.activeMe]) + (dx < 0 ? 1 : -1));
   });
 }
 function dskTally(button, me, row, id) {
@@ -3575,7 +3575,7 @@ document.addEventListener("visibilitychange", stayAwake);
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
   const scenes = state2.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
-  const parts = [state2.active, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
+  const parts = [state2.activeMe, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
   return parts.join("#");
 }
 function buildView(state2, me) {
@@ -3593,7 +3593,7 @@ function render(state2) {
   syncSelected(state2);
   settleLayout(state2);
   renderMes(state2);
-  const me = state2.mes[state2.active];
+  const me = state2.mes[state2.activeMe];
   if (!me) return;
   byId("editall").hidden = !state2.editor;
   byId("arrange").hidden = !arranging;
@@ -3628,12 +3628,12 @@ function onKey(ev, state2) {
   if (key === "Escape" && selected) return select(null);
   if (key === "PageDown" || key === "PageUp") {
     ev.preventDefault();
-    showBank(bankOf(state2.mes[state2.active]) + (key === "PageDown" ? 1 : -1));
+    showBank(bankOf(state2.mes[state2.activeMe]) + (key === "PageDown" ? 1 : -1));
     return;
   }
   if (key === "Tab") {
     ev.preventDefault();
-    act("me", { me: (state2.active + 1) % state2.mes.length });
+    act("me", { me: (state2.activeMe + 1) % state2.mes.length });
     return;
   }
   if (/^[1-9]$/.test(key)) {

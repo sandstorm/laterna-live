@@ -48,7 +48,7 @@ impl Desk {
             ShowCommand::Role(id, role) => show.state.change(|state| state.clone().with_role(id.as_str(), role)),
             ShowCommand::Beat(beat) => show.controls.beat(beat),
             ShowCommand::Select(id) => show.state.set_sel(id.map(|id| id.0)),
-            ShowCommand::ActiveMe(MeId(i)) => self.set_active(i),
+            ShowCommand::ActiveMe(me) => self.set_active_me(me),
             ShowCommand::Bank(MeId(i), bank) => {
                 if let Some(me) = self.mes.get(i) {
                     show.state.set_bank(&me.name, bank);
@@ -63,10 +63,10 @@ impl Desk {
         }
     }
 
-    /// The ME control surfaces act on, if there is one `i`.
-    fn set_active(&mut self, i: usize) {
-        if let Some(me) = self.mes.get(i) {
-            self.active = i;
+    /// The ME control surfaces act on, if there is one `id`.
+    fn set_active_me(&mut self, id: MeId) {
+        if let Some(me) = self.mes.get(id.index()) {
+            self.active_me = id;
             log::info!("active ME: {}", me.name);
         }
     }

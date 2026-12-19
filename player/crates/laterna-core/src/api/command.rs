@@ -32,9 +32,18 @@ impl From<&str> for SceneId {
     }
 }
 
-/// An ME by its place in the show (show.json's order; the MEs do not change while the show runs).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+/// An ME by its place in the show (show.json's order; the MEs do not change while the show runs). As JSON: the
+/// index.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MeId(pub usize);
+
+impl MeId {
+    pub fn index(self) -> usize {
+        self.0
+    }
+}
 
 /// A downstream key (DSK) of an ME by its place, from 0 (its row and feed: "dsk1" for 0).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]

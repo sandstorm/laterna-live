@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, TimeWindowStats, Times, STAGES};
-use laterna_core::api::command::{ControllerView, FaderView};
+use laterna_core::api::command::{ControllerView, FaderView, MeId};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, SetupView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
@@ -99,7 +99,7 @@ fn busy_show() -> Snapshot {
             MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(led), bank: 2, window: Some(OutputWindow { open: true, has: true, display: Some(1) }) },
             MeSnapshot { name: "STAGE".into(), size: (1920, 1080), view: Arc::new(stage), bank: 0, window: None },
         ],
-        active: 1,
+        active_me: MeId(1),
         scenes: Arc::new(vec![scene("led/a b"), scene("lt/x"), scene("led/c")]),
         groups: vec![Group { name: "LED".into(), folder: "led".into(), auto_restart: None }, Group { name: "LT".into(), folder: "lt".into(), auto_restart: Some(AutoRestart(true)) }],
         info,

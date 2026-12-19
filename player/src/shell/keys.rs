@@ -48,7 +48,7 @@ impl Shell {
         if k != KeyAction::Quit {
             self.keys.quit_armed = None;
         }
-        let me = s.active.min(n - 1);
+        let me = s.active_me.index().min(n - 1);
         self.keys.cursor.resize(n, None);
         let at = self.keys.cursor[me].as_ref().and_then(|id| s.scenes.iter().position(|e| e.id == *id)).unwrap_or(0);
         // the n-th scene for the active ME (there is none: nothing happens); the cursor goes there

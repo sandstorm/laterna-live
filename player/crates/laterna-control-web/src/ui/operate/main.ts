@@ -19,7 +19,7 @@ import "./awake.ts";
 /** What the grid (or arrange) is built from: what is on air only colours its buttons, so a take never builds it. */
 function gridBuiltFrom(state: UiState, me: Me): string {
   const scenes = state.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
-  const parts = [state.active, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
+  const parts = [state.activeMe, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
   return parts.join("#");
 }
 
@@ -41,7 +41,7 @@ function render(state: UiState): void {
   syncSelected(state);
   settleLayout(state);
   renderMes(state);
-  const me = state.mes[state.active];
+  const me = state.mes[state.activeMe];
   if (!me) return;
   byId("editall").hidden = !state.editor;
   byId("arrange").hidden = !arranging;
@@ -83,12 +83,12 @@ function onKey(ev: KeyboardEvent, state: UiState): void {
   if (key === "Escape" && selected) return select(null);
   if (key === "PageDown" || key === "PageUp") {
     ev.preventDefault();
-    showBank(bankOf(state.mes[state.active]) + (key === "PageDown" ? 1 : -1));
+    showBank(bankOf(state.mes[state.activeMe]) + (key === "PageDown" ? 1 : -1));
     return;
   }
   if (key === "Tab") {
     ev.preventDefault();
-    act("me", { me: (state.active + 1) % state.mes.length });
+    act("me", { me: (state.activeMe + 1) % state.mes.length });
     return;
   }
   // 1-9: the visible PVW buttons as numbered on the page (with ctrl / cmd: to PGM)

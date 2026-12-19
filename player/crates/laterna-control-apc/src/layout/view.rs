@@ -19,7 +19,7 @@ pub(super) struct ApcView<'a> {
 
 impl<'a> ApcView<'a> {
     pub(super) fn of(s: &'a Snapshot) -> Option<ApcView<'a>> {
-        let me = s.active.min(s.mes.len().checked_sub(1)?);
+        let me = s.active_me.index().min(s.mes.len().checked_sub(1)?);
         let m = &s.mes[me];
         let banks = banks(&s.state, &m.name, &s.scenes, m.view.dsks.len());
         Some(ApcView { me, banks, bank: m.bank, show: s })

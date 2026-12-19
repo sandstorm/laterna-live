@@ -57,7 +57,7 @@ export function settings(scene: Scene, edit: boolean): HTMLElement {
     settingsOpen = !settingsOpen;
     redraw();
   };
-  const me = currentState().mes[currentState().active];
+  const me = currentState().mes[currentState().activeMe];
   const restartHint = restarts ? "runs on preview; at the take a fresh copy starts from its first frame" : "goes on air as it runs on preview";
   const rates = CAPS.includes(cap?.fps ?? 0) ? CAPS : [...CAPS, cap.fps];
   const rateOptions: Options<number> = rates.map((fps) => [fps, fps ? `${fps}/s` : "every frame"]);

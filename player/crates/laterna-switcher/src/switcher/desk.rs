@@ -53,7 +53,7 @@ pub(super) struct Desk {
     /// the latest answers: set by the loop and by the threads it starts for routings, retries and the setup
     pub(super) answers: Arc<Mutex<Answers>>,
     /// the ME control surfaces act on
-    pub(super) active: usize,
+    pub(super) active_me: MeId,
     pub(super) editor_reload: EditorReload,
     pub(super) always_on_top: AlwaysOnTop,
     /// the MEs as configured (`OutputsView::show_mes`)

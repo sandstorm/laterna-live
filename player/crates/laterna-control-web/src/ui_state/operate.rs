@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::api::command::ControllerView;
+use laterna_core::api::command::{ControllerView, MeId};
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
 use laterna_core::show::state::{Follows, Role, ShowState, Values, PRESETS};
@@ -34,7 +34,7 @@ pub struct UiState {
     pub layout: ShowState,
     pub mes: Vec<Me>,
     /// the ME Operate works on (index into `mes`)
-    pub active: usize,
+    pub active_me: MeId,
     pub log: Vec<String>,
     /// the cables editor is there
     pub editor: bool,
@@ -146,7 +146,7 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
         entries: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
         layout: (*snapshot.state).clone(),
         mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
-        active: snapshot.active,
+        active_me: snapshot.active_me,
         log: snapshot.log.clone(),
         editor: extra.editor,
         controller: controller(&snapshot.controller),

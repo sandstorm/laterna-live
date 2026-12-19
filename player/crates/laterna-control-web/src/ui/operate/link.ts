@@ -107,7 +107,7 @@ export function message(sent: Message): void {
 
 /** An action on the active ME (or `extra.me`); a scene's by its id (`extra.id`). */
 export function act(action: Action, extra: Partial<Act> = {}): void {
-  const body: Act = { action, me: state?.active ?? 0, ...extra };
+  const body: Act = { action, me: state?.activeMe ?? 0, ...extra };
   send({ act: body }, "/api/act", body);
 }
 

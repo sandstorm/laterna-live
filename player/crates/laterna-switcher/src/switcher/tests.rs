@@ -100,7 +100,7 @@ fn keys_and_the_active_me() {
     until(&h, "on air", |s| s.mes[0].view.dsks[1].on_air);
     h.send(Command::Show(ShowCommand::Bank(MeId(0), 2)));
     h.send(Command::Show(ShowCommand::ActiveMe(MeId(5))));
-    until(&h, "bank", |s| s.mes[0].bank == 2 && s.active == 0);
+    until(&h, "bank", |s| s.mes[0].bank == 2 && s.active_me == MeId(0));
 }
 
 /// Values are kept per scene; a preset brings them back.

@@ -152,8 +152,8 @@ function buildStrip(box: HTMLElement, scene: Scene): void {
 function builtFromOf(s: UiState, scene: Scene): string {
   const now = layout();
   const follows = (scene.params ?? []).map((param) => followText(scene.anims?.[param.name]));
-  const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.active];
-  const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.active]?.size ?? ""];
+  const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.activeMe];
+  const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.activeMe]?.size ?? ""];
   return JSON.stringify([follows, own, controls]);
 }
 

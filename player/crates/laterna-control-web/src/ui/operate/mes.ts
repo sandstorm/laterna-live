@@ -101,7 +101,7 @@ function meSummary(me: Me, index: number, active: boolean): HTMLElement {
 export function renderMes(state: UiState): void {
   renderAlarm(state);
   state.mes.forEach(recordLoad);
-  morphChildren(byId("mebar"), state.mes.map((me, i) => meSummary(me, i, i === state.active)));
-  morphChildren(byId("mes"), state.mes.map((me, i) => html`<button class=${i === state.active ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
+  morphChildren(byId("mebar"), state.mes.map((me, i) => meSummary(me, i, i === state.activeMe)));
+  morphChildren(byId("mes"), state.mes.map((me, i) => html`<button class=${i === state.activeMe ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
   if (!byId("flymore").hidden) renderHealth(state);
 }

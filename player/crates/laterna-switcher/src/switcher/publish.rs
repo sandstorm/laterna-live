@@ -16,7 +16,7 @@ impl Desk {
         let (scenes, per_frame) = (show.catalog.scenes(), show.state.per_frame());
         self.owner.publish(Snapshot {
             mes: self.me_snapshots(),
-            active: self.active,
+            active_me: self.active_me,
             groups: show.catalog.groups().to_vec(),
             info: self.scene_infos(&scenes, &per_frame),
             per_frame,

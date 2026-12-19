@@ -9,7 +9,7 @@ type Point = [number, number];
 
 /** The ME's size (the active one's), or `fallback`. */
 function meSize(fallback: Point): Point {
-  return state?.mes?.[state.active]?.size ?? fallback;
+  return state?.mes?.[state.activeMe]?.size ?? fallback;
 }
 
 /** A point's range: its own, else 0..1, or 0..the ME's size for one in pixels (an ISF point2D without MIN / MAX). */

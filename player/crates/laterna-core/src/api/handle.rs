@@ -74,8 +74,8 @@ mod tests {
         std::thread::spawn(move || other.send(Command::Me(MeId(0), MeCommand::Cut))).join().unwrap();
         h.send(Command::Me(MeId(0), MeCommand::Auto));
         assert_eq!(owner.commands().collect::<Vec<_>>(), [Command::Me(MeId(0), MeCommand::Cut), Command::Me(MeId(0), MeCommand::Auto)]);
-        owner.publish(Snapshot { active: 1, ..Default::default() });
-        assert_eq!(h.snapshot().active, 1);
+        owner.publish(Snapshot { active_me: MeId(1), ..Default::default() });
+        assert_eq!(h.snapshot().active_me, MeId(1));
         drop(owner);
         h.send(Command::Me(MeId(0), MeCommand::Cut));
     }

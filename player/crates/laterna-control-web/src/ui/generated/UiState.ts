@@ -5,6 +5,7 @@ import type { Controller } from "./Controller.ts";
 import type { EditorReload } from "./EditorReload.ts";
 import type { Group } from "./Group.ts";
 import type { Me } from "./Me.ts";
+import type { MeId } from "./MeId.ts";
 import type { Scene } from "./Scene.ts";
 import type { ShowState } from "./ShowState.ts";
 import type { WindowMode } from "./WindowMode.ts";
@@ -24,7 +25,7 @@ layout: ShowState, mes: Array<Me>,
 /**
  * the ME Operate works on (index into `mes`)
  */
-active: number, log: Array<string>, 
+activeMe: MeId, log: Array<string>, 
 /**
  * the cables editor is there
  */
