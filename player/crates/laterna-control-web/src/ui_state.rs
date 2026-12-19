@@ -165,7 +165,7 @@ mod tests {
             scenes: Arc::new(vec![scene("led/a b"), scene("led/lt-x")]),
             info: vec![SceneInfo { kind: "cables", ..Default::default() }, SceneInfo { kind: "isf", restart: true, ..Default::default() }],
             groups: vec![Group { name: "LED".into(), folder: "led".into(), restart: None }],
-            state: Arc::new(ShowState { roles: [("led/lt-x".to_string(), laterna_core::show_state::Role::Key)].into(), ..Default::default() }),
+            state: Arc::new(ShowState::default().with_role("led/lt-x", laterna_core::show_state::Role::Key)),
             ..Default::default()
         };
         let v = state(&s, &x);

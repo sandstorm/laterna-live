@@ -260,7 +260,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(r.join(LAYOUT)).unwrap(), layout, "never touched");
         std::fs::write(r.join(STATE), r#"{"version": 3, "order": ["g/lt-b"], "roles": {"g/lt-b": "key"}}"#).unwrap();
         let s = FolderStore::open(r.clone()).load().unwrap();
-        assert_eq!((s.order.clone(), s.role("g/lt-b"), s.role("g/a")), (vec!["g/lt-b".to_string()], Role::Key, Role::Background));
+        assert_eq!((s.order().to_vec(), s.role("g/lt-b"), s.role("g/a")), (vec!["g/lt-b".to_string()], Role::Key, Role::Background));
     }
 
     /// A state.json cut in half is kept aside; the show starts empty.
@@ -284,7 +284,7 @@ mod tests {
         let r = root.path().to_path_buf();
         let file = r.join(STATE);
         let store = FolderStore::open(r.clone());
-        let state = |o: String| ShowState { order: vec![o], ..Default::default() };
+        let state = |o: String| ShowState::default().with_layout(laterna_core::show_state::Layout { order: vec![o], ..Default::default() });
         store.save(&state("first".into()));
         assert!(!file.exists(), "not at once");
         std::thread::sleep(QUIET + Duration::from_millis(300));
@@ -318,7 +318,7 @@ mod tests {
         let store = FolderStore::open(root.path().to_path_buf());
         let t = Instant::now();
         while !file.exists() && t.elapsed() < AT_MOST * 2 {
-            store.save(&ShowState { sel: Some(format!("{:?}", t.elapsed())), ..Default::default() });
+            store.save(&ShowState::default().with_sel(Some(format!("{:?}", t.elapsed()))));
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(file.exists());

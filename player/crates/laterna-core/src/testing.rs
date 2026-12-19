@@ -154,8 +154,7 @@ pub fn test_show() -> (Show, Arc<MemoryStore>) {
     let scene = |name: &str, file: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(file) };
     let scenes = vec![scene("01-red", RED), scene("02-glow", GLOW), scene("03-lt-key", RED), scene("04-red", RED)];
     // 03-lt-key is a key
-    let mut state = ShowState::default();
-    state.set_role("video/03-lt-key", Role::Key);
+    let state = ShowState::default().with_role("video/03-lt-key", Role::Key);
     let store = Arc::new(MemoryStore::new(state));
     let show = Show::with(Catalog::fixed(root.clone(), groups, scenes), Box::new(store.clone()), Arc::new(TestLoader), false).expect("a test show");
     (show, store)

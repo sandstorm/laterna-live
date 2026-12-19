@@ -368,7 +368,7 @@ mod tests {
     }
 
     fn sel(id: Option<&str>) -> Snapshot {
-        show(ShowState { sel: id.map(String::from), ..Default::default() })
+        show(ShowState::default().with_sel(id.map(String::from)))
     }
 
     /// A layout and the show it reads; `press` etc. return what it asks the show to do.
@@ -426,8 +426,7 @@ mod tests {
         snap.mes[0].layer = 1;
         a.s = snap.clone();
         assert!(a.press(ROW_PVW, 2).is_empty());
-        let mut state = ShowState::default();
-        state.set_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "layers": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
+        let state = ShowState::default().with_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "layers": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
         snap.state = Arc::new(state);
         a.s = snap;
         assert_eq!(a.press(ROW_PVW, 2)[1], me(MeCommand::Cue("sh/b".into())));
@@ -451,8 +450,7 @@ mod tests {
         // let go early: recalls, if it holds something
         a.press(ROW_PRESETS + 1, 0);
         assert!(a.release(ROW_PRESETS + 1, 0).is_empty(), "an empty slot");
-        let mut state = ShowState { sel: Some("sh/a".into()), ..Default::default() };
-        state.store_preset("sh/a", 8, Default::default());
+        let state = ShowState::default().with_sel(Some("sh/a".into())).with_preset("sh/a", 8, Default::default());
         a.s = show(state);
         assert!(a.press(ROW_PRESETS + 1, 0).is_empty(), "on letting go");
         assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(ValueCommand::RecallPreset(8))]);

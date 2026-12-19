@@ -76,7 +76,7 @@ mod tests {
         drop(show);
         let again = open(root.clone(), groups(), false).unwrap();
         assert_eq!((again.state.brightness("LED"), again.state.sel().as_deref()), (0.42, Some("bg/01-a")));
-        assert_eq!(again.state.read(|s| s.order.clone()), ["lt/03-lt-x"]);
+        assert_eq!(again.state.read(|s| s.order().to_vec()), ["lt/03-lt-x"]);
         assert!(open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), restart: None }], false).is_err(), "no scenes");
         let _ = std::fs::remove_dir_all(&root);
     }

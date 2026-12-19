@@ -15,13 +15,12 @@ use parking_lot::Mutex;
 use serde_json::Value;
 
 pub struct State {
-    state: Mutex<ShowState>,
+    /// the state as last changed, handed out whole (`shared`)
+    state: Mutex<Arc<ShowState>>,
     per_frame: ArcSwap<PerFrame>,
     store: Box<dyn Store>,
     /// --restart-at-take: backgrounds restart on take too
     restart_backgrounds: bool,
-    /// the state as last handed out (`shared`); None after a change
-    shared: Mutex<Option<Arc<ShowState>>>,
     /// a measuring run: what was on air last is neither used nor changed
     pub measuring: AtomicBool,
     /// the layer shown, per ME (not kept)
@@ -32,13 +31,12 @@ impl State {
     /// The state `store` kept; a SEL scene that is gone is none.
     pub fn load(store: Box<dyn Store>, scenes: &[Scene], restart_backgrounds: bool) -> Result<State, String> {
         let mut s = store.load()?;
-        if s.sel.as_ref().is_some_and(|id| !scenes.iter().any(|e| e.id == *id)) {
-            s.sel = None;
+        if s.sel().is_some_and(|id| !scenes.iter().any(|e| e.id == id)) {
+            s = s.with_sel(None);
         }
         Ok(State {
             per_frame: ArcSwap::from_pointee(s.per_frame(restart_backgrounds)),
-            state: Mutex::new(s),
-            shared: Default::default(),
+            state: Mutex::new(Arc::new(s)),
             store,
             restart_backgrounds,
             measuring: AtomicBool::new(false),
@@ -56,17 +54,17 @@ impl State {
         f(&self.state.lock())
     }
 
-    /// Changes the state: then published to the MEs (if what they read changed) and handed to the store.
-    pub fn change<R>(&self, f: impl FnOnce(&mut ShowState) -> R) -> R {
+    /// Replaces the state by what `f` makes of it: then published to the MEs (if what they read changed) and handed
+    /// to the store.
+    pub fn change(&self, f: impl FnOnce(&ShowState) -> ShowState) {
         let mut s = self.state.lock();
-        let r = f(&mut s);
-        *self.shared.lock() = None;
-        let pf = s.per_frame(self.restart_backgrounds);
+        let new = f(&s);
+        let pf = new.per_frame(self.restart_backgrounds);
         if *self.per_frame.load().as_ref() != pf {
             self.per_frame.store(Arc::new(pf));
         }
-        self.store.save(&s);
-        r
+        self.store.save(&new);
+        *s = Arc::new(new);
     }
 
     /// Writes what is not written yet (quitting).
@@ -81,12 +79,12 @@ impl State {
 
     /// A new layout, in effect at once; the control values, presets and the rest stay.
     pub fn set_layout(&self, l: Layout) {
-        self.change(|s| s.set_layout(l));
+        self.change(|s| s.clone().with_layout(l));
     }
 
     /// The whole state, for the snapshot (the same `Arc` until it changes).
     pub fn shared(&self) -> Arc<ShowState> {
-        self.shared.lock().get_or_insert_with(|| Arc::new(self.state.lock().clone())).clone()
+        self.state.lock().clone()
     }
 
     /// The layer (`layers`) an ME shows on control surfaces.
@@ -99,11 +97,11 @@ impl State {
 
     /// The SEL scene (whose controls are shown).
     pub fn sel(&self) -> Option<String> {
-        self.read(|s| s.sel.clone())
+        self.read(|s| s.sel().map(String::from))
     }
     pub fn set_sel(&self, id: Option<String>) {
         if self.sel() != id {
-            self.change(|s| s.sel = id);
+            self.change(|s| s.clone().with_sel(id));
         }
     }
 
@@ -120,20 +118,17 @@ impl State {
         if self.measuring.load(Ordering::Relaxed) || self.read(|s| s.last_on(me)).as_ref() == Some(&on) {
             return;
         }
-        self.change(|s| s.set_last_on(me, on));
+        self.change(|s| s.clone().with_last_on(me, on));
     }
 
     /// These MEs (old name, new name) keep their layers, buttons, brightness and what was on them.
     pub fn rename_mes(&self, renamed: &[(String, String)]) {
-        self.change(|s| s.rename_mes(renamed));
+        self.change(|s| s.clone().with_mes_renamed(renamed));
     }
 
     /// --no-restore: starts with black programs and nothing selected, as if the show never ran.
     pub fn forget_last(&self) {
-        self.change(|s| {
-            s.on.clear();
-            s.sel = None;
-        });
+        self.change(|s| s.clone().without_on_air().with_sel(None));
     }
 
     /// An ME's brightness 0..1 as last set (1 if never).
@@ -141,7 +136,7 @@ impl State {
         self.read(|s| s.brightness(me))
     }
     pub fn set_brightness(&self, me: &str, v: f64) {
-        self.change(|s| s.set_brightness(me, v));
+        self.change(|s| s.clone().with_brightness(me, v));
     }
 
     /// The values set for the scene `id` ({name: value}; the rest are at their defaults).
@@ -177,7 +172,7 @@ pub mod tests {
         let before = st.per_frame();
         st.set_sel(Some("x".into()));
         assert!(Arc::ptr_eq(&before, &st.per_frame()), "nothing the MEs read: the same");
-        assert_eq!(store.saved().sel.as_deref(), Some("x"));
+        assert_eq!(store.saved().sel(), Some("x"));
         st.set_layout(Layout::parse(&serde_json::json!({"order": [], "cap": {"g/a": {"fps": 5}}})).unwrap());
         assert_eq!(st.per_frame().cap("g/a").fps, 5.0);
         let n = store.saves();
@@ -193,7 +188,7 @@ pub mod tests {
 
     #[test]
     fn sel_that_is_gone_is_none() {
-        let store = MemoryStore::new(ShowState { sel: Some("g/gone".into()), ..Default::default() });
+        let store = MemoryStore::new(ShowState::default().with_sel(Some("g/gone".into())));
         assert_eq!(State::load(Box::new(store), &[], false).unwrap().sel(), None);
     }
 }

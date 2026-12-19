@@ -111,7 +111,7 @@ impl Controls {
     }
 
     fn set_follows(&self, id: &str, follows: Values) {
-        self.state.change(|s| s.set_follows(id, follows));
+        self.state.change(|s| s.clone().with_follows(id, follows));
         let a = self.follows_of(id);
         for s in self.sources.running(id) {
             s.set_follows(&self.beat, a.clone());
@@ -126,7 +126,7 @@ impl Controls {
         }
         // what it followed is kept, one per mode, for `next_anim`
         if let Some(old) = all.remove(name).filter(|old| old["mode"] != v["mode"]) {
-            self.state.change(|s| s.keep_follow(id, name, old));
+            self.state.change(|s| s.clone().with_kept_follow(id, name, old));
         }
         if !v.is_null() {
             all.insert(name.to_string(), v.clone());
@@ -190,7 +190,7 @@ impl Controls {
     /// A command to the beat; its settings are kept.
     pub fn beat(&self, c: BeatCommand) {
         if let Some(b) = self.beat.command(c) {
-            self.state.change(|s| s.beat = Some(b));
+            self.state.change(|s| s.clone().with_beat(b));
         }
     }
 
@@ -198,7 +198,7 @@ impl Controls {
     pub fn set_param(&self, id: &str, name: &str, v: Value) {
         let event = self.param_defs(id).iter().any(|p| p.name == name && p.kind == ParamKind::Event);
         if !event {
-            self.state.change(|s| s.set_value(id, name, v.clone()));
+            self.state.change(|s| s.clone().with_value(id, name, v.clone()));
         }
         for s in self.sources.running(id) {
             s.set_param(name, self.for_source(v.clone()));
@@ -244,7 +244,7 @@ impl Controls {
                 s.set_param(&p.name, self.for_source(v.clone()));
             }
         }
-        self.state.change(|s| s.set_values(id, values));
+        self.state.change(|s| s.clone().with_values(id, values));
     }
 
     /// Back to the defaults, nothing animated.
@@ -260,7 +260,7 @@ impl Controls {
         }
         let values = self.state.values(id);
         let snap: Values = self.param_defs(id).iter().filter(|p| p.kind != ParamKind::Event).map(|p| (p.name.clone(), values.get(&p.name).cloned().unwrap_or_else(|| p.default.clone()))).collect();
-        self.state.change(|s| s.store_preset(id, k, snap));
+        self.state.change(|s| s.clone().with_preset(id, k, snap));
     }
 
     /// Recalls slot `k` (an empty slot does nothing).
@@ -426,7 +426,7 @@ mod tests {
         // kept in the state (the store writes it); a new layout keeps them
         show.state.set_layout(crate::show_state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
         controls.set_param("video/02-glow", "level", json!(0.25));
-        assert_eq!(store.saved().params["video/02-glow"]["level"], json!(0.25));
-        assert!(store.saved().presets["video/02-glow"].contains_key("3"));
+        assert_eq!(store.saved().values("video/02-glow")["level"], json!(0.25));
+        assert!(store.saved().presets("video/02-glow")[2]);
     }
 }

@@ -35,7 +35,7 @@ impl Show {
     pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn SourceLoader>, restart_backgrounds: bool) -> Result<Show, String> {
         let catalog = Arc::new(catalog);
         let state = Arc::new(State::load(store, &catalog.scenes(), restart_backgrounds)?);
-        let beat = Arc::new(Beat::new(state.read(|s| s.beat.clone()).unwrap_or_default()));
+        let beat = Arc::new(Beat::new(state.read(|s| s.beat().cloned()).unwrap_or_default()));
         let sources = Arc::new(SourceRegistry::new(loader));
         let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
         Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, shaders: Default::default() })

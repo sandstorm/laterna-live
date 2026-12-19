@@ -172,10 +172,9 @@ pub mod testing {
         #[test]
         fn gives_back_what_was_saved() {
             let m = MemoryStore::default();
-            let mut s = m.load().unwrap();
+            let s = m.load().unwrap();
             assert_eq!(s, ShowState::default());
-            s.set_brightness("LED", 0.5);
-            m.save(&s);
+            m.save(&s.with_brightness("LED", 0.5));
             assert_eq!((m.load().unwrap().brightness("LED"), m.saves()), (0.5, 1));
         }
     }

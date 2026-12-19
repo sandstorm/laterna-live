@@ -17,7 +17,7 @@ pub type Slots = Vec<Vec<Option<usize>>>;
 
 /// The scenes with a button on this ME, group by group: the state's order first, the rest as the catalog lists them.
 fn in_order(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Vec<usize> {
-    let mut cols: Vec<usize> = state.order.iter().filter_map(|id| scenes.iter().position(|e| e.id == *id)).collect();
+    let mut cols: Vec<usize> = state.order().iter().filter_map(|id| scenes.iter().position(|e| e.id == *id)).collect();
     for i in 0..scenes.len() {
         if !cols.contains(&i) {
             cols.push(i);
@@ -30,7 +30,7 @@ fn in_order(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Vec<u
 
 /// The layers of an ME (the page has the same: control.html `layersOf`).
 pub fn layers(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Slots {
-    let own = state.layers.get(me);
+    let own = state.layers(me);
     let mut all: Slots = match own.and_then(|l| l.slots.as_ref()) {
         Some(ls) => ls.iter().map(|l| l.iter().map(|id| id.as_ref().and_then(|id| scenes.iter().position(|e| e.id == *id))).collect()).collect(),
         None => in_order(state, me, scenes, keys).chunks(own.map_or(*COLS.start(), |l| l.cols) as usize).map(|c| c.iter().map(|i| Some(*i)).collect()).collect(),
@@ -40,15 +40,10 @@ pub fn layers(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Slo
 }
 
 /// An ME's layers with what is not understood left out.
-pub fn clean(l: &mut MeLayers) {
-    l.cols = l.cols.clamp(*COLS.start(), *COLS.end());
-    if let Some(ls) = &mut l.slots {
-        ls.truncate(LAYERS);
-        for l in ls.iter_mut() {
-            l.truncate(*COLS.end() as usize);
-        }
-    }
-    l.names = l.names.take().filter(|ns| ns.iter().any(|n| clean_name(n).is_some())).map(|ns| ns.iter().take(LAYERS).map(|n| Value::String(clean_name(n).unwrap_or_default())).collect());
+pub fn cleaned(l: MeLayers) -> MeLayers {
+    let slots = l.slots.map(|ls| ls.into_iter().take(LAYERS).map(|l| l.into_iter().take(*COLS.end() as usize).collect()).collect());
+    let names = l.names.filter(|ns| ns.iter().any(|n| clean_name(n).is_some())).map(|ns| ns.iter().take(LAYERS).map(|n| Value::String(clean_name(n).unwrap_or_default())).collect());
+    MeLayers { cols: l.cols.clamp(*COLS.start(), *COLS.end()), slots, names }
 }
 
 /// A name from the page: one short line (None: empty, so the usual one).

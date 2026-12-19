@@ -530,7 +530,7 @@ impl Desk {
             },
             ShowCommand::SceneSaved(id) => self.route_saved(id.as_str()),
             ShowCommand::Layout(l) => show.state.set_layout(l),
-            ShowCommand::Role(id, role) => show.state.change(|s| s.set_role(id.as_str(), role)),
+            ShowCommand::Role(id, role) => show.state.change(|s| s.clone().with_role(id.as_str(), role)),
             ShowCommand::Beat(b) => show.controls.beat(b),
             ShowCommand::Select(id) => show.state.set_sel(id.map(|i| i.0)),
             ShowCommand::ActiveMe(MeId(i)) => {
@@ -833,7 +833,7 @@ mod tests {
         let (sw, _) = start(&gl);
         let h = sw.handle();
         let glow = id("02-glow");
-        let level = |s: &Snapshot| s.state.params.get(glow.as_str()).and_then(|v| v.get("level")).cloned();
+        let level = |s: &Snapshot| s.state.values(glow.as_str()).get("level").cloned();
         let set = |v: f64| h.send(Command::Values(glow.clone(), ValueCommand::Set { name: "level".into(), value: json!(v) }));
         set(0.5);
         until(&h, "set", |s| level(s) == Some(json!(0.5)));

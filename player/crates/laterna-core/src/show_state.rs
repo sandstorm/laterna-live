@@ -186,43 +186,43 @@ impl Layout {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ShowState {
-    pub version: u32,
+    version: u32,
     /// the columns' order, by id (the scenes not named follow as the catalog lists them)
-    pub order: Vec<String>,
+    order: Vec<String>,
     /// background or key, by id (a scene not named: a background)
-    pub roles: BTreeMap<String, Role>,
+    roles: BTreeMap<String, Role>,
     /// restart on take, by id (else the group's, else by role)
-    pub restart: BTreeMap<String, bool>,
-    pub cap: BTreeMap<String, FrameRateCap>,
-    pub scale: BTreeMap<String, RenderScale>,
+    restart: BTreeMap<String, bool>,
+    cap: BTreeMap<String, FrameRateCap>,
+    scale: BTreeMap<String, RenderScale>,
     /// visible buttons: ME or "*", row ("pvw", "pgm", "key1".."key8"), id
-    pub vis: BTreeMap<String, BTreeMap<String, BTreeMap<String, bool>>>,
-    pub layers: BTreeMap<String, MeLayers>,
+    vis: BTreeMap<String, BTreeMap<String, BTreeMap<String, bool>>>,
+    layers: BTreeMap<String, MeLayers>,
     /// what the page calls a scene instead of its folder's name, by id (strings)
-    pub names: BTreeMap<String, Value>,
+    names: BTreeMap<String, Value>,
     /// control values set, by id
-    pub params: BTreeMap<String, Values>,
+    params: BTreeMap<String, Values>,
     /// by id, by slot "1".."14": every control value
-    pub presets: BTreeMap<String, BTreeMap<String, Values>>,
+    presets: BTreeMap<String, BTreeMap<String, Values>>,
     /// what values follow, by id: {name: follow}
     #[serde(rename = "anims")]
-    pub follows: BTreeMap<String, Values>,
+    follows: BTreeMap<String, Values>,
     /// what a value followed last, by id and name: {mode: follow}
     #[serde(rename = "animsOff")]
-    pub follows_off: BTreeMap<String, BTreeMap<String, Value>>,
+    follows_off: BTreeMap<String, BTreeMap<String, Value>>,
     /// what the values followed when a preset was stored, by id and slot
     #[serde(rename = "presetAnims")]
-    pub preset_follows: BTreeMap<String, BTreeMap<String, Option<Values>>>,
+    preset_follows: BTreeMap<String, BTreeMap<String, Option<Values>>>,
     /// per ME, 0..1
-    pub brightness: BTreeMap<String, f64>,
+    brightness: BTreeMap<String, f64>,
     /// per ME: what was on program and preview
-    pub on: BTreeMap<String, OnAir>,
-    pub beat: Option<BeatSettings>,
+    on: BTreeMap<String, OnAir>,
+    beat: Option<BeatSettings>,
     /// the SEL scene
-    pub sel: Option<String>,
+    sel: Option<String>,
     /// fields this version does not know: kept as they are
     #[serde(flatten)]
-    pub other: BTreeMap<String, Value>,
+    other: BTreeMap<String, Value>,
 }
 
 impl Default for ShowState {
@@ -257,20 +257,18 @@ pub fn row_name(k: &str) -> bool {
 }
 
 impl ShowState {
-    /// From JSON (a file, a test); what is not understood is left out (`clean`).
+    /// From JSON (a file, a test); what is not understood is left out (`cleaned`).
     pub fn from_json(v: &Value) -> Result<ShowState, String> {
-        let mut s = ShowState::deserialize(v).map_err(|e| e.to_string())?;
-        s.clean();
-        Ok(s)
+        Ok(ShowState::deserialize(v).map_err(|e| e.to_string())?.cleaned())
     }
 
     pub fn to_json(&self) -> Value {
         serde_json::to_value(self).unwrap_or(Value::Null)
     }
 
-    /// Keeps only what makes sense: caps above 0 fps (at most 240), scales of a half or a quarter, row names in
-    /// "vis", brightness 0..1, layers and names as the page can show them.
-    pub fn clean(&mut self) {
+    /// Only what makes sense: caps above 0 fps (at most 240), scales of a half or a quarter, row names in "vis",
+    /// brightness 0..1, layers and names as the page can show them.
+    fn cleaned(mut self) -> ShowState {
         self.version = VERSION;
         self.cap.retain(|_, c| c.fps > 0.0);
         for c in self.cap.values_mut() {
@@ -283,25 +281,53 @@ impl ShowState {
         for b in self.brightness.values_mut() {
             *b = if b.is_finite() { b.clamp(0.0, 1.0) } else { 1.0 };
         }
-        for l in self.layers.values_mut() {
-            crate::layers::clean(l);
-        }
-        self.names = std::mem::take(&mut self.names).into_iter().filter_map(|(id, n)| Some((id, Value::String(crate::layers::clean_name(&n)?)))).collect();
-        if let Some(b) = &self.beat {
-            self.beat = Some(BeatSettings::default().with(&serde_json::to_value(b).unwrap_or_default()));
-        }
+        self.layers = self.layers.into_iter().map(|(me, l)| (me, crate::layers::cleaned(l))).collect();
+        self.names = self.names.into_iter().filter_map(|(id, n)| Some((id, Value::String(crate::layers::clean_name(&n)?)))).collect();
+        self.beat = self.beat.map(|b| BeatSettings::default().with(&serde_json::to_value(b).unwrap_or_default()));
+        self
     }
 
-    /// The page's layout, in effect from now on; the rest (values, presets, brightness, …) stays.
-    pub fn set_layout(&mut self, l: Layout) {
-        self.order = l.order;
-        self.restart = l.restart;
-        self.cap = l.cap;
-        self.scale = l.scale;
-        self.vis = l.vis;
-        self.layers = l.layers;
-        self.names = l.names;
-        self.clean();
+    /// With the page's layout; the rest (values, presets, brightness, …) stays.
+    pub fn with_layout(self, l: Layout) -> ShowState {
+        ShowState { order: l.order, restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, layers: l.layers, names: l.names, ..self }.cleaned()
+    }
+
+    /// The columns' order, by id (the scenes not named follow as the catalog lists them).
+    pub fn order(&self) -> &[String] {
+        &self.order
+    }
+
+    /// An ME's own layers (None: its scenes one after the other).
+    pub fn layers(&self, me: &str) -> Option<&MeLayers> {
+        self.layers.get(me)
+    }
+
+    /// What the page calls a scene instead of its folder's name.
+    pub fn name(&self, id: &str) -> Option<&str> {
+        self.names.get(id).and_then(|n| n.as_str())
+    }
+
+    /// The beat's input and smoothing, as last chosen (None: never).
+    pub fn beat(&self) -> Option<&BeatSettings> {
+        self.beat.as_ref()
+    }
+
+    pub fn with_beat(self, beat: BeatSettings) -> ShowState {
+        ShowState { beat: Some(beat), ..self }
+    }
+
+    /// The SEL scene.
+    pub fn sel(&self) -> Option<&str> {
+        self.sel.as_deref()
+    }
+
+    pub fn with_sel(self, sel: Option<String>) -> ShowState {
+        ShowState { sel, ..self }
+    }
+
+    /// With nothing known on the MEs' programs and previews.
+    pub fn without_on_air(self) -> ShowState {
+        ShowState { on: BTreeMap::new(), ..self }
     }
 
     /// What an ME's frame loop reads from the state (`PerFrame`).
@@ -321,11 +347,12 @@ impl ShowState {
         self.roles.get(id).copied().unwrap_or_default()
     }
 
-    pub fn set_role(&mut self, id: &str, role: Role) {
+    pub fn with_role(mut self, id: &str, role: Role) -> ShowState {
         match role {
             Role::Background => drop(self.roles.remove(id)),
             Role::Key => drop(self.roles.insert(id.to_string(), role)),
         }
+        self
     }
 
     /// An ME's brightness 0..1 as last set (1 if never).
@@ -333,8 +360,9 @@ impl ShowState {
         self.brightness.get(me).copied().unwrap_or(1.0)
     }
 
-    pub fn set_brightness(&mut self, me: &str, v: f64) {
+    pub fn with_brightness(mut self, me: &str, v: f64) -> ShowState {
         self.brightness.insert(me.to_string(), (v.clamp(0.0, 1.0) * 1000.0).round() / 1000.0);
+        self
     }
 
     /// What an ME had on program and preview (None: nothing known).
@@ -342,18 +370,14 @@ impl ShowState {
         self.on.get(me).map(|o| (o.pgm.clone(), o.pvw.clone()))
     }
 
-    /// Keeps what an ME has on program and preview; whether that is new.
-    pub fn set_last_on(&mut self, me: &str, (pgm, pvw): LastOn) -> bool {
-        let new = OnAir { pgm, pvw };
-        if self.on.get(me) == Some(&new) {
-            return false;
-        }
-        self.on.insert(me.to_string(), new);
-        true
+    /// With what an ME has on program and preview.
+    pub fn with_last_on(mut self, me: &str, (pgm, pvw): LastOn) -> ShowState {
+        self.on.insert(me.to_string(), OnAir { pgm, pvw });
+        self
     }
 
     /// These MEs (old name, new name) keep their layers, buttons, brightness and what was on them.
-    pub fn rename_mes(&mut self, renamed: &[(String, String)]) {
+    pub fn with_mes_renamed(mut self, renamed: &[(String, String)]) -> ShowState {
         fn moved<T>(m: &mut BTreeMap<String, T>, renamed: &[(String, String)]) {
             let out: Vec<(String, T)> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), m.remove(old)?))).collect();
             m.extend(out);
@@ -362,6 +386,7 @@ impl ShowState {
         moved(&mut self.vis, renamed);
         moved(&mut self.brightness, renamed);
         moved(&mut self.on, renamed);
+        self
     }
 
     /// The values set for the scene `id` (the rest are at their defaults).
@@ -369,17 +394,19 @@ impl ShowState {
         self.params.get(id).cloned().unwrap_or_default()
     }
 
-    pub fn set_value(&mut self, id: &str, name: &str, v: Value) {
+    pub fn with_value(mut self, id: &str, name: &str, v: Value) -> ShowState {
         self.params.entry(id.to_string()).or_default().insert(name.to_string(), v);
+        self
     }
 
-    /// All values of `id` (none: all at their defaults).
-    pub fn set_values(&mut self, id: &str, values: Values) {
+    /// With all values of `id` (none: all at their defaults).
+    pub fn with_values(mut self, id: &str, values: Values) -> ShowState {
         if values.is_empty() {
             self.params.remove(id);
         } else {
             self.params.insert(id.to_string(), values);
         }
+        self
     }
 
     /// Which preset slots of `id` hold something.
@@ -388,14 +415,15 @@ impl ShowState {
         std::array::from_fn(|k| p.is_some_and(|p| p.contains_key(&(k + 1).to_string())))
     }
 
-    /// Stores `values` and what the values of `id` follow now in slot `k` (1..=14).
-    pub fn store_preset(&mut self, id: &str, k: usize, values: Values) {
+    /// With `values`, and what the values of `id` follow now, in slot `k` (1..=14; another slot: unchanged).
+    pub fn with_preset(mut self, id: &str, k: usize, values: Values) -> ShowState {
         if !(1..=PRESETS).contains(&k) {
-            return;
+            return self;
         }
         self.presets.entry(id.to_string()).or_default().insert(k.to_string(), values);
         let follows = self.follows.get(id).cloned();
         self.preset_follows.entry(id.to_string()).or_default().insert(k.to_string(), follows);
+        self
     }
 
     /// Slot `k` of `id`: the values and what they followed (None: empty).
@@ -410,12 +438,13 @@ impl ShowState {
         self.follows.get(id).cloned().unwrap_or_default()
     }
 
-    pub fn set_follows(&mut self, id: &str, follows: Values) {
+    pub fn with_follows(mut self, id: &str, follows: Values) -> ShowState {
         if follows.is_empty() {
             self.follows.remove(id);
         } else {
             self.follows.insert(id.to_string(), follows);
         }
+        self
     }
 
     /// What `name` of `id` followed last, per mode ({"beat": …, "audio": …}).
@@ -423,11 +452,12 @@ impl ShowState {
         self.follows_off.get(id).and_then(|m| m.get(name)).and_then(|kept| kept.as_object()).cloned().unwrap_or_default()
     }
 
-    /// Keeps `old` (a follow) as what `name` of `id` followed last in its mode.
-    pub fn keep_follow(&mut self, id: &str, name: &str, old: Value) {
+    /// With `old` (a follow) kept as what `name` of `id` followed last in its mode.
+    pub fn with_kept_follow(mut self, id: &str, name: &str, old: Value) -> ShowState {
         let mut kept = self.kept_follows(id, name);
         kept.insert(old["mode"].as_str().unwrap_or_default().to_string(), old);
         self.follows_off.entry(id.to_string()).or_default().insert(name.to_string(), Value::Object(kept));
+        self
     }
 
     /// The button rule (the page's `visible`): the ME's setting, else "*", else by role (keys on the key rows,
@@ -522,37 +552,30 @@ mod tests {
 
     #[test]
     fn the_pages_layout() {
-        let mut s = ShowState::default();
-        s.set_value("x", "level", json!(1));
-        s.set_brightness("LED", 0.4217);
+        let s = ShowState::default().with_value("x", "level", json!(1)).with_brightness("LED", 0.4217);
         assert!(Layout::parse(&json!({"order": [1]})).is_err());
         assert!(Layout::parse(&json!({"restart": {}})).is_err(), "order is needed");
-        s.set_layout(Layout::parse(&json!({"order": ["x"], "cap": {"x": {"fps": 0}}, "restart": {"x": true}})).unwrap());
+        let s = s.with_layout(Layout::parse(&json!({"order": ["x"], "cap": {"x": {"fps": 0}}, "restart": {"x": true}})).unwrap());
         assert_eq!((s.order.clone(), s.cap.len(), s.restart["x"]), (vec!["x".to_string()], 0, true));
         assert_eq!((s.values("x")["level"].clone(), s.brightness("LED")), (json!(1), 0.422), "the rest stays");
     }
 
     #[test]
     fn mes_renamed_crosswise() {
-        let mut s = ShowState::default();
-        s.set_last_on("A", (Some("x".into()), None));
-        s.set_brightness("B", 0.5);
-        s.rename_mes(&[("A".into(), "B".into()), ("B".into(), "A".into())]);
+        let s = ShowState::default().with_last_on("A", (Some("x".into()), None)).with_brightness("B", 0.5);
+        let s = s.with_mes_renamed(&[("A".into(), "B".into()), ("B".into(), "A".into())]);
         assert_eq!((s.last_on("A"), s.last_on("B")), (None, Some((Some("x".into()), None))));
         assert_eq!(s.brightness("A"), 0.5);
     }
 
     #[test]
     fn presets_and_follows() {
-        let mut s = ShowState::default();
         let up = json!({"mode": "audio", "band": "all"});
-        s.set_follows("x", Values::from_iter([("level".to_string(), up.clone())]));
-        s.store_preset("x", 4, Values::from_iter([("level".to_string(), json!(0.5))]));
-        s.store_preset("x", 15, Values::new());
+        let s = ShowState::default().with_follows("x", Values::from_iter([("level".to_string(), up.clone())]));
+        let s = s.with_preset("x", 4, Values::from_iter([("level".to_string(), json!(0.5))])).with_preset("x", 15, Values::new());
         assert_eq!(s.presets("x"), std::array::from_fn(|k| k == 3));
         assert_eq!(s.preset("x", 4).unwrap().1["level"], up);
-        s.keep_follow("x", "level", up.clone());
-        s.keep_follow("x", "level", json!({"mode": "beat", "curve": "sine"}));
+        let s = s.with_kept_follow("x", "level", up.clone()).with_kept_follow("x", "level", json!({"mode": "beat", "curve": "sine"}));
         assert_eq!(s.kept_follows("x", "level").keys().collect::<Vec<_>>(), ["audio", "beat"]);
     }
 
@@ -560,23 +583,31 @@ mod tests {
     fn restart_and_visibility() {
         let scene = |id: &str, group| Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group, file: Default::default() };
         let groups = [Group { name: "bg".into(), folder: "bg".into(), restart: None }, Group { name: "lt".into(), folder: "lt".into(), restart: Some(true) }];
-        let mut s = ShowState::default();
-        s.restart.insert("bg/a".into(), true);
+        let s = ShowState::from_json(&json!({"restart": {"bg/a": true}})).unwrap();
         let f = s.per_frame(false);
         assert!(f.restart(&scene("bg/a", 0), &groups), "set for it");
         assert!(!f.restart(&scene("bg/b", 0), &groups));
         assert!(!f.restart(&scene("bg/lt-x", 0), &groups), "no name rule: a background");
-        s.set_role("bg/k", Role::Key);
+        let s = s.with_role("bg/k", Role::Key);
         let f = s.per_frame(false);
         assert!(f.restart(&scene("bg/k", 0), &groups), "a key");
         assert!(f.restart(&scene("lt/y", 1), &groups), "its group restarts");
         assert!(s.per_frame(true).restart(&scene("bg/b", 0), &groups), "--restart-at-take");
-        s.vis.insert("*".into(), BTreeMap::from([("pvw".to_string(), BTreeMap::from([("bg/a".to_string(), false)]))]));
+        let s = s.with_layout(Layout::parse(&json!({"order": [], "restart": {"bg/a": true}, "vis": {"*": {"pvw": {"bg/a": false}}}})).unwrap());
         assert!(!s.visible("LED", "pgm", &scene("bg/a", 0)), "PGM follows PVW, \"*\" for all");
         assert!(s.visible("LED", "pvw", &scene("bg/b", 0)) && !s.visible("LED", "key1", &scene("bg/b", 0)), "a background");
         assert!(!s.visible("LED", "pvw", &scene("bg/k", 0)) && s.visible("LED", "key8", &scene("bg/k", 0)), "a key");
         assert!(!s.visible("LED", "key1", &scene("bg/lt-x", 0)), "never by name");
-        s.set_role("bg/k", Role::Background);
-        assert!(s.roles.is_empty(), "a background is not stored");
+        assert!(s.with_role("bg/k", Role::Background).roles.is_empty(), "a background is not stored");
+    }
+
+    #[test]
+    fn a_change_is_a_new_value() {
+        let before = ShowState::default().with_value("x", "level", json!(1)).with_sel(Some("x".into()));
+        let after = before.clone().with_value("x", "level", json!(2)).with_sel(None).with_brightness("LED", 7.0);
+        assert_eq!((before.values("x")["level"].clone(), before.sel(), before.brightness("LED")), (json!(1), Some("x"), 1.0), "the old one is as it was");
+        assert_eq!((after.values("x")["level"].clone(), after.sel(), after.brightness("LED")), (json!(2), None, 1.0));
+        assert_eq!(after.clone().with_values("x", Values::new()).values("x"), Values::new(), "no values: the defaults");
+        assert_eq!(after.with_last_on("A", (None, Some("x".into()))).without_on_air().last_on("A"), None);
     }
 }
