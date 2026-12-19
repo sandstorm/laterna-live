@@ -177,7 +177,7 @@ start the switcher again; if it does not start with them, it goes back to the sh
 **DeckLink setup…** on the Outputs page goes through the card step by step: every connector shows a test picture with its
 name, you say what each monitor shows, then choose the format and fill or fill + key. At the end the new outputs go on air
 and into show.json. While it runs the show's DeckLink outputs are off; after a cancel, or when no page shows the wizard for
-three minutes, they come back as they were. `/outputs?simulate` tries it with a made-up card.
+three minutes, they come back as they were. `/setup?simulate` tries it with a made-up card.
 
 **HDMI on a Mac:** when an output goes fullscreen on a second display, that display is switched to 1920 × 1080 (no scaling)
 at the show's frame rate, and back when the output closes. `"keepDisplayMode": true` in show.json turns this off. The log

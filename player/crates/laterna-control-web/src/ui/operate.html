@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-build="__BUILD__" data-ws-port="__WS_PORT__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Switcher">
+<meta name="theme-color" content="#141414">
+<link rel="manifest" href="/app.webmanifest?pin=__PIN__">
+<link rel="apple-touch-icon" href="/icon-180.png?pin=__PIN__">
+<title>Switcher · Laterna Live</title>
+<link rel="stylesheet" href="/ui/common.css">
+<link rel="stylesheet" href="/ui/operate/base.css">
+<link rel="stylesheet" href="/ui/operate/grid.css">
+<link rel="stylesheet" href="/ui/operate/strip.css">
+<!-- every module at once, not one after the other as their imports are found -->
+<link rel="modulepreload" href="/ui/common.js">
+<link rel="modulepreload" href="/ui/operate/link.js">
+<link rel="modulepreload" href="/ui/operate/view.js">
+<link rel="modulepreload" href="/ui/operate/layout.js">
+<link rel="modulepreload" href="/ui/operate/layers.js">
+<link rel="modulepreload" href="/ui/operate/widgets.js">
+<link rel="modulepreload" href="/ui/operate/flyout.js">
+<link rel="modulepreload" href="/ui/operate/health.js">
+<link rel="modulepreload" href="/ui/operate/mes.js">
+<link rel="modulepreload" href="/ui/operate/grid.js">
+<link rel="modulepreload" href="/ui/operate/arrange.js">
+<link rel="modulepreload" href="/ui/operate/settings.js">
+<link rel="modulepreload" href="/ui/operate/follow.js">
+<link rel="modulepreload" href="/ui/operate/controls.js">
+<link rel="modulepreload" href="/ui/operate/strip.js">
+<link rel="modulepreload" href="/ui/operate/beat.js">
+<link rel="modulepreload" href="/ui/operate/master.js">
+<link rel="modulepreload" href="/ui/operate/more.js">
+<link rel="modulepreload" href="/ui/operate/awake.js">
+<script type="module" src="/ui/operate/main.js"></script>
+</head>
+<body>
+<div class="topbar">
+  <button id="setup">setup</button>
+  <div class="mebar" id="mebar"></div>
+  <div class="beat" id="beat"></div>
+  <button id="more" title="outputs, editor, times, windows, log">⋯</button>
+</div>
+<div class="alarm" id="alarm" hidden></div>
+<div class="deck" id="deck">
+  <div class="labels" id="labels"></div>
+  <div id="grid"></div>
+  <div class="side">
+    <div id="mes"></div>
+    <button id="cut">CUT</button>
+    <button id="auto">AUTO<small id="autorate"></small><span class="prog" id="autobar"></span></button>
+  </div>
+</div>
+<div class="arrange" id="arrange" hidden></div>
+<div class="hint" id="hint"></div>
+<div class="desk" id="desk">
+  <div class="strip" id="strip" hidden></div>
+  <div class="master vert" id="master" title="dims everything this ME sends out (not the multiview)"><b>bright</b><span class="v" id="brightval">100%</span></div>
+</div>
+<div class="fly" id="flybeat" hidden></div>
+<div class="fly" id="flyfollow" hidden></div>
+<div class="fly" id="flymore" hidden>
+  <div class="links"><a href="/setup">outputs</a><a id="editall" href="/edit" target="_blank" hidden>editor ↗</a></div>
+  <div class="rate"><button id="ratedn">−</button><div class="val">AUTO <span id="rate">1.00 s</span></div><button id="rateup">+</button></div>
+  <div id="keylayers"></div>
+  <div class="apc" id="apc" hidden><div>APC <span id="apcinfo"></span></div></div>
+  <div><h4>automix: another scene by itself, on the beat</h4><div class="mseg" id="automix"></div></div>
+  <button class="toggle" id="reloadpgm">reload on air after save</button>
+  <button class="toggle" id="ontop">multiview on top</button>
+  <div class="small">
+    <button id="output">output window</button>
+    <button id="fullscreen">fullscreen</button>
+    <button id="rescan">rescan</button>
+  </div>
+  <div id="health"></div>
+  <div class="log" id="log"></div>
+</div>
+<div class="offline" id="offline">switcher not reachable</div>
+</body>
+</html>

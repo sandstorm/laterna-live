@@ -1,0 +1,8 @@
+/* What Operate and Setup both use: the colours, sizes from the border box, buttons lighting up when pressed */
+:root {
+  --bg: #141414; --panel: #1f1f1f; --btn: #2c2c2c; --btn-hi: #3a3a3a; --fg: #e6e6e6; --dim: #8a8a8a;
+  --red: #e0231c; --green: #1fae3c; --yellow: #f2c514; --blue: #2f7df6; --line: #333;
+  --me0: #4aa3ff; --me1: #ff8a3d; --me2: #b97cff; --me3: #3ddc97;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+button:active { filter: brightness(1.3); }

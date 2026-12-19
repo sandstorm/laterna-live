@@ -8,7 +8,7 @@
 //!                     /api/state) pushed whenever it changes, and the page's messages (parse::message) the other way
 //!   GET  /api/state   the state (the page polls it while the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down); POST /api/act, /api/layout: one of them
-//!   /outputs          the Outputs page: GET|POST /api/outputs (parse::routing), POST /api/identify, POST /api/mes,
+//!   /setup            the Outputs page: GET|POST /api/outputs (parse::routing), POST /api/identify, POST /api/mes,
 //!                     GET|POST /api/setup (the DeckLink wizard)
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
 //!   anything else     the editor (/edit, /patch/...), if there is one
@@ -32,8 +32,39 @@ use tiny_http::{Header, Method, Request, Response, Server};
 
 use images::ImageLibrary;
 
-const CONTROL_HTML: &str = include_str!("control.html");
-const OUTPUTS_HTML: &str = include_str!("outputs.html");
+const OPERATE_HTML: &str = include_str!("ui/operate.html");
+const SETUP_HTML: &str = include_str!("ui/setup.html");
+
+/// The pages' scripts and styles, compiled in, served at /ui/<path> (nothing else under /ui/).
+macro_rules! ui_files {
+    ($($path:literal),* $(,)?) => { &[$(($path, include_str!(concat!("ui/", $path)))),*] };
+}
+const UI_FILES: &[(&str, &str)] = ui_files![
+    "common.js",
+    "common.css",
+    "operate/base.css",
+    "operate/grid.css",
+    "operate/strip.css",
+    "operate/main.js",
+    "operate/link.js",
+    "operate/view.js",
+    "operate/layout.js",
+    "operate/layers.js",
+    "operate/widgets.js",
+    "operate/flyout.js",
+    "operate/health.js",
+    "operate/mes.js",
+    "operate/grid.js",
+    "operate/arrange.js",
+    "operate/settings.js",
+    "operate/follow.js",
+    "operate/controls.js",
+    "operate/strip.js",
+    "operate/beat.js",
+    "operate/master.js",
+    "operate/more.js",
+    "operate/awake.js",
+];
 
 /// Answers a request it knows, else hands it back.
 pub type Fallback = Box<dyn Fn(Request) -> Option<Request> + Send + Sync>;
@@ -131,7 +162,7 @@ pub fn start(config: Config, show: Handle) -> Result<(String, u16), String> {
     let ws = std::net::TcpListener::bind((server.server_addr().to_ip().map(|a| a.ip()).unwrap_or([0, 0, 0, 0].into()), 0)).map_err(|e| format!("web: socket: {}", e))?;
     let ws_port = ws.local_addr().map(|a| a.port()).unwrap_or(0);
     let build = page_build();
-    let page = CONTROL_HTML.replace("__WS_PORT__", &ws_port.to_string()).replace("__PIN__", &config.pin).replace("__BUILD__", &build);
+    let page = OPERATE_HTML.replace("__WS_PORT__", &ws_port.to_string()).replace("__PIN__", &config.pin).replace("__BUILD__", &build);
     let web = Arc::new(Web { images: ImageLibrary::new(config.root.clone()), config, show, page, build, built: Default::default() });
     let url = format!("http://{}:{}/?pin={}", host, port, web.config.pin);
     {
@@ -309,8 +340,8 @@ fn handle(mut req: Request, web: &Web) {
             }
             let _ = req.respond(r);
         }
-        "/outputs" if !post => {
-            let _ = req.respond(html(OUTPUTS_HTML));
+        "/setup" if !post => {
+            let _ = req.respond(html(SETUP_HTML));
         }
         // on a tablet's home screen: the page as an app. It starts with the PIN (an app there has cookies of its own), and
         // the system fetches both without the page's cookie, so their addresses carry it too
@@ -396,6 +427,10 @@ fn handle(mut req: Request, web: &Web) {
                 let _ = req.respond(Response::from_data(icon(n)).with_header(header("Content-Type", "image/png")).with_header(header("Cache-Control", "max-age=86400")));
                 return;
             }
+            if let Some((_, text)) = p.strip_prefix("/ui/").and_then(|f| UI_FILES.iter().find(|(name, _)| *name == f)) {
+                let _ = req.respond(Response::from_string(*text).with_header(header("Content-Type", mime(p))).with_header(header("Cache-Control", "no-cache")));
+                return;
+            }
             // the editor (with the cookie set when it was opened with ?pin=)
             let Some(editor) = &web.config.editor else { return not_found(req) };
             if set_cookie && !post && (p == "/edit" || p.starts_with("/edit/")) {
@@ -421,7 +456,8 @@ fn run_id() -> u64 {
 fn page_build() -> String {
     use std::hash::{DefaultHasher, Hash, Hasher};
     let mut h = DefaultHasher::new();
-    CONTROL_HTML.hash(&mut h);
+    OPERATE_HTML.hash(&mut h);
+    UI_FILES.hash(&mut h);
     // (started again: the MEs may be others)
     run_id().hash(&mut h);
     format!("{:016x}", h.finish())
@@ -440,6 +476,8 @@ fn mime(path: &str) -> &'static str {
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
         "webp" => "image/webp",
+        "js" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
         _ => "application/octet-stream",
     }
 }
@@ -489,5 +527,72 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(300));
         drop(l);
         t.join().unwrap().unwrap();
+    }
+
+    /// The files under /ui/ the pages and their modules name, resolved as the browser does.
+    fn named_files() -> Vec<(String, String)> {
+        let mut named = vec![];
+        let mut quoted = |from: &str, text: &str, prefix: &str| {
+            for part in text.split(prefix).skip(1) {
+                named.push((from.to_string(), part.split('"').next().unwrap_or_default().to_string()));
+            }
+        };
+        quoted("operate.html", OPERATE_HTML, "\"/ui/");
+        quoted("setup.html", SETUP_HTML, "\"/ui/");
+        for (file, text) in UI_FILES.iter().filter(|(f, _)| f.ends_with(".js")) {
+            let dir = file.rsplit_once('/').map_or("", |(d, _)| d);
+            for line in text.lines().filter(|l| l.starts_with("import ")) {
+                let target = line.rsplit('"').nth(1).unwrap_or_default();
+                let mut path: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
+                for step in target.split('/') {
+                    match step {
+                        "." => {}
+                        ".." => {
+                            path.pop();
+                        }
+                        s => path.push(s),
+                    }
+                }
+                named.push((file.to_string(), path.join("/")));
+            }
+        }
+        named
+    }
+
+    #[test]
+    fn every_ui_file_is_served() {
+        let served: Vec<&str> = UI_FILES.iter().map(|(f, _)| *f).collect();
+        for (from, file) in named_files() {
+            assert!(served.contains(&file.as_str()), "{from} names /ui/{file}, which is not in UI_FILES");
+        }
+        // and none on disk is left out
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
+        let mut dirs = vec![root.clone()];
+        while let Some(d) = dirs.pop() {
+            for e in std::fs::read_dir(&d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    dirs.push(p);
+                } else if !p.extension().is_some_and(|x| x == "html") {
+                    let name = p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+                    assert!(served.contains(&name.as_str()), "src/ui/{name} is not in UI_FILES");
+                }
+            }
+        }
+        assert_eq!(mime("/ui/operate/main.js"), "text/javascript; charset=utf-8");
+        assert_eq!(mime("/ui/common.css"), "text/css; charset=utf-8");
+    }
+
+    /// Syntax of every module, where Node is installed (`node --check` as an ES module).
+    #[test]
+    fn modules_parse() {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+        for (file, text) in UI_FILES.iter().filter(|(f, _)| f.ends_with(".js")) {
+            let Ok(mut node) = Command::new("node").args(["--input-type=module", "--check"]).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn() else { return };
+            node.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
+            let out = node.wait_with_output().unwrap();
+            assert!(out.status.success(), "ui/{file}: {}", String::from_utf8_lossy(&out.stderr));
+        }
     }
 }
