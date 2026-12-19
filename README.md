@@ -23,6 +23,44 @@ player/target/release/laterna tutorial/show
 The switcher prints the address of its control page, e.g. `http://<machine>.local:8600/?pin=1234`. Open it on a
 laptop or iPad.
 
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph Show["Show (a folder: show.json, scenes, state.json)"]
+        S1["Scene<br/>(a column in the grid)"]
+        S2["Scene"]
+    end
+    S1 -- rendered by --> Src1["Source<br/>(cables patch, ISF, Shadertoy)"]
+    S2 -- rendered by --> Src2["Source"]
+
+    subgraph ME["ME (mix effect)"]
+        PGM["PGM / PVW<br/>background scene<br/>CUT · AUTO · FTB"]
+        K["Key layers 1…n<br/>key scenes on top"]
+    end
+    Src1 --> PGM
+    Src2 --> K
+
+    ME -- feed: program --> O1["Output: window / HDMI<br/>(LED wall)"]
+    ME -- feed: clean --> O2["Output: Syphon"]
+    ME -- feed: key1 --> O3["Output: DeckLink<br/>fill + key"]
+
+    Page["Control page · APC · editor"] -- Command --> ME
+    ME -- Snapshot --> Page
+```
+
+- **Scene**: one column in the grid; what you cue to PVW and take to PGM. Its role is **background** (fills the
+  frame) or **key** (lies over it).
+- **Source**: what renders a scene: one cables patch, ISF or Shadertoy file, on its own thread. Two MEs showing the
+  same scene share its source.
+- **ME**: a mix effect as on a vision mixer: a background on PGM, key layers over it, transitions, brightness.
+- **Feed**: a version of an ME's picture: `program` (all of it), `clean` (no keys), `key1`… (one key alone, on
+  transparent), `keys` (all keys).
+- **Output**: where a picture leaves the machine: a window on a display, a DeckLink card, a Syphon server. A
+  **route** in show.json says which feed of which ME an output shows.
+- **Command / Snapshot**: everything that operates the show (page, APC, editor, keys) sends commands and reads
+  snapshots of its state.
+
 ## Running a show
 
 A show is a folder: one subfolder per patch (`patch.json` plus its assets), grouped in folders, and a `show.json`.
