@@ -5,8 +5,8 @@
 
 use clap::{Args, Parser, Subcommand};
 use laterna_cables::{engine, ops, Patch};
-use laterna_core::gl::{self, Headless};
-use laterna_core::png;
+use laterna_core_tmp::gl::{self, Headless};
+use laterna_core_tmp::png;
 use std::time::Instant;
 
 /// What a folder holds and how it becomes content: shared with the switcher (until laterna-core loads content itself).

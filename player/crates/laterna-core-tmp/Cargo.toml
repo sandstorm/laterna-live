@@ -1,5 +1,5 @@
 [package]
-name = "laterna-core"
+name = "laterna-core-tmp"
 version = "0.1.0"
 edition = "2021"
 description = "Laterna Live's base: GLES3 (EGL, loaded at run time), the Content trait for live sources, image decoding, audio input and analysis, video decoding, mixing and packing frames for output cards"

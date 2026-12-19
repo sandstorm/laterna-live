@@ -3,9 +3,9 @@
 # outputs, editor backend), and dev/laterna-render (renders for conformance, thumbnails, stills; content crates only).
 # The binary and target/ stay here.
 [workspace]
-members = ["crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
+members = ["crates/laterna-core-tmp", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 # cargo build / test in player/ cover them all
-default-members = [".", "crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
+default-members = [".", "crates/laterna-core-tmp", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 
 [package]
 name = "laterna"
@@ -22,10 +22,10 @@ decklink = []
 # live: the switcher (terminal UI + multiview window)
 live = ["dep:libc", "dep:tiny_http", "dep:midir", "dep:cap-std", "dep:percent-encoding", "dep:rustfft", "dep:rten", "dep:rten-tensor", "dep:rubato"]
 # Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
-video = ["laterna-core/video", "laterna-cables/video"]
+video = ["laterna-core-tmp/video", "laterna-cables/video"]
 
 [dependencies]
-laterna-core = { path = "crates/laterna-core", default-features = false }
+laterna-core-tmp = { path = "crates/laterna-core-tmp", default-features = false }
 laterna-cables = { path = "crates/laterna-cables", default-features = false }
 laterna-isf = { path = "crates/laterna-isf" }
 laterna-shadertoy = { path = "crates/laterna-shadertoy" }

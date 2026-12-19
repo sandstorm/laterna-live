@@ -1,4 +1,4 @@
-//! A cables patch as live content (`laterna_core::content::Content`): its variables and its shaders' uniforms become
+//! A cables patch as live content (`laterna_core_tmp::content::Content`): its variables and its shaders' uniforms become
 //! controls, its number variables the numbers it publishes.
 
 use std::path::Path;
@@ -7,7 +7,7 @@ use serde_json::{json, Value as Json};
 
 use crate::engine::{Engine, Value};
 use crate::gl::{GLuint, Headless};
-use laterna_core::content::{Content, Param, ParamKind};
+use laterna_core_tmp::content::{Content, Param, ParamKind};
 
 /// Variables the switcher itself sets or reads (not controls).
 pub const SWITCHER_VARS: [&str; 2] = ["onAir", "outSeconds"];

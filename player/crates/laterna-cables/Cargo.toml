@@ -7,10 +7,10 @@ description = "cables.gl rebuilt in Rust, as Laterna Live content: the patch eng
 [features]
 default = ["video"]
 # Ops.Gl.Textures.VideoTexture_v4 (laterna-core's video decoding, with the system's FFmpeg)
-video = ["laterna-core/video"]
+video = ["laterna-core-tmp/video"]
 
 [dependencies]
-laterna-core = { path = "../laterna-core", default-features = false }
+laterna-core-tmp = { path = "../laterna-core-tmp", default-features = false }
 # patch files
 serde_json = "1"
 serde = "1"           # Ops.Number.Preset: JSON objects with keys in document order

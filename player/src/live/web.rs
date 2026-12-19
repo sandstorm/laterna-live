@@ -786,7 +786,7 @@ fn state(shared: &WebContext, editor: bool) -> Value {
             let kind = super::scene_thread::Kind::of(&e.file);
             let params = pool.param_defs(&e.id);
             // an image control's choices (the files of the patch's folder and the show's images/)
-            let images = params.iter().any(|p| p.kind == laterna_core::content::ParamKind::Image).then(|| pool.image_choices(&e.id));
+            let images = params.iter().any(|p| p.kind == laterna_core_tmp::content::ParamKind::Image).then(|| pool.image_choices(&e.id));
             let cost = pool.cost(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "cpuMs": c.cpu_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,

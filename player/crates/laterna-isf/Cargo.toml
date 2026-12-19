@@ -5,5 +5,5 @@ edition = "2021"
 description = "ISF (Interactive Shader Format) shaders as live content: header, inputs, passes, persistent buffers, images, audio"
 
 [dependencies]
-laterna-core = { path = "../laterna-core", default-features = false }
+laterna-core-tmp = { path = "../laterna-core-tmp", default-features = false }
 serde_json = "1"

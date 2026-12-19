@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use clap::Parser;
 use laterna_cables::Patch;
-use laterna_core::gl::{self, GLenum, GLint, GLuint, Gl, Headless};
+use laterna_core_tmp::gl::{self, GLenum, GLint, GLuint, Gl, Headless};
 
 /// The frame protocol's clock base (docs/protocol.md).
 const CLOCK_BASE: f64 = 10.0;
