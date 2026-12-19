@@ -21,3 +21,4 @@ zune-png = "0.5.2"
 image-webp = "0.2"   # WebP (exports ship WebP files named .jpg; the browser sniffs the content)
 moxcms = "0.8"        # ICC profiles: images with an embedded profile are converted to sRGB, as the browser does
 cpal = "0.18"         # audio input
+rtrb = "0.4"          # audio input: the stream's wait-free ring

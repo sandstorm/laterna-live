@@ -21,36 +21,84 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 /// samples kept (the largest AnalyserNode fftSize)
 const RING: usize = 32768;
 
-/// What a device's callbacks write.
+/// samples the audio thread can write before they are taken into the history (the watch takes them every 250 ms;
+/// 680 ms at 192 kHz)
+const INCOMING: usize = 4 * RING;
+
+/// A device's samples: written by its stream (`Writer`), read by every reader.
 struct Sink {
-    ring: Mutex<VecDeque<f32>>,
+    history: Mutex<History>,
     /// bits of an f64 (the device may come back at another rate)
     sample_rate: AtomicU64,
     /// callbacks so far
-    delivered: AtomicU64,
+    calls: AtomicU64,
     failed: AtomicBool,
+}
+
+/// The last RING samples, and the open stream's that are not in it yet.
+struct History {
+    ring: VecDeque<f32>,
+    incoming: Option<rtrb::Consumer<f32>>,
     /// samples so far
-    samples: AtomicU64,
+    samples: u64,
+}
+
+impl History {
+    /// Takes in what the stream wrote since.
+    fn catch_up(&mut self) {
+        let Some(incoming) = &mut self.incoming else { return };
+        let Ok(chunk) = incoming.read_chunk(incoming.slots()) else { return };
+        self.samples += chunk.len() as u64;
+        for s in chunk {
+            if self.ring.len() == RING {
+                self.ring.pop_front();
+            }
+            self.ring.push_back(s);
+        }
+    }
+
+    /// The stream is gone: silence until the next one writes (the count of samples goes on).
+    fn forget(&mut self) {
+        self.ring.clear();
+        self.incoming = None;
+    }
 }
 
 impl Sink {
     fn new() -> Arc<Sink> {
-        Arc::new(Sink { ring: Mutex::new(VecDeque::with_capacity(RING)), sample_rate: AtomicU64::new(48000f64.to_bits()), delivered: AtomicU64::new(0), failed: AtomicBool::new(false), samples: AtomicU64::new(0) })
+        let history = History { ring: VecDeque::with_capacity(RING), incoming: None, samples: 0 };
+        Arc::new(Sink { history: Mutex::new(history), sample_rate: AtomicU64::new(48000f64.to_bits()), calls: AtomicU64::new(0), failed: AtomicBool::new(false) })
     }
-    /// On the audio thread: never more than RING samples, so the ring never grows (no allocation there).
-    fn push(&self, frames: impl Iterator<Item = f32>) {
-        let mut r = self.ring.lock();
-        let mut n = 0;
-        for s in frames {
-            n += 1;
-            if r.len() == RING {
-                r.pop_front();
-            }
-            r.push_back(s);
+
+    /// The end for a new stream; what the last one wrote and nobody took is dropped.
+    fn writer(self: &Arc<Sink>) -> Writer {
+        let (to, from) = rtrb::RingBuffer::new(INCOMING);
+        self.history.lock().incoming = Some(from);
+        Writer { to, sink: self.clone() }
+    }
+
+    /// The history, up to date.
+    fn read<R>(&self, f: impl FnOnce(&History) -> R) -> R {
+        let mut h = self.history.lock();
+        h.catch_up();
+        f(&h)
+    }
+}
+
+/// What a stream's callback writes with, on the audio thread: no lock and no allocation, a wait-free ring and a
+/// counter. What does not fit any more (nobody took it in for a while) is dropped.
+struct Writer {
+    to: rtrb::Producer<f32>,
+    sink: Arc<Sink>,
+}
+
+impl Writer {
+    fn push(&mut self, mono: impl ExactSizeIterator<Item = f32>) {
+        let n = mono.len().min(self.to.slots());
+        if let Ok(chunk) = self.to.write_chunk_uninit(n) {
+            chunk.fill_from_iter(mono);
         }
-        self.samples.fetch_add(n, Ordering::Relaxed);
-        drop(r);
-        self.delivered.fetch_add(1, Ordering::Relaxed);
+        self.sink.calls.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -83,14 +131,14 @@ const OPEN_WAIT: Duration = Duration::from_secs(10);
 impl AudioIn {
     /// Opens a device with `open` on a thread that keeps it (streams cannot change threads) and opens it again when
     /// it fails. An error: it did not open the first time, and the thread is gone.
-    fn start<S>(label: String, watch: Watch, open: impl Fn(&Arc<Sink>) -> Result<Opened<S>, String> + Send + 'static) -> Result<Arc<AudioIn>, String> {
+    fn start<S>(label: String, watch: Watch, open: impl Fn(Writer) -> Result<Opened<S>, String> + Send + 'static) -> Result<Arc<AudioIn>, String> {
         let sink = Sink::new();
         let input = Arc::new(AudioIn { own: sink.clone(), reads: Mutex::new(sink.clone()) });
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("audio input".into())
             .spawn(move || {
-                let mut stream = match open(&sink) {
+                let mut stream = match open(sink.writer()) {
                     Ok((s, rate, what)) => {
                         sink.sample_rate.store(rate.to_bits(), Ordering::Relaxed);
                         eprintln!("audio input: {}", what);
@@ -105,7 +153,9 @@ impl AudioIn {
                 let (mut seen, mut since, mut gone) = (0, Instant::now(), false);
                 loop {
                     std::thread::sleep(watch.every);
-                    let n = sink.delivered.load(Ordering::Relaxed);
+                    // (also when nobody reads: the stream's ring must not fill up)
+                    sink.history.lock().catch_up();
+                    let n = sink.calls.load(Ordering::Relaxed);
                     if n != seen {
                         (seen, since) = (n, Instant::now());
                         if std::mem::take(&mut gone) {
@@ -119,12 +169,12 @@ impl AudioIn {
                         eprintln!("audio input \"{}\": no sound any more; silent until it is back", label);
                     }
                     drop(stream.take());
-                    sink.ring.lock().clear();
-                    seen = sink.delivered.load(Ordering::Relaxed);
+                    sink.history.lock().forget();
+                    seen = sink.calls.load(Ordering::Relaxed);
                     sink.failed.store(false, Ordering::Relaxed);
                     while stream.is_none() {
                         std::thread::sleep(watch.retry);
-                        if let Ok((s, rate, _)) = open(&sink) {
+                        if let Ok((s, rate, _)) = open(sink.writer()) {
                             sink.sample_rate.store(rate.to_bits(), Ordering::Relaxed);
                             stream = Some(s);
                         }
@@ -143,33 +193,30 @@ impl AudioIn {
 
     /// The samples that came so far (for `since`).
     pub fn delivered(&self) -> u64 {
-        self.sink().samples.load(Ordering::Relaxed)
+        self.sink().read(|h| h.samples)
     }
 
     /// The mono samples after the `seen`-th, oldest first (of those still held); `seen` is brought up to date.
     pub fn since(&self, seen: &mut u64) -> Vec<f32> {
-        let sink = self.sink();
-        let ring = sink.ring.lock();
-        let now = sink.samples.load(Ordering::Relaxed);
-        let n = (now.saturating_sub(*seen) as usize).min(ring.len());
-        *seen = now;
-        ring.range(ring.len() - n..).copied().collect()
+        self.sink().read(|h| {
+            let n = (h.samples.saturating_sub(*seen) as usize).min(h.ring.len());
+            *seen = h.samples;
+            h.ring.range(h.ring.len() - n..).copied().collect()
+        })
     }
 
     pub fn sample_rate(&self) -> f64 {
         f64::from_bits(self.sink().sample_rate.load(Ordering::Relaxed))
     }
 
-    /// the last `n` mono samples, oldest first (zeros before the stream delivered enough). The audio thread
-    /// waits for this lock, so it is held for two copies only (allocated before).
+    /// the last `n` mono samples, oldest first (zeros before the stream delivered enough).
     /// At the thread's level (`set_level`).
     pub fn latest(&self, n: usize) -> Vec<f32> {
         let mut out = vec![0.0; n];
-        let sink = self.sink();
-        let ring = sink.ring.lock();
-        let (front, back) = ring.as_slices();
-        newest_into(front, back, &mut out);
-        drop(ring);
+        self.sink().read(|h| {
+            let (front, back) = h.ring.as_slices();
+            newest_into(front, back, &mut out);
+        });
         let level = LEVEL.get();
         if level != 1.0 {
             out.iter_mut().for_each(|s| *s *= level);
@@ -244,7 +291,7 @@ fn find_device(name: &str) -> Result<cpal::Device, String> {
 /// Opens the device `spec` names. A named one is remembered in `known` the first time and opened by its id from then
 /// on, so the same device comes back even when another one also matches the name; "default" is whichever is the
 /// system's input at the time.
-fn open(spec: &str, known: &OnceLock<cpal::DeviceId>, sink: &Arc<Sink>) -> Result<Opened<cpal::Stream>, String> {
+fn open(spec: &str, known: &OnceLock<cpal::DeviceId>, mut writer: Writer) -> Result<Opened<cpal::Stream>, String> {
     let (name, channels) = parse_spec(spec)?;
     let device = match known.get() {
         Some(id) => cpal::default_host().device_by_id(id).ok_or("not there")?,
@@ -261,8 +308,7 @@ fn open(spec: &str, known: &OnceLock<cpal::DeviceId>, sink: &Arc<Sink>) -> Resul
         return Err(format!("audio input has {} channels, channel {} requested", n_ch, c + 1));
     }
     let pick: Vec<usize> = if channels.is_empty() { (0..n_ch).collect() } else { channels };
-    let push = sink.clone();
-    let failing = sink.clone();
+    let failing = writer.sink.clone();
     let err = move |e: cpal::Error| {
         // gone, or the system's input changed under a "default" stream (opened again: the new one may have another
         // rate); a lost buffer is no reason to open it again
@@ -277,19 +323,19 @@ fn open(spec: &str, known: &OnceLock<cpal::DeviceId>, sink: &Arc<Sink>) -> Resul
         cpal::SampleFormat::F32 => {
             let pick = pick.clone();
             device.build_input_stream(stream_config.clone(), move |data: &[f32], _| {
-                push.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c]).sum::<f32>() / pick.len() as f32));
+                writer.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c]).sum::<f32>() / pick.len() as f32));
             }, err, None)
         }
         cpal::SampleFormat::I16 => {
             let pick = pick.clone();
             device.build_input_stream(stream_config.clone(), move |data: &[i16], _| {
-                push.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 32768.0).sum::<f32>() / pick.len() as f32));
+                writer.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 32768.0).sum::<f32>() / pick.len() as f32));
             }, err, None)
         }
         cpal::SampleFormat::I32 => {
             let pick = pick.clone();
             device.build_input_stream(stream_config.clone(), move |data: &[i32], _| {
-                push.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 2147483648.0).sum::<f32>() / pick.len() as f32));
+                writer.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 2147483648.0).sum::<f32>() / pick.len() as f32));
             }, err, None)
         }
         f => return Err(format!("unsupported audio sample format {:?}", f)),
@@ -336,7 +382,7 @@ fn opened<'a>(all: &'a mut HashMap<String, Arc<AudioIn>>, spec: &str) -> Result<
     if !all.contains_key(spec) {
         let of = spec.to_string();
         let known = OnceLock::new();
-        all.insert(spec.to_string(), AudioIn::start(of.clone(), WATCH, move |sink| open(&of, &known, sink))?);
+        all.insert(spec.to_string(), AudioIn::start(of.clone(), WATCH, move |writer| open(&of, &known, writer))?);
     }
     Ok(&all[spec])
 }
@@ -427,6 +473,39 @@ mod tests {
         }
     }
 
+    /// What a stream writes reaches the history on the next read: the newest RING kept, every sample counted; what
+    /// does not fit the stream's ring before anyone reads is dropped; a new stream starts from silence.
+    #[test]
+    fn written_samples_reach_the_readers() {
+        let sink = Sink::new();
+        let input = AudioIn { own: sink.clone(), reads: Mutex::new(sink.clone()) };
+        let mut w = sink.writer();
+        assert_eq!((input.delivered(), input.latest(3)), (0, vec![0.0; 3]));
+        w.push([1.0, 2.0].into_iter());
+        assert_eq!(input.latest(3), [0.0, 1.0, 2.0]);
+        for k in 0..20 {
+            w.push((0..2048).map(|i| (k * 2048 + i) as f32));
+            sink.history.lock().catch_up();
+        }
+        let total = 2 + 20 * 2048;
+        assert_eq!(input.delivered(), total);
+        assert_eq!(sink.history.lock().ring.len(), RING);
+        assert_eq!(input.latest(2), [(20 * 2048 - 2) as f32, (20 * 2048 - 1) as f32]);
+        // nobody reads: the stream's ring fills, the rest of a callback is dropped and the callback goes on
+        w.push(std::iter::repeat_n(5.0, INCOMING + 10));
+        w.push([6.0].into_iter());
+        assert_eq!(input.delivered(), total + INCOMING as u64);
+        assert_eq!(input.latest(1), [5.0]);
+        assert_eq!(sink.calls.load(Ordering::Relaxed), 23);
+        // a new stream: what the last one left is not read
+        w.push([7.0].into_iter());
+        sink.history.lock().forget();
+        let mut w = sink.writer();
+        assert_eq!(input.latest(1), [0.0]);
+        w.push([8.0].into_iter());
+        assert_eq!(input.latest(2), [0.0, 8.0]);
+    }
+
     /// A device that goes away: silence, then its sound again once it is back; what reads it keeps its handle.
     #[test]
     fn an_unplugged_device_comes_back() {
@@ -441,17 +520,17 @@ mod tests {
         let opened = Arc::new(AtomicU64::new(0));
         let count = opened.clone();
         let watch = Watch { every: Duration::from_millis(5), stall: Duration::from_millis(100), retry: Duration::from_millis(10) };
-        let a = AudioIn::start("fake".into(), watch, move |sink| {
+        let a = AudioIn::start("fake".into(), watch, move |mut writer: Writer| {
             if !PLUGGED.load(Ordering::Relaxed) {
                 return Err("not there".into());
             }
             let n = count.fetch_add(1, Ordering::Relaxed) + 1;
             let closed = Arc::new(AtomicBool::new(false));
-            let (c, s) = (closed.clone(), sink.clone());
+            let c = closed.clone();
             std::thread::spawn(move || {
                 while !c.load(Ordering::Relaxed) {
                     if PLUGGED.load(Ordering::Relaxed) {
-                        s.push([n as f32; 4].into_iter());
+                        writer.push([n as f32; 4].into_iter());
                     }
                     std::thread::sleep(Duration::from_millis(2));
                 }
