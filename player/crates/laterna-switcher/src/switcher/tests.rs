@@ -129,7 +129,8 @@ fn another_number_of_mes_restarts_it() {
     let (sw, saved) = start(&gl);
     let h = sw.handle();
     assert!(h.snapshot().outputs.show_mes.is_some());
-    h.send(Command::Outputs(OutputCommand::ShowFps(Rate::per_second(25))));
+    let ask = RequestId::fresh();
+    h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![], windows: vec![], fps: Some(Rate::per_second(25)), trim: false })));
     until(&h, "fps", |s| s.outputs.fps == Rate::per_second(25));
     assert_eq!(sw.ending(), None);
     let mes = vec![edit(Some("A"), "A", 32, 18, None), edit(None, "B", 32, 18, None)];

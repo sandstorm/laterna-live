@@ -11,6 +11,7 @@ use crate::me::{self, Cmd};
 use super::desk::{record, Desk};
 use super::routing::{self, Routing};
 use super::setup;
+use super::switcher::Shared;
 
 /// What a routing or retry gets while the setup has the cards.
 const SETUP_RUNS: &str = "the DeckLink setup is running";
@@ -22,7 +23,6 @@ impl Desk {
             OutputCommand::Route(id, req) => self.route_request(id, req),
             OutputCommand::Identify(asks) => self.identify(asks),
             OutputCommand::Retry(id) => self.retry(id),
-            OutputCommand::ShowFps(fps) => self.set_show_fps(fps),
             OutputCommand::Window(MeId(i), window) if i < me_count => self.ports.windows.window(i, window),
             OutputCommand::Window(..) => {}
             OutputCommand::WindowShown(MeId(i), open) => self.window_shown(i, open),
@@ -55,13 +55,13 @@ impl Desk {
         if let Some(windows) = &plan.windows {
             self.windows = windows.clone();
         }
-        let (routing, show, answers) = (self.routing.clone(), self.owner.handle(), self.answers.clone());
+        let (routing, show, answers, shared) = (self.routing.clone(), self.owner.handle(), self.answers.clone(), self.shared.clone());
         std::thread::spawn(move || {
             let mut answer = routing::put_routes(&routing, &plan.routes, &plan.configs);
             if answer.error.is_none() || answer.partly {
                 show_windows(&show, plan.windows.as_deref().unwrap_or_default(), &before);
                 if let Some(fps) = req.fps {
-                    answer = set_fps(&routing, &show, fps).unwrap_or(answer);
+                    answer = set_fps(&routing, &shared, fps).unwrap_or(answer);
                 }
             }
             record(&answers, |a| a.with_route(id, answer));
@@ -151,9 +151,9 @@ fn show_windows(show: &Handle, windows: &[OutputWindow], before: &[OutputWindow]
     }
 }
 
-/// A routing's frame rate: set, and saved; the answer when saving fails.
-fn set_fps(routing: &Routing, show: &Handle, fps: Rate) -> Option<RouteAnswer> {
-    show.send(Command::Outputs(OutputCommand::ShowFps(fps)));
+/// A routing's frame rate: set (by the loop, in its next round), and saved; the answer when saving fails.
+fn set_fps(routing: &Routing, shared: &Shared, fps: Rate) -> Option<RouteAnswer> {
+    *shared.show_fps.lock() = Some(fps);
     let error = routing::save_fps(routing, fps).err()?;
     Some(RouteAnswer { error: Some(error), partly: true, saved: false })
 }

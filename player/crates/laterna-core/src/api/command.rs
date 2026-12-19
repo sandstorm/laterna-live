@@ -109,8 +109,6 @@ pub enum OutputCommand {
     Identify(Vec<IdentifyAsk>),
     /// the outputs that failed are tried again now (answer: `Answers::retry`)
     Retry(RequestId),
-    /// the show's frame rate from now on
-    ShowFps(Rate),
     /// an ME's output window
     Window(MeId, WindowCommand),
     /// the multiview window floats above other windows, or not

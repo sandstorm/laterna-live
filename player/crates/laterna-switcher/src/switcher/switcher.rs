@@ -12,7 +12,7 @@ use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::route::{Route, Sink};
 use parking_lot::Mutex;
 
-use crate::clock::{Clock, ClockThread};
+use crate::clock::{Clock, ClockThread, Rate};
 use crate::me::{self, Cmd, MeSettings};
 use crate::show::Show;
 use super::config::{Config, Ending, MeInfo, Ports};
@@ -40,6 +40,8 @@ pub(super) struct Shared {
     pub(super) senders: Mutex<Vec<Sender<Cmd>>>,
     /// the MEs started again with new settings since the window side last asked
     pub(super) rebuilt: Mutex<Vec<usize>>,
+    /// a routing's frame rate, set by its thread once the routes are in; the loop sets it in its next round
+    pub(super) show_fps: Mutex<Option<Rate>>,
 }
 
 impl Switcher {

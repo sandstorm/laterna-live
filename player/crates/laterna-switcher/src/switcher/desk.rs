@@ -69,6 +69,10 @@ impl Desk {
         while !self.shared.quit.load(Ordering::Relaxed) {
             self.mark.fetch_add(0x100, Ordering::Relaxed);
             let asked = self.carry_out_commands();
+            let fps = self.shared.show_fps.lock().take();
+            if let Some(fps) = fps {
+                self.set_show_fps(fps);
+            }
             self.measure_step();
             self.keep_on_air();
             // shader folders reload like a save in the editor
