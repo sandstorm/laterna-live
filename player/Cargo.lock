@@ -1187,7 +1187,6 @@ name = "laterna"
 version = "0.1.0"
 dependencies = [
  "arc-swap",
- "cap-std",
  "clap",
  "core-graphics",
  "foreign-types",
@@ -1200,22 +1199,20 @@ dependencies = [
  "laterna-content-cables",
  "laterna-content-isf",
  "laterna-content-shadertoy",
+ "laterna-control-apc",
+ "laterna-control-editor",
+ "laterna-control-web",
  "laterna-core",
  "laterna-io-decklink",
  "laterna-io-syphon",
  "laterna-store-folder",
  "libc",
- "midir",
  "objc2 0.6.5",
  "parking_lot",
- "percent-encoding",
  "raw-window-handle",
  "serde_json",
- "tiny_http",
- "tungstenite",
  "winit",
  "zune-core",
- "zune-inflate",
  "zune-png",
 ]
 
@@ -1309,6 +1306,41 @@ dependencies = [
  "laterna-content",
  "laterna-content-isf",
  "serde_json",
+]
+
+[[package]]
+name = "laterna-control-apc"
+version = "0.1.0"
+dependencies = [
+ "laterna-core",
+ "midir",
+ "serde_json",
+]
+
+[[package]]
+name = "laterna-control-editor"
+version = "0.1.0"
+dependencies = [
+ "cap-std",
+ "laterna-core",
+ "percent-encoding",
+ "serde_json",
+ "tiny_http",
+ "zune-inflate",
+]
+
+[[package]]
+name = "laterna-control-web"
+version = "0.1.0"
+dependencies = [
+ "laterna-algo-frametime",
+ "laterna-base-media",
+ "laterna-core",
+ "libc",
+ "percent-encoding",
+ "serde_json",
+ "tiny_http",
+ "tungstenite",
 ]
 
 [[package]]

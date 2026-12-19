@@ -281,7 +281,7 @@ mod tests {
         let (shared, got) = show(crate::decklink_wizard);
         for line in std::io::stdin().lines().map_while(Result::ok) {
             let v: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
-            println!("\n@{}", request(&shared, crate::live::web::parse::setup_request(&v)));
+            println!("\n@{}", request(&shared, laterna_control_web::parse::setup_request(&v)));
         }
         println!("\n#{:?}", got.lock().unwrap());
     }

@@ -1,0 +1,15 @@
+[package]
+name = "laterna-control-web"
+version = "0.1.0"
+edition = "2021"
+description = "The switcher's web pages (control page for a browser or an iPad, Outputs page): their messages as Commands, the Snapshot as their JSON"
+
+[dependencies]
+laterna-core = { path = "../laterna-core" }
+laterna-algo-frametime = { path = "../laterna-algo-frametime" } # the frame timing the page shows
+laterna-base-media = { path = "../laterna-base-media", default-features = false } # the app icon (PNG)
+serde_json = "1"
+tiny_http = "0.12" # the pages
+tungstenite = { version = "0.24", default-features = false, features = ["handshake"] } # the control page's WebSocket
+percent-encoding = "2.3.2" # query values
+libc = "0.2" # the machine's name on the LAN

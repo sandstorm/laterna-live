@@ -1,10 +1,10 @@
 //! The cables editor, served by the switcher (`live --edit`): a browser page with cables' own editor UI
 //! (cables_ui, built by `mise run editor:setup` into .deps/editor) in an iframe, editing the patches in
 //! the show folder. The page (host.html) answers the editor's TalkerAPI commands the way cables
-//! standalone's ElectronEditor does, by POSTing them here; this module is the file-based backend
+//! standalone's ElectronEditor does, by POSTing them here; this crate is the file-based backend
 //! (cables_electron's electron_api.js, reduced to patches: no project ops, no op development).
 //!
-//! The switcher's web server (live/web.rs) passes requests here. Patches are the subfolders of the root
+//! The switcher's web server (laterna-control-web) hands requests here (`Backend::handle`). Patches are the subfolders of the root
 //! holding a patch.json, or one level deeper (a show with several MEs: "<ME folder>/<patch>").
 //! Routes:
 //!   /edit                     list of the show's patches
@@ -75,6 +75,8 @@ struct Ctx {
     /// saves and edited values go to the switcher
     show: Handle,
     settings: std::sync::Mutex<Value>,
+    /// where they are kept across starts
+    settings_file: Option<PathBuf>,
 }
 
 /// The editor backend for the patches below `root`. Saves and edited values go to the switcher as commands.
@@ -83,11 +85,13 @@ pub struct Backend {
 }
 
 impl Backend {
-    pub fn new(root: &Path, native_ops: HashSet<String>, show: Handle) -> Result<Backend, String> {
+    /// `native_ops`: the ops the player runs natively (the editor marks the others); `settings_file`: where the
+    /// editor's user settings are kept across starts.
+    pub fn new(root: &Path, native_ops: HashSet<String>, settings_file: Option<PathBuf>, show: Handle) -> Result<Backend, String> {
         let deps = EditorDeps::find()?;
         let ops = OpCatalog::load(&deps.cables_src, native_ops)?;
         let core_bundle = ops.core_bundle();
-        Ok(Backend { ctx: Ctx { root: root.to_path_buf(), deps, ops, core_bundle, show, settings: std::sync::Mutex::new(load_settings()) } })
+        Ok(Backend { ctx: Ctx { root: root.to_path_buf(), deps, ops, core_bundle, show, settings: std::sync::Mutex::new(load_settings(settings_file.as_deref())), settings_file } })
     }
 
     /// Answers the request if it is one of the editor's routes; else hands it back.
@@ -96,11 +100,11 @@ impl Backend {
     }
 }
 
-pub(crate) fn header(k: &str, v: &str) -> Header {
+fn header(k: &str, v: &str) -> Header {
     Header::from_bytes(k.as_bytes(), v.as_bytes()).unwrap()
 }
 
-pub(crate) fn mime(path: &str) -> &'static str {
+fn mime(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or("") {
         "html" => "text/html; charset=utf-8",
         "js" | "mjs" => "application/javascript; charset=utf-8",
@@ -124,12 +128,12 @@ pub(crate) fn mime(path: &str) -> &'static str {
     }
 }
 
-pub(crate) fn text(req: Request, status: u16, ctype: &str, body: impl Into<Vec<u8>>) {
+fn text(req: Request, status: u16, ctype: &str, body: impl Into<Vec<u8>>) {
     let r = Response::from_data(body.into()).with_status_code(status).with_header(header("Content-Type", ctype)).with_header(header("Cache-Control", "no-cache"));
     let _ = req.respond(r);
 }
 
-pub(crate) fn not_found(req: Request) {
+fn not_found(req: Request) {
     text(req, 404, "text/plain", "not found");
 }
 
@@ -153,12 +157,12 @@ fn file_below(req: Request, base: &Path, rel: &str) {
 }
 
 /// A URL path's %XX.
-pub(crate) fn percent_decode(s: &str) -> String {
+fn percent_decode(s: &str) -> String {
     percent_encoding::percent_decode_str(s).decode_utf8_lossy().into_owned()
 }
 
 /// A file the switcher itself names.
-pub(crate) fn file(req: Request, path: Option<PathBuf>) {
+fn file(req: Request, path: Option<PathBuf>) {
     match path.filter(|p| p.is_file()).and_then(|p| std::fs::read(&p).ok().map(|d| (p, d))) {
         Some((p, data)) => {
             let m = mime(&p.to_string_lossy());
@@ -168,7 +172,7 @@ pub(crate) fn file(req: Request, path: Option<PathBuf>) {
     }
 }
 
-pub(crate) fn query<'a>(url: &'a str, key: &str) -> Option<String> {
+fn query<'a>(url: &'a str, key: &str) -> Option<String> {
     let q = url.split_once('?')?.1;
     q.split('&').find_map(|kv| {
         let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
@@ -283,7 +287,7 @@ fn handle(ctx: &Ctx, mut req: Request) -> Option<Request> {
     Some(req)
 }
 
-pub(crate) fn html_escape(s: &str) -> String {
+fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
@@ -456,7 +460,7 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
         "saveUserSettings" => {
             if let Some(s) = data.get("settings") {
                 *ctx.settings.lock().unwrap() = s.clone();
-                save_settings(s);
+                save_settings(ctx.settings_file.as_deref(), s);
             }
             ok(json!({}))
         }
@@ -471,20 +475,15 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
     }
 }
 
-/// The editor's user settings (the UI's preferences), kept across starts in
-/// ~/.config/laterna/editor-settings.json; the intro tour counts as done.
-fn settings_file() -> Option<PathBuf> {
-    crate::paths::config_file("editor-settings.json")
-}
-
-fn load_settings() -> Value {
-    let mut v = settings_file().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v.is_object()).unwrap_or_else(|| json!({}));
+/// The editor's user settings (the UI's preferences), as kept in `file`; the intro tour counts as done.
+fn load_settings(file: Option<&Path>) -> Value {
+    let mut v = file.and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v.is_object()).unwrap_or_else(|| json!({}));
     v["introCompleted"] = json!(true);
     v
 }
 
-fn save_settings(s: &Value) {
-    if let Some(f) = settings_file() {
+fn save_settings(file: Option<&Path>, s: &Value) {
+    if let Some(f) = file {
         let _ = f.parent().map(std::fs::create_dir_all);
         if let Err(e) = std::fs::write(&f, s.to_string()) {
             eprintln!("editor: could not keep the settings in {}: {}", f.display(), e);
@@ -727,7 +726,7 @@ mod tests {
         let deps = EditorDeps::find().ok()?;
         let ops = OpCatalog::load(&deps.cables_src, HashSet::from(["Ops.Math.Sum".to_string()])).unwrap();
         let (show, owner) = laterna_core::handle::pair();
-        Some((Ctx { root: root.to_path_buf(), deps, ops, core_bundle: String::new(), show, settings: std::sync::Mutex::new(json!({})) }, owner))
+        Some((Ctx { root: root.to_path_buf(), deps, ops, core_bundle: String::new(), show, settings: std::sync::Mutex::new(json!({})), settings_file: None }, owner))
     }
 
     #[test]

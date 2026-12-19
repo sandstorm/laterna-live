@@ -1,0 +1,10 @@
+[package]
+name = "laterna-control-apc"
+version = "0.1.0"
+edition = "2021"
+description = "The Akai APC Mini MK2 as the switcher's controller: pads, buttons and faders as Commands, its LEDs from the Snapshot"
+
+[dependencies]
+laterna-core = { path = "../laterna-core" }
+serde_json = "1"
+midir = "0.11" # the device (Linux: libasound2-dev)

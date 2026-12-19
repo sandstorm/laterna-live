@@ -4,8 +4,6 @@
 //! are made by the laterna-render binary (player/dev/laterna-render), diagnostics are cargo examples (examples/).
 
 #[cfg(feature = "live")]
-mod editor;
-#[cfg(feature = "live")]
 mod live;
 mod png_sequence;
 mod content_kinds;

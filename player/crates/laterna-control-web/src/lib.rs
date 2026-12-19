@@ -197,9 +197,8 @@ fn local_name() -> Option<String> {
 }
 
 /// The PIN, the same on every start so a bookmark keeps working: `--pin` (and remembered), else the remembered
-/// one, else a new random one (remembered). Kept in ~/.config/laterna/switcher-pin.
-pub fn persistent_pin(cli: Option<String>) -> String {
-    let file = config_file("switcher-pin");
+/// one, else a new random one (remembered). Kept in `file`.
+pub fn persistent_pin(cli: Option<String>, file: Option<PathBuf>) -> String {
     let saved = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let pin = cli.or_else(|| saved.clone()).unwrap_or_else(random_pin);
     if let (Some(f), true) = (&file, saved.as_ref() != Some(&pin)) {
@@ -451,15 +450,6 @@ fn query(url: &str, key: &str) -> Option<String> {
         // in a query a space can be a "+"
         (k == key).then(|| percent_encoding::percent_decode_str(&v.replace('+', " ")).decode_utf8_lossy().into_owned())
     })
-}
-
-/// `<config>/laterna/<name>` (~/.config or $XDG_CONFIG_HOME); None without HOME and XDG_CONFIG_HOME.
-fn config_file(name: &str) -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(base.join("laterna").join(name))
 }
 
 /// The app's icon, `n` pixels wide: the grid's pads (blue SEL, red PGM, green PVW) on black. PNG.

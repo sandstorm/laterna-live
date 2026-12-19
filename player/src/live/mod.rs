@@ -10,7 +10,7 @@
 //!
 //! Everything that operates the switcher (the web page, the APC controller, the editor, a measuring run) sends
 //! `Command`s and reads the `Snapshot` the shell here publishes (laterna-core's command.rs, snapshot.rs); the shell
-//! alone carries them out. The operator's screen is a web page (web/): the switcher prints its address with the PIN
+//! alone carries them out. The operator's screen is a web page (laterna-control-web): the switcher prints its address with the PIN
 //! (`http://<lan address>:8600/?pin=1234`), for a browser or an iPad. It also serves the cables editor. On the
 //! show machine there is the multiview window (one row per ME: PVW left with a green tally, PGM right with a
 //! red one, the active ME marked yellow on the left) and, per ME, an output window (O opens / hides it, F
@@ -33,7 +33,6 @@
 //! Every patch renders on its own thread (source_thread.rs): loading one never stalls a program; each ME presents its
 //! outputs, its output window included, from its own thread.
 
-mod apc;
 mod automix;
 mod beat;
 mod hue;
@@ -55,7 +54,6 @@ pub mod decklink_wizard;
 mod slots;
 mod source_thread;
 mod watchdog;
-pub mod web;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -73,6 +71,8 @@ use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, WindowSurface};
 use laterna_base_gl::RenderTarget;
+use laterna_control_apc as apc;
+use laterna_control_web as web;
 use laterna_core::command::{Command, ControllerView, FaderView, KeyCommand, MeCommand, MeId, OutputCommand, RouteAnswer, RouteRequest, SceneId, ShowCommand, ValueCommand, WindowCommand};
 use laterna_core::handle::{self, Owner};
 use laterna_core::snapshot::{MeSnapshot, OutputWindow, OutputsView, SceneInfo, SetupView, Snapshot};
@@ -523,7 +523,7 @@ impl Shell {
         if let Some(addr) = self.opts.web.clone() {
             let editor: Option<web::Fallback> = if self.opts.edit {
                 let native = crate::ops::registry().keys().map(|k| k.to_string()).collect();
-                match crate::editor::Backend::new(&self.opts.root, native, self.owner.handle()) {
+                match laterna_control_editor::Backend::new(&self.opts.root, native, crate::paths::config_file("editor-settings.json"), self.owner.handle()) {
                     Ok(b) => Some(Box::new(move |req| b.handle(req))),
                     Err(e) => {
                         self.say(format!("editor off: {}", e));
@@ -539,7 +539,7 @@ impl Shell {
                 let sizes = r.mes.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
                 self.thumbnails = Some(thumbnails::start(show.catalog.clone(), self.opts.root.clone(), sizes, self.owner.handle(), self.log.clone()));
             }
-            let pin = web::persistent_pin(self.opts.pin.clone());
+            let pin = web::persistent_pin(self.opts.pin.clone(), crate::paths::config_file("switcher-pin"));
             let config = web::Config {
                 addr,
                 pin: pin.clone(),
