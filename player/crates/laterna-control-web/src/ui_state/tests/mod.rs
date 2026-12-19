@@ -34,7 +34,7 @@ fn ms(n: u64) -> Duration {
 /// A show with something in every field the UI reads: two MEs (one with keys, a failed output, frame timing and
 /// drops), scenes with controls, values, animations and presets, a controller, the beat, the routing, the DeckLink setup.
 fn busy_show() -> Snapshot {
-    let route = |v| Route::parse(&v, None).unwrap();
+    let route = |v| serde_json::from_value::<Route>(v).unwrap();
     let mut drops = laterna_algo_frametime::Drops::default();
     drops.add(Instant::now() - Duration::from_secs(3), 2, "a took 30 ms".into());
     let window = TimeWindowStats { fps: 49.5, late: 1, longest: ms(31), mean: Times([ms(1); STAGES]), worst: Times([ms(3); STAGES]), gpu: [Some(ms(2)); STAGES] };

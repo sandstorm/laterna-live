@@ -149,7 +149,7 @@ pub mod tests {
     }
 
     fn window(me: &str) -> Route {
-        Route::parse(&json!({"window": true, "me": me}), None).unwrap()
+        serde_json::from_value::<Route>(json!({"window": true, "me": me})).unwrap()
     }
 
     #[test]
@@ -185,14 +185,14 @@ pub mod tests {
         let mut o = routing_with("A", tx);
         let config = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![], groups: vec![], frame_rate: Some(FrameRate::per_second(50)), reference: None, always_on_top: None, keep_display_mode: false }));
         o.config = Some(config.clone());
-        let syphon = Route::parse(&json!({"syphon": "x", "me": "A"}), None).unwrap();
+        let syphon = serde_json::from_value::<Route>(json!({"syphon": "x", "me": "A"})).unwrap();
         assert_eq!(put_routes(&o, std::slice::from_ref(&syphon), &Map::new()), RouteAnswer { saved: true, ..Default::default() });
         assert_eq!(*o.routes.lock(), [syphon]);
         assert_eq!(config.saved().routes.unwrap()[0].sink, Sink::Syphon("x".into()));
         save_frame_rate(&o, FrameRate::per_second(25)).unwrap();
         assert_eq!(config.saved().frame_rate, Some(FrameRate::per_second(25)));
         // a routing for an ME that does not exist: refused before anything is applied
-        let wrong = Route::parse(&json!({"syphon": "x", "me": "NOPE"}), None).unwrap();
+        let wrong = serde_json::from_value::<Route>(json!({"syphon": "x", "me": "NOPE"})).unwrap();
         let a = put_routes(&o, &[wrong], &Map::new());
         assert!(!a.partly && a.error.unwrap().contains("NOPE"));
     }

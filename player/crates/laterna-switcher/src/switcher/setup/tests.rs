@@ -30,9 +30,9 @@ fn show(wizard: Wizard) -> (Arc<Routing>, Arc<Mutex<Vec<String>>>) {
     });
     let mut s = routing_with("A", tx);
     s.wizard = Some(wizard);
-    *s.routes.lock() = [json!({"decklink": "0:1080p50:fill"}), json!({"decklink": "Duo (4):1080p50:fill"}), json!({"syphon": "x"})]
-        .iter()
-        .map(|v| Route::parse(v, Some("A")).unwrap())
+    *s.routes.lock() = [json!({"decklink": "0:1080p50:fill", "me": "A"}), json!({"decklink": "Duo (4):1080p50:fill", "me": "A"}), json!({"syphon": "x", "me": "A"})]
+        .into_iter()
+        .map(|v| serde_json::from_value::<Route>(v).unwrap())
         .collect();
     (Arc::new(s), got)
 }

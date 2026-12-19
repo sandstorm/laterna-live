@@ -27,6 +27,7 @@ export type { DskId } from "./DskId.ts";
 export type { Each } from "./Each.ts";
 export type { EditorReload } from "./EditorReload.ts";
 export type { FadeToBlack } from "./FadeToBlack.ts";
+export type { Feed } from "./Feed.ts";
 export type { Fit } from "./Fit.ts";
 export type { FrameRateCap } from "./FrameRateCap.ts";
 export type { GpuParts } from "./GpuParts.ts";

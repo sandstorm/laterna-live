@@ -3,10 +3,9 @@
 
 use laterna_core::api::command::{IdentifyAsk, MeEdit, RouteRequest, SetupRequest, WindowAsk};
 use laterna_core::api::wizard::WizardAnswer;
-use laterna_core::show::route::Route;
+use laterna_core::show::route::{Route, RouteJson};
 use laterna_core::FrameRate;
 use serde::Deserialize;
-use serde_json::{Map, Value};
 use ts_rs::TS;
 
 /// POST /api/outputs: the failed outputs tried again, or a routing.
@@ -29,23 +28,15 @@ pub struct RoutingRequest {
     pub trim: Option<bool>,
 }
 
-/// A route as Setup sends it: a `Route`'s JSON (read by `Route::parse`), for an output window with its display.
+/// A route as Setup sends it: a `Route`'s JSON, for an output window with its display.
 #[derive(Deserialize, TS)]
-#[ts(as = "RouteAskedJson")]
 pub struct RouteAsked {
     #[serde(flatten)]
-    pub route: Map<String, Value>,
-    pub display: Option<usize>,
-}
-
-/// `RouteAsked`'s JSON, for TypeScript.
-#[derive(TS)]
-#[allow(dead_code)]
-struct RouteAskedJson {
     #[ts(flatten)]
-    route: laterna_core::show::route::RouteJson,
+    pub route: RouteJson,
+    #[serde(default)]
     #[ts(optional = nullable)]
-    display: Option<usize>,
+    pub display: Option<usize>,
 }
 
 /// POST /api/identify: these outputs show the test image for the next moment.
@@ -57,8 +48,7 @@ pub struct IdentifyRequest {
 /// An output, the words it shows (its name, its connection), flashing or not.
 #[derive(Deserialize, TS)]
 pub struct IdentifyOutput {
-    #[ts(as = "Route")]
-    pub output: Value,
+    pub output: Route,
     pub lines: [String; 2],
     #[serde(default)]
     pub flash: bool,
@@ -91,10 +81,10 @@ pub enum WizardRequest {
 impl RoutingRequest {
     /// The routing as the switcher takes it; the window routes' "on" and display are what is asked of the windows.
     pub fn request(self) -> Result<RouteRequest, String> {
-        let routes = self.routes.iter().map(|asked| Route::parse(&Value::Object(asked.route.clone()), None)).collect::<Result<Vec<_>, _>>()?;
+        let routes = self.routes.iter().map(|asked| Route::try_from(asked.route.clone())).collect::<Result<Vec<_>, _>>()?;
         let windows = (self.routes.iter().enumerate())
-            .filter(|(_, asked)| asked.route.contains_key("window"))
-            .map(|(route, asked)| WindowAsk { route, open: asked.route.get("on").and_then(|on| on.as_bool()), display: asked.display })
+            .filter(|(_, asked)| asked.route.window.is_some())
+            .map(|(route, asked)| WindowAsk { route, open: asked.route.on, display: asked.display })
             .collect();
         Ok(RouteRequest { routes, windows, frame_rate: self.frame_rate, trim: self.trim.unwrap_or(false) })
     }
@@ -104,7 +94,7 @@ impl IdentifyRequest {
     /// The outputs that show the test image, their lines cut to 60 characters.
     pub fn asks(self) -> Result<Vec<IdentifyAsk>, String> {
         let line = |text: &str| text.chars().take(60).collect::<String>();
-        let ask = |output: IdentifyOutput| Ok(IdentifyAsk { route: Route::parse(&output.output, None)?, lines: output.lines.each_ref().map(|text| line(text)), flash: output.flash });
+        let ask = |output: IdentifyOutput| Ok(IdentifyAsk { route: output.output, lines: output.lines.each_ref().map(|text| line(text)), flash: output.flash });
         self.outputs.into_iter().map(ask).collect()
     }
 }

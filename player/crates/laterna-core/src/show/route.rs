@@ -4,15 +4,18 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde_json::{json, Value};
+use serde::{Deserialize, Serialize};
 
 use crate::api::command::DskId;
 use crate::show::config::MeName;
 
-/// What an ME sends out.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+/// What an ME sends out. As JSON: "program", "clean", "dsk1".., "dsks".
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(as = "String"))]
 pub enum Feed {
     /// everything: the PGM/PVW mix and the DSKs over it
+    #[default]
     Program,
     /// the mix without the DSKs
     Clean,
@@ -25,7 +28,7 @@ pub enum Feed {
 impl Feed {
     pub fn parse(s: &str) -> Result<Feed, String> {
         match s {
-            "" | "program" | "pgm" => Ok(Feed::Program),
+            "program" => Ok(Feed::Program),
             "clean" => Ok(Feed::Clean),
             "dsks" => Ok(Feed::Dsks),
             dsk if dsk.starts_with("dsk") => match dsk[3..].parse::<usize>() {
@@ -45,6 +48,20 @@ impl Feed {
     }
 }
 
+impl TryFrom<String> for Feed {
+    type Error = String;
+
+    fn try_from(s: String) -> Result<Feed, String> {
+        Feed::parse(&s)
+    }
+}
+
+impl From<Feed> for String {
+    fn from(feed: Feed) -> String {
+        feed.name()
+    }
+}
+
 /// Where an output goes.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Sink {
@@ -55,23 +72,9 @@ pub enum Sink {
     Window,
 }
 
-impl Sink {
-    /// The sink an output's JSON names (None: none).
-    fn parse(fields: &serde_json::Map<String, Value>) -> Option<Sink> {
-        let text = |key: &str| fields.get(key).and_then(|value| value.as_str());
-        if let Some(spec) = text("decklink") {
-            Some(Sink::DeckLink(spec.trim().to_string()))
-        } else if let Some(name) = text("syphon") {
-            Some(Sink::Syphon(name.to_string()))
-        } else if fields.get("window").and_then(|w| w.as_bool()) == Some(true) {
-            Some(Sink::Window)
-        } else {
-            None
-        }
-    }
-}
-
-#[derive(Clone, PartialEq, Debug)]
+/// An output: one feed of one ME to a sink. As JSON: `RouteJson`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(try_from = "RouteJson", into = "RouteJson")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(as = "RouteJson"))]
 pub struct Route {
     pub sink: Sink,
@@ -87,43 +90,9 @@ pub struct Route {
 }
 
 impl Route {
-    /// An output as show.json has it: `{"decklink": "0:1080p50:fill", "me": "VIDEO", "feed": "clean", "ftb": true}`.
-    /// The sink: `"decklink"` (a `--decklink` spec: device, mode, fill | key | fillkey | internal), `"syphon": name`
-    /// or `"window": true`. `feed`: program (default), clean, dsk1, dsk2, dsks;
-    /// `ftb`: fades with FTB (default true); `trim`: its own brightness 0..1 (default 1, after the ME's); `on`
-    /// (default true). Without "me": `default_me`.
-    pub fn parse(json: &Value, default_me: Option<&str>) -> Result<Route, String> {
-        let fields = json.as_object().ok_or("an output is not an object")?;
-        let text = |key: &str| fields.get(key).and_then(|value| value.as_str());
-        let flag = |key: &str| fields.get(key).and_then(|value| value.as_bool());
-        let sink = Sink::parse(fields).ok_or_else(|| format!("output {}: needs \"decklink\", \"syphon\" or \"window\": true", json))?;
-        let me = MeName::from(text("me").or(default_me).ok_or(format!("output {}: which \"me\"?", json))?);
-        let feed = Feed::parse(text("feed").unwrap_or(""))?;
-        let trim = fields.get("trim").and_then(|t| t.as_f64()).unwrap_or(1.0).clamp(0.0, 1.0);
-        Ok(Route { sink, me, feed, ftb: flag("ftb").unwrap_or(true), trim, on: flag("on").unwrap_or(true) })
-    }
-
     /// A program feed with FTB, on.
     fn program(sink: Sink, me: &str) -> Route {
         Route { sink, me: me.into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true }
-    }
-
-    pub fn to_json(&self) -> Value {
-        let mut v = match &self.sink {
-            Sink::DeckLink(d) => json!({"decklink": d}),
-            Sink::Syphon(n) => json!({"syphon": n}),
-            Sink::Window => json!({"window": true}),
-        };
-        v["me"] = json!(self.me);
-        v["feed"] = json!(self.feed.name());
-        v["ftb"] = json!(self.ftb);
-        if self.trim < 1.0 {
-            v["trim"] = json!(self.trim);
-        }
-        if !self.on {
-            v["on"] = json!(false);
-        }
-        v
     }
 
     /// Switched on (true) or off, its settings kept.
@@ -140,29 +109,71 @@ impl Route {
     }
 }
 
-/// As `to_json` writes it.
-impl serde::Serialize for Route {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        self.to_json().serialize(s)
+/// An output as show.json and the pages have it: `{"decklink": "0:1080p50:fill", "me": "VIDEO", "feed": "clean",
+/// "ftb": true}`. The sink, one of: `"decklink"` (a `--decklink` spec: device, mode, fill | key | fillkey | internal),
+/// `"syphon": name` or `"window": true`. `feed`: program (default), clean, dsk1, dsk2, dsks; `ftb`: fades with FTB
+/// (default true); `trim`: its own brightness 0..1 (default 1, after the ME's; written only below 1); `on` (default
+/// true, written only when off). "me" may be left out where there is only one ME (`route`).
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(optional_fields))]
+pub struct RouteJson {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decklink: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub syphon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window: Option<bool>,
+    /// empty: left out
+    #[serde(default)]
+    pub me: MeName,
+    #[serde(default)]
+    pub feed: Feed,
+    pub ftb: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trim: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on: Option<bool>,
+}
+
+impl RouteJson {
+    /// The route; without "me" the ME `only_me` (the show's only one), else an error.
+    pub fn route(self, only_me: Option<&MeName>) -> Result<Route, String> {
+        let described = || serde_json::to_string(&self).unwrap_or_default();
+        let sink = match (&self.decklink, &self.syphon, self.window) {
+            (Some(spec), None, None) => Sink::DeckLink(spec.trim().to_string()),
+            (None, Some(name), None) => Sink::Syphon(name.clone()),
+            (None, None, Some(true)) => Sink::Window,
+            _ => return Err(format!("output {}: needs one of \"decklink\", \"syphon\" or \"window\": true", described())),
+        };
+        let me = match (&self.me, only_me) {
+            (me, _) if !me.is_empty() => me.clone(),
+            (_, Some(only)) => only.clone(),
+            _ => return Err(format!("output {}: which \"me\"?", described())),
+        };
+        let trim = self.trim.filter(|t| t.is_finite()).unwrap_or(1.0).clamp(0.0, 1.0);
+        Ok(Route { sink, me, feed: self.feed, ftb: self.ftb.unwrap_or(true), trim, on: self.on.unwrap_or(true) })
     }
 }
 
-/// Route's JSON, for TypeScript: one of "decklink", "syphon" or "window"; "trim" only below 1,
-/// "on" only when off.
-#[cfg(feature = "ts")]
-#[derive(ts_rs::TS)]
-#[ts(optional_fields)]
-#[allow(dead_code)]
-pub struct RouteJson {
-    decklink: Option<String>,
-    syphon: Option<String>,
-    window: Option<bool>,
-    me: String,
-    /// program, clean, dsk1.., dsks
-    feed: String,
-    ftb: bool,
-    trim: Option<f64>,
-    on: Option<bool>,
+impl TryFrom<RouteJson> for Route {
+    type Error = String;
+
+    fn try_from(json: RouteJson) -> Result<Route, String> {
+        json.route(None)
+    }
+}
+
+impl From<Route> for RouteJson {
+    fn from(route: Route) -> RouteJson {
+        let (decklink, syphon, window) = match route.sink {
+            Sink::DeckLink(spec) => (Some(spec), None, None),
+            Sink::Syphon(name) => (None, Some(name), None),
+            Sink::Window => (None, None, Some(true)),
+        };
+        let trim = (route.trim < 1.0).then_some(route.trim);
+        let on = (!route.on).then_some(false);
+        RouteJson { decklink, syphon, window, me: route.me, feed: route.feed, ftb: Some(route.ftb), trim, on }
+    }
 }
 
 /// The routes of the command line's output flags for a folder without show.json (`decklink`: specs separated by
@@ -215,33 +226,44 @@ pub fn describe(route: &Route) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::{json, Value};
+
+    fn route(v: Value) -> Route {
+        serde_json::from_value(v).unwrap()
+    }
+
+    fn json_of(r: &Route) -> Value {
+        serde_json::to_value(r).unwrap()
+    }
 
     #[test]
     fn trim_is_written_only_when_set() {
-        let r = Route::parse(&json!({"syphon": "wall", "me": "LED", "trim": 0.7}), None).unwrap();
+        let r = route(json!({"syphon": "wall", "me": "LED", "trim": 0.7}));
         assert_eq!(r.trim, 0.7);
-        assert_eq!(r.to_json()["trim"], json!(0.7));
-        assert_eq!(Route::parse(&r.to_json(), None).unwrap(), r);
-        let full = Route::parse(&json!({"syphon": "wall", "me": "LED"}), None).unwrap();
+        assert_eq!(json_of(&r)["trim"], json!(0.7));
+        assert_eq!(route(json_of(&r)), r);
+        let full = route(json!({"syphon": "wall", "me": "LED"}));
         assert_eq!(full.trim, 1.0);
-        assert!(full.to_json().get("trim").is_none() && full.to_json().get("on").is_none());
+        assert!(json_of(&full).get("trim").is_none() && json_of(&full).get("on").is_none());
         let off = Route { on: false, ..full };
-        assert_eq!(Route::parse(&off.to_json(), None).unwrap(), off);
-        assert_eq!(Route::parse(&json!({"syphon": "w", "me": "LED", "trim": 3}), None).unwrap().trim, 1.0, "clamped");
+        assert_eq!(route(json_of(&off)), off);
+        assert_eq!(route(json!({"syphon": "w", "me": "LED", "trim": 3})).trim, 1.0, "clamped");
     }
 
     #[test]
     fn parse_and_write_routes() {
-        let r = Route::parse(&json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}), None).unwrap();
+        let r = route(json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
         assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), me: "VIDEO".into(), feed: Feed::Dsks, ftb: false, trim: 1.0, on: true });
-        assert_eq!(Route::parse(&r.to_json(), None).unwrap(), r);
-        let w = Route::parse(&json!({"window": true, "feed": "clean"}), Some("LED")).unwrap();
+        assert_eq!(json_of(&r), json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
+        let w = serde_json::from_value::<RouteJson>(json!({"window": true, "feed": "clean"})).unwrap().route(Some(&"LED".into())).unwrap();
         assert_eq!((&w.sink, w.me.as_str(), w.feed, w.ftb), (&Sink::Window, "LED", Feed::Clean, true));
         assert_eq!(Feed::parse("dsk2"), Ok(Feed::Dsk(DskId(1))));
         assert_eq!(Feed::Dsk(DskId(1)).name(), "dsk2");
         assert!(Feed::parse("dsk3").is_ok());
         assert!(Feed::parse("dsk9").is_err());
-        assert!(Route::parse(&json!({"me": "x"}), None).is_err());
+        for wrong in [json!({"me": "x"}), json!({"window": true}), json!({"syphon": "a", "window": true, "me": "x"}), json!({"syphon": "a", "me": "x", "feed": "pgm"})] {
+            assert!(serde_json::from_value::<Route>(wrong.clone()).is_err(), "{}", wrong);
+        }
         let f = HashMap::from([("decklink".to_string(), "0:1080p50:fill, 1:1080p50:key".to_string()), ("syphon".to_string(), "".to_string())]);
         let flags = from_flags("KEY", &f);
         assert_eq!(flags.len(), 3);

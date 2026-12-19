@@ -63,7 +63,7 @@ pub(super) fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, V
             None => {}
         }
     }
-    show["outputs"] = Value::Array(routes.iter().map(|r| r.to_json()).collect());
+    show["outputs"] = serde_json::to_value(routes).unwrap_or_default();
     write_json(file, &show)
 }
 
@@ -88,7 +88,7 @@ mod tests {
         save_frame_rate(&file, FrameRate::new(60000, 1001)).unwrap();
         assert_eq!(read_json(&file).unwrap()["frameRate"], json!(59.94), "as people write it");
         save_frame_rate(&file, FrameRate::per_second(25)).unwrap();
-        let routes = vec![Route::parse(&json!({"syphon": "wall", "me": "LED"}), None).unwrap()];
+        let routes = vec![serde_json::from_value::<Route>(json!({"syphon": "wall", "me": "LED"})).unwrap()];
         save_routes(&file, &routes, &Map::from_iter([("STAGE".to_string(), Value::Null)])).unwrap();
         let v = read_json(&file).unwrap();
         assert_eq!((v["frameRate"].clone(), v["outputs"].as_array().unwrap().len(), v["reference"].clone()), (json!(25), 1, json!("STAGE")));
@@ -107,7 +107,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("show.json");
         std::fs::write(&file, r#"{"mes": [{"name": "KEY", "width": 1920}], "groups": [{"folder": "k"}], "x": 1}"#).unwrap();
-        let routes = vec![Route::parse(&json!({"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}), None).unwrap()];
+        let routes = vec![serde_json::from_value::<Route>(json!({"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false})).unwrap()];
         save_routes(&file, &routes, &Map::new()).unwrap();
         let v = read_json(&file).unwrap();
         assert_eq!(v["x"], 1);

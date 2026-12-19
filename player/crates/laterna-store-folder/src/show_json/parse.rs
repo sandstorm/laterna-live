@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, Reference, ShowConfig};
-use laterna_core::show::route::{self, Route};
+use laterna_core::show::route::{self, Route, RouteJson};
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart};
 use laterna_core::FrameRate;
 use serde_json::{Map, Value};
@@ -105,9 +105,10 @@ fn parse_groups(dir: &Path, json: &Value) -> Result<Vec<Group>, String> {
 /// "outputs", checked before they go to their MEs: an output naming no ME is an error, not dropped. One without an
 /// "me" is the only ME's.
 fn parse_outputs(json: &Value, me_names: &[MeName]) -> Result<Vec<Route>, String> {
-    let only_me = (me_names.len() == 1).then(|| me_names[0].as_str());
+    let only_me = (me_names.len() == 1).then(|| &me_names[0]);
     let outputs = json.get("outputs").and_then(|o| o.as_array()).into_iter().flatten();
-    let routes = outputs.map(|output| Route::parse(output, only_me)).collect::<Result<Vec<_>, _>>()?;
+    let read = |output: &Value| serde_json::from_value::<RouteJson>(output.clone()).map_err(|e| format!("output {}: {}", output, e))?.route(only_me);
+    let routes = outputs.map(read).collect::<Result<Vec<_>, _>>()?;
     route::check(&routes, me_names)?;
     Ok(routes)
 }

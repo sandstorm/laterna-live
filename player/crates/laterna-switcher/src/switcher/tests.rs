@@ -152,7 +152,7 @@ fn changed_mes_are_rebuilt_in_place() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let (sw, saved) = start(&gl);
     let h = sw.handle();
-    let route = Route::parse(&json!({"syphon": "rebuilt-a", "me": "A"}), None).unwrap();
+    let route = serde_json::from_value::<Route>(json!({"syphon": "rebuilt-a", "me": "A"})).unwrap();
     let ask = RequestId::fresh();
     h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![route], windows: vec![], frame_rate: None, trim: false })));
     assert_eq!(answer(&h, ask, |s| s.answers.route.as_ref()).error, None);
