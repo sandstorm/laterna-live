@@ -27,7 +27,7 @@ pub struct Options {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub keep_display_mode: bool,
     pub vsync: bool,
-    pub snap_dir: Option<PathBuf>,
+    pub screenshot_dir: Option<PathBuf>,
     /// --seconds: quit after this long
     pub seconds: Option<f64>,
     /// --no-window: outputs only, the main loop paced at this rate

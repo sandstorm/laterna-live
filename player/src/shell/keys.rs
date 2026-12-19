@@ -1,8 +1,8 @@
 //! Keys in the windows: commands for the active ME, the keys' cursor over the scenes, and what
-//! only the window side does (quit, capture the multiview, the editor in a browser).
+//! only the window side does (quit, a screenshot of the multiview, the editor in a browser).
 //!   Tab: next ME   ↑/↓ select   Enter or 1-9: cue to PVW   Ctrl+1-9: straight to PGM (a hot cut; PVW stays)
 //!   Space: AUTO   C: CUT   B: FTB   +/-: rate   E: the selected patch in the editor   D: automix   S: rescan
-//!   O: output window   F: fullscreen   T: on top   P: snap   Q twice: quit
+//!   O: output window   F: fullscreen   T: on top   P: screenshot   Q twice: quit
 
 use std::time::Instant;
 
@@ -30,8 +30,8 @@ pub(super) enum KeyAction {
     OnTop,
     /// the scene under the cursor in the editor
     Edit,
-    /// P: the multiview into --snap <dir>
-    Capture,
+    /// P: a screenshot of the multiview into --screenshot-dir <dir>
+    Screenshot,
     Quit,
 }
 
@@ -75,8 +75,8 @@ impl Shell {
                 self.edit(s.scenes.get(at).map(|e| e.id.as_str()));
                 None
             }
-            KeyAction::Capture => {
-                self.keys.snap = true;
+            KeyAction::Screenshot => {
+                self.keys.screenshot = true;
                 None
             }
             KeyAction::Quit => {
@@ -139,7 +139,7 @@ pub(super) fn char_key(c: char) -> Option<KeyAction> {
         's' => Some(KeyAction::Rescan),
         'f' => Some(KeyAction::Window(None, WindowCommand::Fullscreen)),
         'o' => Some(KeyAction::Window(None, WindowCommand::Toggle)),
-        'p' => Some(KeyAction::Capture),
+        'p' => Some(KeyAction::Screenshot),
         't' => Some(KeyAction::OnTop),
         'q' => Some(KeyAction::Quit),
         'e' => Some(KeyAction::Edit),

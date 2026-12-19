@@ -1,5 +1,5 @@
 //! The multiview on the main thread: laterna-core's `Multiview` drawn at MULTIVIEW_FPS and presented into its window
-//! (headless: only for `--snap`), the output windows' sizes and displays handed to their MEs.
+//! (headless: only for `--screenshot-dir`), the output windows' sizes and displays handed to their MEs.
 
 use std::time::{Duration, Instant};
 
@@ -34,8 +34,8 @@ impl Drop for Running {
 }
 
 impl Shell {
-    /// The multiview drawn and shown; `snap`: then into a PNG (P).
-    pub(super) fn draw(&mut self, snap: bool) {
+    /// The multiview drawn and shown; `screenshot`: then saved as a screenshot (P).
+    pub(super) fn draw(&mut self, screenshot: bool) {
         let Some(s) = self.handle.as_ref().map(|h| h.snapshot()) else { return };
         let r = self.running.as_mut().unwrap();
         let guard = r.gl.turn();
@@ -67,11 +67,11 @@ impl Shell {
                 r.gl.make_current_surfaceless();
             }
         }
-        let png = snap.then(|| (r.multiview.size(), r.multiview.read_rgba(&r.gl)));
+        let png = screenshot.then(|| (r.multiview.size(), r.multiview.read_rgba(&r.gl)));
         r.multiview.done(&r.gl.gl);
         drop(guard);
         if let Some(((w, h), px)) = png {
-            self.snap(w as u32, h as u32, &px);
+            self.screenshot(w as u32, h as u32, &px);
         }
         // the multiview shows the show, it is not the show: the MEs go on, its window is tried again every second
         let mut down = None;
@@ -102,13 +102,13 @@ impl Shell {
         }
     }
 
-    fn snap(&mut self, w: u32, h: u32, rgba: &[u8]) {
-        let Some(dir) = self.opts.snap_dir.clone() else { return log::info!("snap: no --snap <dir>") };
+    fn screenshot(&mut self, w: u32, h: u32, rgba: &[u8]) {
+        let Some(dir) = self.opts.screenshot_dir.clone() else { return log::info!("screenshot: no --screenshot-dir <dir>") };
         let _ = std::fs::create_dir_all(&dir);
-        self.multiview.snaps += 1;
-        let file = dir.join(format!("snap_{}.png", self.multiview.snaps));
+        self.multiview.screenshots += 1;
+        let file = dir.join(format!("screenshot_{}.png", self.multiview.screenshots));
         match std::fs::write(&file, laterna_base_media::png::encode_rgba(w, h, rgba)) {
-            Ok(()) => log::info!("snap: {}", file.display()),
+            Ok(()) => log::info!("screenshot: {}", file.display()),
             Err(e) => log::warn!("{}: {}", file.display(), e),
         }
     }

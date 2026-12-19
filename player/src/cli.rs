@@ -98,9 +98,9 @@ pub struct SwitcherArgs {
     /// automix on every ME: the show runs by itself
     #[arg(long)]
     pub demo: bool,
-    /// where P saves the multiview as PNG
+    /// where P saves a screenshot of the multiview (screenshot_1.png, …)
     #[arg(long, hide = true)]
-    pub snap: Option<PathBuf>,
+    pub screenshot_dir: Option<PathBuf>,
     /// test: quit after this long
     #[arg(long, hide = true)]
     pub seconds: Option<f64>,

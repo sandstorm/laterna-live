@@ -30,7 +30,7 @@ impl Shell {
         for k in std::mem::take(&mut self.keys.pending) {
             self.key(k);
         }
-        let snap = std::mem::take(&mut self.keys.snap);
-        self.draw(snap);
+        let screenshot = std::mem::take(&mut self.keys.screenshot);
+        self.draw(screenshot);
     }
 }

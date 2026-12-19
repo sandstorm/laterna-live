@@ -54,8 +54,8 @@ pub(super) struct Keys {
     pub(super) pending: Vec<KeyAction>,
     /// When Q was pressed. Quitting needs Q twice within 2 seconds; any other key clears this.
     pub(super) quit_armed: Option<Instant>,
-    /// P was pressed: the next multiview frame is saved as a PNG. (It waits for `draw`, which has the GPU then.)
-    pub(super) snap: bool,
+    /// P was pressed: the next multiview frame is saved as a screenshot. (It waits for `draw`, which has the GPU then.)
+    pub(super) screenshot: bool,
 }
 
 /// The ME output windows: what the switcher asks of them, and the refresh rates it reads back.
@@ -105,8 +105,8 @@ pub(super) struct MultiviewState {
     pub(super) next_frame: Instant,
     /// The multiview window failed to show a frame; try again at this moment. The MEs keep running meanwhile.
     pub(super) down_until: Option<Instant>,
-    /// How many PNGs were saved so far (P); numbers the next file.
-    pub(super) snaps: usize,
+    /// How many screenshots were saved so far (P); numbers the next file.
+    pub(super) screenshots: usize,
 }
 
 /// Quitting, restarting, and how the run ends.
@@ -145,7 +145,7 @@ impl Shell {
                 #[cfg(target_os = "macos")]
                 next_check: now,
             },
-            multiview: MultiviewState { next_frame: now, down_until: None, snaps: 0 },
+            multiview: MultiviewState { next_frame: now, down_until: None, screenshots: 0 },
             quitting: Quitting::default(),
         }
     }
