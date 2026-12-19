@@ -92,57 +92,62 @@ pub struct GpuParts {
 }
 
 impl Me {
-    pub fn of(m: &MeSnapshot, s: &Snapshot) -> Me {
-        let v = &m.view;
-        let cost_of = |id: &str| s.scene(id).and_then(|(_, i)| i.cost);
-        let on_air = v.pgm.as_ref().and_then(|p| cost_of(&p.0)).filter(|(_, live)| *live).map(|(c, _)| c);
-        let cap = v.pgm.as_ref().map_or(0.0, |p| s.per_frame.cap(&p.0).fps);
+    /// ME `me` of `snapshot` as Operate shows it.
+    pub fn of(me: &MeSnapshot, snapshot: &Snapshot) -> Me {
+        let view = &me.view;
+        let cost_of = |id: &str| snapshot.scene(id).and_then(|(_, info)| info.cost);
+        let on_air = view.pgm.as_ref().and_then(|(id, _)| cost_of(id)).filter(|(_, live)| *live).map(|(cost, _)| cost);
+        let cap = view.pgm.as_ref().map_or(0.0, |(id, _)| snapshot.per_frame.cap(id).fps);
         Me {
-            name: m.name.clone(),
-            size: m.size,
-            pgm: v.pgm.as_ref().map(|p| OnProgram { name: p.0.clone(), ms: ms(p.1) }),
-            pvw: v.pvw.as_ref().map(|p| OnPreview { name: p.0.clone(), ms: ms(p.1), held: p.2 }),
-            mix: v.mix,
-            rate: v.rate,
-            ftb: v.ftb,
-            ftb_on: v.ftb_on,
-            brightness: v.brightness,
-            automix: v.automix,
-            bank: m.bank,
-            fps: v.fps,
-            error: v.error.clone(),
-            warnings: v.warnings.clone(),
-            loading: v.loading.clone(),
-            down: down(v),
-            retry_in: v.retry_in,
-            wrong_hz: v.wrong_hz,
-            target_fps: v.target_fps.fps(),
-            gpu_parts: gpu_parts(v, &cost_of),
-            health: health(v, on_air, cap, gpu_load(s)),
-            timing: v.timing.as_ref().map(|w| timing(w, v.target_fps)),
-            keys: v.keys.iter().map(|k| KeyLayer { src: k.src.clone(), on: k.on, level: k.level, tie: k.tie, rate: k.rate }).collect(),
+            name: me.name.clone(),
+            size: me.size,
+            pgm: view.pgm.as_ref().map(|(id, took)| OnProgram { name: id.clone(), ms: ms(*took) }),
+            pvw: view.pvw.as_ref().map(|(id, took, held)| OnPreview { name: id.clone(), ms: ms(*took), held: *held }),
+            mix: view.mix,
+            rate: view.rate,
+            ftb: view.ftb,
+            ftb_on: view.ftb_on,
+            brightness: view.brightness,
+            automix: view.automix,
+            bank: me.bank,
+            fps: view.fps,
+            error: view.error.clone(),
+            warnings: view.warnings.clone(),
+            loading: view.loading.clone(),
+            down: down(view),
+            retry_in: view.retry_in,
+            wrong_hz: view.wrong_hz,
+            target_fps: view.target_fps.fps(),
+            gpu_parts: gpu_parts(view, &cost_of),
+            health: health(view, on_air, cap, gpu_load(snapshot)),
+            timing: view.timing.as_ref().map(|window| timing(window, view.target_fps)),
+            keys: view.keys.iter().map(|key| KeyLayer { src: key.src.clone(), on: key.on, level: key.level, tie: key.tie, rate: key.rate }).collect(),
         }
     }
 }
 
 /// The ME's failed outputs.
-pub fn down(v: &MeView) -> Vec<DownOutput> {
-    v.down.iter().map(|(r, e)| DownOutput { output: r.clone(), error: e.clone() }).collect()
+pub fn down(view: &MeView) -> Vec<DownOutput> {
+    view.down.iter().map(|(route, error)| DownOutput { output: route.clone(), error: error.clone() }).collect()
 }
 
 /// The GPU's time that everything running takes, per second: the scenes and the MEs' mixers.
-fn gpu_load(s: &Snapshot) -> f32 {
-    let scenes: f32 = s.info.iter().filter_map(|i| i.cost).filter(|(_, live)| *live).filter_map(|(c, _)| Some(c.gpu?.as_secs_f32() * c.fps)).sum();
-    let mixers: f32 = s.mes.iter().filter_map(|m| m.view.timing.as_ref()).map(|w| w.gpu.iter().flatten().sum::<Duration>().as_secs_f32() * w.fps).sum();
+fn gpu_load(snapshot: &Snapshot) -> f32 {
+    let live = snapshot.info.iter().filter_map(|info| info.cost).filter(|(_, live)| *live);
+    let scenes: f32 = live.filter_map(|(cost, _)| Some(cost.gpu?.as_secs_f32() * cost.fps)).sum();
+    let timings = snapshot.mes.iter().filter_map(|me| me.view.timing.as_ref());
+    let mixers: f32 = timings.map(|window| window.gpu.iter().flatten().sum::<Duration>().as_secs_f32() * window.fps).sum();
     scenes + mixers
 }
 
-fn gpu_parts(v: &MeView, cost_of: &dyn Fn(&str) -> Option<(Cost, bool)>) -> GpuParts {
-    let mut air: Vec<&str> = v.pgm.iter().map(|p| p.0.as_str()).chain(v.keys.iter().filter(|k| k.level > 0.0).filter_map(|k| k.src.as_deref())).collect();
+/// The GPU's time per second of what is on air (program and keys that show) and of the preview, if it is another.
+fn gpu_parts(view: &MeView, cost_of: &dyn Fn(&str) -> Option<(Cost, bool)>) -> GpuParts {
+    let keys = view.keys.iter().filter(|key| key.level > 0.0).filter_map(|key| key.src.as_deref());
+    let mut air: Vec<&str> = view.pgm.iter().map(|(id, _)| id.as_str()).chain(keys).collect();
     air.sort();
     air.dedup();
-    let of = |id: &str| cost_of(id).filter(|(_, live)| *live).map_or(0.0, |(c, _)| c.gpu.unwrap_or_default().as_secs_f32() * c.fps);
-    let pvw = v.pvw.as_ref().map(|p| p.0.as_str()).filter(|p| !air.contains(p));
+    let of = |id: &str| cost_of(id).filter(|(_, live)| *live).map_or(0.0, |(cost, _)| cost.gpu.unwrap_or_default().as_secs_f32() * cost.fps);
+    let pvw = view.pvw.as_ref().map(|(id, _, _)| id.as_str()).filter(|id| !air.contains(id));
     GpuParts { air: air.iter().map(|id| of(id)).sum(), preview: pvw.map_or(0.0, of) }
 }
 

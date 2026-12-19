@@ -88,28 +88,30 @@ pub enum WizardRequest {
 }
 
 impl RoutingRequest {
+    /// The routing as the switcher takes it; the window routes' "on" and display are what is asked of the windows.
     pub fn request(self) -> Result<RouteRequest, String> {
-        let routes = self.routes.iter().map(|r| Route::parse(&Value::Object(r.route.clone()), None)).collect::<Result<Vec<_>, _>>()?;
+        let routes = self.routes.iter().map(|asked| Route::parse(&Value::Object(asked.route.clone()), None)).collect::<Result<Vec<_>, _>>()?;
         let windows = (self.routes.iter().enumerate())
-            .filter(|(_, r)| r.route.contains_key("window"))
-            .map(|(route, r)| WindowAsk { route, open: r.route.get("on").and_then(|on| on.as_bool()), display: r.display })
+            .filter(|(_, asked)| asked.route.contains_key("window"))
+            .map(|(route, asked)| WindowAsk { route, open: asked.route.get("on").and_then(|on| on.as_bool()), display: asked.display })
             .collect();
-        let fps = self.fps.map(|f| Rate::from_fps(f).ok_or("the show's frame rate is a number above 0")).transpose()?;
+        let fps = self.fps.map(|fps| Rate::from_fps(fps).ok_or("the show's frame rate is a number above 0")).transpose()?;
         Ok(RouteRequest { routes, windows, fps, trim: self.trim.unwrap_or(false) })
     }
 }
 
 impl IdentifyRequest {
+    /// The outputs that show the test image, their lines cut to 60 characters.
     pub fn asks(self) -> Result<Vec<IdentifyAsk>, String> {
-        let line = |s: &str| s.chars().take(60).collect::<String>();
-        let ask = |o: IdentifyOutput| Ok(IdentifyAsk { route: Route::parse(&o.output, None)?, lines: o.lines.each_ref().map(|l| line(l)), flash: o.flash });
+        let line = |text: &str| text.chars().take(60).collect::<String>();
+        let ask = |output: IdentifyOutput| Ok(IdentifyAsk { route: Route::parse(&output.output, None)?, lines: output.lines.each_ref().map(|text| line(text)), flash: output.flash });
         self.outputs.into_iter().map(ask).collect()
     }
 }
 
 impl From<WizardRequest> for SetupRequest {
-    fn from(r: WizardRequest) -> SetupRequest {
-        match r {
+    fn from(request: WizardRequest) -> SetupRequest {
+        match request {
             WizardRequest::Start { start: true, simulate } => SetupRequest::Start { simulate: simulate.unwrap_or(false) },
             WizardRequest::Cancel { cancel: true } => SetupRequest::Cancel,
             WizardRequest::Answer { n, answer } => SetupRequest::Answer(n, answer),

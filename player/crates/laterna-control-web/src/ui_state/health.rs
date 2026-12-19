@@ -70,34 +70,37 @@ pub struct StageTiming {
 }
 
 /// `cost`, `cap`: the scene on air's; `gpu`: the part of the GPU's time that everything running takes.
-pub(super) fn health(v: &MeView, cost: Option<Cost>, cap: f32, gpu: f32) -> Health {
+pub(super) fn health(view: &MeView, cost: Option<Cost>, cap: f32, gpu: f32) -> Health {
     let now = Instant::now();
-    let last = v.drops.last(now);
-    let load = cost.and_then(|c| v.load(&c, cap, gpu).map(|l| (l, if c.mean.is_zero() { 0.0 } else { l.patch * c.cpu.div_duration_f32(c.mean) })));
+    let last = view.drops.last(now);
+    // the load, and the part of the patch's that is computing (its thread's CPU time of its frame time)
+    let with_work = |cost: Cost, load: laterna_algo_frametime::Load| (load, if cost.mean.is_zero() { 0.0 } else { load.patch * cost.cpu.div_duration_f32(cost.mean) });
+    let load = cost.and_then(|cost| view.load(&cost, cap, gpu).map(|load| with_work(cost, load)));
     Health {
-        dropped: v.drops.last_minute(now),
-        recent: v.drops.recent(now),
-        last_drop: last.map(|d| d.as_secs_f64()),
-        cause: last.map(|_| v.drops.cause().to_string()),
-        smooth: last.is_none_or(|d| d > Duration::from_secs(10)) && v.uneven_hz.is_none() && v.error.is_none(),
-        uneven_hz: v.uneven_hz,
-        pace_ms: ms(v.pace),
-        headroom: load.map(|(l, _)| l.headroom().0),
-        limit: load.map(|(l, _)| l.headroom().1.to_string()),
-        load: load.map(|(l, work)| Load { patch: l.patch, patch_work: work, mixer: l.mixer, gpu: l.gpu }),
+        dropped: view.drops.last_minute(now),
+        recent: view.drops.recent(now),
+        last_drop: last.map(|ago| ago.as_secs_f64()),
+        cause: last.map(|_| view.drops.cause().to_string()),
+        smooth: last.is_none_or(|ago| ago > Duration::from_secs(10)) && view.uneven_hz.is_none() && view.error.is_none(),
+        uneven_hz: view.uneven_hz,
+        pace_ms: ms(view.pace),
+        headroom: load.map(|(load, _)| load.headroom().0),
+        limit: load.map(|(load, _)| load.headroom().1.to_string()),
+        load: load.map(|(load, work)| Load { patch: load.patch, patch_work: work, mixer: load.mixer, gpu: load.gpu }),
     }
 }
 
-pub(super) fn timing(w: &TimeWindowStats, target: Rate) -> Timing {
-    let stages = Stage::ALL.iter().map(|s| StageTiming { name: s.name().to_string(), idle: s.idle(), mean: ms(w.mean.get(*s)), worst: ms(w.worst.get(*s)), gpu: w.gpu[*s as usize].map(ms) }).collect();
+pub(super) fn timing(window: &TimeWindowStats, target: Rate) -> Timing {
+    let stage = |stage: &Stage| StageTiming { name: stage.name().to_string(), idle: stage.idle(), mean: ms(window.mean.get(*stage)), worst: ms(window.worst.get(*stage)), gpu: window.gpu[*stage as usize].map(ms) };
+    let stages = Stage::ALL.iter().map(stage).collect();
     Timing {
-        fps: w.fps,
-        late: w.late,
-        worst_ms: ms(w.longest),
+        fps: window.fps,
+        late: window.late,
+        worst_ms: ms(window.longest),
         period_ms: 1000.0 / target.fps(),
-        work: ms(w.mean.work()),
-        worst_work: ms(w.worst.work()),
-        gpu: w.gpu.iter().flatten().copied().reduce(|a, b| a + b).map(ms),
+        work: ms(window.mean.work()),
+        worst_work: ms(window.worst.work()),
+        gpu: window.gpu.iter().flatten().copied().reduce(|a, b| a + b).map(ms),
         stages,
     }
 }

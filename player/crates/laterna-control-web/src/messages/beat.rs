@@ -39,15 +39,15 @@ pub struct SoundSettings {
 }
 
 impl From<BeatMessage> for BeatCommand {
-    fn from(m: BeatMessage) -> BeatCommand {
-        match m {
+    fn from(message: BeatMessage) -> BeatCommand {
+        match message {
             BeatMessage::Tap { .. } => BeatCommand::Tap,
             BeatMessage::Resync { .. } => BeatCommand::Resync,
             BeatMessage::Scale { scale } => BeatCommand::Scale(scale),
             BeatMessage::Bpm { bpm } => BeatCommand::Bpm(bpm),
             BeatMessage::Auto { auto } => BeatCommand::Auto(auto),
             BeatMessage::Look { .. } => BeatCommand::Look,
-            BeatMessage::Settings(s) => BeatCommand::Settings(serde_json::to_value(s).unwrap_or_default()),
+            BeatMessage::Settings(settings) => BeatCommand::Settings(serde_json::to_value(settings).unwrap_or_default()),
         }
     }
 }

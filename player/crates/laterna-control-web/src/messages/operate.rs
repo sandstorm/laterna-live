@@ -150,61 +150,53 @@ pub struct RoleMessage {
 }
 
 impl Message {
-    /// The command. `s`: the show as Operate saw it (the toggles, the active ME, the MEs' names).
-    pub fn command(self, s: &Snapshot) -> Result<Command, String> {
-        let values = |id: String, c| Ok(Command::Values(SceneId(id), c));
-        let show = |c| Ok(Command::Show(c));
+    /// The command. `snapshot`: the show as Operate saw it (the toggles, the active ME, the MEs' names).
+    pub fn command(self, snapshot: &Snapshot) -> Result<Command, String> {
+        let values = |id: String, command| Ok(Command::Values(SceneId(id), command));
+        let show = |command| Ok(Command::Show(command));
         match self {
-            Message::Act(a) => a.command(s),
-            Message::Layout(l) => show(ShowCommand::Layout(l)),
-            Message::Param(p) => {
-                let value = ParamValue::from_json(&p.value).map_err(|e| format!("{}: {}", p.name, e))?;
-                values(p.id, ValueCommand::Set { name: p.name, value })
+            Message::Act(act) => act.command(snapshot),
+            Message::Layout(layout) => show(ShowCommand::Layout(layout)),
+            Message::Param(param) => {
+                let value = ParamValue::from_json(&param.value).map_err(|e| format!("{}: {}", param.name, e))?;
+                values(param.id, ValueCommand::Set { name: param.name, value })
             }
-            Message::Hue(h) => values(h.id, ValueCommand::Hue { name: h.name, pos: h.pos }),
-            Message::Anim(a) => {
-                let follow = if a.anim.is_null() { None } else { Some(Follow::from_json(&a.anim).map_err(|e| format!("{}: {}", a.name, e))?) };
-                values(a.id, ValueCommand::Follow { name: a.name, follow })
+            Message::Hue(hue) => values(hue.id, ValueCommand::Hue { name: hue.name, pos: hue.pos }),
+            Message::Anim(anim) => {
+                let follow = if anim.anim.is_null() { None } else { Some(Follow::from_json(&anim.anim).map_err(|e| format!("{}: {}", anim.name, e))?) };
+                values(anim.id, ValueCommand::Follow { name: anim.name, follow })
             }
-            Message::Follow(c) => values(c.id, ValueCommand::NextFollow { name: c.name }),
-            Message::Preset(p) => values(p.id, if let PresetOp::Store = p.op { ValueCommand::StorePreset(p.slot) } else { ValueCommand::RecallPreset(p.slot) }),
+            Message::Follow(next) => values(next.id, ValueCommand::NextFollow { name: next.name }),
+            Message::Preset(preset) => {
+                let command = if let PresetOp::Store = preset.op { ValueCommand::StorePreset(preset.slot) } else { ValueCommand::RecallPreset(preset.slot) };
+                values(preset.id, command)
+            }
             Message::Reset(id) => values(id, ValueCommand::Reset),
             Message::Randomize(id) => values(id, ValueCommand::Randomize),
-            Message::Beat(b) => show(ShowCommand::Beat(b.into())),
+            Message::Beat(beat) => show(ShowCommand::Beat(beat.into())),
             Message::Sel(id) => show(ShowCommand::Select(id.map(SceneId))),
-            Message::Bank(b) => {
-                let me = s.mes.iter().position(|m| m.name == b.me).ok_or("bank {me, n}: no such ME")?;
-                show(ShowCommand::Bank(MeId(me), b.n))
+            Message::Bank(bank) => {
+                let me = snapshot.mes.iter().position(|me| me.name == bank.me).ok_or("bank {me, n}: no such ME")?;
+                show(ShowCommand::Bank(MeId(me), bank.n))
             }
-            Message::Role(r) => show(ShowCommand::Role(SceneId(r.id), r.role)),
+            Message::Role(role) => show(ShowCommand::Role(SceneId(role.id), role.role)),
         }
     }
 }
 
 impl Act {
-    /// The command. `s`: the show as Operate saw it (the toggles, the active ME).
-    pub fn command(self, s: &Snapshot) -> Result<Command, String> {
+    /// The command. `snapshot`: the show as Operate saw it (the toggles, the active ME).
+    pub fn command(self, snapshot: &Snapshot) -> Result<Command, String> {
         use Action::*;
-        let me = MeId(self.me.unwrap_or(s.active));
-        let scene = || self.id.clone().map(SceneId).ok_or(format!("{:?}: which scene (\"id\")?", self.action));
-        let on = |c| Ok(Command::Me(me, c));
-        let output = |c| Ok(Command::Outputs(c));
-        if let Some(k) = self.key {
-            let c = match self.action {
-                KeySource => KeyCommand::Source(scene()?),
-                KeyArm => KeyCommand::Arm(scene()?),
-                KeyCut => KeyCommand::Cut,
-                KeyAuto => KeyCommand::Auto,
-                KeyTie => KeyCommand::Tie,
-                KeyRateUp => KeyCommand::RateUp,
-                KeyRateDown => KeyCommand::RateDown,
-                a => return Err(format!("{:?} is no key action", a)),
-            };
-            return on(MeCommand::Key(k, c));
+        let me = MeId(self.me.unwrap_or(snapshot.active));
+        if let Some(layer) = self.key {
+            return Ok(Command::Me(me, MeCommand::Key(layer, self.key_command()?)));
         }
+        let on = |command| Ok(Command::Me(me, command));
+        let output = |command| Ok(Command::Outputs(command));
         match self.action {
-            Cue => on(MeCommand::Cue(scene()?)),
-            Program => on(MeCommand::Program(scene()?)),
+            Cue => on(MeCommand::Cue(self.scene()?)),
+            Program => on(MeCommand::Program(self.scene()?)),
             Cut => on(MeCommand::Cut),
             Auto => on(MeCommand::Auto),
             Ftb => on(MeCommand::Ftb),
@@ -214,13 +206,33 @@ impl Act {
             Automix => on(MeCommand::Automix(self.value.map(|v| v.clamp(0.0, 256.0) as u16))),
             Me => Ok(Command::Show(ShowCommand::ActiveMe(me))),
             Rescan => Ok(Command::Show(ShowCommand::Rescan)),
-            ReloadPgm => Ok(Command::Show(ShowCommand::ReloadOnAir(!s.reload_on_air))),
+            ReloadPgm => Ok(Command::Show(ShowCommand::ReloadOnAir(!snapshot.reload_on_air))),
             Output => output(OutputCommand::Window(me, WindowCommand::Toggle)),
             Fullscreen => output(OutputCommand::Window(me, WindowCommand::Fullscreen)),
-            OnTop => output(OutputCommand::OnTop(!s.on_top)),
+            OnTop => output(OutputCommand::OnTop(!snapshot.on_top)),
             DisplayRate => output(OutputCommand::DisplayRate(me)),
             ShowRate => output(OutputCommand::ShowRate(me)),
-            a => Err(format!("{:?} needs a key layer (\"key\")", a)),
+            action => Err(format!("{:?} needs a key layer (\"key\")", action)),
         }
+    }
+
+    /// The command for a key layer (the act names one: "key").
+    fn key_command(&self) -> Result<KeyCommand, String> {
+        use Action::*;
+        Ok(match self.action {
+            KeySource => KeyCommand::Source(self.scene()?),
+            KeyArm => KeyCommand::Arm(self.scene()?),
+            KeyCut => KeyCommand::Cut,
+            KeyAuto => KeyCommand::Auto,
+            KeyTie => KeyCommand::Tie,
+            KeyRateUp => KeyCommand::RateUp,
+            KeyRateDown => KeyCommand::RateDown,
+            action => return Err(format!("{:?} is no key action", action)),
+        })
+    }
+
+    /// The scene it names ("id").
+    fn scene(&self) -> Result<SceneId, String> {
+        self.id.clone().map(SceneId).ok_or(format!("{:?}: which scene (\"id\")?", self.action))
     }
 }

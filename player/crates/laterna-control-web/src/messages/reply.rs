@@ -13,8 +13,8 @@ pub struct Reply {
 }
 
 impl Reply {
-    pub fn of(r: Result<(), String>) -> Reply {
-        Reply { ok: r.is_ok(), error: r.err() }
+    pub fn of(result: Result<(), String>) -> Reply {
+        Reply { ok: result.is_ok(), error: result.err() }
     }
 }
 
@@ -46,8 +46,8 @@ pub struct UploadReply {
 }
 
 impl UploadReply {
-    pub fn of(r: Result<String, String>) -> UploadReply {
-        match r {
+    pub fn of(result: Result<String, String>) -> UploadReply {
+        match result {
             Ok(value) => UploadReply { ok: true, error: None, value: Some(value) },
             Err(e) => UploadReply { ok: false, error: Some(e), value: None },
         }

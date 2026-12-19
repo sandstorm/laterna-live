@@ -137,58 +137,60 @@ pub struct ControllerFader {
 }
 
 /// Operate's state of the snapshot.
-pub fn state(s: &Snapshot, x: &Extra) -> UiState {
+pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
     UiState {
-        build: x.build.to_string(),
-        groups: s.groups.iter().map(|g| Group { name: g.name.clone(), restart: g.restart }).collect(),
-        entries: s.scenes.iter().zip(&s.info).map(|(scene, info)| self::scene(s, scene, info, x)).collect(),
-        layout: (*s.state).clone(),
-        mes: s.mes.iter().map(|m| Me::of(m, s)).collect(),
-        active: s.active,
-        log: s.log.clone(),
-        editor: x.editor,
-        controller: controller(&s.controller),
-        sel: s.sel().map(String::from),
-        beat: s.beat.page.clone(),
-        setup_off_air: s.outputs.setup.as_ref().is_some_and(|w| w.off_air),
-        reload_pgm: s.reload_on_air,
-        on_top: s.on_top,
-        multiview: s.multiview,
+        build: extra.build.to_string(),
+        groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone(), restart: group.restart }).collect(),
+        entries: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
+        layout: (*snapshot.state).clone(),
+        mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
+        active: snapshot.active,
+        log: snapshot.log.clone(),
+        editor: extra.editor,
+        controller: controller(&snapshot.controller),
+        sel: snapshot.sel().map(String::from),
+        beat: snapshot.beat.page.clone(),
+        setup_off_air: snapshot.outputs.setup.as_ref().is_some_and(|setup| setup.off_air),
+        reload_pgm: snapshot.reload_on_air,
+        on_top: snapshot.on_top,
+        multiview: snapshot.multiview,
     }
 }
 
-fn scene(s: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: &SceneInfo, x: &Extra) -> Scene {
+/// A scene with what the show knows about it, its values and its links (editor, screenshot).
+fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: &SceneInfo, extra: &Extra) -> Scene {
     let id = &scene.id;
     let url = id.replace(' ', "%20");
-    let has_images = info.params.iter().any(|p| p.kind == ParamKind::Image);
+    let has_images = info.params.iter().any(|param| param.kind == ParamKind::Image);
     Scene {
         id: id.clone(),
         name: scene.name.clone(),
         group: scene.group,
-        role: s.state.role(id),
+        role: snapshot.state.role(id),
         restart: info.restart,
-        cost: info.cost.map(|(c, live)| Cost { ms: ms(c.mean), cpu_ms: ms(c.cpu), max_ms: ms(c.max), turn_ms: ms(c.turn), fps: c.fps, gpu_ms: c.gpu.map(ms), live }),
+        cost: info.cost.map(|(cost, live)| Cost { ms: ms(cost.mean), cpu_ms: ms(cost.cpu), max_ms: ms(cost.max), turn_ms: ms(cost.turn), fps: cost.fps, gpu_ms: cost.gpu.map(ms), live }),
         note: info.note.clone(),
         kind: info.kind.to_string(),
         params: info.params.clone(),
-        images: has_images.then(|| x.images.image_choices(&s.scenes, id)),
-        values: s.state.values(id),
-        anims: s.state.follows(id),
+        images: has_images.then(|| extra.images.image_choices(&snapshot.scenes, id)),
+        values: snapshot.state.values(id),
+        anims: snapshot.state.follows(id),
         anim_values: info.follow_values.clone(),
         hues: info.hues.clone(),
-        presets: s.state.presets(id),
+        presets: snapshot.state.presets(id),
         params_known: info.params_known,
-        edit: (x.editor && info.kind == "cables").then(|| format!("/edit/{}", url)),
-        thumb: x.editor.then(|| x.images.screenshot(&s.scenes, id)).flatten().map(|(ext, t)| format!("/patch/{}/screenshot.{}?t={}", url, ext, t)),
+        edit: (extra.editor && info.kind == "cables").then(|| format!("/edit/{}", url)),
+        thumb: extra.editor.then(|| extra.images.screenshot(&snapshot.scenes, id)).flatten().map(|(ext, saved)| format!("/patch/{}/screenshot.{}?t={}", url, ext, saved)),
     }
 }
 
-pub fn controller(c: &ControllerView) -> Controller {
+/// The controller as Operate shows it (banks counted from 1).
+pub fn controller(view: &ControllerView) -> Controller {
     Controller {
-        device: c.device.clone(),
-        me: c.me.clone(),
-        bank: c.bank + 1,
-        sel: c.sel.clone(),
-        faders: c.faders.iter().map(|f| ControllerFader { label: f.label.clone(), value: f.value, hw: f.hw, caught: f.caught }).collect(),
+        device: view.device.clone(),
+        me: view.me.clone(),
+        bank: view.bank + 1,
+        sel: view.sel.clone(),
+        faders: view.faders.iter().map(|fader| ControllerFader { label: fader.label.clone(), value: fader.value, hw: fader.hw, caught: fader.caught }).collect(),
     }
 }

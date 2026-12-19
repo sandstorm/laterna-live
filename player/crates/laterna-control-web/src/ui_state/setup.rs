@@ -87,25 +87,26 @@ pub struct WizardState {
 }
 
 /// Setup's state of the snapshot. `run`: this run of the process (Setup, waiting for the next one, sees it change).
-pub fn outputs(s: &Snapshot, devices: Vec<Device>, syphon: bool, saves: bool, run: u64) -> Outputs {
+pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: bool, run: u64) -> Outputs {
     Outputs {
-        mes: s.mes.iter().map(|m| SetupMe { name: m.name.clone(), size: m.size, keys: m.view.keys.len() }).collect(),
-        routes: s.outputs.routes.clone(),
-        windows: s.multiview.then(|| s.mes.iter().filter_map(|m| Some((m.name.clone(), m.window?))).collect()),
-        displays: s.outputs.displays.clone(),
-        fps: s.outputs.fps.to_fps_2(),
-        show: s.outputs.show_mes.clone().and_then(|v| serde_json::from_value(v).ok()),
+        mes: snapshot.mes.iter().map(|me| SetupMe { name: me.name.clone(), size: me.size, keys: me.view.keys.len() }).collect(),
+        routes: snapshot.outputs.routes.clone(),
+        windows: snapshot.multiview.then(|| snapshot.mes.iter().filter_map(|me| Some((me.name.clone(), me.window?))).collect()),
+        displays: snapshot.outputs.displays.clone(),
+        fps: snapshot.outputs.fps.to_fps_2(),
+        show: snapshot.outputs.show_mes.clone().and_then(|mes| serde_json::from_value(mes).ok()),
         run,
-        down: s.mes.iter().flat_map(|m| down(&m.view)).collect(),
+        down: snapshot.mes.iter().flat_map(|me| down(&me.view)).collect(),
         devices,
-        setup: s.outputs.setup.as_ref().map(|w| DeckLinkSetup { running: w.running }),
+        setup: snapshot.outputs.setup.as_ref().map(|setup| DeckLinkSetup { running: setup.running }),
         syphon,
         saves,
     }
 }
 
 /// The DeckLink setup of the snapshot (`error`: what the request could not do).
-pub fn wizard(s: &Snapshot, error: Option<String>) -> WizardState {
-    let w = s.outputs.setup.clone().unwrap_or_default();
-    WizardState { running: w.running, n: w.step.as_ref().map_or(0, |step| step.n), question: w.step.map(|step| step.question), ended: w.ended, error }
+pub fn wizard(snapshot: &Snapshot, error: Option<String>) -> WizardState {
+    let setup = snapshot.outputs.setup.clone().unwrap_or_default();
+    let n = setup.step.as_ref().map_or(0, |step| step.n);
+    WizardState { running: setup.running, n, question: setup.step.map(|step| step.question), ended: setup.ended, error }
 }
