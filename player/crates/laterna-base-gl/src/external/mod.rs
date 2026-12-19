@@ -77,13 +77,18 @@ impl External {
                 return none;
             }
             let extensions = query(dpy, EGL_EXTENSIONS);
-            let extensions = if extensions.is_null() { String::new() } else { std::ffi::CStr::from_ptr(extensions).to_string_lossy().into_owned() };
+            let extensions =
+                if extensions.is_null() { String::new() } else { std::ffi::CStr::from_ptr(extensions).to_string_lossy().into_owned() };
             let has = |name: &str| extensions.split_ascii_whitespace().any(|e| e == name);
             External {
                 dpy,
                 error: function("eglGetError"),
                 iosurface: if has("EGL_ANGLE_iosurface_client_buffer") { iosurface_fns(dpy) } else { None },
-                dmabuf: if has("EGL_EXT_image_dma_buf_import") { dmabuf_fns(has("EGL_EXT_image_dma_buf_import_modifiers")) } else { None },
+                dmabuf: if has("EGL_EXT_image_dma_buf_import") {
+                    dmabuf_fns(has("EGL_EXT_image_dma_buf_import_modifiers"))
+                } else {
+                    None
+                },
             }
         }
     }
@@ -120,8 +125,14 @@ unsafe fn new_texture(g: &Gl, target: GLenum) -> GLuint {
     let mut tex = 0;
     (g.GenTextures)(1, &mut tex);
     (g.BindTexture)(target, tex);
-    for (p, v) in [(crate::TEXTURE_MIN_FILTER, crate::NEAREST), (crate::TEXTURE_MAG_FILTER, crate::NEAREST), (crate::TEXTURE_WRAP_S, crate::CLAMP_TO_EDGE), (crate::TEXTURE_WRAP_T, crate::CLAMP_TO_EDGE)] {
-        (g.TexParameteri)(target, p, v);
+    let parameters = [
+        (crate::TEXTURE_MIN_FILTER, crate::NEAREST),
+        (crate::TEXTURE_MAG_FILTER, crate::NEAREST),
+        (crate::TEXTURE_WRAP_S, crate::CLAMP_TO_EDGE),
+        (crate::TEXTURE_WRAP_T, crate::CLAMP_TO_EDGE),
+    ];
+    for (parameter, value) in parameters {
+        (g.TexParameteri)(target, parameter, value);
     }
     tex
 }

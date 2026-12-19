@@ -11,7 +11,14 @@ pub fn me_outputs(routes: &[laterna_core::show::route::Route]) -> Result<Vec<Box
     use laterna_core::show::route::Sink;
     let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();
     #[allow(unused_variables)]
-    let specs: Vec<(usize, &str)> = routes.iter().enumerate().filter_map(|(i, r)| if let Sink::DeckLink(d) = &r.sink { Some((i, d.as_str())) } else { None }).collect();
+    let specs: Vec<(usize, &str)> = routes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, route)| match &route.sink {
+            Sink::DeckLink(spec) => Some((i, spec.as_str())),
+            _ => None,
+        })
+        .collect();
     #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
     if !specs.is_empty() {
         let opened = laterna_io_decklink::DeckLinkOutput::open_all(&specs.iter().map(|s| s.1).collect::<Vec<_>>())?;

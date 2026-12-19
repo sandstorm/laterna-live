@@ -72,7 +72,8 @@ impl External {
             EGL_DMA_BUF_PLANE0_PITCH_EXT, plane.pitch as c_int,
         ];
         if let (Some(m), true) = (plane.modifier, fns.modifiers) {
-            attrs.extend([EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT, (m & 0xffff_ffff) as u32 as c_int, EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT, (m >> 32) as u32 as c_int]);
+            let (low, high) = ((m & 0xffff_ffff) as u32 as c_int, (m >> 32) as u32 as c_int);
+            attrs.extend([EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT, low, EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT, high]);
         }
         attrs.push(EGL_NONE);
         let image = (fns.create)(self.dpy, std::ptr::null_mut(), EGL_LINUX_DMA_BUF_EXT, std::ptr::null_mut(), attrs.as_ptr());

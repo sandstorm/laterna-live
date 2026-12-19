@@ -57,7 +57,8 @@ impl Link {
         }
         let refreshes: &'static Refreshes = Box::leak(Box::default());
         let link = Link { raw, refreshes, last: 0 };
-        let ok = unsafe { CVDisplayLinkSetOutputCallback(raw, refreshed, refreshes as *const Refreshes as *mut c_void) == 0 && CVDisplayLinkStart(raw) == 0 };
+        let context = refreshes as *const Refreshes as *mut c_void;
+        let ok = unsafe { CVDisplayLinkSetOutputCallback(raw, refreshed, context) == 0 && CVDisplayLinkStart(raw) == 0 };
         ok.then_some(link)
     }
 
