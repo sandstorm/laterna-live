@@ -82,7 +82,10 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   due, with `e.timer_now = Some(due)` around the callback (docs/protocol.md "Timers").
 - Random: Math.random is an LCG seeded 1234567 in conformance renders; only op code draws from it (the reference page
   gives cables' uuids and random textures separate generators), so port `Math.random` calls 1:1 and model nothing internal. The switcher
-  seeds from the clock (`--seed n` fixes it).
+  seeds from the clock (`--seed n` fixes it); the seed reaches a source in the `laterna_source::Env` it is loaded with.
+- Time: the show clock counts frames at a `Rate` (50/1, 60000/1001); a source gets `f64` seconds computed from the
+  frame number once per frame (laterna-render: frame k at `FrameTime(k, 60/1)`, bit for bit `k as f64 / 60.0`).
+  Measurements (stage times, costs, drops) are `Duration`s; milliseconds only where they are shown.
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
   After `Mesh::new` reset `e.cgl.state.vao = 0`.
 - Textures from images/canvas are uploaded flipped (UNPACK_FLIP_Y) unless the op sets flip; canvas uploads with
@@ -99,12 +102,12 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   (the shape of laterna-algo-audio-levels': core idea, input, output, an example). A crate depends only on groups above it:
   - `algo` (pure, values in and out, no crate of ours): `-algo-audio-levels` (band levels and hits),
     `-algo-audio-beat` (tempo and bar: the beat network, `Tempo`, `Grid`), `-algo-audio-spectrum` (Chrome's
-    AnalyserNode maths), `-algo-frametime` (Steady, frame statistics, SwapDelay), `-algo-keyframes` (cables' Anim,
+    AnalyserNode maths), `-algo-frametime` (`Rate` and `FrameTime`: exact frame rates and moments; Steady, frame statistics in `Duration`s, SwapDelay), `-algo-keyframes` (cables' Anim,
     easings, Timer);
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`: FFmpeg via ffmpeg-next, planes
     to a YUV shader, GPU decoding live);
-  - `source`: `laterna-source` (the `Source` trait, `Param`), `-source-cables` (cables.gl in Rust: engine, ops,
+  - `source`: `laterna-source` (the `Source` trait, `Param`, `Env`: live or a render and the seed, handed to a source when it loads), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
     JSON, `banks`, `route`) and the switcher that plays it: `show::Show` (`state`, `sources`, `controls`, `costs`,

@@ -10,7 +10,9 @@ laterna-base-gl / -media.
 To compare two renderers frame by frame, both must draw the same frames at the same times. So there is no wall
 clock: frame *k* of a cables patch runs at **10 s + k/60 s** (the reference page in Chrome starts its clock at 10 s,
 some ops treat 0 as "not started"), `Math.random` is a seeded LCG, and the picture is 640 × 360 unless asked
-otherwise. A shader's frame *k* runs at *k*/60 s. The whole contract is in `docs/protocol.md`.
+otherwise. A shader's frame *k* runs at *k*/60 s. The seconds come from the frame number (`FrameTime` at 60/1 of
+laterna-algo-frametime), the same `f64` as `k as f64 / 60.0`, and the sources load as a render
+(`Env::render(seed)`: no devices, Date.now() from the frame time). The whole contract is in `docs/protocol.md`.
 
 ```
  frame:        1          30          60          120

@@ -335,14 +335,13 @@ needs a profile on the show machine first (no GPU here).
       private fields, so a struct literal with `..Default` does not compile.
 - [ ] laterna-base-gl: row order differs (`read_rgba` / `Packer::push` top first, `pack::Readback` bottom first);
       `proc_address` vs `egl_proc`; `destroy()` must run inside a GL turn (easy to get wrong).
-- [ ] laterna-base-media: `audio::LIVE` read as "running live" by cables' date.rs; `delivered` counts samples in
-      `AudioIn`, callbacks in `Sink`; `set_level` is a hidden thread-local; `AudioNode` (a Web Audio idea) lives here;
+- [ ] laterna-base-media: `delivered` counts samples in `AudioIn`, callbacks in `Sink`; `AudioNode` (a Web Audio idea) lives here;
       size types `u32` vs `usize`; `pixelfont::text` takes 8 positional arguments.
 - [ ] laterna-source: `frame` gets no size; `number()` has one use (`outSeconds`); `note()` and `take_log()` overlap.
 - [ ] laterna-source-cables: `Patch::load` always uses the crate's own registry (`ops::Registry` public but useless
       outside); `Patch.engine` is public and laterna-render reaches into `cgl`; `path: &str` where ISF takes `&Path`.
-- [ ] laterna-source-isf: `from_source(ctx, src, vs, dir)` (two strings in a row); loading opens the "Default" audio
-      input when an audio input is declared. Shadertoy: `iChannelTime` = TIME, `iMouse` = 0, alpha forced to 1.
+- [ ] laterna-source-isf: `from_source(ctx, src, vs, dir)` (two strings in a row); a live `Env` opens the "Default" audio input
+      when an audio input is declared. Shadertoy: `iChannelTime` = TIME, `iMouse` = 0, alpha forced to 1.
 - [ ] laterna-io-decklink: `size_cpu` / `fps_cpu` / `send_cpu` unused; `present` needs the context at the mode's
       size; specs are strings (`"0:1080p50:fill"`) and errors say `--decklink` also on the web page; the wizard's
       JSON protocol is untyped.

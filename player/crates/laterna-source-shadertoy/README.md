@@ -32,7 +32,7 @@ A shader folder holds `image.glsl` (the Image tab, pasted) and optionally the pi
                                    header: four image inputs iChannel0 … iChannel3
                                    #define iTime TIME, iResolution vec3(RENDERSIZE, 1.0), iFrame FRAMEINDEX, …
                                    your code, then main() { mainImage(c, gl_FragCoord.xy); gl_FragColor = c (opaque) }
-            ──► Isf::from_source(&ctx, isf, None, folder) ──► laterna_source_isf::Isf  (a Source)
+            ──► Isf::from_source(&ctx, isf, None, folder, env) ──► laterna_source_isf::Isf  (a Source)
 ```
 
 `load` does both steps. Supported: iResolution, iTime, iTimeDelta, iFrame, iFrameRate, iDate, iChannel0-3,
@@ -42,13 +42,13 @@ iChannelResolution, iChannelTime; iMouse is always 0. One pass: no Buffer A-D, n
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::Source;
+use laterna_source::{Env, Source};
 use std::path::Path;
 
 // a GL context, current on this thread; the shader renders at its size
 let ctx = OffscreenGlContext::new(640, 360)?;
 // iChannel0.png … resolve against the file's folder; a missing channel is black
-let mut rings = laterna_source_shadertoy::load(&ctx, Path::new("image.glsl"))?;
+let mut rings = laterna_source_shadertoy::load(&ctx, Path::new("image.glsl"), Env::live(1))?;
 // once per output frame: seconds since the start (iTime), the framebuffer to draw into
 rings.frame(2.0, ctx.fbo);
 ```
@@ -68,7 +68,7 @@ let isf: String = laterna_source_shadertoy::to_isf("void mainImage(out vec4 c, i
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::Source;
+use laterna_source::{Env, Source};
 use laterna_source_isf::Isf;
 use std::path::Path;
 
@@ -78,7 +78,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 }"#;
 let ctx = OffscreenGlContext::new(320, 180)?;
 // the same as load(), from text: no channel pictures (the folder "." has none)
-let mut s = Isf::from_source(&ctx, &laterna_source_shadertoy::to_isf(code), None, Path::new("."))?;
+let mut s = Isf::from_source(&ctx, &laterna_source_shadertoy::to_isf(code), None, Path::new("."), Env::render(Env::PROTOCOL_SEED))?;
 for k in 0..60 {
     s.frame(k as f64 / 60.0, ctx.fbo); // one second: the blue goes up and back
 }

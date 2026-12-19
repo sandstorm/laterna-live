@@ -32,7 +32,19 @@ let speed = Param {
 let value = json!(2.5); // a value for it
 ```
 
-A driver runs each source on a thread of its own: it opens the file as a `Box<dyn Source>`, calls `set_live()`, then
+A source is loaded with an **`Env`**: live (a show: sound inputs open, Date.now() is the wall clock, a frame that
+never ends panics instead of blocking) or a render (repeatable: no devices, every clock from the frame time), and
+the seed of its Math.random. Each kind's loader takes one:
+
+```rust
+use laterna_source::Env;
+
+let show = Env::live(42);                                 // a show, Math.random seeded 42
+let render = Env::render(Env::PROTOCOL_SEED);             // a repeatable render: the frame protocol's seed, 1234567
+assert!(show.live && !render.live);
+```
+
+A driver runs each source on a thread of its own: it opens the file as a `Box<dyn Source>` in its `Env`, then calls
 `frame(time, fbo)` once per frame. It shows `params()` as controls and sends their values back through `set_param`.
 
 ## Core Idea
@@ -41,6 +53,7 @@ A driver runs each source on a thread of its own: it opens the file as a `Box<dy
             ┌─────────────────────── Box<dyn Source> ────────────────────────┐
  time, fbo ─┼─► frame(time, fbo) ──────────────────────────► a picture in fbo │
  name, JSON ┼─► set_param(name, &value)   (from the next frame on)            │
+ level      ┼─► set_audio_level(level)    (how loud it hears the sound)       │
             │   params() ──────────────────────────────────► Vec<Param> ──────┼─► controls to show (Param::to_json)
             │   number("outSeconds") ──────────────────────► Option<f64> ─────┼─► a number the source publishes
             │   take_log(), note() ────────────────────────► lines for the log┼─► your log
@@ -55,7 +68,7 @@ With the source's GL context current on the calling thread:
 
 ```rust
 fn drive(source: &mut dyn laterna_source::Source, fbo: u32) {
-    source.set_live();                                  // once, after loading: a stuck frame panics, not blocks
+    source.set_audio_level(0.5);                        // it hears the sound inputs at half their level
     source.set_param("speed", &serde_json::json!(2.5)); // whenever a control's value changes
     for k in 0..3 {
         source.frame(k as f64 / 50.0, fbo);             // 50 frames per second, into fbo

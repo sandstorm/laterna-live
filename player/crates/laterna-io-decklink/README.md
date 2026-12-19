@@ -53,6 +53,7 @@ seconds of a half-transparent red test card as fill + key.
 
 ```rust
 use laterna_base_gl::{OffscreenGlContext, COLOR_BUFFER_BIT, FRAMEBUFFER};
+use laterna_core::clock::Rate;
 use laterna_core::output::Output;
 use laterna_io_decklink::DeckLinkOutput;
 
@@ -76,7 +77,7 @@ for index in 1..=250 {
 Output: the frames on the cables, and the card's frame rate, which paces the loop that presents.
 
 ```rust
-let fps: Option<f64> = outs[0].frame_rate(); // Some(50.0): present() returns at this rate
+let rate: Option<Rate> = outs[0].frame_rate(); // Some(50/1), 1080p59.94: 60000/1001; present() returns at this rate
 for o in outs.iter_mut() {
     o.close(&ctx); // GL objects go, while the context is current
 }

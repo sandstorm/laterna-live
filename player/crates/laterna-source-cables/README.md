@@ -36,7 +36,7 @@ results. `ops::registry()` maps each `objName` to its port.
 ## Core Idea
 
 ```
- patch.json ──► Patch::load(&ctx, path, assets, base) ──► Patch { engine: Engine }   + LoadReport { unsupported, warnings }
+ patch.json ──► Patch::load(&ctx, path, assets, base, env) ──► Patch { engine: Engine }   + LoadReport { unsupported, warnings }
                   ops::registry(): objName → constructor        (ops: Vec<OpSlot>, ports: Vec<Port>)
 
  every frame:  patch.frame(time, fbo) ──► Engine::frame(base + time)
@@ -54,13 +54,13 @@ results. `ops::registry()` maps each `objName` to its port.
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::Source;
+use laterna_source::{Env, Source};
 use laterna_source_cables::Patch;
 
 // a GL context, current on this thread; the patch renders at its size
 let ctx = OffscreenGlContext::new(640, 360)?;
 // assets (textures, fonts, …) resolve against the patch's folder (or Some(dir)); the engine clock starts at 10 s
-let (mut patch, report) = Patch::load(&ctx, "patch.json", None, 10.0)?;
+let (mut patch, report) = Patch::load(&ctx, "patch.json", None, 10.0, Env::render(Env::PROTOCOL_SEED))?;
 // once per output frame: seconds since the start, and the framebuffer to draw into
 patch.frame(1.0 / 60.0, ctx.fbo);
 // a control, from the next frame on (JSON: number, bool, [x, y], [r, g, b, a], string)
@@ -88,11 +88,11 @@ let log: Vec<String> = patch.take_log(); // log lines since the last call (error
 ```rust
 use laterna_base_gl::OffscreenGlContext;
 use laterna_base_media::png;
-use laterna_source::Source;
+use laterna_source::{Env, Source};
 use laterna_source_cables::Patch;
 
 let ctx = OffscreenGlContext::new(640, 360)?;
-let (mut patch, report) = Patch::load(&ctx, "patch.json", None, 10.0)?;
+let (mut patch, report) = Patch::load(&ctx, "patch.json", None, 10.0, Env::render(Env::PROTOCOL_SEED))?;
 if !report.unsupported.is_empty() {
     eprintln!("not ported yet: {}", report.unsupported.join(", ")); // those ops do nothing
 }

@@ -65,13 +65,12 @@ let file: Vec<u8> = png::encode_rgba(photo.width, photo.height, &photo.data);
 
 ## Sound: `audio`
 
-Input: which device. Devices open only in a live program (`audio::LIVE`); otherwise `input` gives `None` and readers
-analyse silence (renders must be repeatable).
+Input: which device. `input` opens it; a program that must be repeatable (a render) does not ask, and analyses
+silence.
 
 ```rust
 use laterna_base_media::audio;
 
-audio::LIVE.store(true, std::sync::atomic::Ordering::Relaxed); // once at startup, in a live program
 for (name, channels) in audio::devices() {
     println!("{name}: {channels} channels");
 }
@@ -89,8 +88,8 @@ if let Some(mic) = &mic {
 }
 ```
 
-`audio::select(Some("USB:1,2"))` makes every reader hear that device (channels 1 and 2) from then on;
-`audio::set_level(x)` scales what `latest` gives on the calling thread.
+`audio::select(Some("USB:1,2"))` makes every reader hear that device (channels 1 and 2) from then on. The samples
+are as the device delivered them; a reader that wants them louder or softer scales them itself.
 
 ## Video: `video` (feature `video`)
 
@@ -139,7 +138,6 @@ not read (packed 4:2:2, palettes) go through swscale. `examples/video-probe.rs`:
 ```rust
 use laterna_base_media::{audio, pixelfont, png};
 
-audio::LIVE.store(true, std::sync::atomic::Ordering::Relaxed);
 let Some(mic) = audio::input("Default") else { return Err("no audio input".into()) };
 // the last 50 ms of sound: how loud was it at most?
 let n = (mic.sample_rate() * 0.05) as usize;

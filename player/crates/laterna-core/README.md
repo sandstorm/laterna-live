@@ -12,7 +12,9 @@ A show is groups of scenes; a scene is one column of the grid (a folder with a c
 on a thread of its own once something cues it. An ME (mix effects bus) has a program (PGM, on air), a preview (PVW,
 next), key layers over the program, and outputs it feeds: each output gets a feed (program, clean, keys only) at a
 trim. CUT swaps program and preview, AUTO dissolves into the preview and then swaps, FTB fades to black. The show
-clock ticks the MEs together.
+clock ticks the MEs together: a tick is a frame number at the show's rate (`Tick { n, at: FrameTime }`, the rate a
+`Rate` such as 50/1 or 60000/1001), and a scene's time in seconds is computed from it once per frame. What is
+measured (stage times, costs, drops, swaps) is a `Duration`; milliseconds are for whoever shows them.
 
 ```
  Scene { id: "led/01-waves", name: "01-waves", group: 0, file: "show/led/01-waves/patch.json" }
@@ -47,7 +49,7 @@ impl SourceLoader for MyKinds {
     fn find(&self, dir: &Path) -> Option<PathBuf> { ... }             // the file a scene folder shows
     fn kind(&self, file: &Path) -> &'static str { ... }               // "cables", "isf", ...
     fn stamp(&self, file: &Path) -> Option<SystemTime> { ... }        // a new time: a new source
-    fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String> { ... }
+    fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String> { ... } // in its Env (live, seed)
 }
 let outputs = |routes: &[Route]| -> Result<Vec<Box<dyn Output>>, OutputError> { ... };  // an OutputFactory
 ```
@@ -78,6 +80,7 @@ switcher.rebuilt();                    // MEs started again in place with new se
 ```rust
 use std::sync::Arc;
 use laterna_base_gl::OffscreenGlContext;
+use laterna_core::clock::Rate;
 use laterna_core::catalog::{Catalog, Scene};
 use laterna_core::command::{Command, MeCommand, MeId, SceneId};
 use laterna_core::me::{MeConfig, MeSpec};
@@ -100,7 +103,7 @@ fn main() -> Result<(), String> {
     // An ME of 64x32 at 25 fps; its program goes to an output that keeps frames 1 to 50 in memory.
     let route = Route { sink: Sink::Png("led-out".into(), (1..=50).collect()), me: "LED".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
     let led = MeSpec { name: "LED".into(), config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route], window: None };
-    let config = Config { mes: vec![led], clock: None, fps: 25.0, vsync: false, rate: 1.0, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
+    let config = Config { mes: vec![led], clock: None, fps: Rate::per_second(25), vsync: false, rate: 1.0, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
     // The MEs share their frames with this context (a multiview would draw in it).
     let gl = OffscreenGlContext::new(16, 16)?;
     let ports = Ports { outputs: Arc::new(recording_outputs), config: None, windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };

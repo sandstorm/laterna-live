@@ -46,6 +46,7 @@ without a window.
 
 ```rust
 use laterna_base_gl::{OffscreenGlContext, COLOR_BUFFER_BIT, FRAMEBUFFER};
+use laterna_core::clock::Rate;
 use laterna_core::output::Output;
 use laterna_io_syphon::SyphonServer;
 
@@ -67,7 +68,7 @@ Output: the frame in the IOSurface for every client, and whether anyone is watch
 
 ```rust
 let watched: bool = wall.has_clients();
-let fps: Option<f64> = wall.frame_rate(); // None: Syphon has no clock, it never paces the loop
+let rate: Option<Rate> = wall.frame_rate(); // None: Syphon has no clock, it never paces the loop
 ```
 
 ## B: the client (`SyphonClient`)

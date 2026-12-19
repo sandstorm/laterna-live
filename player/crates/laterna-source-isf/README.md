@@ -35,7 +35,7 @@ from frame to frame). A shader folder holds `<name>.fs` (and optionally `<name>.
 ## Core Idea
 
 ```
- plasma.fs ──► Isf::load(&ctx, path) ──► doc::parse(src) ──► Doc { inputs, passes, imported, body }
+ plasma.fs ──► Isf::load(&ctx, path, env) ──► doc::parse(src) ──► Doc { inputs, passes, imported, body }
                                          glsl::fragment / glsl::vertex ──► one GLES3 program
                                          image files next to it, the audio input if an input wants it
 
@@ -51,15 +51,15 @@ from frame to frame). A shader folder holds `<name>.fs` (and optionally `<name>.
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::Source;
+use laterna_source::{Env, Source};
 use laterna_source_isf::Isf;
 use std::path::Path;
 
 // a GL context, current on this thread; the shader renders at its size
 let ctx = OffscreenGlContext::new(640, 360)?;
-let mut isf = Isf::load(&ctx, Path::new("plasma.fs"))?;
+let mut isf = Isf::load(&ctx, Path::new("plasma.fs"), Env::live(1))?;
 // or from text; image files resolve against the folder given
-let mut inline = Isf::from_source(&ctx, "/*{\"ISFVSN\": \"2\"}*/\nvoid main() { gl_FragColor = vec4(1.0); }", None, Path::new("."))?;
+let mut inline = Isf::from_source(&ctx, "/*{\"ISFVSN\": \"2\"}*/\nvoid main() { gl_FragColor = vec4(1.0); }", None, Path::new("."), Env::render(Env::PROTOCOL_SEED))?;
 // a control, from the next frame on: a number, a bool, [x, y], [r, g, b, a]; an event fires with true
 isf.set_param("speed", &serde_json::json!(1.5));
 // once per output frame: seconds since the start (TIME), the framebuffer to draw into
@@ -86,12 +86,12 @@ let note: Option<String> = isf.note(); // "no audio input: audio inputs are sile
 ```rust
 use laterna_base_gl::OffscreenGlContext;
 use laterna_base_media::png;
-use laterna_source::Source;
+use laterna_source::{Env, Source};
 use laterna_source_isf::Isf;
 use std::path::Path;
 
 let ctx = OffscreenGlContext::new(640, 360)?;
-let mut plasma = Isf::load(&ctx, Path::new("plasma.fs"))?;
+let mut plasma = Isf::load(&ctx, Path::new("plasma.fs"), Env::live(1))?;
 plasma.set_param("colorB", &serde_json::json!([1.0, 0.8, 0.0, 1.0])); // a color input: [r, g, b, a]
 plasma.set_param("bands", &serde_json::json!(3)); // a long input: one of its VALUES
 for k in 0..120 {
