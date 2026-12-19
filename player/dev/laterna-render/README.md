@@ -37,7 +37,7 @@ listed are written. What the file is decides how it is read, as in the switcher:
 ```
 
 Callers: the conformance harness (`conformance/native.ts`, `list-ops` and `render`; `conformance/bench.ts`), the
-switcher's thumbnails (`player/src/live/thumbnails.rs`: `render --seed 7 --pace …`), `tools/tutorial-stills.ts`,
+switcher's thumbnails (`player/src/thumbnails/shot.rs`: `render --seed 7 --pace …`), `tools/tutorial-stills.ts`,
 `tools/render-prores.ts`, `tools/corpus-ops.ts`. They find it as `player/target/release/laterna-render` or through
 the env `LATERNA_RENDER`.
 
