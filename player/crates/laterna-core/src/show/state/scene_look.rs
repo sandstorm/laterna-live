@@ -50,7 +50,7 @@ impl SceneLook {
     }
 
     /// Nothing set: not worth storing.
-    pub fn is_default(&self) -> bool {
+    pub(super) fn is_default(&self) -> bool {
         *self == SceneLook::default()
     }
 }

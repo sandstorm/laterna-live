@@ -132,7 +132,8 @@ src/ui/operate.html            Operate: the page, its build and socket port
   operate/main.ts      render: every state the show sends, the keys for a keyboard
   operate/link.ts      the WebSocket and polling, message / act, the state as last received
   operate/view.ts      grid or arrange mode, and when either is built again
-  operate/arrangement.ts the show's arrangement (order, visibility per row, names, caps), saved and pending
+  operate/arrangement.ts the show's arrangement (order, buttons per row, banks), saved and pending
+  operate/looks.ts     each scene's look (role, name, restart on take, frame rate cap, resolution), saved and pending
   operate/banks.ts     the 8 banks of an ME, the one shown, a scene's rows
   operate/grid.ts      the grid (banks, SEL, KEY, PGM, PVW) and its tally
   operate/arrange.ts   the arrange mode: every bank of the ME; arrange-drag.ts: scenes dragged into place

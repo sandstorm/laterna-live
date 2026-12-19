@@ -27,7 +27,7 @@ pub struct PerFrame {
 impl ShowState {
     /// What an ME's frame loop reads from the state (`PerFrame`).
     pub fn per_frame(&self, auto_restart_all: AutoRestart) -> PerFrame {
-        let looks = self.looks();
+        let looks = &self.scenes;
         PerFrame {
             caps: by_scene(looks, |look| look.frame_rate_cap),
             scales: by_scene(looks, |look| look.render_scale),
