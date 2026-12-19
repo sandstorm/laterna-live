@@ -1,5 +1,5 @@
 // Outputs and feeds as the routing names them: an ME's feeds, DeckLink specs, an output's key.
-import type { Route } from "../types.ts";
+import type { FrameRate, Route, RouteAsked } from "../generated/index.ts";
 
 /** a feed of an ME (laterna_core::route::Feed) */
 export interface Feed {
@@ -42,7 +42,7 @@ export const SIGNALS: Record<string, string> = {
   internal: "Card keys it over its input",
 };
 
-export function copyRoutes(routes: Route[]): Route[] {
+export function copyRoutes(routes: RouteAsked[]): RouteAsked[] {
   return routes.map((r) => ({ ...r }));
 }
 
@@ -87,4 +87,11 @@ export function modeFps(mode: string): number | null {
   if (!m) return null;
   const fieldsPerFrame = m[1] === "i" ? 2 : 1;
   return Number(m[2]) / fieldsPerFrame;
+}
+
+/** A frame rate as show.json has it (50, 59.94, "60000/1001") in frames per second, to two decimals. */
+export function framesPerSecond(rate: FrameRate): number {
+  if (typeof rate === "number") return rate;
+  const [frames, seconds] = rate.split("/").map(Number);
+  return Math.round((frames / (seconds || 1)) * 100) / 100;
 }

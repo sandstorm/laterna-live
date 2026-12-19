@@ -1,6 +1,6 @@
 // The ME's brightness (the fader at the strip's right) and the APC: which ME and bank it plays, where its faders are.
 import { byId, html } from "../common.ts";
-import type { Controller, ControllerFader } from "../types.ts";
+import type { Controller, ControllerFader } from "../generated/index.ts";
 import { act } from "./link.ts";
 import { selected } from "./strip.ts";
 import { fader } from "./widgets.ts";

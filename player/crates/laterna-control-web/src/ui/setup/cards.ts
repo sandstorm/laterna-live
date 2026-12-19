@@ -1,6 +1,6 @@
 // The cards: an output (what it shows, its settings, IDENTIFY, ON / OFF, its brightness) and an ME with its feeds to tap.
 import { byId, html, classes, postJson } from "../common.ts";
-import type { Device, Route, RoutingAnswer, SetupMe } from "../types.ts";
+import type { Device, RouteAsked, RoutingReply, SetupMe } from "../generated/index.ts";
 import { SIGNALS, feedsOf, feedLabel, parseDeckLink, deckLinkSpec, outputKey, sameRoute, modeFps, type DeckLinkSpec, type Feed } from "./model.ts";
 import { setup, info, selectOutput, title, meColor, displayName, downOf, ownFps, refreshDown } from "./state.ts";
 import { render } from "./board.ts";
@@ -23,7 +23,7 @@ async function retryNow(button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
   byId("msg").textContent = "trying…";
   try {
-    const answer = await postJson<RoutingAnswer>("/api/outputs", { retry: true });
+    const answer = await postJson<RoutingReply>("/api/outputs", { retry: true });
     if (!answer.ok) byId("msg").textContent = "not tried: " + answer.error;
     setTimeout(() => {
       button.disabled = false;
@@ -51,7 +51,7 @@ function connectors(spec: DeckLinkSpec): HTMLElement {
 
 /** What may be wrong with a DeckLink output's settings: the key signal of a feed without alpha, a mode that is not
  *  the ME's frame rate or size. */
-function deckLinkNotes(r: Route, spec: DeckLinkSpec): HTMLElement[] {
+function deckLinkNotes(r: RouteAsked, spec: DeckLinkSpec): HTMLElement[] {
   const notes: HTMLElement[] = [];
   const keySignal = spec.signal === "fillkey" || spec.signal === "key" || spec.signal === "internal";
   if (keySignal && (r.feed === "program" || r.feed === "clean")) {
@@ -85,7 +85,7 @@ function deckLinkMenus(i: number, spec: DeckLinkSpec): HTMLElement[] {
 }
 
 /** An HDMI output's display menu: the displays no other HDMI output uses. */
-function displayMenu(r: Route, i: number): HTMLElement {
+function displayMenu(r: RouteAsked, i: number): HTMLElement {
   const displays = info().displays ?? [];
   const free = (k: number) => !setup.draft.some((x) => x !== r && x.window && x.on && x.display === k);
   const unknown = r.display === null || r.display === undefined || !displays[r.display];
@@ -103,7 +103,7 @@ function displayMenu(r: Route, i: number): HTMLElement {
 
 /** An output's card: what it shows, IDENTIFY, remove, ON / OFF, whether it is down, its settings and brightness.
  *  A tap on it selects it for routing (the next feed tapped). Reads the draft and what is applied. */
-export function outputCard(r: Route, i: number): HTMLElement {
+export function outputCard(r: RouteAsked, i: number): HTMLElement {
   const [icon, name, sub] = title(r);
   const selected = setup.selected === i;
   const was = setup.applied.find((a) => outputKey(a) === outputKey(r));
@@ -211,9 +211,9 @@ export function meCard(me: SetupMe): HTMLElement {
 }
 
 /** A new output's routing: on, the program of `me`, fading with FTB. */
-function newOutput(sink: Partial<Route>, me: string): void {
+function newOutput(sink: Partial<RouteAsked>, me: string): void {
   edit(() => {
-    setup.draft.push({ ...sink, me, feed: "program", ftb: true, on: true } as Route);
+    setup.draft.push({ ...sink, me, feed: "program", ftb: true, on: true } as RouteAsked);
     selectOutput(setup.draft.length - 1);
   });
 }

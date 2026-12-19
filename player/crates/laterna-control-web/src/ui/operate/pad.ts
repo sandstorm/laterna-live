@@ -1,6 +1,6 @@
 // A point control in the SEL strip: a pad in the ME's aspect.
 import { html } from "../common.ts";
-import type { PointParam } from "../types.ts";
+import type { ParamOf } from "./controls.ts";
 import { state } from "./link.ts";
 import { formatValue } from "./widgets.ts";
 import { startEditing, doneEditing, type Parts } from "./controls.ts";
@@ -11,21 +11,21 @@ function meSize(fallback: [number, number]): [number, number] {
 }
 
 /** A point's range: its own, else 0..1, or 0..the ME's size for one in pixels (an ISF point2D without MIN / MAX). */
-function pointRange(p: PointParam): { min: number[]; max: number[] } {
+function pointRange(p: ParamOf<"point">): { min: [number, number]; max: [number, number] } {
   if (Array.isArray(p.min) && Array.isArray(p.max) && p.max[0] > p.min[0] && p.max[1] > p.min[1]) return { min: p.min, max: p.max };
-  const defaults = Array.isArray(p.default) ? p.default : [];
+  const defaults: number[] = Array.isArray(p.default) ? p.default : [];
   const inPixels = defaults.some((v) => Math.abs(v) > 1);
   return { min: [0, 0], max: inPixels ? meSize([1920, 1080]) : [1, 1] };
 }
 
 /** A point: a pad in the ME's aspect, x to the right, y up (as in a shader); drag the dot, double-tap for the
  *  default. */
-export function pointControl(p: PointParam, { box, value, send }: Parts): void {
+export function pointControl(p: ParamOf<"point">, { box, value, send }: Parts): void {
   const range = pointRange(p);
   const size = meSize([16, 9]);
   const pad = html`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}><div class="hx"></div><div class="hy"></div><div class="dot"></div></div>`;
   const [horizontal, vertical, dot] = pad.children as unknown as HTMLElement[];
-  let point = [0, 0];
+  let point: [number, number] = [0, 0];
   const fraction = (v: number, k: number) => (v - range.min[k]) / (range.max[k] - range.min[k]);
   const clamp = (x: number) => Math.max(0, Math.min(1, x));
   const show = () => {
@@ -55,7 +55,7 @@ export function pointControl(p: PointParam, { box, value, send }: Parts): void {
   pad.addEventListener("pointerup", done);
   pad.addEventListener("pointercancel", done);
   pad.addEventListener("dblclick", () => {
-    point = [...(p.default as number[])];
+    point = [...(p.default as [number, number])];
     show();
     send(point);
   });

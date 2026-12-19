@@ -1,7 +1,7 @@
 // An output's brightness (trim, after the ME's): in effect at once, while dragging too (no apply needed), at most
 // every 150 ms.
 import { byId, html, classes, postJson } from "../common.ts";
-import type { Route, RoutingAnswer } from "../types.ts";
+import type { RouteAsked, RoutingReply } from "../generated/index.ts";
 import { copyRoutes, outputKey } from "./model.ts";
 import { setup, title } from "./state.ts";
 
@@ -14,7 +14,7 @@ let trimTimer: ReturnType<typeof setTimeout> | undefined;
 async function sendTrim(): Promise<void> {
   trimSentAt = Date.now();
   try {
-    const answer = await postJson<RoutingAnswer>("/api/outputs", { routes: setup.applied.map((a) => ({ ...a })), trim: true });
+    const answer = await postJson<RoutingReply>("/api/outputs", { routes: setup.applied.map((a) => ({ ...a })), trim: true });
     byId("msg").textContent = answer.ok ? "" : "brightness not applied: " + answer.error;
   } catch {
     byId("msg").textContent = "switcher not reachable";
@@ -22,7 +22,7 @@ async function sendTrim(): Promise<void> {
 }
 
 /** A new brightness of output `i` while it is dragged. */
-function setTrim(r: Route, i: number, trim: number): void {
+function setTrim(r: RouteAsked, i: number, trim: number): void {
   if (trimDragged !== outputKey(r)) {
     trimDragged = outputKey(r);
     setup.undo.push({ routes: copyRoutes(setup.applied), what: `${title(r)[1]}: brightness` });
@@ -39,7 +39,7 @@ function setTrim(r: Route, i: number, trim: number): void {
 
 /** An output's brightness slider. (Its handlers find the label through the event: a morph keeps the element that is
  *  in the page, not this one.) */
-export function brightnessControl(r: Route, i: number): HTMLElement {
+export function brightnessControl(r: RouteAsked, i: number): HTMLElement {
   const trim = r.trim ?? 1;
   const shown = (t: number) => `${Math.round(t * 100)}%`;
   const drag = (ev: Event) => {

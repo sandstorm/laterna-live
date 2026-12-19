@@ -108,11 +108,12 @@ else. The bundles are committed, so `cargo build` needs no Node. The build tools
 
 ```sh
 mise r ui:install   # npm ci into node_modules (once, and when the lockfile changes)
+mise r ui:types     # src/ui/generated/: the TypeScript types of the JSON, from the Rust types (cargo run --example export-ts)
 mise r ui:check     # tsc: the type check
 mise r ui:build     # the bundles (laterna:build runs it first)
 ```
 
-`cargo test` type-checks and fails when a bundle is not that of the sources, where the tools are installed (else it
+`cargo test` fails when src/ui/generated/ is not that of the Rust types, type-checks, and fails when a bundle is not that of the sources, where the tools are installed (else it
 says it skipped). A new CSS file goes into `UI_FILES` in `lib.rs` (a test fails otherwise).
 
 How a view is written: `html` from common.ts (Observable's Hypertext Literal: values are escaped, an attribute that
@@ -120,11 +121,12 @@ is null or false is left out, `onclick=${f}` sets the handler, line breaks in a 
 drawn whole from each state goes into the page with `morphChildren` (idiomorph): what stays keeps its focus, an open
 menu and its scroll position. The grid and the SEL strip change many times a second; they are built when the layout
 or the scene changes, and in between only their classes and values are set. The JSON the switcher sends and takes is
-typed in `ui/types.ts`, by hand after ui_state.rs and parse.rs.
+typed in Rust (`ui_state`, `messages`, and the laterna-core types in them); `src/ui/generated/` holds their
+TypeScript, one file per type and `index.ts` for all, and the UI imports its types from there.
 
 ```
-src/ui/types.ts                the JSON of ui_state.rs and parse.rs (Operate's state and messages, Setup's routing,
-                               the DeckLink wizard)
+src/ui/generated/              the JSON's types, generated (mise r ui:types): UiState, Message, Outputs, RouteAsked,
+                               WizardState, … ; index.ts exports them all
 src/ui/common.ts, common.css   both pages: byId, html / svg templates, morphChildren, post / getJson; the colours
 src/ui/operate.html            Operate: the page, its build and socket port
   operate/main.ts      render: every state the show sends, the keys for a keyboard

@@ -1,6 +1,6 @@
 // What arrange changes in the ME's banks: a scene put into a place or out, the column count, a bank's name, RESET.
 import { byId } from "../common.ts";
-import type { Me } from "../types.ts";
+import type { Me } from "../generated/index.ts";
 import { currentState, redraw } from "./link.ts";
 import { layout, saveLayout, rowsOf, visible } from "./layout.ts";
 import { BANKS, columnsOf, slotIds } from "./banks.ts";

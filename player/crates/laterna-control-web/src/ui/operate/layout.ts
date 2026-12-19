@@ -2,7 +2,7 @@
 // Every scene is a column with a button on every row (PVW, PGM, KEY 1..n). Arrange makes buttons visible or hidden:
 // for this ME, else "*", else by role (keys on the key rows, the others on PVW / PGM). Hidden buttons leave a gap,
 // so a scene stays in its column; a column with no visible button is left out.
-import type { Layout, Me, Scene, UiState } from "../types.ts";
+import type { Layout, Me, Scene, UiState } from "../generated/index.ts";
 import { state, currentState, redraw, sendLayout } from "./link.ts";
 import { rebuild } from "./view.ts";
 

@@ -1,6 +1,6 @@
 // An ME's settings (name, size, keys, frame rate), a new ME, removing one: the show starts again with them.
 import { byId, html, getJson, postJson } from "../common.ts";
-import type { Answer, MeSettings, Outputs, SetupMe } from "../types.ts";
+import type { Reply, MeEdit, Outputs, SetupMe } from "../generated/index.ts";
 import { setup, info, load, setStatus } from "./state.ts";
 
 const SIZES: [number, number][] = [
@@ -11,7 +11,7 @@ const SIZES: [number, number][] = [
 ];
 
 /** The MEs as they are, to send back with one changed. */
-function currentMes(): MeSettings[] {
+function currentMes(): MeEdit[] {
   return info().mes.map((m) => {
     const configured = info().show?.mes.find((c) => c.name === m.name);
     return { was: m.name, name: m.name, width: m.size[0], height: m.size[1], keys: configured?.keys ?? null, fps: configured?.fps ?? null };
@@ -35,7 +35,7 @@ export function openMeSettings(me: SetupMe | null): void {
   const dialog = byId<HTMLDialogElement>("me");
   const mes = currentMes();
   const index = me ? info().mes.indexOf(me) : -1;
-  const now: MeSettings = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, fps: null };
+  const now: MeEdit = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, fps: null };
   const removable = me !== null && mes.length > 1;
 
   const form: HTMLFormElement = html`<form>
@@ -65,7 +65,7 @@ export function openMeSettings(me: SetupMe | null): void {
   /** Save (the button or Enter in a field): this ME as typed, with the others unchanged. */
   form.onsubmit = (ev) => {
     ev.preventDefault();
-    const edited: MeSettings = {
+    const edited: MeEdit = {
       was: now.was,
       name: inputOf(form, "name").value.trim(),
       width: numberIn(form, "width"),
@@ -87,7 +87,7 @@ export function openMeSettings(me: SetupMe | null): void {
 }
 
 /** Sends the MEs from now on; the dialog closes and the page waits for the show to start again, or shows the error. */
-async function sendMes(dialog: HTMLDialogElement, error: HTMLElement, mes: MeSettings[]): Promise<void> {
+async function sendMes(dialog: HTMLDialogElement, error: HTMLElement, mes: MeEdit[]): Promise<void> {
   const buttons = dialog.querySelectorAll("button");
   const failed = (text: string) => {
     error.textContent = text;
@@ -96,7 +96,7 @@ async function sendMes(dialog: HTMLDialogElement, error: HTMLElement, mes: MeSet
   error.textContent = "";
   for (const b of buttons) b.disabled = true;
   try {
-    const answer = await postJson<Answer>("/api/mes", { mes });
+    const answer = await postJson<Reply>("/api/mes", { mes });
     if (!answer.ok) return failed(answer.error ?? "");
     dialog.close();
     waitForStart();

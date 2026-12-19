@@ -1,13 +1,13 @@
 // An image control in the SEL strip: the scene's and the show's images as thumbnails, and an upload.
 import { byId, html } from "../common.ts";
-import type { Answer, Scene } from "../types.ts";
+import type { Scene, UploadReply } from "../generated/index.ts";
 import type { Parts } from "./controls.ts";
 
 /** Uploads an image into the show's images/; its choice, or the error in the hint. */
 async function upload(file: File): Promise<string | null> {
   try {
     const response = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
-    const answer = (await response.json()) as Answer & { value?: string };
+    const answer = (await response.json()) as UploadReply;
     if (answer.ok) return answer.value ?? null;
     byId("hint").textContent = answer.error ?? "";
   } catch (error) {

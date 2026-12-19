@@ -2314,7 +2314,7 @@ function startingEnds(id, p) {
     const color = Array.isArray(now) ? now : [];
     const rgb = [0, 1, 2].map((k) => Number(color[k] ?? 0));
     const alpha = color[3] ?? 1;
-    return { from: [...rgb, alpha], to: [...rgb.map((x) => 1 - x), alpha] };
+    return { from: [rgb[0], rgb[1], rgb[2], alpha], to: [1 - rgb[0], 1 - rgb[1], 1 - rgb[2], alpha] };
   }
   const value = Number(now) || 0;
   const ranged2 = p.kind === "float" ? p : { min: null, max: null };

@@ -1,6 +1,6 @@
 // The board: MEs with their feeds at the left, outputs at the right, wires between; the show's frame rate above.
 import { byId, html, svg, morphChildren } from "../common.ts";
-import type { Route } from "../types.ts";
+import type { RouteAsked } from "../generated/index.ts";
 import { setup, info, changes, send, oldWire, takeStatus, title } from "./state.ts";
 import { meCard, outputCard, addButtons } from "./cards.ts";
 import { openMeSettings } from "./me.ts";
@@ -17,7 +17,7 @@ function frameRateOptions(): HTMLOptionElement[] {
 
 /** A wire from an ME's feed to an output: a curve and a dot at the output. `old`: where it was before the last
  *  change (grey, dashed). */
-function wire(feed: Element, output: HTMLElement, route: Route, old: boolean, board: DOMRect): SVGElement[] {
+function wire(feed: Element, output: HTMLElement, route: RouteAsked, old: boolean, board: DOMRect): SVGElement[] {
   const from = feed.getBoundingClientRect();
   const to = output.getBoundingClientRect();
   const color = old ? "#777" : getComputedStyle(output).getPropertyValue("--mec");
@@ -39,7 +39,7 @@ function wire(feed: Element, output: HTMLElement, route: Route, old: boolean, bo
  *  others. */
 export function drawWires(): void {
   const board = byId("board").getBoundingClientRect();
-  const wires: [HTMLElement, Route, boolean][] = [];
+  const wires: [HTMLElement, RouteAsked, boolean][] = [];
   for (const output of document.querySelectorAll<HTMLElement>(".out")) {
     const route = setup.draft[Number(output.dataset.i)];
     const was = oldWire(route);

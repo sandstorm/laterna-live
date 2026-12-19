@@ -51,6 +51,7 @@ node conformance/report.ts    # → out/report/index.html + results.json
 node tools/vendor-shaders.ts  # copy op shader attachments from .deps/cables into player/crates/laterna-source-cables/shaders (add op names in the list)
 cd player && cargo test --release
 mise r ui:check               # the Web UI's type check (tsc, strict); mise r ui:build: its bundles (committed; laterna:build runs it)
+mise r ui:types               # the Web UI's TypeScript types (ui/generated/) from the Rust types of its JSON (ts-rs; committed, cargo test checks)
 CONF_DEBUG_EVAL='<js expr>' node conformance/reference.ts --only <id>   # print a JS value from the reference page after the last frame
 CONF_TRACE_RANDOM=1 node conformance/reference.ts --only <id> --force   # Math.random draws by caller (reference); the player prints its counts per frame with the same variable
 ```
@@ -140,8 +141,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
-    laterna-switcher or each other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; UI JSON to
-    `Command`, `Snapshot` to UI JSON, image choices and uploads), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
+    laterna-switcher or each other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; the UI's JSON as Rust types,
+    `messages` to `Command`, `Snapshot` to `ui_state`, their TypeScript generated into `ui/generated/` by ts-rs; image choices and uploads), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (the modules and
   `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `run_switcher.rs` (the show config from show.json

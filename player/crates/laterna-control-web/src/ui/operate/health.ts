@@ -1,6 +1,6 @@
 // Does it play well? Per ME the dropped frames and the load over the last minute (sparklines), a scene's cost on its button.
 import { byId, html, svg } from "../common.ts";
-import type { Cost, FrameRateCap, Health, Me, Scene, UiState } from "../types.ts";
+import type { Cost, FrameRateCap, Health, Me, Scene, UiState } from "../generated/index.ts";
 import { layout, nameOf } from "./layout.ts";
 import { percent } from "./widgets.ts";
 

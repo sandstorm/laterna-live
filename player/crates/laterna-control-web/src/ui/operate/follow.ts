@@ -1,13 +1,13 @@
 // What a value follows: fixed, the beat (a curve over some beats) or the sound (a band's level or its hits); chosen in a flyout.
 import { byId, html } from "../common.ts";
-import type { Follow, Param, ParamValue, Scene } from "../types.ts";
+import type { Band, Curve, Each, Follow, FollowEnd, Param, ParamValue, Scene } from "../generated/index.ts";
 import { currentState, message } from "./link.ts";
 import { openFlyout, placeFlyout } from "./flyout.ts";
 import { numberInput, toHex, fromHex, formatValue } from "./widgets.ts";
 
 type Choices<T> = [T, string][];
 
-const CURVES: Choices<string> = [
+const CURVES: Choices<Curve> = [
   ["sine", "sine"],
   ["triangle", "triangle"],
   ["square", "on / off"],
@@ -26,7 +26,7 @@ const BEATS: Choices<number> = [
   [8, "8"],
   [16, "16"],
 ];
-const BANDS: Choices<string> = [
+const BANDS: Choices<Band> = [
   ["bass", "bass"],
   ["mid", "mid"],
   ["high", "high"],
@@ -72,14 +72,14 @@ export function followButton(e: Scene, p: Param): HTMLButtonElement {
 }
 
 /** The ends a new follow starts with: from where the value stands to the farther end; for a colour to its opposite. */
-function startingEnds(id: string, p: Param): { from: number | number[]; to: number | number[] } {
+function startingEnds(id: string, p: Param): { from: FollowEnd; to: FollowEnd } {
   const scene = currentState().entries.find((x) => x.id === id);
   const now: ParamValue = scene?.values?.[p.name] ?? p.default;
   if (p.kind === "color") {
     const color = Array.isArray(now) ? now : [];
     const rgb = [0, 1, 2].map((k) => Number(color[k] ?? 0));
     const alpha = color[3] ?? 1;
-    return { from: [...rgb, alpha], to: [...rgb.map((x) => 1 - x), alpha] };
+    return { from: [rgb[0], rgb[1], rgb[2], alpha], to: [1 - rgb[0], 1 - rgb[1], 1 - rgb[2], alpha] };
   }
   const value = Number(now) || 0;
   const ranged = p.kind === "float" ? p : { min: null, max: null };
@@ -108,7 +108,7 @@ function followEditor(id: string, p: Param, at: DOMRect): void {
     })}</div>`;
   const title = (text: string) => html`<h4>${text}</h4>`;
 
-  const setMode = (mode: string) => {
+  const setMode = (mode: Follow["mode"] | "fixed") => {
     const kept = follow ? { from: follow.from, to: follow.to, soft: !!follow.soft } : { ...startingEnds(id, p), soft: false };
     if (mode === "fixed") follow = null;
     else if (mode === "beat") follow = { mode, curve: isColor ? "randomColor" : "sine", beats: isColor ? 1 : 4, ...kept };
@@ -145,19 +145,19 @@ function followEditor(id: string, p: Param, at: DOMRect): void {
     ];
     if (follow) {
       const f = follow;
-      const anyColour: Choices<string> = isColor ? [["randomColor", "any colour"]] : [];
+      const anyColour: Choices<Curve> = isColor ? [["randomColor", "any colour"]] : [];
       let steps: boolean;
       if (f.mode === "beat") {
         steps = f.curve === "random" || f.curve === "randomColor";
-        const curves: Choices<string> = CURVES.map(([v, t]) => [v, v === "random" && isColor ? "random between" : t]);
+        const curves: Choices<Curve> = CURVES.map(([v, t]) => [v, v === "random" && isColor ? "random between" : t]);
         parts.push(title("curve"), segment([...curves, ...anyColour], f.curve, (v) => (f.curve = v)), title("beats"), segment(BEATS, f.beats, (v) => (f.beats = v)));
       } else {
         steps = !!f.each && f.each !== "level";
-        const hits: Choices<string> = [
+        const hits: Choices<Each> = [
           ["level", "with the level"],
           ["switch", "hit: switch"],
           ["random", isColor ? "hit: random between" : "hit: random"],
-          ...(isColor ? ([["randomColor", "hit: any colour"]] as Choices<string>) : []),
+          ...(isColor ? ([["randomColor", "hit: any colour"]] as Choices<Each>) : []),
         ];
         parts.push(title("sound"), segment(BANDS, f.band, (v) => (f.band = v)), title("it moves"), segment(hits, f.each ?? "level", (v) => (f.each = v)));
       }

@@ -14,8 +14,11 @@ export function toHex(color: number[] | null | undefined): string {
       .padStart(2, "0");
   return "#" + channel(0) + channel(1) + channel(2);
 }
+/** a colour, r, g, b, a: 0..1 each */
+export type Color = [number, number, number, number];
+
 /** #rrggbb as a colour [r, g, b, a] with alpha `alpha`. */
-export function fromHex(hex: string, alpha?: number): number[] {
+export function fromHex(hex: string, alpha?: number): Color {
   const channel = (at: number) => parseInt(hex.slice(at, at + 2), 16) / 255;
   return [channel(1), channel(3), channel(5), alpha ?? 1];
 }

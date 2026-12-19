@@ -2,7 +2,7 @@
 // Each is built once (strip.ts builds them again when the scene's controls change) and shows the show's values
 // through its `sync`.
 import { html, classes } from "../common.ts";
-import type { ChoiceParam, FloatParam, Param, ParamValue, PlainParam, Scene } from "../types.ts";
+import type { Param, ParamValue, Scene } from "../generated/index.ts";
 import { state, message } from "./link.ts";
 import { followButton } from "./follow.ts";
 import { fader, numberInput, toHex, fromHex, formatValue, percent } from "./widgets.ts";
@@ -11,6 +11,9 @@ import { imageControl } from "./images.ts";
 
 /** a control; `sync(value, hue)` shows a value from the show (a colour: with where its fader is) */
 export type Control = HTMLDivElement & { sync(value: ParamValue | undefined, hue?: number): void };
+
+/** a control of one kind */
+export type ParamOf<K extends Param["kind"]> = Extract<Param, { kind: K }>;
 
 /** the control being dragged or typed in (its name): state updates leave it alone */
 export let editing: string | null = null;
@@ -29,7 +32,7 @@ export function doneEditing(name: string): void {
 /** every scene's first control: how strongly the beat and the sound move it */
 export const AUDIO = "@audio";
 
-function ranged(p: Param): p is FloatParam & { min: number; max: number } {
+function ranged(p: Param): p is ParamOf<"float"> & { min: number; max: number } {
   return p.kind === "float" && p.min !== null && p.max !== null && p.max > p.min;
 }
 /** It has a vertical fader, on the page and on the APC. */
@@ -88,7 +91,7 @@ function beatButton(e: Scene, p: Param, follows: boolean): HTMLButtonElement {
 
 /** A ranged number: a vertical fader with the name and the value over it, as on the APC. The intensity (@audio)
  *  shows percent and follows nothing. */
-function faderControl(e: Scene, p: FloatParam & { min: number; max: number }, { box, value, send }: Parts): void {
+function faderControl(e: Scene, p: ParamOf<"float"> & { min: number; max: number }, { box, value, send }: Parts): void {
   const follows = !!e.anims?.[p.name];
   const isIntensity = p.name === AUDIO;
   const show = (v: number) => (value.textContent = isIntensity ? percent(v) : formatValue(v));
@@ -108,7 +111,7 @@ function faderControl(e: Scene, p: FloatParam & { min: number; max: number }, { 
 }
 
 /** A number without a range: a number field, and what it follows. */
-function numberControl(e: Scene, p: FloatParam, { box, value, send }: Parts): void {
+function numberControl(e: Scene, p: ParamOf<"float">, { box, value, send }: Parts): void {
   const follows = !!e.anims?.[p.name];
   box.querySelector(".cl")!.append(followButton(e, p));
   box.classList.toggle("follows", follows);
@@ -142,7 +145,7 @@ function switchControl({ box, send }: Parts): void {
 }
 
 /** A choice: a row of buttons, the one chosen on. */
-function choiceControl(p: ChoiceParam, { box, send }: Parts): void {
+function choiceControl(p: ParamOf<"choice">, { box, send }: Parts): void {
   const buttons = p.values.map((v, k) => {
     const choose = () => {
       box.sync(v);
@@ -156,7 +159,7 @@ function choiceControl(p: ChoiceParam, { box, send }: Parts): void {
 
 /** A colour: the fader turns the hue, white at the top, black at the bottom; any other colour: a tap on the field
  *  below it. */
-function colorControl(e: Scene, p: PlainParam, { box, value, send }: Parts): void {
+function colorControl(e: Scene, p: ParamOf<"color">, { box, value, send }: Parts): void {
   const follows = !!e.anims?.[p.name];
   let alpha = 1;
   let dragging = false;
@@ -184,7 +187,7 @@ function colorControl(e: Scene, p: PlainParam, { box, value, send }: Parts): voi
 
 /** Text: live while typing (a lower third on PVW follows each key); on air (PGM, a key on) on Enter / leaving the
  *  field, so half-typed names never go out. */
-function textControl(e: Scene, p: PlainParam, { box, send }: Parts): void {
+function textControl(e: Scene, p: ParamOf<"text">, { box, send }: Parts): void {
   const input = html<HTMLInputElement>`<input type="text">`;
   input.oninput = () => {
     if (!onAir(e.id)) send(input.value);

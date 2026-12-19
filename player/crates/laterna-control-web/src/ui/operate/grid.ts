@@ -1,7 +1,7 @@
 // The grid: the bank's columns with the rows of the APC (the banks, SEL, KEY 1..n, PGM, PVW); what is on air colours it.
 // Built again only when the layout changes (main.ts); the tally (many times a second) only sets classes and texts.
 import { byId, html, classes } from "../common.ts";
-import type { Me, Scene, UiState } from "../types.ts";
+import type { Me, Scene, UiState } from "../generated/index.ts";
 import { currentState, act } from "./link.ts";
 import { layout, nameOf, isKeyRow, keyIndex, rowsOf, rowLabel, visible, type Row } from "./layout.ts";
 import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from "./banks.ts";

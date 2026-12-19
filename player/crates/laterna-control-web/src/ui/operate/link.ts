@@ -1,6 +1,6 @@
 // The connection: a WebSocket (state pushed on change, actions sent on it); polling over HTTP while it is down.
 import { byId, post } from "../common.ts";
-import type { Act, Answer, Layout, Message, UiState } from "../types.ts";
+import type { Act, Action, Layout, Message, Reply, UiState } from "../generated/index.ts";
 
 const page = document.documentElement.dataset;
 /** which UI the show serves: a state from another one loads the page again */
@@ -65,7 +65,7 @@ function connect(): void {
     showOffline(false);
   };
   opening.onmessage = (m) => {
-    const received = JSON.parse(m.data) as UiState | Answer;
+    const received = JSON.parse(m.data) as UiState | Reply;
     if ("mes" in received) take(received);
     else if (received.error) byId("hint").textContent = received.error;
   };
@@ -102,7 +102,7 @@ export function message(m: Message): void {
 }
 
 /** An action on the active ME (or `extra.me`); a scene's by its id (`extra.id`). */
-export function act(action: string, extra: Partial<Act> = {}): void {
+export function act(action: Action, extra: Partial<Act> = {}): void {
   const body: Act = { action, me: state?.active ?? 0, ...extra };
   send({ act: body }, "/api/act", body);
 }

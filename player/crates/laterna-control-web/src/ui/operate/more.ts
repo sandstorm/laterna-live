@@ -1,6 +1,6 @@
 // Behind ⋯: the links, AUTO's rate, the keys, the APC, automix, the switches for the computer's windows, health and the log.
 import { byId, html, morphChildren } from "../common.ts";
-import type { KeyLayer, Me, UiState } from "../types.ts";
+import type { KeyLayer, Me, UiState } from "../generated/index.ts";
 import { state, act } from "./link.ts";
 import { nameOf } from "./layout.ts";
 import { renderHealth } from "./health.ts";

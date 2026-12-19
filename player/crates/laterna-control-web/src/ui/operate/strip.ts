@@ -2,7 +2,7 @@
 // hold stores; reset; 🎲 picks new floats, colours and points within their ranges). Built again when the scene or its
 // controls change; the values are synced into it with every state.
 import { byId, html } from "../common.ts";
-import type { Scene, UiState } from "../types.ts";
+import type { Scene, UiState } from "../generated/index.ts";
 import { message, redraw } from "./link.ts";
 import { layout, nameOf, restartOf } from "./layout.ts";
 import { control, editing, stopEditing, hasFader, AUDIO, type Control } from "./controls.ts";

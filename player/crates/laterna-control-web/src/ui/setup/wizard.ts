@@ -1,7 +1,7 @@
 // The DeckLink wizard: one question at a time (which connector is which, format, fill + key), run by the show; any
 // device that has Setup open shows it.
 import { byId, html, getJson, postJson } from "../common.ts";
-import type { CardPicture, WizardQuestion, WizardRequest, WizardResult, WizardState } from "../types.ts";
+import type { CardPicture, WizardRequest, WizardResult, WizardScreen, WizardState } from "../generated/index.ts";
 import { feedsOf } from "./model.ts";
 import { setup, info, title, load } from "./state.ts";
 
@@ -108,12 +108,12 @@ function renderWizard(state: WizardState): void {
     for (const b of dialog().querySelectorAll("button")) b.disabled = true;
     askWizard({ n: state.n, answer: a });
   };
-  if (question.result) renderResult(question.result, answer, cancel);
+  if ("result" in question) renderResult(question.result, answer, cancel);
   else renderQuestion(question, answer, cancel);
 }
 
 /** A question: what it is about, the connectors, the choices (the likely one marked), ←/→ between connectors. */
-function renderQuestion(q: WizardQuestion, answer: (a: { pick: number } | { go: "left" | "right" }) => void, cancel: HTMLButtonElement): void {
+function renderQuestion(q: WizardScreen, answer: (a: { pick: number } | { go: "left" | "right" }) => void, cancel: HTMLButtonElement): void {
   const choices = html`<div class="choices">
     ${q.items.map((item, k) => {
       const why = item.disabled ?? (item.hint || null);

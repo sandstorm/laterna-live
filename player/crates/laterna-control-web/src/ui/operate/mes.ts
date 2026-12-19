@@ -1,7 +1,7 @@
 // The top line's MEs (what is on air and next, how it plays) and the red bar over everything: what is wrong now.
 // Both are drawn whole from each state and morphed into the page (a button keeps being the one under the finger).
 import { byId, html, classes, morphChildren, postJson } from "../common.ts";
-import type { Me, OnAir, RoutingAnswer, UiState } from "../types.ts";
+import type { Me, OnPreview, OnProgram, RoutingReply, UiState } from "../generated/index.ts";
 import { act } from "./link.ts";
 import { nameOf } from "./layout.ts";
 import { recordLoad, renderHealth } from "./health.ts";
@@ -14,7 +14,7 @@ let retrying = false;
 async function retryNow(): Promise<void> {
   retrying = true;
   try {
-    const answer = await postJson<RoutingAnswer>("/api/outputs", { retry: true });
+    const answer = await postJson<RoutingReply>("/api/outputs", { retry: true });
     if (!answer.ok) byId("hint").textContent = "not tried: " + answer.error;
   } catch {
     byId("hint").textContent = "switcher not reachable";
@@ -69,7 +69,7 @@ function renderAlarm(s: UiState): void {
 }
 
 /** "PGM <scene>" (or another tag): what is on a bus. */
-function onBus(tagClass: string, tag: string, bus: OnAir | null): HTMLElement {
+function onBus(tagClass: string, tag: string, bus: OnProgram | OnPreview | null): HTMLElement {
   return html`<span class="on"><span class=${"tag " + tagClass}>${tag}</span>${" " + (bus ? nameOf(bus.name) : "black")}</span>`;
 }
 

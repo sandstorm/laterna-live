@@ -3,7 +3,7 @@
 // there), or tapped and then a free place tapped. Drawn whole and morphed into the page: the tiles stay where they
 // are (no flashing pictures), and so do the scroll positions.
 import { byId, html, classes, morphChildren } from "../common.ts";
-import type { Me, Scene } from "../types.ts";
+import type { Me, Scene } from "../generated/index.ts";
 import { currentState, redraw } from "./link.ts";
 import { layout, nameOf, isKeyRow, rowsOf, visible, columns } from "./layout.ts";
 import { columnsOf, banksOf, bankOf, showBank, groupsOf, slotIds, rowButtons } from "./banks.ts";

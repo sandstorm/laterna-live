@@ -1,13 +1,13 @@
 // The routing: as the show has it (applied) and as it is being edited (draft); what goes to the show and back.
 import { byId, getJson, postJson } from "../common.ts";
-import type { Outputs, Route, RoutingAnswer } from "../types.ts";
-import { copyRoutes, outputKey, sameRoute, parseDeckLink, deckLinkSpec, feedLabel } from "./model.ts";
+import type { Outputs, RouteAsked, RoutingReply } from "../generated/index.ts";
+import { copyRoutes, outputKey, sameRoute, parseDeckLink, deckLinkSpec, feedLabel, framesPerSecond } from "./model.ts";
 import { render } from "./board.ts";
 import { showWizard } from "./wizard.ts";
 
 /** the routing before a change, to go back to */
 export interface UndoStep {
-  routes: Route[];
+  routes: RouteAsked[];
   fps?: number;
   /** what the change was, in words */
   what: string;
@@ -25,9 +25,9 @@ export const setup = {
   /** what the switcher said last (GET /api/outputs); null until it answered */
   info: null as Outputs | null,
   /** the routing in effect */
-  applied: [] as Route[],
+  applied: [] as RouteAsked[],
   /** the routing as edited (it goes to the show at once) */
-  draft: [] as Route[],
+  draft: [] as RouteAsked[],
   /** the show's frame rate, applied and edited */
   fps: { applied: 0, draft: 0 },
   /** the output being routed (an index into draft): the next feed tapped goes to it */
@@ -81,15 +81,15 @@ export function displayName(display: number | null | undefined): string {
 }
 
 /** The HDMI output of an ME that has one but no routing for it (opened at the computer). */
-function windowRoute(me: string): Route {
+function windowRoute(me: string): RouteAsked {
   const window = info().windows?.[me];
   return { window: true, me, feed: "program", ftb: true, on: window?.open ?? false, display: window?.display ?? null };
 }
 
 /** The routing with the HDMI outputs as they are now. */
-function withWindows(routes: Route[]): Route[] {
+function withWindows(routes: RouteAsked[]): RouteAsked[] {
   const windows = info().windows ?? {};
-  const routed = routes.map((r): Route => {
+  const routed = routes.map((r): RouteAsked => {
     if (!r.window) return { ...r, on: r.on !== false };
     return { ...r, on: !!windows[r.me]?.open, display: windows[r.me]?.display ?? null };
   });
@@ -101,12 +101,12 @@ function withWindows(routes: Route[]): Route[] {
 }
 
 /** the error of an output that is down, if it is */
-export function downOf(r: Route): string | undefined {
+export function downOf(r: RouteAsked): string | undefined {
   return (info().down ?? []).find((d) => outputKey(d.output) === outputKey(r))?.error;
 }
 
 /** An output's [icon, name, what it is]. */
-export function title(r: Route): [string, string, string] {
+export function title(r: RouteAsked): [string, string, string] {
   if (r.window) return ["HDMI", `HDMI ${r.me}`, displayName(r.display)];
   if (r.decklink !== undefined) {
     const dev = parseDeckLink(r.decklink).dev;
@@ -195,7 +195,8 @@ export function setFps(fps: number): void {
 
 /** The ME's frame rate where it is not the show's. */
 export function ownFps(me: string): number | null {
-  return info().show?.mes.find((m) => m.name === me)?.fps ?? null;
+  const fps = info().show?.mes.find((m) => m.name === me)?.fps;
+  return fps === null || fps === undefined ? null : framesPerSecond(fps);
 }
 
 /** What the draft changes against what is applied, in words. */
@@ -203,8 +204,8 @@ export function changes(): Change[] {
   const { applied, draft } = setup;
   const out: Change[] = [];
   if (setup.fps.draft !== setup.fps.applied) out.push({ text: `show: ${setup.fps.applied} → ${setup.fps.draft} fps`, warn: false });
-  const name = (r: Route) => title(r)[1];
-  const shows = (r: Route) => {
+  const name = (r: RouteAsked) => title(r)[1];
+  const shows = (r: RouteAsked) => {
     const where = r.window ? ` on ${displayName(r.display)}` : "";
     return `${r.me} ${feedLabel(r.feed)}${where}${r.ftb ? "" : " (no FTB)"}`;
   };
@@ -225,7 +226,7 @@ export function changes(): Change[] {
     if (!draft.some((r) => outputKey(r) === outputKey(a))) out.push({ text: `${name(a)}: removed (stops sending)`, warn: false });
   }
   // an ME whose set of DeckLink outputs changes reopens all of them (they start together, in sync)
-  const deckLinksOf = (routes: Route[], me: string) =>
+  const deckLinksOf = (routes: RouteAsked[], me: string) =>
     routes
       .filter((r) => r.me === me && r.on && r.decklink !== undefined)
       .map((r) => r.decklink)
@@ -241,7 +242,7 @@ export function changes(): Change[] {
 }
 
 /** What this output showed before the last change (where undo goes back to), if that is something else. */
-export function oldWire(r: Route): Route | null {
+export function oldWire(r: RouteAsked): RouteAsked | null {
   const was = setup.undo.at(-1)?.routes.find((a) => outputKey(a) === outputKey(r));
   const elsewhere = was && (!r.on || was.me !== r.me || was.feed !== r.feed);
   return was?.on && elsewhere ? was : null;
@@ -271,7 +272,7 @@ export async function send(): Promise<void> {
   undoing = null;
   setup.sending = true;
   try {
-    const answer = await postJson<RoutingAnswer>("/api/outputs", { routes, ...(fps !== fpsBefore ? { fps } : {}) });
+    const answer = await postJson<RoutingReply>("/api/outputs", { routes, ...(fps !== fpsBefore ? { fps } : {}) });
     if (!answer.ok && !answer.partly) throw answer.error;
     setup.applied = routes;
     setup.fps.applied = fps;

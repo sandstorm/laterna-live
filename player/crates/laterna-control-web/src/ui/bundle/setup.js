@@ -1702,6 +1702,11 @@ function modeFps(mode) {
   const fieldsPerFrame = m[1] === "i" ? 2 : 1;
   return Number(m[2]) / fieldsPerFrame;
 }
+function framesPerSecond(rate) {
+  if (typeof rate === "number") return rate;
+  const [frames, seconds] = rate.split("/").map(Number);
+  return Math.round(frames / (seconds || 1) * 100) / 100;
+}
 
 // src/ui/setup/identify.ts
 var allOutputs = false;
@@ -1930,7 +1935,7 @@ function renderWizard(state) {
     for (const b of dialog().querySelectorAll("button")) b.disabled = true;
     askWizard({ n: state.n, answer: a });
   };
-  if (question.result) renderResult(question.result, answer, cancel);
+  if ("result" in question) renderResult(question.result, answer, cancel);
   else renderQuestion(question, answer, cancel);
 }
 function renderQuestion(q, answer, cancel) {
@@ -2450,7 +2455,8 @@ function setFps(fps2) {
   render();
 }
 function ownFps(me) {
-  return info().show?.mes.find((m) => m.name === me)?.fps ?? null;
+  const fps2 = info().show?.mes.find((m) => m.name === me)?.fps;
+  return fps2 === null || fps2 === void 0 ? null : framesPerSecond(fps2);
 }
 function changes() {
   const { applied, draft } = setup;

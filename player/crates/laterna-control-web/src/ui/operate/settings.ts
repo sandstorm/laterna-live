@@ -1,6 +1,6 @@
 // The settings of one scene (in the SEL strip): restart on take, frame rate, resolution; with the ⚙ its name and rows too.
 import { html, classes } from "../common.ts";
-import type { Layout, Scene } from "../types.ts";
+import type { Layout, Scene } from "../generated/index.ts";
 import { currentState, redraw } from "./link.ts";
 import { layout, saveLayout, restartOf } from "./layout.ts";
 import { rowButtons } from "./banks.ts";

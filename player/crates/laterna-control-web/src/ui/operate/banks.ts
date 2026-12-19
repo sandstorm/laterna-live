@@ -1,6 +1,6 @@
 // Banks: eight sets of columns per ME, as the show has them (laterna_core::show::banks), one of them shown.
 import { html, classes } from "../common.ts";
-import type { Me, Scene } from "../types.ts";
+import type { Me, Scene } from "../generated/index.ts";
 import { currentState, message, redraw } from "./link.ts";
 import { layout, saveLayout, isKeyRow, rowsOf, rowLabel, visible, columns, type Row } from "./layout.ts";
 

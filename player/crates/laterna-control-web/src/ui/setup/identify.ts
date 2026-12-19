@@ -1,7 +1,7 @@
 // The test image: the outputs show it as long as it is asked for again and again (all of them, or the one whose
 // IDENTIFY is held).
 import { byId, post } from "../common.ts";
-import type { IdentifyRequest } from "../types.ts";
+import type { IdentifyRequest } from "../generated/index.ts";
 import { outputKey } from "./model.ts";
 import { setup, title } from "./state.ts";
 

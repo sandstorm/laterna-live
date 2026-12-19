@@ -1,6 +1,6 @@
 // Operate: draws every state the show sends; the keys for a keyboard.
 import { byId } from "../common.ts";
-import type { Me, UiState } from "../types.ts";
+import type { Action, Me, UiState } from "../generated/index.ts";
 import { state, act, start } from "./link.ts";
 import { layout, layoutText, settleLayout } from "./layout.ts";
 import { bankOf, showBank } from "./banks.ts";
@@ -71,7 +71,7 @@ byId("arrangebtn").onclick = () => {
 };
 
 /** keys to actions on the active ME */
-const KEY_ACTIONS: Record<string, string> = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
+const KEY_ACTIONS: Record<string, Action> = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
 
 /** Keys, for a keyboard (or an iPad keyboard). */
 function onKey(ev: KeyboardEvent, s: UiState): void {

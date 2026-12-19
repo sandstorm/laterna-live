@@ -1,7 +1,7 @@
 // The beat: tempo and TAP in the top line, the rest (tempo by hand, the sound input, attack and release) in a flyout.
 // Built once, with the first beat the show sends; every state then updates it.
 import { byId, html, classes } from "../common.ts";
-import type { BeatMessage, BeatPage } from "../types.ts";
+import type { BeatMessage, BeatPage } from "../generated/index.ts";
 import { message } from "./link.ts";
 import { openFlyout } from "./flyout.ts";
 import { fillTrack } from "./widgets.ts";
