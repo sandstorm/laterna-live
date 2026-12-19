@@ -12,7 +12,7 @@ const check = process.argv.includes("--check");
 
 const result = await esbuild.build({
   absWorkingDir: crate,
-  entryPoints: { operate: "src/ui/operate/main.js", setup: "src/ui/setup/main.js" },
+  entryPoints: { operate: "src/ui/operate/main.js", setup: "src/ui/setup/main.ts" },
   outdir: "src/ui/bundle",
   bundle: true,
   format: "esm",
