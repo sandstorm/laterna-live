@@ -121,7 +121,6 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

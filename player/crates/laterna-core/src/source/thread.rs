@@ -107,8 +107,7 @@ struct Renderer {
     gpu: Option<GpuTimers>,
     meter: CostMeter,
     first: bool,
-    /// the scene's time is the show clock's since `start`; to be set (`restart`): its next frame is one step after its
-    /// first
+    /// the show clock's time at which the scene's time is 0 (set again at the next tick when `restart`)
     start: f64,
     restart: bool,
     tick: Tick,

@@ -26,7 +26,6 @@ use laterna_base_media::audio;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
-
 #[derive(Parser)]
 #[command(name = "laterna", version, args_conflicts_with_subcommands = true)]
 #[command(about = "Laterna Live: the live switcher for cables patches, ISF and Shadertoy shaders (ATEM-style PVW / PGM, CUT, AUTO, FTB; web control page + multiview window)")]
@@ -457,7 +456,6 @@ fn decklink_devices() -> Vec<(String, String, Vec<String>)> {
     }
     out
 }
-
 
 #[cfg(all(target_os = "macos", feature = "syphon"))]
 fn syphon_list() -> Result<(), String> {

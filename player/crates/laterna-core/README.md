@@ -38,29 +38,41 @@ trim. The show clock ticks the MEs together.
 
 ## Input
 
-```rust,ignore
-// the ports
-impl ContentLoader for MyKinds { fn find(..); fn kind(..); fn stamp(..); fn load(ctx, file) -> Result<Box<dyn Content>, String> }
-impl OutputFactory for F where F: Fn(&[Route]) -> Result<Vec<Box<dyn Output>>, OutputError>
-impl Store for MyStore { fn load(&self) -> Result<ShowState, String>; fn save(&self, s: &ShowState) }
-// the operator, any time, from any thread
-me_handle.send(Cmd::Me(MeCommand::Cue(SceneId("led/01-waves".into()))));   // then Cut, Auto, Key(k, ..), Ftb
-apply_routes(&[(name, me_handle.sender())], &routes)?;                     // a new routing, all MEs at once
+The ports, implemented once: scenes to content, routes to outputs, the state kept.
+
+```rust
+impl ContentLoader for MyKinds {
+    fn find(&self, dir: &Path) -> Option<PathBuf> { ... }             // the file a scene folder shows
+    fn kind(&self, file: &Path) -> &'static str { ... }               // "cables", "isf", ...
+    fn stamp(&self, file: &Path) -> Option<SystemTime> { ... }        // a new time: a new source
+    fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Content>, String> { ... }
+}
+let outputs = |routes: &[Route]| -> Result<Vec<Box<dyn Output>>, OutputError> { ... };  // an OutputFactory
+let show = Show::with(catalog, Box::new(my_store), Arc::new(MyKinds), false)?;
+```
+
+Then commands, at any time, from any thread:
+
+```rust
+led.send(Cmd::Me(MeCommand::Cue(SceneId("led/01-waves".into()))));    // to PVW; then Cut, Auto, Ftb, Key(k, ..)
+apply_routes(&[("LED".into(), led.sender())], &routes)?;              // a new routing for all MEs at once
 ```
 
 ## Output
 
-```rust,ignore
-let v: MeView = me_handle.view.lock().unwrap().clone();
-v.pgm, v.pvw          // (scene id, status) on air and next
-v.fps, v.target_fps   // frames a second now and wanted (an output with its own clock sets it)
-v.down                // outputs that failed: route, why; tried again as their OutputError says
-v.warnings            // what is wrong, as lines
-me_handle.frames      // FrameRing of (program, preview) textures at the multiview tile size, for a GL context
-                      // of the same ShareGroup: ring.acquire(gl, reader) .. ring.release(gl, reader)
-```
+Every frame each routed `Output` gets `present(gl, fbo, index)` with its feed in `fbo` (GL rows bottom-up). What the
+ME is doing, read whenever you like:
 
-Every frame each routed `Output` gets `present(gl, fbo, index)` with its feed in `fbo`.
+```rust
+let v: MeView = led.view.lock().unwrap().clone();
+v.pgm; v.pvw;          // Option<(scene id, ..)>: on air and next
+v.fps; v.target_fps;   // frames a second now and wanted (an output with its own clock sets the rate)
+v.down;                // Vec<(Route, String)>: outputs that failed and why; tried again as their OutputError says
+v.warnings;            // Vec<String>: what is wrong, one line each
+// the program and preview at the multiview tile size, for a context of the same ShareGroup:
+if let Some((i, has_preview)) = led.frames.ring.acquire(gl, reader) { let (pgm, pvw) = led.frames.textures[i]; }
+led.frames.ring.release(gl, reader);
+```
 
 ## Example: one ME plays a scene into an output
 

@@ -42,7 +42,7 @@ pub fn times() -> Vec<f64> {
     std::mem::take(&mut *TIMES_SEEN.lock().unwrap())
 }
 
-/// Loads the test contents by file name (a scene's file is `<its folder>/<content>`).
+/// Loads the test contents by file name (a scene's file is `<its folder>/<content>`); a folder found by `find` shows RED.
 pub struct TestLoader;
 
 impl ContentLoader for TestLoader {

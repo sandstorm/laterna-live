@@ -74,7 +74,7 @@ pub fn write(s: &str) {
 /// Something that should get somewhere all the time.
 pub struct Watched {
     pub name: String,
-    /// changes whenever it does; its lowest 8 bits: the stage an ME finished last (timing.rs)
+    /// changes whenever it does; its lowest 8 bits: the stage an ME finished last (laterna-core's `timing::Lap`)
     pub mark: Arc<AtomicU64>,
     /// the ME's view, for the patches it loads
     pub view: Option<Arc<Mutex<MeView>>>,

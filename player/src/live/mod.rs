@@ -33,7 +33,6 @@
 //! Every patch renders on its own thread (laterna-core's `source`): loading one never stalls a program; each ME presents its
 //! outputs, its output window included, from its own thread.
 
-
 pub mod decklink_wizard;
 mod displays;
 pub mod measure;
@@ -296,7 +295,6 @@ pub fn run(mut opts: Options) -> Result<(), String> {
     r?;
     app.error.map_or(Ok(()), Err)
 }
-
 
 /// Threads and servers that run beside the MEs, each stopped (and joined) when its guard is dropped: in the reverse
 /// order of their start.
