@@ -66,7 +66,7 @@ use laterna_core::api::command::{Command, ShowCommand};
 for c in inbox.commands() {
     match c {
         Command::Me(me, c) => {}     // the active ME: Cut, Auto, Cue(id), Program(id), Key(k, Arm(id) | Auto), Brightness(0..1)
-        Command::Values(id, c) => {} // the SEL scene: Set, Hue, CycleAnimation, StorePreset(1..), RecallPreset(1..), Randomize, Reset
+        Command::Scene(id, c) => {} // the SEL scene: Set, Hue, CycleAnimation, StorePreset(1..), RecallPreset(1..), Randomize, Reset
         Command::Show(ShowCommand::Surface(v)) => {} // when it changed: v.faders[k] label, value 0..1, hardware (where the fader is), picked_up
         Command::Show(c) => {}       // Select(id), ActiveMe(me), Bank(me, col), Beat(Tap)
         _ => {}

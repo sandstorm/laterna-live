@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use laterna_core::api::command::{Command, ShowCommand, ValueCommand};
+use laterna_core::api::command::{Command, ShowCommand, SceneCommand};
 use laterna_core::api::snapshot::ParamValue;
 use parking_lot::Mutex;
 use serde_json::{json, Value};
@@ -64,7 +64,7 @@ fn patch_roundtrip() {
     assert_eq!(saved.commands().collect::<Vec<_>>(), [Command::Show(ShowCommand::SceneSaved("scene".into()))]);
     // a value edited in the editor
     talker(&ctx, "nativeValue", "scene", json!({"op": "op1", "port": "number1", "value": 7}));
-    assert_eq!(saved.commands().collect::<Vec<_>>(), [Command::Values("scene".into(), ValueCommand::Live { param: "port/op1/number1".into(), value: ParamValue::Float(7.0) })]);
+    assert_eq!(saved.commands().collect::<Vec<_>>(), [Command::Scene("scene".into(), SceneCommand::Live { param: "port/op1/number1".into(), value: ParamValue::Float(7.0) })]);
     assert!(talker(&ctx, "nativeValue", "scene", json!({"op": "op1", "port": "number1", "value": null})).get("error").is_some(), "no value");
     let written: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("patch.json")).unwrap()).unwrap();
     assert_eq!(written["ops"][0]["objName"], json!("Ops.Math.Sum"));

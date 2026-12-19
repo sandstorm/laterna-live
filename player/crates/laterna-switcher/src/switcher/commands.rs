@@ -1,6 +1,6 @@
 //! Commands for an ME, a scene's values and the show.
 
-use laterna_core::api::command::{MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
+use laterna_core::api::command::{MeCommand, MeId, SceneId, ShowCommand, SceneCommand};
 use laterna_core::show::settings::EditorReload;
 
 use crate::me::Cmd;
@@ -16,18 +16,18 @@ impl Desk {
     }
 
     /// A scene's control values: kept in the state, sent to its running sources.
-    pub(super) fn values(&mut self, id: SceneId, command: ValueCommand) {
+    pub(super) fn values(&mut self, id: SceneId, command: SceneCommand) {
         let (controls, id) = (&self.show.controls, id.as_str());
         match command {
-            ValueCommand::Set { name, value } => controls.set_param(id, &name, value),
-            ValueCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
-            ValueCommand::SetAnimation { name, animation } => controls.set_animation(id, &name, animation),
-            ValueCommand::CycleAnimation { name } => controls.cycle_animation(id, &name),
-            ValueCommand::StorePreset(slot) => controls.store_preset(id, slot.number()),
-            ValueCommand::RecallPreset(slot) => controls.recall_preset(id, slot.number()),
-            ValueCommand::Reset => controls.reset(id),
-            ValueCommand::Randomize => controls.randomize(id),
-            ValueCommand::Live { param, value } => {
+            SceneCommand::SetValue { name, value } => controls.set_param(id, &name, value),
+            SceneCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
+            SceneCommand::SetAnimation { name, animation } => controls.set_animation(id, &name, animation),
+            SceneCommand::CycleAnimation { name } => controls.cycle_animation(id, &name),
+            SceneCommand::StorePreset(slot) => controls.store_preset(id, slot.number()),
+            SceneCommand::RecallPreset(slot) => controls.recall_preset(id, slot.number()),
+            SceneCommand::Reset => controls.reset(id),
+            SceneCommand::Randomize => controls.randomize(id),
+            SceneCommand::Live { param, value } => {
                 // live in the scene's copies on every ME (on program only when saves reload it too)
                 for me in &self.mes {
                     me.send(Cmd::Edit { scene: id.to_string(), param: param.clone(), value: value.clone(), reload: self.editor_reload });

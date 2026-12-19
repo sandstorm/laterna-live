@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, SceneCommand};
 use laterna_core::api::me_view::{DskView, MeView, OnProgram};
 use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
 use laterna_core::show::brightness::Brightness;
@@ -84,7 +84,7 @@ fn pads_and_buttons_act() {
     assert_eq!(a.button(Button::Scene(0), true), [Command::Show(ShowCommand::ActiveMe(MeId(0)))]);
     assert!(a.button(Button::Scene(1), true).is_empty(), "there is one ME");
     // the buttons over the faders: what the value follows, with Shift the DSKs
-    assert_eq!(a.button(Button::Track(1), true), [Command::Values("sh/b".into(), ValueCommand::CycleAnimation { name: "level".into() })]);
+    assert_eq!(a.button(Button::Track(1), true), [Command::Scene("sh/b".into(), SceneCommand::CycleAnimation { name: "level".into() })]);
     a.button(Button::Shift, true);
     assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Dsk(DskId(1), DskCommand::Auto { on_air: true }))]);
     a.button(Button::Shift, false);
@@ -103,17 +103,17 @@ fn pads_and_buttons_act() {
 #[test]
 fn presets_of_the_sel_scene() {
     let mut a = Apc::new();
-    let values = |c| Command::Values("sh/a".into(), c);
+    let values = |c| Command::Scene("sh/a".into(), c);
     assert!(a.press(ROW_PRESETS, 2).is_empty(), "no SEL scene: nothing");
     a.s = selected(Some("sh/a"));
     // Shift + pad stores
     a.button(Button::Shift, true);
-    assert_eq!(a.press(ROW_PRESETS, 2), [values(ValueCommand::StorePreset(PresetSlot(3)))]);
+    assert_eq!(a.press(ROW_PRESETS, 2), [values(SceneCommand::StorePreset(PresetSlot(3)))]);
     a.button(Button::Shift, false);
     // held: stores too
     assert!(a.press(ROW_PRESETS, 4).is_empty());
     assert!(a.l.tick(&a.s, a.now).is_empty(), "not yet");
-    assert_eq!(a.l.tick(&a.s, a.now + HOLD), [values(ValueCommand::StorePreset(PresetSlot(5)))]);
+    assert_eq!(a.l.tick(&a.s, a.now + HOLD), [values(SceneCommand::StorePreset(PresetSlot(5)))]);
     assert!(a.release(ROW_PRESETS, 4).is_empty(), "stored already");
     // let go early: recalls, if it holds something
     a.press(ROW_PRESETS + 1, 0);
@@ -121,10 +121,10 @@ fn presets_of_the_sel_scene() {
     let state = ShowState::default().with_selected(Some("sh/a".into())).with_preset("sh/a", 8, Default::default());
     a.s = show(state);
     assert!(a.press(ROW_PRESETS + 1, 0).is_empty(), "on letting go");
-    assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(ValueCommand::RecallPreset(PresetSlot(8)))]);
+    assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(SceneCommand::RecallPreset(PresetSlot(8)))]);
     // at the right the randomizer, below it reset
-    assert_eq!(a.press(ROW_PRESETS, 7), [values(ValueCommand::Randomize)]);
-    assert_eq!(a.press(ROW_PRESETS + 1, 7), [values(ValueCommand::Reset)]);
+    assert_eq!(a.press(ROW_PRESETS, 7), [values(SceneCommand::Randomize)]);
+    assert_eq!(a.press(ROW_PRESETS + 1, 7), [values(SceneCommand::Reset)]);
 }
 
 /// A fader takes over once it reaches the value; then it sets it. Another SEL scene lets go of it.
@@ -132,7 +132,7 @@ fn presets_of_the_sel_scene() {
 fn faders_pick_up() {
     let mut a = Apc::new();
     a.s = selected(Some("sh/a"));
-    let set = |name: &str, v: f64| Command::Values("sh/a".into(), ValueCommand::Set { name: name.into(), value: ParamValue::Float(v) });
+    let set = |name: &str, v: f64| Command::Scene("sh/a".into(), SceneCommand::SetValue { name: name.into(), value: ParamValue::Float(v) });
     // level is 0 (of 0..2): the fader at the top does nothing
     a.fader(1, 127);
     assert!(a.fader(1, 64).is_empty(), "not there yet");
@@ -143,7 +143,7 @@ fn faders_pick_up() {
     assert_eq!(a.fader(0, 127), [set("@audio", 2.0)]);
     // a colour: its hue, caught where it is
     a.fader(2, 0);
-    assert_eq!(a.fader(2, 64), [Command::Values("sh/a".into(), ValueCommand::Hue { name: "tint".into(), pos: 64.0 / 127.0 })]);
+    assert_eq!(a.fader(2, 64), [Command::Scene("sh/a".into(), SceneCommand::Hue { name: "tint".into(), pos: 64.0 / 127.0 })]);
     // the master fader: the ME's brightness (1.0), caught at the top
     assert!(a.fader(8, 30).is_empty());
     assert_eq!(a.fader(8, 127), [Command::Me(MeId(0), MeCommand::Brightness(Brightness::FULL))]);

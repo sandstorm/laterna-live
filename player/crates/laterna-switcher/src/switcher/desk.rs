@@ -125,7 +125,7 @@ impl Desk {
     pub(super) fn command(&mut self, command: Command) {
         match command {
             Command::Me(MeId(me), command) => self.me_command(me, command),
-            Command::Values(id, command) => self.values(id, command),
+            Command::Scene(id, command) => self.values(id, command),
             Command::Outputs(command) => self.outputs_command(command),
             Command::Show(command) => self.show_command(command),
         }

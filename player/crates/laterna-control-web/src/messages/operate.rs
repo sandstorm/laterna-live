@@ -1,6 +1,6 @@
 //! Operate's messages (its socket, or POST /api/message) and what each becomes.
 
-use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, SceneId, ShowCommand, ValueCommand, WindowCommand};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, SceneId, ShowCommand, SceneCommand, WindowCommand};
 use laterna_core::api::me_view::{DskView, MeView};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::automix::Automix;
@@ -162,24 +162,24 @@ pub struct RoleMessage {
 impl Message {
     /// The command. `snapshot`: the show as Operate saw it (the toggles, the active ME, the MEs' names).
     pub fn command(self, snapshot: &Snapshot) -> Result<Command, String> {
-        let values = |id: String, command| Ok(Command::Values(SceneId(id), command));
+        let values = |id: String, command| Ok(Command::Scene(SceneId(id), command));
         let show = |command| Ok(Command::Show(command));
         match self {
             Message::Act(act) => act.command(snapshot),
             Message::Arrangement(arrangement) => show(ShowCommand::SetArrangement(arrangement)),
             Message::Param(param) => {
                 let value = ParamValue::from_json(&param.value).map_err(|e| format!("{}: {}", param.name, e))?;
-                values(param.id, ValueCommand::Set { name: param.name, value })
+                values(param.id, SceneCommand::SetValue { name: param.name, value })
             }
-            Message::Hue(hue) => values(hue.id, ValueCommand::Hue { name: hue.name, pos: hue.pos }),
-            Message::SetAnimation(set) => values(set.id, ValueCommand::SetAnimation { name: set.name, animation: set.animation }),
-            Message::CycleAnimation(next) => values(next.id, ValueCommand::CycleAnimation { name: next.name }),
+            Message::Hue(hue) => values(hue.id, SceneCommand::Hue { name: hue.name, pos: hue.pos }),
+            Message::SetAnimation(set) => values(set.id, SceneCommand::SetAnimation { name: set.name, animation: set.animation }),
+            Message::CycleAnimation(next) => values(next.id, SceneCommand::CycleAnimation { name: next.name }),
             Message::Preset(preset) => {
-                let command = if let PresetOp::Store = preset.op { ValueCommand::StorePreset(preset.slot) } else { ValueCommand::RecallPreset(preset.slot) };
+                let command = if let PresetOp::Store = preset.op { SceneCommand::StorePreset(preset.slot) } else { SceneCommand::RecallPreset(preset.slot) };
                 values(preset.id, command)
             }
-            Message::Reset(id) => values(id, ValueCommand::Reset),
-            Message::Randomize(id) => values(id, ValueCommand::Randomize),
+            Message::Reset(id) => values(id, SceneCommand::Reset),
+            Message::Randomize(id) => values(id, SceneCommand::Randomize),
             Message::Beat(beat) => show(ShowCommand::Beat(beat.into())),
             Message::Selected(id) => show(ShowCommand::Select(id)),
             Message::Bank(bank) => {

@@ -1,4 +1,4 @@
-use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, WizardRequest, ShowCommand, TempoScale, ValueCommand, WindowRequest, WindowCommand};
+use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, WizardRequest, ShowCommand, TempoScale, SceneCommand, WindowRequest, WindowCommand};
 use laterna_core::api::snapshot::{MeSnapshot, ParamValue, Snapshot};
 use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
@@ -59,25 +59,25 @@ fn actions_from_operate() {
 #[test]
 fn messages_from_operate() {
     let s = show();
-    let values = |c| Ok(Command::Values("sh/a".into(), c));
+    let values = |c| Ok(Command::Scene("sh/a".into(), c));
     assert_eq!(message(json!({"act": {"action": "cut", "me": 0}}), &s), Ok(Command::Me(MeId(0), MeCommand::Cut)));
     assert!(message(json!({"arrangement": {"order": [1]}}), &s).is_err());
     assert!(matches!(message(json!({"arrangement": {"order": ["sh/a"]}}), &s), Ok(Command::Show(ShowCommand::SetArrangement(l))) if l.order == ["sh/a"]));
-    assert_eq!(message(json!({"param": {"id": "sh/a", "name": "level", "value": 0.5}}), &s), values(ValueCommand::Set { name: "level".into(), value: ParamValue::Float(0.5) }));
+    assert_eq!(message(json!({"param": {"id": "sh/a", "name": "level", "value": 0.5}}), &s), values(SceneCommand::SetValue { name: "level".into(), value: ParamValue::Float(0.5) }));
     assert!(message(json!({"param": {"id": "sh/a"}}), &s).is_err());
     let wrong = message(json!({"param": {"id": "sh/a", "name": "level", "value": {"x": 1}}}), &s).unwrap_err();
     assert!(wrong.starts_with("level: not a control value"), "{}", wrong);
-    assert_eq!(message(json!({"hue": {"id": "sh/a", "name": "tint", "pos": 0.25}}), &s), values(ValueCommand::Hue { name: "tint".into(), pos: 0.25 }));
-    assert_eq!(message(json!({"setAnimation": {"id": "sh/a", "name": "level", "animation": null}}), &s), values(ValueCommand::SetAnimation { name: "level".into(), animation: None }));
+    assert_eq!(message(json!({"hue": {"id": "sh/a", "name": "tint", "pos": 0.25}}), &s), values(SceneCommand::Hue { name: "tint".into(), pos: 0.25 }));
+    assert_eq!(message(json!({"setAnimation": {"id": "sh/a", "name": "level", "animation": null}}), &s), values(SceneCommand::SetAnimation { name: "level".into(), animation: None }));
     let up = json!({"mode": "audio", "band": "bass", "each": "level", "from": 0.0, "to": 1.0, "soft": false});
-    assert!(matches!(message(json!({"setAnimation": {"id": "sh/a", "name": "level", "animation": up}}), &s), Ok(Command::Values(_, ValueCommand::SetAnimation { animation: Some(a), .. })) if serde_json::to_value(a).unwrap() == up));
+    assert!(matches!(message(json!({"setAnimation": {"id": "sh/a", "name": "level", "animation": up}}), &s), Ok(Command::Scene(_, SceneCommand::SetAnimation { animation: Some(a), .. })) if serde_json::to_value(a).unwrap() == up));
     let wrong = message(json!({"setAnimation": {"id": "sh/a", "name": "level", "animation": {"mode": "beat"}}}), &s).unwrap_err();
     assert!(wrong.contains("missing field `curve`"), "{}", wrong);
-    assert_eq!(message(json!({"cycleAnimation": {"id": "sh/a", "name": "level"}}), &s), values(ValueCommand::CycleAnimation { name: "level".into() }));
-    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "store"}}), &s), values(ValueCommand::StorePreset(PresetSlot(3))));
-    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "recall"}}), &s), values(ValueCommand::RecallPreset(PresetSlot(3))));
-    assert_eq!(message(json!({"reset": "sh/a"}), &s), values(ValueCommand::Reset));
-    assert_eq!(message(json!({"randomize": "sh/a"}), &s), values(ValueCommand::Randomize));
+    assert_eq!(message(json!({"cycleAnimation": {"id": "sh/a", "name": "level"}}), &s), values(SceneCommand::CycleAnimation { name: "level".into() }));
+    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "store"}}), &s), values(SceneCommand::StorePreset(PresetSlot(3))));
+    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "recall"}}), &s), values(SceneCommand::RecallPreset(PresetSlot(3))));
+    assert_eq!(message(json!({"reset": "sh/a"}), &s), values(SceneCommand::Reset));
+    assert_eq!(message(json!({"randomize": "sh/a"}), &s), values(SceneCommand::Randomize));
     assert_eq!(message(json!({"selected": "sh/a"}), &s), Ok(Command::Show(ShowCommand::Select(Some("sh/a".into())))));
     assert_eq!(message(json!({"selected": null}), &s), Ok(Command::Show(ShowCommand::Select(None))));
     assert_eq!(message(json!({"bank": {"me": "STAGE", "n": 2}}), &s), Ok(Command::Show(ShowCommand::Bank(MeId(1), BankId(2)))));

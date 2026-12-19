@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
@@ -112,13 +112,13 @@ fn values_and_presets() {
     let h = sw.handle();
     let glow = id("02-glow");
     let level = |s: &Snapshot| s.state.values(glow.as_str()).get("level").cloned();
-    let set = |v: f64| h.send(Command::Values(glow.clone(), ValueCommand::Set { name: "level".into(), value: ParamValue::Float(v) }));
+    let set = |v: f64| h.send(Command::Scene(glow.clone(), SceneCommand::SetValue { name: "level".into(), value: ParamValue::Float(v) }));
     set(0.5);
     until(&h, "set", |s| level(s) == Some(ParamValue::Float(0.5)));
-    h.send(Command::Values(glow.clone(), ValueCommand::StorePreset(PresetSlot(1))));
+    h.send(Command::Scene(glow.clone(), SceneCommand::StorePreset(PresetSlot(1))));
     set(0.9);
     until(&h, "set again", |s| level(s) == Some(ParamValue::Float(0.9)));
-    h.send(Command::Values(glow.clone(), ValueCommand::RecallPreset(PresetSlot(1))));
+    h.send(Command::Scene(glow.clone(), SceneCommand::RecallPreset(PresetSlot(1))));
     until(&h, "recalled", |s| level(s) == Some(ParamValue::Float(0.5)));
 }
 

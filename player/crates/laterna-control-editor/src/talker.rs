@@ -1,7 +1,7 @@
 //! The TalkerAPI commands the editor sends, answered the way cables standalone's electron_api.js does, reduced to
 //! patches (no project ops, no op development); plus `nativeValue`, a value edited in the editor.
 
-use laterna_core::api::command::{Command, SceneId, ValueCommand};
+use laterna_core::api::command::{Command, SceneId, SceneCommand};
 use laterna_core::api::snapshot::ParamValue;
 use serde_json::{json, Value};
 
@@ -108,7 +108,7 @@ fn native_value(ctx: &Ctx, patch: &str, data: &Value) -> Value {
         Err(e) => return err(&format!("nativeValue {} {}: {}", op, port, e), "error"),
     };
     let param = format!("port/{}/{}", op, port);
-    ctx.show.send(Command::Values(SceneId(patch.to_string()), ValueCommand::Live { param, value }));
+    ctx.show.send(Command::Scene(SceneId(patch.to_string()), SceneCommand::Live { param, value }));
     ok(json!({}))
 }
 

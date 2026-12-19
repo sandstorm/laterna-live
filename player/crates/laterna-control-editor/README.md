@@ -32,10 +32,10 @@ those come from the cables checkout in `.deps/editor`.
  a tiny_http server  ──► Backend::handle(request) ──► answered here, or handed back (not an editor route)
                                 │
                                 ├─ savePatch ───► <scene>/patch.json ──► Command::Show(ShowCommand::SceneSaved(id))
-                                └─ nativeValue ─────────────────────────► Command::Values(id, ValueCommand::Live { "port/<op>/<port>", value })
+                                └─ nativeValue ─────────────────────────► Command::Scene(id, SceneCommand::Live { "port/<op>/<port>", value })
 ```
 
-`SceneSaved` asks for the scene to be loaded again; `ValueCommand::Live` sets a value in the scene's running copies
+`SceneSaved` asks for the scene to be loaded again; `SceneCommand::Live` sets a value in the scene's running copies
 at once: values live, structure on save.
 
 ## Input
@@ -59,7 +59,7 @@ let editor = laterna_control_editor::Backend::new(
 - **Answers** to the editor's requests (`Backend::handle(request)` returns the request when it is not one of its
   routes).
 - **Files**: `<scene>/patch.json` on save, with `objName` on every op (ops are loaded by name).
-- **Commands**: `SceneSaved(id)` after each save, `ValueCommand::Live` for each value edited.
+- **Commands**: `SceneSaved(id)` after each save, `SceneCommand::Live` for each value edited.
 
 ## Example: the editor on a web server
 

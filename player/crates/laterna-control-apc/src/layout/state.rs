@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{BankId, Command, SurfaceView, PresetSlot, SceneId, ValueCommand};
+use laterna_core::api::command::{BankId, Command, SurfaceView, PresetSlot, SceneId, SceneCommand};
 use laterna_core::api::snapshot::Snapshot;
 
 use super::grid::HOLD;
@@ -45,6 +45,6 @@ impl ApcMemory {
     /// Stores the SEL scene's values as preset `slot` (0..); its pad lights up green for a moment.
     pub(super) fn store(&mut self, id: &str, slot: usize, now: Instant) -> Command {
         self.stored = Some((slot, now));
-        values(id, ValueCommand::StorePreset(PresetSlot(slot as u8 + 1)))
+        values(id, SceneCommand::StorePreset(PresetSlot(slot as u8 + 1)))
     }
 }

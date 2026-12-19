@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{BankId, BeatCommand, Command, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BankId, BeatCommand, Command, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, SceneCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::brightness::Brightness;
 
@@ -13,8 +13,8 @@ use crate::device::{Button, Input};
 use crate::pickup::Target;
 
 /// A command for the values of scene `id`.
-pub(super) fn values(id: &str, c: ValueCommand) -> Command {
-    Command::Values(id.into(), c)
+pub(super) fn values(id: &str, c: SceneCommand) -> Command {
+    Command::Scene(id.into(), c)
 }
 
 impl ApcMemory {
@@ -42,7 +42,7 @@ impl ApcMemory {
     /// A preset pad let go before it stored: recall.
     fn release(&mut self, row: usize, col: usize, s: &Snapshot) -> Vec<Command> {
         match self.held.take_if(|h| preset_pad(h.0) == (row, col)) {
-            Some((slot, id, _)) if s.state.presets(&id)[slot] => vec![values(&id, ValueCommand::RecallPreset(PresetSlot(slot as u8 + 1)))],
+            Some((slot, id, _)) if s.state.presets(&id)[slot] => vec![values(&id, SceneCommand::RecallPreset(PresetSlot(slot as u8 + 1)))],
             _ => vec![],
         }
     }
@@ -65,7 +65,7 @@ impl ApcMemory {
                         return vec![v.act(MeCommand::Dsk(DskId(k as u8), dsk.auto()))];
                     }
                 } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &v.targets()[k] {
-                    return vec![values(id, ValueCommand::CycleAnimation { name: name.clone() })];
+                    return vec![values(id, SceneCommand::CycleAnimation { name: name.clone() })];
                 }
                 vec![]
             }
@@ -77,7 +77,7 @@ impl ApcMemory {
             let Some(id) = v.selected() else { return vec![] };
             let slot = preset_slot(row, col);
             if col == PRESET_COLS {
-                return vec![values(&id, if row == ROW_PRESETS { ValueCommand::Randomize } else { ValueCommand::Reset })];
+                return vec![values(&id, if row == ROW_PRESETS { SceneCommand::Randomize } else { SceneCommand::Reset })];
             }
             if self.shift {
                 return vec![self.store(&id, slot, now)];
@@ -116,8 +116,8 @@ impl ApcMemory {
             return vec![];
         }
         match &targets[k] {
-            Some(Target::Param { id, name, min, max, .. }) => vec![values(id, ValueCommand::Set { name: name.clone(), value: ParamValue::Float(min + hw * (max - min)) })],
-            Some(Target::Hue { id, name, .. }) => vec![values(id, ValueCommand::Hue { name: name.clone(), pos: hw })],
+            Some(Target::Param { id, name, min, max, .. }) => vec![values(id, SceneCommand::SetValue { name: name.clone(), value: ParamValue::Float(min + hw * (max - min)) })],
+            Some(Target::Hue { id, name, .. }) => vec![values(id, SceneCommand::Hue { name: name.clone(), pos: hw })],
             Some(Target::Brightness(_)) => vec![v.act(MeCommand::Brightness(Brightness::new(hw as f32)))],
             None => vec![],
         }

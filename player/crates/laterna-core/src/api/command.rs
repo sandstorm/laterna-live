@@ -109,7 +109,7 @@ impl TempoScale {
 #[derive(PartialEq, Debug)]
 pub enum Command {
     Me(MeId, MeCommand),
-    Values(SceneId, ValueCommand),
+    Scene(SceneId, SceneCommand),
     Outputs(OutputCommand),
     Show(ShowCommand),
 }
@@ -155,9 +155,9 @@ pub enum DskCommand {
 
 /// The controls of a scene (a SEL strip, faders).
 #[derive(Clone, PartialEq, Debug)]
-pub enum ValueCommand {
+pub enum SceneCommand {
     /// a control's value (kept; an event fires once)
-    Set { name: String, value: ParamValue },
+    SetValue { name: String, value: ParamValue },
     /// a colour's fader: its hue, 0..1
     Hue { name: String, pos: f64 },
     /// what moves the value from now on: the beat or the sound (None: fixed again)

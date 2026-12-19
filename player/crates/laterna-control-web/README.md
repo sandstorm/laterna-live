@@ -68,7 +68,7 @@ let (url, _port) = start(config, handle)?;
 
 ## Output
 
-- **Commands** on the handle, one per press: `Command::Me(me, MeCommand::Cue(scene))`, `Command::Values(scene, …)`,
+- **Commands** on the handle, one per press: `Command::Me(me, MeCommand::Cue(scene))`, `Command::Scene(scene, …)`,
   `Command::Outputs(OutputCommand::Route(id, request))`, … Scenes are named by id, never by index. A POST of Setup
   that has an answer (routing, retry, MEs, a DeckLink setup step) sends its command with a fresh `RequestId` and
   answers the HTTP request once the snapshot carries that id (`Snapshot::answers`), 60 s at most.
