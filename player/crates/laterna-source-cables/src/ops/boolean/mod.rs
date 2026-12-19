@@ -5,7 +5,6 @@ mod bool_by_trigger;
 mod bool_in;
 mod bool_num;
 
-pub(crate) use bool_num::bool_num;
 mod bool_to_number;
 mod bool_to_string;
 mod if_false_then;
@@ -21,6 +20,7 @@ mod trigger_changed;
 mod trigger_on_change_boolean;
 
 pub(crate) use bool_in::BoolIn;
+pub(crate) use bool_num::bool_num;
 
 use crate::ops::Registry;
 use and::{and_v2, bool_and};

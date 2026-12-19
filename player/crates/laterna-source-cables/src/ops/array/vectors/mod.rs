@@ -1,0 +1,71 @@
+//! Ops.Array.*: arrays of 2, 3 or 4 numbers per element (Array3*, Array4*, packing and unpacking).
+
+mod array1_to3;
+mod array1_to_x;
+mod array2_to_3;
+mod array3;
+mod array3_get_numbers;
+mod array3_iterator;
+mod array3_multiply;
+mod array3_to_2;
+mod array4;
+mod array4_get_numbers;
+mod array4_set_number;
+mod array4_to_array3;
+mod array_pack2;
+mod array_pack3;
+mod array_pack3_simple;
+mod array_pack4;
+mod array_unpack3;
+mod interpolate_numbers_array3;
+mod reverse_array3;
+mod set_numbers_array3;
+mod transform_array3;
+
+use crate::ops::Registry;
+use array1_to3::array1_to3;
+use array1_to_x::array1_to_x_v2;
+use array2_to_3::array2_to_3;
+use array3::array3;
+use array3_get_numbers::array3_get_numbers;
+use array3_iterator::array3_iterator;
+use array3_multiply::array3_multiply;
+use array3_to_2::array3_to_2;
+use array4::array4;
+use array4_get_numbers::array4_get_numbers;
+use array4_set_number::array4_set_number;
+use array4_to_array3::array4_to_array3;
+use array_pack2::array_pack2;
+use array_pack3::array_pack3;
+use array_pack3_simple::array_pack3_simple;
+use array_pack4::array_pack4;
+use array_unpack3::array_unpack3;
+use interpolate_numbers_array3::interpolate_numbers_array3;
+use reverse_array3::reverse_array3;
+use set_numbers_array3::set_numbers_array3;
+use transform_array3::transform_array3;
+
+pub(crate) fn register(r: &mut Registry) {
+    r.insert("Ops.Array.Array1To3", array1_to3);
+    r.insert("Ops.Array.Array1toX_v2", array1_to_x_v2);
+    r.insert("Ops.Array.Array2To3", array2_to_3);
+    r.insert("Ops.Array.Array3", array3);
+    r.insert("Ops.Array.Array3GetNumbers", array3_get_numbers);
+    r.insert("Ops.Array.Array3Iterator", array3_iterator);
+    r.insert("Ops.Array.Array3Multiply", array3_multiply);
+    r.insert("Ops.Array.Array3To2", array3_to_2);
+    r.insert("Ops.Array.Array4", array4);
+    r.insert("Ops.Array.Array4GetNumbers", array4_get_numbers);
+    r.insert("Ops.Array.Array4SetNumber", array4_set_number);
+    r.insert("Ops.Array.Array4toArray3", array4_to_array3);
+    r.insert("Ops.Array.ArrayPack2", array_pack2);
+    r.insert("Ops.Array.ArrayPack3", array_pack3);
+    r.insert("Ops.Array.ArrayPack3Simple", array_pack3_simple);
+    r.insert("Ops.Array.ArrayPack4", array_pack4);
+    r.insert("Ops.Array.ArrayUnpack3", array_unpack3);
+    r.insert("Ops.Array.InterpolateNumbersArray3", interpolate_numbers_array3);
+    r.insert("Ops.Array.IteratorArray3", array3_iterator);
+    r.insert("Ops.Array.ReverseArray3", reverse_array3);
+    r.insert("Ops.Array.SetNumbersArray3", set_numbers_array3);
+    r.insert("Ops.Array.TransformArray3", transform_array3);
+}
