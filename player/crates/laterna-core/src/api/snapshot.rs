@@ -8,7 +8,6 @@ use std::time::Instant;
 
 use laterna_algo_frametime::{Cost, FrameRate};
 use serde::Serialize;
-use serde_json::Value;
 
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
@@ -18,7 +17,7 @@ use crate::api::me_view::MeView;
 use crate::api::wizard::WizardView;
 use crate::ports::SourceKind;
 use crate::show::catalog::Scene;
-use crate::show::config::{DisplayId, Group, MeName};
+use crate::show::config::{DisplayId, Group, MeName, ShowMes};
 use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
 use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
@@ -174,7 +173,7 @@ pub struct OutputsView {
     /// the show's frame rate
     pub frame_rate: FrameRate,
     /// the MEs as show.json has them (for their settings; None: no show.json)
-    pub show_mes: Option<Value>,
+    pub show_mes: Option<ShowMes>,
     /// the DeckLink setup (None: built without DeckLink)
     pub setup: Option<WizardView>,
 }

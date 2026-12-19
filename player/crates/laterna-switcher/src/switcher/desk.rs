@@ -10,7 +10,7 @@ use laterna_core::api::command::{Command, MeId};
 use laterna_core::api::handle::CommandInbox;
 use laterna_core::show::settings::WindowMode;
 use parking_lot::Mutex;
-use serde_json::Value;
+use laterna_core::show::config::ShowMes;
 
 use crate::me::{Cmd, MeHandle};
 use crate::show::Show;
@@ -47,7 +47,7 @@ pub(super) struct Desk {
     pub(super) operator: OperatorSettings,
     /// The MEs as show.json has them, for Setup to edit (`OutputsView::show_mes`). `None` without a show.json.
     /// Read at the start and after the MEs were saved.
-    pub(super) show_mes: Option<Value>,
+    pub(super) show_mes: Option<ShowMes>,
     /// The latest answers: set by the loop and by the threads it starts for routings, retries and the setup.
     pub(super) answers: Arc<Mutex<Answers>>,
     /// When the last snapshot was published; the next is due PUBLISH later at the latest.

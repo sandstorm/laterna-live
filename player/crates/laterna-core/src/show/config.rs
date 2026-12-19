@@ -31,6 +31,28 @@ pub struct OutputWindow {
     pub fullscreen: bool,
 }
 
+/// The MEs as show.json has them (its "frameRate", and per ME "name", "dsks", "frameRate"), for a page that edits
+/// them.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ShowMes {
+    #[cfg_attr(feature = "ts", ts(as = "Option<f64>"))]
+    pub frame_rate: Option<FrameRate>,
+    pub mes: Vec<ShowMe>,
+}
+
+/// An ME as show.json has it, in `ShowMes`.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ShowMe {
+    pub name: String,
+    pub dsks: Option<usize>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<f64>"))]
+    pub frame_rate: Option<FrameRate>,
+}
+
 /// A show: its MEs, the groups of scenes, the frame rate and what drives the show clock (`Reference`).
 #[derive(Clone, Debug)]
 pub struct ShowConfig {

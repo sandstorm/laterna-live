@@ -4,7 +4,7 @@
 use laterna_algo_frametime::FrameRate;
 use serde_json::{Map, Value};
 
-use crate::show::config::{MeName, ShowConfig};
+use crate::show::config::{MeName, ShowConfig, ShowMes};
 use crate::show::route::Route;
 use crate::show::state::ShowState;
 
@@ -21,8 +21,8 @@ pub trait Store: Send + Sync {
 /// change while it runs. Writing keeps everything else the configuration holds.
 pub trait ConfigStore: Send + Sync {
     fn read(&self) -> Result<ShowConfig, String>;
-    /// The MEs as configured, for a page that edits them: {"frameRate", "mes": [{"name", "dsks", "frameRate"}]}.
-    fn mes(&self) -> Option<Value>;
+    /// The MEs as configured, for a page that edits them (`None`: they cannot be read).
+    fn mes(&self) -> Option<ShowMes>;
     /// The routing from now on; `windows`: the MEs whose output window changes (null: none any more).
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String>;
     fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String>;

@@ -2,6 +2,7 @@
 import type { ShowMe } from "./ShowMe.ts";
 
 /**
- * The MEs as show.json has them (its "frameRate", and per ME "name", "dsks", "frameRate").
+ * The MEs as show.json has them (its "frameRate", and per ME "name", "dsks", "frameRate"), for a page that edits
+ * them.
  */
 export type ShowMes = { frameRate: number | null, mes: Array<ShowMe>, };

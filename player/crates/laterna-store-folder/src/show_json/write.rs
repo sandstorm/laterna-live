@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use laterna_core::show::route::Route;
 use laterna_core::FrameRate;
-use laterna_core::show::config::MeName;
+use laterna_core::show::config::{MeName, ShowMes};
 use serde_json::{json, Map, Value};
 
 use super::edit_mes::edit_mes;
@@ -68,10 +68,10 @@ pub(super) fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, V
 }
 
 /// The MEs as show.json has them: {"frameRate", "mes": [{"name", "dsks", "frameRate"}]}.
-pub(super) fn mes_summary(file: &Path) -> Option<Value> {
+pub(super) fn mes_summary(file: &Path) -> Option<ShowMes> {
     let show = read_json(file).ok()?;
     let mes: Vec<Value> = show["mes"].as_array()?.iter().map(|me| json!({"name": me["name"], "dsks": me["dsks"], "frameRate": me["frameRate"]})).collect();
-    Some(json!({"frameRate": show["frameRate"], "mes": mes}))
+    serde_json::from_value(json!({"frameRate": show["frameRate"], "mes": mes})).ok()
 }
 
 #[cfg(test)]
@@ -96,9 +96,9 @@ mod tests {
         let renamed = save_mes(&file, &json!([{"was": "LED", "name": "WALL", "width": 768, "height": 256}])).unwrap();
         assert_eq!(renamed, [(MeName::from("LED"), MeName::from("WALL"))]);
         assert!(before(&file).is_file());
-        assert_eq!(mes_summary(&file).unwrap()["mes"][0]["name"], "WALL");
+        assert_eq!(mes_summary(&file).unwrap().mes[0].name, "WALL");
         assert!(take_back(&file).unwrap());
-        assert_eq!(mes_summary(&file).unwrap()["mes"][0]["name"], "STAGE");
+        assert_eq!(mes_summary(&file).unwrap().mes[0].name, "STAGE");
         assert!(!take_back(&file).unwrap());
     }
 

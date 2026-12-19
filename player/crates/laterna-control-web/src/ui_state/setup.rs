@@ -8,8 +8,8 @@ use laterna_core::api::wizard::{WizardEnd, WizardQuestion};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::WindowMode;
 use laterna_core::FrameRate;
-use laterna_core::show::config::MeName;
-use serde::{Deserialize, Serialize};
+use laterna_core::show::config::{MeName, ShowMes};
+use serde::Serialize;
 use ts_rs::TS;
 
 use super::me::{down, DownOutput};
@@ -50,24 +50,6 @@ pub struct SetupMe {
     pub dsks: usize,
 }
 
-/// The MEs as show.json has them (its "frameRate", and per ME "name", "dsks", "frameRate").
-#[derive(Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct ShowMes {
-    #[ts(as = "Option<f64>")]
-    pub frame_rate: Option<FrameRate>,
-    pub mes: Vec<ShowMe>,
-}
-
-#[derive(Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct ShowMe {
-    pub name: String,
-    pub dsks: Option<u32>,
-    #[ts(as = "Option<f64>")]
-    pub frame_rate: Option<FrameRate>,
-}
-
 /// A DeckLink device: its index, its name, the modes it can send.
 #[derive(Serialize, TS)]
 pub struct Device {
@@ -102,7 +84,7 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
         windows: (snapshot.window_mode == WindowMode::Windows).then(|| snapshot.mes.iter().filter_map(|me| Some((me.name.0.clone(), me.window?))).collect()),
         displays: snapshot.outputs.displays.clone(),
         frame_rate: snapshot.outputs.frame_rate,
-        show: snapshot.outputs.show_mes.clone().and_then(|mes| serde_json::from_value(mes).ok()),
+        show: snapshot.outputs.show_mes.clone(),
         run,
         down: snapshot.mes.iter().flat_map(|me| down(&me.view)).collect(),
         devices,
