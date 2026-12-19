@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_source::Source;
 
-use crate::source_loader::SourceLoader;
 use crate::mixer::Mixer;
 
 use crate::beat::Beat;
@@ -89,7 +88,6 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), 
 /// A loaded source with its GL objects and where it is in time.
 struct Renderer {
     ctx: OffscreenGlContext,
-    loader: Arc<dyn SourceLoader>,
     source: Option<Box<dyn Source>>,
     /// what the source renders into, at the render size
     work: RenderTarget,
@@ -130,8 +128,7 @@ impl Renderer {
         let (rw, rh) = spec.scale.of(w, h);
         let ctx = OffscreenGlContext::new_shared(&group, rw, rh)?;
         let made = catch(|| -> Result<_, String> {
-            let mut source = spec.loader.load(&ctx, &spec.file)?;
-            source.set_live();
+            let source = spec.loader.load(&ctx, &spec.file)?;
             let work = RenderTarget::new(&ctx.gl, rw, rh)?;
             let ring = (0..RING).map(|_| RenderTarget::new(&ctx.gl, w, h)).collect::<Result<Vec<_>, _>>()?;
             Ok((source, work, ring))
@@ -151,7 +148,6 @@ impl Renderer {
         };
         Ok(Renderer {
             ctx,
-            loader: spec.loader.clone(),
             source: Some(source),
             work,
             ring,
@@ -265,11 +261,11 @@ impl Renderer {
     /// The source renders its frame into `work`, with the values set since and those that follow the beat.
     fn draw(&mut self) -> Result<(), String> {
         let time = if self.first { 0.0 } else { self.tick.at.seconds_since(self.start).max(0.0) };
-        let (level, loader) = (&mut self.level, &self.loader);
+        let (level, source) = (&mut self.level, self.source.as_mut().expect("loaded"));
         self.vars.retain(|(n, v)| {
             if n == AUDIO {
                 *level = v.as_f64().unwrap_or(1.0);
-                loader.set_audio_level(*level);
+                source.set_audio_level(*level as f32);
             }
             n != AUDIO
         });

@@ -28,7 +28,7 @@ extern "C" {
 
 /// Date.now(): the wall clock when playing live, the protocol's virtual clock in renders
 fn date_now(e: &Engine) -> f64 {
-    if laterna_base_media::audio::LIVE.load(std::sync::atomic::Ordering::Relaxed) {
+    if e.live {
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0)
     } else {
         1_700_000_000_000.0 + e.now * 1000.0

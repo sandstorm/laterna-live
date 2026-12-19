@@ -242,7 +242,7 @@ fn run(a: &Args) -> Result<(), String> {
 
     if let Some(path) = &a.patch {
         let frames = a.frames.max(1);
-        let (p, report) = Patch::load(&h_, path, a.assets.as_deref().map(std::path::Path::new), CLOCK_BASE)?;
+        let (p, report) = Patch::load(&h_, path, a.assets.as_deref().map(std::path::Path::new), CLOCK_BASE, laterna_source::Env::render(laterna_source::Env::PROTOCOL_SEED))?;
         let mut e = p.engine;
         if !report.unsupported.is_empty() {
             println!("unsupported ops: {}", report.unsupported.join(", "));

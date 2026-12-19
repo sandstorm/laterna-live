@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use laterna_base_gl::OffscreenGlContext;
+use laterna_source::Env;
 use laterna_source_isf::Isf;
 
 /// The ISF document for Shadertoy code.
@@ -26,10 +27,10 @@ pub fn to_isf(code: &str) -> String {
     )
 }
 
-/// Loads `<dir>/image.glsl` for the current context of `ctx`.
-pub fn load(ctx: &OffscreenGlContext, file: &Path) -> Result<Isf, String> {
+/// Loads `<dir>/image.glsl` for the current context of `ctx` (`env`: as for `Isf::load`).
+pub fn load(ctx: &OffscreenGlContext, file: &Path, env: Env) -> Result<Isf, String> {
     let code = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
-    Isf::from_source(ctx, &to_isf(&code), None, file.parent().unwrap_or(Path::new(".")))
+    Isf::from_source(ctx, &to_isf(&code), None, file.parent().unwrap_or(Path::new(".")), env)
 }
 
 #[cfg(test)]
@@ -44,7 +45,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(8, 4).unwrap();
         let code = "void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  vec2 uv = fragCoord / iResolution.xy;\n  fragColor = vec4(uv.x, iTime, float(iFrame) / 255.0, 0.0);\n}";
-        let mut s = Isf::from_source(&ctx, &to_isf(code), None, Path::new(".")).unwrap();
+        let mut s = Isf::from_source(&ctx, &to_isf(code), None, Path::new("."), Env::render(Env::PROTOCOL_SEED)).unwrap();
         assert!(s.params().is_empty(), "channels are not controls");
         s.frame(0.5, ctx.fbo);
         s.frame(0.5, ctx.fbo);

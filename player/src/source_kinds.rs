@@ -3,7 +3,7 @@
 //! includes this file).
 
 use laterna_source_cables::Patch;
-use laterna_source::Source;
+use laterna_source::{Env, Source};
 use laterna_base_gl::OffscreenGlContext;
 
 /// The frame protocol's clock base for cables patches: frame k runs at 10 s + k/60 s (the reference page starts
@@ -60,12 +60,12 @@ pub fn stamp(file: &std::path::Path) -> Option<std::time::SystemTime> {
     std::fs::read_dir(dir).ok()?.flatten().filter_map(|e| mtime(&e.path())).max()
 }
 
-/// The source in `file` (see source_file) for the current context of `ctx`.
-pub fn open(ctx: &OffscreenGlContext, file: &str) -> Result<Box<dyn Source>, String> {
+/// The source in `file` (see source_file) for the current context of `ctx`, running in `env`.
+pub fn open(ctx: &OffscreenGlContext, file: &str, env: Env) -> Result<Box<dyn Source>, String> {
     let path = std::path::Path::new(file);
     Ok(match Kind::of(path) {
-        Kind::Cables => Box::new(Patch::load(ctx, file, None, CLOCK_BASE)?.0),
-        Kind::Isf => Box::new(laterna_source_isf::Isf::load(ctx, path)?),
-        Kind::Shadertoy => Box::new(laterna_source_shadertoy::load(ctx, path)?),
+        Kind::Cables => Box::new(Patch::load(ctx, file, None, CLOCK_BASE, env)?.0),
+        Kind::Isf => Box::new(laterna_source_isf::Isf::load(ctx, path, env)?),
+        Kind::Shadertoy => Box::new(laterna_source_shadertoy::load(ctx, path, env)?),
     })
 }

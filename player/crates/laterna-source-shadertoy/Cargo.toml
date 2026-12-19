@@ -6,8 +6,6 @@ description = "Shadertoy single-pass shaders (mainImage) as live sources, run by
 
 [dependencies]
 laterna-base-gl = { path = "../laterna-base-gl" }
+laterna-source = { path = "../laterna-source" }
 laterna-source-isf = { path = "../laterna-source-isf" }
 serde_json = "1"
-
-[dev-dependencies]
-laterna-source = { path = "../laterna-source" }

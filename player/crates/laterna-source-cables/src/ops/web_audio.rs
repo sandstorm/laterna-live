@@ -23,7 +23,7 @@ fn node_value(input: Option<std::sync::Arc<audio::AudioIn>>, gain: f64) -> Value
 }
 
 /// AudioInput_v2 / v3: in the browser the microphone opens on "Start"; a player has nobody to click,
-/// so the input opens once the patch has loaded (and again on Start).
+/// so the input opens once the patch has loaded (and again on Start). Only live: a render hears silence.
 fn audio_input(b: &mut Builder, v3: bool) -> Box<dyn Op> {
     let ports = [S("Audio Input", if v3 { "Default" } else { "None" }), F("Volume", 1.0), B("Mute", false), OO("Audio Out"), T("Start"), ON("Listening", 0.0), OA("List of Input Devices"), OS("Error")];
     let ports = if v3 { &ports[..] } else { &ports[..7] };
@@ -33,7 +33,7 @@ fn audio_input(b: &mut Builder, v3: bool) -> Box<dyn Op> {
         match ev {
             Ev::Loaded | Ev::Trigger(4) => {
                 let label = c.s(0);
-                input = laterna_base_gl::without_turn(|| audio::input(&label));
+                input = if c.e.live { laterna_base_gl::without_turn(|| audio::input(&label)) } else { None };
                 let g = gain(c);
                 c.setv(3, node_value(input.clone(), g));
                 c.set_bool(5, input.is_some());
@@ -202,7 +202,7 @@ impl Op for AudioAnalyzerV2 {
             e.set(self.freq_out, Value::Arr(Rc::new(freqs)));
         }
         let samples = match &node {
-            Some(n) => n.samples(self.settings.fft_size),
+            Some(n) => n.samples(self.settings.fft_size).into_iter().map(|s| s * e.audio_level).collect(),
             None => vec![0.0; self.settings.fft_size],
         };
         let (fft, time) = self.analyser.analyse(self.settings, &samples);

@@ -4,13 +4,21 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::{Source, Param};
+use laterna_source::{Env, Param, Source};
 use laterna_core::source_loader::SourceLoader;
 
 use crate::source_kinds::{source_file, open, stamp, Kind};
 
-/// Cables patches, ISF and Shadertoy shaders.
-pub struct SourceKinds;
+/// Cables patches, ISF and Shadertoy shaders, loaded to run in `env`.
+pub struct SourceKinds {
+    env: Env,
+}
+
+impl SourceKinds {
+    pub fn new(env: Env) -> SourceKinds {
+        SourceKinds { env }
+    }
+}
 
 impl SourceLoader for SourceKinds {
     fn find(&self, dir: &Path) -> Option<PathBuf> {
@@ -28,17 +36,15 @@ impl SourceLoader for SourceKinds {
     fn watched(&self, file: &Path) -> bool {
         Kind::of(file) != Kind::Cables
     }
-    fn set_audio_level(&self, level: f64) {
-        laterna_base_media::audio::set_level(level as f32);
-    }
     fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String> {
-        open(ctx, &file.to_string_lossy())
+        open(ctx, &file.to_string_lossy(), self.env)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    const KINDS: SourceKinds = SourceKinds { env: Env::render(Env::PROTOCOL_SEED) };
     use laterna_core::clock::Tick;
     use laterna_core::source::{join_orphans, FrameRateCap, RenderScale, SourceSpec, SourceThread, Status};
     use laterna_core::testing::{read_pixel, wait_ready};
@@ -47,7 +53,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     fn spawn(file: &Path, size: (i32, i32), scale: RenderScale, gl: &OffscreenGlContext) -> SourceThread {
-        let spec = SourceSpec { name: "s".into(), file: file.into(), loader: Arc::new(SourceKinds), size, scale, held: false };
+        let spec = SourceSpec { name: "s".into(), file: file.into(), loader: Arc::new(SourceKinds::new(Env::live(Env::PROTOCOL_SEED))), size, scale, held: false };
         SourceThread::spawn(spec, gl.share_group()).unwrap()
     }
 
@@ -59,8 +65,8 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/shaders");
         let mut n = 0;
         for d in std::fs::read_dir(&root).unwrap().flatten() {
-            let Some(file) = SourceKinds.find(&d.path()) else { continue };
-            let mut c = SourceKinds.load(&ctx, &file).unwrap_or_else(|e| panic!("{}: {}", file.display(), e));
+            let Some(file) = KINDS.find(&d.path()) else { continue };
+            let mut c = KINDS.load(&ctx, &file).unwrap_or_else(|e| panic!("{}: {}", file.display(), e));
             c.frame(1.0, ctx.fbo);
             assert!(c.take_log().is_empty(), "{}", file.display());
             n += 1;
@@ -76,9 +82,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cn-isf-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("red.fs"), "/*{\"ISFVSN\": \"2\", \"INPUTS\": [{\"NAME\": \"amount\", \"TYPE\": \"float\", \"DEFAULT\": 0.0}]}*/\nvoid main() { gl_FragColor = vec4(amount, 0.0, 0.0, 1.0); }").unwrap();
-        let file = SourceKinds.find(&dir).unwrap();
-        assert_eq!(SourceKinds.kind(&file), "isf");
-        assert_eq!(SourceKinds.params(&file).unwrap().len(), 1);
+        let file = KINDS.find(&dir).unwrap();
+        assert_eq!(KINDS.kind(&file), "isf");
+        assert_eq!(KINDS.params(&file).unwrap().len(), 1);
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = spawn(&file, (16, 16), RenderScale::default(), &gl);
         s.set_param("amount", serde_json::json!(1.0));

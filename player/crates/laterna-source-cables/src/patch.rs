@@ -7,7 +7,7 @@ use serde_json::{json, Value as Json};
 
 use crate::engine::{Engine, Value};
 use laterna_base_gl::{GLuint, OffscreenGlContext};
-use laterna_source::{Source, Param, ParamKind};
+use laterna_source::{Env, Param, ParamKind, Source};
 
 /// Variables set or read from outside the patch: `onAir` (1 while it is on air), `outSeconds` (how long it takes to go);
 /// not controls.
@@ -30,18 +30,22 @@ pub struct Patch {
 
 impl Patch {
     /// Loads `path` (patch.json) for the current context of `ctx`; its assets resolve against `assets`, else the
-    /// patch's folder. The engine's clock starts at `base`.
-    pub fn load(ctx: &OffscreenGlContext, path: &str, assets: Option<&Path>, base: f64) -> Result<(Patch, crate::engine::LoadReport), String> {
+    /// patch's folder. The engine's clock starts at `base`; `env`: live or a render, Math.random's seed.
+    pub fn load(ctx: &OffscreenGlContext, path: &str, assets: Option<&Path>, base: f64, env: Env) -> Result<(Patch, crate::engine::LoadReport), String> {
         let src = std::fs::read_to_string(path).map_err(|e| format!("{}: {}", path, e))?;
         let patch: Json = serde_json::from_str(&src).map_err(|e| format!("{}: {}", path, e))?;
         // The GL function table is plain function pointers (Copy): every engine gets its own copy.
-        let mut e = Engine::new(crate::cgl::Cgl::new(ctx.gl, ctx.width, ctx.height));
+        let mut e = Engine::new(crate::cgl::Cgl::new(ctx.gl, ctx.width, ctx.height), env);
         e.now = base;
         e.assets_dir = Some(match assets {
             Some(a) => a.to_path_buf(),
             None => Path::new(path).parent().map(|p| p.to_path_buf()).unwrap_or_default(),
         });
         let report = e.load(&patch, &crate::ops::registry());
+        if env.live {
+            e.trigger_limit = Some(LIVE_TRIGGERS);
+            e.background_loading = true;
+        }
         let note = (!report.unsupported.is_empty()).then(|| format!("unsupported: {}", report.unsupported.join(", ")));
         let mut params = variables(&e);
         let mut uniform_ports = std::collections::HashMap::new();
@@ -310,10 +314,8 @@ fn to_value(v: &Json) -> Option<Value> {
 const LIVE_TRIGGERS: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl Source for Patch {
-    fn set_live(&mut self) {
-        self.engine.trigger_limit = Some(LIVE_TRIGGERS);
-        self.engine.background_loading = true;
-        self.engine.hardware_video = true;
+    fn set_audio_level(&mut self, level: f32) {
+        self.engine.audio_level = level;
     }
 
     fn frame(&mut self, time: f64, fbo: GLuint) {
@@ -389,11 +391,14 @@ impl Source for Patch {
 mod tests {
     use super::*;
 
-    fn load(name: &str, patch: Json) -> (OffscreenGlContext, Patch) {
+    const RENDER: Env = Env::render(Env::PROTOCOL_SEED);
+    const LIVE: Env = Env::live(Env::PROTOCOL_SEED);
+
+    fn load(name: &str, env: Env, patch: Json) -> (OffscreenGlContext, Patch) {
         let ctx = OffscreenGlContext::new(16, 16).unwrap();
         let path = std::env::temp_dir().join(format!("cn-{}-{}.json", name, std::process::id()));
         std::fs::write(&path, patch.to_string()).unwrap();
-        let p = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap().0;
+        let p = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, env).unwrap().0;
         let _ = std::fs::remove_file(&path);
         (ctx, p)
     }
@@ -409,14 +414,12 @@ mod tests {
             repeat("a", n, json!([link("a", "Next", "b", "Execute")])),
             repeat("b", n, json!([])),
         ]});
-        let (ctx, mut p) = load("repeat", patch(1e6));
-        p.set_live();
+        let (ctx, mut p) = load("repeat", LIVE, patch(1e6));
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| p.frame(0.0, ctx.fbo)));
         let e = *r.expect_err("it ends").downcast::<String>().unwrap();
         assert!(e.contains("endless triggers") && e.contains("Ops.Trigger.Repeat_v2"), "{}", e);
         // many, but not endless
-        let (ctx, mut p) = load("repeat", patch(600.0));
-        p.set_live();
+        let (ctx, mut p) = load("repeat", LIVE, patch(600.0));
         p.frame(0.0, ctx.fbo);
         p.frame(0.02, ctx.fbo);
     }
@@ -426,7 +429,7 @@ mod tests {
     fn counts_from_ports_are_limited() {
         let _gl = laterna_base_gl::TEST_LOCK.lock();
         let op = |id: &str, name: &str, port: &str, v: f64| json!({"id": id, "objName": name, "portsIn": [{"name": port, "value": v}]});
-        let (_ctx, p) = load("limits", json!({"ops": [
+        let (_ctx, p) = load("limits", RENDER, json!({"ops": [
             op("a", "Ops.Array.Array_v2", "Array length", 1e15),
             op("b", "Ops.String.LeftPad_v2", "Num", 1e15),
             op("c", "Ops.Math.GaussianRandomArray", "Num", 1e15),
@@ -447,7 +450,7 @@ mod tests {
         let patch = json!({"ops": [set("a", "speed", json!(0.5)), set("b", "onAir", json!(1)), set("c", "_hidden", json!(1))]});
         let path = dir.join("patch.json");
         std::fs::write(&path, patch.to_string()).unwrap();
-        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         let params = p.params();
         assert_eq!(params.iter().map(|q| q.name.as_str()).collect::<Vec<_>>(), ["speed"], "not SWITCHER_VARS, not _");
@@ -472,7 +475,7 @@ mod tests {
             set("c", "tint R", 1.0, ""), set("d", "tint G", 0.5, ""), set("e", "tint B", 0.25, ""), set("f", "speed", 1.0, "VarSetNumber")]});
         let path = dir.join("patch.json");
         std::fs::write(&path, patch.to_string()).unwrap();
-        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         let params = p.params();
         let got: Vec<(&str, &str, Json)> = params.iter().map(|q| (q.name.as_str(), q.label.as_str(), q.to_json()["kind"].clone())).collect();
@@ -491,7 +494,7 @@ mod tests {
         let _gl = laterna_base_gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(32, 18).unwrap();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tutorial/show/9-ducky/16d2-ring-tunnel-ops/patch.json");
-        let (p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let (p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let got: Vec<(String, Json)> = p.params().iter().map(|q| (q.label.clone(), q.to_json()["kind"].clone())).collect();
         for want in [("rings", "float"), ("twist", "float"), ("speed", "float"), ("colA", "color"), ("colB", "color"), ("colC", "color"), ("bg", "color"), ("gain", "float")] {
             assert!(got.contains(&(want.0.to_string(), json!(want.1))), "{:?} in {:?}", want, got);
@@ -507,7 +510,7 @@ mod tests {
         let _gl = laterna_base_gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(64, 36).unwrap();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/bauchbinde/video/03-lt-neoscon-bar/patch.json");
-        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let params = p.params();
         let text: Vec<(&str, Json)> = params.iter().filter(|q| q.to_json()["kind"] == "text").map(|q| (q.name.as_str(), q.default.clone())).collect();
         assert_eq!(text, [("name", json!("Alex Beispiel")), ("role", json!("Neos Core Team"))]);
@@ -528,7 +531,7 @@ mod tests {
         let _gl = laterna_base_gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(64, 36).unwrap();
         let show = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/neoscon");
-        let (mut p, _) = Patch::load(&ctx, &show.join("29-key-text/patch.json").to_string_lossy(), None, 10.0).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &show.join("29-key-text/patch.json").to_string_lossy(), None, 10.0, RENDER).unwrap();
         let params = p.params();
         let names: Vec<(&str, &str, Json)> = params.iter().map(|q| (q.name.as_str(), q.label.as_str(), q.to_json()["kind"].clone())).collect();
         assert!(names.contains(&("text", "text", json!("text"))), "{:?}", names);
@@ -547,7 +550,7 @@ mod tests {
         let tt = (0..e.ops.len()).find(|&o| e.ops[o].name.starts_with("Ops.Gl.Textures.TextTexture")).unwrap();
         assert_eq!(e.get(e.find_port(tt, "text").unwrap()).as_str(), "HELLO");
 
-        let (mut p, _) = Patch::load(&ctx, &show.join("26-key-logo-neoscon/patch.json").to_string_lossy(), None, 10.0).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &show.join("26-key-logo-neoscon/patch.json").to_string_lossy(), None, 10.0, RENDER).unwrap();
         let img: Vec<Param> = p.params().into_iter().filter(|q| q.kind == ParamKind::Image).collect();
         assert_eq!(img.len(), 1);
         assert_eq!((img[0].label.as_str(), img[0].default.clone()), ("image", json!("neoscon.png")));
@@ -577,8 +580,7 @@ mod tests {
         let ctx = OffscreenGlContext::new(16, 16).unwrap();
         let path = dir.join("patch.json");
         std::fs::write(&path, json!({"ops": [{"id": "t", "objName": "Ops.Gl.Texture_v2", "portsIn": [{"name": "File", "value": "2.png"}]}]}).to_string()).unwrap();
-        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
-        p.set_live();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, LIVE).unwrap();
         let (file, width) = (p.engine.find_port(0, "File").unwrap(), p.engine.find_port(0, "Width").unwrap());
         let set = |p: &mut Patch, n: &str| p.engine.set(file, Value::Str(n.into()));
         p.frame(0.0, ctx.fbo);
@@ -664,7 +666,7 @@ mod tests {
         ]});
         let path = dir.join("patch.json");
         std::fs::write(&path, patch.to_string()).unwrap();
-        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert!(p.engine.cgl.max_tex_size >= 2048, "GL_MAX_TEXTURE_SIZE: {}", p.engine.cgl.max_tex_size);
         assert_eq!(p.engine.cgl.check_texture_size(1e9), p.engine.cgl.max_tex_size);
@@ -711,7 +713,7 @@ mod tests {
         ]});
         let path = dir.join("patch.json");
         std::fs::write(&path, patch.to_string()).unwrap();
-        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         let params = p.params();
         let got: Vec<(&str, &str, Json)> = params.iter().map(|q| (q.name.as_str(), q.label.as_str(), q.default.clone())).collect();

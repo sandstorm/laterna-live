@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
-use laterna_source::{Source, Param, ParamKind};
+use laterna_source::{Env, Param, ParamKind, Source};
 use laterna_base_gl::{self as gl, GLint, GLuint, Gl, OffscreenGlContext};
 use serde_json::{json, Value as Json};
 
@@ -53,6 +53,8 @@ pub struct Isf {
     frame_index: i32,
     last_time: Option<f64>,
     audio: Option<std::sync::Arc<laterna_base_media::audio::AudioIn>>,
+    /// how strongly the audio input is heard (1: as it is)
+    level: f32,
     analyser: laterna_algo_audio_spectrum::Analyser,
     log: Vec<String>,
     note: Option<String>,
@@ -106,16 +108,17 @@ fn find_image(dir: &Path, name: &str) -> Option<PathBuf> {
 }
 
 impl Isf {
-    /// Loads `<dir>/<name>.fs` (and `<name>.vs` next to it) for the current context of `ctx`, rendering at its size.
-    pub fn load(ctx: &OffscreenGlContext, fs_path: &Path) -> Result<Isf, String> {
+    /// Loads `<dir>/<name>.fs` (and `<name>.vs` next to it) for the current context of `ctx`, rendering at its size; it
+    /// hears the audio input only when `env` is live.
+    pub fn load(ctx: &OffscreenGlContext, fs_path: &Path, env: Env) -> Result<Isf, String> {
         let src = std::fs::read_to_string(fs_path).map_err(|e| format!("{}: {}", fs_path.display(), e))?;
         let vs = std::fs::read_to_string(fs_path.with_extension("vs")).ok();
         let dir = fs_path.parent().unwrap_or(Path::new("."));
-        Isf::from_source(ctx, &src, vs.as_deref(), dir)
+        Isf::from_source(ctx, &src, vs.as_deref(), dir, env)
     }
 
     /// From the shader's text; images resolve against `dir`.
-    pub fn from_source(ctx: &OffscreenGlContext, src: &str, vs: Option<&str>, dir: &Path) -> Result<Isf, String> {
+    pub fn from_source(ctx: &OffscreenGlContext, src: &str, vs: Option<&str>, dir: &Path, env: Env) -> Result<Isf, String> {
         let g = ctx.gl;
         let doc = doc::parse(src)?;
         let mut log = vec![];
@@ -156,9 +159,9 @@ impl Isf {
         let mut vao = 0;
         unsafe { (g.GenVertexArrays)(1, &mut vao) };
         let values = doc.inputs.iter().filter(|i| !i.is_image()).map(|i| (i.name.clone(), default_of(i))).collect();
-        let audio = if audio_wanted { gl::without_turn(|| laterna_base_media::audio::input("Default")) } else { None };
+        let audio = if audio_wanted && env.live { gl::without_turn(|| laterna_base_media::audio::input("Default")) } else { None };
         let note = (audio_wanted && audio.is_none()).then(|| "no audio input: audio inputs are silent".to_string());
-        Ok(Isf { g, w: ctx.width, h: ctx.height, doc, program, vao, locs: HashMap::new(), units, values, fired: vec![], images, targets: vec![], frame_index: 0, last_time: None, audio, analyser: Default::default(), log, note })
+        Ok(Isf { g, w: ctx.width, h: ctx.height, doc, program, vao, locs: HashMap::new(), units, values, fired: vec![], images, targets: vec![], frame_index: 0, last_time: None, audio, level: 1.0, analyser: Default::default(), log, note })
     }
 
     fn loc(&mut self, name: &str) -> GLint {
@@ -226,6 +229,11 @@ impl Isf {
         self.targets.len() - 1
     }
 
+    /// Samples at the level they are heard.
+    fn heard(&self, samples: Vec<f32>) -> Vec<f32> {
+        samples.into_iter().map(|s| s * self.level).collect()
+    }
+
     /// The audio images: the waveform (samples around 0.5) and the spectrum (0..1), in all four channels.
     fn update_audio(&mut self) {
         let inputs: Vec<(String, Kind)> = self.doc.inputs.iter().filter(|i| matches!(i.kind, Kind::Audio | Kind::AudioFft)).map(|i| (i.name.clone(), i.kind)).collect();
@@ -234,12 +242,12 @@ impl Isf {
             let n = t.w as usize;
             let bytes: Vec<u8> = match kind {
                 Kind::Audio => {
-                    let s = self.audio.as_ref().map_or(vec![0.0; n], |a| a.latest(n));
+                    let s = self.audio.as_ref().map_or(vec![0.0; n], |a| self.heard(a.latest(n)));
                     s.iter().map(|v| ((v.clamp(-1.0, 1.0) * 0.5 + 0.5) * 255.0) as u8).collect()
                 }
                 _ => {
                     let set = laterna_algo_audio_spectrum::AnalyserSettings { fft_size: (n * 2).next_power_of_two(), ..Default::default() };
-                    let s = self.audio.as_ref().map_or(vec![0.0; set.fft_size], |a| a.latest(set.fft_size));
+                    let s = self.audio.as_ref().map_or(vec![0.0; set.fft_size], |a| self.heard(a.latest(set.fft_size)));
                     let (freq, _) = self.analyser.analyse(set, &s);
                     freq.into_iter().take(n).collect()
                 }
@@ -382,6 +390,10 @@ fn date_now() -> [f32; 4] {
 }
 
 impl Source for Isf {
+    fn set_audio_level(&mut self, level: f32) {
+        self.level = level;
+    }
+
     fn frame(&mut self, time: f64, fbo: GLuint) {
         let dt = self.last_time.map_or(0.0, |l| (time - l).max(0.0));
         self.last_time = Some(time);
@@ -527,7 +539,7 @@ void main() {
     gl_FragColor = vec4(IMG_THIS_PIXEL(acc).r, tint.g, float(IMG_SIZE(acc).x) / 255.0, 1.0);
   }
 }"#;
-        let mut s = Isf::from_source(&ctx, src, None, Path::new(".")).unwrap();
+        let mut s = Isf::from_source(&ctx, src, None, Path::new("."), Env::render(Env::PROTOCOL_SEED)).unwrap();
         assert_eq!(s.params().len(), 2);
         assert_eq!(s.params()[0].kind, ParamKind::Float { min: Some(0.0), max: Some(1.0) });
         s.frame(0.0, ctx.fbo);
@@ -544,7 +556,7 @@ void main() {
     fn compile_errors_are_reported() {
         let _gl = gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(8, 8).unwrap();
-        let err = Isf::from_source(&ctx, "/*{\"ISFVSN\": \"2\"}*/\nvoid main() { gl_FragColor = nope; }", None, Path::new(".")).err().unwrap();
+        let err = Isf::from_source(&ctx, "/*{\"ISFVSN\": \"2\"}*/\nvoid main() { gl_FragColor = nope; }", None, Path::new("."), Env::render(Env::PROTOCOL_SEED)).err().unwrap();
         assert!(err.contains("fragment shader") && err.contains("nope"), "{}", err);
     }
 }

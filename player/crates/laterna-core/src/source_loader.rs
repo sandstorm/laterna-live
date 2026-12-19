@@ -23,8 +23,6 @@ pub trait SourceLoader: Send + Sync {
     fn watched(&self, _file: &Path) -> bool {
         false
     }
-    /// How strongly the sources that listen to the sound themselves hear it (0..2, 1: as it is).
-    fn set_audio_level(&self, _level: f64) {}
     /// The source in `file` for the current GL context of `ctx`.
     fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String>;
 }

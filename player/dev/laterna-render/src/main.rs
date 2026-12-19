@@ -7,6 +7,7 @@ use clap::{Args, Parser, Subcommand};
 use laterna_source_cables::{engine, ops, Patch};
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_base_media::png;
+use laterna_source::Env;
 use std::time::Instant;
 
 /// What a folder holds and how it becomes a source: shared with the switcher.
@@ -119,10 +120,10 @@ fn list_ops() -> Result<(), String> {
     Ok(())
 }
 
-/// A cables patch on a new context of this size, drawing into its framebuffer.
-fn load(patch: &str, assets: Option<&str>, width: i32, height: i32, no_draw: bool) -> Result<(engine::Engine, OffscreenGlContext, engine::LoadReport), String> {
+/// A cables patch on a new context of this size, drawing into its framebuffer; Math.random starts at `seed`.
+fn load(patch: &str, assets: Option<&str>, width: i32, height: i32, no_draw: bool, seed: u32) -> Result<(engine::Engine, OffscreenGlContext, engine::LoadReport), String> {
     let ctx = OffscreenGlContext::new(width, height)?;
-    let (p, report) = Patch::load(&ctx, patch, assets.map(std::path::Path::new), CLOCK_BASE)?;
+    let (p, report) = Patch::load(&ctx, patch, assets.map(std::path::Path::new), CLOCK_BASE, Env::render(seed))?;
     let mut e = p.engine;
     e.cgl.target_fbo = ctx.fbo;
     e.cgl.skip_draws = no_draw;
@@ -175,12 +176,9 @@ fn render(a: &RenderArgs) -> Result<(), String> {
     if source_kinds::Kind::of(std::path::Path::new(&a.patch)) != source_kinds::Kind::Cables {
         return render_shader(a);
     }
-    if let Some(seed) = a.seed {
-        engine::RANDOM_SEED.store(seed, std::sync::atomic::Ordering::Relaxed);
-    }
     let frames = frame_list(&a.frames)?;
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
-    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw)?;
+    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw, a.seed.unwrap_or(Env::PROTOCOL_SEED))?;
     ctx.bind_default();
     let trace = std::env::var_os("CONF_TRACE_RANDOM").is_some();
     if trace {
@@ -211,7 +209,7 @@ fn render_shader(a: &RenderArgs) -> Result<(), String> {
     let frames = frame_list(&a.frames)?;
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
     let ctx = OffscreenGlContext::new(a.width, a.height)?;
-    let mut c = source_kinds::open(&ctx, &a.patch)?;
+    let mut c = source_kinds::open(&ctx, &a.patch, Env::render(a.seed.unwrap_or(Env::PROTOCOL_SEED)))?;
     if let Some(p) = &a.params {
         let v: serde_json::Value = serde_json::from_str(p).map_err(|e| format!("--params: {}", e))?;
         for (name, value) in v.as_object().ok_or("--params: a JSON object {name: value}")? {
@@ -234,7 +232,7 @@ fn render_shader(a: &RenderArgs) -> Result<(), String> {
 /// Renders `frames` frames as fast as possible and records per-frame timings.
 fn bench(a: &BenchArgs) -> Result<(), String> {
     let t_load = Instant::now();
-    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw)?;
+    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw, Env::PROTOCOL_SEED)?;
     let load_ms = t_load.elapsed().as_secs_f64() * 1000.0;
     ctx.bind_default();
     e.loading = false;

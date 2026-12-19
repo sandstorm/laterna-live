@@ -210,28 +210,14 @@ impl AudioIn {
     }
 
     /// the last `n` mono samples, oldest first (zeros before the stream delivered enough).
-    /// At the thread's level (`set_level`).
     pub fn latest(&self, n: usize) -> Vec<f32> {
         let mut out = vec![0.0; n];
         self.sink().read(|h| {
             let (front, back) = h.ring.as_slices();
             newest_into(front, back, &mut out);
         });
-        let level = LEVEL.get();
-        if level != 1.0 {
-            out.iter_mut().for_each(|s| *s *= level);
-        }
         out
     }
-}
-
-thread_local! {
-    static LEVEL: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
-}
-
-/// How loud this thread hears the inputs (`latest`; 1: as they are). Each reading thread sets its own.
-pub fn set_level(level: f32) {
-    LEVEL.set(level);
 }
 
 /// The newest samples of a ring held as two slices (front, then back) into the end of `out`; what the ring lacks
@@ -364,10 +350,6 @@ pub fn devices() -> Vec<(String, u16)> {
     all.filter_map(|d| Some((d.description().ok()?.name().to_string(), d.default_input_config().ok()?.channels()))).collect()
 }
 
-/// Devices open only once this is set (a live program); until then `input` gives None and readers analyse silence,
-/// so renders are repeatable.
-pub static LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 /// A device spec for every reader, overriding the labels they ask for (set once at startup)
 pub static SPEC: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
@@ -402,9 +384,6 @@ pub fn select(spec: Option<&str>) -> Result<Option<Arc<AudioIn>>, String> {
 
 /// The input for a device label ("Default"/"None": the system input).
 pub fn input(label: &str) -> Option<Arc<AudioIn>> {
-    if !LIVE.load(std::sync::atomic::Ordering::Relaxed) {
-        return None;
-    }
     let selected = SELECTED.lock().clone();
     let forced = selected.as_ref().or(SPEC.get());
     let spec = match forced {

@@ -18,7 +18,7 @@
 //! the MEs that show it, and loading the scene again makes a new source. Not caught: a stack overflow, a crash in
 //! the GL driver or a decoder.
 //!
-//! A scene that hangs: a source that runs live ends endless loops itself (`Source::set_live`). A thread stuck anywhere
+//! A scene that hangs: a source loaded live (`laterna_source::Env`) ends endless loops itself. A thread stuck anywhere
 //! else (a video, the GL driver) cannot be ended: `stuck` says so, its last frame stays, and cueing the scene again
 //! loads a new copy. With serialized GL it can hold the GL turn, and then all MEs wait for it.
 //!

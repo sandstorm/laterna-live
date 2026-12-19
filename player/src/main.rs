@@ -23,6 +23,8 @@ mod source_loader;
 mod show_folder;
 
 use laterna_core::clock::Rate;
+#[cfg(feature = "live")]
+use laterna_source::Env;
 use laterna_core::output::{Output, OutputError};
 #[cfg(feature = "live")]
 use laterna_core::store::ConfigStore;
@@ -31,7 +33,6 @@ mod window;
 mod display;
 mod paths;
 
-use laterna_source_cables::engine;
 use laterna_base_media::audio;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -213,10 +214,11 @@ fn measure_settings(each: u64, only: Vec<String>, out: Option<PathBuf>) -> Measu
     (laterna_core::switcher::measure::Settings { each, only: only.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() }, out)
 }
 
-/// Math.random seed: --seed, else the clock (a browser's Math.random differs on every load).
-fn seed_random(seed: Option<u32>) {
-    let seed = seed.unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u32));
-    engine::RANDOM_SEED.store(seed, std::sync::atomic::Ordering::Relaxed);
+/// How the show's sources run: live, Math.random seeded by --seed, else from the clock (a browser's Math.random differs
+/// on every load).
+#[cfg(feature = "live")]
+fn live_env(seed: Option<u32>) -> Env {
+    Env::live(seed.unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u32)))
 }
 
 /// --decklink specs: repeated, or separated by commas.
@@ -229,8 +231,7 @@ fn decklink_specs(v: &[String]) -> Vec<&str> {
 fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(), String> {
     #[cfg(feature = "live")]
     {
-        seed_random(f.seed);
-        audio::LIVE.store(true, std::sync::atomic::Ordering::Relaxed);
+        let env = live_env(f.seed);
         if let Some(spec) = &f.audio_in {
             let _ = audio::SPEC.set(spec.clone());
         }
@@ -280,7 +281,7 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<
         if let Some(f) = logger::install(!cfg!(test)) {
             log::info!("log: {}", f.display());
         }
-        let show = show_folder::open(root, sh.groups, f.restart_at_take)?;
+        let show = show_folder::open(root, sh.groups, f.restart_at_take, env)?;
         let fps = f.fps.or(sh.fps).unwrap_or(Rate::per_second(60));
         let (measure, measure_out) = measure.unzip();
         let (automix, script) = match f.demo.as_deref() {

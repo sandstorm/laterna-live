@@ -4,8 +4,7 @@
 //! (`Engine::now`, the same clock as the patch's timers and animations), from when `play` turned on, at `speed`,
 //! from `set time`. So renders are exact, and a patch loaded again starts it again. While paused it shows the frame at
 //! the paused time (the browser shows nothing until the video has played once). Audio is not played (the op's
-//! default is muted). Live (`Engine::hardware_video`) the GPU decodes where it can; a clip opened while the patch
-//! loaded is opened again for that on the first live frame.
+//! default is muted). Live (`Engine::live`) the GPU decodes where it can; renders always decode on the CPU.
 
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
@@ -113,7 +112,7 @@ impl VideoTexture {
         let name = e.get(self.file).as_str();
         let looping = e.bool(self.looping);
         let drawer = self.drawer.get_or_insert_with(|| Drawer::new(&e.cgl.gl));
-        let decode = if e.hardware_video { Decode::Hardware { keep_on_gpu: drawer.zero_copy() } } else { Decode::Software };
+        let decode = if e.live { Decode::Hardware { keep_on_gpu: drawer.zero_copy() } } else { Decode::Software };
         if self.loaded_file.as_ref() == Some(&(name.clone(), looping, decode)) {
             return;
         }

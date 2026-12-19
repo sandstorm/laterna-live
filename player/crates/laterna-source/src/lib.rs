@@ -1,8 +1,35 @@
 //! The pictures of a scene, whatever makes them: a cables patch, an ISF or a Shadertoy shader. One thread drives a
 //! `Source`: it renders a frame at a time into a framebuffer, offers its controls (`params`) and takes their values,
-//! and publishes numbers (a cables patch's number variables).
+//! and publishes numbers (a cables patch's number variables). What it may use of the machine it runs on comes with it
+//! when it is loaded (`Env`).
 
 use serde_json::{json, Value as Json};
+
+/// How a source runs, handed to it when it is loaded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Env {
+    /// Live (a show): sound inputs open, Date.now() is the wall clock, a frame that never ends panics instead of
+    /// blocking the thread that drives it, images it is given later are read in the background. Not live (a
+    /// render): repeatable, with no devices and every clock from the frame time.
+    pub live: bool,
+    /// Math.random's seed
+    pub seed: u32,
+}
+
+impl Env {
+    /// The frame protocol's Math.random seed (docs/protocol.md).
+    pub const PROTOCOL_SEED: u32 = 1234567;
+
+    /// A repeatable render.
+    pub const fn render(seed: u32) -> Env {
+        Env { live: false, seed }
+    }
+
+    /// A show.
+    pub const fn live(seed: u32) -> Env {
+        Env { live: true, seed }
+    }
+}
 
 /// What kind of control a parameter takes.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,9 +95,8 @@ pub trait Source {
     /// Renders the frame `time` seconds after the start into `fbo` (a GL framebuffer name of the current context, at
     /// the size it was loaded for).
     fn frame(&mut self, time: f64, fbo: u32);
-    /// It runs live (called once it has loaded): a frame that never ends (a Repeat with a huge count) panics instead of
-    /// blocking the thread that drives it, and images it is given from now on are read in the background.
-    fn set_live(&mut self) {}
+    /// How strongly it hears the sound inputs from the next frame on (1: as they are, 0: silence).
+    fn set_audio_level(&mut self, _level: f32) {}
     /// Its controls.
     fn params(&self) -> Vec<Param> {
         vec![]
