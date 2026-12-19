@@ -1,4 +1,4 @@
-/* Operate: the grid (layers, SEL, KEY rows, PGM, PVW, CUT / AUTO) and the arrange mode (all layers of the ME, scenes dragged into place) */
+/* Operate: the grid (banks, SEL, KEY rows, PGM, PVW, CUT / AUTO) and the arrange mode (all banks of the ME, scenes dragged into place) */
 .src .cost { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0,0,0,.5); }
 .src .cost > span { display: block; height: 100%; width: 0; background: var(--green); }
 .src .cost.warm > span { background: var(--yellow); }
@@ -14,13 +14,13 @@
 .side .prog { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: #fff; }
 #mes { display: flex; flex-direction: column; gap: 6px; margin-bottom: auto; }
 #mes button { height: 42px; font-size: 13px; letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; } #mes button.on { background: var(--yellow); color: #000; }
-/* one column per patch of the layer; they keep a width one can hit: a small screen scrolls sideways */
+/* one column per patch of the bank; they keep a width one can hit: a small screen scrolls sideways */
 .gridwrap { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .gridwrap::-webkit-scrollbar { display: none; }
-.layb { height: 100%; width: 100%; padding: 2px 8px; border-radius: 17px; background: none; box-shadow: inset 0 0 0 1px #4a4a4a; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 13px; min-width: 0; }
-.layb small { font-size: 10px; font-weight: 600; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.layb.none { opacity: .35; } .layb.on { background: var(--yellow); box-shadow: none; color: #000; opacity: 1; } .layb.on small { color: #333; }
-/* arrange: every layer of the ME at once, and all patches to put there */
+.bankb { height: 100%; width: 100%; padding: 2px 8px; border-radius: 17px; background: none; box-shadow: inset 0 0 0 1px #4a4a4a; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 13px; min-width: 0; }
+.bankb small { font-size: 10px; font-weight: 600; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bankb.none { opacity: .35; } .bankb.on { background: var(--yellow); box-shadow: none; color: #000; opacity: 1; } .bankb.on small { color: #333; }
+/* arrange: every bank of the ME at once, and all patches to put there */
 .arrange { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; } .arrange > * { flex: none; } .arrange[hidden] { display: none; }
 .arrange .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--dim); } .arrange .tools b { color: var(--fg); }
 .arrange .tools > button { height: 42px; padding: 0 12px; font-size: 13px; }
@@ -86,7 +86,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   .halves > span { padding: 0; font-size: 0; } .halves > span::after { content: attr(data-short); font-size: 11px; letter-spacing: 0; }
 }
 /* SEL: one button per column (above the rows); the selected patch's controls in the strip under the grid */
-/* (the layers above are tabs, round and flat; these belong to their column) */
+/* (the banks above are tabs, round and flat; these belong to their column) */
 .selb { width: 100%; height: 100%; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #7fb0ff; border-radius: 4px 4px 8px 8px; background: #1d2a3f; box-shadow: inset 0 3px 0 var(--blue); }
 .rule { align-self: center; height: 1px; background: #3a3a3a; } .rule.all { grid-column: 1 / -1; } .rl.sel { color: #7fb0ff; }
 .selb.on { background: var(--blue); color: #fff; }

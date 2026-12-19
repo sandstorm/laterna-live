@@ -311,7 +311,7 @@
     "STAGE": 1.0
   },
   "cap": {},
-  "layers": {
+  "banks": {
     "LED": {
       "cols": 8
     },

@@ -1,10 +1,10 @@
-// The arrange mode (the "arrange" button): all layers of the ME at once. A patch is dragged into a place (the others make
+// The arrange mode (the "arrange" button): all banks of the ME at once. A patch is dragged into a place (the others make
 // room, and show it while it is dragged, as on a phone's home screen), out of one to the patches below (gone from
 // there), or tapped and then a free place tapped.
 import { $, el } from "../common.js";
 import { state, redraw } from "./link.js";
 import { layout, saveLayout, nameOf, keyRow, rowsOf, visible, columns } from "./layout.js";
-import { LAYERS, colsOf, layersOf, layerOf, showLayer, groupsOf, slotIds, rowButtons } from "./layers.js";
+import { BANKS, colsOf, banksOf, bankOf, showBank, groupsOf, slotIds, rowButtons } from "./banks.js";
 import { rebuild } from "./view.js";
 import { selected, select } from "./strip.js";
 import { nameField } from "./widgets.js";
@@ -13,22 +13,22 @@ import { nameField } from "./widgets.js";
 export let drag = null;
 /** `slots`: the columns shown now; what is in columns beyond them stays there */
 function saveSlots(b, slots, cols = colsOf(b)) {
-  const l = layout(), me = l.layers[b.name];
+  const l = layout(), me = l.banks[b.name];
   const all = slots.map((x, k) => [...x, ...(me?.slots?.[k] ?? []).slice(x.length)]);
-  saveLayout({ ...l, layers: { ...l.layers, [b.name]: { cols, slots: all, ...(me?.names && { names: me.names }) } } });
+  saveLayout({ ...l, banks: { ...l.banks, [b.name]: { cols, slots: all, ...(me?.names && { names: me.names }) } } });
 }
 /** another number of columns, for this ME: every patch stays where it is. The columns past the last are only not shown */
 const setCols = (b, cols) => saveSlots(b, slotIds(b), cols);
 /** the patches in columns that are not shown */
-const beyond = (b) => (layout().layers[b.name]?.slots ?? []).flatMap((l) => l.slice(colsOf(b))).filter((id) => id != null && state.entries.some((e) => e.id === id)).length;
-function nameLayer(b, n, name) {
-  const l = layout(), me = l.layers[b.name] ?? { cols: 8 };
-  const names = Array.from({ length: LAYERS }, (_, k) => (k === n ? name : me.names?.[k] ?? ""));
-  saveLayout({ ...l, layers: { ...l.layers, [b.name]: { ...me, names } } });
+const beyond = (b) => (layout().banks[b.name]?.slots ?? []).flatMap((l) => l.slice(colsOf(b))).filter((id) => id != null && state.entries.some((e) => e.id === id)).length;
+function nameBank(b, n, name) {
+  const l = layout(), me = l.banks[b.name] ?? { cols: 8 };
+  const names = Array.from({ length: BANKS }, (_, k) => (k === n ? name : me.names?.[k] ?? ""));
+  saveLayout({ ...l, banks: { ...l.banks, [b.name]: { ...me, names } } });
 }
-/** The layers with patch `id` at `to` (null: nowhere), taken from `from` (null: from the patches below). A taken place makes
- *  room: the patches from there on move up by one, as far as the nearest gap (first the one it left, in the same layer); in a
- *  full layer the last one goes to the next free place. null: no place for it. */
+/** The banks with patch `id` at `to` (null: nowhere), taken from `from` (null: from the patches below). A taken place makes
+ *  room: the patches from there on move up by one, as far as the nearest gap (first the one it left, in the same bank); in a
+ *  full bank the last one goes to the next free place. null: no place for it. */
 function placed(old, id, from, to) {
   const slots = old.map((l) => [...l]);
   if (from) slots[from.l][from.k] = null;
@@ -38,7 +38,7 @@ function placed(old, id, from, to) {
     let gap = from?.l === to.l ? from.k : l.indexOf(null, to.k);
     if (gap < 0) gap = l.lastIndexOf(null, to.k);
     if (gap < 0) {
-      // the layer is full
+      // the bank is full
       const next = [...slots.slice(to.l + 1), ...slots.slice(0, to.l)].find((x) => x.includes(null));
       if (!next) return null;
       gap = l.length - 1;
@@ -54,8 +54,8 @@ function putPatch(b, id, from, to) {
   const slots = placed(slotIds(b), id, from, to);
   if (slots) saveSlots(b, slots); else redraw();
 }
-/** every patch in the ME's layers, group by group; one that was hidden on all of the ME's rows gets a button again */
-function resetLayers(b) {
+/** every patch in the ME's banks, group by group; one that was hidden on all of the ME's rows gets a button again */
+function resetBanks(b) {
   const l = layout(), own = {};
   for (const [row, ids] of Object.entries(l.vis[b.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
   const vis = { ...l.vis, [b.name]: own };
@@ -63,20 +63,20 @@ function resetLayers(b) {
     if (rowsOf(b).some((r) => visible({ ...l, vis }, b, r, e))) continue;
     for (const r of ["pvw", "pgm"]) (own[r] ??= {})[e.id] = true;
   }
-  const { slots, ...rest } = l.layers[b.name] ?? {};
+  const { slots, ...rest } = l.banks[b.name] ?? {};
   // as many columns as they all need
-  rest.cols = [8, 10, 12, 16].find((n) => n >= colsOf(b) && n * LAYERS >= state.entries.length) ?? 16;
-  saveLayout({ ...l, vis, layers: { ...l.layers, [b.name]: rest } });
+  rest.cols = [8, 10, 12, 16].find((n) => n >= colsOf(b) && n * BANKS >= state.entries.length) ?? 16;
+  saveLayout({ ...l, vis, banks: { ...l.banks, [b.name]: rest } });
 }
 export function buildArrange(b) {
-  const es = state.entries, ls = layersOf(b), cols = colsOf(b), box = $("arrange"), scroll = box.scrollTop, stockScroll = box.querySelector(".stock")?.scrollTop ?? 0;
+  const es = state.entries, ls = banksOf(b), cols = colsOf(b), box = $("arrange"), scroll = box.scrollTop, stockScroll = box.querySelector(".stock")?.scrollTop ?? 0;
   const tools = el("div", "tools"), count = el("div", "mseg");
   for (const n of [8, 10, 12, 16]) {
     const x = el("button", n === cols ? "on" : "", String(n));
     x.onclick = () => setCols(b, n);
     count.append(x);
   }
-  const title = el("span", "", "layers of ");
+  const title = el("span", "", "banks of ");
   title.append(el("b", "", b.name));
   const more = beyond(b);
   tools.append(title, el("span", "", "columns"), count, el("span", "", more ? `${more} ${more === 1 ? "patch" : "patches"} further right not shown: more columns bring them back` : cols > 8 ? "the APC has the first 8 (blue line)" : ""));
@@ -102,10 +102,10 @@ export function buildArrange(b) {
   const rows = ls.map((l, n) => {
     const r = el("div", "lrow");
     r.style.gridTemplateColumns = `34px minmax(90px, 1.4fr) repeat(${cols}, minmax(0, 1fr))`;
-    const go = el("button", n === layerOf(b) ? "on" : "", String(n + 1));
-    go.title = "show this layer";
-    go.onclick = () => showLayer(n);
-    r.append(go, nameField("lname", layout().layers[b.name]?.names?.[n] ?? "", groupsOf(l) || "name", (v) => nameLayer(b, n, v)));
+    const go = el("button", n === bankOf(b) ? "on" : "", String(n + 1));
+    go.title = "show this bank";
+    go.onclick = () => showBank(n);
+    r.append(go, nameField("bname", layout().banks[b.name]?.names?.[n] ?? "", groupsOf(l) || "name", (v) => nameBank(b, n, v)));
     l.forEach((i, k) => {
       let t;
       if (i != null) t = tile(i, { l: n, k });
@@ -135,11 +135,11 @@ export function buildArrange(b) {
   }
   // (asks once more: an arrangement made by hand is gone after it)
   const reset = el("button", "resetall", "RESET");
-  reset.append(el("small", "", "put ALL patches into the layers"));
+  reset.append(el("small", "", "put ALL patches into the banks"));
   reset.onclick = () => {
-    if (reset.classList.contains("sure")) return resetLayers(b);
+    if (reset.classList.contains("sure")) return resetBanks(b);
     reset.classList.add("sure");
-    reset.replaceChildren("REALLY RESET?", el("small", "", `the layers of ${b.name} are arranged anew, group by group`));
+    reset.replaceChildren("REALLY RESET?", el("small", "", `the banks of ${b.name} are arranged anew, group by group`));
     setTimeout(() => { if (reset.isConnected) buildArrange(b); }, 4000);
   };
   const gallery = el("div", "gallery");
@@ -177,7 +177,7 @@ function dragTile(ev, b, e, from, tile) {
       const c = cell(to.l, to.k).r;
       Object.assign(hole.style, { left: c.left + "px", top: c.top - scrolled() + "px", width: c.width + "px", height: c.height + "px" });
     }
-    // the places a patch has now (it may be on several layers: each one to its nearest, the same place first)
+    // the places a patch has now (it may be on several banks: each one to its nearest, the same place first)
     const free = [];
     (now ?? old).forEach((l, n) => l.forEach((id, k) => { if (id != null && !(to && now && n === to.l && k === to.k)) free.push({ id, l: n, k }); }));
     const take = (id, c) => {

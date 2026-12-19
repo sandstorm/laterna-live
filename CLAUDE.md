@@ -105,7 +105,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `source`: `laterna-source` (the `Source` trait, `Param`), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
-    JSON, `layers`, `route`) and the switcher that plays it: `show::Show` (`state`, `sources`, `controls`, `costs`,
+    JSON, `banks`, `route`) and the switcher that plays it: `show::Show` (`state`, `sources`, `controls`, `costs`,
     `beat`), the show `clock`, `source` (a scene on its own thread, `frame_ring`), `me/` (one thread per ME: pacing,
     program, keys, feeds, outputs, health, automix), the mixer, `switcher/` (`Switcher::start(Config, Show, Ports)`:
     the clock, the MEs and the one thread that carries out every `Command` and publishes the `Snapshot`; `routing`,

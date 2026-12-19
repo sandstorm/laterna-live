@@ -1,4 +1,4 @@
-// The ME's brightness (the fader at the strip's right) and the APC: which ME and layer it plays, where its faders are.
+// The ME's brightness (the fader at the strip's right) and the APC: which ME and bank it plays, where its faders are.
 import { $, el } from "../common.js";
 import { act } from "./link.js";
 import { selected } from "./strip.js";
@@ -25,7 +25,7 @@ export function renderBrightness(v) {
 
 export function renderController(c) {
   $("apc").hidden = !c?.device;
-  if (c?.device) $("apcinfo").textContent = `· ${c.me} · layer ${c.layer}`;
+  if (c?.device) $("apcinfo").textContent = `· ${c.me} · bank ${c.bank}`;
 }
 /** the APC's faders 1 to 8 on the strip: the SEL patch's first sliders and colours, in order; the last one is the brightness */
 export function renderFaders(c) {

@@ -2,7 +2,7 @@
 //! sockets, no devices: those come in through the ports.
 //!
 //! - the show's data: `show_config` (what show.json says, checked), `catalog` (the scenes), `show_state` (what is
-//!   kept between runs), `layers`, `route` (which output shows what);
+//!   kept between runs), `banks`, `route` (which output shows what);
 //! - the ports: `source_loader::SourceLoader` (scenes to `Source`), `output::Output` and `output::OutputFactory`
 //!   (where frames go), `output::DisplayRefreshes` (an output window's display), `store::Store` (the show's state kept);
 //! - the switcher: `show::Show` (the show while it runs: `state`, `sources`, `controls`, `costs`, `beat`), `clock`
@@ -10,6 +10,7 @@
 //!   keys, feeds, outputs), `mixer`;
 //! - the way in and out for control surfaces: `command::Command` in, `snapshot::Snapshot` out, through a `handle::Handle`.
 
+pub mod banks;
 pub mod beat;
 pub mod catalog;
 pub mod clock;
@@ -21,7 +22,6 @@ pub mod gpu_timer;
 pub mod handle;
 pub mod hue;
 pub mod identify;
-pub mod layers;
 pub mod me;
 pub mod mixer;
 pub mod multiview;

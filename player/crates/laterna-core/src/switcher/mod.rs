@@ -541,9 +541,9 @@ impl Desk {
                     log::info!("active ME: {}", h.name);
                 }
             }
-            ShowCommand::Layer(MeId(i), n) => {
+            ShowCommand::Bank(MeId(i), n) => {
                 if let Some(h) = self.mes.get(i) {
-                    show.state.set_layer(&h.name, n);
+                    show.state.set_bank(&h.name, n);
                 }
             }
             ShowCommand::ReloadOnAir(on) => {
@@ -713,7 +713,7 @@ impl Desk {
                 name: h.name.clone(),
                 size: (h.frames.width, h.frames.height),
                 view: h.view(),
-                layer: show.state.layer(&h.name),
+                bank: show.state.bank(&h.name),
                 window: self.windows.get(i).copied(),
             })
             .collect();
@@ -811,7 +811,7 @@ mod tests {
         until(&h, "auto", |s| rows(s) == (some("02-glow"), some("01-red")));
     }
 
-    /// A key armed from the grid and taken with the next CUT; the active ME and its layer are the switcher's.
+    /// A key armed from the grid and taken with the next CUT; the active ME and its bank are the switcher's.
     #[test]
     fn keys_and_the_active_me() {
         let _gl = gl::TEST_LOCK.lock();
@@ -822,9 +822,9 @@ mod tests {
         until(&h, "armed", |s| s.mes[0].view.keys.get(1).is_some_and(|k| k.tie && k.src.as_deref() == Some("video/03-lt-key")));
         h.send(Command::Me(MeId(0), MeCommand::Cut));
         until(&h, "on air", |s| s.mes[0].view.keys[1].on);
-        h.send(Command::Show(ShowCommand::Layer(MeId(0), 2)));
+        h.send(Command::Show(ShowCommand::Bank(MeId(0), 2)));
         h.send(Command::Show(ShowCommand::ActiveMe(MeId(5))));
-        until(&h, "layer", |s| s.mes[0].layer == 2 && s.active == 0);
+        until(&h, "bank", |s| s.mes[0].bank == 2 && s.active == 0);
     }
 
     /// Values are kept per scene; a preset brings them back.

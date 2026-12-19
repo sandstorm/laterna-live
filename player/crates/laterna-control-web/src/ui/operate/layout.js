@@ -13,7 +13,7 @@ let pendingAt = 0;
 
 export function layout() {
   const l = pendingLayout ?? state.layout ?? {};
-  return { order: l.order ?? [], restart: l.restart ?? {}, cap: l.cap ?? {}, scale: l.scale ?? {}, vis: l.vis ?? {}, layers: l.layers ?? {}, names: l.names ?? {} };
+  return { order: l.order ?? [], restart: l.restart ?? {}, cap: l.cap ?? {}, scale: l.scale ?? {}, vis: l.vis ?? {}, banks: l.banks ?? {}, names: l.names ?? {} };
 }
 
 /** a patch's name for its id (sources on air are named by id: "video/03-lt-bar") */
@@ -48,12 +48,12 @@ export function columns(group) {
 /** the page's fields of two layouts, whatever the order of their keys */
 export const layoutText = (l) => {
   const sorted = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
-  return JSON.stringify(["order", "restart", "cap", "scale", "vis", "layers", "names"].map((k) => sorted(l?.[k] ?? {})));
+  return JSON.stringify(["order", "restart", "cap", "scale", "vis", "banks", "names"].map((k) => sorted(l?.[k] ?? {})));
 };
 const sameLayout = (a, b) => layoutText(a) === layoutText(b);
 
 export function saveLayout(l) {
-  const out = { order: l.order.length ? l.order : columns().map((i) => state.entries[i].id), restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, layers: l.layers, names: l.names };
+  const out = { order: l.order.length ? l.order : columns().map((i) => state.entries[i].id), restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, banks: l.banks, names: l.names };
   pendingLayout = out;
   pendingAt = Date.now();
   rebuild();

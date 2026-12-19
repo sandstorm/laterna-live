@@ -206,7 +206,7 @@ pub enum ShowCommand {
     Rescan,
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
-    /// the layout (order, buttons, caps, scales, layers), in effect at once
+    /// the layout (order, buttons, caps, scales, banks), in effect at once
     Layout(Layout),
     /// a scene is a background or a key from now on
     Role(SceneId, Role),
@@ -215,8 +215,8 @@ pub enum ShowCommand {
     Select(Option<SceneId>),
     /// the ME control surfaces act on
     ActiveMe(MeId),
-    /// the layer (`layers`) an ME shows on control surfaces
-    Layer(MeId, usize),
+    /// the bank (`banks`) an ME shows on control surfaces
+    Bank(MeId, usize),
     /// a scene saved in the editor reloads on air too, or only on preview
     ReloadOnAir(bool),
     /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
@@ -243,13 +243,13 @@ pub enum BeatCommand {
     Settings(Value),
 }
 
-/// What the controller shows: its device, the ME and layer it is on, the SEL scene, its faders.
+/// What the controller shows: its device, the ME and bank it is on, the SEL scene, its faders.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct ControllerView {
     /// the connected device's port (None: none is connected)
     pub device: Option<String>,
     pub me: String,
-    pub layer: usize,
+    pub bank: usize,
     pub sel: Option<String>,
     pub faders: Vec<FaderView>,
 }

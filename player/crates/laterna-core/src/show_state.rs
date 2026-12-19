@@ -1,11 +1,11 @@
 //! What a show keeps between two runs: the operator page's arrangement of the scenes (order, visible buttons,
-//! layers, names, roles, restart on take, frame rate caps, render scales), the scenes' control values, presets and
+//! banks, names, roles, restart on take, frame rate caps, render scales), the scenes' control values, presets and
 //! what the values follow (the beat, the sound), the beat's input, the MEs' brightness, what was on program and
 //! preview, and the SEL scene. One `ShowState` for the show; a `Store` (store.rs) keeps it.
 //!
 //! The JSON (`<show>/state.json`; the page reads it as "layout" and sends the arrangement, `Layout`), field by field:
 //! `{"version": 3, "order": [ids], "roles": {id: "key"}, "restart": {id: bool}, "cap": {id: {"fps", "blend"}},
-//! "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "layers": {ME: …},
+//! "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "banks": {ME: …},
 //! "names": {id: name}, "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}}, "anims": {id:
 //! {name: follow}}, "animsOff": {id: {name: {mode: follow}}}, "presetAnims": {id: {"1".."14": {name: follow} |
 //! null}}, "brightness": {ME: 0..1}, "on": {ME: {"pgm", "pvw"}}, "beat": {…} | null, "sel": id | null}`. A scene not
@@ -142,9 +142,9 @@ pub struct OnAir {
     pub pvw: Option<String>,
 }
 
-/// An ME's layers (layers.rs): columns per layer, the scenes in them (None: one after the other), their names.
+/// An ME's banks (banks.rs): columns per bank, the scenes in them (None: one after the other), their names.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct MeLayers {
+pub struct MeBanks {
     #[serde(default = "first_cols")]
     pub cols: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -154,10 +154,10 @@ pub struct MeLayers {
 }
 
 fn first_cols() -> u64 {
-    *crate::layers::COLS.start()
+    *crate::banks::COLS.start()
 }
 
-/// The part the page edits as a whole (setup, ⚙, layers): what it sends as `{"layout": …}`. "order" is required.
+/// The part the page edits as a whole (setup, ⚙, banks): what it sends as `{"layout": …}`. "order" is required.
 #[derive(Clone, Default, PartialEq, Debug, Deserialize)]
 pub struct Layout {
     pub order: Vec<String>,
@@ -170,7 +170,7 @@ pub struct Layout {
     #[serde(default)]
     pub vis: BTreeMap<String, BTreeMap<String, BTreeMap<String, bool>>>,
     #[serde(default)]
-    pub layers: BTreeMap<String, MeLayers>,
+    pub banks: BTreeMap<String, MeBanks>,
     #[serde(default)]
     pub names: BTreeMap<String, Value>,
 }
@@ -197,7 +197,7 @@ pub struct ShowState {
     scale: BTreeMap<String, RenderScale>,
     /// visible buttons: ME or "*", row ("pvw", "pgm", "key1".."key8"), id
     vis: BTreeMap<String, BTreeMap<String, BTreeMap<String, bool>>>,
-    layers: BTreeMap<String, MeLayers>,
+    banks: BTreeMap<String, MeBanks>,
     /// what the page calls a scene instead of its folder's name, by id (strings)
     names: BTreeMap<String, Value>,
     /// control values set, by id
@@ -235,7 +235,7 @@ impl Default for ShowState {
             cap: Default::default(),
             scale: Default::default(),
             vis: Default::default(),
-            layers: Default::default(),
+            banks: Default::default(),
             names: Default::default(),
             params: Default::default(),
             presets: Default::default(),
@@ -267,7 +267,7 @@ impl ShowState {
     }
 
     /// Only what makes sense: caps above 0 fps (at most 240), scales of a half or a quarter, row names in "vis",
-    /// brightness 0..1, layers and names as the page can show them.
+    /// brightness 0..1, banks and names as the page can show them.
     fn cleaned(mut self) -> ShowState {
         self.version = VERSION;
         self.cap.retain(|_, c| c.fps > 0.0);
@@ -281,15 +281,15 @@ impl ShowState {
         for b in self.brightness.values_mut() {
             *b = if b.is_finite() { b.clamp(0.0, 1.0) } else { 1.0 };
         }
-        self.layers = self.layers.into_iter().map(|(me, l)| (me, crate::layers::cleaned(l))).collect();
-        self.names = self.names.into_iter().filter_map(|(id, n)| Some((id, Value::String(crate::layers::clean_name(&n)?)))).collect();
+        self.banks = self.banks.into_iter().map(|(me, l)| (me, crate::banks::cleaned(l))).collect();
+        self.names = self.names.into_iter().filter_map(|(id, n)| Some((id, Value::String(crate::banks::clean_name(&n)?)))).collect();
         self.beat = self.beat.map(|b| BeatSettings::default().with(&serde_json::to_value(b).unwrap_or_default()));
         self
     }
 
     /// With the page's layout; the rest (values, presets, brightness, …) stays.
     pub fn with_layout(self, l: Layout) -> ShowState {
-        ShowState { order: l.order, restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, layers: l.layers, names: l.names, ..self }.cleaned()
+        ShowState { order: l.order, restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, banks: l.banks, names: l.names, ..self }.cleaned()
     }
 
     /// The columns' order, by id (the scenes not named follow as the catalog lists them).
@@ -297,9 +297,9 @@ impl ShowState {
         &self.order
     }
 
-    /// An ME's own layers (None: its scenes one after the other).
-    pub fn layers(&self, me: &str) -> Option<&MeLayers> {
-        self.layers.get(me)
+    /// An ME's own banks (None: its scenes one after the other).
+    pub fn banks(&self, me: &str) -> Option<&MeBanks> {
+        self.banks.get(me)
     }
 
     /// The beat's input and smoothing, as last chosen (None: never).
@@ -371,13 +371,13 @@ impl ShowState {
         self
     }
 
-    /// These MEs (old name, new name) keep their layers, buttons, brightness and what was on them.
+    /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
     pub fn with_mes_renamed(mut self, renamed: &[(String, String)]) -> ShowState {
         fn moved<T>(m: &mut BTreeMap<String, T>, renamed: &[(String, String)]) {
             let out: Vec<(String, T)> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), m.remove(old)?))).collect();
             m.extend(out);
         }
-        moved(&mut self.layers, renamed);
+        moved(&mut self.banks, renamed);
         moved(&mut self.vis, renamed);
         moved(&mut self.brightness, renamed);
         moved(&mut self.on, renamed);
@@ -517,7 +517,7 @@ mod tests {
     #[test]
     fn round_trip_keeps_everything() {
         let v = json!({"version": 3, "order": ["g/a"], "roles": {"g/a": "key"}, "restart": {"g/a": true}, "cap": {"g/a": {"fps": 2.0, "blend": false}},
-            "scale": {"g/a": {"div": 2, "dither": true}}, "vis": {"*": {"pvw": {"g/a": false}}}, "layers": {"LED": {"cols": 8, "slots": [["g/a", null]]}},
+            "scale": {"g/a": {"div": 2, "dither": true}}, "vis": {"*": {"pvw": {"g/a": false}}}, "banks": {"LED": {"cols": 8, "slots": [["g/a", null]]}},
             "names": {"g/a": "Opener"}, "params": {"g/a": {"level": 0.5}}, "presets": {"g/a": {"3": {"level": 1.0}}},
             "anims": {"g/a": {"level": {"mode": "beat"}}}, "animsOff": {"g/a": {"level": {"audio": {"mode": "audio"}}}},
             "presetAnims": {"g/a": {"3": null}}, "brightness": {"LED": 0.5}, "on": {"LED": {"pgm": "g/a", "pvw": null}},

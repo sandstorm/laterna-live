@@ -83,7 +83,7 @@ laterna --help                      # all flags (put the show folder first)
 ### The control page
 
 - **On an iPad:** Safari, Share, *Add to Home Screen*. It then opens without Safari's bars, with the PIN.
-- **PVW / PGM / CUT / AUTO** work as on an ATEM. One column per patch, 8 per page: swipe, or ▶ ◀. The controller turns along.
+- **PVW / PGM / CUT / AUTO** work as on an ATEM. One column per patch, in eight banks of 8 to 16 columns: swipe, or ▶ ◀. The controller turns along.
 - **⋯** holds what is not needed all the time: outputs, editor, the AUTO and key times, windows, the log.
 - **FTB** is only key **B** in the switcher's windows; while faded, the page has a button to fade up.
 - **KEY rows** put a patch over the program, keyed by its alpha. Patches whose role is key show up there; a new patch is a
@@ -113,7 +113,7 @@ laterna --help                      # all flags (put the show folder first)
 
 Each patch button shows what the patch costs per frame (CPU and GPU ms).
 
-What the page arranges and sets (columns, buttons, layers, values, presets, brightness, what was on air) is kept in
+What the page arranges and sets (columns, buttons, banks, values, presets, brightness, what was on air) is kept in
 `<show>/state.json`, written half a second after the last change. The shows in this repository track theirs: their
 starting state. A `layout.json` (the file's name before) is not read; the log says so and the show starts empty.
 

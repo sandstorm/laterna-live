@@ -1,18 +1,18 @@
-//! Layers, as on a mixing desk: eight sets of columns per ME, one of them on control surfaces at a time. Which scene sits where is free (a scene on several layers, gaps); an ME without an own arrangement has its scenes
-//! one after the other, as many to a layer as it has columns. In the state:
-//! `"layers": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after the
-//! other; scenes in columns past "cols" are kept but not shown; no name: shown as the groups the layer's scenes are from).
+//! Banks, as on a mixing desk: eight sets of columns per ME, one of them on control surfaces at a time. Which scene sits where is free (a scene on several banks, gaps); an ME without an own arrangement has its scenes
+//! one after the other, as many to a bank as it has columns. In the state:
+//! `"banks": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after the
+//! other; scenes in columns past "cols" are kept but not shown; no name: shown as the groups the bank's scenes are from).
 
 use serde_json::Value;
 
 use crate::catalog::Scene;
-use crate::show_state::{MeLayers, ShowState};
+use crate::show_state::{MeBanks, ShowState};
 
-pub const LAYERS: usize = 8;
-/// columns of a layer; the controller has the first 8
+pub const BANKS: usize = 8;
+/// columns of a bank; the controller has the first 8
 pub const COLS: std::ops::RangeInclusive<u64> = 8..=16;
 
-/// Per layer, per column: the catalog index of its scene. All layers are there, empty ones without columns.
+/// Per bank, per column: the catalog index of its scene. All banks are there, empty ones without columns.
 pub type Slots = Vec<Vec<Option<usize>>>;
 
 /// The scenes with a button on this ME, group by group: the state's order first, the rest as the catalog lists them.
@@ -28,22 +28,22 @@ fn in_order(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Vec<u
     cols.into_iter().filter(|&i| rows.iter().any(|r| state.visible(me, r, &scenes[i]))).collect()
 }
 
-/// The layers of an ME (the page has the same: control.html `layersOf`).
-pub fn layers(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Slots {
-    let own = state.layers(me);
+/// The banks of an ME (the page has the same: operate/banks.js `banksOf`).
+pub fn banks(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Slots {
+    let own = state.banks(me);
     let mut all: Slots = match own.and_then(|l| l.slots.as_ref()) {
         Some(ls) => ls.iter().map(|l| l.iter().map(|id| id.as_ref().and_then(|id| scenes.iter().position(|e| e.id == *id))).collect()).collect(),
         None => in_order(state, me, scenes, keys).chunks(own.map_or(*COLS.start(), |l| l.cols) as usize).map(|c| c.iter().map(|i| Some(*i)).collect()).collect(),
     };
-    all.resize(LAYERS, vec![]);
+    all.resize(BANKS, vec![]);
     all
 }
 
-/// An ME's layers with what is not understood left out.
-pub fn cleaned(l: MeLayers) -> MeLayers {
-    let slots = l.slots.map(|ls| ls.into_iter().take(LAYERS).map(|l| l.into_iter().take(*COLS.end() as usize).collect()).collect());
-    let names = l.names.filter(|ns| ns.iter().any(|n| clean_name(n).is_some())).map(|ns| ns.iter().take(LAYERS).map(|n| Value::String(clean_name(n).unwrap_or_default())).collect());
-    MeLayers { cols: l.cols.clamp(*COLS.start(), *COLS.end()), slots, names }
+/// An ME's banks with what is not understood left out.
+pub fn cleaned(l: MeBanks) -> MeBanks {
+    let slots = l.slots.map(|ls| ls.into_iter().take(BANKS).map(|l| l.into_iter().take(*COLS.end() as usize).collect()).collect());
+    let names = l.names.filter(|ns| ns.iter().any(|n| clean_name(n).is_some())).map(|ns| ns.iter().take(BANKS).map(|n| Value::String(clean_name(n).unwrap_or_default())).collect());
+    MeBanks { cols: l.cols.clamp(*COLS.start(), *COLS.end()), slots, names }
 }
 
 /// A name from the page: one short line (None: empty, so the usual one).
@@ -79,19 +79,19 @@ mod tests {
         assert_eq!(in_order(&state(json!({"order": ["b/z"]})), "LED", &two, 0), vec![1, 2, 0], "group by group, as on the page");
 
         let many: Vec<Scene> = (0..20).map(|i| entry(&format!("g/{:02}", i))).collect();
-        let l = layers(&ShowState::default(), "LED", &many, 0);
-        assert_eq!((l.len(), l[0].len(), l[1][0], l[2].len(), l[3].len()), (LAYERS, 8, Some(8), 4, 0));
-        assert_eq!(layers(&state(json!({"layers": {"LED": {"cols": 12}}})), "LED", &many, 0)[1].len(), 8);
+        let l = banks(&ShowState::default(), "LED", &many, 0);
+        assert_eq!((l.len(), l[0].len(), l[1][0], l[2].len(), l[3].len()), (BANKS, 8, Some(8), 4, 0));
+        assert_eq!(banks(&state(json!({"banks": {"LED": {"cols": 12}}})), "LED", &many, 0)[1].len(), 8);
     }
 
     #[test]
     fn arranged() {
         let es = [entry("a"), entry("b")];
-        let layers_of = |v: Value| layers(&state(json!({"layers": v})), "LED", &es, 0);
-        let l = layers_of(json!({"LED": {"cols": 99, "slots": [["b", null, "gone", "a"], ["b"]]}}));
+        let banks_of = |v: Value| banks(&state(json!({"banks": v})), "LED", &es, 0);
+        let l = banks_of(json!({"LED": {"cols": 99, "slots": [["b", null, "gone", "a"], ["b"]]}}));
         assert_eq!(l[0], [Some(1), None, None, Some(0)], "gaps stay, a scene that is gone leaves one");
-        assert_eq!(l[1], [Some(1)], "on two layers");
-        let cleaned = |v: Value| state(json!({"layers": {"LED": v}})).to_json()["layers"]["LED"].clone();
+        assert_eq!(l[1], [Some(1)], "on two banks");
+        let cleaned = |v: Value| state(json!({"banks": {"LED": v}})).to_json()["banks"]["LED"].clone();
         assert_eq!(cleaned(json!({"cols": 99})), json!({"cols": 16}));
         let far = json!({"cols": 8, "slots": [[null, null, null, null, null, null, null, null, null, "a"]]});
         assert_eq!(cleaned(far.clone()), far, "fewer columns: what is further right is kept");

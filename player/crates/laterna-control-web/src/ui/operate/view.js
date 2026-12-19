@@ -1,4 +1,4 @@
-// What Operate shows: the grid, or the arrange mode (all layers of the ME at once); and when either is built again.
+// What Operate shows: the grid, or the arrange mode (all banks of the ME at once); and when either is built again.
 
 export let arranging = false;
 export function toggleArrange() {

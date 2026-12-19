@@ -59,7 +59,7 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
                 "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
-                "automix": v.automix, "layer": m.layer, "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
+                "automix": v.automix, "bank": m.bank, "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
                 "down": down(v),
                 "retryIn": v.retry_in, "wrongHz": v.wrong_hz, "targetFps": v.target_fps, "gpuParts": gpu_parts(v, &cost_of),
                 "health": health(v, on_air, v.pgm.as_ref().map_or(0.0, |p| s.per_frame.cap(&p.0).fps), gpu),
@@ -103,7 +103,7 @@ fn down(v: &MeView) -> Vec<Value> {
 
 pub fn controller(c: &ControllerView) -> Value {
     json!({
-        "device": c.device, "me": c.me, "layer": c.layer + 1, "sel": c.sel,
+        "device": c.device, "me": c.me, "bank": c.bank + 1, "sel": c.sel,
         "faders": c.faders.iter().map(|f| json!({"label": f.label, "value": f.value, "hw": f.hw, "caught": f.caught})).collect::<Vec<_>>(),
     })
 }

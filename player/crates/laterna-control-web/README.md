@@ -103,9 +103,9 @@ src/ui/operate.html            Operate: the page, its build and socket port, mod
   operate/link.js      the WebSocket and polling, message / act, the state as last received
   operate/view.js      grid or arrange mode, and when either is built again
   operate/layout.js    the show's layout (order, visibility per row, names, caps), saved and pending
-  operate/layers.js    the 8 layers of an ME, the one shown, a scene's rows
-  operate/grid.js      the grid (layers, SEL, KEY, PGM, PVW) and its tally
-  operate/arrange.js   the arrange mode: every layer of the ME, scenes dragged into place
+  operate/banks.js     the 8 banks of an ME, the one shown, a scene's rows
+  operate/grid.js      the grid (banks, SEL, KEY, PGM, PVW) and its tally
+  operate/arrange.js   the arrange mode: every bank of the ME, scenes dragged into place
   operate/strip.js     the SEL strip: the selected scene, presets, its controls kept up to date
   operate/controls.js  one control per kind (fader, hue fader, switch, choice, pad, images, text, event)
   operate/settings.js  a scene's restart on take, frame rate, resolution, name, rows

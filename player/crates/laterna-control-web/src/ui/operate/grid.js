@@ -1,8 +1,8 @@
-// The grid: the layer's columns with the rows of the APC (the layers, SEL, KEY 1..n, PGM, PVW); what is on air colours it.
+// The grid: the bank's columns with the rows of the APC (the banks, SEL, KEY 1..n, PGM, PVW); what is on air colours it.
 import { $, el } from "../common.js";
 import { state, act } from "./link.js";
 import { layout, nameOf, keyRow, rowsOf, rowLabel, visible } from "./layout.js";
-import { LAYERS, colsOf, layersOf, layerOf, showLayer, layerName } from "./layers.js";
+import { BANKS, colsOf, banksOf, bankOf, showBank, bankName } from "./banks.js";
 import { arranging } from "./view.js";
 import { selected, select } from "./strip.js";
 import { showCost } from "./health.js";
@@ -50,24 +50,24 @@ function costBar() {
   return c;
 }
 
-/** the visible PVW buttons of the layer, in order (keys 1-9) */
+/** the visible PVW buttons of the bank, in order (keys 1-9) */
 export let sceneOrder = [];
-/** the layer's columns: the layers, SEL, KEY 1..n, PGM, PVW (the rows of the APC) */
+/** the bank's columns: the banks, SEL, KEY 1..n, PGM, PVW (the rows of the APC) */
 export function buildGrid(b) {
-  const l = layout(), es = state.entries, rows = rowsOf(b), ls = layersOf(b), now = layerOf(b), cols = colsOf(b), all = ls[now];
+  const l = layout(), es = state.entries, rows = rowsOf(b), ls = banksOf(b), now = bankOf(b), cols = colsOf(b), all = ls[now];
   const scroll = document.querySelector(".gridwrap")?.scrollLeft ?? 0;
   const g = el("div", "grid");
   g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   g.style.minWidth = `${cols * 78 - 6}px`;
   $("strip").style.setProperty("--cols", cols);
-  const tracks = ["34px", "5px", "42px"], labels = [el("div", "rl", "LAYER"), el("div", "rule"), el("div", "rl sel", "SEL")], cells = [];
+  const tracks = ["34px", "5px", "42px"], labels = [el("div", "rl", "BANK"), el("div", "rule"), el("div", "rl sel", "SEL")], cells = [];
   for (let k = 0; k < cols; k++) {
-    if (k >= LAYERS) { cells.push(el("div")); continue; }
-    const name = layerName(b, k, ls[k]);
-    const bt = el("button", "layb" + (k === now ? " on" : "") + (name ? "" : " none"), String(k + 1));
+    if (k >= BANKS) { cells.push(el("div")); continue; }
+    const name = bankName(b, k, ls[k]);
+    const bt = el("button", "bankb" + (k === now ? " on" : "") + (name ? "" : " none"), String(k + 1));
     if (name) bt.append(el("small", "", name));
     bt.title = name;
-    bt.onclick = () => showLayer(k);
+    bt.onclick = () => showBank(k);
     cells.push(bt);
   }
   cells.push(el("div", "rule all"));
@@ -79,7 +79,7 @@ export function buildGrid(b) {
     bt.onclick = () => select(selected === id ? null : id);
     cells.push(bt);
   }
-  // numbers 1-9: the visible PVW buttons of the layer
+  // numbers 1-9: the visible PVW buttons of the bank
   sceneOrder = all.filter((i) => i != null && visible(l, b, "pvw", es[i]));
   for (const row of rows) {
     if (row === "pgm" && rows[0] !== "pgm") {
@@ -109,7 +109,7 @@ export function buildGrid(b) {
   gw.scrollLeft = scroll;
 }
 
-/** a swipe over the columns: the next layer (where they all fit; else it scrolls) */
+/** a swipe over the columns: the next bank (where they all fit; else it scrolls) */
 function swipes(gw) {
   let from = null;
   gw.addEventListener("touchstart", (ev) => { const t = ev.touches[0]; from = ev.touches.length === 1 && gw.scrollWidth <= gw.clientWidth + 2 ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
@@ -119,7 +119,7 @@ function swipes(gw) {
     from = null;
     if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
     ev.preventDefault(); // no press of the button it began on
-    showLayer(layerOf(state.mes[state.active]) + (dx < 0 ? 1 : -1));
+    showBank(bankOf(state.mes[state.active]) + (dx < 0 ? 1 : -1));
   });
 }
 

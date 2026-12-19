@@ -340,4 +340,19 @@ mod tests {
         write_json(&r.join("new.json"), &json!({})).unwrap();
         assert_eq!(std::fs::metadata(r.join("new.json")).unwrap().permissions().mode() & 0o777, 0o644);
     }
+
+    /// The shows in the repository load with every key of their state.json understood (a key the state does not
+    /// know is dropped on the next save).
+    #[test]
+    fn tracked_states_load_whole() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        for show in ["shows/bauchbinde", "shows/neoscon", "shows/neoscon-live", "tutorial/show"] {
+            let v = read(&repo.join(show).join(STATE));
+            let back = ShowState::from_json(&v).unwrap_or_else(|e| panic!("{}: {}", show, e)).to_json();
+            for k in v.as_object().unwrap().keys() {
+                assert!(back.get(k).is_some(), "{}: \"{}\" is not read", show, k);
+            }
+            assert_eq!(back["banks"], v["banks"], "{}", show);
+        }
+    }
 }

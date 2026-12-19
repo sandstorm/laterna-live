@@ -25,7 +25,7 @@ pub struct Snapshot {
     pub groups: Vec<Group>,
     /// per scene, in the order of `scenes`
     pub info: Vec<SceneInfo>,
-    /// what is kept between runs: order, buttons, layers, values, presets, follows, the SEL scene
+    /// what is kept between runs: order, buttons, banks, values, presets, follows, the SEL scene
     pub state: Arc<ShowState>,
     /// what the MEs read in every frame (frame rate caps, render scales, restart on take)
     pub per_frame: Arc<PerFrame>,
@@ -61,8 +61,8 @@ pub struct MeSnapshot {
     /// its frame size
     pub size: (i32, i32),
     pub view: Arc<MeView>,
-    /// the layer control surfaces show
-    pub layer: usize,
+    /// the bank control surfaces show
+    pub bank: usize,
     /// its output window (None: started without windows)
     pub window: Option<OutputWindow>,
 }

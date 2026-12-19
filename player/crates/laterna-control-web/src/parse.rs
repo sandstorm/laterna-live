@@ -58,7 +58,7 @@ pub fn act(v: &Value, s: &Snapshot) -> Result<Command, String> {
 /// controls (the SEL strip): {"param": {id, name, value}}, {"hue": {id, name, pos}}, {"anim": {id, name, anim}} (what
 /// the value follows; null: fixed), {"follow": {id, name}} (the next of fixed, beat, sound), {"preset": {id, slot,
 /// op: "store" | "recall"}}, {"reset": id}, {"randomize": id}; {"beat": …} (see `beat`), {"sel": id | null},
-/// {"layer": {me: name, n}}, {"role": {id, role: "background" | "key"}}.
+/// {"bank": {me: name, n}}, {"role": {id, role: "background" | "key"}}.
 pub fn message(v: &Value, s: &Snapshot) -> Result<Command, String> {
     if let Some(a) = v.get("act") {
         return act(a, s);
@@ -108,9 +108,9 @@ pub fn message(v: &Value, s: &Snapshot) -> Result<Command, String> {
     if let Some(sel) = v.get("sel") {
         return Ok(Command::Show(ShowCommand::Select(sel.as_str().map(SceneId::from))));
     }
-    if let Some(p) = v.get("layer") {
-        let me = s.mes.iter().position(|m| Some(m.name.as_str()) == p["me"].as_str()).ok_or("layer {me, n}: no such ME")?;
-        return Ok(Command::Show(ShowCommand::Layer(MeId(me), p["n"].as_u64().unwrap_or(0) as usize)));
+    if let Some(p) = v.get("bank") {
+        let me = s.mes.iter().position(|m| Some(m.name.as_str()) == p["me"].as_str()).ok_or("bank {me, n}: no such ME")?;
+        return Ok(Command::Show(ShowCommand::Bank(MeId(me), p["n"].as_u64().unwrap_or(0) as usize)));
     }
     Err("unknown message".into())
 }
@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(message(&json!({"randomize": "sh/a"}), &s), values(ValueCommand::Randomize));
         assert_eq!(message(&json!({"sel": "sh/a"}), &s), Ok(Command::Show(ShowCommand::Select(Some("sh/a".into())))));
         assert_eq!(message(&json!({"sel": null}), &s), Ok(Command::Show(ShowCommand::Select(None))));
-        assert_eq!(message(&json!({"layer": {"me": "STAGE", "n": 2}}), &s), Ok(Command::Show(ShowCommand::Layer(MeId(1), 2))));
+        assert_eq!(message(&json!({"bank": {"me": "STAGE", "n": 2}}), &s), Ok(Command::Show(ShowCommand::Bank(MeId(1), 2))));
         assert_eq!(message(&json!({"role": {"id": "sh/a", "role": "key"}}), &s), Ok(Command::Show(ShowCommand::Role("sh/a".into(), Role::Key))));
         assert!(message(&json!({"role": {"id": "sh/a", "role": "lt"}}), &s).is_err());
         assert_eq!(message(&json!({"beat": {"tap": true}}), &s), Ok(Command::Show(ShowCommand::Beat(BeatCommand::Tap))));

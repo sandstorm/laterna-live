@@ -23,8 +23,8 @@ pub struct State {
     restart_backgrounds: bool,
     /// a measuring run: what was on air last is neither used nor changed
     pub measuring: AtomicBool,
-    /// the layer shown, per ME (not kept)
-    layer: Mutex<HashMap<String, usize>>,
+    /// the bank shown, per ME (not kept)
+    bank: Mutex<HashMap<String, usize>>,
 }
 
 impl State {
@@ -40,7 +40,7 @@ impl State {
             store,
             restart_backgrounds,
             measuring: AtomicBool::new(false),
-            layer: Default::default(),
+            bank: Default::default(),
         })
     }
 
@@ -87,12 +87,12 @@ impl State {
         self.state.lock().clone()
     }
 
-    /// The layer (`layers`) an ME shows on control surfaces.
-    pub fn layer(&self, me: &str) -> usize {
-        self.layer.lock().get(me).copied().unwrap_or(0)
+    /// The bank (`banks`) an ME shows on control surfaces.
+    pub fn bank(&self, me: &str) -> usize {
+        self.bank.lock().get(me).copied().unwrap_or(0)
     }
-    pub fn set_layer(&self, me: &str, n: usize) {
-        self.layer.lock().insert(me.to_string(), n.min(crate::layers::LAYERS - 1));
+    pub fn set_bank(&self, me: &str, n: usize) {
+        self.bank.lock().insert(me.to_string(), n.min(crate::banks::BANKS - 1));
     }
 
     /// The SEL scene (whose controls are shown).
@@ -121,7 +121,7 @@ impl State {
         self.change(|s| s.clone().with_last_on(me, on));
     }
 
-    /// These MEs (old name, new name) keep their layers, buttons, brightness and what was on them.
+    /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
     pub fn rename_mes(&self, renamed: &[(String, String)]) {
         self.change(|s| s.clone().with_mes_renamed(renamed));
     }

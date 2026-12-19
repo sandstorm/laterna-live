@@ -2,7 +2,7 @@
 import { el } from "../common.js";
 import { state, redraw } from "./link.js";
 import { layout, saveLayout, restartOf } from "./layout.js";
-import { rowButtons } from "./layers.js";
+import { rowButtons } from "./banks.js";
 import { nameField } from "./widgets.js";
 
 const CAPS = [0, 30, 15, 10, 5, 2, 1];

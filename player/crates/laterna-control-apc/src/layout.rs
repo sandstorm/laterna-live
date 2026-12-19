@@ -2,8 +2,8 @@
 //! the active ME and switches it.
 //!
 //! The 8 × 8 pads, top to bottom (fixed: rows never move up when an ME has fewer keys), the columns the ME's
-//! scenes (the first 8 of the layer):
-//!   row 0   the layer (laterna_core::layers): which patches the columns are
+//! scenes (the first 8 of the bank):
+//!   row 0   the bank (laterna_core::banks): which patches the columns are
 //!   row 1   SEL (blue): the patch whose controls the faders move; a press on a pad of rows 2 to 5 selects it too
 //!   row 2-3 KEY 1, KEY 2: arm / disarm the patch as that key (armed blinks); CUT or AUTO takes it
 //!   row 4   PGM: straight on air
@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use laterna_core::catalog::Scene;
 use laterna_core::command::{BeatCommand, Command, ControllerView, KeyCommand, MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
-use laterna_core::layers::{layers, Slots};
+use laterna_core::banks::{banks, Slots};
 use laterna_core::show_state::PRESETS;
 use laterna_core::snapshot::{ParamKind, Snapshot};
 use serde_json::json;
@@ -31,7 +31,7 @@ use crate::device::{Button, ButtonLight, Colour, Input, Led, Light, FADERS};
 use crate::pickup::{Pickup, Target};
 
 /// pad rows from the top
-const ROW_LAYER: usize = 0;
+const ROW_BANK: usize = 0;
 const ROW_SEL: usize = 1;
 const ROW_KEY: usize = 2;
 const KEY_ROWS: usize = 2;
@@ -55,24 +55,24 @@ const HOLD: Duration = Duration::from_millis(600);
 struct ApcView<'a> {
     s: &'a Snapshot,
     me: usize,
-    layers: Slots,
-    /// the layer shown
-    layer: usize,
+    banks: Slots,
+    /// the bank shown
+    bank: usize,
 }
 
 impl<'a> ApcView<'a> {
     fn of(s: &'a Snapshot) -> Option<ApcView<'a>> {
         let me = s.active.min(s.mes.len().checked_sub(1)?);
         let m = &s.mes[me];
-        let layers = layers(&s.state, &m.name, &s.scenes, m.view.keys.len());
-        Some(ApcView { me, layers, layer: m.layer, s })
+        let banks = banks(&s.state, &m.name, &s.scenes, m.view.keys.len());
+        Some(ApcView { me, banks, bank: m.bank, s })
     }
     fn me_name(&self) -> &str {
         &self.s.mes[self.me].name
     }
-    /// the scene in a column of the layer shown
+    /// the scene in a column of the bank shown
     fn at(&self, col: usize) -> Option<&'a Scene> {
-        self.layers[self.layer].get(col).copied().flatten().map(|i| &self.s.scenes[i])
+        self.banks[self.bank].get(col).copied().flatten().map(|i| &self.s.scenes[i])
     }
     fn keys(&self) -> usize {
         self.s.mes[self.me].view.keys.len()
@@ -159,11 +159,11 @@ impl Layout {
         out
     }
 
-    /// Where the controller is (the active ME, its layer, the SEL scene, the faders); `None` without an ME.
+    /// Where the controller is (the active ME, its bank, the SEL scene, the faders); `None` without an ME.
     pub fn controller(&self, s: &Snapshot, device: &str) -> Option<ControllerView> {
         let v = ApcView::of(s)?;
         let faders = self.faders.view(&v.targets());
-        Some(ControllerView { device: Some(device.to_string()), me: v.me_name().to_string(), layer: v.layer, sel: v.sel(), faders })
+        Some(ControllerView { device: Some(device.to_string()), me: v.me_name().to_string(), bank: v.bank, sel: v.sel(), faders })
     }
 
     fn release(&mut self, row: usize, col: usize, s: &Snapshot) -> Vec<Command> {
@@ -217,8 +217,8 @@ impl Layout {
             self.held = Some((slot, id, now));
             return vec![];
         }
-        if row == ROW_LAYER {
-            return vec![Command::Show(ShowCommand::Layer(MeId(v.me), col))];
+        if row == ROW_BANK {
+            return vec![Command::Show(ShowCommand::Bank(MeId(v.me), col))];
         }
         let Some(e) = v.at(col) else { return vec![] };
         let id = SceneId(e.id.clone());
@@ -282,9 +282,9 @@ impl Layout {
                             Light::Off
                         }
                     }
-                    (ROW_LAYER, _) if s.layer == col => Light::On(Colour::Yellow),
-                    (ROW_LAYER, _) if s.layers[col].iter().any(|c| c.is_some()) => Light::On(Colour::Grey),
-                    (ROW_LAYER, _) | (_, None) => Light::Off,
+                    (ROW_BANK, _) if s.bank == col => Light::On(Colour::Yellow),
+                    (ROW_BANK, _) if s.banks[col].iter().any(|c| c.is_some()) => Light::On(Colour::Grey),
+                    (ROW_BANK, _) | (_, None) => Light::Off,
                     (ROW_SEL, Some(e)) => Light::On(if sel.as_deref() == Some(e.id.as_str()) { Colour::Blue } else { Colour::Grey }),
                     (r, Some(e)) if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                         let k = r - ROW_KEY;
@@ -420,13 +420,13 @@ mod tests {
         a.button(Button::Shift, true);
         assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Key(1, KeyCommand::Auto))]);
         a.button(Button::Shift, false);
-        // another layer: empty until a scene is put there
-        assert_eq!(a.press(ROW_LAYER, 1), [Command::Show(ShowCommand::Layer(MeId(0), 1))]);
+        // another bank: empty until a scene is put there
+        assert_eq!(a.press(ROW_BANK, 1), [Command::Show(ShowCommand::Bank(MeId(0), 1))]);
         let mut snap = show(ShowState::default());
-        snap.mes[0].layer = 1;
+        snap.mes[0].bank = 1;
         a.s = snap.clone();
         assert!(a.press(ROW_PVW, 2).is_empty());
-        let state = ShowState::default().with_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "layers": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
+        let state = ShowState::default().with_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "banks": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
         snap.state = Arc::new(state);
         a.s = snap;
         assert_eq!(a.press(ROW_PVW, 2)[1], me(MeCommand::Cue("sh/b".into())));

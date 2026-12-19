@@ -50,7 +50,7 @@ const UI_FILES: &[(&str, &str)] = ui_files![
     "operate/link.js",
     "operate/view.js",
     "operate/layout.js",
-    "operate/layers.js",
+    "operate/banks.js",
     "operate/widgets.js",
     "operate/flyout.js",
     "operate/health.js",

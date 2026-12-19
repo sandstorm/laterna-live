@@ -41,8 +41,8 @@ assert_eq!(device::encode(&Led::Pad { row: 7, col: 0, light: Light::On(Colour::R
 `device.rs` knows MIDI and nothing of the show; `layout.rs` knows the show and no MIDI bytes. `lib.rs` connects
 them: it looks for the device every 2 s and runs the loop above while it is there.
 
-The layout (rows top to bottom): the layer, SEL, KEY 1, KEY 2, PGM, PVW, then two rows of the SEL scene's presets.
-Columns are the scenes of the layer the active ME shows. `src/layout.rs` documents every pad and button.
+The layout (rows top to bottom): the bank, SEL, KEY 1, KEY 2, PGM, PVW, then two rows of the SEL scene's presets.
+Columns are the scenes of the bank the active ME shows. `src/layout.rs` documents every pad and button.
 
 A fader takes over only once it reaches the value it moves (pickup), so a fader left somewhere else never makes a
 value jump. Until then `ControllerView` says where it is.
@@ -68,7 +68,7 @@ for c in owner.commands() {
         Command::Me(me, c) => {}     // the active ME: Cut, Auto, Cue(id), Program(id), Key(k, Arm(id) | Auto), Brightness(0..1)
         Command::Values(id, c) => {} // the SEL scene: Set, Hue, NextFollow, StorePreset(1..), RecallPreset(1..), Randomize, Reset
         Command::Show(ShowCommand::Controller(v)) => {} // when it changed: v.faders[k] label, value 0..1, hw (where the fader is), caught
-        Command::Show(c) => {}       // Select(id), ActiveMe(me), Layer(me, col), Beat(Tap)
+        Command::Show(c) => {}       // Select(id), ActiveMe(me), Bank(me, col), Beat(Tap)
         _ => {}
     }
 }

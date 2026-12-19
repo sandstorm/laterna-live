@@ -7,7 +7,7 @@
 .sets .gearb { width: 44px; height: 36px; padding: 0; font-size: 18px; line-height: 1; margin-right: -8px; }
 .sets .gearb.on { background: var(--blue); color: #fff; }
 .nm { font: inherit; font-size: 16px; background: var(--btn); color: var(--fg); border: 0; border-radius: 6px; padding: 0 8px; min-width: 0; } .nm::placeholder { color: #777; }
-.lname { height: 44px; width: 100%; } .pname { height: 40px; width: 220px; }
+.bname { height: 44px; width: 100%; } .pname { height: 40px; width: 220px; }
 /* under the grid, in its columns: the SEL patch's settings (its faders 1 to 8 under the 8 columns, as on the APC) and the brightness at the right */
 .desk { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 34px minmax(0, 1fr) 84px; gap: 8px; }
 .desk[hidden] { display: none; }

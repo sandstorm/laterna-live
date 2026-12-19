@@ -2,7 +2,7 @@
 import { $ } from "../common.js";
 import { state, act, start } from "./link.js";
 import { layout, layoutText, settleLayout } from "./layout.js";
-import { layerOf, showLayer } from "./layers.js";
+import { bankOf, showBank } from "./banks.js";
 import { arranging, toggleArrange, needsBuild, builtFor } from "./view.js";
 import { renderMes } from "./mes.js";
 import { buildGrid, tally, sceneOrder } from "./grid.js";
@@ -22,11 +22,11 @@ function render(s) {
   if (!b) return;
   $("editall").hidden = !s.editor;
   // what's on air only colours buttons: the grid is rebuilt for layout changes, never for a take
-  const key = [s.active, arranging, arranging ? selected : "", layerOf(b), layoutText(layout()), (b.keys ?? []).length, JSON.stringify(s.groups),
+  const key = [s.active, arranging, arranging ? selected : "", bankOf(b), layoutText(layout()), (b.keys ?? []).length, JSON.stringify(s.groups),
     s.entries.map((e) => e.id + (e.thumb ?? "") + (e.note ?? "") + e.restart).join("|")].join("#");
   $("arrange").hidden = !arranging;
   $("deck").hidden = $("desk").hidden = arranging;
-  if (needsBuild(key) && !drag && !document.activeElement?.classList?.contains("lname")) {
+  if (needsBuild(key) && !drag && !document.activeElement?.classList?.contains("bname")) {
     builtFor(key);
     if (arranging) buildArrange(b);
     else { buildGrid(b); $("hint").textContent = ""; }
@@ -56,7 +56,7 @@ document.addEventListener("keydown", (ev) => {
   if (!state || ["INPUT", "SELECT"].includes(ev.target.tagName)) return;
   if (ev.key === "Escape" && flyFor) return closeFly();
   if (ev.key === "Escape" && selected) return select(null);
-  if (ev.key === "PageDown" || ev.key === "PageUp") { ev.preventDefault(); return showLayer(layerOf(state.mes[state.active]) + (ev.key === "PageDown" ? 1 : -1)); }
+  if (ev.key === "PageDown" || ev.key === "PageUp") { ev.preventDefault(); return showBank(bankOf(state.mes[state.active]) + (ev.key === "PageDown" ? 1 : -1)); }
   const k = ev.key;
   const map = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
   if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.mes.length; act("me", { me: n }); return; }
