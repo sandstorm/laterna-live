@@ -27,33 +27,47 @@ pub struct Estimate {
     pub in_bar: Option<i64>,
 }
 
-/// The beat that goes on: its position `beat` at the time `at`.
-#[derive(Clone, Copy)]
+/// The beat that goes on: its position `beat` at the time `at`, going on at `bpm`.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid {
-    pub bpm: f64,
-    pub at: f64,
-    pub beat: f64,
+    bpm: f64,
+    at: f64,
+    beat: f64,
 }
 
 impl Grid {
+    /// At the time `at` the beat is at `beat` (0.0, 1.0, … are beats; 0.0, 4.0, … the ones of the bars).
+    pub fn new(bpm: f64, at: f64, beat: f64) -> Grid {
+        Grid { bpm, at, beat }
+    }
+    pub fn bpm(&self) -> f64 {
+        self.bpm
+    }
+    /// Where the beat is at the time `t`.
     pub fn beat(&self, t: f64) -> f64 {
         self.beat + (t - self.at) * self.bpm / 60.0
     }
-    /// Another tempo from `t` on, at the same position.
-    pub fn tempo(&mut self, t: f64, bpm: f64) {
-        self.beat = self.beat(t);
-        self.at = t;
-        self.bpm = bpm.clamp(20.0, 400.0);
+    /// Another tempo from `t` on, at the same position (20..400 bpm).
+    pub fn with_tempo(self, t: f64, bpm: f64) -> Grid {
+        Grid { bpm: bpm.clamp(20.0, 400.0), at: t, beat: self.beat(t) }
+    }
+    /// The same tempo, with the beat at `beat` at the time `t`.
+    pub fn with_beat_at(self, t: f64, beat: f64) -> Grid {
+        Grid { at: t, beat, ..self }
+    }
+    /// Moved by `by` beats (later: ahead).
+    pub fn nudged(self, by: f64) -> Grid {
+        Grid { beat: self.beat + by, ..self }
     }
 }
 
 pub struct Tempo {
-    pub grid: Option<Grid>,
+    grid: Option<Grid>,
     /// the sound sets it (not TAP or a typed tempo)
-    pub auto: bool,
+    auto: bool,
     /// ×2 / ÷2 on what is detected
-    pub factor: f64,
-    pub confidence: f64,
+    factor: f64,
+    confidence: f64,
     taps: Vec<f64>,
     /// estimates in a row that tell another tempo / another phase
     other: (u32, u32),
@@ -72,72 +86,99 @@ impl Default for Tempo {
 }
 
 impl Tempo {
+    /// The beat as it goes on (None: no tempo yet).
+    pub fn grid(&self) -> Option<Grid> {
+        self.grid
+    }
+
+    /// The sound sets the tempo (else TAP or a typed one).
+    pub fn auto(&self) -> bool {
+        self.auto
+    }
+
+    /// How sure the last estimate was, 0..1.
+    pub fn confidence(&self) -> f64 {
+        self.confidence
+    }
+
     /// The tempo so far as the detector finds it (without ×2 / ÷2).
     pub fn known(&self) -> Option<f64> {
         self.grid.as_ref().filter(|_| self.auto).map(|g| g.bpm / self.factor)
+    }
+
+    /// The sound sets the tempo (on), or TAP and typed tempos do; either way without ×2 / ÷2.
+    pub fn set_auto(&mut self, on: bool) {
+        self.auto = on;
+        self.factor = 1.0;
     }
 
     pub fn heard(&mut self, e: Option<Estimate>, now: f64) {
         self.confidence = e.map_or(0.0, |e| e.confidence);
         let Some(e) = e.filter(|e| self.auto && e.confidence > CLEAR) else { return };
         let bpm = e.bpm * self.factor;
-        let Some(g) = &mut self.grid else {
+        let Some(g) = self.grid else {
             if e.confidence > SURE {
-                self.grid = Some(Grid { bpm, at: now - e.ago, beat: e.in_bar.unwrap_or(0) as f64 });
+                self.grid = Some(Grid::new(bpm, now - e.ago, e.in_bar.unwrap_or(0) as f64));
                 self.one_by_hand = false;
             }
             return;
         };
+        self.grid = Some(self.follow(g, e, bpm, now));
+    }
+
+    /// `g` after the estimate `e` (its tempo × the factor: `bpm`).
+    fn follow(&mut self, g: Grid, e: Estimate, bpm: f64, now: f64) -> Grid {
         // at ÷2 every second beat heard is a half one
         let unit = self.factor.min(1.0);
-        if (bpm / g.bpm - 1.0).abs() > 0.04 {
+        let g = if (bpm / g.bpm - 1.0).abs() > 0.04 {
             // another one only when it is heard for some seconds, always the same
             let again = (bpm / self.other_bpm - 1.0).abs() < 0.03;
             self.other.0 = if again { self.other.0 + 1 } else { 1 };
             self.other_bpm = bpm;
             if self.other.0 < 4 || e.confidence < SURE {
-                return;
+                return g;
             }
-            g.tempo(now, bpm);
             self.other = (0, u32::MAX - 1);
             (self.other_one, self.one_by_hand) = (u32::MAX - 1, false);
+            g.with_tempo(now, bpm)
         } else {
             self.other.0 = 0;
-            g.tempo(now, g.bpm + 0.3 * (bpm - g.bpm));
-        }
+            g.with_tempo(now, g.bpm + 0.3 * (bpm - g.bpm))
+        };
         let b = g.beat(now - e.ago) / unit;
         let off = (b.round() - b) * unit;
-        if off.abs() < 0.25 * unit {
+        let g = if off.abs() < 0.25 * unit {
             self.other.1 = 0;
-            g.beat += 0.3 * off;
+            g.nudged(0.3 * off)
         } else {
             self.other.1 += 1;
             if self.other.1 >= 2 {
                 self.other.1 = 0;
-                g.beat += off;
+                return g.nudged(off);
             }
-            return;
-        }
+            return g;
+        };
         // the one of the bar, where the sound has it (at ×2 / ÷2 its bars are others)
-        let Some(in_bar) = e.in_bar.filter(|_| self.factor == 1.0 && !self.one_by_hand) else { return };
+        let Some(in_bar) = e.in_bar.filter(|_| self.factor == 1.0 && !self.one_by_hand) else { return g };
         let by = (in_bar - g.beat(now - e.ago).round() as i64).rem_euclid(4);
         if by == 0 {
             self.other_one = 0;
-            return;
+            return g;
         }
         self.other_one += 1;
-        if self.other_one >= 3 {
-            self.other_one = 0;
-            g.beat += if by == 3 { -1.0 } else { by as f64 };
+        if self.other_one < 3 {
+            return g;
         }
+        self.other_one = 0;
+        g.nudged(if by == 3 { -1.0 } else { by as f64 })
     }
 
     pub fn set(&mut self, now: f64, bpm: f64) {
         self.auto = false;
-        match &mut self.grid {
-            Some(g) => g.tempo(now, bpm),
-            None => self.grid = Some(Grid { bpm: bpm.clamp(20.0, 400.0), at: now, beat: 0.0 }),
-        }
+        self.grid = Some(match self.grid {
+            Some(g) => g.with_tempo(now, bpm),
+            None => Grid::new(bpm.clamp(20.0, 400.0), now, 0.0),
+        });
     }
 
     pub fn tap(&mut self, now: f64) {
@@ -153,27 +194,25 @@ impl Tempo {
         let enough = if self.auto && self.grid.is_some() { 4 } else { 2 };
         if n >= enough && now > self.taps[0] {
             self.set(now, 60.0 * (n - 1) as f64 / (now - self.taps[0]));
-            let g = self.grid.as_mut().unwrap();
-            g.beat = g.beat.round();
+            self.grid = self.grid.map(|g| g.with_beat_at(now, g.beat(now).round()));
         }
     }
 
     /// Now is the one.
     pub fn resync(&mut self, now: f64) {
-        if let Some(g) = &mut self.grid {
+        if let Some(g) = self.grid {
             self.one_by_hand = true;
-            g.beat = (g.beat(now) / BEATS_TO_THE_ONE).round() * BEATS_TO_THE_ONE;
-            g.at = now;
+            self.grid = Some(g.with_beat_at(now, (g.beat(now) / BEATS_TO_THE_ONE).round() * BEATS_TO_THE_ONE));
         }
     }
 
     pub fn scale(&mut self, now: f64, by: f64) {
-        let Some(g) = &mut self.grid else { return };
+        let Some(g) = self.grid else { return };
         if !(20.0..=400.0).contains(&(g.bpm * by)) {
             return;
         }
-        g.tempo(now, g.bpm * by);
-        g.beat *= by;
+        let g = g.with_tempo(now, g.bpm * by);
+        self.grid = Some(g.with_beat_at(now, g.beat(now) * by));
         if self.auto {
             self.factor *= by;
         }
@@ -245,7 +284,7 @@ mod tests {
             tempo.heard(e, secs as f64);
             if secs % 2 == 0 {
                 let heard = e.map_or("-".into(), |e| format!("{:6.1} ({:.2}, {})", e.bpm, e.confidence, e.in_bar.map_or("?".into(), |b| b.to_string())));
-                let g = tempo.grid.as_ref().map_or("-".into(), |g| format!("{:6.1} beat {:.2}", g.bpm, g.beat(secs as f64)));
+                let g = tempo.grid().map_or("-".into(), |g| format!("{:6.1} beat {:.2}", g.bpm(), g.beat(secs as f64)));
                 println!("{:5.1} s  heard {}  shown {}", secs as f64, heard, g);
             }
         }
@@ -266,10 +305,10 @@ mod tests {
         t.heard(Some(Estimate { bpm: 128.0, ago: 0.0, confidence: 0.8, in_bar: None }), 10.0);
         t.tap(11.0);
         t.tap(12.2);
-        assert!(t.auto && (t.grid.as_ref().unwrap().bpm - 128.0).abs() < 0.1);
+        assert!(t.auto() && (t.grid().unwrap().bpm() - 128.0).abs() < 0.1);
         t.tap(13.4);
         t.tap(14.6);
-        assert!(!t.auto && (t.grid.as_ref().unwrap().bpm - 50.0).abs() < 0.1);
+        assert!(!t.auto() && (t.grid().unwrap().bpm() - 50.0).abs() < 0.1);
     }
     #[test]
     fn the_tempo_is_followed_and_corrected() {
@@ -279,30 +318,30 @@ mod tests {
             t.heard(Some(Estimate { bpm, ago: b.fract() * 60.0 / bpm, confidence: 1.0, in_bar: None }), now);
         };
         heard(&mut t, 120.0, 10.1);
-        assert!((t.grid.unwrap().beat(10.5)).fract().abs() < 1e-6, "10.5 s is a beat");
+        assert!((t.grid().unwrap().beat(10.5)).fract().abs() < 1e-6, "10.5 s is a beat");
         // one odd estimate does nothing, a new tempo is taken over
         heard(&mut t, 90.0, 10.6);
-        assert_eq!(t.grid.unwrap().bpm, 120.0);
+        assert_eq!(t.grid().unwrap().bpm(), 120.0);
         for k in 0..12 {
             heard(&mut t, 90.0, 11.1 + k as f64 * 0.5);
         }
-        let g = t.grid.unwrap();
-        assert!((g.bpm - 90.0).abs() < 1e-6);
+        let g = t.grid().unwrap();
+        assert!((g.bpm() - 90.0).abs() < 1e-6);
         let off = (g.beat(20.0) + 0.5).rem_euclid(1.0) - 0.5;
         assert!(off.abs() < 0.02, "20 s is a beat at 90: {}", off);
         // ×2 stays with what is heard
         t.scale(20.0, 2.0);
         heard(&mut t, 90.0, 20.5);
-        assert!((t.grid.unwrap().bpm - 180.0).abs() < 1e-6);
+        assert!((t.grid().unwrap().bpm() - 180.0).abs() < 1e-6);
         t.resync(21.3);
-        assert_eq!(t.grid.unwrap().beat(21.3) % 16.0, 0.0);
+        assert_eq!(t.grid().unwrap().beat(21.3) % 16.0, 0.0);
         // TAP turns the detection off
         for k in 0..5 {
             t.tap(30.0 + k as f64 * 0.6);
         }
-        assert!((t.grid.unwrap().bpm - 100.0).abs() < 1e-6 && !t.auto);
-        assert!(t.grid.unwrap().beat(32.4).fract().abs() < 1e-9);
+        assert!((t.grid().unwrap().bpm() - 100.0).abs() < 1e-6 && !t.auto());
+        assert!(t.grid().unwrap().beat(32.4).fract().abs() < 1e-9);
         heard(&mut t, 90.0, 33.0);
-        assert!((t.grid.unwrap().bpm - 100.0).abs() < 1e-6);
+        assert!((t.grid().unwrap().bpm() - 100.0).abs() < 1e-6);
     }
 }

@@ -24,9 +24,9 @@ counted in beats per minute (bpm), e.g. 120 bpm = a beat every 0.5 s.
 ## Core Idea
 
 ```
- samples, last 12 s, 1×/s ─► Net::estimate ──► Tempo::heard ──► tempo.grid ──► grid.beat(t)
-                             (neural net,       (trusts it or     (bpm + where     (beat position
-                              0.1–0.2 s)         not; TAP, ×2)     beat 0 was)      at any time t)
+ samples, last 12 s, 1×/s ─► Net::estimate ──► Tempo::heard ──► tempo.grid() ──► grid.beat(t)
+                             (neural net,       (trusts it or     (bpm + where       (beat position
+                              0.1–0.2 s)         not; TAP, ×2)     beat 0 was)        at any time t)
 ```
 
 It answers "where in the beat are we?" Slow to find, then cheap to ask: `grid.beat(t)` is plain arithmetic, so every
@@ -64,14 +64,14 @@ tempo.resync(now);
 
 ## Output
 
-`tempo.grid`, once a tempo is trusted (`None` before). Ask it at any time `t`:
+`tempo.grid()`, a `Copy` value, once a tempo is trusted (`None` before). Ask it at any time `t`:
 
 ```rust
-if let Some(grid) = tempo.grid {
+if let Some(grid) = tempo.grid() {
     let beat = grid.beat(t);                     // f64: 0.0, 1.0, 2.0 … are beats; 12.25 = a quarter after beat 12
     let pulse = 1.0 - beat.fract();              // 1 on the beat, falling to 0 just before the next
     let first_of_bar = beat.rem_euclid(4.0) < 1.0; // beats 0, 4, 8 … are "the one"
-    println!("{:.1} bpm, beat {:.2}, pulse {:.2}, one {}", grid.bpm, beat, pulse, first_of_bar);
+    println!("{:.1} bpm, beat {:.2}, pulse {:.2}, one {}", grid.bpm(), beat, pulse, first_of_bar);
 }
 ```
 
@@ -81,5 +81,5 @@ beat(t):  0.0      1.0      2.0      3.0      4.0      5.0  …
 pulse:    █▆▄▂     █▆▄▂     █▆▄▂     █▆▄▂     █▆▄▂     █▆▄▂
 ```
 
-`tempo.confidence` (0..1) says how sure the last estimate was. The network is "Beat This!" (small model, MIT; see
+`tempo.confidence()` (0..1) says how sure the last estimate was. The network is "Beat This!" (small model, MIT; see
 `models/README.md`); its inference runs on two compute threads that `rten` owns.

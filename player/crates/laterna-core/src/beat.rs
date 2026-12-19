@@ -65,13 +65,13 @@ impl Beat {
 
     pub fn now(&self, t: f64) -> Now {
         let s = self.state.lock();
-        Now { beat: s.tempo.grid.map(|g| g.beat(t)), bpm: s.tempo.grid.map_or(0.0, |g| g.bpm), levels: s.levels, hits: s.hits.map(|(n, at)| (n, (t - at).max(0.0))), attack: s.settings.attack, release: s.settings.release }
+        Now { beat: s.tempo.grid().map(|g| g.beat(t)), bpm: s.tempo.grid().map_or(0.0, |g| g.bpm()), levels: s.levels, hits: s.hits.map(|(n, at)| (n, (t - at).max(0.0))), attack: s.settings.attack, release: s.settings.release }
     }
 
     /// There is something to show.
     pub fn on(&self) -> bool {
         let s = self.state.lock();
-        s.tempo.grid.is_some() || !s.settings.input.is_empty()
+        s.tempo.grid().is_some() || !s.settings.input.is_empty()
     }
 
     /// A command; new settings are returned, to be kept.
@@ -83,10 +83,7 @@ impl Beat {
             BeatCommand::Resync => s.tempo.resync(now),
             BeatCommand::Scale(by) if by == 2.0 || by == 0.5 => s.tempo.scale(now, by),
             BeatCommand::Bpm(bpm) if bpm > 0.0 => s.tempo.set(now, bpm),
-            BeatCommand::Auto(on) => {
-                s.tempo.auto = on;
-                s.tempo.factor = 1.0;
-            }
+            BeatCommand::Auto(on) => s.tempo.set_auto(on),
             BeatCommand::Look => s.look = true,
             BeatCommand::Settings(v) => {
                 s.settings = s.settings.with(&v);
@@ -107,10 +104,10 @@ impl Beat {
         let t = self.time();
         let s = self.state.lock();
         let mut v = serde_json::to_value(&s.settings).unwrap_or_default();
-        v["bpm"] = json!(s.tempo.grid.map(|g| g.bpm));
-        v["beat"] = json!(s.tempo.grid.map(|g| g.beat(t)));
-        v["auto"] = json!(s.tempo.auto);
-        v["confidence"] = json!(s.tempo.confidence);
+        v["bpm"] = json!(s.tempo.grid().map(|g| g.bpm()));
+        v["beat"] = json!(s.tempo.grid().map(|g| g.beat(t)));
+        v["auto"] = json!(s.tempo.auto());
+        v["confidence"] = json!(s.tempo.confidence());
         v["levels"] = json!(s.levels);
         v["devices"] = s.devices.iter().map(|(n, c)| json!({"name": n, "channels": c})).collect();
         v["error"] = json!(s.error);
