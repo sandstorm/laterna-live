@@ -188,9 +188,9 @@ mod tests {
     fn actions_from_the_page() {
         let s = show();
         let me = |m, c| Ok(Command::Me(MeId(m), c));
-        assert_eq!(act(&json!({"action": "cue", "me": 0, "index": 2, "id": "led/b"}), &s), me(0, MeCommand::Cue("led/b".into())));
+        assert_eq!(act(&json!({"action": "cue", "me": 0, "id": "led/b"}), &s), me(0, MeCommand::Cue("led/b".into())));
         assert_eq!(act(&json!({"action": "program", "id": "led/b"}), &s), me(1, MeCommand::Program("led/b".into())), "the active ME");
-        assert!(act(&json!({"action": "cue", "index": 2}), &s).unwrap_err().contains("which scene"), "a scene by its id");
+        assert!(act(&json!({"action": "cue"}), &s).unwrap_err().contains("which scene"), "a scene by its id");
         assert_eq!(act(&json!({"action": "me", "me": 0}), &s), Ok(Command::Show(ShowCommand::ActiveMe(MeId(0)))));
         assert_eq!(act(&json!({"action": "auto"}), &s), me(1, MeCommand::Auto));
         assert_eq!(act(&json!({"action": "ontop"}), &s), Ok(Command::Outputs(OutputCommand::OnTop(true))), "a toggle: the other way");

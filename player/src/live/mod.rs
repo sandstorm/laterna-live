@@ -1012,35 +1012,24 @@ impl Shell {
         }
         let me = self.active.min(n - 1);
         let scenes = self.scenes();
-        let nth = |i: usize| scenes.get(i).map(|s| SceneId(s.id.clone()));
+        // the n-th scene for the active ME (there is none: nothing happens)
+        let on_nth = |i: usize, c: &dyn Fn(SceneId) -> MeCommand| scenes.get(i).map(|s| Command::Me(MeId(me), c(SceneId(s.id.clone()))));
         let c = match k {
-            KeyAction::Me(c) => Command::Me(MeId(me), c),
-            KeyAction::CueNth(i) => match nth(i) {
-                Some(id) => Command::Me(MeId(me), MeCommand::Cue(id)),
-                None => return,
-            },
-            KeyAction::ProgramNth(i) => match nth(i) {
-                Some(id) => Command::Me(MeId(me), MeCommand::Program(id)),
-                None => return,
-            },
-            KeyAction::KeySourceNth(k, i) => match nth(i) {
-                Some(id) => Command::Me(MeId(me), MeCommand::Key(k, KeyCommand::Source(id))),
-                None => return,
-            },
-            KeyAction::Cue => match nth(self.cursor[me]) {
-                Some(id) => Command::Me(MeId(me), MeCommand::Cue(id)),
-                None => return,
-            },
+            KeyAction::Me(c) => Some(Command::Me(MeId(me), c)),
+            KeyAction::CueNth(i) => on_nth(i, &MeCommand::Cue),
+            KeyAction::ProgramNth(i) => on_nth(i, &MeCommand::Program),
+            KeyAction::KeySourceNth(k, i) => on_nth(i, &|id| MeCommand::Key(k, KeyCommand::Source(id))),
+            KeyAction::Cue => on_nth(self.cursor[me], &MeCommand::Cue),
             KeyAction::Up | KeyAction::Down => {
                 let len = scenes.len().max(1);
                 let c = &mut self.cursor[me];
                 *c = if k == KeyAction::Up { (*c + len - 1) % len } else { (*c + 1) % len };
                 return;
             }
-            KeyAction::NextMe => Command::Show(ShowCommand::ActiveMe(MeId((me + 1) % n))),
-            KeyAction::Rescan => Command::Show(ShowCommand::Rescan),
-            KeyAction::Window(at, w) => Command::Outputs(OutputCommand::Window(MeId(at.unwrap_or(me)), w)),
-            KeyAction::OnTop => Command::Outputs(OutputCommand::OnTop(!self.on_top)),
+            KeyAction::NextMe => Some(Command::Show(ShowCommand::ActiveMe(MeId((me + 1) % n)))),
+            KeyAction::Rescan => Some(Command::Show(ShowCommand::Rescan)),
+            KeyAction::Window(at, w) => Some(Command::Outputs(OutputCommand::Window(MeId(at.unwrap_or(me)), w))),
+            KeyAction::OnTop => Some(Command::Outputs(OutputCommand::OnTop(!self.on_top))),
             KeyAction::Edit => return self.edit(me),
             KeyAction::Capture => {
                 self.snap_pending = true;
@@ -1060,7 +1049,9 @@ impl Shell {
                 return;
             }
         };
-        self.command(c);
+        if let Some(c) = c {
+            self.command(c);
+        }
     }
 
     /// Opens the editor for the scene under ME `i`'s cursor in the browser on this machine.
