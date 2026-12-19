@@ -22,7 +22,8 @@ ours. Every time is an argument (seconds as `f64`, or an `Instant` handed in).
 - **`SwapDelay::default()`, `swapped(waited_s, refresh_s)`**; `s`: the seconds to wait before the next swap.
 - **`Stage`** (`Clock`, `Turn`, `Commands`, `Sources`, `Compose`, `Outputs`, `Window`, `Multiview`, `Pace`; `ALL`,
   `name()`, `idle()`), **`Times`** (ms per stage: `get(stage)`, `work()`), **`describe(&times)`** ("sources 3.1, mix 1.2").
-- **`Second`**: one second of frames (fps, late frames, worst interval, mean and worst `Times`, GPU ms per stage).
+- **`TimeWindowStats`**: the frames of a time window as long as the caller chooses (fps, late frames, worst
+  interval, mean and worst `Times`, GPU ms per stage).
 - **`Drops`**: `add(now, n, cause)` once a second; `last_minute(now)`, `recent(now)` (60 seconds), `last(now)`.
 - **`Load { patch, mixer, gpu }`**: `headroom()` → what is left and the part that limits it.
 - **`Cost`**: a source's cost per second (mean, CPU, max, GPU turn, fps, GPU ms); `waits()`.

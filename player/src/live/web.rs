@@ -30,7 +30,7 @@ use serde_json::{json, Map, Value};
 use tiny_http::{Method, Request, Response, Server};
 
 use super::me::{MeView, Log};
-use laterna_algo_frametime::{Second, Stage};
+use laterna_algo_frametime::{Stage, TimeWindowStats};
 use super::route::{Route, Sink};
 use super::Action;
 use crate::editor::{self, Backend};
@@ -833,7 +833,7 @@ fn health(v: &MeView, cost: Option<laterna_algo_frametime::Cost>, cap: f32, gpu:
 }
 
 /// A second of an ME's frames: fps, late frames, the frame period, ms per stage (mean, and in the busiest frame).
-fn timing_json(w: &Second, target_fps: f64) -> Value {
+fn timing_json(w: &TimeWindowStats, target_fps: f64) -> Value {
     let stages: Vec<Value> = Stage::ALL.iter().map(|s| json!({"name": s.name(), "idle": s.idle(), "mean": w.mean.get(*s), "worst": w.worst.get(*s), "gpu": w.gpu[*s as usize]})).collect();
     let gpu: Option<f32> = w.gpu.iter().flatten().copied().reduce(|a, b| a + b);
     json!({"fps": w.fps, "late": w.late, "worstMs": w.worst_ms, "periodMs": 1000.0 / target_fps.max(1.0), "work": w.mean.work(), "worstWork": w.worst.work(), "gpu": gpu, "stages": stages})
@@ -964,7 +964,7 @@ pub mod tests {
         shared.show.costs.set("led/a b", laterna_algo_frametime::Cost { mean_ms: 2.0, ..Default::default() });
         assert_eq!(state(&shared, true)["entries"][0]["cost"]["live"], true, "measured just now: it runs");
         assert_eq!(s["mes"][0]["timing"], Value::Null);
-        let w = Second { fps: 50.0, mean: laterna_algo_frametime::Times([1.0; laterna_algo_frametime::STAGES]), ..Default::default() };
+        let w = TimeWindowStats { fps: 50.0, mean: laterna_algo_frametime::Times([1.0; laterna_algo_frametime::STAGES]), ..Default::default() };
         let t = timing_json(&w, 50.0);
         assert_eq!(t["periodMs"], 20.0);
         assert_eq!(t["work"], 6.0, "waiting (clock, display, pace) left out");

@@ -1,7 +1,8 @@
-//! Where a frame's time goes: a frame's named stages (`Stage`), milliseconds per stage (`Times`), one second of frames
-//! (`Second`: mean per stage, the slowest frame's stages, fps, late frames), pictures dropped over the last minute
-//! (`Drops`), how full each part of a frame is (`Load`) and a source's cost (`Cost`). Times come in as values: the
-//! measuring with the clock (`Lap`, `Stats`, `CostMeter`) is the laterna binary's timing.rs.
+//! Where a frame's time goes: a frame's named stages (`Stage`), milliseconds per stage (`Times`), statistics over a
+//! time window (`TimeWindowStats`, the caller chooses its length: mean per stage, the slowest frame's stages, fps,
+//! late frames), pictures dropped over the last minute (`Drops`), how full each part of a frame is (`Load`) and a
+//! source's cost (`Cost`). Times come in as values: the measuring with the clock (`Lap`, `Stats`, `CostMeter`) is
+//! the laterna binary's timing.rs.
 //!
 //! The switcher's MEs mark these stages; the web page draws them as a bar against the frame period. Idle stages
 //! (waiting for the show clock, the next frame or the display's refresh) are time the ME has to spare, not cost.
@@ -71,9 +72,10 @@ impl Times {
     }
 }
 
-/// One second of frames.
+/// Frame statistics over a time window. The caller chooses its length (the laterna binary: one second) and
+/// fills in `fps` for it.
 #[derive(Clone, Copy, Default, Debug)]
-pub struct Second {
+pub struct TimeWindowStats {
     pub fps: f32,
     /// frames later than 1.5 periods
     pub late: u32,

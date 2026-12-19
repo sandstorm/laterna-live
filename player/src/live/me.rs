@@ -225,7 +225,7 @@ pub struct MeView {
     /// automix takes another background every so many beats (0: off)
     pub automix: u16,
     /// the last second's frame timing
-    pub timing: Option<timing::Second>,
+    pub timing: Option<timing::TimeWindowStats>,
     /// the frame rate the ME aims at
     pub target_fps: f64,
     /// the output window's display refreshes at this rate, which does not fit the frame rate
@@ -1092,7 +1092,7 @@ impl Me {
     }
 
     /// Where the last second's drops came from, as far as it is known.
-    fn drop_cause(&self, w: &timing::Second) -> String {
+    fn drop_cause(&self, w: &timing::TimeWindowStats) -> String {
         let pace = (self.pace() * 1000.0) as f32;
         // a patch on air that alone fills the GPU
         let air = self.missed_by.iter().chain(&self.pgm).chain(self.keys.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_ref()));

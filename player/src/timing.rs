@@ -1,10 +1,10 @@
 //! Where a frame's time goes, measured with the clock: consecutive stages (`Lap`), summed up per second (`Stats` →
-//! `Second`), a source's cost per second (`CostMeter` → `Cost`). The types and the pure maths are in
+//! `TimeWindowStats`), a source's cost per second (`CostMeter` → `Cost`). The types and the pure maths are in
 //! laterna-algo-frametime; this is the part that reads `Instant::now()`.
 
 use std::time::Instant;
 
-use laterna_algo_frametime::{Cost, Second, Stage, Times, STAGES};
+use laterna_algo_frametime::{Cost, Stage, TimeWindowStats, Times, STAGES};
 
 /// Measures consecutive stages: each `mark` books the time since the previous one.
 pub struct Lap(Instant, std::sync::Arc<std::sync::atomic::AtomicU64>);
@@ -56,7 +56,7 @@ impl Stats {
 
     /// A frame's stages and the interval since the previous frame (`late`: it came too late); once a second the
     /// window that ends here.
-    pub fn end_frame(&mut self, t: &Times, interval_ms: f32, late: bool) -> Option<Second> {
+    pub fn end_frame(&mut self, t: &Times, interval_ms: f32, late: bool) -> Option<TimeWindowStats> {
         self.frames += 1;
         self.late += late as u32;
         self.worst_ms = self.worst_ms.max(interval_ms);
@@ -71,7 +71,7 @@ impl Stats {
             return None;
         }
         let n = self.frames.max(1) as f64;
-        let w = Second {
+        let w = TimeWindowStats {
             fps: (self.frames as f64 / el) as f32,
             late: self.late,
             worst_ms: self.worst_ms,
