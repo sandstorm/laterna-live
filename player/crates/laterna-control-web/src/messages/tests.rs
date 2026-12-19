@@ -1,0 +1,113 @@
+use laterna_core::api::command::{BeatCommand, Command, KeyCommand, MeCommand, MeId, OutputCommand, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
+use laterna_core::api::snapshot::{MeSnapshot, ParamValue, Snapshot};
+use laterna_core::api::wizard::WizardAnswer;
+use laterna_core::show::state::Role;
+use laterna_core::Rate;
+use serde_json::{json, Value};
+
+use super::*;
+
+fn show() -> Snapshot {
+    Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }, MeSnapshot { name: "STAGE".into(), ..Default::default() }], active: 1, ..Default::default() }
+}
+
+fn act(v: Value, s: &Snapshot) -> Result<Command, String> {
+    read::<Act>(&v, "act")?.command(s)
+}
+
+fn message(v: Value, s: &Snapshot) -> Result<Command, String> {
+    read::<Message>(&v, "message")?.command(s)
+}
+
+#[test]
+fn actions_from_operate() {
+    let s = show();
+    let me = |m, c| Ok(Command::Me(MeId(m), c));
+    assert_eq!(act(json!({"action": "cue", "me": 0, "id": "led/b"}), &s), me(0, MeCommand::Cue("led/b".into())));
+    assert_eq!(act(json!({"action": "program", "id": "led/b"}), &s), me(1, MeCommand::Program("led/b".into())), "the active ME");
+    assert!(act(json!({"action": "cue"}), &s).unwrap_err().contains("which scene"), "a scene by its id");
+    assert_eq!(act(json!({"action": "me", "me": 0}), &s), Ok(Command::Show(ShowCommand::ActiveMe(MeId(0)))));
+    assert_eq!(act(json!({"action": "auto"}), &s), me(1, MeCommand::Auto));
+    assert_eq!(act(json!({"action": "ontop"}), &s), Ok(Command::Outputs(OutputCommand::OnTop(true))), "a toggle: the other way");
+    assert_eq!(act(json!({"action": "reloadpgm"}), &Snapshot { reload_on_air: true, ..show() }), Ok(Command::Show(ShowCommand::ReloadOnAir(false))));
+    assert_eq!(act(json!({"action": "output", "me": 0}), &s), Ok(Command::Outputs(OutputCommand::Window(MeId(0), WindowCommand::Toggle))));
+    assert!(act(json!({"action": "quit"}), &s).is_err(), "Operate cannot quit the show");
+    assert_eq!(act(json!({"action": "keyarm", "key": 1, "id": "lt/a"}), &s), me(1, MeCommand::Key(1, KeyCommand::Arm("lt/a".into()))));
+    assert_eq!(act(json!({"action": "keyrate-", "key": 0}), &s), me(1, MeCommand::Key(0, KeyCommand::RateDown)));
+    assert!(act(json!({"action": "dskauto", "key": 0}), &s).is_err(), "no older names");
+    assert!(act(json!({"action": "cut", "key": 0}), &s).is_err(), "a key action has its own name");
+    assert!(act(json!({"action": "keycut"}), &s).is_err(), "a key action needs its key");
+    assert_eq!(act(json!({"action": "brightness", "value": 1.5}), &s), me(1, MeCommand::Brightness(1.0)));
+    assert!(act(json!({"action": "brightness"}), &s).is_err(), "brightness needs a value");
+    assert_eq!(act(json!({"action": "automix", "value": 8}), &s), me(1, MeCommand::Automix(Some(8))));
+    assert_eq!(act(json!({"action": "automix"}), &s), me(1, MeCommand::Automix(None)));
+}
+
+#[test]
+fn messages_from_operate() {
+    let s = show();
+    let values = |c| Ok(Command::Values("sh/a".into(), c));
+    assert_eq!(message(json!({"act": {"action": "cut", "me": 0}}), &s), Ok(Command::Me(MeId(0), MeCommand::Cut)));
+    assert!(message(json!({"layout": {"order": [1]}}), &s).is_err());
+    assert!(matches!(message(json!({"layout": {"order": ["sh/a"]}}), &s), Ok(Command::Show(ShowCommand::Layout(l))) if l.order == ["sh/a"]));
+    assert_eq!(message(json!({"param": {"id": "sh/a", "name": "level", "value": 0.5}}), &s), values(ValueCommand::Set { name: "level".into(), value: ParamValue::Float(0.5) }));
+    assert!(message(json!({"param": {"id": "sh/a"}}), &s).is_err());
+    let wrong = message(json!({"param": {"id": "sh/a", "name": "level", "value": {"x": 1}}}), &s).unwrap_err();
+    assert!(wrong.starts_with("level: not a control value"), "{}", wrong);
+    assert_eq!(message(json!({"hue": {"id": "sh/a", "name": "tint", "pos": 0.25}}), &s), values(ValueCommand::Hue { name: "tint".into(), pos: 0.25 }));
+    assert_eq!(message(json!({"anim": {"id": "sh/a", "name": "level", "anim": null}}), &s), values(ValueCommand::Follow { name: "level".into(), follow: None }));
+    let up = json!({"mode": "audio", "band": "bass", "each": "level", "from": 0.0, "to": 1.0, "soft": false});
+    assert!(matches!(message(json!({"anim": {"id": "sh/a", "name": "level", "anim": up}}), &s), Ok(Command::Values(_, ValueCommand::Follow { follow: Some(f), .. })) if f.to_json() == up));
+    assert!(message(json!({"anim": {"id": "sh/a", "name": "level", "anim": {"mode": "beat"}}}), &s).unwrap_err().starts_with("level: no curve"));
+    assert_eq!(message(json!({"follow": {"id": "sh/a", "name": "level"}}), &s), values(ValueCommand::NextFollow { name: "level".into() }));
+    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "store"}}), &s), values(ValueCommand::StorePreset(3)));
+    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "recall"}}), &s), values(ValueCommand::RecallPreset(3)));
+    assert_eq!(message(json!({"reset": "sh/a"}), &s), values(ValueCommand::Reset));
+    assert_eq!(message(json!({"randomize": "sh/a"}), &s), values(ValueCommand::Randomize));
+    assert_eq!(message(json!({"sel": "sh/a"}), &s), Ok(Command::Show(ShowCommand::Select(Some("sh/a".into())))));
+    assert_eq!(message(json!({"sel": null}), &s), Ok(Command::Show(ShowCommand::Select(None))));
+    assert_eq!(message(json!({"bank": {"me": "STAGE", "n": 2}}), &s), Ok(Command::Show(ShowCommand::Bank(MeId(1), 2))));
+    assert!(message(json!({"bank": {"me": "NOPE", "n": 2}}), &s).is_err());
+    assert_eq!(message(json!({"role": {"id": "sh/a", "role": "key"}}), &s), Ok(Command::Show(ShowCommand::Role("sh/a".into(), Role::Key))));
+    assert!(message(json!({"role": {"id": "sh/a", "role": "lt"}}), &s).is_err());
+    assert!(message(json!({"nope": 1}), &s).is_err());
+}
+
+#[test]
+fn beat_messages() {
+    let beat = |v: Value| BeatCommand::from(read::<BeatMessage>(&v, "beat").unwrap());
+    assert_eq!(beat(json!({"tap": true})), BeatCommand::Tap);
+    assert_eq!(beat(json!({"bpm": 128})), BeatCommand::Bpm(128.0));
+    assert_eq!(beat(json!({"scale": 0.5})), BeatCommand::Scale(0.5));
+    assert_eq!(beat(json!({"auto": false})), BeatCommand::Auto(false));
+    assert_eq!(beat(json!({"attack": 0.5})), BeatCommand::Settings(json!({"attack": 0.5})));
+    assert_eq!(beat(json!({"input": "Mic", "channels": "1-2"})), BeatCommand::Settings(json!({"input": "Mic", "channels": "1-2"})));
+}
+
+#[test]
+fn setup_requests() {
+    let routing = |v: Value| match read::<OutputsRequest>(&v, "outputs")? {
+        OutputsRequest::Routing(r) => r.request().map(Some),
+        OutputsRequest::Retry { .. } => Ok(None),
+    };
+    let r = routing(json!({"routes": [{"syphon": "x", "me": "LED"}, {"window": true, "me": "LED", "on": false, "display": 1}], "fps": 25})).unwrap().unwrap();
+    assert_eq!(r.routes.len(), 2);
+    assert!(!r.routes[1].on, "a window's on is its route's too");
+    assert_eq!(r.windows, [WindowAsk { route: 1, open: Some(false), display: Some(1) }]);
+    assert_eq!((r.fps, r.trim), (Some(Rate::per_second(25)), false));
+    let w = routing(json!({"routes": [{"window": true, "me": "LED"}], "trim": true})).unwrap().unwrap();
+    assert_eq!((w.windows[0].open, w.windows[0].display, w.trim), (None, None, true), "a window as it is");
+    assert_eq!(routing(json!({"retry": true})), Ok(None));
+    assert!(routing(json!({})).is_err());
+    assert!(routing(json!({"routes": [], "fps": "x"})).is_err());
+    assert!(routing(json!({"routes": [], "fps": 0})).is_err());
+    let asks = read::<IdentifyRequest>(&json!({"outputs": [{"output": {"syphon": "x", "me": "LED"}, "lines": ["Syphon", "x"], "flash": true}]}), "identify").unwrap().asks().unwrap();
+    assert_eq!((asks[0].lines.clone(), asks[0].flash), (["Syphon".to_string(), "x".to_string()], true));
+    let setup = |v: Value| read::<WizardRequest>(&v, "setup").map(SetupRequest::from);
+    assert_eq!(setup(json!({"n": 3, "answer": {"pick": 1}})), Ok(SetupRequest::Answer(3, WizardAnswer::Pick { pick: 1 })));
+    assert!(setup(json!({"n": 3, "answer": {"me": "A"}})).is_err(), "a feed too");
+    assert_eq!(setup(json!({"start": true})), Ok(SetupRequest::Start { simulate: false }));
+    assert_eq!(setup(json!({"cancel": true})), Ok(SetupRequest::Cancel));
+    let mes = read::<MesRequest>(&json!({"mes": [{"was": null, "name": "B", "width": 1920, "height": 1080, "keys": null, "fps": "60000/1001"}]}), "mes").unwrap();
+    assert_eq!(serde_json::to_value(&mes.mes).unwrap(), json!([{"was": null, "name": "B", "width": 1920, "height": 1080, "keys": null, "fps": "60000/1001"}]), "as sent");
+}

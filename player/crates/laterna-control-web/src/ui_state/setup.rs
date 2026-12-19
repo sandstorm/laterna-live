@@ -1,0 +1,111 @@
+//! Setup's state: the MEs, the routing, the output windows and displays, the DeckLink devices there are; and the
+//! DeckLink setup's question.
+
+use std::collections::BTreeMap;
+
+use laterna_core::api::command::FrameRate;
+use laterna_core::api::snapshot::{OutputWindow, Snapshot};
+use laterna_core::api::wizard::{WizardEnd, WizardQuestion};
+use laterna_core::show::route::Route;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::me::{down, DownOutput};
+
+#[derive(Serialize, TS)]
+pub struct Outputs {
+    pub mes: Vec<SetupMe>,
+    /// the routing in effect
+    pub routes: Vec<Route>,
+    /// per ME: its output window; null: started without windows
+    pub windows: Option<BTreeMap<String, OutputWindow>>,
+    /// the displays connected now
+    pub displays: Vec<String>,
+    /// the show's frame rate
+    pub fps: f64,
+    /// the MEs as show.json has them; null: no show.json
+    pub show: Option<ShowMes>,
+    /// this run of the process (another when the MEs start again)
+    pub run: u64,
+    /// the outputs that failed, of every ME
+    pub down: Vec<DownOutput>,
+    pub devices: Vec<Device>,
+    /// the DeckLink setup is there (built with DeckLink)
+    pub setup: Option<DeckLinkSetup>,
+    /// built with Syphon
+    pub syphon: bool,
+    /// changes are saved (there is a show.json)
+    pub saves: bool,
+}
+
+#[derive(Serialize, TS)]
+pub struct SetupMe {
+    pub name: String,
+    pub size: (i32, i32),
+    /// its key layers
+    pub keys: usize,
+}
+
+/// The MEs as show.json has them (its "fps", and per ME "name", "keys", "fps").
+#[derive(Serialize, Deserialize, TS)]
+pub struct ShowMes {
+    pub fps: Option<FrameRate>,
+    pub mes: Vec<ShowMe>,
+}
+
+#[derive(Serialize, Deserialize, TS)]
+pub struct ShowMe {
+    pub name: String,
+    pub keys: Option<u32>,
+    pub fps: Option<FrameRate>,
+}
+
+/// A DeckLink device: its index, its name, the modes it can send.
+#[derive(Serialize, TS)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    pub modes: Vec<String>,
+}
+
+#[derive(Serialize, TS)]
+pub struct DeckLinkSetup {
+    pub running: bool,
+}
+
+/// The DeckLink setup as Setup draws it: running, the question and its number (to answer it), how it ended.
+#[derive(Serialize, TS)]
+pub struct WizardState {
+    pub running: bool,
+    pub n: u64,
+    pub question: Option<WizardQuestion>,
+    pub ended: Option<WizardEnd>,
+    /// what the last request could not do
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<String>,
+}
+
+/// Setup's state of the snapshot. `run`: this run of the process (Setup, waiting for the next one, sees it change).
+pub fn outputs(s: &Snapshot, devices: Vec<Device>, syphon: bool, saves: bool, run: u64) -> Outputs {
+    Outputs {
+        mes: s.mes.iter().map(|m| SetupMe { name: m.name.clone(), size: m.size, keys: m.view.keys.len() }).collect(),
+        routes: s.outputs.routes.clone(),
+        windows: s.multiview.then(|| s.mes.iter().filter_map(|m| Some((m.name.clone(), m.window?))).collect()),
+        displays: s.outputs.displays.clone(),
+        fps: s.outputs.fps.to_fps_2(),
+        show: s.outputs.show_mes.clone().and_then(|v| serde_json::from_value(v).ok()),
+        run,
+        down: s.mes.iter().flat_map(|m| down(&m.view)).collect(),
+        devices,
+        setup: s.outputs.setup.as_ref().map(|w| DeckLinkSetup { running: w.running }),
+        syphon,
+        saves,
+    }
+}
+
+/// The DeckLink setup of the snapshot (`error`: what the request could not do).
+pub fn wizard(s: &Snapshot, error: Option<String>) -> WizardState {
+    let w = s.outputs.setup.clone().unwrap_or_default();
+    WizardState { running: w.running, n: w.step.as_ref().map_or(0, |step| step.n), question: w.step.map(|step| step.question), ended: w.ended, error }
+}

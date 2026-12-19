@@ -7,6 +7,8 @@ use crate::ParamKind;
 /// A control's value. Which one a control takes follows from its `ParamKind` (`fits`).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "Json", into = "Json")]
+// (its JSON is that of the variant inside: a number, true / false, [r, g, b, a], [x, y], a string)
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(untagged))]
 pub enum ParamValue {
     /// `Float`, or `Choice` (one of its values)
     Float(f64),

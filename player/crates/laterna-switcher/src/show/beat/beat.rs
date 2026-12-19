@@ -4,9 +4,8 @@ use std::time::Instant;
 
 use laterna_algo_audio_beat::{Estimate, Tempo};
 use laterna_core::api::command::BeatCommand;
-use laterna_core::api::snapshot::BeatView;
+use laterna_core::api::snapshot::{BeatPage, BeatView, SoundInput};
 use parking_lot::Mutex;
-use serde_json::{json, Value};
 
 /// Chosen by command, kept in the show's state ("beat").
 pub use laterna_core::show::state::BeatSettings as Settings;
@@ -88,22 +87,24 @@ impl Beat {
     /// For the snapshot.
     pub fn view(&self) -> BeatView {
         let now = self.now(self.time());
-        BeatView { on: self.on(), bpm: now.bpm, beat: now.beat, levels: now.levels, at: Instant::now(), page: self.to_json() }
+        BeatView { on: self.on(), bpm: now.bpm, beat: now.beat, levels: now.levels, at: Instant::now(), page: self.page() }
     }
 
-    pub fn to_json(&self) -> Value {
+    /// Everything about the tempo and the sound, for control surfaces that show it all.
+    pub fn page(&self) -> BeatPage {
         let t = self.time();
         let s = self.state.lock();
-        let mut v = serde_json::to_value(&s.settings).unwrap_or_default();
-        v["bpm"] = json!(s.tempo.grid().map(|g| g.bpm()));
-        v["beat"] = json!(s.tempo.grid().map(|g| g.beat(t)));
-        v["auto"] = json!(s.tempo.auto());
-        v["confidence"] = json!(s.tempo.confidence());
-        v["levels"] = json!(s.levels);
-        v["devices"] = s.devices.iter().map(|(n, c)| json!({"name": n, "channels": c})).collect();
-        v["error"] = json!(s.error);
-        v["silent"] = json!(s.silent);
-        v
+        BeatPage {
+            settings: s.settings.clone(),
+            bpm: s.tempo.grid().map(|g| g.bpm()),
+            beat: s.tempo.grid().map(|g| g.beat(t)),
+            auto: s.tempo.auto(),
+            confidence: s.tempo.confidence(),
+            levels: s.levels,
+            devices: s.devices.iter().map(|(name, channels)| SoundInput { name: name.clone(), channels: *channels }).collect(),
+            error: s.error.clone(),
+            silent: s.silent,
+        }
     }
 
     // What the sound input reports.

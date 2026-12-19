@@ -39,7 +39,6 @@ mod tests {
     use laterna_core::api::answer::Answers;
     use laterna_core::api::command::ShowCommand;
     use laterna_core::api::handle::pair;
-    use serde_json::json;
 
     #[test]
     fn waits_for_its_id() {
@@ -52,7 +51,7 @@ mod tests {
             owner.publish(Snapshot { answers: Answers::default().with_mes(id, Ok(())), ..Default::default() });
             owner
         });
-        let (answer, _) = ask(&h, |id| Command::Show(ShowCommand::Mes(id, json!([]))), |s| s.answers.mes.as_ref()).unwrap();
+        let (answer, _) = ask(&h, |id| Command::Show(ShowCommand::Mes(id, vec![])), |s| s.answers.mes.as_ref()).unwrap();
         assert_eq!(answer, Ok(()));
         side.join().unwrap();
     }

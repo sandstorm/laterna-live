@@ -6,6 +6,7 @@ use serde_json::Value;
 /// The beat's input and its smoothing, chosen on the page.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BeatSettings {
     /// a device's name ("": none)
     pub input: String,

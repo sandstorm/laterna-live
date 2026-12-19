@@ -4,6 +4,7 @@
 use serde_json::{json, Value as Json};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
 pub enum Curve {
     Sine,
     Triangle,
@@ -65,6 +66,7 @@ pub enum Ends {
 /// What a value follows, between the two `ends`.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "Json", into = "Json")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(as = "FollowJson"))]
 pub struct Follow {
     pub signal: Signal,
     pub ends: Ends,
@@ -149,6 +151,48 @@ impl From<Follow> for Json {
     fn from(f: Follow) -> Json {
         f.to_json()
     }
+}
+
+/// Follow's JSON as `to_json` writes it, for TypeScript ("each" may be left out when it is read: the level).
+#[cfg(feature = "ts")]
+#[derive(ts_rs::TS)]
+#[ts(tag = "mode", rename_all = "lowercase")]
+#[allow(dead_code)]
+enum FollowJson {
+    Beat { curve: Curve, beats: f64, from: EndJson, to: EndJson, soft: bool },
+    Audio { band: BandJson, each: EachJson, from: EndJson, to: EndJson, soft: bool },
+}
+
+#[cfg(feature = "ts")]
+#[derive(ts_rs::TS)]
+#[ts(rename = "Band", rename_all = "lowercase")]
+#[allow(dead_code)]
+enum BandJson {
+    Bass,
+    Mid,
+    High,
+    All,
+}
+
+#[cfg(feature = "ts")]
+#[derive(ts_rs::TS)]
+#[ts(rename = "Each", rename_all = "camelCase")]
+#[allow(dead_code)]
+enum EachJson {
+    Level,
+    Switch,
+    Random,
+    RandomColor,
+}
+
+/// An end: a number, or a colour [r, g, b, a].
+#[cfg(feature = "ts")]
+#[derive(ts_rs::TS)]
+#[ts(rename = "FollowEnd", untagged)]
+#[allow(dead_code)]
+enum EndJson {
+    Number(f64),
+    Color([f64; 4]),
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 /// in `ShowState::roles`; a scene not named there is a background.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Role {
     #[default]
     Background,
@@ -25,6 +26,7 @@ impl Role {
 
 /// How often a scene renders.
 #[derive(Clone, Copy, Default, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct FrameRateCap {
     /// at most this many frames a second (0: every tick)
     #[serde(default)]
@@ -42,6 +44,7 @@ fn yes() -> bool {
 /// banding (`dither`) or plain bilinear.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RenderScale {
     pub div: u8,
     pub dither: bool,

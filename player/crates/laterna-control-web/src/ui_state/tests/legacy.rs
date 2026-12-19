@@ -1,27 +1,15 @@
-//! The snapshot as the UI reads it: Operate's state (GET /api/state, pushed on the socket) and Setup's
-//! (GET /api/outputs).
+//! ui_state as it was before its types (built with `json!`), kept to show that the types make the same JSON.
 
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, Stage, TimeWindowStats};
-use laterna_core::Rate;
 use laterna_core::api::command::ControllerView;
 use laterna_core::api::snapshot::{MeView, ParamKind, Snapshot};
+use laterna_core::Rate;
 use serde_json::{json, Map, Value};
 
-use super::images::ImageLibrary;
+use crate::ui_state::Extra;
 
-/// What the UI knows besides the snapshot.
-pub struct Extra<'a> {
-    /// the editor is there (scenes of cables get an edit link; thumbnails are served)
-    pub editor: bool,
-    pub images: &'a ImageLibrary,
-    /// which UI this program serves (an open one loads itself again when it meets another)
-    pub build: &'a str,
-}
-
-/// Operate's state: the scenes (groups, controls, cost), the layout, the MEs with tally, key layers and
-/// frame timing, the controller, the beat, the log.
 pub fn state(s: &Snapshot, x: &Extra) -> Value {
     let scenes: Vec<Value> = s
         .scenes
@@ -72,7 +60,7 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
     json!({
         "groups": groups, "entries": scenes, "layout": s.state.to_json(), "build": x.build,
         "mes": mes, "active": s.active, "log": s.log, "editor": x.editor,
-        "controller": controller(&s.controller), "sel": s.sel(), "beat": s.beat.page, "setupOffAir": s.outputs.setup.as_ref().is_some_and(|w| w.off_air),
+        "controller": controller(&s.controller), "sel": s.sel(), "beat": serde_json::to_value(&s.beat.page).unwrap(), "setupOffAir": s.outputs.setup.as_ref().is_some_and(|w| w.off_air),
         "reloadPgm": s.reload_on_air, "onTop": s.on_top, "multiview": s.multiview,
     })
 }
@@ -146,7 +134,6 @@ fn health(v: &MeView, cost: Option<Cost>, cap: f32, gpu: f32) -> Value {
     })
 }
 
-/// Milliseconds, as the pages show times.
 fn ms(d: Duration) -> f64 {
     d.as_nanos() as f64 / 1e6
 }
@@ -158,67 +145,3 @@ fn timing(w: &TimeWindowStats, target: Rate) -> Value {
     json!({"fps": w.fps, "late": w.late, "worstMs": ms(w.longest), "periodMs": 1000.0 / target.fps(), "work": ms(w.mean.work()), "worstWork": ms(w.worst.work()), "gpu": gpu, "stages": stages})
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use laterna_algo_frametime::{Times, STAGES};
-    use laterna_core::show::catalog::Scene;
-    use laterna_core::show::config::Group;
-    use laterna_core::show::state::ShowState;
-    use laterna_core::api::snapshot::{MeSnapshot, SceneInfo};
-    use std::sync::Arc;
-
-    fn scene(id: &str) -> Scene {
-        Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, file: Default::default() }
-    }
-
-    #[test]
-    fn state_lists_mes_and_tally() {
-        let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
-        let x = Extra { editor: true, images: &images, build: "b" };
-        let view = MeView { pgm: Some(("led/a b".into(), Duration::from_millis(1))), rate: 1.0, ..Default::default() };
-        let mut s = Snapshot {
-            mes: vec![MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(view), ..Default::default() }],
-            scenes: Arc::new(vec![scene("led/a b"), scene("led/lt-x")]),
-            info: vec![SceneInfo { kind: "cables", ..Default::default() }, SceneInfo { kind: "isf", restart: true, ..Default::default() }],
-            groups: vec![Group { name: "LED".into(), folder: "led".into(), restart: None }],
-            state: Arc::new(ShowState::default().with_role("led/lt-x", laterna_core::show::state::Role::Key)),
-            ..Default::default()
-        };
-        let v = state(&s, &x);
-        assert_eq!(v["mes"][0]["pgm"]["name"], "led/a b");
-        assert_eq!(v["entries"][0]["edit"], "/edit/led/a%20b");
-        assert_eq!(v["entries"][1]["edit"], Value::Null, "only cables has the editor");
-        assert_eq!((&v["entries"][0]["role"], &v["entries"][1]["role"]), (&json!("background"), &json!("key")), "as stored");
-        assert_eq!(v["entries"][1]["restart"], true);
-        assert_eq!(v["groups"][0]["name"], "LED");
-        assert_eq!(v["mes"][0]["size"], json!([768, 256]));
-        assert_eq!((&v["reloadPgm"], &v["sel"]), (&json!(false), &Value::Null));
-        assert_eq!(v["layout"]["order"], json!([]));
-        assert_eq!(v["entries"][0]["cost"], Value::Null, "no cost before it ran");
-        s.info[0].cost = Some((Cost { mean: Duration::from_millis(2), ..Default::default() }, true));
-        assert_eq!(state(&s, &x)["entries"][0]["cost"]["live"], true);
-        assert_eq!(v["mes"][0]["timing"], Value::Null);
-        let w = TimeWindowStats { fps: 50.0, mean: Times([Duration::from_millis(1); STAGES]), ..Default::default() };
-        let t = timing(&w, Rate::per_second(50));
-        assert_eq!(t["periodMs"], 20.0);
-        assert_eq!(t["work"], 6.0, "waiting (clock, display, pace) left out");
-        assert_eq!(t["stages"][0]["name"], "clock");
-        let o = outputs(&s, vec![], false, false, 1);
-        assert_eq!((&o["mes"][0]["name"], &o["routes"], &o["windows"]), (&json!("LED"), &json!([]), &Value::Null));
-    }
-
-    #[test]
-    fn health_of_the_scene_on_air() {
-        let w = TimeWindowStats { fps: 50.0, mean: Times([Duration::from_millis(1); STAGES]), ..Default::default() };
-        let mut v = MeView { pace: Duration::from_millis(20), timing: Some(w), ..Default::default() };
-        let cost = Cost { mean: Duration::from_millis(5), gpu: Some(Duration::from_millis(1)), ..Default::default() };
-        let h = health(&v, Some(cost), 0.0, 0.5);
-        assert_eq!((&h["smooth"], &h["dropped"], &h["headroom"], &h["limit"]), (&json!(true), &json!(0), &json!(0.5), &json!("GPU")));
-        assert_eq!(h["load"]["patch"], 0.25);
-        assert_eq!(health(&v, None, 0.0, 0.5)["headroom"], Value::Null, "nothing on air");
-        v.drops.add(Instant::now(), 2, "a took 30 ms".into());
-        let h = health(&v, Some(cost), 0.0, 0.5);
-        assert_eq!((&h["smooth"], &h["dropped"], &h["cause"]), (&json!(false), &json!(2), &json!("a took 30 ms")));
-    }
-}

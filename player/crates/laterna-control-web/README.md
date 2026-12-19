@@ -31,13 +31,15 @@ display, DeckLink card or Syphon server.
 ## Core Idea
 
 ```
-  Operate (ui/operate.html) ──WebSocket / POST──► parse::message ──► Command ──► Handle::send   (the Owner carries it out)
-  Setup (ui/setup.html) ──────── POST ──────────► parse::routing  ──► Command with a RequestId ──► ask: waits until
-                                                                      the snapshot answers that id (applying waits for every ME)
+  Operate (ui/operate.html) ──WebSocket / POST──► messages::Message ──► Command ──► Handle::send   (the Owner carries it out)
+  Setup (ui/setup.html) ──────── POST ──────────► messages::OutputsRequest, … ──► Command with a RequestId ──► ask: waits
+                                                                 until the snapshot answers that id (applying waits for every ME)
 
-  Handle::snapshot() ──► Arc<Snapshot> ──► ui_state::state ──► JSON text, built once per snapshot ──► every open Operate
-                                       ├─► ui_state::outputs ──► GET /api/outputs
-                                       └─► ui_state::wizard  ──► GET|POST /api/setup (the DeckLink setup's question)
+  Handle::snapshot() ──► Arc<Snapshot> ──► ui_state::state ──► UiState ──► JSON text, built once per snapshot ──► every open Operate
+                                       ├─► ui_state::outputs ──► Outputs ──► GET /api/outputs
+                                       └─► ui_state::wizard  ──► WizardState ──► GET|POST /api/setup (the DeckLink setup's question)
+
+  the Rust types of that JSON ──► typescript::write ──► src/ui/generated/*.ts (mise r ui:types) ──► imported by the UI|POST /api/setup (the DeckLink setup's question)
 ```
 
 The crate keeps no show state of its own. What it keeps is the UI's business: the PIN, the JSON last built,
@@ -71,14 +73,14 @@ let (url, _port) = start(config, handle)?;
   that has an answer (routing, retry, MEs, a DeckLink setup step) sends its command with a fresh `RequestId` and
   answers the HTTP request once the snapshot carries that id (`Snapshot::answers`), 60 s at most.
 - **The URL** to print: `http://<lan address>:<port>/?pin=…` (and the machine's `.local` name, which survives DHCP).
-- Errors in a message go back to that UI only (`{"ok": false, "error": …}`); it shows them. A control's value
-  (`ParamValue`) and what it follows (`Follow`) are parsed here; one that does not parse is such an error, naming the
-  control.
+- Errors in a message go back to that UI only (`{"ok": false, "error": …}`); it shows them. Every message is
+  read into its Rust type (`messages`); a control's value (`ParamValue`) and what it follows (`Follow`) are read with
+  the control's name, so their errors name it.
 
 ## Example: what a press in Operate becomes
 
 ```rust
-use laterna_control_web::parse;
+use laterna_control_web::messages::{read, Message};
 use laterna_core::api::command::{Command, MeCommand, MeId};
 use laterna_core::api::snapshot::Snapshot;
 use serde_json::json;
@@ -86,11 +88,14 @@ use serde_json::json;
 // Operate's messages need the snapshot it saw: an action without "me" is for the active ME, a toggle turns the
 // switch the other way.
 let seen = Snapshot { active: 1, ..Default::default() };
-let c = parse::message(&json!({"act": {"action": "program", "id": "led/01-waves"}}), &seen)?;
+let press: Message = read(&json!({"act": {"action": "program", "id": "led/01-waves"}}), "message")?;
+let c = press.command(&seen)?;
 assert_eq!(c, Command::Me(MeId(1), MeCommand::Program("led/01-waves".into())));
 
 // A message that makes no command: its error is the text Operate shows.
-assert!(parse::message(&json!({"act": {"action": "cue"}}), &seen).is_err()); // which scene?
+let cue: Message = read(&json!({"act": {"action": "cue"}}), "message")?;
+assert!(cue.command(&seen).is_err()); // which scene?
+assert!(read::<Message>(&json!({"act": {"action": "quit"}}), "message").is_err()); // no such action
 ```
 
 ## The UI's files

@@ -25,12 +25,14 @@ pub struct WizardStep {
 
 /// How a run ended: applied or not, and why.
 #[derive(Clone, PartialEq, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WizardEnd {
     pub ok: bool,
     pub text: String,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(untagged)]
 pub enum WizardQuestion {
     /// the last one: the cabling found; the answer says which ME and feed the new outputs show
@@ -41,6 +43,7 @@ pub enum WizardQuestion {
 
 /// One question: what it is about, the card's connectors, the choices.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WizardScreen {
     /// where in the setup it is ("Connector 2 of 4")
     pub step: String,
@@ -57,6 +60,7 @@ pub struct WizardScreen {
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WizardItem {
     pub label: String,
     pub hint: String,
@@ -66,6 +70,7 @@ pub struct WizardItem {
 
 /// A card's connectors as a picture: a label each, what each shows below it, the one asked about.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct CardPicture {
     pub labels: Vec<String>,
     pub below: Vec<String>,
@@ -76,6 +81,7 @@ pub struct CardPicture {
 
 /// The cabling and the outputs it makes.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WizardResult {
     /// the video mode, e.g. "1080p50"
     pub mode: String,
@@ -100,6 +106,7 @@ pub struct WizardResult {
 
 /// A new output: its DeckLink spec, and the names a spec may call its device by.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WizardOutput {
     pub decklink: String,
     pub names: Vec<String>,
@@ -107,6 +114,7 @@ pub struct WizardOutput {
 
 /// An answer: a choice of the list, the next connector to the left or right, or (to the result) the ME and feed.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(untagged)]
 pub enum WizardAnswer {
     Pick { pick: usize },
@@ -115,6 +123,7 @@ pub enum WizardAnswer {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
     Left,

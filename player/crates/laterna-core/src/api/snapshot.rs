@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, Drops, Load, Rate, Stage, TimeWindowStats};
+use serde::Serialize;
 use serde_json::Value;
 
 pub use laterna_source::{Param, ParamKind, ParamValue};
@@ -17,7 +18,7 @@ use crate::api::wizard::SetupView;
 use crate::show::catalog::Scene;
 use crate::show::route::Route;
 use crate::show::config::Group;
-use crate::show::state::{LastOn, PerFrame, ShowState, Values};
+use crate::show::state::{BeatSettings, LastOn, PerFrame, ShowState, Values};
 
 #[derive(Clone, Default)]
 pub struct Snapshot {
@@ -73,7 +74,8 @@ pub struct MeSnapshot {
 }
 
 /// An ME's output window (HDMI) as control surfaces see it.
-#[derive(Clone, Copy, Default, PartialEq, Debug)]
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OutputWindow {
     pub open: bool,
     /// the ME has one (perhaps closed)
@@ -200,13 +202,13 @@ pub struct BeatView {
     pub levels: [f32; 4],
     /// when it was taken
     pub at: Instant,
-    /// settings, tempo, levels, the sound inputs, as JSON for control surfaces
-    pub page: Value,
+    /// settings, tempo, levels, the sound inputs, for control surfaces that show them all
+    pub page: BeatPage,
 }
 
 impl Default for BeatView {
     fn default() -> BeatView {
-        BeatView { on: false, bpm: 0.0, beat: None, levels: [0.0; 4], at: Instant::now(), page: Value::Null }
+        BeatView { on: false, bpm: 0.0, beat: None, levels: [0.0; 4], at: Instant::now(), page: BeatPage::default() }
     }
 }
 
@@ -215,6 +217,35 @@ impl BeatView {
     pub fn beat_at(&self, t: Instant) -> Option<f64> {
         Some(self.beat? + t.saturating_duration_since(self.at).as_secs_f64() * self.bpm / 60.0)
     }
+}
+
+/// The tempo, the sound and what was chosen for them, all of it. As JSON: the settings' fields beside the others.
+#[derive(Clone, Default, PartialEq, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct BeatPage {
+    #[serde(flatten)]
+    pub settings: BeatSettings,
+    /// None: no tempo yet
+    pub bpm: Option<f64>,
+    pub beat: Option<f64>,
+    /// the tempo follows the sound (else only taps)
+    pub auto: bool,
+    /// how sure the tempo finder is, 0..1
+    pub confidence: f64,
+    /// bass, mid, high, all; 0..1
+    pub levels: [f32; 4],
+    /// the sound inputs of this computer
+    pub devices: Vec<SoundInput>,
+    pub error: Option<String>,
+    /// the input is open and delivers nothing but silence
+    pub silent: bool,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SoundInput {
+    pub name: String,
+    pub channels: u16,
 }
 
 /// The outputs: routing, windows, devices.

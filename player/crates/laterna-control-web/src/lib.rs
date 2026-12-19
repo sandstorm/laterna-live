@@ -1,14 +1,14 @@
 //! The show's web server: the Web UI (Operate, for a browser or an iPad on the LAN, and Setup) and, handed in, the
 //! cables editor. Everything needs the PIN: the address printed at start carries it (`?pin=1234`), the browser keeps
-//! it in a cookie. The UI's messages become `Command`s (parse.rs); what it shows is the last `Snapshot` as JSON
-//! (ui_state.rs).
+//! it in a cookie. The UI's messages are typed (`messages`) and become `Command`s; what it shows is the last `Snapshot` as
+//! typed views (`ui_state`), serialized to JSON. Both are its TypeScript types too (`typescript`).
 //!
 //!   /                 Operate (ui/operate.html)
 //!   ws://<host>:<ws port>/?pin=…   Operate's connection (its own port, given in the page): the state (as
-//!                     /api/state) pushed whenever it changes, and Operate's messages (parse::message) the other way
+//!                     /api/state) pushed whenever it changes, and Operate's `messages::Message`s the other way
 //!   GET  /api/state   the state (Operate polls it while the socket is down)
 //!   POST /api/message a socket message (Operate while its socket is down); POST /api/act, /api/layout: one of them
-//!   /setup            Setup (ui/setup.html): GET|POST /api/outputs (parse::routing), POST /api/identify,
+//!   /setup            Setup (ui/setup.html): GET|POST /api/outputs (`messages::OutputsRequest`), POST /api/identify,
 //!                     POST /api/mes, GET|POST /api/setup (the DeckLink setup); each POST waits for its answer in
 //!                     the snapshot (ask.rs)
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
@@ -17,8 +17,9 @@
 
 mod ask;
 mod images;
-mod ui_state;
-pub mod parse;
+pub mod messages;
+pub mod typescript;
+pub mod ui_state;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -30,10 +31,13 @@ use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, SetupRequest, ShowCommand};
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::Snapshot;
+use serde::Serialize;
 use serde_json::{json, Value};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 use images::ImageLibrary;
+use messages::{read, Act, Message, MesRequest, OutputsRequest, Reply, RoutingReply, UploadReply, WizardRequest};
+use ui_state::WizardState;
 
 const OPERATE_HTML: &str = include_str!("ui/operate.html");
 const SETUP_HTML: &str = include_str!("ui/setup.html");
@@ -94,56 +98,54 @@ impl Web {
             return text.clone();
         }
         let extra = ui_state::Extra { editor: self.config.editor.is_some(), images: &self.images, build: &self.build };
-        let text: Arc<str> = ui_state::state(&s, &extra).to_string().into();
+        let text: Arc<str> = serde_json::to_string(&ui_state::state(&s, &extra)).unwrap_or_default().into();
         *built = Some((s, text.clone()));
         text
     }
 
-    /// A message from the UI: sent; an answer only for an error.
-    fn message(&self, m: Result<Command, String>) -> Value {
-        match m {
-            Ok(c) => {
-                self.show.send(c);
-                json!({"ok": true})
-            }
-            Err(e) => json!({"ok": false, "error": e}),
-        }
+    /// A message from Operate: sent; what it says back matters only for an error.
+    fn operate(&self, m: Result<Message, String>) -> Reply {
+        let command = m.and_then(|m| m.command(&self.show.snapshot()));
+        Reply::of(command.map(|c| self.show.send(c)))
     }
 
     /// POST /api/outputs.
-    fn set_outputs(&self, v: &Value) -> Value {
-        let done = |r: Result<(), String>| match r {
-            Ok(()) => json!({"ok": true}),
-            Err(e) => json!({"ok": false, "error": e}),
+    fn set_outputs(&self, request: Result<OutputsRequest, String>) -> RoutingReply {
+        let failed = |e| RoutingReply { ok: false, error: Some(e), saved: None, partly: None };
+        let routing = match request {
+            Err(e) => return failed(e),
+            Ok(OutputsRequest::Retry { retry: true }) => {
+                return match ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Retry(id)), |s| s.answers.retry.as_ref()).and_then(|(r, _)| r) {
+                    Ok(()) => RoutingReply { ok: true, error: None, saved: None, partly: None },
+                    Err(e) => failed(e),
+                };
+            }
+            Ok(OutputsRequest::Retry { retry: false }) => return failed("{\"routes\": [...]} needed".into()),
+            Ok(OutputsRequest::Routing(r)) => r,
         };
-        match parse::routing(v) {
-            Err(e) => done(Err(e)),
-            Ok(None) => done(ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Retry(id)), |s| s.answers.retry.as_ref()).and_then(|(r, _)| r)),
-            Ok(Some(req)) => match ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Route(id, req)), |s| s.answers.route.as_ref()).map(|(a, _)| a) {
-                Ok(RouteAnswer { error: None, saved, .. }) => json!({"ok": true, "saved": saved}),
-                Ok(RouteAnswer { error: Some(e), partly, .. }) => json!({"ok": false, "error": e, "partly": partly}),
-                Err(e) => done(Err(e)),
-            },
+        let request = match routing.request() {
+            Ok(r) => r,
+            Err(e) => return failed(e),
+        };
+        match ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Route(id, request)), |s| s.answers.route.as_ref()).map(|(a, _)| a) {
+            Ok(RouteAnswer { error: None, saved, .. }) => RoutingReply { ok: true, error: None, saved: Some(saved), partly: None },
+            Ok(RouteAnswer { error: Some(e), partly, .. }) => RoutingReply { ok: false, error: Some(e), saved: None, partly: Some(partly) },
+            Err(e) => failed(e),
         }
     }
 
     /// GET /api/setup: the DeckLink setup as it is; Setup is open (the setup ends when no surface shows it).
-    fn look_at_setup(&self) -> Value {
+    fn look_at_setup(&self) -> WizardState {
         self.show.send(Command::Outputs(OutputCommand::Setup(RequestId::fresh(), SetupRequest::Look)));
-        ui_state::wizard(&self.show.snapshot())
+        ui_state::wizard(&self.show.snapshot(), None)
     }
 
     /// POST /api/setup: started, answered or cancelled; the setup as the snapshot with the answer shows it.
-    fn setup(&self, request: Result<SetupRequest, String>) -> Value {
+    fn setup(&self, request: Result<SetupRequest, String>) -> WizardState {
         let answered = request.and_then(|r| ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Setup(id, r)), |s| s.answers.setup.as_ref()));
         match answered {
-            Ok((Ok(()), s)) => ui_state::wizard(&s),
-            Ok((Err(e), s)) => {
-                let mut v = ui_state::wizard(&s);
-                v["error"] = json!(e);
-                v
-            }
-            Err(e) => json!({"error": e}),
+            Ok((answer, s)) => ui_state::wizard(&s, answer.err()),
+            Err(e) => ui_state::wizard(&Snapshot::default(), Some(e)),
         }
     }
 }
@@ -277,9 +279,9 @@ fn socket(stream: std::net::TcpStream, web: &Web) {
     loop {
         match ws.read() {
             Ok(tungstenite::Message::Text(t)) => {
-                let v: Value = serde_json::from_str(t.as_str()).unwrap_or(Value::Null);
-                let r = web.message(parse::message(&v, &web.show.snapshot()));
-                if r["ok"] != true && ws.send(tungstenite::Message::text(r.to_string())).is_err() {
+                let message = serde_json::from_str::<Message>(t.as_str()).map_err(|e| format!("message: {}", e));
+                let r = web.operate(message);
+                if !r.ok && ws.send(tungstenite::Message::text(serde_json::to_string(&r).unwrap_or_default())).is_err() {
                     return;
                 }
             }
@@ -301,8 +303,8 @@ fn socket(stream: std::net::TcpStream, web: &Web) {
 /// The largest image Operate may upload.
 const MAX_UPLOAD: u64 = 32 << 20;
 
-fn json_response(req: Request, v: &Value) {
-    let _ = req.respond(Response::from_string(v.to_string()).with_header(header("Content-Type", "application/json")).with_header(header("Cache-Control", "no-cache")));
+fn json_response(req: Request, v: &impl Serialize) {
+    let _ = req.respond(Response::from_string(serde_json::to_string(v).unwrap_or_default()).with_header(header("Content-Type", "application/json")).with_header(header("Cache-Control", "no-cache")));
 }
 
 fn body(req: &mut Request) -> Value {
@@ -355,16 +357,16 @@ fn handle(mut req: Request, web: &Web) {
             let _ = req.respond(Response::from_string(&*web.state_text()).with_header(header("Content-Type", "application/json")).with_header(header("Cache-Control", "no-cache")));
         }
         "/api/act" if post => {
-            let v = body(&mut req);
-            json_response(req, &web.message(parse::act(&v, &web.show.snapshot())));
+            let act = read::<Act>(&body(&mut req), "act");
+            json_response(req, &web.operate(act.map(Message::Act)));
         }
         "/api/message" if post => {
-            let v = body(&mut req);
-            json_response(req, &web.message(parse::message(&v, &web.show.snapshot())));
+            let message = read::<Message>(&body(&mut req), "message");
+            json_response(req, &web.operate(message));
         }
         "/api/layout" if post => {
-            let v = body(&mut req);
-            json_response(req, &web.message(parse::message(&json!({"layout": v["layout"]}), &web.show.snapshot())));
+            let layout = read(&body(&mut req)["layout"], "layout");
+            json_response(req, &web.operate(layout.map(Message::Layout)));
         }
         // an image a control can choose (its thumbnail in Operate): /api/image?id=<scene>&f=<choice>
         "/api/image" if !post => {
@@ -381,46 +383,40 @@ fn handle(mut req: Request, web: &Web) {
         "/api/upload" if post => {
             let name = query(&url, "name").unwrap_or_default();
             let mut bytes = vec![];
-            let r = match std::io::Read::read_to_end(&mut std::io::Read::take(req.as_reader(), MAX_UPLOAD + 1), &mut bytes) {
-                Ok(_) if bytes.len() as u64 > MAX_UPLOAD => json!({"ok": false, "error": format!("{}: larger than {} MB", name, MAX_UPLOAD >> 20)}),
-                Ok(_) => match web.images.add_image(&name, &bytes) {
-                    Ok(v) => json!({"ok": true, "value": v}),
-                    Err(e) => json!({"ok": false, "error": e}),
-                },
-                Err(e) => json!({"ok": false, "error": e.to_string()}),
+            let added = match std::io::Read::read_to_end(&mut std::io::Read::take(req.as_reader(), MAX_UPLOAD + 1), &mut bytes) {
+                Ok(_) if bytes.len() as u64 > MAX_UPLOAD => Err(format!("{}: larger than {} MB", name, MAX_UPLOAD >> 20)),
+                Ok(_) => web.images.add_image(&name, &bytes),
+                Err(e) => Err(e.to_string()),
             };
-            json_response(req, &r);
+            json_response(req, &UploadReply::of(added));
+        }
+        "/api/outputs" if post => {
+            let request = read::<OutputsRequest>(&body(&mut req), "outputs");
+            json_response(req, &web.set_outputs(request));
         }
         "/api/outputs" => {
-            let r = if post {
-                let v = body(&mut req);
-                web.set_outputs(&v)
-            } else {
-                ui_state::outputs(&web.show.snapshot(), (web.config.devices)(), web.config.syphon, web.config.saves, run_id())
-            };
-            json_response(req, &r);
+            let devices = (web.config.devices)().into_iter().map(|(id, name, modes)| ui_state::Device { id, name, modes }).collect();
+            json_response(req, &ui_state::outputs(&web.show.snapshot(), devices, web.config.syphon, web.config.saves, run_id()));
         }
         "/api/identify" if post => {
-            let v = body(&mut req);
-            json_response(req, &web.message(parse::identify(&v).map(|a| Command::Outputs(OutputCommand::Identify(a)))));
+            let asks = read::<messages::IdentifyRequest>(&body(&mut req), "identify").and_then(|r| r.asks());
+            json_response(req, &Reply::of(asks.map(|a| web.show.send(Command::Outputs(OutputCommand::Identify(a))))));
         }
         // the show's MEs from now on (show.json): changed ones start again in place, another number restarts the show
         "/api/mes" if post => {
-            let v = body(&mut req);
-            let r = match ask::ask(&web.show, |id| Command::Show(ShowCommand::Mes(id, v["mes"].clone())), |s| s.answers.mes.as_ref()).and_then(|(r, _)| r) {
-                Ok(()) => {
-                    MES_SAVED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    json!({"ok": true})
-                }
-                Err(e) => json!({"ok": false, "error": e}),
-            };
-            json_response(req, &r);
+            let mes = read::<MesRequest>(&body(&mut req), "mes");
+            let saved = mes.and_then(|m| ask::ask(&web.show, |id| Command::Show(ShowCommand::Mes(id, m.mes)), |s| s.answers.mes.as_ref())).and_then(|(r, _)| r);
+            if saved.is_ok() {
+                MES_SAVED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            json_response(req, &Reply::of(saved));
         }
         // the DeckLink wizard: what to show
-        "/api/setup" => {
-            let r = if post { web.setup(parse::setup_request(&body(&mut req))) } else { web.look_at_setup() };
-            json_response(req, &r);
+        "/api/setup" if post => {
+            let request = read::<Option<WizardRequest>>(&body(&mut req), "setup").map(|r| r.map_or(SetupRequest::Look, SetupRequest::from));
+            json_response(req, &web.setup(request));
         }
+        "/api/setup" => json_response(req, &web.look_at_setup()),
         p => {
             if let Some(n) = p.strip_prefix("/icon-").and_then(|p| p.strip_suffix(".png")).and_then(|n| n.parse::<u32>().ok()).filter(|n| [180, 192, 512].contains(n)) {
                 let _ = req.respond(Response::from_data(icon(n)).with_header(header("Content-Type", "image/png")).with_header(header("Cache-Control", "max-age=86400")));

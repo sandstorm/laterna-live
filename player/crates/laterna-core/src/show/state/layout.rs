@@ -11,12 +11,14 @@ use super::scene::{FrameRateCap, RenderScale};
 
 /// An ME's banks (`banks`): columns per bank, the scenes in them (None: one after the other), their names.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MeBanks {
     #[serde(default = "first_cols")]
     pub cols: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slots: Option<Vec<Vec<Option<String>>>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>"))]
     pub names: Option<Vec<Value>>,
 }
 
@@ -26,6 +28,7 @@ fn first_cols() -> u64 {
 
 /// The part the page edits as a whole (setup, ⚙, banks): what it sends as `{"layout": …}`. "order" is required.
 #[derive(Clone, Default, PartialEq, Debug, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Layout {
     pub order: Vec<String>,
     #[serde(default)]
@@ -39,6 +42,7 @@ pub struct Layout {
     #[serde(default)]
     pub banks: BTreeMap<String, MeBanks>,
     #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "BTreeMap<String, String>"))]
     pub names: BTreeMap<String, Value>,
 }
 

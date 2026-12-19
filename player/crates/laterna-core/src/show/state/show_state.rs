@@ -20,6 +20,7 @@ pub type LastOn = (Option<String>, Option<String>);
 
 /// What was on an ME's program and preview.
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OnAir {
     #[serde(default)]
     pub pgm: Option<String>,
@@ -30,6 +31,7 @@ pub struct OnAir {
 /// See the module's comment.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ShowState {
     pub(super) version: u32,
     /// the columns' order, by id (the scenes not named follow as the catalog lists them)
@@ -67,6 +69,7 @@ pub struct ShowState {
     pub(super) sel: Option<String>,
     /// fields this version does not know: kept as they are
     #[serde(flatten)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     pub(super) other: BTreeMap<String, Value>,
 }
 

@@ -132,3 +132,5 @@ let mut pulse: Box<dyn Source> = Box::new(Pulse { speed: 1.0 }); // what a drive
 drive(pulse.as_mut(), 0);
 report(pulse.as_mut());
 ```
+
+Feature `ts`: `ts_rs::TS` on `Param` and `ParamValue`, for TypeScript types of their JSON.

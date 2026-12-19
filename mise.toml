@@ -185,6 +185,11 @@ depends = ["ui:install"]
 dir = "player/crates/laterna-control-web"
 run = "node node_modules/typescript/bin/tsc -p ."
 
+[tasks."ui:types"]
+description = "The Web UI's TypeScript types from the Rust types of its JSON, into src/ui/generated/ (committed; cargo test checks they are up to date)"
+dir = "player"
+run = "cargo run --release -p laterna-control-web --example export-ts"
+
 [tasks."ui:build"]
 description = "Bundle the Web UI into src/ui/bundle/ (committed; the binary serves it); cargo test checks they are up to date"
 depends = ["ui:install"]

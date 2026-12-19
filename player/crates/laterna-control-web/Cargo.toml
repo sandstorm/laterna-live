@@ -7,10 +7,12 @@ description = "The Web UI that runs a show (Operate, for a browser or an iPad; S
 [dependencies]
 log = "0.4"
 parking_lot = "0.12"
-laterna-core = { path = "../laterna-core" }
+laterna-core = { path = "../laterna-core", features = ["ts"] } # (`ts`: the TypeScript types of the JSON it sends)
 laterna-algo-frametime = { path = "../laterna-algo-frametime" } # the frame timing the page shows
 laterna-base-media = { path = "../laterna-base-media", default-features = false } # the app icon (PNG)
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+ts-rs = { version = "12", features = ["no-serde-warnings"] } # the UI's TypeScript types, from the Rust types of its JSON (typescript.rs)
 tiny_http = "0.12" # the pages
 tungstenite = { version = "0.24", default-features = false, features = ["handshake"] } # the control page's WebSocket
 percent-encoding = "2.3.2" # query values

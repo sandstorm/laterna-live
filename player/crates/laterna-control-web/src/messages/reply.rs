@@ -1,0 +1,55 @@
+//! What a request is answered with (besides a state): done, or why not.
+
+use serde::Serialize;
+use ts_rs::TS;
+
+/// A message or a request: carried out (`ok`), or the error the UI shows.
+#[derive(Serialize, TS)]
+pub struct Reply {
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<String>,
+}
+
+impl Reply {
+    pub fn of(r: Result<(), String>) -> Reply {
+        Reply { ok: r.is_ok(), error: r.err() }
+    }
+}
+
+/// POST /api/outputs: applied (and saved), or refused, or applied in part (the outputs that opened run).
+#[derive(Serialize, TS)]
+pub struct RoutingReply {
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub saved: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub partly: Option<bool>,
+}
+
+/// POST /api/upload: the image's value for an image control ("show:images/x.png"), or why not.
+#[derive(Serialize, TS)]
+pub struct UploadReply {
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub value: Option<String>,
+}
+
+impl UploadReply {
+    pub fn of(r: Result<String, String>) -> UploadReply {
+        match r {
+            Ok(value) => UploadReply { ok: true, error: None, value: Some(value) },
+            Err(e) => UploadReply { ok: false, error: Some(e), value: None },
+        }
+    }
+}

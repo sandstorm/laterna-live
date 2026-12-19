@@ -2,10 +2,9 @@
 
 use std::sync::Arc;
 
-use laterna_core::api::command::MeCommand;
+use laterna_core::api::command::{MeCommand, MeEdit};
 use laterna_core::show::config::MeSpec;
 use parking_lot::Mutex;
-use serde_json::Value;
 
 use crate::me::{self, Cmd, MeSettings};
 use super::config::{Ending, MeInfo};
@@ -17,7 +16,7 @@ impl Desk {
     /// The show's MEs from now on, saved first. Another number of MEs starts the switcher again (`Ending::Restart`);
     /// otherwise each ME whose name, size, keys, frame rate or window changed is started again in place, with its
     /// routes, and the others go on. If one does not start, the MEs and show.json are as before.
-    pub(super) fn set_mes(&mut self, mes: &Value) -> Result<(), String> {
+    pub(super) fn set_mes(&mut self, mes: &[MeEdit]) -> Result<(), String> {
         let renamed = routing::save_mes(&self.routing, &self.show.state, mes)?;
         let config = self.routing.config.clone().ok_or("no config")?;
         let new = match config.read() {

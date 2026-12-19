@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand};
+use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeEdit, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::Snapshot;
@@ -21,6 +21,11 @@ use super::{Config, Ending, Ports, Switcher};
 
 fn me(name: &str) -> MeSpec {
     MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), keys: Some(2), ..Default::default() }, routes: vec![], window: None }
+}
+
+/// An ME as Setup saves it.
+fn edit(was: Option<&str>, name: &str, width: u32, height: u32, keys: Option<u32>) -> MeEdit {
+    MeEdit { was: was.map(String::from), name: name.into(), width: Some(width), height: Some(height), keys, fps: None }
 }
 
 /// A switcher of one ME "A" over the test show, its config kept in memory.
@@ -127,11 +132,11 @@ fn another_number_of_mes_restarts_it() {
     h.send(Command::Outputs(OutputCommand::ShowFps(Rate::per_second(25))));
     until(&h, "fps", |s| s.outputs.fps == Rate::per_second(25));
     assert_eq!(sw.ending(), None);
-    let mes = json!([{"was": "A", "name": "A", "width": 32, "height": 18}, {"was": null, "name": "B", "width": 32, "height": 18}]);
+    let mes = vec![edit(Some("A"), "A", 32, 18, None), edit(None, "B", 32, 18, None)];
     let ask = RequestId::fresh();
     h.send(Command::Show(ShowCommand::Mes(ask, mes.clone())));
     assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
-    assert_eq!(saved.saved().mes, Some(mes));
+    assert_eq!(saved.saved().mes, Some(json!(mes)));
     assert_eq!(sw.ending(), Some(Ending::Restart));
     assert!(sw.rebuilt().is_empty());
 }
@@ -152,7 +157,7 @@ fn changed_mes_are_rebuilt_in_place() {
     h.send(Command::Me(MeId(0), MeCommand::Cue(id("01-red"))));
     until(&h, "cued", |s| rows(s).1 == Some("video/01-red".into()));
     let frames = sw.mes()[0].frames.clone();
-    let mes = json!([{"was": "A", "name": "WALL", "width": 48, "height": 16, "keys": 1}]);
+    let mes = vec![edit(Some("A"), "WALL", 48, 16, Some(1))];
     let ask = RequestId::fresh();
     h.send(Command::Show(ShowCommand::Mes(ask, mes)));
     assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
@@ -172,7 +177,7 @@ fn changed_mes_are_rebuilt_in_place() {
     until(&h, "cut", |s| rows(s).0 == Some("video/01-red".into()));
     // the same settings again: nothing is started again
     let ask = RequestId::fresh();
-    h.send(Command::Show(ShowCommand::Mes(ask, json!([{"was": "WALL", "name": "WALL", "width": 48, "height": 16, "keys": 1}]))));
+    h.send(Command::Show(ShowCommand::Mes(ask, vec![edit(Some("WALL"), "WALL", 48, 16, Some(1))])));
     assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
     assert!(sw.rebuilt().is_empty());
 }

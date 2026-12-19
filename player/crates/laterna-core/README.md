@@ -129,3 +129,6 @@ fn main() {
 `log_lines` for tests of adapters. Depends on `laterna-algo-frametime` (`Rate`, the measured costs in the
 snapshot), `laterna-source` (`Source`, `Param`), `laterna-base-gl` (only the types in the ports' signatures: a GL
 context, a framebuffer), serde, arc-swap, parking_lot, thiserror and log.
+
+Feature `ts`: `ts_rs::TS` on the types surfaces see as JSON (the state, routes, `Follow`, the DeckLink setup's
+question, `BeatPage`, `MeEdit`), so that a surface written in TypeScript can generate its types from them.

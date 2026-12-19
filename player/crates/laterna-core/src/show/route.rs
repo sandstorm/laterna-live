@@ -61,6 +61,7 @@ pub enum Sink {
 }
 
 #[derive(Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(as = "RouteJson"))]
 pub struct Route {
     pub sink: Sink,
     /// the ME by name
@@ -129,6 +130,33 @@ impl Route {
             _ => None,
         }
     }
+}
+
+/// As `to_json` writes it.
+impl serde::Serialize for Route {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.to_json().serialize(s)
+    }
+}
+
+/// Route's JSON, for TypeScript: one of "decklink", "syphon", "png" (with "frames") or "window"; "trim" only below 1,
+/// "on" only when off.
+#[cfg(feature = "ts")]
+#[derive(ts_rs::TS)]
+#[ts(optional_fields)]
+#[allow(dead_code)]
+pub struct RouteJson {
+    decklink: Option<String>,
+    syphon: Option<String>,
+    png: Option<String>,
+    frames: Option<Vec<u64>>,
+    window: Option<bool>,
+    me: String,
+    /// program, clean, key1.., keys
+    feed: String,
+    ftb: bool,
+    trim: Option<f64>,
+    on: Option<bool>,
 }
 
 /// The routes of the command line's output flags for a folder without show.json (`decklink`: specs separated by

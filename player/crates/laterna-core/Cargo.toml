@@ -15,3 +15,8 @@ parking_lot = "0.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+ts-rs = { version = "12", optional = true, features = ["no-serde-warnings"] } # TypeScript types of the JSON (feature `ts`)
+
+[features]
+# `ts_rs::TS` on the types surfaces see as JSON (state, routes, the DeckLink setup), for TypeScript bindings
+ts = ["dep:ts-rs", "laterna-source/ts"]

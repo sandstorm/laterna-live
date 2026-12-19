@@ -1,0 +1,53 @@
+//! `{"beat": …}`: the tempo (TAP, resync, twice or half as fast, a number, from the sound or not), the sound inputs
+//! looked for again, or the sound's settings.
+
+use laterna_core::api::command::BeatCommand;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+#[derive(Deserialize, TS)]
+#[serde(untagged)]
+pub enum BeatMessage {
+    Tap { tap: bool },
+    Resync { resync: bool },
+    /// 2 or 0.5
+    Scale { scale: f64 },
+    Bpm { bpm: f64 },
+    /// the tempo from the sound, or only from taps
+    Auto { auto: bool },
+    /// the sound inputs looked for again
+    Look { look: bool },
+    Settings(SoundSettings),
+}
+
+/// Some of the sound's settings: the input by name, its channels ("1", "1,2", "3-4"; "": all), attack and release in
+/// seconds.
+#[derive(Serialize, Deserialize, TS)]
+pub struct SoundSettings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub input: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub channels: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub attack: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub release: Option<f64>,
+}
+
+impl From<BeatMessage> for BeatCommand {
+    fn from(m: BeatMessage) -> BeatCommand {
+        match m {
+            BeatMessage::Tap { .. } => BeatCommand::Tap,
+            BeatMessage::Resync { .. } => BeatCommand::Resync,
+            BeatMessage::Scale { scale } => BeatCommand::Scale(scale),
+            BeatMessage::Bpm { bpm } => BeatCommand::Bpm(bpm),
+            BeatMessage::Auto { auto } => BeatCommand::Auto(auto),
+            BeatMessage::Look { .. } => BeatCommand::Look,
+            BeatMessage::Settings(s) => BeatCommand::Settings(serde_json::to_value(s).unwrap_or_default()),
+        }
+    }
+}

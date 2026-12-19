@@ -4,6 +4,7 @@
 
 use laterna_algo_frametime::Rate;
 use laterna_source::ParamValue;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::api::answer::RequestId;
@@ -207,9 +208,32 @@ pub enum ShowCommand {
     ReloadOnAir(bool),
     /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
     /// starts the show again (answer: `Answers::mes`)
-    Mes(RequestId, Value),
+    Mes(RequestId, Vec<MeEdit>),
     /// what a hardware controller shows (the multiview shows it too)
     Controller(ControllerView),
+}
+
+/// An ME as it is to be saved: its name before (None: a new ME), its name, size, key layers and frame rate (None: not
+/// set, the show's). Its JSON is that of show.json's "mes", with "was".
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MeEdit {
+    pub was: Option<String>,
+    pub name: String,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub keys: Option<u32>,
+    pub fps: Option<FrameRate>,
+}
+
+/// A frame rate as show.json has it: 50, 59.94 or "60000/1001".
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(untagged)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum FrameRate {
+    // (as written: 50 stays 50)
+    Number(#[cfg_attr(feature = "ts", ts(as = "f64"))] serde_json::Number),
+    Text(String),
 }
 
 /// The tempo and the sound.

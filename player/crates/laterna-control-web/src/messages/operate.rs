@@ -1,0 +1,226 @@
+//! Operate's messages (its socket, or POST /api/message) and what each becomes.
+
+use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, ValueCommand, WindowCommand};
+use laterna_core::api::snapshot::{ParamValue, Snapshot};
+use laterna_core::show::state::{Follow, Layout, Role};
+use serde::Deserialize;
+use serde_json::Value;
+use ts_rs::TS;
+
+use super::beat::BeatMessage;
+
+/// One message: `{"act": …}`, `{"layout": …}`, `{"param": …}`, … (one key, its name in lowercase).
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum Message {
+    Act(Act),
+    /// the layout from now on (order, rows, caps, scales, banks, names)
+    Layout(Layout),
+    /// a control's value
+    Param(ParamMessage),
+    /// a colour's hue fader
+    Hue(HueMessage),
+    /// what a value follows from now on (null: it is fixed)
+    Anim(AnimMessage),
+    /// the button over a fader: fixed, the beat, the sound, fixed again
+    Follow(ControlName),
+    Preset(PresetMessage),
+    /// every value of the scene back to its default
+    Reset(String),
+    /// new floats, colours and points within their ranges
+    Randomize(String),
+    Beat(BeatMessage),
+    /// the SEL scene (null: none)
+    Sel(Option<String>),
+    /// the bank an ME shows
+    Bank(BankMessage),
+    Role(RoleMessage),
+}
+
+/// What Operate's buttons and keys do: an action on ME `me` (null: the active one), for scene `id`, key layer `key`
+/// (0..), with a number `value` (brightness 0..1, automix beats).
+#[derive(Deserialize, TS)]
+pub struct Act {
+    pub action: Action,
+    #[ts(optional)]
+    pub me: Option<usize>,
+    #[ts(optional)]
+    pub id: Option<String>,
+    #[ts(optional)]
+    pub key: Option<usize>,
+    #[ts(optional)]
+    pub value: Option<f64>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum Action {
+    Cue,
+    Program,
+    Cut,
+    Auto,
+    Ftb,
+    #[serde(rename = "rate+")]
+    RateUp,
+    #[serde(rename = "rate-")]
+    RateDown,
+    Brightness,
+    Automix,
+    /// the active ME
+    Me,
+    Rescan,
+    ReloadPgm,
+    /// the ME's output window opened or hidden
+    Output,
+    Fullscreen,
+    OnTop,
+    DisplayRate,
+    ShowRate,
+    KeySource,
+    KeyArm,
+    KeyCut,
+    KeyAuto,
+    KeyTie,
+    #[serde(rename = "keyrate+")]
+    KeyRateUp,
+    #[serde(rename = "keyrate-")]
+    KeyRateDown,
+}
+
+/// A control of scene `id`, by its name.
+#[derive(Deserialize, TS)]
+pub struct ControlName {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Deserialize, TS)]
+pub struct ParamMessage {
+    pub id: String,
+    pub name: String,
+    /// parsed here, so that an error names the control
+    #[ts(as = "ParamValue")]
+    pub value: Value,
+}
+
+#[derive(Deserialize, TS)]
+pub struct HueMessage {
+    pub id: String,
+    pub name: String,
+    /// 0..1
+    pub pos: f64,
+}
+
+#[derive(Deserialize, TS)]
+pub struct AnimMessage {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    #[ts(as = "Option<Follow>")]
+    pub anim: Value,
+}
+
+#[derive(Deserialize, TS)]
+pub struct PresetMessage {
+    pub id: String,
+    /// 1..14
+    pub slot: usize,
+    pub op: PresetOp,
+}
+
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum PresetOp {
+    Store,
+    Recall,
+}
+
+#[derive(Deserialize, TS)]
+pub struct BankMessage {
+    /// the ME's name
+    pub me: String,
+    #[serde(default)]
+    pub n: usize,
+}
+
+#[derive(Deserialize, TS)]
+pub struct RoleMessage {
+    pub id: String,
+    pub role: Role,
+}
+
+impl Message {
+    /// The command. `s`: the show as Operate saw it (the toggles, the active ME, the MEs' names).
+    pub fn command(self, s: &Snapshot) -> Result<Command, String> {
+        let values = |id: String, c| Ok(Command::Values(SceneId(id), c));
+        let show = |c| Ok(Command::Show(c));
+        match self {
+            Message::Act(a) => a.command(s),
+            Message::Layout(l) => show(ShowCommand::Layout(l)),
+            Message::Param(p) => {
+                let value = ParamValue::from_json(&p.value).map_err(|e| format!("{}: {}", p.name, e))?;
+                values(p.id, ValueCommand::Set { name: p.name, value })
+            }
+            Message::Hue(h) => values(h.id, ValueCommand::Hue { name: h.name, pos: h.pos }),
+            Message::Anim(a) => {
+                let follow = if a.anim.is_null() { None } else { Some(Follow::from_json(&a.anim).map_err(|e| format!("{}: {}", a.name, e))?) };
+                values(a.id, ValueCommand::Follow { name: a.name, follow })
+            }
+            Message::Follow(c) => values(c.id, ValueCommand::NextFollow { name: c.name }),
+            Message::Preset(p) => values(p.id, if let PresetOp::Store = p.op { ValueCommand::StorePreset(p.slot) } else { ValueCommand::RecallPreset(p.slot) }),
+            Message::Reset(id) => values(id, ValueCommand::Reset),
+            Message::Randomize(id) => values(id, ValueCommand::Randomize),
+            Message::Beat(b) => show(ShowCommand::Beat(b.into())),
+            Message::Sel(id) => show(ShowCommand::Select(id.map(SceneId))),
+            Message::Bank(b) => {
+                let me = s.mes.iter().position(|m| m.name == b.me).ok_or("bank {me, n}: no such ME")?;
+                show(ShowCommand::Bank(MeId(me), b.n))
+            }
+            Message::Role(r) => show(ShowCommand::Role(SceneId(r.id), r.role)),
+        }
+    }
+}
+
+impl Act {
+    /// The command. `s`: the show as Operate saw it (the toggles, the active ME).
+    pub fn command(self, s: &Snapshot) -> Result<Command, String> {
+        use Action::*;
+        let me = MeId(self.me.unwrap_or(s.active));
+        let scene = || self.id.clone().map(SceneId).ok_or(format!("{:?}: which scene (\"id\")?", self.action));
+        let on = |c| Ok(Command::Me(me, c));
+        let output = |c| Ok(Command::Outputs(c));
+        if let Some(k) = self.key {
+            let c = match self.action {
+                KeySource => KeyCommand::Source(scene()?),
+                KeyArm => KeyCommand::Arm(scene()?),
+                KeyCut => KeyCommand::Cut,
+                KeyAuto => KeyCommand::Auto,
+                KeyTie => KeyCommand::Tie,
+                KeyRateUp => KeyCommand::RateUp,
+                KeyRateDown => KeyCommand::RateDown,
+                a => return Err(format!("{:?} is no key action", a)),
+            };
+            return on(MeCommand::Key(k, c));
+        }
+        match self.action {
+            Cue => on(MeCommand::Cue(scene()?)),
+            Program => on(MeCommand::Program(scene()?)),
+            Cut => on(MeCommand::Cut),
+            Auto => on(MeCommand::Auto),
+            Ftb => on(MeCommand::Ftb),
+            RateUp => on(MeCommand::RateUp),
+            RateDown => on(MeCommand::RateDown),
+            Brightness => on(MeCommand::Brightness(self.value.ok_or("brightness needs a value")?.clamp(0.0, 1.0) as f32)),
+            Automix => on(MeCommand::Automix(self.value.map(|v| v.clamp(0.0, 256.0) as u16))),
+            Me => Ok(Command::Show(ShowCommand::ActiveMe(me))),
+            Rescan => Ok(Command::Show(ShowCommand::Rescan)),
+            ReloadPgm => Ok(Command::Show(ShowCommand::ReloadOnAir(!s.reload_on_air))),
+            Output => output(OutputCommand::Window(me, WindowCommand::Toggle)),
+            Fullscreen => output(OutputCommand::Window(me, WindowCommand::Fullscreen)),
+            OnTop => output(OutputCommand::OnTop(!s.on_top)),
+            DisplayRate => output(OutputCommand::DisplayRate(me)),
+            ShowRate => output(OutputCommand::ShowRate(me)),
+            a => Err(format!("{:?} needs a key layer (\"key\")", a)),
+        }
+    }
+}
