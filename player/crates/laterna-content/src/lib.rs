@@ -1,5 +1,5 @@
 //! What a live source shows, whatever made it: a cables patch (laterna-content-cables), an ISF or a Shadertoy shader
-//! (laterna-content-isf, laterna-shadertoy). The switcher's source thread drives one `Content`: it renders a frame at a time
+//! (laterna-content-isf, laterna-content-shadertoy). The switcher's source thread drives one `Content`: it renders a frame at a time
 //! into a framebuffer, offers its controls (`params`, the switcher's SEL strip) and takes their values, and publishes
 //! numbers (a cables patch's variables, e.g. `outSeconds` for a key's out animation).
 

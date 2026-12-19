@@ -1,7 +1,7 @@
 # laterna-content-isf
 
 ISF (Interactive Shader Format, Vidvox; used by VDMX, HeavyM) shaders as Laterna Live content. Also the runtime
-for `laterna-shadertoy`.
+for `laterna-content-shadertoy`.
 
 ## What it hides
 

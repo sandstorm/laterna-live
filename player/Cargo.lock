@@ -1182,8 +1182,8 @@ dependencies = [
  "laterna-content",
  "laterna-content-cables",
  "laterna-content-isf",
+ "laterna-content-shadertoy",
  "laterna-core",
- "laterna-shadertoy",
  "libc",
  "midir",
  "objc2 0.6.5",
@@ -1262,6 +1262,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "laterna-content-shadertoy"
+version = "0.1.0"
+dependencies = [
+ "laterna-base-gl",
+ "laterna-content",
+ "laterna-content-isf",
+ "serde_json",
+]
+
+[[package]]
 name = "laterna-core"
 version = "0.1.0"
 dependencies = [
@@ -1278,17 +1288,7 @@ dependencies = [
  "laterna-content",
  "laterna-content-cables",
  "laterna-content-isf",
- "laterna-shadertoy",
- "serde_json",
-]
-
-[[package]]
-name = "laterna-shadertoy"
-version = "0.1.0"
-dependencies = [
- "laterna-base-gl",
- "laterna-content",
- "laterna-content-isf",
+ "laterna-content-shadertoy",
  "serde_json",
 ]
 

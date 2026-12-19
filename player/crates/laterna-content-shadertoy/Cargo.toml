@@ -1,5 +1,5 @@
 [package]
-name = "laterna-shadertoy"
+name = "laterna-content-shadertoy"
 version = "0.1.0"
 edition = "2021"
 description = "Shadertoy single-pass shaders (mainImage) as live content, run by laterna-content-isf"

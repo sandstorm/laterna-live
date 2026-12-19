@@ -96,7 +96,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - The original shaders in `player/crates/laterna-content-cables/shaders/` are copied unchanged from cables (MIT).
 - `player/` is a Cargo workspace: `crates/laterna-core` (GL, the `Content` trait, images, audio, video, mixer, output
   packing), the content crates `crates/laterna-content-cables` (cables.gl in Rust: engine, ops, shaders), `crates/laterna-content-isf` and
-  `crates/laterna-shadertoy`, the `laterna` binary (switcher, outputs, editor backend) and `dev/laterna-render` (render, bench, list-ops; content
+  `crates/laterna-content-shadertoy`, the `laterna` binary (switcher, outputs, editor backend) and `dev/laterna-render` (render, bench, list-ops; content
   crates only). Diagnostics are cargo examples (`examples/gpu-probe.rs`, `examples/syphon-grab.rs`). Content crates depend
   only on `laterna-core`; laterna-content-cables imports its modules under the old paths (`crate::gl`, `crate::image`, …).
   `cargo test` in `player/` runs them all.

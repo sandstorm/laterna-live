@@ -66,6 +66,6 @@ pub fn open(ctx: &Context, file: &str) -> Result<Box<dyn Content>, String> {
     Ok(match Kind::of(path) {
         Kind::Cables => Box::new(Patch::load(ctx, file, None, CLOCK_BASE)?.0),
         Kind::Isf => Box::new(laterna_content_isf::Isf::load(ctx, path)?),
-        Kind::Shadertoy => Box::new(laterna_shadertoy::load(ctx, path)?),
+        Kind::Shadertoy => Box::new(laterna_content_shadertoy::load(ctx, path)?),
     })
 }
