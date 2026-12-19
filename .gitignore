@@ -6,3 +6,5 @@
 /player/target/
 # agent worktree (CLAUDE.md "Where the agent works")
 /.worktrees/
+shows/**/state.json
+shows/**/state.json.broken
