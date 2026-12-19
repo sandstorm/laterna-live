@@ -87,7 +87,7 @@ setup at the same question.
 
 ```rust
 let s = handle.snapshot();
-s.mes[0].view.pgm; s.mes[0].view.pvw;  // Option<(scene id, ..)>: on air and next
+s.mes[0].view.program; s.mes[0].view.preview;  // Option<OnProgram / OnPreview>: on air and next
 s.mes[0].view.down;                    // outputs that failed and why
 s.state.values("led/01-waves");        // the scenes' values, presets, roles: what Store keeps
 s.outputs.routes;                      // the routing in effect

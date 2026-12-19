@@ -118,7 +118,7 @@ fn main() -> Result<(), String> {
     std::thread::sleep(std::time::Duration::from_millis(300));
     handle.send(Command::Me(MeId(0), MeCommand::Cut));
     std::thread::sleep(std::time::Duration::from_secs(1));
-    println!("on air: {:?}, {} frames out", handle.snapshot().mes[0].view.pgm, recorded("led-out").len());
+    println!("on air: {:?}, {} frames out", handle.snapshot().mes[0].view.program, recorded("led-out").len());
     Ok(()) // dropping the switcher closes the outputs and keeps the state
 }
 ```
