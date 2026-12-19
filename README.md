@@ -74,6 +74,10 @@ laterna --help                      # all flags (put the show folder first)
 
 Each patch button shows what the patch costs per frame (CPU and GPU ms).
 
+What the page arranges and sets (columns, buttons, layers, values, presets, brightness, what was on air) is kept in
+`<show>/state.json`, written half a second after the last change. A show from before reads its `layout.json` once;
+that file is left as it is.
+
 ### APC Mini MK2
 
 Plug it in; the switcher finds it (and finds it again after a replug). It follows the active ME.
@@ -172,7 +176,8 @@ mise run conformance          # → out/report/index.html
   `algo-*` (pure algorithms: beat, frame time, cables keyframes, the Web Audio spectrum), `base-gl` (GLES3 through
   EGL) and `base-media` (images, audio input, video), `laterna-content` (the `Content` trait) with one crate per kind
   (`content-cables`: cables rebuilt in Rust, engine, ops, shaders; `content-isf`; `content-shadertoy`), `laterna-core`
-  (the mixer and the `Output` port; the switcher moves there later) and the outputs `io-decklink` and `io-syphon`.
+  (the show's data: config, scenes, state; the mixer; the `Output` and `Store` ports; the switcher moves there
+  later), `store-folder` (show.json, the scenes in the folder, `state.json`) and the outputs `io-decklink` and `io-syphon`.
   The `laterna` binary holds the switcher, outputs and editor backend; `dev/laterna-render` is the development
   binary that renders frames for conformance, thumbnails and stills (content crates only).
 - `conformance/`: the test harness, TypeScript on Node 22, no npm packages.

@@ -103,10 +103,17 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`);
   - `content`: `laterna-content` (the `Content` trait, `Param`), `-content-cables` (cables.gl in Rust: engine, ops,
     shaders), `-content-isf`, `-content-shadertoy` (on -content-isf);
-  - `core`: `laterna-core`, the centre (for now the mixer and the `Output` port; the switcher in `src/live` moves
-    there later). No files, sockets or devices in it;
+  - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
+    JSON, `layers`, `route`), the ports `Output` and `Store` (`store::testing::MemoryStore` for tests), the mixer. The
+    switcher in `src/live` moves there later. No files, sockets or devices in it;
+  - `store` (adapter, implements `Store`, depends only on core): `-store-folder` (show.json read and written, the scene
+    scan, `<show>/state.json` written atomically on its own thread; reads the older `layout.json` versions, never
+    writes them);
   - `io` (adapters, implement `Output`, depend only on core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (shim, vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
+  In `player/src/live` the show's parts (show.rs bundles them): `state.rs` (the one owner of `ShowState`; MEs read a
+  lock-free `PerFrame`), `sources.rs` (running sources shared between MEs), `controls.rs` (values, presets, follows),
+  `costs.rs`, `images.rs` (image choices, uploads, thumbnails).
   The `laterna` binary (switcher, outputs, editor backend, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only content + base. Diagnostics are cargo examples in the crate they test
   (`laterna-content-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
