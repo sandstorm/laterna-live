@@ -25,11 +25,17 @@ This is a pure (side-effect-free) algorithm.
 
 ## Input
 
-- **Sound**: mono `f32` samples and their sample rate (`Detector::new(rate)`), in blocks as the sound card
-  delivers them: `detector.push(&block, attack_s, release_s)`.
-- **The last seconds of sound** for the network, about once a second: `net.estimate(&last_12_s, rate, tempo.known())`.
-  `MEMORY` (12 s) is how much it looks at.
-- **Time** as seconds on the caller's clock (`now`, `t`); the crate has no clock of its own.
+The crate does not open the sound card: you read samples from wherever you get them (cpal, a file, a test) and
+hand them over. Two calls take sound, each at its own pace:
+
+- **`detector.push(&samples, attack_s, release_s)`**: whenever new samples arrived, any number of them (mono
+  `f32`, at the rate given to `Detector::new(rate)`). The detector collects them and analyses every 10 ms of
+  sound (1024-sample window), however big your blocks are. The switcher polls its audio input every 5 ms and
+  pushes what came since the last time.
+- **`net.estimate(&last_12_s, rate, tempo.known())`**: about once a second, the last `MEMORY` (12) seconds of the
+  same samples. It takes 0.1–0.2 s, so call it on a thread of its own; the switcher hands the copy over a channel.
+- **Time** as seconds on your clock (`now`: when the newest sample came; `t`: the frame's time). The crate has no
+  clock of its own.
 - **The user**, optional: `tempo.tap(now)`, `set(now, bpm)`, `scale(now, 2.0 | 0.5)`, `resync(now)` (now is the one).
 
 ## Output
