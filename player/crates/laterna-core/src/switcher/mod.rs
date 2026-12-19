@@ -129,7 +129,11 @@ impl Switcher {
         if config.mes.is_empty() {
             return Err("no MEs".into());
         }
-        show.state.measuring.store(config.measure.is_some(), Ordering::Relaxed);
+        if config.measure.is_some() {
+            show.state.start_measuring();
+        } else {
+            show.state.stop_measuring();
+        }
         if !config.restore {
             show.state.forget_last();
         }

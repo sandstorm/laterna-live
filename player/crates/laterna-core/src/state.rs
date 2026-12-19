@@ -22,7 +22,7 @@ pub struct State {
     /// --restart-at-take: backgrounds restart on take too
     restart_backgrounds: bool,
     /// a measuring run: what was on air last is neither used nor changed
-    pub measuring: AtomicBool,
+    measuring: AtomicBool,
     /// the bank shown, per ME (not kept)
     bank: Mutex<HashMap<String, usize>>,
 }
@@ -105,6 +105,15 @@ impl State {
         }
     }
 
+    /// A measuring run starts: what was on air last is neither used nor changed until it stops.
+    pub fn start_measuring(&self) {
+        self.measuring.store(true, Ordering::Relaxed);
+    }
+
+    pub fn stop_measuring(&self) {
+        self.measuring.store(false, Ordering::Relaxed);
+    }
+
     /// What an ME had on program and preview when the show last ran (None: nothing known).
     pub fn last_on(&self, me: &str) -> Option<LastOn> {
         if self.measuring.load(Ordering::Relaxed) {
@@ -179,10 +188,10 @@ pub mod tests {
         st.set_last_on("A", (None, None));
         st.set_last_on("A", (None, None));
         assert_eq!(store.saves(), n + 1, "the same again: not saved again");
-        st.measuring.store(true, Ordering::Relaxed);
+        st.start_measuring();
         st.set_last_on("A", (Some("x".into()), None));
         assert_eq!(st.last_on("A"), None, "measuring: neither used nor changed");
-        st.measuring.store(false, Ordering::Relaxed);
+        st.stop_measuring();
         assert_eq!(st.last_on("A"), Some((None, None)));
     }
 
