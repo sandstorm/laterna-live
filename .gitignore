@@ -1,5 +1,5 @@
 /.deps
-# a patch that gave no picture (player/src/live/shots.rs)
+# a patch that gave no picture (player/src/live/thumbnails.rs)
 .screenshot.none
 /.corpus
 /out/
