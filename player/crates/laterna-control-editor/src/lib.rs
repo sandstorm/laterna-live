@@ -1,10 +1,10 @@
-//! The cables editor, served by the switcher (`live --edit`): a browser page with cables' own editor UI
-//! (cables_ui, built by `mise run editor:setup` into .deps/editor) in an iframe, editing the patches in
+//! The cables editor, served over HTTP: a browser page with cables' own editor UI
+//! (cables_ui, built into .deps/editor) in an iframe, editing the patches in
 //! the show folder. The page (host.html) answers the editor's TalkerAPI commands the way cables
 //! standalone's ElectronEditor does, by POSTing them here; this crate is the file-based backend
 //! (cables_electron's electron_api.js, reduced to patches: no project ops, no op development).
 //!
-//! The switcher's web server (laterna-control-web) hands requests here (`Backend::handle`). Patches are the subfolders of the root
+//! An HTTP server hands requests here (`Backend::handle`). Patches are the subfolders of the root
 //! holding a patch.json, or one level deeper (a show with several MEs: "<ME folder>/<patch>").
 //! Routes:
 //!   /edit                     list of the show's patches
@@ -15,9 +15,9 @@
 //!   /patch/<patch>/<file>     the patch's assets (the editor's prefixAssetPath)
 //!   POST /api/talker/<cmd>?patch=<patch>   TalkerAPI commands
 //!
-//! Saving writes `<patch>/patch.json` (with objName on every op, which the native player loads by) and
-//! sends `ShowCommand::SceneSaved` with the patch name, so the switcher reloads it. While editing, the page sends each
-//! value edited in the editor (`nativeValue`: op id, port, value), passed on as `ValueCommand::Live`; the switcher sets it in the
+//! Saving writes `<patch>/patch.json` (with objName on every op, the name ops are loaded by) and
+//! sends `ShowCommand::SceneSaved` with the patch name, so the show loads it again. While editing, the page sends each
+//! value edited in the editor (`nativeValue`: op id, port, value), passed on as `ValueCommand::Live`, for the
 //! running copies (values live, structure on save).
 
 mod op_positions;
@@ -48,7 +48,7 @@ pub struct EditorDeps {
 }
 
 impl EditorDeps {
-    /// Finds `.deps` in the working directory or above it (the player runs from the repo or player/).
+    /// Finds `.deps` in the working directory or above it (run from the repo or a folder below it).
     pub fn find() -> Result<EditorDeps, String> {
         let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
         for dir in cwd.ancestors() {
@@ -72,20 +72,20 @@ struct Ctx {
     deps: EditorDeps,
     ops: OpCatalog,
     core_bundle: String,
-    /// saves and edited values go to the switcher
+    /// saves and edited values go to the show
     show: Handle,
     settings: std::sync::Mutex<Value>,
     /// where they are kept across starts
     settings_file: Option<PathBuf>,
 }
 
-/// The editor backend for the patches below `root`. Saves and edited values go to the switcher as commands.
+/// The editor backend for the patches below `root`. Saves and edited values go to the show as commands.
 pub struct Backend {
     ctx: Ctx,
 }
 
 impl Backend {
-    /// `native_ops`: the ops the player runs natively (the editor marks the others); `settings_file`: where the
+    /// `native_ops`: the ops that run natively (the editor marks the others); `settings_file`: where the
     /// editor's user settings are kept across starts.
     pub fn new(root: &Path, native_ops: HashSet<String>, settings_file: Option<PathBuf>, show: Handle) -> Result<Backend, String> {
         let deps = EditorDeps::find()?;
@@ -161,7 +161,7 @@ fn percent_decode(s: &str) -> String {
     percent_encoding::percent_decode_str(s).decode_utf8_lossy().into_owned()
 }
 
-/// A file the switcher itself names.
+/// A file this crate itself names.
 fn file(req: Request, path: Option<PathBuf>) {
     match path.filter(|p| p.is_file()).and_then(|p| std::fs::read(&p).ok().map(|d| (p, d))) {
         Some((p, data)) => {
@@ -558,7 +558,7 @@ fn save_patch(ctx: &Ctx, name: &str, data: &Value) -> Value {
         return err("savePatch: no ops", "error");
     };
     let mut ops = ops.clone();
-    // filter imported (blueprint) ops like cables does; name every op for the native player
+    // filter imported (blueprint) ops like cables does; name every op (ops are loaded by name)
     ops.retain(|op| op.get("storage").and_then(|s| s.get("blueprint")).is_none());
     for op in ops.iter_mut() {
         if let Some(name) = op.get("opId").and_then(|i| i.as_str()).and_then(|i| ctx.ops.resolve(i)) {
@@ -573,7 +573,7 @@ fn save_patch(ctx: &Ctx, name: &str, data: &Value) -> Value {
         Ok(s) => s,
         Err(e) => return err(&e.to_string(), "error"),
     };
-    // write + rename: the switcher (and a --watch player) never read a half-written file
+    // write + rename: a reader never sees a half-written file
     let tmp = file.with_extension("json.saving");
     if let Err(e) = std::fs::write(&tmp, out).and_then(|_| std::fs::rename(&tmp, &file)) {
         return err(&format!("{}: {}", file.display(), e), "error");
@@ -747,7 +747,7 @@ mod tests {
         assert_eq!(p["success"], json!(true));
         assert!(get_patch(&ctx, "../x").get("error").is_some());
 
-        // savePatch: deflated ops from the editor (opId only) come back with objName for the native player
+        // savePatch: deflated ops from the editor (opId only) come back with objName
         let q = json!({"ops": [{"id": "op1", "opId": sum_id, "portsIn": [{"name": "number1", "value": 5}]}], "ui": {"zoom": 1}});
         let b64 = ops::base64(&zlib_stored(q.to_string().as_bytes()));
         let r = save_patch(&ctx, "scene", &json!({"dataB64": b64}));

@@ -13,7 +13,7 @@
 <iframe id="editorIframe" allow="autoplay; microphone; midi; fullscreen"></iframe>
 <script>
 // The parent page of the cables editor (cables_ui in the iframe). It answers the editor's TalkerAPI
-// commands like cables standalone's ElectronEditor does, sending them to the switcher's HTTP API.
+// commands like cables standalone's ElectronEditor does, sending them to this crate's HTTP API.
 "use strict";
 const PATCH = __PATCH__;          // patch folder, relative to the show root
 const CONFIG = __CONFIG__;        // editor config (EditorParams.config)
@@ -88,12 +88,12 @@ talker.onMessage = async (msg) => {
   }
 };
 
-// the switcher reports reloads; the editor shows them as a notification
+// reloads are reported; the editor shows them as a notification
 let src = "/ui/index.html" + location.search + location.hash;
 frame.src = src;
 
 // Values live: what is edited in the editor's parameter panel (sliders, numbers, colours, text) goes to the patch's
-// running copies in the switcher at once, at most once a frame per port; structure (ops, links) on save. cables_ui
+// running copies at once, at most once a frame per port; structure (ops, links) on save. cables_ui
 // reports edits as "portValueEdited" (its multiplayer sync uses it) and slider drags as "paramsChangedUserInteraction".
 const pendingValues = new Map(); // "op\nport" -> value
 let valueFrame = 0;
