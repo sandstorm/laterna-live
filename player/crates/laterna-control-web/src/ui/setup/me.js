@@ -38,7 +38,7 @@ export function openMe(m) {
     const me = { was: now.was, name: name.value.trim(), width: num(width), height: num(height), keys: num(keys), fps: num(fps) };
     send(m ? list.map((x, j) => j === k ? me : x) : [...list, me]);
   };
-  const btns = buttons(button("cancel", "", () => box.close()), button("save and restart", "go", save));
+  const btns = buttons(button("cancel", "", () => box.close()), button("save", "go", save));
   if (m && list.length > 1) {
     const rm = button("remove ME", "rmme", () => {
       if (rm.textContent === "remove ME") { rm.textContent = `really remove ${m.name} and its outputs?`; return; }
@@ -47,7 +47,7 @@ export function openMe(m) {
     btns.prepend(rm);
   }
   box.replaceChildren(el("h3", "", m ? `Settings of ${m.name}` : "New ME"), nl, wl, hl, sizes, kl, fl,
-    el("p", "", "The switcher restarts with this: every output of every ME is black for some seconds. Program and preview come back, keys start off."), err, btns);
+    el("p", "", "An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts the switcher: every output is black for some seconds. Program and preview come back, keys start off."), err, btns);
   box.showModal();
 }
 

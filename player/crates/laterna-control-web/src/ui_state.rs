@@ -5,7 +5,6 @@ use std::time::Instant;
 
 use laterna_algo_frametime::{Cost, Stage, TimeWindowStats};
 use laterna_core::command::ControllerView;
-use laterna_core::show_state::Role;
 use laterna_core::snapshot::{MeView, ParamKind, Snapshot};
 use serde_json::{json, Map, Value};
 
@@ -35,8 +34,7 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
             let cost = info.cost.map(|(c, live)| json!({"ms": c.mean_ms, "cpuMs": c.cpu_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "role": s.state.role(&e.id),
-                // (the page's name for role == key, until it reads "role")
-                "keyByName": s.state.role(&e.id) == Role::Key, "restart": info.restart, "cost": cost,
+                "restart": info.restart, "cost": cost,
                 "note": info.note, "kind": info.kind,
                 "params": info.params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": s.state.values(&e.id),
                 "anims": s.state.follows(&e.id), "animValues": info.follow_values, "hues": info.hues, "presets": s.state.presets(&e.id),
@@ -167,7 +165,7 @@ mod tests {
             scenes: Arc::new(vec![scene("led/a b"), scene("led/lt-x")]),
             info: vec![SceneInfo { kind: "cables", ..Default::default() }, SceneInfo { kind: "isf", restart: true, ..Default::default() }],
             groups: vec![Group { name: "LED".into(), folder: "led".into(), restart: None }],
-            state: Arc::new(ShowState { roles: [("led/lt-x".to_string(), Role::Key)].into(), ..Default::default() }),
+            state: Arc::new(ShowState { roles: [("led/lt-x".to_string(), laterna_core::show_state::Role::Key)].into(), ..Default::default() }),
             ..Default::default()
         };
         let v = state(&s, &x);
@@ -175,7 +173,6 @@ mod tests {
         assert_eq!(v["entries"][0]["edit"], "/edit/led/a%20b");
         assert_eq!(v["entries"][1]["edit"], Value::Null, "only cables has the editor");
         assert_eq!((&v["entries"][0]["role"], &v["entries"][1]["role"]), (&json!("background"), &json!("key")), "as stored");
-        assert_eq!(v["entries"][1]["keyByName"], true);
         assert_eq!(v["entries"][1]["restart"], true);
         assert_eq!(v["groups"][0]["name"], "LED");
         assert_eq!(v["mes"][0]["size"], json!([768, 256]));

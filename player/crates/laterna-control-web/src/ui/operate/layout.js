@@ -31,7 +31,7 @@ const visRow = (row) => (row === "pgm" ? "pvw" : row);
 export function visible(l, b, row, e) {
   row = visRow(row);
   const own = l.vis[b.name]?.[row]?.[e.id], all = l.vis["*"]?.[row]?.[e.id];
-  return own ?? all ?? (keyRow(row) ? e.keyByName : !e.keyByName);
+  return own ?? all ?? (keyRow(row) === (e.role === "key"));
 }
 export const restartOf = (l, e) => (e.id in l.restart ? l.restart[e.id] : e.restart);
 
