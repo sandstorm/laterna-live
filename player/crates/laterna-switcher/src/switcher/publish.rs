@@ -3,6 +3,8 @@
 use std::time::Instant;
 
 use laterna_core::api::snapshot::{MeSnapshot, OutputsView, SceneInfo, Snapshot};
+use laterna_core::show::catalog::Scene;
+use laterna_core::show::state::PerFrame;
 
 use super::desk::Desk;
 
@@ -11,57 +13,62 @@ impl Desk {
     pub(super) fn publish(&mut self) {
         self.published = Instant::now();
         let show = &self.show;
-        let scenes = show.catalog.scenes();
-        let per_frame = show.state.per_frame();
-        let groups = show.catalog.groups();
-        let info = scenes
-            .iter()
-            .map(|e| SceneInfo {
-                kind: show.sources.loader().kind(&e.file),
-                params: show.controls.param_defs(&e.id),
-                params_known: show.controls.params_known(&e.id),
-                follow_values: show.controls.follow_values(&e.id),
-                hues: show.controls.hues(&e.id),
-                restart: per_frame.restart(e, groups),
-                note: show.sources.note(&e.id),
-                cost: show.costs.get(&e.id),
-            })
-            .collect();
-        let mes = self
-            .mes
-            .iter()
-            .enumerate()
-            .map(|(i, h)| MeSnapshot {
-                name: h.name.clone(),
-                size: (h.frames.width, h.frames.height),
-                view: h.view(),
-                bank: show.state.bank(&h.name),
-                window: self.windows.get(i).copied(),
-            })
-            .collect();
-        let o = &self.routing;
+        let (scenes, per_frame) = (show.catalog.scenes(), show.state.per_frame());
         self.owner.publish(Snapshot {
-            mes,
+            mes: self.me_snapshots(),
             active: self.active,
-            groups: groups.to_vec(),
-            info,
+            groups: show.catalog.groups().to_vec(),
+            info: self.scene_infos(&scenes, &per_frame),
             per_frame,
             beat: show.beat.view(),
             log: (self.ports.log)(40),
             reload_on_air: self.reload_on_air,
             on_top: self.on_top,
             multiview: self.config.multiview,
-            outputs: OutputsView {
-                routes: o.routes.lock().clone(),
-                displays: self.displays.clone(),
-                fps: self.show_fps,
-                show_mes: self.show_mes.clone(),
-                setup: o.wizard.map(|_| o.setup.view()),
-            },
+            outputs: self.outputs_view(),
             controller: self.controller.clone(),
             answers: self.answers.lock().clone(),
             scenes,
             state: show.state.shared(),
         });
+    }
+
+    /// Per scene, in the catalog's order: what the show knows about it beside the catalog.
+    fn scene_infos(&self, scenes: &[Scene], per_frame: &PerFrame) -> Vec<SceneInfo> {
+        let show = &self.show;
+        let groups = show.catalog.groups();
+        let info = |scene: &Scene| SceneInfo {
+            kind: show.sources.loader().kind(&scene.file),
+            params: show.controls.param_defs(&scene.id),
+            params_known: show.controls.params_known(&scene.id),
+            follow_values: show.controls.follow_values(&scene.id),
+            hues: show.controls.hues(&scene.id),
+            restart: per_frame.restart(scene, groups),
+            note: show.sources.note(&scene.id),
+            cost: show.costs.get(&scene.id),
+        };
+        scenes.iter().map(info).collect()
+    }
+
+    fn me_snapshots(&self) -> Vec<MeSnapshot> {
+        let snapshot = |(i, me): (usize, &crate::me::MeHandle)| MeSnapshot {
+            name: me.name.clone(),
+            size: (me.frames.width, me.frames.height),
+            view: me.view(),
+            bank: self.show.state.bank(&me.name),
+            window: self.windows.get(i).copied(),
+        };
+        self.mes.iter().enumerate().map(snapshot).collect()
+    }
+
+    fn outputs_view(&self) -> OutputsView {
+        let routing = &self.routing;
+        OutputsView {
+            routes: routing.routes.lock().clone(),
+            displays: self.displays.clone(),
+            fps: self.show_fps,
+            show_mes: self.show_mes.clone(),
+            setup: routing.wizard.map(|_| routing.setup.view()),
+        }
     }
 }

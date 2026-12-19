@@ -68,25 +68,9 @@ impl Desk {
     pub(super) fn run(&mut self) {
         while !self.shared.quit.load(Ordering::Relaxed) {
             self.mark.fetch_add(0x100, Ordering::Relaxed);
-            let first = self.owner.wait(PUBLISH.saturating_sub(self.published.elapsed()));
-            let commands: Vec<Command> = first.into_iter().chain(self.owner.commands()).collect();
-            let asked = !commands.is_empty();
-            let measuring = self.shared.measure.lock().is_some();
-            for c in commands {
-                // a measuring run alone switches
-                if measuring && matches!(c, Command::Me(..)) {
-                    continue;
-                }
-                self.command(c);
-            }
+            let asked = self.carry_out_commands();
             self.measure_step();
-            // what is on air is kept, also when it changed without a command (automix, a script)
-            for h in &self.mes {
-                let on = h.view().on();
-                if let Some(on) = on {
-                    self.show.state.set_last_on(&h.name, on);
-                }
-            }
+            self.keep_on_air();
             // shader folders reload like a save in the editor
             for id in self.show.changed_shaders() {
                 self.route_saved(&id);
@@ -96,6 +80,30 @@ impl Desk {
             }
         }
         self.close();
+    }
+
+    /// Waits for commands until the next snapshot is due and carries them out; whether there were any.
+    fn carry_out_commands(&mut self) -> bool {
+        let first = self.owner.wait(PUBLISH.saturating_sub(self.published.elapsed()));
+        let commands: Vec<Command> = first.into_iter().chain(self.owner.commands()).collect();
+        let asked = !commands.is_empty();
+        let measuring = self.shared.measure.lock().is_some();
+        for command in commands {
+            // a measuring run alone switches
+            if !(measuring && matches!(command, Command::Me(..))) {
+                self.command(command);
+            }
+        }
+        asked
+    }
+
+    /// What is on air is kept, also when it changed without a command (automix, a script).
+    fn keep_on_air(&self) {
+        for me in &self.mes {
+            if let Some(on) = me.view().on() {
+                self.show.state.set_last_on(&me.name, on);
+            }
+        }
     }
 
     /// The watchdog first; the state written; the MEs' outputs closed; the clock last (an ME that follows it waits
@@ -109,29 +117,29 @@ impl Desk {
         self.clock_thread = None;
     }
 
-    pub(super) fn command(&mut self, c: Command) {
-        match c {
-            Command::Me(MeId(me), c) => self.me_command(me, c),
-            Command::Values(id, c) => self.values(id, c),
-            Command::Outputs(c) => self.outputs_command(c),
-            Command::Show(c) => self.show_command(c),
+    pub(super) fn command(&mut self, command: Command) {
+        match command {
+            Command::Me(MeId(me), command) => self.me_command(me, command),
+            Command::Values(id, command) => self.values(id, command),
+            Command::Outputs(command) => self.outputs_command(command),
+            Command::Show(command) => self.show_command(command),
         }
     }
 
     /// What the watchdog looks at: the MEs, this loop, the window side.
     pub(super) fn watched(&self) -> Vec<Watched> {
-        let mut w: Vec<Watched> = self.mes.iter().map(|h| Watched { name: h.name.clone(), mark: h.frames.mark.clone(), view: Some(h.views.clone()) }).collect();
-        w.push(Watched { name: "commands".into(), mark: self.mark.clone(), view: None });
+        let mut watched: Vec<Watched> = self.mes.iter().map(|me| Watched { name: me.name.clone(), mark: me.frames.mark.clone(), view: Some(me.views.clone()) }).collect();
+        watched.push(Watched { name: "commands".into(), mark: self.mark.clone(), view: None });
         if self.config.multiview {
-            w.push(Watched { name: "multiview".into(), mark: self.alive.clone(), view: None });
+            watched.push(Watched { name: "multiview".into(), mark: self.alive.clone(), view: None });
         }
-        w
+        watched
     }
 
     /// A saved scene (its id) goes to every ME.
     pub(super) fn route_saved(&self, id: &str) {
-        for h in &self.mes {
-            h.send(Cmd::Saved(if self.reload_on_air { format!("pgm:{}", id) } else { id.to_string() }));
+        for me in &self.mes {
+            me.send(Cmd::Saved(if self.reload_on_air { format!("pgm:{}", id) } else { id.to_string() }));
         }
     }
 
@@ -139,13 +147,13 @@ impl Desk {
     pub(super) fn measure_step(&mut self) {
         let snapshot = self.owner.handle().snapshot();
         let next = match self.shared.measure.lock().as_mut() {
-            Some(m) => (m.me, m.step(&snapshot)),
+            Some(measure) => (measure.me, measure.step(&snapshot)),
             None => return,
         };
         match next {
             (_, Next::Wait) => {}
-            (me, Next::Command(c)) => self.me_command(me, c),
-            (_, Next::Say(s)) => log::info!("{}", s),
+            (me, Next::Command(command)) => self.me_command(me, command),
+            (_, Next::Say(text)) => log::info!("{}", text),
             (_, Next::Done) => *self.shared.ending.lock() = Some(Ending::Measured),
         }
     }
@@ -153,6 +161,6 @@ impl Desk {
 
 /// An answer kept for the next snapshot (`Answers::with_*`).
 pub(super) fn record(answers: &Mutex<Answers>, with: impl FnOnce(Answers) -> Answers) {
-    let mut a = answers.lock();
-    *a = with(std::mem::take(&mut *a));
+    let mut kept = answers.lock();
+    *kept = with(std::mem::take(&mut *kept));
 }

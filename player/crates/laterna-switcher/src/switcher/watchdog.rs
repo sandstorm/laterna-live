@@ -17,7 +17,7 @@ const LOADS_LONG: Duration = Duration::from_secs(10);
 /// Something that should get somewhere all the time.
 pub struct Watched {
     pub name: String,
-    /// changes whenever it does; its lowest 8 bits: the stage an ME finished last (laterna-core's `timing::Lap`)
+    /// changes whenever it does; its lowest 8 bits: the stage an ME finished last (`crate::timing::Lap`)
     pub mark: Arc<AtomicU64>,
     /// the ME's view, for the patches it loads
     pub view: Option<Arc<ArcSwap<MeView>>>,
@@ -37,24 +37,24 @@ impl Seen {
     }
 
     /// What there is to say now.
-    fn look(&mut self, w: &Watched, mark: u64, loading: Option<Vec<String>>, now: Instant) -> Vec<String> {
+    fn look(&mut self, watched: &Watched, mark: u64, loading: Option<Vec<String>>, now: Instant) -> Vec<String> {
         let mut said = vec![];
         if mark != self.mark {
             if self.hangs {
-                said.push(format!("{}: goes on (it hung for {:.0} s)", w.name, (now - self.at).as_secs_f64()));
+                said.push(format!("{}: goes on (it hung for {:.0} s)", watched.name, (now - self.at).as_secs_f64()));
             }
             (self.mark, self.at, self.hangs) = (mark, now, false);
         } else if !self.hangs && now - self.at >= HANGS {
             self.hangs = true;
-            let after = Stage::ALL.get((mark & 0xff) as usize).filter(|_| w.view.is_some()).map(|s| format!("; the last thing it finished: {}", s.name()));
-            said.push(format!("{}: HANGS, nothing for {} s{}", w.name, HANGS.as_secs(), after.unwrap_or_default()));
+            let after = Stage::ALL.get((mark & 0xff) as usize).filter(|_| watched.view.is_some()).map(|stage| format!("; the last thing it finished: {}", stage.name()));
+            said.push(format!("{}: HANGS, nothing for {} s{}", watched.name, HANGS.as_secs(), after.unwrap_or_default()));
         }
-        if let Some(l) = loading.filter(|l| *l != self.loading.0) {
-            self.loading = (l, now, false);
+        if let Some(scenes) = loading.filter(|scenes| *scenes != self.loading.0) {
+            self.loading = (scenes, now, false);
         }
         if !self.loading.0.is_empty() && !self.loading.2 && now - self.loading.1 >= LOADS_LONG {
             self.loading.2 = true;
-            said.push(format!("{}: {} loading for {} s now", w.name, self.loading.0.join(", "), LOADS_LONG.as_secs()));
+            said.push(format!("{}: {} loading for {} s now", watched.name, self.loading.0.join(", "), LOADS_LONG.as_secs()));
         }
         said
     }
@@ -69,24 +69,25 @@ pub struct Watchdog {
 impl Drop for Watchdog {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        if let Some(t) = self.thread.take() {
-            t.thread().unpark();
-            let _ = t.join();
+        if let Some(thread) = self.thread.take() {
+            thread.thread().unpark();
+            let _ = thread.join();
         }
     }
 }
 
+/// Looks at `watched` every second and logs what hangs or loads long.
 pub fn start(watched: Vec<Watched>) -> Watchdog {
     let stop = Arc::new(AtomicBool::new(false));
-    let st = stop.clone();
+    let stopped = stop.clone();
     let thread = std::thread::Builder::new().name("watchdog".into()).spawn(move || {
         let mut seen: Vec<Seen> = watched.iter().map(|_| Seen::new(Instant::now())).collect();
-        while !st.load(Ordering::Relaxed) {
+        while !stopped.load(Ordering::Relaxed) {
             std::thread::park_timeout(Duration::from_secs(1));
-            for (w, s) in watched.iter().zip(&mut seen) {
-                let loading = w.view.as_ref().map(|v| v.load().loading.clone());
-                for l in s.look(w, w.mark.load(Ordering::Relaxed), loading, Instant::now()) {
-                    log::warn!("{}", l);
+            for (watched, seen) in watched.iter().zip(&mut seen) {
+                let loading = watched.view.as_ref().map(|view| view.load().loading.clone());
+                for line in seen.look(watched, watched.mark.load(Ordering::Relaxed), loading, Instant::now()) {
+                    log::warn!("{}", line);
                 }
             }
         }

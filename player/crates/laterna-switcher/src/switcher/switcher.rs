@@ -51,34 +51,20 @@ impl Switcher {
         prepare_state(&config, &show);
         let clock = Arc::new(Clock::default());
         let master = master_me(&config)?;
-        let clock_thread = match master {
-            Some(m) => {
-                log::info!("show clock: ME {}", config.mes[m].name);
-                None
-            }
-            None => {
-                log::info!("show clock: internal, {} fps", config.fps);
-                Some(ClockThread::start(&clock, config.fps))
-            }
-        };
+        let clock_thread = start_clock(&config, &clock, master);
         let started = start_mes(&config, &show, &ports, &clock, master)?;
-        let senders = started.handles.iter().map(|h| h.sender()).collect();
+        let senders = started.handles.iter().map(|me| me.sender()).collect();
         let shared = Arc::new(Shared { mes: Mutex::new(started.infos.clone()), senders: Mutex::new(senders), ..Default::default() });
         if let Some(asked) = config.measure.as_ref() {
             *shared.measure.lock() = Some(start_measuring(asked, &config, &show, &ports, &started.infos)?);
         }
-        let routing = Arc::new(Routing {
-            mes: started.handles.iter().map(|h| (h.name.clone(), h.sender())).collect(),
-            routes: Mutex::new(started.routes),
-            config: ports.config.clone(),
-            wizard: ports.wizard,
-            setup: Default::default(),
-        });
+        let mes = started.handles.iter().map(|me| (me.name.clone(), me.sender())).collect();
+        let routing = Arc::new(Routing { mes, routes: Mutex::new(started.routes), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let (handle, owner) = handle::pair();
         let (mark, alive) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
-        let fps = started.infos.iter().map(|i| i.fps).collect();
+        let fps = started.infos.iter().map(|info| info.fps).collect();
         let mut desk = Desk {
-            show_mes: ports.config.as_ref().and_then(|c| c.mes()),
+            show_mes: ports.config.as_ref().and_then(|config| config.mes()),
             reload_on_air: config.reload_on_air,
             on_top: config.on_top,
             show_fps: config.fps,
@@ -128,8 +114,8 @@ impl Switcher {
 
     /// ME `me` presents to this window from now on (None: the window is hidden).
     pub fn present_window(&self, me: usize, surface: Option<Arc<me::OutSurface>>) {
-        if let Some(tx) = self.shared.senders.lock().get(me) {
-            let _ = tx.send(Cmd::Window(surface));
+        if let Some(sender) = self.shared.senders.lock().get(me) {
+            let _ = sender.send(Cmd::Window(surface));
         }
     }
 
@@ -145,17 +131,17 @@ impl Switcher {
 
     /// A measuring run's table (also of one that ended early), once; `renderer`: the GPU it ran on.
     pub fn measure_report(&self, renderer: &str) -> Option<String> {
-        let m = self.shared.measure.lock().take()?;
-        let s = self.handle.snapshot();
-        let me = s.mes.get(m.me)?;
+        let measure = self.shared.measure.lock().take()?;
+        let snapshot = self.handle.snapshot();
+        let me = snapshot.mes.get(measure.me)?;
         let window = match me.window {
-            Some(OutputWindow { open: true, display: Some(d), .. }) => format!("output window fullscreen on display {}", d),
+            Some(OutputWindow { open: true, display: Some(display), .. }) => format!("output window fullscreen on display {}", display),
             Some(OutputWindow { open: true, .. }) => "output window".into(),
             _ => "no output window".into(),
         };
         let pace = me.view.pace.as_secs_f64();
         let about = format!("{} {}x{}, {:.1} ms a frame ({:.0}/s), {}, {}", me.name, me.size.0, me.size.1, pace * 1000.0, 1.0 / pace.max(1e-6), window, renderer);
-        Some(m.report(&about))
+        Some(measure.report(&about))
     }
 }
 
@@ -163,10 +149,20 @@ impl Drop for Switcher {
     /// The loop ends: the state is written, the MEs close their outputs.
     fn drop(&mut self) {
         self.shared.quit.store(true, Ordering::Relaxed);
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
         }
     }
+}
+
+/// The show clock's thread, unless ME `master` advances it.
+fn start_clock(config: &Config, clock: &Arc<Clock>, master: Option<usize>) -> Option<ClockThread> {
+    if let Some(me) = master {
+        log::info!("show clock: ME {}", config.mes[me].name);
+        return None;
+    }
+    log::info!("show clock: internal, {} fps", config.fps);
+    Some(ClockThread::start(clock, config.fps))
 }
 
 /// A measuring run neither uses nor changes what was on air; `--no-restore` forgets it.

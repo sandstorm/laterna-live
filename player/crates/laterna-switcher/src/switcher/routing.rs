@@ -48,6 +48,13 @@ pub fn plan(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays
     if req.trim {
         return Ok(Plan { routes, windows: None, configs: Map::new() });
     }
+    let windows = plan_windows(req, names, now, displays, &mut routes)?;
+    let configs = changed_configs(names, &windows, now);
+    Ok(Plan { routes, windows: Some(windows), configs })
+}
+
+/// Each ME's output window as it will be; its window route is switched on or off to match.
+fn plan_windows(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays: usize, routes: &mut [Route]) -> Result<Vec<OutputWindow>, String> {
     let mut windows = vec![];
     let mut taken: Vec<(usize, &str)> = vec![];
     for (name, is) in names.iter().zip(now) {
@@ -57,40 +64,53 @@ pub fn plan(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays
         };
         let asked = req.windows.iter().find(|w| w.route == k);
         // (a page that does not say: as it is)
-        routes[k] = routes[k].clone().with_on(asked.and_then(|w| w.open).unwrap_or(is.open));
+        let open = asked.and_then(|w| w.open).unwrap_or(is.open);
+        routes[k] = routes[k].clone().with_on(open);
         let display = asked.and_then(|w| w.display).or(is.display);
-        if let Some(d) = display.filter(|_| routes[k].on) {
-            if let Some((_, me)) = taken.iter().find(|(t, _)| *t == d) {
-                return Err(format!("{} and {} both go to the HDMI display {}", me, name, d));
-            }
-            if d >= displays && !is.open {
-                return Err(format!("{}: the HDMI display {} is not connected", name, d));
-            }
-            taken.push((d, name));
+        if let Some(display) = display.filter(|_| open) {
+            claim_display(&mut taken, display, name, displays, is.open)?;
         }
-        windows.push(OutputWindow { open: routes[k].on, has: true, display });
+        windows.push(OutputWindow { open, has: true, display });
     }
-    let configs = names
+    Ok(windows)
+}
+
+/// ME `name`'s window takes `display`: not one another window has, not one that is not connected (unless the window
+/// is open there already).
+fn claim_display<'a>(taken: &mut Vec<(usize, &'a str)>, display: usize, name: &'a str, displays: usize, open: bool) -> Result<(), String> {
+    if let Some((_, other)) = taken.iter().find(|(d, _)| *d == display) {
+        return Err(format!("{} and {} both go to the HDMI display {}", other, name, display));
+    }
+    if display >= displays && !open {
+        return Err(format!("{}: the HDMI display {} is not connected", name, display));
+    }
+    taken.push((display, name));
+    Ok(())
+}
+
+/// The saved config's window entry of each ME whose window comes, goes or moves (null: none any more).
+fn changed_configs(names: &[String], windows: &[OutputWindow], now: &[OutputWindow]) -> Map<String, Value> {
+    let entry = |w: &OutputWindow| if !w.has { Value::Null } else { w.display.map_or(json!(true), |d| json!({"display": d, "fullscreen": true})) };
+    names
         .iter()
         .zip(windows.iter().zip(now))
         .filter(|(_, (w, is))| (w.has, w.display) != (is.has, is.display))
-        .map(|(name, (w, _))| (name.clone(), if !w.has { Value::Null } else { w.display.map_or(json!(true), |d| json!({"display": d, "fullscreen": true})) }))
-        .collect();
-    Ok(Plan { routes, windows: Some(windows), configs })
+        .map(|(name, (w, _))| (name.clone(), entry(w)))
+        .collect()
 }
 
 /// Applies a routing to the running MEs and saves it. `windows`: the MEs whose output window changes in the saved config.
-pub fn put_routes(o: &Routing, routes: &[Route], windows: &Map<String, Value>) -> RouteAnswer {
-    let applied = me::apply_routes(&o.mes, routes);
+pub fn put_routes(routing: &Routing, routes: &[Route], windows: &Map<String, Value>) -> RouteAnswer {
+    let applied = me::apply_routes(&routing.mes, routes);
     if let Err(e) = &applied {
         // nothing applied when the routing itself is wrong; else the outputs that opened run
-        if laterna_core::show::route::check(routes, &o.mes.iter().map(|b| b.0.clone()).collect::<Vec<_>>()).is_err() {
+        if laterna_core::show::route::check(routes, &routing.mes.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>()).is_err() {
             return RouteAnswer { error: Some(e.clone()), ..Default::default() };
         }
     }
-    *o.routes.lock() = routes.to_vec();
-    let saved = match &o.config {
-        Some(c) => c.save_routes(routes, windows).map(|_| true),
+    *routing.routes.lock() = routes.to_vec();
+    let saved = match &routing.config {
+        Some(config) => config.save_routes(routes, windows).map(|_| true),
         None => Ok(false),
     };
     match (applied, saved) {
@@ -100,16 +120,16 @@ pub fn put_routes(o: &Routing, routes: &[Route], windows: &Map<String, Value>) -
 }
 
 /// Saves the show's frame rate (if there is a `ConfigStore`).
-pub fn save_fps(o: &Routing, fps: Rate) -> Result<(), String> {
-    o.config.as_ref().map_or(Ok(()), |c| c.save_fps(fps))
+pub fn save_fps(routing: &Routing, fps: Rate) -> Result<(), String> {
+    routing.config.as_ref().map_or(Ok(()), |config| config.save_fps(fps))
 }
 
 /// The show's MEs from now on: saved (as show.json's "mes"); the renamed (old, new) keep their state.
-pub fn save_mes(o: &Routing, state: &laterna_core::show::state::State, mes: &[MeEdit]) -> Result<Vec<(String, String)>, String> {
-    if o.setup.running() {
+pub fn save_mes(routing: &Routing, state: &laterna_core::show::state::State, mes: &[MeEdit]) -> Result<Vec<(String, String)>, String> {
+    if routing.setup.running() {
         return Err("the DeckLink setup is running".into());
     }
-    let config = o.config.as_ref().ok_or("the show's config is not saved: changes to the MEs need one")?;
+    let config = routing.config.as_ref().ok_or("the show's config is not saved: changes to the MEs need one")?;
     let renamed = config.save_mes(&json!(mes))?;
     state.rename_mes(&renamed);
     Ok(renamed)

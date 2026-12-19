@@ -26,7 +26,7 @@ pub(super) struct State {
     /// the show's DeckLink outputs are closed for it
     pub(super) off_air: bool,
     /// counts the questions: an answer names the one it is for (a double tap must not answer the next)
-    pub(super) n: u64,
+    pub(super) question_number: u64,
     pub(super) question: Option<WizardQuestion>,
     pub(super) answer: Option<WizardAnswer>,
     pub(super) cancelled: bool,
@@ -56,12 +56,12 @@ impl Setup {
 
     /// What the surfaces show.
     pub fn view(&self) -> SetupView {
-        let s = self.lock();
+        let state = self.lock();
         SetupView {
-            running: s.running,
-            off_air: s.off_air,
-            step: s.question.clone().map(|question| WizardStep { n: s.n, question }),
-            ended: s.ended.clone(),
+            running: state.running,
+            off_air: state.off_air,
+            step: state.question.clone().map(|question| WizardStep { n: state.question_number, question }),
+            ended: state.ended.clone(),
         }
     }
 
@@ -70,85 +70,85 @@ impl Setup {
         self.lock().seen = Some(Instant::now());
     }
 
-    /// The answer to question `n`; one to an older question is left out. Waits a moment for the next question, so
-    /// that the snapshot that says it was answered shows the next one.
-    pub fn answer(&self, n: u64, answer: WizardAnswer) {
-        let mut s = self.lock();
-        if s.question.is_some() && s.n == n {
-            s.question = None;
-            s.answer = Some(answer);
+    /// The answer to question `question_number`; one to an older question is left out. Waits a moment for the next
+    /// question, so that the snapshot that says it was answered shows the next one.
+    pub fn answer(&self, question_number: u64, answer: WizardAnswer) {
+        let mut state = self.lock();
+        if state.question.is_some() && state.question_number == question_number {
+            state.question = None;
+            state.answer = Some(answer);
             self.changed.notify_all();
-            self.changed.wait_while_for(&mut s, |s| s.running && s.question.is_none(), Duration::from_millis(400));
+            self.changed.wait_while_for(&mut state, |state| state.running && state.question.is_none(), Duration::from_millis(400));
         }
     }
 
     pub fn cancel(&self) {
-        let mut s = self.lock();
-        if s.running {
-            s.cancelled = true;
+        let mut state = self.lock();
+        if state.running {
+            state.cancelled = true;
             self.changed.notify_all();
         }
     }
 
     pub(super) fn ask(&self, question: WizardQuestion) -> Result<WizardAnswer, String> {
-        let mut s = self.lock();
-        s.n += 1;
-        s.question = Some(question);
-        s.answer = None;
+        let mut state = self.lock();
+        state.question_number += 1;
+        state.question = Some(question);
+        state.answer = None;
         self.changed.notify_all();
         let end = loop {
-            if s.cancelled {
+            if state.cancelled {
                 break Err("cancelled".to_string());
             }
-            if let Some(a) = s.answer.take() {
-                break Ok(a);
+            if let Some(answer) = state.answer.take() {
+                break Ok(answer);
             }
-            if s.seen.is_none_or(|t| t.elapsed() > AWAY) {
+            if state.seen.is_none_or(|t| t.elapsed() > AWAY) {
                 break Err(format!("ended: no page has shown it for {} minutes", AWAY.as_secs() / 60));
             }
-            self.changed.wait_for(&mut s, Duration::from_secs(1));
+            self.changed.wait_for(&mut state, Duration::from_secs(1));
         };
-        s.question = None;
+        state.question = None;
         end
     }
 }
 
 /// Starts the wizard in a thread of its own. `simulate`: a made-up card; nothing of the show changes.
-pub fn start(shared: &Arc<Routing>, simulate: bool) -> Result<(), String> {
-    let wizard = shared.wizard.ok_or("built without DeckLink")?;
+pub fn start(routing: &Arc<Routing>, simulate: bool) -> Result<(), String> {
+    let wizard = routing.wizard.ok_or("built without DeckLink")?;
     {
-        let mut s = shared.setup.lock();
-        if s.running {
+        let mut state = routing.setup.lock();
+        if state.running {
             return Err("the DeckLink setup runs already".into());
         }
-        *s = State { running: true, n: s.n, seen: Some(Instant::now()), ..Default::default() };
+        *state = State { running: true, question_number: state.question_number, seen: Some(Instant::now()), ..Default::default() };
     }
-    let sh = shared.clone();
+    let thread_routing = routing.clone();
     let spawned = std::thread::Builder::new().name("decklink setup".into()).spawn(move || {
-        let end = catch_unwind(AssertUnwindSafe(|| run(&sh, wizard, simulate))).unwrap_or_else(|_| Err("stopped by an error in the program".into()));
+        let end = catch_unwind(AssertUnwindSafe(|| run(&thread_routing, wizard, simulate))).unwrap_or_else(|_| Err("stopped by an error in the program".into()));
         let (ok, text) = match end {
-            Ok(t) => (true, t),
+            Ok(text) => (true, text),
             Err(e) => (false, e),
         };
         log::info!("DeckLink setup: {}", text);
-        let mut s = sh.setup.lock();
-        *s = State { n: s.n, ended: Some(WizardEnd { ok, text }), ..Default::default() };
+        let mut state = thread_routing.setup.lock();
+        *state = State { question_number: state.question_number, ended: Some(WizardEnd { ok, text }), ..Default::default() };
     });
     if let Err(e) = spawned {
-        *shared.setup.lock() = State::default();
+        *routing.setup.lock() = State::default();
         return Err(e.to_string());
     }
     Ok(())
 }
 
 /// A `SetupRequest` carried out (an answer waits a moment for the next question). Each says a surface shows it.
-pub fn request(o: &Arc<Routing>, req: SetupRequest) -> Result<(), String> {
+pub fn request(routing: &Arc<Routing>, req: SetupRequest) -> Result<(), String> {
     match req {
         SetupRequest::Look => {}
-        SetupRequest::Start { simulate } => start(o, simulate)?,
-        SetupRequest::Answer(n, a) => o.setup.answer(n, a),
-        SetupRequest::Cancel => o.setup.cancel(),
+        SetupRequest::Start { simulate } => start(routing, simulate)?,
+        SetupRequest::Answer(question_number, answer) => routing.setup.answer(question_number, answer),
+        SetupRequest::Cancel => routing.setup.cancel(),
     }
-    o.setup.look();
+    routing.setup.look();
     Ok(())
 }
