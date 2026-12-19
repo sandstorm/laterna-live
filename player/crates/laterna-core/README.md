@@ -1,73 +1,88 @@
 # laterna-core
 
-The centre of Laterna Live in the sense of ports and adapters: what every adapter (outputs, control surfaces,
-storage) depends on, and what depends on none of them.
+**The show's data (config, scenes, state), the ports for outputs and storage, and the mixer.**
 
-## What does not belong here
+The centre, in the sense of ports and adapters: no files, sockets, devices or windows; adapters (`laterna-io-*`,
+`laterna-store-folder`, later `laterna-control-*`) implement or use its ports. Content crates never depend on it.
 
-- **No file access**, no sockets, no devices, no windows. Reading `show.json`, serving the page, a DeckLink card,
-  Syphon: those are adapters (`laterna-io-*`, `laterna-store-folder`, later `laterna-control-*`) that implement or use the
-  ports defined here.
-- **Nothing a content crate needs.** Content builds on `laterna-content` and `laterna-base-*`; if a content crate
-  wants something from here, it belongs in base.
-- Not a place for "somehow shared" code: that is how the old `laterna-core` (now base-gl, base-media, content)
-  grew. Pure algorithms go to `laterna-algo-*`.
+## Core Idea
 
-## What it is (for now)
+```
+ laterna-store-folder ──► ShowConfig { mes, groups, fps, clock }      (show.json, checked; fixed while running)
+                                       │ groups
+                                       ▼
+ Scan (finds the folders) ──► Catalog ──► scenes(): Arc<Vec<Scene>>   one Scene = one column of the grid
+                              rescan()
 
-The switcher itself (today `src/live/` in the binary: show clock, source threads, MEs, keys) moves in later. Here now:
+ Store::load() ──► ShowState ◄── Layout::parse(page JSON), set_value, store_preset, set_brightness, …
+                     │   └────► Store::save(&state)     returns at once; the adapter writes later
+                     │
+                     ├─ per_frame() ──► PerFrame        cap(id), scale(id), restart(scene, groups), brightness(me):
+                     │                                  what an ME reads in every frame, swapped whole
+                     └─ layers::layers(&state, me, &scenes, keys) ──► Slots   per layer, per column: a scene index
 
-- **the show's data**: `show_config` (what show.json says, checked: `ShowConfig`, `MeSpec`, `MeConfig`, `Group`),
-  `route` (which output shows which feed of which ME), `catalog` (the `Scene`s: one column of the grid each),
-  `show_state` (what is kept between runs), `layers` (the columns of an ME's layers);
-- **the ports**: `output::Output` (the io crates), `store::Store` (laterna-store-folder);
-- **`mixer`**: blends rendered pictures on the GPU. All pictures are premultiplied RGBA textures.
+ rendered textures ──► Mixer (weighted_sum, over, dim, upscale) ──► fbo ──► Output::present   (laterna-io-*)
+```
 
-## What it hides
+## Input
 
-The state's JSON (the format `layout.json` version 3 had; the page reads it as "layout"): `ShowState` reads and
-writes it with serde, keeps fields it does not know (`other`), and `clean`s what makes no sense (a cap of 0 fps, a
-scale of a third, a row that does not exist, brightness above 1). Control values and follows stay JSON: their type is
-the control's.
+- **The show's configuration**: a `ShowConfig`, read and checked by laterna-store-folder (`show_file::read`).
+- **The scenes**: `Catalog::new(root, groups, scan)` with a `Scan` that finds them (laterna-store-folder's `scan`
+  for a show folder). `rescan()` looks again.
+- **The state**: from a `Store` (`load()`); the page's changes as calls on `ShowState` (`set_layout(Layout::parse(&json)?)`,
+  `set_value`, `store_preset`, `set_follows`, `set_brightness`, `set_last_on`, `rename_mes`). Hand it back with
+  `save(&state)`; `flush()` when quitting.
+- **Pictures**: premultiplied RGBA textures and a framebuffer on the caller's current GL context, for the `Mixer`.
 
-## Public interface
+## Output
 
-- **`ShowState`**: `from_json` / `to_json`; `set_layout(Layout::parse(page_json)?)` (the page's order, buttons,
-  caps, scales, layers, names; the rest stays); per scene `values`, `set_value(s)`, `presets`, `store_preset`,
-  `preset`, `follows`, `set_follows`, `kept_follows`; per ME `brightness`, `last_on`, `rename_mes`; `visible(me, row,
-  scene)`. `per_frame(restart_backgrounds) -> PerFrame`: what an ME reads in every frame (`cap`, `scale`, `restart`,
-  `brightness`), small enough to swap as a whole when it changes.
-- **`trait Store`**: `load() -> Result<ShowState, String>`, `save(&ShowState)` (returns at once), `flush()`.
-  `store::testing::MemoryStore` keeps it in memory.
-- **`Catalog::new(root, groups, scan)`**: `scenes()` (an `Arc<Vec<Scene>>`, lock-free), `find(id)`, `rescan()`,
-  `generation()` (changes with every rescan). `key_by_name(name)`: `key-…` / `lt-…` scenes are keys by default.
-- **`layers::layers(state, me, scenes, keys)`**: per layer, per column, the scene's index.
-- **`Mixer::new(&g)`**, then into a framebuffer `fbo` of `w`×`h`:
-  - `weighted_sum(&g, fbo, w, h, &[(tex, weight), …])`: clears and adds up the layers, alpha included; the
-    cross-dissolve is `[(a, 1.0 - t), (b, t)]`.
-  - `over(&g, fbo, w, h, &[(tex, weight), …])`: premultiplied "over" what `fbo` holds (the keys).
-  - `dim(&g, fbo, w, h, factor)`: colour scaled, alpha kept (brightness, fade to black).
-  - `upscale(&g, fbo, w, h, tex, dither, seed)`: a smaller render scaled up bilinearly, with optional dither.
-  - `delete(&g)`. `Curve::{Linear, Smooth}.apply(t)` maps fade progress to opacity.
-- **`trait Output`**: `present(&mut self, &Context, src_fbo, index) -> Result<(), String>` (required), `close(&Context)`
-  while the context is current, `retire(self: Box<Self>)` to let go of a failed output without waiting,
-  `frame_rate()` (an output with its own clock paces the ME), `size()` (a fixed video mode).
-- **`output::retire_on_thread(o)`** drops a failed output on a thread of its own (a card can take seconds to stop);
-  **`output::join_retired()`** waits for them before a card is opened again, and at the end.
+- **`catalog.scenes()`** (lock-free), `find(id)`, `generation()` (changes with every rescan).
+- **`ShowState`**: `values(id)`, `preset(id, k)`, `follows(id)`, `brightness(me)` (0..1), `last_on(me)`,
+  `visible(me, row, scene)`; `to_json()` is the JSON the page reads as "layout" (unknown fields kept).
+- **`PerFrame`**: frame rate cap and render scale per scene, restart on take, brightness per ME.
+- **`Slots`** from `layers::layers`: per layer (`LAYERS` = 8), per column, the catalog index of its scene or a gap.
+- **The `Mixer`** draws into `fbo`: `weighted_sum` (cross-dissolve: `[(a, 1.0 - t), (b, t)]`), `over` (keys), `dim`
+  (brightness, FTB), `upscale` (a smaller render, optionally dithered). An `Output` sends a framebuffer somewhere.
+
+## Example: the page changes the state, an ME reads it
 
 ```rust
-use laterna_base_gl::{Context, GLuint};
-use laterna_core::output::Output;
+use laterna_core::catalog::{Catalog, Scene};
+use laterna_core::layers::layers;
+use laterna_core::show_config::Group;
+use laterna_core::show_state::Layout;
+use laterna_core::store::{testing::MemoryStore, Store};
+use serde_json::json;
 
-/// Counts frames instead of sending them anywhere.
-struct Counter(u64);
+// The scenes. For a show folder the Scan is laterna-store-folder's `scan`; here two scenes by hand.
+let groups = vec![Group { name: "Backgrounds".into(), folder: "show/led".into(), restart: None }];
+let scan = Box::new(|_: &std::path::Path, _: &[Group]| {
+    Ok(vec![
+        Scene { id: "led/01-waves".into(), name: "01-waves".into(), group: 0, file: "show/led/01-waves/patch.json".into() },
+        Scene { id: "led/02-lt-title".into(), name: "02-lt-title".into(), group: 0, file: "show/led/02-lt-title/image.glsl".into() },
+    ])
+});
+let catalog = Catalog::new("show".into(), groups, scan)?;
 
-impl Output for Counter {
-    fn present(&mut self, _gl: &Context, _src: GLuint, index: u64) -> Result<(), String> {
-        self.0 = index;
-        Ok(())
-    }
-}
+// The state as kept: FolderStore (laterna-store-folder) in a show, MemoryStore in tests.
+let store = MemoryStore::default();
+let mut state = store.load()?;
+
+// The page sends its layout (column order, a 25 fps cap for the waves) and a control value.
+state.set_layout(Layout::parse(&json!({"order": ["led/02-lt-title"], "cap": {"led/01-waves": {"fps": 25}}}))?);
+state.set_value("led/01-waves", "speed", json!(0.5));
+state.set_brightness("LED", 0.8);
+store.save(&state); // FolderStore writes it on its own thread, later
+
+// The ME "LED" reads what it needs in every frame, without the state's lock.
+let per_frame = state.per_frame(false);
+let scenes = catalog.scenes();
+assert_eq!(per_frame.cap("led/01-waves").fps, 25.0);
+assert!(per_frame.restart(&scenes[1], catalog.groups())); // "lt-": a key, waits at its first frame until taken
+
+// Its buttons with two key rows: layer 0 has the title first (the page's order), then the waves.
+let slots = layers(&state, "LED", &scenes, 2);
+assert_eq!(slots[0], [Some(1), Some(0)]);
 ```
 
 Depends on `laterna-base-gl`, serde, arc-swap and parking_lot.

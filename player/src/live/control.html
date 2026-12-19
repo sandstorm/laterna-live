@@ -695,7 +695,7 @@ function visible(l, b, row, e) {
 }
 const restartOf = (l, e) => (e.id in l.restart ? l.restart[e.id] : e.restart);
 
-/** entry indexes of a group in column order (the layout's order first, the rest as the pool lists them) */
+/** entry indexes of a group in column order (the layout's order first, the rest as the catalog lists them) */
 function columns(group) {
   const l = layout();
   const es = state.entries;

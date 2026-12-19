@@ -14,7 +14,6 @@ pub mod show_file;
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender, SyncSender};
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use laterna_core::catalog::{key_by_name, Scene};
@@ -92,8 +91,9 @@ pub struct FolderStore {
     legacy: Vec<(String, PathBuf)>,
     /// the scenes, for converting a version 2 layout
     scenes: Vec<Scene>,
-    tx: Mutex<Option<Sender<Msg>>>,
-    thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+    /// None once dropped: the thread then writes what is left and ends
+    tx: Option<Sender<Msg>>,
+    thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl FolderStore {
@@ -139,11 +139,11 @@ impl FolderStore {
                 }
             })
             .expect("the state's thread");
-        FolderStore { root, legacy, scenes, tx: Mutex::new(Some(tx)), thread: Mutex::new(Some(thread)) }
+        FolderStore { root, legacy, scenes, tx: Some(tx), thread: Some(thread) }
     }
 
     fn send(&self, m: Msg) {
-        if let Some(tx) = self.tx.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        if let Some(tx) = &self.tx {
             let _ = tx.send(m);
         }
     }
@@ -167,8 +167,8 @@ impl Store for FolderStore {
 
 impl Drop for FolderStore {
     fn drop(&mut self) {
-        drop(self.tx.lock().unwrap_or_else(|e| e.into_inner()).take());
-        if let Some(t) = self.thread.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        self.tx = None;
+        if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
     }

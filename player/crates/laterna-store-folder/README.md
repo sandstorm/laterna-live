@@ -1,45 +1,66 @@
 # laterna-store-folder
 
-A show as a folder on disk: the `Store` adapter of `laterna-core`. It reads and checks `show.json`, finds the scenes in
-the group folders, and keeps the show's state (`ShowState`) between runs. Depends on `laterna-core` only (and
-`tempfile`); never on another adapter.
+**A show as a folder on disk: show.json, the scenes in the group folders, the state between runs.**
 
-## What it hides
+An adapter: it implements laterna-core's `Store` port and depends on `laterna-core` only (and `tempfile`).
 
-- **File names and formats.** `show.json` (MEs, groups, outputs, frame rate, clock; older shapes: a `"folder"` per ME,
-  `"buses"`, an ME's own `"decklink"` / `"syphon"`), `<show>/state.json`, and the older `layout.json`: version 3 is
-  read as it is, version 2 (roles `"keys"` / `"scenes"`, stars per ME) and the per-folder files of shows from before
-  the groups are converted. A show without `state.json` reads `layout.json` once; `layout.json` is never written or
-  deleted. A file that is not a JSON object is kept beside it as `<name>.broken`.
-- **Writing atomically.** A new file beside the old one, renamed over it: a reader (or a crash) sees the old or the
-  new file, never half of one. A symlink stays a link; the file keeps its permissions.
-- **When the state is written.** `save` hands the state to the store's own thread and returns at once. The thread
-  writes half a second after the last change, at most two seconds after the first unwritten one, and only when
-  something changed. `flush` (and dropping the store) writes what is left.
+## Core Idea
 
-## Public interface
+```
+ <show>/show.json ──► show_file::read ──► ShowConfig { mes, groups, fps, clock }
+                                                        │ groups
+                                                        ▼
+ <show>/<group>/<scene>/ ──► scan(root, groups, content_file) ──► Vec<Scene>   sorted by name, group by group
 
-- **`FolderStore::open(root, legacy, scenes) -> FolderStore`**, which implements `laterna_core::store::Store`:
-  `load()` (state.json, else layout.json, else the defaults), `save(&state)`, `flush()`. `legacy`: (ME name, its
-  folder) of shows from before the groups; `scenes`: for converting a version 2 layout.
-- **`scan(root, groups, content_file) -> Result<Vec<Scene>, String>`**: the group folders' subfolders in which
-  `content_file` finds something to show (the binary knows the kinds: patch.json, image.glsl, *.fs), sorted by name,
-  the groups in order; an id is the folder relative to `root`.
-- **`show_file`**: `read(dir)` / `parse(dir, &json) -> Result<ShowConfig, String>` (every mistake named, with the
-  file); what the Outputs page writes: `save_mes(file, mes)` (via `edit_mes`, `check`; the file before is kept as
-  `show.json.before`), `save_routes(file, routes, windows)`, `save_fps(file, fps)`; `mes_summary(file)`.
-- **`write_json(file, &json)`**: the atomic write, for any JSON file of the show.
+ <show>/state.json ─────────────┐
+ else <show>/layout.json        ├─► FolderStore::load() ──► ShowState
+   (version 3 as it is,         │
+    version 2 converted)        │
+ else per-ME-folder layout.json ┘     (never written; a file that is no JSON object is kept as <name>.broken)
+
+ FolderStore::save(&state) ──► the store's thread ──► write_json(state.json)
+   returns at once              0.5 s after the last change,    a new file renamed over the old one:
+                                at most 2 s after the first     old or new, never half
+ flush() / drop: writes what is left
+
+ Outputs page ──► show_file::save_mes / save_routes / save_fps ──► show.json   (the rest of the file stays)
+```
+
+## Input
+
+- **The show's folder** (`root`): `show.json`, the group folders, `state.json` or an older `layout.json`.
+- **What a scene is**: `scan` takes a `content_file(dir) -> Option<PathBuf>`; the binary knows the kinds
+  (patch.json, image.glsl, *.fs).
+- **Shows from before the groups**: `FolderStore::open(root, legacy, scenes)` with `legacy` = (ME name, its folder);
+  `scenes` for converting a version 2 layout. Today's shows pass `vec![]` and the scanned scenes.
+- **The state** to keep: `save(&state)` from any thread, as often as it changes.
+
+## Output
+
+- **`ShowConfig`** from `show_file::read(dir)`: every mistake named, with the file.
+- **`Vec<Scene>`** from `scan`: id = the folder relative to `root`, '/'-separated.
+- **`ShowState`** from `load()`: state.json, else layout.json, else the defaults.
+- **Files**: `<show>/state.json` (pretty JSON, version 3); `show.json` when the Outputs page saves, the one before
+  kept as `show.json.before`. `write_json(file, &json)` writes any of the show's files the same atomic way; a symlink
+  stays a link, the file keeps its permissions.
+
+## Example: open a show and keep its state
 
 ```rust
 use laterna_core::store::Store;
 use laterna_store_folder::{scan, show_file, FolderStore};
 
 let root = std::path::PathBuf::from("shows/neoscon-live");
+// show.json, checked: MEs, groups, outputs, frame rate, clock.
 let config = show_file::read(&root)?;
+// The scenes: subfolders of the groups that hold a patch.json (the binary also finds ISF and Shadertoy files).
 let scenes = scan(&root, &config.groups, |dir| Some(dir.join("patch.json")).filter(|f| f.is_file()))?;
+// The store of this show (no folders from before the groups).
 let store = FolderStore::open(root, vec![], scenes);
 let mut state = store.load()?;
+// A change from the page: kept, written to state.json on the store's thread half a second later.
 state.set_brightness("LED", 0.5);
-store.save(&state); // written on the store's thread, half a second later
+store.save(&state);
+// Quitting: write what is left now.
 store.flush();
 ```

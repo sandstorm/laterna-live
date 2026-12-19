@@ -2343,10 +2343,10 @@ mod tests {
     #[test]
     fn key_plays_its_out_animation() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let pool = test_show();
-        let e = pool.catalog.scenes().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
+        let show = test_show();
+        let e = show.catalog.scenes().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
         let gl = Context::new(16, 16).unwrap();
-        let src = pool.sources.source(Ask { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
+        let src = show.sources.source(Ask { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
         let mut d = KeyLayer { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
         let until = Instant::now() + Duration::from_secs(5);
         while src.status() != super::super::source_thread::Status::Ready && Instant::now() < until {
@@ -2388,7 +2388,7 @@ mod tests {
     #[test]
     fn reroute_moves_outputs_between_mes() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let pool = test_show();
+        let show = test_show();
         let clock = Arc::new(Clock::default());
         let out = std::env::temp_dir().join(format!("cn-reroute-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
@@ -2397,7 +2397,7 @@ mod tests {
         let gl = Context::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-        let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: pool.for_me(), clock: clock.clone(), master: reader == 0, reader };
+        let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str, routes| MeSpec { name: name.into(), folder: None, config: config.clone(), routes, window: None };
         let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B", vec![]), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
@@ -2441,13 +2441,13 @@ mod tests {
     #[test]
     fn starts_as_it_was() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let pool = test_show();
-        let ids: Vec<String> = pool.catalog.scenes().iter().map(|e| e.id.clone()).collect();
+        let show = test_show();
+        let ids: Vec<String> = show.catalog.scenes().iter().map(|e| e.id.clone()).collect();
         let gl = Context::new(16, 16).unwrap();
         for (pgm, pvw) in [(0, 1), (1, 1)] {
             let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
-            pool.state.set_last_on("A", want.clone());
-            let settings = MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: pool.for_me(), clock: Default::default(), master: true, reader: 0 };
+            show.state.set_last_on("A", want.clone());
+            let settings = MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: Default::default(), master: true, reader: 0 };
             let spec = MeSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
             let a = start(spec, gl.share_group(), settings, png_outputs, Default::default(), false).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
@@ -2474,15 +2474,15 @@ mod tests {
     #[test]
     fn mes_share_a_source() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let pool = test_show();
-        let key = pool.catalog.scenes().iter().position(|e| e.name.contains("-lt-")).unwrap();
-        let id = pool.catalog.scenes()[key].id.clone();
-        assert!(pool.state.per_frame().restart(&pool.catalog.scenes()[key], pool.catalog.groups()));
+        let show = test_show();
+        let key = show.catalog.scenes().iter().position(|e| e.name.contains("-lt-")).unwrap();
+        let id = show.catalog.scenes()[key].id.clone();
+        assert!(show.state.per_frame().restart(&show.catalog.scenes()[key], show.catalog.groups()));
         let clock = Arc::new(Clock::default());
         let gl = Context::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
-        let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, show: pool.for_me(), clock: clock.clone(), master: reader == 0, reader };
+        let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str| MeSpec { name: name.into(), folder: None, config: config.clone(), routes: vec![], window: None };
         let a = start(spec("A"), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B"), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
@@ -2494,7 +2494,7 @@ mod tests {
         assert_eq!(view(&a).len(), 3, "three key layers");
         assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
         assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
-        assert_eq!(pool.sources.live_sources(&pool.catalog.find(&id).unwrap().file), 1, "one source for both MEs (the fresh copies are their own)");
+        assert_eq!(show.sources.live_sources(&show.catalog.find(&id).unwrap().file), 1, "one source for both MEs (the fresh copies are their own)");
         for h in [&a, &b] {
             h.send(Cmd::Act(Action::KeyCut(2)));
         }
@@ -2520,8 +2520,8 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
         assert!(clock.now() > t0, "A drives the show clock");
         // a PGM button changes only the program: the patch on preview goes on air and stays on preview
-        let bg = pool.catalog.scenes().iter().position(|e| !e.name.contains("-lt-")).unwrap();
-        let bg_id = pool.catalog.scenes()[bg].id.clone();
+        let bg = show.catalog.scenes().iter().position(|e| !e.name.contains("-lt-")).unwrap();
+        let bg_id = show.catalog.scenes()[bg].id.clone();
         let rows = |h: &MeHandle| {
             let v = h.view.lock().unwrap();
             (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
@@ -2535,7 +2535,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(1200));
         assert_eq!(rows(&a), (Some(id.clone()), Some(bg_id.clone())), "preview untouched");
         // the page names the patch by id: a stale index does not matter
-        let third = pool.catalog.scenes().iter().find(|e| e.id != id && e.id != bg_id).unwrap().id.clone();
+        let third = show.catalog.scenes().iter().find(|e| e.id != id && e.id != bg_id).unwrap().id.clone();
         a.send(Cmd::ActOn(third.clone(), Action::CueIndex(usize::MAX)));
         std::thread::sleep(Duration::from_millis(800));
         assert_eq!(rows(&a).1, Some(third.clone()));

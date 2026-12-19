@@ -909,7 +909,7 @@ impl Shell {
             Action::Fullscreen => self.want_output.push((i, true, true)),
             Action::Edit(e) => {
                 let e = match &patch {
-                    Some(id) => match self.show.as_ref().and_then(|p| p.catalog.scenes().iter().position(|x| &x.id == id)) {
+                    Some(id) => match self.show.as_ref().and_then(|show| show.catalog.scenes().iter().position(|x| &x.id == id)) {
                         Some(k) => Some(k),
                         None => return self.say(format!("{}: no such patch (rescanned?)", id)),
                     },
@@ -919,8 +919,8 @@ impl Shell {
             }
             Action::Brightness(b) => {
                 if let Some(r) = &self.running {
-                    if let Some(p) = &self.show {
-                        p.state.set_brightness(&r.mes[i].h.name, b as f64);
+                    if let Some(show) = &self.show {
+                        show.state.set_brightness(&r.mes[i].h.name, b as f64);
                     }
                     r.mes[i].h.send(Cmd::Act(Action::Brightness(b)));
                 }
@@ -1023,11 +1023,11 @@ impl Shell {
         }
         self.measure_step(&mut acts);
         // values changed without the page (a brightness from the script or a controller) are kept too
-        if let Some(p) = &self.show {
+        if let Some(show) = &self.show {
             for b in self.running.iter().flat_map(|r| &r.mes) {
                 let on = b.h.view.lock().unwrap().on();
                 if let Some(on) = on {
-                    p.state.set_last_on(&b.h.name, on);
+                    show.state.set_last_on(&b.h.name, on);
                 }
             }
         }
@@ -1039,7 +1039,7 @@ impl Shell {
             }
         }
         // shader folders reload like a save in the editor
-        saved.extend(self.show.as_ref().map(|p| p.changed_shaders()).unwrap_or_default());
+        saved.extend(self.show.as_ref().map(|show| show.changed_shaders()).unwrap_or_default());
         for name in saved {
             self.route_saved(&name);
         }
@@ -1153,8 +1153,8 @@ impl Shell {
             // RELOADED on a PVW a save just reloaded (top left of the tile)
             (g.BindFramebuffer)(gl::FRAMEBUFFER, r.multiview.fbo);
             (g.Enable)(gl::SCISSOR_TEST);
-            if let Some(p) = &self.show {
-                beat_panel(&rect, &p.beat, mw);
+            if let Some(show) = &self.show {
+                beat_panel(&rect, &show.beat, mw);
                 fader_panel(&rect, &faders);
             }
             for (x, top) in labels {
@@ -1243,8 +1243,8 @@ impl Shell {
             me_config::start_again_if_asked();
             std::process::exit(1);
         });
-        if let Some(p) = &self.show {
-            p.state.flush();
+        if let Some(show) = &self.show {
+            show.state.flush();
         }
         if let Some(r) = self.running.take() {
             let guard = r.gl.turn();

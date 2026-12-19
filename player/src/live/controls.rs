@@ -317,10 +317,10 @@ mod tests {
 void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         let groups = vec![Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
         let (show, store) = show_in_memory(&root, groups);
-        let pool = &show.controls;
+        let controls = &show.controls;
         let e = show.catalog.scenes()[0].clone();
-        assert_eq!(pool.param_defs("sh/glow").iter().map(|p| p.name.as_str()).collect::<Vec<_>>()[..1], [AUDIO], "first, for every patch");
-        assert_eq!(pool.own_params("sh/glow").len(), 3, "read from the file before it runs");
+        assert_eq!(controls.param_defs("sh/glow").iter().map(|p| p.name.as_str()).collect::<Vec<_>>()[..1], [AUDIO], "first, for every patch");
+        assert_eq!(controls.own_params("sh/glow").len(), 3, "read from the file before it runs");
 
         let gl = laterna_base_gl::Context::new(8, 8).unwrap();
         let red = |s: &SourceThread| {
@@ -349,47 +349,47 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
             }
         };
         let a = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: false, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
-        pool.set_param("sh/glow", "level", json!(1.0));
+        controls.set_param("sh/glow", "level", json!(1.0));
         assert_eq!(red(&a), 255, "live on the running copy");
         let b = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
         assert_eq!(red(&b), 255, "a new copy starts with it");
         drop((a, b));
 
-        pool.store_preset("sh/glow", 3);
+        controls.store_preset("sh/glow", 3);
         assert_eq!(show.state.presets("sh/glow"), std::array::from_fn(|k| k == 2));
-        pool.reset("sh/glow");
+        controls.reset("sh/glow");
         assert!(show.state.values("sh/glow").is_empty());
-        pool.recall_preset("sh/glow", 3);
+        controls.recall_preset("sh/glow", 3);
         assert_eq!(show.state.values("sh/glow")["level"], json!(1.0));
         assert_eq!(show.state.values("sh/glow")["on"], json!(true), "a preset holds every value");
 
         // a value that follows the beat: on a running copy and a new one, kept by presets, fixed again with null
         let up = json!({"mode": "audio", "band": "all", "from": 0.5, "to": 1.0});
-        pool.set_follow("sh/glow", "level", &up).unwrap();
-        assert!(pool.set_follow("sh/glow", "level", &json!({"mode": "nope"})).is_err());
+        controls.set_follow("sh/glow", "level", &up).unwrap();
+        assert!(controls.set_follow("sh/glow", "level", &json!({"mode": "nope"})).is_err());
         let c = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
         assert!((127..=128).contains(&red(&c)), "silence: where it starts");
-        assert_eq!(pool.follow_values("sh/glow")["level"], json!(0.5));
+        assert_eq!(controls.follow_values("sh/glow")["level"], json!(0.5));
         drop(c);
-        pool.store_preset("sh/glow", 4);
-        pool.recall_preset("sh/glow", 3);
+        controls.store_preset("sh/glow", 4);
+        controls.recall_preset("sh/glow", 3);
         assert!(show.state.follows("sh/glow").is_empty(), "stored before it was animated");
-        pool.recall_preset("sh/glow", 4);
+        controls.recall_preset("sh/glow", 4);
         assert_eq!(show.state.follows("sh/glow")["level"], up);
-        pool.beat_message(&json!({"attack": 0.5}));
+        controls.beat_message(&json!({"attack": 0.5}));
         show.state.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
         assert_eq!(show.state.to_json()["beat"]["attack"], json!(0.5));
         assert_eq!(show.state.follows("sh/glow")["level"], up, "a layout from the page keeps it");
-        pool.set_follow("sh/glow", "level", &Value::Null).unwrap();
+        controls.set_follow("sh/glow", "level", &Value::Null).unwrap();
         assert!(show.state.follows("sh/glow").is_empty());
         // the button over the fader: fixed, beat, sound, fixed; each as it was last
         let next = |n: &str| {
-            pool.next_anim("sh/glow", n);
+            controls.next_anim("sh/glow", n);
             show.state.follows("sh/glow").get(n).cloned().unwrap_or(Value::Null)
         };
         assert_eq!(next("level")["curve"], "sine", "never followed the beat: a first choice");
         let beat = json!({"mode": "beat", "curve": "up", "beats": 2, "from": 0.2, "to": 0.4});
-        pool.set_follow("sh/glow", "level", &beat).unwrap();
+        controls.set_follow("sh/glow", "level", &beat).unwrap();
         assert_eq!(next("level"), up, "the sound as it was set");
         assert_eq!(next("level"), Value::Null);
         assert_eq!(next("level"), beat);
@@ -404,15 +404,15 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(next("level"), up, "kept by an earlier version");
         next("level");
         // a colour's fader: blue is two thirds around, the top is white, the bottom black
-        assert!((pool.hues("sh/glow")["tint"].as_f64().unwrap() - (0.1 + 0.8 * 2.0 / 3.0)).abs() < 1e-9);
-        pool.set_hue("sh/glow", "tint", 1.0);
+        assert!((controls.hues("sh/glow")["tint"].as_f64().unwrap() - (0.1 + 0.8 * 2.0 / 3.0)).abs() < 1e-9);
+        controls.set_hue("sh/glow", "tint", 1.0);
         assert_eq!(show.state.values("sh/glow")["tint"], json!([1.0, 1.0, 1.0, 0.5]));
-        pool.set_hue("sh/glow", "tint", 0.0);
+        controls.set_hue("sh/glow", "tint", 0.0);
         assert_eq!(show.state.values("sh/glow")["tint"], json!([0.0, 0.0, 0.0, 0.5]));
-        pool.set_hue("sh/glow", "tint", 0.97);
-        assert_eq!(pool.hues("sh/glow")["tint"], json!(0.97), "where it was put");
+        controls.set_hue("sh/glow", "tint", 0.97);
+        assert_eq!(controls.hues("sh/glow")["tint"], json!(0.97), "where it was put");
 
-        pool.randomize("sh/glow");
+        controls.randomize("sh/glow");
         let v = show.state.values("sh/glow");
         let level = v["level"].as_f64().unwrap();
         assert!((0.0..=1.0).contains(&level));
@@ -421,7 +421,7 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
 
         // kept in the state (the store writes it); a layout from the page keeps them
         show.state.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
-        pool.set_param("sh/glow", "level", json!(0.25));
+        controls.set_param("sh/glow", "level", json!(0.25));
         assert_eq!(store.saved().params["sh/glow"]["level"], json!(0.25));
         assert!(store.saved().presets["sh/glow"].contains_key("3"));
         let _ = std::fs::remove_dir_all(&root);

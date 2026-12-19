@@ -113,7 +113,6 @@ pub fn parse(dir: &Path, v: &Value) -> Result<ShowConfig, String> {
     Ok(ShowConfig { mes: out, groups, fps, clock, on_top, keep_display_mode })
 }
 
-
 /// show.json with these MEs ([{"was": its name now or null, "name", "width", "height", "keys", "fps"}]; null: not
 /// set), and the renamed ones (old, new). What else an ME has stays; the outputs follow a new name, those of a removed
 /// ME go.

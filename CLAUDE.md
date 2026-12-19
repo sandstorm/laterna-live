@@ -95,7 +95,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - `out/` holds generated references/reports (not needed; regenerate).
 - The original shaders in `player/crates/laterna-content-cables/shaders/` are copied unchanged from cables (MIT).
 - `player/` is a Cargo workspace. Crates are `laterna-<group>-<what>`, flat in `player/crates/`, each with a README
-  (what it is for, what it hides, its interface). A crate depends only on groups above it:
+  (the shape of laterna-algo-beat's: core idea, input, output, an example). A crate depends only on groups above it:
   - `algo` (pure, values in and out, no crate of ours): `-algo-beat` (tempo, levels, the beat network),
     `-algo-frametime` (Steady, frame statistics, SwapDelay), `-algo-keyframes` (cables' Anim, easings, Timer),
     `-algo-spectrum` (Chrome's AnalyserNode maths);
