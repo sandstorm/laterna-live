@@ -1,4 +1,4 @@
-//! Routing: which output shows what. Every ME (a bus) makes feeds from its program: the whole program, the
+//! Routing: which output shows what. Every ME makes feeds from its program: the whole program, the
 //! program without its keys (clean), each DSK alone or both DSKs (on transparent, for fill + key), each with or
 //! without FTB. An output (a DeckLink connector or pair, a Syphon server, a PNG sequence, the ME's output window)
 //! takes one feed of one ME, as an ATEM's aux outputs do.
@@ -7,7 +7,7 @@
 //! (`decklink` is a `--decklink` spec: device, mode, fill | key | fillkey | internal; or `"syphon": "<name>"`,
 //! `"png": "<dir>", "frames": [n, ...]`, `"window": true`). `feed`: program (default), clean, dsk1, dsk2, keys;
 //! `ftb`: the output fades with FTB (default true); `trim`: the output's own brightness, 0..1 (default 1, after the ME's).
-//! The older per-bus `"decklink"` / `"syphon"` fields still load,
+//! The older per-ME `"decklink"` / `"syphon"` fields still load,
 //! as program feeds.
 
 use std::collections::HashMap;
@@ -34,8 +34,8 @@ impl Feed {
             "clean" => Ok(Feed::Clean),
             "keys" => Ok(Feed::Keys),
             d if d.starts_with("dsk") => match d[3..].parse::<usize>() {
-                Ok(n) if (1..=super::bus::MAX_KEYS).contains(&n) => Ok(Feed::Dsk(n - 1)),
-                _ => Err(format!("feed {}: dsk1..dsk{}", s, super::bus::MAX_KEYS)),
+                Ok(n) if (1..=super::me::MAX_KEYS).contains(&n) => Ok(Feed::Dsk(n - 1)),
+                _ => Err(format!("feed {}: dsk1..dsk{}", s, super::me::MAX_KEYS)),
             },
             _ => Err(format!("feed {}: program, clean, dsk1, dsk2, … or keys", s)),
         }
@@ -65,7 +65,7 @@ pub enum Sink {
 #[derive(Clone, PartialEq, Debug)]
 pub struct Route {
     pub sink: Sink,
-    /// the ME (bus) by name
+    /// the ME by name
     pub me: String,
     pub feed: Feed,
     /// fades with FTB
@@ -128,7 +128,7 @@ impl Route {
     }
 }
 
-/// The routes of a bus's older output flags (`decklink`: specs separated by commas or lines, `syphon`): program
+/// The routes of an ME's older output flags (`decklink`: specs separated by commas or lines, `syphon`): program
 /// feeds with FTB.
 pub fn from_flags(me: &str, f: &HashMap<String, String>) -> Vec<Route> {
     let mut out = vec![];

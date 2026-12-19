@@ -37,20 +37,20 @@ button:active { filter: brightness(1.3); }
 .topbar { display: flex; gap: 6px; height: 44px; flex: none; }
 .topbar button { height: 44px; min-width: 44px; padding: 0 12px; font-weight: 700; }
 .topbar button.on { background: var(--yellow); color: #000; }
-.buses { flex: 1; min-width: 0; display: flex; gap: 6px; }
+.mebar { flex: 1; min-width: 0; display: flex; gap: 6px; }
 .me { flex: 1; min-width: 0; display: flex; background: var(--panel); border-radius: 8px; border: 2px solid transparent; overflow: hidden; }
 .me.active { border-color: var(--yellow); }
 .me button { height: 100%; background: none; border-radius: 0; }
 /* (their content is redrawn all the time: the press must stay on the button) */
 .me button * { pointer-events: none; }
-.me .bus { flex: 1; min-width: 0; text-align: left; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; }
+.me .mename { flex: 1; min-width: 0; text-align: left; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; }
 .me .name { font-weight: 800; font-size: 15px; }
 .me .on { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #health { opacity: .75; }
 /* small: the pictures that did not come in the last minute, and its load; always the same width */
 .me .hb { flex: none; width: 112px; padding: 0 8px; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); white-space: nowrap; }
 .me .hb.had b { color: var(--yellow); } .me .hb.bad b { color: #ff6a60; } .me .hb b { font-weight: 600; }
-@media (max-width: 760px) { .topbar { height: auto; flex-wrap: wrap; } .buses { order: -1; flex-basis: 100%; height: 44px; } }
+@media (max-width: 760px) { .topbar { height: auto; flex-wrap: wrap; } .mebar { order: -1; flex-basis: 100%; height: 44px; } }
 /* what is not needed all the time, over the page next to its button */
 .fly { position: fixed; z-index: 30; width: min(430px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; background: #262626; border: 1px solid #4a4a4a;
   border-radius: 12px; padding: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.7); }
@@ -312,7 +312,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 <body>
 <div class="topbar">
   <button id="setup">setup</button>
-  <div class="buses" id="buses"></div>
+  <div class="mebar" id="mebar"></div>
   <div class="beat" id="beat"></div>
   <button id="more" title="outputs, editor, times, windows, log">⋯</button>
 </div>
@@ -371,7 +371,7 @@ function connect() {
   sock.onopen = () => { ws = sock; wsFails = 0; $("offline").style.display = "none"; };
   sock.onmessage = (m) => {
     const v = JSON.parse(m.data);
-    if (v.buses) render(v);
+    if (v.mes) render(v);
     else if (v.error) $("hint").textContent = v.error;
   };
   sock.onclose = () => {
@@ -390,11 +390,11 @@ function message(msg) {
   send(msg, "/api/message", msg);
 }
 function act(action, index, extra) {
-  const body = { action, bus: state?.active ?? 0, ...extra };
+  const body = { action, me: state?.active ?? 0, ...extra };
   if (index !== undefined) {
     body.index = index;
     // the patch by its id too: the switcher resolves it (indexes change when the folders are rescanned)
-    if (extra?.bus === undefined && state?.entries[index]) body.id = state.entries[index].id;
+    if (extra?.me === undefined && state?.entries[index]) body.id = state.entries[index].id;
   }
   send({ act: body }, "/api/act", body);
 }
@@ -414,13 +414,13 @@ function nameOf(id) {
 /** the red bar: what is wrong now in any ME; failed outputs come back by themselves, a button tries them at once */
 let alarmShown = "";
 function renderAlarm(s) {
-  const lines = s.buses.flatMap((b) => [...(b.error ? ["stopped: " + b.error] : []), ...(b.warnings ?? [])].map((w) => `${b.name}: ${w}`));
+  const lines = s.mes.flatMap((b) => [...(b.error ? ["stopped: " + b.error] : []), ...(b.warnings ?? [])].map((w) => `${b.name}: ${w}`));
   if (s.setupOffAir) lines.unshift("DeckLink setup is running (outputs page): the DeckLink outputs are off air until it ends");
-  const black = s.buses.findIndex((b) => b.ftbOn || b.ftb > 0);
-  if (black >= 0) lines.unshift(`${s.buses[black].name} is faded to black (FTB)`);
-  const down = s.buses.some((b) => b.down?.length);
-  const rate = s.buses.findIndex((b) => b.wrongHz);
-  const key = JSON.stringify([lines, down, rate, s.buses[rate]?.wrongHz, s.buses[rate]?.targetFps]);
+  const black = s.mes.findIndex((b) => b.ftbOn || b.ftb > 0);
+  if (black >= 0) lines.unshift(`${s.mes[black].name} is faded to black (FTB)`);
+  const down = s.mes.some((b) => b.down?.length);
+  const rate = s.mes.findIndex((b) => b.wrongHz);
+  const key = JSON.stringify([lines, down, rate, s.mes[rate]?.wrongHz, s.mes[rate]?.targetFps]);
   // rebuilt only when it changes (a tap on the button must not lose it); the countdown alone every second
   if (key === alarmShown) return renderRetry(s);
   alarmShown = key;
@@ -431,16 +431,16 @@ function renderAlarm(s) {
   box.replaceChildren(what);
   if (black >= 0) {
     const up = el("button", "", "fade up");
-    up.onclick = () => act("ftb", undefined, { bus: black });
+    up.onclick = () => act("ftb", undefined, { me: black });
     box.append(up);
   }
   if (rate >= 0) {
-    const b = s.buses[rate], fps = +b.targetFps.toFixed(2), hz = Math.round(b.wrongHz);
+    const b = s.mes[rate], fps = +b.targetFps.toFixed(2), hz = Math.round(b.wrongHz);
     const display = el("button", "", `display → ${fps} Hz`), show = el("button", "", `show → ${hz} fps`);
     display.title = "the output display goes black for a moment";
     show.title = "until the switcher ends; for good: \"fps\" in show.json";
-    display.onclick = () => act("displayrate", undefined, { bus: rate });
-    show.onclick = () => act("showrate", undefined, { bus: rate });
+    display.onclick = () => act("displayrate", undefined, { me: rate });
+    show.onclick = () => act("showrate", undefined, { me: rate });
     box.append(display, show);
   }
   if (!down) return;
@@ -460,7 +460,7 @@ function renderAlarm(s) {
   renderRetry(s);
 }
 function renderRetry(s) {
-  const t = s.buses.filter((b) => b.down?.length).map((b) => b.retryIn ?? 0);
+  const t = s.mes.filter((b) => b.down?.length).map((b) => b.retryIn ?? 0);
   if (t.length) $("retryin").textContent = Math.min(...t) > 0 ? `trying again in ${Math.min(...t)} s` : "trying again now…";
 }
 
@@ -518,20 +518,20 @@ document.addEventListener("pointerdown", (ev) => {
 }, true);
 
 /** per ME: what is on air and next (a tap makes it the active one), how it plays (a tap: the last minute) */
-function renderBuses(s) {
+function renderMes(s) {
   renderAlarm(s);
-  const box = $("buses");
-  while (box.children.length > s.buses.length) box.children[box.children.length - 1].remove();
-  while (box.children.length < s.buses.length) {
-    const i = box.children.length, d = el("div", "me"), b = el("button", "bus");
-    b.onclick = () => act("bus", i, { bus: i });
+  const box = $("mebar");
+  while (box.children.length > s.mes.length) box.children[box.children.length - 1].remove();
+  while (box.children.length < s.mes.length) {
+    const i = box.children.length, d = el("div", "me"), b = el("button", "mename");
+    b.onclick = () => act("me", i, { me: i });
     const h = el("button", "hb");
     h.title = "dropped frames in the last minute (red: it stutters now) · load. Tap: the last minute";
     h.onclick = () => $("more").onclick();
     d.append(b, h);
     box.append(d);
   }
-  s.buses.forEach((b, i) => {
+  s.mes.forEach((b, i) => {
     const d = box.children[i], mixing = b.mix != null;
     d.classList.toggle("active", i === s.active);
     const on = (cls, tag, p) => { const x = el("span", "on"); x.append(el("span", "tag " + cls, tag), " " + (p ? nameOf(p.name) : "black")); return x; };
@@ -546,13 +546,13 @@ function renderBuses(s) {
     hb.replaceChildren(el("b", "", `${lost} dropped`), " · " + (h?.headroom != null ? percent(1 - h.headroom) : "–"));
   });
   const mes = $("mes");
-  if (mes.children.length !== s.buses.length) mes.replaceChildren(...s.buses.map((b, i) => { const x = el("button", "", b.name); x.title = b.name; x.onclick = () => act("bus", i, { bus: i }); return x; }));
+  if (mes.children.length !== s.mes.length) mes.replaceChildren(...s.mes.map((b, i) => { const x = el("button", "", b.name); x.title = b.name; x.onclick = () => act("me", i, { me: i }); return x; }));
   [...mes.children].forEach((x, i) => x.classList.toggle("on", i === s.active));
   if (!$("flymore").hidden) renderHealth(s);
 }
 
 function renderHealth(s) {
-  $("health").replaceChildren(...s.buses.filter((b) => b.health).flatMap((b) => [el("h4", "", `${b.name} · ${b.size[0]}×${b.size[1]} · ${b.fps.toFixed(0)} fps`), healthLine(b)]));
+  $("health").replaceChildren(...s.mes.filter((b) => b.health).flatMap((b) => [el("h4", "", `${b.name} · ${b.size[0]}×${b.size[1]} · ${b.fps.toFixed(0)} fps`), healthLine(b)]));
 }
 
 // ---- does it play well? ----------------------------------------------------------------------------------------
@@ -762,7 +762,7 @@ function layerOf(b) {
   return layerSet?.n ?? b.layer ?? 0;
 }
 function showLayer(n) {
-  const b = state.buses[state.active];
+  const b = state.mes[state.active];
   if (n < 0 || n >= LAYERS) return;
   layerSet = { me: b.name, n, at: Date.now() };
   message({ layer: { me: b.name, n } });
@@ -885,7 +885,7 @@ function swipes(gw) {
     from = null;
     if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
     ev.preventDefault(); // no press of the button it began on
-    showLayer(layerOf(state.buses[state.active]) + (dx < 0 ? 1 : -1));
+    showLayer(layerOf(state.mes[state.active]) + (dx < 0 ? 1 : -1));
   });
 }
 
@@ -1161,7 +1161,7 @@ function settings(e, edit) {
     box.append(item);
   }
   if (edit) {
-    const b = state.buses[state.active], item = el("span", "", `on ${b.name} as`);
+    const b = state.mes[state.active], item = el("span", "", `on ${b.name} as`);
     item.append(...rowButtons(b, e));
     box.append(item);
   }
@@ -1319,13 +1319,13 @@ const hasFader = (p) => ranged(p) || p.kind === "color";
 function pointRange(p) {
   if (Array.isArray(p.min) && Array.isArray(p.max) && p.max[0] > p.min[0] && p.max[1] > p.min[1]) return { min: p.min, max: p.max };
   const big = (p.default ?? []).some((v) => Math.abs(v) > 1);
-  const size = state?.buses?.[state.active]?.size ?? [1920, 1080];
+  const size = state?.mes?.[state.active]?.size ?? [1920, 1080];
   return { min: [0, 0], max: big ? size : [1, 1] };
 }
 
 /** whether patch `id` is on air on any ME: on PGM (or mixing into it) or in a key that is on */
 function onAir(id) {
-  return (state?.buses ?? []).some((b) => b.pgm?.name === id || (b.mix != null && b.pvw?.name === id) || (b.dsks ?? []).some((k) => k.src === id && k.level > 0));
+  return (state?.mes ?? []).some((b) => b.pgm?.name === id || (b.mix != null && b.pvw?.name === id) || (b.dsks ?? []).some((k) => k.src === id && k.level > 0));
 }
 
 // ---- beat and sound (beat.rs) -------------------------------------------------------------------------------------
@@ -1622,7 +1622,7 @@ function control(e, p) {
       // a pad in the ME's aspect: x to the right, y up (as in a shader); drag the dot, double-tap for the default
       const range = pointRange(p);
       const pad = el("div", "pad");
-      const size = state?.buses?.[state.active]?.size ?? [16, 9];
+      const size = state?.mes?.[state.active]?.size ?? [16, 9];
       pad.style.aspectRatio = `${size[0]} / ${size[1]}`;
       const hx = el("div", "hx"), hy = el("div", "hy"), dot = el("div", "dot");
       pad.append(hx, hy, dot);
@@ -1753,7 +1753,7 @@ function renderStrip(s) {
   box.hidden = false;
   const l = layout();
   // (of what a value follows only its button shows something: not rebuilt while the ends are dragged)
-  const key = JSON.stringify((e.params ?? []).map((p) => followText(e.anims?.[p.name]))) + JSON.stringify([e.id, l.names[e.id], setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id], l.vis, s.active]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.buses[s.active]?.size ?? "");
+  const key = JSON.stringify((e.params ?? []).map((p) => followText(e.anims?.[p.name]))) + JSON.stringify([e.id, l.names[e.id], setsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id], l.vis, s.active]) + JSON.stringify(e.params) + e.paramsKnown + JSON.stringify(e.images ?? null) + (s.mes[s.active]?.size ?? "");
   if (key !== stripShown) {
     stripShown = key;
     editing = null;
@@ -1816,8 +1816,8 @@ function render(s) {
   syncSel(s);
   // a change of ours until the switcher has it (or did not take it): then its layout, with the other pages' changes
   if (pendingLayout && (sameLayout(s.layout, pendingLayout) || Date.now() - pendingAt > 3000)) pendingLayout = null;
-  renderBuses(s);
-  const b = s.buses[s.active];
+  renderMes(s);
+  const b = s.mes[s.active];
   if (!b) return;
   $("editall").hidden = !s.editor;
   // what's on air only colours buttons: the grid is rebuilt for layout changes, never for a take
@@ -1954,10 +1954,10 @@ document.addEventListener("keydown", (ev) => {
   if (!state || ["INPUT", "SELECT"].includes(ev.target.tagName)) return;
   if (ev.key === "Escape" && flyFor) return closeFly();
   if (ev.key === "Escape" && selected) return select(null);
-  if (ev.key === "PageDown" || ev.key === "PageUp") { ev.preventDefault(); return showLayer(layerOf(state.buses[state.active]) + (ev.key === "PageDown" ? 1 : -1)); }
+  if (ev.key === "PageDown" || ev.key === "PageUp") { ev.preventDefault(); return showLayer(layerOf(state.mes[state.active]) + (ev.key === "PageDown" ? 1 : -1)); }
   const k = ev.key;
   const map = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
-  if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.buses.length; act("bus", n, { bus: n }); return; }
+  if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.mes.length; act("me", n, { me: n }); return; }
   // 1-9: the visible PVW buttons as numbered on the page
   if (/^[1-9]$/.test(k)) {
     const i = sceneOrder[+k - 1];

@@ -1,4 +1,4 @@
-//! Four frame slots handed from one thread's GL context to others' (a source to the MEs that use it, a bus to the UI),
+//! Four frame slots handed from one thread's GL context to others' (a source to the MEs that use it, an ME to the UI),
 //! synchronized on the GPU only: the producer fences each frame it writes and the consumer's GPU waits for that
 //! fence before reading; the consumer fences its reads and the producer's GPU waits for that before writing the
 //! slot again. No glFinish: on ANGLE a thread blocked in GL holds the lock every context of the share group
@@ -53,7 +53,7 @@ struct State {
     written: [Fence; SLOTS],
     /// per reader, per slot: its reads are complete
     read: Vec<[Fence; SLOTS]>,
-    /// per slot: a flag the producer passes along (a bus: the slot has a preview)
+    /// per slot: a flag the producer passes along (an ME: the slot has a preview)
     flag: [bool; SLOTS],
 }
 

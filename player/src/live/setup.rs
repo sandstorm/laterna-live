@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use super::bus;
+use super::me;
 use super::route::{describe, Feed, Route, Sink};
 use super::web::{put_routes, Shared};
 
@@ -123,7 +123,7 @@ pub fn start(shared: &Arc<Shared>, simulate: bool) -> Result<(), String> {
             Ok(t) => (true, t),
             Err(e) => (false, e),
         };
-        bus::say(&sh.log, format!("DeckLink setup: {}", text));
+        me::say(&sh.log, format!("DeckLink setup: {}", text));
         let mut s = sh.setup.lock();
         *s = State { n: s.n, ended: Some((ok, text)), ..Default::default() };
     });
@@ -139,15 +139,15 @@ fn is_card(r: &Route) -> bool {
 }
 
 fn run(shared: &Shared, wizard: Wizard, simulate: bool) -> Result<String, String> {
-    let buses = &shared.routing.buses;
+    let mes = &shared.routing.mes;
     let old = shared.routing.routes.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let closes = !simulate && old.iter().any(is_card);
     if closes {
         shared.setup.lock().off_air = true;
-        bus::say(&shared.log, "DeckLink setup: the DeckLink outputs are off air until it ends".into());
+        me::say(&shared.log, "DeckLink setup: the DeckLink outputs are off air until it ends".into());
         let others: Vec<Route> = old.iter().filter(|r| !is_card(r)).cloned().collect();
         // an output that does not open has nothing to do with the cards
-        let _ = bus::apply_routes(buses, &others);
+        let _ = me::apply_routes(mes, &others);
     }
     // what it asks at the end also says which outputs of the show go
     let mut ask = |mut q: Value| {
@@ -175,7 +175,7 @@ fn run(shared: &Shared, wizard: Wizard, simulate: bool) -> Result<String, String
         if !closes {
             return e;
         }
-        match bus::apply_routes(buses, &old) {
+        match me::apply_routes(mes, &old) {
             Ok(()) => format!("{}; the outputs from before are back", e),
             Err(again) => format!("{}; the outputs from before: {}", e, again),
         }
@@ -206,7 +206,7 @@ fn new_routes(old: &[Route], result: &Value) -> Result<Vec<Route>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::live::bus::{Cmd, RoutePhase};
+    use crate::live::me::{Cmd, RoutePhase};
     use crate::live::web::tests::shared_with;
 
     /// An ME "A" that writes down each routing it gets, and a show with two DeckLink outputs and a Syphon one.

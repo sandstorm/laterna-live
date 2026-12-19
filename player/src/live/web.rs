@@ -13,7 +13,7 @@
 //!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down)
-//!   POST /api/act     {"bus": 0, "action": "cue", "index": 2, "id": "video/03-lt-bar"}   (index: a pool entry, id: its
+//!   POST /api/act     {"me": 0, "action": "cue", "index": 2, "id": "video/03-lt-bar"}   (index: a pool entry, id: its
 //!                     id, which wins: the ME resolves it; key layer actions: "dsk": k; {"action": "brightness",
 //!                     "value": 0..1}: the ME's brightness)
 //!   POST /api/layout  {"layout": {"order": [ids], "restart": {id: bool}, "vis": {ME: {row: {id: bool}}},
@@ -29,7 +29,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Map, Value};
 use tiny_http::{Method, Request, Response, Server};
 
-use super::bus::{BusView, Log};
+use super::me::{MeView, Log};
 use crate::timing::{Stage, Window};
 use super::pool::Pool;
 use super::route::{Route, Sink};
@@ -44,14 +44,14 @@ fn outputs_state(shared: &Shared) -> Value {
     let routes = shared.routing.routes.lock().unwrap().iter().map(|r| r.to_json()).collect::<Vec<_>>();
     let devices = (shared.routing.devices)().into_iter().map(|(i, name, modes)| json!({"id": i, "name": name, "modes": modes})).collect::<Vec<_>>();
     json!({
-        "mes": shared.buses.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1], "keys": b.view.lock().unwrap().dsks.len()})).collect::<Vec<_>>(),
+        "mes": shared.mes.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1], "keys": b.view.lock().unwrap().dsks.len()})).collect::<Vec<_>>(),
         "routes": routes,
         // per ME: its output window (null: started without windows)
-        "windows": shared.switches.multiview.load(Ordering::Relaxed).then(|| shared.buses.iter().zip(shared.switches.windows.lock().unwrap().iter()).map(|(b, w)| (b.name.clone(), json!({"open": w.open, "has": w.has, "display": w.display}))).collect::<Map<_, _>>()),
+        "windows": shared.switches.multiview.load(Ordering::Relaxed).then(|| shared.mes.iter().zip(shared.switches.windows.lock().unwrap().iter()).map(|(b, w)| (b.name.clone(), json!({"open": w.open, "has": w.has, "display": w.display}))).collect::<Map<_, _>>()),
         "displays": *shared.switches.displays.lock().unwrap(),
         "fps": *shared.switches.fps.lock().unwrap(),
         "show": show_mes(shared), "run": run_id(),
-        "down": shared.buses.iter().flat_map(|b| b.view.lock().unwrap().down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>()).collect::<Vec<_>>(),
+        "down": shared.mes.iter().flat_map(|b| b.view.lock().unwrap().down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>()).collect::<Vec<_>>(),
         "devices": devices,
         // the wizard: there, and running now (the page shows it)
         "setup": shared.routing.wizard.map(|_| json!({"running": shared.setup.running()})),
@@ -68,7 +68,7 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
         return json!({"ok": false, "error": "the DeckLink setup is running"});
     }
     if v.get("retry").and_then(|r| r.as_bool()) == Some(true) {
-        return match super::bus::retry_outputs(&shared.routing.buses) {
+        return match super::me::retry_outputs(&shared.routing.mes) {
             Ok(()) => json!({"ok": true}),
             Err(e) => json!({"ok": false, "error": e}),
         };
@@ -96,7 +96,7 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
     // (brightness only: the windows stay as they are)
     if v["trim"] != true {
         let mut taken: Vec<(usize, String)> = vec![];
-        for (i, (b, is)) in shared.buses.iter().zip(&now).enumerate() {
+        for (i, (b, is)) in shared.mes.iter().zip(&now).enumerate() {
             let k = routes.iter().position(|r| r.sink == Sink::Window && r.me == b.name);
             let Some(k) = k else {
                 windows.push((i, super::OutputWindow::default()));
@@ -121,7 +121,7 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
     let configs: Map<String, Value> = windows
         .iter()
         .filter(|(i, w)| (w.has, w.display) != (now[*i].has, now[*i].display))
-        .map(|(i, w)| (shared.buses[*i].name.clone(), if !w.has { Value::Null } else { w.display.map_or(json!(true), |d| json!({"display": d, "fullscreen": true})) }))
+        .map(|(i, w)| (shared.mes[*i].name.clone(), if !w.has { Value::Null } else { w.display.map_or(json!(true), |d| json!({"display": d, "fullscreen": true})) }))
         .collect();
     let mut answer = put_routes(shared, &routes, &configs);
     if answer["ok"] == true || answer["partly"] == true {
@@ -149,8 +149,8 @@ fn identify(shared: &Shared, v: &Value) -> Value {
     let asked: Result<Vec<_>, String> = v["outputs"].as_array().into_iter().flatten().map(|o| Ok(super::identify::Ask { route: Route::parse(&o["output"], None)?, lines: [line(&o["lines"][0]), line(&o["lines"][1])], flash: o["flash"] == true })).collect();
     match asked {
         Ok(a) => {
-            for (_, tx) in &shared.routing.buses {
-                let _ = tx.send(super::bus::Cmd::Identify(a.clone()));
+            for (_, tx) in &shared.routing.mes {
+                let _ = tx.send(super::me::Cmd::Identify(a.clone()));
             }
             json!({"ok": true})
         }
@@ -158,7 +158,7 @@ fn identify(shared: &Shared, v: &Value) -> Value {
     }
 }
 
-/// POST /api/mes {"mes": [...]}: the show's MEs from now on (mes.rs); the switcher starts again.
+/// POST /api/mes {"mes": [...]}: the show's MEs from now on (me_config.rs); the switcher starts again.
 fn set_mes(shared: &Shared, v: &Value) -> Value {
     if shared.setup.running() {
         return json!({"ok": false, "error": "the DeckLink setup is running"});
@@ -166,7 +166,7 @@ fn set_mes(shared: &Shared, v: &Value) -> Value {
     let Some(file) = &shared.routing.show_file else {
         return json!({"ok": false, "error": "no show.json: start the switcher with --show"});
     };
-    match super::mes::save(file, &v["mes"]) {
+    match super::me_config::save(file, &v["mes"]) {
         Ok(renamed) => {
             shared.pool.rename_mes(&renamed);
             shared.switches.restart.store(true, Ordering::Relaxed);
@@ -192,10 +192,10 @@ fn run_id() -> u64 {
 /// Applies a routing and saves it: {"ok", "saved" | "error", "partly": the outputs that opened run}.
 /// `windows`: the MEs whose output window changes, as show.json has it (null: none any more).
 pub fn put_routes(shared: &Shared, routes: &[Route], windows: &Map<String, Value>) -> Value {
-    let applied = super::bus::apply_routes(&shared.routing.buses, routes);
+    let applied = super::me::apply_routes(&shared.routing.mes, routes);
     if let Err(e) = &applied {
         // nothing applied when the routing itself is wrong; else the outputs that opened run
-        if super::route::check(routes, &shared.routing.buses.iter().map(|b| b.0.clone()).collect::<Vec<_>>()).is_err() {
+        if super::route::check(routes, &shared.routing.mes.iter().map(|b| b.0.clone()).collect::<Vec<_>>()).is_err() {
             return json!({"ok": false, "error": e});
         }
     }
@@ -276,17 +276,17 @@ fn icon(n: u32) -> Vec<u8> {
     crate::png::encode_rgba(n, n, &px)
 }
 
-/// What the page shows of a bus.
-pub struct BusInfo {
+/// What the page shows of an ME.
+pub struct MeInfo {
     pub name: String,
     pub size: (i32, i32),
-    pub view: Arc<Mutex<BusView>>,
+    pub view: Arc<Mutex<MeView>>,
 }
 
 /// The routing as the Outputs page sees and changes it.
 pub struct Routing {
     /// (ME name, its command channel), to apply a routing
-    pub buses: Vec<(String, std::sync::mpsc::Sender<super::bus::Cmd>)>,
+    pub mes: Vec<(String, std::sync::mpsc::Sender<super::me::Cmd>)>,
     /// the routing in effect (as last asked for)
     pub routes: Mutex<Vec<Route>>,
     /// where it is saved (show.json), if anywhere
@@ -300,7 +300,7 @@ pub struct Shared {
     pub routing: Routing,
     /// the DeckLink wizard's run
     pub setup: super::setup::Setup,
-    pub buses: Vec<BusInfo>,
+    pub mes: Vec<MeInfo>,
     pub pool: Arc<Pool>,
     pub active: Arc<AtomicUsize>,
     pub log: Log,
@@ -313,7 +313,7 @@ pub struct Shared {
     pub built: Mutex<Option<(std::time::Instant, Arc<str>)>>,
 }
 
-/// (bus, action) from the page; bus None = the active one
+/// (ME, action) from the page; ME None = the active one
 /// (ME, action, the id of the patch it names)
 pub type WebAct = (Option<usize>, Action, Option<String>);
 
@@ -470,7 +470,7 @@ fn socket(stream: std::net::TcpStream, pin: &str, shared: &Shared, acts: &Sender
     }
 }
 
-/// A message from the page's socket: {"act": {"bus", "action", "index", "dsk"}} or {"layout": {…}}; an answer
+/// A message from the page's socket: {"act": {"me", "action", "index", "dsk"}} or {"layout": {…}}; an answer
 /// only for an error.
 fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
     if let Some(a) = v.get("act") {
@@ -534,15 +534,15 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
     Some(json!({"ok": false, "error": "unknown message"}))
 }
 
-/// {"bus": 0, "action": "cue", "index": 2, "dsk": k} to the ME.
+/// {"me": 0, "action": "cue", "index": 2, "dsk": k} to the ME ("bus": the older name of "me").
 fn act(v: &Value, acts: &Sender<WebAct>) -> Value {
-    let bus = v.get("bus").and_then(|b| b.as_u64()).map(|b| b as usize);
+    let me = v.get("me").or(v.get("bus")).and_then(|b| b.as_u64()).map(|b| b as usize);
     let index = v.get("index").and_then(|b| b.as_u64()).map(|b| b as usize);
     let dsk = v.get("dsk").and_then(|b| b.as_u64()).map(|b| b as usize);
     let value = v.get("value").and_then(|b| b.as_f64());
     match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index, dsk, value) {
         Some(a) => {
-            let _ = acts.send((bus, a, v.get("id").and_then(|x| x.as_str()).map(String::from)));
+            let _ = acts.send((me, a, v.get("id").and_then(|x| x.as_str()).map(String::from)));
             json!({"ok": true})
         }
         None => json!({"ok": false, "error": "unknown action"}),
@@ -727,7 +727,7 @@ fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>, value: Option
         ("cue", Some(i)) => Action::CueIndex(i),
         ("program", Some(i)) => Action::Program(i),
         ("select", Some(i)) => Action::Select(i),
-        ("bus", Some(i)) => Action::SelectBus(i),
+        ("me" | "bus", Some(i)) => Action::SelectMe(i),
         ("displayrate", _) => Action::DisplayRate,
         ("showrate", _) => Action::ShowRate,
         ("cut", _) => Action::Cut,
@@ -794,13 +794,13 @@ fn state(shared: &Shared, editor: bool) -> Value {
         })
         .collect();
     let groups: Vec<Value> = pool.groups.iter().map(|g| json!({"name": g.name, "restart": g.restart})).collect();
-    let views: Vec<BusView> = shared.buses.iter().map(|b| b.view.lock().unwrap().clone()).collect();
+    let views: Vec<MeView> = shared.mes.iter().map(|b| b.view.lock().unwrap().clone()).collect();
     // the GPU time of everything that runs, per second
     let patches: f32 = pool.entries().iter().filter_map(|e| pool.cost(&e.id)).filter(|(_, live)| *live).filter_map(|(c, _)| Some(c.gpu_ms? * c.fps)).sum();
     let mixers: f32 = views.iter().filter_map(|v| v.timing.as_ref()).map(|w| w.gpu.iter().flatten().sum::<f32>() * w.fps).sum();
     let gpu = (patches + mixers) / 1000.0;
-    let buses: Vec<Value> = shared
-        .buses
+    let mes: Vec<Value> = shared
+        .mes
         .iter()
         .zip(views)
         .map(|(b, v)| {
@@ -822,14 +822,14 @@ fn state(shared: &Shared, editor: bool) -> Value {
     let sw = &shared.switches;
     json!({
         "groups": groups, "entries": entries, "layout": pool.layout(), "build": page_build(),
-        "buses": buses, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
+        "mes": mes, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
         "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(), "beat": pool.beat.to_json(), "setupOffAir": shared.setup.off_air(),
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
 }
 
 /// The GPU's load (1.0: all of it) by the patches this ME has on air and by the one only on preview.
-fn gpu_parts(v: &BusView, pool: &Pool) -> Value {
+fn gpu_parts(v: &MeView, pool: &Pool) -> Value {
     let mut air: Vec<&str> = v.pgm.iter().map(|p| p.0.as_str()).chain(v.dsks.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_deref())).collect();
     air.sort();
     air.dedup();
@@ -839,7 +839,7 @@ fn gpu_parts(v: &BusView, pool: &Pool) -> Value {
 }
 
 /// What the patch on air and its ME use of a frame (None: not measured yet). `cost`, `cap`, `gpu`: see `health`.
-pub fn load(v: &BusView, cost: &crate::timing::Cost, cap: f32, gpu: f32) -> Option<crate::timing::Load> {
+pub fn load(v: &MeView, cost: &crate::timing::Cost, cap: f32, gpu: f32) -> Option<crate::timing::Load> {
     let w = v.timing.as_ref().filter(|_| v.pace_ms > 0.0)?;
     let pace = v.pace_ms as f32;
     // a DeckLink card's queue is waited for in the outputs stage
@@ -851,7 +851,7 @@ pub fn load(v: &BusView, cost: &crate::timing::Cost, cap: f32, gpu: f32) -> Opti
 /// The operator's three questions: are frames dropped (how many in the last minute, why), does it play smoothly, and
 /// how much room does the patch on air leave (0..1, and what limits it). `cost`, `cap`: the patch on air's; `gpu`: the
 /// part of the GPU's time that everything running takes.
-fn health(v: &BusView, cost: Option<crate::timing::Cost>, cap: f32, gpu: f32) -> Value {
+fn health(v: &MeView, cost: Option<crate::timing::Cost>, cap: f32, gpu: f32) -> Value {
     let now = std::time::Instant::now();
     let last = v.drops.last(now);
     let load = cost.and_then(|c| load(v, &c, cap, gpu).map(|l| (l, if c.mean_ms > 0.0 { l.patch * c.cpu_ms / c.mean_ms } else { 0.0 })));
@@ -876,16 +876,16 @@ pub mod tests {
     use super::*;
 
     /// A switcher with one ME and an empty patch.
-    pub fn shared_with(me: &str, tx: std::sync::mpsc::Sender<super::super::bus::Cmd>) -> Shared {
+    pub fn shared_with(me: &str, tx: std::sync::mpsc::Sender<super::super::me::Cmd>) -> Shared {
         static N: AtomicUsize = AtomicUsize::new(0);
         let root = std::env::temp_dir().join(format!("cn-shared-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
         std::fs::create_dir_all(root.join("one")).unwrap();
         std::fs::write(root.join("one").join("patch.json"), "{}").unwrap();
         let groups = vec![super::super::pool::Group { name: "G".into(), folder: root.clone(), restart: None }];
         Shared {
-            routing: Routing { buses: vec![(me.into(), tx)], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
+            routing: Routing { mes: vec![(me.into(), tx)], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
             setup: Default::default(),
-            buses: vec![],
+            mes: vec![],
             pool: Arc::new(Pool::new(root, groups, false, &[]).unwrap()),
             active: Default::default(),
             log: Default::default(),
@@ -914,7 +914,7 @@ pub mod tests {
         // the ME: takes every routing
         std::thread::spawn(move || {
             for c in rx {
-                if let super::super::bus::Cmd::Route(_, _, ack) = c {
+                if let super::super::me::Cmd::Route(_, _, ack) = c {
                     let _ = ack.send(Ok(()));
                 }
             }
@@ -939,7 +939,8 @@ pub mod tests {
     fn actions_from_the_page() {
         assert_eq!(parse_action("cue", Some(2), None, None), Some(Action::CueIndex(2)));
         assert_eq!(parse_action("program", Some(0), None, None), Some(Action::Program(0)));
-        assert_eq!(parse_action("bus", Some(1), None, None), Some(Action::SelectBus(1)));
+        assert_eq!(parse_action("me", Some(1), None, None), Some(Action::SelectMe(1)));
+        assert_eq!(parse_action("bus", Some(1), None, None), Some(Action::SelectMe(1)));
         assert_eq!(parse_action("auto", None, None, None), Some(Action::Auto));
         assert_eq!(parse_action("ontop", None, None, None), Some(Action::OnTop));
         assert_eq!(parse_action("reloadpgm", None, None, None), Some(Action::ReloadPgm));
@@ -958,7 +959,7 @@ pub mod tests {
     }
 
     #[test]
-    fn state_lists_buses_and_tally() {
+    fn state_lists_mes_and_tally() {
         let root = std::env::temp_dir().join(format!("cn-web-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for p in ["led/a b", "led/lt-x"] {
@@ -967,11 +968,11 @@ pub mod tests {
         }
         let groups = vec![super::super::pool::Group { name: "LED".into(), folder: root.join("led"), restart: None }];
         let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
-        let view = Arc::new(Mutex::new(BusView { pgm: Some(("led/a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
+        let view = Arc::new(Mutex::new(MeView { pgm: Some(("led/a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
         let shared = Shared {
-            routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
+            routing: Routing { mes: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
             setup: Default::default(),
-            buses: vec![BusInfo { name: "LED".into(), size: (768, 256), view }],
+            mes: vec![MeInfo { name: "LED".into(), size: (768, 256), view }],
             pool,
             active: Arc::new(AtomicUsize::new(0)),
             log: Arc::new(Mutex::new(Default::default())),
@@ -981,25 +982,25 @@ pub mod tests {
             built: Default::default(),
         };
         let s = state(&shared, true);
-        assert_eq!(s["buses"][0]["pgm"]["name"], "led/a b");
+        assert_eq!(s["mes"][0]["pgm"]["name"], "led/a b");
         assert_eq!(s["entries"][0]["edit"], "/edit/led/a%20b");
         assert_eq!(s["entries"][0]["keyByName"], false);
         assert_eq!(s["entries"][1]["keyByName"], true, "lt-: a key by name");
         assert_eq!(s["entries"][1]["restart"], true, "keys restart on take");
         assert_eq!(s["groups"][0]["name"], "LED");
-        assert_eq!(s["buses"][0]["size"], json!([768, 256]));
+        assert_eq!(s["mes"][0]["size"], json!([768, 256]));
         assert_eq!(s["reloadPgm"], false);
         assert_eq!(s["layout"]["order"], json!([]));
         assert_eq!(s["entries"][0]["cost"], Value::Null, "no cost before it ran");
         shared.pool.set_cost("led/a b", crate::timing::Cost { mean_ms: 2.0, ..Default::default() });
         assert_eq!(state(&shared, true)["entries"][0]["cost"]["live"], true, "measured just now: it runs");
-        assert_eq!(s["buses"][0]["timing"], Value::Null);
+        assert_eq!(s["mes"][0]["timing"], Value::Null);
         let w = Window { fps: 50.0, mean: crate::timing::Times([1.0; crate::timing::STAGES]), ..Default::default() };
         let t = timing_json(&w, 50.0);
         assert_eq!(t["periodMs"], 20.0);
         assert_eq!(t["work"], 6.0, "waiting (clock, display, pace) left out");
         // smooth, dropped, headroom
-        let mut v = BusView { pace_ms: 20.0, timing: Some(w), ..Default::default() };
+        let mut v = MeView { pace_ms: 20.0, timing: Some(w), ..Default::default() };
         let cost = crate::timing::Cost { mean_ms: 5.0, gpu_ms: Some(1.0), ..Default::default() };
         let h = health(&v, Some(cost), 0.0, 0.5);
         assert_eq!((&h["smooth"], &h["dropped"], &h["headroom"], &h["limit"]), (&json!(true), &json!(0), &json!(0.5), &json!("GPU")));
@@ -1017,7 +1018,7 @@ pub mod tests {
         assert!(state_text(&shared, true, true).contains("\"sel\":\"led/lt-x\""));
         // the socket's messages: an action to the ME (no answer), a layout (an answer only when it is refused)
         let (tx, rx) = std::sync::mpsc::channel();
-        assert_eq!(message(&shared, &json!({"act": {"bus": 0, "action": "dskarm", "index": 1, "dsk": 0}}), &tx), None);
+        assert_eq!(message(&shared, &json!({"act": {"me": 0, "action": "dskarm", "index": 1, "dsk": 0}}), &tx), None);
         assert_eq!(rx.try_recv().unwrap(), (Some(0), Action::DskArm(0, 1), None));
         assert_eq!(message(&shared, &json!({"act": {"action": "nope"}}), &tx).unwrap()["ok"], false);
         assert_eq!(message(&shared, &json!({"layout": {"order": [1]}}), &tx).unwrap()["ok"], false);
@@ -1041,9 +1042,9 @@ pub mod tests {
         let root = PathBuf::from(std::env::var("LATERNA_SHOW").unwrap());
         let groups = std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()).map(|e| super::super::pool::Group { name: e.file_name().to_string_lossy().into(), folder: e.path(), restart: None }).collect();
         let shared = Shared {
-            routing: Routing { buses: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
+            routing: Routing { mes: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
             setup: Default::default(),
-            buses: vec![],
+            mes: vec![],
             pool: Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap()),
             active: Default::default(),
             log: Default::default(),

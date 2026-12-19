@@ -39,7 +39,7 @@ use serde_json::{json, Map, Value};
 
 use super::beat::{Anim, Beat, Ends};
 use super::source::AUDIO;
-use super::bus::Log;
+use super::me::Log;
 use super::source::{Cap, Kind, Scale, Source};
 use laterna_core::content::{Param, ParamKind};
 use crate::timing::Cost;
@@ -926,7 +926,7 @@ fn strings(v: &Value) -> Option<Vec<String>> {
 
 /// A row name: "pvw", "pgm", "dsk1".."dsk8".
 fn row_name(k: &str) -> bool {
-    k == "pvw" || k == "pgm" || k.strip_prefix("dsk").and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| (1..=super::bus::MAX_KEYS).contains(&n))
+    k == "pvw" || k == "pgm" || k.strip_prefix("dsk").and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| (1..=super::me::MAX_KEYS).contains(&n))
 }
 
 /// Keeps what the layout holds: {order: [ids], restart: {id: bool}, cap: {id: {fps, blend}},
@@ -985,7 +985,7 @@ fn upgrade(l: Value, entries: &[Entry]) -> Value {
     }
     let has = |k: &str, id: &str| l[k].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(id)));
     let key = |e: &Entry| if has("keys", &e.id) { true } else if has("scenes", &e.id) { false } else { key_by_name(&e.name) };
-    let rows: Vec<String> = ["pvw", "pgm"].iter().map(|r| r.to_string()).chain((1..=super::bus::MAX_KEYS).map(|k| format!("dsk{}", k))).collect();
+    let rows: Vec<String> = ["pvw", "pgm"].iter().map(|r| r.to_string()).chain((1..=super::me::MAX_KEYS).map(|k| format!("dsk{}", k))).collect();
     let on_row = |row: &str, k: bool| if row.starts_with("dsk") { k } else { !k };
     let mut restart = l["restart"].as_object().cloned().unwrap_or_default();
     let mut all = Map::new();

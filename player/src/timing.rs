@@ -2,7 +2,7 @@
 //! (`Stats` → `Window`: mean per stage, the slowest frame's stages, fps, late frames). CPU time on the measuring
 //! thread: GPU work shows up where something waits for it (a swap, a readback, a fence).
 //!
-//! The switcher's MEs (live/bus.rs) mark these stages; the web page draws them as a bar against the frame period.
+//! The switcher's MEs (live/me.rs) mark these stages; the web page draws them as a bar against the frame period.
 //! Idle stages (waiting for the show clock, the next frame or the display's refresh) are time the ME has to spare, not cost.
 //! GPU time (gpu_timer.rs) is added per stage where the context can measure it; it arrives a frame or two late,
 //! so it is averaged over the results that came in during the second.

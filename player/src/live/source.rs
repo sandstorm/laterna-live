@@ -1,10 +1,10 @@
-//! A patch on its own thread with its own GL context (in the buses' share group). Loading a patch (JSON, ops,
-//! shaders, images, fonts) and rendering a heavy one then stall only this thread: the bus keeps mixing and
+//! A patch on its own thread with its own GL context (in the MEs' share group). Loading a patch (JSON, ops,
+//! shaders, images, fonts) and rendering a heavy one then stall only this thread: the ME keeps mixing and
 //! presenting the program at its pace, with the newest frame each source has.
 //!
 //! The MEs `tick` their sources with the show clock's tick; a source renders one frame per tick (skipping ticks
 //! it is too slow for), however many MEs use it (pool.rs shares one source between MEs of the same size), into
-//! one of four shared textures and publishes it (slots.rs: GPU fences, no CPU waits), like the bus does for the
+//! one of four shared textures and publishes it (slots.rs: GPU fences, no CPU waits), like the ME does for the
 //! UI. Each ME reads the newest one (`acquire` .. `release` around its frame, as its own reader): one frame of
 //! latency, no waiting.
 //!
@@ -35,7 +35,7 @@ use crate::mixer::{Mixer, RenderTarget};
 use crate::timing::{Cost, CostMeter};
 
 use super::beat::{Anim, Beat};
-use super::bus::{say, Log};
+use super::me::{say, Log};
 use super::clock::Tick;
 use super::slots::{Slots, SLOTS};
 
@@ -110,7 +110,7 @@ struct State {
     status: Status,
     /// since when it renders its current frame (waiting for a GL turn does not count)
     busy: Option<Instant>,
-    /// the bus's frame counter: a new value asks for a frame
+    /// the ME's frame counter: a new value asks for a frame
     tick: Tick,
     /// a tick its thread has not rendered yet (two MEs showing it ask for the same one)
     fresh: bool,
@@ -175,7 +175,7 @@ struct Shared {
     frames: Slots,
 }
 
-/// The bus's side of a source.
+/// The ME's side of a source.
 pub struct Source {
     pub name: String,
     /// the size it renders at (set at the start: another one is another source)
@@ -563,7 +563,7 @@ fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i3
             gt.end(0);
         }
         if first {
-            // before the bus can see the slot
+            // before the ME can see the slot
             sh.state.lock().unwrap().textures = std::array::from_fn(|i| slots[i].texture);
         }
         sh.frames.publish(g, slot, false);

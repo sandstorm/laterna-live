@@ -1,15 +1,15 @@
-//! One switcher bus (an ME) on its own thread: PGM and PVW from the show's source pool (pool.rs), AUTO / CUT /
+//! One switcher ME on its own thread: PGM and PVW from the show's source pool (pool.rs), AUTO / CUT /
 //! FTB, its key layers, automix, its outputs (DeckLink, Syphon, the output window) and its own GL context.
-//! Every patch renders on a thread of its own (source.rs): loading one never stalls the program; the bus mixes
+//! Every patch renders on a thread of its own (source.rs): loading one never stalls the program; the ME mixes
 //! the newest frames and presents them. The show clock (clock.rs) paces the MEs together: the master ME advances
 //! it, the others render at each tick.
-//! The context shares textures with the UI thread's: every frame the bus copies the program and the preview into
+//! The context shares textures with the UI thread's: every frame the ME copies the program and the preview into
 //! one of three texture slots and publishes it, and the UI thread shows the newest slot in the multiview. The
 //! slots have the multiview's tile size (at most TILE_W wide), not the ME's: less to write and to read each frame.
 //!
 //! What fails takes only itself down: a patch that crashes keeps its last frame on air (source.rs), an output that
 //! fails is closed while the ME goes on at the same frame rate and is opened again by itself (reopen.rs), a crash in the ME's own frame costs that frame. The
-//! web page shows all of it (`BusView::warnings`).
+//! web page shows all of it (`MeView::warnings`).
 //!
 //! Key layers (downstream keys, "dskN" in routes; the ME's "keys", default 2) lie over the program, after the
 //! PGM/PVW mix: any patch of the pool, keyed by its alpha (premultiplied), each with ON AIR (cut), AUTO (a fade
@@ -64,14 +64,14 @@ impl MeConfig {
     }
 }
 
-/// What a bus (an ME) is: a name, its settings and the outputs routed to it (route.rs).
-pub struct BusSpec {
+/// What an ME is: a name, its settings and the outputs routed to it (route.rs).
+pub struct MeSpec {
     pub name: String,
     /// its own folder, in shows from before the source pool (a group of the pool; its layout.json is merged)
     pub folder: Option<PathBuf>,
     pub config: MeConfig,
     pub routes: Vec<Route>,
-    /// an output window (HDMI) for this bus at start: (display, fullscreen)
+    /// an output window (HDMI) for this ME at start: (display, fullscreen)
     pub window: Option<(Option<usize>, bool)>,
 }
 
@@ -79,8 +79,8 @@ pub struct BusSpec {
 /// one call start on the same frame).
 pub type MakeOutputs = fn(&[Route]) -> Result<Vec<Box<dyn Output>>, String>;
 
-/// The two steps of a new routing, each sent to every bus and waited for: first every bus closes the outputs it
-/// no longer has (so a device can move to another ME), then every bus opens the ones it lacks.
+/// The two steps of a new routing, each sent to every ME and waited for: first every ME closes the outputs it
+/// no longer has (so a device can move to another ME), then every ME opens the ones it lacks.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum RoutePhase {
     Close,
@@ -89,24 +89,24 @@ pub enum RoutePhase {
     Retry,
 }
 
-/// Applies a routing to running buses: (name, command sender) per bus. Errors of single outputs are collected;
-/// the buses keep running with what opened.
-pub fn apply_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route]) -> Result<(), String> {
-    super::route::check(routes, &buses.iter().map(|b| b.0.clone()).collect::<Vec<_>>())?;
+/// Applies a routing to running MEs: (name, command sender) per ME. Errors of single outputs are collected;
+/// the MEs keep running with what opened.
+pub fn apply_routes(mes: &[(String, Sender<Cmd>)], routes: &[Route]) -> Result<(), String> {
+    super::route::check(routes, &mes.iter().map(|b| b.0.clone()).collect::<Vec<_>>())?;
     // (one that is switched off is closed as one that is gone)
     let on: Vec<Route> = routes.iter().filter(|r| r.on).cloned().collect();
-    send_routes(buses, &on, &[RoutePhase::Close, RoutePhase::Open])
+    send_routes(mes, &on, &[RoutePhase::Close, RoutePhase::Open])
 }
 
 /// Every ME tries its failed outputs again now (it does so by itself every few seconds); returns at once.
-pub fn retry_outputs(buses: &[(String, Sender<Cmd>)]) -> Result<(), String> {
-    send_routes(buses, &[], &[RoutePhase::Retry])
+pub fn retry_outputs(mes: &[(String, Sender<Cmd>)]) -> Result<(), String> {
+    send_routes(mes, &[], &[RoutePhase::Retry])
 }
 
-fn send_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route], phases: &[RoutePhase]) -> Result<(), String> {
+fn send_routes(mes: &[(String, Sender<Cmd>)], routes: &[Route], phases: &[RoutePhase]) -> Result<(), String> {
     let mut errors = vec![];
     for &phase in phases {
-        let acks: Vec<_> = buses
+        let acks: Vec<_> = mes
             .iter()
             .map(|(_, tx)| {
                 let (atx, arx) = channel();
@@ -114,7 +114,7 @@ fn send_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route], phases: &[Rout
                 arx
             })
             .collect();
-        for (a, (name, _)) in acks.into_iter().zip(buses) {
+        for (a, (name, _)) in acks.into_iter().zip(mes) {
             match a.recv_timeout(Duration::from_secs(10)) {
                 Ok(Ok(())) => {}
                 Ok(Err(e)) => errors.push(e),
@@ -129,12 +129,12 @@ fn send_routes(buses: &[(String, Sender<Cmd>)], routes: &[Route], phases: &[Rout
     }
 }
 
-pub struct BusSettings {
+pub struct MeSettings {
     pub rate: f64,
     /// starts with automix on
     pub automix: bool,
     pub fps: f64,
-    /// swaps of the output window wait for the display (and pace the bus)
+    /// swaps of the output window wait for the display (and pace the ME)
     pub vsync: bool,
     pub pool: Arc<Pool>,
     pub clock: Arc<Clock>,
@@ -144,8 +144,8 @@ pub struct BusSettings {
     pub reader: usize,
 }
 
-/// A bus's output window (HDMI): made by the UI thread (windows live there), presented by the bus thread, so
-/// the program reaches the display at the bus's pace whatever the UI does.
+/// An ME's output window (HDMI): made by the UI thread (windows live there), presented by the ME thread, so
+/// the program reaches the display at the ME's pace whatever the UI does.
 pub struct OutSurface {
     pub surface: WindowSurface,
     /// the window's size in pixels (w << 32 | h), kept current by the UI thread
@@ -188,7 +188,7 @@ impl OutSurface {
     pub fn hz(&self) -> f64 {
         self.refresh_mhz.load(Ordering::Relaxed) as f64 / 1000.0
     }
-    /// Swaps at every n-th refresh, so a 120 Hz display shows a 60 fps bus without rendering twice as often.
+    /// Swaps at every n-th refresh, so a 120 Hz display shows a 60 fps ME without rendering twice as often.
     fn interval(&self, fps: f64) -> i32 {
         let hz = self.hz();
         if hz <= 0.0 || fps <= 0.0 {
@@ -214,13 +214,13 @@ pub enum Cmd {
     /// a value edited in the editor (a content param, e.g. "port/<op>/<port>") for the copies of `patch` here;
     /// those on air (PGM, a key on) only with `on_air`
     Edit { patch: String, param: String, value: serde_json::Value, on_air: bool },
-    /// the output window shown (presented by the bus from now on) or hidden (None)
+    /// the output window shown (presented by the ME from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
     /// another frame rate (an output with a clock keeps its own)
     Fps(f64),
-    /// a new routing (all MEs' routes; the bus takes its own), one step of apply_routes; answers when done
+    /// a new routing (all MEs' routes; the ME takes its own), one step of apply_routes; answers when done
     Route(Vec<Route>, RoutePhase, Sender<Result<(), String>>),
-    /// these outputs (the bus takes its own) show the test image instead of their feeds; asked again all the time
+    /// these outputs (the ME takes its own) show the test image instead of their feeds; asked again all the time
     Identify(Vec<super::identify::Ask>),
     Quit,
 }
@@ -271,9 +271,9 @@ pub struct DskView {
     pub rate: f64,
 }
 
-/// What the UI shows of a bus (the bus thread writes it every frame).
+/// What the UI shows of an ME (the ME thread writes it every frame).
 #[derive(Clone, Default)]
-pub struct BusView {
+pub struct MeView {
     /// the selected pool entry
     pub sel: usize,
     pub pgm: Option<(String, f64)>,
@@ -305,9 +305,9 @@ pub struct BusView {
     pub clocked: bool,
     /// the window's display refreshes at this rate, which the ME's frames do not divide evenly
     pub uneven_hz: Option<f64>,
-    /// the bus stopped: why
+    /// the ME stopped: why
     pub error: Option<String>,
-    /// what is wrong now while the bus goes on: crashed patches it shows, failed outputs, a crash of its own
+    /// what is wrong now while the ME goes on: crashed patches it shows, failed outputs, a crash of its own
     pub warnings: Vec<String>,
     /// its failed outputs and why
     pub down: Vec<(Route, String)>,
@@ -316,7 +316,7 @@ pub struct BusView {
     pub dsks: Vec<DskView>,
 }
 
-impl BusView {
+impl MeView {
     /// What is on program and preview, once nothing is loading (None: not settled, or both black).
     pub fn on(&self) -> Option<super::pool::LastOn> {
         let on = (self.pgm.as_ref().map(|p| p.0.clone()), self.pvw.as_ref().map(|p| p.0.clone()));
@@ -324,7 +324,7 @@ impl BusView {
     }
 }
 
-/// The bus's frames for the UI: triple-buffered (slots.rs; the slot's flag: it has a preview).
+/// The ME's frames for the UI: triple-buffered (slots.rs; the slot's flag: it has a preview).
 pub struct Frames {
     /// the ME's frame size
     pub width: i32,
@@ -335,20 +335,20 @@ pub struct Frames {
     /// per slot: (program texture, preview texture), shared with the UI context
     pub textures: [(GLuint, GLuint); SLOTS],
     pub slots: Slots,
-    /// how far the bus got (timing.rs `Lap::last`)
+    /// how far the ME got (timing.rs `Lap::last`)
     pub mark: Arc<std::sync::atomic::AtomicU64>,
 }
 
-pub struct BusHandle {
+pub struct MeHandle {
     pub name: String,
     pub frames: Arc<Frames>,
-    pub view: Arc<Mutex<BusView>>,
+    pub view: Arc<Mutex<MeView>>,
     pub window: Option<(Option<usize>, bool)>,
     tx: Sender<Cmd>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-impl BusHandle {
+impl MeHandle {
     pub fn send(&self, c: Cmd) {
         let _ = self.tx.send(c);
     }
@@ -358,7 +358,7 @@ impl BusHandle {
     }
 }
 
-impl Drop for BusHandle {
+impl Drop for MeHandle {
     fn drop(&mut self) {
         let _ = self.tx.send(Cmd::Quit);
         if let Some(t) = self.thread.take() {
@@ -379,38 +379,38 @@ pub fn say(log: &Log, s: String) {
     }
 }
 
-/// Starts the bus thread; returns once its context, outputs and frame textures exist (or failed).
-pub fn start(spec: BusSpec, group: ShareGroup, settings: BusSettings, make_outputs: MakeOutputs, log: Log, prefix: bool) -> Result<BusHandle, String> {
+/// Starts the ME thread; returns once its context, outputs and frame textures exist (or failed).
+pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: MakeOutputs, log: Log, prefix: bool) -> Result<MeHandle, String> {
     let (tx, rx) = channel();
     let (ready_tx, ready_rx) = channel::<Result<Arc<Frames>, String>>();
-    let view = Arc::new(Mutex::new(BusView::default()));
+    let view = Arc::new(Mutex::new(MeView::default()));
     let (name, window) = (spec.name.clone(), spec.window);
     let view2 = view.clone();
     let thread = std::thread::Builder::new()
-        .name(format!("bus {}", spec.name))
+        .name(format!("ME {}", spec.name))
         .spawn(move || {
             let tag = if prefix { format!("{}: ", spec.name) } else { String::new() };
             let guard = gl::serial();
-            let bus = Bus::new(spec, group, settings, make_outputs, log, view2, tag);
+            let me = Me::new(spec, group, settings, make_outputs, log, view2, tag);
             if guard.is_some() {
-                if let Ok(b) = &bus {
+                if let Ok(b) = &me {
                     b.gl.release_current();
                 }
             }
             drop(guard);
-            let mut bus = match bus {
+            let mut me = match me {
                 Ok(b) => b,
                 Err(e) => {
                     let _ = ready_tx.send(Err(e));
                     return;
                 }
             };
-            let _ = ready_tx.send(Ok(bus.frames.clone()));
-            bus.run(rx);
+            let _ = ready_tx.send(Ok(me.frames.clone()));
+            me.run(rx);
         })
         .map_err(|e| e.to_string())?;
-    let frames = ready_rx.recv().map_err(|_| format!("bus {}: thread ended", name))??;
-    Ok(BusHandle { name, frames, view, window, tx, thread: Some(thread) })
+    let frames = ready_rx.recv().map_err(|_| format!("ME {}: thread ended", name))??;
+    Ok(MeHandle { name, frames, view, window, tx, thread: Some(thread) })
 }
 
 /// An ME's frame size: its "width" / "height", else the size its outputs need (a DeckLink mode), else 1920x1080.
@@ -482,7 +482,7 @@ struct Dsk {
     fade: Option<(Instant, f64, f64, f64)>,
     tie: bool,
     rate: f64,
-    /// restart on take: a fresh copy of the source waiting at its first frame (see `Bus::arm`)
+    /// restart on take: a fresh copy of the source waiting at its first frame (see `Me::arm`)
     fresh: Fresh,
     /// going off with the patch's own out animation: (start, its outSeconds); the key stays up until it ends
     out: Option<(Instant, f64)>,
@@ -622,7 +622,7 @@ impl Dsk {
 }
 
 /// Field order = drop order: sources and targets before the context.
-struct Bus {
+struct Me {
     pgm: Option<Arc<Source>>,
     pvw: Option<Arc<Source>>,
     /// restart on take: a fresh copy of the patch on preview, waiting at its first frame (`arm`)
@@ -693,15 +693,15 @@ struct Bus {
     started: Instant,
     log: Log,
     tag: String,
-    view: Arc<Mutex<BusView>>,
+    view: Arc<Mutex<MeView>>,
     /// measured
     fps: f64,
-    /// target when no output clocks the bus
+    /// target when no output clocks the ME
     fps_cfg: f64,
     /// --fps (or the ME's "fps"): fps_cfg when no output has a clock
     fps_default: f64,
     frame: u64,
-    /// an output (DeckLink) clocks the bus
+    /// an output (DeckLink) clocks the ME
     clocked: bool,
     window: Option<Arc<OutSurface>>,
     vsync: bool,
@@ -734,9 +734,9 @@ struct Bus {
     gpu: Option<crate::gpu_timer::GpuTimers>,
 }
 
-impl Bus {
+impl Me {
     #[allow(clippy::too_many_arguments)]
-    fn new(spec: BusSpec, group: ShareGroup, s: BusSettings, make_outputs: MakeOutputs, log: Log, view: Arc<Mutex<BusView>>, tag: String) -> Result<Bus, String> {
+    fn new(spec: MeSpec, group: ShareGroup, s: MeSettings, make_outputs: MakeOutputs, log: Log, view: Arc<Mutex<MeView>>, tag: String) -> Result<Me, String> {
         // the outputs first: a DeckLink mode decides the frame size
         let sinks: Vec<Route> = spec.routes.iter().filter(|r| r.sink != Sink::Window && r.on).cloned().collect();
         // the DeckLink ones together, each other one alone. One that does not open (a card another program uses, not
@@ -776,7 +776,7 @@ impl Bus {
         let fps = outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(s.fps);
         let keys = spec.config.keys.unwrap_or(2);
         let entries = s.pool.entries();
-        let mut b = Bus {
+        let mut b = Me {
             pgm: None,
             pvw: None,
             fresh: Fresh::default(),
@@ -1289,7 +1289,7 @@ impl Bus {
         }
     }
 
-    /// Preview bus: the patch replaces what is cued once it is loaded (not during AUTO, the cued patch is going on air).
+    /// The PVW row: the patch replaces what is cued once it is loaded (not during AUTO, the cued patch is going on air).
     fn cue(&mut self, i: usize) {
         if i >= self.entries.len() {
             return;
@@ -1311,7 +1311,7 @@ impl Bus {
         self.load(i, Dest::Pvw { reloaded: false }, false);
     }
 
-    /// Program bus: patch `i` straight on air (a hot cut, once loaded). PVW stays, unless `i` is the cued patch: then it is a CUT.
+    /// The PGM row: patch `i` straight on air (a hot cut, once loaded). PVW stays, unless `i` is the cued patch: then it is a CUT.
     fn program(&mut self, i: usize) {
         let name = self.entries[i].id.clone();
         if self.auto.is_some() {
@@ -1349,7 +1349,7 @@ impl Bus {
     /// while the key is off air, loads in the background and waits at its first frame; the take puts it on air
     /// (`take_fresh`, `start_keys`). Preview shows the patch running meanwhile. Once a frame.
     fn arm(&mut self) {
-        let restarts = |b: &Bus, s: &Option<Arc<Source>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.pool.restart(&b.entries[i]));
+        let restarts = |b: &Me, s: &Option<Arc<Source>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.pool.restart(&b.entries[i]));
         if self.auto.is_none() {
             match restarts(self, &self.pvw) {
                 Some(i) => {
@@ -1385,7 +1385,7 @@ impl Bus {
     /// A patch whose render scale changed (setup, ⚙) is loaded again at that size where it is; a waiting fresh copy
     /// is made again. Once a frame.
     fn rescale(&mut self) {
-        let stale = |b: &Bus, s: &Option<Arc<Source>>| s.as_ref().filter(|s| s.scale != b.pool.scale(&s.name)).map(|s| (s.name.clone(), b.pool.scale(&s.name)));
+        let stale = |b: &Me, s: &Option<Arc<Source>>| s.as_ref().filter(|s| s.scale != b.pool.scale(&s.name)).map(|s| (s.name.clone(), b.pool.scale(&s.name)));
         // only what is wanted now counts as asked for (half, full, half again: loaded again)
         let pool = self.pool.clone();
         self.rescaled.retain(|(n, sc)| pool.scale(n) == *sc);
@@ -1952,7 +1952,7 @@ impl Bus {
         self.arm();
         self.rescale();
         self.frame += 1;
-        // the program first: when the bus falls behind, the preview renders only every 4th frame (not during
+        // the program first: when the ME falls behind, the preview renders only every 4th frame (not during
         // AUTO: then it is going on air)
         let period = 1.0 / self.fps_cfg.max(1.0);
         let pvw_due = self.auto.is_some() || dt <= 1.25 * period || self.frame % 4 == 0;
@@ -2071,7 +2071,7 @@ impl Bus {
         }
     }
 
-    /// The output window (HDMI): with vsync (unless DeckLink clocks the bus) the swap paces the bus.
+    /// The output window (HDMI): with vsync (unless DeckLink clocks the ME) the swap paces the ME.
     /// A window that fails is tried again every second.
     fn present_window(&mut self) {
         let fbo = self.identify.of(&Sink::Window).unwrap_or_else(|| self.feed_fbo(self.window_feed));
@@ -2291,8 +2291,8 @@ mod tests {
             let dir = out.join(name);
             let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Png(dir.to_string_lossy().into_owned(), frames.clone()))];
             let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-            let settings = BusSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
-            let spec = BusSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
+            let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
+            let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
             let a = start(spec, gl.share_group(), settings, png_outputs, Default::default(), true).unwrap();
             std::thread::sleep(Duration::from_millis(1000));
             let v = a.view.lock().unwrap().clone();
@@ -2307,23 +2307,23 @@ mod tests {
             }
             assert_eq!(v.down, [(routes[0].clone(), "cable out".to_string())]);
             assert!(dir.join("frame_0005.png").exists(), "the others get the frame that failed");
-            let buses = vec![("A".to_string(), a.sender())];
+            let mes = vec![("A".to_string(), a.sender())];
             let trimmed = vec![Route { trim: 0.5, ..routes[0].clone() }, routes[1].clone()];
-            apply_routes(&buses, &trimmed).unwrap();
+            apply_routes(&mes, &trimmed).unwrap();
             std::thread::sleep(Duration::from_millis(100));
             assert_eq!(a.view.lock().unwrap().down[0].0, trimmed[0], "still down, with its new trim");
             // opened again: it works (its bad frames are over); the other output is not touched
-            retry_outputs(&buses).unwrap();
+            retry_outputs(&mes).unwrap();
             std::thread::sleep(Duration::from_millis(100));
             assert!(a.view.lock().unwrap().warnings.is_empty(), "back");
             // one that does not open is down too, and keeps no other from opening
             let more = dir.join("more");
             let unopened = vec![routes[0].clone(), route(Sink::Syphon("missing".into())), route(Sink::Png(more.to_string_lossy().into_owned(), frames.clone()))];
-            assert!(apply_routes(&buses, &unopened).unwrap_err().contains("no such output"));
+            assert!(apply_routes(&mes, &unopened).unwrap_err().contains("no such output"));
             std::thread::sleep(Duration::from_millis(200));
             assert_eq!(a.view.lock().unwrap().down, [(unopened[1].clone(), "no such output".to_string())]);
             assert!(count(&more) > 0);
-            apply_routes(&buses, &routes[1..]).unwrap();
+            apply_routes(&mes, &routes[1..]).unwrap();
             std::thread::sleep(Duration::from_millis(100));
             assert!(a.view.lock().unwrap().warnings.is_empty(), "no longer routed: no longer missed");
         }
@@ -2364,10 +2364,10 @@ mod tests {
         let gl = Headless::new(16, 16).unwrap();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         let log: Log = Default::default();
-        let settings = BusSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
-        let spec = BusSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
+        let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
+        let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
         let a = start(spec, gl.share_group(), settings, cards, log.clone(), true).unwrap();
-        let buses = vec![("A".to_string(), a.sender())];
+        let mes = vec![("A".to_string(), a.sender())];
         let opened = || std::mem::take(&mut *OPENED.lock().unwrap());
         let view = || a.view.lock().unwrap().clone();
         let wait = |what: &str, ok: &dyn Fn() -> bool| {
@@ -2388,7 +2388,7 @@ mod tests {
         assert_eq!((view().down.len(), view().target_fps), (1, 40.0));
         // its card is back; the operator does not want to wait
         GONE.store(false, Ordering::SeqCst);
-        retry_outputs(&buses).unwrap();
+        retry_outputs(&mes).unwrap();
         wait("back", &|| view().down.is_empty() && OPENED.lock().unwrap().len() == 2);
         let o = opened();
         assert_eq!(o[0], ["bad"]);
@@ -2398,9 +2398,9 @@ mod tests {
         // down again, and the routing drops it while it is being opened
         BREAK.store(true, Ordering::SeqCst);
         wait("fails again", &|| view().down.len() == 1);
-        retry_outputs(&buses).unwrap();
+        retry_outputs(&mes).unwrap();
         wait("trying", &|| !OPENED.lock().unwrap().is_empty());
-        apply_routes(&buses, &routes[..1]).unwrap();
+        apply_routes(&mes, &routes[..1]).unwrap();
         std::thread::sleep(Duration::from_millis(500));
         assert!(view().down.is_empty() && view().error.is_none());
         assert_eq!(opened(), [vec!["bad"], vec!["good"]]);
@@ -2480,16 +2480,16 @@ mod tests {
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-        let settings = |reader: usize| BusSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
-        let spec = |name: &str, routes| BusSpec { name: name.into(), folder: None, config: config.clone(), routes, window: None };
+        let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
+        let spec = |name: &str, routes| MeSpec { name: name.into(), folder: None, config: config.clone(), routes, window: None };
         let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B", vec![]), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
         std::thread::sleep(Duration::from_millis(400));
         assert!(count(&out.join("one")) > 0, "A writes one");
-        let buses = vec![("A".to_string(), a.sender()), ("B".to_string(), b.sender())];
+        let mes = vec![("A".to_string(), a.sender()), ("B".to_string(), b.sender())];
         // an ME that does not exist: refused, nothing changes
-        assert!(apply_routes(&buses, &[png("one", "C", Feed::Program)]).is_err());
-        apply_routes(&buses, &[png("one", "B", Feed::Clean), png("two", "A", Feed::Keys)]).unwrap();
+        assert!(apply_routes(&mes, &[png("one", "C", Feed::Program)]).is_err());
+        apply_routes(&mes, &[png("one", "B", Feed::Clean), png("two", "A", Feed::Keys)]).unwrap();
         let log_text = log.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n");
         assert!(log_text.contains("A: output closed: PNG"), "{}", log_text);
         assert!(log_text.contains("B: output: PNG") && log_text.contains("B clean"), "{}", log_text);
@@ -2506,7 +2506,7 @@ mod tests {
         };
         let empty = last("two");
         let ask = super::super::identify::Ask { route: png("two", "A", Feed::Keys), lines: ["PNG".into(), "two".into()], flash: false };
-        for (_, tx) in &buses {
+        for (_, tx) in &mes {
             tx.send(Cmd::Identify(vec![ask.clone()])).unwrap();
         }
         std::thread::sleep(Duration::from_millis(500));
@@ -2530,8 +2530,8 @@ mod tests {
         for (pgm, pvw) in [(0, 1), (1, 1)] {
             let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
             pool.set_last_on("A", want.clone());
-            let settings = BusSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: Default::default(), master: true, reader: 0 };
-            let spec = BusSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
+            let settings = MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: Default::default(), master: true, reader: 0 };
+            let spec = MeSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
             let a = start(spec, gl.share_group(), settings, png_outputs, Default::default(), false).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
             while a.view.lock().unwrap().on() != Some(want.clone()) {
@@ -2565,15 +2565,15 @@ mod tests {
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
-        let settings = |reader: usize| BusSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
-        let spec = |name: &str| BusSpec { name: name.into(), folder: None, config: config.clone(), routes: vec![], window: None };
+        let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
+        let spec = |name: &str| MeSpec { name: name.into(), folder: None, config: config.clone(), routes: vec![], window: None };
         let a = start(spec("A"), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B"), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
         for h in [&a, &b] {
             h.send(Cmd::Act(Action::DskSource(2, key)));
         }
         std::thread::sleep(Duration::from_millis(600));
-        let view = |h: &BusHandle| h.view.lock().unwrap().dsks.clone();
+        let view = |h: &MeHandle| h.view.lock().unwrap().dsks.clone();
         assert_eq!(view(&a).len(), 3, "three key layers");
         assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
         assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
@@ -2605,7 +2605,7 @@ mod tests {
         // a PGM button changes only the program: the patch on preview goes on air and stays on preview
         let scene = pool.entries().iter().position(|e| !e.name.contains("-lt-")).unwrap();
         let scene_id = pool.entries()[scene].id.clone();
-        let rows = |h: &BusHandle| {
+        let rows = |h: &MeHandle| {
             let v = h.view.lock().unwrap();
             (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
         };

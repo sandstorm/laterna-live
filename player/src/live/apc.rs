@@ -31,7 +31,7 @@ use laterna_core::content::ParamKind;
 use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use serde_json::{json, Value};
 
-use super::bus::BusView;
+use super::me::MeView;
 use super::layers::{layers, visible, Slots};
 use super::pool::{Entry, Pool, PRESETS};
 use super::web::WebAct;
@@ -114,9 +114,9 @@ impl View {
 }
 
 /// An ME as the controller sees it.
-pub struct Bus {
+pub struct Me {
     pub name: String,
-    pub view: Arc<Mutex<BusView>>,
+    pub view: Arc<Mutex<MeView>>,
 }
 
 /// The running controller: stops (and darkens the device) when dropped.
@@ -136,10 +136,10 @@ impl Drop for Handle {
 }
 
 /// Looks for the device (now and every two seconds) and runs it.
-pub fn start(buses: Vec<Bus>, active: Arc<AtomicUsize>, pool: Arc<Pool>, acts: Sender<WebAct>, say: impl Fn(String) + Send + 'static) -> Handle {
+pub fn start(mes: Vec<Me>, active: Arc<AtomicUsize>, pool: Arc<Pool>, acts: Sender<WebAct>, say: impl Fn(String) + Send + 'static) -> Handle {
     let stop = Arc::new(AtomicBool::new(false));
     let view = Arc::new(Mutex::new(View::default()));
-    let mut s = Surface { buses, active, pool, acts, view: view.clone(), shift: false, held: None, stored: None, faders: Default::default(), bound: None, leds: HashMap::new() };
+    let mut s = Surface { mes, active, pool, acts, view: view.clone(), shift: false, held: None, stored: None, faders: Default::default(), bound: None, leds: HashMap::new() };
     let st = stop.clone();
     let thread = std::thread::Builder::new()
         .name("apc".into())
@@ -259,7 +259,7 @@ impl Target {
 struct Snap {
     me: usize,
     me_name: String,
-    view: BusView,
+    view: MeView,
     entries: Arc<Vec<Entry>>,
     layers: Slots,
     /// the one shown
@@ -297,7 +297,7 @@ fn preset_note(slot: usize) -> u8 {
 }
 
 struct Surface {
-    buses: Vec<Bus>,
+    mes: Vec<Me>,
     active: Arc<AtomicUsize>,
     pool: Arc<Pool>,
     acts: Sender<WebAct>,
@@ -329,14 +329,14 @@ impl Surface {
     }
 
     fn snap(&self) -> Option<Snap> {
-        if self.buses.is_empty() {
+        if self.mes.is_empty() {
             return None;
         }
-        let me = self.active.load(Ordering::Relaxed).min(self.buses.len() - 1);
-        let view = self.buses[me].view.lock().unwrap().clone();
+        let me = self.active.load(Ordering::Relaxed).min(self.mes.len() - 1);
+        let view = self.mes[me].view.lock().unwrap().clone();
         let entries = self.pool.entries();
         let layout = self.pool.layout();
-        let me_name = self.buses[me].name.clone();
+        let me_name = self.mes[me].name.clone();
         let layers = layers(&layout, &me_name, &entries, view.dsks.len());
         let layer = self.pool.layer(&me_name);
         let sel = self.pool.sel().filter(|id| entries.iter().any(|e| &e.id == id));
@@ -401,8 +401,8 @@ impl Surface {
             n if n == TAP => self.pool.beat.tap(),
             n if (SCENE..SCENE + MES).contains(&n) => {
                 let k = (n - SCENE) as usize;
-                if k < self.buses.len() {
-                    let _ = self.acts.send((None, Action::SelectBus(k), None));
+                if k < self.mes.len() {
+                    let _ = self.acts.send((None, Action::SelectMe(k), None));
                 }
             }
             n if (TRACK..TRACK + 8).contains(&n) => {
@@ -640,7 +640,7 @@ pub mod tests {
     }
 
     /// A surface on a pool of two shaders (each with a "level" slider), one ME with two key layers.
-    fn surface(tag: &str) -> (Surface, std::sync::mpsc::Receiver<WebAct>, Arc<Mutex<BusView>>, PathBuf) {
+    fn surface(tag: &str) -> (Surface, std::sync::mpsc::Receiver<WebAct>, Arc<Mutex<MeView>>, PathBuf) {
         let root = std::env::temp_dir().join(format!("cn-apc-{}-{}", tag, std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for n in ["a", "b"] {
@@ -650,10 +650,10 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         }
         let groups = vec![super::super::pool::Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
         let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
-        let view = Arc::new(Mutex::new(BusView { brightness: 1.0, dsks: vec![Default::default(), Default::default()], ..Default::default() }));
+        let view = Arc::new(Mutex::new(MeView { brightness: 1.0, dsks: vec![Default::default(), Default::default()], ..Default::default() }));
         let (tx, rx) = channel();
         let s = Surface {
-            buses: vec![Bus { name: "LED".into(), view: view.clone() }],
+            mes: vec![Me { name: "LED".into(), view: view.clone() }],
             active: Arc::new(AtomicUsize::new(0)),
             pool,
             acts: tx,
@@ -691,7 +691,7 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         s.midi(&[0x90, CUT, 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::Cut);
         s.midi(&[0x90, SCENE, 127]);
-        assert_eq!(rx.try_recv().unwrap(), (None, Action::SelectBus(0), None));
+        assert_eq!(rx.try_recv().unwrap(), (None, Action::SelectMe(0), None));
         s.midi(&[0x90, SCENE + 1, 127]);
         assert!(rx.try_recv().is_err(), "there is one ME");
         // the buttons over the faders: the beat for that value, with Shift the keys

@@ -84,7 +84,7 @@ The binary then drives them only through `Box<dyn Content>`.
 - **Reading pixels**: `read_rgba()` and `read_rgba_from(fbo)` return RGBA bytes, top row first.
 - **More threads**: `ctx.share_group()` gives a `ShareGroup` (`Send`). On another thread, `Headless::new_shared(&group, w, h)`
   makes a context there that shares **textures** with the first one (framebuffers and VAOs are not shared). The live
-  switcher uses this to give each source and each output bus a thread of its own. Use `destroy()` when a shared context
+  switcher uses this to give each source and each output me a thread of its own. Use `destroy()` when a shared context
   is done.
 - **Windows**: build the context with `Headless::for_windows(w, h, native_display)`, then call
   `ctx.create_window_surface(native_window, vsync)` (macOS: a `CALayer`, X11: the window id). `present(&win, w, h)`

@@ -5,7 +5,7 @@
 //! (cables_electron's electron_api.js, reduced to patches: no project ops, no op development).
 //!
 //! The switcher's web server (live/web.rs) passes requests here. Patches are the subfolders of the root
-//! holding a patch.json, or one level deeper (a show with several buses: "<bus folder>/<patch>").
+//! holding a patch.json, or one level deeper (a show with several MEs: "<ME folder>/<patch>").
 //! Routes:
 //!   /edit                     list of the show's patches
 //!   /edit/<patch>             the editor for one patch (host.html)
@@ -78,7 +78,7 @@ struct Ctx {
 /// What the editor reports to the switcher.
 #[derive(Debug, PartialEq)]
 pub enum Event {
-    /// a patch was saved ("<patch>" or "<bus folder>/<patch>")
+    /// a patch was saved ("<patch>" or "<ME folder>/<patch>")
     Saved(String),
     /// a port value edited in the editor, for the running copies of the patch
     Value { patch: String, op: String, port: String, value: Value },
@@ -264,7 +264,7 @@ fn handle(ctx: &Ctx, mut req: Request) -> Option<Request> {
         }
     }
     if let Some(rest) = path.strip_prefix("/patch/") {
-        // "<patch>/<file>" or "<bus folder>/<patch>/<file>"
+        // "<patch>/<file>" or "<ME folder>/<patch>/<file>"
         let parts: Vec<&str> = rest.splitn(3, '/').collect();
         let (name, file_rel): (String, String) = match parts.as_slice() {
             [a, b, c] if patch_dir(ctx, &percent_decode(&format!("{}/{}", a, b))).is_some() => (format!("{}/{}", a, b), c.to_string()),
@@ -307,7 +307,7 @@ fn patch_names(ctx: &Ctx) -> Vec<String> {
         if dir.join("patch.json").is_file() {
             v.push(name);
         } else {
-            // a bus folder of a show
+            // an ME folder of a show
             v.extend(subdirs(&dir).into_iter().filter(|(_, d)| d.join("patch.json").is_file()).map(|(n, _)| format!("{}/{}", name, n)));
         }
     }

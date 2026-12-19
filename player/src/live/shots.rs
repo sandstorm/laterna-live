@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use super::bus::{say, BusView, Log};
+use super::me::{say, MeView, Log};
 use super::pool::{Entry, Pool};
 
 /// the show starts first
@@ -47,7 +47,7 @@ impl Drop for Shots {
 }
 
 /// `mes`: the MEs' names and sizes; `views`: what they are doing.
-pub fn start(pool: Arc<Pool>, root: PathBuf, mes: Vec<(String, (i32, i32))>, views: Vec<Arc<Mutex<BusView>>>, log: Log) -> Shots {
+pub fn start(pool: Arc<Pool>, root: PathBuf, mes: Vec<(String, (i32, i32))>, views: Vec<Arc<Mutex<MeView>>>, log: Log) -> Shots {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
     let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&pool, &root, &mes, &views, &log, &st)).ok();
@@ -63,12 +63,12 @@ fn wait(d: Duration, stop: &AtomicBool) -> bool {
     !stop.load(Ordering::Relaxed)
 }
 
-fn busy(v: &BusView) -> bool {
+fn busy(v: &MeView) -> bool {
     !v.loading.is_empty() || v.mix.is_some() || v.timing.as_ref().is_none_or(|t| t.late > 0)
 }
 
 /// Until no ME was busy for QUIET; false: stopped meanwhile.
-fn wait_quiet(views: &[Arc<Mutex<BusView>>], stop: &AtomicBool) -> bool {
+fn wait_quiet(views: &[Arc<Mutex<MeView>>], stop: &AtomicBool) -> bool {
     let mut since = Instant::now();
     while since.elapsed() < QUIET {
         if !wait(Duration::from_millis(250), stop) {
@@ -87,7 +87,7 @@ fn gave_none(patch: &Path) -> bool {
     matches!((time(&patch.with_file_name(NONE)), time(patch)), (Some(none), Some(patch)) if none >= patch)
 }
 
-fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mutex<BusView>>], log: &Log, stop: &AtomicBool) {
+fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mutex<MeView>>], log: &Log, stop: &AtomicBool) {
     // laterna-render, next to this executable (player:build puts both into target/release)
     let Some(exe) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("laterna-render"))) else { return };
     if !wait(AFTER, stop) {

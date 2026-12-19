@@ -1,20 +1,20 @@
-//! `live`: a vision mixer for patches, operated like a Blackmagic ATEM, with one or more buses.
+//! `live`: a vision mixer for patches, operated like a Blackmagic ATEM, with one or more MEs.
 //!
 //! The patches are one pool for the whole show (pool.rs): groups, each a folder of patches (its subfolders holding
-//! a `patch.json`). A bus (an ME) takes any of them, with its own PGM (on air) and PVW (cued), key layers, its own
-//! outputs and its own render thread (bus.rs): e.g. the LED wall over HDMI and the overlays (fill + key) over
+//! a `patch.json`). An ME takes any of them, with its own PGM (on air) and PVW (cued), key layers, its own
+//! outputs and its own render thread (me.rs): e.g. the LED wall over HDMI and the overlays (fill + key) over
 //! DeckLink. The show clock (clock.rs) keeps the MEs in step; a patch used by two MEs of the same size renders
-//! once. `--folder` makes one bus on one group; `--show <dir>` reads `<dir>/show.json` (main.rs).
+//! once. `--folder` makes one ME on one group; `--show <dir>` reads `<dir>/show.json` (main.rs).
 //! CUT swaps PGM and PVW at once, AUTO dissolves PVW over PGM at the transition rate and then swaps them (the old
 //! program sits in PVW afterwards, as on an ATEM), FTB fades the program to black (and its key to transparent).
 //!
 //! The operator's screen is a web page (web.rs, control.html): the switcher prints its address with the PIN
 //! (`http://<lan address>:8600/?pin=1234`), for a browser or an iPad. It also serves the cables editor. On the
-//! show machine there is the multiview window (one row per bus: PVW left with a green tally, PGM right with a
-//! red one, the active bus marked yellow on the left) and, per bus, an output window (O opens / hides it, F
+//! show machine there is the multiview window (one row per ME: PVW left with a green tally, PGM right with a
+//! red one, the active ME marked yellow on the left) and, per ME, an output window (O opens / hides it, F
 //! makes it fullscreen on the display it is on; show.json `window` or `--fullscreen` / `--output-window` open
-//! it at start). Keys in the windows act on the active bus:
-//!   Tab: next bus   ↑/↓ select   Enter or 1-9: cue to PVW   Ctrl+1-9: straight to PGM (a hot cut; PVW stays)
+//! it at start). Keys in the windows act on the active ME:
+//!   Tab: next ME   ↑/↓ select   Enter or 1-9: cue to PVW   Ctrl+1-9: straight to PGM (a hot cut; PVW stays)
 //!   Space: AUTO   C: CUT   B: FTB   +/-: rate   E: the selected patch in the editor   D: automix   S: rescan
 //!   P: snap   Q twice: quit   (restart on take is set per patch on the web page)
 //! The terminal shows the log; Ctrl+C quits. `--no-window` runs without windows (outputs: Syphon, DeckLink,
@@ -28,7 +28,7 @@
 //! multiview to `--snap <dir>`/snap_N.png). `--seconds` quits after that long. Together with `--no-window` this
 //! is the switcher's test.
 //!
-//! Every patch renders on its own thread (source.rs): loading one never stalls a program; each bus presents its
+//! Every patch renders on its own thread (source.rs): loading one never stalls a program; each ME presents its
 //! outputs, its output window included, from its own thread.
 
 mod apc;
@@ -40,8 +40,8 @@ pub mod identify;
 mod shots;
 mod layers;
 pub mod measure;
-pub mod mes;
-pub mod bus;
+pub mod me_config;
+pub mod me;
 pub mod clock;
 pub mod pool;
 mod reopen;
@@ -70,16 +70,16 @@ use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
 
 use crate::gl::{self, GLuint, Headless, WindowSurface};
 use crate::mixer::RenderTarget;
-use bus::{BusHandle, BusSettings, BusSpec, Cmd, MakeOutputs};
+use me::{MeHandle, MeSettings, MeSpec, Cmd, MakeOutputs};
 
 pub struct Options {
-    pub buses: Vec<BusSpec>,
+    pub mes: Vec<MeSpec>,
     /// the source pool's groups
     pub groups: Vec<pool::Group>,
     /// what drives the show clock: "internal", an ME's name, or None (the ME with a DeckLink output, else the
     /// internal clock; with one ME that ME)
     pub clock: Option<String>,
-    /// the show folder: the editor's root (a bus folder below it, or the one bus folder)
+    /// the show folder: the editor's root (an ME folder below it, or the one ME folder)
     pub root: PathBuf,
     pub make_outputs: MakeOutputs,
     pub vsync: bool,
@@ -121,7 +121,7 @@ pub struct Options {
 
 pub enum Demo {
     Off,
-    /// the built-in show, looping, on every bus
+    /// the built-in show, looping, on every ME
     Show,
     /// (seconds, key) pressed at that time, once
     Script(Vec<(f64, String)>),
@@ -150,7 +150,7 @@ pub enum Action {
     CueIndex(usize),
     /// open the patch in the editor (browser); None = the selected one
     Edit(Option<usize>),
-    /// program bus: this patch straight on air
+    /// PGM row: this patch straight on air
     Program(usize),
     Auto,
     Cut,
@@ -164,8 +164,8 @@ pub enum Action {
     Automix(Option<u16>),
     Snap,
     Quit,
-    NextBus,
-    SelectBus(usize),
+    NextMe,
+    SelectMe(usize),
     /// the multiview window above other windows, or not
     OnTop,
     /// saving in the editor reloads the patch on air too, or not
@@ -223,7 +223,7 @@ pub struct Switches {
     /// the show's frame rate, and the one the Outputs page wants from now on
     pub fps: Mutex<f64>,
     pub want_fps: Mutex<Option<f64>>,
-    /// quit and start again (mes.rs)
+    /// quit and start again (me_config.rs)
     pub restart: AtomicBool,
 }
 
@@ -237,7 +237,7 @@ pub struct OutputWindow {
     pub display: Option<usize>,
 }
 
-/// The multiview: per bus a row of two tiles (PVW | PGM) this wide each, after the active-bus stripe.
+/// The multiview: per ME a row of two tiles (PVW | PGM) this wide each, after the active-ME stripe.
 pub(crate) const TILE_W: i32 = 640;
 const STRIPE: i32 = 8;
 /// the line under the pictures: tempo, beat, levels
@@ -245,9 +245,9 @@ const BEAT_H: i32 = 36;
 /// The column right of the program: the ME's brightness.
 const BRIGHT_W: i32 = 44;
 
-/// What the UI thread has of a bus: the handle and framebuffers on its shared textures (per slot: pgm, pvw).
-struct UiBus {
-    h: BusHandle,
+/// What the UI thread has of an ME: the handle and framebuffers on its shared textures (per slot: pgm, pvw).
+struct UiMe {
+    h: MeHandle,
     read: Vec<(GLuint, GLuint)>,
     /// this frame's slot (pgm fbo, pvw fbo if any)
     cur: Option<(GLuint, Option<GLuint>)>,
@@ -262,8 +262,8 @@ struct UiBus {
 }
 
 struct OutWin {
-    /// presented by the bus thread while visible
-    surface: Arc<bus::OutSurface>,
+    /// presented by the ME thread while visible
+    surface: Arc<me::OutSurface>,
     window: Window,
     visible: bool,
     /// its display, switched to the show's mode while it is fullscreen
@@ -271,9 +271,9 @@ struct OutWin {
     switched: Option<crate::display::Switched>,
 }
 
-/// Field order = drop order: the buses (their threads end and free their GL objects) before the context.
+/// Field order = drop order: the MEs (their threads end and free their GL objects) before the context.
 struct Running {
-    buses: Vec<UiBus>,
+    mes: Vec<UiMe>,
     multiview: RenderTarget,
     mv_size: (i32, i32),
     gl: Headless,
@@ -288,8 +288,8 @@ struct App {
     clock: Option<Arc<clock::Clock>>,
     clock_thread: Option<(std::thread::JoinHandle<()>, Arc<AtomicBool>)>,
     switches: Arc<Switches>,
-    specs: Vec<BusSpec>,
-    log: bus::Log,
+    specs: Vec<MeSpec>,
+    log: me::Log,
     active: Arc<AtomicUsize>,
     running: Option<Running>,
     script: Vec<(f64, String)>,
@@ -304,11 +304,11 @@ struct App {
     quit_armed: Option<Instant>,
     quit: bool,
     closed: bool,
-    /// (bus, open, fullscreen) at the next chance (needs the event loop)
+    /// (ME, open, fullscreen) at the next chance (needs the event loop)
     want_output: Vec<(usize, bool, bool)>,
     started: Instant,
     /// the multiview's next frame (it is drawn at MULTIVIEW_FPS, without waiting for the display: a swap that
-    /// waits holds ANGLE's lock and would stall the buses)
+    /// waits holds ANGLE's lock and would stall the MEs)
     next_mv: Instant,
     /// when the connected displays are listed again
     next_displays: Instant,
@@ -332,8 +332,8 @@ struct App {
 }
 
 pub fn run(mut opts: Options) -> Result<(), String> {
-    if opts.buses.is_empty() {
-        return Err("no buses".into());
+    if opts.mes.is_empty() {
+        return Err("no MEs".into());
     }
     crate::stop::install();
     if let Some(addr) = &opts.web {
@@ -347,7 +347,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         }
         Demo::Off => vec![],
     };
-    let specs = std::mem::take(&mut opts.buses);
+    let specs = std::mem::take(&mut opts.mes);
     if !cfg!(test) {
         if let Some(f) = watchdog::open_log() {
             eprintln!("log: {}", f.display());
@@ -410,13 +410,13 @@ pub fn run(mut opts: Options) -> Result<(), String> {
 
 impl App {
     fn say(&self, s: impl Into<String>) {
-        bus::say(&self.log, s.into());
+        me::say(&self.log, s.into());
     }
 
-    /// Starts the buses (sharing textures with `gl`), the multiview and the web page.
+    /// Starts the MEs (sharing textures with `gl`), the multiview and the web page.
     fn init(&mut self, gl: Headless, mv_window: Option<(WindowSurface, Window)>, el: Option<&ActiveEventLoop>) -> Result<(), String> {
         crate::display::stay_awake();
-        if let Some(n) = mes::note() {
+        if let Some(n) = me_config::note() {
             self.say(n);
         }
         let renderer = gl.gl.string(gl::RENDERER);
@@ -430,7 +430,7 @@ impl App {
         };
         gl::SERIALIZE.store(serial, Ordering::Relaxed);
         if serial {
-            self.say("GL serialized: the buses take turns on the GPU (ANGLE OpenGL backend)");
+            self.say("GL serialized: the MEs take turns on the GPU (ANGLE OpenGL backend)");
         }
         let group = gl.share_group();
         let multi = self.specs.len() > 1;
@@ -461,7 +461,7 @@ impl App {
                 self.say(format!("show clock: internal, {} fps", self.opts.fps));
             }
         }
-        let mut buses = vec![];
+        let mut mes = vec![];
         for (reader, spec) in std::mem::take(&mut self.specs).into_iter().enumerate() {
             // a display that is not connected (the show's HDMI output on a laptop alone): a plain window on the main
             // display instead, so the show still starts
@@ -478,7 +478,7 @@ impl App {
                 (_, Some(el)) => el.primary_monitor().or_else(|| el.available_monitors().next()),
                 _ => None,
             };
-            let settings = BusSettings {
+            let settings = MeSettings {
                 rate: self.opts.rate,
                 automix: matches!(self.opts.demo, Demo::Show),
                 fps: spec.config.fps.unwrap_or(self.opts.fps),
@@ -492,8 +492,8 @@ impl App {
             let own_fps = spec.config.fps.is_some();
             let name = spec.name.clone();
             let off = spec.routes.iter().any(|r| r.sink == route::Sink::Window && !r.on);
-            let h = bus::start(spec, group, settings, self.opts.make_outputs, self.log.clone(), multi).map_err(|e| format!("bus {}: {}", name, e))?;
-            // framebuffers in this context on the bus's textures
+            let h = me::start(spec, group, settings, self.opts.make_outputs, self.log.clone(), multi).map_err(|e| format!("ME {}: {}", name, e))?;
+            // framebuffers in this context on the ME's textures
             let _turn = gl.turn();
             let mut read = vec![];
             for &(pgm, pvw) in &h.frames.textures {
@@ -502,7 +502,7 @@ impl App {
             let full = h.window.is_some_and(|w| w.1) && !missing;
             let open = h.window.is_some() && !off;
             if open {
-                self.want_output.push((buses.len(), true, full));
+                self.want_output.push((mes.len(), true, full));
             }
             for r in routes.iter_mut().filter(|r| r.sink == route::Sink::Window && r.me == h.name) {
                 r.on = open;
@@ -510,9 +510,9 @@ impl App {
             self.switches.windows.lock().unwrap().push(OutputWindow { open: open && el.is_some(), has: h.window.is_some(), display: h.window.and_then(|w| w.0) });
             // the brightness it had
             h.send(Cmd::Act(Action::Brightness(pool.brightness(&h.name) as f32)));
-            buses.push(UiBus { h, read, cur: None, out: None, monitor, fps, own_fps, full });
+            mes.push(UiMe { h, read, cur: None, out: None, monitor, fps, own_fps, full });
         }
-        let mv_h: i32 = buses.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
+        let mv_h: i32 = mes.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
         let mv_size = (STRIPE + 2 * TILE_W + BRIGHT_W, mv_h.max(1) + BEAT_H);
         let multiview = {
             let _turn = gl.turn();
@@ -524,8 +524,8 @@ impl App {
 
         if let Some(s) = self.opts.measure.take() {
             // the ME with the largest picture, with an output window: as demanding as it gets
-            let me = (0..buses.len()).max_by_key(|&i| buses[i].h.frames.width as i64 * buses[i].h.frames.height as i64).unwrap_or(0);
-            if el.is_some() && buses[me].h.window.is_none() {
+            let me = (0..mes.len()).max_by_key(|&i| mes[i].h.frames.width as i64 * mes[i].h.frames.height as i64).unwrap_or(0);
+            if el.is_some() && mes[me].h.window.is_none() {
                 self.want_output.push((me, true, false));
             }
             self.measure = Some(measure::Measure::new(me, s, &pool)?);
@@ -535,13 +535,13 @@ impl App {
         let (tx, rx) = channel();
         self.web_acts = Some(rx);
         let apc = apc::start(
-            buses.iter().map(|b| apc::Bus { name: b.h.name.clone(), view: b.h.view.clone() }).collect(),
+            mes.iter().map(|b| apc::Me { name: b.h.name.clone(), view: b.h.view.clone() }).collect(),
             self.active.clone(),
             pool.clone(),
             tx.clone(),
             {
                 let log = self.log.clone();
-                move |s| bus::say(&log, s)
+                move |s| me::say(&log, s)
             },
         );
         let controller = apc.view.clone();
@@ -563,14 +563,14 @@ impl App {
             };
             let shared = Arc::new(web::Shared {
                 routing: web::Routing {
-                    buses: buses.iter().map(|b| (b.h.name.clone(), b.h.sender())).collect(),
+                    mes: mes.iter().map(|b| (b.h.name.clone(), b.h.sender())).collect(),
                     routes: Mutex::new(routes),
                     show_file: self.opts.show_file.clone(),
                     devices: self.opts.devices,
                     wizard: self.opts.wizard,
                 },
                 setup: Default::default(),
-                buses: buses.iter().map(|b| web::BusInfo { name: b.h.name.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone() }).collect(),
+                mes: mes.iter().map(|b| web::MeInfo { name: b.h.name.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone() }).collect(),
                 pool: pool.clone(),
                 active: self.active.clone(),
                 log: self.log.clone(),
@@ -581,8 +581,8 @@ impl App {
             });
             // (a measuring run measures, and tests have no player to render with)
             if self.opts.edit && !pool.measuring.load(Ordering::Relaxed) && !cfg!(test) {
-                let mes = buses.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
-                self.shots = Some(shots::start(pool.clone(), self.opts.root.clone(), mes, buses.iter().map(|b| b.h.view.clone()).collect(), self.log.clone()));
+                let sizes = mes.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
+                self.shots = Some(shots::start(pool.clone(), self.opts.root.clone(), sizes, mes.iter().map(|b| b.h.view.clone()).collect(), self.log.clone()));
             }
             let pin = web::persistent_pin(self.opts.pin.clone());
             match web::start(&addr, pin.clone(), editor, shared, tx) {
@@ -595,11 +595,11 @@ impl App {
             }
         }
         self.started = Instant::now();
-        let mut watched: Vec<watchdog::Watched> = buses.iter().map(|b| watchdog::Watched { name: b.h.name.clone(), mark: b.h.frames.mark.clone(), view: Some(b.h.view.clone()) }).collect();
+        let mut watched: Vec<watchdog::Watched> = mes.iter().map(|b| watchdog::Watched { name: b.h.name.clone(), mark: b.h.frames.mark.clone(), view: Some(b.h.view.clone()) }).collect();
         watched.push(watchdog::Watched { name: "multiview and control".into(), mark: self.mark.clone(), view: None });
         self.watchdog = Some(watchdog::start(watched, self.log.clone()));
-        mes::started();
-        self.running = Some(Running { buses, multiview, mv_size, gl, mv_window });
+        me_config::started();
+        self.running = Some(Running { mes, multiview, mv_size, gl, mv_window });
         Ok(())
     }
 
@@ -646,13 +646,13 @@ impl App {
         self.init(gl, Some((mv_surface, mv_window)), Some(el))
     }
 
-    /// Opens (first time: creates) or hides a bus's output window. Fullscreen goes to its display.
+    /// Opens (first time: creates) or hides an ME's output window. Fullscreen goes to its display.
     fn set_output(&mut self, el: &ActiveEventLoop, i: usize, open: bool, fullscreen: bool) -> Result<(), String> {
         let vsync = self.opts.vsync;
         #[allow(unused_mut)]
         let mut said: Vec<String> = vec![];
         let Some(r) = self.running.as_mut() else { return Ok(()) };
-        let Some(b) = r.buses.get_mut(i) else { return Ok(()) };
+        let Some(b) = r.mes.get_mut(i) else { return Ok(()) };
         if !open {
             if let Some(o) = &mut b.out {
                 b.h.send(Cmd::Window(None));
@@ -679,11 +679,11 @@ impl App {
                 let _turn = r.gl.turn();
                 let s = r.gl.create_window_surface(crate::window::native_window(&window)?, vsync)?;
                 crate::window::plain_output(&window);
-                // the bus thread makes it current with its context
+                // the ME thread makes it current with its context
                 r.gl.make_current_surfaceless();
                 s
             };
-            b.out = Some(OutWin { surface: Arc::new(bus::OutSurface::new(surface)), window, visible: false, #[cfg(target_os = "macos")] switched: None });
+            b.out = Some(OutWin { surface: Arc::new(me::OutSurface::new(surface)), window, visible: false, #[cfg(target_os = "macos")] switched: None });
         }
         let o = b.out.as_mut().unwrap();
         o.window.set_visible(true);
@@ -726,7 +726,7 @@ impl App {
         }
         self.next_check = Instant::now() + Duration::from_secs(1);
         let mut said = vec![];
-        for b in self.running.iter().flat_map(|r| &r.buses) {
+        for b in self.running.iter().flat_map(|r| &r.mes) {
             let Some(o) = b.out.as_ref().filter(|o| o.visible) else { continue };
             let id = o.window.fullscreen().and(o.window.current_monitor()).map(|m| m.native_id());
             let advice = id.and_then(|id| crate::display::check(id, crate::display::wanted_size((b.h.frames.width, b.h.frames.height)), b.fps));
@@ -743,7 +743,7 @@ impl App {
     fn display_rate(&mut self, i: usize) {
         use winit::platform::macos::MonitorHandleExtMacOS;
         let Some(r) = self.running.as_mut() else { return };
-        let b = &mut r.buses[i];
+        let b = &mut r.mes[i];
         let fps = b.fps;
         let Some(o) = b.out.as_mut().filter(|o| o.visible) else { return };
         let Some(m) = o.window.current_monitor() else { return };
@@ -778,7 +778,7 @@ impl App {
             }
         }
         let mut said = vec![format!("the show runs at {} fps", fps)];
-        for b in self.running.iter_mut().flat_map(|r| &mut r.buses).filter(|b| !b.own_fps) {
+        for b in self.running.iter_mut().flat_map(|r| &mut r.mes).filter(|b| !b.own_fps) {
             b.fps = fps;
             b.h.send(Cmd::Fps(fps));
             #[cfg(target_os = "macos")]
@@ -805,7 +805,7 @@ impl App {
 
     fn show_rate(&mut self, i: usize) {
         let Some(r) = self.running.as_mut() else { return };
-        let hz = r.buses[i].out.as_ref().map_or(0.0f64, |o| o.surface.hz()).round();
+        let hz = r.mes[i].out.as_ref().map_or(0.0f64, |o| o.surface.hz()).round();
         if hz < 1.0 {
             return;
         }
@@ -815,7 +815,7 @@ impl App {
         self.opts.fps = hz;
         *self.switches.fps.lock().unwrap() = hz;
         // an ME with a DeckLink card keeps the card's rate
-        for b in &mut r.buses {
+        for b in &mut r.mes {
             b.fps = hz;
             b.h.send(Cmd::Fps(hz));
         }
@@ -826,7 +826,7 @@ impl App {
     fn measure_step(&mut self, acts: &mut Vec<(Option<usize>, Action, Option<String>)>) {
         let (Some(m), Some(pool), Some(r)) = (self.measure.as_mut(), &self.pool, &self.running) else { return };
         acts.retain(|(_, a, _)| *a == Action::Quit);
-        let b = &r.buses[m.me];
+        let b = &r.mes[m.me];
         let v = b.h.view.lock().unwrap().clone();
         match m.step(&v, pool) {
             measure::Next::Wait => {}
@@ -839,7 +839,7 @@ impl App {
     /// The end of a measuring run, also an early one: its table.
     fn measure_report(&mut self) {
         let (Some(mut m), Some(r)) = (self.measure.take(), &self.running) else { return };
-        let b = &r.buses[m.me];
+        let b = &r.mes[m.me];
         let v = b.h.view.lock().unwrap().clone();
         let _turn = r.gl.turn();
         let window = match &b.out {
@@ -850,31 +850,31 @@ impl App {
         println!("\n{}", m.report(&about));
     }
 
-    fn bus_count(&self) -> usize {
-        self.running.as_ref().map_or(0, |r| r.buses.len())
+    fn me_count(&self) -> usize {
+        self.running.as_ref().map_or(0, |r| r.mes.len())
     }
 
-    /// An operator action; `bus` None = the active bus.
-    fn act(&mut self, bus: Option<usize>, a: Action) {
-        self.act_on(bus, a, None)
+    /// An operator action; `me` None = the active ME.
+    fn act(&mut self, me: Option<usize>, a: Action) {
+        self.act_on(me, a, None)
     }
 
     /// An operator action; `patch`: the id of the patch it names (the page's), which the ME resolves itself, so
     /// a rescan in between cannot make its pool index name another patch.
-    fn act_on(&mut self, bus: Option<usize>, a: Action, patch: Option<String>) {
-        let n = self.bus_count();
+    fn act_on(&mut self, me: Option<usize>, a: Action, patch: Option<String>) {
+        let n = self.me_count();
         if n == 0 {
             return;
         }
         let active = self.active.load(Ordering::Relaxed).min(n - 1);
-        let i = bus.filter(|&b| b < n).unwrap_or(active);
+        let i = me.filter(|&b| b < n).unwrap_or(active);
         if a != Action::Quit {
             self.quit_armed = None;
         }
         match a {
-            Action::NextBus => self.set_active((active + 1) % n),
-            Action::SelectBus(b) if b < n => self.set_active(b),
-            Action::SelectBus(_) => {}
+            Action::NextMe => self.set_active((active + 1) % n),
+            Action::SelectMe(b) if b < n => self.set_active(b),
+            Action::SelectMe(_) => {}
             Action::Quit => {
                 if self.quit_armed.is_some_and(|t| t.elapsed().as_secs_f64() < 2.0) {
                     self.quit = true;
@@ -898,7 +898,7 @@ impl App {
                 self.say(if on { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
             }
             Action::OutputWindow => {
-                let open = self.running.as_ref().and_then(|r| r.buses[i].out.as_ref()).is_some_and(|o| o.visible);
+                let open = self.running.as_ref().and_then(|r| r.mes[i].out.as_ref()).is_some_and(|o| o.visible);
                 self.want_output.push((i, !open, false));
             }
             Action::Fullscreen => self.want_output.push((i, true, true)),
@@ -915,14 +915,14 @@ impl App {
             Action::Brightness(b) => {
                 if let Some(r) = &self.running {
                     if let Some(p) = &self.pool {
-                        p.set_brightness(&r.buses[i].h.name, b as f64);
+                        p.set_brightness(&r.mes[i].h.name, b as f64);
                     }
-                    r.buses[i].h.send(Cmd::Act(Action::Brightness(b)));
+                    r.mes[i].h.send(Cmd::Act(Action::Brightness(b)));
                 }
             }
             a => {
                 if let Some(r) = &self.running {
-                    r.buses[i].h.send(match patch {
+                    r.mes[i].h.send(match patch {
                         Some(id) => Cmd::ActOn(id, a),
                         None => Cmd::Act(a),
                     });
@@ -934,15 +934,15 @@ impl App {
     fn set_active(&mut self, b: usize) {
         self.active.store(b, Ordering::Relaxed);
         if let Some(r) = &self.running {
-            self.say(format!("active bus: {}", r.buses[b].h.name));
+            self.say(format!("active ME: {}", r.mes[b].h.name));
         }
     }
 
-    /// Opens the editor for a patch of bus `i` in the browser on this machine.
+    /// Opens the editor for a patch of ME `i` in the browser on this machine.
     fn edit(&self, i: usize, entry: Option<usize>) {
         let Some((base, pin)) = &self.local_web else { return self.say("editor: the web page is off") };
         let (Some(r), Some(pool)) = (&self.running, &self.pool) else { return };
-        let sel = r.buses[i].h.view.lock().unwrap().sel;
+        let sel = r.mes[i].h.view.lock().unwrap().sel;
         let Some(e) = pool.entries().get(entry.unwrap_or(sel)).cloned() else { return };
         let url = format!("{}/edit/{}?pin={}", base, e.id.replace(' ', "%20"), pin);
         let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
@@ -952,20 +952,20 @@ impl App {
         }
     }
 
-    /// A saved patch (its path below the editor root: the pool id) goes to every bus.
+    /// A saved patch (its path below the editor root: the pool id) goes to every ME.
     fn route_saved(&self, id: &str) {
         let Some(r) = &self.running else { return };
-        for b in &r.buses {
+        for b in &r.mes {
             b.h.send(Cmd::Saved(if self.switches.reload_pgm.load(Ordering::Relaxed) { format!("pgm:{}", id) } else { id.to_string() }));
         }
     }
 
-    /// A value edited in the editor goes to every bus: live in the patch's copies there (on air only when saves
+    /// A value edited in the editor goes to every ME: live in the patch's copies there (on air only when saves
     /// reload on air too).
     fn route_value(&self, id: &str, op: &str, port: &str, value: serde_json::Value) {
         let Some(r) = &self.running else { return };
         let on_air = self.switches.reload_pgm.load(Ordering::Relaxed);
-        for b in &r.buses {
+        for b in &r.mes {
             b.h.send(Cmd::Edit { patch: id.to_string(), param: format!("port/{}/{}", op, port), value: value.clone(), on_air });
         }
     }
@@ -992,14 +992,14 @@ impl App {
         }
     }
 
-    /// One UI frame: input, the buses' newest frames into the multiview and the output windows.
+    /// One UI frame: input, the MEs' newest frames into the multiview and the output windows.
     fn step(&mut self) {
         if self.running.is_none() {
             return;
         }
         self.mark.fetch_add(0x100, Ordering::Relaxed);
         if self.switches.restart.load(Ordering::Relaxed) {
-            mes::again();
+            me_config::again();
             self.quit = true;
             return;
         }
@@ -1019,7 +1019,7 @@ impl App {
         self.measure_step(&mut acts);
         // values changed without the page (a brightness from the script or a controller) are kept too
         if let Some(p) = &self.pool {
-            for b in self.running.iter().flat_map(|r| &r.buses) {
+            for b in self.running.iter().flat_map(|r| &r.mes) {
                 let on = b.h.view.lock().unwrap().on();
                 if let Some(on) = on {
                     p.set_last_on(&b.h.name, on);
@@ -1056,7 +1056,7 @@ impl App {
                 "enter" => Some(Action::Cue),
                 "up" => Some(Action::Up),
                 "down" => Some(Action::Down),
-                "tab" => Some(Action::NextBus),
+                "tab" => Some(Action::NextMe),
                 k if k.starts_with("ctrl+") => k[5..].parse::<usize>().ok().filter(|d| (1..=9).contains(d)).map(|d| Action::Program(d - 1)),
                 k if k.starts_with("dsk") => dsk_word(k),
                 k if k.starts_with("bright-") => k[7..].parse::<f32>().ok().filter(|p| (0.0..=100.0).contains(p)).map(|p| Action::Brightness(p / 100.0)),
@@ -1077,8 +1077,8 @@ impl App {
         let r = self.running.as_mut().unwrap();
         let g = &r.gl.gl;
 
-        // the newest frame of every bus (held until the end of this frame)
-        for b in r.buses.iter_mut() {
+        // the newest frame of every ME (held until the end of this frame)
+        for b in r.mes.iter_mut() {
             b.cur = b.h.frames.slots.acquire(g, 0).map(|(slot, has_pvw)| {
                 // GL makes another context's writes to a shared texture visible once it is attached again here
                 let (pgm_t, pvw_t) = b.h.frames.textures[slot];
@@ -1092,14 +1092,14 @@ impl App {
             });
             let v = b.h.view.lock().unwrap();
             if let Some(e) = &v.error {
-                stopped = Some(format!("bus {}: {}", b.h.name, e));
+                stopped = Some(format!("ME {}: {}", b.h.name, e));
             }
             if let Some((r, e)) = v.down.first() {
-                down = Some(format!("bus {}: {}: {}", b.h.name, route::describe(r), e));
+                down = Some(format!("ME {}: {}: {}", b.h.name, route::describe(r), e));
             }
         }
 
-        // multiview: a row per bus, PVW left (green tally, red while it dissolves on air), PGM right (red)
+        // multiview: a row per ME, PVW left (green tally, red while it dissolves on air), PGM right (red)
         let (mw, mh) = r.mv_size;
         unsafe {
             (g.BindFramebuffer)(gl::FRAMEBUFFER, r.multiview.fbo);
@@ -1113,7 +1113,7 @@ impl App {
             let mut top = mh;
             let mut tiles = vec![];
             let mut labels = vec![];
-            for (i, b) in r.buses.iter().enumerate() {
+            for (i, b) in r.mes.iter().enumerate() {
                 let th = tile_h(b.h.frames.width, b.h.frames.height);
                 let (w, h) = (b.h.frames.tex_w, b.h.frames.tex_h);
                 let y = top - th;
@@ -1127,7 +1127,7 @@ impl App {
                     labels.push((STRIPE + 3 + 6, y + th - 3 - 6));
                 }
                 let bw = 3;
-                rect(0, y, STRIPE, th, if i == active && r.buses.len() > 1 { [0.95, 0.8, 0.1] } else { [0.08, 0.08, 0.08] });
+                rect(0, y, STRIPE, th, if i == active && r.mes.len() > 1 { [0.95, 0.8, 0.1] } else { [0.08, 0.08, 0.08] });
                 let pvw_tally = if auto { [0.85, 0.1, 0.1] } else if has_pvw { [0.1, 0.75, 0.2] } else { [0.25, 0.25, 0.25] };
                 rect(STRIPE, y, TILE_W, th, pvw_tally);
                 rect(STRIPE + TILE_W, y, TILE_W, th, [0.85, 0.1, 0.1]);
@@ -1166,8 +1166,8 @@ impl App {
             (g.BindFramebuffer)(gl::FRAMEBUFFER, r.gl.fbo);
         }
 
-        // the output windows are presented by their buses (their size from here); the multiview here
-        for b in &r.buses {
+        // the output windows are presented by their MEs (their size from here); the multiview here
+        for b in &r.mes {
             if let Some(o) = b.out.as_ref().filter(|o| o.visible) {
                 let size = o.window.inner_size();
                 o.surface.set_size(size.width, size.height);
@@ -1192,8 +1192,8 @@ impl App {
             self.snap();
         }
         let r = self.running.as_mut().unwrap();
-        // the buses may write these slots again once the reads are done (a fence their GPUs wait for)
-        for b in r.buses.iter_mut() {
+        // the MEs may write these slots again once the reads are done (a fence their GPUs wait for)
+        for b in r.mes.iter_mut() {
             if b.cur.take().is_some() {
                 b.h.frames.slots.release(&r.gl.gl, 0);
             }
@@ -1216,7 +1216,7 @@ impl App {
             }
         }
         if let (Some(e), true) = (stopped, self.opts.no_window) {
-            // a test run (no windows) fails when a bus stops; with windows the operator sees it and goes on
+            // a test run (no windows) fails when an ME stops; with windows the operator sees it and goes on
             self.error = Some(e);
             self.quit = true;
         } else if self.opts.seconds.is_some() && self.error.is_none() {
@@ -1236,7 +1236,7 @@ impl App {
         let _ = std::thread::Builder::new().name("quit".into()).spawn(|| {
             std::thread::sleep(QUIT_WAIT);
             eprintln!("quit: something hangs, ending anyway");
-            mes::start_again_if_asked();
+            me_config::start_again_if_asked();
             std::process::exit(1);
         });
         if let Some(p) = &self.pool {
@@ -1245,14 +1245,14 @@ impl App {
         if let Some(r) = self.running.take() {
             let guard = r.gl.turn();
             let g = &r.gl.gl;
-            for b in &r.buses {
+            for b in &r.mes {
                 for (a, c) in &b.read {
                     unsafe { (g.DeleteFramebuffers)(2, [*a, *c].as_ptr()) };
                 }
             }
             r.multiview.delete(g);
             drop(guard);
-            // dropping the bus handles ends their threads (outputs closed, GL objects freed)
+            // dropping the ME handles ends their threads (outputs closed, GL objects freed)
             self.say("quitting: closing the outputs");
             drop(r);
             self.say("outputs closed");
@@ -1267,12 +1267,12 @@ impl App {
 /// How long quitting may take before the process ends anyway (longer than the sources' own wait).
 const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
-/// The multiview tile height for a w × h bus.
+/// The multiview tile height for a w × h ME.
 fn tile_h(w: i32, h: i32) -> i32 {
     ((TILE_W as i64 * h as i64) / w.max(1) as i64) as i32
 }
 
-/// The multiview's frame rate (the UI thread's pace; the outputs run at their buses').
+/// The multiview's frame rate (the UI thread's pace; the outputs run at their MEs').
 const MULTIVIEW_FPS: f64 = 60.0;
 
 /// How long the multiview shows RELOADED on a preview.
@@ -1400,7 +1400,7 @@ fn wrap_texture(g: &gl::Gl, tex: GLuint) -> Result<GLuint, String> {
         if ok {
             Ok(fbo)
         } else {
-            Err("a bus frame texture is not usable in the UI context (no shared textures?)".into())
+            Err("an ME frame texture is not usable in the UI context (no shared textures?)".into())
         }
     }
 }
@@ -1419,22 +1419,22 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         let Some(r) = self.running.as_ref() else { return };
         let mv_id = r.mv_window.as_ref().map(|w| w.1.id());
-        let out_bus = r.buses.iter().position(|b| b.out.as_ref().is_some_and(|o| o.window.id() == id));
+        let out_me = r.mes.iter().position(|b| b.out.as_ref().is_some_and(|o| o.window.id() == id));
         match event {
             // closing an output window hides it; closing the multiview is a quit request like Q
-            WindowEvent::CloseRequested if out_bus.is_some() => self.want_output.push((out_bus.unwrap(), false, false)),
+            WindowEvent::CloseRequested if out_me.is_some() => self.want_output.push((out_me.unwrap(), false, false)),
             WindowEvent::CloseRequested => self.pending.push((None, Action::Quit)),
             WindowEvent::ScaleFactorChanged { .. } => {
-                if let Some(o) = out_bus.and_then(|i| r.buses[i].out.as_ref()) {
+                if let Some(o) = out_me.and_then(|i| r.mes[i].out.as_ref()) {
                     crate::window::plain_output(&o.window);
                 }
             }
             WindowEvent::ModifiersChanged(m) => self.ctrl = m.state().control_key() || m.state().super_key(),
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
                 if let Some(a) = window_key(&logical_key, self.ctrl) {
-                    // O / F in an output window act on that window's bus
-                    let bus = out_bus.filter(|_| matches!(a, Action::OutputWindow | Action::Fullscreen));
-                    self.pending.push((bus, a));
+                    // O / F in an output window act on that window's ME
+                    let me = out_me.filter(|_| matches!(a, Action::OutputWindow | Action::Fullscreen));
+                    self.pending.push((me, a));
                 }
             }
             WindowEvent::RedrawRequested if Some(id) == mv_id => {
@@ -1450,7 +1450,7 @@ impl ApplicationHandler for App {
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         let wanted = std::mem::take(&mut *self.switches.want_windows.lock().unwrap());
         for (i, open, display) in wanted {
-            let Some(b) = self.running.as_mut().and_then(|r| r.buses.get_mut(i)) else { continue };
+            let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { continue };
             if let Some(m) = display.and_then(|d| el.available_monitors().nth(d)) {
                 // to another display: closed first (that one gets its mode back)
                 if b.monitor.as_ref() != Some(&m) && b.out.as_ref().is_some_and(|o| o.visible) {
@@ -1473,12 +1473,12 @@ impl ApplicationHandler for App {
                 .collect();
         }
         for (i, open, full) in std::mem::take(&mut self.want_output) {
-            let name = self.running.as_ref().and_then(|r| r.buses.get(i)).map(|b| b.h.name.clone()).unwrap_or_default();
+            let name = self.running.as_ref().and_then(|r| r.mes.get(i)).map(|b| b.h.name.clone()).unwrap_or_default();
             match self.set_output(el, i, open, full) {
                 Ok(()) => self.say(format!("{}: output window {}", name, if open { "open" } else { "hidden" })),
                 Err(e) => self.say(format!("{}: output window: {}", name, e)),
             }
-            let is = self.running.as_ref().and_then(|r| r.buses.get(i)).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
+            let is = self.running.as_ref().and_then(|r| r.mes.get(i)).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
             if let Some(w) = self.switches.windows.lock().unwrap().get_mut(i) {
                 w.open = is;
                 w.has |= is;
@@ -1509,14 +1509,14 @@ impl ApplicationHandler for App {
     }
 }
 
-/// `ctrl`: Ctrl (or Cmd) held, Ctrl+digit is the program bus
+/// `ctrl`: Ctrl (or Cmd) held, Ctrl+digit is the PGM row
 fn window_key(k: &Key, ctrl: bool) -> Option<Action> {
     Some(match k.as_ref() {
         Key::Named(NamedKey::ArrowUp) => Action::Up,
         Key::Named(NamedKey::ArrowDown) => Action::Down,
         Key::Named(NamedKey::Enter) => Action::Cue,
         Key::Named(NamedKey::Space) => Action::Auto,
-        Key::Named(NamedKey::Tab) => Action::NextBus,
+        Key::Named(NamedKey::Tab) => Action::NextMe,
         Key::Character(c) => {
             let c = c.chars().next()?;
             return match (ctrl, c) {

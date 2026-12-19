@@ -1,6 +1,6 @@
 //! Automix: an ME that runs itself, on the beat. It cues another scene, takes it on the one of every n-th beat (a CUT, every
 //! other time an AUTO that ends there), and at once when the bass comes back after a break. Without a tempo it counts as if
-//! at 120 BPM. This is only when to do what; the mixer picks the scene and does it (bus.rs).
+//! at 120 BPM. This is only when to do what; the mixer picks the scene and does it (me.rs).
 
 /// What the mixer sees now.
 #[derive(Clone, Copy)]

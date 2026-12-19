@@ -287,11 +287,11 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
             }
             ShowDir::Folder(folder) => {
                 let window = (f.fullscreen || f.output_window).then_some((f.display, f.fullscreen));
-                let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "bus".into());
+                let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
                 let flags = me_flags(f);
                 let routes = live::route::from_flags(&name, &flags);
                 let group = live::pool::Group { name: name.clone(), folder: folder.clone(), restart: None };
-                let me = live::bus::BusSpec { name, folder: Some(folder.clone()), config: live::bus::MeConfig::from_flags(&flags)?, routes, window };
+                let me = live::me::MeSpec { name, folder: Some(folder.clone()), config: live::me::MeConfig::from_flags(&flags)?, routes, window };
                 (folder, live::show::Show { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None, keep_display_mode: false })
             }
         };
@@ -304,11 +304,11 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
             Some(p) => Some(format!("0.0.0.0:{}", p)),
         };
         let opts = live::Options {
-            buses: sh.mes,
+            mes: sh.mes,
             groups: sh.groups,
             clock: f.clock.clone().or(sh.clock),
             root,
-            make_outputs: bus_outputs,
+            make_outputs: me_outputs,
             vsync: !f.no_vsync,
             rate: f.rate,
             restart_at_take: f.restart_at_take,
@@ -338,7 +338,7 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
             wizard: None,
         };
         let file = opts.show_file.clone();
-        live::mes::after(live::run(opts), file.as_deref())
+        live::me_config::after(live::run(opts), file.as_deref())
     }
     #[cfg(not(feature = "live"))]
     {
@@ -400,7 +400,7 @@ fn devices(a: &DevicesArgs) -> Result<(), String> {
 /// The outputs of a live ME's routes (no windows), in their order; the DeckLink ones open together (one playback
 /// group: they start on the same frame).
 #[cfg(feature = "live")]
-fn bus_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, String> {
+fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, String> {
     use live::route::Sink;
     let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();
     #[allow(unused_variables)]

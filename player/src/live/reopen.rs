@@ -1,9 +1,9 @@
-//! Opening an ME's failed outputs again by itself (bus.rs `retry_step`): when the next try is due, and the thread that
+//! Opening an ME's failed outputs again by itself (me.rs `retry_step`): when the next try is due, and the thread that
 //! opens DeckLink cards (a card takes a second or more to open or close; the ME goes on meanwhile).
 
 use std::time::{Duration, Instant};
 
-use super::bus::MakeOutputs;
+use super::me::MakeOutputs;
 use super::route::Route;
 use crate::output::Output;
 

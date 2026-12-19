@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use super::bus::{BusSpec, MeConfig};
+use super::me::{MeSpec, MeConfig};
 
 /// An ME's fields besides name, folder and window: its settings, and (older shows) its program outputs.
 const ME_FIELDS: [&str; 6] = ["width", "height", "fps", "keys", "decklink", "syphon"];
@@ -12,7 +12,7 @@ use super::route;
 
 /// A show: its MEs, the source pool's groups, the frame rate and what drives the show clock.
 pub struct Show {
-    pub mes: Vec<BusSpec>,
+    pub mes: Vec<MeSpec>,
     pub groups: Vec<Group>,
     pub fps: Option<f64>,
     pub clock: Option<String>,
@@ -40,10 +40,10 @@ pub fn read(dir: &Path) -> Result<Show, String> {
 /// `read` for the content of `<dir>/show.json`.
 pub fn parse(dir: &Path, v: &serde_json::Value) -> Result<Show, String> {
     let file = dir.join("show.json");
-    let buses = v.get("mes").or(v.get("buses")).and_then(|b| b.as_array()).ok_or(format!("{}: no \"mes\" list", file.display()))?;
+    let mes = v.get("mes").or(v.get("buses")).and_then(|b| b.as_array()).ok_or(format!("{}: no \"mes\" list", file.display()))?;
     let mut out = vec![];
-    for (i, b) in buses.iter().enumerate() {
-        let o = b.as_object().ok_or(format!("{}: bus {} is not an object", file.display(), i + 1))?;
+    for (i, b) in mes.iter().enumerate() {
+        let o = b.as_object().ok_or(format!("{}: ME {} is not an object", file.display(), i + 1))?;
         let folder = o.get("folder").and_then(|f| f.as_str());
         if let Some(folder) = folder.filter(|f| f.contains("..") || f.contains('/')) {
             return Err(format!("{}: folder {}: a subfolder of the show, one level", file.display(), folder));
@@ -70,7 +70,7 @@ pub fn parse(dir: &Path, v: &serde_json::Value) -> Result<Show, String> {
         }
         let routes = route::from_flags(&name, &flags);
         let config = MeConfig::from_flags(&flags).map_err(|e| format!("{}: ME {}: {}", file.display(), name, e))?;
-        out.push(BusSpec { name, folder: folder.map(|f| dir.join(f)), config, routes, window });
+        out.push(MeSpec { name, folder: folder.map(|f| dir.join(f)), config, routes, window });
     }
     if out.is_empty() {
         return Err(format!("{}: no MEs", file.display()));

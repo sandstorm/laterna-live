@@ -10,7 +10,7 @@ use std::fmt::Write;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use super::bus::BusView;
+use super::me::MeView;
 use super::pool::Pool;
 use super::{web, Action};
 use crate::timing::{Cost, Load};
@@ -98,7 +98,7 @@ impl Measure {
     }
 
     /// Called every UI frame with the ME's state.
-    pub fn step(&mut self, v: &BusView, pool: &Pool) -> Next {
+    pub fn step(&mut self, v: &MeView, pool: &Pool) -> Next {
         let Some(id) = self.ids.get(self.at).cloned() else { return Next::Done };
         if let Some(e) = &v.error {
             self.ids.truncate(self.at + 1);
