@@ -11,10 +11,10 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is cu
   The cables editor UI stays in the browser.
 - **No Python.** Scripts/tooling are TypeScript run directly by Node 22 (type stripping, no npm packages), started via
   **mise tasks** (`mise.toml`).
-- **The owner runs the reference side, not the agent.** Never run `conformance/reference.ts` or `mise r conformance` /
-  `conformance:reference` (they start Chrome for the reference). The agent may run `node conformance/native.ts` and
-  `node conformance/report.ts` against existing references. For a new case without a reference, ask the owner to run
-  `node conformance/reference.ts --suite ops --only <id>`.
+- **The owner runs conformance, not the agent** (2026-12-19: "I need to render conformance, you cannot"). Never run
+  `conformance/reference.ts`, `conformance/native.ts`, `mise r conformance*`, or bulk renders, whatever the output
+  folder (the agent's shell only gets ANGLE's software renderer). Check changes with `cargo test`, `list-ops`; then
+  name the conformance command for the owner to run, and read `out/report/results.json` once they have.
 - Use Rust crates where they fit (don't hand-roll decoders/rasterizers). GL is loaded via dlopen (EGL + GLES3).
 - Every new op gets a conformance case that runs in both runtimes (old JS and new native).
 - Targets: macOS + Linux, fullscreen/HDMI output, Syphon, Blackmagic DeckLink (1ch fill, or 2ch fill+key),
@@ -25,11 +25,9 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is cu
 The owner runs conformance from the main checkout at any time, so it must never see a half-done change. The agent
 edits in the git worktree `.worktrees/agent` (branch `agent`; `.deps` and `.corpus` are symlinks to the main
 checkout's), commits there, and brings each completed unit into `main` with a fast-forward merge
-(`git -C <main checkout> merge --ff-only agent`). Building, `cargo test` and native test renders then happen in the
-main checkout. The agent never edits files in the main checkout directly.
+(`git -C <main checkout> merge --ff-only agent`). Building and `cargo test` then happen in the main checkout. The agent never edits files in the main checkout directly.
 If the worktree is missing: `git worktree add .worktrees/agent agent` (or `-b agent main`), then
-`ln -s ../../.deps .deps && ln -s ../../.corpus .corpus` inside it. Native renders for checks go to the scratchpad;
-`node conformance/native.ts` / `report.ts` against the owner's references run in the main checkout after the merge.
+`ln -s ../../.deps .deps && ln -s ../../.corpus .corpus` inside it.
 
 ## Commands
 
@@ -71,8 +69,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
    `Shader::add_uniform` skips declarations already in the source; `toggle_define` for `#define`s.
 4. Register in `player/crates/laterna-cables/src/ops/mod.rs`.
 5. Add a case in `conformance/cases/index.ts` (PatchBuilder: `p.op`, `p.link`, `p.animate` for keyframes;
-   optional `frames: [...]`). Ask the owner to run the reference for that id; then run native + report yourself and
-   look at the images when SSIM < 1.
+   optional `frames: [...]`). Ask the owner to run conformance for that id; look at the images when SSIM < 1.
 6. Update README status counts.
 
 ## Semantics that matter (learned the hard way)

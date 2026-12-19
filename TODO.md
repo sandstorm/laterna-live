@@ -22,7 +22,7 @@ To check on the real devices (owner):
 - [ ] iPad: layout, swipe, flyouts, above all dragging in setup.
 - [ ] APC: fader pickup, LED colours, holding a preset pad to store.
 - [ ] Multiview: the small faders under the preview (never rendered by the agent).
-- [ ] DeckLink: frame rate change, Ctrl+C, the wizard with the real card.
+- [ ] DeckLink: frame rate change, Ctrl+C.
 - [ ] Beat detection with real music at the input; measure the 59 songs again with the raised limits.
 
 To confirm (placed without asking): TAP is the lowest button on the right of the APC; KEY 1 / 2 AUTO are on Shift + red
@@ -107,11 +107,10 @@ scene reads, so scenes are independent and can run as separate engines.
 - Overlays: separate layers composited by the mixer (premultiplied) vs rendered in the same engine as the base.
   Decide by rendering base + overlay in cables and comparing with the native two-layer composite; assumed: layers.
 - Scene parameters (inner XYPad, TextInput, ColorPicker, DropDown): stored values for now. Live control already exists:
-  `play --control` (player/src/control.rs, WebSocket, ports by op id + port name, variables). Not in README yet.
+  the SEL strip and the editor's live value edits (`play --control` and the browser bridge were removed 2026-12-19).
 
 ### Alongside
 
-- [ ] README: document `play --control` and the browser bridge.
 - [ ] Syphon with a real client (Resolume / OBS / Syphoner), see 3.
 - [ ] Fill + key on two HDMI outputs (not built yet), see 3.
 
@@ -215,8 +214,10 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
 - [x] Setup: DeckLink wizard on the web page (live/setup.rs).
-- [ ] Check the wizard on the page with the real card (profile switch and back, outputs return after cancel). (The
-      terminal `decklink-setup` is gone since 2026-12-19.)
+- [x] The wizard on the page works with the real card (owner, 2026-12-19); the terminal `decklink-setup` is gone.
+- [ ] Later: what `play` did and the switcher does not (`play` was removed 2026-12-19): play a single `patch.json` given
+      as a file (today it has to sit in a show folder), and reload on save without the editor (`--watch`; today only
+      shader folders are polled).
 - [ ] Cross-feed: an ME's program as a source of another ME.
 - [ ] Shared sources only between MEs of the same frame size; MEs of different sizes each render their own.
 - [x] Frame timing per stage and cost per patch on the web page; per-patch frame rate caps with hold / crossfade.
