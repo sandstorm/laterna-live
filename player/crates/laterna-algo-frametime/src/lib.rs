@@ -4,12 +4,20 @@
 //! source's cost (`Cost`), and when to swap a window whose queue is full (`SwapDelay`). No clock of its own: every
 //! time is an argument.
 
+mod cost;
+mod drops;
+mod load;
 mod rate;
+mod stage;
 mod steady;
 mod swap_delay;
-mod timing;
+mod window_stats;
 
+pub use cost::Cost;
+pub use drops::Drops;
+pub use load::Load;
 pub use rate::{FrameTime, Rate};
+pub use stage::{describe, Stage, Times, STAGES};
 pub use steady::Steady;
 pub use swap_delay::SwapDelay;
-pub use timing::{describe, Cost, Drops, Load, Stage, TimeWindowStats, Times, STAGES};
+pub use window_stats::TimeWindowStats;
