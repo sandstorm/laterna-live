@@ -57,7 +57,7 @@ impl Setup {
         self.lock().off_air
     }
 
-    /// GET /api/setup: what a page shows; it counts as one that is there.
+    /// What a page shows now; asking counts as a page that is there.
     pub fn page(&self) -> Value {
         let mut s = self.lock();
         s.seen = Some(Instant::now());
@@ -138,7 +138,7 @@ pub fn start(shared: &Arc<Routing>, simulate: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// What the Outputs page asks of the wizard; the answer is what it shows now (or {"error"}).
+/// A `SetupRequest` to the wizard; the answer is what it shows now (or {"error"}).
 pub fn request(o: &Arc<Routing>, req: SetupRequest) -> Value {
     match req {
         SetupRequest::Look => {}

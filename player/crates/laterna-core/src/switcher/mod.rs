@@ -36,7 +36,7 @@ use routing::Routing;
 pub use setup::Wizard;
 use watchdog::{Watchdog, Watched};
 
-/// How often the snapshot is published at least (the pages' and the controller's pace).
+/// How often the snapshot is published at least (the control surfaces' pace).
 const PUBLISH: Duration = Duration::from_millis(30);
 
 /// How the show runs.
@@ -301,7 +301,7 @@ struct Desk {
     active: usize,
     reload_on_air: bool,
     on_top: bool,
-    /// the MEs as configured (for the Outputs page)
+    /// the MEs as configured (`OutputsView::show_mes`)
     show_mes: Option<Value>,
     published: Instant,
     shared: Arc<Shared>,
@@ -449,7 +449,7 @@ impl Desk {
         }
     }
 
-    /// A routing from the Outputs page: the windows as planned at once (what the page asks for next), applied on a
+    /// A routing request: the windows as planned at once (what the next snapshot shows), applied on a
     /// thread of its own (it waits for every ME), then the windows opened or closed and the frame rate set.
     fn route(&mut self, req: RouteRequest, plan: routing::Plan, reply: Reply<RouteAnswer>) {
         let before = self.windows.clone();
