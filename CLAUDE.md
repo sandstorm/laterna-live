@@ -112,24 +112,30 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     to a YUV shader, GPU decoding live);
   - `source`: `laterna-source` (the `Source` trait, `Param`, `Env`: live or a render and the seed, handed to a source when it loads), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
-  - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
-    JSON, `banks`, `route`) and the switcher that plays it: `show::Show` (`state`, `sources`, `controls`, `costs`,
-    `beat`), the show `clock`, `source` (a scene on its own thread, `frame_ring`), `me/` (one thread per ME: pacing,
-    program, keys, feeds, outputs, health, automix), the mixer, `switcher/` (`Switcher::start(Config, Show, Ports)`:
-    the clock, the MEs and the one thread that carries out every `Command` and publishes the `Snapshot`; `routing`,
-    `setup` (the DeckLink wizard's run), `measure`, `watchdog`), `multiview` (the multiview picture from the frame
-    rings and the snapshot). Ports: `SourceLoader` (scenes to `Source`), `OutputFactory` + `Output` (`OutputError`:
-    retry, reopen, give up), `DisplayRefreshes`, `Store` (the state), `ConfigStore` (show.json), `Windows` (output
-    windows; answered by `OutputCommand::WindowShown` / `Displays`). Operated by `Command` (scenes by `SceneId`), seen
-    as `Snapshot`, through `Handle` (send never blocks; the snapshot is swapped whole). `testing`: a `TestLoader` (red,
-    a control, a crash, a hang), a show of it, recording outputs, `store::testing::{MemoryStore, MemoryConfig}`. No
-    files, sockets, devices or windows in it;
-  - `store` (adapter, implements `Store` and `ConfigStore`, depends only on core): `-store-folder` (`ShowJson`:
+  - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
+    files, sockets, devices or windows): `show/` (`config::ShowConfig`, `catalog::Catalog` of `Scene`s,
+    `state::ShowState` with its JSON and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
+    `costs`), `api/` (`command::Command` in, scenes by `SceneId`; `snapshot::Snapshot` out with its plain views
+    `MeView`, `BeatView`, …; `handle::Handle`: send never blocks, the snapshot is swapped whole), `ports/`
+    (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;
+    `retire_on_thread`; `DisplayRefreshes`; `Store`: the state; `ConfigStore`: show.json; `Windows`: output windows,
+    answered by `OutputCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryConfig`,
+    `capture_log`). `laterna_core::Rate` is laterna-algo-frametime's. It uses laterna-base-gl only for the types in
+    the ports' signatures;
+    `laterna-switcher` (core + base + algo), the engine that plays a show: `switcher/` (`Switcher::start(Config,
+    Show, Ports)`; `desk`: the one thread that carries out every `Command` and publishes the `Snapshot`; `commands`,
+    `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure`, `watchdog`), `show/`
+    (`Show`: catalog, state, sources, costs, `controls/`, `beat/`), `clock` (the show clock), `source/` (a scene on
+    its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`), `me/` (one thread per ME: `frame_loop`,
+    pacing, program, transition, loading, act, keys, feeds, compose, `outputs/`, health, automix), `render/` (mixer,
+    `multiview`: the multiview picture from the frame rings and the snapshot, gpu_timer, identify), `timing`,
+    `testing` (a `TestLoader`: red, a control, a crash, a hang; a show of it; recording outputs);
+  - `store` (adapter, implements `Store` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`ShowJson`:
     show.json read and written; the scene scan, `<show>/state.json` written atomically on its own thread);
-  - `io` (adapters, implement `Output`, depend only on core + base): `-io-decklink` (shim, vendored SDK headers, the
+  - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (shim, vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
-  - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on core + base / algo, never on each
-    other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; UI JSON to
+  - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
+    laterna-switcher or each other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; UI JSON to
     `Command`, `Snapshot` to UI JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (CLI, the output
@@ -139,7 +145,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   `restart.rs` (another number of MEs: start the process again), `thumbnails.rs`, `beat_listener.rs` (the sound input for `Beat`),
   `display.rs` (display modes, the display link as `DisplayRefreshes`), `window.rs`. In `player/src/shell`: `mod.rs`
   (winit's event loop, starts the `Switcher`, quits), `keys.rs` (keys and `--demo` scripts as `KeyAction`s →
-  `Command`s), `windows.rs` (the `Windows` port: output windows and their displays), `multiview.rs` (presents core's
+  `Command`s), `windows.rs` (the `Windows` port: output windows and their displays), `multiview.rs` (presents laterna-switcher's
   `Multiview`, `--snap`, a test run's verdict).
   The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only source + base. Diagnostics are cargo examples in the crate they test

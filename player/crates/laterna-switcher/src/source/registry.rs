@@ -1,8 +1,8 @@
-//! The running sources (source/mod.rs), shared between the MEs: an ME asking for a scene that another ME of the
+//! The running sources (`SourceThread`), shared between the MEs: an ME asking for a scene that another ME of the
 //! same size runs gets that one, so it renders once per show tick. A saved scene file is a new source (the key holds
 //! its save time). Also what loading a scene said last (an error, unsupported ops).
 //!
-//! Only the MEs ask for sources; the controls (controls.rs) reach every running copy of a scene through `running`.
+//! Only the MEs ask for sources; the controls (`show::controls`) reach every running copy of a scene through `running`.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -21,7 +21,7 @@ use crate::source::{SourceSpec, SourceThread};
 /// A running source is shared by the scene file, its save time, the output size and the render scale.
 type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), RenderScale);
 
-/// What a new source gets before its first frame (the scene's control values: controls.rs).
+/// What a new source gets before its first frame (the scene's control values: `show::controls`).
 pub type Prime = Box<dyn Fn(&str, &SourceThread) + Send + Sync>;
 
 pub struct SourceRegistry {

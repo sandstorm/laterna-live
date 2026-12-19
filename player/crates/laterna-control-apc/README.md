@@ -50,7 +50,7 @@ value jump. Until then `ControllerView` says where it is.
 ## Input
 
 ```rust
-let (handle, owner) = laterna_core::handle::pair(); // or the Handle of laterna-core's Switcher
+let (handle, owner) = laterna_core::api::handle::pair(); // or a running show's Handle
 let apc = laterna_control_apc::start(handle); // looks for the device every 2 s
 // … the show runs …
 drop(apc); // stops, the device goes dark
@@ -61,7 +61,7 @@ The device may come and go while it runs (the log says so: "controller: APC mini
 ## Output
 
 ```rust
-use laterna_core::command::{Command, ShowCommand};
+use laterna_core::api::command::{Command, ShowCommand};
 
 for c in owner.commands() {
     match c {
@@ -82,8 +82,8 @@ TAP on the beat.
 ## Example: a show that only logs what the controller asks for
 
 ```rust
-use laterna_core::handle;
-use laterna_core::snapshot::{MeSnapshot, Snapshot};
+use laterna_core::api::handle;
+use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 
 let (show, owner) = handle::pair();
 // what the controller shows: one ME "LED", no scenes (an Owner publishes the whole show, every frame)

@@ -365,11 +365,16 @@ needs a profile on the show machine first (no GPU here).
 - [ ] Show-machine check of the moved switcher: output windows (O, F, Outputs page), display rate, multiview, Q, a
       measuring run with `--out`, new MEs from the Outputs page (restart), an ME changed in place (its output window
       and DeckLink outputs come back, the multiview row resizes), DeckLink setup wizard.
+- [x] laterna-core split in two (2026-12-19): laterna-core (the show as data, `api`, `ports`, `testing`) and
+      laterna-switcher (the engine); every file of both under 300 lines.
+- [ ] laterna-core still depends on laterna-base-gl for the ports' signatures (`Output::present`, `SourceLoader::load`
+      take an `OffscreenGlContext`) and spawns threads in `ports::retire_on_thread` (a failed DeckLink card closed
+      aside); both would need another port shape.
 - [ ] Naming doubts, not decided: `Owner` (switcher side of `Handle`), `ValueCommand::Live`, window things as
       `OutputCommand`s, JSON key `"entries"` (code says scenes), `Cmd` next to `MeCommand`, `OutputError::GiveUp`,
       `ClockThread` / `Workers`, the binary's `shell/` folder, `ConfigStore` / `ShowJson`, `Windows` (port) next to
-      `WindowCommand`, `OutputCommand::WindowShown` / `Displays`, `Routing`, `Ending`, core's `show` next to `show_config` /
-      `show_state`, identifiers that point upward (`SWITCHER_VARS`, `wizard::page`, `Stage::Multiview`), user-visible texts that
+      `WindowCommand`, `OutputCommand::WindowShown` / `Displays`, `Routing`, `Ending`, laterna-switcher's `show::Show` next to laterna-core's `show`
+      module, identifiers that point upward (`SWITCHER_VARS`, `wizard::page`, `Stage::Multiview`), user-visible texts that
       say "switcher". Small cables JS helper names: later.
 
 ## 6. Housekeeping

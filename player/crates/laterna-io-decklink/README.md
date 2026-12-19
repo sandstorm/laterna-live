@@ -2,7 +2,7 @@
 
 **Frames out of a Blackmagic DeckLink card (SDI / HDMI), as fill, key or both.**
 
-An adapter: it implements laterna-core's `laterna_core::output::Output` port for DeckLink cards. macOS and Linux.
+An adapter: it implements laterna-core's `laterna_core::ports::Output` port for DeckLink cards. macOS and Linux.
 
 ## DeckLink, briefly
 
@@ -53,8 +53,8 @@ seconds of a half-transparent red test card as fill + key.
 
 ```rust
 use laterna_base_gl::{OffscreenGlContext, COLOR_BUFFER_BIT, FRAMEBUFFER};
-use laterna_core::clock::Rate;
-use laterna_core::output::Output;
+use laterna_core::Rate;
+use laterna_core::ports::Output;
 use laterna_io_decklink::DeckLinkOutput;
 
 // fill on device 0, key on device 1; opened together, they start on the same frame

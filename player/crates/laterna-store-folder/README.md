@@ -45,7 +45,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 ## Example: open a show and keep its state
 
 ```rust
-use laterna_core::store::{ConfigStore, Store};
+use laterna_core::ports::{ConfigStore, Store};
 use laterna_store_folder::{scan, FolderStore, ShowJson};
 
 let root = std::path::PathBuf::from("my-show");

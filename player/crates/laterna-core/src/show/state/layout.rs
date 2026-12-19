@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::scene::{FrameRateCap, RenderScale};
 use crate::show::config::MAX_KEYS;
 
-/// An ME's banks (banks.rs): columns per bank, the scenes in them (None: one after the other), their names.
+/// An ME's banks (`banks`): columns per bank, the scenes in them (None: one after the other), their names.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct MeBanks {
     #[serde(default = "first_cols")]

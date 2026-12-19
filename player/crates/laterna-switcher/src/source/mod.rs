@@ -1,9 +1,9 @@
-//! A source: what renders a scene (a column of the grid), on its own thread (thread.rs) with its own GL context (in the
+//! A source: what renders a scene (a column of the grid), on its own thread (`thread`, `renderer`) with its own GL context (in the
 //! MEs' share group). Loading a scene (JSON, ops, shaders, images, fonts) and rendering a heavy one then stall only this
 //! thread: the ME keeps mixing and presenting the program at its pace, with the newest frame each source has.
 //!
 //! The MEs `tick` their sources with the show clock's tick; a source renders one frame per tick (skipping ticks
-//! it is too slow for), however many MEs use it (`sources` shares one source between MEs of the same size), into
+//! it is too slow for), however many MEs use it (`registry` shares one source between MEs of the same size), into
 //! a ring of four shared textures and publishes it (`frame_ring`: GPU fences, no CPU waits), like the ME does for
 //! the multiview. Each ME reads the newest one (`acquire` .. `release` around its frame, as its own reader): one frame of
 //! latency, no waiting.

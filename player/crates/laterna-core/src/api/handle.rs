@@ -1,5 +1,6 @@
 //! One way in, one way out: a control surface holds a `Handle`, sends `Command`s with it (never blocks) and reads
-//! the last published `Snapshot` (no lock). The switcher holds the `Owner`: it takes the commands and publishes.
+//! the last published `Snapshot` (no lock). Whatever plays the show holds the `Owner`: it takes the commands and
+//! publishes.
 
 use std::sync::mpsc::{channel, Receiver, Sender, TryIter};
 use std::sync::Arc;
@@ -26,7 +27,7 @@ impl Handle {
     }
 }
 
-/// The switcher's side.
+/// The side that plays the show.
 pub struct Owner {
     commands: Receiver<Command>,
     handle: Handle,

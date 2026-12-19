@@ -2,8 +2,8 @@
 #   algo     pure algorithms, values in and out, nothing of ours: audio-beat, audio-levels, audio-spectrum, frametime, keyframes
 #   base     what any audio / video program needs: gl (EGL + GLES3, contexts, packing), media (images, audio, video)
 #   source   the Source port (laterna-source) and one crate per kind: cables, isf, shadertoy
-#   core     the centre: the show's data (config, scenes, state) and the switcher (sources, MEs, mixer); ports for
-#            sources, outputs, storage
+#   core     the centre: the show as data (config, scenes, state, routes), Command / Snapshot / Handle, and the ports
+#            for sources, outputs, storage, windows (laterna-core); the engine that plays it (laterna-switcher)
 #   store    where a show is kept, implementing core's Store: folder (show.json, state.json)
 #   io       outputs through devices, implementing core's Output: decklink, syphon
 #   control  what operates the switcher, sending core's Commands and reading its Snapshot: web (the pages), apc (the

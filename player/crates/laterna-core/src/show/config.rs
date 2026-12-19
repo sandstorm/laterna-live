@@ -1,6 +1,6 @@
 //! A show's configuration as it was checked at start (`show.json`): its MEs, the
 //! groups of scenes, the frame rate and the clock. It does not change while the show runs; what changes the MEs
-//! starts the switcher again.
+//! starts the show again.
 
 use std::collections::HashMap;
 use laterna_algo_frametime::Rate;
@@ -62,7 +62,7 @@ impl MeConfig {
     }
 }
 
-/// What an ME is: a name, its settings and the outputs routed to it (route.rs).
+/// What an ME is: a name, its settings and the outputs routed to it (`route`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeSpec {
     pub name: String,

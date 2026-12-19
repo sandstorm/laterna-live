@@ -45,7 +45,7 @@ use std::collections::HashSet;
 
 // the ops that run natively (the editor marks the others)
 let native: HashSet<String> = ["Ops.Math.Sum".to_string()].into();
-let (show, _owner) = laterna_core::handle::pair(); // the show keeps the Owner
+let (show, _owner) = laterna_core::api::handle::pair(); // the show keeps the Owner
 let editor = laterna_control_editor::Backend::new(
     std::path::Path::new("show"),            // the show's folder: the scenes below it are the patches
     native,

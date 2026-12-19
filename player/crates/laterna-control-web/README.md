@@ -61,7 +61,7 @@ let config = Config {
 let (url, _port) = start(config, handle)?;
 ```
 
-`handle` is a `laterna_core::handle::Handle` (`handle::pair()`; the show keeps the Owner). The server runs on its own threads until the process ends.
+`handle` is a `laterna_core::api::handle::Handle` (`handle::pair()`; the show keeps the Owner). The server runs on its own threads until the process ends.
 
 ## Output
 
@@ -74,8 +74,8 @@ let (url, _port) = start(config, handle)?;
 
 ```rust
 use laterna_control_web::parse;
-use laterna_core::command::{Command, MeCommand, MeId};
-use laterna_core::snapshot::Snapshot;
+use laterna_core::api::command::{Command, MeCommand, MeId};
+use laterna_core::api::snapshot::Snapshot;
 use serde_json::json;
 
 // Operate's messages need the snapshot it saw: an action without "me" is for the active ME, a toggle turns the

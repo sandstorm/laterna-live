@@ -18,7 +18,7 @@ impl Controls {
         }
     }
 
-    /// Where the fader of each colour of `id` is (hue.rs), as it is now: {name: 0..1}.
+    /// Where the fader of each colour of `id` is (laterna-core's `hue`), as it is now: {name: 0..1}.
     pub fn hues(&self, id: &str) -> Values {
         let defs = self.own_params(id);
         if !defs.iter().any(|p| p.kind == ParamKind::Color) {

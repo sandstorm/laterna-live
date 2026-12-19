@@ -2,7 +2,7 @@
 
 **Frames shared with other Mac apps through Syphon, on the GPU.**
 
-An adapter: a Syphon server implements laterna-core's `laterna_core::output::Output` port; a client reads
+An adapter: a Syphon server implements laterna-core's `laterna_core::ports::Output` port; a client reads
 another app's frames. macOS only (on other systems the crate is empty).
 
 ## Syphon, briefly
@@ -46,8 +46,8 @@ without a window.
 
 ```rust
 use laterna_base_gl::{OffscreenGlContext, COLOR_BUFFER_BIT, FRAMEBUFFER};
-use laterna_core::clock::Rate;
-use laterna_core::output::Output;
+use laterna_core::Rate;
+use laterna_core::ports::Output;
 use laterna_io_syphon::SyphonServer;
 
 let ctx = OffscreenGlContext::new(1280, 720)?; // the IOSurface gets the context's size
