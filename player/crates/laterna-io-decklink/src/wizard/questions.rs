@@ -45,11 +45,12 @@ pub(super) enum Choice {
     Right,
 }
 
-pub(super) type Ask<'a> = dyn FnMut(Value) -> Result<Value, String> + 'a;
+/// A question as JSON in, its answer out.
+pub(super) type Request<'a> = dyn FnMut(Value) -> Result<Value, String> + 'a;
 
 /// Where the questions go: a question as JSON, its answer {"pick": n} | {"go": "left" | "right"}.
 pub(super) struct Ui<'a> {
-    pub(super) ask: &'a mut Ask<'a>,
+    pub(super) request: &'a mut Request<'a>,
     pub(super) notes: Vec<String>,
     /// where the connectors identified are remembered (`recall`)
     pub(super) memory: Option<&'a Path>,
@@ -71,7 +72,7 @@ impl Ui<'_> {
 
     pub(super) fn select(&mut self, s: &Screen) -> Result<Choice, String> {
         loop {
-            let a = (self.ask)(s.to_json(&self.notes))?;
+            let a = (self.request)(s.to_json(&self.notes))?;
             let choice = match (a["pick"].as_u64(), a["go"].as_str()) {
                 (Some(i), _) if s.items.get(i as usize).is_some_and(|it| it.disabled.is_none()) => Choice::Pick(i as usize),
                 (_, Some("left")) if s.arrows => Choice::Left,

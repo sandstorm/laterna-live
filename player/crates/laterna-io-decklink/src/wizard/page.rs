@@ -30,7 +30,7 @@ pub(super) fn page_with(
     card: &mut Card, out_dir: Option<&str>, memory: Option<&Path>, ask: &mut dyn FnMut(Value) -> Result<Value, String>,
 ) -> Result<Value, String> {
     let before = card.profile();
-    let finished = wizard(out_dir, card, Ui { ask: &mut *ask, notes: vec![], memory }).and_then(|outcome| {
+    let finished = wizard(out_dir, card, Ui { request: &mut *ask, notes: vec![], memory }).and_then(|outcome| {
         let switched = card.profile() != before;
         let mut result = result_json(&outcome, switched);
         let answer = ask(json!({"result": result.clone()}))?;
