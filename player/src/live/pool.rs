@@ -133,18 +133,18 @@ type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), RenderScale);
 
 /// What was found in the file system, by key, looked at again after LOOK: the pages and the controller ask for it many
 /// times a second.
-struct Looked<T>(Mutex<HashMap<String, (std::time::Instant, T)>>);
+struct Cached<T>(Mutex<HashMap<String, (std::time::Instant, T)>>);
 
 /// How old an answer about a file may be.
 const LOOK: std::time::Duration = std::time::Duration::from_millis(500);
 
-impl<T> Default for Looked<T> {
+impl<T> Default for Cached<T> {
     fn default() -> Self {
-        Looked(Default::default())
+        Cached(Default::default())
     }
 }
 
-impl<T: Clone> Looked<T> {
+impl<T: Clone> Cached<T> {
     fn get(&self, key: &str, look: impl FnOnce() -> T) -> T {
         if let Some((_, v)) = self.0.lock().unwrap().get(key).filter(|(t, _)| t.elapsed() < LOOK) {
             return v.clone();
@@ -199,9 +199,9 @@ pub struct Pool {
     /// a measuring run (measure.rs): what was on air last is neither used nor changed
     pub measuring: std::sync::atomic::AtomicBool,
     /// by id: the patch file's save time, the thumbnail (extension, save time in s), the image choices
-    saved: Looked<Option<SystemTime>>,
-    screenshots: Looked<Option<(&'static str, u64)>>,
-    choices: Looked<Vec<String>>,
+    saved: Cached<Option<SystemTime>>,
+    screenshots: Cached<Option<(&'static str, u64)>>,
+    choices: Cached<Vec<String>>,
 }
 
 impl Pool {
