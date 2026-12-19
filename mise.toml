@@ -148,7 +148,7 @@ description = "Render the tutorial lessons' pictures into tutorial/img with the 
 run = "node tools/tutorial-stills.ts"
 
 [tasks."show:bauchbinde"]
-description = "Regenerate shows/bauchbinde (lower thirds as DSK key patches on a 1920x1080 bus, NeosCon + neutral styles, two backgrounds); [<out dir>]"
+description = "Regenerate shows/bauchbinde (lower thirds as key patches on a 1920x1080 ME, NeosCon + neutral styles, two backgrounds); [<out dir>]"
 run = "node tools/bauchbinde-show.ts"
 
 [tasks."corpus:fetch"]

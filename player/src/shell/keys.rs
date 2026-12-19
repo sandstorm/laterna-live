@@ -160,15 +160,15 @@ pub(super) fn script_key(k: &str) -> Option<KeyAction> {
         "tab" => Some(KeyAction::NextMe),
         "restart" => Some(KeyAction::Restart),
         k if k.starts_with("ctrl+") => k[5..].parse::<usize>().ok().filter(|d| (1..=9).contains(d)).map(|d| KeyAction::ProgramNth(d - 1)),
-        k if k.starts_with("key") || k.starts_with("dsk") => key_word(k),
+        k if k.starts_with("key") => key_word(k),
         k if k.starts_with("bright-") => k[7..].parse::<f32>().ok().filter(|p| (0.0..=100.0).contains(p)).map(|p| KeyAction::Me(MeCommand::Brightness(p / 100.0))),
         k => k.chars().next().and_then(char_key),
     }
 }
 
-/// A downstream key in a --demo script: key1-src-4 (patch 4 as key 1's source), key1-cut, key1-auto, key2-tie ("dsk1-…" also).
+/// A downstream key in a --demo script: key1-src-4 (patch 4 as key 1's source), key1-cut, key1-auto, key2-tie.
 pub(super) fn key_word(w: &str) -> Option<KeyAction> {
-    let mut p = w.strip_prefix("key").or(w.strip_prefix("dsk"))?.split('-');
+    let mut p = w.strip_prefix("key")?.split('-');
     let k = p.next()?.parse::<usize>().ok().filter(|k| *k >= 1)? - 1;
     let c = match (p.next()?, p.next()) {
         ("src", Some(i)) => return Some(KeyAction::KeySourceNth(k, i.parse::<usize>().ok().filter(|i| *i >= 1)? - 1)),

@@ -24,35 +24,35 @@
   "version": 3,
   "vis": {
     "*": {
-      "dsk1": {
+      "key1": {
         "video/01-bg-gradient": true,
         "video/03-lt-neoscon-bar": false
       },
-      "dsk2": {
+      "key2": {
         "video/01-bg-gradient": true,
         "video/03-lt-neoscon-bar": false
       },
-      "dsk3": {
+      "key3": {
         "video/01-bg-gradient": true,
         "video/03-lt-neoscon-bar": false
       },
-      "dsk4": {
+      "key4": {
         "video/01-bg-gradient": true,
         "video/03-lt-neoscon-bar": false
       },
-      "dsk5": {
+      "key5": {
         "video/01-bg-gradient": true,
         "video/03-lt-neoscon-bar": false
       },
-      "dsk6": {
+      "key6": {
         "video/01-bg-gradient": true,
         "video/03-lt-neoscon-bar": false
       },
-      "dsk7": {
+      "key7": {
         "video/01-bg-gradient": true,
         "video/03-lt-neoscon-bar": false
       },
-      "dsk8": {
+      "key8": {
         "video/01-bg-gradient": true,
         "video/03-lt-neoscon-bar": false
       },
@@ -66,7 +66,7 @@
       }
     },
     "VIDEO": {
-      "dsk1": {
+      "key1": {
         "video/01-bg-gradient": false,
         "video/02-bg-studio": false,
         "video/03-lt-neoscon-bar": true,
@@ -76,7 +76,7 @@
         "video/07-lt-neutral-block": false,
         "video/08-lt-neutral-news": false
       },
-      "dsk2": {
+      "key2": {
         "video/01-bg-gradient": false,
         "video/02-bg-studio": false,
         "video/03-lt-neoscon-bar": false,

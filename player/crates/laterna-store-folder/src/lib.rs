@@ -231,8 +231,8 @@ fn strings(v: &Value) -> Option<Vec<String>> {
 fn upgrade(l: &Value, scenes: &[Scene]) -> ShowState {
     let has = |k: &str, id: &str| l[k].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(id)));
     let key = |e: &Scene| if has("keys", &e.id) { true } else if has("scenes", &e.id) { false } else { key_by_name(&e.name) };
-    let rows: Vec<String> = ["pvw", "pgm"].iter().map(|r| r.to_string()).chain((1..=MAX_KEYS).map(|k| format!("dsk{}", k))).collect();
-    let on_row = |row: &str, k: bool| if row.starts_with("dsk") { k } else { !k };
+    let rows: Vec<String> = ["pvw", "pgm"].iter().map(|r| r.to_string()).chain((1..=MAX_KEYS).map(|k| format!("key{}", k))).collect();
+    let on_row = |row: &str, k: bool| if row.starts_with("key") { k } else { !k };
     let mut restart = l["restart"].as_object().cloned().unwrap_or_default();
     let mut all = Map::new();
     for e in scenes.iter().filter(|e| key(e) != key_by_name(&e.name)) {
@@ -246,8 +246,8 @@ fn upgrade(l: &Value, scenes: &[Scene]) -> ShowState {
     for (me, st) in l["stars"].as_object().into_iter().flatten() {
         let mut m = Map::new();
         for row in &rows {
-            let star = if row.starts_with("dsk") { row.as_str() } else { "scene" };
-            let starred = strings(&st[star]).unwrap_or_default();
+            let star = match row.strip_prefix("key") { Some(n) => format!("dsk{}", n), None => "scene".into() }; // version 2 named key rows dskN
+            let starred = strings(&st[star.as_str()]).unwrap_or_default();
             if starred.is_empty() {
                 continue;
             }
@@ -346,13 +346,13 @@ mod tests {
         let l = s.to_json();
         assert_eq!(l["order"], json!(["lt/04-y", "lt/03-lt-x"]));
         // 04-y was a key by the old layout (not by name): on the key rows, off PVW, for every ME
-        assert_eq!(l["vis"]["*"]["dsk1"]["lt/04-y"], true);
+        assert_eq!(l["vis"]["*"]["key1"]["lt/04-y"], true);
         assert_eq!(l["vis"]["*"]["pvw"]["lt/04-y"], false);
         assert_eq!(l["restart"]["lt/04-y"], true, "it restarted as a key");
         // VIDEO starred it alone on key 2: visible there, the others hidden
-        assert_eq!(l["vis"]["VIDEO"]["dsk2"]["lt/04-y"], true);
-        assert_eq!(l["vis"]["VIDEO"]["dsk2"]["lt/03-lt-x"], false);
-        assert!(l["vis"]["VIDEO"].get("dsk1").is_none(), "no stars on key 1: by role");
+        assert_eq!(l["vis"]["VIDEO"]["key2"]["lt/04-y"], true);
+        assert_eq!(l["vis"]["VIDEO"]["key2"]["lt/03-lt-x"], false);
+        assert!(l["vis"]["VIDEO"].get("key1").is_none(), "no stars on key 1: by role");
         store.save(&s);
         store.flush();
         assert_eq!(read(&r.join(STATE))["version"], 3);
@@ -370,7 +370,7 @@ mod tests {
         let load = || FolderStore::open(r.clone(), vec![], scenes.clone()).load().unwrap();
         std::fs::write(r.join(LAYOUT), r#"{"version": 2, "order": ["g/lt-b"], "keys": ["g/a"], "scenes": [], "restart": {}, "stars": {"LED": {"scene": ["g/lt-b"]}}}"#).unwrap();
         let s = load();
-        assert_eq!((s.order.clone(), s.restart["g/a"], s.vis["*"]["dsk1"]["g/a"]), (vec!["g/lt-b".to_string()], true, true));
+        assert_eq!((s.order.clone(), s.restart["g/a"], s.vis["*"]["key1"]["g/a"]), (vec!["g/lt-b".to_string()], true, true));
         assert_eq!((s.vis["LED"]["pvw"]["g/lt-b"], s.vis["LED"]["pvw"]["g/a"]), (true, false));
         std::fs::write(r.join(LAYOUT), r#"{"version": 3, "order": ["g/a"], "params": {"g/a": {"x": 1}}, "brightness": {"LED": 0.5}}"#).unwrap();
         let s = load();

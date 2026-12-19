@@ -242,7 +242,7 @@ impl ApcView {
     fn keys(&self) -> usize {
         self.s.mes[self.me].view.keys.len()
     }
-    /// a scene's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (the show state's `visible`)
+    /// a scene's button on a row ("pvw", "pgm", "key1"…) is shown on this ME (the show state's `visible`)
     fn visible(&self, row: &str, e: &Scene) -> bool {
         self.s.state.visible(self.me_name(), row, e)
     }
@@ -422,7 +422,7 @@ impl Surface {
             ROW_SEL => self.send(Command::Show(ShowCommand::Select((v.sel().as_deref() != Some(id.as_str())).then_some(id.clone())))),
             r if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                 let k = r - ROW_KEY;
-                if k < v.keys() && v.visible(&format!("dsk{}", k + 1), e) {
+                if k < v.keys() && v.visible(&format!("key{}", k + 1), e) {
                     select();
                     self.act(v, MeCommand::Key(k, KeyCommand::Arm(id.clone())));
                 }
@@ -547,7 +547,7 @@ impl Surface {
                     (r, Some(e)) if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                         let k = r - ROW_KEY;
                         match v.keys.get(k) {
-                            Some(d) if s.visible(&format!("dsk{}", k + 1), e) => {
+                            Some(d) if s.visible(&format!("key{}", k + 1), e) => {
                                 let mine = d.src.as_deref() == Some(e.id.as_str());
                                 let air = mine && d.shows();
                                 match (mine, air, d.tie) {

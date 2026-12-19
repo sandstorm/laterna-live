@@ -7,7 +7,7 @@
 // two TextTexture_v6 ops draw the texts, which are the patch variables "name" and "role" (VarSetString_v2 holds each,
 // VarGetString feeds its TextTexture: the switcher's SEL strip shows them as text fields), the shader lays them out and
 // animates them in from the patch's time (Timer_v2). The switcher starts a key from its first frame each time it goes
-// on air, so the animation plays every time; it goes off with the DSK's cut or fade. Sizes are in pixels of a
+// on air, so the animation plays every time; it goes off with the key's cut or fade. Sizes are in pixels of a
 // 1080-line frame and scale with the output height. Colours are ports of the shader op ("accent X/Y/Z" ...).
 //
 // NeosCon styles use the NeosCon colours (navy #26224B, lilac grey #B8B7C4) and Source Code Pro Bold (copied from

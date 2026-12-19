@@ -5,7 +5,7 @@
 //!
 //! The JSON is the one `layout.json` version 3 had (the page reads and sends it as "layout"), field by field:
 //! `{"version": 3, "order": [ids], "restart": {id: bool}, "cap": {id: {"fps", "blend"}}, "scale": {id: {"div",
-//! "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "dskN": {id: bool}}}, "layers": {ME: …}, "names": {id: name},
+//! "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "layers": {ME: …}, "names": {id: name},
 //! "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}}, "anims": {id: {name: follow}},
 //! "animsOff": {id: {name: {mode: follow}}}, "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness":
 //! {ME: 0..1}, "on": {ME: {"pgm", "pvw"}}, "beat": {…} | null, "sel": id | null}`. A field this version does not
@@ -172,7 +172,7 @@ pub struct ShowState {
     pub restart: BTreeMap<String, bool>,
     pub cap: BTreeMap<String, FrameRateCap>,
     pub scale: BTreeMap<String, RenderScale>,
-    /// visible buttons: ME or "*", row ("pvw", "pgm", "dsk1".."dsk8"), id
+    /// visible buttons: ME or "*", row ("pvw", "pgm", "key1".."key8"), id
     pub vis: BTreeMap<String, BTreeMap<String, BTreeMap<String, bool>>>,
     pub layers: BTreeMap<String, MeLayers>,
     /// what the page calls a scene instead of its folder's name, by id (strings)
@@ -227,9 +227,9 @@ impl Default for ShowState {
     }
 }
 
-/// A row name: "pvw", "pgm", "dsk1".."dsk8".
+/// A row name: "pvw", "pgm", "key1".."key8".
 pub fn row_name(k: &str) -> bool {
-    k == "pvw" || k == "pgm" || k.strip_prefix("dsk").and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| (1..=MAX_KEYS).contains(&n))
+    k == "pvw" || k == "pgm" || k.strip_prefix("key").and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| (1..=MAX_KEYS).contains(&n))
 }
 
 impl ShowState {
@@ -403,7 +403,7 @@ impl ShowState {
     pub fn visible(&self, me: &str, row: &str, e: &Scene) -> bool {
         let row = if row == "pgm" { "pvw" } else { row };
         let get = |m: &str| self.vis.get(m).and_then(|r| r.get(row)).and_then(|ids| ids.get(&e.id)).copied();
-        get(me).or(get("*")).unwrap_or(if row.starts_with("dsk") { key_by_name(&e.name) } else { !key_by_name(&e.name) })
+        get(me).or(get("*")).unwrap_or(if row.starts_with("key") { key_by_name(&e.name) } else { !key_by_name(&e.name) })
     }
 }
 
@@ -533,6 +533,6 @@ mod tests {
         assert!(s.per_frame(true).restart(&scene("bg/b", 0), &groups), "--restart-at-take");
         s.vis.insert("*".into(), BTreeMap::from([("pvw".to_string(), BTreeMap::from([("bg/a".to_string(), false)]))]));
         assert!(!s.visible("LED", "pgm", &scene("bg/a", 0)), "PGM follows PVW, \"*\" for all");
-        assert!(s.visible("LED", "pvw", &scene("bg/b", 0)) && !s.visible("LED", "dsk1", &scene("bg/b", 0)), "by name");
+        assert!(s.visible("LED", "pvw", &scene("bg/b", 0)) && !s.visible("LED", "key1", &scene("bg/b", 0)), "by name");
     }
 }

@@ -5,7 +5,7 @@
 //!
 //! show.json: `"outputs": [{"decklink": "0:1080p50:fill", "me": "VIDEO", "feed": "clean", "ftb": true}, ...]`
 //! (`decklink` is a `--decklink` spec: device, mode, fill | key | fillkey | internal; or `"syphon": "<name>"`,
-//! `"png": "<dir>", "frames": [n, ...]`, `"window": true`). `feed`: program (default), clean, dsk1, dsk2, keys;
+//! `"png": "<dir>", "frames": [n, ...]`, `"window": true`). `feed`: program (default), clean, key1, key2, keys;
 //! `ftb`: the output fades with FTB (default true); `trim`: the output's own brightness, 0..1 (default 1, after the ME's).
 //! The older per-ME `"decklink"` / `"syphon"` fields still load,
 //! as program feeds.
@@ -33,7 +33,7 @@ impl Feed {
             "" | "program" | "pgm" => Ok(Feed::Program),
             "clean" => Ok(Feed::Clean),
             "keys" => Ok(Feed::Keys),
-            d if d.starts_with("key") || d.starts_with("dsk") => match d[3..].parse::<usize>() {
+            d if d.starts_with("key") => match d[3..].parse::<usize>() {
                 Ok(n) if (1..=crate::show_config::MAX_KEYS).contains(&n) => Ok(Feed::Key(n - 1)),
                 _ => Err(format!("feed {}: key1..key{}", s, crate::show_config::MAX_KEYS)),
             },
@@ -202,7 +202,6 @@ mod tests {
         let w = Route::parse(&json!({"window": true, "feed": "clean"}), Some("LED")).unwrap();
         assert_eq!((&w.sink, w.me.as_str(), w.feed, w.ftb), (&Sink::Window, "LED", Feed::Clean, true));
         assert_eq!(Feed::parse("key2"), Ok(Feed::Key(1)));
-        assert_eq!(Feed::parse("dsk2"), Ok(Feed::Key(1)), "the older name");
         assert_eq!(Feed::Key(1).name(), "key2");
         assert!(Feed::parse("key3").is_ok());
         assert!(Feed::parse("key9").is_err());

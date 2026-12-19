@@ -667,7 +667,7 @@ function showCost(d, e, periodMs, cap) {
 
 // ---- layout: the show's (one for every ME) ------------------------------------------------------------------------
 // the show's state (state.json; laterna_core::show_state, version 3 of the old layout.json): {"order": [ids], "restart": {id: bool}, "cap": {id: {fps, blend}},
-//                                    "vis": {"<ME>" | "*": {"pvw" | "pgm" | "dskN": {id: bool}}}}
+//                                    "vis": {"<ME>" | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}}
 // Every patch is a column with a button on every row (PVW, PGM, KEY 1..n). Setup makes buttons visible or hidden: for
 // this ME, else "*", else by name (key-… / lt-… on the key rows, the others on PVW / PGM). Hidden buttons leave a
 // gap, so a patch stays in its column; a column with no visible button is left out.
@@ -677,9 +677,9 @@ function layout() {
   return { order: l.order ?? [], restart: l.restart ?? {}, cap: l.cap ?? {}, scale: l.scale ?? {}, vis: l.vis ?? {}, layers: l.layers ?? {}, names: l.names ?? {} };
 }
 
-const keyRow = (row) => row.startsWith("dsk");
-/** the ME's rows: pvw, pgm, dsk1..dskN (layout names; the actions take the key index) */
-const rowsOf = (b) => [...(b.keys ?? []).map((_, k) => "dsk" + (k + 1)), "pgm", "pvw"];
+const keyRow = (row) => row.startsWith("key");
+/** the ME's rows: pvw, pgm, key1..keyN (layout names; the actions take the key index) */
+const rowsOf = (b) => [...(b.keys ?? []).map((_, k) => "key" + (k + 1)), "pgm", "pvw"];
 const rowLabel = (row) => (keyRow(row) ? "KEY " + row.slice(3) : row.toUpperCase());
 
 /** PVW and PGM are one setting (layout row "pvw", "pgm" written alike) */

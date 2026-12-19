@@ -24,7 +24,7 @@ fn in_order(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Vec<u
         }
     }
     cols.sort_by_key(|&i| scenes[i].group);
-    let rows: Vec<String> = std::iter::once("pvw".to_string()).chain((1..=keys).map(|k| format!("dsk{}", k))).collect();
+    let rows: Vec<String> = std::iter::once("pvw".to_string()).chain((1..=keys).map(|k| format!("key{}", k))).collect();
     cols.into_iter().filter(|&i| rows.iter().any(|r| state.visible(me, r, &scenes[i]))).collect()
 }
 
