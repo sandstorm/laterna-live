@@ -110,8 +110,9 @@ for k in 1..=60 {
 
 An op is a struct that implements `engine::Op`, plus a constructor that creates its ports through `engine::Builder`
 in the JS op's order and with its names and defaults. Hooks are `changed` (onChange), `triggered` (onTriggered),
-`anim_frame` (onAnimFrame), `patch_loaded`, … The ops live in `src/ops/`, a module per cables namespace, each with
-its `register` fn.
+`anim_frame` (onAnimFrame), `patch_loaded`, … The ops live in `src/ops/`, a folder per cables namespace with a file
+per op (`Ops.Math.Compare.Equals` is `src/ops/math/compare/equals.rs`); the folder's `mod.rs` registers them in its
+`register` fn.
 
 ```rust
 use laterna_source_cables::engine::{Builder, Engine, Op, PortId};
@@ -128,7 +129,7 @@ impl Op for Double {
 fn double(b: &mut Builder) -> Box<dyn Op> {
     Box::new(Double { input: b.in_float("Number", 0.0), out: b.out_number("Result") })
 }
-// in the module's register(r: &mut Registry): r.insert("Ops.Math.Double", double);
+// in src/ops/math/double.rs; src/ops/math/mod.rs declares it and, in register(r: &mut Registry): r.insert("Ops.Math.Double", double);
 ```
 
 Porting an op: read the JS, create its ports in the same order with the same names and defaults, copy its shaders

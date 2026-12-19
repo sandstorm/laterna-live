@@ -1,5 +1,5 @@
 //! Ops.Gl.Textures.TextTexture (v1 ... _v6): text drawn into a texture like canvas 2D fillText. The font
-//! is found by family name in the system font folders and rasterized with ab_glyph (see fonts.rs).
+//! is found by family name in the system font folders and rasterized with ab_glyph (see fonts/).
 
 mod canvas;
 mod line_breaks;

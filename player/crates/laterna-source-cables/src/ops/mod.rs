@@ -1,9 +1,11 @@
 //! Native op implementations, registered under their cables objName (version included).
 //!
-//! The modules mirror the cables op namespaces: `Ops.Gl.ImageCompose.Blur` is in `gl/image_compose/`,
-//! `Ops.Math.Compare.Equals` in `math/compare.rs`. Each module registers its ops in its `register` fn, next
-//! to the code. Ops of the newer `Ops.Graphics.*` namespace live with their `Ops.Gl.*` counterparts, old names
-//! (`Ops.Gl.TextureEffects.*`, `Ops.Patch.*`, `Ops.Value.Number`) are registered next to the op they map to.
+//! The folders mirror the cables op namespaces, one file per op named after it (its versions together):
+//! `Ops.Math.Compare.Equals` is `math/compare/equals.rs`; large namespaces have category folders
+//! (`Ops.Gl.ImageCompose.Blur` is `gl/image_compose/filter/blur.rs`). Each folder's mod.rs registers its ops
+//! in its `register` fn; parts several ops share have a file named after what they hold. Ops of the newer
+//! `Ops.Graphics.*` namespace live with their `Ops.Gl.*` counterparts, old names (`Ops.Gl.TextureEffects.*`,
+//! `Ops.Patch.*`, `Ops.Value.Number`) are registered next to the op they map to.
 //! Shared helpers: `func` (the generic op type most small ops use), `multiport` (op.inMultiPort2 ops),
 //! `js` (JavaScript number / string semantics).
 

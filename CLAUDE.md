@@ -66,12 +66,14 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 ## Porting an op (the loop)
 
 1. Read the JS source: `.deps/cables/src/ops/base/<ObjName>/<ObjName>.js` (+ `att_*` shader attachments).
-2. Port 1:1 into the module of the op's namespace (`Ops.Gl.ImageCompose.Blur` → `player/crates/laterna-source-cables/src/ops/gl/image_compose/`): create ports in the **same order and names** as the JS
+2. Port 1:1 into a file of its own, named after the op (its versions together), in the folder of its namespace
+   (`Ops.Math.Compare.Equals` → `player/crates/laterna-source-cables/src/ops/math/compare/equals.rs`; large namespaces
+   have category folders: `Ops.Gl.ImageCompose.Blur` → `ops/gl/image_compose/filter/blur.rs`): create ports in the **same order and names** as the JS
    (`b.in_float("name", default)` …), defaults identical, `b.random()` where JS calls Math.random at construction.
    Logic in `changed` (onChange), `triggered` (onTriggered), `anim_frame` (onAnimFrame), `patch_loaded`.
 3. Shaders: add the op to `tools/vendor-shaders.ts`, run it, `shader!("ops/<Op>/<file>")` (files under `player/crates/laterna-source-cables/shaders/`).
    `Shader::add_uniform` skips declarations already in the source; `toggle_define` for `#define`s.
-4. Register in the `register` fn of the same module (a new module: add it to its folder's `mod.rs`).
+4. Declare the file in its folder's `mod.rs` and register the op in that `register` fn.
 5. Add a case in `conformance/cases/index.ts` (PatchBuilder: `p.op`, `p.link`, `p.animate` for keyframes;
    optional `frames: [...]`). Ask the owner to run conformance for that id; look at the images when SSIM < 1.
 6. Update README status counts.
@@ -93,7 +95,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   After `Mesh::new` reset `e.cgl.state.vao = 0`.
 - Textures from images/canvas are uploaded flipped (UNPACK_FLIP_Y) unless the op sets flip; canvas uploads with
   unpackAlpha=true are premultiplied.
-- Chrome canvas text: see fonts.rs (`top_baseline`, `ascent_descent`, pixel-snapped glyph origins).
+- Chrome canvas text: see fonts/ (`top_baseline`, `ascent_descent` in loaded_font.rs, pixel-snapped glyph origins in text.rs).
 
 ## Repo state notes
 

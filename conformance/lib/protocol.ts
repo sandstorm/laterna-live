@@ -9,7 +9,7 @@ export const DEFAULT_FRAMES = [1, 30, 60, 120];
 
 /** Math.random replacement: LCG (Numerical Recipes constants), seed 1234567. */
 export const RANDOM_SEED = 1234567;
-// seed of the generator that fills cables' random textures (fresh for each texture); engine.rs RANDOM_TEXTURE_SEED
+// seed of the generator that fills cables' random textures (fresh for each texture); engine/random.rs RANDOM_TEXTURE_SEED
 export const RANDOM_TEXTURE_SEED = 2345678;
 /** While loading, timers up to this delay (ms) run in real time on the reference page; the native player fires them before the first frame. */
 export const LOAD_REAL_TIMER_MS = 100;

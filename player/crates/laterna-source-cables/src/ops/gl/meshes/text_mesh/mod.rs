@@ -1,6 +1,6 @@
 //! Ops.Gl.Meshes.TextMesh_*: text as a mesh of glyph quads on a font atlas. The browser draws glyphs with
 //! canvas 2D fillText; here the font is found by family name in the system font folders and rasterized with
-//! ab_glyph (see fonts.rs). Layout follows the JavaScript ops step by step, so glyph positions and atlas
+//! ab_glyph (see fonts/). Layout follows the JavaScript ops step by step, so glyph positions and atlas
 //! coordinates match; only the anti-aliasing of the glyph edges differs.
 
 mod text_atlas;
