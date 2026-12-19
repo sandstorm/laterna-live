@@ -1,6 +1,7 @@
-//! A show as a folder (the `Store` adapter of laterna-core): `show.json` read and checked (show_file.rs), the scenes
-//! found in the group folders (`scan`), the show's state kept in `<show>/state.json`. The only place that knows these
-//! file names, the older `layout.json` versions and how a file is written so that no reader ever sees half of it.
+//! A show as a folder (the `Store` and `ConfigStore` adapters of laterna-core): `show.json` read, checked and saved
+//! (`ShowJson`), the scenes found in the group folders (`scan`), the show's state kept in `<show>/state.json`. The
+//! only place that knows these file names, the older `layout.json` versions and how a file is written so that no
+//! reader ever sees half of it.
 //!
 //! The state: `state.json`; a show without one reads `layout.json` (version 3 as it is; version 2 and the
 //! per-folder layout.json files of shows from before the groups converted, `upgrade`). layout.json is never

@@ -2,12 +2,13 @@
 
 **A show as a folder on disk: show.json, the scenes in the group folders, the state between runs.**
 
-An adapter: it implements laterna-core's `Store` port and depends on `laterna-core` only (and `tempfile`).
+An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and depends on `laterna-core` only (and
+`tempfile`, `log`).
 
 ## Core Idea
 
 ```
- <show>/show.json ──► show_file::read ──► ShowConfig { mes, groups, fps, clock }
+ <show>/show.json ──► ShowJson::read ────► ShowConfig { mes, groups, fps, clock }
                                                         │ groups
                                                         ▼
  <show>/<group>/<scene>/ ──► scan(root, groups, content_file) ──► Vec<Scene>   sorted by name, group by group
@@ -23,7 +24,8 @@ An adapter: it implements laterna-core's `Store` port and depends on `laterna-co
                                 at most 2 s after the first     old or new, never half
  flush() / drop: writes what is left
 
- MEs, routes, fps ──► show_file::save_mes / save_routes / save_fps ──► show.json   (the rest of the file stays)
+ MEs, routes, fps ──► ShowJson::save_mes / save_routes / save_fps ──► show.json   (the rest of the file stays;
+                      ShowJson::take_back: the show.json from before again)
 ```
 
 ## Input
@@ -37,7 +39,7 @@ An adapter: it implements laterna-core's `Store` port and depends on `laterna-co
 
 ## Output
 
-- **`ShowConfig`** from `show_file::read(dir)`: every mistake named, with the file.
+- **`ShowConfig`** from `ShowJson::new(dir).read()`: every mistake named, with the file.
 - **`Vec<Scene>`** from `scan`: id = the folder relative to `root`, '/'-separated.
 - **`ShowState`** from `load()`: state.json, else layout.json, else the defaults.
 - **Files**: `<show>/state.json` (pretty JSON, version 3); `show.json` when `save_mes` / `save_routes` /
@@ -47,12 +49,12 @@ An adapter: it implements laterna-core's `Store` port and depends on `laterna-co
 ## Example: open a show and keep its state
 
 ```rust
-use laterna_core::store::Store;
-use laterna_store_folder::{scan, show_file, FolderStore};
+use laterna_core::store::{ConfigStore, Store};
+use laterna_store_folder::{scan, FolderStore, ShowJson};
 
 let root = std::path::PathBuf::from("my-show");
 // show.json, checked: MEs, groups, outputs, frame rate, clock.
-let config = show_file::read(&root)?;
+let config = ShowJson::new(&root).read()?;
 // The scenes: subfolders of the groups that hold a patch.json (any test of a folder will do).
 let scenes = scan(&root, &config.groups, |dir| Some(dir.join("patch.json")).filter(|f| f.is_file()))?;
 // The store of this show (no folders from before the groups).

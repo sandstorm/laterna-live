@@ -40,13 +40,13 @@ value jump. Until then `ControllerView` says where it is.
 ## Input
 
 ```rust
-let (handle, owner) = laterna_core::handle::pair(); // the show keeps the Owner
+let handle = switcher.handle(); // laterna-core's Switcher, or the Handle of handle::pair()
 let apc = laterna_control_apc::start(handle); // looks for the device every 2 s
 // … the show runs …
 drop(apc); // stops, the device goes dark
 ```
 
-The device may come and go while it runs (`say` tells: "controller: APC mini mk2", "controller gone").
+The device may come and go while it runs (the log says so: "controller: APC mini mk2", "controller gone").
 
 ## Output
 
@@ -65,7 +65,7 @@ use laterna_core::snapshot::{MeSnapshot, Snapshot};
 let (show, owner) = handle::pair();
 // what the controller shows: one ME "LED", no scenes (an Owner publishes the whole show, every frame)
 owner.publish(Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }], ..Default::default() });
-let _apc = laterna_control_apc::start(show, |s| println!("{}", s));
+let _apc = laterna_control_apc::start(show);
 for _ in 0..100 {
     for c in owner.commands() {
         println!("{:?}", c); // e.g. Me(MeId(0), Cut)
