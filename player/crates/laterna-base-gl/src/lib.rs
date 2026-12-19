@@ -7,6 +7,7 @@
 
 use std::ffi::{c_char, c_int, c_uint, c_void, CString};
 
+pub mod external;
 pub mod pack;
 mod render_target;
 pub use render_target::RenderTarget;
@@ -253,6 +254,7 @@ gl_api! {
     fn DrawArraysInstanced(mode: GLenum, first: GLint, count: GLsizei, n: GLsizei);
     fn FenceSync(condition: GLenum, flags: GLuint) -> *mut c_void;
     fn WaitSync(sync: *mut c_void, flags: GLuint, timeout: u64);
+    fn ClientWaitSync(sync: *mut c_void, flags: GLuint, timeout: u64) -> GLenum;
     fn DeleteSync(sync: *mut c_void);
 }
 
@@ -422,6 +424,27 @@ struct EglCurrent {
 
 static EGL_CURRENT: std::sync::OnceLock<EglCurrent> = std::sync::OnceLock::new();
 
+/// The EGL library the first context opened (one per process), for EGL functions outside a context's own setup.
+#[derive(Clone, Copy)]
+struct EglLib {
+    lib: *mut c_void,
+    get_proc: EglGetProc,
+}
+// a dlopen handle and a function pointer, both process-wide
+unsafe impl Send for EglLib {}
+unsafe impl Sync for EglLib {}
+static EGL_LIB: std::sync::OnceLock<EglLib> = std::sync::OnceLock::new();
+
+/// An EGL function (extensions included) of the library the first context opened; null before any context or
+/// when there is none.
+fn egl_function(name: &str) -> *mut c_void {
+    let Some(e) = EGL_LIB.get() else { return std::ptr::null_mut() };
+    unsafe {
+        let p = dlsym(e.lib, cstr(name).as_ptr());
+        if p.is_null() { (e.get_proc)(cstr(name).as_ptr()) } else { p }
+    }
+}
+
 /// Runs `f`, which uses no GL (it reads a file, decodes, waits for another thread), without this thread's GL turn, so
 /// that the others render on; the context is current again afterwards. Just `f` when GL is not serialized.
 pub fn without_turn<T>(f: impl FnOnce() -> T) -> T {
@@ -574,6 +597,7 @@ impl OffscreenGlContext {
                 return Err(format!("eglMakeCurrent failed (0x{:x})", egl_error()));
             }
 
+            EGL_LIB.get_or_init(|| EglLib { lib: egl, get_proc });
             EGL_CURRENT.get_or_init(|| EglCurrent {
                 display: std::mem::transmute(egl_fn("eglGetCurrentDisplay")),
                 context: std::mem::transmute(egl_fn("eglGetCurrentContext")),

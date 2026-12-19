@@ -91,6 +91,13 @@ packer.delete(g);
 GL objects are freed explicitly (`delete(g)`, `destroy()`), not in `Drop`: a `Drop` cannot know whether its context
 is current.
 
+## Textures on someone else's memory: `external`
+
+A video decoder on the GPU leaves its frames in its own memory: an IOSurface on macOS, a dma-buf on Linux.
+`External::current()` says what the current display can bind (`iosurface_target()`: TEXTURE_2D or a rectangle target;
+`dmabuf()`), and `bind_iosurface` / `import_dmabuf` make a texture per plane on that memory, without a copy. The memory
+must stay alive until the GPU has drawn with it; `ExternalTexture::delete` lets go of it.
+
 ## Example: a shader on a render thread
 
 ```rust
