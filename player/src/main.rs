@@ -28,9 +28,6 @@
 //!
 //! GPU timing probe (can this GPU measure its own time? timer queries vs a fence vs glFinish; see gpu_probe.rs):
 //!   laterna gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
-//!
-//! Mixer:
-//!   laterna mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth] --out <dir> --frames <spec>
 
 mod control;
 #[cfg(feature = "live")]
@@ -59,7 +56,7 @@ mod paths;
 #[cfg(feature = "live")]
 mod gpu_timer;
 
-use laterna_cables::{engine, mix, ops, Patch};
+use laterna_cables::{engine, ops, Patch};
 use laterna_core::content::Content;
 use laterna_core::{audio, gl, image, mixer, pack, png};
 
@@ -77,7 +74,6 @@ fn main() {
         Some("audio-list") => audio::list(),
         Some("render") => flags_of("render", &args[2..]).and_then(|f| render(&f)),
         Some("bench") => flags_of("bench", &args[2..]).and_then(|f| bench(&f)),
-        Some("mix") => flags_of("mix", &args[2..]).and_then(|f| mix(&f)),
         Some("play") => flags_of("play", &args[2..]).and_then(|f| play(&f)),
         Some("live") => flags_of("live", &args[2..]).and_then(|f| live(&f)),
         Some("gpu-probe") => flags_of("gpu-probe", &args[2..]).and_then(|f| gpu_probe::run(&f)),
@@ -101,7 +97,7 @@ fn main() {
             let img = image::decode(&std::fs::read(src).map_err(|e| e.to_string())?)?;
             std::fs::write(dst, png::encode_rgba(img.width, img.height, &img.data)).map_err(|e| e.to_string())
         })(),
-        _ => Err("usage: laterna list-ops | render ... | bench ... | play ... | live ... | mix ... | gpu-probe (see docs/protocol.md)".into()),
+        _ => Err("usage: laterna list-ops | render ... | bench ... | play ... | live ... | gpu-probe (see docs/protocol.md)".into()),
     };
     if let Err(e) = result {
         eprintln!("error: {}", e);
@@ -110,10 +106,9 @@ fn main() {
 }
 
 /// The flags each command reads; any other is an error (a typo like --fullscren would otherwise be ignored).
-const KNOWN_FLAGS: [(&str, &[&str]); 8] = [
+const KNOWN_FLAGS: [(&str, &[&str]); 7] = [
     ("render", &["patch", "out", "width", "height", "frames", "assets", "load-frames", "no-draw", "seed", "params", "pace"]),
     ("bench", &["patch", "out", "width", "height", "frames", "warmup", "assets", "no-draw"]),
-    ("mix", &["patch", "out", "width", "height", "frames", "fade", "curve", "assets", "seed"]),
     ("play", &[
         "patch", "assets", "width", "height", "fullscreen", "display", "no-vsync", "syphon", "decklink", "no-window", "fps", "seconds",
         "watch", "control", "audio-in", "seed",
@@ -598,54 +593,6 @@ fn frame_list(spec: &str) -> Result<Vec<u64>, String> {
         }
     }
     Ok(v)
-}
-
-/// Cross-dissolve between patches: the first --patch plays, the next one fades in.
-///   mix --patch a.json --patch b.json --fade <start_s>:<duration_s> [--curve linear|smooth]
-///       --out <dir> --frames <spec> [--width w --height h]
-fn mix(f: &HashMap<String, String>) -> Result<(), String> {
-    let out: String = flag(f, "out", None)?;
-    seed_random(f, false)?;
-    let width: i32 = flag(f, "width", Some(640))?;
-    let height: i32 = flag(f, "height", Some(360))?;
-    let frames = frame_list(&flag::<String>(f, "frames", Some("1-180".into()))?)?;
-    let patches: Vec<&str> = f.get("patch").map(|s| s.split('\n').collect()).unwrap_or_default();
-    if patches.len() != 2 {
-        return Err("mix needs exactly two --patch files (from, to)".into());
-    }
-    let fade = flag::<String>(f, "fade", Some("1:1".into()))?;
-    let (start, duration) = fade.split_once(':').ok_or("--fade expects start:duration in seconds")?;
-    let curve = match f.get("curve").map(|s| s.as_str()) {
-        Some("smooth") => mixer::Curve::Smooth,
-        _ => mixer::Curve::Linear,
-    };
-    let xf = mix::Crossfade {
-        from: 0,
-        to: 1,
-        start: start.parse().map_err(|_| "bad fade start")?,
-        duration: duration.parse().map_err(|_| "bad fade duration")?,
-        curve,
-    };
-    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    let headless = gl::Headless::new(width, height)?;
-    let mut m = mix::Mix::new(&headless.gl)?;
-    let mut unsupported = vec![];
-    for p in &patches {
-        let (e, report) = load_patch(&headless, p, f.get("assets"))?;
-        unsupported.extend(report.unsupported);
-        m.add_layer(e, width, height)?;
-    }
-    let last = *frames.iter().max().unwrap_or(&0);
-    let mut sink = output::PngSequence { dir: out.clone(), frames: frames.clone() };
-    for k in 1..=last {
-        xf.apply(&mut m, k as f64 / FPS);
-        m.frame(&headless.gl, CLOCK_BASE, FPS, headless.fbo, width, height);
-        sink.present(&headless, headless.fbo, k)?;
-    }
-    if !unsupported.is_empty() {
-        eprintln!("warning: unsupported ops: {}", unsupported.join(", "));
-    }
-    Ok(())
 }
 
 /// `render --pace <ms>`: a pause after each frame, at least that long and five times what the frame took, so that the GPU

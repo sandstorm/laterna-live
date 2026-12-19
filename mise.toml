@@ -272,11 +272,6 @@ run = "node conformance/native.ts{% for s in usage.suite | default(value=[]) %} 
 description = "Compare native against reference and write out/report/index.html"
 run = "node conformance/report.ts"
 
-[tasks."conformance:mixer"]
-description = "Check the native cross-dissolve against single-patch renders (and write a demo video)"
-depends = ["player:build"]
-run = "node conformance/mixer.ts --video"
-
 [tasks."bench"]
 description = "Frame times: original cables runtime vs native player (stress patches + fully supported corpus patches)"
 depends = ["deps", "player:build"]

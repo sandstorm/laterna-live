@@ -1,5 +1,5 @@
 //! Mixer: blends rendered pictures (cross-dissolve / Überblendung), scales them up and dims them; the switcher
-//! mixes its program with it, and laterna-cables runs patch layers through it (`laterna mix`).
+//! mixes its program with it (AUTO: a cross-dissolve, `weighted_sum`).
 //!
 //! Each picture is a texture (a `RenderTarget`); the mixer stacks them on the output framebuffer, each with an opacity:
 //!   out = layer0 * (1 - o1) + layer1 * o1          (cross-dissolve from layer 0 to layer 1)
@@ -289,5 +289,47 @@ mod tests {
             }
         }
         t.delete(g);
+    }
+
+    /// Fills `t` with `a` on its left half and `b` on its right half.
+    fn fill_halves(g: &Gl, t: &RenderTarget, w: i32, h: i32, a: [f32; 4], b: [f32; 4]) {
+        unsafe {
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, t.fbo);
+            (g.Viewport)(0, 0, w, h);
+            (g.Enable)(gl::SCISSOR_TEST);
+            for (x, c) in [(0, a), (w / 2, b)] {
+                (g.Scissor)(x, 0, w / 2, h);
+                (g.ClearColor)(c[0], c[1], c[2], c[3]);
+                (g.Clear)(gl::COLOR_BUFFER_BIT);
+            }
+            (g.Disable)(gl::SCISSOR_TEST);
+        }
+    }
+
+    /// The switcher's AUTO (cross-dissolve): weighted_sum of A * (1 - t) and B * t is, per pixel and channel
+    /// (alpha included), A·(1−t) + B·t.
+    #[test]
+    fn cross_dissolve_is_a_times_one_minus_t_plus_b_times_t() {
+        let _l = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (w, h) = (8, 4);
+        let ctx = Headless::new(w, h).unwrap();
+        let g = &ctx.gl;
+        let m = Mixer::new(g).unwrap();
+        let (a, b, out) = (RenderTarget::new(g, w, h).unwrap(), RenderTarget::new(g, w, h).unwrap(), RenderTarget::new(g, w, h).unwrap());
+        fill_halves(g, &a, w, h, [0.8, 0.2, 0.4, 1.0], [1.0, 1.0, 1.0, 1.0]);
+        fill_halves(g, &b, w, h, [0.0, 0.6, 1.0, 1.0], [0.1, 0.2, 0.3, 0.5]);
+        let (pa, pb) = (ctx.read_rgba_from(a.fbo), ctx.read_rgba_from(b.fbo));
+        for t in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
+            m.weighted_sum(g, out.fbo, w, h, &[(a.texture, 1.0 - t), (b.texture, t)]);
+            let px = ctx.read_rgba_from(out.fbo);
+            for i in 0..px.len() {
+                let want = pa[i] as f32 * (1.0 - t) + pb[i] as f32 * t;
+                assert!((px[i] as f32 - want).abs() <= 1.0, "t {}: byte {} is {}, want {} (A {}, B {})", t, i, px[i], want, pa[i], pb[i]);
+            }
+        }
+        for t in [a, b, out] {
+            t.delete(g);
+        }
+        m.delete(g);
     }
 }

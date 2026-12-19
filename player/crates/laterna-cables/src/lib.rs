@@ -1,7 +1,7 @@
 //! cables.gl rebuilt in Rust, without a JavaScript engine: a patch (patch.json) is loaded into an `engine::Engine`
 //! whose ops (`ops`) are 1:1 ports of cables' JS ops, rendering through a CGL-like layer (`cgl`) on laterna-core's
 //! GLES3. The conformance suite compares it frame by frame with the real cables runtime. `patch::Patch` is a patch as
-//! Laterna Live content; `mix` cross-dissolves patches.
+//! Laterna Live content.
 
 #![allow(dead_code)] // parts of the CGL port are not used by the current op set yet
 
@@ -18,7 +18,6 @@ pub mod engine;
 pub mod fonts;
 pub mod glm;
 pub mod gltf_load;
-pub mod mix;
 pub mod ops;
 pub mod patch;
 pub mod shadermod;

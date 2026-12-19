@@ -37,7 +37,7 @@ To tidy up:
 ## Plan (Dec 2026): the owner's scenes in the player
 
 Goal: the **inner subpatches** of the owner's patch https://cables.gl/p/yJBR4l run as standalone scenes in this
-repo's player. Scene selection, overlays and transitions are done by the player (`play` / `mix`, mixer.rs), not by
+repo's player. Scene selection, overlays and transitions are done by the player (the switcher, mixer.rs), not by
 the patch's own sidebar. The top-level dispatching (Sidebar, DropDown, RouteTrigger, RouteBoolean, ExternalCanvas,
 ForceCanvasSize) is not needed. Sections 0–6 below stay the backlog; this plan comes first.
 
