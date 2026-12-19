@@ -1,38 +1,91 @@
 # laterna-algo-spectrum
 
-The Web Audio `AnalyserNode` as Chrome computes it (its RealtimeAnalyser): what `getByteFrequencyData` and
-`getByteTimeDomainData` give a patch for a window of samples. Used by the cables WebAudio ops
-(`laterna-content-cables`) and by ISF's audioFFT input (`laterna-content-isf`), so that a patch sees the same bytes
-as in the browser.
+**How loud each pitch is, as bytes, the way Chrome's Web Audio `AnalyserNode` computes them.**
 
-Rule of the `algo` group: no threads, files, sockets, devices, GL, global state or clock of its own; no crate of
-ours. Samples in, bytes out; capturing the samples is `laterna-base-media`'s `audio`.
+This is a pure (side-effect-free) algorithm: it does not open the sound card and has no clock. You hand it samples;
+it hands back bytes. Patches written for the browser see the same bytes here.
 
-## What it hides
+## Sound and spectrum, briefly
 
-- A Blackman window (alpha 0.16) over the newest `fft_size` samples, an FFT (`rustfft`), magnitudes divided by N.
-- Smoothing over time with `smoothing` (smoothingTimeConstant); the first window counts in full, so a patch that just
-  loaded does not dip (a browser's would rise from 0, but there the analyser has been running).
-- Decibels mapped to bytes between `min_db` and `max_db`; time-domain samples as `128 * (1 + s)`.
+A sound card delivers sound as **samples**: numbers between -1.0 and 1.0, e.g. 48,000 per second (see
+`laterna-algo-beat`'s README for more). A **spectrum** says how much of each pitch (frequency) is in a stretch of
+those samples: low bins are bass, high bins are treble. An FFT computes it.
 
-## Public interface
+```
+samples (fft_size = 2048 of them, the newest)          spectrum: fft_size / 2 = 1024 bins, one byte each
 
-- **`Analyser`**: public fields `fft_size`, `smoothing`, `min_db`, `max_db`; `Analyser::default()` has the
-  AnalyserNode defaults (2048, 0.8, -100 dB, -30 dB).
-- **`analyse(&samples) -> (frequency_bytes, time_domain_bytes)`**: `samples` are the newest `fft_size`; gives
-  `fft_size / 2` frequency bytes and `fft_size` time-domain bytes. The analyser keeps the smoothed magnitudes between
-  calls, so call it once per frame.
-- **`bin_count()`**: `fft_size / 2` (frequencyBinCount).
+   0.5 ┤ ▄▆▅     ▄▆▅     ▄▆▅                     255 ┤ █
+   0.0 ┼█───▀▃──█───▀▃──█───▀▃─  ──── FFT ────►        │ █ ▃
+  -0.5 ┤      ▀▇     ▀▇     ▀▇                     0 ┼─█─█▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁► bin
+                                                       bin k ≈ k × 48000 / 2048 Hz (about 23 Hz apart)
+```
+
+In Rust the input is a `&[f32]` of exactly `fft_size` samples:
+
+```rust
+// 2048 samples of a quiet 440 Hz tone at 48 kHz (in reality the newest samples of an audio input)
+let rate = 48000.0;
+let samples: Vec<f32> = (0..2048).map(|i| (i as f32 / rate * 440.0 * std::f32::consts::TAU).sin() * 0.01).collect();
+```
+
+In Laterna Live the samples come from `laterna-base-media`'s audio input (`AudioIn::latest(n)`, the newest `n`), once
+per frame. Two places analyse them: the cables WebAudio ops (`laterna-content-cables`, `ops/web_audio.rs`) and ISF's
+`audioFFT` input (`laterna-content-isf`).
+
+## Core Idea
+
+```
+ newest fft_size samples ──► Analyser::analyse ──► Blackman window ──► FFT ──► smoothed with the last call ──► dB
+   &[f32], once a frame                                                         (smoothing)        │
+                                                                                                    ▼
+                          (frequency bytes, time-domain bytes) ◄── mapped to 0..255 between min_db and max_db
+                           fft_size / 2       fft_size
+```
+
+The `Analyser` keeps the last call's magnitudes, so call it once per frame, as the browser does.
+
+## Input
+
+The settings are public fields (cables' and the Web Audio names in brackets). The defaults are the browser's.
 
 ```rust
 use laterna_algo_spectrum::Analyser;
 
-let mut a = Analyser { fft_size: 256, smoothing: 0.0, max_db: 0.0, ..Analyser::default() };
-// 16 periods per window: bin 16
-let s: Vec<f32> = (0..256).map(|i| (std::f64::consts::TAU * 16.0 * i as f64 / 256.0).sin() as f32 * 0.5).collect();
-let (freq, time) = a.analyse(&s);
-assert_eq!((0..freq.len()).max_by_key(|i| freq[*i]), Some(16));
-assert_eq!(time[0], 128);
+let mut analyser = Analyser::default();
+analyser.fft_size = 2048; // (fftSize) how many samples go in: a power of two; more = finer pitches, slower to react
+analyser.smoothing = 0.8; // (smoothingTimeConstant) 0 = this frame only, 0.9 = very smooth
+analyser.min_db = -100.0; // (minDecibels) quieter than this is byte 0
+analyser.max_db = -30.0;  // (maxDecibels) louder than this is byte 255
 ```
 
-The tests check these properties, not numbers taken from Chrome.
+## Output
+
+```rust
+let (freq, time) = analyser.analyse(&samples); // samples.len() must be fft_size
+assert_eq!(freq.len(), analyser.bin_count()); // 1024 bins: getByteFrequencyData
+let peak = (0..freq.len()).max_by_key(|i| freq[*i]).unwrap();
+println!("loudest near {:.0} Hz", peak as f32 * rate / analyser.fft_size as f32); // 445: the bin nearest 440
+assert_eq!(time.len(), 2048);                 // the samples as bytes, 128 = silence: getByteTimeDomainData
+```
+
+The first call counts in full: a patch that just loaded does not start from silence (in a browser the analyser has
+been running).
+
+## Example: a bass level for a visual, once per frame
+
+```rust
+use laterna_algo_spectrum::Analyser;
+
+let mut analyser = Analyser::default();
+analyser.fft_size = 1024;
+for _frame in 0..3 {
+    // the newest 1024 samples (here: silence; in the switcher AudioIn::latest(1024))
+    let newest = vec![0.0f32; analyser.fft_size];
+    let (freq, _) = analyser.analyse(&newest);
+    // at 48 kHz a bin is 47 Hz wide: bins 1..4 are about 47–190 Hz, the bass
+    let bass = freq[1..4].iter().map(|b| *b as f32).sum::<f32>() / (3.0 * 255.0);
+    println!("bass {bass:.2}"); // 0..1: scale a shape with it
+}
+```
+
+The FFT is `rustfft`. The tests check properties (peaks, smoothing), not numbers taken from Chrome.
