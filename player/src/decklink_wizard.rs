@@ -1,4 +1,4 @@
-//! The wizard for DeckLink playout, on the switcher's Outputs page (`page`, live/setup.rs).
+//! The wizard for DeckLink playout, on the switcher's Outputs page (`page`, live/decklink_wizard.rs).
 //!
 //! 1. Connectors: a test pattern naming each signal ("DUO (3)", "FILL - DUO (1)") goes to every output of the card;
 //!    the user says, connector by connector from left to right on a pictogram of the bracket, what each monitor

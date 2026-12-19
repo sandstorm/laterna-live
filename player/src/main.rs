@@ -15,7 +15,7 @@ mod syphon;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 mod decklink;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-mod decklink_setup;
+mod decklink_wizard;
 
 use output::Output;
 #[cfg(feature = "live")]
@@ -333,7 +333,7 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
             show_file,
             devices: decklink_devices,
             #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-            wizard: Some(decklink_setup::page),
+            wizard: Some(decklink_wizard::page),
             #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
             wizard: None,
         };
@@ -476,7 +476,7 @@ fn decklink_list() -> Result<(), String> {
         Some(v) => {
             println!("Desktop Video {}", v);
             print!("{}", decklink::list());
-            decklink_setup::print_card();
+            decklink_wizard::print_card();
             Ok(())
         }
     }

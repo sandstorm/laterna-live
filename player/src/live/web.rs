@@ -213,7 +213,7 @@ pub fn put_routes(shared: &Shared, routes: &[Route], windows: &Map<String, Value
 /// POST /api/setup {"start": true, "simulate": bool} | {"n": question, "answer": {..}} | {"cancel": true}: what to show now.
 pub fn setup_request(shared: &Arc<Shared>, v: &Value) -> Value {
     if v["start"] == true {
-        if let Err(e) = super::setup::start(shared, v["simulate"] == true) {
+        if let Err(e) = super::decklink_wizard::start(shared, v["simulate"] == true) {
             return json!({"error": e});
         }
     } else if v["cancel"] == true {
@@ -293,13 +293,13 @@ pub struct Routing {
     pub show_file: Option<PathBuf>,
     pub devices: fn() -> Vec<(String, String, Vec<String>)>,
     /// the DeckLink wizard (None: built without DeckLink)
-    pub wizard: Option<super::setup::Wizard>,
+    pub wizard: Option<super::decklink_wizard::Wizard>,
 }
 
 pub struct Shared {
     pub routing: Routing,
     /// the DeckLink wizard's run
-    pub setup: super::setup::Setup,
+    pub setup: super::decklink_wizard::Setup,
     pub mes: Vec<MeInfo>,
     pub pool: Arc<Pool>,
     pub active: Arc<AtomicUsize>,

@@ -47,7 +47,7 @@ pub mod pool;
 mod reopen;
 pub mod show;
 pub mod route;
-pub mod setup;
+pub mod decklink_wizard;
 mod slots;
 mod scene_thread;
 mod watchdog;
@@ -116,7 +116,7 @@ pub struct Options {
     /// the DeckLink devices there are: (index, name, output modes), for the Outputs page
     pub devices: fn() -> Vec<(String, String, Vec<String>)>,
     /// the DeckLink wizard, for the Outputs page (None: built without DeckLink)
-    pub wizard: Option<setup::Wizard>,
+    pub wizard: Option<decklink_wizard::Wizard>,
 }
 
 pub enum Demo {

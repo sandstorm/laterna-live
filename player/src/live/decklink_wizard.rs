@@ -1,4 +1,4 @@
-//! The DeckLink wizard (decklink_setup.rs) on the Outputs page. While it runs the card is its own: every DeckLink
+//! The DeckLink wizard (src/decklink_wizard.rs) on the Outputs page. While it runs the card is its own: every DeckLink
 //! output of the show is closed. At the end its outputs are applied, or the routing from before comes back: on cancel,
 //! on an error, and when no page has shown the wizard for a while (a closed tab must not keep the outputs off).
 
@@ -262,7 +262,7 @@ mod tests {
     #[test]
     #[ignore]
     fn page_pipe() {
-        let (shared, got) = show(crate::decklink_setup::page);
+        let (shared, got) = show(crate::decklink_wizard::page);
         for line in std::io::stdin().lines().map_while(Result::ok) {
             let v: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
             println!("\n@{}", crate::live::web::setup_request(&shared, &v));
