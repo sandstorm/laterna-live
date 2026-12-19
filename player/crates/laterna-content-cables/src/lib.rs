@@ -10,7 +10,6 @@ macro_rules! shader {
     };
 }
 
-pub mod anim;
 pub mod cgl;
 pub mod engine;
 pub mod fonts;

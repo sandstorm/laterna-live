@@ -146,11 +146,11 @@ impl Gltf {
                 // SCALAR (morph weights): numComps = bufferOut.length / bufferIn.length
                 let nc = if is_scalar { if input.is_empty() { 0 } else { output.len() / input.len() } } else { out_type };
                 let ease = match s.interpolation {
-                    json::validation::Checked::Valid(json::animation::Interpolation::Step) => crate::anim::easing::ABSOLUTE,
-                    json::validation::Checked::Valid(json::animation::Interpolation::CubicSpline) => crate::anim::easing::CUBICSPLINE,
-                    _ => crate::anim::easing::LINEAR,
+                    json::validation::Checked::Valid(json::animation::Interpolation::Step) => laterna_algo_keyframes::easing::ABSOLUTE,
+                    json::validation::Checked::Valid(json::animation::Interpolation::CubicSpline) => laterna_algo_keyframes::easing::CUBICSPLINE,
+                    _ => laterna_algo_keyframes::easing::LINEAR,
                 };
-                let mut anims: Vec<crate::anim::Anim> = (0..nc).map(|_| crate::anim::Anim::default()).collect();
+                let mut anims: Vec<laterna_algo_keyframes::Anim> = (0..nc).map(|_| laterna_algo_keyframes::Anim::default()).collect();
                 let out = |i: usize| output.get(i).map_or(f64::NAN, |&v| v as f64);
                 // no key at time 0: the first value (index k, also for cubic splines) at 0
                 if input.first().is_some_and(|&t| t != 0.0) {
@@ -161,7 +161,7 @@ impl Gltf {
                 for (j, &t) in input.iter().enumerate() {
                     for (k, a) in anims.iter_mut().enumerate() {
                         // cubic spline: [inTangent, value, outTangent]; the tangents are not used by the easing
-                        let v = if ease == crate::anim::easing::CUBICSPLINE { out(j * nc * 3 + k + nc) } else { out(j * nc + k) };
+                        let v = if ease == laterna_algo_keyframes::easing::CUBICSPLINE { out(j * nc * 3 + k + nc) } else { out(j * nc + k) };
                         a.push_key(t as f64, v, ease);
                     }
                 }

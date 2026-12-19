@@ -71,7 +71,7 @@ pub enum AnimPath {
 /// the Anims of one channel (one per component) and their defaultEasing
 #[derive(Clone)]
 pub struct AnimTrack {
-    pub anims: Vec<crate::anim::Anim>,
+    pub anims: Vec<laterna_algo_keyframes::Anim>,
     pub easing: u32,
 }
 

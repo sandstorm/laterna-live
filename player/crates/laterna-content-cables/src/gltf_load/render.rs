@@ -40,7 +40,7 @@ impl Gltf {
                 m = glm::translate(&m, t);
             }
             if let Some(rt) = n.anim_rot.as_mut() {
-                let q = if rt.easing == crate::anim::easing::ABSOLUTE {
+                let q = if rt.easing == laterna_algo_keyframes::easing::ABSOLUTE {
                     [0, 1, 2, 3].map(|k| rt.anims.get_mut(k).map_or(f64::NAN, |a| a.value_at(time)) as f32)
                 } else {
                     slerp_quaternion(time, &mut rt.anims)

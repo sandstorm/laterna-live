@@ -1,0 +1,8 @@
+[package]
+name = "laterna-algo-keyframes"
+version = "0.1.0"
+edition = "2021"
+description = "cables.gl's keyframe animation as cables evaluates it: keys, 28 easings, loops, the timeline clock"
+
+[dependencies]
+serde_json = "1"

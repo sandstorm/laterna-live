@@ -1,5 +1,6 @@
-//! Keyframe animation of port values (cables' Anim / AnimKey) and the patch timeline clock
-//! (CABLES.Timer). Ported 1:1 so animated patches evaluate to the same numbers.
+//! Keyframe animation of port values (cables' Anim / AnimKey, 28 easings, loops, the cubic spline sampled as cables
+//! does) and the patch timeline clock (CABLES.Timer, time given as an argument). Ported 1:1 so animated patches
+//! evaluate to the same numbers.
 
 use serde_json::Value as Json;
 use std::f64::consts::PI;

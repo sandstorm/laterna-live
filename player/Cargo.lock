@@ -1203,6 +1203,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "laterna-algo-keyframes"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "laterna-algo-spectrum"
 version = "0.1.0"
 dependencies = [
@@ -1240,6 +1247,7 @@ version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "gltf",
+ "laterna-algo-keyframes",
  "laterna-algo-spectrum",
  "laterna-base-gl",
  "laterna-base-media",

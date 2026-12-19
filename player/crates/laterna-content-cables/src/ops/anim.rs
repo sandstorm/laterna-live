@@ -6,7 +6,7 @@
 //!  - `onAnimFrame(time)` receives the timeline time
 //! Bool inputs are number ports here: `op.inBool` stores 1/0, and Port.set compares with `!==`.
 
-use crate::anim::{Anim, easing, Key};
+use laterna_algo_keyframes::{Anim, easing, Key};
 use crate::engine::{Builder, Engine, Op, PortId};
 use crate::ops::Registry;
 
@@ -158,7 +158,7 @@ struct LfoV4 {
     cycle_pos: PortId,
     cycle_out: PortId,
     /// the op's own CABLES.Timer (updated from performance.now(), not the frame timestamp)
-    timer: crate::anim::Timer,
+    timer: laterna_algo_keyframes::Timer,
     last_timer_time: Option<f64>,
     pos: f64,
     last_cycle: f64,

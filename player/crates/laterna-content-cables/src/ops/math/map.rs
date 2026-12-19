@@ -1,6 +1,6 @@
 //! Ops.Math.*: mapping, clamping, interpolation and easing.
 
-use crate::anim::{Anim, easing};
+use laterna_algo_keyframes::{Anim, easing};
 use crate::engine::{Builder, Engine, Op, PortId};
 use crate::ops::Registry;
 use crate::ops::anim::{easing_from_string, new_anim, set_key};

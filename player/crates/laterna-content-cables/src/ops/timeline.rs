@@ -425,7 +425,7 @@ impl AnimOp {
     /// animVal.anim.setLoop(loopstr.indexOf(inloop.get())); -1 (unknown name) loops like Repeat
     fn apply_loop(&self, e: &mut Engine) {
         let mode = e.get(self.looping).as_str();
-        let l = LOOP_NAMES.iter().position(|n| *n == mode).map(|i| i as u32).unwrap_or(crate::anim::LOOP_REPEAT);
+        let l = LOOP_NAMES.iter().position(|n| *n == mode).map(|i| i as u32).unwrap_or(laterna_algo_keyframes::LOOP_REPEAT);
         if let Some(i) = e.anim_slot(self.value) {
             e.animated[i].anim.looping = l;
         }

@@ -197,7 +197,7 @@ pub struct Engine {
     /// where patch assets (textures, ...) are looked up
     pub assets_dir: Option<std::path::PathBuf>,
     /// patch.timer: the timeline clock that drives animated ports
-    pub timer: crate::anim::Timer,
+    pub timer: laterna_algo_keyframes::Timer,
     /// ports with keyframe animation, in the order cables registers their per-frame update
     pub animated: Vec<AnimatedPort>,
     /// Math.randomSeed: global state of Math.seededRandom (extendjs.js), shared by all ops
@@ -254,7 +254,7 @@ pub fn var_key(v: &Value) -> String {
 
 pub struct AnimatedPort {
     pub port: PortId,
-    pub anim: crate::anim::Anim,
+    pub anim: laterna_algo_keyframes::Anim,
     /// value the last change event was fired for (Port.#oldAnimVal)
     last_fired: Option<f64>,
     // --- timeline ---
@@ -266,7 +266,7 @@ pub struct AnimatedPort {
 
 // --- timeline ---
 impl AnimatedPort {
-    fn new(port: PortId, anim: crate::anim::Anim) -> AnimatedPort {
+    fn new(port: PortId, anim: laterna_algo_keyframes::Anim) -> AnimatedPort {
         AnimatedPort { port, anim, last_fired: None, read_frame: u64::MAX, eval: (u64::MAX, 0.0) }
     }
 }
@@ -435,7 +435,7 @@ impl<'a> Builder<'a> {
     /// port.setAnimated(true) in an op constructor: keys the port's current value at t=0; a
     /// keyframe animation in the patch file replaces the keys (Anim.deserialize with clear)
     pub fn animated(&mut self, p: PortId) {
-        let mut anim = crate::anim::Anim::default();
+        let mut anim = laterna_algo_keyframes::Anim::default();
         anim.set_value(0.0, self.e.ports[p].value.num());
         self.e.animated.push(AnimatedPort::new(p, anim));
         self.e.timeline.anim_index = None;
@@ -810,7 +810,7 @@ impl Engine {
                 if let Some(i) = self.animated.iter().position(|a| a.port == p) {
                     if let Some(j) = anim_json {
                         let looping = self.animated[i].anim.looping;
-                        self.animated[i].anim = crate::anim::Anim::from_json(j);
+                        self.animated[i].anim = laterna_algo_keyframes::Anim::from_json(j);
                         // Anim.deserialize: "if (obj.loop) this.loop = obj.loop"
                         if self.animated[i].anim.looping == 0 {
                             self.animated[i].anim.looping = looping;
@@ -818,7 +818,7 @@ impl Engine {
                     }
                     continue;
                 }
-                let mut anim = anim_json.map(crate::anim::Anim::from_json).unwrap_or_default();
+                let mut anim = anim_json.map(laterna_algo_keyframes::Anim::from_json).unwrap_or_default();
                 if anim.keys.is_empty() {
                     // setAnimated(true) on a port without keys keys its current value at t=0
                     anim.set_value(0.0, self.ports[p].value.num());
