@@ -2,7 +2,7 @@
 
 **Shadertoy code as live content, pasted as it is.**
 
-Content: something the switcher shows. It wraps Shadertoy code into an ISF shader and lets `laterna-content-isf`
+Content: a `laterna_content::Content`. It wraps Shadertoy code into an ISF shader and lets `laterna-content-isf`
 run it.
 
 ## Shadertoy, briefly
@@ -13,7 +13,7 @@ and writes its colour (`fragColor`). The site provides the uniforms: `iTime` (se
 `iFrame`, and up to four inputs `iChannel0` … `iChannel3` (pictures, other buffers, sound, …).
 
 ```glsl
-// tutorial/show/16-shaders/st-rings/image.glsl
+// image.glsl
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 uv = (fragCoord - 0.5 * iResolution.xy) / iResolution.y; // the centre is 0, the height -0.5..0.5
     float r = length(uv);
@@ -22,8 +22,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 }
 ```
 
-In the switcher, a scene folder of a show holds `image.glsl` (the Image tab, pasted) and optionally the pictures for
-the channels: `iChannel0.png` … `iChannel3.png` (or .jpg / .webp).
+A shader folder holds `image.glsl` (the Image tab, pasted) and optionally the pictures for the channels:
+`iChannel0.png` … `iChannel3.png` (or .jpg / .webp).
 
 ## Core Idea
 
@@ -48,7 +48,7 @@ use std::path::Path;
 // a GL context, current on this thread; the shader renders at its size
 let ctx = OffscreenGlContext::new(640, 360)?;
 // iChannel0.png … resolve against the file's folder; a missing channel is black
-let mut rings = laterna_content_shadertoy::load(&ctx, Path::new("tutorial/show/16-shaders/st-rings/image.glsl"))?;
+let mut rings = laterna_content_shadertoy::load(&ctx, Path::new("image.glsl"))?;
 // once per output frame: seconds since the start (iTime), the framebuffer to draw into
 rings.frame(2.0, ctx.fbo);
 ```

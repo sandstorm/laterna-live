@@ -2,8 +2,8 @@
 
 **ISF shaders as live content: their inputs become controls, their passes run every frame.**
 
-Content: something the switcher shows. It loads a `.fs` file and draws its frames into a framebuffer you give it. It
-also runs Shadertoy code for `laterna-content-shadertoy`.
+Content: a `laterna_content::Content`. It loads a `.fs` file (or ISF source text) and draws its frames into a
+framebuffer you give it.
 
 ## ISF, briefly
 
@@ -30,8 +30,7 @@ void main() {
 Input types: `float`, `bool`, `long` (a choice), `color`, `point2D`, `event` (true for one frame), `image` (a file
 named after the input next to the shader), `audio` / `audioFFT` (the machine's audio input as an image). Optional
 `PASSES` render into buffers first (sized by expressions like `"$WIDTH/2"`, `PERSISTENT` ones keep their picture
-from frame to frame). In the switcher, a scene folder of a show holds `<name>.fs` (and `<name>.vs`, images); see
-`tutorial/show/16-shaders/isf-plasma/plasma.fs`.
+from frame to frame). A shader folder holds `<name>.fs` (and optionally `<name>.vs`) and the images it names.
 
 ## Core Idea
 
@@ -46,7 +45,7 @@ from frame to frame). In the switcher, a scene folder of a show holds `<name>.fs
  controls:     isf.params() / isf.set_param(name, json)      file_params(path): the same without GL
 ```
 
-`Isf` implements `laterna_content::Content`, the trait the switcher drives.
+`Isf` implements `laterna_content::Content`.
 
 ## Input
 
@@ -58,7 +57,7 @@ use std::path::Path;
 
 // a GL context, current on this thread; the shader renders at its size
 let ctx = OffscreenGlContext::new(640, 360)?;
-let mut isf = Isf::load(&ctx, Path::new("tutorial/show/16-shaders/isf-plasma/plasma.fs"))?;
+let mut isf = Isf::load(&ctx, Path::new("plasma.fs"))?;
 // or from text; image files resolve against the folder given
 let mut inline = Isf::from_source(&ctx, "/*{\"ISFVSN\": \"2\"}*/\nvoid main() { gl_FragColor = vec4(1.0); }", None, Path::new("."))?;
 // a control, from the next frame on: a number, a bool, [x, y], [r, g, b, a]; an event fires with true
@@ -76,8 +75,8 @@ let rgba: Vec<u8> = ctx.read_rgba_from(ctx.fbo);
 for p in isf.params() {
     println!("{} ({:?}) default {}", p.label, p.kind, p.default);
 }
-// the same from the file, without GL (the switcher's lists)
-let controls = laterna_content_isf::file_params(Path::new("tutorial/show/16-shaders/isf-plasma/plasma.fs"))?;
+// the same from the file, without GL (no context needed, e.g. to list a folder of shaders)
+let controls = laterna_content_isf::file_params(Path::new("plasma.fs"))?;
 let log: Vec<String> = isf.take_log(); // images that did not load, buffers that fell back to 8 bit
 let note: Option<String> = isf.note(); // "no audio input: audio inputs are silent"
 ```
@@ -92,7 +91,7 @@ use laterna_content_isf::Isf;
 use std::path::Path;
 
 let ctx = OffscreenGlContext::new(640, 360)?;
-let mut plasma = Isf::load(&ctx, Path::new("tutorial/show/16-shaders/isf-plasma/plasma.fs"))?;
+let mut plasma = Isf::load(&ctx, Path::new("plasma.fs"))?;
 plasma.set_param("colorB", &serde_json::json!([1.0, 0.8, 0.0, 1.0])); // a color input: [r, g, b, a]
 plasma.set_param("bands", &serde_json::json!(3)); // a long input: one of its VALUES
 for k in 0..120 {
