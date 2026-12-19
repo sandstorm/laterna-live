@@ -116,7 +116,9 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     files, sockets, devices or windows): `show/` (`config::ShowConfig`, `catalog::Catalog` of `Scene`s,
     `state::ShowState` with its JSON (control values typed: `ParamValue`, `Follow`) and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
     `costs`), `api/` (`command::Command` in, scenes by `SceneId`; `snapshot::Snapshot` out with its plain views
-    `MeView`, `BeatView`, …; `handle::Handle`: send never blocks, the snapshot is swapped whole), `ports/`
+    `MeView`, `BeatView`, …; `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
+    `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `SetupView`;
+    `handle::Handle`: send never blocks, the snapshot is swapped whole; no reply channels), `ports/`
     (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;
     `retire_on_thread`; `DisplayRefreshes`; `Store`: the state; `ConfigStore`: show.json; `Windows`: output windows,
     answered by `OutputCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryConfig`,

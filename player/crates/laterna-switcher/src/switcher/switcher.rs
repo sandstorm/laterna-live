@@ -138,6 +138,7 @@ impl Switcher {
             windows,
             displays: vec![],
             controller: Default::default(),
+            answers: Default::default(),
             active: 0,
             published: Instant::now(),
             shared: shared.clone(),

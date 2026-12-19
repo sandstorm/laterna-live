@@ -4,9 +4,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, ControllerView, MeId};
 use laterna_core::api::handle::Owner;
 use laterna_core::api::snapshot::OutputWindow;
+use parking_lot::Mutex;
 use serde_json::Value;
 
 use crate::clock::{Clock, ClockThread, Rate};
@@ -47,6 +49,8 @@ pub(super) struct Desk {
     /// the displays connected now
     pub(super) displays: Vec<String>,
     pub(super) controller: ControllerView,
+    /// the latest answers: set by the loop and by the threads it starts for routings, retries and the setup
+    pub(super) answers: Arc<Mutex<Answers>>,
     /// the ME control surfaces act on
     pub(super) active: usize,
     pub(super) reload_on_air: bool,
@@ -145,4 +149,10 @@ impl Desk {
             (_, Next::Done) => *self.shared.ending.lock() = Some(Ending::Measured),
         }
     }
+}
+
+/// An answer kept for the next snapshot (`Answers::with_*`).
+pub(super) fn record(answers: &Mutex<Answers>, with: impl FnOnce(Answers) -> Answers) {
+    let mut a = answers.lock();
+    *a = with(std::mem::take(&mut *a));
 }

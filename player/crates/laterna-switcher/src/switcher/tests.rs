@@ -4,7 +4,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeId, OutputCommand, Reply, RouteRequest, SceneId, ShowCommand, ValueCommand};
+use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand};
+use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::ports::{ConfigStore, NoWindows};
@@ -36,6 +37,18 @@ fn until(h: &Handle, what: &str, ok: impl Fn(&Snapshot) -> bool) {
     let end = Instant::now() + Duration::from_secs(20);
     while !ok(&h.snapshot()) {
         assert!(Instant::now() < end, "{}: {:?}", what, h.snapshot().mes[0].view);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Waits (20 s at most) until the snapshot answers request `id`, and returns the answer.
+fn answer<T: Clone>(h: &Handle, id: RequestId, kind: impl Fn(&Snapshot) -> Option<&Answered<T>>) -> T {
+    let end = Instant::now() + Duration::from_secs(20);
+    loop {
+        if let Some(a) = kind(&h.snapshot()).filter(|a| a.id == id) {
+            return a.answer.clone();
+        }
+        assert!(Instant::now() < end, "no answer to {:?}", id);
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -114,10 +127,10 @@ fn another_number_of_mes_restarts_it() {
     h.send(Command::Outputs(OutputCommand::ShowFps(Rate::per_second(25))));
     until(&h, "fps", |s| s.outputs.fps == Rate::per_second(25));
     assert_eq!(sw.ending(), None);
-    let (tx, rx) = std::sync::mpsc::channel();
     let mes = json!([{"was": "A", "name": "A", "width": 32, "height": 18}, {"was": null, "name": "B", "width": 32, "height": 18}]);
-    h.send(Command::Show(ShowCommand::Mes(mes.clone(), Reply(tx))));
-    assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Ok(()));
+    let ask = RequestId::fresh();
+    h.send(Command::Show(ShowCommand::Mes(ask, mes.clone())));
+    assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
     assert_eq!(saved.saved().mes, Some(mes));
     assert_eq!(sw.ending(), Some(Ending::Restart));
     assert!(sw.rebuilt().is_empty());
@@ -132,17 +145,17 @@ fn changed_mes_are_rebuilt_in_place() {
     let (sw, saved) = start(&gl);
     let h = sw.handle();
     let route = Route::parse(&json!({"png": "rebuilt-a", "me": "A", "frames": []}), None).unwrap();
-    let (tx, rx) = std::sync::mpsc::channel();
-    h.send(Command::Outputs(OutputCommand::Route(RouteRequest { routes: vec![route], windows: vec![], fps: None, trim: false }, Reply(tx))));
-    assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap().error, None);
+    let ask = RequestId::fresh();
+    h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![route], windows: vec![], fps: None, trim: false })));
+    assert_eq!(answer(&h, ask, |s| s.answers.route.as_ref()).error, None);
     h.send(Command::Me(MeId(0), MeCommand::Brightness(0.5)));
     h.send(Command::Me(MeId(0), MeCommand::Cue(id("01-red"))));
     until(&h, "cued", |s| rows(s).1 == Some("video/01-red".into()));
     let frames = sw.mes()[0].frames.clone();
-    let (tx, rx) = std::sync::mpsc::channel();
     let mes = json!([{"was": "A", "name": "WALL", "width": 48, "height": 16, "keys": 1}]);
-    h.send(Command::Show(ShowCommand::Mes(mes, Reply(tx))));
-    assert_eq!(rx.recv_timeout(Duration::from_secs(10)).unwrap(), Ok(()));
+    let ask = RequestId::fresh();
+    h.send(Command::Show(ShowCommand::Mes(ask, mes)));
+    assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
     assert_eq!(sw.ending(), None, "no restart");
     assert_eq!(sw.rebuilt(), [0]);
     assert!(sw.rebuilt().is_empty(), "said once");
@@ -158,8 +171,29 @@ fn changed_mes_are_rebuilt_in_place() {
     h.send(Command::Me(MeId(0), MeCommand::Cut));
     until(&h, "cut", |s| rows(s).0 == Some("video/01-red".into()));
     // the same settings again: nothing is started again
-    let (tx, rx) = std::sync::mpsc::channel();
-    h.send(Command::Show(ShowCommand::Mes(json!([{"was": "WALL", "name": "WALL", "width": 48, "height": 16, "keys": 1}]), Reply(tx))));
-    assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Ok(()));
+    let ask = RequestId::fresh();
+    h.send(Command::Show(ShowCommand::Mes(ask, json!([{"was": "WALL", "name": "WALL", "width": 48, "height": 16, "keys": 1}]))));
+    assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
     assert!(sw.rebuilt().is_empty());
+}
+
+/// Answers come out in the snapshot: every handle sees the same one, the latest per kind.
+#[test]
+fn every_handle_sees_the_answer() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start(&gl);
+    let (h, other) = (sw.handle(), sw.handle());
+    let refused = RequestId::fresh();
+    h.send(Command::Outputs(OutputCommand::Route(refused, RouteRequest { routes: vec![], windows: vec![], fps: Some(Rate::per_second(500)), trim: false })));
+    let mine = answer(&h, refused, |s| s.answers.route.as_ref());
+    assert!(mine.error.as_ref().is_some_and(|e| e.contains("1 to 240")), "{:?}", mine);
+    assert_eq!(answer(&other, refused, |s| s.answers.route.as_ref()), mine);
+    let retry = RequestId::fresh();
+    other.send(Command::Outputs(OutputCommand::Retry(retry)));
+    assert_eq!(answer(&h, retry, |s| s.answers.retry.as_ref()), Ok(()));
+    assert_eq!(h.snapshot().answers.route.as_ref().map(|a| a.id), Some(refused), "the routing's answer stays");
+    let setup = RequestId::fresh();
+    h.send(Command::Outputs(OutputCommand::Setup(setup, SetupRequest::Start { simulate: true })));
+    assert_eq!(answer(&other, setup, |s| s.answers.setup.as_ref()), Err("built without DeckLink".into()));
 }

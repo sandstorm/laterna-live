@@ -5,6 +5,7 @@ use laterna_core::Rate;
 use laterna_core::show::route::Route;
 use laterna_core::show::state::{Follow, Layout, Role};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
+use laterna_core::api::wizard::WizardAnswer;
 use serde_json::Value;
 
 fn str_of(v: &Value, k: &str) -> Option<String> {
@@ -169,16 +170,17 @@ pub fn identify(v: &Value) -> Result<Vec<IdentifyAsk>, String> {
 
 /// POST /api/setup {"start": true, "simulate": bool} | {"n": question, "answer": {..}} | {"cancel": true}; anything
 /// else asks what to show.
-pub fn setup_request(v: &Value) -> SetupRequest {
-    if v["start"] == true {
+pub fn setup_request(v: &Value) -> Result<SetupRequest, String> {
+    Ok(if v["start"] == true {
         SetupRequest::Start { simulate: v["simulate"] == true }
     } else if v["cancel"] == true {
         SetupRequest::Cancel
     } else if let Some(n) = v["n"].as_u64() {
-        SetupRequest::Answer(n, v["answer"].clone())
+        let answer = serde_json::from_value::<WizardAnswer>(v["answer"].clone()).map_err(|e| format!("an answer the setup does not know: {}", e))?;
+        SetupRequest::Answer(n, answer)
     } else {
         SetupRequest::Look
-    }
+    })
 }
 
 #[cfg(test)]
@@ -257,8 +259,9 @@ mod tests {
         assert!(routing(&json!({"routes": [], "fps": "x"})).is_err());
         let asks = identify(&json!({"outputs": [{"output": {"syphon": "x", "me": "LED"}, "lines": ["Syphon", "x"], "flash": true}]})).unwrap();
         assert_eq!((asks[0].lines.clone(), asks[0].flash), (["Syphon".to_string(), "x".to_string()], true));
-        assert_eq!(setup_request(&json!({"n": 3, "answer": {"me": "A"}})), SetupRequest::Answer(3, json!({"me": "A"})));
-        assert_eq!(setup_request(&json!({"start": true})), SetupRequest::Start { simulate: false });
-        assert_eq!(setup_request(&Value::Null), SetupRequest::Look);
+        assert_eq!(setup_request(&json!({"n": 3, "answer": {"pick": 1}})), Ok(SetupRequest::Answer(3, WizardAnswer::Pick { pick: 1 })));
+        assert!(setup_request(&json!({"n": 3, "answer": {"me": "A"}})).is_err(), "a feed too");
+        assert_eq!(setup_request(&json!({"start": true})), Ok(SetupRequest::Start { simulate: false }));
+        assert_eq!(setup_request(&Value::Null), Ok(SetupRequest::Look));
     }
 }

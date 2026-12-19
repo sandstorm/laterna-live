@@ -1,21 +1,23 @@
-//! `Setup`: the wizard's state between the page and its thread (the question asked, the answer), and the requests
-//! that start, answer or cancel it.
+//! `Setup`: the wizard's state between the surfaces and its thread (the question asked, the answer), and the
+//! requests that start, answer or cancel it.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_core::api::command::SetupRequest;
+use laterna_core::api::wizard::{SetupView, WizardAnswer, WizardEnd, WizardQuestion, WizardStep};
 use parking_lot::{Condvar, Mutex, MutexGuard};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::switcher::routing::Routing;
 use super::run::run;
 
-/// Runs the wizard (with a simulated card): asks the page question by question; what the page chose at the end.
+/// Runs the wizard (with a simulated card): asks question by question, each a `WizardQuestion` as JSON answered by a
+/// `WizardAnswer` as JSON; Err when it does not finish.
 pub type Wizard = fn(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String>;
 
-/// No page asked for the question for so long: the wizard ends.
+/// No surface showed the question for so long: the wizard ends.
 const AWAY: Duration = Duration::from_secs(180);
 
 #[derive(Default)]
@@ -25,13 +27,12 @@ pub(super) struct State {
     pub(super) off_air: bool,
     /// counts the questions: an answer names the one it is for (a double tap must not answer the next)
     pub(super) n: u64,
-    pub(super) question: Option<Value>,
-    pub(super) answer: Option<Value>,
+    pub(super) question: Option<WizardQuestion>,
+    pub(super) answer: Option<WizardAnswer>,
     pub(super) cancelled: bool,
-    /// when a page last showed it
+    /// when a surface last showed it
     pub(super) seen: Option<Instant>,
-    /// how the last run ended: (applied, text)
-    pub(super) ended: Option<(bool, String)>,
+    pub(super) ended: Option<WizardEnd>,
 }
 
 #[derive(Default)]
@@ -53,19 +54,25 @@ impl Setup {
         self.lock().off_air
     }
 
-    /// What a page shows now; asking counts as a page that is there.
-    pub fn page(&self) -> Value {
-        let mut s = self.lock();
-        s.seen = Some(Instant::now());
-        json!({
-            "running": s.running, "n": s.n, "question": s.question,
-            "ended": s.ended.as_ref().map(|(ok, text)| json!({"ok": ok, "text": text})),
-        })
+    /// What the surfaces show.
+    pub fn view(&self) -> SetupView {
+        let s = self.lock();
+        SetupView {
+            running: s.running,
+            off_air: s.off_air,
+            step: s.question.clone().map(|question| WizardStep { n: s.n, question }),
+            ended: s.ended.clone(),
+        }
     }
 
-    /// The page's answer to question `n`; one to an older question is left out. Waits a moment for the next question, so
-    /// that the page has it at once.
-    pub fn answer(&self, n: u64, answer: Value) {
+    /// A surface shows it.
+    pub fn look(&self) {
+        self.lock().seen = Some(Instant::now());
+    }
+
+    /// The answer to question `n`; one to an older question is left out. Waits a moment for the next question, so
+    /// that the snapshot that says it was answered shows the next one.
+    pub fn answer(&self, n: u64, answer: WizardAnswer) {
         let mut s = self.lock();
         if s.question.is_some() && s.n == n {
             s.question = None;
@@ -83,7 +90,7 @@ impl Setup {
         }
     }
 
-    pub(super) fn ask(&self, question: Value) -> Result<Value, String> {
+    pub(super) fn ask(&self, question: WizardQuestion) -> Result<WizardAnswer, String> {
         let mut s = self.lock();
         s.n += 1;
         s.question = Some(question);
@@ -125,7 +132,7 @@ pub fn start(shared: &Arc<Routing>, simulate: bool) -> Result<(), String> {
         };
         log::info!("DeckLink setup: {}", text);
         let mut s = sh.setup.lock();
-        *s = State { n: s.n, ended: Some((ok, text)), ..Default::default() };
+        *s = State { n: s.n, ended: Some(WizardEnd { ok, text }), ..Default::default() };
     });
     if let Err(e) = spawned {
         *shared.setup.lock() = State::default();
@@ -134,17 +141,14 @@ pub fn start(shared: &Arc<Routing>, simulate: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// A `SetupRequest` to the wizard; the answer is what it shows now (or {"error"}).
-pub fn request(o: &Arc<Routing>, req: SetupRequest) -> Value {
+/// A `SetupRequest` carried out (an answer waits a moment for the next question). Each says a surface shows it.
+pub fn request(o: &Arc<Routing>, req: SetupRequest) -> Result<(), String> {
     match req {
         SetupRequest::Look => {}
-        SetupRequest::Start { simulate } => {
-            if let Err(e) = start(o, simulate) {
-                return json!({"error": e});
-            }
-        }
+        SetupRequest::Start { simulate } => start(o, simulate)?,
         SetupRequest::Answer(n, a) => o.setup.answer(n, a),
         SetupRequest::Cancel => o.setup.cancel(),
     }
-    o.setup.page()
+    o.setup.look();
+    Ok(())
 }

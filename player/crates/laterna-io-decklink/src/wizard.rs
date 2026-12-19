@@ -1005,6 +1005,8 @@ mod tests {
             let mut src = Source::Sim { profile: "4dhd".into(), empty: false };
             let mut steps = vec![];
             let r = page_with(&mut src, Some(&out), None, &mut |q| {
+                // every question is one laterna-core knows
+                serde_json::from_value::<laterna_core::api::wizard::WizardQuestion>(q.clone()).unwrap();
                 if let Some(r) = q.get("result") {
                     assert_eq!((&r["switched"], &r["goal"], &r["checked"]), (&json!(true), &json!("synced"), &json!(true)), "{}", r);
                     assert_eq!(r["outputs"].as_array().unwrap().len(), 1);

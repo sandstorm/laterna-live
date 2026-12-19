@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use laterna_core::api::wizard::{SetupView, WizardAnswer, WizardQuestion};
 use laterna_core::show::route::{describe, Route};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
@@ -36,22 +37,26 @@ fn show(wizard: Wizard) -> (Arc<Routing>, Arc<Mutex<Vec<String>>>) {
     (Arc::new(s), got)
 }
 
-fn until(shared: &Routing, what: &str, f: impl Fn(&Value) -> bool) -> Value {
+fn until(shared: &Routing, what: &str, f: impl Fn(&SetupView) -> bool) -> SetupView {
     let end = Instant::now() + Duration::from_secs(10);
     loop {
-        let p = shared.setup.page();
-        if f(&p) {
-            return p;
+        shared.setup.look();
+        let v = shared.setup.view();
+        if f(&v) {
+            return v;
         }
-        assert!(Instant::now() < end, "{}: {}", what, p);
+        assert!(Instant::now() < end, "{}: {:?}", what, v);
         std::thread::sleep(Duration::from_millis(5));
     }
 }
 
 const BEFORE: &str = "DeckLink 0:1080p50:fill, DeckLink Duo (4):1080p50:fill, Syphon \"x\"";
 
+/// A wizard that asks only for the ME and feed of its result (as io-decklink's does at its end).
 fn asks(_: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
-    let result = json!({"outputs": [{"decklink": "0:1080p25:fillkey", "names": ["0", "Duo (1)"]}], "switched": false});
+    let pic = json!({"labels": ["1"], "below": [""], "clock": false, "current": null});
+    let result = json!({"mode": "1080p25", "goal": "synced", "checked": true, "found": pic, "cables": pic, "lines": [],
+        "outputs": [{"decklink": "0:1080p25:fillkey", "names": ["0", "Duo (1)"]}], "switched": false});
     let a = ask(json!({"result": result}))?;
     let mut v = result;
     v["me"] = a["me"].clone();
@@ -59,21 +64,26 @@ fn asks(_: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<
     Ok(v)
 }
 
+fn on_air(me: &str) -> WizardAnswer {
+    WizardAnswer::OnAir { me: me.into(), feed: "keys".into() }
+}
+
 #[test]
 fn the_result_goes_on_air() {
     let (shared, got) = show(asks);
     start(&shared, false).unwrap();
     assert!(start(&shared, false).is_err(), "one at a time");
-    let p = until(&shared, "question", |p| !p["question"].is_null());
-    assert!(shared.setup.off_air());
+    let v = until(&shared, "question", |v| v.step.is_some());
+    assert!(v.off_air);
     assert_eq!(got.lock().last().unwrap(), "Syphon \"x\"", "the cards are free");
-    assert_eq!(p["question"]["result"]["replaces"], json!(["DeckLink 0:1080p50:fill (A program)"]));
-    let n = p["n"].as_u64().unwrap();
-    shared.setup.answer(n + 1, json!({}));
-    assert!(shared.setup.running() && !shared.setup.page()["question"].is_null(), "an answer to another question");
-    shared.setup.answer(n, json!({"me": "A", "feed": "keys"}));
-    let p = until(&shared, "end", |p| p["running"] == false);
-    assert_eq!(p["ended"]["ok"], true, "{}", p);
+    let step = v.step.unwrap();
+    let WizardQuestion::Result { result } = &step.question else { panic!("{:?}", step) };
+    assert_eq!(result.replaces, ["DeckLink 0:1080p50:fill (A program)"]);
+    shared.setup.answer(step.n + 1, on_air("A"));
+    assert!(shared.setup.running() && shared.setup.view().step.is_some(), "an answer to another question");
+    shared.setup.answer(step.n, on_air("A"));
+    let v = until(&shared, "end", |v| !v.running);
+    assert!(v.ended.as_ref().unwrap().ok, "{:?}", v);
     assert_eq!(got.lock().last().unwrap(), "DeckLink Duo (4):1080p50:fill, Syphon \"x\", DeckLink 0:1080p25:fillkey");
     assert_eq!(shared.routes.lock().len(), 3);
     assert!(!shared.setup.off_air());
@@ -83,24 +93,30 @@ fn the_result_goes_on_air() {
 fn cancel_and_errors_bring_the_outputs_back() {
     let (shared, got) = show(asks);
     start(&shared, false).unwrap();
-    until(&shared, "question", |p| !p["question"].is_null());
+    until(&shared, "question", |v| v.step.is_some());
     shared.setup.cancel();
-    let p = until(&shared, "cancel", |p| p["running"] == false);
-    assert_eq!(p["ended"]["ok"], false);
+    let v = until(&shared, "cancel", |v| !v.running);
+    assert!(!v.ended.unwrap().ok);
     assert_eq!(got.lock().last().unwrap(), BEFORE);
     // an ME that is not there
     start(&shared, false).unwrap();
-    let p = until(&shared, "question", |p| !p["question"].is_null());
-    shared.setup.answer(p["n"].as_u64().unwrap(), json!({"me": "NOPE", "feed": "keys"}));
-    until(&shared, "refused", |p| p["running"] == false);
+    let v = until(&shared, "question", |v| v.step.is_some());
+    shared.setup.answer(v.step.unwrap().n, on_air("NOPE"));
+    until(&shared, "refused", |v| !v.running);
     assert_eq!(got.lock().last().unwrap(), BEFORE);
     let (shared, got) = show(|_, _| panic!("in the wizard"));
     start(&shared, false).unwrap();
-    until(&shared, "panic", |p| p["running"] == false);
+    until(&shared, "panic", |v| !v.running);
+    assert_eq!(got.lock().last().unwrap(), BEFORE);
+    // a question the setup does not know
+    let (shared, got) = show(|_, ask| ask(json!({"what": 1})));
+    start(&shared, false).unwrap();
+    let v = until(&shared, "unknown", |v| !v.running);
+    assert!(v.ended.unwrap().text.contains("does not know"));
     assert_eq!(got.lock().last().unwrap(), BEFORE);
     // simulated: the show is left alone
     let (shared, got) = show(|_, _| Ok(json!({})));
     start(&shared, true).unwrap();
-    until(&shared, "simulated", |p| p["running"] == false);
+    until(&shared, "simulated", |v| !v.running);
     assert!(got.lock().is_empty());
 }

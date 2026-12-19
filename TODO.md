@@ -370,6 +370,13 @@ needs a profile on the show machine first (no GPU here).
 - [ ] laterna-core still depends on laterna-base-gl for the ports' signatures (`Output::present`, `SourceLoader::load`
       take an `OffscreenGlContext`) and spawns threads in `ports::retire_on_thread` (a failed DeckLink card closed
       aside); both would need another port shape.
+- [x] Answers through the snapshot instead of reply channels (owner, 2026-12-19): commands with an answer carry a
+      `RequestId`, `Snapshot::answers` keeps the latest per kind; the DeckLink setup's question is in the snapshot
+      (`SetupView`, typed in laterna-core's `api::wizard`). The ME-internal `me::Cmd::Route` acknowledgement stays a
+      channel (between switcher threads only: applying a routing waits for each ME to open its outputs).
+- [ ] The `Wizard` port still speaks JSON (laterna-io-decklink's `wizard::page` builds `json!` questions; the
+      switcher's setup parses them into `WizardQuestion`, a test in io-decklink checks they parse): once io-decklink's
+      restructuring is in, build `WizardQuestion` / take `WizardAnswer` there and make the port typed.
 - [ ] Naming doubts, not decided: `Owner` (switcher side of `Handle`), `ValueCommand::Live`, window things as
       `OutputCommand`s, JSON key `"entries"` (code says scenes), `Cmd` next to `MeCommand`, `OutputError::GiveUp`,
       `ClockThread` / `Workers`, the binary's `shell/` folder, `ConfigStore` / `ShowJson`, `Windows` (port) next to

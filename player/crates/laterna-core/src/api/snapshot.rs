@@ -11,8 +11,10 @@ use serde_json::Value;
 
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
-use crate::show::catalog::Scene;
+use crate::api::answer::Answers;
 use crate::api::command::ControllerView;
+use crate::api::wizard::SetupView;
+use crate::show::catalog::Scene;
 use crate::show::route::Route;
 use crate::show::config::Group;
 use crate::show::state::{LastOn, PerFrame, ShowState, Values};
@@ -41,6 +43,8 @@ pub struct Snapshot {
     pub multiview: bool,
     pub outputs: OutputsView,
     pub controller: ControllerView,
+    /// the latest answer to each kind of request
+    pub answers: Answers,
 }
 
 impl Snapshot {
@@ -224,15 +228,8 @@ pub struct OutputsView {
     pub fps: Rate,
     /// the MEs as show.json has them (for their settings; None: no show.json)
     pub show_mes: Option<Value>,
-    /// the DeckLink wizard (None: built without DeckLink)
+    /// the DeckLink setup (None: built without DeckLink)
     pub setup: Option<SetupView>,
-}
-
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
-pub struct SetupView {
-    pub running: bool,
-    /// the show's DeckLink outputs are closed for it
-    pub off_air: bool,
 }
 
 #[cfg(test)]

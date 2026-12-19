@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use laterna_core::api::snapshot::{MeSnapshot, OutputsView, SceneInfo, SetupView, Snapshot};
+use laterna_core::api::snapshot::{MeSnapshot, OutputsView, SceneInfo, Snapshot};
 
 use super::desk::Desk;
 
@@ -56,9 +56,10 @@ impl Desk {
                 displays: self.displays.clone(),
                 fps: self.show_fps,
                 show_mes: self.show_mes.clone(),
-                setup: o.wizard.map(|_| SetupView { running: o.setup.running(), off_air: o.setup.off_air() }),
+                setup: o.wizard.map(|_| o.setup.view()),
             },
             controller: self.controller.clone(),
+            answers: self.answers.lock().clone(),
             scenes,
             state: show.state.shared(),
         });

@@ -3,7 +3,7 @@
 use laterna_core::api::command::{MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
 
 use crate::me::Cmd;
-use super::desk::Desk;
+use super::desk::{record, Desk};
 
 impl Desk {
     pub(super) fn me_command(&mut self, me: usize, c: MeCommand) {
@@ -62,7 +62,10 @@ impl Desk {
                 self.reload_on_air = on;
                 log::info!("{}", if on { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
             }
-            ShowCommand::Mes(mes, reply) => reply.send(self.set_mes(&mes)),
+            ShowCommand::Mes(id, mes) => {
+                let answer = self.set_mes(&mes);
+                record(&self.answers, |a| a.with_mes(id, answer));
+            }
             ShowCommand::Controller(c) => self.controller = c,
         }
     }

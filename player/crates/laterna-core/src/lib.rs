@@ -3,7 +3,8 @@
 //!
 //! - `show`: what a show is (`config::ShowConfig`, `catalog::Catalog` of `Scene`s, `state::ShowState` and its owner
 //!   `state::State`, `banks`, `route`, `hue`, `costs`);
-//! - `api`: `command::Command` in, `snapshot::Snapshot` out, through a `handle::Handle`;
+//! - `api`: `command::Command` in, `snapshot::Snapshot` out (with the answers to commands that have one: `answer`;
+//!   the DeckLink setup: `wizard`), through a `handle::Handle`;
 //! - `ports`: what the show needs from outside (`SourceLoader`, `Output` and `OutputFactory`, `Store`, `ConfigStore`,
 //!   `Windows`, `DisplayRefreshes`);
 //! - `testing`: a `Store` and a `ConfigStore` in memory, the log kept for a test.

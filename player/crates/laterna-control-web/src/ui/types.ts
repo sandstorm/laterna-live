@@ -441,7 +441,7 @@ export interface MeSettings {
   fps: number | null;
 }
 
-// ---- Setup: the DeckLink wizard (GET|POST /api/setup; laterna_core::switcher::setup, laterna_io_decklink::wizard) -
+// ---- Setup: the DeckLink setup (GET|POST /api/setup; ui_state::wizard of laterna_core::api::wizard) ------------
 
 export interface WizardState {
   running: boolean;

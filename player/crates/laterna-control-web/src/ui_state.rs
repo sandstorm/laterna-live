@@ -72,7 +72,7 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
     json!({
         "groups": groups, "entries": scenes, "layout": s.state.to_json(), "build": x.build,
         "mes": mes, "active": s.active, "log": s.log, "editor": x.editor,
-        "controller": controller(&s.controller), "sel": s.sel(), "beat": s.beat.page, "setupOffAir": s.outputs.setup.is_some_and(|w| w.off_air),
+        "controller": controller(&s.controller), "sel": s.sel(), "beat": s.beat.page, "setupOffAir": s.outputs.setup.as_ref().is_some_and(|w| w.off_air),
         "reloadPgm": s.reload_on_air, "onTop": s.on_top, "multiview": s.multiview,
     })
 }
@@ -92,9 +92,20 @@ pub fn outputs(s: &Snapshot, devices: Vec<(String, String, Vec<String>)>, syphon
         "down": s.mes.iter().flat_map(|m| down(&m.view)).collect::<Vec<_>>(),
         "devices": devices.into_iter().map(|(i, name, modes)| json!({"id": i, "name": name, "modes": modes})).collect::<Vec<_>>(),
         // the wizard: there, and running now (Setup shows it)
-        "setup": s.outputs.setup.map(|w| json!({"running": w.running})),
+        "setup": s.outputs.setup.as_ref().map(|w| json!({"running": w.running})),
         "syphon": syphon,
         "saves": saves,
+    })
+}
+
+/// The DeckLink setup as Setup draws it (GET|POST /api/setup): running, the question and its number, how it ended.
+pub fn wizard(s: &Snapshot) -> Value {
+    let w = s.outputs.setup.clone().unwrap_or_default();
+    json!({
+        "running": w.running,
+        "n": w.step.as_ref().map_or(0, |step| step.n),
+        "question": w.step.map(|step| step.question),
+        "ended": w.ended,
     })
 }
 

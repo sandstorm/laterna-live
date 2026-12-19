@@ -32,11 +32,12 @@ display, DeckLink card or Syphon server.
 
 ```
   Operate (ui/operate.html) ──WebSocket / POST──► parse::message ──► Command ──► Handle::send   (the Owner carries it out)
-  Setup (ui/setup.html) ──────── POST ──────────► parse::routing  ──► Command with a Reply ──► waits for the answer
-                                                                                         (applying waits for every ME)
+  Setup (ui/setup.html) ──────── POST ──────────► parse::routing  ──► Command with a RequestId ──► ask: waits until
+                                                                      the snapshot answers that id (applying waits for every ME)
 
   Handle::snapshot() ──► Arc<Snapshot> ──► ui_state::state ──► JSON text, built once per snapshot ──► every open Operate
-                                       └─► ui_state::outputs ──► GET /api/outputs
+                                       ├─► ui_state::outputs ──► GET /api/outputs
+                                       └─► ui_state::wizard  ──► GET|POST /api/setup (the DeckLink setup's question)
 ```
 
 The crate keeps no show state of its own. What it keeps is the UI's business: the PIN, the JSON last built,
@@ -66,7 +67,9 @@ let (url, _port) = start(config, handle)?;
 ## Output
 
 - **Commands** on the handle, one per press: `Command::Me(me, MeCommand::Cue(scene))`, `Command::Values(scene, …)`,
-  `Command::Outputs(OutputCommand::Route(request, reply))`, … Scenes are named by id, never by index.
+  `Command::Outputs(OutputCommand::Route(id, request))`, … Scenes are named by id, never by index. A POST of Setup
+  that has an answer (routing, retry, MEs, a DeckLink setup step) sends its command with a fresh `RequestId` and
+  answers the HTTP request once the snapshot carries that id (`Snapshot::answers`), 60 s at most.
 - **The URL** to print: `http://<lan address>:<port>/?pin=…` (and the machine's `.local` name, which survives DHCP).
 - Errors in a message go back to that UI only (`{"ok": false, "error": …}`); it shows them. A control's value
   (`ParamValue`) and what it follows (`Follow`) are parsed here; one that does not parse is such an error, naming the

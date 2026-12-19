@@ -24,7 +24,8 @@ is a frame number at a `Rate`; a scene's time in seconds is computed from it onc
 ```
  Handle::send(Command) ──► "switcher" thread (switcher::desk): carries out every command, keeps the state,
                             publishes the Snapshot after each batch, at least every 30 ms ──► Handle::snapshot()
-                               │ me::Cmd per ME            routing, setup: threads of their own (they wait for every ME)
+                               │ me::Cmd per ME            routing, retry, setup: threads of their own (they wait for every
+                               │                           ME); their answers go into the next Snapshot (`answers`)
                                ▼
  clock: ClockThread or the master ME ── Tick ──► "ME <name>" thread per ME (me::frame_loop), per tick:
      pace ─► commands ─► program (PGM/PVW, AUTO/CUT/FTB) ─► keys ─► compose feeds (Mixer) ─► Output::present

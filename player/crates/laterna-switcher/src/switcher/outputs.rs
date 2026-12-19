@@ -1,26 +1,31 @@
-//! Commands for the outputs: routing, identify, retry, windows, the show's frame rate, the DeckLink setup.
+//! Commands for the outputs: routing, identify, retry, windows, the show's frame rate, the DeckLink setup. The
+//! answers of those that wait for the MEs are kept by their threads (`record`) for the next snapshot.
 
-use laterna_core::api::command::{Command, MeId, OutputCommand, Reply, RouteAnswer, RouteRequest, WindowCommand};
+use laterna_core::api::answer::RequestId;
+use laterna_core::api::command::{Command, MeId, OutputCommand, RouteAnswer, RouteRequest, WindowCommand};
 
 use crate::clock::{ClockThread, Rate};
 use crate::me::{self, Cmd};
-use super::desk::Desk;
+use super::desk::{record, Desk};
 use super::{routing, setup};
+
+/// What a routing or retry gets while the setup has the cards.
+const SETUP_RUNS: &str = "the DeckLink setup is running";
 
 impl Desk {
     pub(super) fn outputs_command(&mut self, c: OutputCommand) {
         let n = self.mes.len();
-        let o = self.routing.clone();
+        let (o, answers) = (self.routing.clone(), self.answers.clone());
         match c {
-            OutputCommand::Route(req, reply) => {
-                let answer = |e: String| RouteAnswer { error: Some(e), ..Default::default() };
+            OutputCommand::Route(id, req) => {
+                let refused = |e: &str| RouteAnswer { error: Some(e.to_string()), ..Default::default() };
                 if o.setup.running() {
-                    return reply.send(answer("the DeckLink setup is running".into()));
+                    return record(&answers, |a| a.with_route(id, refused(SETUP_RUNS)));
                 }
                 let names: Vec<String> = o.mes.iter().map(|m| m.0.clone()).collect();
                 match routing::plan(&req, &names, &self.windows, self.displays.len()) {
-                    Ok(plan) => self.route(req, plan, reply),
-                    Err(e) => reply.send(answer(e)),
+                    Ok(plan) => self.route(id, req, plan),
+                    Err(e) => record(&answers, |a| a.with_route(id, refused(&e))),
                 }
             }
             OutputCommand::Identify(asks) => {
@@ -28,12 +33,15 @@ impl Desk {
                     h.send(Cmd::Identify(asks.clone()));
                 }
             }
-            OutputCommand::Retry(reply) => {
+            OutputCommand::Retry(id) => {
                 if o.setup.running() {
-                    return reply.send(Err("the DeckLink setup is running".into()));
+                    return record(&answers, |a| a.with_retry(id, Err(SETUP_RUNS.into())));
                 }
                 // (waits for every ME)
-                std::thread::spawn(move || reply.send(me::retry_outputs(&o.mes)));
+                std::thread::spawn(move || {
+                    let r = me::retry_outputs(&o.mes);
+                    record(&answers, |a| a.with_retry(id, r));
+                });
             }
             OutputCommand::ShowFps(fps) => self.set_show_fps(fps),
             OutputCommand::Window(MeId(i), w) if i < n => self.ports.windows.window(i, w),
@@ -53,21 +61,24 @@ impl Desk {
             OutputCommand::DisplayRate(MeId(i)) if i < n => self.ports.windows.display_rate(i, self.fps[i]),
             OutputCommand::ShowRate(MeId(i)) if i < n => self.show_rate(i),
             OutputCommand::DisplayRate(_) | OutputCommand::ShowRate(_) => {}
-            OutputCommand::Setup(req, reply) => {
+            OutputCommand::Setup(id, req) => {
                 // (an answer to the wizard waits for its next question)
-                std::thread::spawn(move || reply.send(setup::request(&o, req)));
+                std::thread::spawn(move || {
+                    let r = setup::request(&o, req);
+                    record(&answers, |a| a.with_setup(id, r));
+                });
             }
         }
     }
 
     /// A routing request: the windows as planned at once (what the next snapshot shows), applied on a
     /// thread of its own (it waits for every ME), then the windows opened or closed and the frame rate set.
-    pub(super) fn route(&mut self, req: RouteRequest, plan: routing::Plan, reply: Reply<RouteAnswer>) {
+    pub(super) fn route(&mut self, id: RequestId, req: RouteRequest, plan: routing::Plan) {
         let before = self.windows.clone();
         if let Some(w) = &plan.windows {
             self.windows = w.clone();
         }
-        let (o, show) = (self.routing.clone(), self.owner.handle());
+        let (o, show, answers) = (self.routing.clone(), self.owner.handle(), self.answers.clone());
         std::thread::spawn(move || {
             let mut answer = routing::put_routes(&o, &plan.routes, &plan.configs);
             if answer.error.is_none() || answer.partly {
@@ -83,7 +94,7 @@ impl Desk {
                     }
                 }
             }
-            reply.send(answer);
+            record(&answers, |a| a.with_route(id, answer));
         });
     }
 

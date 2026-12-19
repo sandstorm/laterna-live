@@ -2,12 +2,12 @@
 //! controller, an editor, a keyboard, a script). A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 
-use std::sync::mpsc::Sender;
-
 use laterna_algo_frametime::Rate;
 use laterna_source::ParamValue;
 use serde_json::Value;
 
+use crate::api::answer::RequestId;
+use crate::api::wizard::WizardAnswer;
 use crate::show::route::Route;
 use crate::show::state::{Follow, Layout, Role};
 
@@ -30,23 +30,6 @@ impl From<&str> for SceneId {
 /// An ME by its place in the show (show.json's order; the MEs do not change while the show runs).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct MeId(pub usize);
-
-/// Where the answer to a command goes (the asker waits for it on its own thread). Replies are not compared: two
-/// commands that differ only in where they answer are equal.
-#[derive(Debug)]
-pub struct Reply<T>(pub Sender<T>);
-
-impl<T> Reply<T> {
-    pub fn send(self, t: T) {
-        let _ = self.0.send(t);
-    }
-}
-
-impl<T> PartialEq for Reply<T> {
-    fn eq(&self, _: &Reply<T>) -> bool {
-        true
-    }
-}
 
 #[derive(PartialEq, Debug)]
 pub enum Command {
@@ -121,12 +104,12 @@ pub enum ValueCommand {
 /// The show's outputs: routing, output windows, devices.
 #[derive(PartialEq, Debug)]
 pub enum OutputCommand {
-    /// a new routing, applied to the running MEs and saved in show.json
-    Route(RouteRequest, Reply<RouteAnswer>),
+    /// a new routing, applied to the running MEs and saved in show.json (answer: `Answers::route`)
+    Route(RequestId, RouteRequest),
     /// these outputs show the test image for the next moment (asked again as long as it is wanted)
     Identify(Vec<IdentifyAsk>),
-    /// the outputs that failed are tried again now
-    Retry(Reply<Result<(), String>>),
+    /// the outputs that failed are tried again now (answer: `Answers::retry`)
+    Retry(RequestId),
     /// the show's frame rate from now on
     ShowFps(Rate),
     /// an ME's output window
@@ -137,8 +120,9 @@ pub enum OutputCommand {
     DisplayRate(MeId),
     /// the show runs at the refresh rate of the ME's output display (until it ends)
     ShowRate(MeId),
-    /// the DeckLink wizard: what it shows now (the wizard's questions are JSON)
-    Setup(SetupRequest, Reply<Value>),
+    /// the DeckLink setup started, answered, cancelled or looked at (answer: `Answers::setup`; what it shows:
+    /// `OutputsView::setup`)
+    Setup(RequestId, SetupRequest),
     /// the ME's output window is open, or hidden, now (the `Windows` port's answer)
     WindowShown(MeId, bool),
     /// the displays connected now, in the order `WindowCommand::Show` counts them
@@ -193,11 +177,11 @@ pub struct IdentifyAsk {
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum SetupRequest {
-    /// what to show now (a surface that asks counts as one that is there)
+    /// a surface shows it (the setup ends when none has for a while)
     Look,
     Start { simulate: bool },
     /// the answer to question n
-    Answer(u64, Value),
+    Answer(u64, WizardAnswer),
     Cancel,
 }
 
@@ -222,8 +206,8 @@ pub enum ShowCommand {
     /// a scene saved in the editor reloads on air too, or only on preview
     ReloadOnAir(bool),
     /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
-    /// starts the show again
-    Mes(Value, Reply<Result<(), String>>),
+    /// starts the show again (answer: `Answers::mes`)
+    Mes(RequestId, Value),
     /// what a hardware controller shows (the multiview shows it too)
     Controller(ControllerView),
 }

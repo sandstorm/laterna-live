@@ -47,7 +47,8 @@ assert!(Follow::from_json(&json!({"mode": "beat", "curve": "wobble"})).is_err())
          banks, hue, Costs
                                   │
  api/    Handle::send(Command) ───┼──► Owner::commands()      (whatever plays the show)
-         Handle::snapshot()  ◄────┴─── Owner::publish(Snapshot { mes: [MeSnapshot { view: MeView }], state, .. })
+         Handle::snapshot()  ◄────┴─── Owner::publish(Snapshot { mes: [MeSnapshot { view: MeView }], state, answers, .. })
+         (a command with a RequestId ──► its Answered { id, answer } in Snapshot::answers)
                                   │
  ports/  SourceLoader   scenes ──► Box<dyn Source>          Store        ShowState kept
          OutputFactory  routes ──► Box<dyn Output>          ConfigStore  show.json kept
@@ -63,6 +64,9 @@ Commands, from any thread; `send` never blocks:
 ```rust
 handle.send(Command::Me(MeId(0), MeCommand::Cue(SceneId("led/01-waves".into()))));  // then Cut, Auto, Ftb, Key(k, ..)
 handle.send(Command::Values(SceneId("led/01-waves".into()), ValueCommand::Set { name: "speed".into(), value: ParamValue::Float(0.5) }));
+// a command that has an answer names itself; the answer comes in the snapshot (below)
+let ask = RequestId::fresh();
+handle.send(Command::Outputs(OutputCommand::Retry(ask)));
 ```
 
 A port implemented once, e.g. where the state is kept:
@@ -76,7 +80,10 @@ impl Store for MyStore {
 
 ## Output
 
-The `Snapshot` is swapped whole, so a reader sees one moment:
+The `Snapshot` is swapped whole, so a reader sees one moment: everything that comes out of the show is in it, answers too. Only
+the latest answer per kind is kept (`Answers`: route, retry, mes, setup), which is enough while one operator at a
+time routes, saves MEs or runs the DeckLink setup; every surface sees it, and a reload or a second device shows the
+setup at the same question.
 
 ```rust
 let s = handle.snapshot();
@@ -84,6 +91,8 @@ s.mes[0].view.pgm; s.mes[0].view.pvw;  // Option<(scene id, ..)>: on air and nex
 s.mes[0].view.down;                    // outputs that failed and why
 s.state.values("led/01-waves");        // the scenes' values, presets, roles: what Store keeps
 s.outputs.routes;                      // the routing in effect
+s.outputs.setup;                       // the DeckLink setup: running, its question now (WizardStep), how it ended
+s.answers.retry.as_ref().filter(|a| a.id == ask); // Some(Answered { id, answer: Ok(()) }) once it is done
 ```
 
 ## Example: a control surface and the side that answers it

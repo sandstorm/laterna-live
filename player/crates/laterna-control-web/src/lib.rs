@@ -9,23 +9,25 @@
 //!   GET  /api/state   the state (Operate polls it while the socket is down)
 //!   POST /api/message a socket message (Operate while its socket is down); POST /api/act, /api/layout: one of them
 //!   /setup            Setup (ui/setup.html): GET|POST /api/outputs (parse::routing), POST /api/identify,
-//!                     POST /api/mes, GET|POST /api/setup (the DeckLink wizard)
+//!                     POST /api/mes, GET|POST /api/setup (the DeckLink setup); each POST waits for its answer in
+//!                     the snapshot (ask.rs)
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
 //!   /ui/<file>        the pages' scripts and styles
 //!   anything else     the editor (/edit, /patch/...), if there is one
 
+mod ask;
 mod images;
 mod ui_state;
 pub mod parse;
 
 use std::path::PathBuf;
-use std::sync::mpsc::channel;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
 use std::time::Duration;
 
-use laterna_core::api::command::{Command, OutputCommand, Reply, RouteAnswer, ShowCommand};
+use laterna_core::api::answer::RequestId;
+use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, SetupRequest, ShowCommand};
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::Snapshot;
 use serde_json::{json, Value};
@@ -82,9 +84,6 @@ struct Web {
     built: Mutex<Option<(Arc<Snapshot>, Arc<str>)>>,
 }
 
-/// How long Setup waits for an answer that needs the MEs (a routing waits for each).
-const ANSWER: Duration = Duration::from_secs(60);
-
 impl Web {
     /// The state as JSON text, built once per snapshot however many UIs are open.
     fn state_text(&self) -> Arc<str> {
@@ -98,13 +97,6 @@ impl Web {
         let text: Arc<str> = ui_state::state(&s, &extra).to_string().into();
         *built = Some((s, text.clone()));
         text
-    }
-
-    /// Sends a command that answers, and waits for the answer.
-    fn ask<T>(&self, command: impl FnOnce(Reply<T>) -> Command) -> Result<T, String> {
-        let (tx, rx) = channel();
-        self.show.send(command(Reply(tx)));
-        rx.recv_timeout(ANSWER).map_err(|_| "the switcher did not answer".to_string())
     }
 
     /// A message from the UI: sent; an answer only for an error.
@@ -126,12 +118,32 @@ impl Web {
         };
         match parse::routing(v) {
             Err(e) => done(Err(e)),
-            Ok(None) => done(self.ask(|r| Command::Outputs(OutputCommand::Retry(r))).and_then(|r| r)),
-            Ok(Some(req)) => match self.ask(|r| Command::Outputs(OutputCommand::Route(req, r))) {
+            Ok(None) => done(ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Retry(id)), |s| s.answers.retry.as_ref()).and_then(|(r, _)| r)),
+            Ok(Some(req)) => match ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Route(id, req)), |s| s.answers.route.as_ref()).map(|(a, _)| a) {
                 Ok(RouteAnswer { error: None, saved, .. }) => json!({"ok": true, "saved": saved}),
                 Ok(RouteAnswer { error: Some(e), partly, .. }) => json!({"ok": false, "error": e, "partly": partly}),
                 Err(e) => done(Err(e)),
             },
+        }
+    }
+
+    /// GET /api/setup: the DeckLink setup as it is; Setup is open (the setup ends when no surface shows it).
+    fn look_at_setup(&self) -> Value {
+        self.show.send(Command::Outputs(OutputCommand::Setup(RequestId::fresh(), SetupRequest::Look)));
+        ui_state::wizard(&self.show.snapshot())
+    }
+
+    /// POST /api/setup: started, answered or cancelled; the setup as the snapshot with the answer shows it.
+    fn setup(&self, request: Result<SetupRequest, String>) -> Value {
+        let answered = request.and_then(|r| ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Setup(id, r)), |s| s.answers.setup.as_ref()));
+        match answered {
+            Ok((Ok(()), s)) => ui_state::wizard(&s),
+            Ok((Err(e), s)) => {
+                let mut v = ui_state::wizard(&s);
+                v["error"] = json!(e);
+                v
+            }
+            Err(e) => json!({"error": e}),
         }
     }
 }
@@ -395,7 +407,7 @@ fn handle(mut req: Request, web: &Web) {
         // the show's MEs from now on (show.json): changed ones start again in place, another number restarts the show
         "/api/mes" if post => {
             let v = body(&mut req);
-            let r = match web.ask(|r| Command::Show(ShowCommand::Mes(v["mes"].clone(), r))).and_then(|r| r) {
+            let r = match ask::ask(&web.show, |id| Command::Show(ShowCommand::Mes(id, v["mes"].clone())), |s| s.answers.mes.as_ref()).and_then(|(r, _)| r) {
                 Ok(()) => {
                     MES_SAVED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     json!({"ok": true})
@@ -406,8 +418,7 @@ fn handle(mut req: Request, web: &Web) {
         }
         // the DeckLink wizard: what to show
         "/api/setup" => {
-            let ask = if post { parse::setup_request(&body(&mut req)) } else { laterna_core::api::command::SetupRequest::Look };
-            let r = web.ask(|r| Command::Outputs(OutputCommand::Setup(ask, r))).unwrap_or_else(|e| json!({"error": e}));
+            let r = if post { web.setup(parse::setup_request(&body(&mut req))) } else { web.look_at_setup() };
             json_response(req, &r);
         }
         p => {
