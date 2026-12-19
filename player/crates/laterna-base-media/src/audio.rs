@@ -196,12 +196,12 @@ impl AudioIn {
         self.sink().read(|h| h.samples)
     }
 
-    /// The mono samples after the `seen`-th, oldest first (of those still held); `seen` is brought up to date.
-    pub fn since(&self, seen: &mut u64) -> Vec<f32> {
+    /// The mono samples after the `seen`-th, oldest first (of those still held), and the position after them (for
+    /// the next call).
+    pub fn since(&self, seen: u64) -> (Vec<f32>, u64) {
         self.sink().read(|h| {
-            let n = (h.samples.saturating_sub(*seen) as usize).min(h.ring.len());
-            *seen = h.samples;
-            h.ring.range(h.ring.len() - n..).copied().collect()
+            let n = (h.samples.saturating_sub(seen) as usize).min(h.ring.len());
+            (h.ring.range(h.ring.len() - n..).copied().collect(), h.samples)
         })
     }
 
@@ -551,10 +551,11 @@ mod tests {
         until(0.0);
         PLUGGED.store(true, Ordering::Relaxed);
         until(2.0);
-        let mut seen = a.delivered();
+        let seen = a.delivered();
         std::thread::sleep(Duration::from_millis(30));
-        let new = a.since(&mut seen);
+        let (new, now) = a.since(seen);
         assert!(!new.is_empty() && new.len() % 4 == 0 && new.iter().all(|s| *s == 2.0), "{:?}", new);
+        assert_eq!(now, seen + new.len() as u64);
         assert_eq!((a.sample_rate(), opened.load(Ordering::Relaxed)), (88200.0, 2));
         // one that is not there at the start
         assert!(AudioIn::start::<()>("none".into(), watch, |_| Err("no".into())).is_err());

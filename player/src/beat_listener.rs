@@ -103,7 +103,8 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
             levels = Levels::new(i.sample_rate());
             memory.clear();
         }
-        let samples = i.since(&mut heard);
+        let (samples, now) = i.since(heard);
+        heard = now;
         let before = levels.hits();
         levels.push(&samples, settings.attack, settings.release);
         if samples.iter().any(|s| s.abs() > 0.001) {
