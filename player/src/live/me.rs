@@ -31,7 +31,7 @@ use super::automix::{Automix, Move, Sees};
 use super::slots::{Slots, SLOTS};
 use super::clock::{Clock, Tick};
 use crate::timing::{self, Lap, Stage, Stats, Times};
-use super::pool::{Entry, Pool};
+use super::pool::{Scene, Pool};
 use super::source::{catch, Source, Status};
 use super::reopen::{Cards, Reopen};
 use super::route::{Feed, Route, Sink};
@@ -636,7 +636,7 @@ struct Me {
     pgm_stale: bool,
     pool: Arc<Pool>,
     /// the pool's entries as of this frame
-    entries: Arc<Vec<Entry>>,
+    entries: Arc<Vec<Scene>>,
     clock: Arc<Clock>,
     master: bool,
     reader: usize,

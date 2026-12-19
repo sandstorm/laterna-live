@@ -82,29 +82,31 @@ pub struct Group {
     pub restart: Option<bool>,
 }
 
+/// A scene: an entry of the show, what the operator cues (a cables patch, an ISF shader or Shadertoy code; its
+/// content renders it).
 #[derive(Clone, Debug)]
-pub struct Entry {
+pub struct Scene {
     /// the patch folder relative to the show root, '/'-separated
     pub id: String,
     /// the patch folder's name
     pub name: String,
     pub group: usize,
     /// the file it shows (patch.json, image.glsl or *.fs)
-    pub patch: PathBuf,
+    pub file: PathBuf,
 }
 
 /// The group folders' patches: the groups in order, each sorted by name.
-pub fn scan(root: &Path, groups: &[Group]) -> Result<Vec<Entry>, String> {
+pub fn scan(root: &Path, groups: &[Group]) -> Result<Vec<Scene>, String> {
     let mut out = vec![];
     for (g, group) in groups.iter().enumerate() {
         let dir = std::fs::read_dir(&group.folder).map_err(|e| format!("{}: {}", group.folder.display(), e))?;
-        let mut v: Vec<Entry> = dir
+        let mut v: Vec<Scene> = dir
             .flatten()
             .map(|d| d.path())
             .filter_map(|p| {
                 let file = super::source::content_file(&p)?;
                 let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                Some(Entry { id: rel_id(root, &p), name, group: g, patch: file })
+                Some(Scene { id: rel_id(root, &p), name, group: g, file })
             })
             .collect();
         v.sort_by_key(|a| a.name.to_lowercase());
@@ -160,7 +162,7 @@ impl<T: Clone> Looked<T> {
 pub struct Pool {
     pub root: PathBuf,
     pub groups: Vec<Group>,
-    entries: RwLock<Arc<Vec<Entry>>>,
+    entries: RwLock<Arc<Vec<Scene>>>,
     /// per id: the last load error or unsupported ops
     notes: Mutex<HashMap<String, String>>,
     layout: Mutex<Value>,
@@ -243,7 +245,7 @@ impl Pool {
         })
     }
 
-    pub fn entries(&self) -> Arc<Vec<Entry>> {
+    pub fn entries(&self) -> Arc<Vec<Scene>> {
         self.entries.read().unwrap().clone()
     }
 
@@ -420,7 +422,7 @@ impl Pool {
 
     fn find_images(&self, id: &str) -> Vec<String> {
         let mut out = vec![];
-        if let Some(dir) = self.entries().iter().find(|e| e.id == id).and_then(|e| e.patch.parent().map(Path::to_path_buf)) {
+        if let Some(dir) = self.entries().iter().find(|e| e.id == id).and_then(|e| e.file.parent().map(Path::to_path_buf)) {
             out.extend(image_files(&dir));
         }
         out.extend(image_files(&self.root.join(IMAGES)).into_iter().map(|n| format!("{}{}/{}", SHOW_FILE, IMAGES, n)));
@@ -434,7 +436,7 @@ impl Pool {
         }
         Some(match choice.strip_prefix(SHOW_FILE) {
             Some(rest) => self.root.join(rest),
-            None => self.entries().iter().find(|e| e.id == id)?.patch.parent()?.join(choice),
+            None => self.entries().iter().find(|e| e.id == id)?.file.parent()?.join(choice),
         })
     }
 
@@ -491,7 +493,7 @@ impl Pool {
     /// The patch's own controls (empty while they are not known).
     pub fn own_params(&self, id: &str) -> Vec<Param> {
         let Some(e) = self.entries().iter().find(|e| e.id == id).cloned() else { return vec![] };
-        let mtime = self.saved.get(id, || super::source::stamp(&e.patch));
+        let mtime = self.saved.get(id, || super::source::stamp(&e.file));
         if let Some((t, d)) = self.defs.lock().unwrap().get(id) {
             if *t == mtime {
                 return d.clone();
@@ -501,7 +503,7 @@ impl Pool {
         let running = self.running(id).into_iter().find(|s| s.status() == super::source::Status::Ready).map(|s| s.params());
         let d = match running {
             Some(p) => p,
-            None if Kind::of(&e.patch) == Kind::Isf => laterna_isf::file_params(&e.patch).unwrap_or_default(),
+            None if Kind::of(&e.file) == Kind::Isf => laterna_isf::file_params(&e.file).unwrap_or_default(),
             None => return vec![],
         };
         self.defs.lock().unwrap().insert(id.to_string(), (mtime, d.clone()));
@@ -831,7 +833,7 @@ impl Pool {
     }
 
     /// The patch waits at its first frame until it goes on air.
-    pub fn restart(&self, e: &Entry) -> bool {
+    pub fn restart(&self, e: &Scene) -> bool {
         let l = self.layout.lock().unwrap();
         if let Some(b) = l["restart"].get(&e.id).and_then(|b| b.as_bool()) {
             return b;
@@ -845,10 +847,10 @@ impl Pool {
     /// The source for `e` at `size`: the one an ME of this size already runs (unless `fresh`: a new one, e.g. to
     /// wait at its first frame again), else a new one (`held`: waiting at its first frame).
     #[allow(clippy::too_many_arguments)]
-    pub fn source(&self, e: &Entry, size: (i32, i32), fresh: bool, held: bool, group: ShareGroup, log: Log, tag: String) -> Result<Arc<Source>, String> {
-        let mtime = super::source::stamp(&e.patch);
+    pub fn source(&self, e: &Scene, size: (i32, i32), fresh: bool, held: bool, group: ShareGroup, log: Log, tag: String) -> Result<Arc<Source>, String> {
+        let mtime = super::source::stamp(&e.file);
         let scale = self.scale(&e.id);
-        let key = (e.patch.clone(), mtime, size, scale);
+        let key = (e.file.clone(), mtime, size, scale);
         let mut map = self.sources.lock().unwrap();
         map.retain(|_, w| w.strong_count() > 0);
         if !fresh {
@@ -856,7 +858,7 @@ impl Pool {
                 return Ok(s);
             }
         }
-        let s = Arc::new(Source::spawn(e.id.clone(), e.patch.to_string_lossy().into_owned(), group, size, scale, held, log, tag)?);
+        let s = Arc::new(Source::spawn(e.id.clone(), e.file.to_string_lossy().into_owned(), group, size, scale, held, log, tag)?);
         // the values set on the page, from its first frame
         for (n, v) in self.values(&e.id) {
             s.set_param(&n, self.for_content(v));
@@ -880,8 +882,8 @@ impl Pool {
         let first = st.1.is_none();
         st.1 = Some(std::time::Instant::now());
         let mut out = vec![];
-        for e in self.entries().iter().filter(|e| super::source::Kind::of(&e.patch) != super::source::Kind::Cables) {
-            let now = super::source::stamp(&e.patch);
+        for e in self.entries().iter().filter(|e| super::source::Kind::of(&e.file) != super::source::Kind::Cables) {
+            let now = super::source::stamp(&e.file);
             let before = st.0.insert(e.id.clone(), now);
             if !first && before.is_some_and(|b| b != now) {
                 out.push(e.id.clone());
@@ -895,7 +897,7 @@ impl Pool {
     pub fn live_sources(&self, id: &str) -> usize {
         let e = self.entries().iter().find(|e| e.id == id).cloned();
         let map = self.sources.lock().unwrap();
-        map.iter().filter(|(k, w)| e.as_ref().is_some_and(|e| k.0 == e.patch) && w.strong_count() > 0).count()
+        map.iter().filter(|(k, w)| e.as_ref().is_some_and(|e| k.0 == e.file) && w.strong_count() > 0).count()
     }
 }
 
@@ -979,12 +981,12 @@ pub fn clean_layout(v: &Value) -> Option<Value> {
 /// A version 2 layout (or the per-folder ones merged into that shape) as version 3, for these patches: roles that
 /// differ from the name become "*" visibility (and restart, which followed the role), an ME's stars the
 /// visibility of its rows (a row without stars showed all of its section).
-fn upgrade(l: Value, entries: &[Entry]) -> Value {
+fn upgrade(l: Value, entries: &[Scene]) -> Value {
     if l["version"] == 3 {
         return clean_layout(&l).unwrap_or_else(|| json!({"version": 3, "order": [], "restart": {}, "cap": {}, "vis": {}}));
     }
     let has = |k: &str, id: &str| l[k].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(id)));
-    let key = |e: &Entry| if has("keys", &e.id) { true } else if has("scenes", &e.id) { false } else { key_by_name(&e.name) };
+    let key = |e: &Scene| if has("keys", &e.id) { true } else if has("scenes", &e.id) { false } else { key_by_name(&e.name) };
     let rows: Vec<String> = ["pvw", "pgm"].iter().map(|r| r.to_string()).chain((1..=super::me::MAX_KEYS).map(|k| format!("dsk{}", k))).collect();
     let on_row = |row: &str, k: bool| if row.starts_with("dsk") { k } else { !k };
     let mut restart = l["restart"].as_object().cloned().unwrap_or_default();

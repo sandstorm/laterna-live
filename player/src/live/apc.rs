@@ -33,7 +33,7 @@ use serde_json::{json, Value};
 
 use super::me::MeView;
 use super::layers::{layers, visible, Slots};
-use super::pool::{Entry, Pool, PRESETS};
+use super::pool::{Scene, Pool, PRESETS};
 use super::web::WebAct;
 use super::Action;
 
@@ -260,7 +260,7 @@ struct Snap {
     me: usize,
     me_name: String,
     view: MeView,
-    entries: Arc<Vec<Entry>>,
+    entries: Arc<Vec<Scene>>,
     layers: Slots,
     /// the one shown
     layer: usize,
@@ -278,7 +278,7 @@ impl Snap {
         self.view.keys.len()
     }
     /// a patch's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (as the page decides it)
-    fn visible(&self, row: &str, e: &Entry) -> bool {
+    fn visible(&self, row: &str, e: &Scene) -> bool {
         visible(&self.layout, &self.me_name, row, e)
     }
     fn sel_id(&self) -> Option<String> {
@@ -635,8 +635,8 @@ pub mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    pub fn entry(id: &str) -> Entry {
-        Entry { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, patch: PathBuf::new() }
+    pub fn entry(id: &str) -> Scene {
+        Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, file: PathBuf::new() }
     }
 
     /// A surface on a pool of two shaders (each with a "level" slider), one ME with two key layers.

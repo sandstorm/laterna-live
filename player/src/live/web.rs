@@ -782,7 +782,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
         .map(|e| {
             let url = e.id.replace(' ', "%20");
             let thumb = shared.edit_root.as_ref().and_then(|root| pool.screenshot(root, &e.id)).map(|(x, t)| format!("/patch/{}/screenshot.{}?t={}", url, x, t));
-            let kind = super::source::Kind::of(&e.patch);
+            let kind = super::source::Kind::of(&e.file);
             let params = pool.param_defs(&e.id);
             // an image control's choices (the files of the patch's folder and the show's images/)
             let images = params.iter().any(|p| p.kind == laterna_core::content::ParamKind::Image).then(|| pool.image_choices(&e.id));

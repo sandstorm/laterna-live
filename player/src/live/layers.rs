@@ -6,7 +6,7 @@
 
 use serde_json::{json, Map, Value};
 
-use super::pool::{key_by_name, Entry};
+use super::pool::{key_by_name, Scene};
 
 pub const LAYERS: usize = 8;
 /// columns of a layer; the controller has the first 8
@@ -17,7 +17,7 @@ pub type Slots = Vec<Vec<Option<usize>>>;
 
 /// The page's rule (control.html `visible`): the ME's setting, else "*", else by name (key- / lt- on the key rows,
 /// the others on PVW / PGM); PGM follows PVW.
-pub fn visible(layout: &Value, me: &str, row: &str, e: &Entry) -> bool {
+pub fn visible(layout: &Value, me: &str, row: &str, e: &Scene) -> bool {
     let row = if row == "pgm" { "pvw" } else { row };
     let own = layout["vis"][me][row][&e.id].as_bool();
     let all = layout["vis"]["*"][row][&e.id].as_bool();
@@ -25,7 +25,7 @@ pub fn visible(layout: &Value, me: &str, row: &str, e: &Entry) -> bool {
 }
 
 /// The patches with a button on this ME, group by group: the layout's order first, the rest as the pool lists them.
-fn in_order(layout: &Value, me: &str, entries: &[Entry], keys: usize) -> Vec<usize> {
+fn in_order(layout: &Value, me: &str, entries: &[Scene], keys: usize) -> Vec<usize> {
     let mut cols: Vec<usize> = layout["order"].as_array().into_iter().flatten().filter_map(|id| entries.iter().position(|e| Some(e.id.as_str()) == id.as_str())).collect();
     for i in 0..entries.len() {
         if !cols.contains(&i) {
@@ -38,7 +38,7 @@ fn in_order(layout: &Value, me: &str, entries: &[Entry], keys: usize) -> Vec<usi
 }
 
 /// The layers of an ME (the page has the same: control.html `layersOf`).
-pub fn layers(layout: &Value, me: &str, entries: &[Entry], keys: usize) -> Slots {
+pub fn layers(layout: &Value, me: &str, entries: &[Scene], keys: usize) -> Slots {
     let own = &layout["layers"][me];
     let mut all: Slots = match own["slots"].as_array() {
         Some(ls) => ls.iter().map(|l| l.as_array().into_iter().flatten().map(|id| entries.iter().position(|e| Some(e.id.as_str()) == id.as_str())).collect()).collect(),
@@ -90,7 +90,7 @@ mod tests {
         (two[0].group, two[2].group) = (1, 1);
         assert_eq!(in_order(&json!({"order": ["b/z"]}), "LED", &two, 0), vec![1, 2, 0], "group by group, as on the page");
 
-        let many: Vec<Entry> = (0..20).map(|i| entry(&format!("g/{:02}", i))).collect();
+        let many: Vec<Scene> = (0..20).map(|i| entry(&format!("g/{:02}", i))).collect();
         let l = layers(&json!({}), "LED", &many, 0);
         assert_eq!((l.len(), l[0].len(), l[1][0], l[2].len(), l[3].len()), (LAYERS, 8, Some(8), 4, 0));
         assert_eq!(layers(&json!({"layers": {"LED": {"cols": 12}}}), "LED", &many, 0)[1].len(), 8);

@@ -13,7 +13,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use super::me::{say, MeView, Log};
-use super::pool::{Entry, Pool};
+use super::pool::{Scene, Pool};
 
 /// the show starts first
 const AFTER: Duration = Duration::from_secs(20);
@@ -93,7 +93,7 @@ fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mute
     if !wait(AFTER, stop) {
         return;
     }
-    let todo: Vec<Entry> = pool.entries().iter().filter(|e| pool.screenshot(root, &e.id).is_none() && !gave_none(&e.patch)).cloned().collect();
+    let todo: Vec<Scene> = pool.entries().iter().filter(|e| pool.screenshot(root, &e.id).is_none() && !gave_none(&e.file)).cloned().collect();
     if todo.is_empty() {
         return;
     }
@@ -104,7 +104,7 @@ fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mute
             return;
         }
         let size = size_for(&pool.groups[e.group].folder, mes);
-        match shot(&exe, &e.patch, size, stop).and_then(|png| {
+        match shot(&exe, &e.file, size, stop).and_then(|png| {
             let dir = root.join(&e.id);
             // (the editor may have saved one meanwhile)
             if pool.screenshot(root, &e.id).is_some() {
@@ -117,7 +117,7 @@ fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mute
             Ok(()) => made += 1,
             Err(_) if stop.load(Ordering::Relaxed) => return,
             Err(why) => {
-                let _ = std::fs::write(e.patch.with_file_name(NONE), &why);
+                let _ = std::fs::write(e.file.with_file_name(NONE), &why);
                 without.push(format!("{} ({})", e.id, why));
             }
         }
