@@ -3,7 +3,7 @@
 // build` needs no Node. `--check`: writes nothing, fails when a committed bundle differs from a fresh one.
 //   node build.ts [--check]        (mise r ui:build; cargo test runs --check)
 import * as esbuild from "esbuild";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,12 +20,21 @@ const result = await esbuild.build({
   target: ["safari16", "chrome110", "firefox110"],
   charset: "utf8",
   legalComments: "inline",
-  write: !check,
+  write: false,
   logLevel: check ? "error" : "info",
 });
 
-if (check) {
-  const stale = result.outputFiles!.filter((f) => {
+// esbuild names each bundled module in a comment, by its path as found: from another git worktree that path may
+// lead through the main checkout. Shortened to `node_modules/…`, a bundle is the same wherever it is built.
+const bundles = result.outputFiles!.map((f) => ({
+  path: f.path,
+  text: f.text.replace(/^\/\/ [^\n]*?(node_modules\/)/gm, "// $1"),
+}));
+
+if (!check) {
+  for (const b of bundles) writeFileSync(b.path, b.text);
+} else {
+  const stale = bundles.filter((f) => {
     const committed = existsSync(f.path) ? readFileSync(f.path, "utf8") : "";
     return committed !== f.text;
   });

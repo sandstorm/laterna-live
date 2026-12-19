@@ -1,4 +1,4 @@
-// ../../../../../player/crates/laterna-control-web/node_modules/htl/dist/index.js
+// node_modules/htl/dist/index.js
 function renderHtml(string) {
   const template = document.createElement("template");
   template.innerHTML = string;
@@ -752,7 +752,7 @@ function setStyles(style, values) {
   }
 }
 
-// ../../../../../player/crates/laterna-control-web/node_modules/idiomorph/dist/idiomorph.esm.js
+// node_modules/idiomorph/dist/idiomorph.esm.js
 var Idiomorph = (function() {
   "use strict";
   const noOp = () => {
