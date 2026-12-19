@@ -1988,6 +1988,52 @@ function renderResult(r, answer, cancel) {
   );
 }
 
+// src/ui/setup/trim.ts
+var trimDragged = null;
+var trimSentAt = 0;
+var trimTimer;
+async function sendTrim() {
+  trimSentAt = Date.now();
+  try {
+    const answer = await postJson("/api/outputs", { routes: setup.applied.map((a) => ({ ...a })), trim: true });
+    byId("msg").textContent = answer.ok ? "" : "brightness not applied: " + answer.error;
+  } catch {
+    byId("msg").textContent = "switcher not reachable";
+  }
+}
+function setTrim(r, i, trim) {
+  if (trimDragged !== outputKey(r)) {
+    trimDragged = outputKey(r);
+    setup.undo.push({ routes: copyRoutes(setup.applied), what: `${title(r)[1]}: brightness` });
+    byId("undo").disabled = false;
+  }
+  setup.draft[i].trim = trim;
+  const applied = setup.applied.find((x) => outputKey(x) === outputKey(r));
+  if (applied) applied.trim = trim;
+  clearTimeout(trimTimer);
+  const wait = 150 - (Date.now() - trimSentAt);
+  if (wait <= 0) sendTrim();
+  else trimTimer = setTimeout(sendTrim, wait);
+}
+function brightnessControl(r, i) {
+  const trim = r.trim ?? 1;
+  const shown2 = (t) => `${Math.round(t * 100)}%`;
+  const drag = (ev) => {
+    const range = ev.currentTarget;
+    const t = Number(range.value);
+    range.nextElementSibling.textContent = shown2(t);
+    range.parentElement.classList.toggle("low", t < 0.995);
+    setTrim(r, i, t);
+  };
+  const release = () => {
+    clearTimeout(trimTimer);
+    trimDragged = null;
+    sendTrim();
+  };
+  return html2`<label class=${classes("trim", trim < 0.995 && "low")}>brightness<input type="range" min="0" max="1" step="0.01"
+    value=${trim} oninput=${drag} onchange=${release}><b>${shown2(trim)}</b></label>`;
+}
+
 // src/ui/setup/cards.ts
 var notOnTheCard = (ev) => ev.stopPropagation();
 function edit(change) {
@@ -2193,50 +2239,6 @@ function addButtons() {
   }
   if (!info().devices.length) buttons.push(html2`<span class="note">no DeckLink devices found (driver installed? card connected?)</span>`);
   return buttons;
-}
-var trimDragged = null;
-var trimSentAt = 0;
-var trimTimer;
-async function sendTrim() {
-  trimSentAt = Date.now();
-  try {
-    const answer = await postJson("/api/outputs", { routes: setup.applied.map((a) => ({ ...a })), trim: true });
-    byId("msg").textContent = answer.ok ? "" : "brightness not applied: " + answer.error;
-  } catch {
-    byId("msg").textContent = "switcher not reachable";
-  }
-}
-function setTrim(r, i, trim) {
-  if (trimDragged !== outputKey(r)) {
-    trimDragged = outputKey(r);
-    setup.undo.push({ routes: copyRoutes(setup.applied), what: `${title(r)[1]}: brightness` });
-    byId("undo").disabled = false;
-  }
-  setup.draft[i].trim = trim;
-  const applied = setup.applied.find((x) => outputKey(x) === outputKey(r));
-  if (applied) applied.trim = trim;
-  clearTimeout(trimTimer);
-  const wait = 150 - (Date.now() - trimSentAt);
-  if (wait <= 0) sendTrim();
-  else trimTimer = setTimeout(sendTrim, wait);
-}
-function brightnessControl(r, i) {
-  const trim = r.trim ?? 1;
-  const shown2 = (t) => `${Math.round(t * 100)}%`;
-  const drag = (ev) => {
-    const range = ev.currentTarget;
-    const t = Number(range.value);
-    range.nextElementSibling.textContent = shown2(t);
-    range.parentElement.classList.toggle("low", t < 0.995);
-    setTrim(r, i, t);
-  };
-  const release = () => {
-    clearTimeout(trimTimer);
-    trimDragged = null;
-    sendTrim();
-  };
-  return html2`<label class=${classes("trim", trim < 0.995 && "low")}>brightness<input type="range" min="0" max="1" step="0.01"
-    value=${trim} oninput=${drag} onchange=${release}><b>${shown2(trim)}</b></label>`;
 }
 
 // src/ui/setup/board.ts

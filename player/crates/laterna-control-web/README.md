@@ -90,41 +90,63 @@ assert!(parse::message(&json!({"act": {"action": "cue"}}), &seen).is_err()); // 
 
 ## The UI's files
 
-Plain HTML shells with ES modules and CSS (no build step), compiled into the crate and served at `/ui/<file>` behind
-the PIN like everything else. At load a module only wires its own part of the page (with the helpers of
-common.js and widgets.js); everything else runs from event handlers and `render`, so modules may import each other
-in a circle (Setup's do). A new file goes into `UI_FILES` in `lib.rs` (a test fails otherwise; another runs
-`node --check` on every module where Node is installed).
+TypeScript (strict) in `src/ui/`, bundled by esbuild into one ES module per page, `src/ui/bundle/operate.js` and
+`setup.js`; those and the CSS are compiled into the crate and served at `/ui/<file>` behind the PIN like everything
+else. The bundles are committed, so `cargo build` needs no Node. The build tools are npm packages of this crate
+(`package.json`, pinned in `package-lock.json`, devDependencies only): `typescript` (the checker), `esbuild`, and
+`htl` and `idiomorph`, which end up in the bundles.
+
+```sh
+mise r ui:install   # npm ci into node_modules (once, and when the lockfile changes)
+mise r ui:check     # tsc: the type check
+mise r ui:build     # the bundles (laterna:build runs it first)
+```
+
+`cargo test` type-checks and fails when a bundle is not that of the sources, where the tools are installed (else it
+says it skipped). A new CSS file goes into `UI_FILES` in `lib.rs` (a test fails otherwise).
+
+How a view is written: `html` from common.ts (Observable's Hypertext Literal: values are escaped, an attribute that
+is null or false is left out, `onclick=${f}` sets the handler, line breaks in a template are only formatting). A view
+drawn whole from each state goes into the page with `morphChildren` (idiomorph): what stays keeps its focus, an open
+menu and its scroll position. The grid and the SEL strip change many times a second; they are built when the layout
+or the scene changes, and in between only their classes and values are set. The JSON the switcher sends and takes is
+typed in `ui/types.ts`, by hand after ui_state.rs and parse.rs.
 
 ```
-src/ui/common.js, common.css   both parts: $ / el / button, post / getJson; the colours
-src/ui/operate.html            Operate: the page, its build and socket port, modulepreload of every module
-  operate/main.js      render: every state the show sends, the keys for a keyboard
-  operate/link.js      the WebSocket and polling, message / act, the state as last received
-  operate/view.js      grid or arrange mode, and when either is built again
-  operate/layout.js    the show's layout (order, visibility per row, names, caps), saved and pending
-  operate/banks.js     the 8 banks of an ME, the one shown, a scene's rows
-  operate/grid.js      the grid (banks, SEL, KEY, PGM, PVW) and its tally
-  operate/arrange.js   the arrange mode: every bank of the ME, scenes dragged into place
-  operate/strip.js     the SEL strip: the selected scene, presets, its controls kept up to date
-  operate/controls.js  one control per kind (fader, hue fader, switch, choice, pad, images, text, event)
-  operate/settings.js  a scene's restart on take, frame rate, resolution, name, rows
-  operate/follow.js    what a value follows (beat or sound), its flyout
-  operate/beat.js      tempo, TAP, the sound input
-  operate/mes.js       the ME bar and the red alarm bar
-  operate/health.js    dropped frames and load (sparklines), a scene's cost
-  operate/master.js    the ME's brightness, the APC's fader marks
-  operate/more.js      behind ⋯: AUTO rate, keys, automix, switches, the log
-  operate/flyout.js, widgets.js, awake.js   flyouts; slider, fader, name field; the iPad's display stays on
+src/ui/types.ts                the JSON of ui_state.rs and parse.rs (Operate's state and messages, Setup's routing,
+                               the DeckLink wizard)
+src/ui/common.ts, common.css   both pages: byId, html / svg templates, morphChildren, post / getJson; the colours
+src/ui/operate.html            Operate: the page, its build and socket port
+  operate/main.ts      render: every state the show sends, the keys for a keyboard
+  operate/link.ts      the WebSocket and polling, message / act, the state as last received
+  operate/view.ts      grid or arrange mode, and when either is built again
+  operate/layout.ts    the show's layout (order, visibility per row, names, caps), saved and pending
+  operate/banks.ts     the 8 banks of an ME, the one shown, a scene's rows
+  operate/grid.ts      the grid (banks, SEL, KEY, PGM, PVW) and its tally
+  operate/arrange.ts   the arrange mode: every bank of the ME, scenes dragged into place
+  operate/slots.ts     what arrange changes: a scene put in a place, the column count, a bank's name, RESET
+  operate/strip.ts     the SEL strip: the selected scene, presets, its controls kept up to date
+  operate/controls.ts  one control per kind (fader, hue fader, switch, choice, pad, images, text, event)
+  operate/pad.ts, images.ts   the point and image controls
+  operate/settings.ts  a scene's restart on take, frame rate, resolution, name, rows
+  operate/follow.ts    what a value follows (beat or sound), its flyout
+  operate/beat.ts      tempo, TAP, the sound input
+  operate/mes.ts       the ME bar and the red alarm bar
+  operate/health.ts    dropped frames and load (sparklines), a scene's cost
+  operate/master.ts    the ME's brightness, the APC's fader marks
+  operate/more.ts      behind ⋯: AUTO rate, keys, automix, switches, the log
+  operate/flyout.ts, widgets.ts, awake.ts   flyouts; slider, fader, name field; the iPad's display stays on
   operate/base.css, grid.css, strip.css     in this order
 src/ui/setup.html              Setup
-  setup/main.js        loads the routing, polls which outputs are down
-  setup/state.js       the routing applied and as edited, sent to the show, undo
-  setup/board.js       render: MEs and feeds, outputs, the wires between
-  setup/cards.js       an output's card, an ME's feeds, the add buttons, an output's brightness
-  setup/model.js       feeds, DeckLink specs, an output's key
-  setup/identify.js    the test image on the outputs
-  setup/me.js          an ME's settings (the show starts again)
-  setup/wizard.js      the DeckLink wizard
+  setup/main.ts        loads the routing, polls which outputs are down
+  setup/state.ts       the routing applied and as edited, sent to the show, undo
+  setup/board.ts       render: MEs and feeds, outputs, the wires between
+  setup/cards.ts       an output's card, an ME's feeds, the add buttons, an output's brightness
+  setup/trim.ts        an output's brightness, live while dragged
+  setup/model.ts       feeds, DeckLink specs, an output's key
+  setup/identify.ts    the test image on the outputs
+  setup/me.ts          an ME's settings (the show starts again)
+  setup/wizard.ts      the DeckLink wizard
   setup/setup.css
+src/ui/bundle/         operate.js, setup.js: built by build.ts, committed
 ```

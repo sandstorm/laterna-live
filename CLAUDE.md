@@ -10,7 +10,9 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is cu
 - Maximum runtime performance: native ops in Rust, **no JavaScript engine** in the player, no Electron/web shell.
   The cables editor UI stays in the browser.
 - **No Python.** Scripts/tooling are TypeScript run directly by Node 22 (type stripping, no npm packages), started via
-  **mise tasks** (`mise.toml`).
+  **mise tasks** (`mise.toml`). The one exception is the Web UI's build (owner 2026-12-19: "for these NPM loading is
+  fine, simply ensure NPM stays small"): TypeScript, esbuild, htl, idiomorph as pinned devDependencies of
+  laterna-control-web; the browser gets only the bundles, served from the binary.
 - **The owner runs conformance, not the agent** (2026-12-19: "I need to render conformance, you cannot"). Never run
   `conformance/reference.ts`, `conformance/native.ts`, `mise r conformance*`, or bulk renders, whatever the output
   folder (the agent's shell only gets ANGLE's software renderer). Check changes with `cargo test`, `list-ops`; then
@@ -48,6 +50,7 @@ node conformance/native.ts    --suite ops --only <case-id>   # one case, native 
 node conformance/report.ts    # → out/report/index.html + results.json
 node tools/vendor-shaders.ts  # copy op shader attachments from .deps/cables into player/crates/laterna-source-cables/shaders (add op names in the list)
 cd player && cargo test --release
+mise r ui:check               # the Web UI's type check (tsc, strict); mise r ui:build: its bundles (committed; laterna:build runs it)
 CONF_DEBUG_EVAL='<js expr>' node conformance/reference.ts --only <id>   # print a JS value from the reference page after the last frame
 CONF_TRACE_RANDOM=1 node conformance/reference.ts --only <id> --force   # Math.random draws by caller (reference); the player prints its counts per frame with the same variable
 ```
@@ -126,7 +129,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `io` (adapters, implement `Output`, depend only on core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (shim, vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on core + base / algo, never on each
-    other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html` and their modules; UI JSON to
+    other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; UI JSON to
     `Command`, `Snapshot` to UI JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (CLI, the output

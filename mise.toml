@@ -1,5 +1,5 @@
 [tools]
-node = "22"     # runs the TypeScript conformance harness directly (no npm packages)
+node = "22"     # runs the TypeScript conformance harness directly (no npm packages); npm only for the Web UI's build (ui:install)
 rust = "stable" # builds the native player
 usage = "6.12.1" # shell completion of task flags (mise completion zsh|bash|fish)
 

@@ -2397,10 +2397,117 @@ function followEditor(id, p, at) {
   draw2();
 }
 
+// src/ui/operate/pad.ts
+function meSize(fallback) {
+  return state?.mes?.[state.active]?.size ?? fallback;
+}
+function pointRange(p) {
+  if (Array.isArray(p.min) && Array.isArray(p.max) && p.max[0] > p.min[0] && p.max[1] > p.min[1]) return { min: p.min, max: p.max };
+  const defaults = Array.isArray(p.default) ? p.default : [];
+  const inPixels = defaults.some((v) => Math.abs(v) > 1);
+  return { min: [0, 0], max: inPixels ? meSize([1920, 1080]) : [1, 1] };
+}
+function pointControl(p, { box, value, send: send2 }) {
+  const range = pointRange(p);
+  const size = meSize([16, 9]);
+  const pad = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}><div class="hx"></div><div class="hy"></div><div class="dot"></div></div>`;
+  const [horizontal, vertical, dot] = pad.children;
+  let point = [0, 0];
+  const fraction = (v, k) => (v - range.min[k]) / (range.max[k] - range.min[k]);
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const show = () => {
+    const left = clamp(fraction(point[0], 0)) * 100 + "%";
+    const top = (1 - clamp(fraction(point[1], 1))) * 100 + "%";
+    dot.style.left = vertical.style.left = left;
+    dot.style.top = horizontal.style.top = top;
+    value.textContent = point.map(formatValue).join(", ");
+  };
+  const moveTo = (ev) => {
+    const r = pad.getBoundingClientRect();
+    const fx = clamp((ev.clientX - r.left) / r.width);
+    const fy = clamp(1 - (ev.clientY - r.top) / r.height);
+    point = [range.min[0] + fx * (range.max[0] - range.min[0]), range.min[1] + fy * (range.max[1] - range.min[1])];
+    show();
+    send2(point);
+  };
+  const done = () => doneEditing(p.name);
+  pad.addEventListener("pointerdown", (ev) => {
+    startEditing(p.name);
+    pad.setPointerCapture(ev.pointerId);
+    moveTo(ev);
+  });
+  pad.addEventListener("pointermove", (ev) => {
+    if (pad.hasPointerCapture(ev.pointerId)) moveTo(ev);
+  });
+  pad.addEventListener("pointerup", done);
+  pad.addEventListener("pointercancel", done);
+  pad.addEventListener("dblclick", () => {
+    point = [...p.default];
+    show();
+    send2(point);
+  });
+  box.append(pad);
+  box.sync = (v) => {
+    if (!Array.isArray(v)) return;
+    point = [Number(v[0]) || 0, Number(v[1]) || 0];
+    show();
+  };
+}
+
+// src/ui/operate/images.ts
+async function upload(file) {
+  try {
+    const response = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+    const answer = await response.json();
+    if (answer.ok) return answer.value ?? null;
+    byId("hint").textContent = answer.error ?? "";
+  } catch (error) {
+    byId("hint").textContent = "upload: " + error;
+  }
+  return null;
+}
+function imageControl(e, { box, value, send: send2 }) {
+  box.classList.add("wide");
+  const shortName = (choice2) => choice2.replace(/^show:images\//, "");
+  const thumbnail = (choice2) => `/api/image?id=${encodeURIComponent(e.id)}&f=${encodeURIComponent(choice2)}`;
+  const buttons = (e.images ?? []).map((choice2) => {
+    const choose = () => {
+      box.sync(choice2);
+      send2(choice2);
+    };
+    return html2`<button title=${choice2} data-choice=${choice2} onclick=${choose}><img loading="lazy" src=${thumbnail(choice2)}><span>${shortName(choice2)}</span></button>`;
+  });
+  const picker = html2`<label>＋ upload<input type="file" accept="image/png,image/jpeg,image/webp"></label>`;
+  const file = picker.querySelector("input");
+  file.onchange = async () => {
+    const chosen = file.files?.[0];
+    if (!chosen) return;
+    picker.firstChild.textContent = "uploading…";
+    const uploaded = await upload(chosen);
+    if (uploaded !== null) {
+      box.sync(uploaded);
+      send2(uploaded);
+    }
+    picker.firstChild.textContent = "＋ upload";
+    file.value = "";
+  };
+  box.append(html2`<div class="imgs">${buttons}${picker}</div>`);
+  box.sync = (v) => {
+    value.textContent = shortName(String(v ?? ""));
+    for (const b of buttons) b.classList.toggle("on", b.dataset.choice === v);
+  };
+}
+
 // src/ui/operate/controls.ts
 var editing = null;
 function stopEditing() {
   editing = null;
+}
+function startEditing(name) {
+  editing = name;
+}
+function doneEditing(name) {
+  if (editing === name) editing = null;
 }
 var AUDIO = "@audio";
 function ranged(p) {
@@ -2423,15 +2530,6 @@ function sendSoon(key, m) {
 function setParam(id, name, value) {
   sendSoon(id + "\n" + name, { param: { id, name, value } });
 }
-function meSize(fallback) {
-  return state?.mes?.[state.active]?.size ?? fallback;
-}
-function pointRange(p) {
-  if (Array.isArray(p.min) && Array.isArray(p.max) && p.max[0] > p.min[0] && p.max[1] > p.min[1]) return { min: p.min, max: p.max };
-  const defaults = Array.isArray(p.default) ? p.default : [];
-  const inPixels = defaults.some((v) => Math.abs(v) > 1);
-  return { min: [0, 0], max: inPixels ? meSize([1920, 1080]) : [1, 1] };
-}
 function onAir(id) {
   return (state?.mes ?? []).some((me) => {
     const mixingIn = me.mix != null && me.pvw?.name === id;
@@ -2439,11 +2537,9 @@ function onAir(id) {
   });
 }
 function holdWhileEditing(input, name) {
-  const done = () => {
-    if (editing === name) editing = null;
-  };
-  input.addEventListener("pointerdown", () => editing = name);
-  input.addEventListener("focus", () => editing = name);
+  const done = () => doneEditing(name);
+  input.addEventListener("pointerdown", () => startEditing(name));
+  input.addEventListener("focus", () => startEditing(name));
   input.addEventListener("pointerup", done);
   input.addEventListener("pointercancel", done);
   input.addEventListener("blur", done);
@@ -2536,96 +2632,6 @@ function colorControl(e, p, { box, value, send: send2 }) {
     field.value = toHex(v);
     value.textContent = field.value;
     if (!dragging2 && hue != null) f.show(hue);
-  };
-}
-function pointControl(p, { box, value, send: send2 }) {
-  const range = pointRange(p);
-  const size = meSize([16, 9]);
-  const pad = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}><div class="hx"></div><div class="hy"></div><div class="dot"></div></div>`;
-  const [horizontal, vertical, dot] = pad.children;
-  let point = [0, 0];
-  const fraction = (v, k) => (v - range.min[k]) / (range.max[k] - range.min[k]);
-  const clamp = (x) => Math.max(0, Math.min(1, x));
-  const show = () => {
-    const left = clamp(fraction(point[0], 0)) * 100 + "%";
-    const top = (1 - clamp(fraction(point[1], 1))) * 100 + "%";
-    dot.style.left = vertical.style.left = left;
-    dot.style.top = horizontal.style.top = top;
-    value.textContent = point.map(formatValue).join(", ");
-  };
-  const moveTo = (ev) => {
-    const r = pad.getBoundingClientRect();
-    const fx = clamp((ev.clientX - r.left) / r.width);
-    const fy = clamp(1 - (ev.clientY - r.top) / r.height);
-    point = [range.min[0] + fx * (range.max[0] - range.min[0]), range.min[1] + fy * (range.max[1] - range.min[1])];
-    show();
-    send2(point);
-  };
-  const done = () => {
-    if (editing === p.name) editing = null;
-  };
-  pad.addEventListener("pointerdown", (ev) => {
-    editing = p.name;
-    pad.setPointerCapture(ev.pointerId);
-    moveTo(ev);
-  });
-  pad.addEventListener("pointermove", (ev) => {
-    if (pad.hasPointerCapture(ev.pointerId)) moveTo(ev);
-  });
-  pad.addEventListener("pointerup", done);
-  pad.addEventListener("pointercancel", done);
-  pad.addEventListener("dblclick", () => {
-    point = [...p.default];
-    show();
-    send2(point);
-  });
-  box.append(pad);
-  box.sync = (v) => {
-    if (!Array.isArray(v)) return;
-    point = [Number(v[0]) || 0, Number(v[1]) || 0];
-    show();
-  };
-}
-async function upload(file) {
-  try {
-    const response = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
-    const answer = await response.json();
-    if (answer.ok) return answer.value ?? null;
-    byId("hint").textContent = answer.error ?? "";
-  } catch (error) {
-    byId("hint").textContent = "upload: " + error;
-  }
-  return null;
-}
-function imageControl(e, { box, value, send: send2 }) {
-  box.classList.add("wide");
-  const shortName = (choice2) => choice2.replace(/^show:images\//, "");
-  const thumbnail = (choice2) => `/api/image?id=${encodeURIComponent(e.id)}&f=${encodeURIComponent(choice2)}`;
-  const buttons = (e.images ?? []).map((choice2) => {
-    const choose = () => {
-      box.sync(choice2);
-      send2(choice2);
-    };
-    return html2`<button title=${choice2} data-choice=${choice2} onclick=${choose}><img loading="lazy" src=${thumbnail(choice2)}><span>${shortName(choice2)}</span></button>`;
-  });
-  const picker = html2`<label>＋ upload<input type="file" accept="image/png,image/jpeg,image/webp"></label>`;
-  const file = picker.querySelector("input");
-  file.onchange = async () => {
-    const chosen = file.files?.[0];
-    if (!chosen) return;
-    picker.firstChild.textContent = "uploading…";
-    const uploaded = await upload(chosen);
-    if (uploaded !== null) {
-      box.sync(uploaded);
-      send2(uploaded);
-    }
-    picker.firstChild.textContent = "＋ upload";
-    file.value = "";
-  };
-  box.append(html2`<div class="imgs">${buttons}${picker}</div>`);
-  box.sync = (v) => {
-    value.textContent = shortName(String(v ?? ""));
-    for (const b of buttons) b.classList.toggle("on", b.dataset.choice === v);
   };
 }
 function textControl(e, p, { box, send: send2 }) {
@@ -3049,9 +3055,8 @@ function tally(s, me) {
   }
 }
 
-// src/ui/operate/arrange.ts
+// src/ui/operate/slots.ts
 var COLUMN_COUNTS = [8, 10, 12, 16];
-var drag = null;
 var resetAsked = false;
 function saveSlots(me, slots, cols = columnsOf(me)) {
   const l = layout();
@@ -3124,6 +3129,9 @@ function pressReset(me) {
     if (!byId("arrange").hidden) buildArrange(me);
   }, 4e3);
 }
+
+// src/ui/operate/arrange.ts
+var drag = null;
 function tools(me) {
   const cols = columnsOf(me);
   const beyond = scenesBeyond(me);

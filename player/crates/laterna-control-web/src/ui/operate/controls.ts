@@ -1,11 +1,13 @@
 // A scene's controls in the SEL strip: a fader, a hue fader, a switch, a choice, a point pad, images, text or an event.
 // Each is built once (strip.ts builds them again when the scene's controls change) and shows the show's values
 // through its `sync`.
-import { byId, html, classes } from "../common.ts";
-import type { Answer, ChoiceParam, FloatParam, Param, ParamValue, PlainParam, PointParam, Scene } from "../types.ts";
+import { html, classes } from "../common.ts";
+import type { ChoiceParam, FloatParam, Param, ParamValue, PlainParam, Scene } from "../types.ts";
 import { state, message } from "./link.ts";
 import { followButton } from "./follow.ts";
 import { fader, numberInput, toHex, fromHex, formatValue, percent } from "./widgets.ts";
+import { pointControl } from "./pad.ts";
+import { imageControl } from "./images.ts";
 
 /** a control; `sync(value, hue)` shows a value from the show (a colour: with where its fader is) */
 export type Control = HTMLDivElement & { sync(value: ParamValue | undefined, hue?: number): void };
@@ -14,6 +16,14 @@ export type Control = HTMLDivElement & { sync(value: ParamValue | undefined, hue
 export let editing: string | null = null;
 export function stopEditing(): void {
   editing = null;
+}
+/** Control `name` is being dragged or typed in. */
+export function startEditing(name: string): void {
+  editing = name;
+}
+/** Control `name` is let go (another one may be held by then). */
+export function doneEditing(name: string): void {
+  if (editing === name) editing = null;
 }
 
 /** every scene's first control: how strongly the beat and the sound move it */
@@ -43,19 +53,6 @@ function setParam(id: string, name: string, value: ParamValue): void {
   sendSoon(id + "\n" + name, { param: { id, name, value } });
 }
 
-/** The ME's size (the active one's), or `fallback`. */
-function meSize(fallback: [number, number]): [number, number] {
-  return state?.mes?.[state.active]?.size ?? fallback;
-}
-
-/** A point's range: its own, else 0..1, or 0..the ME's size for one in pixels (an ISF point2D without MIN / MAX). */
-function pointRange(p: PointParam): { min: number[]; max: number[] } {
-  if (Array.isArray(p.min) && Array.isArray(p.max) && p.max[0] > p.min[0] && p.max[1] > p.min[1]) return { min: p.min, max: p.max };
-  const defaults = Array.isArray(p.default) ? p.default : [];
-  const inPixels = defaults.some((v) => Math.abs(v) > 1);
-  return { min: [0, 0], max: inPixels ? meSize([1920, 1080]) : [1, 1] };
-}
-
 /** Whether scene `id` is on air on any ME: on PGM (or mixing into it) or in a key that is on. */
 function onAir(id: string): boolean {
   return (state?.mes ?? []).some((me) => {
@@ -66,18 +63,16 @@ function onAir(id: string): boolean {
 
 /** Marks the control as being edited while `input` is touched or focused. */
 function holdWhileEditing(input: HTMLElement, name: string): void {
-  const done = () => {
-    if (editing === name) editing = null;
-  };
-  input.addEventListener("pointerdown", () => (editing = name));
-  input.addEventListener("focus", () => (editing = name));
+  const done = () => doneEditing(name);
+  input.addEventListener("pointerdown", () => startEditing(name));
+  input.addEventListener("focus", () => startEditing(name));
   input.addEventListener("pointerup", done);
   input.addEventListener("pointercancel", done);
   input.addEventListener("blur", done);
 }
 
 /** what the control is built of: its box, the value text in its head, and how values go out */
-interface Parts {
+export interface Parts {
   box: Control;
   value: HTMLElement;
   send: (v: ParamValue) => void;
@@ -184,104 +179,6 @@ function colorControl(e: Scene, p: PlainParam, { box, value, send }: Parts): voi
     field.value = toHex(v);
     value.textContent = field.value;
     if (!dragging && hue != null) f.show(hue);
-  };
-}
-
-/** A point: a pad in the ME's aspect, x to the right, y up (as in a shader); drag the dot, double-tap for the
- *  default. */
-function pointControl(p: PointParam, { box, value, send }: Parts): void {
-  const range = pointRange(p);
-  const size = meSize([16, 9]);
-  const pad = html`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}><div class="hx"></div><div class="hy"></div><div class="dot"></div></div>`;
-  const [horizontal, vertical, dot] = pad.children as unknown as HTMLElement[];
-  let point = [0, 0];
-  const fraction = (v: number, k: number) => (v - range.min[k]) / (range.max[k] - range.min[k]);
-  const clamp = (x: number) => Math.max(0, Math.min(1, x));
-  const show = () => {
-    const left = clamp(fraction(point[0], 0)) * 100 + "%";
-    const top = (1 - clamp(fraction(point[1], 1))) * 100 + "%";
-    dot.style.left = vertical.style.left = left;
-    dot.style.top = horizontal.style.top = top;
-    value.textContent = point.map(formatValue).join(", ");
-  };
-  const moveTo = (ev: PointerEvent) => {
-    const r = pad.getBoundingClientRect();
-    const fx = clamp((ev.clientX - r.left) / r.width);
-    const fy = clamp(1 - (ev.clientY - r.top) / r.height);
-    point = [range.min[0] + fx * (range.max[0] - range.min[0]), range.min[1] + fy * (range.max[1] - range.min[1])];
-    show();
-    send(point);
-  };
-  const done = () => {
-    if (editing === p.name) editing = null;
-  };
-  pad.addEventListener("pointerdown", (ev) => {
-    editing = p.name;
-    pad.setPointerCapture(ev.pointerId);
-    moveTo(ev);
-  });
-  pad.addEventListener("pointermove", (ev) => {
-    if (pad.hasPointerCapture(ev.pointerId)) moveTo(ev);
-  });
-  pad.addEventListener("pointerup", done);
-  pad.addEventListener("pointercancel", done);
-  pad.addEventListener("dblclick", () => {
-    point = [...(p.default as number[])];
-    show();
-    send(point);
-  });
-  box.append(pad);
-  box.sync = (v) => {
-    if (!Array.isArray(v)) return;
-    point = [Number(v[0]) || 0, Number(v[1]) || 0];
-    show();
-  };
-}
-
-/** Uploads an image into the show's images/; its choice, or the error in the hint. */
-async function upload(file: File): Promise<string | null> {
-  try {
-    const response = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
-    const answer = (await response.json()) as Answer & { value?: string };
-    if (answer.ok) return answer.value ?? null;
-    byId("hint").textContent = answer.error ?? "";
-  } catch (error) {
-    byId("hint").textContent = "upload: " + error;
-  }
-  return null;
-}
-
-/** Images: the scene folder's images and the show's (images/), as thumbnails; an upload goes to the show's
- *  images/. */
-function imageControl(e: Scene, { box, value, send }: Parts): void {
-  box.classList.add("wide");
-  const shortName = (choice: string) => choice.replace(/^show:images\//, "");
-  const thumbnail = (choice: string) => `/api/image?id=${encodeURIComponent(e.id)}&f=${encodeURIComponent(choice)}`;
-  const buttons = (e.images ?? []).map((choice) => {
-    const choose = () => {
-      box.sync(choice);
-      send(choice);
-    };
-    return html`<button title=${choice} data-choice=${choice} onclick=${choose}><img loading="lazy" src=${thumbnail(choice)}><span>${shortName(choice)}</span></button>`;
-  });
-  const picker = html<HTMLLabelElement>`<label>＋ upload<input type="file" accept="image/png,image/jpeg,image/webp"></label>`;
-  const file = picker.querySelector("input")!;
-  file.onchange = async () => {
-    const chosen = file.files?.[0];
-    if (!chosen) return;
-    picker.firstChild!.textContent = "uploading…";
-    const uploaded = await upload(chosen);
-    if (uploaded !== null) {
-      box.sync(uploaded);
-      send(uploaded);
-    }
-    picker.firstChild!.textContent = "＋ upload";
-    file.value = "";
-  };
-  box.append(html`<div class="imgs">${buttons}${picker}</div>`);
-  box.sync = (v) => {
-    value.textContent = shortName(String(v ?? ""));
-    for (const b of buttons) b.classList.toggle("on", b.dataset.choice === v);
   };
 }
 
