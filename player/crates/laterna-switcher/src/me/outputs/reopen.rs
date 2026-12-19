@@ -4,6 +4,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError, OutputFactory};
 use laterna_core::show::route::Route;
 
@@ -75,11 +76,11 @@ impl Reopen {
     pub fn due(&self) -> bool {
         self.job.is_none() && self.at.is_some_and(|t| Instant::now() >= t)
     }
-    /// Seconds until the next try (0: trying).
-    pub fn seconds(&self) -> u64 {
+    /// When the next try comes.
+    pub fn retry_in(&self) -> RetryIn {
         match (&self.job, self.at) {
-            (None, Some(t)) => t.saturating_duration_since(Instant::now()).as_secs_f64().ceil() as u64,
-            _ => 0,
+            (None, Some(t)) if t > Instant::now() => RetryIn::After(t - Instant::now()),
+            _ => RetryIn::Now,
         }
     }
 
@@ -114,21 +115,29 @@ impl Reopen {
 mod tests {
     use super::*;
 
+    /// Whole seconds until the next try (0: now).
+    fn seconds(r: &Reopen) -> u64 {
+        match r.retry_in() {
+            RetryIn::After(wait) => wait.as_secs_f64().ceil() as u64,
+            RetryIn::Now => 0,
+        }
+    }
+
     #[test]
     fn waits_longer_for_one_that_keeps_failing() {
         let mut r = Reopen::default();
         r.down();
         assert!(!r.due(), "the first failure: after the wait");
-        assert_eq!(r.seconds(), 3);
+        assert_eq!(seconds(&r), 3);
         for s in [3, 6, 12, 24, 48, 60, 60] {
             r.failed();
-            assert_eq!(r.seconds(), s);
+            assert_eq!(seconds(&r), s);
             r.opened();
         }
         r.now();
         assert!(r.due());
         r.failed();
         r.failed();
-        assert_eq!(r.seconds(), 3, "not opened in between: the usual wait");
+        assert_eq!(seconds(&r), 3, "not opened in between: the usual wait");
     }
 }

@@ -134,7 +134,7 @@ impl Multiview {
             let y = top - row_height;
             top = y;
             let view = snapshot.mes.get(i).map(|me| me.view.clone()).unwrap_or_default();
-            let (auto, has_pvw) = (view.mix.is_some(), view.pvw.is_some());
+            let (auto, has_pvw) = (view.transition_position.is_some(), view.preview.is_some());
             let active = i == snapshot.active;
             let master_fader = faders.get(8).filter(|_| active).and_then(FaderView::waits);
             bright_bar(rect, view.brightness, master_fader, STRIPE + 2 * TILE_W, y, row_height);

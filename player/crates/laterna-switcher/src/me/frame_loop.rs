@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
 use laterna_core::api::command::MeCommand;
-use laterna_core::api::snapshot::MeView;
+use laterna_core::api::me_view::MeView;
 
 use crate::source::{catch, SourceThread};
 use super::handle::Cmd;
@@ -108,7 +108,7 @@ impl Me {
                 }
                 Cmd::Saved { scene, reload } => self.reload_saved(&scene, reload),
                 Cmd::Edit { scene, param, value, reload } => self.edit_value(&scene, &param, value, reload),
-                Cmd::Fps(fps) => self.pacing.set_fps(fps),
+                Cmd::FrameRate(fps) => self.pacing.set_frame_rate(fps),
                 Cmd::Window(window) => {
                     if window.is_none() {
                         // the window's surface is no longer this context's
@@ -122,7 +122,7 @@ impl Me {
                 }
                 Cmd::Identify(asked) => {
                     let mine = asked.into_iter().filter(|ask| ask.route.me == self.name).collect();
-                    if let Err(e) = self.outputs.identify.set(&self.gl.gl, mine, (self.width, self.height), self.pacing.target_fps()) {
+                    if let Err(e) = self.outputs.identify.set(&self.gl.gl, mine, (self.width, self.height), self.pacing.frame_rate()) {
                         log::warn!("{}: test image: {}", self.name, e);
                     }
                 }

@@ -17,7 +17,7 @@ recent: Array<number>,
 /**
  * seconds since the last drop
  */
-lastDrop: number | null, cause: string | null, smooth: boolean, unevenHz: number | null, paceMs: number, 
+lastDrop: number | null, cause: string | null, smooth: boolean, paceMs: number, 
 /**
  * what a frame's time leaves (0..1)
  */

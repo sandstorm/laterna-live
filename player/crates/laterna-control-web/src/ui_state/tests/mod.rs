@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, TimeWindowStats, Times, STAGES};
 use laterna_core::api::command::{ControllerView, FaderView};
-use laterna_core::api::snapshot::{BeatPage, DskView, MeSnapshot, MeView, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
+use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
+use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, SetupView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
@@ -36,25 +37,23 @@ fn busy_show() -> Snapshot {
     drops.add(Instant::now() - Duration::from_secs(3), 2, "a took 30 ms".into());
     let window = TimeWindowStats { fps: 49.5, late: 1, longest: ms(31), mean: Times([ms(1); STAGES]), worst: Times([ms(3); STAGES]), gpu: [Some(ms(2)); STAGES] };
     let led = MeView {
-        pgm: Some(("led/a b".into(), ms(3))),
-        pvw: Some(("led/c".into(), ms(1), true)),
-        mix: Some(0.25),
-        rate: TransitionRate::from_secs(1.0),
-        ftb: 0.5,
-        ftb_on: true,
+        program: Some(OnProgram { scene: "led/a b".into(), render_time: ms(3) }),
+        preview: Some(OnPreview { scene: "led/c".into(), render_time: ms(1), held: true }),
+        transition_position: Some(0.25),
+        transition_rate: TransitionRate::from_secs(1.0),
+        fade_to_black: FadeToBlack { level: 0.5, on: true, rate: TransitionRate::from_secs(1.0) },
         brightness: 0.8,
         automix: 8,
         timing: Some(window),
         frame_rate: FrameRate::per_second(50),
-        wrong_hz: Some(60.0),
+        display_fit: Some(DisplayFit { hz: 59.94, fit: Fit::Uneven }),
         measured_fps: 49.9,
         loading: vec!["led/c".into()],
         drops,
         pace: ms(20),
-        uneven_hz: Some(59.94),
         warnings: vec!["led/x crashed".into()],
         down: vec![(route(json!({"decklink": "0:1080p50:fill", "me": "LED", "trim": 0.5})), "busy".into())],
-        retry_in: 3,
+        retry_in: RetryIn::After(Duration::from_millis(2500)),
         dsks: vec![DskView { source: Some("lt/x".into()), on_air: true, level: 0.5, tie: true, rate: TransitionRate::from_secs(0.75) }, DskView::default()],
         ..Default::default()
     };
@@ -113,7 +112,7 @@ fn busy_show() -> Snapshot {
             routes: vec![route(json!({"syphon": "wall", "me": "LED", "feed": "clean"})), route(json!({"window": true, "me": "LED", "on": false}))],
             displays: vec!["Built-in".into(), "LG".into()],
             frame_rate: FrameRate::new(60000, 1001),
-            show_mes: Some(json!({"frameRate": 50, "mes": [{"name": "LED", "keys": 2, "frameRate": null}, {"name": "STAGE", "keys": null, "frameRate": "60000/1001"}]})),
+            show_mes: Some(json!({"frameRate": 50, "mes": [{"name": "LED", "dsks": 2, "frameRate": null}, {"name": "STAGE", "dsks": null, "frameRate": "60000/1001"}]})),
             setup: Some(setup),
         },
         controller: ControllerView { device: Some("APC".into()), me: "LED".into(), bank: 1, sel: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hw: Some(0.25), caught: false }] },
@@ -126,7 +125,9 @@ fn state_lists_mes_and_tally() {
     let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
     let x = Extra { editor: true, images: &images, build: "b" };
     let v = serde_json::to_value(state(&busy_show(), &x)).unwrap();
-    assert_eq!(v["mes"][0]["pgm"]["name"], "led/a b");
+    assert_eq!(v["mes"][0]["program"]["scene"], "led/a b");
+    assert_eq!(v["mes"][0]["retryIn"], json!({"after": 3}), "whole seconds, rounded up");
+    assert_eq!(v["mes"][0]["displayFit"], json!({"hz": 59.94, "fit": "uneven"}));
     assert_eq!(v["entries"][0]["edit"], "/edit/led/a%20b");
     assert_eq!(v["entries"][1]["edit"], Value::Null, "only cables has the editor");
     assert_eq!((&v["entries"][0]["role"], &v["entries"][1]["role"]), (&json!("background"), &json!("key")), "as stored");

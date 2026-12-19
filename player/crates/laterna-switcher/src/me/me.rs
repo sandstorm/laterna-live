@@ -8,7 +8,7 @@ use std::time::Instant;
 use arc_swap::ArcSwap;
 use laterna_algo_frametime::self as timing;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, ShareGroup};
-use laterna_core::api::snapshot::MeView;
+use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{MeConfig, MeSpec};

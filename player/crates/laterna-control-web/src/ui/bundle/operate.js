@@ -2029,7 +2029,7 @@ function droppedFrames(me, health) {
     const bar = svg2`<rect x=${i * 4} width="3" y=${30 - height} height=${height} rx="1" fill=${color} />`;
     bars.push(withTip(bar, `${secondsAgo(59 - i)}: ${dropped} dropped`));
   });
-  const uneven = health.unevenHz && !health.recent.slice(-10).some((n) => n);
+  const uneven = me.displayFit?.fit === "uneven" && !health.recent.slice(-10).some((n) => n);
   const verdict = me.error ? "✕ stopped" : health.smooth ? "✓ smooth" : uneven ? "✕ uneven" : "✕ stutters";
   return sparkline(
     "Dropped frames · last minute",
@@ -2069,7 +2069,7 @@ function loadLine(me, health) {
   const mean = meanOf(1);
   const value = used == null ? "–" : (mean >= 0.9 ? "⚠ " : "") + percent(mean);
   let note;
-  if (used == null) note = me.pgm ? "measuring" : "nothing on air";
+  if (used == null) note = me.program ? "measuring" : "nothing on air";
   else if (health.limit !== "GPU") note = `limit: ${health.limit}`;
   else note = GPU_PARTS.map((part, k) => html2`<span><span style=${{ color: part.color }}>■</span>${part.short} ${Math.round(meanOf(k + 2) * 100)} </span>`);
   return sparkline("Load · last minute", loadHint(health), marks, value, note);
@@ -2088,9 +2088,9 @@ mixer CPU ${percent(load.mixer)}`;
 }
 function reasons(me, health) {
   const why = [];
-  if (health.unevenHz) why.push(`uneven motion: the display refreshes at ${Math.round(health.unevenHz)} Hz, this ME sends ${Math.round(1e3 / health.paceMs)} frames a second`);
-  const cap = me.pgm && layout().cap[me.pgm.name];
-  if (me.pgm && cap) why.push(`${nameOf(me.pgm.name)} is set to ${cap.fps} renders a second`);
+  if (me.displayFit?.fit === "uneven") why.push(`uneven motion: the display refreshes at ${Math.round(me.displayFit.hz)} Hz, this ME sends ${Math.round(1e3 / health.paceMs)} frames a second`);
+  const cap = me.program && layout().cap[me.program.scene];
+  if (me.program && cap) why.push(`${nameOf(me.program.scene)} is set to ${cap.fps} renders a second`);
   if (health.cause) why.push(`last drop: ${health.cause}`);
   return why;
 }
@@ -2152,25 +2152,25 @@ function alarmLines(state2) {
     return problems.map((problem) => `${me.name}: ${problem}`);
   });
   if (state2.setupOffAir) lines.unshift("the DeckLink wizard is running (Setup): the DeckLink outputs are off air until it ends");
-  const black = state2.mes.find((me) => me.ftbOn || me.ftb > 0);
+  const black = state2.mes.find((me) => me.fadeToBlack.on || me.fadeToBlack.level > 0);
   if (black) lines.unshift(`${black.name} is faded to black (FTB)`);
   return lines;
 }
 function alarmButtons(state2) {
   const buttons = [];
-  const black = state2.mes.findIndex((me) => me.ftbOn || me.ftb > 0);
+  const black = state2.mes.findIndex((me) => me.fadeToBlack.on || me.fadeToBlack.level > 0);
   if (black >= 0) buttons.push(html2`<button onclick=${() => act("ftb", { me: black })}>fade up</button>`);
-  const wrongRate = state2.mes.findIndex((me) => me.wrongHz);
+  const wrongRate = state2.mes.findIndex((me) => me.displayFit);
   if (wrongRate >= 0) {
     const me = state2.mes[wrongRate];
     const fps = Number(me.frameRate.toFixed(2));
-    const hz = Math.round(me.wrongHz);
+    const hz = Math.round(me.displayFit.hz);
     buttons.push(
       html2`<button title="the output display goes black for a moment" onclick=${() => act("displayrate", { me: wrongRate })}>display → ${fps} Hz</button>`,
       html2`<button title=${'until the switcher ends; for good: "frameRate" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`
     );
   }
-  const retryIn = state2.mes.filter((me) => me.down?.length).map((me) => me.retryIn ?? 0);
+  const retryIn = state2.mes.filter((me) => me.down?.length).map((me) => me.retryIn === "now" ? 0 : me.retryIn.after);
   if (retryIn.length) {
     const soonest = Math.min(...retryIn);
     buttons.push(
@@ -2187,10 +2187,10 @@ function renderAlarm(state2) {
   morphChildren(box, [html2`<div class="what">${lines.map((line) => html2`<div>${line}</div>`)}</div>`, ...alarmButtons(state2)]);
 }
 function onBus(tagClass, tag, bus) {
-  return html2`<span class="on"><span class=${"tag " + tagClass}>${tag}</span>${" " + (bus ? nameOf(bus.name) : "black")}</span>`;
+  return html2`<span class="on"><span class=${"tag " + tagClass}>${tag}</span>${" " + (bus ? nameOf(bus.scene) : "black")}</span>`;
 }
 function meSummary(me, index, active) {
-  const mixing = me.mix != null;
+  const mixing = me.transitionPosition != null;
   const health = me.health;
   const dropped = health?.dropped ?? 0;
   const load = health?.headroom != null ? percent(1 - health.headroom) : "–";
@@ -2198,8 +2198,8 @@ function meSummary(me, index, active) {
   return html2`<div class=${classes("me", active && "active")}>
     <button class="mename" onclick=${() => act("me", { me: index })}>
       <span class="name">${me.name}</span>
-      ${onBus("pgm", mixing ? `${Math.round(me.mix * 100)}%` : "PGM", me.pgm)}
-      ${onBus(mixing ? "pgm" : "pvw", "PVW", me.pvw)}
+      ${onBus("pgm", mixing ? `${Math.round(me.transitionPosition * 100)}%` : "PGM", me.program)}
+      ${onBus(mixing ? "pgm" : "pvw", "PVW", me.preview)}
       ${dsksOnAir}
       ${me.automix ? html2`<span class="tag warn">AUTOMIX</span>` : null}
       ${me.loading?.length ? html2`<span class="tag warn">loading</span>` : null}
@@ -2601,8 +2601,8 @@ function asControl(box, sync) {
 }
 function onAir(id) {
   return (state?.mes ?? []).some((me) => {
-    const mixingIn = me.mix != null && me.pvw?.name === id;
-    return me.pgm?.name === id || mixingIn || (me.dsks ?? []).some((dsk) => dsk.source === id && dsk.level > 0);
+    const mixingIn = me.transitionPosition != null && me.preview?.scene === id;
+    return me.program?.scene === id || mixingIn || (me.dsks ?? []).some((dsk) => dsk.source === id && dsk.level > 0);
   });
 }
 function numberControl(scene, param, send2) {
@@ -3043,7 +3043,7 @@ function dskTally(button, me, row, id) {
   primary.dataset.short = onAir2 ? "OFF" : "PGM";
 }
 function tally(state2, me) {
-  const mixing = me.mix !== null && me.mix !== void 0;
+  const mixing = me.transitionPosition != null;
   const sceneOf = new Map(state2.entries.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1e3 / 50;
   const caps = layout().cap;
@@ -3051,9 +3051,9 @@ function tally(state2, me) {
     const row = button.dataset.row;
     const id = button.dataset.id;
     showCost(button, sceneOf.get(id), periodMs, caps[id]);
-    if (row === "pgm") button.classList.toggle("on", id === me.pgm?.name);
+    if (row === "pgm") button.classList.toggle("on", id === me.program?.scene);
     else if (row === "pvw") {
-      button.classList.toggle("on", id === me.pvw?.name);
+      button.classList.toggle("on", id === me.preview?.scene);
       button.classList.toggle("mixing", mixing);
     } else dskTally(button, me, row, id);
   }
@@ -3515,7 +3515,7 @@ function renderKeys(me) {
   morphChildren(byId("keylayers"), (me.dsks ?? []).map(dskLayer));
 }
 function renderMore(state2, me) {
-  byId("rate").textContent = byId("autorate").textContent = `${me.rate.toFixed(2)} s`;
+  byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
   for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
   byId("editorreload").classList.toggle("on", state2.editorReload === "program");
   byId("editorreload").hidden = !state2.editor && !state2.entries.some((scene) => scene.kind !== "cables");
@@ -3599,14 +3599,14 @@ function render(state2) {
   byId("arrange").hidden = !arranging;
   byId("deck").hidden = byId("desk").hidden = arranging;
   buildView(state2, me);
-  const mixing = me.mix !== null && me.mix !== void 0;
+  const mixing = me.transitionPosition != null;
   tally(state2, me);
   renderKeys(me);
   renderBeat(state2.beat);
   renderStrip(state2);
   byId("arrangebtn").classList.toggle("on", arranging);
   byId("auto").classList.toggle("lit", mixing);
-  byId("autobar").style.width = mixing ? `${me.mix * 100}%` : "0";
+  byId("autobar").style.width = mixing ? `${me.transitionPosition * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
   renderController(state2.controller);
   renderFaders(state2.controller);

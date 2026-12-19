@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use arc_swap::ArcSwap;
 use laterna_algo_frametime::Stage;
-use laterna_core::api::snapshot::MeView;
+use laterna_core::api::me_view::MeView;
 
 /// No frame for this long: it hangs.
 const HANGS: Duration = Duration::from_secs(3);

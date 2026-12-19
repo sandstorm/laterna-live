@@ -12,7 +12,7 @@ impl Me {
     /// Each output its feed (or the test image).
     pub(in crate::me) fn present_outputs(&mut self) {
         let outputs = &mut self.outputs;
-        outputs.identify.draw(&self.gl.gl, (self.width, self.height), self.pacing.tick().seconds(), self.pacing.target_fps(), self.gl.fbo);
+        outputs.identify.draw(&self.gl.gl, (self.width, self.height), self.pacing.tick().seconds(), self.pacing.frame_rate(), self.gl.fbo);
         let fbos: Vec<_> = outputs.list.iter().map(|(r, _)| outputs.identify.of(&r.sink).unwrap_or_else(|| self.feeds.fbo(feed_key(r), self.gl.fbo))).collect();
         let mut failed = vec![];
         for (i, ((_, output), fbo)) in outputs.list.iter_mut().zip(fbos).enumerate() {

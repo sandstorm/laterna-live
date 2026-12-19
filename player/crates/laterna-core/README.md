@@ -100,7 +100,8 @@ s.answers.retry.as_ref().filter(|a| a.id == ask); // Some(Answered { id, answer:
 ```rust
 use laterna_core::api::command::{Command, MeCommand, MeId, SceneId};
 use laterna_core::api::handle;
-use laterna_core::api::snapshot::{MeSnapshot, MeView, Snapshot};
+use laterna_core::api::me_view::{MeView, OnProgram};
+use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 use laterna_core::show::state::ShowState;
 use std::sync::Arc;
 use std::time::Duration;
@@ -116,12 +117,12 @@ fn main() {
     // The playing side takes the commands in a batch and publishes what it did.
     let first = owner.wait(Duration::from_millis(10));
     let taken: Vec<Command> = first.into_iter().chain(owner.commands()).collect();
-    let view = MeView { pgm: Some(("led/01-waves".into(), Duration::ZERO)), ..Default::default() };
+    let view = MeView { program: Some(OnProgram { scene: "led/01-waves".into(), render_time: Duration::ZERO }), ..Default::default() };
     let me = MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(view), ..Default::default() };
     owner.publish(Snapshot { mes: vec![me], state: Arc::new(ShowState::default()), ..Default::default() });
 
     // The surface reads the new moment whole.
-    println!("{} commands; on air: {:?}", taken.len(), handle.snapshot().mes[0].view.pgm);
+    println!("{} commands; on air: {:?}", taken.len(), handle.snapshot().mes[0].view.program);
 }
 ```
 

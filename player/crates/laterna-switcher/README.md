@@ -16,7 +16,8 @@ is a frame number at a `FrameRate`; a scene's time in seconds is computed from i
 
 ```
  Tick { n: 1500, at: FrameTime(1500, 50/1) }      → the scene's time: 30.0 s
- MeView { pgm: Some(("led/01-waves", ..)), pvw: Some(("led/02-dots", .., false)), mix: None, ftb: 0.0, .. }
+ MeView { program: Some(OnProgram { scene: "led/01-waves", .. }), preview: Some(OnPreview { scene: "led/02-dots", held: false, .. }),
+         transition_position: None, fade_to_black: FadeToBlack { level: 0.0, .. }, .. }
 ```
 
 ## Core Idea

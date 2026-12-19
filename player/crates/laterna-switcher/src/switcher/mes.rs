@@ -93,15 +93,15 @@ impl Desk {
     pub(super) fn start_me(&mut self, i: usize, mut spec: MeSpec) -> Result<(), String> {
         spec.routes = self.routing.routes.lock().iter().filter(|r| r.me == spec.name).cloned().collect();
         let settings = self.me_settings(i, &spec);
-        let (fps, own_fps, name) = (settings.frame_rate, spec.config.frame_rate.is_some(), spec.name.clone());
+        let (fps, own_frame_rate, name) = (settings.frame_rate, spec.config.frame_rate.is_some(), spec.name.clone());
         let handle = me::start(spec.clone(), self.ports.gl, settings, self.ports.outputs.clone())?;
         handle.send(Cmd::Me(MeCommand::Brightness(self.show.state.brightness(&handle.name) as f32)));
         let window = &mut self.windows[i];
         window.has |= handle.window.is_some();
         window.display = window.display.or(handle.window.and_then(|w| w.0));
         let info = MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: window.open, frame_rate: fps };
-        self.fps[i] = fps;
-        self.own_fps[i] = own_fps;
+        self.frame_rates[i] = fps;
+        self.own_frame_rate[i] = own_frame_rate;
         self.config.mes[i] = spec;
         self.routing = Arc::new(with_sender(&self.routing, i, name.clone(), handle.sender()));
         self.shared.mes.lock()[i] = info;
@@ -116,7 +116,7 @@ impl Desk {
         MeSettings {
             transition_rate: self.config.transition_rate,
             automix: self.config.automix,
-            frame_rate: spec.config.frame_rate.unwrap_or(self.show_fps),
+            frame_rate: spec.config.frame_rate.unwrap_or(self.show_frame_rate),
             vsync: self.config.vsync,
             show: self.show.for_me(),
             clock: self.clock.clone(),

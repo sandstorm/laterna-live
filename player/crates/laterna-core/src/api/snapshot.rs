@@ -4,22 +4,23 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use laterna_algo_frametime::{Cost, Drops, Load, FrameRate, Stage, TimeWindowStats};
+use laterna_algo_frametime::{Cost, FrameRate};
 use serde::Serialize;
 use serde_json::Value;
 
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
-use crate::api::command::{ControllerView, SceneId};
+use crate::api::command::ControllerView;
+use crate::api::me_view::MeView;
 use crate::api::wizard::SetupView;
 use crate::show::catalog::Scene;
 use crate::show::route::Route;
 use crate::show::config::Group;
-use crate::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, TransitionRate, WindowMode};
-use crate::show::state::{BeatSettings, LastOn, PerFrame, ShowState, Values};
+use crate::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
+use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
 
 #[derive(Clone, Default)]
 pub struct Snapshot {
@@ -83,94 +84,6 @@ pub struct OutputWindow {
     pub has: bool,
     /// the display it goes to (None: a window on the main one)
     pub display: Option<usize>,
-}
-
-/// What a DSK (downstream key) does.
-#[derive(Clone, Default, Debug)]
-pub struct DskView {
-    /// its scene
-    pub source: Option<SceneId>,
-    /// on air (or fading on)
-    pub on_air: bool,
-    /// 0..1 now
-    pub level: f64,
-    /// armed: goes on or off air with the next take
-    pub tie: bool,
-    pub rate: TransitionRate,
-}
-
-impl DskView {
-    /// It shows (on air, or fading).
-    pub fn shows(&self) -> bool {
-        self.on_air || self.level > 0.0
-    }
-}
-
-/// What an ME does: its thread builds it whole every frame and swaps it in (`MeHandle::view`).
-#[derive(Clone, Default, Debug)]
-pub struct MeView {
-    /// on program: the scene and its frame's render time
-    pub pgm: Option<(String, Duration)>,
-    /// on preview: the scene, its frame's render time, and whether it waits at its first frame (restart on take)
-    pub pvw: Option<(String, Duration, bool)>,
-    /// AUTO running: how far, 0..1
-    pub mix: Option<f64>,
-    /// how long an AUTO and an FTB take
-    pub rate: TransitionRate,
-    pub ftb: f64,
-    pub ftb_on: bool,
-    /// the ME's brightness 0..1
-    pub brightness: f64,
-    /// automix takes another background every so many beats (0: off)
-    pub automix: u16,
-    /// the last second's frame timing
-    pub timing: Option<TimeWindowStats>,
-    /// the frame rate the ME aims at
-    pub frame_rate: FrameRate,
-    /// the output window's display refreshes at this rate, which does not fit the frame rate
-    pub wrong_hz: Option<f64>,
-    /// frames a second, measured over the last second
-    pub measured_fps: f64,
-    /// when a save in the editor last reloaded the scene on preview (the multiview shows RELOADED for a while)
-    pub reloaded: Option<Instant>,
-    /// scenes loading (in the background)
-    pub loading: Vec<String>,
-    /// pictures that did not come, over the last minute
-    pub drops: Drops,
-    /// the time between two frames: the show's, or the display's if the output window sets the pace
-    pub pace: Duration,
-    /// a DeckLink card sets the pace: the outputs stage mostly waits for it
-    pub clocked: bool,
-    /// the window's display refreshes at this rate, which the ME's frames do not divide evenly
-    pub uneven_hz: Option<f64>,
-    /// the ME stopped: why
-    pub error: Option<String>,
-    /// what is wrong now while the ME goes on: crashed scenes it shows, failed outputs, a crash of its own
-    pub warnings: Vec<String>,
-    /// its failed outputs and why
-    pub down: Vec<(Route, String)>,
-    /// seconds until they are tried again (0: trying)
-    pub retry_in: u64,
-    pub dsks: Vec<DskView>,
-}
-
-impl MeView {
-    /// What is on program and preview, once nothing is loading (None: not settled, or both black).
-    pub fn on(&self) -> Option<LastOn> {
-        let on = (self.pgm.as_ref().map(|p| p.0.clone()), self.pvw.as_ref().map(|p| p.0.clone()));
-        (self.loading.is_empty() && on != (None, None)).then_some(on)
-    }
-
-    /// What the scene on air and this ME use of a frame (None: not measured yet). `cost`: the scene's; `cap`: its
-    /// frame rate cap (0: none); `gpu`: the part of the GPU's time that everything running takes.
-    pub fn load(&self, cost: &Cost, cap: f32, gpu: f32) -> Option<Load> {
-        let w = self.timing.as_ref().filter(|_| !self.pace.is_zero())?;
-        let pace = self.pace;
-        // a DeckLink card's queue is waited for in the outputs stage
-        let work = w.mean.work() - if self.clocked { w.mean.get(Stage::Outputs) } else { Duration::ZERO };
-        let per_render = if cap > 0.0 { pace.max(Duration::from_secs_f32(1.0 / cap)) } else { pace };
-        Some(Load { patch: cost.mean.div_duration_f32(per_render), mixer: work.div_duration_f32(pace), gpu: cost.gpu.map(|_| gpu) })
-    }
 }
 
 /// What is known about a scene besides its folder.
@@ -269,19 +182,7 @@ pub struct OutputsView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_algo_frametime::{Times, STAGES};
-
-    #[test]
-    fn load_of_the_scene_on_air() {
-        let ms = Duration::from_millis;
-        let w = TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() };
-        let v = MeView { pace: ms(20), timing: Some(w), ..Default::default() };
-        let cost = Cost { mean: ms(5), gpu: Some(ms(1)), ..Default::default() };
-        let l = v.load(&cost, 0.0, 0.5).unwrap();
-        assert!((l.patch - 0.25).abs() < 1e-6 && (l.mixer - 0.3).abs() < 1e-6 && l.gpu == Some(0.5), "{:?}", l);
-        assert!((v.load(&cost, 10.0, 0.5).unwrap().patch - 0.05).abs() < 1e-6, "capped: 100 ms per render");
-        assert!(MeView::default().load(&cost, 0.0, 0.5).is_none(), "not measured yet");
-    }
+    use std::time::Duration;
 
     #[test]
     fn the_beat_counts_on() {

@@ -29,7 +29,7 @@ function alarmLines(state: UiState): string[] {
     return problems.map((problem) => `${me.name}: ${problem}`);
   });
   if (state.setupOffAir) lines.unshift("the DeckLink wizard is running (Setup): the DeckLink outputs are off air until it ends");
-  const black = state.mes.find((me) => me.ftbOn || me.ftb > 0);
+  const black = state.mes.find((me) => me.fadeToBlack.on || me.fadeToBlack.level > 0);
   if (black) lines.unshift(`${black.name} is faded to black (FTB)`);
   return lines;
 }
@@ -37,19 +37,19 @@ function alarmLines(state: UiState): string[] {
 /** The buttons of the red bar: fade up, fix the frame rate, try failed outputs now (with the countdown). */
 function alarmButtons(state: UiState): HTMLElement[] {
   const buttons: HTMLElement[] = [];
-  const black = state.mes.findIndex((me) => me.ftbOn || me.ftb > 0);
+  const black = state.mes.findIndex((me) => me.fadeToBlack.on || me.fadeToBlack.level > 0);
   if (black >= 0) buttons.push(html`<button onclick=${() => act("ftb", { me: black })}>fade up</button>`);
-  const wrongRate = state.mes.findIndex((me) => me.wrongHz);
+  const wrongRate = state.mes.findIndex((me) => me.displayFit);
   if (wrongRate >= 0) {
     const me = state.mes[wrongRate];
     const fps = Number(me.frameRate.toFixed(2));
-    const hz = Math.round(me.wrongHz!);
+    const hz = Math.round(me.displayFit!.hz);
     buttons.push(
       html`<button title="the output display goes black for a moment" onclick=${() => act("displayrate", { me: wrongRate })}>display → ${fps} Hz</button>`,
       html`<button title=${'until the switcher ends; for good: "frameRate" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`,
     );
   }
-  const retryIn = state.mes.filter((me) => me.down?.length).map((me) => me.retryIn ?? 0);
+  const retryIn = state.mes.filter((me) => me.down?.length).map((me) => (me.retryIn === "now" ? 0 : me.retryIn.after));
   if (retryIn.length) {
     const soonest = Math.min(...retryIn);
     buttons.push(
@@ -70,13 +70,13 @@ function renderAlarm(state: UiState): void {
 
 /** "PGM <scene>" (or another tag): what is on a bus. */
 function onBus(tagClass: string, tag: string, bus: OnProgram | OnPreview | null): HTMLElement {
-  return html`<span class="on"><span class=${"tag " + tagClass}>${tag}</span>${" " + (bus ? nameOf(bus.name) : "black")}</span>`;
+  return html`<span class="on"><span class=${"tag " + tagClass}>${tag}</span>${" " + (bus ? nameOf(bus.scene) : "black")}</span>`;
 }
 
 /** An ME in the top line: its name, PGM and PVW (a tap makes it the active one); how it plays (a tap: the last
  *  minute, behind ⋯). */
 function meSummary(me: Me, index: number, active: boolean): HTMLElement {
-  const mixing = me.mix != null;
+  const mixing = me.transitionPosition != null;
   const health = me.health;
   const dropped = health?.dropped ?? 0;
   const load = health?.headroom != null ? percent(1 - health.headroom) : "–";
@@ -84,8 +84,8 @@ function meSummary(me: Me, index: number, active: boolean): HTMLElement {
   return html`<div class=${classes("me", active && "active")}>
     <button class="mename" onclick=${() => act("me", { me: index })}>
       <span class="name">${me.name}</span>
-      ${onBus("pgm", mixing ? `${Math.round(me.mix! * 100)}%` : "PGM", me.pgm)}
-      ${onBus(mixing ? "pgm" : "pvw", "PVW", me.pvw)}
+      ${onBus("pgm", mixing ? `${Math.round(me.transitionPosition! * 100)}%` : "PGM", me.program)}
+      ${onBus(mixing ? "pgm" : "pvw", "PVW", me.preview)}
       ${dsksOnAir}
       ${me.automix ? html`<span class="tag warn">AUTOMIX</span>` : null}
       ${me.loading?.length ? html`<span class="tag warn">loading</span>` : null}

@@ -47,14 +47,14 @@ function render(state: UiState): void {
   byId("arrange").hidden = !arranging;
   byId("deck").hidden = byId("desk").hidden = arranging;
   buildView(state, me);
-  const mixing = me.mix !== null && me.mix !== undefined;
+  const mixing = me.transitionPosition != null;
   tally(state, me);
   renderKeys(me);
   renderBeat(state.beat);
   renderStrip(state);
   byId("arrangebtn").classList.toggle("on", arranging);
   byId("auto").classList.toggle("lit", mixing);
-  byId("autobar").style.width = mixing ? `${me.mix! * 100}%` : "0";
+  byId("autobar").style.width = mixing ? `${me.transitionPosition! * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
   renderController(state.controller);
   renderFaders(state.controller);

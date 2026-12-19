@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_core::api::command::SceneId;
-use laterna_core::api::snapshot::{DskView, MeView};
+use laterna_core::api::me_view::{DskView, FadeToBlack, MeView, OnPreview, OnProgram};
 
 use super::me::Me;
 
@@ -16,28 +16,26 @@ impl Me {
         let t = &self.program.transition;
         let (timing, drops) = self.last_second.clone();
         self.views.store(Arc::new(MeView {
-            pgm: self.program.pgm.as_ref().map(|s| (s.name.clone(), s.took())),
-            pvw: self.program.pvw.as_ref().map(|s| (s.name.clone(), s.took(), s.held())),
+            program: self.program.pgm.as_ref().map(|s| OnProgram { scene: SceneId(s.name.clone()), render_time: s.took() }),
+            preview: self.program.pvw.as_ref().map(|s| OnPreview { scene: SceneId(s.name.clone()), render_time: s.took(), held: s.held() }),
             loading: self.program.loading.iter().map(|(s, _)| s.name.clone()).collect(),
-            mix: t.mix(now),
-            rate: t.rate(),
-            ftb: t.ftb(),
-            ftb_on: t.ftb_on(),
+            transition_position: t.mix(now),
+            transition_rate: t.rate(),
+            fade_to_black: FadeToBlack { level: t.ftb(), on: t.ftb_on(), rate: t.rate() },
             brightness: self.brightness,
             automix: self.automix.as_ref().map_or(0, |m| m.every()),
             timing,
-            measured_fps: self.pacing.fps(),
-            frame_rate: self.pacing.target_fps(),
-            wrong_hz: self.pacing.wrong_hz(window),
+            measured_fps: self.pacing.measured_fps(),
+            frame_rate: self.pacing.frame_rate(),
+            display_fit: self.pacing.display_fit(window),
             reloaded: self.program.reloaded_at,
             drops,
             pace: self.pacing.pace(window),
             clocked: self.pacing.clocked(),
-            uneven_hz: self.pacing.uneven_hz(window),
             error: None,
             warnings,
             down: self.outputs.down.iter().map(|(r, e)| (r.clone(), e.to_string())).collect(),
-            retry_in: self.outputs.reopen.seconds(),
+            retry_in: self.outputs.reopen.retry_in(),
             dsks: self.dsks.iter().map(|d| DskView { source: d.src.as_ref().map(|s| SceneId(s.name.clone())), on_air: d.state.on(), level: d.state.level(), tie: d.state.tie(), rate: d.state.rate() }).collect(),
         }));
     }

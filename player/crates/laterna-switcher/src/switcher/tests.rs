@@ -61,7 +61,7 @@ fn answer<T: Clone>(h: &Handle, id: RequestId, kind: impl Fn(&Snapshot) -> Optio
 
 fn rows(s: &Snapshot) -> (Option<String>, Option<String>) {
     let v = &s.mes[0].view;
-    (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
+    (v.program.as_ref().map(|p| p.scene.0.clone()), v.preview.as_ref().map(|p| p.scene.0.clone()))
 }
 
 fn id(s: &str) -> SceneId {

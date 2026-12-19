@@ -69,7 +69,7 @@ function droppedFrames(me: Me, health: Health): HTMLElement {
     const bar = svg`<rect x=${i * 4} width="3" y=${30 - height} height=${height} rx="1" fill=${color} />`;
     bars.push(withTip(bar, `${secondsAgo(59 - i)}: ${dropped} dropped`));
   });
-  const uneven = health.unevenHz && !health.recent.slice(-10).some((n) => n);
+  const uneven = me.displayFit?.fit === "uneven" && !health.recent.slice(-10).some((n) => n);
   const verdict = me.error ? "✕ stopped" : health.smooth ? "✓ smooth" : uneven ? "✕ uneven" : "✕ stutters";
   return sparkline("Dropped frames · last minute",
     "a dropped frame: the display had no new picture, the one before it stayed for one more. Smooth: none in the last 10 seconds",
@@ -110,7 +110,7 @@ function loadLine(me: Me, health: Health): HTMLElement {
   const mean = meanOf(1);
   const value = used == null ? "–" : (mean >= 0.9 ? "⚠ " : "") + percent(mean);
   let note: string | Node[];
-  if (used == null) note = me.pgm ? "measuring" : "nothing on air";
+  if (used == null) note = me.program ? "measuring" : "nothing on air";
   else if (health.limit !== "GPU") note = `limit: ${health.limit}`;
   else note = GPU_PARTS.map((part, k) => html`<span><span style=${{ color: part.color }}>■</span>${part.short} ${Math.round(meanOf(k + 2) * 100)} </span>`);
   return sparkline("Load · last minute", loadHint(health), marks, value, note);
@@ -130,9 +130,9 @@ function loadHint(health: Health): string {
 /** Why it does not play well, in words. */
 function reasons(me: Me, health: Health): string[] {
   const why: string[] = [];
-  if (health.unevenHz) why.push(`uneven motion: the display refreshes at ${Math.round(health.unevenHz)} Hz, this ME sends ${Math.round(1000 / health.paceMs)} frames a second`);
-  const cap = me.pgm && layout().cap[me.pgm.name];
-  if (me.pgm && cap) why.push(`${nameOf(me.pgm.name)} is set to ${cap.fps} renders a second`);
+  if (me.displayFit?.fit === "uneven") why.push(`uneven motion: the display refreshes at ${Math.round(me.displayFit.hz)} Hz, this ME sends ${Math.round(1000 / health.paceMs)} frames a second`);
+  const cap = me.program && layout().cap[me.program.scene];
+  if (me.program && cap) why.push(`${nameOf(me.program.scene)} is set to ${cap.fps} renders a second`);
   if (health.cause) why.push(`last drop: ${health.cause}`);
   return why;
 }

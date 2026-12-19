@@ -29,7 +29,7 @@ impl Desk {
             OutputCommand::WindowShown(MeId(i), open) => self.window_shown(i, open),
             OutputCommand::Displays(displays) => self.displays = displays,
             OutputCommand::SetAlwaysOnTop(on_top) => self.set_always_on_top(on_top),
-            OutputCommand::DisplayRate(MeId(i)) if i < me_count => self.ports.windows.display_rate(i, self.fps[i]),
+            OutputCommand::DisplayRate(MeId(i)) if i < me_count => self.ports.windows.display_rate(i, self.frame_rates[i]),
             OutputCommand::ShowRate(MeId(i)) if i < me_count => self.show_rate(i),
             OutputCommand::DisplayRate(_) | OutputCommand::ShowRate(_) => {}
             OutputCommand::Setup(id, req) => self.setup(id, req),
@@ -62,7 +62,7 @@ impl Desk {
             if answer.error.is_none() || answer.partly {
                 show_windows(&show, plan.windows.as_deref().unwrap_or_default(), &before);
                 if let Some(fps) = req.frame_rate {
-                    answer = set_fps(&routing, &shared, fps).unwrap_or(answer);
+                    answer = set_frame_rate(&routing, &shared, fps).unwrap_or(answer);
                 }
             }
             record(&answers, |a| a.with_route(id, answer));
@@ -113,15 +113,15 @@ impl Desk {
 
     /// The show runs at this rate from now on: its internal clock, the MEs without a rate of their own (one with a
     /// DeckLink card keeps the card's), and the displays their output windows are fullscreen on.
-    pub(super) fn set_show_fps(&mut self, fps: FrameRate) {
-        self.show_fps = fps;
+    pub(super) fn set_show_frame_rate(&mut self, fps: FrameRate) {
+        self.show_frame_rate = fps;
         if self.clock_thread.take().is_some() {
             self.clock_thread = Some(ClockThread::start(&self.clock, fps));
         }
         log::info!("the show runs at {} fps", fps);
-        for (i, me) in self.mes.iter().enumerate().filter(|(i, _)| !self.own_fps[*i]) {
-            self.fps[i] = fps;
-            me.send(Cmd::Fps(fps));
+        for (i, me) in self.mes.iter().enumerate().filter(|(i, _)| !self.own_frame_rate[*i]) {
+            self.frame_rates[i] = fps;
+            me.send(Cmd::FrameRate(fps));
             self.ports.windows.frame_rate(i, fps);
         }
     }
@@ -132,11 +132,11 @@ impl Desk {
         if self.clock_thread.is_some() {
             return log::info!("the show has an internal clock: its frame rate is set in Setup");
         }
-        self.show_fps = hz;
+        self.show_frame_rate = hz;
         // an ME with a DeckLink card keeps the card's rate
         for (k, me) in self.mes.iter().enumerate() {
-            self.fps[k] = hz;
-            me.send(Cmd::Fps(hz));
+            self.frame_rates[k] = hz;
+            me.send(Cmd::FrameRate(hz));
         }
         log::info!("the show runs at {} fps until it ends", hz);
     }
@@ -153,8 +153,8 @@ fn show_windows(show: &Handle, windows: &[OutputWindow], before: &[OutputWindow]
 }
 
 /// A routing's frame rate: set (by the loop, in its next round), and saved; the answer when saving fails.
-fn set_fps(routing: &Routing, shared: &Shared, fps: FrameRate) -> Option<RouteAnswer> {
-    *shared.show_fps.lock() = Some(fps);
+fn set_frame_rate(routing: &Routing, shared: &Shared, fps: FrameRate) -> Option<RouteAnswer> {
+    *shared.show_frame_rate.lock() = Some(fps);
     let error = routing::save_frame_rate(routing, fps).err()?;
     Some(RouteAnswer { error: Some(error), partly: true, saved: false })
 }

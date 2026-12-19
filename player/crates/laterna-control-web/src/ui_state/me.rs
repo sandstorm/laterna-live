@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use laterna_algo_frametime::{Cost, FrameRate};
 use laterna_core::api::command::SceneId;
-use laterna_core::api::snapshot::{MeSnapshot, MeView, Snapshot};
+use laterna_core::api::me_view::{DisplayFit, FadeToBlack, MeView, RetryIn};
+use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::TransitionRate;
 use serde::Serialize;
@@ -19,14 +20,13 @@ use super::ms;
 pub struct Me {
     pub name: String,
     pub size: (i32, i32),
-    pub pgm: Option<OnProgram>,
-    pub pvw: Option<OnPreview>,
+    pub program: Option<OnProgram>,
+    pub preview: Option<OnPreview>,
     /// an AUTO running: how far (0..1); null: none
-    pub mix: Option<f64>,
-    /// how long an AUTO and an FTB take
-    pub rate: TransitionRate,
-    pub ftb: f64,
-    pub ftb_on: bool,
+    pub transition_position: Option<f64>,
+    /// how long an AUTO takes
+    pub transition_rate: TransitionRate,
+    pub fade_to_black: FadeToBlack,
     /// 0..1
     pub brightness: f64,
     /// beats between automix takes; 0: off
@@ -42,10 +42,10 @@ pub struct Me {
     /// scenes loading
     pub loading: Vec<String>,
     pub down: Vec<DownOutput>,
-    /// seconds until the failed outputs are tried again
-    pub retry_in: u64,
-    /// the display refreshes at this rate, which does not fit the ME's
-    pub wrong_hz: Option<f64>,
+    /// when the failed outputs are tried again
+    pub retry_in: RetryIn,
+    /// the output display refreshes at a rate that does not fit the ME's (null: it fits)
+    pub display_fit: Option<DisplayFit>,
     #[ts(as = "f64")]
     pub frame_rate: FrameRate,
     pub gpu_parts: GpuParts,
@@ -56,16 +56,18 @@ pub struct Me {
 }
 
 #[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct OnProgram {
-    pub name: String,
+    pub scene: SceneId,
     /// its frame's render time
-    pub ms: f64,
+    pub render_ms: f64,
 }
 
 #[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct OnPreview {
-    pub name: String,
-    pub ms: f64,
+    pub scene: SceneId,
+    pub render_ms: f64,
     /// held at its first frame until taken
     pub held: bool,
 }
@@ -102,17 +104,16 @@ impl Me {
     pub fn of(me: &MeSnapshot, snapshot: &Snapshot) -> Me {
         let view = &me.view;
         let cost_of = |id: &str| snapshot.scene(id).and_then(|(_, info)| info.cost);
-        let on_air = view.pgm.as_ref().and_then(|(id, _)| cost_of(id)).filter(|(_, live)| *live).map(|(cost, _)| cost);
-        let cap = view.pgm.as_ref().map_or(0.0, |(id, _)| snapshot.per_frame.cap(id).fps);
+        let on_air = view.program.as_ref().and_then(|program| cost_of(program.scene.as_str())).filter(|(_, live)| *live).map(|(cost, _)| cost);
+        let cap = view.program.as_ref().map_or(0.0, |program| snapshot.per_frame.cap(program.scene.as_str()).fps);
         Me {
             name: me.name.clone(),
             size: me.size,
-            pgm: view.pgm.as_ref().map(|(id, took)| OnProgram { name: id.clone(), ms: ms(*took) }),
-            pvw: view.pvw.as_ref().map(|(id, took, held)| OnPreview { name: id.clone(), ms: ms(*took), held: *held }),
-            mix: view.mix,
-            rate: view.rate,
-            ftb: view.ftb,
-            ftb_on: view.ftb_on,
+            program: view.program.as_ref().map(|program| OnProgram { scene: program.scene.clone(), render_ms: ms(program.render_time) }),
+            preview: view.preview.as_ref().map(|preview| OnPreview { scene: preview.scene.clone(), render_ms: ms(preview.render_time), held: preview.held }),
+            transition_position: view.transition_position,
+            transition_rate: view.transition_rate,
+            fade_to_black: view.fade_to_black,
             brightness: view.brightness,
             automix: view.automix,
             bank: me.bank,
@@ -122,7 +123,7 @@ impl Me {
             loading: view.loading.clone(),
             down: down(view),
             retry_in: view.retry_in,
-            wrong_hz: view.wrong_hz,
+            display_fit: view.display_fit,
             frame_rate: view.frame_rate,
             gpu_parts: gpu_parts(view, &cost_of),
             health: health(view, on_air, cap, gpu_load(snapshot)),
@@ -149,11 +150,11 @@ fn gpu_load(snapshot: &Snapshot) -> f32 {
 /// The GPU's time per second of what is on air (program and keys that show) and of the preview, if it is another.
 fn gpu_parts(view: &MeView, cost_of: &dyn Fn(&str) -> Option<(Cost, bool)>) -> GpuParts {
     let keys = view.dsks.iter().filter(|dsk| dsk.level > 0.0).filter_map(|dsk| dsk.source.as_ref().map(SceneId::as_str));
-    let mut air: Vec<&str> = view.pgm.iter().map(|(id, _)| id.as_str()).chain(keys).collect();
+    let mut air: Vec<&str> = view.program.iter().map(|program| program.scene.as_str()).chain(keys).collect();
     air.sort();
     air.dedup();
     let of = |id: &str| cost_of(id).filter(|(_, live)| *live).map_or(0.0, |(cost, _)| cost.gpu.unwrap_or_default().as_secs_f32() * cost.fps);
-    let pvw = view.pvw.as_ref().map(|(id, _, _)| id.as_str()).filter(|id| !air.contains(id));
-    GpuParts { air: air.iter().map(|id| of(id)).sum(), preview: pvw.map_or(0.0, of) }
+    let preview = view.preview.as_ref().map(|preview| preview.scene.as_str()).filter(|id| !air.contains(id));
+    GpuParts { air: air.iter().map(|id| of(id)).sum(), preview: preview.map_or(0.0, of) }
 }
 

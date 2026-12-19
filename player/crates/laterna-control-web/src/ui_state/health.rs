@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, Stage, TimeWindowStats};
-use laterna_core::api::snapshot::MeView;
+use laterna_core::api::me_view::{Fit, MeView};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -23,7 +23,6 @@ pub struct Health {
     pub last_drop: Option<f64>,
     pub cause: Option<String>,
     pub smooth: bool,
-    pub uneven_hz: Option<f64>,
     pub pace_ms: f64,
     /// what a frame's time leaves (0..1)
     pub headroom: Option<f32>,
@@ -76,13 +75,13 @@ pub(super) fn health(view: &MeView, cost: Option<Cost>, cap: f32, gpu: f32) -> H
     // the load, and the part of the patch's that is computing (its thread's CPU time of its frame time)
     let with_work = |cost: Cost, load: laterna_algo_frametime::Load| (load, if cost.mean.is_zero() { 0.0 } else { load.patch * cost.cpu.div_duration_f32(cost.mean) });
     let load = cost.and_then(|cost| view.load(&cost, cap, gpu).map(|load| with_work(cost, load)));
+    let uneven = view.display_fit.is_some_and(|display| display.fit == Fit::Uneven);
     Health {
         dropped: view.drops.last_minute(now),
         recent: view.drops.recent(now),
         last_drop: last.map(|ago| ago.as_secs_f64()),
         cause: last.map(|_| view.drops.cause().to_string()),
-        smooth: last.is_none_or(|ago| ago > Duration::from_secs(10)) && view.uneven_hz.is_none() && view.error.is_none(),
-        uneven_hz: view.uneven_hz,
+        smooth: last.is_none_or(|ago| ago > Duration::from_secs(10)) && !uneven && view.error.is_none(),
         pace_ms: ms(view.pace),
         headroom: load.map(|(load, _)| load.headroom().0),
         limit: load.map(|(load, _)| load.headroom().1.to_string()),

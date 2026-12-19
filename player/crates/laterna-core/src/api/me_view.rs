@@ -1,0 +1,175 @@
+//! What an ME does, as one value (`MeView`): its thread builds it whole every frame and swaps it in; the snapshot
+//! carries the latest of every ME.
+
+use std::time::{Duration, Instant};
+
+use laterna_algo_frametime::{Cost, Drops, FrameRate, Load, Stage, TimeWindowStats};
+use serde::{Serialize, Serializer};
+
+use crate::api::command::SceneId;
+use crate::show::route::Route;
+use crate::show::settings::TransitionRate;
+use crate::show::state::LastOn;
+
+#[derive(Clone, Default, Debug)]
+pub struct MeView {
+    pub program: Option<OnProgram>,
+    pub preview: Option<OnPreview>,
+    /// an AUTO running: how far, 0..1
+    pub transition_position: Option<f64>,
+    /// how long an AUTO takes
+    pub transition_rate: TransitionRate,
+    pub fade_to_black: FadeToBlack,
+    /// the ME's brightness 0..1
+    pub brightness: f64,
+    /// automix takes another background every so many beats (0: off)
+    pub automix: u16,
+    /// the last second's frame timing
+    pub timing: Option<TimeWindowStats>,
+    /// the frame rate the ME aims at
+    pub frame_rate: FrameRate,
+    /// frames a second, measured over the last second
+    pub measured_fps: f64,
+    /// the output window's display refreshes at a rate that does not fit the frame rate (None: it fits, or no window)
+    pub display_fit: Option<DisplayFit>,
+    /// when a save in the editor last reloaded the scene on preview (the multiview shows RELOADED for a while)
+    pub reloaded: Option<Instant>,
+    /// scenes loading (in the background)
+    pub loading: Vec<String>,
+    /// pictures that did not come, over the last minute
+    pub drops: Drops,
+    /// the time between two frames: the show's, or the display's if the output window sets the pace
+    pub pace: Duration,
+    /// a DeckLink card sets the pace: the outputs stage mostly waits for it
+    pub clocked: bool,
+    /// the ME stopped: why
+    pub error: Option<String>,
+    /// what is wrong now while the ME goes on: crashed scenes it shows, failed outputs, a crash of its own
+    pub warnings: Vec<String>,
+    /// its failed outputs and why
+    pub down: Vec<(Route, String)>,
+    /// when they are tried again
+    pub retry_in: RetryIn,
+    pub dsks: Vec<DskView>,
+}
+
+impl MeView {
+    /// What is on program and preview, once nothing is loading (None: not settled, or both black).
+    pub fn on(&self) -> Option<LastOn> {
+        let on = (self.program.as_ref().map(|p| p.scene.0.clone()), self.preview.as_ref().map(|p| p.scene.0.clone()));
+        (self.loading.is_empty() && on != (None, None)).then_some(on)
+    }
+
+    /// What the scene on air and this ME use of a frame (None: not measured yet). `cost`: the scene's; `cap`: its
+    /// frame rate cap (0: none); `gpu`: the part of the GPU's time that everything running takes.
+    pub fn load(&self, cost: &Cost, cap: f32, gpu: f32) -> Option<Load> {
+        let w = self.timing.as_ref().filter(|_| !self.pace.is_zero())?;
+        let pace = self.pace;
+        // a DeckLink card's queue is waited for in the outputs stage
+        let work = w.mean.work() - if self.clocked { w.mean.get(Stage::Outputs) } else { Duration::ZERO };
+        let per_render = if cap > 0.0 { pace.max(Duration::from_secs_f32(1.0 / cap)) } else { pace };
+        Some(Load { patch: cost.mean.div_duration_f32(per_render), mixer: work.div_duration_f32(pace), gpu: cost.gpu.map(|_| gpu) })
+    }
+}
+
+/// The scene on program.
+#[derive(Clone, PartialEq, Debug)]
+pub struct OnProgram {
+    pub scene: SceneId,
+    /// how long its frame took to render
+    pub render_time: Duration,
+}
+
+/// The scene on preview.
+#[derive(Clone, PartialEq, Debug)]
+pub struct OnPreview {
+    pub scene: SceneId,
+    pub render_time: Duration,
+    /// it waits at its first frame until taken (restart on take)
+    pub held: bool,
+}
+
+/// The ME's fade to black.
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FadeToBlack {
+    /// how black now, 0..1
+    pub level: f64,
+    /// going (or gone) to black
+    pub on: bool,
+    pub rate: TransitionRate,
+}
+
+/// The output window's display, whose refresh rate does not fit the ME's frame rate.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DisplayFit {
+    /// the display's refresh rate
+    pub hz: f64,
+    pub fit: Fit,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum Fit {
+    /// the window sets the pace: frames come evenly, at the display's rate instead of the ME's
+    Wrong,
+    /// the ME sets the pace: the display shows some frames longer than others
+    Uneven,
+}
+
+/// When failed outputs are tried again. As JSON: "now" (trying), or {"after": seconds}.
+#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum RetryIn {
+    #[default]
+    Now,
+    #[serde(serialize_with = "whole_seconds")]
+    After(#[cfg_attr(feature = "ts", ts(type = "number"))] Duration),
+}
+
+/// A duration as JSON: whole seconds, rounded up.
+fn whole_seconds<S: Serializer>(duration: &Duration, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_u64(duration.as_secs_f64().ceil() as u64)
+}
+
+/// What a DSK (downstream key) does.
+#[derive(Clone, Default, Debug)]
+pub struct DskView {
+    /// its scene
+    pub source: Option<SceneId>,
+    /// on air (or fading on)
+    pub on_air: bool,
+    /// 0..1 now
+    pub level: f64,
+    /// armed: goes on or off air with the next take
+    pub tie: bool,
+    pub rate: TransitionRate,
+}
+
+impl DskView {
+    /// It shows (on air, or fading).
+    pub fn shows(&self) -> bool {
+        self.on_air || self.level > 0.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use laterna_algo_frametime::{Times, STAGES};
+
+    #[test]
+    fn load_of_the_scene_on_air() {
+        let ms = Duration::from_millis;
+        let w = TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() };
+        let v = MeView { pace: ms(20), timing: Some(w), ..Default::default() };
+        let cost = Cost { mean: ms(5), gpu: Some(ms(1)), ..Default::default() };
+        let l = v.load(&cost, 0.0, 0.5).unwrap();
+        assert!((l.patch - 0.25).abs() < 1e-6 && (l.mixer - 0.3).abs() < 1e-6 && l.gpu == Some(0.5), "{:?}", l);
+        assert!((v.load(&cost, 10.0, 0.5).unwrap().patch - 0.05).abs() < 1e-6, "capped: 100 ms per render");
+        assert!(MeView::default().load(&cost, 0.0, 0.5).is_none(), "not measured yet");
+    }
+}

@@ -2,7 +2,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_core::api::command::{BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, ShowCommand, ValueCommand};
-use laterna_core::api::snapshot::{DskView, MeSnapshot, MeView, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
+use laterna_core::api::me_view::{DskView, MeView, OnProgram};
+use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::ShowState;
 use serde_json::json;
@@ -165,7 +166,7 @@ fn the_controller_view() {
 #[test]
 fn leds_show_the_me() {
     let mut s = sel(Some("sh/b"));
-    s.mes[0].view = Arc::new(MeView { pgm: Some(("sh/a".into(), Default::default())), ..(*s.mes[0].view).clone() });
+    s.mes[0].view = Arc::new(MeView { program: Some(OnProgram { scene: "sh/a".into(), render_time: Default::default() }), ..(*s.mes[0].view).clone() });
     let leds = Layout::default().leds(&s, Instant::now());
     let pad = |row, col| leds.iter().find_map(|l| match l {
         Led::Pad { row: r, col: c, light } if (*r, *c) == (row, col) => Some(*light),

@@ -43,7 +43,7 @@ pub(super) struct Shared {
     /// the MEs started again with new settings since the window side last asked
     pub(super) rebuilt: Mutex<Vec<usize>>,
     /// a routing's frame rate, set by its thread once the routes are in; the loop sets it in its next round
-    pub(super) show_fps: Mutex<Option<FrameRate>>,
+    pub(super) show_frame_rate: Mutex<Option<FrameRate>>,
 }
 
 impl Switcher {
@@ -66,19 +66,19 @@ impl Switcher {
         let routing = Arc::new(Routing { mes, routes: Mutex::new(started.routes), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let (handle, owner) = handle::pair();
         let (mark, alive) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
-        let fps = started.infos.iter().map(|info| info.frame_rate).collect();
+        let frame_rates = started.infos.iter().map(|info| info.frame_rate).collect();
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
             editor_reload: config.editor_reload,
             always_on_top: config.always_on_top,
-            show_fps: config.frame_rate,
+            show_frame_rate: config.frame_rate,
             config,
             ports,
             show,
             owner,
             mes: started.handles,
-            fps,
-            own_fps: started.own_fps,
+            frame_rates,
+            own_frame_rate: started.own_frame_rate,
             clock,
             clock_thread,
             routing,
@@ -199,13 +199,13 @@ struct StartedMes {
     infos: Vec<MeInfo>,
     windows: Vec<OutputWindow>,
     /// per ME: it has a frame rate of its own
-    own_fps: Vec<bool>,
+    own_frame_rate: Vec<bool>,
     /// every ME's routes, the window routes on as the windows open
     routes: Vec<Route>,
 }
 
 fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, leader: Option<usize>) -> Result<StartedMes, String> {
-    let mut started = StartedMes { handles: vec![], infos: vec![], windows: vec![], own_fps: vec![], routes: config.mes.iter().flat_map(|spec| spec.routes.iter().cloned()).collect() };
+    let mut started = StartedMes { handles: vec![], infos: vec![], windows: vec![], own_frame_rate: vec![], routes: config.mes.iter().flat_map(|spec| spec.routes.iter().cloned()).collect() };
     for (reader, spec) in config.mes.iter().cloned().enumerate() {
         let settings = MeSettings {
             transition_rate: config.transition_rate,
@@ -218,7 +218,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
             reader,
         };
         let fps = settings.frame_rate;
-        started.own_fps.push(spec.config.frame_rate.is_some());
+        started.own_frame_rate.push(spec.config.frame_rate.is_some());
         let name = spec.name.clone();
         let window_off = spec.routes.iter().any(|route| route.sink == Sink::Window && !route.on);
         let handle = me::start(spec, ports.gl, settings, ports.outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;

@@ -124,7 +124,7 @@ fn mes_share_a_source() {
     std::thread::sleep(Duration::from_millis(1200));
     a.send(Cmd::Me(MeCommand::Cut));
     std::thread::sleep(Duration::from_millis(200));
-    assert_eq!(a.view().pgm.as_ref().map(|p| p.0.clone()).as_deref(), Some(id.as_str()));
+    assert_eq!(a.view().program.as_ref().map(|p| p.scene.as_str()), Some(id.as_str()));
     let log_text = log_lines();
     assert!(!log_text.contains("not loaded yet"), "{}", log_text);
     let t0 = clock.now();
@@ -135,7 +135,7 @@ fn mes_share_a_source() {
     let bg_id = show.catalog.scenes()[bg].id.clone();
     let rows = |h: &MeHandle| {
         let v = h.view();
-        (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
+        (v.program.as_ref().map(|p| p.scene.0.clone()), v.preview.as_ref().map(|p| p.scene.0.clone()))
     };
     a.send(Cmd::Me(MeCommand::Cue(scene(bg))));
     std::thread::sleep(Duration::from_millis(800));

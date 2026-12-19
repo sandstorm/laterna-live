@@ -4,7 +4,8 @@
 use std::time::Instant;
 
 use laterna_core::api::command::DskId;
-use laterna_core::api::snapshot::{DskView, MeView, Snapshot};
+use laterna_core::api::me_view::{DskView, MeView};
+use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::PRESETS;
 
@@ -60,10 +61,10 @@ impl Layout {
             (ROW_SEL, Some(scene)) => on_or_grey(sel.as_deref() == Some(scene.id.as_str()), Colour::Blue),
             (row, Some(scene)) if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&row) => dsk_light(view, me, row - ROW_DSK, scene),
             (ROW_PGM, Some(scene)) if view.visible("pgm", scene) => {
-                on_or_grey(me.pgm.as_ref().is_some_and(|pgm| pgm.0 == scene.id), Colour::Red)
+                on_or_grey(me.program.as_ref().is_some_and(|program| program.scene.0 == scene.id), Colour::Red)
             }
             (ROW_PVW, Some(scene)) if view.visible("pvw", scene) => {
-                on_or_grey(me.pvw.as_ref().is_some_and(|pvw| pvw.0 == scene.id), Colour::Green)
+                on_or_grey(me.preview.as_ref().is_some_and(|preview| preview.scene.0 == scene.id), Colour::Green)
             }
             _ => Light::Off,
         }
@@ -89,8 +90,8 @@ impl Layout {
         let me = &view.show.mes[view.me].view;
         let on_beat = view.show.beat.beat_at(now).is_some_and(|beat| beat.rem_euclid(1.0) < 0.3);
         let mut out = vec![
-            Led::Button(CUT, button_light(me.pvw.is_some(), false)),
-            Led::Button(AUTO, button_light(me.pvw.is_some(), me.mix.is_some())),
+            Led::Button(CUT, button_light(me.preview.is_some(), false)),
+            Led::Button(AUTO, button_light(me.preview.is_some(), me.transition_position.is_some())),
             Led::Button(TAP, button_light(on_beat, false)),
         ];
         out.extend((0..MES).map(|k| Led::Button(Button::Scene(k), button_light(k as usize == view.me, false))));

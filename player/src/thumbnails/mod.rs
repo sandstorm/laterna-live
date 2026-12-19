@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use laterna_core::show::catalog::Scene;
 use laterna_core::api::handle::Handle;
-use laterna_core::api::snapshot::MeView;
+use laterna_core::api::me_view::MeView;
 
 mod picture;
 mod shot;
@@ -60,7 +60,7 @@ fn wait(d: Duration, stop: &AtomicBool) -> bool {
 }
 
 fn busy(v: &MeView) -> bool {
-    !v.loading.is_empty() || v.mix.is_some() || v.timing.as_ref().is_none_or(|t| t.late > 0)
+    !v.loading.is_empty() || v.transition_position.is_some() || v.timing.as_ref().is_none_or(|t| t.late > 0)
 }
 
 /// Until no ME was busy for QUIET; false: stopped meanwhile.

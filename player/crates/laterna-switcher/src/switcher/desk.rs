@@ -26,18 +26,18 @@ pub(super) const PUBLISH: Duration = Duration::from_millis(30);
 
 /// The loop's side: everything it carries out the commands on.
 pub(super) struct Desk {
-    /// as started (the show's frame rate now: `show_fps`)
+    /// as started (the show's frame rate now: `show_frame_rate`)
     pub(super) config: Config,
     /// the show's frame rate now: the internal clock's, and the MEs' without a rate of their own
-    pub(super) show_fps: FrameRate,
+    pub(super) show_frame_rate: FrameRate,
     pub(super) ports: Ports,
     pub(super) show: Show,
     pub(super) owner: Owner,
     /// field order = drop order: the MEs before the clock they may wait for
     pub(super) mes: Vec<MeHandle>,
     /// per ME: its frame rate now, and whether it has one of its own (the show's does not change it)
-    pub(super) fps: Vec<FrameRate>,
-    pub(super) own_fps: Vec<bool>,
+    pub(super) frame_rates: Vec<FrameRate>,
+    pub(super) own_frame_rate: Vec<bool>,
     pub(super) clock: Arc<Clock>,
     pub(super) clock_thread: Option<ClockThread>,
     pub(super) routing: Arc<Routing>,
@@ -70,9 +70,9 @@ impl Desk {
         while !self.shared.quit.load(Ordering::Relaxed) {
             self.mark.fetch_add(0x100, Ordering::Relaxed);
             let asked = self.carry_out_commands();
-            let fps = self.shared.show_fps.lock().take();
+            let fps = self.shared.show_frame_rate.lock().take();
             if let Some(fps) = fps {
-                self.set_show_fps(fps);
+                self.set_show_frame_rate(fps);
             }
             self.measure_step();
             self.keep_on_air();

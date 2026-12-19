@@ -6,7 +6,7 @@ use std::sync::mpsc::{channel, Sender};
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, ShareGroup};
 use laterna_core::api::command::{IdentifyAsk, MeCommand};
-use laterna_core::api::snapshot::MeView;
+use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::MeSpec;
 use laterna_core::show::settings::{EditorReload, TransitionRate};
@@ -44,7 +44,7 @@ pub enum Cmd {
     /// the output window shown (presented by the ME from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
     /// another frame rate (an output with a clock keeps its own)
-    Fps(FrameRate),
+    FrameRate(FrameRate),
     /// a new routing (all MEs' routes; the ME takes its own), one step of apply_routes; answers when done
     Route(Vec<laterna_core::show::route::Route>, RoutePhase, Sender<Result<(), String>>),
     /// these outputs (the ME takes its own) show the test image instead of their feeds; asked again all the time

@@ -38,8 +38,8 @@ export function asControl(box: HTMLElement, sync: Control["sync"]): Control {
 /** Whether scene `id` is on air on any ME: on PGM (or mixing into it) or in a DSK that is on. */
 function onAir(id: string): boolean {
   return (state?.mes ?? []).some((me) => {
-    const mixingIn = me.mix != null && me.pvw?.name === id;
-    return me.pgm?.name === id || mixingIn || (me.dsks ?? []).some((dsk) => dsk.source === id && dsk.level > 0);
+    const mixingIn = me.transitionPosition != null && me.preview?.scene === id;
+    return me.program?.scene === id || mixingIn || (me.dsks ?? []).some((dsk) => dsk.source === id && dsk.level > 0);
   });
 }
 

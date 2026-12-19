@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
 use laterna_core::api::command::IdentifyAsk;
+use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::show::config::{MeConfig, MeSpec};
 use laterna_core::show::route::{Feed, Route, Sink};
@@ -149,7 +150,7 @@ fn failed_cards_come_back_by_themselves() {
     GONE.store(true, Ordering::SeqCst);
     BREAK.store(true, Ordering::SeqCst);
     wait("the key fails", &|| view().down.len() == 1);
-    assert!((1..=3).contains(&view().retry_in), "the page shows when it is tried again");
+    assert!(matches!(view().retry_in, RetryIn::After(wait) if wait <= Duration::from_secs(3)), "the page shows when it is tried again");
     // by itself after 3 s: only the failed one, the fill stays on air
     wait("tried", &|| view().down[0].1 == "bad: no such device");
     assert_eq!(opened(), [["bad"]]);

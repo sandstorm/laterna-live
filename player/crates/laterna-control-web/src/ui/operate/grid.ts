@@ -182,7 +182,7 @@ function dskTally(button: HTMLElement, me: Me, row: Row, id: string): void {
 
 /** What is on air and next: the buttons' colours, and each scene's cost. */
 export function tally(state: UiState, me: Me): void {
-  const mixing = me.mix !== null && me.mix !== undefined;
+  const mixing = me.transitionPosition != null;
   const sceneOf = new Map(state.entries.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1000 / 50;
   const caps = layout().cap;
@@ -190,9 +190,9 @@ export function tally(state: UiState, me: Me): void {
     const row = button.dataset.row!;
     const id = button.dataset.id!;
     showCost(button, sceneOf.get(id), periodMs, caps[id]);
-    if (row === "pgm") button.classList.toggle("on", id === me.pgm?.name);
+    if (row === "pgm") button.classList.toggle("on", id === me.program?.scene);
     else if (row === "pvw") {
-      button.classList.toggle("on", id === me.pvw?.name);
+      button.classList.toggle("on", id === me.preview?.scene);
       button.classList.toggle("mixing", mixing);
     } else dskTally(button, me, row, id);
   }

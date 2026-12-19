@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::SwapDelay;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
+use laterna_core::api::me_view::{DisplayFit, Fit};
 use laterna_core::ports::DisplayRefreshes;
 
 use crate::clock::{Clock, ClockRole, FrameTime, FrameRate, Tick};
@@ -79,12 +80,12 @@ impl Pacing {
     }
 
     /// Frames a second, as measured last.
-    pub fn fps(&self) -> f64 {
+    pub fn measured_fps(&self) -> f64 {
         self.fps
     }
 
     /// The frame rate it aims at: an output's clock, else the show's.
-    pub fn target_fps(&self) -> FrameRate {
+    pub fn frame_rate(&self) -> FrameRate {
         self.target_rate
     }
 
@@ -154,14 +155,11 @@ impl Pacing {
         }
     }
 
-    /// The output window's display does not refresh a whole number of times per frame (None: it does, or none).
-    pub fn wrong_hz(&self, window: Option<&OutSurface>) -> Option<f64> {
-        window.map(OutSurface::hz).filter(|hz| *hz > 0.0 && !self.clocked && refreshes(*hz, self.target_rate).is_none())
-    }
-
-    /// The same, where the window does not set the pace itself (a window that does is even at any rate).
-    pub fn uneven_hz(&self, window: Option<&OutSurface>) -> Option<f64> {
-        window.map(OutSurface::hz).filter(|hz| *hz > 0.0 && !self.vsynced(window) && refreshes(*hz, self.target_rate).is_none())
+    /// The output window's display, if it does not refresh a whole number of times per frame: the window sets the
+    /// pace (frames come evenly, at the wrong rate) or not (some frames show longer than others).
+    pub fn display_fit(&self, window: Option<&OutSurface>) -> Option<DisplayFit> {
+        let hz = window.map(OutSurface::hz).filter(|hz| *hz > 0.0 && refreshes(*hz, self.target_rate).is_none())?;
+        Some(DisplayFit { hz, fit: if self.vsynced(window) { Fit::Wrong } else { Fit::Uneven } })
     }
 
     /// After the frame: the leader waits until its next one is due, unless an output or the display paced it
@@ -186,10 +184,10 @@ impl Pacing {
     }
 
     /// Another frame rate for the show (an output with a clock keeps its own).
-    pub fn set_fps(&mut self, fps: FrameRate) {
-        self.show_rate = fps;
+    pub fn set_frame_rate(&mut self, rate: FrameRate) {
+        self.show_rate = rate;
         if !self.clocked {
-            self.target_rate = fps;
+            self.target_rate = rate;
         }
     }
 
@@ -276,7 +274,7 @@ mod tests {
     fn a_card_sets_the_rate_and_keeps_it_while_down() {
         let mut p = Pacing::new(Default::default(), ClockRole::Leader, r(60), Some(r(50)), false);
         assert_eq!((p.target_rate, p.clocked), (r(50), true));
-        p.set_fps(r(30));
+        p.set_frame_rate(r(30));
         assert_eq!(p.target_rate, r(50), "the card's clock stays");
         p.follow(None, true);
         assert_eq!((p.target_rate, p.clocked), (r(50), false), "a failed card's rate stays");

@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_core::api::command::{MeCommand, SceneId};
-use laterna_core::api::snapshot::{MeView, Snapshot};
+use laterna_core::api::me_view::MeView;
+use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::catalog::Scene;
 
 use super::table::{self, Row, Sample};
@@ -107,12 +108,12 @@ impl Measure {
     fn loading(&mut self, id: String, view: &MeView, since: Instant, cued: bool, note: Option<String>) -> Next {
         let now = Instant::now();
         // (measured again right after itself: it is still on, and settles again)
-        let on_air = view.pgm.as_ref().is_some_and(|(pgm, _)| *pgm == id);
+        let on_air = view.program.as_ref().is_some_and(|program| program.scene.0 == id);
         if on_air && !cued {
             self.phase = Some(Phase::Loading(since, true));
             return Next::Command(MeCommand::Cue(SceneId(id)));
         }
-        let on_preview = view.pvw.as_ref().is_some_and(|pvw| pvw.0 == id);
+        let on_preview = view.preview.as_ref().is_some_and(|preview| preview.scene.0 == id);
         let gave_up = now - since > LOAD_LIMIT || (!on_air && now - since > Duration::from_secs(1) && view.loading.is_empty());
         if on_air && view.loading.is_empty() && on_preview {
             self.phase = Some(Phase::Settling(now));
