@@ -20,15 +20,15 @@ pub struct Pacing {
     /// this ME advances the show clock (else it waits for its ticks)
     master: bool,
     /// the show clock's tick of this frame
-    pub tick: Tick,
+    tick: Tick,
     /// frames a second, measured
-    pub fps: f64,
+    fps: f64,
     /// the frame rate it aims at: an output's clock, else `fps_default`
-    pub fps_cfg: f64,
+    fps_cfg: f64,
     /// the show's (or the ME's own) frame rate
     fps_default: f64,
     /// an output (DeckLink) clocks the ME
-    pub clocked: bool,
+    clocked: bool,
     /// the output window's swaps wait for the display
     vsync: bool,
     /// how long the last swap of the output window took (long: it waited for the display)
@@ -39,7 +39,7 @@ pub struct Pacing {
     refreshes_missed: u32,
     swap_delay: SwapDelay,
     /// the longest a swap itself took in this second, ms
-    pub swap_worst: f64,
+    swap_worst: f64,
     /// the refreshes of the output window's display (its id), while they come
     link: Option<(u32, Box<dyn DisplayRefreshes>)>,
     /// no refreshes came: the link is tried again then
@@ -72,6 +72,46 @@ impl Pacing {
         }
     }
 
+    /// The show clock's tick of this frame.
+    pub fn tick(&self) -> Tick {
+        self.tick
+    }
+
+    /// Frames a second, as measured last.
+    pub fn fps(&self) -> f64 {
+        self.fps
+    }
+
+    /// The frame rate it aims at: an output's clock, else the show's.
+    pub fn target_fps(&self) -> f64 {
+        self.fps_cfg
+    }
+
+    /// An output (DeckLink) clocks the ME.
+    pub fn clocked(&self) -> bool {
+        self.clocked
+    }
+
+    /// The longest a swap itself took in this second, ms.
+    pub fn swap_worst(&self) -> f64 {
+        self.swap_worst
+    }
+
+    /// The last second had `fps` frames; the next one begins.
+    pub fn measured(&mut self, fps: f64) {
+        self.fps = fps;
+    }
+
+    /// A new second: its longest swap so far is none.
+    pub fn new_second(&mut self) {
+        self.swap_worst = 0.0;
+    }
+
+    /// An output with its own clock paces the ME (or none does any longer); the frame rate stays.
+    pub fn set_clocked(&mut self, on: bool) {
+        self.clocked = on;
+    }
+
     /// Seconds from one frame to the next at the frame rate.
     pub fn period(&self) -> f64 {
         1.0 / self.fps_cfg.max(1.0)
@@ -79,7 +119,7 @@ impl Pacing {
 
     /// The show clock's tick for this frame: the master advances it, a follower waits for its next one (in time with
     /// the master).
-    pub fn tick(&mut self) {
+    pub fn next_tick(&mut self) {
         let period = Duration::from_secs_f64(self.period());
         self.tick = if self.master { self.clock.advance(period) } else { self.clock.wait_after(self.tick.n, period) };
     }

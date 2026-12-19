@@ -390,7 +390,7 @@ impl Me {
     /// Each output its feed (or the test image).
     pub(super) fn present_outputs(&mut self) {
         let o = &mut self.outputs;
-        o.identify.draw(&self.gl.gl, (self.width, self.height), self.pacing.tick.time, self.pacing.fps_cfg, self.gl.fbo);
+        o.identify.draw(&self.gl.gl, (self.width, self.height), self.pacing.tick().time, self.pacing.target_fps(), self.gl.fbo);
         let fbos: Vec<_> = o.list.iter().map(|(r, _)| o.identify.of(&r.sink).unwrap_or_else(|| self.feeds.fbo(feed_key(r), self.gl.fbo))).collect();
         let mut failed = vec![];
         for (i, ((_, out), fbo)) in o.list.iter_mut().zip(fbos).enumerate() {
@@ -409,7 +409,7 @@ impl Me {
                 self.outputs.reopen.failed();
             }
             self.outputs.down.push((r, e));
-            self.pacing.clocked = self.outputs.frame_rate().is_some();
+            self.pacing.set_clocked(self.outputs.frame_rate().is_some());
         }
     }
 

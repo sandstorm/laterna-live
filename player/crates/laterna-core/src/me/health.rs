@@ -24,12 +24,12 @@ pub struct Health {
     /// a crash in this ME's own frame or commands: what and when (shown for CRASH_SHOWN)
     crashed: Option<(String, Instant)>,
     /// frames in a row that crashed
-    pub crashes: u32,
+    crashes: u32,
     /// crashed scenes already noted (`SourceRegistry`)
     noted: Vec<String>,
     /// the scenes whose frame is stuck (logged)
     stuck: Vec<String>,
-    pub drops: Drops,
+    drops: Drops,
     /// since the last second: frames the ME itself missed, and those of scenes on air (with the last one's source)
     skipped: u32,
     missed: u32,
@@ -61,6 +61,26 @@ impl Health {
             stats: Stats::default(),
             gpu: GpuTimers::new(gl, GPU_STAGES.len()),
         }
+    }
+
+    /// Frames in a row that crashed.
+    pub fn crashes(&self) -> u32 {
+        self.crashes
+    }
+
+    /// A frame went through: the crashes in a row are over.
+    pub fn frame_ok(&mut self) {
+        self.crashes = 0;
+    }
+
+    /// A frame crashed.
+    pub fn frame_crashed(&mut self) {
+        self.crashes += 1;
+    }
+
+    /// Pictures that did not come, over the last minute.
+    pub fn drops(&self) -> &Drops {
+        &self.drops
     }
 
     /// How far the ME got (for a watchdog).
@@ -229,9 +249,9 @@ impl Me {
     pub(super) fn drop_cause(&self, w: &TimeWindowStats) -> impl FnOnce(&Health) -> String {
         let window = self.outputs.window.as_deref();
         let pace = (self.pacing.pace(window) * 1000.0) as f32;
-        let on_air: Vec<(String, Option<Cost>)> = self.program.pgm.iter().chain(self.keys.iter().filter(|d| d.state.level > 0.0).filter_map(|d| d.src.as_ref())).map(|s| (s.name.clone(), s.cost())).collect();
-        let work = w.worst.work() - if self.pacing.clocked { w.worst.get(Stage::Outputs) } else { 0.0 };
-        let (swap_worst, has_window, w) = (self.pacing.swap_worst, window.is_some(), *w);
+        let on_air: Vec<(String, Option<Cost>)> = self.program.pgm.iter().chain(self.keys.iter().filter(|d| d.state.level() > 0.0).filter_map(|d| d.src.as_ref())).map(|s| (s.name.clone(), s.cost())).collect();
+        let work = w.worst.work() - if self.pacing.clocked() { w.worst.get(Stage::Outputs) } else { 0.0 };
+        let (swap_worst, has_window, w) = (self.pacing.swap_worst(), window.is_some(), *w);
         move |h: &Health| {
             let missed_by = h.missed_by.as_ref().map(|s| (s.name.clone(), s.cost()));
             let on_air: Vec<(&str, Option<Cost>)> = on_air.iter().map(|(n, c)| (n.as_str(), *c)).collect();

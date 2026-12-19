@@ -335,7 +335,7 @@ impl Me {
     fn run(&mut self, rx: Receiver<Cmd>) {
         loop {
             self.health.begin_frame();
-            self.pacing.tick();
+            self.pacing.next_tick();
             self.health.mark(Stage::Clock);
             self.scenes = self.show.catalog.scenes();
             self.per_frame = self.show.state.per_frame();
@@ -351,15 +351,15 @@ impl Me {
             self.health.late(late, missed);
             let res = match catch(|| self.frame(dt)) {
                 Ok(r) => {
-                    self.health.crashes = 0;
+                    self.health.frame_ok();
                     r
                 }
                 Err(e) => {
-                    self.health.crashes += 1;
+                    self.health.frame_crashed();
                     self.crash(e.clone());
                     // no output paced this frame
                     std::thread::sleep(Duration::from_secs_f64(self.pacing.period()));
-                    if self.health.crashes < MAX_CRASHES { Ok(()) } else { Err(e) }
+                    if self.health.crashes() < MAX_CRASHES { Ok(()) } else { Err(e) }
                 }
             };
             drop(guard);
@@ -436,7 +436,7 @@ impl Me {
                 }
                 Cmd::Identify(asked) => {
                     let mine = asked.into_iter().filter(|a| a.route.me == self.name).collect();
-                    if let Err(e) = self.outputs.identify.set(&self.gl.gl, mine, (self.width, self.height), self.pacing.fps_cfg) {
+                    if let Err(e) = self.outputs.identify.set(&self.gl.gl, mine, (self.width, self.height), self.pacing.target_fps()) {
                         log::warn!("{}: test image: {}", self.name, e);
                     }
                 }
@@ -469,10 +469,10 @@ impl Me {
         self.frame += 1;
         // the program first: when the ME falls behind, the preview renders only every 4th frame (not during
         // AUTO: then it is going on air)
-        let auto = self.program.transition.auto.is_some();
+        let auto = self.program.transition.running();
         let pvw_due = auto || dt <= 1.25 * self.pacing.period() || self.frame % 4 == 0;
         // on air every frame (or as capped); behind: off-air keys like the preview
-        let tick = |s: &Arc<SourceThread>| s.tick(self.pacing.tick, self.per_frame.cap(&s.name));
+        let tick = |s: &Arc<SourceThread>| s.tick(self.pacing.tick(), self.per_frame.cap(&s.name));
         if let Some(s) = &self.program.pgm {
             tick(s);
         }
@@ -480,12 +480,12 @@ impl Me {
             tick(s);
         }
         for d in &self.keys {
-            if let (Some(s), true) = (&d.src, d.state.level > 0.0 || d.state.on || pvw_due) {
+            if let (Some(s), true) = (&d.src, d.state.shows() || pvw_due) {
                 tick(s);
             }
         }
         let pvw = self.program.pvw.as_ref().filter(|_| auto);
-        let keys = self.keys.iter().filter(|d| d.state.level > 0.0).filter_map(|d| d.src.as_ref());
+        let keys = self.keys.iter().filter(|d| d.state.level() > 0.0).filter_map(|d| d.src.as_ref());
         self.health.count_missed(self.program.pgm.iter().chain(pvw).chain(keys));
         let window = self.outputs.window.is_some();
         self.feeds.make(&self.gl.gl, self.outputs.routes(), window, (self.width, self.height))?;
@@ -499,15 +499,15 @@ impl Me {
 
     /// Every feed composed; the program also into the multiview's slot, before the brightness.
     fn compose_feeds(&mut self, mix: f64, tex: &Textures) {
-        let keep = (1.0 - self.program.transition.ftb) as f32;
+        let keep = (1.0 - self.program.transition.ftb()) as f32;
         let mut layers = vec![];
         if let Some(t) = tex.pgm {
             layers.push((t, (1.0 - mix) as f32));
         }
-        if let (Some(t), true) = (tex.pvw, self.program.transition.auto.is_some()) {
+        if let (Some(t), true) = (tex.pvw, self.program.transition.running()) {
             layers.push((t, mix as f32));
         }
-        let keys: Vec<Option<(GLuint, f32)>> = self.keys.iter().zip(&tex.keys).map(|(d, t)| Some(((*t)?, d.state.level as f32))).collect();
+        let keys: Vec<Option<(GLuint, f32)>> = self.keys.iter().zip(&tex.keys).map(|(d, t)| Some(((*t)?, d.state.level() as f32))).collect();
         let size = (self.width, self.height);
         self.feeds.compose_program(&self.mixer, &self.gl.gl, self.gl.fbo, size, keep, &layers, &keys);
         self.multiview_program();
@@ -541,7 +541,7 @@ impl Me {
         if let Some(t) = tex.pvw {
             self.mixer.weighted_sum(g, self.pvw_full.fbo, w, h, &[(t, 1.0)]);
             // what the next take shows: the keys that stay on, and the tied ones switched
-            let after: Vec<(GLuint, f32)> = self.keys.iter().zip(&tex.keys).filter(|(d, _)| d.state.on != d.state.tie).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
+            let after: Vec<(GLuint, f32)> = self.keys.iter().zip(&tex.keys).filter(|(d, _)| d.state.on() != d.state.tie()).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
             self.mixer.over(g, self.pvw_full.fbo, w, h, &after);
             self.shrink(self.pvw_full.fbo, self.tiles[self.tile].1.fbo);
         }
@@ -556,7 +556,7 @@ impl Me {
     /// The frame's times into the second's statistics; once a second: what dropped and why, and the costs.
     fn end_frame(&mut self, dt: f64, late: bool) {
         let Some(w) = self.health.end_frame(dt, late) else { return };
-        self.pacing.fps = w.fps as f64;
+        self.pacing.measured(w.fps as f64);
         if w.late > 0 {
             log::info!(
                 "{}: {} late frame{} in the last second ({:.0} fps, the longest {:.0} ms; the busiest frame, ms: {})",
@@ -570,8 +570,8 @@ impl Me {
         }
         let cause = self.drop_cause(&w);
         self.health.end_second(cause);
-        self.pacing.swap_worst = 0.0;
-        self.last_second = (Some(w), self.health.drops.clone());
+        self.pacing.new_second();
+        self.last_second = (Some(w), self.health.drops().clone());
         for s in self.sources() {
             if let Some(c) = s.cost() {
                 self.show.costs.set(&s.name, c);
@@ -590,25 +590,25 @@ impl Me {
             pvw: self.program.pvw.as_ref().map(|s| (s.name.clone(), s.ms(), s.held())),
             loading: self.program.loading.iter().map(|(s, _)| s.name.clone()).collect(),
             mix: t.mix(now),
-            rate: t.rate,
-            ftb: t.ftb,
-            ftb_on: t.ftb_on,
+            rate: t.rate(),
+            ftb: t.ftb(),
+            ftb_on: t.ftb_on(),
             brightness: self.brightness,
-            automix: self.automix.as_ref().map_or(0, |m| m.every),
+            automix: self.automix.as_ref().map_or(0, |m| m.every()),
             timing,
-            fps: self.pacing.fps,
-            target_fps: self.pacing.fps_cfg,
+            fps: self.pacing.fps(),
+            target_fps: self.pacing.target_fps(),
             wrong_hz: self.pacing.wrong_hz(window),
             reloaded: self.program.reloaded_at,
             drops,
             pace_ms: self.pacing.pace(window) * 1000.0,
-            clocked: self.pacing.clocked,
+            clocked: self.pacing.clocked(),
             uneven_hz: self.pacing.uneven_hz(window),
             error: None,
             warnings,
             down: self.outputs.down.iter().map(|(r, e)| (r.clone(), e.to_string())).collect(),
             retry_in: self.outputs.reopen.seconds(),
-            keys: self.keys.iter().map(|d| KeyLayerView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.state.on, level: d.state.level, tie: d.state.tie, rate: d.state.rate }).collect(),
+            keys: self.keys.iter().map(|d| KeyLayerView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.state.on(), level: d.state.level(), tie: d.state.tie(), rate: d.state.rate() }).collect(),
         }));
     }
 
@@ -690,15 +690,14 @@ pub(crate) mod tests {
         assert_eq!(src.out_seconds(), Some(0.2));
         let mut d = KeyLayer::default();
         d.set_source(src.clone());
-        d.state.on = true;
-        d.state.level = 1.0;
+        d.state.cut();
         d.auto(0.5);
-        assert!(!d.state.on && d.state.fade.is_none() && d.state.out.is_some());
+        assert!(!d.state.on() && !d.state.fading() && d.state.playing_out());
         d.step();
-        assert_eq!(d.state.level, 1.0, "up while the scene animates out");
+        assert_eq!(d.state.level(), 1.0, "up while the scene animates out");
         std::thread::sleep(Duration::from_millis(250));
         d.step();
-        assert_eq!(d.state.level, 0.0);
+        assert_eq!(d.state.level(), 0.0);
         assert!(d.src.is_none(), "off air and disarmed: unloaded");
     }
 

@@ -20,15 +20,15 @@ use super::{runs, Me};
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeyState {
     /// on air, or the state a running fade ends in
-    pub on: bool,
-    pub level: f64,
+    on: bool,
+    level: f64,
     /// (start, from, to, seconds)
-    pub fade: Option<(Instant, f64, f64, f64)>,
-    pub tie: bool,
+    fade: Option<(Instant, f64, f64, f64)>,
+    tie: bool,
     /// its AUTO's seconds
-    pub rate: f64,
+    rate: f64,
     /// going off with the scene's own out animation: (start, its outSeconds); the key stays up until it ends
-    pub out: Option<(Instant, f64)>,
+    out: Option<(Instant, f64)>,
     /// it has been on air since its source came: once off again and not armed, the source is let go
     aired: bool,
 }
@@ -40,6 +40,56 @@ impl Default for KeyState {
 }
 
 impl KeyState {
+    /// On air, or the state a running fade ends in.
+    pub fn on(&self) -> bool {
+        self.on
+    }
+
+    /// 0..1
+    pub fn level(&self) -> f64 {
+        self.level
+    }
+
+    /// Tied to the next take (armed).
+    pub fn tie(&self) -> bool {
+        self.tie
+    }
+
+    /// Its AUTO's seconds.
+    pub fn rate(&self) -> f64 {
+        self.rate
+    }
+
+    /// A fade is running.
+    pub fn fading(&self) -> bool {
+        self.fade.is_some()
+    }
+
+    /// It goes off with the scene's own out animation, which is still running.
+    #[cfg(test)]
+    pub fn playing_out(&self) -> bool {
+        self.out.is_some()
+    }
+
+    /// On air or fading.
+    pub fn shows(&self) -> bool {
+        self.on || self.level > 0.0
+    }
+
+    /// Tied to the next take, or not.
+    pub fn set_tie(&mut self, on: bool) {
+        self.tie = on;
+    }
+
+    pub fn toggle_tie(&mut self) {
+        self.tie = !self.tie;
+    }
+
+    /// The AUTO's rate `by` seconds longer (up to 10 s), or shorter (negative, down to 0).
+    pub fn rate_by(&mut self, by: f64) {
+        self.rate = if by > 0.0 { (self.rate + by).min(10.0) } else { (self.rate + by).max(0.0) };
+    }
+
     /// On / off at once (no out animation: a hard cut).
     pub fn cut(&mut self) {
         self.fade = None;
@@ -196,12 +246,14 @@ impl Me {
                 let name = self.scenes[i].id.clone();
                 let loading = self.program.loading.iter().any(|(s, d)| *d == Dest::KeyLayer(k) && s.name == name);
                 if loading || runs(&self.keys[k].src, &name) {
-                    self.keys[k].state.tie = !self.keys[k].state.tie;
+                    self.keys[k].state.toggle_tie();
                 } else {
                     // a new copy of the key's crashed scene comes where the old one is: armed or not as before
                     let again = self.keys[k].src.as_ref().is_some_and(|s| s.name == name);
                     self.load(i, Dest::KeyLayer(k), false);
-                    self.keys[k].state.tie |= !again;
+                    if !again {
+                        self.keys[k].state.set_tie(true);
+                    }
                 }
             }
             KeyCommand::Source(id) => {
@@ -214,44 +266,44 @@ impl Me {
             }
             KeyCommand::Cut => {
                 self.keys[k].state.cut();
-                self.keys[k].state.tie = false;
+                self.keys[k].state.set_tie(false);
                 self.start_keys();
-                log::info!("{}: KEY {} {}", self.name, k + 1, if self.keys[k].state.on { "on air" } else { "off" });
+                log::info!("{}: KEY {} {}", self.name, k + 1, if self.keys[k].state.on() { "on air" } else { "off" });
             }
             KeyCommand::Auto => {
                 let d = &mut self.keys[k];
-                if d.state.fade.is_none() {
-                    let rate = d.state.rate;
+                if !d.state.fading() {
+                    let rate = d.state.rate();
                     d.auto(rate);
-                    d.state.tie = false;
+                    d.state.set_tie(false);
                     self.start_keys();
-                    log::info!("{}: KEY {} AUTO {:.2} s ({})", self.name, k + 1, rate, if self.keys[k].state.on { "on" } else { "off" });
+                    log::info!("{}: KEY {} AUTO {:.2} s ({})", self.name, k + 1, rate, if self.keys[k].state.on() { "on" } else { "off" });
                 }
             }
-            KeyCommand::Tie => self.keys[k].state.tie = !self.keys[k].state.tie,
-            KeyCommand::RateUp => self.keys[k].state.rate = (self.keys[k].state.rate + 0.25).min(10.0),
-            KeyCommand::RateDown => self.keys[k].state.rate = (self.keys[k].state.rate - 0.25).max(0.0),
+            KeyCommand::Tie => self.keys[k].state.toggle_tie(),
+            KeyCommand::RateUp => self.keys[k].state.rate_by(0.25),
+            KeyCommand::RateDown => self.keys[k].state.rate_by(-0.25),
         }
     }
 
     /// The keys going on air start (see `KeyLayer::start`).
     pub(super) fn start_keys(&mut self) {
-        for d in self.keys.iter_mut().filter(|d| d.state.on) {
+        for d in self.keys.iter_mut().filter(|d| d.state.on()) {
             d.start();
         }
     }
 
     /// A key layer is tied to the next take.
     pub(super) fn tied(&self) -> bool {
-        self.keys.iter().any(|d| d.state.tie)
+        self.keys.iter().any(|d| d.state.tie())
     }
 
     /// A CUT: the tied keys go on or off with it (their tie used up; going off with their out animation if they
     /// have one).
     pub(super) fn cut_tied(&mut self) {
-        for d in self.keys.iter_mut().filter(|d| d.state.tie) {
+        for d in self.keys.iter_mut().filter(|d| d.state.tie()) {
             d.take();
-            d.state.tie = false;
+            d.state.set_tie(false);
         }
         self.start_keys();
     }

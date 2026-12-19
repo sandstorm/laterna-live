@@ -34,7 +34,7 @@ const BREAK: f64 = 4.0;
 
 pub struct Automix {
     /// beats between two takes
-    pub every: u16,
+    every: u16,
     /// the last beat seen
     beat: f64,
     /// the stretch of `every` beats up to which there is a background
@@ -46,12 +46,22 @@ pub struct Automix {
     hits: i64,
     /// the beat of the last hit
     hit: Option<f64>,
-    pub takes: usize,
+    takes: usize,
 }
 
 impl Automix {
     pub fn new(every: u16, cued: bool) -> Automix {
         Automix { every: every.max(1), beat: f64::NAN, stretch: 0, taken: f64::NEG_INFINITY, cued, hits: 0, hit: None, takes: 0 }
+    }
+
+    /// Beats between two takes.
+    pub fn every(&self) -> u16 {
+        self.every
+    }
+
+    /// Another background every `every` beats from now on (at least 1).
+    pub fn set_every(&mut self, every: u16) {
+        self.every = every.max(1);
     }
 
     fn stretch_of(&self, beat: f64) -> i64 {
@@ -130,7 +140,7 @@ impl super::Me {
         let every = every.unwrap_or(if self.automix.is_some() { 0 } else { BEATS });
         match &mut self.automix {
             _ if every == 0 => self.automix = None,
-            Some(m) => m.every = every,
+            Some(m) => m.set_every(every),
             None => self.automix = Some(Automix::new(every, self.program.pvw.is_some())),
         }
         log::info!("{}: {}", self.name, if every == 0 { "automix off".to_string() } else { format!("automix: another background every {} beats", every) });
@@ -149,8 +159,8 @@ impl super::Me {
             hits: now.hits[0].0,
             ready: other && !p.cueing(),
             empty: p.pgm.is_none(),
-            busy: p.transition.auto.is_some(),
-            rate: p.transition.rate,
+            busy: p.transition.running(),
+            rate: p.transition.rate(),
         };
         let act = match m.step(sees) {
             Some(Move::Cue) => self.another_background(m.takes).map(|i| MeCommand::Cue(SceneId(self.scenes[i].id.clone()))),
@@ -199,6 +209,16 @@ mod tests {
             }
             t += 0.02;
         }
+    }
+
+    #[test]
+    fn every_is_at_least_one_beat() {
+        let mut a = Automix::new(0, false);
+        assert_eq!(a.every(), 1);
+        a.set_every(8);
+        assert_eq!(a.every(), 8);
+        a.set_every(0);
+        assert_eq!(a.every(), 1, "as new has it");
     }
 
     #[test]

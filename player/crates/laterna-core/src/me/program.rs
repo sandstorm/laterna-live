@@ -43,16 +43,61 @@ impl Dest {
 /// AUTO and FTB: when the AUTO began, its rate, and how far the program has faded to black.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transition {
-    pub auto: Option<Instant>,
+    auto: Option<Instant>,
     /// AUTO's and FTB's seconds
-    pub rate: f64,
+    rate: f64,
     /// FTB is on (the fade goes to black), or off (back)
-    pub ftb_on: bool,
+    ftb_on: bool,
     /// 0: none, 1: black
-    pub ftb: f64,
+    ftb: f64,
 }
 
 impl Transition {
+    /// No AUTO, no FTB; AUTO and FTB take `rate` seconds.
+    pub fn new(rate: f64) -> Transition {
+        Transition { auto: None, rate, ftb_on: false, ftb: 0.0 }
+    }
+
+    /// An AUTO is running.
+    pub fn running(&self) -> bool {
+        self.auto.is_some()
+    }
+
+    /// AUTO's and FTB's seconds.
+    pub fn rate(&self) -> f64 {
+        self.rate
+    }
+
+    /// How far the program has faded to black: 0 none, 1 black.
+    pub fn ftb(&self) -> f64 {
+        self.ftb
+    }
+
+    /// FTB is on (the fade goes to black), or off (back).
+    pub fn ftb_on(&self) -> bool {
+        self.ftb_on
+    }
+
+    /// An AUTO begins at `now`.
+    pub fn start_auto(&mut self, now: Instant) {
+        self.auto = Some(now);
+    }
+
+    /// The AUTO is over (the take).
+    pub fn end_auto(&mut self) {
+        self.auto = None;
+    }
+
+    /// FTB on, or off again.
+    pub fn toggle_ftb(&mut self) {
+        self.ftb_on = !self.ftb_on;
+    }
+
+    /// The rate `by` seconds longer (up to 10 s), or shorter (negative, down to 0).
+    pub fn rate_by(&mut self, by: f64) {
+        self.rate = if by > 0.0 { (self.rate + by).min(10.0) } else { (self.rate + by).max(0.0) };
+    }
+
     /// AUTO's mix at `now` (0..1), None without one.
     pub fn mix(&self, now: Instant) -> Option<f64> {
         self.auto.map(|t| (now.duration_since(t).as_secs_f64() / self.rate.max(1e-6)).min(1.0))
@@ -150,7 +195,7 @@ impl Program {
             pvw: None,
             restart_copy: RestartCopy::default(),
             loading: vec![],
-            transition: Transition { auto: None, rate, ftb_on: false, ftb: 0.0 },
+            transition: Transition::new(rate),
             pgm_stale: false,
             reloaded_at: None,
             rescaled: HashSet::new(),
@@ -231,7 +276,7 @@ impl Me {
                 }
                 Dest::RestartCopyKey(k) => {
                     let d = &mut self.keys[k];
-                    if !d.state.on && d.src.as_ref().is_some_and(|p| p.name == s.name) {
+                    if !d.state.on() && d.src.as_ref().is_some_and(|p| p.name == s.name) {
                         d.restart_copy.arrive(s);
                     }
                 }
@@ -317,7 +362,7 @@ impl Me {
         }
         for k in 0..self.keys.len() {
             let d = &self.keys[k];
-            let want = if d.state.on || d.state.fade.is_some() { None } else { restarts(self, &d.src) };
+            let want = if d.state.on() || d.state.fading() { None } else { restarts(self, &d.src) };
             match want {
                 Some(i) => {
                     let name = self.scenes[i].id.clone();
@@ -325,7 +370,7 @@ impl Me {
                         self.load(i, Dest::RestartCopyKey(k), true);
                     }
                 }
-                None if !self.keys[k].state.on => {
+                None if !self.keys[k].state.on() => {
                     self.keys[k].restart_copy.clear();
                     self.program.loading.retain(|(_, d)| *d != Dest::RestartCopyKey(k));
                 }
@@ -375,12 +420,12 @@ impl Me {
     pub(super) fn swap(&mut self) {
         self.take_fresh();
         for d in self.keys.iter_mut() {
-            d.state.tie = false;
+            d.state.set_tie(false);
         }
         let p = &mut self.program;
         std::mem::swap(&mut p.pgm, &mut p.pvw);
         let stale = std::mem::take(&mut p.pgm_stale);
-        p.transition.auto = None;
+        p.transition.end_auto();
         let name = |s: &Option<Arc<SourceThread>>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
         log::info!("{}: on air: {} (preview: {})", self.name, name(&self.program.pgm), name(&self.program.pvw));
         // the scene that went off air runs on, on preview (restart on take: `arm` loads its next fresh copy);
@@ -403,7 +448,7 @@ impl Me {
             targets.extend(self.program.pgm.iter());
         }
         for d in &self.keys {
-            if on_air || !(d.state.on || d.state.level > 0.0) {
+            if on_air || !d.state.shows() {
                 targets.extend(d.src.iter());
             }
             targets.extend(d.restart_copy.src.iter());
@@ -473,7 +518,7 @@ impl Me {
                 if self.program.transition.auto.is_some() {
                     // the running AUTO ends at once (its tied keys too)
                     log::info!("{}: CUT", self.name);
-                    for d in self.keys.iter_mut().filter(|d| d.state.tie) {
+                    for d in self.keys.iter_mut().filter(|d| d.state.tie()) {
                         d.state.finish_fade();
                     }
                     self.swap();
@@ -495,16 +540,16 @@ impl Me {
                         }
                     } else {
                         log::info!("{}: AUTO {:.2} s", self.name, rate);
-                        for d in self.keys.iter_mut().filter(|d| d.state.tie) {
+                        for d in self.keys.iter_mut().filter(|d| d.state.tie()) {
                             d.auto(rate);
                         }
                         self.start_keys();
                         if self.program.pvw.is_some() {
                             self.take_fresh();
-                            self.program.transition.auto = Some(Instant::now());
+                            self.program.transition.start_auto(Instant::now());
                         } else {
                             // only keys: their tie is used up now (with a PVW take: when it ends)
-                            self.keys.iter_mut().for_each(|d| d.state.tie = false);
+                            self.keys.iter_mut().for_each(|d| d.state.set_tie(false));
                         }
                     }
                 }
@@ -513,12 +558,11 @@ impl Me {
             MeCommand::Key(k, c) => self.key(k, c),
             MeCommand::Brightness(b) => self.brightness = (b as f64).clamp(0.0, 1.0),
             MeCommand::Ftb => {
-                let t = &mut self.program.transition;
-                t.ftb_on = !t.ftb_on;
-                log::info!("{}: {}", self.name, if self.program.transition.ftb_on { "FTB: to black" } else { "FTB: back" });
+                self.program.transition.toggle_ftb();
+                log::info!("{}: {}", self.name, if self.program.transition.ftb_on() { "FTB: to black" } else { "FTB: back" });
             }
-            MeCommand::RateUp => self.program.transition.rate = (self.program.transition.rate + 0.25).min(10.0),
-            MeCommand::RateDown => self.program.transition.rate = (self.program.transition.rate - 0.25).max(0.0),
+            MeCommand::RateUp => self.program.transition.rate_by(0.25),
+            MeCommand::RateDown => self.program.transition.rate_by(-0.25),
             MeCommand::Automix(every) => self.set_automix(every),
         }
     }
