@@ -2,6 +2,7 @@
 
 use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, ValueCommand, WindowCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
+use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
 use laterna_core::show::state::{Follow, Layout, Role};
 use serde::Deserialize;
 use serde_json::Value;
@@ -9,9 +10,9 @@ use ts_rs::TS;
 
 use super::beat::BeatMessage;
 
-/// One message: `{"act": …}`, `{"layout": …}`, `{"param": …}`, … (one key, its name in lowercase).
+/// One message: `{"act": …}`, `{"layout": …}`, `{"param": …}`, … (one key, its name in camelCase).
 #[derive(Deserialize, TS)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum Message {
     Act(Act),
     /// the layout from now on (order, rows, caps, scales, banks, names)
@@ -35,6 +36,10 @@ pub enum Message {
     /// the bank an ME shows
     Bank(BankMessage),
     Role(RoleMessage),
+    /// the multiview window above other windows, or not
+    AlwaysOnTop(AlwaysOnTop),
+    /// a scene saved in the editor reloads on preview only, or on program too
+    EditorReload(EditorReload),
 }
 
 /// What Operate's buttons and keys do: an action on ME `me` (null: the active one), for scene `id`, key layer `key`
@@ -69,11 +74,9 @@ pub enum Action {
     /// the active ME
     Me,
     Rescan,
-    ReloadPgm,
     /// the ME's output window opened or hidden
     Output,
     Fullscreen,
-    OnTop,
     DisplayRate,
     ShowRate,
     KeyArm,
@@ -177,6 +180,8 @@ impl Message {
                 show(ShowCommand::Bank(MeId(me), bank.n))
             }
             Message::Role(role) => show(ShowCommand::Role(SceneId(role.id), role.role)),
+            Message::AlwaysOnTop(on_top) => Ok(Command::Outputs(OutputCommand::SetAlwaysOnTop(on_top))),
+            Message::EditorReload(reload) => show(ShowCommand::SetEditorReload(reload)),
         }
     }
 }
@@ -203,10 +208,8 @@ impl Act {
             Automix => on(MeCommand::Automix(self.value.map(|v| v.clamp(0.0, 256.0) as u16))),
             Me => Ok(Command::Show(ShowCommand::ActiveMe(me))),
             Rescan => Ok(Command::Show(ShowCommand::Rescan)),
-            ReloadPgm => Ok(Command::Show(ShowCommand::ReloadOnAir(!snapshot.reload_on_air))),
             Output => output(OutputCommand::Window(me, WindowCommand::Toggle)),
             Fullscreen => output(OutputCommand::Window(me, WindowCommand::Fullscreen)),
-            OnTop => output(OutputCommand::OnTop(!snapshot.on_top)),
             DisplayRate => output(OutputCommand::DisplayRate(me)),
             ShowRate => output(OutputCommand::ShowRate(me)),
             action => Err(format!("{:?} needs a key layer (\"key\")", action)),

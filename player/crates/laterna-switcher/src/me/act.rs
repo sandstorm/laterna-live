@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_core::api::command::{MeCommand, SceneId};
+use laterna_core::show::settings::EditorReload;
 
 use crate::source::SourceThread;
 use super::me::Me;
@@ -35,8 +36,9 @@ impl Me {
     }
 
     /// A value edited in the editor, in the copies of `scene` on this ME: preview, the fresh copies waiting for a
-    /// take, keys off air; PGM and keys on air only with `on_air`.
-    pub(super) fn edit_value(&mut self, scene: &str, param: &str, value: laterna_source::ParamValue, on_air: bool) {
+    /// take, keys off air; PGM and keys on air only with `EditorReload::AlsoProgram`.
+    pub(super) fn edit_value(&mut self, scene: &str, param: &str, value: laterna_source::ParamValue, reload: EditorReload) {
+        let on_air = reload == EditorReload::AlsoProgram;
         let mut targets: Vec<&Arc<SourceThread>> = vec![];
         targets.extend(self.program.pvw.iter().chain(self.program.restart_copy.src.iter()));
         if on_air {
@@ -53,12 +55,9 @@ impl Me {
         }
     }
 
-    /// A scene saved in the editor: reloaded where it is on preview (and on air when `pgm_too`).
-    pub(super) fn reload_saved(&mut self, id: &str) {
-        let (name, pgm_too) = match id.strip_prefix("pgm:") {
-            Some(name) => (name, true),
-            None => (id, false),
-        };
+    /// A scene saved in the editor: reloaded where it is on preview (and on program with `EditorReload::AlsoProgram`).
+    pub(super) fn reload_saved(&mut self, name: &str, reload: EditorReload) {
+        let pgm_too = reload == EditorReload::AlsoProgram;
         if self.index_of(name).is_none() && self.show.catalog.rescan().is_ok() {
             self.scenes = self.show.catalog.scenes();
         }
@@ -119,8 +118,8 @@ impl Me {
                 self.program.transition.toggle_ftb();
                 log::info!("{}: {}", self.name, if self.program.transition.ftb_on() { "FTB: to black" } else { "FTB: back" });
             }
-            MeCommand::RateUp => self.program.transition.rate_by(0.25),
-            MeCommand::RateDown => self.program.transition.rate_by(-0.25),
+            MeCommand::RateUp => self.program.transition.set_rate(self.program.transition.rate().longer()),
+            MeCommand::RateDown => self.program.transition.set_rate(self.program.transition.rate().shorter()),
             MeCommand::Automix(every) => self.set_automix(every),
         }
     }
@@ -147,7 +146,7 @@ impl Me {
         if self.program.transition.auto.is_some() || (self.program.pvw.is_none() && !self.tied()) {
             return;
         }
-        let rate = self.program.transition.rate;
+        let rate = self.program.transition.rate.secs();
         if rate <= 0.0 {
             self.cut_tied();
             if self.program.pvw.is_some() {

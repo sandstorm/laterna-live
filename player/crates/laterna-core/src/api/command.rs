@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
 use crate::show::route::Route;
+use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::state::{Follow, Layout, Role};
 
 /// A scene by its id: its folder below the show root (`Scene::id`).
@@ -112,7 +113,7 @@ pub enum OutputCommand {
     /// an ME's output window
     Window(MeId, WindowCommand),
     /// the multiview window floats above other windows, or not
-    OnTop(bool),
+    SetAlwaysOnTop(AlwaysOnTop),
     /// the display of the ME's output window gets a refresh rate that fits the show
     DisplayRate(MeId),
     /// the show runs at the refresh rate of the ME's output display (until it ends)
@@ -200,8 +201,8 @@ pub enum ShowCommand {
     ActiveMe(MeId),
     /// the bank (`banks`) an ME shows on control surfaces
     Bank(MeId, usize),
-    /// a scene saved in the editor reloads on air too, or only on preview
-    ReloadOnAir(bool),
+    /// a scene saved in the editor reloads on preview only, or on program too
+    SetEditorReload(EditorReload),
     /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
     /// starts the show again (answer: `Answers::mes`)
     Mes(RequestId, Vec<MeEdit>),

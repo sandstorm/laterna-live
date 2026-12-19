@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use laterna_core::show::settings::{EditorReload, TransitionRate};
 use laterna_core::FrameRate;
 
 #[derive(Parser)]
@@ -42,18 +43,18 @@ pub struct SwitcherArgs {
     /// no editor links on the page
     #[arg(long)]
     pub no_edit: bool,
-    /// the editor may not change the patch on air
+    /// a scene saved in the editor reloads on preview only, or on program too
+    #[arg(long, value_name = "preview|program", default_value = "program", value_parser = editor_reload)]
+    pub editor_reload: EditorReload,
+    /// the multiview window as a normal window (default: above other windows; T switches)
     #[arg(long)]
-    pub no_edit_pgm: bool,
-    /// the multiview window as a normal window (default: above other windows; T toggles)
+    pub no_always_on_top: bool,
+    /// start black, with nothing selected (default: what was on air when the show last ran)
     #[arg(long)]
-    pub no_on_top: bool,
-    /// do not put back what was on air when the show last ran
-    #[arg(long)]
-    pub no_restore: bool,
-    /// AUTO / FTB duration in seconds
-    #[arg(long, default_value_t = 1.0)]
-    pub rate: f64,
+    pub fresh: bool,
+    /// how long an AUTO, an FTB or a DSK's fade takes, in seconds
+    #[arg(long, value_name = "SECONDS", default_value = "1")]
+    pub transition_rate: TransitionRate,
     /// cued patches hold their first frame and start when taken
     #[arg(long)]
     pub restart_at_take: bool,
@@ -104,9 +105,9 @@ pub struct SwitcherArgs {
     /// test: quit after this long
     #[arg(long, hide = true)]
     pub seconds: Option<f64>,
-    /// test: no windows
-    #[arg(long, hide = true)]
-    pub no_window: bool,
+    /// no windows: outputs only
+    #[arg(long)]
+    pub headless: bool,
 }
 
 #[derive(Args)]
@@ -144,6 +145,14 @@ pub enum DeviceKind {
 }
 
 
+fn editor_reload(s: &str) -> Result<EditorReload, String> {
+    match s {
+        "preview" => Ok(EditorReload::PreviewOnly),
+        "program" => Ok(EditorReload::AlsoProgram),
+        _ => Err("preview or program".into()),
+    }
+}
+
 /// --decklink specs: repeated, or separated by commas.
 pub fn decklink_specs(v: &[String]) -> Vec<&str> {
     v.iter().flat_map(|s| s.split(',')).map(|s| s.trim()).filter(|s| !s.is_empty()).collect()
@@ -174,8 +183,8 @@ mod tests {
         assert_eq!((f.web.as_deref(), f.pin.as_deref(), f.syphon.as_deref(), f.demo), (Some("8600"), Some("1234"), Some(""), true));
         assert_eq!(decklink_specs(&f.decklink), vec!["0:1080p50:fill", "1:1080p50:key", "2:1080p50"]);
         assert!(parse("live --show s").is_err(), "live is gone");
-        let Some(Command::Measure(m)) = parse("measure tutorial/show --each 5 --only 16i2,16c2 --no-window").unwrap().command else { panic!() };
-        assert_eq!((m.each, m.only.len(), m.switcher.no_window), (5, 2, true));
+        let Some(Command::Measure(m)) = parse("measure tutorial/show --each 5 --only 16i2,16c2 --headless").unwrap().command else { panic!() };
+        assert_eq!((m.each, m.only.len(), m.switcher.headless), (5, 2, true));
         assert!(parse("measure s --each 0").is_err());
         assert!(matches!(parse("devices decklink --specs").unwrap().command, Some(Command::Devices(DevicesArgs { kind: Some(DeviceKind::Decklink), specs: true }))));
     }

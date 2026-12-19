@@ -10,6 +10,7 @@ use laterna_core::api::command::{MeCommand, WindowCommand};
 use laterna_core::api::handle::{self, Handle};
 use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::route::{Route, Sink};
+use laterna_core::show::settings::{Startup, WindowMode};
 use parking_lot::Mutex;
 
 use crate::clock::{Clock, ClockThread, FrameRate};
@@ -67,8 +68,8 @@ impl Switcher {
         let fps = started.infos.iter().map(|info| info.frame_rate).collect();
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
-            reload_on_air: config.reload_on_air,
-            on_top: config.on_top,
+            editor_reload: config.editor_reload,
+            always_on_top: config.always_on_top,
             show_fps: config.frame_rate,
             config,
             ports,
@@ -167,14 +168,14 @@ fn start_clock(config: &Config, clock: &Arc<Clock>, master: Option<usize>) -> Op
     Some(ClockThread::start(clock, config.frame_rate))
 }
 
-/// A measuring run neither uses nor changes what was on air; `--no-restore` forgets it.
+/// A measuring run neither uses nor changes what was on air; `--fresh` forgets it.
 fn prepare_state(config: &Config, show: &Show) {
     if config.measure.is_some() {
         show.state.start_measuring();
     } else {
         show.state.stop_measuring();
     }
-    if !config.restore {
+    if config.startup == Startup::Fresh {
         show.state.forget_last();
     }
 }
@@ -206,16 +207,16 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, ma
     let mut started = StartedMes { handles: vec![], infos: vec![], windows: vec![], own_fps: vec![], routes: config.mes.iter().flat_map(|spec| spec.routes.iter().cloned()).collect() };
     for (reader, spec) in config.mes.iter().cloned().enumerate() {
         let settings = MeSettings {
-            rate: config.rate,
+            transition_rate: config.transition_rate,
             automix: config.automix,
-            fps: spec.config.frame_rate.unwrap_or(config.frame_rate),
+            frame_rate: spec.config.frame_rate.unwrap_or(config.frame_rate),
             vsync: config.vsync,
             show: show.for_me(),
             clock: clock.clone(),
             master: master == Some(reader),
             reader,
         };
-        let fps = settings.fps;
+        let fps = settings.frame_rate;
         started.own_fps.push(spec.config.frame_rate.is_some());
         let name = spec.name.clone();
         let window_off = spec.routes.iter().any(|route| route.sink == Sink::Window && !route.on);
@@ -224,7 +225,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, ma
         for route in started.routes.iter_mut().filter(|route| route.sink == Sink::Window && route.me == handle.name) {
             route.on = open;
         }
-        started.windows.push(OutputWindow { open: open && config.multiview, has: handle.window.is_some(), display: handle.window.and_then(|w| w.0) });
+        started.windows.push(OutputWindow { open: open && config.window_mode == WindowMode::Windows, has: handle.window.is_some(), display: handle.window.and_then(|w| w.0) });
         handle.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&handle.name) as f32)));
         started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: open, frame_rate: fps });
         started.handles.push(handle);
@@ -235,7 +236,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, ma
 /// A measuring run on the ME with the largest picture, with an output window: as demanding as it gets.
 fn start_measuring(asked: &measure::Settings, config: &Config, show: &Show, ports: &Ports, infos: &[MeInfo]) -> Result<Measure, String> {
     let me = (0..infos.len()).max_by_key(|&i| infos[i].frames.width as i64 * infos[i].frames.height as i64).unwrap_or(0);
-    if config.multiview && infos[me].window.is_none() {
+    if config.window_mode == WindowMode::Windows && infos[me].window.is_none() {
         ports.windows.window(me, WindowCommand::Show { open: true, display: None });
     }
     Measure::new(me, measure::Settings { each: asked.each, only: asked.only.clone() }, &show.catalog.scenes())

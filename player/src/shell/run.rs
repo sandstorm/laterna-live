@@ -4,6 +4,7 @@
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
+use laterna_core::show::settings::WindowMode;
 use laterna_switcher::clock::FrameTime;
 use winit::event_loop::ControlFlow;
 
@@ -16,9 +17,9 @@ const QUIT_WAIT: Duration = Duration::from_secs(20);
 
 pub fn run(opts: Options, start: Start) -> Result<(), String> {
     crate::stop::install();
-    let no_window = opts.no_window;
+    let headless = opts.window_mode == WindowMode::Headless;
     let mut shell = Shell::new(opts, start);
-    if no_window {
+    if headless {
         let result = shell.run_headless();
         shell.close();
         return result.and(shell.quitting.error.map_or(Ok(()), Err));

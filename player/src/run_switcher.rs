@@ -9,6 +9,7 @@ use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{Group, MeConfig, MeSpec, ShowConfig};
 use laterna_core::show::route;
+use laterna_core::show::settings::{AlwaysOnTop, Startup, WindowMode};
 use laterna_core::FrameRate;
 use laterna_source::Env;
 use laterna_switcher::switcher::measure;
@@ -54,12 +55,12 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
             clock: f.clock.clone().or(show_config.clock),
             frame_rate: fps,
             vsync: !f.no_vsync,
-            rate: f.rate,
+            transition_rate: f.transition_rate,
             automix: f.demo,
-            restore: !f.no_restore,
-            reload_on_air: !f.no_edit_pgm,
-            on_top: !f.no_on_top && show_config.on_top.unwrap_or(true),
-            multiview: !f.no_window,
+            startup: if f.fresh { Startup::Fresh } else { Startup::LastOnAir },
+            editor_reload: f.editor_reload,
+            always_on_top: if f.no_always_on_top { AlwaysOnTop(false) } else { show_config.always_on_top.unwrap_or_default() },
+            window_mode: window_mode(f),
             measure,
         },
         show: show.clone(),
@@ -76,11 +77,19 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         vsync: !f.no_vsync,
         screenshot_dir: f.screenshot_dir.clone(),
         seconds: f.seconds,
-        no_window: f.no_window,
+        window_mode: window_mode(f),
         fps,
         measure_out: measure_out.flatten(),
     };
     restart::after(shell::run(options, start), config.as_deref())
+}
+
+fn window_mode(f: &SwitcherArgs) -> WindowMode {
+    if f.headless {
+        WindowMode::Headless
+    } else {
+        WindowMode::Windows
+    }
 }
 
 /// How the show's sources run: live, Math.random seeded by --seed, else from the clock (a browser's Math.random
@@ -110,7 +119,7 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     let routes = route::from_flags(&name, &flags);
     let group = Group { name: name.clone(), folder: folder.to_path_buf(), restart: None };
     let me = MeSpec { name, config: MeConfig::from_flags(&flags)?, routes, window };
-    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, clock: None, on_top: None, keep_display_mode: false })
+    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, clock: None, always_on_top: None, keep_display_mode: false })
 }
 
 /// A folder ME's settings and outputs as show.json writes them (read by MeConfig::from_flags and route::from_flags).

@@ -1,7 +1,7 @@
 // Behind ⋯: the links, AUTO's rate, the keys, the APC, automix, the switches for the computer's windows, health and the log.
 import { byId, html, morphChildren } from "../common.ts";
 import type { KeyLayer, Me, UiState } from "../generated/index.ts";
-import { state, act } from "./link.ts";
+import { state, act, currentState, message } from "./link.ts";
 import { nameOf } from "./layout.ts";
 import { renderHealth } from "./health.ts";
 import { openFlyout } from "./flyout.ts";
@@ -32,10 +32,10 @@ export function renderKeys(me: Me): void {
 export function renderMore(state: UiState, me: Me): void {
   byId("rate").textContent = byId("autorate").textContent = `${me.rate.toFixed(2)} s`;
   for (const button of byId("automix").querySelectorAll<HTMLElement>("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
-  byId("reloadpgm").classList.toggle("on", state.reloadPgm);
-  byId("reloadpgm").hidden = !state.editor && !state.entries.some((scene) => scene.kind !== "cables");
-  byId("ontop").classList.toggle("on", state.onTop);
-  byId("ontop").hidden = !state.multiview;
+  byId("editorreload").classList.toggle("on", state.editorReload === "program");
+  byId("editorreload").hidden = !state.editor && !state.entries.some((scene) => scene.kind !== "cables");
+  byId("alwaysontop").classList.toggle("on", state.alwaysOnTop);
+  byId("alwaysontop").hidden = state.windowMode === "headless";
   const log = byId("log");
   const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
   const text = state.log.join("\n");
@@ -46,8 +46,10 @@ export function renderMore(state: UiState, me: Me): void {
 
 byId("ratedn").onclick = () => act("rate-");
 byId("rateup").onclick = () => act("rate+");
-byId("reloadpgm").onclick = () => act("reloadpgm");
-byId("ontop").onclick = () => act("ontop");
+/** Reload on air after a save: on or off, the other way than the state says now. */
+byId("editorreload").onclick = () => message({ editorReload: currentState().editorReload === "program" ? "preview" : "program" });
+/** Multiview on top: on or off, the other way than the state says now. */
+byId("alwaysontop").onclick = () => message({ alwaysOnTop: !currentState().alwaysOnTop });
 byId("automix").append(
   ...AUTOMIX_BEATS.map((n) => html`<button data-beats=${n} onclick=${() => act("automix", { value: n })}>${n ? `${n} beats` : "off"}</button>`),
 );

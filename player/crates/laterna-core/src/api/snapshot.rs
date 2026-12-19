@@ -18,6 +18,7 @@ use crate::api::wizard::SetupView;
 use crate::show::catalog::Scene;
 use crate::show::route::Route;
 use crate::show::config::Group;
+use crate::show::settings::{AlwaysOnTop, EditorReload, TransitionRate, WindowMode};
 use crate::show::state::{BeatSettings, LastOn, PerFrame, ShowState, Values};
 
 #[derive(Clone, Default)]
@@ -36,12 +37,12 @@ pub struct Snapshot {
     pub beat: BeatView,
     /// the last lines of the log
     pub log: Vec<String>,
-    /// a scene saved in the editor reloads on air too (else on preview only)
-    pub reload_on_air: bool,
+    /// a scene saved in the editor reloads on preview only, or on program too
+    pub editor_reload: EditorReload,
     /// the multiview window floats above other windows
-    pub on_top: bool,
-    /// there is a multiview window (not --no-window)
-    pub multiview: bool,
+    pub always_on_top: AlwaysOnTop,
+    /// there are windows (the multiview, output windows), or not (--headless)
+    pub window_mode: WindowMode,
     pub outputs: OutputsView,
     pub controller: ControllerView,
     /// the latest answer to each kind of request
@@ -94,7 +95,7 @@ pub struct KeyLayerView {
     /// 0..1 now
     pub level: f64,
     pub tie: bool,
-    pub rate: f64,
+    pub rate: TransitionRate,
 }
 
 impl KeyLayerView {
@@ -113,8 +114,8 @@ pub struct MeView {
     pub pvw: Option<(String, Duration, bool)>,
     /// AUTO running: how far, 0..1
     pub mix: Option<f64>,
-    /// the transition rate, s
-    pub rate: f64,
+    /// how long an AUTO and an FTB take
+    pub rate: TransitionRate,
     pub ftb: f64,
     pub ftb_on: bool,
     /// the ME's brightness 0..1

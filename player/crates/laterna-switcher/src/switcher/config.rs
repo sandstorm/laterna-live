@@ -5,6 +5,7 @@ use std::sync::Arc;
 use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
 use laterna_core::show::config::MeSpec;
+use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 
 use crate::clock::FrameRate;
 use crate::me::Frames;
@@ -21,18 +22,18 @@ pub struct Config {
     pub frame_rate: FrameRate,
     /// swaps of the output windows wait for the display
     pub vsync: bool,
-    /// AUTO / FTB duration in seconds
-    pub rate: f64,
+    /// how long an AUTO, an FTB or a DSK's fade takes at the start
+    pub transition_rate: TransitionRate,
     /// every ME starts with automix on
     pub automix: bool,
-    /// program, preview and SEL as they were when the show last ran (else: black, the first scene on preview)
-    pub restore: bool,
-    /// a scene saved in the editor reloads on air too (else only on preview)
-    pub reload_on_air: bool,
+    /// program, preview and SEL as they were when the show last ran, or black, the first scene on preview
+    pub startup: Startup,
+    /// a scene saved in the editor reloads on preview only, or on program too
+    pub editor_reload: EditorReload,
     /// the multiview window floats above other windows
-    pub on_top: bool,
-    /// there are windows (the multiview, output windows)
-    pub multiview: bool,
+    pub always_on_top: AlwaysOnTop,
+    /// with windows (the multiview, output windows), or without
+    pub window_mode: WindowMode,
     /// every scene on air in turn, measured (`measure`); the operator's ME commands are ignored while it runs
     pub measure: Option<measure::Settings>,
 }

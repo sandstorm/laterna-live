@@ -5,6 +5,7 @@ use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{Command, IdentifyAsk, MeId, OutputCommand, RouteAnswer, RouteRequest, SetupRequest, WindowCommand};
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::OutputWindow;
+use laterna_core::show::settings::AlwaysOnTop;
 
 use crate::clock::{ClockThread, FrameRate};
 use crate::me::{self, Cmd};
@@ -27,7 +28,7 @@ impl Desk {
             OutputCommand::Window(..) => {}
             OutputCommand::WindowShown(MeId(i), open) => self.window_shown(i, open),
             OutputCommand::Displays(displays) => self.displays = displays,
-            OutputCommand::OnTop(on) => self.set_on_top(on),
+            OutputCommand::SetAlwaysOnTop(on_top) => self.set_always_on_top(on_top),
             OutputCommand::DisplayRate(MeId(i)) if i < me_count => self.ports.windows.display_rate(i, self.fps[i]),
             OutputCommand::ShowRate(MeId(i)) if i < me_count => self.show_rate(i),
             OutputCommand::DisplayRate(_) | OutputCommand::ShowRate(_) => {}
@@ -95,10 +96,10 @@ impl Desk {
         }
     }
 
-    fn set_on_top(&mut self, on: bool) {
-        self.on_top = on;
-        self.ports.windows.on_top(on);
-        log::info!("{}", if on { "multiview: always on top" } else { "multiview: normal window" });
+    fn set_always_on_top(&mut self, on_top: AlwaysOnTop) {
+        self.always_on_top = on_top;
+        self.ports.windows.always_on_top(on_top);
+        log::info!("{}", if on_top.0 { "multiview: always on top" } else { "multiview: normal window" });
     }
 
     /// A step of the DeckLink setup, on a thread (an answer to the wizard waits for its next question).

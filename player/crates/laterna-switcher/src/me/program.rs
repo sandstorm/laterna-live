@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
+use laterna_core::show::settings::TransitionRate;
 use laterna_core::show::state::RenderScale;
 
 use crate::source::SourceThread;
@@ -58,7 +59,7 @@ pub struct Program {
 }
 
 impl Program {
-    pub fn new(rate: f64) -> Program {
+    pub fn new(rate: TransitionRate) -> Program {
         Program {
             pgm: None,
             pvw: None,

@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use laterna_core::api::command::{Command, MeId, OutputCommand, WindowCommand};
+use laterna_core::show::settings::AlwaysOnTop;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowLevel;
 
@@ -32,7 +33,7 @@ impl Shell {
                     }
                     self.output_windows.wishes.push(WindowWish { me: i, open, fullscreen: b.full });
                 }
-                Ask::OnTop(on) => {
+                Ask::AlwaysOnTop(AlwaysOnTop(on)) => {
                     if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
                         w.set_window_level(if on { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
                     }

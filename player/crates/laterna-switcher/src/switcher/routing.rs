@@ -182,7 +182,7 @@ pub mod tests {
             }
         });
         let mut o = routing_with("A", tx);
-        let config = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![], groups: vec![], frame_rate: Some(FrameRate::per_second(50)), clock: None, on_top: None, keep_display_mode: false }));
+        let config = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![], groups: vec![], frame_rate: Some(FrameRate::per_second(50)), clock: None, always_on_top: None, keep_display_mode: false }));
         o.config = Some(config.clone());
         let syphon = Route::parse(&json!({"syphon": "x", "me": "A"}), None).unwrap();
         assert_eq!(put_routes(&o, std::slice::from_ref(&syphon), &Map::new()), RouteAnswer { saved: true, ..Default::default() });

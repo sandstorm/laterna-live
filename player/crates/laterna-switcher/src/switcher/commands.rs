@@ -1,6 +1,7 @@
 //! Commands for an ME, a scene's values and the show.
 
 use laterna_core::api::command::{MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
+use laterna_core::show::settings::EditorReload;
 
 use crate::me::Cmd;
 use super::desk::{record, Desk};
@@ -27,9 +28,9 @@ impl Desk {
             ValueCommand::Reset => controls.reset(id),
             ValueCommand::Randomize => controls.randomize(id),
             ValueCommand::Live { param, value } => {
-                // live in the scene's copies on every ME (on air only when saves reload on air too)
+                // live in the scene's copies on every ME (on program only when saves reload it too)
                 for me in &self.mes {
-                    me.send(Cmd::Edit { scene: id.to_string(), param: param.clone(), value: value.clone(), on_air: self.reload_on_air });
+                    me.send(Cmd::Edit { scene: id.to_string(), param: param.clone(), value: value.clone(), reload: self.editor_reload });
                 }
             }
         }
@@ -53,7 +54,7 @@ impl Desk {
                     show.state.set_bank(&me.name, bank);
                 }
             }
-            ShowCommand::ReloadOnAir(on) => self.set_reload_on_air(on),
+            ShowCommand::SetEditorReload(reload) => self.set_editor_reload(reload),
             ShowCommand::Mes(id, mes) => {
                 let answer = self.set_mes(&mes);
                 record(&self.answers, |a| a.with_mes(id, answer));
@@ -70,8 +71,8 @@ impl Desk {
         }
     }
 
-    fn set_reload_on_air(&mut self, on: bool) {
-        self.reload_on_air = on;
-        log::info!("{}", if on { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
+    fn set_editor_reload(&mut self, reload: EditorReload) {
+        self.editor_reload = reload;
+        log::info!("{}", if reload == EditorReload::AlsoProgram { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
     }
 }

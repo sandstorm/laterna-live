@@ -3092,7 +3092,7 @@ const others = existsSync(join(out, "show.json")) ? JSON.parse(readFileSync(join
 const show = {
   frameRate: 50,
   clock: "STAGE",
-  onTop: false,
+  alwaysOnTop: false,
   groups: [...CHAPTERS.map(([name, folder, , restart]) => (restart ? { name, folder, restart: true } : { name, folder })), ...others],
   mes: [
     { name: "STAGE", width: 1920, height: 1080, keys: 2, window: { display: 1, fullscreen: true } },

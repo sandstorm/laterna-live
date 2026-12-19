@@ -8,6 +8,7 @@ use laterna_core::api::wizard::{CardPicture, SetupView, WizardEnd, WizardItem, W
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
 use laterna_core::show::route::Route;
+use laterna_core::show::settings::{AlwaysOnTop, EditorReload, TransitionRate, WindowMode};
 use laterna_core::show::state::{BeatSettings, Follow, Role, ShowState, Values};
 use serde_json::{json, Value};
 
@@ -38,7 +39,7 @@ fn busy_show() -> Snapshot {
         pgm: Some(("led/a b".into(), ms(3))),
         pvw: Some(("led/c".into(), ms(1), true)),
         mix: Some(0.25),
-        rate: 1.0,
+        rate: TransitionRate::from_secs(1.0),
         ftb: 0.5,
         ftb_on: true,
         brightness: 0.8,
@@ -54,7 +55,7 @@ fn busy_show() -> Snapshot {
         warnings: vec!["led/x crashed".into()],
         down: vec![(route(json!({"decklink": "0:1080p50:fill", "me": "LED", "trim": 0.5})), "busy".into())],
         retry_in: 3,
-        keys: vec![KeyLayerView { src: Some("lt/x".into()), on: true, level: 0.5, tie: true, rate: 0.75 }, KeyLayerView::default()],
+        keys: vec![KeyLayerView { src: Some("lt/x".into()), on: true, level: 0.5, tie: true, rate: TransitionRate::from_secs(0.75) }, KeyLayerView::default()],
         ..Default::default()
     };
     let stage = MeView { error: Some("stopped".into()), frame_rate: FrameRate::new(60000, 1001), ..Default::default() };
@@ -105,14 +106,14 @@ fn busy_show() -> Snapshot {
         state: Arc::new(state),
         beat: laterna_core::api::snapshot::BeatView { page: beat, ..Default::default() },
         log: vec!["one".into(), "two".into()],
-        reload_on_air: true,
-        on_top: true,
-        multiview: true,
+        editor_reload: EditorReload::AlsoProgram,
+        always_on_top: AlwaysOnTop(true),
+        window_mode: WindowMode::Windows,
         outputs: OutputsView {
             routes: vec![route(json!({"syphon": "wall", "me": "LED", "feed": "clean"})), route(json!({"window": true, "me": "LED", "on": false}))],
             displays: vec!["Built-in".into(), "LG".into()],
             frame_rate: FrameRate::new(60000, 1001),
-            show_mes: Some(json!({"fps": 50, "mes": [{"name": "LED", "keys": 2, "fps": null}, {"name": "STAGE", "keys": null, "fps": "60000/1001"}]})),
+            show_mes: Some(json!({"frameRate": 50, "mes": [{"name": "LED", "keys": 2, "frameRate": null}, {"name": "STAGE", "keys": null, "frameRate": "60000/1001"}]})),
             setup: Some(setup),
         },
         controller: ControllerView { device: Some("APC".into()), me: "LED".into(), bank: 1, sel: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hw: Some(0.25), caught: false }] },

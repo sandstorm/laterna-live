@@ -8,6 +8,7 @@ use winit::window::Window;
 use laterna_base_gl::{OffscreenGlContext, WindowSurface};
 use laterna_switcher::render::multiview::Multiview;
 use laterna_core::show::route;
+use laterna_core::show::settings::WindowMode;
 use laterna_switcher::switcher::Switcher;
 
 use super::me_windows::MeWindow;
@@ -92,7 +93,7 @@ impl Shell {
         }
         let stopped = s.mes.iter().find_map(|m| m.view.error.as_ref().map(|e| format!("ME {}: {}", m.name, e)));
         let down = s.mes.iter().find_map(|m| m.view.down.first().map(|(r, e)| format!("ME {}: {}: {}", m.name, route::describe(r), e))).or(down);
-        if let (Some(e), true) = (stopped, self.opts.no_window) {
+        if let (Some(e), true) = (stopped, self.opts.window_mode == WindowMode::Headless) {
             // a test run (no windows) fails when an ME stops; with windows the operator sees it and goes on
             self.quitting.error = Some(e);
             self.quitting.quit = true;

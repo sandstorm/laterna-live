@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use laterna_core::ports::{ConfigStore, OutputFactory};
+use laterna_core::show::settings::WindowMode;
 use laterna_switcher::clock::FrameRate;
 use laterna_switcher::show::Show;
 use laterna_switcher::switcher::{self, Switcher, Wizard};
@@ -30,8 +31,8 @@ pub struct Options {
     pub screenshot_dir: Option<PathBuf>,
     /// --seconds: quit after this long
     pub seconds: Option<f64>,
-    /// --no-window: outputs only, the main loop paced at this rate
-    pub no_window: bool,
+    /// --headless: outputs only, the main loop paced at `fps`
+    pub window_mode: WindowMode,
     pub fps: FrameRate,
     /// the measuring run's table goes here too
     pub measure_out: Option<PathBuf>,

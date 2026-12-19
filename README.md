@@ -92,7 +92,7 @@ laterna --help                      # all flags (put the show folder first)
 - **arrange** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
-  `--no-restore` starts black.
+  `--fresh` starts black.
 - **⋯** also shows each ME's last minute as two sparklines (a small red dot on ⋯: frames are dropping now): **dropped frames** (smooth: none in the last 10 seconds; and why the
   last one was) and **load** (how much of a frame's time is used; at 100 % frames drop).
 - **Beat and sound:** a tap on the tempo at the top chooses the sound input and its channels (one for the whole show; patches

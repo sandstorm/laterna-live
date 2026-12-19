@@ -9,6 +9,7 @@ use std::time::Instant;
 use winit::keyboard::{Key, NamedKey};
 
 use laterna_core::api::command::{Command, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, WindowCommand};
+use laterna_core::show::settings::AlwaysOnTop;
 
 use super::Shell;
 
@@ -27,7 +28,7 @@ pub(super) enum KeyAction {
     Rescan,
     /// O / F: the output window of this ME (the one whose window the key was pressed in), else the active one's
     Window(Option<usize>, WindowCommand),
-    OnTop,
+    AlwaysOnTop,
     /// the scene under the cursor in the editor
     Edit,
     /// P: a screenshot of the multiview into --screenshot-dir <dir>
@@ -70,7 +71,7 @@ impl Shell {
             KeyAction::NextMe => Some(Command::Show(ShowCommand::ActiveMe(MeId((me + 1) % n)))),
             KeyAction::Rescan => Some(Command::Show(ShowCommand::Rescan)),
             KeyAction::Window(at, w) => Some(Command::Outputs(OutputCommand::Window(MeId(at.unwrap_or(me)), w))),
-            KeyAction::OnTop => Some(Command::Outputs(OutputCommand::OnTop(!s.on_top))),
+            KeyAction::AlwaysOnTop => Some(Command::Outputs(OutputCommand::SetAlwaysOnTop(AlwaysOnTop(!s.always_on_top.0)))),
             KeyAction::Edit => {
                 self.edit(s.scenes.get(at).map(|e| e.id.as_str()));
                 None
@@ -140,7 +141,7 @@ pub(super) fn char_key(c: char) -> Option<KeyAction> {
         'f' => Some(KeyAction::Window(None, WindowCommand::Fullscreen)),
         'o' => Some(KeyAction::Window(None, WindowCommand::Toggle)),
         'p' => Some(KeyAction::Screenshot),
-        't' => Some(KeyAction::OnTop),
+        't' => Some(KeyAction::AlwaysOnTop),
         'q' => Some(KeyAction::Quit),
         'e' => Some(KeyAction::Edit),
         'k' => Some(KeyAction::Up),

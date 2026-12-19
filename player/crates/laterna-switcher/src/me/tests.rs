@@ -68,7 +68,7 @@ fn starts_as_it_was() {
     for (pgm, pvw) in [(0, 1), (1, 1)] {
         let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
         show.state.set_last_on("A", want.clone());
-        let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: Default::default(), master: true, reader: 0 };
+        let settings = MeSettings { transition_rate: Default::default(), automix: false, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: Default::default(), master: true, reader: 0 };
         let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
         let a = start(spec, gl.share_group(), settings, recording()).unwrap();
         let until = Instant::now() + Duration::from_secs(20);
@@ -93,7 +93,7 @@ fn mes_share_a_source() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
-    let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
+    let settings = |reader: usize| MeSettings { transition_rate: laterna_core::show::settings::TransitionRate::from_secs(0.1), automix: false, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
     let spec = |name: &str| MeSpec { name: name.into(), config: config.clone(), routes: vec![], window: None };
     let a = start(spec("A"), gl.share_group(), settings(0), recording()).unwrap();
     let b = start(spec("B"), gl.share_group(), settings(1), recording()).unwrap();

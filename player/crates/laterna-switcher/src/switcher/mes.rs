@@ -92,7 +92,7 @@ impl Desk {
     pub(super) fn start_me(&mut self, i: usize, mut spec: MeSpec) -> Result<(), String> {
         spec.routes = self.routing.routes.lock().iter().filter(|r| r.me == spec.name).cloned().collect();
         let settings = self.me_settings(i, &spec);
-        let (fps, own_fps, name) = (settings.fps, spec.config.frame_rate.is_some(), spec.name.clone());
+        let (fps, own_fps, name) = (settings.frame_rate, spec.config.frame_rate.is_some(), spec.name.clone());
         let handle = me::start(spec.clone(), self.ports.gl, settings, self.ports.outputs.clone())?;
         handle.send(Cmd::Me(MeCommand::Brightness(self.show.state.brightness(&handle.name) as f32)));
         let window = &mut self.windows[i];
@@ -113,9 +113,9 @@ impl Desk {
 
     fn me_settings(&self, i: usize, spec: &MeSpec) -> MeSettings {
         MeSettings {
-            rate: self.config.rate,
+            transition_rate: self.config.transition_rate,
             automix: self.config.automix,
-            fps: spec.config.frame_rate.unwrap_or(self.show_fps),
+            frame_rate: spec.config.frame_rate.unwrap_or(self.show_fps),
             vsync: self.config.vsync,
             show: self.show.for_me(),
             clock: self.clock.clone(),

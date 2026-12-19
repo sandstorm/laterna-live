@@ -8,6 +8,7 @@ use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, ControllerView, MeId};
 use laterna_core::api::handle::Owner;
 use laterna_core::api::snapshot::OutputWindow;
+use laterna_core::show::settings::{AlwaysOnTop, EditorReload, WindowMode};
 use parking_lot::Mutex;
 use serde_json::Value;
 
@@ -53,8 +54,8 @@ pub(super) struct Desk {
     pub(super) answers: Arc<Mutex<Answers>>,
     /// the ME control surfaces act on
     pub(super) active: usize,
-    pub(super) reload_on_air: bool,
-    pub(super) on_top: bool,
+    pub(super) editor_reload: EditorReload,
+    pub(super) always_on_top: AlwaysOnTop,
     /// the MEs as configured (`OutputsView::show_mes`)
     pub(super) show_mes: Option<Value>,
     pub(super) published: Instant,
@@ -134,7 +135,7 @@ impl Desk {
     pub(super) fn watched(&self) -> Vec<Watched> {
         let mut watched: Vec<Watched> = self.mes.iter().map(|me| Watched { name: me.name.clone(), mark: me.frames.mark.clone(), view: Some(me.views.clone()) }).collect();
         watched.push(Watched { name: "commands".into(), mark: self.mark.clone(), view: None });
-        if self.config.multiview {
+        if self.config.window_mode == WindowMode::Windows {
             watched.push(Watched { name: "multiview".into(), mark: self.alive.clone(), view: None });
         }
         watched
@@ -143,7 +144,7 @@ impl Desk {
     /// A saved scene (its id) goes to every ME.
     pub(super) fn route_saved(&self, id: &str) {
         for me in &self.mes {
-            me.send(Cmd::Saved(if self.reload_on_air { format!("pgm:{}", id) } else { id.to_string() }));
+            me.send(Cmd::Saved { scene: id.to_string(), reload: self.editor_reload });
         }
     }
 

@@ -2,6 +2,8 @@
 
 use std::time::Instant;
 
+use laterna_core::show::settings::TransitionRate;
+
 /// A key layer's state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeyState {
@@ -11,8 +13,8 @@ pub struct KeyState {
     /// (start, from, to, seconds)
     fade: Option<(Instant, f64, f64, f64)>,
     tie: bool,
-    /// its AUTO's seconds
-    rate: f64,
+    /// how long its AUTO takes
+    rate: TransitionRate,
     /// going off with the scene's own out animation: (start, its outSeconds); the key stays up until it ends
     out: Option<(Instant, f64)>,
     /// it has been on air since its source came: once off again and not armed, the source is let go
@@ -21,7 +23,7 @@ pub struct KeyState {
 
 impl Default for KeyState {
     fn default() -> KeyState {
-        KeyState { on: false, level: 0.0, fade: None, tie: false, rate: 1.0, out: None, aired: false }
+        KeyState { on: false, level: 0.0, fade: None, tie: false, rate: TransitionRate::default(), out: None, aired: false }
     }
 }
 
@@ -41,8 +43,8 @@ impl KeyState {
         self.tie
     }
 
-    /// Its AUTO's seconds.
-    pub fn rate(&self) -> f64 {
+    /// How long its AUTO takes.
+    pub fn rate(&self) -> TransitionRate {
         self.rate
     }
 
@@ -71,9 +73,9 @@ impl KeyState {
         self.tie = !self.tie;
     }
 
-    /// The AUTO's rate `by` seconds longer (up to 10 s), or shorter (negative, down to 0).
-    pub fn rate_by(&mut self, by: f64) {
-        self.rate = if by > 0.0 { (self.rate + by).min(10.0) } else { (self.rate + by).max(0.0) };
+    /// Another rate for its AUTO from now on.
+    pub fn set_rate(&mut self, rate: TransitionRate) {
+        self.rate = rate;
     }
 
     /// On / off at once (no out animation: a hard cut).

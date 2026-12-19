@@ -4,6 +4,7 @@
 use laterna_algo_frametime::FrameRate;
 
 use crate::api::command::WindowCommand;
+use crate::show::settings::AlwaysOnTop;
 
 /// Waits for a display's refreshes without GL (a swap that waits for them holds the lock every context of the share
 /// group needs, on ANGLE).
@@ -24,7 +25,7 @@ pub trait Windows: Send + Sync {
     /// ME `me`'s output window opened, hidden or moved (`WindowCommand`).
     fn window(&self, me: usize, w: WindowCommand);
     /// The multiview window floats above the others, or not.
-    fn on_top(&self, on: bool);
+    fn always_on_top(&self, on_top: AlwaysOnTop);
     /// The display of ME `me`'s output window to a refresh rate that fits `fps`.
     fn display_rate(&self, me: usize, fps: FrameRate);
     /// ME `me` runs at `frame_rate` from now on: the display its output window is fullscreen on follows.
@@ -38,7 +39,7 @@ pub struct NoWindows;
 
 impl Windows for NoWindows {
     fn window(&self, _: usize, _: WindowCommand) {}
-    fn on_top(&self, _: bool) {}
+    fn always_on_top(&self, _: AlwaysOnTop) {}
     fn display_rate(&self, _: usize, _: FrameRate) {}
     fn frame_rate(&self, _: usize, _: FrameRate) {}
     fn refresh_hz(&self, _: usize) -> f64 {

@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use laterna_core::api::command::Command;
 use laterna_core::api::handle::Handle;
+use laterna_core::show::settings::WindowMode;
 use parking_lot::Mutex;
 
 use super::keys::KeyAction;
@@ -127,7 +128,7 @@ impl Shell {
     pub(super) fn new(opts: Options, start: Start) -> Shell {
         let (asks_tx, asks) = std::sync::mpsc::channel();
         let hz: Arc<Mutex<Vec<f64>>> = Default::default();
-        let port = (!opts.no_window).then(|| Arc::new(WindowPort { asks: Mutex::new(asks_tx), hz: hz.clone() }));
+        let port = (opts.window_mode == WindowMode::Windows).then(|| Arc::new(WindowPort { asks: Mutex::new(asks_tx), hz: hz.clone() }));
         let now = Instant::now();
         Shell {
             opts,

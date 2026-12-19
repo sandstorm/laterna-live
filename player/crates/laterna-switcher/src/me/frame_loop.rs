@@ -106,8 +106,8 @@ impl Me {
                     self.tell_automix(&command);
                     self.act(command)
                 }
-                Cmd::Saved(id) => self.reload_saved(&id),
-                Cmd::Edit { scene, param, value, on_air } => self.edit_value(&scene, &param, value, on_air),
+                Cmd::Saved { scene, reload } => self.reload_saved(&scene, reload),
+                Cmd::Edit { scene, param, value, reload } => self.edit_value(&scene, &param, value, reload),
                 Cmd::Fps(fps) => self.pacing.set_fps(fps),
                 Cmd::Window(window) => {
                     if window.is_none() {

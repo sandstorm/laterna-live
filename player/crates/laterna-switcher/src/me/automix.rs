@@ -167,7 +167,7 @@ impl super::me::Me {
             ready: other_on_preview && !program.cueing(),
             empty: program.pgm.is_none(),
             busy: program.transition.running(),
-            rate: program.transition.rate(),
+            rate: program.transition.rate().secs(),
         };
         let command = match automix.step(sees) {
             Some(Move::Cue) => self.another_background(automix.takes).map(|index| MeCommand::Cue(SceneId(self.scenes[index].id.clone()))),

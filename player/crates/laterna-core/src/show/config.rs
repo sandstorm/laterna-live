@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use laterna_algo_frametime::FrameRate;
 
 use crate::show::route::Route;
+use crate::show::settings::AlwaysOnTop;
 
 /// Key layers an ME can have.
 pub const MAX_KEYS: usize = 8;
@@ -20,8 +21,8 @@ pub struct ShowConfig {
     pub frame_rate: Option<FrameRate>,
     /// "internal" or an ME's name
     pub clock: Option<String>,
-    /// false starts the multiview as a normal window (default: above other windows)
-    pub on_top: Option<bool>,
+    /// the multiview window above other windows, or not (None: above)
+    pub always_on_top: Option<AlwaysOnTop>,
     /// true leaves the display of a fullscreen output as it is set (default, macOS: full HD at the show's frame
     /// rate while the output is open)
     pub keep_display_mode: bool,

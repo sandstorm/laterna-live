@@ -6,6 +6,7 @@ use std::time::Duration;
 use laterna_algo_frametime::{Cost, FrameRate};
 use laterna_core::api::snapshot::{MeSnapshot, MeView, Snapshot};
 use laterna_core::show::route::Route;
+use laterna_core::show::settings::TransitionRate;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -21,8 +22,8 @@ pub struct Me {
     pub pvw: Option<OnPreview>,
     /// an AUTO running: how far (0..1); null: none
     pub mix: Option<f64>,
-    /// AUTO's duration in seconds
-    pub rate: f64,
+    /// how long an AUTO and an FTB take
+    pub rate: TransitionRate,
     pub ftb: f64,
     pub ftb_on: bool,
     /// 0..1
@@ -76,7 +77,7 @@ pub struct KeyLayer {
     pub level: f64,
     /// armed: goes on air with the next take
     pub tie: bool,
-    pub rate: f64,
+    pub rate: TransitionRate,
 }
 
 /// An output that failed, and why.

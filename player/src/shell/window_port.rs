@@ -5,13 +5,14 @@ use std::sync::Arc;
 
 use laterna_core::api::command::WindowCommand;
 use laterna_core::ports::Windows;
+use laterna_core::show::settings::AlwaysOnTop;
 use laterna_core::FrameRate;
 use parking_lot::Mutex;
 
 /// What the switcher asked of the windows.
 pub(super) enum Ask {
     Window(usize, WindowCommand),
-    OnTop(bool),
+    AlwaysOnTop(AlwaysOnTop),
     DisplayRate(usize, FrameRate),
     Fps(usize, FrameRate),
 }
@@ -27,8 +28,8 @@ impl Windows for WindowPort {
     fn window(&self, me: usize, w: WindowCommand) {
         let _ = self.asks.lock().send(Ask::Window(me, w));
     }
-    fn on_top(&self, on: bool) {
-        let _ = self.asks.lock().send(Ask::OnTop(on));
+    fn always_on_top(&self, on_top: AlwaysOnTop) {
+        let _ = self.asks.lock().send(Ask::AlwaysOnTop(on_top));
     }
     fn display_rate(&self, me: usize, fps: FrameRate) {
         let _ = self.asks.lock().send(Ask::DisplayRate(me, fps));

@@ -9,6 +9,7 @@ use laterna_core::api::command::{IdentifyAsk, MeCommand};
 use laterna_core::api::snapshot::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::MeSpec;
+use laterna_core::show::settings::{EditorReload, TransitionRate};
 
 use crate::clock::FrameRate;
 use crate::show::MeParts;
@@ -18,10 +19,10 @@ use super::outputs::{OutSurface, RoutePhase};
 
 /// How an ME runs, besides its `MeSpec`.
 pub struct MeSettings {
-    pub rate: f64,
+    pub transition_rate: TransitionRate,
     /// starts with automix on
     pub automix: bool,
-    pub fps: FrameRate,
+    pub frame_rate: FrameRate,
     /// swaps of the output window wait for the display (and pace the ME)
     pub vsync: bool,
     pub show: MeParts,
@@ -35,11 +36,11 @@ pub struct MeSettings {
 /// What the switcher tells an ME.
 pub enum Cmd {
     Me(MeCommand),
-    /// a scene was saved in the editor: its id ("pgm:" first: reload it on air too)
-    Saved(String),
+    /// a scene was saved in the editor: reloaded on preview, on program too with `EditorReload::AlsoProgram`
+    Saved { scene: String, reload: EditorReload },
     /// a value edited in the editor (a source param, e.g. "port/<op>/<port>") for the copies of `scene` here;
-    /// those on air (PGM, a key on) only with `on_air`
-    Edit { scene: String, param: String, value: laterna_source::ParamValue, on_air: bool },
+    /// those on air (PGM, a key on) only with `EditorReload::AlsoProgram`
+    Edit { scene: String, param: String, value: laterna_source::ParamValue, reload: EditorReload },
     /// the output window shown (presented by the ME from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
     /// another frame rate (an output with a clock keeps its own)

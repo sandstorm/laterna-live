@@ -119,14 +119,20 @@ impl Me {
                 let key = &mut self.keys[k];
                 if !key.state.fading() {
                     let rate = key.state.rate();
-                    key.auto(rate);
+                    key.auto(rate.secs());
                     key.state.set_tie(false);
                     self.start_keys();
-                    log::info!("{}: KEY {} AUTO {:.2} s ({})", self.name, k + 1, rate, if self.keys[k].state.on() { "on" } else { "off" });
+                    log::info!("{}: KEY {} AUTO {:.2} s ({})", self.name, k + 1, rate.secs(), if self.keys[k].state.on() { "on" } else { "off" });
                 }
             }
-            KeyCommand::RateUp => self.keys[k].state.rate_by(0.25),
-            KeyCommand::RateDown => self.keys[k].state.rate_by(-0.25),
+            KeyCommand::RateUp => {
+                let state = &mut self.keys[k].state;
+                state.set_rate(state.rate().longer());
+            }
+            KeyCommand::RateDown => {
+                let state = &mut self.keys[k].state;
+                state.set_rate(state.rate().shorter());
+            }
         }
     }
 

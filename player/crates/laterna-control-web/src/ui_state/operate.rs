@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use laterna_core::api::command::ControllerView;
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
+use laterna_core::show::settings::{AlwaysOnTop, EditorReload, WindowMode};
 use laterna_core::show::state::{Follows, Role, ShowState, Values, PRESETS};
 use serde::Serialize;
 use ts_rs::TS;
@@ -43,12 +44,12 @@ pub struct UiState {
     pub beat: BeatPage,
     /// the DeckLink setup runs and has taken the DeckLink outputs off air
     pub setup_off_air: bool,
-    /// a scene saved in the editor reloads on air too
-    pub reload_pgm: bool,
+    /// a scene saved in the editor reloads on preview only, or on program too
+    pub editor_reload: EditorReload,
     /// the multiview window floats above other windows
-    pub on_top: bool,
-    /// there is a multiview window
-    pub multiview: bool,
+    pub always_on_top: AlwaysOnTop,
+    /// with windows (the multiview, output windows), or without
+    pub window_mode: WindowMode,
 }
 
 /// A folder of scenes.
@@ -151,9 +152,9 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
         sel: snapshot.sel().map(String::from),
         beat: snapshot.beat.page.clone(),
         setup_off_air: snapshot.outputs.setup.as_ref().is_some_and(|setup| setup.off_air),
-        reload_pgm: snapshot.reload_on_air,
-        on_top: snapshot.on_top,
-        multiview: snapshot.multiview,
+        editor_reload: snapshot.editor_reload,
+        always_on_top: snapshot.always_on_top,
+        window_mode: snapshot.window_mode,
     }
 }
 

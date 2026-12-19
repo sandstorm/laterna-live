@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use laterna_core::api::snapshot::{OutputWindow, Snapshot};
 use laterna_core::api::wizard::{WizardEnd, WizardQuestion};
 use laterna_core::show::route::Route;
+use laterna_core::show::settings::WindowMode;
 use laterna_core::FrameRate;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -97,7 +98,7 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
     Outputs {
         mes: snapshot.mes.iter().map(|me| SetupMe { name: me.name.clone(), size: me.size, keys: me.view.keys.len() }).collect(),
         routes: snapshot.outputs.routes.clone(),
-        windows: snapshot.multiview.then(|| snapshot.mes.iter().filter_map(|me| Some((me.name.clone(), me.window?))).collect()),
+        windows: (snapshot.window_mode == WindowMode::Windows).then(|| snapshot.mes.iter().filter_map(|me| Some((me.name.clone(), me.window?))).collect()),
         displays: snapshot.outputs.displays.clone(),
         frame_rate: snapshot.outputs.frame_rate,
         show: snapshot.outputs.show_mes.clone().and_then(|mes| serde_json::from_value(mes).ok()),

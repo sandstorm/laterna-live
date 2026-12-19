@@ -3,12 +3,14 @@
 
 use std::time::Instant;
 
+use laterna_core::show::settings::TransitionRate;
+
 /// AUTO and FTB: when the AUTO began, its rate, and how far the program has faded to black.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transition {
     pub(super) auto: Option<Instant>,
-    /// AUTO's and FTB's seconds
-    pub(super) rate: f64,
+    /// how long AUTO and FTB take
+    pub(super) rate: TransitionRate,
     /// FTB is on (the fade goes to black), or off (back)
     pub(super) ftb_on: bool,
     /// 0: none, 1: black
@@ -16,8 +18,8 @@ pub struct Transition {
 }
 
 impl Transition {
-    /// No AUTO, no FTB; AUTO and FTB take `rate` seconds.
-    pub fn new(rate: f64) -> Transition {
+    /// No AUTO, no FTB; AUTO and FTB take `rate`.
+    pub fn new(rate: TransitionRate) -> Transition {
         Transition { auto: None, rate, ftb_on: false, ftb: 0.0 }
     }
 
@@ -26,8 +28,8 @@ impl Transition {
         self.auto.is_some()
     }
 
-    /// AUTO's and FTB's seconds.
-    pub fn rate(&self) -> f64 {
+    /// How long AUTO and FTB take.
+    pub fn rate(&self) -> TransitionRate {
         self.rate
     }
 
@@ -56,22 +58,22 @@ impl Transition {
         self.ftb_on = !self.ftb_on;
     }
 
-    /// The rate `by` seconds longer (up to 10 s), or shorter (negative, down to 0).
-    pub fn rate_by(&mut self, by: f64) {
-        self.rate = if by > 0.0 { (self.rate + by).min(10.0) } else { (self.rate + by).max(0.0) };
+    /// Another rate from now on.
+    pub fn set_rate(&mut self, rate: TransitionRate) {
+        self.rate = rate;
     }
 
     /// AUTO's mix at `now` (0..1), None without one.
     pub fn mix(&self, now: Instant) -> Option<f64> {
-        self.auto.map(|t| (now.duration_since(t).as_secs_f64() / self.rate.max(1e-6)).min(1.0))
+        self.auto.map(|t| (now.duration_since(t).as_secs_f64() / self.rate.secs().max(1e-6)).min(1.0))
     }
 
     /// One frame on (`dt` seconds since the last): FTB a step further. The mix of PVW over PGM for this frame, and
     /// whether the AUTO is over (then the take is due and the mix is 0 again).
     pub fn step(&mut self, now: Instant, dt: f64) -> (f64, bool) {
-        let step = if self.rate <= 0.0 { 1.0 } else { dt / self.rate };
+        let step = if self.rate.0.is_zero() { 1.0 } else { dt / self.rate.secs() };
         self.ftb = if self.ftb_on { (self.ftb + step).min(1.0) } else { (self.ftb - step).max(0.0) };
-        match self.auto.map(|t| now.duration_since(t).as_secs_f64() / self.rate.max(1e-6)) {
+        match self.auto.map(|t| now.duration_since(t).as_secs_f64() / self.rate.secs().max(1e-6)) {
             Some(m) if m >= 1.0 => (0.0, true),
             Some(m) => (m, false),
             None => (0.0, false),
@@ -87,7 +89,7 @@ mod tests {
     #[test]
     fn auto_mixes_then_takes() {
         let t0 = Instant::now();
-        let mut t = Transition { auto: Some(t0), rate: 2.0, ftb_on: false, ftb: 0.0 };
+        let mut t = Transition { auto: Some(t0), rate: TransitionRate::from_secs(2.0), ftb_on: false, ftb: 0.0 };
         assert_eq!(t.step(t0 + Duration::from_millis(500), 0.02), (0.25, false));
         assert_eq!(t.mix(t0 + Duration::from_secs(1)), Some(0.5));
         assert_eq!(t.step(t0 + Duration::from_secs(2), 0.02), (0.0, true), "over: the take");
@@ -97,7 +99,7 @@ mod tests {
     #[test]
     fn ftb_fades_at_the_rate() {
         let now = Instant::now();
-        let mut t = Transition { auto: None, rate: 1.0, ftb_on: true, ftb: 0.0 };
+        let mut t = Transition { auto: None, rate: TransitionRate::from_secs(1.0), ftb_on: true, ftb: 0.0 };
         for _ in 0..5 {
             t.step(now, 0.1);
         }
@@ -105,7 +107,7 @@ mod tests {
         t.ftb_on = false;
         t.step(now, 1.0);
         assert_eq!(t.ftb, 0.0, "back, not below");
-        t.rate = 0.0;
+        t.rate = TransitionRate::from_secs(0.0);
         t.ftb_on = true;
         t.step(now, 0.01);
         assert_eq!(t.ftb, 1.0, "rate 0: at once");

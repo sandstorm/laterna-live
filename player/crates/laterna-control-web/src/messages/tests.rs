@@ -1,6 +1,7 @@
 use laterna_core::api::command::{BeatCommand, Command, KeyCommand, MeCommand, MeId, OutputCommand, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
 use laterna_core::api::snapshot::{MeSnapshot, ParamValue, Snapshot};
 use laterna_core::api::wizard::WizardAnswer;
+use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
 use laterna_core::show::state::Role;
 use laterna_core::FrameRate;
 use serde_json::{json, Value};
@@ -28,8 +29,9 @@ fn actions_from_operate() {
     assert!(act(json!({"action": "cue"}), &s).unwrap_err().contains("which scene"), "a scene by its id");
     assert_eq!(act(json!({"action": "me", "me": 0}), &s), Ok(Command::Show(ShowCommand::ActiveMe(MeId(0)))));
     assert_eq!(act(json!({"action": "auto"}), &s), me(1, MeCommand::Auto));
-    assert_eq!(act(json!({"action": "ontop"}), &s), Ok(Command::Outputs(OutputCommand::OnTop(true))), "a toggle: the other way");
-    assert_eq!(act(json!({"action": "reloadpgm"}), &Snapshot { reload_on_air: true, ..show() }), Ok(Command::Show(ShowCommand::ReloadOnAir(false))));
+    assert!(act(json!({"action": "ontop"}), &s).is_err(), "no toggles: the new value is sent");
+    assert_eq!(message(json!({"alwaysOnTop": false}), &s), Ok(Command::Outputs(OutputCommand::SetAlwaysOnTop(AlwaysOnTop(false)))));
+    assert_eq!(message(json!({"editorReload": "preview"}), &s), Ok(Command::Show(ShowCommand::SetEditorReload(EditorReload::PreviewOnly))));
     assert_eq!(act(json!({"action": "output", "me": 0}), &s), Ok(Command::Outputs(OutputCommand::Window(MeId(0), WindowCommand::Toggle))));
     assert!(act(json!({"action": "quit"}), &s).is_err(), "Operate cannot quit the show");
     assert_eq!(act(json!({"action": "keyarm", "key": 1, "id": "lt/a"}), &s), me(1, MeCommand::Key(1, KeyCommand::Arm("lt/a".into()))));

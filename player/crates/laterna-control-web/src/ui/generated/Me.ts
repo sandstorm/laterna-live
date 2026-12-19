@@ -6,6 +6,7 @@ import type { KeyLayer } from "./KeyLayer.ts";
 import type { OnPreview } from "./OnPreview.ts";
 import type { OnProgram } from "./OnProgram.ts";
 import type { Timing } from "./Timing.ts";
+import type { TransitionRate } from "./TransitionRate.ts";
 
 export type Me = { name: string, size: [number, number], pgm: OnProgram | null, pvw: OnPreview | null, 
 /**
@@ -13,9 +14,9 @@ export type Me = { name: string, size: [number, number], pgm: OnProgram | null, 
  */
 mix: number | null, 
 /**
- * AUTO's duration in seconds
+ * how long an AUTO and an FTB take
  */
-rate: number, ftb: number, ftbOn: boolean, 
+rate: TransitionRate, ftb: number, ftbOn: boolean, 
 /**
  * 0..1
  */

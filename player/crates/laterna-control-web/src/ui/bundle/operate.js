@@ -3517,10 +3517,10 @@ function renderKeys(me) {
 function renderMore(state2, me) {
   byId("rate").textContent = byId("autorate").textContent = `${me.rate.toFixed(2)} s`;
   for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
-  byId("reloadpgm").classList.toggle("on", state2.reloadPgm);
-  byId("reloadpgm").hidden = !state2.editor && !state2.entries.some((scene) => scene.kind !== "cables");
-  byId("ontop").classList.toggle("on", state2.onTop);
-  byId("ontop").hidden = !state2.multiview;
+  byId("editorreload").classList.toggle("on", state2.editorReload === "program");
+  byId("editorreload").hidden = !state2.editor && !state2.entries.some((scene) => scene.kind !== "cables");
+  byId("alwaysontop").classList.toggle("on", state2.alwaysOnTop);
+  byId("alwaysontop").hidden = state2.windowMode === "headless";
   const log = byId("log");
   const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
   const text = state2.log.join("\n");
@@ -3530,8 +3530,8 @@ function renderMore(state2, me) {
 }
 byId("ratedn").onclick = () => act("rate-");
 byId("rateup").onclick = () => act("rate+");
-byId("reloadpgm").onclick = () => act("reloadpgm");
-byId("ontop").onclick = () => act("ontop");
+byId("editorreload").onclick = () => message({ editorReload: currentState().editorReload === "program" ? "preview" : "program" });
+byId("alwaysontop").onclick = () => message({ alwaysOnTop: !currentState().alwaysOnTop });
 byId("automix").append(
   ...AUTOMIX_BEATS.map((n) => html2`<button data-beats=${n} onclick=${() => act("automix", { value: n })}>${n ? `${n} beats` : "off"}</button>`)
 );

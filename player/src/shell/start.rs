@@ -87,7 +87,7 @@ impl Shell {
     }
 
     pub(super) fn open_windows(&mut self, el: &ActiveEventLoop) -> Result<(), String> {
-        let on_top = self.start.as_ref().is_none_or(|s| s.switcher.on_top);
+        let on_top = self.start.as_ref().is_none_or(|s| s.switcher.always_on_top.0);
         let attrs = Window::default_attributes()
             .with_title("Laterna Live — multiview")
             .with_inner_size(LogicalSize::new(960.0, 540.0))
