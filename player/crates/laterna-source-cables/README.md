@@ -1,8 +1,8 @@
-# laterna-content-cables
+# laterna-source-cables
 
 **cables.gl patches, run in Rust without a JavaScript engine.**
 
-Content: a `laterna_content::Content`. It loads a `patch.json` and draws its frames into a framebuffer you give it.
+Content: a `laterna_source::Content`. It loads a `patch.json` and draws its frames into a framebuffer you give it.
 
 ## cables patches, briefly
 
@@ -48,14 +48,14 @@ results. `ops::registry()` maps each `objName` to its port.
                 patch.number("outSeconds")                number variables the patch publishes
 ```
 
-`Patch` implements `laterna_content::Content`; frames, controls, published numbers and the log all go through it.
+`Patch` implements `laterna_source::Content`; frames, controls, published numbers and the log all go through it.
 
 ## Input
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_content::Content;
-use laterna_content_cables::Patch;
+use laterna_source::Content;
+use laterna_source_cables::Patch;
 
 // a GL context, current on this thread; the patch renders at its size
 let ctx = OffscreenGlContext::new(640, 360)?;
@@ -88,8 +88,8 @@ let log: Vec<String> = patch.take_log(); // log lines since the last call (error
 ```rust
 use laterna_base_gl::OffscreenGlContext;
 use laterna_base_media::png;
-use laterna_content::Content;
-use laterna_content_cables::Patch;
+use laterna_source::Content;
+use laterna_source_cables::Patch;
 
 let ctx = OffscreenGlContext::new(640, 360)?;
 let (mut patch, report) = Patch::load(&ctx, "patch.json", None, 10.0)?;
@@ -114,7 +114,7 @@ in the JS op's order and with its names and defaults. Hooks are `changed` (onCha
 its `register` fn.
 
 ```rust
-use laterna_content_cables::engine::{Builder, Engine, Op, PortId};
+use laterna_source_cables::engine::{Builder, Engine, Op, PortId};
 
 struct Double { input: PortId, out: PortId }
 

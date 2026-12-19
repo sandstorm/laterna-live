@@ -1,5 +1,5 @@
 [package]
-name = "laterna-content"
+name = "laterna-source"
 version = "0.1.0"
 edition = "2021"
 description = "The port for what Laterna Live shows: the Content trait (a frame at a time into a framebuffer) and its controls (Param)"

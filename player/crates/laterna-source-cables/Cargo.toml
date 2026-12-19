@@ -1,5 +1,5 @@
 [package]
-name = "laterna-content-cables"
+name = "laterna-source-cables"
 version = "0.1.0"
 edition = "2021"
 description = "cables.gl rebuilt in Rust, as Laterna Live content: the patch engine, its ops and shaders"
@@ -14,7 +14,7 @@ parking_lot = "0.12"
 laterna-algo-keyframes = { path = "../laterna-algo-keyframes" }
 laterna-algo-spectrum = { path = "../laterna-algo-spectrum" }
 laterna-base-gl = { path = "../laterna-base-gl" }
-laterna-content = { path = "../laterna-content" }
+laterna-source = { path = "../laterna-source" }
 laterna-base-media = { path = "../laterna-base-media", default-features = false }
 # patch files
 serde_json = "1"

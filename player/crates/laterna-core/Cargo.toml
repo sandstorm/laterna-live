@@ -7,7 +7,7 @@ description = "A live show of scenes: its data, and the MEs that load, mix, key 
 [dependencies]
 laterna-algo-beat = { path = "../laterna-algo-beat" }
 laterna-algo-frametime = { path = "../laterna-algo-frametime" }
-laterna-content = { path = "../laterna-content" }
+laterna-source = { path = "../laterna-source" }
 laterna-base-gl = { path = "../laterna-base-gl" }
 laterna-base-log = { path = "../laterna-base-log" } # testing: the log kept for assertions
 # the pixel font of the outputs' test picture

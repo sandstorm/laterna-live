@@ -11,7 +11,7 @@
 //! {ME: 0..1}, "on": {ME: {"pgm", "pvw"}}, "beat": {…} | null, "sel": id | null}`. A field this version does not
 //! know is kept as it is (`other`), so a newer version's data survives a run of an older one.
 //!
-//! Control values and what they follow stay JSON: a value's type is its control's (`laterna_content::Param`), and a
+//! Control values and what they follow stay JSON: a value's type is its control's (`laterna_source::Param`), and a
 //! follow is checked where it is used (`beat::Follow`).
 
 use std::collections::{BTreeMap, HashMap};

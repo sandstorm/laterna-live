@@ -119,4 +119,4 @@ fn main() -> Result<(), String> {
 `testing` (always built) has the `TestLoader` contents (red, a control, a crash, a hang), a show of them, recording
 outputs, and `store::testing` a `MemoryStore` and `MemoryConfig`. Depends on `laterna-base-gl`, `laterna-base-media`
 (the pixel font of the test picture and the multiview), `laterna-base-log` (the lines tests read back),
-`laterna-content`, `laterna-algo-frametime`, `laterna-algo-beat`, serde, arc-swap, parking_lot, thiserror and log.
+`laterna-source`, `laterna-algo-frametime`, `laterna-algo-beat`, serde, arc-swap, parking_lot, thiserror and log.

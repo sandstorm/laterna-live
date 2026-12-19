@@ -1196,16 +1196,16 @@ dependencies = [
  "laterna-base-gl",
  "laterna-base-log",
  "laterna-base-media",
- "laterna-content",
- "laterna-content-cables",
- "laterna-content-isf",
- "laterna-content-shadertoy",
  "laterna-control-apc",
  "laterna-control-editor",
  "laterna-control-web",
  "laterna-core",
  "laterna-io-decklink",
  "laterna-io-syphon",
+ "laterna-source",
+ "laterna-source-cables",
+ "laterna-source-isf",
+ "laterna-source-shadertoy",
  "laterna-store-folder",
  "libc",
  "log",
@@ -1277,53 +1277,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "laterna-content"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "laterna-content-cables"
-version = "0.1.0"
-dependencies = [
- "ab_glyph",
- "clap",
- "gltf",
- "laterna-algo-keyframes",
- "laterna-algo-spectrum",
- "laterna-base-gl",
- "laterna-base-media",
- "laterna-content",
- "parking_lot",
- "serde",
- "serde_json",
- "ttf-parser",
- "zune-inflate",
-]
-
-[[package]]
-name = "laterna-content-isf"
-version = "0.1.0"
-dependencies = [
- "laterna-algo-spectrum",
- "laterna-base-gl",
- "laterna-base-media",
- "laterna-content",
- "serde_json",
-]
-
-[[package]]
-name = "laterna-content-shadertoy"
-version = "0.1.0"
-dependencies = [
- "laterna-base-gl",
- "laterna-content",
- "laterna-content-isf",
- "serde_json",
-]
-
-[[package]]
 name = "laterna-control-apc"
 version = "0.1.0"
 dependencies = [
@@ -1373,7 +1326,7 @@ dependencies = [
  "laterna-base-gl",
  "laterna-base-log",
  "laterna-base-media",
- "laterna-content",
+ "laterna-source",
  "libc",
  "log",
  "parking_lot",
@@ -1412,10 +1365,57 @@ dependencies = [
  "clap",
  "laterna-base-gl",
  "laterna-base-media",
- "laterna-content",
- "laterna-content-cables",
- "laterna-content-isf",
- "laterna-content-shadertoy",
+ "laterna-source",
+ "laterna-source-cables",
+ "laterna-source-isf",
+ "laterna-source-shadertoy",
+ "serde_json",
+]
+
+[[package]]
+name = "laterna-source"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "laterna-source-cables"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "clap",
+ "gltf",
+ "laterna-algo-keyframes",
+ "laterna-algo-spectrum",
+ "laterna-base-gl",
+ "laterna-base-media",
+ "laterna-source",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "ttf-parser",
+ "zune-inflate",
+]
+
+[[package]]
+name = "laterna-source-isf"
+version = "0.1.0"
+dependencies = [
+ "laterna-algo-spectrum",
+ "laterna-base-gl",
+ "laterna-base-media",
+ "laterna-source",
+ "serde_json",
+]
+
+[[package]]
+name = "laterna-source-shadertoy"
+version = "0.1.0"
+dependencies = [
+ "laterna-base-gl",
+ "laterna-source",
+ "laterna-source-isf",
  "serde_json",
 ]
 

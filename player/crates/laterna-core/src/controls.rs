@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use laterna_content::{Param, ParamKind};
+use laterna_source::{Param, ParamKind};
 use crate::catalog::Catalog;
 use crate::command::BeatCommand;
 use crate::show_state::{Values, PRESETS};

@@ -8,7 +8,7 @@ use std::time::Instant;
 use laterna_algo_frametime::{Cost, Drops, Load, Stage, TimeWindowStats};
 use serde_json::Value;
 
-pub use laterna_content::{Param, ParamKind};
+pub use laterna_source::{Param, ParamKind};
 
 use crate::catalog::Scene;
 use crate::command::ControllerView;

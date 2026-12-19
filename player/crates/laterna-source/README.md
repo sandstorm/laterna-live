@@ -1,4 +1,4 @@
-# laterna-content
+# laterna-source
 
 **One interface for anything that draws frames (a cables patch, an ISF shader, Shadertoy): the `Content` trait.**
 
@@ -20,7 +20,7 @@ frame():  ▣        ▣        ▣        ▣      each call draws one picture 
 Besides that, a content has **controls** (`Param`): a name, a kind and a default. Their values are JSON:
 
 ```rust
-use laterna_content::{Param, ParamKind};
+use laterna_source::{Param, ParamKind};
 use serde_json::json;
 
 let speed = Param {
@@ -54,7 +54,7 @@ Only `frame` is required; every other method has a default that does nothing.
 With the content's GL context current on the calling thread:
 
 ```rust
-fn drive(content: &mut dyn laterna_content::Content, fbo: u32) {
+fn drive(content: &mut dyn laterna_source::Content, fbo: u32) {
     content.set_live();                                  // once, after loading: a stuck frame panics, not blocks
     content.set_param("speed", &serde_json::json!(2.5)); // whenever a control's value changes
     for k in 0..3 {
@@ -70,7 +70,7 @@ content's folder or `"show:<path>"`.
 ## Output: what comes back
 
 ```rust
-fn report(content: &mut dyn laterna_content::Content) {
+fn report(content: &mut dyn laterna_source::Content) {
     for p in content.params() {
         println!("{}", p.to_json()); // {"default":1.0,"kind":"float","label":"Speed","max":4.0,"min":0.0,"name":"speed"}
     }
@@ -87,7 +87,7 @@ fn report(content: &mut dyn laterna_content::Content) {
 ## Example: a content of your own
 
 ```rust
-use laterna_content::{Content, Param, ParamKind};
+use laterna_source::{Content, Param, ParamKind};
 use serde_json::{json, Value as Json};
 
 /// One colour over the whole frame, pulsing at `speed` times a second.

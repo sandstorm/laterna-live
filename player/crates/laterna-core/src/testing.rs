@@ -11,7 +11,7 @@ use parking_lot::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
-use laterna_content::{Content, Param, ParamKind};
+use laterna_source::{Content, Param, ParamKind};
 use serde_json::json;
 
 use crate::catalog::{Catalog, Scene};

@@ -1,6 +1,6 @@
 # TODO
 
-Ordered by value for running real-world patches. Each op port = Rust op in `player/crates/laterna-content-cables/src/ops/` (module by namespace),
+Ordered by value for running real-world patches. Each op port = Rust op in `player/crates/laterna-source-cables/src/ops/` (module by namespace),
 registration in that module's `register`, a case in `conformance/cases/index.ts`, then `mise r conformance --suite ops`.
 
 ## Switcher UX: what is next (2026-12-16)
@@ -327,10 +327,10 @@ needs a profile on the show machine first (no GPU here).
 - [ ] laterna-base-media: `audio::LIVE` read as "running live" by cables' date.rs; `delivered` counts samples in
       `AudioIn`, callbacks in `Sink`; `set_level` is a hidden thread-local; `AudioNode` (a Web Audio idea) lives here;
       size types `u32` vs `usize`; `pixelfont::text` takes 8 positional arguments.
-- [ ] laterna-content: `frame` gets no size; `number()` has one use (`outSeconds`); `note()` and `take_log()` overlap.
-- [ ] laterna-content-cables: `Patch::load` always uses the crate's own registry (`ops::Registry` public but useless
+- [ ] laterna-source: `frame` gets no size; `number()` has one use (`outSeconds`); `note()` and `take_log()` overlap.
+- [ ] laterna-source-cables: `Patch::load` always uses the crate's own registry (`ops::Registry` public but useless
       outside); `Patch.engine` is public and laterna-render reaches into `cgl`; `path: &str` where ISF takes `&Path`.
-- [ ] laterna-content-isf: `from_source(ctx, src, vs, dir)` (two strings in a row); loading opens the "Default" audio
+- [ ] laterna-source-isf: `from_source(ctx, src, vs, dir)` (two strings in a row); loading opens the "Default" audio
       input when an audio input is declared. Shadertoy: `iChannelTime` = TIME, `iMouse` = 0, alpha forced to 1.
 - [ ] laterna-io-decklink: `size_cpu` / `fps_cpu` / `send_cpu` unused; `present` needs the context at the mode's
       size; specs are strings (`"0:1080p50:fill"`) and errors say `--decklink` also on the web page; the wizard's

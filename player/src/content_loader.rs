@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use laterna_base_gl::OffscreenGlContext;
-use laterna_content::{Content, Param};
+use laterna_source::{Content, Param};
 use laterna_core::content_loader::ContentLoader;
 
 use crate::content_kinds::{content_file, open, stamp, Kind};
@@ -23,7 +23,7 @@ impl ContentLoader for ContentKinds {
         stamp(file)
     }
     fn params(&self, file: &Path) -> Option<Vec<Param>> {
-        (Kind::of(file) == Kind::Isf).then(|| laterna_content_isf::file_params(file).unwrap_or_default())
+        (Kind::of(file) == Kind::Isf).then(|| laterna_source_isf::file_params(file).unwrap_or_default())
     }
     fn watched(&self, file: &Path) -> bool {
         Kind::of(file) != Kind::Cables

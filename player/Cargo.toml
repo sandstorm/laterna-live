@@ -1,7 +1,7 @@
 # The workspace. Crates are named laterna-<group>-<what> and lie flat in crates/ (docs/agent-notes/restructure-2026-12-19.md):
 #   algo     pure algorithms, values in and out, nothing of ours: beat, frametime, keyframes, spectrum
 #   base     what any audio / video program needs: gl (EGL + GLES3, contexts, packing), media (images, audio, video)
-#   content  the Content port (laterna-content) and one crate per kind: cables, isf, shadertoy
+#   content  the Content port (laterna-source) and one crate per kind: cables, isf, shadertoy
 #   core     the centre: the show's data (config, scenes, state) and the switcher (sources, MEs, mixer); ports for
 #            content, outputs, storage
 #   store    where a show is kept, implementing core's Store: folder (show.json, state.json)
@@ -14,7 +14,7 @@
 members = [
     "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum",
     "crates/laterna-base-gl", "crates/laterna-base-log", "crates/laterna-base-media",
-    "crates/laterna-content", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy",
+    "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
     "crates/laterna-core",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
@@ -26,7 +26,7 @@ default-members = [
     ".",
     "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum",
     "crates/laterna-base-gl", "crates/laterna-base-log", "crates/laterna-base-media",
-    "crates/laterna-content", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy",
+    "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
     "crates/laterna-core",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
@@ -48,7 +48,7 @@ decklink = ["dep:laterna-io-decklink"]
 # live: the switcher (terminal UI + multiview window)
 live = ["dep:libc", "dep:laterna-algo-beat", "dep:laterna-control-web", "dep:laterna-control-apc", "dep:laterna-control-editor"]
 # Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
-video = ["laterna-base-media/video", "laterna-content-cables/video"]
+video = ["laterna-base-media/video", "laterna-source-cables/video"]
 
 [dependencies]
 laterna-algo-beat = { path = "crates/laterna-algo-beat", optional = true } # live: tempo and levels of the sound
@@ -56,10 +56,10 @@ laterna-algo-frametime = { path = "crates/laterna-algo-frametime" }
 laterna-base-gl = { path = "crates/laterna-base-gl" }
 laterna-base-log = { path = "crates/laterna-base-log" }
 laterna-base-media = { path = "crates/laterna-base-media", default-features = false }
-laterna-content = { path = "crates/laterna-content" }
-laterna-content-cables = { path = "crates/laterna-content-cables", default-features = false }
-laterna-content-isf = { path = "crates/laterna-content-isf" }
-laterna-content-shadertoy = { path = "crates/laterna-content-shadertoy" }
+laterna-source = { path = "crates/laterna-source" }
+laterna-source-cables = { path = "crates/laterna-source-cables", default-features = false }
+laterna-source-isf = { path = "crates/laterna-source-isf" }
+laterna-source-shadertoy = { path = "crates/laterna-source-shadertoy" }
 laterna-core = { path = "crates/laterna-core" }
 laterna-store-folder = { path = "crates/laterna-store-folder" }
 laterna-control-web = { path = "crates/laterna-control-web", optional = true }

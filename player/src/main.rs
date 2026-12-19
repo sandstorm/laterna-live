@@ -30,7 +30,7 @@ mod window;
 mod display;
 mod paths;
 
-use laterna_content_cables::engine;
+use laterna_source_cables::engine;
 use laterna_base_media::audio;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};

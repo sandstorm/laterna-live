@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, ShareGroup};
-use laterna_content::Content;
+use laterna_source::Content;
 
 use crate::content_loader::ContentLoader;
 use crate::mixer::Mixer;

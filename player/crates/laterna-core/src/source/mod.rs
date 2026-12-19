@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::{Gl, GLuint, ShareGroup};
-use laterna_content::Param;
+use laterna_source::Param;
 use crate::content_loader::ContentLoader;
 
 use crate::beat::{Beat, Follow};

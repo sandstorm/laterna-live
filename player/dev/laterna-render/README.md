@@ -25,7 +25,7 @@ listed are written. What the file is decides how it is read, as in the switcher:
 ## Core Idea
 
 ```
- list-ops                  ──► laterna_content_cables::ops::registry() ──► stdout: ["Ops.Anim.AnimNumber", …]
+ list-ops                  ──► laterna_source_cables::ops::registry() ──► stdout: ["Ops.Anim.AnimNumber", …]
 
  render --patch <file>     ──► OffscreenGlContext::new(width, height)
                                patch.json: Patch::load, Engine::frame(10 + k/60)   ┐

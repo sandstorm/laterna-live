@@ -1,8 +1,8 @@
-# laterna-content-isf
+# laterna-source-isf
 
 **ISF shaders as live content: their inputs become controls, their passes run every frame.**
 
-Content: a `laterna_content::Content`. It loads a `.fs` file (or ISF source text) and draws its frames into a
+Content: a `laterna_source::Content`. It loads a `.fs` file (or ISF source text) and draws its frames into a
 framebuffer you give it.
 
 ## ISF, briefly
@@ -45,14 +45,14 @@ from frame to frame). A shader folder holds `<name>.fs` (and optionally `<name>.
  controls:     isf.params() / isf.set_param(name, json)      file_params(path): the same without GL
 ```
 
-`Isf` implements `laterna_content::Content`.
+`Isf` implements `laterna_source::Content`.
 
 ## Input
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_content::Content;
-use laterna_content_isf::Isf;
+use laterna_source::Content;
+use laterna_source_isf::Isf;
 use std::path::Path;
 
 // a GL context, current on this thread; the shader renders at its size
@@ -76,7 +76,7 @@ for p in isf.params() {
     println!("{} ({:?}) default {}", p.label, p.kind, p.default);
 }
 // the same from the file, without GL (no context needed, e.g. to list a folder of shaders)
-let controls = laterna_content_isf::file_params(Path::new("plasma.fs"))?;
+let controls = laterna_source_isf::file_params(Path::new("plasma.fs"))?;
 let log: Vec<String> = isf.take_log(); // images that did not load, buffers that fell back to 8 bit
 let note: Option<String> = isf.note(); // "no audio input: audio inputs are silent"
 ```
@@ -86,8 +86,8 @@ let note: Option<String> = isf.note(); // "no audio input: audio inputs are sile
 ```rust
 use laterna_base_gl::OffscreenGlContext;
 use laterna_base_media::png;
-use laterna_content::Content;
-use laterna_content_isf::Isf;
+use laterna_source::Content;
+use laterna_source_isf::Isf;
 use std::path::Path;
 
 let ctx = OffscreenGlContext::new(640, 360)?;

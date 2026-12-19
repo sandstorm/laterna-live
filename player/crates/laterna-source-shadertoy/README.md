@@ -1,8 +1,8 @@
-# laterna-content-shadertoy
+# laterna-source-shadertoy
 
 **Shadertoy code as live content, pasted as it is.**
 
-Content: a `laterna_content::Content`. It wraps Shadertoy code into an ISF shader and lets `laterna-content-isf`
+Content: a `laterna_source::Content`. It wraps Shadertoy code into an ISF shader and lets `laterna-source-isf`
 run it.
 
 ## Shadertoy, briefly
@@ -32,7 +32,7 @@ A shader folder holds `image.glsl` (the Image tab, pasted) and optionally the pi
                                    header: four image inputs iChannel0 … iChannel3
                                    #define iTime TIME, iResolution vec3(RENDERSIZE, 1.0), iFrame FRAMEINDEX, …
                                    your code, then main() { mainImage(c, gl_FragCoord.xy); gl_FragColor = c (opaque) }
-            ──► Isf::from_source(&ctx, isf, None, folder) ──► laterna_content_isf::Isf  (a Content)
+            ──► Isf::from_source(&ctx, isf, None, folder) ──► laterna_source_isf::Isf  (a Content)
 ```
 
 `load` does both steps. Supported: iResolution, iTime, iTimeDelta, iFrame, iFrameRate, iDate, iChannel0-3,
@@ -42,13 +42,13 @@ iChannelResolution, iChannelTime; iMouse is always 0. One pass: no Buffer A-D, n
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_content::Content;
+use laterna_source::Content;
 use std::path::Path;
 
 // a GL context, current on this thread; the shader renders at its size
 let ctx = OffscreenGlContext::new(640, 360)?;
 // iChannel0.png … resolve against the file's folder; a missing channel is black
-let mut rings = laterna_content_shadertoy::load(&ctx, Path::new("image.glsl"))?;
+let mut rings = laterna_source_shadertoy::load(&ctx, Path::new("image.glsl"))?;
 // once per output frame: seconds since the start (iTime), the framebuffer to draw into
 rings.frame(2.0, ctx.fbo);
 ```
@@ -61,15 +61,15 @@ let rgba: Vec<u8> = ctx.read_rgba_from(ctx.fbo);
 // no controls: Shadertoy code has no inputs (the channels are files, not controls)
 assert!(rings.params().is_empty());
 // the ISF document, without GL (to look at, or to save as a .fs)
-let isf: String = laterna_content_shadertoy::to_isf("void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }");
+let isf: String = laterna_source_shadertoy::to_isf("void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }");
 ```
 
 ## Example: code from the clipboard, frame by frame
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_content::Content;
-use laterna_content_isf::Isf;
+use laterna_source::Content;
+use laterna_source_isf::Isf;
 use std::path::Path;
 
 let code = r#"
@@ -78,7 +78,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 }"#;
 let ctx = OffscreenGlContext::new(320, 180)?;
 // the same as load(), from text: no channel pictures (the folder "." has none)
-let mut s = Isf::from_source(&ctx, &laterna_content_shadertoy::to_isf(code), None, Path::new("."))?;
+let mut s = Isf::from_source(&ctx, &laterna_source_shadertoy::to_isf(code), None, Path::new("."))?;
 for k in 0..60 {
     s.frame(k as f64 / 60.0, ctx.fbo); // one second: the blue goes up and back
 }

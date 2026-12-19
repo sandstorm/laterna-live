@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
-use laterna_content::{Content, Param, ParamKind};
+use laterna_source::{Content, Param, ParamKind};
 use laterna_base_gl::{self as gl, GLint, GLuint, Gl, OffscreenGlContext};
 use serde_json::{json, Value as Json};
 

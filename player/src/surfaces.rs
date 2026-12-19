@@ -63,7 +63,7 @@ pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
     out.workers.start(apc::start(switcher.handle()));
     let Some(addr) = s.web else { return out };
     let editor: Option<web::Fallback> = if s.edit {
-        let native = laterna_content_cables::ops::registry().keys().map(|k| k.to_string()).collect();
+        let native = laterna_source_cables::ops::registry().keys().map(|k| k.to_string()).collect();
         match laterna_control_editor::Backend::new(&s.root, native, crate::paths::config_file("editor-settings.json"), switcher.handle()) {
             Ok(b) => Some(Box::new(move |req| b.handle(req))),
             Err(e) => {

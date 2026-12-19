@@ -1,4 +1,4 @@
-//! A cables patch as live content (`laterna_content::Content`): its variables and its shaders' uniforms become
+//! A cables patch as live content (`laterna_source::Content`): its variables and its shaders' uniforms become
 //! controls, its number variables the numbers it publishes.
 
 use std::path::Path;
@@ -7,7 +7,7 @@ use serde_json::{json, Value as Json};
 
 use crate::engine::{Engine, Value};
 use laterna_base_gl::{GLuint, OffscreenGlContext};
-use laterna_content::{Content, Param, ParamKind};
+use laterna_source::{Content, Param, ParamKind};
 
 /// Variables set or read from outside the patch: `onAir` (1 while it is on air), `outSeconds` (how long it takes to go);
 /// not controls.
