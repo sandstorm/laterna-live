@@ -1,86 +1,78 @@
-//! Animation time that advances evenly. A frame's moment on screen is a whole number of frame periods after the one
-//! before it, but the moment its thread gets to render wanders by milliseconds; a patch that reads the wall clock
-//! there moves in uneven steps (judder) although no frame is dropped. `Steady` turns "now" at each frame into a time
-//! that advances by exactly one period per frame and still stays with the wall clock:
-//!   - a single late frame changes nothing (the outputs' queues even it out);
-//!   - a small lasting offset (a frame lost, a display or card clock a little off) is made up by running a few per
-//!     cent faster or slower for a moment, which nobody sees;
-//!   - frames that stay late (an overloaded machine) or a long stall: the time follows in whole periods.
+//! The show's frames, kept with the wall clock. A frame's moment on screen is a whole number of frame periods after
+//! the one before it, but the moment its thread gets to render wanders by milliseconds; a patch that reads the wall
+//! clock there moves in uneven steps (judder) although no frame is dropped. `Steady` turns "now" at each frame into
+//! the next frame number (`FrameTime`), one per frame, and still stays with the wall clock:
+//!   - jitter and a single late frame change nothing (the outputs' queues even it out);
+//!   - a lasting offset of more than half a period (a frame lost, a card or display clock a little off) is made up by one
+//!     frame skipped or shown twice;
+//!   - frames that stay late (an overloaded machine) or a long stall: the frames follow in whole periods.
 //!
 //! It never goes back (a video would seek).
 
-/// Correction per frame: this share of the offset (phase), and of it into the period (a rate that is off).
-const PHASE: f64 = 0.05;
-const RATE: f64 = 0.002;
-/// Frames in a row that must be more than half a period off before the time is corrected.
+use std::time::Duration;
+
+use crate::rate::{FrameTime, Rate};
+
+/// Frames in a row that must be more than half a period off before a frame is skipped or repeated.
 const PATIENCE: u32 = 10;
 
 #[derive(Default)]
 pub struct Steady {
-    /// the time is `anchor + n * nominal`: whole periods, without adding up rounding errors (a video frame's start
-    /// is compared with it)
-    anchor: f64,
-    n: u64,
-    nominal: f64,
-    /// while correcting: the period measured so far
-    period: Option<f64>,
-    /// frames in a row that were off
-    off: u32,
+    /// the last frame and its "now" (seconds); None before the first
+    last: Option<(FrameTime, f64)>,
+    /// the wall clock's seconds at frame 0
+    offset: f64,
     /// frames in a row that came late
     late: u32,
-    /// the last frame's "now"; None before the first
-    wall: Option<f64>,
+    /// frames in a row that were more than half a period off
+    off: u32,
 }
 
 impl Steady {
-    /// The time now.
-    pub fn time(&self) -> f64 {
-        self.anchor + self.n as f64 * self.nominal
+    /// The last frame (frame 0 before the first).
+    pub fn frame(&self) -> Option<FrameTime> {
+        self.last.map(|l| l.0)
     }
 
-    fn set(&mut self, t: f64) {
-        self.anchor = t;
-        self.n = 0;
-    }
-
-    /// The next frame's time. `wall`: now (seconds), `nominal`: the frame period it is meant to have.
-    pub fn advance(&mut self, wall: f64, nominal: f64) -> f64 {
-        let prev = self.time();
-        let Some(last) = self.wall.replace(wall) else {
-            self.nominal = nominal;
-            self.set(wall);
-            return wall;
+    /// The next frame. `wall`: now (on any clock that does not jump), `rate`: the frame rate it is meant to have
+    /// (another one than before: the frame nearest the same moment at the new rate).
+    pub fn advance(&mut self, wall: Duration, rate: Rate) -> FrameTime {
+        let w = wall.as_secs_f64();
+        let Some((at, last)) = self.last else {
+            self.offset = w;
+            return self.put(FrameTime::new(0, rate), w);
         };
-        if (nominal - self.nominal).abs() > 1e-9 {
-            // another frame rate
-            self.set(prev);
-            self.nominal = nominal;
-            self.period = None;
-        }
-        self.late = if wall - last > 1.5 * nominal { self.late + 1 } else { 0 };
-        // how far the wall clock is ahead of the next regular time
-        let ahead = wall - (prev + nominal);
-        if ahead > 0.5 * nominal && (self.late >= 2 || ahead > 5.0 * nominal) {
-            self.n += ((wall - prev) / nominal).round().max(1.0) as u64;
-            self.period = None;
+        let at = if at.rate == rate {
+            at
+        } else {
+            let to = FrameTime::nearest(rate, at.seconds());
+            self.offset += at.seconds() - to.seconds();
+            to
+        };
+        let p = rate.period().as_secs_f64();
+        self.late = if w - last > 1.5 * p { self.late + 1 } else { 0 };
+        // how far the wall clock is ahead of the next frame's moment
+        let ahead = w - (self.offset + at.plus(1).seconds());
+        self.off = if ahead.abs() > 0.5 * p { self.off + 1 } else { 0 };
+        let next = if ahead > 0.5 * p && (self.late >= 2 || ahead > 5.0 * p) {
+            // behind for good: as many whole periods as went by
+            FrameTime::nearest(rate, w - self.offset).frame.max(at.frame + 1)
+        } else if ahead.abs() > 3.0 * p || self.off >= PATIENCE {
             self.off = 0;
-            return self.time();
-        }
-        self.off = if ahead.abs() > 0.5 * nominal { self.off + 1 } else { 0 };
-        if self.period.is_none() && self.off >= PATIENCE {
-            self.period = Some(nominal);
-        }
-        let Some(p) = self.period else {
-            self.n += 1;
-            return self.time();
+            if ahead > 0.0 {
+                at.frame + 2
+            } else {
+                at.frame
+            }
+        } else {
+            at.frame + 1
         };
-        let p = (p + RATE * ahead).clamp(0.5 * nominal, 2.0 * nominal);
-        // (far ahead of the wall clock: wait for it)
-        let step = if ahead < -3.0 * nominal { 0.0 } else { (p + PHASE * ahead).max(0.0) };
-        self.set(prev + step);
-        let done = ahead.abs() < 0.05 * nominal && (p - nominal).abs() < 0.002 * nominal;
-        self.period = (!done).then_some(p);
-        self.time()
+        self.put(FrameTime::new(next, rate), w)
+    }
+
+    fn put(&mut self, at: FrameTime, wall: f64) -> FrameTime {
+        self.last = Some((at, wall));
+        at
     }
 }
 
@@ -88,14 +80,15 @@ impl Steady {
 mod tests {
     use super::*;
 
+    const R: Rate = Rate::per_second(50);
     const P: f64 = 0.02;
 
-    /// Feeds frames at these moments; their times.
-    fn run(s: &mut Steady, walls: impl Iterator<Item = f64>, nominal: f64) -> Vec<f64> {
-        walls.map(|w| s.advance(w, nominal)).collect()
+    /// Feeds frames at these moments (seconds); their frames.
+    fn run(s: &mut Steady, walls: impl Iterator<Item = f64>, rate: Rate) -> Vec<FrameTime> {
+        walls.map(|w| s.advance(Duration::from_secs_f64(w), rate)).collect()
     }
-    fn steps(t: &[f64]) -> Vec<f64> {
-        t.windows(2).map(|w| w[1] - w[0]).collect()
+    fn steps(t: &[FrameTime]) -> Vec<i64> {
+        t.windows(2).map(|w| w[1].frame - w[0].frame).collect()
     }
     /// a repeatable jitter of ± `by`
     fn jitter(k: usize, by: f64) -> f64 {
@@ -106,44 +99,46 @@ mod tests {
     fn jitter_and_single_late_frames_do_not_show() {
         let mut s = Steady::default();
         // ± 6 ms, and every 100th frame 25 ms late (the next ones catch up)
-        let t = run(&mut s, (0..5000).map(|k| 100.0 + k as f64 * P + jitter(k, 0.006) + if k % 100 == 99 { 0.025 } else { 0.0 }), P);
-        assert!(steps(&t).iter().all(|d| (d - P).abs() < 1e-9), "every step one period");
-        // whole periods since the start, also much later: a video picks its frames without a doubt
-        let off = (t[4999] - t[0]) / P;
-        assert!((off - off.round()).abs() < 1e-6);
+        let t = run(&mut s, (0..5000).map(|k| 100.0 + k as f64 * P + jitter(k, 0.006) + if k % 100 == 99 { 0.025 } else { 0.0 }), R);
+        assert!(steps(&t).iter().all(|d| *d == 1), "every step one frame");
+        assert_eq!(t[4999], FrameTime::new(4999, R));
     }
 
     #[test]
     fn a_clock_a_little_off_is_followed() {
-        // a card 100 ppm fast, a display at 59.94 instead of 60, for ten minutes
-        for (real, nominal) in [(0.02 * 0.9999, 0.02), (1.0 / 59.94, 1.0 / 60.0)] {
+        // a card 100 ppm fast, a display at 59.94 where 60 was meant, for ten minutes
+        for (real, rate) in [(0.02 * 0.9999, R), (1.0 / 59.94, Rate::per_second(60))] {
             let mut s = Steady::default();
             let n = 30_000;
-            let t = run(&mut s, (0..n).map(|k| k as f64 * real + jitter(k, 0.001)), nominal);
-            let worst = t.iter().enumerate().map(|(k, t)| (t - k as f64 * real).abs()).fold(0.0, f64::max);
-            assert!(worst < 0.8 * nominal, "{}: never further off than {}", nominal, worst);
-            assert!(steps(&t).iter().all(|d| (d - nominal).abs() < 0.1 * nominal), "no visible step");
+            let t = run(&mut s, (0..n).map(|k| k as f64 * real + jitter(k, 0.001)), rate);
+            let p = rate.period().as_secs_f64();
+            let worst = t.iter().enumerate().map(|(k, t)| (t.seconds() - k as f64 * real).abs()).fold(0.0, f64::max);
+            assert!(worst < 1.5 * p, "{}: never further off than {}", rate, worst);
+            let d = steps(&t);
+            assert!(d.iter().all(|d| (0..=2).contains(d)), "a frame skipped or repeated at most");
+            let drift = (n as f64 * real - n as f64 * p).abs() / p;
+            assert!((d.iter().filter(|d| **d != 1).count() as f64) <= drift + 2.0, "{}: one correction per period of drift", rate);
         }
     }
 
     #[test]
-    fn a_lost_frame_is_made_up_gently() {
+    fn a_lost_frame_is_made_up_by_one_skip() {
         let mut s = Steady::default();
-        let t = run(&mut s, (0..1000).map(|k| k as f64 * P + if k > 300 { P } else { 0.0 } + jitter(k, 0.002)), P);
-        assert!(steps(&t).iter().all(|d| (d - P).abs() < 0.1 * P), "no jump");
-        assert!((t[999] - (999.0 * P + P)).abs() < 0.5 * P, "made up");
+        let t = run(&mut s, (0..1000).map(|k| k as f64 * P + if k > 300 { P } else { 0.0 } + jitter(k, 0.002)), R);
+        let d = steps(&t);
+        assert_eq!(d.iter().filter(|d| **d == 2).count(), 1);
+        assert!(d.iter().all(|d| *d == 1 || *d == 2));
+        assert_eq!(t[999].frame, 1000, "made up");
     }
 
     #[test]
-    fn another_rate_than_meant_settles() {
+    fn another_rate_than_meant_stays_with_the_wall_clock() {
         // a 60 Hz display where 50 was meant, 50 where 60 was meant
-        for (real, nominal) in [(1.0 / 60.0, 0.02), (0.02, 1.0 / 60.0)] {
+        for (real, rate) in [(1.0 / 60.0, R), (0.02, Rate::per_second(60))] {
             let mut s = Steady::default();
-            let t = run(&mut s, (0..3000).map(|k| k as f64 * real), nominal);
-            let d = steps(&t);
-            assert!(d.iter().all(|d| *d >= 0.0), "never back");
-            assert!(d[1000..].iter().all(|d| (d - real).abs() < 0.03 * real), "even steps at the real rate");
-            assert!(t.iter().enumerate().all(|(k, t)| (t - k as f64 * real).abs() < 0.15), "with the wall clock");
+            let t = run(&mut s, (0..3000).map(|k| k as f64 * real), rate);
+            assert!(steps(&t).iter().all(|d| *d >= 0), "never back");
+            assert!(t.iter().enumerate().all(|(k, t)| (t.seconds() - k as f64 * real).abs() < 0.1), "with the wall clock");
         }
     }
 
@@ -152,16 +147,21 @@ mod tests {
         // 25, 12 and 7 frames a second where 50 were meant: no slow motion
         for real in [0.04, 0.083, 0.143] {
             let mut s = Steady::default();
-            let t = run(&mut s, (0..200).map(|k| k as f64 * real), P);
-            assert!(t.iter().enumerate().all(|(k, t)| (t - k as f64 * real).abs() < 0.05 + P), "{}", real);
+            let t = run(&mut s, (0..200).map(|k| k as f64 * real), R);
+            assert!(t.iter().enumerate().all(|(k, t)| (t.seconds() - k as f64 * real).abs() < 0.05 + P), "{}", real);
         }
-        // a stall of two seconds: caught up at once, then even again
+        // a stall of two seconds: caught up at once, then one frame per frame again
         let mut s = Steady::default();
-        let t = run(&mut s, (0..400).map(|k| k as f64 * P + if k >= 200 { 2.0 } else { 0.0 }), P);
-        assert!((t[200] - (200.0 * P + 2.0)).abs() < P);
-        assert!(steps(&t[200..]).iter().all(|d| (d - P).abs() < 1e-9));
-        // another frame rate on the way
-        let last = s.time();
-        assert!((s.advance(400.0 * P + 2.0, 0.04) - last - 0.04).abs() < 1e-9);
+        let t = run(&mut s, (0..400).map(|k| k as f64 * P + if k >= 200 { 2.0 } else { 0.0 }), R);
+        assert_eq!(t[200].frame, 300);
+        assert!(steps(&t[200..]).iter().all(|d| *d == 1));
+        // another frame rate on the way: the frame nearest the same moment (half a frame off at most), then frames of
+        // the new one
+        let last = s.frame().unwrap();
+        let r25 = Rate::per_second(25);
+        let next = s.advance(Duration::from_secs_f64(400.0 * P + 2.0), r25);
+        assert_eq!(next.rate, r25);
+        assert!((next.seconds() - last.seconds() - 0.04).abs() <= 0.02 + 1e-9);
+        assert_eq!(s.advance(Duration::from_secs_f64(400.0 * P + 2.04), r25), next.plus(1));
     }
 }

@@ -5,6 +5,7 @@
 //! start together (fill and key on the same frame). A new routing comes in two steps over all MEs (`apply_routes`).
 
 use std::sync::atomic::{AtomicU64, Ordering};
+use crate::clock::Rate;
 use std::sync::mpsc::{channel, Sender};
 use std::sync::Arc;
 
@@ -123,12 +124,12 @@ impl OutSurface {
         self.refresh_mhz.load(Ordering::Relaxed) as f64 / 1000.0
     }
     /// Swaps at every n-th refresh, so a 120 Hz display shows a 60 fps ME without rendering twice as often.
-    pub(super) fn interval(&self, fps: f64) -> i32 {
+    pub(super) fn interval(&self, rate: Rate) -> i32 {
         let hz = self.hz();
-        if hz <= 0.0 || fps <= 0.0 {
+        if hz <= 0.0 {
             return 1;
         }
-        ((hz / fps).round() as i32).max(1)
+        ((hz / rate.fps()).round() as i32).max(1)
     }
     pub fn set_size(&self, w: u32, h: u32) {
         self.size.store((w as u64) << 32 | h as u64, Ordering::Relaxed);
@@ -187,7 +188,7 @@ impl MeOutputs {
     }
 
     /// The frame rate of an output with its own clock (DeckLink), if one is open.
-    pub fn frame_rate(&self) -> Option<f64> {
+    pub fn frame_rate(&self) -> Option<Rate> {
         self.list.iter().find_map(|(_, o)| o.frame_rate())
     }
 
@@ -391,7 +392,7 @@ impl Me {
     /// Each output its feed (or the test image).
     pub(super) fn present_outputs(&mut self) {
         let o = &mut self.outputs;
-        o.identify.draw(&self.gl.gl, (self.width, self.height), self.pacing.tick().time, self.pacing.target_fps(), self.gl.fbo);
+        o.identify.draw(&self.gl.gl, (self.width, self.height), self.pacing.tick().seconds(), self.pacing.target_fps(), self.gl.fbo);
         let fbos: Vec<_> = o.list.iter().map(|(r, _)| o.identify.of(&r.sink).unwrap_or_else(|| self.feeds.fbo(feed_key(r), self.gl.fbo))).collect();
         let mut failed = vec![];
         for (i, ((_, out), fbo)) in o.list.iter_mut().zip(fbos).enumerate() {
@@ -478,8 +479,8 @@ pub(crate) mod tests {
                 false => Ok(()),
             }
         }
-        fn frame_rate(&self) -> Option<f64> {
-            Some(40.0)
+        fn frame_rate(&self) -> Option<Rate> {
+            Some(Rate::per_second(40))
         }
     }
 
@@ -495,13 +496,13 @@ pub(crate) mod tests {
             let dir = format!("failing-{}", name);
             let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Png(dir.clone(), frames.clone()))];
             let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-            let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
+            let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
             let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
             let a = start(spec, gl.share_group(), settings, Arc::new(outputs)).unwrap();
             std::thread::sleep(Duration::from_millis(1000));
             let v = a.view();
             assert_eq!(v.error, None, "{}: it goes on", name);
-            assert_eq!(v.target_fps, 40.0, "{}: at the same frame rate", name);
+            assert_eq!(v.target_fps, Rate::per_second(40), "{}: at the same frame rate", name);
             assert_eq!(v.warnings.len(), 1, "{}: {:?}", name, v.warnings);
             assert!(has(&dir, 9), "{}: the other output goes on", name);
             if name == "panics" {
@@ -542,8 +543,8 @@ pub(crate) mod tests {
         fn present(&mut self, _: &OffscreenGlContext, _: GLuint, _: u64) -> Result<(), OutputError> {
             if self.0 && BREAK.swap(false, Ordering::SeqCst) { Err(OutputError::Retry("the card stopped taking frames".into())) } else { Ok(()) }
         }
-        fn frame_rate(&self) -> Option<f64> {
-            Some(40.0)
+        fn frame_rate(&self) -> Option<Rate> {
+            Some(Rate::per_second(40))
         }
     }
     fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
@@ -567,7 +568,7 @@ pub(crate) mod tests {
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         capture_log();
-        let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
+        let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
         let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
         let a = start(spec, gl.share_group(), settings, Arc::new(cards)).unwrap();
         let mes = vec![("A".to_string(), a.sender())];
@@ -588,7 +589,7 @@ pub(crate) mod tests {
         // by itself after 3 s: only the failed one, the fill stays on air
         wait("tried", &|| view().down[0].1 == "bad: no such device");
         assert_eq!(opened(), [["bad"]]);
-        assert_eq!((view().down.len(), view().target_fps), (1, 40.0));
+        assert_eq!((view().down.len(), view().target_fps), (1, Rate::per_second(40)));
         // its card is back; the operator does not want to wait
         GONE.store(false, Ordering::SeqCst);
         retry_outputs(&mes).unwrap();
@@ -622,7 +623,7 @@ pub(crate) mod tests {
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         capture_log();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-        let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
+        let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str, routes| MeSpec { name: name.into(), config: config.clone(), routes, window: None };
         let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs)).unwrap();
         let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs)).unwrap();

@@ -4,6 +4,7 @@
 use std::time::Instant;
 
 use laterna_algo_frametime::{Cost, Stage, TimeWindowStats};
+use laterna_core::clock::Rate;
 use laterna_core::command::ControllerView;
 use laterna_core::snapshot::{MeView, ParamKind, Snapshot};
 use serde_json::{json, Map, Value};
@@ -61,7 +62,7 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
                 "automix": v.automix, "bank": m.bank, "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
                 "down": down(v),
-                "retryIn": v.retry_in, "wrongHz": v.wrong_hz, "targetFps": v.target_fps, "gpuParts": gpu_parts(v, &cost_of),
+                "retryIn": v.retry_in, "wrongHz": v.wrong_hz, "targetFps": v.target_fps.fps(), "gpuParts": gpu_parts(v, &cost_of),
                 "health": health(v, on_air, v.pgm.as_ref().map_or(0.0, |p| s.per_frame.cap(&p.0).fps), gpu),
                 "timing": v.timing.as_ref().map(|w| timing(w, v.target_fps)),
                 "keys": v.keys.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
@@ -86,7 +87,7 @@ pub fn outputs(s: &Snapshot, devices: Vec<(String, String, Vec<String>)>, syphon
         // per ME: its output window (null: started without windows)
         "windows": s.multiview.then(|| s.mes.iter().filter_map(|m| Some((m.name.clone(), m.window?))).map(|(n, w)| (n, json!({"open": w.open, "has": w.has, "display": w.display}))).collect::<Map<_, _>>()),
         "displays": s.outputs.displays,
-        "fps": s.outputs.fps,
+        "fps": s.outputs.fps.to_fps_2(),
         "show": s.outputs.show_mes, "run": run,
         "down": s.mes.iter().flat_map(|m| down(&m.view)).collect::<Vec<_>>(),
         "devices": devices.into_iter().map(|(i, name, modes)| json!({"id": i, "name": name, "modes": modes})).collect::<Vec<_>>(),
@@ -135,10 +136,10 @@ fn health(v: &MeView, cost: Option<Cost>, cap: f32, gpu: f32) -> Value {
 }
 
 /// A second of an ME's frames: fps, late frames, the frame period, ms per stage (mean, and in the busiest frame).
-fn timing(w: &TimeWindowStats, target_fps: f64) -> Value {
+fn timing(w: &TimeWindowStats, target: Rate) -> Value {
     let stages: Vec<Value> = Stage::ALL.iter().map(|s| json!({"name": s.name(), "idle": s.idle(), "mean": w.mean.get(*s), "worst": w.worst.get(*s), "gpu": w.gpu[*s as usize]})).collect();
     let gpu: Option<f32> = w.gpu.iter().flatten().copied().reduce(|a, b| a + b);
-    json!({"fps": w.fps, "late": w.late, "worstMs": w.worst_ms, "periodMs": 1000.0 / target_fps.max(1.0), "work": w.mean.work(), "worstWork": w.worst.work(), "gpu": gpu, "stages": stages})
+    json!({"fps": w.fps, "late": w.late, "worstMs": w.worst_ms, "periodMs": 1000.0 / target.fps(), "work": w.mean.work(), "worstWork": w.worst.work(), "gpu": gpu, "stages": stages})
 }
 
 #[cfg(test)]
@@ -183,7 +184,7 @@ mod tests {
         assert_eq!(state(&s, &x)["entries"][0]["cost"]["live"], true);
         assert_eq!(v["mes"][0]["timing"], Value::Null);
         let w = TimeWindowStats { fps: 50.0, mean: Times([1.0; STAGES]), ..Default::default() };
-        let t = timing(&w, 50.0);
+        let t = timing(&w, Rate::per_second(50));
         assert_eq!(t["periodMs"], 20.0);
         assert_eq!(t["work"], 6.0, "waiting (clock, display, pace) left out");
         assert_eq!(t["stages"][0]["name"], "clock");

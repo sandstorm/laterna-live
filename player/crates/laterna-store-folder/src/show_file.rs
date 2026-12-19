@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use laterna_core::clock::Rate;
 use laterna_core::route::{self, Route, Sink};
 use laterna_core::show_config::{Group, MeConfig, MeSpec, ShowConfig};
 use laterna_core::store::ConfigStore;
@@ -86,7 +87,10 @@ fn parse(dir: &Path, v: &Value) -> Result<ShowConfig, String> {
             b.routes.push(r);
         }
     }
-    let fps = v.get("fps").and_then(|f| f.as_f64());
+    let fps = match v.get("fps") {
+        None | Some(Value::Null) => None,
+        Some(f) => Some(rate_of(f).ok_or_else(|| format!("{}: fps {}: a frame rate (50, 59.94, \"60000/1001\")", file.display(), f))?),
+    };
     let clock = v.get("clock").and_then(|c| c.as_str()).map(String::from);
     if let Some(c) = clock.as_deref().filter(|c| *c != "internal" && !names.iter().any(|n| n == c)) {
         return Err(format!("{}: clock {}: \"internal\" or an ME's name", file.display(), c));
@@ -206,10 +210,19 @@ fn read_json(file: &Path) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))
 }
 
+/// A frame rate as show.json has it: 50, 59.94 or "60000/1001".
+fn rate_of(v: &Value) -> Option<Rate> {
+    match v {
+        Value::Number(n) => Rate::from_fps(n.as_f64()?),
+        Value::String(s) => Rate::parse(s),
+        _ => None,
+    }
+}
+
 /// Writes the show's frame rate into show.json.
-fn save_fps(file: &Path, fps: f64) -> Result<(), String> {
+fn save_fps(file: &Path, fps: Rate) -> Result<(), String> {
     let mut v = read_json(file)?;
-    v["fps"] = if fps.fract() == 0.0 { json!(fps as u64) } else { json!(fps) };
+    v["fps"] = if fps.den() == 1 { json!(fps.num()) } else { json!(fps.to_fps_2()) };
     write_json(file, &v)
 }
 
@@ -262,7 +275,7 @@ impl ConfigStore for ShowJson {
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
         save_routes(&self.file(), routes, windows)
     }
-    fn save_fps(&self, fps: f64) -> Result<(), String> {
+    fn save_fps(&self, fps: Rate) -> Result<(), String> {
         save_fps(&self.file(), fps)
     }
     fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String> {
@@ -303,10 +316,10 @@ mod tests {
     fn groups_mes_outputs() {
         let (dir, s) = show(r#"{"fps": 50, "clock": "VIDEO", "onTop": false,
             "groups": [{"name": "Backgrounds", "folder": "led"}, {"folder": "video", "restart": true}],
-            "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 3}],
+            "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 3, "fps": "60000/1001"}],
             "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, {"syphon": "led", "me": "LED"}]}"#);
         let s = s.unwrap();
-        assert_eq!((s.fps, s.clock.as_deref(), s.on_top), (Some(50.0), Some("VIDEO"), Some(false)));
+        assert_eq!((s.fps, s.clock.as_deref(), s.on_top), (Some(Rate::per_second(50)), Some("VIDEO"), Some(false)));
         assert!(!s.keep_display_mode);
         assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(true))]);
         assert_eq!(s.groups[0].folder, dir.join("led"));
@@ -314,6 +327,7 @@ mod tests {
         assert_eq!((led.config.width, led.config.height), (Some(768), Some(256)));
         assert_eq!(led.window, Some((Some(1), true)));
         assert_eq!(s.mes[1].config.keys, Some(3));
+        assert_eq!((led.config.fps, s.mes[1].config.fps), (None, Some(Rate::new(60000, 1001))));
         assert_eq!((s.mes[0].routes.len(), s.mes[1].routes.len()), (1, 1), "each output on its ME");
     }
 
@@ -387,7 +401,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("show.json");
         std::fs::write(&file, me_show().to_string()).unwrap();
-        save_fps(&file, 25.0).unwrap();
+        save_fps(&file, Rate::new(60000, 1001)).unwrap();
+        assert_eq!(read_json(&file).unwrap()["fps"], json!(59.94), "as people write it");
+        save_fps(&file, Rate::per_second(25)).unwrap();
         let routes = vec![Route::parse(&json!({"syphon": "wall", "me": "LED"}), None).unwrap()];
         save_routes(&file, &routes, &Map::from_iter([("STAGE".to_string(), Value::Null)])).unwrap();
         let v: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();

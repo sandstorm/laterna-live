@@ -22,6 +22,7 @@ mod source_loader;
 #[cfg(feature = "live")]
 mod show_folder;
 
+use laterna_core::clock::Rate;
 use laterna_core::output::{Output, OutputError};
 #[cfg(feature = "live")]
 use laterna_core::store::ConfigStore;
@@ -112,9 +113,9 @@ struct SwitcherArgs {
     /// render height (default 1080, or the DeckLink mode)
     #[arg(long)]
     height: Option<i32>,
-    /// frame rate (default 60, or show.json "fps")
+    /// frame rate: 50, 59.94, 60000/1001 (default 60, or show.json "fps")
     #[arg(long)]
-    fps: Option<f64>,
+    fps: Option<Rate>,
     /// downstream key layers of the ME
     #[arg(long)]
     keys: Option<usize>,
@@ -280,7 +281,7 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<
             log::info!("log: {}", f.display());
         }
         let show = show_folder::open(root, sh.groups, f.restart_at_take)?;
-        let fps = f.fps.or(sh.fps).unwrap_or(60.0);
+        let fps = f.fps.or(sh.fps).unwrap_or(Rate::per_second(60));
         let (measure, measure_out) = measure.unzip();
         let (automix, script) = match f.demo.as_deref() {
             None => (false, vec![]),

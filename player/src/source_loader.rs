@@ -116,7 +116,7 @@ mod tests {
             };
             let s = spawn(&patch, (64, 36), scale, &gl);
             for t in 1..6 {
-                s.tick(Tick::frame(t, 50.0), FrameRateCap::default());
+                s.tick(Tick::frame(t, laterna_core::clock::Rate::per_second(50)), FrameRateCap::default());
                 std::thread::sleep(Duration::from_millis(20));
             }
             let t = Instant::now();

@@ -3,6 +3,7 @@
 //! starts the switcher again.
 
 use std::collections::HashMap;
+use crate::clock::Rate;
 use std::path::PathBuf;
 
 use crate::route::Route;
@@ -15,7 +16,7 @@ pub const MAX_KEYS: usize = 8;
 pub struct ShowConfig {
     pub mes: Vec<MeSpec>,
     pub groups: Vec<Group>,
-    pub fps: Option<f64>,
+    pub fps: Option<Rate>,
     /// "internal" or an ME's name
     pub clock: Option<String>,
     /// false starts the multiview as a normal window (default: above other windows)
@@ -39,7 +40,7 @@ pub struct Group {
 pub struct MeConfig {
     pub width: Option<i32>,
     pub height: Option<i32>,
-    pub fps: Option<f64>,
+    pub fps: Option<Rate>,
     /// its key layers (default 2, at most MAX_KEYS)
     pub keys: Option<usize>,
 }
@@ -54,8 +55,8 @@ impl MeConfig {
         if c.keys.is_some_and(|k| k > MAX_KEYS) {
             return Err(format!("keys: at most {}", MAX_KEYS));
         }
-        if c.width.is_some_and(|w| w <= 0) || c.height.is_some_and(|h| h <= 0) || c.fps.is_some_and(|f| f <= 0.0) {
-            return Err("width, height and fps are positive".into());
+        if c.width.is_some_and(|w| w <= 0) || c.height.is_some_and(|h| h <= 0) {
+            return Err("width and height are positive".into());
         }
         Ok(c)
     }

@@ -3,6 +3,7 @@
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 
 use std::sync::mpsc::Sender;
+use crate::clock::Rate;
 
 use serde_json::Value;
 
@@ -126,7 +127,7 @@ pub enum OutputCommand {
     /// the outputs that failed are tried again now
     Retry(Reply<Result<(), String>>),
     /// the show's frame rate from now on
-    ShowFps(f64),
+    ShowFps(Rate),
     /// an ME's output window
     Window(MeId, WindowCommand),
     /// the multiview window floats above other windows, or not
@@ -160,7 +161,7 @@ pub struct RouteRequest {
     /// per output window in `routes` (by index): open or not, and on which display (None: as it is)
     pub windows: Vec<WindowAsk>,
     /// the show's frame rate from now on, saved too
-    pub fps: Option<f64>,
+    pub fps: Option<Rate>,
     /// only trims changed (sent while a slider moves): the windows stay as they are
     pub trim: bool,
 }

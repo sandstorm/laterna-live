@@ -33,6 +33,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::window::{Window, WindowId, WindowLevel};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext, WindowSurface};
+use laterna_core::clock::{FrameTime, Rate};
 use laterna_core::command::Command;
 use laterna_core::handle::Handle;
 use laterna_core::multiview::Multiview;
@@ -72,7 +73,7 @@ pub struct Options {
     pub seconds: Option<f64>,
     /// --no-window: outputs only, the main loop paced at this rate
     pub no_window: bool,
-    pub fps: f64,
+    pub fps: Rate,
     /// the measuring run's table goes here too
     pub measure_out: Option<PathBuf>,
 }
@@ -242,19 +243,19 @@ impl Shell {
     fn run_headless(&mut self) -> Result<(), String> {
         let gl = OffscreenGlContext::new(16, 16)?;
         self.start(gl, None, None)?;
-        let fps = self.opts.fps;
+        let rate = self.opts.fps;
         let start = Instant::now();
-        for k in 1u64.. {
+        for k in 1.. {
             self.step();
             if self.quit {
                 break;
             }
             #[cfg(all(target_os = "macos", feature = "syphon"))]
             laterna_io_syphon::pump(0.0);
-            let next = k as f64 / fps;
-            let now = start.elapsed().as_secs_f64();
+            let next = FrameTime::new(k, rate).since_zero();
+            let now = start.elapsed();
             if next > now {
-                std::thread::sleep(Duration::from_secs_f64(next - now));
+                std::thread::sleep(next - now);
             }
         }
         Ok(())

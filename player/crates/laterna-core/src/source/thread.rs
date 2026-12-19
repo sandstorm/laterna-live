@@ -12,6 +12,7 @@ use crate::mixer::Mixer;
 
 use crate::beat::Beat;
 use crate::clock::Tick;
+use laterna_algo_frametime::FrameTime;
 use crate::frame_ring::RING;
 use super::{catch, Follows, SourceSpec, Status, ThreadLink, AUDIO};
 use crate::gpu_timer::GpuTimers;
@@ -106,13 +107,13 @@ struct Renderer {
     gpu: Option<GpuTimers>,
     meter: CostMeter,
     first: bool,
-    /// the show clock's time at which the scene's time is 0 (set again at the next tick when `restart`)
-    start: f64,
+    /// the show clock's frame at which the scene's time is 0 (set again at the next tick when `restart`)
+    start: FrameTime,
     restart: bool,
     tick: Tick,
     cap: FrameRateCap,
     /// the tick it rendered last (a capped one does not render every tick)
-    rendered: Option<f64>,
+    rendered: Option<FrameTime>,
     vars: Vec<(String, serde_json::Value)>,
     follows: Follows,
     beat: Option<Arc<Beat>>,
@@ -163,7 +164,7 @@ impl Renderer {
             gpu,
             meter: CostMeter::default(),
             first: true,
-            start: 0.0,
+            start: Tick::default().at,
             restart: true,
             tick: Tick::default(),
             cap: FrameRateCap::default(),
@@ -192,7 +193,7 @@ impl Renderer {
         s.fresh = false;
         self.tick = s.tick;
         if std::mem::take(&mut self.restart) {
-            self.start = self.tick.time - self.tick.step;
+            self.start = self.tick.at.plus(-1);
             // a capped scene shows its start at once
             self.rendered = None;
         }
@@ -206,7 +207,7 @@ impl Renderer {
     fn frame(&mut self, sh: &ThreadLink) -> Result<(), String> {
         // capped: render once the interval is over (a little early rather than a tick late)
         let interval = if self.cap.fps > 0.0 { 1.0 / self.cap.fps as f64 } else { 0.0 };
-        let since = self.rendered.map_or(f64::MAX, |r| self.tick.time - r);
+        let since = self.rendered.map_or(f64::MAX, |r| self.tick.at.seconds_since(r));
         let due = self.first || since >= interval * 0.95;
         if !due && !self.cap.blend {
             return Ok(());
@@ -231,7 +232,7 @@ impl Renderer {
         }
         if due {
             self.draw()?;
-            self.rendered = Some(self.tick.time);
+            self.rendered = Some(self.tick.at);
         }
         self.copy_out(i, due, interval)?;
         if let Some(gt) = self.gpu.as_mut() {
@@ -263,7 +264,7 @@ impl Renderer {
 
     /// The source renders its frame into `work`, with the values set since and those that follow the beat.
     fn draw(&mut self) -> Result<(), String> {
-        let time = if self.first { 0.0 } else { (self.tick.time - self.start).max(0.0) };
+        let time = if self.first { 0.0 } else { self.tick.at.seconds_since(self.start).max(0.0) };
         let (level, loader) = (&mut self.level, &self.loader);
         self.vars.retain(|(n, v)| {
             if n == AUDIO {
@@ -273,10 +274,10 @@ impl Renderer {
             n != AUDIO
         });
         if let Some(b) = self.beat.as_ref().filter(|_| !self.follows.is_empty()) {
-            let d = b.time() - self.tick.time;
+            let d = b.time() - self.tick.seconds();
             let a = self.ahead.map_or(d, |a| if (d - a).abs() > 0.2 { d } else { a + 0.05 * (d - a) });
             self.ahead = Some(a);
-            let now = b.now(self.tick.time + a);
+            let now = b.now(self.tick.seconds() + a);
             self.vars.extend(self.follows.iter().map(|(n, f)| (n.clone(), f.value(n, &now, self.level))));
         }
         let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
@@ -318,7 +319,7 @@ impl Renderer {
                     blit(self.work.fbo, prev.fbo);
                 }
             }
-            let k = (self.rendered.map_or(0.0, |r| self.tick.time - r) / interval).clamp(0.0, 1.0) as f32;
+            let k = (self.rendered.map_or(0.0, |r| self.tick.at.seconds_since(r)) / interval).clamp(0.0, 1.0) as f32;
             let mx = self.mixer.as_ref().unwrap();
             let pair = [(prev.texture, 1.0 - k), (cur.texture, k)];
             if scaled {

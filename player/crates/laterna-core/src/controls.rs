@@ -343,7 +343,7 @@ mod tests {
         let red = |s: &SourceThread| {
             let t = std::time::Instant::now();
             for n in 1.. {
-                s.tick(crate::clock::Tick::frame(n, 50.0), Default::default());
+                s.tick(crate::clock::Tick::frame(n, crate::clock::Rate::per_second(50)), Default::default());
                 std::thread::sleep(std::time::Duration::from_millis(30));
                 if s.status() == Status::Ready {
                     let px = read_pixel(&gl, s, 0, (4, 4));

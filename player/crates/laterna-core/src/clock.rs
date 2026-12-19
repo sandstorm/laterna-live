@@ -4,6 +4,9 @@
 //! thread advances it at the frame rate ("clock": "internal"). Sources are ticked with the tick, so a source
 //! used by two MEs renders once per tick.
 //!
+//! A tick's time is a frame number at the frame rate (`FrameTime`): one frame per tick, kept with the wall clock in
+//! whole frames (laterna_algo_frametime::Steady).
+//!
 //! When the master stops ticking (it hangs or ended), the first follower that has waited long enough advances the
 //! clock itself, so the other MEs and their sources go on; the master's next tick takes over again.
 
@@ -11,27 +14,38 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use parking_lot::{Condvar, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
+pub use laterna_algo_frametime::{FrameTime, Rate};
 use laterna_algo_frametime::Steady;
 
 /// Frame periods without a tick after which the master counts as stopped.
 const MASTER_LOST: u32 = 3;
 
 /// A tick of the show clock: the same for every ME and source that renders it.
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Tick {
+    /// ticks so far
     pub n: u64,
-    /// show time in seconds, evenly spaced (laterna_algo_frametime::Steady): what animations run on, not the moment a thread gets to render
-    pub time: f64,
-    /// since the tick before
-    pub step: f64,
+    /// the show's frame: what animations run on, not the moment a thread gets to render
+    pub at: FrameTime,
+}
+
+impl Default for Tick {
+    fn default() -> Tick {
+        Tick { n: 0, at: FrameTime::new(0, Rate::default()) }
+    }
 }
 
 impl Tick {
-    /// Frame `n` at `fps`.
-    pub fn frame(n: u64, fps: f64) -> Tick {
-        Tick { n, time: n as f64 / fps, step: 1.0 / fps }
+    /// Tick `n` at frame `n` of `rate`.
+    pub fn frame(n: u64, rate: Rate) -> Tick {
+        Tick { n, at: FrameTime::new(n as i64, rate) }
+    }
+
+    /// The show's time in seconds.
+    pub fn seconds(&self) -> f64 {
+        self.at.seconds()
     }
 }
 
@@ -59,15 +73,14 @@ impl Default for Clock {
 
 impl Clock {
     /// The next tick (the master, at the start of its frame).
-    pub fn advance(&self, period: Duration) -> Tick {
-        self.step(&mut self.state.lock(), period, false)
+    pub fn advance(&self, rate: Rate) -> Tick {
+        self.step(&mut self.state.lock(), rate, false)
     }
 
-    fn step(&self, s: &mut State, period: Duration, lost: bool) -> Tick {
+    fn step(&self, s: &mut State, rate: Rate, lost: bool) -> Tick {
         s.at = Instant::now();
-        let before = s.steady.time();
-        let time = s.steady.advance((s.at - self.epoch).as_secs_f64(), period.as_secs_f64());
-        s.tick = Tick { n: s.tick.n + 1, time, step: time - before };
+        let at = s.steady.advance(s.at - self.epoch, rate);
+        s.tick = Tick { n: s.tick.n + 1, at };
         s.lost = lost;
         self.cv.notify_all();
         s.tick
@@ -78,36 +91,38 @@ impl Clock {
     }
 
     /// Waits for a tick after `last` (a follower). Without one for MASTER_LOST frame periods (the master stopped) it
-    /// advances the clock itself, from then on every `period` until the master ticks again.
-    pub fn wait_after(&self, last: u64, period: Duration) -> Tick {
+    /// advances the clock itself, from then on every period of `rate` until the master ticks again.
+    pub fn wait_after(&self, last: u64, rate: Rate) -> Tick {
+        let period = rate.period();
         let mut s = self.state.lock();
         while s.tick.n <= last {
             let due = s.at + if s.lost { period } else { period * MASTER_LOST };
             let now = Instant::now();
             if now >= due {
-                return self.step(&mut s, period, true);
+                return self.step(&mut s, rate, true);
             }
             self.cv.wait_for(&mut s, due - now);
         }
         s.tick
     }
 
-    /// Advances the clock at `fps` on a thread until `stop` is set (the internal clock).
-    pub fn run_internal(self: &Arc<Self>, fps: f64, stop: Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
+    /// Advances the clock at `rate` on a thread until `stop` is set (the internal clock). Frame k is due k periods
+    /// after the start, computed from k; a thread too far behind starts over.
+    pub fn run_internal(self: &Arc<Self>, rate: Rate, stop: Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
         let clock = self.clone();
         std::thread::Builder::new()
             .name("show clock".into())
             .spawn(move || {
-                let period = Duration::from_secs_f64(1.0 / fps.max(1.0));
-                let mut next = Instant::now();
+                let (mut start, mut k) = (Instant::now(), 0);
                 while !stop.load(Ordering::Relaxed) {
-                    clock.advance(period);
-                    next += period;
+                    clock.advance(rate);
+                    k += 1;
+                    let next = start + FrameTime::new(k, rate).since_zero();
                     let now = Instant::now();
                     if next > now {
                         std::thread::sleep(next - now);
-                    } else if now - next > period {
-                        next = now;
+                    } else if now - next > rate.period() {
+                        (start, k) = (now, 0);
                     }
                 }
             })
@@ -122,9 +137,9 @@ pub struct ClockThread {
 }
 
 impl ClockThread {
-    pub fn start(clock: &Arc<Clock>, fps: f64) -> ClockThread {
+    pub fn start(clock: &Arc<Clock>, rate: Rate) -> ClockThread {
         let stop = Arc::new(AtomicBool::new(false));
-        ClockThread { thread: Some(clock.run_internal(fps, stop.clone())), stop }
+        ClockThread { thread: Some(clock.run_internal(rate, stop.clone())), stop }
     }
 }
 
@@ -140,19 +155,20 @@ impl Drop for ClockThread {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn followers_wait_for_the_next_tick() {
         let c = Arc::new(Clock::default());
         let c2 = c.clone();
-        let t = std::thread::spawn(move || c2.wait_after(0, Duration::from_secs(5)));
+        let t = std::thread::spawn(move || c2.wait_after(0, Rate::new(1, 5)));
         std::thread::sleep(Duration::from_millis(20));
-        let tick = c.advance(Duration::from_millis(20));
+        let tick = c.advance(Rate::per_second(50));
         assert_eq!(tick.n, 1);
         assert_eq!(t.join().unwrap(), tick, "the same time for both");
         let stop = Arc::new(AtomicBool::new(false));
-        let h = c.run_internal(200.0, stop.clone());
-        let t = c.wait_after(1, Duration::from_secs(1));
+        let h = c.run_internal(Rate::per_second(200), stop.clone());
+        let t = c.wait_after(1, Rate::per_second(1));
         assert!(t.n > 1);
         stop.store(true, Ordering::Relaxed);
         h.join().unwrap();
@@ -163,7 +179,7 @@ mod tests {
     #[test]
     fn followers_keep_the_clock_going_without_the_master() {
         let c = Arc::new(Clock::default());
-        let period = Duration::from_millis(20);
+        let period = Rate::per_second(50);
         c.advance(period);
         let start = Instant::now();
         let follow = || {

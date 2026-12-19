@@ -32,6 +32,7 @@ fn rate(hz: f64) -> String {
     format!("{}", r)
 }
 
+use laterna_core::clock::Rate;
 use laterna_core::me::refreshes;
 
 /// The size an output's display should have: full HD, or the ME's if that is larger.
@@ -41,22 +42,22 @@ pub fn wanted_size((w, h): (i32, i32)) -> (u64, u64) {
 
 /// The mode for a show at `fps`: that size without scaling, a frame lasting the fewest whole refreshes, the rate
 /// closest to the show's.
-fn pick(modes: &[Mode], size: (u64, u64), fps: f64) -> Option<usize> {
+fn pick(modes: &[Mode], size: (u64, u64), fps: Rate) -> Option<usize> {
     let mut fit: Vec<(u32, f64, usize)> = modes
         .iter()
         .enumerate()
         .filter(|(_, m)| m.size == size && m.pixels == size)
-        .filter_map(|(i, m)| refreshes(m.hz, fps).map(|n| (n, (m.hz - n as f64 * fps).abs(), i)))
+        .filter_map(|(i, m)| refreshes(m.hz, fps).map(|n| (n, (m.hz - n as f64 * fps.fps()).abs(), i)))
         .collect();
     fit.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
     fit.first().map(|f| f.2)
 }
 
 /// What is wrong with the display for a show at `fps`. `own`: the operator's display (only its rate counts).
-fn advice(m: &Mode, own: bool, mirrored: bool, size: (u64, u64), fps: f64) -> Option<String> {
+fn advice(m: &Mode, own: bool, mirrored: bool, size: (u64, u64), fps: Rate) -> Option<String> {
     let mut v = vec![];
     if m.hz > 0.0 && refreshes(m.hz, fps).is_none() {
-        v.push(format!("it refreshes at {} Hz, the show is set to {} fps: set it to {} Hz", rate(m.hz), rate(fps), rate(fps)));
+        v.push(format!("it refreshes at {} Hz, the show is set to {} fps: set it to {} Hz", rate(m.hz), fps, fps));
     }
     if !own {
         if m.pixels != m.size {
@@ -148,7 +149,7 @@ mod mac {
 
     /// Switches the display to the show's mode; None: it has that mode already, has none that fits, or is the
     /// operator's.
-    pub fn switch(id: u32, size: (u64, u64), fps: f64) -> Result<Option<Switched>, String> {
+    pub fn switch(id: u32, size: (u64, u64), fps: Rate) -> Result<Option<Switched>, String> {
         let d = CGDisplay::new(id);
         let Some(was) = d.display_mode() else { return Ok(None) };
         if own(&d) || d.is_in_mirror_set() {
@@ -176,7 +177,7 @@ mod mac {
 
     /// The operator asks for it: the display's picture as it is, at a refresh rate that fits `fps` (also their own
     /// display's).
-    pub fn set_rate(id: u32, fps: f64) -> Result<Switched, String> {
+    pub fn set_rate(id: u32, fps: Rate) -> Result<Switched, String> {
         let was = CGDisplay::new(id).display_mode().ok_or("no such display")?;
         let now = mode(&was);
         let to = modes(id)
@@ -184,14 +185,14 @@ mod mac {
             .filter(|m| m.io_flags() & INTERLACED == 0 && (mode(m).size, mode(m).pixels) == (now.size, now.pixels))
             .filter_map(|m| Some((refreshes(mode(&m).hz, fps)?, m)))
             .min_by_key(|(n, _)| *n)
-            .ok_or(format!("it has no refresh rate for {} fps at this size", rate(fps)))?
+            .ok_or(format!("it has no refresh rate for {} fps at this size", fps))?
             .1;
         set(id, &to)?;
         Ok(Switched { id, was })
     }
 
     /// What is wrong with the display now.
-    pub fn check(id: u32, size: (u64, u64), fps: f64) -> Option<String> {
+    pub fn check(id: u32, size: (u64, u64), fps: Rate) -> Option<String> {
         let d = CGDisplay::new(id);
         advice(&mode(&d.display_mode()?), own(&d), d.is_in_mirror_set(), size, fps)
     }
@@ -330,6 +331,10 @@ pub fn refresh_waiter() -> Option<laterna_core::output::OpenRefreshes> {
 mod tests {
     use super::*;
 
+    fn r(fps: f64) -> Rate {
+        Rate::from_fps(fps).unwrap()
+    }
+
     fn m(size: (u64, u64), k: u64, hz: f64) -> Mode {
         Mode { size, pixels: (size.0 * k, size.1 * k), hz }
     }
@@ -338,26 +343,26 @@ mod tests {
     #[test]
     fn picks_the_shows_mode() {
         let modes = [m(HD, 2, 50.0), m((3840, 2160), 1, 50.0), m(HD, 1, 60.0), m(HD, 1, 59.94), m(HD, 1, 100.0), m(HD, 1, 50.0), m((1280, 720), 1, 50.0)];
-        assert_eq!(pick(&modes, HD, 50.0), Some(5), "not scaled, not twice the rate");
-        assert_eq!(pick(&modes, HD, 60.0), Some(2));
-        assert_eq!(pick(&modes, HD, 59.94), Some(3));
-        assert_eq!(pick(&modes, HD, 30.0), Some(2), "each frame twice");
-        assert_eq!(pick(&modes, HD, 24.0), None);
-        assert_eq!(pick(&modes, wanted_size((3840, 2160)), 50.0), Some(1));
+        assert_eq!(pick(&modes, HD, r(50.0)), Some(5), "not scaled, not twice the rate");
+        assert_eq!(pick(&modes, HD, r(60.0)), Some(2));
+        assert_eq!(pick(&modes, HD, r(59.94)), Some(3));
+        assert_eq!(pick(&modes, HD, r(30.0)), Some(2), "each frame twice");
+        assert_eq!(pick(&modes, HD, r(24.0)), None);
+        assert_eq!(pick(&modes, wanted_size((3840, 2160)), r(50.0)), Some(1));
         assert_eq!(wanted_size((768, 256)), HD, "a wall's processor gets full HD");
     }
 
     #[test]
     fn says_what_is_wrong() {
-        assert_eq!(advice(&m(HD, 1, 50.0), false, false, HD, 50.0), None);
-        assert_eq!(advice(&m(HD, 1, 59.94), false, false, HD, 60.0), None);
-        assert!(advice(&m(HD, 1, 60.0), false, false, HD, 50.0).unwrap().contains("60 Hz, the show is set to 50 fps"));
-        assert!(advice(&m(HD, 2, 50.0), false, false, HD, 50.0).unwrap().contains("scaled"));
-        assert!(advice(&m((1280, 720), 1, 50.0), false, false, HD, 50.0).unwrap().contains("1280 × 720, not 1920 × 1080"));
-        assert!(advice(&m(HD, 1, 50.0), false, true, HD, 50.0).unwrap().contains("mirrored"));
+        assert_eq!(advice(&m(HD, 1, 50.0), false, false, HD, r(50.0)), None);
+        assert_eq!(advice(&m(HD, 1, 59.94), false, false, HD, r(60.0)), None);
+        assert!(advice(&m(HD, 1, 60.0), false, false, HD, r(50.0)).unwrap().contains("60 Hz, the show is set to 50 fps"));
+        assert!(advice(&m(HD, 2, 50.0), false, false, HD, r(50.0)).unwrap().contains("scaled"));
+        assert!(advice(&m((1280, 720), 1, 50.0), false, false, HD, r(50.0)).unwrap().contains("1280 × 720, not 1920 × 1080"));
+        assert!(advice(&m(HD, 1, 50.0), false, true, HD, r(50.0)).unwrap().contains("mirrored"));
         // a laptop's own display: its size is the operator's matter, its rate may be unknown
-        assert_eq!(advice(&m((1728, 1117), 2, 0.0), true, false, HD, 50.0), None);
-        assert!(advice(&m((1728, 1117), 2, 120.0), true, false, HD, 50.0).is_some());
+        assert_eq!(advice(&m((1728, 1117), 2, 0.0), true, false, HD, r(50.0)), None);
+        assert!(advice(&m((1728, 1117), 2, 120.0), true, false, HD, r(50.0)).is_some());
         assert_eq!(m(HD, 2, 59.94006).to_string(), "3840 × 2160 at 59.94 Hz, scaled");
     }
 
@@ -366,8 +371,8 @@ mod tests {
     #[test]
     fn asks_macos() {
         let id = core_graphics::display::CGDisplay::main().id;
-        println!("main display: {:?}, {:?}", current(id).map(|m| m.to_string()), check(id, HD, 50.0));
-        assert!(switch(id, HD, 50.0).unwrap().is_none());
+        println!("main display: {:?}, {:?}", current(id).map(|m| m.to_string()), check(id, HD, r(50.0)));
+        assert!(switch(id, HD, r(50.0)).unwrap().is_none());
         let n = mode_count(id);
         println!("{} modes", n);
         assert!((0..20).all(|_| mode_count(id) == n));

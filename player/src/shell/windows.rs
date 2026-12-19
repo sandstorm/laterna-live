@@ -11,6 +11,7 @@ use winit::event_loop::ActiveEventLoop;
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowLevel};
 
+use laterna_core::clock::Rate;
 use laterna_core::command::{Command, MeId, OutputCommand, WindowCommand};
 use laterna_core::me::OutSurface;
 use laterna_core::multiview::Multiview;
@@ -22,8 +23,8 @@ use super::Shell;
 pub(super) enum Ask {
     Window(usize, WindowCommand),
     OnTop(bool),
-    DisplayRate(usize, f64),
-    Fps(usize, f64),
+    DisplayRate(usize, Rate),
+    Fps(usize, Rate),
 }
 
 /// The `Windows` port: asks go to the main thread (`Shell::windows_asked`), which keeps the refresh rates up to date.
@@ -40,10 +41,10 @@ impl Windows for WindowPort {
     fn on_top(&self, on: bool) {
         let _ = self.asks.lock().send(Ask::OnTop(on));
     }
-    fn display_rate(&self, me: usize, fps: f64) {
+    fn display_rate(&self, me: usize, fps: Rate) {
         let _ = self.asks.lock().send(Ask::DisplayRate(me, fps));
     }
-    fn fps(&self, me: usize, fps: f64) {
+    fn fps(&self, me: usize, fps: Rate) {
         let _ = self.asks.lock().send(Ask::Fps(me, fps));
     }
     fn refresh_hz(&self, me: usize) -> f64 {
@@ -70,7 +71,7 @@ pub(super) struct MeWindow {
     pub(super) out: Option<OutWin>,
     pub(super) monitor: Option<MonitorHandle>,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(super) fps: f64,
+    pub(super) fps: Rate,
     /// its output window goes fullscreen (configured, and the display is there)
     pub(super) full: bool,
 }
@@ -229,7 +230,7 @@ impl Shell {
     }
 
     #[cfg(target_os = "macos")]
-    fn display_rate(&mut self, i: usize, fps: f64) {
+    fn display_rate(&mut self, i: usize, fps: Rate) {
         use winit::platform::macos::MonitorHandleExtMacOS;
         let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { return };
         let Some(o) = b.out.as_mut().filter(|o| o.visible) else { return };
@@ -251,7 +252,7 @@ impl Shell {
     }
 
     /// ME `i` runs at `fps` from now on: the display its window is fullscreen on is switched to fit.
-    fn me_fps(&mut self, i: usize, fps: f64) {
+    fn me_fps(&mut self, i: usize, fps: Rate) {
         let keep = self.opts.keep_display_mode;
         let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { return };
         b.fps = fps;

@@ -24,6 +24,7 @@ mod pacing;
 mod program;
 
 use std::collections::VecDeque;
+use crate::clock::Rate;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
@@ -59,7 +60,7 @@ pub struct MeSettings {
     pub rate: f64,
     /// starts with automix on
     pub automix: bool,
-    pub fps: f64,
+    pub fps: Rate,
     /// swaps of the output window wait for the display (and pace the ME)
     pub vsync: bool,
     pub show: MeParts,
@@ -80,7 +81,7 @@ pub enum Cmd {
     /// the output window shown (presented by the ME from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
     /// another frame rate (an output with a clock keeps its own)
-    Fps(f64),
+    Fps(Rate),
     /// a new routing (all MEs' routes; the ME takes its own), one step of apply_routes; answers when done
     Route(Vec<crate::route::Route>, RoutePhase, Sender<Result<(), String>>),
     /// these outputs (the ME takes its own) show the test image instead of their feeds; asked again all the time
@@ -683,7 +684,7 @@ pub(crate) mod tests {
         src.set_var("outSeconds", 0.2);
         let mut t = 0;
         while src.out_seconds().is_none() && t < 200 {
-            src.tick(crate::clock::Tick::frame(t + 1, 50.0), Default::default());
+            src.tick(crate::clock::Tick::frame(t + 1, crate::clock::Rate::per_second(50)), Default::default());
             std::thread::sleep(Duration::from_millis(20));
             t += 1;
         }
@@ -711,7 +712,7 @@ pub(crate) mod tests {
         for (pgm, pvw) in [(0, 1), (1, 1)] {
             let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
             show.state.set_last_on("A", want.clone());
-            let settings = MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: Default::default(), master: true, reader: 0 };
+            let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(30), vsync: false, show: show.for_me(), clock: Default::default(), master: true, reader: 0 };
             let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
             let a = start(spec, gl.share_group(), settings, recording()).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
@@ -736,7 +737,7 @@ pub(crate) mod tests {
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         capture_log();
         let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
-        let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
+        let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: crate::clock::Rate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str| MeSpec { name: name.into(), config: config.clone(), routes: vec![], window: None };
         let a = start(spec("A"), gl.share_group(), settings(0), recording()).unwrap();
         let b = start(spec("B"), gl.share_group(), settings(1), recording()).unwrap();

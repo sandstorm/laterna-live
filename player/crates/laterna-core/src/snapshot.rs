@@ -3,6 +3,7 @@
 //! own output (JSON, LEDs, a table).
 
 use std::sync::Arc;
+use crate::clock::Rate;
 use std::time::Instant;
 
 use laterna_algo_frametime::{Cost, Drops, Load, Stage, TimeWindowStats};
@@ -117,7 +118,7 @@ pub struct MeView {
     /// the last second's frame timing
     pub timing: Option<TimeWindowStats>,
     /// the frame rate the ME aims at
-    pub target_fps: f64,
+    pub target_fps: Rate,
     /// the output window's display refreshes at this rate, which does not fit the frame rate
     pub wrong_hz: Option<f64>,
     pub fps: f64,
@@ -220,7 +221,7 @@ pub struct OutputsView {
     /// the displays connected now, as show.json counts them
     pub displays: Vec<String>,
     /// the show's frame rate
-    pub fps: f64,
+    pub fps: Rate,
     /// the MEs as show.json has them (for their settings; None: no show.json)
     pub show_mes: Option<Value>,
     /// the DeckLink wizard (None: built without DeckLink)

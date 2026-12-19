@@ -13,6 +13,7 @@ pub mod setup;
 mod watchdog;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use crate::clock::Rate;
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -46,7 +47,7 @@ pub struct Config {
     /// internal clock; with one ME that ME)
     pub clock: Option<String>,
     /// the show's frame rate (the internal clock, the MEs without one of their own)
-    pub fps: f64,
+    pub fps: Rate,
     /// swaps of the output windows wait for the display
     pub vsync: bool,
     /// AUTO / FTB duration in seconds
@@ -89,7 +90,7 @@ pub struct MeInfo {
     /// its output window opens at the start
     pub window_open: bool,
     /// its frame rate at the start
-    pub fps: f64,
+    pub fps: Rate,
 }
 
 /// Why the switcher wants to end.
@@ -290,14 +291,14 @@ struct Desk {
     /// as started (the show's frame rate now: `show_fps`)
     config: Config,
     /// the show's frame rate now: the internal clock's, and the MEs' without a rate of their own
-    show_fps: f64,
+    show_fps: Rate,
     ports: Ports,
     show: Show,
     owner: Owner,
     /// field order = drop order: the MEs before the clock they may wait for
     mes: Vec<MeHandle>,
     /// per ME: its frame rate now, and whether it has one of its own (the show's does not change it)
-    fps: Vec<f64>,
+    fps: Vec<Rate>,
     own_fps: Vec<bool>,
     clock: Arc<Clock>,
     clock_thread: Option<ClockThread>,
@@ -492,7 +493,7 @@ impl Desk {
 
     /// The show runs at this rate from now on: its internal clock, the MEs without a rate of their own (one with a
     /// DeckLink card keeps the card's), and the displays their output windows are fullscreen on.
-    fn set_show_fps(&mut self, fps: f64) {
+    fn set_show_fps(&mut self, fps: Rate) {
         self.show_fps = fps;
         if self.clock_thread.take().is_some() {
             self.clock_thread = Some(ClockThread::start(&self.clock, fps));
@@ -507,10 +508,7 @@ impl Desk {
 
     /// The show runs at the refresh rate of ME `i`'s output display until it ends.
     fn show_rate(&mut self, i: usize) {
-        let hz = self.ports.windows.refresh_hz(i).round();
-        if hz < 1.0 {
-            return;
-        }
+        let Some(hz) = Rate::from_fps(self.ports.windows.refresh_hz(i)).filter(|r| r.fps() >= 1.0) else { return };
         if self.clock_thread.is_some() {
             return log::info!("the show has an internal clock: its frame rate is set on the Outputs page");
         }
@@ -770,7 +768,7 @@ mod tests {
     fn start(gl: &OffscreenGlContext) -> (Switcher, Arc<MemoryConfig>) {
         let (show, _) = test_show();
         let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![me("A")], groups: show.catalog.groups().to_vec(), fps: None, clock: None, on_top: None, keep_display_mode: false }));
-        let config = Config { mes: vec![me("A")], clock: None, fps: 30.0, vsync: false, rate: 0.2, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
+        let config = Config { mes: vec![me("A")], clock: None, fps: Rate::per_second(30), vsync: false, rate: 0.2, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
         let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
         (Switcher::start(config, show, ports).unwrap(), saved)
     }
@@ -855,8 +853,8 @@ mod tests {
         let (sw, saved) = start(&gl);
         let h = sw.handle();
         assert!(h.snapshot().outputs.show_mes.is_some());
-        h.send(Command::Outputs(OutputCommand::ShowFps(25.0)));
-        until(&h, "fps", |s| s.outputs.fps == 25.0);
+        h.send(Command::Outputs(OutputCommand::ShowFps(Rate::per_second(25))));
+        until(&h, "fps", |s| s.outputs.fps == Rate::per_second(25));
         assert_eq!(sw.ending(), None);
         let (tx, rx) = std::sync::mpsc::channel();
         let mes = json!([{"was": "A", "name": "A", "width": 32, "height": 18}, {"was": null, "name": "B", "width": 32, "height": 18}]);

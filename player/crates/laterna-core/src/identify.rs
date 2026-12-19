@@ -7,6 +7,7 @@
 //! The key signal (alpha) of a card shows it too: the texts white on black, the bars in grey.
 
 use std::time::{Duration, Instant};
+use crate::clock::Rate;
 
 use crate::route::Sink;
 use crate::command::IdentifyAsk;
@@ -39,18 +40,18 @@ struct Shown {
 pub struct Identify {
     asked: Vec<IdentifyAsk>,
     /// the frame rate in the pictures (a card in another mode has it only once it is open again)
-    fps: f64,
+    rate: Option<Rate>,
     shown: Vec<Shown>,
     until: Option<Instant>,
 }
 
 impl Identify {
     /// These outputs of the ME show it now (none: all show their feeds again).
-    pub fn set(&mut self, g: &Gl, asked: Vec<IdentifyAsk>, (w, h): (i32, i32), fps: f64) -> Result<(), String> {
+    pub fn set(&mut self, g: &Gl, asked: Vec<IdentifyAsk>, (w, h): (i32, i32), rate: Rate) -> Result<(), String> {
         self.until = Some(Instant::now() + LASTS);
         // (the same pictures: only which of them flash)
         let same = |a: &IdentifyAsk, b: &IdentifyAsk| (&a.route, &a.lines) == (&b.route, &b.lines);
-        if asked.len() == self.asked.len() && asked.iter().zip(&self.asked).all(|(a, b)| same(a, b)) && fps == self.fps {
+        if asked.len() == self.asked.len() && asked.iter().zip(&self.asked).all(|(a, b)| same(a, b)) && Some(rate) == self.rate {
             for (s, a) in self.shown.iter_mut().zip(&asked) {
                 s.flash = a.flash;
             }
@@ -62,14 +63,14 @@ impl Identify {
             let still = RenderTarget::new(g, w, h)?;
             let card = matches!(a.route.sink, Sink::DeckLink(_));
             let feed = format!("{} - {}", a.route.me, a.route.feed.name());
-            let px = picture(w as usize, h as usize, &[&a.lines[0], &a.lines[1], &feed, &format!("{}x{}  {} FPS", w, h, (fps * 100.0).round() / 100.0)], !card);
+            let px = picture(w as usize, h as usize, &[&a.lines[0], &a.lines[1], &feed, &format!("{}x{}  {} FPS", w, h, rate)], !card);
             unsafe {
                 (g.BindTexture)(gl::TEXTURE_2D, still.texture);
                 (g.TexImage2D)(gl::TEXTURE_2D, 0, gl::RGBA8 as i32, w, h, 0, gl::RGBA, gl::UNSIGNED_BYTE, px.as_ptr() as *const _);
             }
             self.shown.push(Shown { sink: a.route.sink.clone(), flash: a.flash, still, target: RenderTarget::new(g, w, h)? });
         }
-        (self.asked, self.fps) = (asked, fps);
+        (self.asked, self.rate) = (asked, Some(rate));
         Ok(())
     }
 
@@ -82,7 +83,7 @@ impl Identify {
     }
 
     /// Draws this frame's (`time`: the show clock's). Leaves the scissor off and no framebuffer of its own bound (`back`).
-    pub fn draw(&mut self, g: &Gl, (w, h): (i32, i32), time: f64, fps: f64, back: GLuint) {
+    pub fn draw(&mut self, g: &Gl, (w, h): (i32, i32), time: f64, rate: Rate, back: GLuint) {
         if self.shown.is_empty() {
             return;
         }
@@ -104,7 +105,7 @@ impl Identify {
                 (g.BlitFramebuffer)(0, 0, w, h, 0, 0, w, h, gl::COLOR_BUFFER_BIT, gl::NEAREST as _);
                 (g.Enable)(gl::SCISSOR_TEST);
                 (g.ClearColor)(1.0, 1.0, 1.0, 1.0);
-                for (x, y, rw, rh) in moving(w, h, time, fps) {
+                for (x, y, rw, rh) in moving(w, h, time, rate) {
                     (g.Scissor)(x, y, rw, rh);
                     (g.Clear)(gl::COLOR_BUFFER_BIT);
                 }
@@ -129,7 +130,7 @@ fn strip(h: i32) -> i32 {
 }
 
 /// The white rectangles of the moving part at `time` (x, y from the bottom, width, height).
-fn moving(w: i32, h: i32, time: f64, fps: f64) -> Vec<(i32, i32, i32, i32)> {
+fn moving(w: i32, h: i32, time: f64, rate: Rate) -> Vec<(i32, i32, i32, i32)> {
     let mut out = vec![];
     let line = (w / 200).max(2);
     out.push((((time / SWEEP).rem_euclid(1.0) * w as f64) as i32, 0, line, h));
@@ -139,7 +140,7 @@ fn moving(w: i32, h: i32, time: f64, fps: f64) -> Vec<(i32, i32, i32, i32)> {
         // on each second
         out.push((sh / 4, sh / 4, sh, sh / 2));
     }
-    let label = format!("{:02}:{:02}", time.rem_euclid(60.0) as u32, (second * fps + 1e-6) as u32);
+    let label = format!("{:02}:{:02}", time.rem_euclid(60.0) as u32, (second * rate.fps() + 1e-6) as u32);
     let scale = (sh / 9).max(1);
     let x0 = w - (label.len() as i32 * 6 + 2) * scale;
     for (i, c) in label.chars().enumerate() {
@@ -218,7 +219,7 @@ mod tests {
         let a = |x: usize, y: usize| key[((h - 1 - y) * w + x) * 4 + 3];
         assert_eq!((a(w / 2, h * 66 / 100), a(8, 8)), (0, 191), "the key: the box black, the white bar light grey");
         assert!(key.chunks(4).any(|p| p == [255, 255, 255, 255]), "and the text in it");
-        let at = |t: f64| moving(768, 256, t, 50.0);
+        let at = |t: f64| moving(768, 256, t, Rate::per_second(50));
         assert_eq!((at(0.0)[0].0, at(1.0)[0].0, at(2.5)[0].0), (0, 384, 192));
         assert!(at(0.5).len() < at(0.5 + 0.48).len() + 60, "only white where a digit is");
         // every size a show may have
@@ -233,7 +234,7 @@ mod tests {
     fn identify_png() {
         let (w, h) = (1920usize, 1080usize);
         let mut px = picture(w, h, &["DeckLink 3", "DeckLink Duo (4) - 1080p50 fill", "STAGE - program", "1920x1080  50 FPS"], true);
-        for (x, y, rw, rh) in moving(w as i32, h as i32, 13.06, 50.0) {
+        for (x, y, rw, rh) in moving(w as i32, h as i32, 13.06, Rate::per_second(50)) {
             for yy in y..(y + rh).min(h as i32) {
                 for xx in x..(x + rw).min(w as i32) {
                     px[(yy as usize * w + xx as usize) * 4..][..4].copy_from_slice(&[255; 4]);

@@ -1,6 +1,7 @@
 //! The UI's messages as commands. An error is the text the UI shows.
 
 use laterna_core::command::{BeatCommand, Command, IdentifyAsk, KeyCommand, MeCommand, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
+use laterna_core::clock::Rate;
 use laterna_core::route::Route;
 use laterna_core::show_state::{Layout, Role};
 use laterna_core::snapshot::Snapshot;
@@ -153,7 +154,7 @@ pub fn routing(v: &Value) -> Result<Option<RouteRequest>, String> {
         .collect();
     let fps = match &v["fps"] {
         Value::Null => None,
-        f => Some(f.as_f64().ok_or("the show's frame rate is a number")?),
+        f => Some(f.as_f64().and_then(Rate::from_fps).ok_or("the show's frame rate is a number above 0")?),
     };
     Ok(Some(RouteRequest { routes, windows, fps, trim: v["trim"] == true }))
 }
@@ -243,7 +244,7 @@ mod tests {
         let r = routing(&json!({"routes": [{"syphon": "x", "me": "LED"}, {"window": true, "me": "LED", "on": false, "display": 1}], "fps": 25})).unwrap().unwrap();
         assert_eq!(r.routes.len(), 2);
         assert_eq!(r.windows, [WindowAsk { route: 1, open: Some(false), display: Some(1) }]);
-        assert_eq!((r.fps, r.trim), (Some(25.0), false));
+        assert_eq!((r.fps, r.trim), (Some(Rate::per_second(25)), false));
         assert_eq!(routing(&json!({"retry": true})), Ok(None));
         assert!(routing(&json!({})).is_err());
         assert!(routing(&json!({"routes": [], "fps": "x"})).is_err());

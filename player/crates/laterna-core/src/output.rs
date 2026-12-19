@@ -4,6 +4,7 @@
 //! for an output window's display; `Windows` opens and moves the output windows.
 
 use laterna_base_gl::{OffscreenGlContext, GLuint};
+use crate::clock::Rate;
 
 use crate::command::WindowCommand;
 use crate::route::Route;
@@ -48,7 +49,7 @@ pub trait Output {
     /// stop: see `retire_on_thread`).
     fn retire(self: Box<Self>) {}
     /// Outputs with their own clock (DeckLink) pace the render loop: present() blocks at this rate.
-    fn frame_rate(&self) -> Option<f64> {
+    fn frame_rate(&self) -> Option<Rate> {
         None
     }
     /// Outputs that need a fixed frame size (a DeckLink video mode).
@@ -90,9 +91,9 @@ pub trait Windows: Send + Sync {
     /// The multiview window floats above the others, or not.
     fn on_top(&self, on: bool);
     /// The display of ME `me`'s output window to a refresh rate that fits `fps`.
-    fn display_rate(&self, me: usize, fps: f64);
+    fn display_rate(&self, me: usize, fps: Rate);
     /// ME `me` runs at `fps` from now on: the display its output window is fullscreen on follows.
-    fn fps(&self, me: usize, fps: f64);
+    fn fps(&self, me: usize, fps: Rate);
     /// How often the display of ME `me`'s output window refreshes, Hz (0: no window, or not known).
     fn refresh_hz(&self, me: usize) -> f64;
 }
@@ -103,8 +104,8 @@ pub struct NoWindows;
 impl Windows for NoWindows {
     fn window(&self, _: usize, _: WindowCommand) {}
     fn on_top(&self, _: bool) {}
-    fn display_rate(&self, _: usize, _: f64) {}
-    fn fps(&self, _: usize, _: f64) {}
+    fn display_rate(&self, _: usize, _: Rate) {}
+    fn fps(&self, _: usize, _: Rate) {}
     fn refresh_hz(&self, _: usize) -> f64 {
         0.0
     }

@@ -3,6 +3,7 @@
 //! its own, never on the switcher's.
 
 use std::sync::Arc;
+use crate::clock::Rate;
 use std::sync::mpsc::Sender;
 use parking_lot::Mutex;
 
@@ -40,7 +41,7 @@ pub struct Plan {
 
 /// Checks a routing against the MEs (`names`), their output windows now and the displays connected.
 pub fn plan(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays: usize) -> Result<Plan, String> {
-    if req.fps.is_some_and(|f| !(1.0..=240.0).contains(&f)) {
+    if req.fps.is_some_and(|f| !(1.0..=240.0).contains(&f.fps())) {
         return Err("the show's frame rate is 1 to 240".into());
     }
     let mut routes = req.routes.clone();
@@ -99,7 +100,7 @@ pub fn put_routes(o: &Routing, routes: &[Route], windows: &Map<String, Value>) -
 }
 
 /// Saves the show's frame rate (if there is a `ConfigStore`).
-pub fn save_fps(o: &Routing, fps: f64) -> Result<(), String> {
+pub fn save_fps(o: &Routing, fps: Rate) -> Result<(), String> {
     o.config.as_ref().map_or(Ok(()), |c| c.save_fps(fps))
 }
 
@@ -146,7 +147,7 @@ pub mod tests {
         let p = plan(&RouteRequest { routes: vec![], windows: vec![], fps: None, trim: false }, &names, &[OutputWindow::default(), OutputWindow { open: true, has: true, display: None }], 2).unwrap();
         assert_eq!(p.configs.get("B"), Some(&Value::Null));
         assert_eq!(plan(&RouteRequest { routes: vec![], windows: vec![], fps: None, trim: true }, &names, &closed, 2).unwrap().windows, None, "trims only");
-        assert!(plan(&RouteRequest { routes: vec![], windows: vec![], fps: Some(0.0), trim: false }, &names, &closed, 2).is_err());
+        assert!(plan(&RouteRequest { routes: vec![], windows: vec![], fps: Some(Rate::per_second(500)), trim: false }, &names, &closed, 2).is_err());
     }
 
     #[test]
@@ -161,14 +162,14 @@ pub mod tests {
             }
         });
         let mut o = routing_with("A", tx);
-        let config = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![], groups: vec![], fps: Some(50.0), clock: None, on_top: None, keep_display_mode: false }));
+        let config = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![], groups: vec![], fps: Some(Rate::per_second(50)), clock: None, on_top: None, keep_display_mode: false }));
         o.config = Some(config.clone());
         let syphon = Route::parse(&json!({"syphon": "x", "me": "A"}), None).unwrap();
         assert_eq!(put_routes(&o, std::slice::from_ref(&syphon), &Map::new()), RouteAnswer { saved: true, ..Default::default() });
         assert_eq!(*o.routes.lock(), [syphon]);
         assert_eq!(config.saved().routes.unwrap()[0].sink, Sink::Syphon("x".into()));
-        save_fps(&o, 25.0).unwrap();
-        assert_eq!(config.saved().fps, Some(25.0));
+        save_fps(&o, Rate::per_second(25)).unwrap();
+        assert_eq!(config.saved().fps, Some(Rate::per_second(25)));
         // a routing for an ME that does not exist: refused before anything is applied
         let wrong = Route::parse(&json!({"syphon": "x", "me": "NOPE"}), None).unwrap();
         let a = put_routes(&o, &[wrong], &Map::new());

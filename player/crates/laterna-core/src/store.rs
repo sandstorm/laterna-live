@@ -2,6 +2,7 @@
 //! `ConfigStore` for its configuration (MEs, groups, routing, frame rate).
 
 use serde_json::{Map, Value};
+use crate::clock::Rate;
 
 use crate::route::Route;
 use crate::show_config::ShowConfig;
@@ -24,7 +25,7 @@ pub trait ConfigStore: Send + Sync {
     fn mes(&self) -> Option<Value>;
     /// The routing from now on; `windows`: the MEs whose output window changes (null: none any more).
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String>;
-    fn save_fps(&self, fps: f64) -> Result<(), String>;
+    fn save_fps(&self, fps: Rate) -> Result<(), String>;
     /// The MEs from now on (as `mes` gives them, with all their settings); the renamed ones, (old, new).
     fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String>;
     /// The configuration as it was before the last `save_mes`, back in place; false: there was none.
@@ -86,7 +87,7 @@ pub mod testing {
     pub struct Saved {
         pub routes: Option<Vec<Route>>,
         pub windows: Map<String, Value>,
-        pub fps: Option<f64>,
+        pub fps: Option<Rate>,
         pub mes: Option<Value>,
     }
 
@@ -115,8 +116,8 @@ pub mod testing {
         }
         fn mes(&self) -> Option<Value> {
             let c = self.config.lock();
-            let mes: Vec<Value> = c.mes.iter().map(|m| serde_json::json!({"name": m.name, "keys": m.config.keys, "fps": m.config.fps})).collect();
-            Some(serde_json::json!({"fps": c.fps, "mes": mes}))
+            let mes: Vec<Value> = c.mes.iter().map(|m| serde_json::json!({"name": m.name, "keys": m.config.keys, "fps": m.config.fps.map(Rate::to_fps_2)})).collect();
+            Some(serde_json::json!({"fps": c.fps.map(Rate::to_fps_2), "mes": mes}))
         }
         fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
             let mut s = self.saved.lock();
@@ -124,7 +125,7 @@ pub mod testing {
             s.windows.extend(windows.clone());
             Ok(())
         }
-        fn save_fps(&self, fps: f64) -> Result<(), String> {
+        fn save_fps(&self, fps: Rate) -> Result<(), String> {
             self.saved.lock().fps = Some(fps);
             Ok(())
         }
@@ -139,7 +140,7 @@ pub mod testing {
                 let was = m["was"].as_str();
                 let mut spec = was.and_then(|w| old.mes.iter().find(|s| s.name == w)).cloned().unwrap_or(MeSpec { name: name.clone(), config: Default::default(), routes: vec![], window: None });
                 let num = |k: &str| m[k].as_u64();
-                spec.config = MeConfig { width: num("width").map(|v| v as i32), height: num("height").map(|v| v as i32), keys: num("keys").map(|v| v as usize), fps: m["fps"].as_f64() };
+                spec.config = MeConfig { width: num("width").map(|v| v as i32), height: num("height").map(|v| v as i32), keys: num("keys").map(|v| v as usize), fps: m["fps"].as_f64().and_then(Rate::from_fps) };
                 for r in spec.routes.iter_mut() {
                     r.me = name.clone();
                 }

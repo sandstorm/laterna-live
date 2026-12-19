@@ -29,6 +29,7 @@ use parking_lot::Mutex;
 
 use laterna_base_gl::pack::{Format, Packer};
 use laterna_base_gl::{OffscreenGlContext, GLuint};
+use laterna_core::clock::Rate;
 use laterna_core::output::{Output, OutputError};
 
 pub mod wizard;
@@ -88,7 +89,7 @@ pub struct DeckLinkOutput {
     key_only: bool,
     width: i32,
     height: i32,
-    fps: f64,
+    rate: Option<Rate>,
     format: Format,
     packer: Option<Packer>,
     grouped: bool,
@@ -275,7 +276,7 @@ impl DeckLinkOutput {
             key_only: kind == "key",
             width: w as i32,
             height: h as i32,
-            fps: if dur > 0 { scale as f64 / dur as f64 } else { 0.0 },
+            rate: (dur > 0 && scale > 0).then(|| Rate::new(scale as u32, dur as u32)),
             format,
             packer: None,
             grouped: grouped != 0,
@@ -292,7 +293,7 @@ impl DeckLinkOutput {
     }
 
     pub fn fps_cpu(&self) -> f64 {
-        self.fps
+        self.rate.map_or(0.0, Rate::fps)
     }
 
     /// Schedules a CPU frame (BGRA, top row first); blocks while the card's queue is full.
@@ -344,8 +345,8 @@ impl Output for DeckLinkOutput {
         laterna_core::output::retire_on_thread(self);
     }
 
-    fn frame_rate(&self) -> Option<f64> {
-        Some(self.fps)
+    fn frame_rate(&self) -> Option<Rate> {
+        self.rate
     }
 
     fn size(&self) -> Option<(i32, i32)> {
