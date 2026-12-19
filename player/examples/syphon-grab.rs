@@ -4,7 +4,7 @@
 //!   cargo run --release --example syphon-grab -- [--server <name | app/name>] --out <file.png> [--timeout <s>]
 //!   (mise r syphon:grab builds and runs it)
 
-#![allow(dead_code)] // syphon.rs and output.rs are the switcher's; the grab uses their client side
+#![allow(dead_code)] // syphon.rs is the switcher's; the grab uses its client side
 
 use clap::Parser;
 #[cfg(target_os = "macos")]
@@ -15,9 +15,6 @@ use laterna_base_media::png;
 use std::time::Instant;
 
 // the laterna binary's Syphon adapter, until it is a crate of its own
-#[cfg(target_os = "macos")]
-#[path = "../src/output.rs"]
-mod output;
 #[cfg(target_os = "macos")]
 #[path = "../src/syphon.rs"]
 mod syphon;

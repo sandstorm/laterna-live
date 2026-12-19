@@ -1,8 +1,0 @@
-[package]
-name = "laterna-core-tmp"
-version = "0.1.0"
-edition = "2021"
-description = "What is left of the old laterna-core while it is emptied: the mixer"
-
-[dependencies]
-laterna-base-gl = { path = "../laterna-base-gl" }

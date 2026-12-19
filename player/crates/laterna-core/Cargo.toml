@@ -1,0 +1,8 @@
+[package]
+name = "laterna-core"
+version = "0.1.0"
+edition = "2021"
+description = "Laterna Live's centre: the mixer and the Output port (the switcher moves here later). No files, sockets or devices"
+
+[dependencies]
+laterna-base-gl = { path = "../laterna-base-gl" }

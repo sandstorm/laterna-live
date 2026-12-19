@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use crate::gl::{self, GLuint, Context, ShareGroup, WindowSurface};
 use crate::mixer::Mixer;
 use laterna_base_gl::RenderTarget;
-use crate::output::Output;
+use laterna_core::output::Output;
 
 use super::automix::{Automix, Move, Sees};
 use super::slots::{Slots, SLOTS};
@@ -991,7 +991,7 @@ impl Me {
             o.close(&self.gl);
         }
         self.reopen.settle();
-        crate::output::join_retired();
+        laterna_core::output::join_retired();
         self.identify.clear(&self.gl.gl);
         for (_, t) in self.feed_targets.drain() {
             t.delete(&self.gl.gl);
@@ -2222,7 +2222,7 @@ struct Textures {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::output::PngSequence;
+    use crate::png_sequence::PngSequence;
 
     fn png_outputs(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, String> {
         routes

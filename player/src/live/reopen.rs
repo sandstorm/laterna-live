@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use super::me::MakeOutputs;
 use super::route::Route;
-use crate::output::Output;
+use laterna_core::output::Output;
 
 /// Between two tries.
 const WAIT: Duration = Duration::from_secs(3);

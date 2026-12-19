@@ -11,7 +11,7 @@
 use std::ffi::{c_char, c_int, c_void, CString};
 
 use crate::gl::{self, GLenum, GLuint, Context};
-use crate::output::Output;
+use laterna_core::output::Output;
 
 extern "C" {
     fn cn_syphon_server_new(name: *const c_char) -> *mut c_void;

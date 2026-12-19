@@ -1181,7 +1181,7 @@ dependencies = [
  "laterna-base-media",
  "laterna-cables",
  "laterna-content",
- "laterna-core-tmp",
+ "laterna-core",
  "laterna-isf",
  "laterna-shadertoy",
  "libc",
@@ -1251,7 +1251,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "laterna-core-tmp"
+name = "laterna-core"
 version = "0.1.0"
 dependencies = [
  "laterna-base-gl",

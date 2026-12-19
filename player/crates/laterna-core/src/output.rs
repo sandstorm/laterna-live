@@ -1,13 +1,12 @@
-//! Where finished frames go. Every output gets a framebuffer of the context after each frame (`Context::fbo`, or
-//! in the switcher the feed it is routed to; GL rows bottom-up): GPU outputs (Syphon) copy it on the GPU, the rest
+//! The port where finished frames go. Every output gets a framebuffer of the context after each frame (`Context::fbo`,
+//! or in the switcher the feed it is routed to; GL rows bottom-up): GPU outputs (Syphon) copy it on the GPU, the rest
 //! read pixels back.
 //!
-//! Implemented: PNG sequence (conformance), Syphon server (macOS, syphon.rs), DeckLink playout (decklink.rs).
-//! Planned (see README "Live outputs"): fill + key on two windows/displays (colour on one, alpha as grey on the
-//! other).
+//! Implemented by: laterna-io-syphon (Syphon server, macOS), laterna-io-decklink (DeckLink playout), the binary's PNG
+//! sequence (tests). Planned (see README "Live outputs"): fill + key on two windows/displays (colour on one, alpha as
+//! grey on the other).
 
-use crate::gl::{GLuint, Context};
-use crate::png;
+use laterna_base_gl::{Context, GLuint};
 
 pub trait Output {
     /// Sends the frame in framebuffer `src` (of `gl`'s context, `gl`'s size); `index` counts frames from 1.
@@ -50,23 +49,6 @@ pub fn join_retired() {
             }
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-}
-
-/// Writes frame_NNNN.png files for selected frame numbers.
-pub struct PngSequence {
-    pub dir: String,
-    pub frames: Vec<u64>,
-}
-
-impl Output for PngSequence {
-    fn present(&mut self, gl: &Context, src: GLuint, index: u64) -> Result<(), String> {
-        if !self.frames.contains(&index) {
-            return Ok(());
-        }
-        let file = format!("{}/frame_{:04}.png", self.dir, index);
-        let rgba = gl.read_rgba_from(src);
-        std::fs::write(&file, png::encode_rgba(gl.width as u32, gl.height as u32, &rgba)).map_err(|e| format!("{}: {}", file, e))
     }
 }
 

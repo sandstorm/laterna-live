@@ -7,7 +7,7 @@
 mod editor;
 #[cfg(feature = "live")]
 mod live;
-mod output;
+mod png_sequence;
 mod pixelfont;
 mod content_kinds;
 #[cfg(all(target_os = "macos", feature = "syphon"))]
@@ -17,7 +17,7 @@ mod decklink;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 mod decklink_wizard;
 
-use output::Output;
+use laterna_core::output::Output;
 #[cfg(feature = "live")]
 mod timing;
 mod steady;
@@ -31,7 +31,7 @@ mod gpu_timer;
 use laterna_cables::{engine, ops};
 use laterna_base_gl::{self as gl, pack};
 use laterna_base_media::{audio, image, png};
-use laterna_core_tmp::mixer;
+use laterna_core::mixer;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
@@ -432,7 +432,7 @@ fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, Str
             }
             Sink::Png(dir, frames) => {
                 std::fs::create_dir_all(dir).map_err(|e| format!("{}: {}", dir, e))?;
-                out[i] = Some(Box::new(output::PngSequence { dir: dir.clone(), frames: frames.clone() }));
+                out[i] = Some(Box::new(png_sequence::PngSequence { dir: dir.clone(), frames: frames.clone() }));
             }
             Sink::Window => return Err("a window is not opened as an output".into()),
         }

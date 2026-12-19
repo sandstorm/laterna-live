@@ -23,7 +23,7 @@ use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Arc, Mutex};
 
 use crate::gl::{GLuint, Context};
-use crate::output::Output;
+use laterna_core::output::Output;
 use crate::pack::{Format, Packer};
 
 extern "C" {
@@ -197,7 +197,7 @@ impl DeckLinkOutput {
     /// of one card; others start one after another).
     pub fn open_all(specs: &[&str]) -> Result<Vec<DeckLinkOutput>, String> {
         // a card that failed may still be closing: that would switch off the output opened here
-        crate::output::join_retired();
+        laterna_core::output::join_retired();
         let group = if specs.len() > 1 { 1 } else { 0 };
         let sender = Arc::new(Sender::new(specs.len()));
         let mut outs = vec![];
@@ -334,7 +334,7 @@ impl Output for DeckLinkOutput {
     }
 
     fn retire(self: Box<Self>) {
-        crate::output::retire_on_thread(self);
+        laterna_core::output::retire_on_thread(self);
     }
 
     fn frame_rate(&self) -> Option<f64> {

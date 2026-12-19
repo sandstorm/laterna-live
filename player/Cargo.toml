@@ -3,9 +3,9 @@
 # outputs, editor backend), and dev/laterna-render (renders for conformance, thumbnails, stills; content crates only).
 # The binary and target/ stay here.
 [workspace]
-members = ["crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core-tmp", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
+members = ["crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 # cargo build / test in player/ cover them all
-default-members = [".", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core-tmp", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
+default-members = [".", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 
 [package]
 name = "laterna"
@@ -28,7 +28,7 @@ video = ["laterna-base-media/video", "laterna-cables/video"]
 laterna-base-gl = { path = "crates/laterna-base-gl" }
 laterna-content = { path = "crates/laterna-content" }
 laterna-base-media = { path = "crates/laterna-base-media", default-features = false }
-laterna-core-tmp = { path = "crates/laterna-core-tmp" }
+laterna-core = { path = "crates/laterna-core" }
 laterna-cables = { path = "crates/laterna-cables", default-features = false }
 laterna-isf = { path = "crates/laterna-isf" }
 laterna-shadertoy = { path = "crates/laterna-shadertoy" }
