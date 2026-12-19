@@ -768,7 +768,7 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         // the first one: how strongly the sound moves the patch, for every patch
         s.midi(&[0xB0, FADER, 0]);
         s.midi(&[0xB0, FADER, 127]);
-        assert_eq!(s.pool.values(&id)[super::super::source::AUDIO], json!(2.0));
+        assert_eq!(s.pool.values(&id)[super::super::scene_thread::AUDIO], json!(2.0));
         // a colour: its hue; caught at green, up to blue
         s.midi(&[0xB0, FADER + 2, 0]);
         s.midi(&[0xB0, FADER + 2, 80]);

@@ -782,7 +782,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
         .map(|e| {
             let url = e.id.replace(' ', "%20");
             let thumb = shared.edit_root.as_ref().and_then(|root| pool.screenshot(root, &e.id)).map(|(x, t)| format!("/patch/{}/screenshot.{}?t={}", url, x, t));
-            let kind = super::source::Kind::of(&e.file);
+            let kind = super::scene_thread::Kind::of(&e.file);
             let params = pool.param_defs(&e.id);
             // an image control's choices (the files of the patch's folder and the show's images/)
             let images = params.iter().any(|p| p.kind == laterna_core::content::ParamKind::Image).then(|| pool.image_choices(&e.id));
@@ -790,7 +790,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "kind": kind.name(),
-                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "anims": pool.anims(&e.id), "animValues": pool.anim_values(&e.id), "hues": pool.hues(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::source::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
+                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "anims": pool.anims(&e.id), "animValues": pool.anim_values(&e.id), "hues": pool.hues(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::scene_thread::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
         .collect();

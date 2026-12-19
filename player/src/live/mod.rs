@@ -28,7 +28,7 @@
 //! multiview to `--snap <dir>`/snap_N.png). `--seconds` quits after that long. Together with `--no-window` this
 //! is the switcher's test.
 //!
-//! Every patch renders on its own thread (source.rs): loading one never stalls a program; each ME presents its
+//! Every patch renders on its own thread (scene_thread.rs): loading one never stalls a program; each ME presents its
 //! outputs, its output window included, from its own thread.
 
 mod apc;
@@ -49,7 +49,7 @@ pub mod show;
 pub mod route;
 pub mod setup;
 mod slots;
-mod source;
+mod scene_thread;
 mod watchdog;
 mod web;
 

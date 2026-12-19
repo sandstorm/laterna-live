@@ -1,5 +1,5 @@
 //! The show's sources: one pool of patches in groups (a group is a folder of the show, its subfolders holding a
-//! `patch.json`, a Shadertoy `image.glsl` or an ISF `*.fs`: source::content_file), shared by every ME, and the operator page's layout of them.
+//! `patch.json`, a Shadertoy `image.glsl` or an ISF `*.fs`: scene_thread::content_file), shared by every ME, and the operator page's layout of them.
 //!
 //! An entry's id is its folder relative to the show root ("video/03-lt-bar"; with `--folder` just the name).
 //! Every patch can go on every row of every ME (PVW, PGM, KEY 1..n). The layout (`<root>/layout.json`, version 3,
@@ -16,7 +16,7 @@
 //! patches, and for the others when the switcher runs with `--restart-at-take`.
 //!
 //! A patch can be capped ("cap": {id: {"fps": 2, "blend": true}}): it renders at most that often, crossfading (the
-//! default) or holding in between (source.rs). The page shows each patch's cost (CPU ms per frame, frames a second) as
+//! default) or holding in between (scene_thread.rs). The page shows each patch's cost (CPU ms per frame, frames a second) as
 //! the sources report it (`cost`).
 //!
 //! Controls (the page's SEL strip): a patch's params (its ISF inputs, its cables variables) take values the page
@@ -38,9 +38,9 @@ use std::time::SystemTime;
 use serde_json::{json, Map, Value};
 
 use super::beat::{Anim, Beat, Ends};
-use super::source::AUDIO;
+use super::scene_thread::AUDIO;
 use super::me::Log;
-use super::source::{Cap, Kind, Scale, Source};
+use super::scene_thread::{Cap, Kind, Scale, SceneThread};
 use laterna_core::content::{Param, ParamKind};
 use crate::timing::Cost;
 use crate::gl::ShareGroup;
@@ -104,7 +104,7 @@ pub fn scan(root: &Path, groups: &[Group]) -> Result<Vec<Scene>, String> {
             .flatten()
             .map(|d| d.path())
             .filter_map(|p| {
-                let file = super::source::content_file(&p)?;
+                let file = super::scene_thread::content_file(&p)?;
                 let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 Some(Scene { id: rel_id(root, &p), name, group: g, file })
             })
@@ -178,9 +178,9 @@ pub struct Pool {
     costs: Mutex<HashMap<String, (Cost, std::time::Instant)>>,
     /// --restart-at-take: scenes restart on take too
     restart_scenes: bool,
-    sources: Mutex<HashMap<SourceKey, Weak<Source>>>,
+    sources: Mutex<HashMap<SourceKey, Weak<SceneThread>>>,
     /// every source made (shared or held), by id: control values reach them all
-    all: Mutex<Vec<(String, Weak<Source>)>>,
+    all: Mutex<Vec<(String, Weak<SceneThread>)>>,
     /// per id: the controls its content offers (with the file's save time they were read for)
     defs: Mutex<HashMap<String, (Option<SystemTime>, Vec<Param>)>>,
     /// control values changed and not yet saved (since)
@@ -493,14 +493,14 @@ impl Pool {
     /// The patch's own controls (empty while they are not known).
     pub fn own_params(&self, id: &str) -> Vec<Param> {
         let Some(e) = self.entries().iter().find(|e| e.id == id).cloned() else { return vec![] };
-        let mtime = self.saved.get(id, || super::source::stamp(&e.file));
+        let mtime = self.saved.get(id, || super::scene_thread::stamp(&e.file));
         if let Some((t, d)) = self.defs.lock().unwrap().get(id) {
             if *t == mtime {
                 return d.clone();
             }
         }
         // a copy that has loaded knows (none is an answer too)
-        let running = self.running(id).into_iter().find(|s| s.status() == super::source::Status::Ready).map(|s| s.params());
+        let running = self.running(id).into_iter().find(|s| s.status() == super::scene_thread::Status::Ready).map(|s| s.params());
         let d = match running {
             Some(p) => p,
             None if Kind::of(&e.file) == Kind::Isf => laterna_isf::file_params(&e.file).unwrap_or_default(),
@@ -515,7 +515,7 @@ impl Pool {
         self.defs.lock().unwrap().contains_key(id)
     }
 
-    fn running(&self, id: &str) -> Vec<Arc<Source>> {
+    fn running(&self, id: &str) -> Vec<Arc<SceneThread>> {
         let mut all = self.all.lock().unwrap();
         all.retain(|(_, w)| w.strong_count() > 0);
         all.iter().filter(|(i, _)| i == id).filter_map(|(_, w)| w.upgrade()).collect()
@@ -538,7 +538,7 @@ impl Pool {
     }
 
     /// The same for a source; only of controls that are numbers or colours, with ends of their kind.
-    fn anims_of(&self, id: &str) -> super::source::Anims {
+    fn anims_of(&self, id: &str) -> super::scene_thread::Anims {
         let defs = self.param_defs(id);
         let fits = |n: &str, a: &Anim| defs.iter().find(|p| p.name == n).is_none_or(|p| matches!((&p.kind, a.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..))));
         Arc::new(self.anims(id).iter().filter_map(|(n, v)| Some((n.clone(), Anim::parse(v)?))).filter(|(n, a)| fits(n, a)).collect())
@@ -847,8 +847,8 @@ impl Pool {
     /// The source for `e` at `size`: the one an ME of this size already runs (unless `fresh`: a new one, e.g. to
     /// wait at its first frame again), else a new one (`held`: waiting at its first frame).
     #[allow(clippy::too_many_arguments)]
-    pub fn source(&self, e: &Scene, size: (i32, i32), fresh: bool, held: bool, group: ShareGroup, log: Log, tag: String) -> Result<Arc<Source>, String> {
-        let mtime = super::source::stamp(&e.file);
+    pub fn source(&self, e: &Scene, size: (i32, i32), fresh: bool, held: bool, group: ShareGroup, log: Log, tag: String) -> Result<Arc<SceneThread>, String> {
+        let mtime = super::scene_thread::stamp(&e.file);
         let scale = self.scale(&e.id);
         let key = (e.file.clone(), mtime, size, scale);
         let mut map = self.sources.lock().unwrap();
@@ -858,7 +858,7 @@ impl Pool {
                 return Ok(s);
             }
         }
-        let s = Arc::new(Source::spawn(e.id.clone(), e.file.to_string_lossy().into_owned(), group, size, scale, held, log, tag)?);
+        let s = Arc::new(SceneThread::spawn(e.id.clone(), e.file.to_string_lossy().into_owned(), group, size, scale, held, log, tag)?);
         // the values set on the page, from its first frame
         for (n, v) in self.values(&e.id) {
             s.set_param(&n, self.for_content(v));
@@ -882,8 +882,8 @@ impl Pool {
         let first = st.1.is_none();
         st.1 = Some(std::time::Instant::now());
         let mut out = vec![];
-        for e in self.entries().iter().filter(|e| super::source::Kind::of(&e.file) != super::source::Kind::Cables) {
-            let now = super::source::stamp(&e.file);
+        for e in self.entries().iter().filter(|e| super::scene_thread::Kind::of(&e.file) != super::scene_thread::Kind::Cables) {
+            let now = super::scene_thread::stamp(&e.file);
             let before = st.0.insert(e.id.clone(), now);
             if !first && before.is_some_and(|b| b != now) {
                 out.push(e.id.clone());
@@ -1180,7 +1180,7 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(pool.own_params("sh/glow").len(), 3, "read from the file before it runs");
 
         let gl = crate::gl::Headless::new(8, 8).unwrap();
-        let red = |s: &Source| {
+        let red = |s: &SceneThread| {
             let t = std::time::Instant::now();
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(30));

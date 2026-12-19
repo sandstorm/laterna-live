@@ -1,13 +1,13 @@
 //! One switcher ME on its own thread: PGM and PVW from the show's source pool (pool.rs), AUTO / CUT /
 //! FTB, its key layers, automix, its outputs (DeckLink, Syphon, the output window) and its own GL context.
-//! Every patch renders on a thread of its own (source.rs): loading one never stalls the program; the ME mixes
+//! Every patch renders on a thread of its own (scene_thread.rs): loading one never stalls the program; the ME mixes
 //! the newest frames and presents them. The show clock (clock.rs) paces the MEs together: the master ME advances
 //! it, the others render at each tick.
 //! The context shares textures with the UI thread's: every frame the ME copies the program and the preview into
 //! one of three texture slots and publishes it, and the UI thread shows the newest slot in the multiview. The
 //! slots have the multiview's tile size (at most TILE_W wide), not the ME's: less to write and to read each frame.
 //!
-//! What fails takes only itself down: a patch that crashes keeps its last frame on air (source.rs), an output that
+//! What fails takes only itself down: a patch that crashes keeps its last frame on air (scene_thread.rs), an output that
 //! fails is closed while the ME goes on at the same frame rate and is opened again by itself (reopen.rs), a crash in the ME's own frame costs that frame. The
 //! web page shows all of it (`MeView::warnings`).
 //!
@@ -32,7 +32,7 @@ use super::slots::{Slots, SLOTS};
 use super::clock::{Clock, Tick};
 use crate::timing::{self, Lap, Stage, Stats, Times};
 use super::pool::{Scene, Pool};
-use super::source::{catch, Source, Status};
+use super::scene_thread::{catch, SceneThread, Status};
 use super::reopen::{Cards, Reopen};
 use super::route::{Feed, Route, Sink};
 use super::Action;
@@ -474,7 +474,7 @@ impl Dest {
 
 /// A key layer (downstream key).
 struct KeyLayer {
-    src: Option<Arc<Source>>,
+    src: Option<Arc<SceneThread>>,
     /// on air, or the state a running fade ends in
     on: bool,
     level: f64,
@@ -496,7 +496,7 @@ struct KeyLayer {
 /// the take (PVW's patch, an off-air key's source).
 #[derive(Default)]
 struct Fresh {
-    src: Option<Arc<Source>>,
+    src: Option<Arc<SceneThread>>,
     /// the patch it was asked for
     patch: Option<String>,
 }
@@ -504,7 +504,7 @@ struct Fresh {
 /// What a take finds of a fresh copy.
 enum Taken {
     /// loaded: started now, it replaces the running one
-    Ready(Arc<Source>),
+    Ready(Arc<SceneThread>),
     /// asked for, still loading
     NotYet,
     None,
@@ -527,7 +527,7 @@ impl Fresh {
     }
 
     /// A loaded copy: kept when it is the one asked for.
-    fn arrive(&mut self, s: Arc<Source>) {
+    fn arrive(&mut self, s: Arc<SceneThread>) {
         if self.patch.as_deref() == Some(s.name.as_str()) {
             self.src = Some(s);
         }
@@ -623,15 +623,15 @@ impl KeyLayer {
 
 /// Field order = drop order: sources and targets before the context.
 struct Me {
-    pgm: Option<Arc<Source>>,
-    pvw: Option<Arc<Source>>,
+    pgm: Option<Arc<SceneThread>>,
+    pvw: Option<Arc<SceneThread>>,
     /// restart on take: a fresh copy of the patch on preview, waiting at its first frame (`arm`)
     fresh: Fresh,
     /// render scales already asked for, per patch (a load that fails is not tried again every frame)
-    rescaled: std::collections::HashSet<(String, super::source::Scale)>,
+    rescaled: std::collections::HashSet<(String, super::scene_thread::Scale)>,
     keys: Vec<KeyLayer>,
     /// patches loading on their threads, and where they go
-    loading: Vec<(Arc<Source>, Dest)>,
+    loading: Vec<(Arc<SceneThread>, Dest)>,
     /// the program was saved in the editor while on air: loaded again once it is back on preview
     pgm_stale: bool,
     pool: Arc<Pool>,
@@ -723,9 +723,9 @@ struct Me {
     /// since the last second: frames the ME itself missed, and those of patches on air (with the last patch's name)
     skipped: u32,
     missed: u32,
-    missed_by: Option<Arc<Source>>,
+    missed_by: Option<Arc<SceneThread>>,
     /// the sources on air and how many frames each had missed by now
-    on_air: Vec<(*const Source, u64)>,
+    on_air: Vec<(*const SceneThread, u64)>,
     /// this frame's stages so far, the clock that marks them, the per-second sums
     times: Times,
     lap: Lap,
@@ -981,7 +981,7 @@ impl Me {
             drop(d.src.take());
         }
         self.loading.clear();
-        super::source::join_orphans();
+        super::scene_thread::join_orphans();
         let _turn = self.gl.turn();
         if let Some(t) = self.gpu.as_mut() {
             t.delete();
@@ -1131,7 +1131,7 @@ impl Me {
     fn count_missed(&mut self) {
         let keys = self.keys.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_ref());
         let pvw = self.pvw.as_ref().filter(|_| self.auto.is_some());
-        let mut now: Vec<(*const Source, u64)> = vec![];
+        let mut now: Vec<(*const SceneThread, u64)> = vec![];
         for s in self.pgm.iter().chain(pvw).chain(keys) {
             let (p, n) = (Arc::as_ptr(s), s.missed());
             if now.iter().any(|(q, _)| *q == p) {
@@ -1349,7 +1349,7 @@ impl Me {
     /// while the key is off air, loads in the background and waits at its first frame; the take puts it on air
     /// (`take_fresh`, `start_keys`). Preview shows the patch running meanwhile. Once a frame.
     fn arm(&mut self) {
-        let restarts = |b: &Me, s: &Option<Arc<Source>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.pool.restart(&b.entries[i]));
+        let restarts = |b: &Me, s: &Option<Arc<SceneThread>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.pool.restart(&b.entries[i]));
         if self.auto.is_none() {
             match restarts(self, &self.pvw) {
                 Some(i) => {
@@ -1385,11 +1385,11 @@ impl Me {
     /// A patch whose render scale changed (setup, ⚙) is loaded again at that size where it is; a waiting fresh copy
     /// is made again. Once a frame.
     fn rescale(&mut self) {
-        let stale = |b: &Me, s: &Option<Arc<Source>>| s.as_ref().filter(|s| s.scale != b.pool.scale(&s.name)).map(|s| (s.name.clone(), b.pool.scale(&s.name)));
+        let stale = |b: &Me, s: &Option<Arc<SceneThread>>| s.as_ref().filter(|s| s.scale != b.pool.scale(&s.name)).map(|s| (s.name.clone(), b.pool.scale(&s.name)));
         // only what is wanted now counts as asked for (half, full, half again: loaded again)
         let pool = self.pool.clone();
         self.rescaled.retain(|(n, sc)| pool.scale(n) == *sc);
-        let mut todo: Vec<(String, super::source::Scale, Dest)> = vec![];
+        let mut todo: Vec<(String, super::scene_thread::Scale, Dest)> = vec![];
         if let Some((n, sc)) = stale(self, &self.pgm) {
             todo.push((n, sc, Dest::Pgm));
         }
@@ -1428,7 +1428,7 @@ impl Me {
         std::mem::swap(&mut self.pgm, &mut self.pvw);
         let stale = std::mem::take(&mut self.pgm_stale);
         self.auto = None;
-        let name = |s: &Option<Arc<Source>>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
+        let name = |s: &Option<Arc<SceneThread>>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
         self.say(format!("on air: {} (preview: {})", name(&self.pgm), name(&self.pvw)));
         // the patch that went off air runs on, on preview (restart on take: `arm` loads its next fresh copy);
         // saved in the editor while it was on air: loaded again (unless something was cued)
@@ -1445,7 +1445,7 @@ impl Me {
     /// A value edited in the editor, in the copies of `patch` on this ME: preview, the fresh copies waiting for a
     /// take, keys off air; PGM and keys on air only with `on_air`.
     fn edit_value(&mut self, patch: &str, param: &str, value: serde_json::Value, on_air: bool) {
-        let mut targets: Vec<&Arc<Source>> = vec![];
+        let mut targets: Vec<&Arc<SceneThread>> = vec![];
         targets.extend(self.pvw.iter().chain(self.fresh.src.iter()));
         if on_air {
             targets.extend(self.pgm.iter());
@@ -1957,7 +1957,7 @@ impl Me {
         let period = 1.0 / self.fps_cfg.max(1.0);
         let pvw_due = self.auto.is_some() || dt <= 1.25 * period || self.frame % 4 == 0;
         // on air every frame (or as capped); behind: off-air keys like the preview
-        let tick = |s: &Arc<Source>| s.tick(self.tick, self.pool.cap(&s.name));
+        let tick = |s: &Arc<SceneThread>| s.tick(self.tick, self.pool.cap(&s.name));
         if let Some(s) = &self.pgm {
             tick(s);
         }
@@ -2187,7 +2187,7 @@ fn is_card(r: &Route) -> bool {
 }
 
 /// `src` is the patch `name`, and running: a crashed or stuck one is loaded again when it is asked for.
-fn runs(src: &Option<Arc<Source>>, name: &str) -> bool {
+fn runs(src: &Option<Arc<SceneThread>>, name: &str) -> bool {
     src.as_ref().is_some_and(|s| s.name == name && s.healthy())
 }
 
@@ -2432,7 +2432,7 @@ mod tests {
         let src = pool.source(&e, (32, 18), true, false, gl.share_group(), Default::default(), String::new()).unwrap();
         let mut d = KeyLayer { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
         let until = Instant::now() + Duration::from_secs(5);
-        while src.status() != super::super::source::Status::Ready && Instant::now() < until {
+        while src.status() != super::super::scene_thread::Status::Ready && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert_eq!(src.out_seconds(), None, "no out animation: a fade");

@@ -1,4 +1,5 @@
-//! A patch on its own thread with its own GL context (in the MEs' share group). Loading a patch (JSON, ops,
+//! A scene on its own thread (`SceneThread`; comments also say "source") with its own GL context (in the MEs'
+//! share group). Loading a patch (JSON, ops,
 //! shaders, images, fonts) and rendering a heavy one then stall only this thread: the ME keeps mixing and
 //! presenting the program at its pace, with the newest frame each source has.
 //!
@@ -106,7 +107,7 @@ const STUCK: Duration = Duration::from_secs(3);
 /// How long the end waits for the threads of dropped sources.
 const ORPHANS_WAIT: Duration = Duration::from_secs(10);
 
-struct State {
+struct SceneState {
     status: Status,
     /// since when it renders its current frame (waiting for a GL turn does not count)
     busy: Option<Instant>,
@@ -143,9 +144,9 @@ struct State {
     missed: u64,
 }
 
-impl State {
-    fn new(held: bool) -> State {
-        State {
+impl SceneState {
+    fn new(held: bool) -> SceneState {
+        SceneState {
         status: Status::Loading,
         busy: None,
         tick: Tick::default(),
@@ -169,26 +170,27 @@ impl State {
     }
 }
 
-struct Shared {
-    state: Mutex<State>,
+/// What the handle and its thread share.
+struct ThreadLink {
+    state: Mutex<SceneState>,
     wake: Condvar,
     frames: Slots,
 }
 
-/// The ME's side of a source.
-pub struct Source {
+/// The handle of a scene thread (the MEs' side).
+pub struct SceneThread {
     pub name: String,
     /// the size it renders at (set at the start: another one is another source)
     pub scale: Scale,
-    shared: Arc<Shared>,
+    shared: Arc<ThreadLink>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-impl Source {
+impl SceneThread {
     /// Starts loading `patch` on a new thread (returns at once; see `status`).
-    pub fn spawn(name: String, patch: String, group: ShareGroup, size: (i32, i32), scale: Scale, held: bool, log: Log, tag: String) -> Result<Source, String> {
-        let shared = Arc::new(Shared {
-            state: Mutex::new(State::new(held)),
+    pub fn spawn(name: String, patch: String, group: ShareGroup, size: (i32, i32), scale: Scale, held: bool, log: Log, tag: String) -> Result<SceneThread, String> {
+        let shared = Arc::new(ThreadLink {
+            state: Mutex::new(SceneState::new(held)),
             wake: Condvar::new(),
             frames: Slots::default(),
         });
@@ -204,7 +206,7 @@ impl Source {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(Source { name, scale, shared, thread: Some(thread) })
+        Ok(SceneThread { name, scale, shared, thread: Some(thread) })
     }
 
     pub fn status(&self) -> Status {
@@ -319,7 +321,7 @@ impl Source {
     }
 }
 
-impl Drop for Source {
+impl Drop for SceneThread {
     fn drop(&mut self) {
         self.shared.state.lock().unwrap().quit = true;
         self.shared.wake.notify_all();
@@ -359,7 +361,7 @@ fn join_within(wait: Duration) {
 /// patch hears itself (0..2, 1: as it is).
 pub const AUDIO: &str = "@audio";
 
-fn run(sh: &Shared, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i32), scale: Scale, log: &Log, tag: &str) -> Result<(), String> {
+fn run(sh: &ThreadLink, name: &str, patch: &str, group: ShareGroup, (w, h): (i32, i32), scale: Scale, log: &Log, tag: &str) -> Result<(), String> {
     let t0 = Instant::now();
     let guard = gl::serial();
     // the patch renders at (rw, rh); its slots (what the MEs read) are at the full size
@@ -736,8 +738,8 @@ mod tests {
     /// A frame counts as missed when the next one is due before the thread began it.
     #[test]
     fn counts_missed_frames() {
-        let shared = Arc::new(Shared { state: Mutex::new(State::new(false)), wake: Condvar::new(), frames: Slots::default() });
-        let s = Source { name: "x".into(), scale: Scale::default(), shared: shared.clone(), thread: None };
+        let shared = Arc::new(ThreadLink { state: Mutex::new(SceneState::new(false)), wake: Condvar::new(), frames: Slots::default() });
+        let s = SceneThread { name: "x".into(), scale: Scale::default(), shared: shared.clone(), thread: None };
         let tick = |n, cap| s.tick(Tick::frame(n, 50.0), Cap { fps: cap, ..Default::default() });
         let began = || shared.state.lock().unwrap().fresh = false;
         tick(1, 0.0);
@@ -763,7 +765,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gl = Headless::new(16, 16).unwrap();
         let log: Log = Default::default();
-        let s = Source::spawn("boom".into(), CRASH_TEST.into(), gl.share_group(), (16, 16), Scale::default(), false, log.clone(), String::new()).unwrap();
+        let s = SceneThread::spawn("boom".into(), CRASH_TEST.into(), gl.share_group(), (16, 16), Scale::default(), false, log.clone(), String::new()).unwrap();
         let t = Instant::now();
         let mut tick = 0;
         while !s.failed() && t.elapsed() < Duration::from_secs(10) {
@@ -802,9 +804,9 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gl = Headless::new(16, 16).unwrap();
         STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
-        let s = Source::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), Scale::default(), false, Default::default(), String::new()).unwrap();
+        let s = SceneThread::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), Scale::default(), false, Default::default(), String::new()).unwrap();
         let mut n = 0;
-        let mut until = |s: &Source, done: &dyn Fn(&Source) -> bool| {
+        let mut until = |s: &SceneThread, done: &dyn Fn(&SceneThread) -> bool| {
             let t = Instant::now();
             while !done(s) && t.elapsed() < Duration::from_secs(10) {
                 n += 1;
@@ -825,7 +827,7 @@ mod tests {
 
         // one that is still stuck at the end
         STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
-        let s = Source::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), Scale::default(), false, Default::default(), String::new()).unwrap();
+        let s = SceneThread::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), Scale::default(), false, Default::default(), String::new()).unwrap();
         until(&s, &|s| s.stuck());
         drop(s);
         let t = Instant::now();
@@ -863,7 +865,7 @@ mod tests {
                 _ if k < 8 => (CRASH_TEST, Scale::default()),
                 _ => ("/no/such/patch.json", Scale::default()),
             };
-            let s = Source::spawn("leak".into(), patch.into(), gl.share_group(), (64, 36), scale, false, Default::default(), String::new()).unwrap();
+            let s = SceneThread::spawn("leak".into(), patch.into(), gl.share_group(), (64, 36), scale, false, Default::default(), String::new()).unwrap();
             for t in 1..6 {
                 s.tick(Tick::frame(t, 50.0), Cap::default());
                 std::thread::sleep(Duration::from_millis(20));
@@ -890,7 +892,7 @@ mod tests {
     fn its_time_is_the_show_clocks() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gl = Headless::new(16, 16).unwrap();
-        let s = Source::spawn("times".into(), TIMES_TEST.into(), gl.share_group(), (16, 16), Scale::default(), true, Default::default(), String::new()).unwrap();
+        let s = SceneThread::spawn("times".into(), TIMES_TEST.into(), gl.share_group(), (16, 16), Scale::default(), true, Default::default(), String::new()).unwrap();
         let t0 = Instant::now();
         while s.status() == Status::Loading && t0.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(5));
@@ -938,7 +940,7 @@ mod tests {
         let file = content_file(&dir).unwrap();
         assert_eq!(Kind::of(&file), Kind::Isf);
         let gl = Headless::new(16, 16).unwrap();
-        let s = Source::spawn("red".into(), file.to_string_lossy().into_owned(), gl.share_group(), (16, 16), Scale::default(), false, Default::default(), String::new()).unwrap();
+        let s = SceneThread::spawn("red".into(), file.to_string_lossy().into_owned(), gl.share_group(), (16, 16), Scale::default(), false, Default::default(), String::new()).unwrap();
         s.set_param("amount", serde_json::json!(1.0));
         let t = Instant::now();
         while s.status() != Status::Ready && t.elapsed() < Duration::from_secs(10) {
@@ -972,7 +974,7 @@ mod tests {
         let gl = Headless::new(32, 16).unwrap();
         let scale = Scale { div: 4, dither: true };
         assert_eq!(scale.of(32, 16), (8, 4));
-        let s = Source::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 16), scale, false, Default::default(), String::new()).unwrap();
+        let s = SceneThread::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 16), scale, false, Default::default(), String::new()).unwrap();
         let t = Instant::now();
         while s.status() != Status::Ready && t.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(20));
@@ -1005,7 +1007,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let patch = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video/01-bg-gradient/patch.json");
         let gl = Headless::new(16, 16).unwrap();
-        let s = Source::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 18), Scale::default(), false, Default::default(), String::new()).unwrap();
+        let s = SceneThread::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 18), Scale::default(), false, Default::default(), String::new()).unwrap();
         let cap = Cap { fps: 2.0, blend: true };
         let t = Instant::now();
         let mut tick = 0;
