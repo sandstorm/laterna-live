@@ -1,13 +1,21 @@
 //! A cables patch as a live source (`laterna_source::Source`): its variables and its shaders' uniforms become
 //! controls, its number variables the numbers it publishes.
 
+mod combined_controls;
+mod images;
+mod marks;
+mod shader_uniforms;
+mod variables;
+
 use std::path::Path;
-
-use serde_json::Value as Json;
-
-use crate::engine::{Engine, Value};
 use laterna_base_gl::{GLuint, OffscreenGlContext};
-use laterna_source::{Env, Param, ParamKind, ParamValue, Source};
+use laterna_source::{Env, Param, ParamValue, Source};
+use serde_json::Value as Json;
+use crate::engine::{Engine, Value};
+use combined_controls::{group_rgb, pair_xy};
+use images::images;
+use shader_uniforms::shader_uniforms;
+use variables::variables;
 
 /// Variables set or read from outside the patch: `onAir` (1 while it is on air), `outSeconds` (how long it takes to go);
 /// not controls.
@@ -58,247 +66,6 @@ impl Patch {
         params.extend(images(&e));
         Ok((Patch { engine: e, base, logged: 0, note, params, uniform_ports, pairs }, report))
     }
-}
-
-/// The patch's variables. The title of the op setting one (renamed in the editor) can carry marks, as a shader
-/// uniform's comment does: "speed  range 0 4" gives a slider, "hidden" no control.
-fn variables(e: &Engine) -> Vec<Param> {
-    let mut marks = std::collections::HashMap::new();
-    for o in e.ops.iter().filter(|o| o.name.starts_with("Ops.Vars.VarSet") && !o.title.is_empty()) {
-        if let Some(p) = o.ports.iter().copied().find(|&p| e.ports[p].name == "Variable") {
-            marks.insert(e.ports[p].value.as_str().to_string(), parse_marks(&o.title));
-        }
-    }
-    let mut out = vec![];
-    for (name, v) in e.var_list() {
-        let m = marks.get(&name).cloned().unwrap_or_default();
-        if name.starts_with('_') || SWITCHER_VARS.contains(&name.as_str()) || m.hidden {
-            continue;
-        }
-        let (kind, default) = match v {
-            Value::Num(n) => (ParamKind::Float { min: m.range.map(|r| r.0), max: m.range.map(|r| r.1) }, ParamValue::Float(n)),
-            Value::Bool(b) => (ParamKind::Bool, ParamValue::Bool(b)),
-            Value::Str(s) => (ParamKind::Text, ParamValue::Text(s.to_string())),
-            _ => continue,
-        };
-        out.push(Param { label: name.clone(), name, kind, default });
-    }
-    out
-}
-
-/// Ops whose GLSL uniforms are ports (cables' CustomShader).
-const SHADER_OPS: [&str; 1] = ["Ops.Gl.Shader.CustomShader_v2"];
-
-/// A uniform declaration: type, name and what its line comment says (`// range 0 1`, `// hidden`, `// color`).
-#[derive(Debug, PartialEq)]
-struct Uniform {
-    ty: String,
-    name: String,
-    range: Option<(f64, f64)>,
-    hidden: bool,
-    color: bool,
-}
-
-/// What a uniform's comment or a variable op's title says about its control.
-#[derive(Clone, Debug, Default, PartialEq)]
-struct Marks {
-    range: Option<(f64, f64)>,
-    hidden: bool,
-    color: bool,
-}
-
-/// "range <min> <max>", "hidden", "color" anywhere in a text.
-fn parse_marks(text: &str) -> Marks {
-    let text = text.to_lowercase();
-    let mut words = text.split_whitespace();
-    let mut m = Marks::default();
-    while let Some(w) = words.next() {
-        match w {
-            "range" => {
-                let a = words.next().and_then(|x| x.parse().ok());
-                let b = words.next().and_then(|x| x.parse().ok());
-                m.range = a.zip(b);
-            }
-            "hidden" => m.hidden = true,
-            "color" | "colour" => m.color = true,
-            _ => {}
-        }
-    }
-    m
-}
-
-/// "UNI <type> <name>[, <name>]; // comment" and "uniform ..." lines of GLSL.
-fn parse_uniforms(src: &str) -> Vec<Uniform> {
-    let mut out = vec![];
-    for line in src.lines() {
-        let (code, comment) = line.split_once("//").unwrap_or((line, ""));
-        let Marks { range, hidden, color } = parse_marks(comment);
-        for stmt in code.split(';') {
-            let w: Vec<&str> = stmt.split_whitespace().collect();
-            if w.len() < 3 || (w[0] != "UNI" && w[0] != "uniform") {
-                continue;
-            }
-            for n in w[2..].join("").split(',').filter(|n| !n.is_empty() && !n.contains('[')) {
-                out.push(Uniform { ty: w[1].to_string(), name: n.to_string(), range, hidden, color });
-            }
-        }
-    }
-    out
-}
-
-/// The controls of a patch's shaders: each uniform port of a CustomShader that is not linked (a linked one is
-/// driven by the patch: time, resolution, audio), as a float / bool / point / colour. Name "shader/<uniform>",
-/// label the uniform's name; shaders declaring the same uniform (passes of one effect) share the control.
-/// Not: textures, matrices, arrays, uniforms starting with "_" or marked `// hidden`.
-fn shader_uniforms(e: &Engine) -> Vec<(Param, Vec<Vec<crate::engine::PortId>>)> {
-    let mut out: Vec<(Param, Vec<Vec<crate::engine::PortId>>)> = vec![];
-    for slot in e.ops.iter().filter(|o| SHADER_OPS.contains(&o.name.as_str())) {
-        let port = |name: &str| slot.ports.iter().copied().find(|&p| e.ports[p].name == name);
-        let code = |name: &str| port(name).map(|p| e.ports[p].value.as_str().to_string()).unwrap_or_default();
-        let mut seen = std::collections::HashSet::new();
-        for u in parse_uniforms(&code("Vertex Code")).into_iter().chain(parse_uniforms(&code("Fragment Code"))) {
-            if u.hidden || u.name.starts_with('_') || !seen.insert(u.name.clone()) {
-                continue;
-            }
-            let comps: &[&str] = match u.ty.as_str() {
-                "vec2" => &["X", "Y"],
-                "vec3" => &["X", "Y", "Z"],
-                "vec4" => &["X", "Y", "Z", "W"],
-                _ => &[""],
-            };
-            let ports: Option<Vec<_>> = comps.iter().map(|c| port(&if c.is_empty() { u.name.clone() } else { format!("{} {}", u.name, c) })).collect();
-            let Some(ports) = ports else { continue };
-            if ports.iter().any(|&p| !e.ports[p].links.is_empty()) {
-                continue;
-            }
-            let num = |p: crate::engine::PortId| match &e.ports[p].value {
-                Value::Num(n) => *n,
-                Value::Bool(b) => *b as i32 as f64,
-                _ => 0.0,
-            };
-            let looks_color = u.color || u.name.to_lowercase().contains("col");
-            let (kind, default) = match (u.ty.as_str(), comps.len()) {
-                ("float" | "int", _) => (ParamKind::Float { min: u.range.map(|r| r.0), max: u.range.map(|r| r.1) }, ParamValue::Float(num(ports[0]))),
-                ("bool", _) => (ParamKind::Bool, ParamValue::Bool(num(ports[0]) != 0.0)),
-                ("vec2", _) => {
-                    let (min, max) = (u.range.map(|r| [r.0, r.0]), u.range.map(|r| [r.1, r.1]));
-                    (ParamKind::Point { min, max }, ParamValue::Point([num(ports[0]), num(ports[1])]))
-                }
-                ("vec3" | "vec4", n) if looks_color => {
-                    let a = if n == 4 { num(ports[3]) } else { 1.0 };
-                    (ParamKind::Color, ParamValue::Color([num(ports[0]), num(ports[1]), num(ports[2]), a]))
-                }
-                _ => continue,
-            };
-            let name = format!("shader/{}", u.name);
-            match out.iter_mut().find(|(p, _)| p.name == name) {
-                // another pass of the effect: same control, if it is the same kind
-                Some((p, groups)) => {
-                    if std::mem::discriminant(&p.kind) == std::mem::discriminant(&kind) {
-                        groups.push(ports);
-                    }
-                }
-                None => out.push((Param { name, label: u.name.clone(), kind, default }, vec![ports])),
-            }
-        }
-    }
-    out
-}
-
-/// Three number variables named <prefix>R, <prefix>G and <prefix>B (e.g. "tint R", "tint G", "tint B") become one
-/// colour control named "<r>|<g>|<b>", labelled with the prefix, at the place of the R one. Returns its parts.
-fn group_rgb(params: &mut Vec<Param>) -> std::collections::HashMap<String, Vec<String>> {
-    let mut groups = std::collections::HashMap::new();
-    let mut i = 0;
-    while i < params.len() {
-        let r = &params[i];
-        let prefix = match (&r.kind, r.name.strip_suffix('R')) {
-            (ParamKind::Float { .. }, Some(p)) if !p.is_empty() && !r.name.contains('/') => p.to_string(),
-            _ => {
-                i += 1;
-                continue;
-            }
-        };
-        let find = |c: char| params.iter().position(|p| p.name == format!("{prefix}{c}") && matches!(p.kind, ParamKind::Float { .. }));
-        let (Some(g), Some(b)) = (find('G'), find('B')) else {
-            i += 1;
-            continue;
-        };
-        let names: Vec<String> = [i, g, b].iter().map(|&k| params[k].name.clone()).collect();
-        let num = |k: usize| params[k].default.as_f64().unwrap_or(0.0);
-        let label = prefix.trim_end_matches(['_', ' ', '-']);
-        let c = Param {
-            name: names.join("|"),
-            label: if label.is_empty() { "color".into() } else { label.to_string() },
-            kind: ParamKind::Color,
-            default: ParamValue::Color([num(i), num(g), num(b), 1.0]),
-        };
-        groups.insert(c.name.clone(), names.clone());
-        params[i] = c;
-        params.retain(|p| p.name != names[1] && p.name != names[2]);
-        i = params.iter().position(|p| p.name == names.join("|")).unwrap() + 1;
-    }
-    groups
-}
-
-/// Two number controls named <prefix>X and <prefix>Y (posX / posY, x / y; variables or uniforms alike) become one
-/// XY control named "<x name>|<y name>", labelled with the prefix, at the place of the X one. Returns its parts.
-fn pair_xy(params: &mut Vec<Param>) -> std::collections::HashMap<String, Vec<String>> {
-    let mut pairs = std::collections::HashMap::new();
-    let mut i = 0;
-    while i < params.len() {
-        let x = &params[i];
-        let (ParamKind::Float { min: xmin, max: xmax }, Some(prefix)) = (&x.kind, x.name.strip_suffix('X').or_else(|| x.name.strip_suffix('x'))) else {
-            i += 1;
-            continue;
-        };
-        let up = x.name.ends_with('X');
-        let y_name = format!("{}{}", prefix, if up { 'Y' } else { 'y' });
-        let Some(j) = params.iter().position(|p| p.name == y_name && matches!(p.kind, ParamKind::Float { .. })) else {
-            i += 1;
-            continue;
-        };
-        let ParamKind::Float { min: ymin, max: ymax } = params[j].kind else { unreachable!() };
-        let both = |a: Option<f64>, b: Option<f64>| a.zip(b).map(|(a, b)| [a, b]);
-        let label = x.label.strip_suffix(['X', 'x']).unwrap_or(&x.label).trim_end_matches(['_', ' ', '-']);
-        let xy = Param {
-            name: format!("{}|{}", x.name, y_name),
-            label: if label.is_empty() { "xy".into() } else { label.to_string() },
-            kind: ParamKind::Point { min: both(*xmin, ymin), max: both(*xmax, ymax) },
-            default: ParamValue::Point([x.default.as_f64().unwrap_or(0.0), params[j].default.as_f64().unwrap_or(0.0)]),
-        };
-        pairs.insert(xy.name.clone(), vec![x.name.clone(), y_name]);
-        params[i] = xy;
-        params.remove(j);
-        if j < i {
-            i -= 1;
-        }
-        i += 1;
-    }
-    pairs
-}
-
-/// Ops showing an image file (their port "File").
-const IMAGE_OPS: [&str; 2] = ["Ops.Gl.Texture_v3", "Ops.Gl.Texture_v2"];
-
-/// The image files of a patch's texture ops whose File port nothing links: controls "port/<op id>/File" (set
-/// through `set_param`), labelled "image" (numbered when there are several).
-fn images(e: &Engine) -> Vec<Param> {
-    let ports: Vec<(String, ParamValue)> = e
-        .ops
-        .iter()
-        .filter(|o| IMAGE_OPS.contains(&o.name.as_str()))
-        .filter_map(|o| {
-            let p = o.ports.iter().copied().find(|&p| e.ports[p].name == "File")?;
-            e.ports[p].links.is_empty().then(|| (o.id.clone(), ParamValue::Text(e.ports[p].value.as_str())))
-        })
-        .collect();
-    let n = ports.len();
-    ports
-        .into_iter()
-        .enumerate()
-        .map(|(k, (op, default))| Param { name: format!("port/{}/File", op), label: if n > 1 { format!("image {}", k + 1) } else { "image".into() }, kind: ParamKind::Image, default })
-        .collect()
 }
 
 /// A control's value as a port or variable takes it: a number, a bool, a string (a colour or point: its numbers).
@@ -391,8 +158,11 @@ impl Source for Patch {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use laterna_source::ParamKind;
     use serde_json::json;
+    use super::*;
+    use super::images::IMAGE_OPS;
+    use super::shader_uniforms::SHADER_OPS;
 
     fn value(v: Json) -> ParamValue {
         ParamValue::from_json(&v).unwrap()
@@ -694,16 +464,6 @@ mod tests {
         assert!(live() <= after_warmup, "live textures grew from {} to {} over 60 text changes", after_warmup, live());
     }
 
-    #[test]
-    fn uniform_declarations_and_comments() {
-        let u = parse_uniforms("IN vec2 texCoord;\nUNI float resX;\nUNI float speed; // range 0 2\nUNI vec3 tint; // colour\nuniform bool a, b;\nUNI float _hid;\nUNI float k[4];\nUNI sampler2D tex; // hidden");
-        let names: Vec<(&str, &str)> = u.iter().map(|u| (u.ty.as_str(), u.name.as_str())).collect();
-        assert_eq!(names, [("float", "resX"), ("float", "speed"), ("vec3", "tint"), ("bool", "a"), ("bool", "b"), ("float", "_hid"), ("sampler2D", "tex")]);
-        assert_eq!(u[1].range, Some((0.0, 2.0)));
-        assert!(u[2].color && u[6].hidden && !u[0].color);
-    }
-
-    /// A CustomShader's unlinked uniforms are controls (a linked one is not); setting one reaches its ports.
     #[test]
     fn shader_uniforms_are_params() {
         let _gl = laterna_base_gl::TEST_LOCK.lock();
