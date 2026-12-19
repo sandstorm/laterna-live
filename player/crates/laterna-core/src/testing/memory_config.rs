@@ -41,14 +41,14 @@ impl ConfigStore for MemoryConfig {
         Ok(self.config.lock().clone())
     }
     fn mes(&self) -> Option<Value> {
-        let c = self.config.lock();
-        let mes: Vec<Value> = c.mes.iter().map(|m| serde_json::json!({"name": m.name, "keys": m.config.keys, "fps": m.config.fps.map(Rate::to_fps_2)})).collect();
-        Some(serde_json::json!({"fps": c.fps.map(Rate::to_fps_2), "mes": mes}))
+        let config = self.config.lock();
+        let mes: Vec<Value> = config.mes.iter().map(|me| serde_json::json!({"name": me.name, "keys": me.config.keys, "fps": me.config.fps.map(Rate::to_fps_2)})).collect();
+        Some(serde_json::json!({"fps": config.fps.map(Rate::to_fps_2), "mes": mes}))
     }
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
-        let mut s = self.saved.lock();
-        s.routes = Some(routes.to_vec());
-        s.windows.extend(windows.clone());
+        let mut saved = self.saved.lock();
+        saved.routes = Some(routes.to_vec());
+        saved.windows.extend(windows.clone());
         Ok(())
     }
     fn save_fps(&self, fps: Rate) -> Result<(), String> {
@@ -57,37 +57,49 @@ impl ConfigStore for MemoryConfig {
     }
     fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String> {
         self.saved.lock().mes = Some(mes.clone());
-        let mut c = self.config.lock();
-        let old = c.clone();
-        let mut out = vec![];
+        let mut config = self.config.lock();
+        let old = config.clone();
+        let mut edited = vec![];
         let mut renamed = vec![];
-        for m in mes.as_array().ok_or("a list of MEs")? {
-            let name = m["name"].as_str().ok_or("an ME without a name")?.to_string();
-            let was = m["was"].as_str();
-            let mut spec = was.and_then(|w| old.mes.iter().find(|s| s.name == w)).cloned().unwrap_or(MeSpec { name: name.clone(), config: Default::default(), routes: vec![], window: None });
-            let num = |k: &str| m[k].as_u64();
-            spec.config = MeConfig { width: num("width").map(|v| v as i32), height: num("height").map(|v| v as i32), keys: num("keys").map(|v| v as usize), fps: m["fps"].as_f64().and_then(Rate::from_fps) };
-            for r in spec.routes.iter_mut() {
-                r.me = name.clone();
+        for me in mes.as_array().ok_or("a list of MEs")? {
+            let spec = edited_me(me, &old.mes)?;
+            if let Some(was) = me["was"].as_str().filter(|was| *was != spec.name) {
+                renamed.push((was.to_string(), spec.name.clone()));
             }
-            if let Some(w) = was.filter(|w| *w != name) {
-                renamed.push((w.to_string(), name.clone()));
-            }
-            spec.name = name;
-            out.push(spec);
+            edited.push(spec);
         }
-        c.mes = out;
+        config.mes = edited;
         *self.before.lock() = Some(old);
         Ok(renamed)
     }
     fn take_back(&self) -> Result<bool, String> {
         self.saved.lock().mes = None;
         match self.before.lock().take() {
-            Some(b) => {
-                *self.config.lock() = b;
+            Some(before) => {
+                *self.config.lock() = before;
                 Ok(true)
             }
             None => Ok(false),
         }
     }
+}
+
+/// An ME as the setup page sends it (`{"was", "name", "width", "height", "keys", "fps"}`): the old one's routes (on
+/// the new name) and window, the new settings.
+fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
+    let name = me["name"].as_str().ok_or("an ME without a name")?.to_string();
+    let old = me["was"].as_str().and_then(|was| old_mes.iter().find(|spec| spec.name == was));
+    let mut spec = old.cloned().unwrap_or(MeSpec { name: name.clone(), config: Default::default(), routes: vec![], window: None });
+    let number = |key: &str| me[key].as_u64();
+    spec.config = MeConfig {
+        width: number("width").map(|w| w as i32),
+        height: number("height").map(|h| h as i32),
+        keys: number("keys").map(|k| k as usize),
+        fps: me["fps"].as_f64().and_then(Rate::from_fps),
+    };
+    for route in spec.routes.iter_mut() {
+        route.me = name.clone();
+    }
+    spec.name = name;
+    Ok(spec)
 }

@@ -1,7 +1,8 @@
-//! Banks, as on a mixing desk: eight sets of columns per ME, one of them on control surfaces at a time. Which scene sits where is free (a scene on several banks, gaps); an ME without an own arrangement has its scenes
-//! one after the other, as many to a bank as it has columns. In the state:
-//! `"banks": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after the
-//! other; scenes in columns past "cols" are kept but not shown; no name: shown as the groups the bank's scenes are from).
+//! Banks, as on a mixing desk: eight sets of columns per ME, one of them on control surfaces at a time. Which scene
+//! sits where is free (a scene on several banks, gaps); an ME without an arrangement of its own has its scenes one
+//! after the other, as many to a bank as it has columns. In the state:
+//! `"banks": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after
+//! the other; scenes in columns past "cols" are kept but not shown; no name: named after the groups of its scenes).
 
 use serde_json::Value;
 
@@ -17,39 +18,48 @@ pub type Slots = Vec<Vec<Option<usize>>>;
 
 /// The scenes with a button on this ME, group by group: the state's order first, the rest as the catalog lists them.
 fn in_order(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Vec<usize> {
-    let mut cols: Vec<usize> = state.order().iter().filter_map(|id| scenes.iter().position(|e| e.id == *id)).collect();
-    for i in 0..scenes.len() {
-        if !cols.contains(&i) {
-            cols.push(i);
+    let mut columns: Vec<usize> = state.order().iter().filter_map(|id| index_of(scenes, id)).collect();
+    for index in 0..scenes.len() {
+        if !columns.contains(&index) {
+            columns.push(index);
         }
     }
-    cols.sort_by_key(|&i| scenes[i].group);
+    columns.sort_by_key(|&index| scenes[index].group);
     let rows: Vec<String> = std::iter::once("pvw".to_string()).chain((1..=keys).map(|k| format!("key{}", k))).collect();
-    cols.into_iter().filter(|&i| rows.iter().any(|r| state.visible(me, r, &scenes[i]))).collect()
+    columns.into_iter().filter(|&index| rows.iter().any(|row| state.visible(me, row, &scenes[index]))).collect()
+}
+
+fn index_of(scenes: &[Scene], id: &str) -> Option<usize> {
+    scenes.iter().position(|scene| scene.id == id)
 }
 
 /// The banks of an ME (the page has the same: operate/banks.js `banksOf`).
 pub fn banks(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Slots {
     let own = state.banks(me);
-    let mut all: Slots = match own.and_then(|l| l.slots.as_ref()) {
-        Some(ls) => ls.iter().map(|l| l.iter().map(|id| id.as_ref().and_then(|id| scenes.iter().position(|e| e.id == *id))).collect()).collect(),
-        None => in_order(state, me, scenes, keys).chunks(own.map_or(*COLS.start(), |l| l.cols) as usize).map(|c| c.iter().map(|i| Some(*i)).collect()).collect(),
+    let mut all: Slots = match own.and_then(|banks| banks.slots.as_ref()) {
+        Some(arranged) => arranged.iter().map(|bank| bank.iter().map(|id| id.as_deref().and_then(|id| index_of(scenes, id))).collect()).collect(),
+        None => {
+            let columns = own.map_or(*COLS.start(), |banks| banks.cols) as usize;
+            in_order(state, me, scenes, keys).chunks(columns).map(|bank| bank.iter().copied().map(Some).collect()).collect()
+        }
     };
     all.resize(BANKS, vec![]);
     all
 }
 
 /// An ME's banks with what is not understood left out.
-pub fn cleaned(l: MeBanks) -> MeBanks {
-    let slots = l.slots.map(|ls| ls.into_iter().take(BANKS).map(|l| l.into_iter().take(*COLS.end() as usize).collect()).collect());
-    let names = l.names.filter(|ns| ns.iter().any(|n| n.as_str().and_then(clean_name).is_some())).map(|ns| ns.iter().take(BANKS).map(|n| Value::String(n.as_str().and_then(clean_name).unwrap_or_default())).collect());
-    MeBanks { cols: l.cols.clamp(*COLS.start(), *COLS.end()), slots, names }
+pub fn cleaned(banks: MeBanks) -> MeBanks {
+    let slots = banks.slots.map(|arranged| arranged.into_iter().take(BANKS).map(|bank| bank.into_iter().take(*COLS.end() as usize).collect()).collect());
+    let clean = |name: &Value| name.as_str().and_then(clean_name);
+    let names = banks.names.filter(|names| names.iter().any(|name| clean(name).is_some()));
+    let names = names.map(|names| names.iter().take(BANKS).map(|name| Value::String(clean(name).unwrap_or_default())).collect());
+    MeBanks { cols: banks.cols.clamp(*COLS.start(), *COLS.end()), slots, names }
 }
 
 /// A name from the page: one short line (None: empty, so the usual one).
-pub fn clean_name(v: &str) -> Option<String> {
-    let s: String = v.trim().chars().filter(|c| !c.is_control()).take(60).collect();
-    (!s.is_empty()).then_some(s)
+pub fn clean_name(name: &str) -> Option<String> {
+    let line: String = name.trim().chars().filter(|c| !c.is_control()).take(60).collect();
+    (!line.is_empty()).then_some(line)
 }
 
 #[cfg(test)]

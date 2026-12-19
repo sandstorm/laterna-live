@@ -1,10 +1,11 @@
-//! `ShowState`: what a show keeps between two runs, as one value (see the module's comment for its JSON).
+//! `ShowState`: what a show keeps between two runs, as one value, and its JSON (`<show>/state.json`).
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::show::banks;
 use crate::show::catalog::Scene;
 use super::beat::BeatSettings;
 use super::layout::{row_name, Layout, MeBanks};
@@ -28,7 +29,19 @@ pub struct OnAir {
     pub pvw: Option<String>,
 }
 
-/// See the module's comment.
+/// What a show keeps between two runs. Its JSON, field by field (the page reads it as "layout"):
+///
+/// ```json
+/// {"version": 3, "order": [id], "roles": {id: "key"}, "restart": {id: bool}, "cap": {id: {"fps", "blend"}},
+///  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "banks": {ME: …},
+///  "names": {id: name}, "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
+///  "anims": {id: {name: follow}}, "animsOff": {id: {name: {mode: follow}}},
+///  "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness": {ME: 0..1}, "on": {ME: {"pgm", "pvw"}},
+///  "beat": {…} | null, "sel": id | null}
+/// ```
+/// A scene not in "roles" is a background. A value or follow that does not parse is left out with a warning
+/// (`lenient`). A field this version does not know is kept as it is (`other`), so a newer version's data survives a
+/// run of an older one.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -101,8 +114,9 @@ impl Default for ShowState {
 
 impl ShowState {
     /// From JSON (a file, a test); what is not understood is left out (`lenient`, `cleaned`).
-    pub fn from_json(v: &Value) -> Result<ShowState, String> {
-        Ok(ShowState::deserialize(lenient::without_wrong(v.clone())).map_err(|e| e.to_string())?.cleaned())
+    pub fn from_json(json: &Value) -> Result<ShowState, String> {
+        let state = ShowState::deserialize(lenient::without_wrong(json.clone())).map_err(|e| e.to_string())?;
+        Ok(state.cleaned())
     }
 
     pub fn to_json(&self) -> Value {
@@ -113,27 +127,28 @@ impl ShowState {
     /// brightness 0..1, banks and names as the page can show them.
     fn cleaned(mut self) -> ShowState {
         self.version = VERSION;
-        self.cap.retain(|_, c| c.fps > 0.0);
-        for c in self.cap.values_mut() {
-            c.fps = c.fps.min(240.0);
+        self.cap.retain(|_, cap| cap.fps > 0.0);
+        for cap in self.cap.values_mut() {
+            cap.fps = cap.fps.min(240.0);
         }
-        self.scale.retain(|_, s| s.div == 2 || s.div == 4);
+        self.scale.retain(|_, scale| scale.div == 2 || scale.div == 4);
         for rows in self.vis.values_mut() {
             rows.retain(|row, _| row_name(row));
         }
-        for b in self.brightness.values_mut() {
-            *b = if b.is_finite() { b.clamp(0.0, 1.0) } else { 1.0 };
+        for brightness in self.brightness.values_mut() {
+            *brightness = if brightness.is_finite() { brightness.clamp(0.0, 1.0) } else { 1.0 };
         }
-        self.banks = self.banks.into_iter().map(|(me, l)| (me, crate::show::banks::cleaned(l))).collect();
-        self.names = self.names.into_iter().filter_map(|(id, n)| Some((id, crate::show::banks::clean_name(&n)?))).collect();
-        self.beat = self.beat.map(|b| BeatSettings::default().with(&serde_json::to_value(b).unwrap_or_default()));
+        self.banks = self.banks.into_iter().map(|(me, me_banks)| (me, banks::cleaned(me_banks))).collect();
+        self.names = self.names.into_iter().filter_map(|(id, name)| Some((id, banks::clean_name(&name)?))).collect();
+        self.beat = self.beat.map(|beat| BeatSettings::default().with(&serde_json::to_value(beat).unwrap_or_default()));
         self
     }
 
     /// With the page's layout; the rest (values, presets, brightness, …) stays.
-    pub fn with_layout(self, l: Layout) -> ShowState {
-        let names = l.names.iter().filter_map(|(id, n)| Some((id.clone(), n.as_str().and_then(crate::show::banks::clean_name)?))).collect();
-        ShowState { order: l.order, restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, banks: l.banks, names, ..self }.cleaned()
+    pub fn with_layout(self, layout: Layout) -> ShowState {
+        let names = layout.names.iter().filter_map(|(id, name)| Some((id.clone(), name.as_str().and_then(banks::clean_name)?))).collect();
+        let Layout { order, restart, cap, scale, vis, banks, .. } = layout;
+        ShowState { order, restart, cap, scale, vis, banks, names, ..self }.cleaned()
     }
 
     /// The columns' order, by id (the scenes not named follow as the catalog lists them).
@@ -187,14 +202,15 @@ impl ShowState {
         self.brightness.get(me).copied().unwrap_or(1.0)
     }
 
-    pub fn with_brightness(mut self, me: &str, v: f64) -> ShowState {
-        self.brightness.insert(me.to_string(), (v.clamp(0.0, 1.0) * 1000.0).round() / 1000.0);
+    /// With an ME's brightness, rounded to 0.001.
+    pub fn with_brightness(mut self, me: &str, brightness: f64) -> ShowState {
+        self.brightness.insert(me.to_string(), (brightness.clamp(0.0, 1.0) * 1000.0).round() / 1000.0);
         self
     }
 
     /// What an ME had on program and preview (None: nothing known).
     pub fn last_on(&self, me: &str) -> Option<LastOn> {
-        self.on.get(me).map(|o| (o.pgm.clone(), o.pvw.clone()))
+        self.on.get(me).map(|on| (on.pgm.clone(), on.pvw.clone()))
     }
 
     /// With what an ME has on program and preview.
@@ -205,9 +221,9 @@ impl ShowState {
 
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
     pub fn with_mes_renamed(mut self, renamed: &[(String, String)]) -> ShowState {
-        fn moved<T>(m: &mut BTreeMap<String, T>, renamed: &[(String, String)]) {
-            let out: Vec<(String, T)> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), m.remove(old)?))).collect();
-            m.extend(out);
+        fn moved<T>(by_me: &mut BTreeMap<String, T>, renamed: &[(String, String)]) {
+            let under_new_names: Vec<(String, T)> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), by_me.remove(old)?))).collect();
+            by_me.extend(under_new_names);
         }
         moved(&mut self.banks, renamed);
         moved(&mut self.vis, renamed);
@@ -218,10 +234,11 @@ impl ShowState {
 
     /// The button rule (the page's `visible`): the ME's setting, else "*", else by role (keys on the key rows,
     /// backgrounds on PVW / PGM); PGM follows PVW.
-    pub fn visible(&self, me: &str, row: &str, e: &Scene) -> bool {
+    pub fn visible(&self, me: &str, row: &str, scene: &Scene) -> bool {
         let row = if row == "pgm" { "pvw" } else { row };
-        let get = |m: &str| self.vis.get(m).and_then(|r| r.get(row)).and_then(|ids| ids.get(&e.id)).copied();
-        get(me).or(get("*")).unwrap_or(row.starts_with("key") == (self.role(&e.id) == Role::Key))
+        let set_for = |me: &str| self.vis.get(me).and_then(|rows| rows.get(row)).and_then(|ids| ids.get(&scene.id)).copied();
+        let by_role = row.starts_with("key") == (self.role(&scene.id) == Role::Key);
+        set_for(me).or(set_for("*")).unwrap_or(by_role)
     }
 }
 

@@ -4,12 +4,12 @@
 /// Threads closing failed outputs.
 static RETIRING: parking_lot::Mutex<Vec<std::thread::JoinHandle<()>>> = parking_lot::Mutex::new(Vec::new());
 
-/// Drops `o` on a thread of its own.
-pub fn retire_on_thread<T: Send + 'static>(o: T) {
-    if let Ok(t) = std::thread::Builder::new().name("close output".into()).spawn(move || drop(o)) {
+/// Drops `output` on a thread of its own.
+pub fn retire_on_thread<T: Send + 'static>(output: T) {
+    if let Ok(thread) = std::thread::Builder::new().name("close output".into()).spawn(move || drop(output)) {
         let mut all = RETIRING.lock();
         all.retain(|t| !t.is_finished());
-        all.push(t);
+        all.push(thread);
     }
 }
 

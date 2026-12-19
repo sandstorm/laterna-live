@@ -1,14 +1,8 @@
-//! Routing: which output shows what. Every ME makes feeds from its program: the whole program, the
-//! program without its keys (clean), each key alone or both keys (on transparent, for fill + key), each with or
-//! without FTB. An output (a DeckLink connector or pair, a Syphon server, a PNG sequence, the ME's output window)
-//! takes one feed of one ME, as an ATEM's aux outputs do.
-//!
-//! show.json: `"outputs": [{"decklink": "0:1080p50:fill", "me": "VIDEO", "feed": "clean", "ftb": true}, ...]`
-//! (`decklink` is a `--decklink` spec: device, mode, fill | key | fillkey | internal; or `"syphon": "<name>"`,
-//! `"png": "<dir>", "frames": [n, ...]`, `"window": true`). `feed`: program (default), clean, key1, key2, keys;
-//! `ftb`: the output fades with FTB (default true); `trim`: the output's own brightness, 0..1 (default 1, after the ME's).
+//! Routing: which output shows what. Every ME makes feeds from its program (`Feed`: all of it, without its keys,
+//! the keys alone), each with or without FTB. An output (`Sink`: a DeckLink connector or pair, a Syphon server, a
+//! PNG sequence, the ME's output window) takes one feed of one ME, as an ATEM's aux outputs do (`Route`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::{json, Value};
 
@@ -31,7 +25,7 @@ impl Feed {
             "" | "program" | "pgm" => Ok(Feed::Program),
             "clean" => Ok(Feed::Clean),
             "keys" => Ok(Feed::Keys),
-            d if d.starts_with("key") => match d[3..].parse::<usize>() {
+            key if key.starts_with("key") => match key[3..].parse::<usize>() {
                 Ok(n) if (1..=crate::show::config::MAX_KEYS).contains(&n) => Ok(Feed::Key(n - 1)),
                 _ => Err(format!("feed {}: key1..key{}", s, crate::show::config::MAX_KEYS)),
             },
@@ -60,6 +54,25 @@ pub enum Sink {
     Window,
 }
 
+impl Sink {
+    /// The sink an output's JSON names (None: none).
+    fn parse(fields: &serde_json::Map<String, Value>) -> Option<Sink> {
+        let text = |key: &str| fields.get(key).and_then(|value| value.as_str());
+        if let Some(spec) = text("decklink") {
+            Some(Sink::DeckLink(spec.trim().to_string()))
+        } else if let Some(name) = text("syphon") {
+            Some(Sink::Syphon(name.to_string()))
+        } else if let Some(dir) = text("png") {
+            let frames = fields.get("frames").and_then(|f| f.as_array()).map(|list| list.iter().filter_map(|n| n.as_u64()).collect()).unwrap_or_default();
+            Some(Sink::Png(dir.to_string(), frames))
+        } else if fields.get("window").and_then(|w| w.as_bool()) == Some(true) {
+            Some(Sink::Window)
+        } else {
+            None
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(as = "RouteJson"))]
 pub struct Route {
@@ -76,27 +89,25 @@ pub struct Route {
 }
 
 impl Route {
-    pub fn parse(v: &Value, default_me: Option<&str>) -> Result<Route, String> {
-        let o = v.as_object().ok_or("an output is not an object")?;
-        let s = |k: &str| o.get(k).and_then(|x| x.as_str());
-        let sink = if let Some(d) = s("decklink") {
-            Sink::DeckLink(d.trim().to_string())
-        } else if let Some(n) = s("syphon") {
-            Sink::Syphon(n.to_string())
-        } else if let Some(d) = s("png") {
-            let frames = o.get("frames").and_then(|f| f.as_array()).map(|a| a.iter().filter_map(|x| x.as_u64()).collect()).unwrap_or_default();
-            Sink::Png(d.to_string(), frames)
-        } else if o.get("window").and_then(|w| w.as_bool()) == Some(true) {
-            Sink::Window
-        } else {
-            return Err(format!("output {}: needs \"decklink\", \"syphon\", \"png\" or \"window\": true", v));
-        };
-        let me = s("me").or(default_me).ok_or(format!("output {}: which \"me\"?", v))?.to_string();
-        let feed = Feed::parse(s("feed").unwrap_or(""))?;
-        let ftb = o.get("ftb").and_then(|f| f.as_bool()).unwrap_or(true);
-        let trim = o.get("trim").and_then(|f| f.as_f64()).unwrap_or(1.0).clamp(0.0, 1.0);
-        let on = o.get("on").and_then(|f| f.as_bool()).unwrap_or(true);
-        Ok(Route { sink, me, feed, ftb, trim, on })
+    /// An output as show.json has it: `{"decklink": "0:1080p50:fill", "me": "VIDEO", "feed": "clean", "ftb": true}`.
+    /// The sink: `"decklink"` (a `--decklink` spec: device, mode, fill | key | fillkey | internal), `"syphon": name`,
+    /// `"png": dir, "frames": [n, ...]` or `"window": true`. `feed`: program (default), clean, key1, key2, keys;
+    /// `ftb`: fades with FTB (default true); `trim`: its own brightness 0..1 (default 1, after the ME's); `on`
+    /// (default true). Without "me": `default_me`.
+    pub fn parse(json: &Value, default_me: Option<&str>) -> Result<Route, String> {
+        let fields = json.as_object().ok_or("an output is not an object")?;
+        let text = |key: &str| fields.get(key).and_then(|value| value.as_str());
+        let flag = |key: &str| fields.get(key).and_then(|value| value.as_bool());
+        let sink = Sink::parse(fields).ok_or_else(|| format!("output {}: needs \"decklink\", \"syphon\", \"png\" or \"window\": true", json))?;
+        let me = text("me").or(default_me).ok_or(format!("output {}: which \"me\"?", json))?.to_string();
+        let feed = Feed::parse(text("feed").unwrap_or(""))?;
+        let trim = fields.get("trim").and_then(|t| t.as_f64()).unwrap_or(1.0).clamp(0.0, 1.0);
+        Ok(Route { sink, me, feed, ftb: flag("ftb").unwrap_or(true), trim, on: flag("on").unwrap_or(true) })
+    }
+
+    /// A program feed with FTB, on.
+    fn program(sink: Sink, me: &str) -> Route {
+        Route { sink, me: me.to_string(), feed: Feed::Program, ftb: true, trim: 1.0, on: true }
     }
 
     pub fn to_json(&self) -> Value {
@@ -123,10 +134,10 @@ impl Route {
         Route { on, ..self }
     }
 
-    /// the DeckLink device of the route (its spec's first part), for clash checks
+    /// The DeckLink device of the route (its spec's first part), for clash checks.
     pub fn decklink_device(&self) -> Option<&str> {
         match &self.sink {
-            Sink::DeckLink(d) => Some(d.split(':').next().unwrap_or("0")),
+            Sink::DeckLink(spec) => Some(spec.split(':').next().unwrap_or("0")),
             _ => None,
         }
     }
@@ -160,50 +171,50 @@ pub struct RouteJson {
 }
 
 /// The routes of the command line's output flags for a folder without show.json (`decklink`: specs separated by
-/// commas, `syphon`): program feeds with FTB.
-pub fn from_flags(me: &str, f: &HashMap<String, String>) -> Vec<Route> {
-    let mut out = vec![];
-    for d in f.get("decklink").map(|s| s.split(['\n', ',']).map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>()).unwrap_or_default() {
-        out.push(Route { sink: Sink::DeckLink(d.to_string()), me: me.to_string(), feed: Feed::Program, ftb: true, trim: 1.0, on: true });
+/// commas or lines, `syphon`: a name, or empty / "true" for "Laterna"): program feeds with FTB.
+pub fn from_flags(me: &str, flags: &HashMap<String, String>) -> Vec<Route> {
+    let decklink_specs = flags.get("decklink").into_iter().flat_map(|list| list.split(['\n', ','])).map(str::trim).filter(|spec| !spec.is_empty());
+    let mut routes: Vec<Route> = decklink_specs.map(|spec| Route::program(Sink::DeckLink(spec.to_string()), me)).collect();
+    if let Some(name) = flags.get("syphon") {
+        let name = if name.is_empty() || name == "true" { "Laterna".to_string() } else { name.clone() };
+        routes.push(Route::program(Sink::Syphon(name), me));
     }
-    if let Some(n) = f.get("syphon") {
-        out.push(Route { sink: Sink::Syphon(if n.is_empty() || n == "true" { "Laterna".into() } else { n.clone() }), me: me.to_string(), feed: Feed::Program, ftb: true, trim: 1.0, on: true });
-    }
-    out
+    routes
 }
 
 /// Checks a routing against the MEs: every ME exists, no DeckLink device is used twice, no Syphon name twice,
 /// at most one window route per ME.
 pub fn check(routes: &[Route], mes: &[String]) -> Result<(), String> {
-    let mut devices = HashMap::new();
-    let mut windows = HashMap::new();
-    for r in routes {
-        if !mes.contains(&r.me) {
-            return Err(format!("output {}: there is no ME \"{}\" (there are: {})", describe(r), r.me, mes.join(", ")));
+    let mut devices = HashSet::new();
+    let mut windows = HashSet::new();
+    for route in routes {
+        if !mes.contains(&route.me) {
+            return Err(format!("output {}: there is no ME \"{}\" (there are: {})", describe(route), route.me, mes.join(", ")));
         }
-        let key = match &r.sink {
-            Sink::DeckLink(_) => r.decklink_device().map(|d| format!("decklink {}", d)),
-            Sink::Syphon(n) => Some(format!("syphon {}", n)),
+        let device = match &route.sink {
+            Sink::DeckLink(_) => route.decklink_device().map(|d| format!("decklink {}", d)),
+            Sink::Syphon(name) => Some(format!("syphon {}", name)),
             _ => None,
         };
-        if let Some(k) = key {
-            if devices.insert(k.clone(), ()).is_some() {
-                return Err(format!("{} is routed twice", k));
+        if let Some(device) = device {
+            if !devices.insert(device.clone()) {
+                return Err(format!("{} is routed twice", device));
             }
         }
-        if r.sink == Sink::Window && windows.insert(r.me.clone(), ()).is_some() {
-            return Err(format!("ME {}: two window routes", r.me));
+        if route.sink == Sink::Window && !windows.insert(route.me.clone()) {
+            return Err(format!("ME {}: two window routes", route.me));
         }
     }
     Ok(())
 }
 
-pub fn describe(r: &Route) -> String {
-    match &r.sink {
-        Sink::DeckLink(d) => format!("DeckLink {}", d),
-        Sink::Syphon(n) => format!("Syphon \"{}\"", n),
-        Sink::Png(d, _) => format!("PNG {}", d),
-        Sink::Window => format!("{} output window", r.me),
+/// The output in words, for messages: "DeckLink 0:1080p50:fill", "LED output window".
+pub fn describe(route: &Route) -> String {
+    match &route.sink {
+        Sink::DeckLink(spec) => format!("DeckLink {}", spec),
+        Sink::Syphon(name) => format!("Syphon \"{}\"", name),
+        Sink::Png(dir, _) => format!("PNG {}", dir),
+        Sink::Window => format!("{} output window", route.me),
     }
 }
 

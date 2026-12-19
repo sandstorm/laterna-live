@@ -2,21 +2,25 @@
 //! from their sources; control surfaces read it.
 
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use parking_lot::Mutex;
 
+/// A scene measured this recently runs now.
+const RUNNING: Duration = Duration::from_millis(2500);
+
+/// The last cost of each scene, by id, and when it was measured.
 #[derive(Default)]
 pub struct Costs(Mutex<HashMap<String, (Cost, Instant)>>);
 
 impl Costs {
-    pub fn set(&self, id: &str, c: Cost) {
-        self.0.lock().insert(id.to_string(), (c, Instant::now()));
+    pub fn set(&self, id: &str, cost: Cost) {
+        self.0.lock().insert(id.to_string(), (cost, Instant::now()));
     }
 
-    /// The scene's cost when it last ran, and whether it runs now (measured in the last 2.5 s).
+    /// The scene's cost when it last ran, and whether it runs now.
     pub fn get(&self, id: &str) -> Option<(Cost, bool)> {
-        self.0.lock().get(id).map(|(c, t)| (*c, t.elapsed() < std::time::Duration::from_millis(2500)))
+        self.0.lock().get(id).map(|(cost, measured)| (*cost, measured.elapsed() < RUNNING))
     }
 }

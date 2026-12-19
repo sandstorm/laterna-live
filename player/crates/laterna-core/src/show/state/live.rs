@@ -1,7 +1,6 @@
-//! The show's state (`show_state`) while the show runs: one owner, changed by calls, kept by the `Store` (which
-//! writes it elsewhere, later). The MEs read what they need in every frame (frame
-//! rate caps, render scales, restart on take, brightness) from a `PerFrame` that is swapped whenever it changes: the
-//! frame loop never waits for the lock control surfaces take.
+//! `State`: the show's state while the show runs: one owner, changed by calls, kept by the `Store` (which writes it
+//! elsewhere, later). The MEs read what they need in every frame from a `PerFrame` that is swapped whenever it
+//! changes: the frame loop never waits for the lock control surfaces take.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -31,13 +30,13 @@ pub struct State {
 impl State {
     /// The state `store` kept; a SEL scene that is gone is none.
     pub fn load(store: Box<dyn Store>, scenes: &[Scene], restart_backgrounds: bool) -> Result<State, String> {
-        let mut s = store.load()?;
-        if s.sel().is_some_and(|id| !scenes.iter().any(|e| e.id == id)) {
-            s = s.with_sel(None);
+        let mut state = store.load()?;
+        if state.sel().is_some_and(|id| !scenes.iter().any(|scene| scene.id == id)) {
+            state = state.with_sel(None);
         }
         Ok(State {
-            per_frame: ArcSwap::from_pointee(s.per_frame(restart_backgrounds)),
-            state: Mutex::new(Arc::new(s)),
+            per_frame: ArcSwap::from_pointee(state.per_frame(restart_backgrounds)),
+            state: Mutex::new(Arc::new(state)),
             store,
             restart_backgrounds,
             measuring: AtomicBool::new(false),
@@ -58,14 +57,14 @@ impl State {
     /// Replaces the state by what `f` makes of it: then published to the MEs (if what they read changed) and handed
     /// to the store.
     pub fn change(&self, f: impl FnOnce(&ShowState) -> ShowState) {
-        let mut s = self.state.lock();
-        let new = f(&s);
-        let pf = new.per_frame(self.restart_backgrounds);
-        if *self.per_frame.load().as_ref() != pf {
-            self.per_frame.store(Arc::new(pf));
+        let mut state = self.state.lock();
+        let changed = f(&state);
+        let per_frame = changed.per_frame(self.restart_backgrounds);
+        if *self.per_frame.load().as_ref() != per_frame {
+            self.per_frame.store(Arc::new(per_frame));
         }
-        self.store.save(&new);
-        *s = Arc::new(new);
+        self.store.save(&changed);
+        *state = Arc::new(changed);
     }
 
     /// Writes what is not written yet (quitting).
@@ -79,8 +78,8 @@ impl State {
     }
 
     /// A new layout, in effect at once; the control values, presets and the rest stay.
-    pub fn set_layout(&self, l: Layout) {
-        self.change(|s| s.clone().with_layout(l));
+    pub fn set_layout(&self, layout: Layout) {
+        self.change(|s| s.clone().with_layout(layout));
     }
 
     /// The whole state, for the snapshot (the same `Arc` until it changes).
@@ -92,8 +91,8 @@ impl State {
     pub fn bank(&self, me: &str) -> usize {
         self.bank.lock().get(me).copied().unwrap_or(0)
     }
-    pub fn set_bank(&self, me: &str, n: usize) {
-        self.bank.lock().insert(me.to_string(), n.min(crate::show::banks::BANKS - 1));
+    pub fn set_bank(&self, me: &str, bank: usize) {
+        self.bank.lock().insert(me.to_string(), bank.min(crate::show::banks::BANKS - 1));
     }
 
     /// The SEL scene (whose controls are shown).
@@ -145,8 +144,8 @@ impl State {
     pub fn brightness(&self, me: &str) -> f64 {
         self.read(|s| s.brightness(me))
     }
-    pub fn set_brightness(&self, me: &str, v: f64) {
-        self.change(|s| s.clone().with_brightness(me, v));
+    pub fn set_brightness(&self, me: &str, brightness: f64) {
+        self.change(|s| s.clone().with_brightness(me, brightness));
     }
 
     /// The values set for the scene `id` ({name: value}; the rest are at their defaults).

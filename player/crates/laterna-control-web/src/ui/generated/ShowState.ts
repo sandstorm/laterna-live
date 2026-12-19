@@ -9,7 +9,19 @@ import type { RenderScale } from "./RenderScale.ts";
 import type { Role } from "./Role.ts";
 
 /**
- * See the module's comment.
+ * What a show keeps between two runs. Its JSON, field by field (the page reads it as "layout"):
+ *
+ * ```json
+ * {"version": 3, "order": [id], "roles": {id: "key"}, "restart": {id: bool}, "cap": {id: {"fps", "blend"}},
+ *  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "banks": {ME: …},
+ *  "names": {id: name}, "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
+ *  "anims": {id: {name: follow}}, "animsOff": {id: {name: {mode: follow}}},
+ *  "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness": {ME: 0..1}, "on": {ME: {"pgm", "pvw"}},
+ *  "beat": {…} | null, "sel": id | null}
+ * ```
+ * A scene not in "roles" is a background. A value or follow that does not parse is left out with a warning
+ * (`lenient`). A field this version does not know is kept as it is (`other`), so a newer version's data survives a
+ * run of an older one.
  */
 export type ShowState = { version: number, 
 /**

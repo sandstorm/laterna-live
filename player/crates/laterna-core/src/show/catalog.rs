@@ -64,16 +64,16 @@ impl Catalog {
     }
 
     pub fn find(&self, id: &str) -> Option<Scene> {
-        self.scenes.load().iter().find(|e| e.id == id).cloned()
+        self.scenes.load().iter().find(|scene| scene.id == id).cloned()
     }
 
     /// Looks at the folders again (new or removed scenes); the number of scenes.
     pub fn rescan(&self) -> Result<usize, String> {
-        let v = (self.scan)(&self.root, &self.groups)?;
-        let n = v.len();
-        self.scenes.store(Arc::new(v));
+        let scenes = (self.scan)(&self.root, &self.groups)?;
+        let count = scenes.len();
+        self.scenes.store(Arc::new(scenes));
         self.generation.fetch_add(1, Ordering::Relaxed);
-        Ok(n)
+        Ok(count)
     }
 
     /// Changes with every rescan (caches of what is in the folders start again).
