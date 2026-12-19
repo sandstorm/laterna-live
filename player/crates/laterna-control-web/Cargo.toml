@@ -2,7 +2,7 @@
 name = "laterna-control-web"
 version = "0.1.0"
 edition = "2021"
-description = "The web pages that run a show (control page for a browser or an iPad, Outputs page): their messages as Commands, the Snapshot as their JSON"
+description = "The Web UI that runs a show (Operate, for a browser or an iPad; Setup: routing, MEs, DeckLink): its messages as Commands, the Snapshot as its JSON"
 
 [dependencies]
 log = "0.4"

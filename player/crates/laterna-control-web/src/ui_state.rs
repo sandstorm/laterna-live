@@ -1,5 +1,5 @@
-//! The snapshot as the pages read it: the control page's state (GET /api/state, pushed on the socket) and the Outputs
-//! page's (GET /api/outputs).
+//! The snapshot as the UI reads it: Operate's state (GET /api/state, pushed on the socket) and Setup's
+//! (GET /api/outputs).
 
 use std::time::Instant;
 
@@ -11,16 +11,16 @@ use serde_json::{json, Map, Value};
 
 use super::images::ImageLibrary;
 
-/// What the page knows besides the snapshot.
+/// What the UI knows besides the snapshot.
 pub struct Extra<'a> {
     /// the editor is there (scenes of cables get an edit link; thumbnails are served)
     pub editor: bool,
     pub images: &'a ImageLibrary,
-    /// which page this program serves (an open one loads itself again when it meets another)
+    /// which UI this program serves (an open one loads itself again when it meets another)
     pub build: &'a str,
 }
 
-/// The control page's state: the scenes (groups, controls, cost), the layout, the MEs with tally, key layers and
+/// Operate's state: the scenes (groups, controls, cost), the layout, the MEs with tally, key layers and
 /// frame timing, the controller, the beat, the log.
 pub fn state(s: &Snapshot, x: &Extra) -> Value {
     let scenes: Vec<Value> = s
@@ -76,8 +76,8 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
     })
 }
 
-/// The Outputs page's state: the MEs, the routing, the output windows and displays, the DeckLink devices there are.
-/// `devices`: (index, name, output modes); `run`: this run of the process (a page that waits for the next one sees it
+/// Setup's state: the MEs, the routing, the output windows and displays, the DeckLink devices there are.
+/// `devices`: (index, name, output modes); `run`: this run of the process (Setup, waiting for the next one, sees it
 /// change).
 pub fn outputs(s: &Snapshot, devices: Vec<(String, String, Vec<String>)>, syphon: bool, saves: bool, run: u64) -> Value {
     json!({
@@ -90,7 +90,7 @@ pub fn outputs(s: &Snapshot, devices: Vec<(String, String, Vec<String>)>, syphon
         "show": s.outputs.show_mes, "run": run,
         "down": s.mes.iter().flat_map(|m| down(&m.view)).collect::<Vec<_>>(),
         "devices": devices.into_iter().map(|(i, name, modes)| json!({"id": i, "name": name, "modes": modes})).collect::<Vec<_>>(),
-        // the wizard: there, and running now (the page shows it)
+        // the wizard: there, and running now (Setup shows it)
         "setup": s.outputs.setup.map(|w| json!({"running": w.running})),
         "syphon": syphon,
         "saves": saves,

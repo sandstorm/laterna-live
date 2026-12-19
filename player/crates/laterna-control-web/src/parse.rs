@@ -1,4 +1,4 @@
-//! The pages' messages as commands. An error is the text the page shows.
+//! The UI's messages as commands. An error is the text the UI shows.
 
 use laterna_core::command::{BeatCommand, Command, IdentifyAsk, KeyCommand, MeCommand, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
 use laterna_core::route::Route;
@@ -10,9 +10,9 @@ fn str_of(v: &Value, k: &str) -> Option<String> {
     v.get(k).and_then(|x| x.as_str()).map(String::from)
 }
 
-/// {"me": 0, "action": "cue", "id": "video/03-lt-bar", "key": k, "value": x}: what the page's buttons and keys do.
+/// {"me": 0, "action": "cue", "id": "video/03-lt-bar", "key": k, "value": x}: what Operate's buttons and keys do.
 /// "me" is the ME (by number; the active one if not given), "id" the scene, "key" a key layer (0..), "value" a
-/// number (brightness 0..1, automix beats). `s`: the show as the page saw it (the toggles, the active ME).
+/// number (brightness 0..1, automix beats). `s`: the show as Operate saw it (the toggles, the active ME).
 pub fn act(v: &Value, s: &Snapshot) -> Result<Command, String> {
     let me = MeId(v["me"].as_u64().map_or(s.active, |m| m as usize));
     let action = v["action"].as_str().unwrap_or("");
@@ -54,7 +54,7 @@ pub fn act(v: &Value, s: &Snapshot) -> Result<Command, String> {
     }
 }
 
-/// A message on the page's socket (or POST /api/message): {"act": …} (see `act`), {"layout": …}, or one of a scene's
+/// A message on Operate's socket (or POST /api/message): {"act": …} (see `act`), {"layout": …}, or one of a scene's
 /// controls (the SEL strip): {"param": {id, name, value}}, {"hue": {id, name, pos}}, {"anim": {id, name, anim}} (what
 /// the value follows; null: fixed), {"follow": {id, name}} (the next of fixed, beat, sound), {"preset": {id, slot,
 /// op: "store" | "recall"}}, {"reset": id}, {"randomize": id}; {"beat": …} (see `beat`), {"sel": id | null},
@@ -185,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn actions_from_the_page() {
+    fn actions_from_operate() {
         let s = show();
         let me = |m, c| Ok(Command::Me(MeId(m), c));
         assert_eq!(act(&json!({"action": "cue", "me": 0, "id": "led/b"}), &s), me(0, MeCommand::Cue("led/b".into())));
@@ -196,7 +196,7 @@ mod tests {
         assert_eq!(act(&json!({"action": "ontop"}), &s), Ok(Command::Outputs(OutputCommand::OnTop(true))), "a toggle: the other way");
         assert_eq!(act(&json!({"action": "reloadpgm"}), &Snapshot { reload_on_air: true, ..show() }), Ok(Command::Show(ShowCommand::ReloadOnAir(false))));
         assert_eq!(act(&json!({"action": "output", "me": 0}), &s), Ok(Command::Outputs(OutputCommand::Window(MeId(0), WindowCommand::Toggle))));
-        assert!(act(&json!({"action": "quit"}), &s).is_err(), "the page cannot quit the show");
+        assert!(act(&json!({"action": "quit"}), &s).is_err(), "Operate cannot quit the show");
         assert_eq!(act(&json!({"action": "keyarm", "key": 1, "id": "lt/a"}), &s), me(1, MeCommand::Key(1, KeyCommand::Arm("lt/a".into()))));
         assert_eq!(act(&json!({"action": "keyrate-", "key": 0}), &s), me(1, MeCommand::Key(0, KeyCommand::RateDown)));
         assert!(act(&json!({"action": "dskauto", "key": 0}), &s).is_err(), "no older names");
@@ -208,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn messages_from_the_page() {
+    fn messages_from_operate() {
         let s = show();
         let values = |c| Ok(Command::Values("sh/a".into(), c));
         assert_eq!(message(&json!({"act": {"action": "cut", "me": 0}}), &s), Ok(Command::Me(MeId(0), MeCommand::Cut)));
@@ -233,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn outputs_page_requests() {
+    fn setup_requests() {
         let r = routing(&json!({"routes": [{"syphon": "x", "me": "LED"}, {"window": true, "me": "LED", "on": false, "display": 1}], "fps": 25})).unwrap().unwrap();
         assert_eq!(r.routes.len(), 2);
         assert_eq!(r.windows, [WindowAsk { route: 1, open: Some(false), display: Some(1) }]);

@@ -1,20 +1,21 @@
-//! The show's web server: the control page (control.html, for a browser or an iPad on the LAN), the Outputs page
-//! (outputs.html) and, handed in, the cables editor. Everything needs the PIN: the address printed at start carries
-//! it (`?pin=1234`), the page keeps it in a cookie. The pages' messages become `Command`s (parse.rs); what they show
-//! is the last `Snapshot` as JSON (page.rs).
+//! The show's web server: the Web UI (Operate, for a browser or an iPad on the LAN, and Setup) and, handed in, the
+//! cables editor. Everything needs the PIN: the address printed at start carries it (`?pin=1234`), the browser keeps
+//! it in a cookie. The UI's messages become `Command`s (parse.rs); what it shows is the last `Snapshot` as JSON
+//! (ui_state.rs).
 //!
-//!   /                 control page
-//!   ws://<host>:<ws port>/?pin=…   the page's connection (its own port, given in the page): the state (as
-//!                     /api/state) pushed whenever it changes, and the page's messages (parse::message) the other way
-//!   GET  /api/state   the state (the page polls it while the socket is down)
-//!   POST /api/message a socket message (the page while its socket is down); POST /api/act, /api/layout: one of them
-//!   /setup            the Outputs page: GET|POST /api/outputs (parse::routing), POST /api/identify, POST /api/mes,
-//!                     GET|POST /api/setup (the DeckLink wizard)
+//!   /                 Operate (ui/operate.html)
+//!   ws://<host>:<ws port>/?pin=…   Operate's connection (its own port, given in the page): the state (as
+//!                     /api/state) pushed whenever it changes, and Operate's messages (parse::message) the other way
+//!   GET  /api/state   the state (Operate polls it while the socket is down)
+//!   POST /api/message a socket message (Operate while its socket is down); POST /api/act, /api/layout: one of them
+//!   /setup            Setup (ui/setup.html): GET|POST /api/outputs (parse::routing), POST /api/identify,
+//!                     POST /api/mes, GET|POST /api/setup (the DeckLink wizard)
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
+//!   /ui/<file>        the pages' scripts and styles
 //!   anything else     the editor (/edit, /patch/...), if there is one
 
 mod images;
-mod page;
+mod ui_state;
 pub mod parse;
 
 use std::path::PathBuf;
@@ -90,7 +91,7 @@ pub struct Config {
     pub devices: fn() -> Vec<(String, String, Vec<String>)>,
     /// built with Syphon
     pub syphon: bool,
-    /// the Outputs page's changes are saved (there is a show.json)
+    /// Setup's changes are saved (there is a show.json)
     pub saves: bool,
 }
 
@@ -99,27 +100,27 @@ struct Web {
     config: Config,
     show: Handle,
     images: ImageLibrary,
-    /// the control page with its socket's port and the PIN in it
-    page: String,
+    /// Operate with its socket's port and the PIN in it
+    operate: String,
     build: String,
-    /// the state's JSON as last built, and the snapshot it is of: every page gets the same one
+    /// the state's JSON as last built, and the snapshot it is of: every open UI gets the same one
     built: Mutex<Option<(Arc<Snapshot>, Arc<str>)>>,
 }
 
-/// How long the page waits for an answer that needs the MEs (a routing waits for each).
+/// How long Setup waits for an answer that needs the MEs (a routing waits for each).
 const ANSWER: Duration = Duration::from_secs(60);
 
 impl Web {
-    /// The state as JSON text, built once per snapshot however many pages are open.
+    /// The state as JSON text, built once per snapshot however many UIs are open.
     fn state_text(&self) -> Arc<str> {
         let s = self.show.snapshot();
-        // held during the build: another page waits for this one instead of building its own
+        // held during the build: another UI waits for this one instead of building its own
         let mut built = self.built.lock();
         if let Some((_, text)) = built.as_ref().filter(|(b, _)| Arc::ptr_eq(b, &s)) {
             return text.clone();
         }
-        let extra = page::Extra { editor: self.config.editor.is_some(), images: &self.images, build: &self.build };
-        let text: Arc<str> = page::state(&s, &extra).to_string().into();
+        let extra = ui_state::Extra { editor: self.config.editor.is_some(), images: &self.images, build: &self.build };
+        let text: Arc<str> = ui_state::state(&s, &extra).to_string().into();
         *built = Some((s, text.clone()));
         text
     }
@@ -131,7 +132,7 @@ impl Web {
         rx.recv_timeout(ANSWER).map_err(|_| "the switcher did not answer".to_string())
     }
 
-    /// A message from the page: sent; an answer only for an error.
+    /// A message from the UI: sent; an answer only for an error.
     fn message(&self, m: Result<Command, String>) -> Value {
         match m {
             Ok(c) => {
@@ -166,13 +167,13 @@ pub fn start(config: Config, show: Handle) -> Result<(String, u16), String> {
     let server = Server::http(&addr).map_err(|e| format!("web: {}: {}", addr, e))?;
     let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(8600);
     let host = if addr.starts_with("127.") || addr.starts_with("localhost") { "127.0.0.1".to_string() } else { lan_ip().unwrap_or_else(|| "127.0.0.1".into()) };
-    // the page's WebSocket, on a port of its own next to the page (tiny_http's upgraded connection can't wait
+    // Operate's WebSocket, on a port of its own next to the page (tiny_http's upgraded connection can't wait
     // for a message and push the state at once)
     let ws = std::net::TcpListener::bind((server.server_addr().to_ip().map(|a| a.ip()).unwrap_or([0, 0, 0, 0].into()), 0)).map_err(|e| format!("web: socket: {}", e))?;
     let ws_port = ws.local_addr().map(|a| a.port()).unwrap_or(0);
-    let build = page_build();
-    let page = OPERATE_HTML.replace("__WS_PORT__", &ws_port.to_string()).replace("__PIN__", &config.pin).replace("__BUILD__", &build);
-    let web = Arc::new(Web { images: ImageLibrary::new(config.root.clone()), config, show, page, build, built: Default::default() });
+    let build = ui_build();
+    let operate = OPERATE_HTML.replace("__WS_PORT__", &ws_port.to_string()).replace("__PIN__", &config.pin).replace("__BUILD__", &build);
+    let web = Arc::new(Web { images: ImageLibrary::new(config.root.clone()), config, show, operate, build, built: Default::default() });
     let url = format!("http://{}:{}/?pin={}", host, port, web.config.pin);
     {
         let web = web.clone();
@@ -199,7 +200,7 @@ pub fn start(config: Config, show: Handle) -> Result<(String, u16), String> {
     Ok((local_name().map_or(url.clone(), |name| format!("http://{}:{}/?pin={}   or   {}", name, port, web.config.pin, url)), port))
 }
 
-/// Another server has the page's port: the browser would go on showing that one, and both would write the same
+/// Another server has the UI's port: the browser would go on showing that one, and both would write the same
 /// layout and want the same cards. One that is just quitting gets `wait` for it.
 pub fn port_free(addr: &str, wait: std::time::Duration) -> Result<(), String> {
     let until = std::time::Instant::now() + wait;
@@ -212,7 +213,7 @@ pub fn port_free(addr: &str, wait: std::time::Duration) -> Result<(), String> {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(200));
             }
-            // (anything else: `start` says so, and the show runs without its page)
+            // (anything else: `start` says so, and the show runs without its UI)
             _ => return Ok(()),
         }
     }
@@ -265,10 +266,10 @@ fn cookie_pin(req: &Request) -> Option<String> {
     h.value.as_str().split(';').find_map(|kv| kv.trim().strip_prefix("cnpin=").map(String::from))
 }
 
-/// How often a page's socket looks for a newer state.
+/// How often an Operate socket looks for a newer state.
 const LOOK: Duration = Duration::from_millis(33);
 
-/// One page's WebSocket: the PIN in the address, then the state whenever it changed, and its messages.
+/// An open Operate's WebSocket: the PIN in the address, then the state whenever it changed, and its messages.
 fn socket(stream: std::net::TcpStream, web: &Web) {
     use tungstenite::handshake::server::{ErrorResponse, Request as WsRequest, Response as WsResponse};
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
@@ -310,7 +311,7 @@ fn socket(stream: std::net::TcpStream, web: &Web) {
     }
 }
 
-/// The largest image the page may upload.
+/// The largest image Operate may upload.
 const MAX_UPLOAD: u64 = 32 << 20;
 
 fn json_response(req: Request, v: &Value) {
@@ -343,7 +344,7 @@ fn handle(mut req: Request, web: &Web) {
     let html = |page: &str| Response::from_string(page).with_header(header("Content-Type", "text/html; charset=utf-8")).with_header(header("Cache-Control", "no-cache"));
     match path.as_str() {
         "/" if !post => {
-            let mut r = html(&web.page);
+            let mut r = html(&web.operate);
             if set_cookie {
                 r = r.with_header(cookie);
             }
@@ -352,8 +353,8 @@ fn handle(mut req: Request, web: &Web) {
         "/setup" if !post => {
             let _ = req.respond(html(SETUP_HTML));
         }
-        // on a tablet's home screen: the page as an app. It starts with the PIN (an app there has cookies of its own), and
-        // the system fetches both without the page's cookie, so their addresses carry it too
+        // on a tablet's home screen: Operate as an app. It starts with the PIN (an app there has cookies of its own), and
+        // the system fetches both without the browser's cookie, so their addresses carry it too
         "/app.webmanifest" => {
             let icon = |n: u32| json!({"src": format!("/icon-{}.png?pin={}", n, pin), "sizes": format!("{0}x{0}", n), "type": "image/png", "purpose": "any maskable"});
             let m = json!({
@@ -378,7 +379,7 @@ fn handle(mut req: Request, web: &Web) {
             let v = body(&mut req);
             json_response(req, &web.message(parse::message(&json!({"layout": v["layout"]}), &web.show.snapshot())));
         }
-        // an image a control can choose (its thumbnail on the page): /api/image?id=<scene>&f=<choice>
+        // an image a control can choose (its thumbnail in Operate): /api/image?id=<scene>&f=<choice>
         "/api/image" if !post => {
             let scenes = web.show.snapshot().scenes.clone();
             let file = query(&url, "id").zip(query(&url, "f")).and_then(|(id, f)| web.images.image_file(&scenes, &id, &f));
@@ -389,7 +390,7 @@ fn handle(mut req: Request, web: &Web) {
                 None => not_found(req),
             }
         }
-        // an image from the page (the file itself as the body): into the show's images/ folder
+        // an image from Operate (the file itself as the body): into the show's images/ folder
         "/api/upload" if post => {
             let name = query(&url, "name").unwrap_or_default();
             let mut bytes = vec![];
@@ -408,7 +409,7 @@ fn handle(mut req: Request, web: &Web) {
                 let v = body(&mut req);
                 web.set_outputs(&v)
             } else {
-                page::outputs(&web.show.snapshot(), (web.config.devices)(), web.config.syphon, web.config.saves, run_id())
+                ui_state::outputs(&web.show.snapshot(), (web.config.devices)(), web.config.syphon, web.config.saves, run_id())
             };
             json_response(req, &r);
         }
@@ -455,14 +456,14 @@ fn handle(mut req: Request, web: &Web) {
     }
 }
 
-/// This run of the process (a page that waits for the next one sees it change).
+/// This run of the process (Setup, waiting for the next one, sees it change).
 fn run_id() -> u64 {
     static ID: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *ID.get_or_init(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64))
 }
 
-/// Which control page this program has: an open one loads itself again when it meets another.
-fn page_build() -> String {
+/// Which UI this program serves: an open Operate loads itself again when it meets another.
+fn ui_build() -> String {
     use std::hash::{DefaultHasher, Hash, Hasher};
     let mut h = DefaultHasher::new();
     OPERATE_HTML.hash(&mut h);

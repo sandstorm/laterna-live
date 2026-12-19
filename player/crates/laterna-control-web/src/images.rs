@@ -1,6 +1,6 @@
-//! What the page shows of the files in the show's folder: the images an image control can choose (those in the
-//! scene's folder, and those in the show's `images/` folder: "show:images/x.png", where the page's uploads go), and
-//! the scenes' thumbnails (`<id>/screenshot.*`). The pages and the controller ask many times a second, so what was
+//! What Operate shows of the files in the show's folder: the images an image control can choose (those in the
+//! scene's folder, and those in the show's `images/` folder: "show:images/x.png", where Operate's uploads go), and
+//! the scenes' thumbnails (`<id>/screenshot.*`). Operate and the controller ask many times a second, so what was
 //! found is kept for half a second (and forgotten at a rescan).
 
 use std::collections::HashMap;
@@ -12,7 +12,7 @@ use laterna_core::catalog::Scene;
 use laterna_core::show_state::SHOW_FILE;
 use parking_lot::Mutex;
 
-/// The show's shared images (uploads from the page land here).
+/// The show's shared images (uploads from Operate land here).
 const IMAGES: &str = "images";
 const IMAGE_EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
 
@@ -96,7 +96,7 @@ impl ImageLibrary {
         })
     }
 
-    /// The file of an image choice of `id` (for the page's thumbnails): only names `image_choices` lists.
+    /// The file of an image choice of `id` (for Operate's thumbnails): only names `image_choices` lists.
     pub fn image_file(&self, scenes: &Arc<Vec<Scene>>, id: &str, choice: &str) -> Option<PathBuf> {
         if !self.image_choices(scenes, id).iter().any(|c| c == choice) {
             return None;
