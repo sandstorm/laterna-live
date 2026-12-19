@@ -91,12 +91,6 @@ fn main() {
             Ok(())
         }
         Some("syphon-grab") => flags_of("syphon-grab", &args[2..]).and_then(|f| syphon_grab(&f)),
-        // diagnostic: decode an image file with the built-in decoders and write it as PNG
-        Some("decode-image") => (|| {
-            let (src, dst) = (args.get(2).ok_or("decode-image <in> <out.png>")?, args.get(3).ok_or("decode-image <in> <out.png>")?);
-            let img = image::decode(&std::fs::read(src).map_err(|e| e.to_string())?)?;
-            std::fs::write(dst, png::encode_rgba(img.width, img.height, &img.data)).map_err(|e| e.to_string())
-        })(),
         _ => Err("usage: laterna list-ops | render ... | bench ... | play ... | live ... | gpu-probe (see docs/protocol.md)".into()),
     };
     if let Err(e) = result {
