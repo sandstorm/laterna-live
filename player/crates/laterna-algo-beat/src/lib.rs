@@ -1,4 +1,4 @@
-//! Tempo, bar and band levels from sound: samples in, numbers out. No device, no thread of its own, no clock: every
+//! Tempo, bar and band levels from sound. No device, no thread of its own, no clock: every
 //! time is an argument.
 //!
 //! - **`Detector`**: band levels (bass, mid, high, all; 0..1 of the loudest of the last seconds, smoothed by attack and
@@ -166,7 +166,7 @@ pub struct Tempo {
     other_bpm: f64,
     /// estimates in a row that have the one elsewhere
     other_one: u32,
-    /// the operator said where the one is: it stays there
+    /// the one was set by hand (`resync`): it stays there
     one_by_hand: bool,
 }
 

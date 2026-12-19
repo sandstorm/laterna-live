@@ -3,7 +3,7 @@
 **cables.gl's keyframe animation and timeline clock, giving the same numbers as in the browser.**
 
 This is a pure (side-effect-free) algorithm: it reads no files and has no clock. You hand it keys and times; it hands
-back values. It is a 1:1 port of cables' `Anim` / `AnimKey` and `CABLES.Timer`.
+back the animated value at each time. It is a 1:1 port of cables' `Anim` / `AnimKey` and `CABLES.Timer`.
 
 ## Keyframes, briefly
 
@@ -28,9 +28,6 @@ let port: serde_json::Value = serde_json::json!({
     "anim": { "keys": [ { "t": 0.0, "v": 0.0, "e": 0 }, { "t": 2.0, "v": 10.0, "e": 0 } ], "loop": 0 }
 });
 ```
-
-In Laterna Live its only user is `laterna-content-cables`: animated ports of a patch (`engine.rs`), the Anim ops
-(`ops/anim.rs`) and glTF animations (`gltf_load`).
 
 ## Core Idea: two separate tools
 

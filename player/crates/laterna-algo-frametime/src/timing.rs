@@ -1,11 +1,10 @@
 //! Where a frame's time goes: a frame's named stages (`Stage`), milliseconds per stage (`Times`), statistics over a
 //! time window (`TimeWindowStats`, the caller chooses its length: mean per stage, the slowest frame's stages, fps,
 //! late frames), pictures dropped over the last minute (`Drops`), how full each part of a frame is (`Load`) and a
-//! source's cost (`Cost`). Times come in as values: the measuring with the clock (`Lap`, `Stats`, `CostMeter`) is
-//! the laterna binary's timing.rs.
+//! source's cost (`Cost`). It reads no clock: times come in as arguments.
 //!
-//! The switcher's MEs mark these stages; the web page draws them as a bar against the frame period. Idle stages
-//! (waiting for the show clock, the next frame or the display's refresh) are time the ME has to spare, not cost.
+//! An ME (sources mixed into outputs) goes through these stages every frame. Idle stages (waiting for the show clock,
+//! the next frame or the display's refresh) are time the ME has to spare, not cost.
 //! GPU time is added per stage where the context can measure it.
 
 use std::collections::VecDeque;
@@ -17,7 +16,7 @@ pub enum Stage {
     Clock,
     /// waiting for this thread's turn on the GPU (serialized GL: the other MEs and sources render meanwhile)
     Turn,
-    /// operator commands, the demo show, transitions
+    /// commands (cue, take, values) and transitions
     Commands,
     /// patches that finished loading put in place, the sources asked for their next frame
     Sources,
@@ -27,7 +26,7 @@ pub enum Stage {
     Outputs,
     /// the output window's swap: with vsync nearly all of it waits for the display's next refresh
     Window,
-    /// the copy for the multiview and the web page's tally
+    /// the copy for the multiview
     Multiview,
     /// sleeping until the next frame is due (the ME paces itself)
     Pace,
@@ -72,7 +71,7 @@ impl Times {
     }
 }
 
-/// Frame statistics over a time window. The caller chooses its length (the laterna binary: one second) and
+/// Frame statistics over a time window. The caller chooses its length (e.g. one second) and
 /// fills in `fps` for it.
 #[derive(Clone, Copy, Default, Debug)]
 pub struct TimeWindowStats {

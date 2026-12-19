@@ -3,7 +3,7 @@
 **Tempo, bar and band levels from sound.**
 
 This is a pure (side-effect-free) algorithm: it does not open the sound card, read files or keep a clock. You hand it
-samples and times; it hands back numbers.
+samples and times; it hands back band levels, hit counts and a beat grid.
 
 ## Sound, briefly
 
@@ -28,8 +28,7 @@ let rate = 48000.0;
 let block: Vec<f32> = (0..480).map(|i| (i as f32 / rate * 100.0 * std::f32::consts::TAU).sin() * 0.5).collect();
 ```
 
-In the switcher, `laterna-base-media`'s audio input collects the samples, and the beat thread
-(`player/src/live/beat.rs`) takes what arrived every 5 ms and passes it on.
+Hand them on as they arrive: any block size, as often as you get them.
 
 ## Core Idea: two separate tools
 

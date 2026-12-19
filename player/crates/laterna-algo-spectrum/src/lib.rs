@@ -1,7 +1,6 @@
 //! The Web Audio AnalyserNode as Chrome computes it (its RealtimeAnalyser): a Blackman window over the newest
 //! `fft_size` samples, FFT magnitudes / N, smoothing over time, decibels mapped to bytes
-//! (getByteFrequencyData), and the samples as bytes (getByteTimeDomainData). Samples in, bytes out: no device,
-//! no clock.
+//! (getByteFrequencyData), and the samples as bytes (getByteTimeDomainData). No device, no clock.
 
 /// Chrome's RealtimeAnalyser: getByteFrequencyData / getByteTimeDomainData.
 pub struct Analyser {

@@ -1,4 +1,4 @@
-Beat and downbeat tracking for the live switcher (laterna-algo-beat, src/net.rs): "Beat This!" (F. Foscarin, J. Schlüter,
+Beat and downbeat tracking (laterna-algo-beat, src/net.rs): "Beat This!" (F. Foscarin, J. Schlüter,
 G. Widmer, ISMIR 2024, https://github.com/CPJKU/beat_this), the small model and its log-mel front end, as exported to ONNX
 by https://github.com/danigb/beat-this-rs. Code and weights: MIT (LICENSE).
 

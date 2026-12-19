@@ -2,8 +2,9 @@
 
 **How loud each pitch is, as bytes, the way Chrome's Web Audio `AnalyserNode` computes them.**
 
-This is a pure (side-effect-free) algorithm: it does not open the sound card and has no clock. You hand it samples;
-it hands back bytes. Patches written for the browser see the same bytes here.
+This is a pure (side-effect-free) algorithm: it does not open the sound card and has no clock. You hand it the newest
+samples; it hands back a byte per frequency bin and a byte per sample. Patches written for the browser see the
+same bytes here.
 
 ## Sound and spectrum, briefly
 
@@ -27,10 +28,6 @@ In Rust the input is a `&[f32]` of exactly `fft_size` samples:
 let rate = 48000.0;
 let samples: Vec<f32> = (0..2048).map(|i| (i as f32 / rate * 440.0 * std::f32::consts::TAU).sin() * 0.01).collect();
 ```
-
-In Laterna Live the samples come from `laterna-base-media`'s audio input (`AudioIn::latest(n)`, the newest `n`), once
-per frame. Two places analyse them: the cables WebAudio ops (`laterna-content-cables`, `ops/web_audio.rs`) and ISF's
-`audioFFT` input (`laterna-content-isf`).
 
 ## Core Idea
 
@@ -79,7 +76,7 @@ use laterna_algo_spectrum::Analyser;
 let mut analyser = Analyser::default();
 analyser.fft_size = 1024;
 for _frame in 0..3 {
-    // the newest 1024 samples (here: silence; in the switcher AudioIn::latest(1024))
+    // the newest 1024 samples (here: silence)
     let newest = vec![0.0f32; analyser.fft_size];
     let (freq, _) = analyser.analyse(&newest);
     // at 48 kHz a bin is 47 Hz wide: bins 1..4 are about 47–190 Hz, the bass
