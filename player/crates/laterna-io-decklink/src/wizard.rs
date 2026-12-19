@@ -1,4 +1,5 @@
-//! The wizard for DeckLink playout, on the switcher's Outputs page (`page`, live/decklink_wizard.rs).
+//! The wizard for DeckLink playout, on the switcher's Outputs page (`page`; the page's side is the laterna
+//! binary's live/decklink_wizard.rs).
 //!
 //! 1. Connectors: a test pattern naming each signal ("DUO (3)", "FILL - DUO (1)") goes to every output of the card;
 //!    the user says, connector by connector from left to right on a pictogram of the bracket, what each monitor
@@ -12,12 +13,13 @@
 
 use laterna_base_media::pixelfont::text;
 use std::ffi::{c_char, c_int, CStr, CString};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::decklink::{self, DeckLinkOutput};
+use crate::{self as decklink, DeckLinkOutput};
 
 extern "C" {
     fn cn_dl_describe() -> *mut c_char;
@@ -76,7 +78,6 @@ impl Source {
     }
 
     /// the card's configuration now
-    #[cfg(feature = "live")]
     fn profile(&self) -> Option<String> {
         self.devices().first().map(|d| d.profile.clone())
     }
@@ -219,27 +220,22 @@ fn connectors(d: &Device, devices: usize) -> Option<Vec<u32>> {
 
 // ---- remembered answers -------------------------------------------------------------------------------------------
 
-/// The connectors the user identified, per card and configuration, so the next run offers them first:
-/// ~/.config/laterna/decklink-connectors.json, { "<model>|<profile>|<devices>": ["FILL - DUO (2)", "", …] }.
-fn memory_file() -> Option<std::path::PathBuf> {
-    crate::paths::config_file("decklink-connectors.json")
-}
-
 fn memory_key(devs: &[Device]) -> String {
     let mut names: Vec<&str> = devs.iter().filter(|d| usable(d)).map(|d| d.name.as_str()).collect();
     names.sort();
     format!("{}|{}|{}", devs[0].model, devs[0].profile, names.join(","))
 }
 
-fn recall(key: &str) -> Option<Vec<String>> {
-    let text = std::fs::read_to_string(memory_file()?).ok()?;
+/// The connectors the user identified, per card and configuration, so the next run offers them first: in `file`
+/// (the switcher: ~/.config/laterna/decklink-connectors.json), { "<model>|<profile>|<devices>": ["FILL - DUO (2)", "", …] }.
+fn recall(file: &Path, key: &str) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(file).ok()?;
     let all: serde_json::Value = serde_json::from_str(&text).ok()?;
     Some(all.get(key)?.as_array()?.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect())
 }
 
-fn remember(key: &str, texts: &[String]) {
-    let Some(file) = memory_file() else { return };
-    let mut all: serde_json::Value = std::fs::read_to_string(&file)
+fn remember(file: &Path, key: &str, texts: &[String]) {
+    let mut all: serde_json::Value = std::fs::read_to_string(file)
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .filter(|v: &serde_json::Value| v.is_object())
@@ -248,7 +244,7 @@ fn remember(key: &str, texts: &[String]) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let _ = std::fs::write(&file, serde_json::to_string_pretty(&all).unwrap_or_default() + "\n");
+    let _ = std::fs::write(file, serde_json::to_string_pretty(&all).unwrap_or_default() + "\n");
 }
 
 /// The DeckLink Duo 2 connectors as labelled on the bracket, left to right as the card sits in this machine; the
@@ -447,6 +443,8 @@ type Ask<'a> = dyn FnMut(Value) -> Result<Value, String> + 'a;
 struct Ui<'a> {
     ask: &'a mut Ask<'a>,
     notes: Vec<String>,
+    /// where the connectors identified are remembered (`recall`)
+    memory: Option<&'a Path>,
 }
 
 impl Ui<'_> {
@@ -569,7 +567,7 @@ fn identify(
         .collect();
 
     let key = memory_key(devs);
-    let remembered = recall(&key);
+    let remembered = ui.memory.and_then(|f| recall(f, &key));
     let likely: Vec<Option<String>> =
         if duo2 { expected(devs, &map.labels).into_iter().map(|s| s.map(|s| s.text)).collect() } else { vec![None; n] };
     let mut answered = vec![false; n];
@@ -662,7 +660,9 @@ fn identify(
     map.tested = true;
     // (a simulated card has the real one's name)
     if !simulated {
-        remember(&key, &map.seen.iter().map(|s| s.as_ref().map_or(String::new(), |s| s.text.clone())).collect::<Vec<_>>());
+        if let Some(f) = ui.memory {
+            remember(f, &key, &map.seen.iter().map(|s| s.as_ref().map_or(String::new(), |s| s.text.clone())).collect::<Vec<_>>());
+        }
     }
     if map.seen.iter().all(|s| s.is_none()) {
         ui.note(format!("Nothing seen: check that the monitors take {} and the connector mapping in Desktop Video Setup.", mode));
@@ -684,21 +684,20 @@ struct Outcome {
 
 /// The wizard on the switcher's page. Its last question is {"result": {"mode", "goal", "checked", "found", "cables" (pictograms),
 /// "lines", "outputs": [{"decklink": spec, "names": [what a spec may call the device]}], "switched"}}; its answer
-/// (which ME and feed) comes back merged into the result. Not finished: a switched card is switched back.
-#[cfg(feature = "live")]
-pub fn page(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
+/// (which ME and feed) comes back merged into the result. Not finished: a switched card is switched back. `memory`: the
+/// file the connectors identified are remembered in, per card and configuration (`recall`).
+pub fn page(simulate: bool, memory: Option<&Path>, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
     if simulate {
         let dir = std::env::temp_dir().to_string_lossy().into_owned();
-        page_with(&mut Source::Sim { profile: "4dhd".into(), empty: false }, Some(&dir), ask)
+        page_with(&mut Source::Sim { profile: "4dhd".into(), empty: false }, Some(&dir), memory, ask)
     } else {
-        page_with(&mut Source::Driver, None, ask)
+        page_with(&mut Source::Driver, None, memory, ask)
     }
 }
 
-#[cfg(feature = "live")]
-fn page_with(src: &mut Source, out_dir: Option<&str>, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
+fn page_with(src: &mut Source, out_dir: Option<&str>, memory: Option<&Path>, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
     let before = src.profile();
-    let r = wizard(out_dir, src, || Ui { ask: &mut *ask, notes: vec![] }).and_then(|o| {
+    let r = wizard(out_dir, src, || Ui { ask: &mut *ask, notes: vec![], memory }).and_then(|o| {
         let goal = ["synced", "separate", "fill"][o.goal];
         let pic = |below: Vec<String>| Pic { labels: o.map.labels.clone(), duo2: o.map.duo2, below, current: None }.to_json();
         let outputs: Vec<Value> = o
@@ -1002,7 +1001,6 @@ mod tests {
 
     /// Through all questions as the page answers them, with a simulated card that has to be switched for the keyer;
     /// cancelled at the end, it is switched back.
-    #[cfg(feature = "live")]
     #[test]
     fn asks_the_page() {
         let dir = std::env::temp_dir().join(format!("cn-setup-{}", std::process::id()));
@@ -1011,7 +1009,7 @@ mod tests {
         for cancel in [false, true] {
             let mut src = Source::Sim { profile: "4dhd".into(), empty: false };
             let mut steps = vec![];
-            let r = page_with(&mut src, Some(&out), &mut |q| {
+            let r = page_with(&mut src, Some(&out), None, &mut |q| {
                 if let Some(r) = q.get("result") {
                     assert_eq!((&r["switched"], &r["goal"], &r["checked"]), (&json!(true), &json!("synced"), &json!(true)), "{}", r);
                     assert_eq!(r["outputs"].as_array().unwrap().len(), 1);

@@ -16,7 +16,7 @@ const MAX_WAIT: Duration = Duration::from_secs(60);
 
 /// DeckLink outputs on their way between an ME's thread and the one that opens and closes them.
 pub struct Cards(pub Vec<Box<dyn Output>>);
-// only DeckLink outputs without GL objects (just opened, or after `close`), which may change threads (decklink.rs)
+// only DeckLink outputs without GL objects (just opened, or after `close`), which may change threads (laterna-io-decklink)
 unsafe impl Send for Cards {}
 
 /// What an attempt on the thread came to.

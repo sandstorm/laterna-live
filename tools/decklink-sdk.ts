@@ -2,7 +2,7 @@
 //
 // Blackmagic only hands out the SDK after a registration form, so it can't be fetched like the other deps. This
 // script explains the download when the zip is missing; once it is in .deps/decklink-sdk/ it checks the zip,
-// extracts Mac/include and Linux/include into player/vendor/decklink/{mac,linux} and validates them.
+// extracts Mac/include and Linux/include into player/crates/laterna-io-decklink/vendor/decklink/{mac,linux} and validates them.
 //
 // Only the include folders are vendored: the SDK EULA (clause 0.1) exempts /Mac/Include, /Win/Include and
 // /Linux/Include from its no-redistribution clauses; those files carry their own permissive notice, which must
@@ -17,7 +17,7 @@ import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..");
 const sdkDir = join(root, ".deps", "decklink-sdk");
-const vendor = join(root, "player", "vendor", "decklink");
+const vendor = join(root, "player", "crates", "laterna-io-decklink", "vendor", "decklink");
 const DOWNLOAD = "https://www.blackmagicdesign.com/developer/products/capture-and-playback/sdk-and-software";
 
 // sha256 of SDK zips checked by hand (licence notice read, EULA clause 0.1 present). Other versions are
@@ -103,7 +103,7 @@ for (const [, sdkName] of platforms) {
   if (v[1] !== version) fail(`${sdkName}/include/DeckLinkAPIVersion.h says ${v[1]}, the zip name says ${version}`);
 }
 
-// ---- 5. replace player/vendor/decklink -----------------------------------------------------------------
+// ---- 5. replace player/crates/laterna-io-decklink/vendor/decklink -----------------------------------------------------------------
 rmSync(vendor, { recursive: true, force: true });
 for (const [ours, sdkName] of platforms) {
   mkdirSync(join(vendor, ours), { recursive: true });
@@ -129,7 +129,7 @@ outputs report that no driver is installed. Install Desktop Video ${version} or 
 To update: download a newer SDK zip into .deps/decklink-sdk/ and run \`mise run decklink:sdk\`.
 `,
 );
-console.log(`decklink:sdk: vendored ${fileCount} files of SDK ${version} into player/vendor/decklink/{mac,linux}`);
+console.log(`decklink:sdk: vendored ${fileCount} files of SDK ${version} into player/crates/laterna-io-decklink/vendor/decklink/{mac,linux}`);
 
 // ---- 6. driver check (informative) ------------------------------------------------------------------------
 const plist = "/Library/Frameworks/DeckLinkAPI.framework/Resources/Info.plist";

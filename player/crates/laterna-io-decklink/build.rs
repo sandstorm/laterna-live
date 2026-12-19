@@ -1,11 +1,11 @@
-//! Native code behind features, compiled with the `cc` crate (Command Line Tools / gcc; no Xcode project):
-//!   decklink (macOS, Linux): DeckLinkAPIDispatch.cpp from the vendored SDK headers (vendor/decklink) +
-//!            native/decklink_shim.cpp; the driver itself is loaded at run time
+//! Compiles DeckLinkAPIDispatch.cpp from the vendored SDK headers (vendor/decklink) and native/decklink_shim.cpp with
+//! the `cc` crate (Command Line Tools / gcc; no Xcode project). The driver itself (Desktop Video) is loaded at run time.
+//! macOS and Linux; elsewhere nothing is compiled.
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    if matches!(target_os.as_str(), "macos" | "linux") && std::env::var_os("CARGO_FEATURE_DECKLINK").is_some() {
+    if matches!(target_os.as_str(), "macos" | "linux") {
         decklink(&target_os);
     }
 }

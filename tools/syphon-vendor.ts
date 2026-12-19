@@ -13,7 +13,7 @@ import { join } from "node:path";
 const COMMIT = "f4761677a45b8034a3c2069ec0f3d2553da81fba";
 const REPO = "https://github.com/Syphon/Syphon-Framework";
 
-// classes compiled by player/build.rs (.h + .m each), plus single files
+// classes compiled by laterna-io-syphon's build.rs (.h + .m each), plus single files
 const CLASSES = [
   "SyphonServerBase", "SyphonServerConnectionManager", "SyphonPrivate", "SyphonClientBase", "SyphonClientConnectionManager",
   "SyphonServerDirectory", "SyphonMessaging", "SyphonMessageQueue", "SyphonCFMessageReceiver", "SyphonCFMessageSender",

@@ -1,4 +1,5 @@
-//! Blackmagic DeckLink output (SDI/HDMI playout) through native/decklink_shim.cpp.
+//! Blackmagic DeckLink output (SDI/HDMI playout) through native/decklink_shim.cpp, as the switcher's `Output`; the
+//! wizard that finds out how a card is cabled (`wizard`).
 //!
 //! `--decklink <device>[:<mode>][:fill|key|fillkey|internal][:psf]`, repeatable (psf: 1080p as segmented frames instead of true progressive):
 //!   device   index or part of the display name (see `laterna devices decklink`)
@@ -9,7 +10,7 @@
 //!            profile with external keying)
 //!   internal the card's internal keyer (keys over its input)
 //!
-//! Each frame is packed on the GPU into the card's pixel format (pack.rs: 8-bit YUV 4:2:2 without a keyer, BGRA
+//! Each frame is packed on the GPU into the card's pixel format (laterna_base_gl::pack: 8-bit YUV 4:2:2 without a keyer, BGRA
 //! for the keyers; a key output gets the alpha as grey), read back asynchronously (PBO ring, two frames of
 //! latency, no GPU stall) and handed to a sender thread, one per group of outputs opened together (an ME): it
 //! schedules the frames on the cards in the order they came, so the outputs of a group stay in step and a card
@@ -18,6 +19,8 @@
 //! the loop (the switcher's clocked MEs).
 //! The pixels go out as the patch rendered them (WebGL canvas semantics, premultiplied alpha).
 
+#![cfg(any(target_os = "macos", target_os = "linux"))]
+
 use std::ffi::{c_char, c_int, c_long, c_void, CStr, CString};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Arc, Mutex};
@@ -25,6 +28,8 @@ use std::sync::{Arc, Mutex};
 use laterna_base_gl::{GLuint, Context};
 use laterna_core::output::Output;
 use laterna_base_gl::pack::{Format, Packer};
+
+pub mod wizard;
 
 extern "C" {
     fn cn_dl_free(p: *mut c_void);

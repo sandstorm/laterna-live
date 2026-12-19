@@ -1,4 +1,4 @@
-// C ABI over the vendored Syphon core for player/src/syphon.rs. Compiled with ARC by build.rs.
+// C ABI over the vendored Syphon core (vendor/syphon) for src/lib.rs of laterna-io-syphon. Compiled with ARC by build.rs.
 #import <Foundation/Foundation.h>
 #import <IOSurface/IOSurface.h>
 #import "SyphonServerBase.h"

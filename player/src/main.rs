@@ -9,10 +9,6 @@ mod editor;
 mod live;
 mod png_sequence;
 mod content_kinds;
-#[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-mod decklink;
-#[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-mod decklink_wizard;
 
 use laterna_core::output::Output;
 #[cfg(feature = "live")]
@@ -329,7 +325,7 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
             show_file,
             devices: decklink_devices,
             #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-            wizard: Some(decklink_wizard::page),
+            wizard: Some(decklink_wizard),
             #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
             wizard: None,
         };
@@ -365,8 +361,8 @@ fn devices(a: &DevicesArgs) -> Result<(), String> {
     if a.specs {
         // shell completion (mise tasks): one "<device>:<mode>" per line, nothing without driver/devices
         #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-        if decklink::driver_version().is_some() {
-            for s in decklink::specs() {
+        if laterna_io_decklink::driver_version().is_some() {
+            for s in laterna_io_decklink::specs() {
                 println!("{}", s);
             }
         }
@@ -403,7 +399,7 @@ fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, Str
     let specs: Vec<(usize, &str)> = routes.iter().enumerate().filter_map(|(i, r)| if let Sink::DeckLink(d) = &r.sink { Some((i, d.as_str())) } else { None }).collect();
     #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
     if !specs.is_empty() {
-        let opened = decklink::DeckLinkOutput::open_all(&specs.iter().map(|s| s.1).collect::<Vec<_>>())?;
+        let opened = laterna_io_decklink::DeckLinkOutput::open_all(&specs.iter().map(|s| s.1).collect::<Vec<_>>())?;
         for ((i, _), o) in specs.iter().zip(opened) {
             out[*i] = Some(Box::new(o));
         }
@@ -434,14 +430,21 @@ fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, Str
     Ok(out.into_iter().map(|o| o.expect("every route opened")).collect())
 }
 
+/// The DeckLink wizard on live's Outputs page (live/decklink_wizard.rs), remembering the connectors in
+/// ~/.config/laterna/decklink-connectors.json.
+#[cfg(all(feature = "live", any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+fn decklink_wizard(simulate: bool, ask: &mut dyn FnMut(serde_json::Value) -> Result<serde_json::Value, String>) -> Result<serde_json::Value, String> {
+    laterna_io_decklink::wizard::page(simulate, paths::config_file("decklink-connectors.json").as_deref(), ask)
+}
+
 /// The DeckLink devices (index, name, output modes) for live's Outputs page; none without the driver.
 #[cfg(feature = "live")]
 fn decklink_devices() -> Vec<(String, String, Vec<String>)> {
     #[allow(unused_mut)]
     let mut out: Vec<(String, String, Vec<String>)> = vec![];
     #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-    if decklink::driver_version().is_some() {
-        for line in decklink::list().lines() {
+    if laterna_io_decklink::driver_version().is_some() {
+        for line in laterna_io_decklink::list().lines() {
             match line.split_once(": ").filter(|_| !line.starts_with(' ')) {
                 Some((i, name)) => out.push((i.to_string(), name.trim().to_string(), vec![])),
                 None => {
@@ -467,12 +470,12 @@ fn syphon_list() -> Result<(), String> {
 
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 fn decklink_list() -> Result<(), String> {
-    match decklink::driver_version() {
+    match laterna_io_decklink::driver_version() {
         None => Err("no DeckLink driver: install Blackmagic Desktop Video".into()),
         Some(v) => {
             println!("Desktop Video {}", v);
-            print!("{}", decklink::list());
-            decklink_wizard::print_card();
+            print!("{}", laterna_io_decklink::list());
+            laterna_io_decklink::wizard::print_card();
             Ok(())
         }
     }

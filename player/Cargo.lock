@@ -1172,7 +1172,6 @@ name = "laterna"
 version = "0.1.0"
 dependencies = [
  "cap-std",
- "cc",
  "clap",
  "core-graphics",
  "foreign-types",
@@ -1186,6 +1185,7 @@ dependencies = [
  "laterna-content-isf",
  "laterna-content-shadertoy",
  "laterna-core",
+ "laterna-io-decklink",
  "laterna-io-syphon",
  "libc",
  "midir",
@@ -1297,6 +1297,17 @@ name = "laterna-core"
 version = "0.1.0"
 dependencies = [
  "laterna-base-gl",
+]
+
+[[package]]
+name = "laterna-io-decklink"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "laterna-base-gl",
+ "laterna-base-media",
+ "laterna-core",
+ "serde_json",
 ]
 
 [[package]]

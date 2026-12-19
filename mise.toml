@@ -132,7 +132,7 @@ quiet = true
 run = 'echo "The DeckLink wizard is on the Outputs page of the switcher: start the show (mise r player:play --show <dir>), open the printed web address, Outputs > DeckLink setup… (it also simulates a card without one)."'
 
 [tasks."decklink:sdk"]
-description = "Vendor the DeckLink SDK headers into player/vendor/decklink (explains the manual download; checks + extracts the zip from .deps/decklink-sdk)"
+description = "Vendor the DeckLink SDK headers into player/crates/laterna-io-decklink/vendor/decklink (explains the manual download; checks + extracts the zip from .deps/decklink-sdk)"
 run = "node tools/decklink-sdk.ts"
 
 [tasks."show:neoscon"]

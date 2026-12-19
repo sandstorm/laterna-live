@@ -1,4 +1,4 @@
-// C ABI over the DeckLink SDK (player/vendor/decklink) for player/src/decklink.rs. Compiled by build.rs with
+// C ABI over the DeckLink SDK (vendor/decklink) for src/lib.rs of laterna-io-decklink. Compiled by build.rs with
 // DeckLinkAPIDispatch.cpp, which loads the Desktop Video driver at run time (macOS: DeckLinkAPI.framework,
 // Linux: libDeckLinkAPI.so); without a driver every call reports that instead of failing to start.
 //
