@@ -1,7 +1,7 @@
 //! The DeckLink setup as surfaces see it: one question at a time (`WizardStep`), then the cabling it found and what
 //! the new outputs show (`WizardResult`). It lives in the snapshot (`OutputsView::setup`), so a reload or a second
-//! device shows the same step; each answer is a `SetupRequest::Answer`. As JSON (serde) these are what the Web UI
-//! draws and sends.
+//! device shows the same step; each answer is a `SetupRequest::Answer`. As JSON (serde): a question is a screen or
+//! `{"result": {..}}`, an answer `{"pick": n}`, `{"go": "left"}` or `{"me": .., "feed": ..}`.
 
 use serde::{Deserialize, Serialize};
 
