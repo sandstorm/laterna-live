@@ -17,22 +17,32 @@ light pad 0 red, full:         [0x96, 0x00, 0x05]    (sent to the device) channe
 ```
 
 So the device has no idea of a show: it reports presses and positions, and shows whatever colours it is sent.
-The meaning (which pad is which scene, what is lit) comes from here.
+`src/device.rs` turns those bytes into typed values and back:
+
+```rust
+use laterna_control_apc::device::{self, Colour, Input, Led, Light};
+
+assert_eq!(device::parse(&[0x90, 0x00, 0x7F]), Some(Input::Pad { row: 7, col: 0, down: true })); // rows count from the top
+assert_eq!(device::parse(&[0xB0, 0x30, 0x40]), Some(Input::Fader { index: 0, value: 64.0 / 127.0 }));
+assert_eq!(device::encode(&Led::Pad { row: 7, col: 0, light: Light::On(Colour::Red) }), [0x96, 0x00, 0x05]);
+```
 
 ## Core Idea
 
 ```
-            midir: MIDI in ──► Surface::midi ──► pad / button / fader ──► Command ──► Handle::send
-  every 15 ms                                                                       (CUT, cue, a value, …)
-     │
-     └► Handle::snapshot() ──► ApcView (the active ME's layer, the SEL scene) ──► leds_of ──► MIDI out (changes only)
-                                                                              └► ControllerView ──► Command::Show
-                                                                                 (where each fader is, for any view to show)
+  MIDI in ──► device.rs ──► Input ──► layout.rs: Layout::input ──► Command ──► Handle::send
+                (parse)                (+ pickup.rs: the faders)     (CUT, cue, a value, …)
+  every 15 ms:
+  Handle::snapshot() ──► Layout::tick        ──► Command (a preset pad held 0.6 s: store)
+                     ├─► Layout::controller  ──► ControllerView ──► Command::Show (when it changed)
+                     └─► Layout::leds        ──► Led ──► device.rs: Device::show (encode, changes only) ──► MIDI out
 ```
 
+`device.rs` knows MIDI and nothing of the show; `layout.rs` knows the show and no MIDI bytes. `lib.rs` connects
+them: it looks for the device every 2 s and runs the loop above while it is there.
+
 The layout (rows top to bottom): the layer, SEL, KEY 1, KEY 2, PGM, PVW, then two rows of the SEL scene's presets.
-Columns are the scenes of the layer the active ME shows. `src/lib.rs` documents every pad
-and button.
+Columns are the scenes of the layer the active ME shows. `src/layout.rs` documents every pad and button.
 
 A fader takes over only once it reaches the value it moves (pickup), so a fader left somewhere else never makes a
 value jump. Until then `ControllerView` says where it is.
@@ -40,7 +50,7 @@ value jump. Until then `ControllerView` says where it is.
 ## Input
 
 ```rust
-let handle = switcher.handle(); // laterna-core's Switcher, or the Handle of handle::pair()
+let (handle, owner) = laterna_core::handle::pair(); // or the Handle of laterna-core's Switcher
 let apc = laterna_control_apc::start(handle); // looks for the device every 2 s
 // … the show runs …
 drop(apc); // stops, the device goes dark
@@ -50,11 +60,24 @@ The device may come and go while it runs (the log says so: "controller: APC mini
 
 ## Output
 
-- **Commands**: `Command::Me(me, MeCommand::Cut | Auto | Cue(id) | Program(id) | Key(k, Arm(id)) | Brightness(b))`,
-  `Command::Values(id, ValueCommand::Set | Hue | NextFollow | StorePreset(k) | RecallPreset(k) | Randomize | Reset)`,
-  `Command::Show(ShowCommand::Select | ActiveMe | Layer | Beat(Tap) | Controller(view))`.
-- **The device's LEDs**: tally (PGM red, PVW green, an armed key blinks), SEL blue, presets that hold something blue,
-  TAP on the beat.
+```rust
+use laterna_core::command::{Command, ShowCommand};
+
+for c in owner.commands() {
+    match c {
+        Command::Me(me, c) => {}     // the active ME: Cut, Auto, Cue(id), Program(id), Key(k, Arm(id) | Auto), Brightness(0..1)
+        Command::Values(id, c) => {} // the SEL scene: Set, Hue, NextFollow, StorePreset(1..), RecallPreset(1..), Randomize, Reset
+        Command::Show(ShowCommand::Controller(v)) => {} // when it changed: v.faders[k] label, value 0..1, hw (where the fader is), caught
+        Command::Show(c) => {}       // Select(id), ActiveMe(me), Layer(me, col), Beat(Tap)
+        _ => {}
+    }
+}
+```
+
+Once the device is gone, `ControllerView::default()`.
+
+On the device's LEDs: tally (PGM red, PVW green, an armed key blinks), SEL blue, presets that hold something blue,
+TAP on the beat.
 
 ## Example: a show that only logs what the controller asks for
 
