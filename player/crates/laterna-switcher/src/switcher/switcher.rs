@@ -19,15 +19,18 @@ use crate::me::{self, Cmd, MeSettings};
 use crate::show::Show;
 use super::config::{Config, Ending, MeInfo, Ports};
 use super::desk::Desk;
+use super::me_slot::MeSlot;
+use super::operator::OperatorSettings;
+use super::show_clock::ShowClock;
 use super::measure::{self, Measure};
 use super::routing::Routing;
-use super::watchdog;
+use super::watchdog::Watchdog;
 
 pub struct Switcher {
     handle: SwitcherHandle,
     shared: Arc<Shared>,
-    /// counts the window side's frames (`alive`), for the watchdog
-    alive: Arc<AtomicU64>,
+    /// Counts the main thread's frames (`alive`), for the watchdog.
+    main_thread_frames: Arc<AtomicU64>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -57,47 +60,35 @@ impl Switcher {
         let leader = leader_me(&config)?;
         let clock_thread = start_clock(&config, &clock, leader);
         let started = start_mes(&config, &show, &ports, &clock, leader)?;
-        let senders = started.handles.iter().map(|me| me.sender()).collect();
+        let senders = started.slots.iter().flat_map(|slot| &slot.me).map(|me| me.sender()).collect();
         let shared = Arc::new(Shared { mes: Mutex::new(started.infos.clone()), senders: Mutex::new(senders), ..Default::default() });
         if let Some(asked) = config.measure.as_ref() {
             *shared.measure.lock() = Some(start_measuring(asked, &config, &show, &ports, &started.infos)?);
         }
-        let mes = started.handles.iter().map(|me| (me.name.clone(), me.sender())).collect();
+        let mes = started.slots.iter().flat_map(|slot| &slot.me).map(|me| (me.name.clone(), me.sender())).collect();
         let routing = Arc::new(Routing { mes, routes: Mutex::new(started.routes), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let (handle, inbox) = handle::pair();
-        let (mark, alive) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
-        let frame_rates = started.infos.iter().map(|info| info.frame_rate).collect();
+        let main_thread_frames = Arc::new(AtomicU64::new(0));
+        let operator = OperatorSettings { active_me: MeId(0), editor_reload: config.editor_reload, always_on_top: config.always_on_top, surface: Default::default(), displays: vec![] };
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
-            editor_reload: config.editor_reload,
-            always_on_top: config.always_on_top,
-            show_frame_rate: config.frame_rate,
+            clock: ShowClock::new(config.frame_rate, clock, leader, clock_thread),
+            operator,
             config,
             ports,
             show,
             inbox,
-            mes: started.handles,
-            frame_rates,
-            own_frame_rate: started.own_frame_rate,
-            clock,
-            clock_thread,
+            mes: started.slots,
             routing,
-            leader,
-            alive: alive.clone(),
-            windows: started.windows,
-            displays: vec![],
-            surface: Default::default(),
             answers: Default::default(),
-            active_me: MeId(0),
             published: Instant::now(),
             shared: shared.clone(),
-            mark,
-            watchdog: None,
+            watchdog: Watchdog::new(main_thread_frames.clone()),
         };
-        desk.watchdog = Some(watchdog::start(desk.watched()));
+        desk.watch();
         desk.publish();
         let thread = std::thread::Builder::new().name("switcher".into()).spawn(move || desk.run()).map_err(|e| e.to_string())?;
-        Ok(Switcher { handle, shared, alive, thread: Some(thread) })
+        Ok(Switcher { handle, shared, main_thread_frames, thread: Some(thread) })
     }
 
     pub fn handle(&self) -> SwitcherHandle {
@@ -125,7 +116,7 @@ impl Switcher {
 
     /// The window side got through another frame (the watchdog says when it no longer does).
     pub fn alive(&self) {
-        self.alive.fetch_add(0x100, Ordering::Relaxed);
+        self.main_thread_frames.fetch_add(0x100, Ordering::Relaxed);
     }
 
     /// The switcher wants to end, and why.
@@ -195,17 +186,14 @@ fn leader_me(config: &Config) -> Result<Option<usize>, String> {
 
 /// The MEs started, and what the loop needs of them.
 struct StartedMes {
-    handles: Vec<me::MeHandle>,
+    slots: Vec<MeSlot>,
     infos: Vec<MeInfo>,
-    windows: Vec<OutputWindowState>,
-    /// per ME: it has a frame rate of its own
-    own_frame_rate: Vec<bool>,
     /// every ME's routes, the window routes on as the windows open
     routes: Vec<Route>,
 }
 
 fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, leader: Option<usize>) -> Result<StartedMes, String> {
-    let mut started = StartedMes { handles: vec![], infos: vec![], windows: vec![], own_frame_rate: vec![], routes: config.mes.iter().flat_map(|spec| spec.routes.iter().cloned()).collect() };
+    let mut started = StartedMes { slots: vec![], infos: vec![], routes: config.mes.iter().flat_map(|spec| spec.routes.iter().cloned()).collect() };
     for (reader, spec) in config.mes.iter().cloned().enumerate() {
         let settings = MeSettings {
             transition_rate: config.transition_rate,
@@ -218,7 +206,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
             reader,
         };
         let fps = settings.frame_rate;
-        started.own_frame_rate.push(spec.config.frame_rate.is_some());
+        let own_frame_rate = spec.config.frame_rate.is_some();
         let name = spec.name.clone();
         let window_off = spec.routes.iter().any(|route| route.sink == Sink::Window && !route.open);
         let handle = me::start(spec, ports.gl, settings, ports.outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;
@@ -226,10 +214,10 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
         for route in started.routes.iter_mut().filter(|route| route.sink == Sink::Window && route.me == handle.name) {
             route.open = open;
         }
-        started.windows.push(OutputWindowState { open: open && config.window_mode == WindowMode::Windows, has: handle.window.is_some(), display: handle.window.and_then(|w| w.display) });
+        let window = OutputWindowState { open: open && config.window_mode == WindowMode::Windows, has: handle.window.is_some(), display: handle.window.and_then(|w| w.display) };
         handle.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&handle.name))));
         started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: open, frame_rate: fps });
-        started.handles.push(handle);
+        started.slots.push(MeSlot { me: Some(handle), frame_rate: fps, own_frame_rate, window });
     }
     Ok(started)
 }

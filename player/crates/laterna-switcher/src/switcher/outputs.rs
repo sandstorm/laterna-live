@@ -8,7 +8,7 @@ use laterna_core::api::snapshot::OutputWindowState;
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::AlwaysOnTop;
 
-use crate::clock::{ClockThread, FrameRate};
+use crate::clock::FrameRate;
 use crate::me::{self, Cmd};
 use super::desk::{record, Desk};
 use super::routing::{self, Routing};
@@ -28,9 +28,9 @@ impl Desk {
             OutputCommand::Window(MeId(i), window) if i < me_count => self.ports.windows.window(i, window),
             OutputCommand::Window(..) => {}
             OutputCommand::WindowShown(MeId(i), open) => self.window_shown(i, open),
-            OutputCommand::Displays(displays) => self.displays = displays,
+            OutputCommand::Displays(displays) => self.operator.displays = displays,
             OutputCommand::SetAlwaysOnTop(on_top) => self.set_always_on_top(on_top),
-            OutputCommand::DisplayRate(MeId(i)) if i < me_count => self.ports.windows.display_rate(i, self.frame_rates[i]),
+            OutputCommand::DisplayRate(MeId(i)) if i < me_count => self.ports.windows.display_rate(i, self.mes[i].frame_rate),
             OutputCommand::ShowRate(MeId(i)) if i < me_count => self.show_rate(i),
             OutputCommand::DisplayRate(_) | OutputCommand::ShowRate(_) => {}
             OutputCommand::Setup(id, req) => self.setup(id, req),
@@ -44,7 +44,7 @@ impl Desk {
             return record(&self.answers, |a| a.with_route(id, refused(SETUP_RUNS)));
         }
         let names: Vec<MeName> = self.routing.mes.iter().map(|(name, _)| name.clone()).collect();
-        match routing::plan(&req, &names, &self.windows, self.displays.len()) {
+        match routing::plan(&req, &names, &self.windows(), self.operator.displays.len()) {
             Ok(plan) => self.route(id, req, plan),
             Err(e) => record(&self.answers, |a| a.with_route(id, refused(&e))),
         }
@@ -53,9 +53,11 @@ impl Desk {
     /// A routing request: the windows as planned at once (what the next snapshot shows), applied on a
     /// thread of its own (it waits for every ME), then the windows opened or closed and the frame rate set.
     pub(super) fn route(&mut self, id: RequestId, req: RouteRequest, plan: routing::Plan) {
-        let before = self.windows.clone();
+        let before = self.windows();
         if let Some(windows) = &plan.windows {
-            self.windows = windows.clone();
+            for (slot, window) in self.mes.iter_mut().zip(windows) {
+                slot.window = *window;
+            }
         }
         let (routing, show, answers, shared) = (self.routing.clone(), self.inbox.handle(), self.answers.clone(), self.shared.clone());
         std::thread::spawn(move || {
@@ -72,7 +74,7 @@ impl Desk {
 
     /// Every ME shows the test image on the outputs asked for.
     fn identify(&self, asks: Vec<IdentifyRequest>) {
-        for me in &self.mes {
+        for me in self.running_mes() {
             me.send(Cmd::Identify(asks.clone()));
         }
     }
@@ -89,16 +91,21 @@ impl Desk {
         });
     }
 
+    /// Every ME's output window, in the show's order.
+    fn windows(&self) -> Vec<OutputWindowState> {
+        self.mes.iter().map(|slot| slot.window).collect()
+    }
+
     /// The window side says whether ME `i`'s output window is shown.
     fn window_shown(&mut self, i: usize, open: bool) {
-        if let Some(window) = self.windows.get_mut(i) {
+        if let Some(window) = self.mes.get_mut(i).map(|slot| &mut slot.window) {
             window.open = open;
             window.has |= open;
         }
     }
 
     fn set_always_on_top(&mut self, on_top: AlwaysOnTop) {
-        self.always_on_top = on_top;
+        self.operator.always_on_top = on_top;
         self.ports.windows.always_on_top(on_top);
         log::info!("{}", if on_top.0 { "multiview: always on top" } else { "multiview: normal window" });
     }
@@ -115,14 +122,13 @@ impl Desk {
     /// The show runs at this rate from now on: its internal clock, the MEs without a rate of their own (one with a
     /// DeckLink card keeps the card's), and the displays their output windows are fullscreen on.
     pub(super) fn set_show_frame_rate(&mut self, fps: FrameRate) {
-        self.show_frame_rate = fps;
-        if self.clock_thread.take().is_some() {
-            self.clock_thread = Some(ClockThread::start(&self.clock, fps));
-        }
+        self.clock.set_frame_rate(fps);
         log::info!("the show runs at {} fps", fps);
-        for (i, me) in self.mes.iter().enumerate().filter(|(i, _)| !self.own_frame_rate[*i]) {
-            self.frame_rates[i] = fps;
-            me.send(Cmd::FrameRate(fps));
+        for (i, slot) in self.mes.iter_mut().enumerate().filter(|(_, slot)| !slot.own_frame_rate) {
+            slot.frame_rate = fps;
+            if let Some(me) = &slot.me {
+                me.send(Cmd::FrameRate(fps));
+            }
             self.ports.windows.frame_rate(i, fps);
         }
     }
@@ -130,14 +136,16 @@ impl Desk {
     /// The show runs at the refresh rate of ME `i`'s output display until it ends.
     pub(super) fn show_rate(&mut self, i: usize) {
         let Some(hz) = FrameRate::from_fps(self.ports.windows.refresh_hz(i)).filter(|r| r.fps() >= 1.0) else { return };
-        if self.clock_thread.is_some() {
+        if self.clock.internal() {
             return log::info!("the show has an internal clock: its frame rate is set in Setup");
         }
-        self.show_frame_rate = hz;
+        self.clock.set_frame_rate(hz);
         // an ME with a DeckLink card keeps the card's rate
-        for (k, me) in self.mes.iter().enumerate() {
-            self.frame_rates[k] = hz;
-            me.send(Cmd::FrameRate(hz));
+        for slot in &mut self.mes {
+            slot.frame_rate = hz;
+            if let Some(me) = &slot.me {
+                me.send(Cmd::FrameRate(hz));
+            }
         }
         log::info!("the show runs at {} fps until it ends", hz);
     }

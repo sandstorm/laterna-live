@@ -129,8 +129,10 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `capture_log`). `laterna_core::FrameRate` is laterna-algo-frametime's. It uses laterna-base-gl only for the types in
     the ports' signatures;
     `laterna-switcher` (core + base + algo), the engine that plays a show: `switcher/` (`Switcher::start(Config,
-    Show, Ports)`; `desk`: the one thread that carries out every `Command` and publishes the `Snapshot`; `commands`,
-    `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog`), `show/`
+    Show, Ports)`; `desk`: the one thread that carries out every `Command` and publishes the `Snapshot`, its parts `me_slot` (`MeSlot`:
+    an ME, its frame rate, its output window), `show_clock` (`ShowClock`), `operator` (`OperatorSettings`); `commands`,
+    `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog` (`Watchdog`: the
+    loop's rounds, the main thread's frames, `WatchdogThread`)), `show/`
     (`Show`: catalog, state, sources, costs, `controls/`, `beat/`), `clock` (the show clock), `source/` (a scene on
     its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`), `me/` (one thread per ME: `frame_loop`,
     pacing, program, transition, loading, act, `dsks` + `dsk_state`, feeds, compose, `multiview_tiles` (the program and

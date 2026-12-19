@@ -7,12 +7,10 @@ use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{MeName, MeSpec};
 use parking_lot::Mutex;
 
-use crate::clock::ClockRole;
 use crate::me::{self, Cmd, MeSettings};
 use super::config::{Ending, MeInfo};
 use super::desk::Desk;
 use super::routing::{self, Routing};
-use super::watchdog;
 
 impl Desk {
     /// The show's MEs from now on, saved first. Another number of MEs starts the switcher again (`Ending::Restart`);
@@ -78,13 +76,14 @@ impl Desk {
     }
 
     /// ME `i` stops and starts again as `spec`: its outputs closed first (a DeckLink card is free then). Err: it is
-    /// stopped (and out of `mes`).
+    /// stopped (its slot without a thread).
     pub(super) fn rebuild(&mut self, i: usize, spec: MeSpec) -> Result<(), String> {
-        self.mes[i].send(Cmd::Window(None));
-        drop(self.mes.remove(i));
-        self.watchdog = None;
+        if let Some(me) = self.mes[i].me.take() {
+            me.send(Cmd::Window(None));
+        }
+        self.watchdog.stop();
         let started = self.start_me(i, spec);
-        self.watchdog = Some(watchdog::start(self.watched()));
+        self.watch();
         started
     }
 
@@ -96,18 +95,17 @@ impl Desk {
         let (fps, own_frame_rate, name) = (settings.frame_rate, spec.config.frame_rate.is_some(), spec.name.clone());
         let handle = me::start(spec.clone(), self.ports.gl, settings, self.ports.outputs.clone())?;
         handle.send(Cmd::Me(MeCommand::Brightness(self.show.state.brightness(&handle.name))));
-        let window = &mut self.windows[i];
-        window.has |= handle.window.is_some();
-        window.display = window.display.or(handle.window.and_then(|w| w.display));
-        let info = MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: window.open, frame_rate: fps };
-        self.frame_rates[i] = fps;
-        self.own_frame_rate[i] = own_frame_rate;
+        let slot = &mut self.mes[i];
+        slot.window.has |= handle.window.is_some();
+        slot.window.display = slot.window.display.or(handle.window.and_then(|w| w.display));
+        let info = MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: slot.window.open, frame_rate: fps };
+        (slot.frame_rate, slot.own_frame_rate) = (fps, own_frame_rate);
         self.config.mes[i] = spec;
         self.routing = Arc::new(with_sender(&self.routing, i, name.clone(), handle.sender()));
         self.shared.mes.lock()[i] = info;
         self.shared.senders.lock()[i] = handle.sender();
         self.shared.rebuilt.lock().push(i);
-        self.mes.insert(i, handle);
+        self.mes[i].me = Some(handle);
         log::info!("ME {}: started again with its new settings", name);
         Ok(())
     }
@@ -116,11 +114,11 @@ impl Desk {
         MeSettings {
             transition_rate: self.config.transition_rate,
             automix: self.config.automix,
-            frame_rate: spec.config.frame_rate.unwrap_or(self.show_frame_rate),
+            frame_rate: spec.config.frame_rate.unwrap_or(self.clock.frame_rate()),
             vsync: self.config.vsync,
             show: self.show.for_me(),
-            clock: self.clock.clone(),
-            clock_role: if self.leader == Some(i) { ClockRole::Leader } else { ClockRole::Follower },
+            clock: self.clock.clock().clone(),
+            clock_role: self.clock.role(i),
             reader: i,
         }
     }

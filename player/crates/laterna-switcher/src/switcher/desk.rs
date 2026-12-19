@@ -1,74 +1,85 @@
-//! The command loop's side (`Desk`): everything it carries out commands on, its rounds, the watchdog's view of it.
+//! The command loop's side (`Desk`): everything it carries out commands on, in parts (`MeSlot`, `ShowClock`,
+//! `OperatorSettings`, `Watchdog`), and its rounds.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use laterna_core::api::answer::Answers;
-use laterna_core::api::command::{Command, SurfaceView, MeId};
+use laterna_core::api::command::{Command, MeId};
 use laterna_core::api::handle::CommandInbox;
-use laterna_core::api::snapshot::OutputWindowState;
-use laterna_core::show::settings::{AlwaysOnTop, EditorReload, WindowMode};
+use laterna_core::show::settings::WindowMode;
 use parking_lot::Mutex;
 use serde_json::Value;
 
-use crate::clock::{Clock, ClockThread, FrameRate};
 use crate::me::{Cmd, MeHandle};
 use crate::show::Show;
 use super::config::{Config, Ending, Ports};
+use super::me_slot::MeSlot;
 use super::measure::Next;
+use super::operator::OperatorSettings;
 use super::routing::Routing;
+use super::show_clock::ShowClock;
 use super::switcher::Shared;
-use super::watchdog::{Watchdog, Watched};
+use super::watchdog::Watchdog;
 
 /// How often the snapshot is published at least (the control surfaces' pace).
 pub(super) const PUBLISH: Duration = Duration::from_millis(30);
 
 /// The loop's side: everything it carries out the commands on.
 pub(super) struct Desk {
-    /// as started (the show's frame rate now: `show_frame_rate`)
+    /// The switcher's config as started; `config.mes` follows the MEs started again with new settings (`start_me`).
     pub(super) config: Config,
-    /// the show's frame rate now: the internal clock's, and the MEs' without a rate of their own
-    pub(super) show_frame_rate: FrameRate,
+    /// Where outputs, show.json, the windows, the wizard and the log are reached.
     pub(super) ports: Ports,
+    /// The show: catalog, state, sources, controls, beat.
     pub(super) show: Show,
+    /// Commands in, snapshots out.
     pub(super) inbox: CommandInbox,
-    /// field order = drop order: the MEs before the clock they may wait for
-    pub(super) mes: Vec<MeHandle>,
-    /// per ME: its frame rate now, and whether it has one of its own (the show's does not change it)
-    pub(super) frame_rates: Vec<FrameRate>,
-    pub(super) own_frame_rate: Vec<bool>,
-    pub(super) clock: Arc<Clock>,
-    pub(super) clock_thread: Option<ClockThread>,
+    /// The MEs, in the show's order. Field order = drop order: the MEs before the clock they may wait for.
+    pub(super) mes: Vec<MeSlot>,
+    /// The show clock: its frame rate, who advances it.
+    pub(super) clock: ShowClock,
+    /// The routes in effect and the MEs' command channels, shared with the threads that apply routings and run the
+    /// DeckLink setup. Made anew when an ME starts again.
     pub(super) routing: Arc<Routing>,
-    /// the ME that advances the show clock (None: the internal clock)
-    pub(super) leader: Option<usize>,
-    /// counts the window side's frames, for the watchdog
-    pub(super) alive: Arc<AtomicU64>,
-    /// per ME: its output window
-    pub(super) windows: Vec<OutputWindowState>,
-    /// the displays connected now
-    pub(super) displays: Vec<String>,
-    pub(super) surface: SurfaceView,
-    /// the latest answers: set by the loop and by the threads it starts for routings, retries and the setup
-    pub(super) answers: Arc<Mutex<Answers>>,
-    /// the ME control surfaces act on
-    pub(super) active_me: MeId,
-    pub(super) editor_reload: EditorReload,
-    pub(super) always_on_top: AlwaysOnTop,
-    /// the MEs as configured (`OutputsView::show_mes`)
+    /// The settings around the MEs (active ME, editor reload, always on top), the controller, the displays.
+    pub(super) operator: OperatorSettings,
+    /// The MEs as show.json has them, for Setup to edit (`OutputsView::show_mes`). `None` without a show.json.
+    /// Read at the start and after the MEs were saved.
     pub(super) show_mes: Option<Value>,
+    /// The latest answers: set by the loop and by the threads it starts for routings, retries and the setup.
+    pub(super) answers: Arc<Mutex<Answers>>,
+    /// When the last snapshot was published; the next is due PUBLISH later at the latest.
     pub(super) published: Instant,
+    /// Between the `Switcher` and this loop: quit, the ending, the measuring run, the MEs for the main thread.
     pub(super) shared: Arc<Shared>,
-    /// counts the loop's rounds, for the watchdog
-    pub(super) mark: Arc<AtomicU64>,
-    pub(super) watchdog: Option<Watchdog>,
+    /// What hangs: the MEs, this loop, the main thread.
+    pub(super) watchdog: Watchdog,
 }
 
 impl Desk {
+    /// The running ME `i`.
+    pub(super) fn me(&self, i: usize) -> Option<&MeHandle> {
+        self.mes.get(i).and_then(|slot| slot.me.as_ref())
+    }
+
+    /// The running MEs.
+    pub(super) fn running_mes(&self) -> impl Iterator<Item = &MeHandle> {
+        self.mes.iter().filter_map(|slot| slot.me.as_ref())
+    }
+
+    /// Watches the running MEs, this loop and (with windows) the main thread from now on.
+    pub(super) fn watch(&mut self) {
+        let windows = self.config.window_mode == WindowMode::Windows;
+        self.watchdog.watch(self.mes.iter().filter_map(|slot| slot.me.as_ref()), windows);
+    }
+
+    /// The loop: commands, the show's frame rate, a measuring run's step, what is on air kept, shader folders
+    /// reloaded, the snapshot published; until the `Switcher` is dropped.
     pub(super) fn run(&mut self) {
         while !self.shared.quit.load(Ordering::Relaxed) {
-            self.mark.fetch_add(0x100, Ordering::Relaxed);
+            self.watchdog.round();
             let asked = self.carry_out_commands();
             let fps = self.shared.show_frame_rate.lock().take();
             if let Some(fps) = fps {
@@ -104,7 +115,7 @@ impl Desk {
 
     /// What is on air is kept, also when it changed without a command (automix, a script).
     fn keep_on_air(&self) {
-        for me in &self.mes {
+        for me in self.running_mes() {
             if let Some(on) = me.view().on_air() {
                 self.show.state.set_on_air(&me.name, on);
             }
@@ -114,12 +125,12 @@ impl Desk {
     /// The watchdog first; the state written; the MEs' outputs closed; the clock last (an ME that follows it waits
     /// for its ticks).
     pub(super) fn close(&mut self) {
-        self.watchdog = None;
+        self.watchdog.stop();
         self.show.state.flush();
         log::info!("quitting: closing the outputs");
         self.mes.clear();
         log::info!("outputs closed");
-        self.clock_thread = None;
+        self.clock.stop();
     }
 
     pub(super) fn command(&mut self, command: Command) {
@@ -131,20 +142,10 @@ impl Desk {
         }
     }
 
-    /// What the watchdog looks at: the MEs, this loop, the window side.
-    pub(super) fn watched(&self) -> Vec<Watched> {
-        let mut watched: Vec<Watched> = self.mes.iter().map(|me| Watched { name: me.name.clone(), mark: me.frames.mark.clone(), view: Some(me.views.clone()) }).collect();
-        watched.push(Watched { name: "commands".into(), mark: self.mark.clone(), view: None });
-        if self.config.window_mode == WindowMode::Windows {
-            watched.push(Watched { name: "multiview".into(), mark: self.alive.clone(), view: None });
-        }
-        watched
-    }
-
     /// A saved scene (its id) goes to every ME.
     pub(super) fn route_saved(&self, id: &str) {
-        for me in &self.mes {
-            me.send(Cmd::Saved { scene: id.to_string(), reload: self.editor_reload });
+        for me in self.running_mes() {
+            me.send(Cmd::Saved { scene: id.to_string(), reload: self.operator.editor_reload });
         }
     }
 

@@ -8,6 +8,7 @@ use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::PerFrame;
 
 use super::desk::Desk;
+use super::me_slot::MeSlot;
 
 impl Desk {
     /// The snapshot of everything as it is now.
@@ -17,17 +18,17 @@ impl Desk {
         let (scenes, per_frame) = (show.catalog.scenes(), show.state.per_frame());
         self.inbox.publish(Snapshot {
             mes: self.me_snapshots(),
-            active_me: self.active_me,
+            active_me: self.operator.active_me,
             groups: show.catalog.groups().to_vec(),
             info: self.scene_infos(&scenes, &per_frame),
             per_frame,
             beat: show.beat.view(),
             log: (self.ports.log)(40),
-            editor_reload: self.editor_reload,
-            always_on_top: self.always_on_top,
+            editor_reload: self.operator.editor_reload,
+            always_on_top: self.operator.always_on_top,
             window_mode: self.config.window_mode,
             outputs: self.outputs_view(),
-            surface: self.surface.clone(),
+            surface: self.operator.surface.clone(),
             answers: self.answers.lock().clone(),
             scenes,
             state: show.state.shared(),
@@ -52,22 +53,25 @@ impl Desk {
     }
 
     fn me_snapshots(&self) -> Vec<MeSnapshot> {
-        let snapshot = |(i, me): (usize, &crate::me::MeHandle)| MeSnapshot {
-            name: me.name.clone(),
-            size: (me.frames.width, me.frames.height),
-            view: me.view(),
-            bank: BankId(self.show.state.bank(&me.name) as u8),
-            window: self.windows.get(i).copied(),
+        let snapshot = |slot: &MeSlot| {
+            let me = slot.me.as_ref()?;
+            Some(MeSnapshot {
+                name: me.name.clone(),
+                size: (me.frames.width, me.frames.height),
+                view: me.view(),
+                bank: BankId(self.show.state.bank(&me.name) as u8),
+                window: Some(slot.window),
+            })
         };
-        self.mes.iter().enumerate().map(snapshot).collect()
+        self.mes.iter().filter_map(snapshot).collect()
     }
 
     fn outputs_view(&self) -> OutputsView {
         let routing = &self.routing;
         OutputsView {
             routes: routing.routes.lock().clone(),
-            displays: self.displays.clone(),
-            frame_rate: self.show_frame_rate,
+            displays: self.operator.displays.clone(),
+            frame_rate: self.clock.frame_rate(),
             show_mes: self.show_mes.clone(),
             setup: routing.wizard.map(|_| routing.setup.view()),
         }

@@ -7,11 +7,14 @@ mod commands;
 mod config;
 mod desk;
 pub mod measure;
+mod me_slot;
 mod mes;
+mod operator;
 mod outputs;
 mod publish;
 mod routing;
 pub mod setup;
+mod show_clock;
 mod switcher;
 mod watchdog;
 #[cfg(test)]

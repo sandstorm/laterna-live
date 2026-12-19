@@ -8,7 +8,7 @@ use super::desk::{record, Desk};
 
 impl Desk {
     pub(super) fn me_command(&mut self, me: usize, command: MeCommand) {
-        let Some(handle) = self.mes.get(me) else { return log::warn!("no ME {}", me) };
+        let Some(handle) = self.me(me) else { return log::warn!("no ME {}", me) };
         if let MeCommand::Brightness(brightness) = &command {
             self.show.state.set_brightness(&handle.name, *brightness);
         }
@@ -29,8 +29,8 @@ impl Desk {
             SceneCommand::Randomize => controls.randomize(id),
             SceneCommand::Live { param, value } => {
                 // live in the scene's copies on every ME (on program only when saves reload it too)
-                for me in &self.mes {
-                    me.send(Cmd::Edit { scene: id.to_string(), param: param.clone(), value: value.clone(), reload: self.editor_reload });
+                for me in self.running_mes() {
+                    me.send(Cmd::Edit { scene: id.to_string(), param: param.clone(), value: value.clone(), reload: self.operator.editor_reload });
                 }
             }
         }
@@ -50,7 +50,7 @@ impl Desk {
             ShowCommand::Select(id) => show.state.set_selected(id),
             ShowCommand::ActiveMe(me) => self.set_active_me(me),
             ShowCommand::Bank(MeId(i), bank) => {
-                if let Some(me) = self.mes.get(i) {
+                if let Some(me) = self.me(i) {
                     show.state.set_bank(&me.name, bank.index());
                 }
             }
@@ -59,20 +59,20 @@ impl Desk {
                 let answer = self.set_mes(&mes);
                 record(&self.answers, |a| a.with_mes(id, answer));
             }
-            ShowCommand::Surface(surface) => self.surface = surface,
+            ShowCommand::Surface(surface) => self.operator.surface = surface,
         }
     }
 
     /// The ME control surfaces act on, if there is one `id`.
     fn set_active_me(&mut self, id: MeId) {
-        if let Some(me) = self.mes.get(id.index()) {
-            self.active_me = id;
-            log::info!("active ME: {}", me.name);
+        if let Some(name) = self.me(id.index()).map(|me| me.name.clone()) {
+            self.operator.active_me = id;
+            log::info!("active ME: {}", name);
         }
     }
 
     fn set_editor_reload(&mut self, reload: EditorReload) {
-        self.editor_reload = reload;
+        self.operator.editor_reload = reload;
         log::info!("{}", if reload == EditorReload::AlsoProgram { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
     }
 }

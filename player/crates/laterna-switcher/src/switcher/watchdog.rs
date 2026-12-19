@@ -10,6 +10,8 @@ use laterna_algo_frametime::Stage;
 use laterna_core::api::me_view::MeView;
 use laterna_core::show::config::MeName;
 
+use crate::me::MeHandle;
+
 /// No frame for this long: it hangs.
 const HANGS: Duration = Duration::from_secs(3);
 /// A patch that loads for this long is said to.
@@ -61,13 +63,51 @@ impl Seen {
     }
 }
 
-/// Watches until it is dropped.
-pub struct Watchdog {
+/// What the switcher has watched: the MEs, its own command loop and the main thread, by a thread of its own.
+pub(super) struct Watchdog {
+    /// Counts the command loop's rounds (`round`); a loop that stops counting hangs.
+    desk_rounds: Arc<AtomicU64>,
+    /// Counts the main thread's frames (`Switcher::alive`); watched only with windows (the multiview).
+    main_thread_frames: Arc<AtomicU64>,
+    /// The thread. `None` before `watch`, while an ME starts again (`stop` … `watch`), and once closing.
+    thread: Option<WatchdogThread>,
+}
+
+impl Watchdog {
+    /// `main_thread_frames`: the counter `Switcher::alive` counts on.
+    pub(super) fn new(main_thread_frames: Arc<AtomicU64>) -> Watchdog {
+        Watchdog { desk_rounds: Default::default(), main_thread_frames, thread: None }
+    }
+
+    /// The command loop starts another round.
+    pub(super) fn round(&self) {
+        self.desk_rounds.fetch_add(0x100, Ordering::Relaxed);
+    }
+
+    /// Watches these MEs, the command loop and (`windows`) the main thread from now on.
+    pub(super) fn watch<'a>(&mut self, mes: impl Iterator<Item = &'a MeHandle>, windows: bool) {
+        self.thread = None;
+        let mut watched: Vec<Watched> = mes.map(|me| Watched { name: me.name.clone(), mark: me.frames.mark.clone(), view: Some(me.views.clone()) }).collect();
+        watched.push(Watched { name: "commands".into(), mark: self.desk_rounds.clone(), view: None });
+        if windows {
+            watched.push(Watched { name: "multiview".into(), mark: self.main_thread_frames.clone(), view: None });
+        }
+        self.thread = Some(start(watched));
+    }
+
+    /// Stops watching (until the next `watch`).
+    pub(super) fn stop(&mut self) {
+        self.thread = None;
+    }
+}
+
+/// The watching thread; watches until it is dropped.
+pub struct WatchdogThread {
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-impl Drop for Watchdog {
+impl Drop for WatchdogThread {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
@@ -78,7 +118,7 @@ impl Drop for Watchdog {
 }
 
 /// Looks at `watched` every second and logs what hangs or loads long.
-pub fn start(watched: Vec<Watched>) -> Watchdog {
+pub fn start(watched: Vec<Watched>) -> WatchdogThread {
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = stop.clone();
     let thread = std::thread::Builder::new().name("watchdog".into()).spawn(move || {
@@ -93,7 +133,7 @@ pub fn start(watched: Vec<Watched>) -> Watchdog {
             }
         }
     });
-    Watchdog { stop, thread: thread.ok() }
+    WatchdogThread { stop, thread: thread.ok() }
 }
 
 #[cfg(test)]
