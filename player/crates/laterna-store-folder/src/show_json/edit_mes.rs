@@ -1,4 +1,4 @@
-//! `edit_mes`: show.json with the MEs asked for. What else an ME has stays; its outputs and the clock
+//! `edit_mes`: show.json with the MEs asked for. What else an ME has stays; its outputs and the reference
 //! follow a new name; those of a removed ME go.
 
 use serde_json::{json, Map, Value};
@@ -31,7 +31,7 @@ pub(super) fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(String,
     let mut edited = show.clone();
     edited["mes"] = Value::Array(new_mes);
     follow_outputs(&mut edited, &old_mes, &renamings);
-    follow_clock(&mut edited, &renamings);
+    follow_reference(&mut edited, &renamings);
     let renamed = renamings.into_iter().filter_map(|r| r.was.filter(|was| *was != r.name).map(|was| (was, r.name))).collect();
     Ok((edited, renamed))
 }
@@ -93,13 +93,13 @@ fn follow_outputs(show: &mut Value, old_mes: &[Value], renamings: &[Renaming]) {
     });
 }
 
-/// The clock on the ME's new name; gone with its ME.
-fn follow_clock(show: &mut Value, renamings: &[Renaming]) {
-    let Some(clock) = show["clock"].as_str().filter(|c| *c != "internal").map(String::from) else { return };
-    match new_name(renamings, &clock) {
-        Some(name) => show["clock"] = json!(name),
+/// The reference on its ME's new name; gone with its ME.
+fn follow_reference(show: &mut Value, renamings: &[Renaming]) {
+    let Some(me) = show["reference"].as_str().filter(|c| *c != "internal").map(String::from) else { return };
+    match new_name(renamings, &me) {
+        Some(name) => show["reference"] = json!(name),
         None => {
-            show.as_object_mut().unwrap().remove("clock");
+            show.as_object_mut().unwrap().remove("reference");
         }
     }
 }
@@ -111,7 +111,7 @@ pub(super) mod tests {
     use std::path::Path;
 
     pub(in crate::show_json) fn me_show() -> Value {
-        json!({"clock": "STAGE", "groups": [{"folder": "g"}], "mes": [
+        json!({"reference": "STAGE", "groups": [{"folder": "g"}], "mes": [
             {"name": "STAGE", "width": 1920, "height": 1080, "keys": 2, "window": {"display": 1, "fullscreen": true}}, {"name": "LED", "width": 768, "height": 256}],
             "outputs": [{"window": true, "me": "STAGE"}, {"decklink": "2:1080p50:fill", "me": "STAGE"}, {"syphon": "wall", "me": "LED"}]})
     }
@@ -123,10 +123,10 @@ pub(super) mod tests {
         assert_eq!(v["mes"][0], json!({"name": "MAIN", "width": 1920, "height": 1080, "keys": 4, "window": {"display": 1, "fullscreen": true}}), "what else it has stays");
         assert_eq!(v["mes"][1], json!({"name": "WALL", "width": 512, "height": 512, "keys": 0, "frameRate": 25}));
         assert_eq!(v["outputs"], json!([{"window": true, "me": "MAIN"}, {"decklink": "2:1080p50:fill", "me": "MAIN"}]), "LED's went with it");
-        assert_eq!((v["clock"].as_str(), renamed), (Some("MAIN"), vec![("STAGE".to_string(), "MAIN".to_string())]));
+        assert_eq!((v["reference"].as_str(), renamed), (Some("MAIN"), vec![("STAGE".to_string(), "MAIN".to_string())]));
         startable(Path::new("/x"), &v).unwrap();
         let (v, _) = edit_mes(&me_show(), &json!([{"was": "LED", "name": "LED", "width": 768, "height": 256}])).unwrap();
-        assert!(v.get("clock").is_none(), "its ME is gone");
+        assert!(v.get("reference").is_none(), "its ME is gone");
     }
 
     #[test]

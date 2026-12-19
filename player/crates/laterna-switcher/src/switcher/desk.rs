@@ -42,7 +42,7 @@ pub(super) struct Desk {
     pub(super) clock_thread: Option<ClockThread>,
     pub(super) routing: Arc<Routing>,
     /// the ME that advances the show clock (None: the internal clock)
-    pub(super) master: Option<usize>,
+    pub(super) leader: Option<usize>,
     /// counts the window side's frames, for the watchdog
     pub(super) alive: Arc<AtomicU64>,
     /// per ME: its output window

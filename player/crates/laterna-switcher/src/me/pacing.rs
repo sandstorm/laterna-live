@@ -1,5 +1,5 @@
-//! When an ME renders its next frame. The master ME advances the show clock at the start of each frame, a follower
-//! waits for the clock's next tick. The master's frames are paced by a DeckLink card's clock (its present blocks),
+//! When an ME renders its next frame. The leader ME advances the show clock at the start of each frame, a follower
+//! waits for the clock's next tick. The leader's frames are paced by a DeckLink card's clock (its present blocks),
 //! by the output window's display (its swap waits for the refresh, or the display link does), or by the system clock
 //! at the frame rate. Where the display's refreshes are known, those that came without a new picture are the frames
 //! missed.
@@ -11,14 +11,14 @@ use laterna_algo_frametime::SwapDelay;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
 use laterna_core::ports::DisplayRefreshes;
 
-use crate::clock::{Clock, FrameTime, FrameRate, Tick};
+use crate::clock::{Clock, ClockRole, FrameTime, FrameRate, Tick};
 use super::outputs::OutSurface;
 
 /// When the ME's next frame is due, and what paced the last one.
 pub struct Pacing {
     clock: Arc<Clock>,
-    /// this ME advances the show clock (else it waits for its ticks)
-    master: bool,
+    /// this ME advances the show clock, or waits for its ticks
+    clock_role: ClockRole,
     /// the show clock's tick of this frame
     tick: Tick,
     /// frames a second, measured
@@ -51,10 +51,10 @@ pub struct Pacing {
 }
 
 impl Pacing {
-    pub fn new(clock: Arc<Clock>, master: bool, show_rate: FrameRate, output_rate: Option<FrameRate>, vsync: bool) -> Pacing {
+    pub fn new(clock: Arc<Clock>, clock_role: ClockRole, show_rate: FrameRate, output_rate: Option<FrameRate>, vsync: bool) -> Pacing {
         Pacing {
             clock,
-            master,
+            clock_role,
             tick: Tick::default(),
             fps: 0.0,
             target_rate: output_rate.unwrap_or(show_rate),
@@ -118,10 +118,10 @@ impl Pacing {
         self.target_rate.period()
     }
 
-    /// The show clock's tick for this frame: the master advances it, a follower waits for its next one (in time with
-    /// the master).
+    /// The show clock's tick for this frame: the leader advances it, a follower waits for its next one (in time with
+    /// the leader).
     pub fn next_tick(&mut self) {
-        self.tick = if self.master { self.clock.advance(self.target_rate) } else { self.clock.wait_after(self.tick.n, self.target_rate) };
+        self.tick = if self.clock_role == ClockRole::Leader { self.clock.advance(self.target_rate) } else { self.clock.wait_after(self.tick.n, self.target_rate) };
     }
 
     /// The time since the last frame, and the frames missed since: the display's refreshes without a new picture where
@@ -143,7 +143,7 @@ impl Pacing {
 
     /// The output window's display sets this ME's pace (its swap waits for the refresh).
     pub fn vsynced(&self, window: Option<&OutSurface>) -> bool {
-        self.master && window.is_some() && self.vsync && !self.clocked && (self.linked || self.swap_took > Duration::from_millis(2))
+        self.clock_role == ClockRole::Leader && window.is_some() && self.vsync && !self.clocked && (self.linked || self.swap_took > Duration::from_millis(2))
     }
 
     /// From one frame to the next: the display's refreshes if its window sets the pace, else the frame rate.
@@ -164,10 +164,10 @@ impl Pacing {
         window.map(OutSurface::hz).filter(|hz| *hz > 0.0 && !self.vsynced(window) && refreshes(*hz, self.target_rate).is_none())
     }
 
-    /// After the frame: the master waits until its next one is due, unless an output or the display paced it
+    /// After the frame: the leader waits until its next one is due, unless an output or the display paced it
     /// already; a follower waits for the clock's next tick instead (at the start of its next frame).
     pub fn wait(&mut self, window: Option<&OutSurface>) {
-        if !self.master || self.clocked || self.vsynced(window) {
+        if self.clock_role == ClockRole::Follower || self.clocked || self.vsynced(window) {
             self.paced = (Instant::now(), FrameTime::new(0, self.target_rate));
             return;
         }
@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn a_card_sets_the_rate_and_keeps_it_while_down() {
-        let mut p = Pacing::new(Default::default(), true, r(60), Some(r(50)), false);
+        let mut p = Pacing::new(Default::default(), ClockRole::Leader, r(60), Some(r(50)), false);
         assert_eq!((p.target_rate, p.clocked), (r(50), true));
         p.set_fps(r(30));
         assert_eq!(p.target_rate, r(50), "the card's clock stays");
@@ -294,7 +294,7 @@ mod tests {
 
     #[test]
     fn late_frames_count_as_missed() {
-        let mut p = Pacing::new(Default::default(), true, r(50), None, false);
+        let mut p = Pacing::new(Default::default(), ClockRole::Leader, r(50), None, false);
         p.last = Instant::now() - Duration::from_millis(60);
         assert_eq!(p.since_last(None).1, 2, "three periods: two missed");
         assert_eq!(p.since_last(None).1, 0);

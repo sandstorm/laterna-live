@@ -118,7 +118,7 @@ impl Me {
         unsafe { (gl.gl.Finish)() };
         let health = Health::new(&gl);
         let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, ring: FrameRing::default(), mark: health.progress() });
-        let pacing = Pacing::new(settings.clock, settings.master, settings.frame_rate, outputs.frame_rate(), settings.vsync);
+        let pacing = Pacing::new(settings.clock, settings.clock_role, settings.frame_rate, outputs.frame_rate(), settings.vsync);
         let keys = spec.config.keys.unwrap_or(2);
         let scenes = settings.show.catalog.scenes();
         let per_frame = settings.show.state.per_frame();

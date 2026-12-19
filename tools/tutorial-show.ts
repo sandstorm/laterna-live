@@ -3091,7 +3091,7 @@ const others = existsSync(join(out, "show.json")) ? JSON.parse(readFileSync(join
 
 const show = {
   frameRate: 50,
-  clock: "STAGE",
+  reference: "STAGE",
   alwaysOnTop: false,
   groups: [...CHAPTERS.map(([name, folder, , restart]) => (restart ? { name, folder, autoRestart: true } : { name, folder })), ...others],
   mes: [

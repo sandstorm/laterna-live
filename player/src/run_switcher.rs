@@ -52,7 +52,7 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
     let start = shell::Start {
         switcher: laterna_switcher::switcher::Config {
             mes: show_config.mes,
-            clock: f.clock.clone().or(show_config.clock),
+            reference: f.reference.clone().or(show_config.reference),
             frame_rate: fps,
             vsync: !f.no_vsync,
             transition_rate: f.transition_rate,
@@ -119,7 +119,7 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     let routes = route::from_flags(&name, &flags);
     let group = Group { name: name.clone(), folder: folder.to_path_buf(), auto_restart: None };
     let me = MeSpec { name, config: MeConfig::from_flags(&flags)?, routes, window };
-    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, clock: None, always_on_top: None, keep_display_mode: false })
+    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, always_on_top: None, keep_display_mode: false })
 }
 
 /// A folder ME's settings and outputs as show.json writes them (read by MeConfig::from_flags and route::from_flags).

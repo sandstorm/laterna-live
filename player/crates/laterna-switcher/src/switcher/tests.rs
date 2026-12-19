@@ -32,8 +32,8 @@ fn edit(was: Option<&str>, name: &str, width: u32, height: u32, keys: Option<u32
 /// A switcher of one ME "A" over the test show, its config kept in memory.
 fn start(gl: &OffscreenGlContext) -> (Switcher, Arc<MemoryConfig>) {
     let (show, _) = test_show();
-    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![me("A")], groups: show.catalog.groups().to_vec(), frame_rate: None, clock: None, always_on_top: None, keep_display_mode: false }));
-    let config = Config { mes: vec![me("A")], clock: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: false, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
+    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![me("A")], groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, always_on_top: None, keep_display_mode: false }));
+    let config = Config { mes: vec![me("A")], reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: false, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
     let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
     (Switcher::start(config, show, ports).unwrap(), saved)
 }

@@ -1,7 +1,7 @@
 //! show.json read and checked into a `ShowConfig`; every mistake named, with the file.
 //!
 //! ```json
-//! {"frameRate": 50, "clock": "VIDEO" | "internal", "alwaysOnTop": false, "keepDisplayMode": false,
+//! {"frameRate": 50, "reference": "VIDEO" | "internal", "alwaysOnTop": false, "keepDisplayMode": false,
 //!  "groups": [{"name": "Backgrounds", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "autoRestart": true}],
 //!  "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 2}],
 //!  "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, ...]}
@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use laterna_core::show::config::{Group, MeConfig, MeSpec, ShowConfig};
+use laterna_core::show::config::{Group, MeConfig, MeSpec, Reference, ShowConfig};
 use laterna_core::show::route::{self, Route};
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart};
 use laterna_core::FrameRate;
@@ -40,10 +40,10 @@ pub(super) fn parse(dir: &Path, json: &Value) -> Result<ShowConfig, String> {
         }
     }
     let frame_rate = parse_frame_rate(json).map_err(in_file)?;
-    let clock = parse_clock(json, &me_names).map_err(in_file)?;
+    let reference = parse_reference(json, &me_names).map_err(in_file)?;
     let always_on_top = json.get("alwaysOnTop").and_then(|t| t.as_bool()).map(AlwaysOnTop);
     let keep_display_mode = json.get("keepDisplayMode").and_then(|t| t.as_bool()).unwrap_or(false);
-    Ok(ShowConfig { mes, groups, frame_rate, clock, always_on_top, keep_display_mode })
+    Ok(ShowConfig { mes, groups, frame_rate, reference, always_on_top, keep_display_mode })
 }
 
 /// "mes": at least one, each with a name; their routes still empty.
@@ -119,13 +119,13 @@ fn parse_frame_rate(json: &Value) -> Result<Option<FrameRate>, String> {
     }
 }
 
-/// "clock": "internal" or an ME's name.
-fn parse_clock(json: &Value, me_names: &[String]) -> Result<Option<String>, String> {
-    let clock = json.get("clock").and_then(|c| c.as_str()).map(String::from);
-    if let Some(c) = clock.as_deref().filter(|c| *c != "internal" && !me_names.iter().any(|n| n == c)) {
-        return Err(format!("clock {}: \"internal\" or an ME's name", c));
+/// "reference": "internal" or an ME's name.
+fn parse_reference(json: &Value, me_names: &[String]) -> Result<Option<Reference>, String> {
+    let reference = json.get("reference").and_then(|c| c.as_str()).map(Reference::parse);
+    if let Some(Reference::Me(name)) = reference.as_ref().filter(|r| matches!(r, Reference::Me(name) if !me_names.contains(&name.0))) {
+        return Err(format!("reference {}: \"internal\" or an ME's name", name));
     }
-    Ok(clock)
+    Ok(reference)
 }
 
 #[cfg(test)]
@@ -145,15 +145,15 @@ mod tests {
         }
     }
 
-    /// Today's shape: groups, MEs with their flags and window, outputs routed to MEs, the clock.
+    /// Today's shape: groups, MEs with their flags and window, outputs routed to MEs, the reference.
     #[test]
     fn groups_mes_outputs() {
-        let (dir, s) = show(r#"{"frameRate": 50, "clock": "VIDEO", "alwaysOnTop": false,
+        let (dir, s) = show(r#"{"frameRate": 50, "reference": "VIDEO", "alwaysOnTop": false,
             "groups": [{"name": "Backgrounds", "folder": "led"}, {"folder": "video", "autoRestart": true}],
             "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 3, "frameRate": "60000/1001"}],
             "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, {"syphon": "led", "me": "LED"}]}"#);
         let s = s.unwrap();
-        assert_eq!((s.frame_rate, s.clock.as_deref(), s.always_on_top), (Some(FrameRate::per_second(50)), Some("VIDEO"), Some(AlwaysOnTop(false))));
+        assert_eq!((s.frame_rate, s.reference.clone(), s.always_on_top), (Some(FrameRate::per_second(50)), Some(Reference::parse("VIDEO")), Some(AlwaysOnTop(false))));
         assert!(!s.keep_display_mode);
         assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.auto_restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(AutoRestart(true)))]);
         assert_eq!(s.groups[0].folder, dir.join("led"));
@@ -189,7 +189,7 @@ mod tests {
         assert!(err(r#"{"mes": [], "groups": [{"folder": "a"}]}"#).contains("no MEs"));
         assert!(err(r#"{"mes": [{"name": "A"}]}"#).contains("no \"groups\""));
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "/etc"}]}"#).contains("a subfolder of the show"));
-        assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "clock": "B"}"#).contains("clock B"));
+        assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "reference": "B"}"#).contains("reference B"));
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "outputs": [{"syphon": "x", "me": "B"}]}"#).contains("no ME"));
         assert!(err(r#"{"mes": [7]}"#).contains("not an object"));
         assert!(err(r#"{"mes": [{"name": "A", "widht": 5}], "groups": [{"folder": "a"}]}"#).contains("unknown field \"widht\""));

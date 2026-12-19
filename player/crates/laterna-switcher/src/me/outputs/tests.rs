@@ -60,7 +60,7 @@ fn an_me_survives_failing_outputs() {
         let dir = format!("failing-{}", name);
         let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Syphon(dir.clone()))];
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-        let settings = MeSettings { transition_rate: Default::default(), automix: false, frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
+        let settings = MeSettings { transition_rate: Default::default(), automix: false, frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0 };
         let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
         let a = start(spec, gl.share_group(), settings, Arc::new(outputs)).unwrap();
         std::thread::sleep(Duration::from_millis(1000));
@@ -132,7 +132,7 @@ fn failed_cards_come_back_by_themselves() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
     capture_log();
-    let settings = MeSettings { transition_rate: Default::default(), automix: false, frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
+    let settings = MeSettings { transition_rate: Default::default(), automix: false, frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0 };
     let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
     let a = start(spec, gl.share_group(), settings, Arc::new(cards)).unwrap();
     let mes = vec![("A".to_string(), a.sender())];
@@ -186,7 +186,7 @@ fn reroute_moves_outputs_between_mes() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-    let settings = |reader: usize| MeSettings { transition_rate: Default::default(), automix: false, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
+    let settings = |reader: usize| MeSettings { transition_rate: Default::default(), automix: false, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), clock_role: if reader == 0 { crate::clock::ClockRole::Leader } else { crate::clock::ClockRole::Follower }, reader };
     let spec = |name: &str, routes| MeSpec { name: name.into(), config: config.clone(), routes, window: None };
     let a = start(spec("A", vec![route("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs)).unwrap();
     let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs)).unwrap();

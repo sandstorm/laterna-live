@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use laterna_core::show::config::Reference;
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 use laterna_core::FrameRate;
 
@@ -58,9 +59,9 @@ pub struct SwitcherArgs {
     /// every scene holds its first frame on preview and starts from it when taken (default: keys only)
     #[arg(long)]
     pub auto_restart: bool,
-    /// what drives the show clock: internal, or an ME's name
-    #[arg(long, value_name = "internal|ME")]
-    pub clock: Option<String>,
+    /// what drives the show clock: internal, or an ME's name (default: show.json "reference", else the ME with a DeckLink output)
+    #[arg(long, value_name = "internal|ME", value_parser = |s: &str| Ok::<_, String>(Reference::parse(s)))]
+    pub reference: Option<Reference>,
     /// live audio input for the WebAudio ops: <device name part>[:<channels>] or default (laterna devices audio)
     #[arg(long, value_name = "SPEC")]
     pub audio_in: Option<String>,

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
-use laterna_core::show::config::MeSpec;
+use laterna_core::show::config::{MeSpec, Reference};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 
 use crate::clock::FrameRate;
@@ -15,9 +15,8 @@ use super::setup::Wizard;
 /// How the show runs.
 pub struct Config {
     pub mes: Vec<MeSpec>,
-    /// what drives the show clock: "internal", an ME's name, or None (the ME with a DeckLink output, else the
-    /// internal clock; with one ME that ME)
-    pub clock: Option<String>,
+    /// what drives the show clock (None: the ME with a DeckLink output, else the internal clock; with one ME that ME)
+    pub reference: Option<Reference>,
     /// the show's frame rate (the internal clock, the MEs without one of their own)
     pub frame_rate: FrameRate,
     /// swaps of the output windows wait for the display

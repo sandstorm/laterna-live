@@ -1,6 +1,6 @@
 {
   "frameRate": 50,
-  "clock": "STAGE",
+  "reference": "STAGE",
   "groups": [
     {"name": "LED effects", "folder": "led"},
     {"name": "Big screen", "folder": "bigscreen"},

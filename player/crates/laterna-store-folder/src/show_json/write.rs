@@ -90,7 +90,7 @@ mod tests {
         let routes = vec![Route::parse(&json!({"syphon": "wall", "me": "LED"}), None).unwrap()];
         save_routes(&file, &routes, &Map::from_iter([("STAGE".to_string(), Value::Null)])).unwrap();
         let v = read_json(&file).unwrap();
-        assert_eq!((v["frameRate"].clone(), v["outputs"].as_array().unwrap().len(), v["clock"].clone()), (json!(25), 1, json!("STAGE")));
+        assert_eq!((v["frameRate"].clone(), v["outputs"].as_array().unwrap().len(), v["reference"].clone()), (json!(25), 1, json!("STAGE")));
         assert!(v["mes"][0].get("window").is_none());
         let renamed = save_mes(&file, &json!([{"was": "LED", "name": "WALL", "width": 768, "height": 256}])).unwrap();
         assert_eq!(renamed, [("LED".to_string(), "WALL".to_string())]);

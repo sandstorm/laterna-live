@@ -1,5 +1,5 @@
 //! A show's configuration as it was checked at start (`show.json`): its MEs, the
-//! groups of scenes, the frame rate and the clock. It does not change while the show runs; what changes the MEs
+//! groups of scenes, the frame rate and the reference (what drives the show clock). It does not change while the show runs; what changes the MEs
 //! starts the show again.
 
 use std::collections::HashMap;
@@ -13,19 +13,63 @@ use crate::show::settings::{AlwaysOnTop, AutoRestart};
 /// Key layers an ME can have.
 pub const MAX_KEYS: usize = 8;
 
-/// A show: its MEs, the groups of scenes, the frame rate and what drives the show clock.
+/// A show: its MEs, the groups of scenes, the frame rate and what drives the show clock (`Reference`).
 #[derive(Clone, Debug)]
 pub struct ShowConfig {
     pub mes: Vec<MeSpec>,
     pub groups: Vec<Group>,
     pub frame_rate: Option<FrameRate>,
-    /// "internal" or an ME's name
-    pub clock: Option<String>,
+    /// what drives the show clock (None: the ME with a DeckLink output, else the internal clock; with one ME that ME)
+    pub reference: Option<Reference>,
     /// the multiview window above other windows, or not (None: above)
     pub always_on_top: Option<AlwaysOnTop>,
     /// true leaves the display of a fullscreen output as it is set (default, macOS: full HD at the show's frame
     /// rate while the output is open)
     pub keep_display_mode: bool,
+}
+
+/// An ME by its name, as files and the command line name it.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MeName(pub String);
+
+impl MeName {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for MeName {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// What drives the show clock, as an ATEM's or a DeckLink card's reference: the internal clock, or an ME (whose
+/// outputs set the pace). As text: "internal" or the ME's name.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Reference {
+    Internal,
+    Me(MeName),
+}
+
+impl Reference {
+    pub fn parse(text: &str) -> Reference {
+        match text {
+            "internal" => Reference::Internal,
+            name => Reference::Me(MeName(name.to_string())),
+        }
+    }
+}
+
+impl std::fmt::Display for Reference {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Reference::Internal => f.write_str("internal"),
+            Reference::Me(name) => name.fmt(f),
+        }
+    }
 }
 
 /// A group of scenes: a folder of the show, each subfolder one scene.

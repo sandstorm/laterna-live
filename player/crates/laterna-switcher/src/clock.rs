@@ -1,6 +1,6 @@
-//! The show clock: one tick per show frame, for every ME. The master ME (whose outputs set the pace: a DeckLink
+//! The show clock: one tick per show frame, for every ME. The leader ME (whose outputs set the pace: a DeckLink
 //! card's clock, else the system clock) advances it at the start of each of its frames; the others wait for the next
-//! tick. Or a `ClockThread` advances it at the frame rate ("clock": "internal"). A tick's time is a frame number at
+//! tick. Or a `ClockThread` advances it at the frame rate ("reference": "internal"). A tick's time is a frame number at
 //! the frame rate (`FrameTime`), kept with the wall clock in whole frames (`Steady`).
 
 use std::sync::Arc;
@@ -12,8 +12,16 @@ use parking_lot::{Condvar, Mutex};
 pub use laterna_algo_frametime::{FrameTime, FrameRate};
 use laterna_algo_frametime::Steady;
 
-/// Frame periods without a tick after which the master counts as stopped.
-const MASTER_LOST: u32 = 3;
+/// Frame periods without a tick after which the leader counts as stopped.
+const LEADER_LOST: u32 = 3;
+
+/// An ME's part in the show clock: it advances it at the start of each of its frames (`Leader`: the reference ME),
+/// or waits for its ticks (`Follower`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ClockRole {
+    Leader,
+    Follower,
+}
 
 /// A tick of the show clock: the same for every ME and source that renders it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -47,7 +55,7 @@ struct State {
     steady: Steady,
     /// when the last tick came
     at: Instant,
-    /// the last tick came from a follower: the master is gone, the followers keep the pace
+    /// the last tick came from a follower: the leader is gone, the followers keep the pace
     lost: bool,
 }
 
@@ -65,7 +73,7 @@ impl Default for Clock {
 }
 
 impl Clock {
-    /// The next tick (the master, at the start of its frame).
+    /// The next tick (the leader, at the start of its frame).
     pub fn advance(&self, rate: FrameRate) -> Tick {
         self.step(&mut self.state.lock(), rate, false)
     }
@@ -83,13 +91,13 @@ impl Clock {
         self.state.lock().tick.n
     }
 
-    /// Waits for a tick after `last` (a follower). Without one for MASTER_LOST frame periods (the master stopped) it
-    /// advances the clock itself, from then on every period of `rate` until the master ticks again.
+    /// Waits for a tick after `last` (a follower). Without one for LEADER_LOST frame periods (the leader stopped) it
+    /// advances the clock itself, from then on every period of `rate` until the leader ticks again.
     pub fn wait_after(&self, last: u64, rate: FrameRate) -> Tick {
         let period = rate.period();
         let mut s = self.state.lock();
         while s.tick.n <= last {
-            let due = s.at + if s.lost { period } else { period * MASTER_LOST };
+            let due = s.at + if s.lost { period } else { period * LEADER_LOST };
             let now = Instant::now();
             if now >= due {
                 return self.step(&mut s, rate, true);
@@ -167,10 +175,10 @@ mod tests {
         h.join().unwrap();
     }
 
-    /// The master stops: two followers keep the clock going at about the frame rate (one tick per period, not one
-    /// each); the master takes over again with its next tick.
+    /// The leader stops: two followers keep the clock going at about the frame rate (one tick per period, not one
+    /// each); the leader takes over again with its next tick.
     #[test]
-    fn followers_keep_the_clock_going_without_the_master() {
+    fn followers_keep_the_clock_going_without_the_leader() {
         let c = Arc::new(Clock::default());
         let period = FrameRate::per_second(50);
         c.advance(period);
@@ -190,9 +198,9 @@ mod tests {
         a.join().unwrap();
         b.join().unwrap();
         let n = c.now();
-        // 600 ms: 3 periods until the master counts as lost, then one tick per period (30 at most; a busy machine: fewer)
+        // 600 ms: 3 periods until the leader counts as lost, then one tick per period (30 at most; a busy machine: fewer)
         assert!((8..=32).contains(&n), "{} ticks", n);
         assert_eq!(c.advance(period).n, n + 1);
-        assert!(!c.state.lock().lost, "the master is back");
+        assert!(!c.state.lock().lost, "the leader is back");
     }
 }

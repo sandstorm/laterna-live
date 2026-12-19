@@ -9,11 +9,12 @@ use std::time::Instant;
 use laterna_core::api::command::{MeCommand, WindowCommand};
 use laterna_core::api::handle::{self, Handle};
 use laterna_core::api::snapshot::OutputWindow;
+use laterna_core::show::config::Reference;
 use laterna_core::show::route::{Route, Sink};
 use laterna_core::show::settings::{Startup, WindowMode};
 use parking_lot::Mutex;
 
-use crate::clock::{Clock, ClockThread, FrameRate};
+use crate::clock::{Clock, ClockRole, ClockThread, FrameRate};
 use crate::me::{self, Cmd, MeSettings};
 use crate::show::Show;
 use super::config::{Config, Ending, MeInfo, Ports};
@@ -53,9 +54,9 @@ impl Switcher {
         }
         prepare_state(&config, &show);
         let clock = Arc::new(Clock::default());
-        let master = master_me(&config)?;
-        let clock_thread = start_clock(&config, &clock, master);
-        let started = start_mes(&config, &show, &ports, &clock, master)?;
+        let leader = leader_me(&config)?;
+        let clock_thread = start_clock(&config, &clock, leader);
+        let started = start_mes(&config, &show, &ports, &clock, leader)?;
         let senders = started.handles.iter().map(|me| me.sender()).collect();
         let shared = Arc::new(Shared { mes: Mutex::new(started.infos.clone()), senders: Mutex::new(senders), ..Default::default() });
         if let Some(asked) = config.measure.as_ref() {
@@ -81,7 +82,7 @@ impl Switcher {
             clock,
             clock_thread,
             routing,
-            master,
+            leader,
             alive: alive.clone(),
             windows: started.windows,
             displays: vec![],
@@ -158,9 +159,9 @@ impl Drop for Switcher {
     }
 }
 
-/// The show clock's thread, unless ME `master` advances it.
-fn start_clock(config: &Config, clock: &Arc<Clock>, master: Option<usize>) -> Option<ClockThread> {
-    if let Some(me) = master {
+/// The show clock's thread, unless ME `leader` advances it.
+fn start_clock(config: &Config, clock: &Arc<Clock>, leader: Option<usize>) -> Option<ClockThread> {
+    if let Some(me) = leader {
         log::info!("show clock: ME {}", config.mes[me].name);
         return None;
     }
@@ -182,11 +183,11 @@ fn prepare_state(config: &Config, show: &Show) {
 
 /// The ME that advances the show clock (None: a clock thread does): the one show.json names, the only one, else
 /// the first with a DeckLink output.
-fn master_me(config: &Config) -> Result<Option<usize>, String> {
+fn leader_me(config: &Config) -> Result<Option<usize>, String> {
     let specs = &config.mes;
-    Ok(match config.clock.as_deref() {
-        Some("internal") => None,
-        Some(name) => Some(specs.iter().position(|spec| spec.name == name).ok_or(format!("clock: no ME {}", name))?),
+    Ok(match &config.reference {
+        Some(Reference::Internal) => None,
+        Some(Reference::Me(name)) => Some(specs.iter().position(|spec| spec.name == name.0).ok_or(format!("reference: no ME {}", name))?),
         None if specs.len() == 1 => Some(0),
         None => specs.iter().position(|spec| spec.routes.iter().any(|route| route.on && matches!(route.sink, Sink::DeckLink(_)))),
     })
@@ -203,7 +204,7 @@ struct StartedMes {
     routes: Vec<Route>,
 }
 
-fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, master: Option<usize>) -> Result<StartedMes, String> {
+fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, leader: Option<usize>) -> Result<StartedMes, String> {
     let mut started = StartedMes { handles: vec![], infos: vec![], windows: vec![], own_fps: vec![], routes: config.mes.iter().flat_map(|spec| spec.routes.iter().cloned()).collect() };
     for (reader, spec) in config.mes.iter().cloned().enumerate() {
         let settings = MeSettings {
@@ -213,7 +214,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, ma
             vsync: config.vsync,
             show: show.for_me(),
             clock: clock.clone(),
-            master: master == Some(reader),
+            clock_role: if leader == Some(reader) { ClockRole::Leader } else { ClockRole::Follower },
             reader,
         };
         let fps = settings.frame_rate;

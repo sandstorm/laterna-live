@@ -11,7 +11,7 @@ use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::MeSpec;
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 
-use crate::clock::FrameRate;
+use crate::clock::{ClockRole, FrameRate};
 use crate::show::MeParts;
 use super::frames::Frames;
 use super::me::Me;
@@ -27,8 +27,8 @@ pub struct MeSettings {
     pub vsync: bool,
     pub show: MeParts,
     pub clock: Arc<crate::clock::Clock>,
-    /// this ME advances the show clock (else it waits for its ticks)
-    pub master: bool,
+    /// this ME advances the show clock, or waits for its ticks
+    pub clock_role: ClockRole,
     /// this ME's number: its reader number for shared sources
     pub reader: usize,
 }

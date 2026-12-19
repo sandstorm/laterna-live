@@ -7,6 +7,7 @@ use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::MeSpec;
 use parking_lot::Mutex;
 
+use crate::clock::ClockRole;
 use crate::me::{self, Cmd, MeSettings};
 use super::config::{Ending, MeInfo};
 use super::desk::Desk;
@@ -119,7 +120,7 @@ impl Desk {
             vsync: self.config.vsync,
             show: self.show.for_me(),
             clock: self.clock.clone(),
-            master: self.master == Some(i),
+            clock_role: if self.leader == Some(i) { ClockRole::Leader } else { ClockRole::Follower },
             reader: i,
         }
     }

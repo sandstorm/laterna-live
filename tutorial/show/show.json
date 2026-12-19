@@ -1,5 +1,5 @@
 {
-  "clock": "STAGE",
+  "reference": "STAGE",
   "frameRate": 50,
   "groups": [
     {
