@@ -109,7 +109,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     easings, Timer);
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`: FFmpeg via ffmpeg-next, planes
-    to a YUV shader, GPU decoding live);
+    to a YUV shader, GPU decoding live; `audio/`: spec, sink, input, device (cpal), registry; `video/`: reader, decode_thread,
+    `hw/` (macos, linux), `gl/` (upload, bind, convert), `picture/`);
   - `source`: `laterna-source` (the `Source` trait, `Param` and its values `ParamValue`, `Env`: live or a render and the seed, handed to a source when it loads), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
@@ -135,10 +136,10 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `store` (adapter, implements `Store` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`ShowJson`:
     show.json read and written; the scene scan, `<show>/state.json` written atomically on its own thread);
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
-    wizard's logic), `-io-syphon` (shim, vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
+    wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
     laterna-switcher or each other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; UI JSON to
-    `Command`, `Snapshot` to UI JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
+    `Command`, `Snapshot` to UI JSON, image choices and uploads), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (the modules and
   `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `run_switcher.rs` (the show config from show.json
