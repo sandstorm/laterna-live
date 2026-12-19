@@ -1,9 +1,9 @@
 # CLAUDE.md — working on Laterna Live
 
-Laterna Live (binary `laterna`): native (Rust, no JS engine) live video and shader tool. It plays
+Laterna Live (binary `laterna`, the switcher; `laterna-render` renders for conformance): native (Rust, no JS engine) live video and shader tool. It plays
 cables.gl patches, ISF and Shadertoy shaders, and ships a conformance suite that compares it frame by frame
 against the real cables runtime in headless Chrome. Read README.md (what exists), TODO.md (what's next),
-docs/protocol.md (frame protocol + player CLI contract). `docs/` is curated by a person; `docs/agent-notes/` holds dated notes written by agents, never updated (handoff-2026-12.md: decisions, history, gotchas; restructure-2026-12-19.md: the restructuring in progress). New agent write-ups go to `docs/agent-notes/`.
+docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is curated by a person; `docs/agent-notes/` holds dated notes written by agents, never updated (handoff-2026-12.md: decisions, history, gotchas; restructure-2026-12-19.md: the restructuring in progress). New agent write-ups go to `docs/agent-notes/`.
 
 ## Owner preferences (keep these)
 
@@ -35,7 +35,9 @@ If the worktree is missing: `git worktree add .worktrees/agent agent` (or `-b ag
 
 ```sh
 mise run deps                 # .deps/: cables, cables_dev, gl-matrix at pinned commits
-mise run player:build         # cargo build --release in player/
+mise run player:build         # cargo build --release in player/: laterna + laterna-render
+player/target/release/laterna <show dir>   # the switcher; laterna measure <show>, laterna devices; --help
+player/target/release/laterna-render render|bench|list-ops   # docs/protocol.md
 mise r conformance --suite ops   # op cases only: reference (Chrome) + native + report  (the fast loop)
                               # --suite shaders: ISF / Shadertoy cases (conformance/shaders, reference page conformance/shader-ref)
 mise run conformance          # op cases + corpus; steps: conformance:reference|native|report, --only <id>
@@ -81,8 +83,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - Timers (setTimeout/setInterval in op code): schedule with `e.timeout_due(delay_s)`, fire in `before_frame` once
   due, with `e.timer_now = Some(due)` around the callback (docs/protocol.md "Timers").
 - Random: Math.random is an LCG seeded 1234567 in conformance renders; only op code draws from it (the reference page
-  gives cables' uuids and random textures separate generators), so port `Math.random` calls 1:1 and model nothing internal. `play` seeds
-  from the clock (`--seed n` fixes it).
+  gives cables' uuids and random textures separate generators), so port `Math.random` calls 1:1 and model nothing internal. The switcher
+  seeds from the clock (`--seed n` fixes it).
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
   After `Mesh::new` reset `e.cgl.state.vao = 0`.
 - Textures from images/canvas are uploaded flipped (UNPACK_FLIP_Y) unless the op sets flip; canvas uploads with
@@ -97,6 +99,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - The original shaders in `player/crates/laterna-cables/shaders/` are copied unchanged from cables (MIT).
 - `player/` is a Cargo workspace: `crates/laterna-core` (GL, the `Content` trait, images, audio, video, mixer, output
   packing), the content crates `crates/laterna-cables` (cables.gl in Rust: engine, ops, shaders), `crates/laterna-isf` and
-  `crates/laterna-shadertoy`, and the `laterna` binary (players, switcher, outputs, editor backend). Content crates depend
+  `crates/laterna-shadertoy`, the `laterna` binary (switcher, outputs, editor backend) and `dev/laterna-render` (render, bench, list-ops; content
+  crates only). Diagnostics are cargo examples (`examples/gpu-probe.rs`, `examples/syphon-grab.rs`). Content crates depend
   only on `laterna-core`; laterna-cables imports its modules under the old paths (`crate::gl`, `crate::image`, …).
   `cargo test` in `player/` runs them all.

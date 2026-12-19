@@ -16,8 +16,8 @@ Needs [mise](https://mise.jdx.dev) (it installs Node 22 and Rust).
 
 ```sh
 mise run deps                 # pinned dependencies (cables, ANGLE on macOS)
-mise run player:build         # builds player/target/release/laterna
-player/target/release/laterna live --show tutorial/show
+mise run player:build         # builds player/target/release/laterna (and laterna-render)
+player/target/release/laterna tutorial/show
 ```
 
 The switcher prints the address of its control page, e.g. `http://<machine>.local:8600/?pin=1234`. Open it on a
@@ -36,9 +36,10 @@ A show is a folder: one subfolder per patch (`patch.json` plus its assets), grou
 | `shows/shaders` | ISF and Shadertoy shaders as sources |
 
 ```sh
-laterna live --show shows/neoscon-live     # all MEs and outputs from show.json
-laterna live --folder shows/x              # one folder, one ME, a window
-laterna live --show shows/neoscon --demo   # runs itself (automix), to try it out
+laterna shows/neoscon-live          # all MEs and outputs from show.json
+laterna shows/x                     # a folder without show.json: one ME, a window
+laterna shows/neoscon --demo        # runs itself (automix), to try it out
+laterna --help                      # all flags (put the show folder first)
 ```
 
 ### The control page
@@ -120,7 +121,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
 
 The feeds are `program`, `clean` (without keys), `keys` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
-brightness). Use `laterna decklink-list` to find devices.
+brightness). Use `laterna devices` to find devices.
 
 **The Outputs page** changes all of this while the show runs: what each output shows, on or off, HDMI displays added and
 removed. At the top: the **show's frame rate**; DeckLink outputs (where the card has that mode) and HDMI displays follow it, an
@@ -139,18 +140,18 @@ three minutes, they come back as they were. `/outputs?simulate` tries it with a 
 **HDMI on a Mac:** when an output goes fullscreen on a second display, that display is switched to 1920 × 1080 (no scaling)
 at the show's frame rate, and back when the output closes. `"keepDisplayMode": true` in show.json turns this off. The log
 says which mode the display has; the control page warns if it does not fit the show. The main display and a laptop's own
-are never switched. The Mac does not sleep while the switcher or `play` runs.
+are never switched. The Mac does not sleep while the switcher runs.
 
 ### Measuring a show
 
-`mise r player:measure --show <dir>` puts every patch on air for a few seconds and prints a table, the worst first:
+`laterna measure <dir>` (or `mise r player:measure --show <dir>`) puts every patch on air for a few seconds and prints a table, the worst first:
 dropped frames, headroom, and whether a patch computes or waits. It also goes to `out/measure/`. `--only 16i2,16c2`
 measures some of them. The patches really go out on the show's outputs: not during a show.
 
 ## Other commands
 
 ```sh
-laterna play --patch p.json [--fullscreen --display 1 | --syphon name | --decklink 0:1080p50]
+laterna devices [decklink|syphon|audio]                               # what is connected
 mise run render:prores -- --patch p.json --out clip.mov --seconds 10   # ProRes 4444 with alpha, for HyperDeck
 mise run editor:setup                                                  # once, for the edit links
 ```
@@ -169,7 +170,8 @@ mise run conformance          # → out/report/index.html
 
 - `player/`: Rust. `crates/laterna-core` is the base (GL, the `Content` trait, images, audio, video, mixer).
   Content crates build on it: `crates/laterna-cables` (cables rebuilt in Rust: engine, ops, shaders),
-  `crates/laterna-isf` and `crates/laterna-shadertoy`. The binary holds the switcher, outputs and editor backend.
+  `crates/laterna-isf` and `crates/laterna-shadertoy`. The `laterna` binary holds the switcher, outputs and editor backend; `dev/laterna-render` is the development
+  binary that renders frames for conformance, thumbnails and stills (content crates only).
 - `conformance/`: the test harness, TypeScript on Node 22, no npm packages.
 - `tutorial/`: the tutorial. `tools/`: generators for the shows and assets.
 
