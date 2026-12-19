@@ -13,11 +13,8 @@ use std::rc::Rc;
 pub fn cables_logo_geometry(scale: f64) -> Geometry {
     let vertices: Vec<f32> = CABLES_LOGO_VERTS.iter().map(|v| (v / 1000.0 * scale) as f32).collect();
     let axis = |k: usize| (0..vertices.len()).map(|i| if i % 3 == k { 1.0 } else { 0.0 }).collect::<Vec<f32>>();
-    let mut g = Geometry { tangents: axis(0), bitangents: axis(1), normals: axis(2), ..Default::default() };
-    g.vertices = vertices;
-    g.map_tex_coords_2d();
-    g.indices = CABLES_LOGO_INDICES.to_vec();
-    g
+    let g = Geometry { tangents: axis(0), bitangents: axis(1), normals: axis(2), vertices, ..Default::default() };
+    Geometry { indices: CABLES_LOGO_INDICES.to_vec(), ..g.map_tex_coords_2d() }
 }
 
 struct CablesLogo {

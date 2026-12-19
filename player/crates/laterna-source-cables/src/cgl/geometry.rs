@@ -22,8 +22,8 @@ impl Geometry {
         g
     }
 
-    /// CG.Geometry.mapTexCoords2d: planar mapping of x/y into 0..1 over the bounding box.
-    pub fn map_tex_coords_2d(&mut self) {
+    /// CG.Geometry.mapTexCoords2d: with planar texture coordinates, x/y mapped into 0..1 over the bounding box.
+    pub fn map_tex_coords_2d(mut self) -> Geometry {
         let n = self.vertices.len() / 3;
         let (mut minx, mut miny, mut maxx, mut maxy) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
         for i in 0..n {
@@ -37,6 +37,7 @@ impl Geometry {
             self.tex_coords.push((self.vertices[i * 3] - minx) / (maxx - minx));
             self.tex_coords.push(1.0 - (self.vertices[i * 3 + 1] - miny) / (maxy - miny));
         }
+        self
     }
 }
 

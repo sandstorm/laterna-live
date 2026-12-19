@@ -13,7 +13,7 @@ const BANDS: [(f32, f32); 4] = [(30.0, 150.0), (150.0, 2000.0), (2000.0, 12000.0
 const QUIET: f32 = 0.002;
 
 pub struct Levels {
-    pub rate: f64,
+    rate: f64,
     hop: usize,
     hann: Vec<f32>,
     fft: Arc<dyn Fft<f32>>,
@@ -21,9 +21,9 @@ pub struct Levels {
     /// samples since the last analysis
     fresh: usize,
     loudest: [f32; 4],
-    pub bands: [f32; 4],
+    bands: [f32; 4],
     /// per band (as the levels): how often it hit so far, and what finds the hits
-    pub hits: [i64; 4],
+    hits: [i64; 4],
     growth: [Growth; 4],
 }
 
@@ -69,6 +69,21 @@ impl Levels {
             hits: [0; 4],
             growth: Default::default(),
         }
+    }
+
+    /// The sample rate it was made for.
+    pub fn rate(&self) -> f64 {
+        self.rate
+    }
+
+    /// [bass, mid, high, all], 0..1: 1 = as loud as the loudest of that band in the last seconds.
+    pub fn bands(&self) -> [f32; 4] {
+        self.bands
+    }
+
+    /// Per band: how many hits (sudden rises: kicks, snares) so far.
+    pub fn hits(&self) -> [i64; 4] {
+        self.hits
     }
 
     fn per_second(&self) -> f64 {

@@ -117,6 +117,11 @@ impl Route {
         v
     }
 
+    /// Switched on (true) or off, its settings kept.
+    pub fn with_on(self, on: bool) -> Route {
+        Route { on, ..self }
+    }
+
     /// the DeckLink device of the route (its spec's first part), for clash checks
     pub fn decklink_device(&self) -> Option<&str> {
         match &self.sink {

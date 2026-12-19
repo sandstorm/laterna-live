@@ -94,10 +94,10 @@ pub struct TimeWindowStats {
 pub struct Drops {
     seconds: VecDeque<(Instant, u32)>,
     /// what the last ones came from
-    pub cause: String,
+    cause: String,
     /// since the start: all of them, and how many times (once a second) they were counted
-    pub total: u64,
-    pub seconds_seen: u64,
+    total: u64,
+    seconds_seen: u64,
 }
 
 impl Drops {
@@ -109,6 +109,18 @@ impl Drops {
             self.seconds.push_back((now, n));
             self.cause = cause;
         }
+    }
+    /// What the last ones came from.
+    pub fn cause(&self) -> &str {
+        &self.cause
+    }
+    /// All of them since the start.
+    pub fn total(&self) -> u64 {
+        self.total
+    }
+    /// How many times (once a second) they were counted.
+    pub fn seconds_seen(&self) -> u64 {
+        self.seconds_seen
     }
     pub fn last_minute(&self, now: Instant) -> u32 {
         self.seconds.iter().filter(|(t, _)| now.saturating_duration_since(*t) < Duration::from_secs(60)).map(|(_, n)| n).sum()

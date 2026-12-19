@@ -127,24 +127,24 @@ impl Measure {
             }
             Some(Phase::Settling(since)) => {
                 if now - *since >= SETTLE {
-                    self.phase = Some(Phase::Measuring(now, v.drops.seconds_seen, v.drops.total, vec![]));
+                    self.phase = Some(Phase::Measuring(now, v.drops.seconds_seen(), v.drops.total(), vec![]));
                 }
                 Next::Wait
             }
             Some(Phase::Measuring(since, seconds, drops, samples)) => {
-                if v.drops.seconds_seen != *seconds {
+                if v.drops.seconds_seen() != *seconds {
                     if let (Some(w), Some((cost, true))) = (&v.timing, info.and_then(|i| i.cost)) {
                         let mixer = w.gpu.iter().flatten().sum::<f32>() * w.fps;
                         let gpu = (cost.gpu_ms.unwrap_or(0.0) * cost.fps + mixer) / 1000.0;
                         if let Some(load) = v.load(&cost, s.per_frame.cap(&id).fps, gpu) {
-                            samples.push(Sample { fps: cost.fps, dropped: v.drops.total - *drops, cost, load });
+                            samples.push(Sample { fps: cost.fps, dropped: v.drops.total() - *drops, cost, load });
                         }
                     }
-                    (*seconds, *drops) = (v.drops.seconds_seen, v.drops.total);
+                    (*seconds, *drops) = (v.drops.seconds_seen(), v.drops.total());
                 }
                 if samples.len() as u64 >= self.settings.each || now - *since > Duration::from_secs(self.settings.each * 3 + 3) {
                     let s = std::mem::take(samples);
-                    let cause = if s.iter().any(|s| s.dropped > 0) { v.drops.cause.clone() } else { String::new() };
+                    let cause = if s.iter().any(|s| s.dropped > 0) { v.drops.cause().to_string() } else { String::new() };
                     let r = if s.is_empty() { Err("rendered no frames".into()) } else { Ok(s) };
                     return self.finish(r, cause);
                 }

@@ -466,7 +466,7 @@ pub struct Timer {
     paused: bool,
     delay: f64,
     /// timer.overwriteTime (>= 0 overrides the clock)
-    pub overwrite: f64,
+    overwrite: f64,
     ts: f64,
 }
 
@@ -496,6 +496,10 @@ impl Timer {
     }
     pub fn is_playing(&self) -> bool {
         !self.paused
+    }
+    /// timer.overwriteTime: `time()` is `t` from now on, if it is >= 0 (None: the clock's again).
+    pub fn overwrite(&mut self, t: Option<f64>) {
+        self.overwrite = t.unwrap_or(-1.0);
     }
     pub fn play(&mut self) {
         self.time_start = self.now();

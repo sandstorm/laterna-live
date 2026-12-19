@@ -99,25 +99,25 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
             memory.clear();
         }
         let Some(i) = &input else { continue };
-        if i.sample_rate() != levels.rate {
+        if i.sample_rate() != levels.rate() {
             levels = Levels::new(i.sample_rate());
             memory.clear();
         }
         let samples = i.since(&mut heard);
-        let before = levels.hits;
+        let before = levels.hits();
         levels.push(&samples, settings.attack, settings.release);
         if samples.iter().any(|s| s.abs() > 0.001) {
             sound = Instant::now();
         }
         memory.extend(&samples);
-        let most = (MEMORY * levels.rate) as usize;
+        let most = (MEMORY * levels.rate()) as usize;
         memory.drain(..memory.len().saturating_sub(most));
         let now = beat.time();
-        beat.heard(levels.bands, sound.elapsed() > Duration::from_secs(2), std::array::from_fn(|k| levels.hits[k] - before[k]));
+        beat.heard(levels.bands(), sound.elapsed() > Duration::from_secs(2), std::array::from_fn(|k| levels.hits()[k] - before[k]));
         if asked.elapsed().as_secs_f64() >= LOOK {
             asked = Instant::now();
             // (still at the last one: the next second)
-            let _ = sounds.try_send((memory.iter().copied().collect(), levels.rate, now));
+            let _ = sounds.try_send((memory.iter().copied().collect(), levels.rate(), now));
         }
     }
 }

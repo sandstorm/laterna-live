@@ -97,7 +97,7 @@ timer.pause();          // time() stays at 1.5 while paused
 timer.set_time(10.0);   // jump the playhead
 ```
 
-Output: `time()`, seconds on the timeline. `is_playing()`; `set_delay(d)` shifts it back by `d`; `overwrite` ≥ 0
+Output: `time()`, seconds on the timeline. `is_playing()`; `set_delay(d)` shifts it back by `d`; `overwrite(Some(t))`, `t` ≥ 0,
 replaces it (cables' `timer.overwriteTime`).
 
 ## Example: an animated port, as a cables patch runs it

@@ -204,8 +204,8 @@ impl Pacing {
     pub fn swap(&mut self, gl: &OffscreenGlContext, win: &OutSurface, fbo: GLuint, (w, h): (i32, i32)) -> Result<(), String> {
         let t = Instant::now();
         self.linked = self.vsync && !self.clocked && self.wait_refresh(win);
-        if self.linked && self.swap_delay.s > 0.0 {
-            gl::without_turn(|| std::thread::sleep(Duration::from_secs_f64(self.swap_delay.s)));
+        if self.linked && self.swap_delay.delay() > 0.0 {
+            gl::without_turn(|| std::thread::sleep(Duration::from_secs_f64(self.swap_delay.delay())));
         }
         let swap = Instant::now();
         let interval = if !self.vsync || self.clocked { 0 } else if self.linked { 1 } else { win.interval(self.fps_cfg) };

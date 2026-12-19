@@ -27,7 +27,6 @@ impl Drop for Workers {
     }
 }
 
-#[derive(Default)]
 pub struct Surfaces {
     pub workers: Workers,
     /// http://127.0.0.1:<port> and the PIN (the editor in a browser here)
@@ -58,10 +57,10 @@ pub fn check(s: &Settings) -> Result<(), String> {
 
 /// Starts them for `switcher` (of `show`).
 pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
-    let mut out = Surfaces::default();
-    out.workers.start(crate::beat_listener::listen(show.beat.clone()));
-    out.workers.start(apc::start(switcher.handle()));
-    let Some(addr) = s.web else { return out };
+    let mut workers = Workers::default();
+    workers.start(crate::beat_listener::listen(show.beat.clone()));
+    workers.start(apc::start(switcher.handle()));
+    let Some(addr) = s.web else { return Surfaces { workers, local_web: None } };
     let editor: Option<web::Fallback> = if s.edit {
         let native = laterna_source_cables::ops::registry().keys().map(|k| k.to_string()).collect();
         match laterna_control_editor::Backend::new(&s.root, native, crate::paths::config_file("editor-settings.json"), switcher.handle()) {
@@ -76,16 +75,19 @@ pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
     };
     if s.edit && s.thumbnails {
         let sizes = switcher.mes().iter().map(|m| (m.name.clone(), (m.frames.width, m.frames.height))).collect();
-        out.workers.start(crate::thumbnails::start(s.root.clone(), sizes, switcher.handle()));
+        workers.start(crate::thumbnails::start(s.root.clone(), sizes, switcher.handle()));
     }
     let pin = web::persistent_pin(s.pin, crate::paths::config_file("switcher-pin"));
     let config = web::Config { addr, pin: pin.clone(), root: s.root, editor, devices: s.devices, syphon: cfg!(all(target_os = "macos", feature = "syphon")), saves: s.saves };
-    match web::start(config, switcher.handle()) {
+    let local_web = match web::start(config, switcher.handle()) {
         Ok((url, port)) => {
             log::info!("control: {}   (browser / iPad; the PIN is in the address)", url);
-            out.local_web = Some((format!("http://127.0.0.1:{}", port), pin));
+            Some((format!("http://127.0.0.1:{}", port), pin))
         }
-        Err(e) => log::warn!("web page off: {}", e),
-    }
-    out
+        Err(e) => {
+            log::warn!("web page off: {}", e);
+            None
+        }
+    };
+    Surfaces { workers, local_web }
 }

@@ -238,9 +238,9 @@ impl Isf {
                     s.iter().map(|v| ((v.clamp(-1.0, 1.0) * 0.5 + 0.5) * 255.0) as u8).collect()
                 }
                 _ => {
-                    self.analyser.fft_size = (n * 2).next_power_of_two();
-                    let s = self.audio.as_ref().map_or(vec![0.0; self.analyser.fft_size], |a| a.latest(self.analyser.fft_size));
-                    let (freq, _) = self.analyser.analyse(&s);
+                    let set = laterna_algo_audio_spectrum::AnalyserSettings { fft_size: (n * 2).next_power_of_two(), ..Default::default() };
+                    let s = self.audio.as_ref().map_or(vec![0.0; set.fft_size], |a| a.latest(set.fft_size));
+                    let (freq, _) = self.analyser.analyse(set, &s);
                     freq.into_iter().take(n).collect()
                 }
             };

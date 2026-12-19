@@ -56,7 +56,7 @@ pub fn plan(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays
         };
         let asked = req.windows.iter().find(|w| w.route == k);
         // (a page that does not say: as it is)
-        routes[k].on = asked.and_then(|w| w.open).unwrap_or(is.open);
+        routes[k] = routes[k].clone().with_on(asked.and_then(|w| w.open).unwrap_or(is.open));
         let display = asked.and_then(|w| w.display).or(is.display);
         if let Some(d) = display.filter(|_| routes[k].on) {
             if let Some((_, me)) = taken.iter().find(|(t, _)| *t == d) {

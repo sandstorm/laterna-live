@@ -38,7 +38,7 @@ The parts share nothing; use the one you need.
 ```
  A  "now" at each frame ──► Steady::advance(now, period) ──► time: one period per frame, stays with the clock
 
- B  how long a swap waited ──► SwapDelay::swapped(waited, refresh) ──► .s: sleep this long before the next swap
+ B  how long a swap waited ──► SwapDelay::swapped(waited, refresh) ──► delay(): sleep this long before the next swap
 
  C  ms per Stage of a frame (Times) ──► TimeWindowStats (one per window, e.g. 1 s) ──► describe(&worst)
     pictures dropped, 1×/s ──────────► Drops::add ──► last_minute / recent / last
@@ -70,7 +70,7 @@ goes back.
 
 ## B: when to swap (`SwapDelay`)
 
-Input: after each swap, how long it waited and the display's period. Output: `s`, seconds to sleep before the next.
+Input: after each swap, how long it waited and the display's period. Output: `delay()`, seconds to sleep before the next.
 
 ```rust
 use laterna_algo_frametime::SwapDelay;
@@ -79,7 +79,7 @@ let mut delay = SwapDelay::default();
 for _ in 0..3 {
     delay.swapped(0.007, 1.0 / 60.0); // three swaps in a row waited 7 ms: the queue is full
 }
-assert!(delay.s > 0.0);               // sleep delay.s before the next swap (it never grows past 0.6 periods)
+assert!(delay.delay() > 0.0);         // sleep delay.delay() before the next swap (it never grows past 0.6 periods)
 ```
 
 ## C: frame statistics (`Times`, `TimeWindowStats`, `Drops`, `Load`)

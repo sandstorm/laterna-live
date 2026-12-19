@@ -177,9 +177,9 @@ impl Op for TimeLineOverwrite {
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
         // Animated ports downstream that were not read yet in this frame evaluate at the
         // overwritten time (Engine::update_op_anims); port.get() caches once per frame.
-        e.timer.overwrite = e.num(self.time);
+        e.timer.overwrite(Some(e.num(self.time)));
         e.trigger(self.next);
-        e.timer.overwrite = -1.0;
+        e.timer.overwrite(None);
     }
 }
 

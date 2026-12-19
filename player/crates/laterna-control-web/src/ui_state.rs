@@ -126,7 +126,7 @@ fn health(v: &MeView, cost: Option<Cost>, cap: f32, gpu: f32) -> Value {
     let last = v.drops.last(now);
     let load = cost.and_then(|c| v.load(&c, cap, gpu).map(|l| (l, if c.mean_ms > 0.0 { l.patch * c.cpu_ms / c.mean_ms } else { 0.0 })));
     json!({
-        "dropped": v.drops.last_minute(now), "recent": v.drops.recent(now), "lastDrop": last, "cause": last.map(|_| v.drops.cause.clone()),
+        "dropped": v.drops.last_minute(now), "recent": v.drops.recent(now), "lastDrop": last, "cause": last.map(|_| v.drops.cause().to_string()),
         "smooth": last.is_none_or(|s| s > 10.0) && v.uneven_hz.is_none() && v.error.is_none(),
         "unevenHz": v.uneven_hz, "paceMs": v.pace_ms,
         "headroom": load.map(|(l, _)| l.headroom().0), "limit": load.map(|(l, _)| l.headroom().1),

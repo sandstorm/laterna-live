@@ -40,29 +40,32 @@ let samples: Vec<f32> = (0..2048).map(|i| (i as f32 / rate * 440.0 * std::f32::c
                            fft_size / 2       fft_size
 ```
 
-The `Analyser` keeps the last call's magnitudes, so call it once per frame, as the browser does.
+The `Analyser` keeps the last call's magnitudes, so call it once per frame, as the browser does. Its settings are a
+`Copy` value, `AnalyserSettings`, handed to every call.
 
 ## Input
 
-The settings are public fields (cables' and the Web Audio names in brackets). The defaults are the browser's.
+The settings, built whole (cables' and the Web Audio names in brackets). The defaults are the browser's.
 
 ```rust
-use laterna_algo_audio_spectrum::Analyser;
+use laterna_algo_audio_spectrum::{Analyser, AnalyserSettings};
 
 let mut analyser = Analyser::default();
-analyser.fft_size = 2048; // (fftSize) how many samples go in: a power of two; more = finer pitches, slower to react
-analyser.smoothing = 0.8; // (smoothingTimeConstant) 0 = this frame only, 0.9 = very smooth
-analyser.min_db = -100.0; // (minDecibels) quieter than this is byte 0
-analyser.max_db = -30.0;  // (maxDecibels) louder than this is byte 255
+let settings = AnalyserSettings {
+    fft_size: 2048, // (fftSize) how many samples go in: a power of two; more = finer pitches, slower to react
+    smoothing: 0.8, // (smoothingTimeConstant) 0 = this frame only, 0.9 = very smooth
+    min_db: -100.0, // (minDecibels) quieter than this is byte 0
+    max_db: -30.0,  // (maxDecibels) louder than this is byte 255
+};
 ```
 
 ## Output
 
 ```rust
-let (freq, time) = analyser.analyse(&samples); // samples.len() must be fft_size
-assert_eq!(freq.len(), analyser.bin_count()); // 1024 bins: getByteFrequencyData
+let (freq, time) = analyser.analyse(settings, &samples); // samples.len() must be fft_size
+assert_eq!(freq.len(), settings.bin_count()); // 1024 bins: getByteFrequencyData
 let peak = (0..freq.len()).max_by_key(|i| freq[*i]).unwrap();
-println!("loudest near {:.0} Hz", peak as f32 * rate / analyser.fft_size as f32); // 445: the bin nearest 440
+println!("loudest near {:.0} Hz", peak as f32 * rate / settings.fft_size as f32); // 445: the bin nearest 440
 assert_eq!(time.len(), 2048);                 // the samples as bytes, 128 = silence: getByteTimeDomainData
 ```
 
@@ -72,14 +75,14 @@ been running).
 ## Example: a bass level for a visual, once per frame
 
 ```rust
-use laterna_algo_audio_spectrum::Analyser;
+use laterna_algo_audio_spectrum::{Analyser, AnalyserSettings};
 
 let mut analyser = Analyser::default();
-analyser.fft_size = 1024;
+let settings = AnalyserSettings { fft_size: 1024, ..Default::default() };
 for _frame in 0..3 {
     // the newest 1024 samples (here: silence)
-    let newest = vec![0.0f32; analyser.fft_size];
-    let (freq, _) = analyser.analyse(&newest);
+    let newest = vec![0.0f32; settings.fft_size];
+    let (freq, _) = analyser.analyse(settings, &newest);
     // at 48 kHz a bin is 47 Hz wide: bins 1..4 are about 47–190 Hz, the bass
     let bass = freq[1..4].iter().map(|b| *b as f32).sum::<f32>() / (3.0 * 255.0);
     println!("bass {bass:.2}"); // 0..1: scale a shape with it

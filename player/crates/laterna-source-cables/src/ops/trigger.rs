@@ -533,14 +533,14 @@ impl Op for TimedSequence {
             if e.bool(self.overwrite_time) {
                 // timer.overwriteTime: seen by ops that read the timer while the triggers run
                 // and by animated ports not read yet in this frame (see TimeLineOverwrite)
-                e.timer.overwrite = e.num(self.current_key_time);
+                e.timer.overwrite(Some(e.num(self.current_key_time)));
             }
         }
         if out_index >= 0.0 && out_index < self.triggers.len() as f64 {
             e.set_num(self.out_current, out_index);
             e.trigger(self.triggers[out_index as usize]);
         }
-        e.timer.overwrite = -1.0;
+        e.timer.overwrite(None);
         e.trigger(self.trigger_always);
     }
 }

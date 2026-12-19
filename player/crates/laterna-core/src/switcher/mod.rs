@@ -169,9 +169,7 @@ impl Switcher {
             let off = spec.routes.iter().any(|r| r.sink == Sink::Window && !r.on);
             let h = me::start(spec, ports.gl, settings, ports.outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;
             let open = h.window.is_some() && !off;
-            for r in routes.iter_mut().filter(|r| r.sink == Sink::Window && r.me == h.name) {
-                r.on = open;
-            }
+            routes = routes.into_iter().map(|r| if r.sink == Sink::Window && r.me == h.name { r.with_on(open) } else { r }).collect();
             windows.push(OutputWindow { open: open && config.multiview, has: h.window.is_some(), display: h.window.and_then(|w| w.0) });
             h.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&h.name) as f32)));
             infos.push(MeInfo { name: h.name.clone(), frames: h.frames.clone(), window: h.window, window_open: open, fps });
@@ -200,6 +198,7 @@ impl Switcher {
             show_mes: ports.config.as_ref().and_then(|c| c.mes()),
             reload_on_air: config.reload_on_air,
             on_top: config.on_top,
+            show_fps: config.fps,
             config,
             ports,
             show,
@@ -288,7 +287,10 @@ impl Drop for Switcher {
 
 /// The loop's side: everything it carries out the commands on.
 struct Desk {
+    /// as started (the show's frame rate now: `show_fps`)
     config: Config,
+    /// the show's frame rate now: the internal clock's, and the MEs' without a rate of their own
+    show_fps: f64,
     ports: Ports,
     show: Show,
     owner: Owner,
@@ -491,7 +493,7 @@ impl Desk {
     /// The show runs at this rate from now on: its internal clock, the MEs without a rate of their own (one with a
     /// DeckLink card keeps the card's), and the displays their output windows are fullscreen on.
     fn set_show_fps(&mut self, fps: f64) {
-        self.config.fps = fps;
+        self.show_fps = fps;
         if self.clock_thread.take().is_some() {
             self.clock_thread = Some(ClockThread::start(&self.clock, fps));
         }
@@ -512,7 +514,7 @@ impl Desk {
         if self.clock_thread.is_some() {
             return log::info!("the show has an internal clock: its frame rate is set on the Outputs page");
         }
-        self.config.fps = hz;
+        self.show_fps = hz;
         // an ME with a DeckLink card keeps the card's rate
         for (k, h) in self.mes.iter().enumerate() {
             self.fps[k] = hz;
@@ -631,7 +633,7 @@ impl Desk {
         let settings = MeSettings {
             rate: self.config.rate,
             automix: self.config.automix,
-            fps: spec.config.fps.unwrap_or(self.config.fps),
+            fps: spec.config.fps.unwrap_or(self.show_fps),
             vsync: self.config.vsync,
             show: self.show.for_me(),
             clock: self.clock.clone(),
@@ -730,7 +732,7 @@ impl Desk {
             outputs: OutputsView {
                 routes: o.routes.lock().clone(),
                 displays: self.displays.clone(),
-                fps: self.config.fps,
+                fps: self.show_fps,
                 show_mes: self.show_mes.clone(),
                 setup: o.wizard.map(|_| SetupView { running: o.setup.running(), off_air: o.setup.off_air() }),
             },

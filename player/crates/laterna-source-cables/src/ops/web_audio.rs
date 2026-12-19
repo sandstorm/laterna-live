@@ -3,7 +3,7 @@
 //! laterna-base-media's audio.rs for the device choice, laterna-algo-audio-spectrum for the analyser maths.
 
 use laterna_base_media::audio::AudioNode;
-use laterna_algo_audio_spectrum::Analyser;
+use laterna_algo_audio_spectrum::{Analyser, AnalyserSettings};
 use laterna_base_media::audio;
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
@@ -110,6 +110,7 @@ struct AudioAnalyzerV2 {
     avg_amp: PortId,
     avg_rms: PortId,
     analyser: Analyser,
+    settings: AnalyserSettings,
     updating: bool,
     /// fftBufferLength: the bin count the arrays were made for (frequencies are listed on changes only)
     buffer_len: usize,
@@ -134,18 +135,17 @@ pub fn audio_analyzer_v2(b: &mut Builder) -> Box<dyn Op> {
     let avg_rms = b.out_number("RMS Volume");
     // createAnalyser(), then smoothingTimeConstant 0.3 and fftSize 256; the dB range stays at the
     // AnalyserNode defaults until a port changes
-    let mut analyser = Analyser::default();
-    (analyser.fft_size, analyser.smoothing) = (256, 0.3);
+    let settings = AnalyserSettings { fft_size: 256, smoothing: 0.3, ..Default::default() };
     Box::new(AudioAnalyzerV2 {
         trigger_in, audio_in, fft_size, smoothing, range_min, range_max, trigger_out, audio_out, fft_out, amp_out, freq_out, fft_length, avg_peak, avg_amp, avg_rms,
-        analyser, updating: false, buffer_len: 128, had_input: false,
+        analyser: Analyser::default(), settings, updating: false, buffer_len: 128, had_input: false,
     })
 }
 
 impl AudioAnalyzerV2 {
     /// updateAnalyser: each setter that the browser would reject (throw) ends the update
     fn update_analyser(&mut self, e: &Engine) {
-        let a = &mut self.analyser;
+        let a = &mut self.settings;
         let size = e.num(self.fft_size);
         if !(size >= 32.0 && size <= 32768.0 && (size as usize).is_power_of_two() && size.fract() == 0.0) {
             return;
@@ -192,20 +192,20 @@ impl Op for AudioAnalyzerV2 {
             self.updating = false;
         }
         let node = node_of(e.get(self.audio_in));
-        let bins = self.analyser.bin_count();
+        let bins = self.settings.bin_count();
         if self.buffer_len != bins {
             self.buffer_len = bins;
             let rate = node.as_ref().map_or(48000.0, |n| n.sample_rate());
-            let fft = self.analyser.fft_size as f64;
+            let fft = self.settings.fft_size as f64;
             let freqs = (0..bins).map(|i| (i as f64 * rate / (fft * 2.0) + 0.5).floor()).collect();
             e.set(self.freq_out, Value::None);
             e.set(self.freq_out, Value::Arr(Rc::new(freqs)));
         }
         let samples = match &node {
-            Some(n) => n.samples(self.analyser.fft_size),
-            None => vec![0.0; self.analyser.fft_size],
+            Some(n) => n.samples(self.settings.fft_size),
+            None => vec![0.0; self.settings.fft_size],
         };
-        let (fft, time) = self.analyser.analyse(&samples);
+        let (fft, time) = self.analyser.analyse(self.settings, &samples);
         let (mut values, mut peak, mut amp_peak) = (0.0, 0.0, 0.0);
         for i in 0..bins {
             let a = time[i] as f64;

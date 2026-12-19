@@ -141,7 +141,7 @@ impl CircleV1 {
                 l += 1.0;
             }
             g = Geometry::from_faces(&to_f32(&faces));
-            if mapping == "flat" { g.map_tex_coords_2d() } else { g.tex_coords = tc.iter().map(|&x| x as f32).collect() }
+            if mapping == "flat" { g = g.map_tex_coords_2d() } else { g.tex_coords = tc.iter().map(|&x| x as f32).collect() }
         }
         if !e.bool(self.spline) {
             g.normals = normals;
@@ -310,7 +310,7 @@ impl CircleV4 {
             }
             let _ = old_ty;
             g = Geometry::from_faces(&faces);
-            if round { g.tex_coords = tc } else { g.map_tex_coords_2d() }
+            if round { g.tex_coords = tc } else { g = g.map_tex_coords_2d() }
         }
         g.normals = normals;
         g.tangents = tangents;

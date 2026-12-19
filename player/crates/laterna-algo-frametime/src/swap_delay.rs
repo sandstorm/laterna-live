@@ -5,12 +5,17 @@
 #[derive(Default)]
 pub struct SwapDelay {
     /// seconds to wait before the swap
-    pub s: f64,
+    s: f64,
     /// so many swaps in a row have waited (a single one is no sign of a full queue)
     slow: u32,
 }
 
 impl SwapDelay {
+    /// Seconds to sleep before the next swap.
+    pub fn delay(&self) -> f64 {
+        self.s
+    }
+
     /// A swap took `waited` seconds; `refresh`: the display's period.
     pub fn swapped(&mut self, waited: f64, refresh: f64) {
         if waited < 0.001 {
