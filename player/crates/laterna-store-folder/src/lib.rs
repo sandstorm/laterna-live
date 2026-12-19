@@ -10,7 +10,9 @@
 //! second after the last change (at most two seconds after the first one not yet written), atomically; `flush`
 //! (and dropping the store) writes what is left.
 
-pub mod show_file;
+mod show_file;
+
+pub use show_file::ShowJson;
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender, SyncSender};

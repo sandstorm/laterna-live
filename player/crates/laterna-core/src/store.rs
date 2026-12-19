@@ -1,5 +1,10 @@
-//! The `Store` port: where the show's state is kept between runs; `testing::MemoryStore` keeps it in memory.
+//! The ports where a show is kept: `Store` for its state between runs (`testing::MemoryStore` keeps it in memory),
+//! `ConfigStore` for its configuration (MEs, groups, routing, frame rate).
 
+use serde_json::{Map, Value};
+
+use crate::route::Route;
+use crate::show_config::ShowConfig;
 use crate::show_state::ShowState;
 
 pub trait Store: Send + Sync {
@@ -9,6 +14,21 @@ pub trait Store: Send + Sync {
     fn save(&self, state: &ShowState);
     /// Returns once everything given to `save` is kept (quitting).
     fn flush(&self) {}
+}
+
+/// The show's configuration: read once at the start; the routing, the frame rate and the MEs written back when they
+/// change while it runs. Writing keeps everything else the configuration holds.
+pub trait ConfigStore: Send + Sync {
+    fn read(&self) -> Result<ShowConfig, String>;
+    /// The MEs as configured, for a page that edits them: {"fps", "mes": [{"name", "keys", "fps"}]}.
+    fn mes(&self) -> Option<Value>;
+    /// The routing from now on; `windows`: the MEs whose output window changes (null: none any more).
+    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String>;
+    fn save_fps(&self, fps: f64) -> Result<(), String>;
+    /// The MEs from now on (as `mes` gives them, with all their settings); the renamed ones, (old, new).
+    fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String>;
+    /// The configuration as it was before the last `save_mes`, back in place; false: there was none.
+    fn take_back(&self) -> Result<bool, String>;
 }
 
 pub mod testing {

@@ -1,9 +1,8 @@
 //! The MEs set up from the Outputs page: added, removed, renamed, another size, other keys. They go into show.json
-//! (laterna_store_folder::show_file::save_mes) and
-//! the switcher starts again with them (frame buffers, threads and the controller all hang on the MEs). If it does not
+//! (laterna-core's `ConfigStore`) and the
+//! switcher starts again with them (frame buffers, threads and the controller all hang on the MEs). If it does not
 //! start with the new ones, it goes back to the old show.json.
 
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Set when `run` ended to start again (main.rs then calls `start_again`).
@@ -48,12 +47,14 @@ pub fn start_again_if_asked() {
 
 /// After `run`: starts again if it was asked to. If this start was with new MEs and they did not come up: the old
 /// show.json again, and a start with that.
-pub fn after(r: Result<(), String>, show_file: Option<&Path>) -> Result<(), String> {
+pub fn after(r: Result<(), String>, config: Option<&dyn laterna_core::store::ConfigStore>) -> Result<(), String> {
     match r {
         Ok(()) if AGAIN.load(Ordering::Relaxed) => Err(start((TRIAL, "1"), NOTE)),
         Err(e) if !STARTED.load(Ordering::Relaxed) && std::env::var_os(TRIAL).is_some() => {
-            let Some(file) = show_file.filter(|f| laterna_store_folder::show_file::before(f).is_file()) else { return Err(e) };
-            std::fs::rename(laterna_store_folder::show_file::before(file), file).map_err(|x| format!("{} (and the old show.json did not come back: {})", e, x))?;
+            let Some(config) = config else { return Err(e) };
+            if !config.take_back().map_err(|x| format!("{} (and the old show.json did not come back: {})", e, x))? {
+                return Err(e);
+            }
             let note = format!("the new MEs did not start ({}); the MEs are as before", e);
             eprintln!("{}", note);
             Err(start((NOTE, &note), TRIAL))

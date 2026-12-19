@@ -2,12 +2,13 @@
 //! output windows it opens or closes, the show's MEs from now on. Applying waits for every ME, so it runs on a thread
 //! of its own (`Shell::route`), never on the UI thread.
 
-use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use parking_lot::Mutex;
 
 use laterna_core::command::{RouteAnswer, RouteRequest};
 use laterna_core::snapshot::OutputWindow;
+use laterna_core::store::ConfigStore;
 use serde_json::{json, Map, Value};
 
 use super::decklink_wizard::{Setup, Wizard};
@@ -20,8 +21,8 @@ pub struct Outputs {
     pub mes: Vec<(String, Sender<Cmd>)>,
     /// the routing in effect (as last asked for)
     pub routes: Mutex<Vec<Route>>,
-    /// where it is saved (show.json), if anywhere
-    pub show_file: Option<PathBuf>,
+    /// where it is saved, if anywhere
+    pub config: Option<Arc<dyn ConfigStore>>,
     /// the DeckLink wizard (None: built without DeckLink) and its run
     pub wizard: Option<Wizard>,
     pub setup: Setup,
@@ -87,8 +88,8 @@ pub fn put_routes(o: &Outputs, routes: &[Route], windows: &Map<String, Value>) -
         }
     }
     *o.routes.lock() = routes.to_vec();
-    let saved = match &o.show_file {
-        Some(f) => laterna_store_folder::show_file::save_routes(f, routes, windows).map(|_| true),
+    let saved = match &o.config {
+        Some(c) => c.save_routes(routes, windows).map(|_| true),
         None => Ok(false),
     };
     match (applied, saved) {
@@ -99,7 +100,7 @@ pub fn put_routes(o: &Outputs, routes: &[Route], windows: &Map<String, Value>) -
 
 /// Saves the show's frame rate in show.json (if there is one).
 pub fn save_fps(o: &Outputs, fps: f64) -> Result<(), String> {
-    o.show_file.as_ref().map_or(Ok(()), |f| laterna_store_folder::show_file::save_fps(f, fps))
+    o.config.as_ref().map_or(Ok(()), |c| c.save_fps(fps))
 }
 
 /// The show's MEs from now on (`mes`: show.json's "mes"): saved; the renamed keep their state. The switcher then
@@ -108,8 +109,8 @@ pub fn save_mes(o: &Outputs, state: &laterna_core::state::State, mes: &Value) ->
     if o.setup.running() {
         return Err("the DeckLink setup is running".into());
     }
-    let file = o.show_file.as_ref().ok_or("no show.json: start the switcher with --show")?;
-    let renamed = laterna_store_folder::show_file::save_mes(file, mes)?;
+    let config = o.config.as_ref().ok_or("no show.json: start the switcher with --show")?;
+    let renamed = config.save_mes(mes)?;
     state.rename_mes(&renamed);
     Ok(())
 }
@@ -121,7 +122,7 @@ pub mod tests {
 
     /// The routing of one ME "A" whose command channel is `tx`.
     pub fn outputs_with(me: &str, tx: Sender<Cmd>) -> Outputs {
-        Outputs { mes: vec![(me.into(), tx)], routes: Default::default(), show_file: None, wizard: None, setup: Default::default() }
+        Outputs { mes: vec![(me.into(), tx)], routes: Default::default(), config: None, wizard: None, setup: Default::default() }
     }
 
     fn window(me: &str) -> Route {
@@ -159,9 +160,11 @@ pub mod tests {
             }
         });
         let mut o = outputs_with("A", tx);
-        let file = std::env::temp_dir().join(format!("cn-routes-{}.json", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("cn-routes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("show.json");
         std::fs::write(&file, r#"{"fps": 50, "mes": [{"name": "A"}]}"#).unwrap();
-        o.show_file = Some(file.clone());
+        o.config = Some(Arc::new(laterna_store_folder::ShowJson::new(&dir)));
         let syphon = Route::parse(&json!({"syphon": "x", "me": "A"}), None).unwrap();
         assert_eq!(put_routes(&o, std::slice::from_ref(&syphon), &Map::new()), RouteAnswer { saved: true, ..Default::default() });
         assert_eq!(*o.routes.lock(), [syphon]);
@@ -173,6 +176,6 @@ pub mod tests {
         let wrong = Route::parse(&json!({"syphon": "x", "me": "NOPE"}), None).unwrap();
         let a = put_routes(&o, &[wrong], &Map::new());
         assert!(!a.partly && a.error.unwrap().contains("NOPE"));
-        std::fs::remove_file(&file).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

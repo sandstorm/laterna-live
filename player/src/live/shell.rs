@@ -146,11 +146,11 @@ impl Shell {
         }
         self.workers.start(crate::beat_listener::listen(show.beat.clone()));
         self.cursor = vec![0; mes.len()];
-        self.show_mes = self.opts.show_file.as_deref().and_then(laterna_store_folder::show_file::mes_summary);
+        self.show_mes = self.opts.config.as_ref().and_then(|c| c.mes());
         let outputs = Arc::new(outputs::Outputs {
             mes: mes.iter().map(|b| (b.h.name.clone(), b.h.sender())).collect(),
             routes: Mutex::new(routes),
-            show_file: self.opts.show_file.clone(),
+            config: self.opts.config.clone(),
             wizard: self.opts.wizard,
             setup: Default::default(),
         });
@@ -188,7 +188,7 @@ impl Shell {
                 editor,
                 devices: self.opts.devices,
                 syphon: cfg!(all(target_os = "macos", feature = "syphon")),
-                saves: self.opts.show_file.is_some(),
+                saves: self.opts.config.is_some(),
             };
             match web::start(config, self.owner.handle()) {
                 Ok((url, port)) => {

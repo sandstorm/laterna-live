@@ -15,6 +15,8 @@ mod content_loader;
 mod show_folder;
 
 use laterna_core::output::{Output, OutputError};
+#[cfg(feature = "live")]
+use laterna_core::store::ConfigStore;
 mod stop;
 mod window;
 mod display;
@@ -267,13 +269,13 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
             ShowDir::Show(d) if !d.join("show.json").exists() => ShowDir::Folder(d),
             d => d,
         };
-        let show_file = match &dir {
-            ShowDir::Show(d) => Some(d.join("show.json")),
+        let config: Option<std::sync::Arc<dyn ConfigStore>> = match &dir {
+            ShowDir::Show(d) => Some(std::sync::Arc::new(laterna_store_folder::ShowJson::new(d))),
             ShowDir::Folder(_) => None,
         };
         let (root, sh) = match dir {
             ShowDir::Show(root) => {
-                let sh = laterna_store_folder::show_file::read(&root)?;
+                let sh = config.as_ref().expect("a show folder has show.json").read()?;
                 (root, sh)
             }
             ShowDir::Folder(folder) => {
@@ -321,15 +323,14 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
             keep_display_mode: sh.keep_display_mode,
             restore: !f.no_restore,
             measure,
-            show_file,
+            config: config.clone(),
             devices: decklink_devices,
             #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
             wizard: Some(decklink_wizard),
             #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
             wizard: None,
         };
-        let file = opts.show_file.clone();
-        live::me_config::after(live::run(opts), file.as_deref())
+        live::me_config::after(live::run(opts), config.as_deref())
     }
     #[cfg(not(feature = "live"))]
     {

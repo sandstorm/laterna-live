@@ -87,7 +87,7 @@ mod tests {
     #[test]
     fn neoscon_live() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/neoscon-live");
-        let show = laterna_store_folder::show_file::read(&dir).unwrap();
+        let show = laterna_core::store::ConfigStore::read(&laterna_store_folder::ShowJson::new(&dir)).unwrap();
         assert_eq!(show.mes.iter().map(|m| (m.name.as_str(), m.config.width, m.config.height)).collect::<Vec<_>>(), [("LED", Some(768), Some(256)), ("STAGE", Some(1920), Some(1080))]);
         let entries = laterna_store_folder::scan(&dir, &show.groups, content_file).unwrap();
         let count = |g: usize| entries.iter().filter(|e| e.group == g).count();

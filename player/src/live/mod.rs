@@ -115,7 +115,7 @@ pub struct Options {
     /// the multiview window floats above other windows (default; --no-on-top; T toggles)
     pub on_top: bool,
     /// show.json, where the Outputs page saves the routing (None with --folder: changes last until quit)
-    pub show_file: Option<PathBuf>,
+    pub config: Option<Arc<dyn laterna_core::store::ConfigStore>>,
     /// the DeckLink devices there are: (index, name, output modes), for the Outputs page
     pub devices: fn() -> Vec<(String, String, Vec<String>)>,
     /// the DeckLink wizard, for the Outputs page (None: built without DeckLink)

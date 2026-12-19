@@ -2,10 +2,11 @@
 //! the routing and the frame rate). Everything else in the file stays as it is.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use laterna_core::route::{self, Route, Sink};
 use laterna_core::show_config::{Group, MeConfig, MeSpec, ShowConfig};
+use laterna_core::store::ConfigStore;
 use serde_json::{json, Map, Value};
 
 use crate::write_json;
@@ -32,7 +33,7 @@ pub fn read(dir: &Path) -> Result<ShowConfig, String> {
 }
 
 /// `read` for the content of `<dir>/show.json`.
-pub fn parse(dir: &Path, v: &Value) -> Result<ShowConfig, String> {
+fn parse(dir: &Path, v: &Value) -> Result<ShowConfig, String> {
     let file = dir.join("show.json");
     let mes = v.get("mes").or(v.get("buses")).and_then(|b| b.as_array()).ok_or(format!("{}: no \"mes\" list", file.display()))?;
     let mut out = vec![];
@@ -116,7 +117,7 @@ pub fn parse(dir: &Path, v: &Value) -> Result<ShowConfig, String> {
 /// show.json with these MEs ([{"was": its name now or null, "name", "width", "height", "keys", "fps"}]; null: not
 /// set), and the renamed ones (old, new). What else an ME has stays; the outputs follow a new name, those of a removed
 /// ME go.
-pub fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(String, String)>), String> {
+fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(String, String)>), String> {
     let key = if show["mes"].is_array() { "mes" } else { "buses" };
     if !show["groups"].as_array().is_some_and(|g| !g.is_empty()) {
         return Err("this show.json is an older one (a folder per ME, no \"groups\"): set its MEs up there".into());
@@ -184,7 +185,7 @@ pub fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(String, String
 
 /// A show.json that would not start, as far as it can be told before: what `parse` refuses, and a DeckLink output
 /// that sends another size than its ME has.
-pub fn check(dir: &Path, v: &Value) -> Result<(), String> {
+fn check(dir: &Path, v: &Value) -> Result<(), String> {
     let show = parse(dir, v)?;
     for me in &show.mes {
         let (Some(w), Some(h)) = (me.config.width, me.config.height) else { continue };
@@ -207,12 +208,12 @@ pub fn check(dir: &Path, v: &Value) -> Result<(), String> {
 }
 
 /// show.json as it was before the last `save_mes`.
-pub fn before(file: &Path) -> std::path::PathBuf {
+fn before(file: &Path) -> std::path::PathBuf {
     file.with_extension("json.before")
 }
 
 /// Writes these MEs into show.json (`edit_mes`; the one before is kept as show.json.before); the renamed ones.
-pub fn save_mes(file: &Path, mes: &Value) -> Result<Vec<(String, String)>, String> {
+fn save_mes(file: &Path, mes: &Value) -> Result<Vec<(String, String)>, String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
     let show: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
     let (v, renamed) = edit_mes(&show, mes)?;
@@ -228,7 +229,7 @@ fn read_json(file: &Path) -> Result<Value, String> {
 }
 
 /// Writes the show's frame rate into show.json.
-pub fn save_fps(file: &Path, fps: f64) -> Result<(), String> {
+fn save_fps(file: &Path, fps: f64) -> Result<(), String> {
     let mut v = read_json(file)?;
     v["fps"] = if fps.fract() == 0.0 { json!(fps as u64) } else { json!(fps) };
     write_json(file, &v)
@@ -236,7 +237,7 @@ pub fn save_fps(file: &Path, fps: f64) -> Result<(), String> {
 
 /// Writes the routing into show.json as "outputs"; the MEs' older "decklink" / "syphon" fields go (they are in
 /// "outputs" now). `windows`: the MEs whose output window changes, as show.json has it (null: none any more).
-pub fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
+fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
     let mut v = read_json(file)?;
     for key in ["mes", "buses"] {
         if let Some(list) = v.get_mut(key).and_then(|l| l.as_array_mut()) {
@@ -257,10 +258,50 @@ pub fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, Value>) 
 }
 
 /// The MEs as show.json has them: {"fps", "mes": [{"name", "keys", "fps"}]}.
-pub fn mes_summary(file: &Path) -> Option<Value> {
+fn mes_summary(file: &Path) -> Option<Value> {
     let v = read_json(file).ok()?;
     let mes = v["mes"].as_array().or(v["buses"].as_array())?;
     Some(json!({"fps": v["fps"], "mes": mes.iter().map(|m| json!({"name": m["name"].as_str().or(m["folder"].as_str()), "keys": m["keys"], "fps": m["fps"]})).collect::<Vec<_>>()}))
+}
+
+/// `<dir>/show.json` as laterna-core's `ConfigStore`.
+pub struct ShowJson {
+    dir: PathBuf,
+}
+
+impl ShowJson {
+    pub fn new(dir: &Path) -> ShowJson {
+        ShowJson { dir: dir.to_path_buf() }
+    }
+
+    fn file(&self) -> PathBuf {
+        self.dir.join("show.json")
+    }
+}
+
+impl ConfigStore for ShowJson {
+    fn read(&self) -> Result<ShowConfig, String> {
+        read(&self.dir)
+    }
+    fn mes(&self) -> Option<Value> {
+        mes_summary(&self.file())
+    }
+    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
+        save_routes(&self.file(), routes, windows)
+    }
+    fn save_fps(&self, fps: f64) -> Result<(), String> {
+        save_fps(&self.file(), fps)
+    }
+    fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String> {
+        save_mes(&self.file(), mes)
+    }
+    fn take_back(&self) -> Result<bool, String> {
+        let (file, before) = (self.file(), before(&self.file()));
+        if !before.is_file() {
+            return Ok(false);
+        }
+        std::fs::rename(&before, &file).map(|_| true).map_err(|e| format!("{}: {}", before.display(), e))
+    }
 }
 
 #[cfg(test)]
