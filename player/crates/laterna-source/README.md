@@ -17,19 +17,23 @@ time:     0.00     0.02     0.04     0.06   … seconds (50 frames per second)
 frame():  ▣        ▣        ▣        ▣      each call draws one picture into the framebuffer `fbo`
 ```
 
-Besides that, a source has **controls** (`Param`): a name, a kind and a default. Their values are JSON:
+Besides that, a source has **controls** (`Param`): a name, a kind and a default. Their values are `ParamValue`s:
 
 ```rust
-use laterna_source::{Param, ParamKind};
-use serde_json::json;
+use laterna_source::{Param, ParamKind, ParamValue};
 
 let speed = Param {
     name: "speed".into(),
     label: "Speed".into(),
     kind: ParamKind::Float { min: Some(0.0), max: Some(4.0) }, // a slider from 0 to 4
-    default: json!(1.0),
+    default: ParamValue::Float(1.0),
 };
-let value = json!(2.5); // a value for it
+let value = ParamValue::Float(2.5); // a value for it
+assert!(value.fits(&speed.kind));
+
+// its JSON (a file, a message from a page), parsed once; what is no control value is an error
+assert_eq!(ParamValue::from_json(&serde_json::json!([1.0, 0.5, 0.0, 1.0])), Ok(ParamValue::Color([1.0, 0.5, 0.0, 1.0])));
+assert!(ParamValue::from_json(&serde_json::json!({"r": 1})).is_err());
 ```
 
 A source is loaded with an **`Env`**: live (a show: sound inputs open, Date.now() is the wall clock, a frame that
@@ -52,7 +56,7 @@ A driver runs each source on a thread of its own: it opens the file as a `Box<dy
 ```
             ┌─────────────────────── Box<dyn Source> ────────────────────────┐
  time, fbo ─┼─► frame(time, fbo) ──────────────────────────► a picture in fbo │
- name, JSON ┼─► set_param(name, &value)   (from the next frame on)            │
+ name, value ┼► set_param(name, &ParamValue) (from the next frame on)         │
  level      ┼─► set_audio_level(level)    (how loud it hears the sound)       │
             │   params() ──────────────────────────────────► Vec<Param> ──────┼─► controls to show (Param::to_json)
             │   number("outSeconds") ──────────────────────► Option<f64> ─────┼─► a number the source publishes
@@ -69,16 +73,17 @@ With the source's GL context current on the calling thread:
 ```rust
 fn drive(source: &mut dyn laterna_source::Source, fbo: u32) {
     source.set_audio_level(0.5);                        // it hears the sound inputs at half their level
-    source.set_param("speed", &serde_json::json!(2.5)); // whenever a control's value changes
+    source.set_param("speed", &laterna_source::ParamValue::Float(2.5)); // whenever a control's value changes
     for k in 0..3 {
         source.frame(k as f64 / 50.0, fbo);             // 50 frames per second, into fbo
     }
 }
 ```
 
-The JSON of a value, by `ParamKind`: `Float` a number, `Bool` a bool, `Choice` one of its `values`, `Color`
-`[r, g, b, a]` (0..1), `Point` `[x, y]`, `Text` a string, `Event` `true` for one frame, `Image` a file name in the
-source's folder or `"show:<path>"`.
+The value, by `ParamKind` (`ParamValue::fits`): `Float` a `Float`, `Choice` the `Float` of one of its `values`,
+`Bool` a `Bool`, `Event` `Bool(true)` for one frame, `Color` a `Color` `[r, g, b, a]` (0..1), `Point` a `Point`
+`[x, y]`, `Text` a `Text`, `Image` a `Text`: a file name in the source's folder or `"show:<path>"`. As JSON: a number,
+true / false, `[r, g, b, a]`, `[x, y]`, a string.
 
 ## Output: what comes back
 
@@ -100,8 +105,7 @@ fn report(source: &mut dyn laterna_source::Source) {
 ## Example: a source of your own
 
 ```rust
-use laterna_source::{Source, Param, ParamKind};
-use serde_json::{json, Value as Json};
+use laterna_source::{Source, Param, ParamKind, ParamValue};
 
 /// One colour over the whole frame, pulsing at `speed` times a second.
 struct Pulse {
@@ -115,11 +119,11 @@ impl Source for Pulse {
         let _ = (level, fbo);
     }
     fn params(&self) -> Vec<Param> {
-        vec![Param { name: "speed".into(), label: "Speed".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(4.0) }, default: json!(1.0) }]
+        vec![Param { name: "speed".into(), label: "Speed".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(4.0) }, default: ParamValue::Float(1.0) }]
     }
-    fn set_param(&mut self, name: &str, v: &Json) {
-        if let ("speed", Some(s)) = (name, v.as_f64()) {
-            self.speed = s;
+    fn set_param(&mut self, name: &str, v: &ParamValue) {
+        if let ("speed", ParamValue::Float(s)) = (name, v) {
+            self.speed = *s;
         }
     }
 }

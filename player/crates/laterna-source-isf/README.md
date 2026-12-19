@@ -42,7 +42,7 @@ from frame to frame). A shader folder holds `<name>.fs` (and optionally `<name>.
  every frame:  isf.frame(time, fbo) ──► uniforms: TIME, TIMEDELTA, RENDERSIZE, FRAMEINDEX, DATE, the inputs' values
                                     ──► pass 0 … n-1 into their buffers ──► the last pass into `fbo`
 
- controls:     isf.params() / isf.set_param(name, json)      file_params(path): the same without GL
+ controls:     isf.params() / isf.set_param(name, value)     file_params(path): the same without GL
 ```
 
 `Isf` implements `laterna_source::Source`.
@@ -51,7 +51,7 @@ from frame to frame). A shader folder holds `<name>.fs` (and optionally `<name>.
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::{Env, Source};
+use laterna_source::{Env, ParamValue, Source};
 use laterna_source_isf::Isf;
 use std::path::Path;
 
@@ -61,7 +61,7 @@ let mut isf = Isf::load(&ctx, Path::new("plasma.fs"), Env::live(1))?;
 // or from text; image files resolve against the folder given
 let mut inline = Isf::from_source(&ctx, "/*{\"ISFVSN\": \"2\"}*/\nvoid main() { gl_FragColor = vec4(1.0); }", None, Path::new("."), Env::render(Env::PROTOCOL_SEED))?;
 // a control, from the next frame on: a number, a bool, [x, y], [r, g, b, a]; an event fires with true
-isf.set_param("speed", &serde_json::json!(1.5));
+isf.set_param("speed", &ParamValue::Float(1.5));
 // once per output frame: seconds since the start (TIME), the framebuffer to draw into
 isf.frame(0.5, ctx.fbo);
 ```
@@ -86,17 +86,17 @@ let note: Option<String> = isf.note(); // "no audio input: audio inputs are sile
 ```rust
 use laterna_base_gl::OffscreenGlContext;
 use laterna_base_media::png;
-use laterna_source::{Env, Source};
+use laterna_source::{Env, ParamValue, Source};
 use laterna_source_isf::Isf;
 use std::path::Path;
 
 let ctx = OffscreenGlContext::new(640, 360)?;
 let mut plasma = Isf::load(&ctx, Path::new("plasma.fs"), Env::live(1))?;
-plasma.set_param("colorB", &serde_json::json!([1.0, 0.8, 0.0, 1.0])); // a color input: [r, g, b, a]
-plasma.set_param("bands", &serde_json::json!(3)); // a long input: one of its VALUES
+plasma.set_param("colorB", &ParamValue::Color([1.0, 0.8, 0.0, 1.0])); // a color input: [r, g, b, a]
+plasma.set_param("bands", &ParamValue::Float(3.0)); // a long input: one of its VALUES
 for k in 0..120 {
     let t = k as f64 / 60.0; // two seconds at 60 fps
-    plasma.set_param("scale", &serde_json::json!(3.0 + 6.0 * t / 2.0)); // zooms out from 3 to 9
+    plasma.set_param("scale", &ParamValue::Float(3.0 + 6.0 * t / 2.0)); // zooms out from 3 to 9
     plasma.frame(t, ctx.fbo);
 }
 let rgba = ctx.read_rgba_from(ctx.fbo); // the last frame

@@ -110,11 +110,11 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`: FFmpeg via ffmpeg-next, planes
     to a YUV shader, GPU decoding live);
-  - `source`: `laterna-source` (the `Source` trait, `Param`, `Env`: live or a render and the seed, handed to a source when it loads), `-source-cables` (cables.gl in Rust: engine, ops,
+  - `source`: `laterna-source` (the `Source` trait, `Param` and its values `ParamValue`, `Env`: live or a render and the seed, handed to a source when it loads), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
     files, sockets, devices or windows): `show/` (`config::ShowConfig`, `catalog::Catalog` of `Scene`s,
-    `state::ShowState` with its JSON and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
+    `state::ShowState` with its JSON (control values typed: `ParamValue`, `Follow`) and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
     `costs`), `api/` (`command::Command` in, scenes by `SceneId`; `snapshot::Snapshot` out with its plain views
     `MeView`, `BeatView`, …; `handle::Handle`: send never blocks, the snapshot is swapped whole), `ports/`
     (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;

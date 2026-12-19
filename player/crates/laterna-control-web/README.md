@@ -68,7 +68,9 @@ let (url, _port) = start(config, handle)?;
 - **Commands** on the handle, one per press: `Command::Me(me, MeCommand::Cue(scene))`, `Command::Values(scene, …)`,
   `Command::Outputs(OutputCommand::Route(request, reply))`, … Scenes are named by id, never by index.
 - **The URL** to print: `http://<lan address>:<port>/?pin=…` (and the machine's `.local` name, which survives DHCP).
-- Errors in a message go back to that UI only (`{"ok": false, "error": …}`); it shows them.
+- Errors in a message go back to that UI only (`{"ok": false, "error": …}`); it shows them. A control's value
+  (`ParamValue`) and what it follows (`Follow`) are parsed here; one that does not parse is such an error, naming the
+  control.
 
 ## Example: what a press in Operate becomes
 

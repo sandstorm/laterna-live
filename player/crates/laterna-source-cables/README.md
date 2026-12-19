@@ -44,7 +44,7 @@ results. `ops::registry()` maps each `objName` to its port.
                                             ├─ anim_frame     (keyframes, timeline time)
                                             └─ MainLoop triggers ─► ops draw through cgl ─► pixels in `fbo`
 
- controls:      patch.params() / set_param(name, json)   variables, shader uniforms, image files as controls
+ controls:      patch.params() / set_param(name, value)  variables, shader uniforms, image files as controls
                 patch.number("outSeconds")                number variables the patch publishes
 ```
 
@@ -54,7 +54,7 @@ results. `ops::registry()` maps each `objName` to its port.
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::{Env, Source};
+use laterna_source::{Env, ParamValue, Source};
 use laterna_source_cables::Patch;
 
 // a GL context, current on this thread; the patch renders at its size
@@ -64,7 +64,7 @@ let (mut patch, report) = Patch::load(&ctx, "patch.json", None, 10.0, Env::rende
 // once per output frame: seconds since the start, and the framebuffer to draw into
 patch.frame(1.0 / 60.0, ctx.fbo);
 // a control, from the next frame on (JSON: number, bool, [x, y], [r, g, b, a], string)
-patch.set_param("bpm", &serde_json::json!(128));
+patch.set_param("bpm", &ParamValue::Float(128.0));
 ```
 
 ## Output
@@ -88,7 +88,7 @@ let log: Vec<String> = patch.take_log(); // log lines since the last call (error
 ```rust
 use laterna_base_gl::OffscreenGlContext;
 use laterna_base_media::png;
-use laterna_source::{Env, Source};
+use laterna_source::{Env, ParamValue, Source};
 use laterna_source_cables::Patch;
 
 let ctx = OffscreenGlContext::new(640, 360)?;
@@ -96,7 +96,7 @@ let (mut patch, report) = Patch::load(&ctx, "patch.json", None, 10.0, Env::rende
 if !report.unsupported.is_empty() {
     eprintln!("not ported yet: {}", report.unsupported.join(", ")); // those ops do nothing
 }
-patch.set_param("bpm", &serde_json::json!(140)); // the variable "bpm" of the excerpt above
+patch.set_param("bpm", &ParamValue::Float(140.0)); // the variable "bpm" of the excerpt above
 for k in 1..=60 {
     patch.frame(k as f64 / 60.0, ctx.fbo); // one second at 60 fps
     if k % 30 == 0 {

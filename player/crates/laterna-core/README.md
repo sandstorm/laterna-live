@@ -19,15 +19,24 @@ the preview and then swaps, FTB fades to black. Frame rates are exact `Rate`s (5
  Scene  { id: "led/01-waves", name: "01-waves", group: 0, file: "show/led/01-waves/patch.json" }
  Route  { sink: DeckLink("0:1080p50:fill"), me: "LED", feed: Program, ftb: true, trim: 1.0, on: true }
  ShowState: order, roles (key / background), values, presets, follows, brightness, what was on air, SEL
+ values:  { "led/01-waves": { "speed": Float(0.5), "tint": Color([1.0, 0.5, 0.0, 1.0]) } }   ParamValue by name
+ follows: { "led/01-waves": { "speed": Follow { signal: Beat { curve: Sine, beats: 4.0 }, ends: Numbers(0.5, 2.0), soft: false } } }
 ```
 
 ```rust
-use laterna_core::show::state::{Role, ShowState};
+use laterna_core::api::snapshot::ParamValue;
+use laterna_core::show::state::{Follow, Role, ShowState};
 use serde_json::json;
 
 // A value is changed by making a new one: the old state stays as it was.
-let state = ShowState::default().with_role("lt/03-name", Role::Key).with_value("led/01-waves", "speed", json!(0.5));
-assert_eq!(state.values("led/01-waves")["speed"], json!(0.5));
+let state = ShowState::default().with_role("lt/03-name", Role::Key).with_value("led/01-waves", "speed", ParamValue::Float(0.5));
+assert_eq!(state.values("led/01-waves")["speed"], ParamValue::Float(0.5));
+
+// JSON (state.json, a page's message) is parsed once, where it comes in; what is wrong is an error there.
+let up = Follow::from_json(&json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0.5, "to": 2})).unwrap();
+let state = state.with_follows("led/01-waves", [("speed".to_string(), up)].into());
+assert_eq!(state.follows("led/01-waves")["speed"].mode(), "beat");
+assert!(Follow::from_json(&json!({"mode": "beat", "curve": "wobble"})).is_err());
 ```
 
 ## Core Idea
@@ -53,7 +62,7 @@ Commands, from any thread; `send` never blocks:
 
 ```rust
 handle.send(Command::Me(MeId(0), MeCommand::Cue(SceneId("led/01-waves".into()))));  // then Cut, Auto, Ftb, Key(k, ..)
-handle.send(Command::Values(SceneId("led/01-waves".into()), ValueCommand::Set { name: "speed".into(), value: json!(0.5) }));
+handle.send(Command::Values(SceneId("led/01-waves".into()), ValueCommand::Set { name: "speed".into(), value: ParamValue::Float(0.5) }));
 ```
 
 A port implemented once, e.g. where the state is kept:
