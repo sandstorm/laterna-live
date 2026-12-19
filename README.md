@@ -36,14 +36,14 @@ flowchart LR
 
     subgraph ME["ME (mix effect)"]
         PGM["PGM / PVW<br/>background scene<br/>CUT · AUTO · FTB"]
-        K["Key layers 1…n<br/>key scenes on top"]
+        K["DSKs 1…n<br/>key scenes on top"]
     end
     Src1 --> PGM
     Src2 --> K
 
     ME -- feed: program --> O1["Output: window / HDMI<br/>(LED wall)"]
     ME -- feed: clean --> O2["Output: Syphon"]
-    ME -- feed: key1 --> O3["Output: DeckLink<br/>fill + key"]
+    ME -- feed: dsk1 --> O3["Output: DeckLink<br/>fill + key"]
 
     Page["Control page · APC · editor"] -- Command --> ME
     ME -- Snapshot --> Page
@@ -53,9 +53,9 @@ flowchart LR
   frame) or **key** (lies over it).
 - **Source**: what renders a scene: one cables patch, ISF or Shadertoy file, on its own thread. Two MEs showing the
   same scene share its source.
-- **ME**: a mix effect as on a vision mixer: a background on PGM, key layers over it, transitions, brightness.
-- **Feed**: a version of an ME's picture: `program` (all of it), `clean` (no keys), `key1`… (one key alone, on
-  transparent), `keys` (all keys).
+- **ME**: a mix effect as on a vision mixer: a background on PGM, DSKs (downstream keys) over it, transitions, brightness.
+- **Feed**: a version of an ME's picture: `program` (all of it), `clean` (no DSKs), `dsk1`… (one DSK alone, on
+  transparent), `dsks` (all DSKs).
 - **Output**: where a picture leaves the machine: a window on a display, a DeckLink card, a Syphon server. A
   **route** in show.json says which feed of which ME an output shows.
 - **Command / Snapshot**: everything that operates the show (page, APC, editor, keys) sends commands and reads
@@ -86,7 +86,7 @@ laterna --help                      # all flags (put the show folder first)
 - **PVW / PGM / CUT / AUTO** work as on an ATEM. One column per patch, in eight banks of 8 to 16 columns: swipe, or ▶ ◀. The controller turns along.
 - **⋯** holds what is not needed all the time: outputs, editor, the AUTO and key times, windows, the log.
 - **FTB** is only key **B** in the switcher's windows; while faded, the page has a button to fade up.
-- **KEY rows** put a patch over the program, keyed by its alpha. Patches whose role is key show up there; a new patch is a
+- **DSK rows** put a patch over the program, keyed by its alpha. Patches whose role is key show up there; a new patch is a
   background (state.json `"roles"`, below).
 - **SEL** shows a patch's controls: its variables and shader uniforms, with 14 presets.
 - **arrange** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
@@ -123,7 +123,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
 
 - **Pads**, one column per patch (8 per page), top to bottom:
   - SEL (blue; switching a patch selects it too);
-  - KEY 1 and KEY 2 (arm or disarm; armed blinks);
+  - DSK 1 and DSK 2 (arm or disarm; armed blinks);
   - PGM;
   - PVW;
   - two free rows;
@@ -132,7 +132,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
 - **Right buttons:** CUT, AUTO, (free), page forward, page back (as on the control page), tap tempo (lit on the beat), next ME.
 - **Buttons over the faders** (red): one press after the other: that fader's value follows the beat (lit), the sound (blinks; the bass, unless
   chosen otherwise on the page), or is fixed (dark). Shift + the
-  first two: KEY 1 AUTO, KEY 2 AUTO.
+  first two: DSK 1 AUTO, DSK 2 AUTO.
 - **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the ME's brightness.
 - **Pickup:** a fader takes over only once it reaches the current value. On the control page the SEL
   patch's values are vertical faders in the same order, each with its number (blue: the APC has the value) and, until
@@ -156,13 +156,13 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
  "groups": [{"name": "Wall", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "autoRestart": true}],
  "mes": [
    {"name": "LED",   "width": 768,  "height": 256,  "window": {"display": 1, "fullscreen": true}},
-   {"name": "STAGE", "width": 1920, "height": 1080, "keys": 2}],
+   {"name": "STAGE", "width": 1920, "height": 1080, "dsks": 2}],
  "outputs": [
    {"decklink": "0:1080p50:fill",    "me": "STAGE", "feed": "clean"},
-   {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "keys", "ftb": false}]}
+   {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks", "ftb": false}]}
 ```
 
-The feeds are `program`, `clean` (without keys), `keys` and `key1`, `key2`, …. An output is `decklink` (device,
+The feeds are `program`, `clean` (without DSKs), `dsks` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
 brightness). Use `laterna devices` to find devices.
 
@@ -170,7 +170,7 @@ brightness). Use `laterna devices` to find devices.
 
 What the page changes, kept by the switcher (one file per show, `"version": 3`). Most of it is set on the page; one
 field is set by hand for now: a scene's **role**, `"roles": {"<group>/<scene>": "key"}`. A scene not named there is a
-background (PVW / PGM rows); a key shows on the KEY rows and restarts on take (unless the scene's or its group's
+background (PVW / PGM rows); a key shows on the DSK rows and restarts on take (unless the scene's or its group's
 `autoRestart` says otherwise). The page message `{"role": {"id": "<group>/<scene>", "role": "key" | "background"}}` sets it
 while the show runs.
 

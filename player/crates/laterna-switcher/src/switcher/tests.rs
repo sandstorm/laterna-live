@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeEdit, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand};
+use laterna_core::api::command::{Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::Snapshot;
@@ -21,12 +21,12 @@ use crate::testing::{recording_outputs, test_show};
 use super::{Config, Ending, Ports, Switcher};
 
 fn me(name: &str) -> MeSpec {
-    MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), keys: Some(2), ..Default::default() }, routes: vec![], window: None }
+    MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), dsks: Some(2), ..Default::default() }, routes: vec![], window: None }
 }
 
 /// An ME as Setup saves it.
-fn edit(was: Option<&str>, name: &str, width: u32, height: u32, keys: Option<u32>) -> MeEdit {
-    MeEdit { was: was.map(String::from), name: name.into(), width: Some(width), height: Some(height), keys, frame_rate: None }
+fn edit(was: Option<&str>, name: &str, width: u32, height: u32, dsks: Option<u32>) -> MeEdit {
+    MeEdit { was: was.map(String::from), name: name.into(), width: Some(width), height: Some(height), dsks, frame_rate: None }
 }
 
 /// A switcher of one ME "A" over the test show, its config kept in memory.
@@ -93,10 +93,10 @@ fn keys_and_the_active_me() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let (sw, _) = start(&gl);
     let h = sw.handle();
-    h.send(Command::Me(MeId(0), MeCommand::Key(1, KeyCommand::Arm(id("03-lt-key")))));
-    until(&h, "armed", |s| s.mes[0].view.keys.get(1).is_some_and(|k| k.tie && k.src.as_deref() == Some("video/03-lt-key")));
+    h.send(Command::Me(MeId(0), MeCommand::Dsk(DskId(1), DskCommand::Arm(id("03-lt-key")))));
+    until(&h, "armed", |s| s.mes[0].view.dsks.get(1).is_some_and(|k| k.tie && k.source.as_ref().map(|s| s.as_str()) == Some("video/03-lt-key")));
     h.send(Command::Me(MeId(0), MeCommand::Cut));
-    until(&h, "on air", |s| s.mes[0].view.keys[1].on);
+    until(&h, "on air", |s| s.mes[0].view.dsks[1].on_air);
     h.send(Command::Show(ShowCommand::Bank(MeId(0), 2)));
     h.send(Command::Show(ShowCommand::ActiveMe(MeId(5))));
     until(&h, "bank", |s| s.mes[0].bank == 2 && s.active == 0);
@@ -169,7 +169,7 @@ fn changed_mes_are_rebuilt_in_place() {
     let me = &sw.mes()[0];
     assert_eq!((me.name.as_str(), me.frames.width, me.frames.height), ("WALL", 48, 16));
     assert!(!Arc::ptr_eq(&frames, &me.frames), "new frames");
-    until(&h, "rebuilt", |s| s.mes[0].name == "WALL" && s.mes[0].size == (48, 16) && s.mes[0].view.keys.len() == 1 && rows(s).1 == Some("video/01-red".into()));
+    until(&h, "rebuilt", |s| s.mes[0].name == "WALL" && s.mes[0].size == (48, 16) && s.mes[0].view.dsks.len() == 1 && rows(s).1 == Some("video/01-red".into()));
     let s = h.snapshot();
     assert_eq!(s.outputs.routes[0].me, "WALL", "the route follows the name");
     assert_eq!((s.state.brightness("WALL"), s.state.brightness("A")), (0.5, 1.0));

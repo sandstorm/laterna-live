@@ -41,11 +41,11 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn size_and_keys_checked() {
+    fn size_and_dsks_checked() {
         // the card sends 1920x1080
         let (v, _) = edit_mes(&me_show(), &json!([{"was": "STAGE", "name": "STAGE", "width": 1280, "height": 720}])).unwrap();
         assert!(startable(Path::new("/x"), &v).unwrap_err().contains("sends 1920x1080"));
-        let (v, _) = edit_mes(&me_show(), &json!([{"was": "LED", "name": "LED", "width": 768, "height": 256, "keys": 99}])).unwrap();
+        let (v, _) = edit_mes(&me_show(), &json!([{"was": "LED", "name": "LED", "width": 768, "height": 256, "dsks": 99}])).unwrap();
         assert!(startable(Path::new("/x"), &v).unwrap_err().contains("at most"));
     }
 }

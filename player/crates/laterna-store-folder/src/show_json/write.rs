@@ -66,10 +66,10 @@ pub(super) fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, V
     write_json(file, &show)
 }
 
-/// The MEs as show.json has them: {"frameRate", "mes": [{"name", "keys", "frameRate"}]}.
+/// The MEs as show.json has them: {"frameRate", "mes": [{"name", "dsks", "frameRate"}]}.
 pub(super) fn mes_summary(file: &Path) -> Option<Value> {
     let show = read_json(file).ok()?;
-    let mes: Vec<Value> = show["mes"].as_array()?.iter().map(|me| json!({"name": me["name"], "keys": me["keys"], "frameRate": me["frameRate"]})).collect();
+    let mes: Vec<Value> = show["mes"].as_array()?.iter().map(|me| json!({"name": me["name"], "dsks": me["dsks"], "frameRate": me["frameRate"]})).collect();
     Some(json!({"frameRate": show["frameRate"], "mes": mes}))
 }
 

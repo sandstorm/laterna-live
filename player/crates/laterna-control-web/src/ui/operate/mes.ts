@@ -80,13 +80,13 @@ function meSummary(me: Me, index: number, active: boolean): HTMLElement {
   const health = me.health;
   const dropped = health?.dropped ?? 0;
   const load = health?.headroom != null ? percent(1 - health.headroom) : "–";
-  const keysOnAir = (me.keys ?? []).map((key, n) => (key.level > 0 ? html`<span class="tag pgm">KEY ${n + 1}</span>` : null));
+  const dsksOnAir = (me.dsks ?? []).map((dsk, n) => (dsk.level > 0 ? html`<span class="tag pgm">DSK ${n + 1}</span>` : null));
   return html`<div class=${classes("me", active && "active")}>
     <button class="mename" onclick=${() => act("me", { me: index })}>
       <span class="name">${me.name}</span>
       ${onBus("pgm", mixing ? `${Math.round(me.mix! * 100)}%` : "PGM", me.pgm)}
       ${onBus(mixing ? "pgm" : "pvw", "PVW", me.pvw)}
-      ${keysOnAir}
+      ${dsksOnAir}
       ${me.automix ? html`<span class="tag warn">AUTOMIX</span>` : null}
       ${me.loading?.length ? html`<span class="tag warn">loading</span>` : null}
     </button>

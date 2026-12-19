@@ -3,8 +3,8 @@
 //! ```json
 //! {"frameRate": 50, "reference": "VIDEO" | "internal", "alwaysOnTop": false, "keepDisplayMode": false,
 //!  "groups": [{"name": "Backgrounds", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "autoRestart": true}],
-//!  "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 2}],
-//!  "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, ...]}
+//!  "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "dsks": 2}],
+//!  "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "dsks"}, ...]}
 //! ```
 //! Every ME takes any scene of any group. An ME's fields besides name and window are its settings (`ME_SETTINGS`);
 //! an output is a `laterna_core::show::route::Route`.
@@ -19,7 +19,7 @@ use laterna_core::FrameRate;
 use serde_json::{Map, Value};
 
 /// An ME's fields besides name and window: its settings.
-const ME_SETTINGS: [&str; 4] = ["width", "height", "frameRate", "keys"];
+const ME_SETTINGS: [&str; 4] = ["width", "height", "frameRate", "dsks"];
 
 /// `<dir>/show.json`, checked.
 pub(super) fn read(dir: &Path) -> Result<ShowConfig, String> {
@@ -150,8 +150,8 @@ mod tests {
     fn groups_mes_outputs() {
         let (dir, s) = show(r#"{"frameRate": 50, "reference": "VIDEO", "alwaysOnTop": false,
             "groups": [{"name": "Backgrounds", "folder": "led"}, {"folder": "video", "autoRestart": true}],
-            "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 3, "frameRate": "60000/1001"}],
-            "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, {"syphon": "led", "me": "LED"}]}"#);
+            "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "dsks": 3, "frameRate": "60000/1001"}],
+            "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "dsks"}, {"syphon": "led", "me": "LED"}]}"#);
         let s = s.unwrap();
         assert_eq!((s.frame_rate, s.reference.clone(), s.always_on_top), (Some(FrameRate::per_second(50)), Some(Reference::parse("VIDEO")), Some(AlwaysOnTop(false))));
         assert!(!s.keep_display_mode);
@@ -160,7 +160,7 @@ mod tests {
         let led = &s.mes[0];
         assert_eq!((led.config.width, led.config.height), (Some(768), Some(256)));
         assert_eq!(led.window, Some((Some(1), true)));
-        assert_eq!(s.mes[1].config.keys, Some(3));
+        assert_eq!(s.mes[1].config.dsks, Some(3));
         assert_eq!((led.config.frame_rate, s.mes[1].config.frame_rate), (None, Some(FrameRate::new(60000, 1001))));
         assert_eq!((s.mes[0].routes.len(), s.mes[1].routes.len()), (1, 1), "each output on its ME");
     }
@@ -193,7 +193,7 @@ mod tests {
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "outputs": [{"syphon": "x", "me": "B"}]}"#).contains("no ME"));
         assert!(err(r#"{"mes": [7]}"#).contains("not an object"));
         assert!(err(r#"{"mes": [{"name": "A", "widht": 5}], "groups": [{"folder": "a"}]}"#).contains("unknown field \"widht\""));
-        assert!(err(r#"{"mes": [{"name": "A", "keys": "x"}], "groups": [{"folder": "a"}]}"#).contains("ME A: bad keys"));
-        assert!(err(r#"{"mes": [{"name": "A", "keys": 99}], "groups": [{"folder": "a"}]}"#).contains("at most"));
+        assert!(err(r#"{"mes": [{"name": "A", "dsks": "x"}], "groups": [{"folder": "a"}]}"#).contains("ME A: bad dsks"));
+        assert!(err(r#"{"mes": [{"name": "A", "dsks": 99}], "groups": [{"folder": "a"}]}"#).contains("at most"));
     }
 }

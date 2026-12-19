@@ -1,4 +1,4 @@
-// An ME's settings (name, size, keys, frame rate), a new ME, removing one: the show starts again with them.
+// An ME's settings (name, size, DSKs, frame rate), a new ME, removing one: the show starts again with them.
 import { byId, html, getJson, postJson } from "../common.ts";
 import type { MeEdit, Outputs, Reply, SetupMe } from "../generated/index.ts";
 import { setup, info, load, setStatus } from "./state.ts";
@@ -15,7 +15,7 @@ interface MeInputs extends HTMLFormControlsCollection {
   name: HTMLInputElement;
   width: HTMLInputElement;
   height: HTMLInputElement;
-  keys: HTMLInputElement;
+  dsks: HTMLInputElement;
   frameRate: HTMLInputElement;
 }
 
@@ -23,7 +23,7 @@ interface MeInputs extends HTMLFormControlsCollection {
 function currentMes(): MeEdit[] {
   return info().mes.map((me) => {
     const configured = info().show?.mes.find((c) => c.name === me.name);
-    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], keys: configured?.keys ?? null, frameRate: configured?.frameRate ?? null };
+    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], dsks: configured?.dsks ?? null, frameRate: configured?.frameRate ?? null };
   });
 }
 
@@ -38,7 +38,7 @@ export function openMeSettings(me: SetupMe | null): void {
   const dialog = byId<HTMLDialogElement>("me");
   const mes = currentMes();
   const index = me ? info().mes.indexOf(me) : -1;
-  const now: MeEdit = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, frameRate: null };
+  const now: MeEdit = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, dsks: null, frameRate: null };
   const removable = me !== null && mes.length > 1;
 
   /** A size button: fills width and height. */
@@ -54,7 +54,7 @@ export function openMeSettings(me: SetupMe | null): void {
       name: inputs.name.value.trim(),
       width: numberOf(inputs.width),
       height: numberOf(inputs.height),
-      keys: numberOf(inputs.keys),
+      dsks: numberOf(inputs.dsks),
       frameRate: numberOf(inputs.frameRate),
     };
     sendMes(dialog, error, me ? mes.map((m, k) => (k === index ? edited : m)) : [...mes, edited]);
@@ -73,10 +73,10 @@ export function openMeSettings(me: SetupMe | null): void {
     <label>Width<input name="width" type="number" inputmode="decimal" value=${now.width ?? ""}></label>
     <label>Height<input name="height" type="number" inputmode="decimal" value=${now.height ?? ""}></label>
     <div class="sizes">${SIZES.map(([width, height]) => html`<button type="button" onclick=${() => setSize(width, height)}>${width}×${height}</button>`)}</div>
-    <label>Keys<input name="keys" type="number" inputmode="decimal" value=${now.keys ?? 2}></label>
+    <label>DSKs<input name="dsks" type="number" inputmode="decimal" value=${now.dsks ?? 2}></label>
     <label>Frames per second<input name="frameRate" type="number" inputmode="decimal" placeholder=${`show: ${setup.frameRate.applied}`} value=${now.frameRate ?? ""}></label>
     <p>An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
-      the switcher: every output is black for some seconds. Program and preview come back, keys start off.</p>
+      the switcher: every output is black for some seconds. Program and preview come back, DSKs start off.</p>
     ${error}
     <div class="btns">
       ${removable ? html`<button type="button" class="rmme" onclick=${remove}>remove ME</button>` : null}

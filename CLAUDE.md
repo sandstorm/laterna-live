@@ -133,7 +133,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog`), `show/`
     (`Show`: catalog, state, sources, costs, `controls/`, `beat/`), `clock` (the show clock), `source/` (a scene on
     its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`), `me/` (one thread per ME: `frame_loop`,
-    pacing, program, transition, loading, act, keys, feeds, compose, `outputs/` (`me_outputs`, `present`, `reroute`: a new routing, `retry` + `reopen`:
+    pacing, program, transition, loading, act, `dsks` + `dsk_state`, feeds, compose, `outputs/` (`me_outputs`, `present`, `reroute`: a new routing, `retry` + `reopen`:
     failed outputs again, `routing`), health, drop_cause, warnings, automix), `render/` (`mixer/`, `multiview`: the
     multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`
     (`sources`: a `TestLoader`: red, a control, a crash, a hang; `show`: a show of it; `outputs`: recording outputs);

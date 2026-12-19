@@ -133,7 +133,7 @@ fn me_flags(f: &SwitcherArgs) -> HashMap<String, String> {
     put("width", f.width.map(|v| v.to_string()));
     put("height", f.height.map(|v| v.to_string()));
     put("frameRate", f.fps.map(|v| v.to_string()));
-    put("keys", f.keys.map(|v| v.to_string()));
+    put("dsks", f.dsks.map(|v| v.to_string()));
     put("syphon", f.syphon.clone());
     put("decklink", (!f.decklink.is_empty()).then(|| decklink_specs(&f.decklink).join(",")));
     flags

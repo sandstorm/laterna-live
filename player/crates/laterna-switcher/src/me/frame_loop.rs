@@ -166,13 +166,13 @@ impl Me {
         self.tick_due_sources(dt);
         let auto = self.program.transition.running();
         let pvw = self.program.pvw.as_ref().filter(|_| auto);
-        let keys = self.keys.iter().filter(|key| key.state.level() > 0.0).filter_map(|key| key.src.as_ref());
+        let keys = self.dsks.iter().filter(|key| key.state.level() > 0.0).filter_map(|key| key.src.as_ref());
         self.health.count_missed(self.program.pgm.iter().chain(pvw).chain(keys));
         let window = self.outputs.window.is_some();
         self.feeds.make(&self.gl.gl, self.outputs.routes(), window, (self.width, self.height))?;
         let (g, reader) = (&self.gl.gl, self.reader);
         let acquire = |source: &Option<Arc<SourceThread>>| source.as_ref().and_then(|source| source.acquire(g, reader));
-        Ok(Textures { pgm: acquire(&self.program.pgm), pvw: acquire(&self.program.pvw), keys: self.keys.iter().map(|key| acquire(&key.src)).collect() })
+        Ok(Textures { pgm: acquire(&self.program.pgm), pvw: acquire(&self.program.pvw), keys: self.dsks.iter().map(|key| acquire(&key.src)).collect() })
     }
 
     /// The program's source renders every frame (or as capped), and keys on air. When the ME falls behind, the
@@ -187,7 +187,7 @@ impl Me {
         if let (Some(source), true) = (&self.program.pvw, pvw_due) {
             tick(source);
         }
-        for key in &self.keys {
+        for key in &self.dsks {
             if let (Some(source), true) = (&key.src, key.state.shows() || pvw_due) {
                 tick(source);
             }

@@ -128,7 +128,7 @@ fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
 fn failed_cards_come_back_by_themselves() {
     let _gl = gl::TEST_LOCK.lock();
     let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0, on: true };
-    let routes = vec![route("good:1080p50:fill", Feed::Keys), route("bad:1080p50:key", Feed::Keys)];
+    let routes = vec![route("good:1080p50:fill", Feed::Dsks), route("bad:1080p50:key", Feed::Dsks)];
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
     capture_log();
@@ -195,7 +195,7 @@ fn reroute_moves_outputs_between_mes() {
     let mes = vec![("A".to_string(), a.sender()), ("B".to_string(), b.sender())];
     // an ME that does not exist: refused, nothing changes
     assert!(apply_routes(&mes, &[route("one", "C", Feed::Program)]).is_err());
-    apply_routes(&mes, &[route("one", "B", Feed::Clean), route("two", "A", Feed::Keys)]).unwrap();
+    apply_routes(&mes, &[route("one", "B", Feed::Clean), route("two", "A", Feed::Dsks)]).unwrap();
     let log_text = log_lines();
     assert!(log_text.contains("A: output closed: Syphon"), "{}", log_text);
     assert!(log_text.contains("B: output: Syphon") && log_text.contains("B clean"), "{}", log_text);
@@ -209,7 +209,7 @@ fn reroute_moves_outputs_between_mes() {
         f[f.len() - 1].1.clone()
     };
     let empty = last("two");
-    let ask = IdentifyAsk { route: route("two", "A", Feed::Keys), lines: ["Syphon".into(), "two".into()], flash: false };
+    let ask = IdentifyAsk { route: route("two", "A", Feed::Dsks), lines: ["Syphon".into(), "two".into()], flash: false };
     for (_, tx) in &mes {
         tx.send(Cmd::Identify(vec![ask.clone()])).unwrap();
     }

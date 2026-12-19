@@ -21,7 +21,7 @@ pub trait Store: Send + Sync {
 /// change while it runs. Writing keeps everything else the configuration holds.
 pub trait ConfigStore: Send + Sync {
     fn read(&self) -> Result<ShowConfig, String>;
-    /// The MEs as configured, for a page that edits them: {"frameRate", "mes": [{"name", "keys", "frameRate"}]}.
+    /// The MEs as configured, for a page that edits them: {"frameRate", "mes": [{"name", "dsks", "frameRate"}]}.
     fn mes(&self) -> Option<Value>;
     /// The routing from now on; `windows`: the MEs whose output window changes (null: none any more).
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String>;

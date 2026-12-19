@@ -65,7 +65,7 @@ fn asks(_: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<
 }
 
 fn on_air(me: &str) -> WizardAnswer {
-    WizardAnswer::OnAir { me: me.into(), feed: "keys".into() }
+    WizardAnswer::OnAir { me: me.into(), feed: "dsks".into() }
 }
 
 #[test]

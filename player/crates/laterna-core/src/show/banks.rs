@@ -17,7 +17,7 @@ pub const COLS: std::ops::RangeInclusive<u64> = 8..=16;
 pub type Slots = Vec<Vec<Option<usize>>>;
 
 /// The scenes with a button on this ME, group by group: the state's order first, the rest as the catalog lists them.
-fn in_order(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Vec<usize> {
+fn in_order(state: &ShowState, me: &str, scenes: &[Scene], dsks: usize) -> Vec<usize> {
     let mut columns: Vec<usize> = state.order().iter().filter_map(|id| index_of(scenes, id)).collect();
     for index in 0..scenes.len() {
         if !columns.contains(&index) {
@@ -25,7 +25,7 @@ fn in_order(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Vec<u
         }
     }
     columns.sort_by_key(|&index| scenes[index].group);
-    let rows: Vec<String> = std::iter::once("pvw".to_string()).chain((1..=keys).map(|k| format!("key{}", k))).collect();
+    let rows: Vec<String> = std::iter::once("pvw".to_string()).chain((1..=dsks).map(|k| format!("dsk{}", k))).collect();
     columns.into_iter().filter(|&index| rows.iter().any(|row| state.visible(me, row, &scenes[index]))).collect()
 }
 
@@ -34,13 +34,13 @@ fn index_of(scenes: &[Scene], id: &str) -> Option<usize> {
 }
 
 /// The banks of an ME (the page has the same: operate/banks.js `banksOf`).
-pub fn banks(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Slots {
+pub fn banks(state: &ShowState, me: &str, scenes: &[Scene], dsks: usize) -> Slots {
     let own = state.banks(me);
     let mut all: Slots = match own.and_then(|banks| banks.slots.as_ref()) {
         Some(arranged) => arranged.iter().map(|bank| bank.iter().map(|id| id.as_deref().and_then(|id| index_of(scenes, id))).collect()).collect(),
         None => {
             let columns = own.map_or(*COLS.start(), |banks| banks.cols) as usize;
-            in_order(state, me, scenes, keys).chunks(columns).map(|bank| bank.iter().copied().map(Some).collect()).collect()
+            in_order(state, me, scenes, dsks).chunks(columns).map(|bank| bank.iter().copied().map(Some).collect()).collect()
         }
     };
     all.resize(BANKS, vec![]);
@@ -75,7 +75,7 @@ mod tests {
         ShowState::from_json(&v).unwrap()
     }
 
-    /// Columns as the page shows them: the state's order first, backgrounds on PVW / PGM, keys on the key rows,
+    /// Columns as the page shows them: the state's order first, backgrounds on PVW / PGM, keys on the DSK rows,
     /// hidden ones left out.
     #[test]
     fn one_after_the_other() {

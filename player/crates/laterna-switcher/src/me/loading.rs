@@ -18,7 +18,7 @@ impl Me {
     pub(super) fn load(&mut self, index: usize, dest: Dest, fresh: bool) {
         let scene = self.scenes[index].clone();
         // restart on take: the fresh copy waits at its first frame until the take
-        let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyKey(_));
+        let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyDsk(_));
         self.program.loading.retain(|(_, loading_for)| !loading_for.same_place(dest));
         let ask = Ask { scene: &scene, size: (self.width, self.height), scale: self.per_frame.scale(&scene.id), fresh, held };
         match self.show.sources.source(ask, self.group) {
@@ -75,17 +75,17 @@ impl Me {
                 program.pgm = Some(source);
                 program.pgm_stale = false;
             }
-            Dest::KeyLayer(k) => {
+            Dest::Dsk(k) => {
                 log::info!("{}: KEY {}: {}", self.name, k + 1, source.name);
-                self.keys[k].set_source(source);
+                self.dsks[k].set_source(source);
             }
             Dest::RestartCopy => {
                 if program.pvw.as_ref().is_some_and(|pvw| pvw.name == source.name) {
                     program.restart_copy.arrive(source);
                 }
             }
-            Dest::RestartCopyKey(k) => {
-                let key = &mut self.keys[k];
+            Dest::RestartCopyDsk(k) => {
+                let key = &mut self.dsks[k];
                 if !key.state.on() && key.src.as_ref().is_some_and(|shown| shown.name == source.name) {
                     key.restart_copy.arrive(source);
                 }
@@ -170,19 +170,19 @@ impl Me {
                 }
             }
         }
-        for k in 0..self.keys.len() {
-            let key = &self.keys[k];
+        for k in 0..self.dsks.len() {
+            let key = &self.dsks[k];
             let want = if key.state.on() || key.state.fading() { None } else { self.restarts_on_take(&key.src) };
             match want {
                 Some(index) => {
                     let name = self.scenes[index].id.clone();
-                    if self.keys[k].restart_copy.want(&name) {
-                        self.load(index, Dest::RestartCopyKey(k), true);
+                    if self.dsks[k].restart_copy.want(&name) {
+                        self.load(index, Dest::RestartCopyDsk(k), true);
                     }
                 }
-                None if !self.keys[k].state.on() => {
-                    self.keys[k].restart_copy.clear();
-                    self.program.loading.retain(|(_, dest)| *dest != Dest::RestartCopyKey(k));
+                None if !self.dsks[k].state.on() => {
+                    self.dsks[k].restart_copy.clear();
+                    self.program.loading.retain(|(_, dest)| *dest != Dest::RestartCopyDsk(k));
                 }
                 None => {}
             }
@@ -214,12 +214,12 @@ impl Me {
         if let Some((scene, scale)) = stale(&self.program.pvw) {
             todo.push((scene, scale, Dest::Pvw { reloaded: false }));
         }
-        for k in 0..self.keys.len() {
-            if let Some((scene, scale)) = stale(&self.keys[k].src) {
-                todo.push((scene, scale, Dest::KeyLayer(k)));
+        for k in 0..self.dsks.len() {
+            if let Some((scene, scale)) = stale(&self.dsks[k].src) {
+                todo.push((scene, scale, Dest::Dsk(k)));
             }
-            if stale(&self.keys[k].restart_copy.src).is_some() {
-                self.keys[k].restart_copy.clear();
+            if stale(&self.dsks[k].restart_copy.src).is_some() {
+                self.dsks[k].restart_copy.clear();
             }
         }
         if stale(&self.program.restart_copy.src).is_some() {

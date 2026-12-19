@@ -21,7 +21,7 @@ impl<'a> ApcView<'a> {
     pub(super) fn of(s: &'a Snapshot) -> Option<ApcView<'a>> {
         let me = s.active.min(s.mes.len().checked_sub(1)?);
         let m = &s.mes[me];
-        let banks = banks(&s.state, &m.name, &s.scenes, m.view.keys.len());
+        let banks = banks(&s.state, &m.name, &s.scenes, m.view.dsks.len());
         Some(ApcView { me, banks, bank: m.bank, show: s })
     }
     pub(super) fn me_name(&self) -> &str {
@@ -31,10 +31,10 @@ impl<'a> ApcView<'a> {
     pub(super) fn at(&self, col: usize) -> Option<&'a Scene> {
         self.banks[self.bank].get(col).copied().flatten().map(|i| &self.show.scenes[i])
     }
-    pub(super) fn keys(&self) -> usize {
-        self.show.mes[self.me].view.keys.len()
+    pub(super) fn dsks(&self) -> usize {
+        self.show.mes[self.me].view.dsks.len()
     }
-    /// a scene's button on a row ("pvw", "pgm", "key1"…) is shown on this ME (the show state's `visible`)
+    /// a scene's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (the show state's `visible`)
     pub(super) fn visible(&self, row: &str, e: &Scene) -> bool {
         self.show.state.visible(self.me_name(), row, e)
     }

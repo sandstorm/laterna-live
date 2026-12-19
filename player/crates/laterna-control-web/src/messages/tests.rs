@@ -1,4 +1,4 @@
-use laterna_core::api::command::{BeatCommand, Command, KeyCommand, MeCommand, MeId, OutputCommand, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
+use laterna_core::api::command::{BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
 use laterna_core::api::snapshot::{MeSnapshot, ParamValue, Snapshot};
 use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
@@ -34,11 +34,11 @@ fn actions_from_operate() {
     assert_eq!(message(json!({"editorReload": "preview"}), &s), Ok(Command::Show(ShowCommand::SetEditorReload(EditorReload::PreviewOnly))));
     assert_eq!(act(json!({"action": "output", "me": 0}), &s), Ok(Command::Outputs(OutputCommand::Window(MeId(0), WindowCommand::Toggle))));
     assert!(act(json!({"action": "quit"}), &s).is_err(), "Operate cannot quit the show");
-    assert_eq!(act(json!({"action": "keyarm", "key": 1, "id": "lt/a"}), &s), me(1, MeCommand::Key(1, KeyCommand::Arm("lt/a".into()))));
-    assert_eq!(act(json!({"action": "keyrate-", "key": 0}), &s), me(1, MeCommand::Key(0, KeyCommand::RateDown)));
-    assert!(act(json!({"action": "dskauto", "key": 0}), &s).is_err(), "no older names");
-    assert!(act(json!({"action": "cut", "key": 0}), &s).is_err(), "a key action has its own name");
-    assert!(act(json!({"action": "keyauto"}), &s).is_err(), "a key action needs its key");
+    assert_eq!(act(json!({"action": "dskarm", "dsk": 1, "id": "lt/a"}), &s), me(1, MeCommand::Dsk(DskId(1), DskCommand::Arm("lt/a".into()))));
+    assert_eq!(act(json!({"action": "dskrate-", "dsk": 0}), &s), me(1, MeCommand::Dsk(DskId(0), DskCommand::RateDown)));
+    assert!(act(json!({"action": "keyauto", "dsk": 0}), &s).is_err(), "no older names");
+    assert!(act(json!({"action": "cut", "dsk": 0}), &s).is_err(), "a DSK action has its own name");
+    assert!(act(json!({"action": "dskauto"}), &s).is_err(), "a DSK action needs its DSK");
     assert_eq!(act(json!({"action": "brightness", "value": 1.5}), &s), me(1, MeCommand::Brightness(1.0)));
     assert!(act(json!({"action": "brightness"}), &s).is_err(), "brightness needs a value");
     assert_eq!(act(json!({"action": "automix", "value": 8}), &s), me(1, MeCommand::Automix(Some(8))));
@@ -110,6 +110,6 @@ fn setup_requests() {
     assert!(setup(json!({"n": 3, "answer": {"me": "A"}})).is_err(), "a feed too");
     assert_eq!(setup(json!({"start": true})), Ok(SetupRequest::Start { simulate: false }));
     assert_eq!(setup(json!({"cancel": true})), Ok(SetupRequest::Cancel));
-    let mes = read::<MesRequest>(&json!({"mes": [{"was": null, "name": "B", "width": 1920, "height": 1080, "keys": null, "frameRate": "60000/1001"}]}), "mes").unwrap();
-    assert_eq!(serde_json::to_value(&mes.mes).unwrap(), json!([{"was": null, "name": "B", "width": 1920, "height": 1080, "keys": null, "frameRate": 59.94}]), "as people write it");
+    let mes = read::<MesRequest>(&json!({"mes": [{"was": null, "name": "B", "width": 1920, "height": 1080, "dsks": null, "frameRate": "60000/1001"}]}), "mes").unwrap();
+    assert_eq!(serde_json::to_value(&mes.mes).unwrap(), json!([{"was": null, "name": "B", "width": 1920, "height": 1080, "dsks": null, "frameRate": 59.94}]), "as people write it");
 }

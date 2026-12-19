@@ -97,7 +97,7 @@ use serde_json::{json, Value};
 let result: Value = laterna_io_decklink::wizard::page(true, None, &mut |q: Value| {
     if let Some(r) = q.get("result") {
         println!("use {}", r["outputs"]); // [{"decklink": "0:1080p25:fillkey", "names": [...]}]
-        return Ok(json!({"me": "A", "feed": "keys"})); // which ME and feed gets them (merged into the result)
+        return Ok(json!({"me": "A", "feed": "dsks"})); // which ME and feed gets them (merged into the result)
     }
     println!("{}: {} {}", q["step"], q["prompt"], q["items"]); // e.g. "Step 2 of 3: Video format", "Format:", […]
     Ok(json!({"pick": q["initial"]})) // the item chosen (here the suggested one)

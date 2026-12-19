@@ -86,9 +86,9 @@ pub struct SwitcherArgs {
     /// frame rate: 50, 59.94, 60000/1001 (default 60, or show.json "fps")
     #[arg(long)]
     pub fps: Option<FrameRate>,
-    /// downstream key layers of the ME
+    /// the ME's downstream keys (DSKs)
     #[arg(long)]
-    pub keys: Option<usize>,
+    pub dsks: Option<usize>,
     #[arg(long)]
     pub no_vsync: bool,
     /// publish the program as Syphon server (macOS; default name Laterna)

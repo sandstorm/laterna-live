@@ -10,8 +10,8 @@ use laterna_algo_frametime::FrameRate;
 use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, AutoRestart};
 
-/// Key layers an ME can have.
-pub const MAX_KEYS: usize = 8;
+/// DSKs an ME can have.
+pub const MAX_DSKS: usize = 8;
 
 /// A show: its MEs, the groups of scenes, the frame rate and what drives the show clock (`Reference`).
 #[derive(Clone, Debug)]
@@ -87,8 +87,8 @@ pub struct MeConfig {
     pub width: Option<i32>,
     pub height: Option<i32>,
     pub frame_rate: Option<FrameRate>,
-    /// its key layers (default 2, at most MAX_KEYS)
-    pub keys: Option<usize>,
+    /// its DSKs (default 2, at most MAX_DSKS)
+    pub dsks: Option<usize>,
 }
 
 impl MeConfig {
@@ -97,9 +97,9 @@ impl MeConfig {
         fn num<T: std::str::FromStr>(f: &HashMap<String, String>, k: &str) -> Result<Option<T>, String> {
             f.get(k).map(|v| v.parse().map_err(|_| format!("bad {}: {}", k, v))).transpose()
         }
-        let c = MeConfig { width: num(f, "width")?, height: num(f, "height")?, frame_rate: num(f, "frameRate")?, keys: num(f, "keys")? };
-        if c.keys.is_some_and(|k| k > MAX_KEYS) {
-            return Err(format!("keys: at most {}", MAX_KEYS));
+        let c = MeConfig { width: num(f, "width")?, height: num(f, "height")?, frame_rate: num(f, "frameRate")?, dsks: num(f, "dsks")? };
+        if c.dsks.is_some_and(|k| k > MAX_DSKS) {
+            return Err(format!("dsks: at most {}", MAX_DSKS));
         }
         if c.width.is_some_and(|w| w <= 0) || c.height.is_some_and(|h| h <= 0) {
             return Err("width and height are positive".into());

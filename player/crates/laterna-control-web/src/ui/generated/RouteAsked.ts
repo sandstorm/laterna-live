@@ -5,6 +5,6 @@
  */
 export type RouteAsked = { display?: number | null, decklink?: string, syphon?: string, window?: boolean, me: string, 
 /**
- * program, clean, key1.., keys
+ * program, clean, dsk1.., dsks
  */
 feed: string, ftb: boolean, trim?: number, on?: boolean, };

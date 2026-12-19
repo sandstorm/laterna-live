@@ -1,9 +1,10 @@
-//! An ME as Operate shows it: program and preview, the transition, its key layers, its failed outputs, and how well
+//! An ME as Operate shows it: program and preview, the transition, its DSKs, its failed outputs, and how well
 //! it plays (`health.rs`).
 
 use std::time::Duration;
 
 use laterna_algo_frametime::{Cost, FrameRate};
+use laterna_core::api::command::SceneId;
 use laterna_core::api::snapshot::{MeSnapshot, MeView, Snapshot};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::TransitionRate;
@@ -51,7 +52,7 @@ pub struct Me {
     pub health: Health,
     /// the last second's frames (null: none yet)
     pub timing: Option<Timing>,
-    pub keys: Vec<KeyLayer>,
+    pub dsks: Vec<Dsk>,
 }
 
 #[derive(Serialize, TS)]
@@ -69,10 +70,12 @@ pub struct OnPreview {
     pub held: bool,
 }
 
+/// A downstream key.
 #[derive(Serialize, TS)]
-pub struct KeyLayer {
-    pub src: Option<String>,
-    pub on: bool,
+#[serde(rename_all = "camelCase")]
+pub struct Dsk {
+    pub source: Option<SceneId>,
+    pub on_air: bool,
     /// 0..1 now
     pub level: f64,
     /// armed: goes on air with the next take
@@ -124,7 +127,7 @@ impl Me {
             gpu_parts: gpu_parts(view, &cost_of),
             health: health(view, on_air, cap, gpu_load(snapshot)),
             timing: view.timing.as_ref().map(|window| timing(window, view.frame_rate)),
-            keys: view.keys.iter().map(|key| KeyLayer { src: key.src.clone(), on: key.on, level: key.level, tie: key.tie, rate: key.rate }).collect(),
+            dsks: view.dsks.iter().map(|dsk| Dsk { source: dsk.source.clone(), on_air: dsk.on_air, level: dsk.level, tie: dsk.tie, rate: dsk.rate }).collect(),
         }
     }
 }
@@ -145,7 +148,7 @@ fn gpu_load(snapshot: &Snapshot) -> f32 {
 
 /// The GPU's time per second of what is on air (program and keys that show) and of the preview, if it is another.
 fn gpu_parts(view: &MeView, cost_of: &dyn Fn(&str) -> Option<(Cost, bool)>) -> GpuParts {
-    let keys = view.keys.iter().filter(|key| key.level > 0.0).filter_map(|key| key.src.as_deref());
+    let keys = view.dsks.iter().filter(|dsk| dsk.level > 0.0).filter_map(|dsk| dsk.source.as_ref().map(SceneId::as_str));
     let mut air: Vec<&str> = view.pgm.iter().map(|(id, _)| id.as_str()).chain(keys).collect();
     air.sort();
     air.dedup();

@@ -1,12 +1,12 @@
-//! `KeyState`: a key layer's state and its steps in time (cut, fade, tie, an out animation), without a source.
+//! `DskState`: a DSK's state and its steps in time (cut, fade, tie, an out animation), without a source.
 
 use std::time::Instant;
 
 use laterna_core::show::settings::TransitionRate;
 
-/// A key layer's state.
+/// A DSK's state.
 #[derive(Clone, Debug, PartialEq)]
-pub struct KeyState {
+pub struct DskState {
     /// on air, or the state a running fade ends in
     on: bool,
     level: f64,
@@ -21,13 +21,13 @@ pub struct KeyState {
     aired: bool,
 }
 
-impl Default for KeyState {
-    fn default() -> KeyState {
-        KeyState { on: false, level: 0.0, fade: None, tie: false, rate: TransitionRate::default(), out: None, aired: false }
+impl Default for DskState {
+    fn default() -> DskState {
+        DskState { on: false, level: 0.0, fade: None, tie: false, rate: TransitionRate::default(), out: None, aired: false }
     }
 }
 
-impl KeyState {
+impl DskState {
     /// On air, or the state a running fade ends in.
     pub fn on(&self) -> bool {
         self.on
@@ -161,8 +161,8 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
-    fn on() -> KeyState {
-        KeyState { on: true, level: 1.0, ..Default::default() }
+    fn on() -> DskState {
+        DskState { on: true, level: 1.0, ..Default::default() }
     }
 
     #[test]
@@ -190,16 +190,16 @@ mod tests {
         // a tied take too; going on air it is a cut
         let mut k = on();
         assert!(k.take(t0, Some(0.2)));
-        let mut k = KeyState::default();
+        let mut k = DskState::default();
         assert!(!k.take(t0, Some(0.2)) && k.on && k.level == 1.0);
     }
 
     #[test]
     fn armed_or_never_on_air_it_keeps_its_source() {
         let now = Instant::now();
-        let mut armed = KeyState { tie: true, aired: true, ..Default::default() };
+        let mut armed = DskState { tie: true, aired: true, ..Default::default() };
         assert!(!armed.step(now), "armed: kept");
-        assert!(!KeyState::default().step(now), "not on air yet: kept");
+        assert!(!DskState::default().step(now), "not on air yet: kept");
         let mut k = on();
         assert!(!k.step(now));
         k.cut();

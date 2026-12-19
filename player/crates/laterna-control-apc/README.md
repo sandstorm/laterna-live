@@ -41,7 +41,7 @@ assert_eq!(device::encode(&Led::Pad { row: 7, col: 0, light: Light::On(Colour::R
 `device.rs` knows MIDI and nothing of the show; `layout/` knows the show and no MIDI bytes. `lib.rs` connects
 them: it looks for the device every 2 s and runs the loop above while it is there.
 
-The layout (rows top to bottom): the bank, SEL, KEY 1, KEY 2, PGM, PVW, then two rows of the SEL scene's presets.
+The layout (rows top to bottom): the bank, SEL, DSK 1, DSK 2, PGM, PVW, then two rows of the SEL scene's presets.
 Columns are the scenes of the bank the active ME shows. `src/layout/grid.rs` documents every pad and button.
 
 A fader takes over only once it reaches the value it moves (pickup), so a fader left somewhere else never makes a

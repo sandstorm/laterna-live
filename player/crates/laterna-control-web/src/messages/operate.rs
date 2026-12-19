@@ -1,6 +1,6 @@
 //! Operate's messages (its socket, or POST /api/message) and what each becomes.
 
-use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, ValueCommand, WindowCommand};
+use laterna_core::api::command::{Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, ValueCommand, WindowCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
 use laterna_core::show::state::{Follow, Layout, Role};
@@ -42,7 +42,7 @@ pub enum Message {
     EditorReload(EditorReload),
 }
 
-/// What Operate's buttons and keys do: an action on ME `me` (null: the active one), for scene `id`, key layer `key`
+/// What Operate's buttons and keys do: an action on ME `me` (null: the active one), for scene `id`, DSK `dsk`
 /// (0..), with a number `value` (brightness 0..1, automix beats).
 #[derive(Deserialize, TS)]
 pub struct Act {
@@ -52,7 +52,7 @@ pub struct Act {
     #[ts(optional)]
     pub id: Option<String>,
     #[ts(optional)]
-    pub key: Option<usize>,
+    pub dsk: Option<DskId>,
     #[ts(optional)]
     pub value: Option<f64>,
 }
@@ -79,12 +79,12 @@ pub enum Action {
     Fullscreen,
     DisplayRate,
     ShowRate,
-    KeyArm,
-    KeyAuto,
-    #[serde(rename = "keyrate+")]
-    KeyRateUp,
-    #[serde(rename = "keyrate-")]
-    KeyRateDown,
+    DskArm,
+    DskAuto,
+    #[serde(rename = "dskrate+")]
+    DskRateUp,
+    #[serde(rename = "dskrate-")]
+    DskRateDown,
 }
 
 /// A control of scene `id`, by its name.
@@ -191,8 +191,8 @@ impl Act {
     pub fn command(self, snapshot: &Snapshot) -> Result<Command, String> {
         use Action::*;
         let me = MeId(self.me.unwrap_or(snapshot.active));
-        if let Some(layer) = self.key {
-            return Ok(Command::Me(me, MeCommand::Key(layer, self.key_command()?)));
+        if let Some(dsk) = self.dsk {
+            return Ok(Command::Me(me, MeCommand::Dsk(dsk, self.dsk_command()?)));
         }
         let on = |command| Ok(Command::Me(me, command));
         let output = |command| Ok(Command::Outputs(command));
@@ -212,19 +212,19 @@ impl Act {
             Fullscreen => output(OutputCommand::Window(me, WindowCommand::Fullscreen)),
             DisplayRate => output(OutputCommand::DisplayRate(me)),
             ShowRate => output(OutputCommand::ShowRate(me)),
-            action => Err(format!("{:?} needs a key layer (\"key\")", action)),
+            action => Err(format!("{:?} needs a DSK (\"dsk\")", action)),
         }
     }
 
-    /// The command for a key layer (the act names one: "key").
-    fn key_command(&self) -> Result<KeyCommand, String> {
+    /// The command for a DSK (the act names one: "dsk").
+    fn dsk_command(&self) -> Result<DskCommand, String> {
         use Action::*;
         Ok(match self.action {
-            KeyArm => KeyCommand::Arm(self.scene()?),
-            KeyAuto => KeyCommand::Auto,
-            KeyRateUp => KeyCommand::RateUp,
-            KeyRateDown => KeyCommand::RateDown,
-            action => return Err(format!("{:?} is no key action", action)),
+            DskArm => DskCommand::Arm(self.scene()?),
+            DskAuto => DskCommand::Auto,
+            DskRateUp => DskCommand::RateUp,
+            DskRateDown => DskCommand::RateDown,
+            action => return Err(format!("{:?} is no DSK action", action)),
         })
     }
 

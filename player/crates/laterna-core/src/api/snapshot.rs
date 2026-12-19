@@ -13,7 +13,7 @@ use serde_json::Value;
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
-use crate::api::command::ControllerView;
+use crate::api::command::{ControllerView, SceneId};
 use crate::api::wizard::SetupView;
 use crate::show::catalog::Scene;
 use crate::show::route::Route;
@@ -85,23 +85,24 @@ pub struct OutputWindow {
     pub display: Option<usize>,
 }
 
-/// What a key layer does.
+/// What a DSK (downstream key) does.
 #[derive(Clone, Default, Debug)]
-pub struct KeyLayerView {
+pub struct DskView {
     /// its scene
-    pub src: Option<String>,
+    pub source: Option<SceneId>,
     /// on air (or fading on)
-    pub on: bool,
+    pub on_air: bool,
     /// 0..1 now
     pub level: f64,
+    /// armed: goes on or off air with the next take
     pub tie: bool,
     pub rate: TransitionRate,
 }
 
-impl KeyLayerView {
-    /// It shows (on, or fading).
+impl DskView {
+    /// It shows (on air, or fading).
     pub fn shows(&self) -> bool {
-        self.on || self.level > 0.0
+        self.on_air || self.level > 0.0
     }
 }
 
@@ -150,7 +151,7 @@ pub struct MeView {
     pub down: Vec<(Route, String)>,
     /// seconds until they are tried again (0: trying)
     pub retry_in: u64,
-    pub keys: Vec<KeyLayerView>,
+    pub dsks: Vec<DskView>,
 }
 
 impl MeView {

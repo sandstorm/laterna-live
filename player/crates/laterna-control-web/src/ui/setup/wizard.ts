@@ -149,7 +149,7 @@ function renderQuestion(question: WizardScreen, answer: (given: WizardAnswer) =>
 /** The cabling, and what the new outputs show (an ME and its feed): drawn again when another ME is chosen. */
 function renderResult(result: WizardResult, answer: (given: WizardAnswer) => void): void {
   let me: SetupMe = info().mes[0];
-  let feed = result.goal === "fill" ? "program" : "keys";
+  let feed = result.goal === "fill" ? "program" : "dsks";
 
   /** Another ME: its feeds; the feed chosen before stays if it has it. */
   function chooseMe(ev: Event): void {
@@ -166,7 +166,7 @@ function renderResult(result: WizardResult, answer: (given: WizardAnswer) => voi
   }
 
   function draw(): void {
-    const feeds = feedsOf(me.keys ?? 2);
+    const feeds = feedsOf(me.dsks ?? 2);
     if (!feeds.some((f) => f.id === feed)) feed = feeds[0].id;
     const fits = new RegExp(`^${me.size[1]}[pi]`).test(result.mode);
     morphChildren(dialog(), fragment`

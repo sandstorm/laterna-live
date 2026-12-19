@@ -21,12 +21,12 @@ pub enum Dest {
     Pvw { reloaded: bool },
     /// straight on air (hot cut, a save reloading the scene on air)
     Pgm,
-    /// the source of key layer k
-    KeyLayer(usize),
+    /// the source of DSK k
+    Dsk(usize),
     /// restart on take: a fresh copy of the scene on preview, waiting at its first frame for the take
     RestartCopy,
     /// the same for key k's source (while the key is off air)
-    RestartCopyKey(usize),
+    RestartCopyDsk(usize),
 }
 
 impl Dest {
@@ -34,7 +34,7 @@ impl Dest {
     pub fn same_place(self, o: Dest) -> bool {
         match (self, o) {
             (Dest::Pvw { .. }, Dest::Pvw { .. }) | (Dest::Pgm, Dest::Pgm) => true,
-            (Dest::KeyLayer(a), Dest::KeyLayer(b)) | (Dest::RestartCopyKey(a), Dest::RestartCopyKey(b)) => a == b,
+            (Dest::Dsk(a), Dest::Dsk(b)) | (Dest::RestartCopyDsk(a), Dest::RestartCopyDsk(b)) => a == b,
             (Dest::RestartCopy, Dest::RestartCopy) => true,
             _ => false,
         }
@@ -85,8 +85,8 @@ mod tests {
     #[test]
     fn a_new_load_replaces_one_for_the_same_place() {
         assert!(Dest::Pvw { reloaded: true }.same_place(Dest::Pvw { reloaded: false }));
-        assert!(Dest::KeyLayer(1).same_place(Dest::KeyLayer(1)));
-        assert!(!Dest::KeyLayer(1).same_place(Dest::KeyLayer(2)));
+        assert!(Dest::Dsk(1).same_place(Dest::Dsk(1)));
+        assert!(!Dest::Dsk(1).same_place(Dest::Dsk(2)));
         assert!(!Dest::Pgm.same_place(Dest::RestartCopy));
     }
 }

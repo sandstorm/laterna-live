@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, TimeWindowStats, Times, STAGES};
 use laterna_core::api::command::{ControllerView, FaderView};
-use laterna_core::api::snapshot::{BeatPage, KeyLayerView, MeSnapshot, MeView, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
+use laterna_core::api::snapshot::{BeatPage, DskView, MeSnapshot, MeView, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, SetupView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
@@ -55,7 +55,7 @@ fn busy_show() -> Snapshot {
         warnings: vec!["led/x crashed".into()],
         down: vec![(route(json!({"decklink": "0:1080p50:fill", "me": "LED", "trim": 0.5})), "busy".into())],
         retry_in: 3,
-        keys: vec![KeyLayerView { src: Some("lt/x".into()), on: true, level: 0.5, tie: true, rate: TransitionRate::from_secs(0.75) }, KeyLayerView::default()],
+        dsks: vec![DskView { source: Some("lt/x".into()), on_air: true, level: 0.5, tie: true, rate: TransitionRate::from_secs(0.75) }, DskView::default()],
         ..Default::default()
     };
     let stage = MeView { error: Some("stopped".into()), frame_rate: FrameRate::new(60000, 1001), ..Default::default() };

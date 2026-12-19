@@ -1,6 +1,6 @@
-// Behind ⋯: the links, AUTO's rate, the keys, the APC, automix, the switches for the computer's windows, health and the log.
+// Behind ⋯: the links, AUTO's rate, the DSKs, the APC, automix, the switches for the computer's windows, health and the log.
 import { byId, html, morphChildren } from "../common.ts";
-import type { KeyLayer, Me, UiState } from "../generated/index.ts";
+import type { Dsk, Me, UiState } from "../generated/index.ts";
 import { state, act, currentState, message } from "./link.ts";
 import { nameOf } from "./layout.ts";
 import { renderHealth } from "./health.ts";
@@ -9,23 +9,23 @@ import { openFlyout } from "./flyout.ts";
 /** automix's choices: beats between takes (0: off) */
 const AUTOMIX_BEATS = [0, 8, 16, 32, 64];
 
-/** A key layer: its source, armed / on air, the level, the rate (switching happens in the grid's KEY rows). */
-function keyLayer(key: KeyLayer, index: number): HTMLElement {
-  const status = key.level > 0 ? html`<span class="state air">ON AIR</span>` : key.tie ? html`<span class="state armed">ARMED</span>` : null;
+/** A DSK: its source, armed / on air, the level, the rate (switching happens in the grid's DSK rows). */
+function dskLayer(dsk: Dsk, index: number): HTMLElement {
+  const status = dsk.level > 0 ? html`<span class="state air">ON AIR</span>` : dsk.tie ? html`<span class="state armed">ARMED</span>` : null;
   return html`<div class="keylayer">
-    <div class="title">KEY ${index + 1} · <b>${key.src ? nameOf(key.src) : "no source"}</b>${status}</div>
-    <div class="bar"><div style=${{ width: `${key.level * 100}%` }}></div></div>
+    <div class="title">DSK ${index + 1} · <b>${dsk.source ? nameOf(dsk.source) : "no source"}</b>${status}</div>
+    <div class="bar"><div style=${{ width: `${dsk.level * 100}%` }}></div></div>
     <div class="rate">
-      <button onclick=${() => act("keyrate-", { key: index })}>−</button>
-      <div class="val">${key.rate.toFixed(2)} s</div>
-      <button onclick=${() => act("keyrate+", { key: index })}>+</button>
+      <button onclick=${() => act("dskrate-", { dsk: index })}>−</button>
+      <div class="val">${dsk.rate.toFixed(2)} s</div>
+      <button onclick=${() => act("dskrate+", { dsk: index })}>+</button>
     </div>
   </div>`;
 }
 
-/** The active ME's key layers. */
+/** The active ME's DSKs. */
 export function renderKeys(me: Me): void {
-  morphChildren(byId("keylayers"), (me.keys ?? []).map(keyLayer));
+  morphChildren(byId("keylayers"), (me.dsks ?? []).map(dskLayer));
 }
 
 /** AUTO's rate, automix, the switches, the log (kept at its end when it was there). */

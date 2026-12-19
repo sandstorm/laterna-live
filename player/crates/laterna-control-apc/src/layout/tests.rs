@@ -1,13 +1,13 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::api::command::{BeatCommand, Command, KeyCommand, MeCommand, MeId, ShowCommand, ValueCommand};
-use laterna_core::api::snapshot::{KeyLayerView, MeSnapshot, MeView, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
+use laterna_core::api::command::{BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, ShowCommand, ValueCommand};
+use laterna_core::api::snapshot::{DskView, MeSnapshot, MeView, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::ShowState;
 use serde_json::json;
 
-use super::grid::{CUT, HOLD, ROW_BANK, ROW_KEY, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
+use super::grid::{CUT, HOLD, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
 use super::Layout;
 use crate::device::{Button, ButtonLight, Colour, Input, Led, Light};
 
@@ -15,7 +15,7 @@ fn scene(id: &str) -> Scene {
     Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, file: Default::default() }
 }
 
-/// Two shaders (each with the sound's intensity, a "level" slider 0..2 and a colour), one ME with two key layers.
+/// Two shaders (each with the sound's intensity, a "level" slider 0..2 and a colour), one ME with two DSKs.
 fn show(state: ShowState) -> Snapshot {
     let params = vec![
         Param { name: "@audio".into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: ParamValue::Float(1.0) },
@@ -23,7 +23,7 @@ fn show(state: ShowState) -> Snapshot {
         Param { name: "tint".into(), label: "tint".into(), kind: ParamKind::Color, default: ParamValue::Color([0.0, 1.0, 0.0, 1.0]) },
     ];
     let info = SceneInfo { params, hues: [("tint".to_string(), 0.33)].into(), ..Default::default() };
-    let view = MeView { brightness: 1.0, keys: vec![KeyLayerView::default(), KeyLayerView::default()], ..Default::default() };
+    let view = MeView { brightness: 1.0, dsks: vec![DskView::default(), DskView::default()], ..Default::default() };
     Snapshot {
         mes: vec![MeSnapshot { name: "LED".into(), view: Arc::new(view), ..Default::default() }],
         scenes: Arc::new(vec![scene("sh/a"), scene("sh/b")]),
@@ -76,15 +76,15 @@ fn pads_and_buttons_act() {
     a.s = sel(Some("sh/b"));
     assert_eq!(a.press(ROW_SEL, 1), [Command::Show(ShowCommand::Select(None))], "again: none");
     assert!(a.press(ROW_PGM, 5).is_empty(), "an empty column does nothing");
-    assert!(a.press(ROW_KEY, 0).is_empty(), "a background has no button on the key rows");
+    assert!(a.press(ROW_DSK, 0).is_empty(), "a background has no button on the DSK rows");
     assert_eq!(a.button(CUT, true), [me(MeCommand::Cut)]);
     assert_eq!(a.button(TAP, true), [Command::Show(ShowCommand::Beat(BeatCommand::Tap))]);
     assert_eq!(a.button(Button::Scene(0), true), [Command::Show(ShowCommand::ActiveMe(MeId(0)))]);
     assert!(a.button(Button::Scene(1), true).is_empty(), "there is one ME");
-    // the buttons over the faders: what the value follows, with Shift the keys
+    // the buttons over the faders: what the value follows, with Shift the DSKs
     assert_eq!(a.button(Button::Track(1), true), [Command::Values("sh/b".into(), ValueCommand::NextFollow { name: "level".into() })]);
     a.button(Button::Shift, true);
-    assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Key(1, KeyCommand::Auto))]);
+    assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Dsk(DskId(1), DskCommand::Auto))]);
     a.button(Button::Shift, false);
     // another bank: empty until a scene is put there
     assert_eq!(a.press(ROW_BANK, 1), [Command::Show(ShowCommand::Bank(MeId(0), 1))]);

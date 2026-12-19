@@ -34,7 +34,7 @@ pub struct OnAir {
 ///
 /// ```json
 /// {"version": 3, "order": [id], "roles": {id: "key"}, "autoRestart": {id: bool}, "cap": {id: {"fps", "blend"}},
-///  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "banks": {ME: …},
+///  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "dskN": {id: bool}}}, "banks": {ME: …},
 ///  "names": {id: name}, "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
 ///  "anims": {id: {name: follow}}, "animsOff": {id: {name: {mode: follow}}},
 ///  "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness": {ME: 0..1}, "on": {ME: {"pgm", "pvw"}},
@@ -57,7 +57,7 @@ pub struct ShowState {
     pub(super) auto_restart: BTreeMap<String, AutoRestart>,
     pub(super) cap: BTreeMap<String, FrameRateCap>,
     pub(super) scale: BTreeMap<String, RenderScale>,
-    /// visible buttons: ME or "*", row ("pvw", "pgm", "key1".."key8"), id
+    /// visible buttons: ME or "*", row ("pvw", "pgm", "dsk1".."dsk8"), id
     pub(super) vis: BTreeMap<String, BTreeMap<String, BTreeMap<String, bool>>>,
     pub(super) banks: BTreeMap<String, MeBanks>,
     /// what the page calls a scene instead of its folder's name, by id (strings)
@@ -234,12 +234,12 @@ impl ShowState {
         self
     }
 
-    /// The button rule (the page's `visible`): the ME's setting, else "*", else by role (keys on the key rows,
+    /// The button rule (the page's `visible`): the ME's setting, else "*", else by role (keys on the DSK rows,
     /// backgrounds on PVW / PGM); PGM follows PVW.
     pub fn visible(&self, me: &str, row: &str, scene: &Scene) -> bool {
         let row = if row == "pgm" { "pvw" } else { row };
         let set_for = |me: &str| self.vis.get(me).and_then(|rows| rows.get(row)).and_then(|ids| ids.get(&scene.id)).copied();
-        let by_role = row.starts_with("key") == (self.role(&scene.id) == Role::Key);
+        let by_role = row.starts_with("dsk") == (self.role(&scene.id) == Role::Key);
         set_for(me).or(set_for("*")).unwrap_or(by_role)
     }
 }
@@ -320,9 +320,9 @@ mod tests {
         assert!(s.per_frame(AutoRestart(true)).auto_restart(&scene("bg/b", 0), &groups).0, "--auto-restart");
         let s = s.with_layout(Layout::parse(&json!({"order": [], "autoRestart": {"bg/a": true}, "vis": {"*": {"pvw": {"bg/a": false}}}})).unwrap());
         assert!(!s.visible("LED", "pgm", &scene("bg/a", 0)), "PGM follows PVW, \"*\" for all");
-        assert!(s.visible("LED", "pvw", &scene("bg/b", 0)) && !s.visible("LED", "key1", &scene("bg/b", 0)), "a background");
-        assert!(!s.visible("LED", "pvw", &scene("bg/k", 0)) && s.visible("LED", "key8", &scene("bg/k", 0)), "a key");
-        assert!(!s.visible("LED", "key1", &scene("bg/lt-x", 0)), "never by name");
+        assert!(s.visible("LED", "pvw", &scene("bg/b", 0)) && !s.visible("LED", "dsk1", &scene("bg/b", 0)), "a background");
+        assert!(!s.visible("LED", "pvw", &scene("bg/k", 0)) && s.visible("LED", "dsk8", &scene("bg/k", 0)), "a key");
+        assert!(!s.visible("LED", "dsk1", &scene("bg/lt-x", 0)), "never by name");
         assert!(s.with_role("bg/k", Role::Background).roles.is_empty(), "a background is not stored");
     }
 }

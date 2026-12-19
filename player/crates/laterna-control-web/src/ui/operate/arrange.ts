@@ -5,7 +5,7 @@
 import { byId, html, classes, morphChildren } from "../common.ts";
 import type { Me, Scene } from "../generated/index.ts";
 import { currentState } from "./link.ts";
-import { layout, nameOf, isKeyRow, rowsOf, visible, columns } from "./layout.ts";
+import { layout, nameOf, isDskRow, rowsOf, visible, columns } from "./layout.ts";
 import { columnsOf, banksOf, bankOf, showBank, groupsOf, rowButtons } from "./banks.ts";
 import { selected } from "./strip.ts";
 import { nameField } from "./widgets.ts";
@@ -32,7 +32,7 @@ function tools(me: Me): HTMLElement {
 /** Where a scene has buttons, if not just on PGM / PVW: "PGM K1", "K2", "off". */
 function rowsBadge(me: Me, scene: Scene): string {
   const shown = layout();
-  const on = ["pvw", ...rowsOf(me).filter(isKeyRow)].filter((row) => visible(shown, me, row, scene));
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => visible(shown, me, row, scene));
   if (on.length === 1 && on[0] === "pvw") return "";
   if (!on.length) return "off";
   return on.map((row) => (row === "pvw" ? "PGM" : "K" + row.slice(3))).join(" ");

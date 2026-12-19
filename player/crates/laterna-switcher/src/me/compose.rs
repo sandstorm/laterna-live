@@ -15,7 +15,7 @@ impl Me {
         if let (Some(pvw), true) = (textures.pvw, self.program.transition.running()) {
             layers.push((pvw, mix as f32));
         }
-        let keys: Vec<Option<(GLuint, f32)>> = self.keys.iter().zip(&textures.keys).map(|(key, texture)| Some(((*texture)?, key.state.level() as f32))).collect();
+        let keys: Vec<Option<(GLuint, f32)>> = self.dsks.iter().zip(&textures.keys).map(|(key, texture)| Some(((*texture)?, key.state.level() as f32))).collect();
         let size = (self.width, self.height);
         self.feeds.compose_program(&self.mixer, &self.gl.gl, self.gl.fbo, size, keep, &layers, &keys);
         self.multiview_program();
@@ -49,7 +49,7 @@ impl Me {
         if let Some(pvw) = textures.pvw {
             self.mixer.weighted_sum(g, self.pvw_full.fbo, width, height, &[(pvw, 1.0)]);
             // what the next take shows: the keys that stay on, and the tied ones switched
-            let on_after_take = self.keys.iter().zip(&textures.keys).filter(|(key, _)| key.state.on() != key.state.tie());
+            let on_after_take = self.dsks.iter().zip(&textures.keys).filter(|(key, _)| key.state.on() != key.state.tie());
             let after: Vec<(GLuint, f32)> = on_after_take.filter_map(|(_, texture)| Some(((*texture)?, 1.0))).collect();
             self.mixer.over(g, self.pvw_full.fbo, width, height, &after);
             self.shrink(self.pvw_full.fbo, self.tiles[self.tile].1.fbo);

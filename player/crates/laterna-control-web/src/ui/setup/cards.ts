@@ -169,6 +169,6 @@ export function meCard(me: SetupMe): HTMLElement {
       <div><span class="name">${me.name}</span><span class="meta">${me.size[0]}×${me.size[1]}</span></div>
       ${info().show ? html`<button onclick=${() => openMeSettings(me)}>settings</button>` : null}
     </div>
-    <div class="feeds">${feedsOf(me.keys ?? 2).map((feed) => feedButton(me, feed))}</div>
+    <div class="feeds">${feedsOf(me.dsks ?? 2).map((feed) => feedButton(me, feed))}</div>
   </div>`;
 }

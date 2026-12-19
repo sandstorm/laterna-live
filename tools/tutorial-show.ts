@@ -3095,7 +3095,7 @@ const show = {
   alwaysOnTop: false,
   groups: [...CHAPTERS.map(([name, folder, , restart]) => (restart ? { name, folder, autoRestart: true } : { name, folder })), ...others],
   mes: [
-    { name: "STAGE", width: 1920, height: 1080, keys: 2, window: { display: 1, fullscreen: true } },
+    { name: "STAGE", width: 1920, height: 1080, dsks: 2, window: { display: 1, fullscreen: true } },
     // an LED wall of three panels of 256 x 256; without a third display it opens as a normal window
     { name: "LED", width: 768, height: 256, window: { display: 2, fullscreen: true } },
   ],

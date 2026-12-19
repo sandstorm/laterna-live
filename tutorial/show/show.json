@@ -73,7 +73,7 @@
   "mes": [
     {
       "height": 1080,
-      "keys": 2,
+      "dsks": 2,
       "name": "STAGE",
       "width": 1920,
       "window": {
@@ -113,7 +113,7 @@
     },
     {
       "decklink": "0:1080p50:fill",
-      "feed": "keys",
+      "feed": "dsks",
       "ftb": true,
       "me": "STAGE"
     }

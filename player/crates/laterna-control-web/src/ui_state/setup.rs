@@ -45,11 +45,11 @@ pub struct Outputs {
 pub struct SetupMe {
     pub name: String,
     pub size: (i32, i32),
-    /// its key layers
-    pub keys: usize,
+    /// its DSKs
+    pub dsks: usize,
 }
 
-/// The MEs as show.json has them (its "frameRate", and per ME "name", "keys", "frameRate").
+/// The MEs as show.json has them (its "frameRate", and per ME "name", "dsks", "frameRate").
 #[derive(Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ShowMes {
@@ -62,7 +62,7 @@ pub struct ShowMes {
 #[serde(rename_all = "camelCase")]
 pub struct ShowMe {
     pub name: String,
-    pub keys: Option<u32>,
+    pub dsks: Option<u32>,
     #[ts(as = "Option<f64>")]
     pub frame_rate: Option<FrameRate>,
 }
@@ -96,7 +96,7 @@ pub struct WizardState {
 /// Setup's state of the snapshot. `run`: this run of the process (Setup, waiting for the next one, sees it change).
 pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: bool, run: u64) -> Outputs {
     Outputs {
-        mes: snapshot.mes.iter().map(|me| SetupMe { name: me.name.clone(), size: me.size, keys: me.view.keys.len() }).collect(),
+        mes: snapshot.mes.iter().map(|me| SetupMe { name: me.name.clone(), size: me.size, dsks: me.view.dsks.len() }).collect(),
         routes: snapshot.outputs.routes.clone(),
         windows: (snapshot.window_mode == WindowMode::Windows).then(|| snapshot.mes.iter().filter_map(|me| Some((me.name.clone(), me.window?))).collect()),
         displays: snapshot.outputs.displays.clone(),

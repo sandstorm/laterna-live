@@ -13,8 +13,10 @@ use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::state::{Follow, Layout, Role};
 
-/// A scene by its id: its folder below the show root (`Scene::id`).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+/// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SceneId(pub String);
 
 impl SceneId {
@@ -33,6 +35,23 @@ impl From<&str> for SceneId {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct MeId(pub usize);
 
+/// A downstream key (DSK) of an ME by its place, from 0 (its row and feed: "dsk1" for 0).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DskId(pub u8);
+
+impl DskId {
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+
+    /// Its row's and feed's name: "dsk1", "dsk2", …
+    pub fn name(self) -> String {
+        format!("dsk{}", self.0 + 1)
+    }
+}
+
 #[derive(PartialEq, Debug)]
 pub enum Command {
     Me(MeId, MeCommand),
@@ -48,7 +67,7 @@ pub enum MeCommand {
     Cue(SceneId),
     /// the scene straight on air (a hot cut; preview stays)
     Program(SceneId),
-    /// preview and program swap at once (with the tied keys)
+    /// preview and program swap at once (with the tied DSKs)
     Cut,
     /// preview dissolves over program at the ME's rate, then they swap
     Auto,
@@ -57,8 +76,8 @@ pub enum MeCommand {
     /// the transition rate, ±0.25 s
     RateUp,
     RateDown,
-    /// key layer k (0..)
-    Key(usize, KeyCommand),
+    /// a downstream key
+    Dsk(DskId, DskCommand),
     /// all the ME sends out, 0..1 (kept in the show's state)
     Brightness(f32),
     /// another background by itself every so many beats (0: off; None: on or off)
@@ -66,10 +85,10 @@ pub enum MeCommand {
 }
 
 #[derive(Clone, PartialEq, Debug)]
-pub enum KeyCommand {
-    /// the scene as the key's source
+pub enum DskCommand {
+    /// the scene as the DSK's source
     Source(SceneId),
-    /// the scene as the key's source, armed for the next CUT or AUTO (its source already: armed or not)
+    /// the scene as the DSK's source, armed for the next CUT or AUTO (its source already: armed or not)
     Arm(SceneId),
     /// on or off air at once
     Cut,
@@ -210,7 +229,7 @@ pub enum ShowCommand {
     Controller(ControllerView),
 }
 
-/// An ME as it is to be saved: its name before (None: a new ME), its name, size, key layers and frame rate (None: not
+/// An ME as it is to be saved: its name before (None: a new ME), its name, size, DSKs and frame rate (None: not
 /// set, the show's). Its JSON is that of show.json's "mes", with "was".
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -220,7 +239,7 @@ pub struct MeEdit {
     pub name: String,
     pub width: Option<u32>,
     pub height: Option<u32>,
-    pub keys: Option<u32>,
+    pub dsks: Option<u32>,
     #[cfg_attr(feature = "ts", ts(as = "Option<f64>"))]
     pub frame_rate: Option<FrameRate>,
 }

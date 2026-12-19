@@ -2,10 +2,10 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{BeatCommand, Command, KeyCommand, MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 
-use super::grid::{preset_pad, preset_slot, AUTO, CUT, KEY_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_KEY, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
+use super::grid::{preset_pad, preset_slot, AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
 use super::state::Layout;
 use super::view::ApcView;
 use crate::device::{Button, Input};
@@ -60,8 +60,8 @@ impl Layout {
             Button::Track(k) => {
                 let k = k as usize;
                 if self.shift {
-                    if k < v.keys() {
-                        return vec![v.act(MeCommand::Key(k, KeyCommand::Auto))];
+                    if k < v.dsks() {
+                        return vec![v.act(MeCommand::Dsk(DskId(k as u8), DskCommand::Auto))];
                     }
                 } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &v.targets()[k] {
                     return vec![values(id, ValueCommand::NextFollow { name: name.clone() })];
@@ -94,10 +94,10 @@ impl Layout {
         match row {
             // SEL: the shared one; again: none
             ROW_SEL => vec![Command::Show(ShowCommand::Select((v.sel().as_deref() != Some(id.as_str())).then_some(id)))],
-            r if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
-                let k = r - ROW_KEY;
-                if k < v.keys() && v.visible(&format!("key{}", k + 1), e) {
-                    vec![select, v.act(MeCommand::Key(k, KeyCommand::Arm(id)))]
+            r if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&r) => {
+                let k = r - ROW_DSK;
+                if k < v.dsks() && v.visible(&DskId(k as u8).name(), e) {
+                    vec![select, v.act(MeCommand::Dsk(DskId(k as u8), DskCommand::Arm(id)))]
                 } else {
                     vec![]
                 }

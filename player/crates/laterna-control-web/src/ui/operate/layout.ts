@@ -1,6 +1,6 @@
 // The layout: the show's (one for every ME; laterna_core::show_state, state.json).
-// Every scene is a column with a button on every row (PVW, PGM, KEY 1..n). Arrange makes buttons visible or hidden:
-// for this ME, else "*", else by role (keys on the key rows, the others on PVW / PGM). Hidden buttons leave a gap,
+// Every scene is a column with a button on every row (PVW, PGM, DSK 1..n). Arrange makes buttons visible or hidden:
+// for this ME, else "*", else by role (keys on the DSK rows, the others on PVW / PGM). Hidden buttons leave a gap,
 // so a scene stays in its column; a column with no visible button is left out.
 import type { Layout, Me, Scene, UiState } from "../generated/index.ts";
 import { state, currentState, redraw, sendLayout } from "./link.ts";
@@ -30,17 +30,17 @@ export function nameOf(id: string): string {
   return layout().names[id] || (state.entries.find((scene) => scene.id === id)?.name ?? id);
 }
 
-/** a row of the grid: "pvw", "pgm", "key1".."keyN" (layout names; the actions take the key index) */
+/** a row of the grid: "pvw", "pgm", "dsk1".."dskN" (layout names; the actions take the DSK's index) */
 export type Row = string;
-export const isKeyRow = (row: Row): boolean => row.startsWith("key");
-/** the key layer of a key row (0-based) */
-export const keyIndex = (row: Row): number => Number(row.slice(3)) - 1;
-/** The ME's rows: key1..keyN, pgm, pvw. */
+export const isDskRow = (row: Row): boolean => row.startsWith("dsk");
+/** the DSK of a DSK row (0-based) */
+export const dskIndex = (row: Row): number => Number(row.slice(3)) - 1;
+/** The ME's rows: dsk1..dskN, pgm, pvw. */
 export function rowsOf(me: Me): Row[] {
-  return [...(me.keys ?? []).map((_, k) => "key" + (k + 1)), "pgm", "pvw"];
+  return [...(me.dsks ?? []).map((_, k) => "dsk" + (k + 1)), "pgm", "pvw"];
 }
 export function rowLabel(row: Row): string {
-  return isKeyRow(row) ? "KEY " + row.slice(3) : row.toUpperCase();
+  return isDskRow(row) ? "DSK " + row.slice(3) : row.toUpperCase();
 }
 
 /** Whether `scene` has a button on `row` of ME `me` in layout `shown`: as set for this ME, else for all, else by its role. PVW and
@@ -49,7 +49,7 @@ export function visible(shown: Layout, me: Me, row: Row, scene: Scene): boolean 
   const settingRow = row === "pgm" ? "pvw" : row;
   const own = shown.vis[me.name]?.[settingRow]?.[scene.id];
   const forAll = shown.vis["*"]?.[settingRow]?.[scene.id];
-  return own ?? forAll ?? isKeyRow(settingRow) === (scene.role === "key");
+  return own ?? forAll ?? isDskRow(settingRow) === (scene.role === "key");
 }
 
 /** Whether `scene` starts again when taken: as set in the layout, else as its folder says. */

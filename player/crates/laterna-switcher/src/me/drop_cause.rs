@@ -41,7 +41,7 @@ impl Me {
     pub(super) fn drop_cause(&self, second: &TimeWindowStats) -> impl FnOnce(&Health) -> String {
         let window = self.outputs.window.as_deref();
         let pace = self.pacing.pace(window);
-        let keys_on_air = self.keys.iter().filter(|key| key.state.level() > 0.0).filter_map(|key| key.src.as_ref());
+        let keys_on_air = self.dsks.iter().filter(|key| key.state.level() > 0.0).filter_map(|key| key.src.as_ref());
         let on_air: Vec<(String, Option<Cost>)> = self.program.pgm.iter().chain(keys_on_air).map(|source| (source.name.clone(), source.cost())).collect();
         // a card's present waits for the card: not work
         let work = second.worst.work() - if self.pacing.clocked() { second.worst.get(Stage::Outputs) } else { Duration::ZERO };

@@ -14,7 +14,7 @@ import type { Role } from "./Role.ts";
  *
  * ```json
  * {"version": 3, "order": [id], "roles": {id: "key"}, "autoRestart": {id: bool}, "cap": {id: {"fps", "blend"}},
- *  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "banks": {ME: …},
+ *  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "dskN": {id: bool}}}, "banks": {ME: …},
  *  "names": {id: name}, "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
  *  "anims": {id: {name: follow}}, "animsOff": {id: {name: {mode: follow}}},
  *  "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness": {ME: 0..1}, "on": {ME: {"pgm", "pvw"}},
@@ -38,7 +38,7 @@ roles: { [key in string]: Role },
  */
 autoRestart: { [key in string]: AutoRestart }, cap: { [key in string]: FrameRateCap }, scale: { [key in string]: RenderScale }, 
 /**
- * visible buttons: ME or "*", row ("pvw", "pgm", "key1".."key8"), id
+ * visible buttons: ME or "*", row ("pvw", "pgm", "dsk1".."dsk8"), id
  */
 vis: { [key in string]: { [key in string]: { [key in string]: boolean } } }, banks: { [key in string]: MeBanks }, 
 /**

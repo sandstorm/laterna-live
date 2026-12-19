@@ -10,7 +10,7 @@ and need nothing else.
 ## A show, briefly
 
 A show is groups of scenes; a scene is one column of the grid (a folder with a cables patch or a shader). An ME (mix
-effects bus) has a program (PGM, on air), a preview (PVW, next), key layers over the program, and outputs it feeds:
+effects bus) has a program (PGM, on air), a preview (PVW, next), DSKs (downstream keys) over the program, and outputs it feeds:
 each output gets a feed (program, clean, keys only) at a trim. CUT swaps program and preview, AUTO dissolves into
 the preview and then swaps, FTB fades to black. Frame rates are exact `FrameRate`s (50/1, 60000/1001).
 

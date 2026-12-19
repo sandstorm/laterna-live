@@ -14,7 +14,7 @@ pub enum Stage {
     Commands,
     /// patches that finished loading put in place, the sources asked for their next frame
     Sources,
-    /// the PGM / PVW mix and the key layers into every feed that is used
+    /// the PGM / PVW mix and the DSKs into every feed that is used
     Compose,
     /// DeckLink, Syphon, PNG (a DeckLink card's full queue paces the ME here)
     Outputs,

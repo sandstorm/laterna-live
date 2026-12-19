@@ -3,11 +3,12 @@
 
 use std::time::Instant;
 
-use laterna_core::api::snapshot::{KeyLayerView, MeView, Snapshot};
+use laterna_core::api::command::DskId;
+use laterna_core::api::snapshot::{DskView, MeView, Snapshot};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::PRESETS;
 
-use super::grid::{preset_slot, AUTO, CUT, KEY_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_KEY, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, STORED_SHOWN, TAP};
+use super::grid::{preset_slot, AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, STORED_SHOWN, TAP};
 use super::state::Layout;
 use super::view::ApcView;
 use crate::device::{Button, ButtonLight, Colour, Led, Light};
@@ -57,7 +58,7 @@ impl Layout {
             (ROW_BANK, _) if view.banks[col].iter().any(|c| c.is_some()) => Light::On(Colour::Grey),
             (ROW_BANK, _) | (_, None) => Light::Off,
             (ROW_SEL, Some(scene)) => on_or_grey(sel.as_deref() == Some(scene.id.as_str()), Colour::Blue),
-            (row, Some(scene)) if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&row) => key_light(view, me, row - ROW_KEY, scene),
+            (row, Some(scene)) if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&row) => dsk_light(view, me, row - ROW_DSK, scene),
             (ROW_PGM, Some(scene)) if view.visible("pgm", scene) => {
                 on_or_grey(me.pgm.as_ref().is_some_and(|pgm| pgm.0 == scene.id), Colour::Red)
             }
@@ -98,11 +99,11 @@ impl Layout {
         out
     }
 
-    /// Over each fader: its value follows the beat (on) or the sound (blinks); with Shift: the keys on air.
+    /// Over each fader: its value follows the beat (on) or the sound (blinks); with Shift: the DSKs on air.
     fn fader_buttons(&self, view: &ApcView) -> Vec<Led> {
         let me = &view.show.mes[view.me].view;
         let follows = view.sel().map(|id| view.show.state.follows(&id)).unwrap_or_default();
-        let key_on_air = |k: usize| me.keys.get(k).map(|key| button_light(key.shows(), key.tie)).unwrap_or(ButtonLight::Off);
+        let key_on_air = |k: usize| me.dsks.get(k).map(|key| button_light(key.shows(), key.tie)).unwrap_or(ButtonLight::Off);
         let mut out = vec![];
         for (k, target) in view.targets().iter().take(8).enumerate() {
             let light = match target {
@@ -119,13 +120,13 @@ impl Layout {
     }
 }
 
-/// A KEY row's pad: the key's source blinks while armed (red when it is also on air), else red on air, yellow
+/// A DSK row's pad: the DSK's source blinks while armed (red when it is also on air), else red on air, yellow
 /// set; another scene grey.
-fn key_light(view: &ApcView, me: &MeView, k: usize, scene: &Scene) -> Light {
-    let key: Option<&KeyLayerView> = me.keys.get(k);
+fn dsk_light(view: &ApcView, me: &MeView, k: usize, scene: &Scene) -> Light {
+    let key: Option<&DskView> = me.dsks.get(k);
     match key {
-        Some(key) if view.visible(&format!("key{}", k + 1), scene) => {
-            let mine = key.src.as_deref() == Some(scene.id.as_str());
+        Some(key) if view.visible(&DskId(k as u8).name(), scene) => {
+            let mine = key.source.as_ref().map(|s| s.as_str()) == Some(scene.id.as_str());
             let on_air = mine && key.shows();
             match (mine, on_air, key.tie) {
                 (true, _, true) => Light::Blink(if on_air { Colour::Red } else { Colour::Yellow }),

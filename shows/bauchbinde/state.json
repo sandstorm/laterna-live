@@ -39,7 +39,7 @@
   "version": 3,
   "vis": {
     "VIDEO": {
-      "key1": {
+      "dsk1": {
         "video/01-bg-gradient": false,
         "video/02-bg-studio": false,
         "video/03-lt-neoscon-bar": true,
@@ -49,7 +49,7 @@
         "video/07-lt-neutral-block": false,
         "video/08-lt-neutral-news": false
       },
-      "key2": {
+      "dsk2": {
         "video/01-bg-gradient": false,
         "video/02-bg-studio": false,
         "video/03-lt-neoscon-bar": false,

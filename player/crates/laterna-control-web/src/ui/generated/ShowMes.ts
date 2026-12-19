@@ -2,6 +2,6 @@
 import type { ShowMe } from "./ShowMe.ts";
 
 /**
- * The MEs as show.json has them (its "frameRate", and per ME "name", "keys", "frameRate").
+ * The MEs as show.json has them (its "frameRate", and per ME "name", "dsks", "frameRate").
  */
 export type ShowMes = { frameRate: number | null, mes: Array<ShowMe>, };

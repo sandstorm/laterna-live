@@ -8,10 +8,10 @@
   ],
   "mes": [
     {"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
-    {"name": "STAGE", "width": 1920, "height": 1080, "keys": 2}
+    {"name": "STAGE", "width": 1920, "height": 1080, "dsks": 2}
   ],
   "outputs": [
     {"decklink": "0:1080p50:fill", "me": "STAGE", "feed": "clean"},
-    {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "keys"}
+    {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks"}
   ]
 }

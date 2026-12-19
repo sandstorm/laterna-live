@@ -10,24 +10,24 @@ export interface Feed {
   pic: string[];
 }
 
-/** An ME's feeds (route.rs): program, clean, one per key layer, all keys. */
-export function feedsOf(keys: number): Feed[] {
-  const keyPicture = (k: number) => (k % 2 ? "k2" : "k1");
-  const keyFeeds = Array.from({ length: keys }, (_, k) => ({
-    id: `key${k + 1}`,
-    label: `KEY ${k + 1}`,
-    desc: `key ${k + 1} alone, on transparent`,
-    pic: [keyPicture(k)],
+/** An ME's feeds (route.rs): program, clean, one per DSK, all DSKs. */
+export function feedsOf(dsks: number): Feed[] {
+  const dskPicture = (k: number) => (k % 2 ? "k2" : "k1");
+  const dskFeeds = Array.from({ length: dsks }, (_, k) => ({
+    id: `dsk${k + 1}`,
+    label: `DSK ${k + 1}`,
+    desc: `DSK ${k + 1} alone, on transparent`,
+    pic: [dskPicture(k)],
   }));
   return [
     { id: "program", label: "PROGRAM", desc: "everything on air", pic: ["bg", "k1", "k2"] },
-    { id: "clean", label: "CLEAN", desc: "without the keys", pic: ["bg"] },
-    ...keyFeeds,
-    { id: "keys", label: "KEYS", desc: keys === 2 ? "both keys, on transparent" : "all keys, on transparent", pic: ["k1", "k2"] },
+    { id: "clean", label: "CLEAN", desc: "without the DSKs", pic: ["bg"] },
+    ...dskFeeds,
+    { id: "dsks", label: "DSKS", desc: dsks === 2 ? "both DSKs, on transparent" : "all DSKs, on transparent", pic: ["k1", "k2"] },
   ];
 }
 
-/** every feed name the routing may use (for labels): up to 8 keys */
+/** every feed name the routing may use (for labels): up to 8 DSKs */
 export const FEEDS = feedsOf(8);
 
 export function feedLabel(feed: string): string {

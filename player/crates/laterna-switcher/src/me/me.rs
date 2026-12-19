@@ -23,7 +23,7 @@ use super::feeds::Feeds;
 use super::frames::{tile_size, Frames};
 use super::handle::MeSettings;
 use super::health::Health;
-use super::keys::KeyLayer;
+use super::dsks::Dsk;
 use super::outputs::MeOutputs;
 use super::pacing::Pacing;
 use super::program::{Dest, Program};
@@ -66,7 +66,7 @@ pub(super) const MAX_CRASHES: u32 = 100;
 /// Field order = drop order: sources and targets before the context.
 pub(super) struct Me {
     pub(super) program: Program,
-    pub(super) keys: Vec<KeyLayer>,
+    pub(super) dsks: Vec<Dsk>,
     pub(super) show: MeParts,
     /// the scenes as of this frame
     pub(super) scenes: Arc<Vec<Scene>>,
@@ -119,12 +119,12 @@ impl Me {
         let health = Health::new(&gl);
         let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, ring: FrameRing::default(), mark: health.progress() });
         let pacing = Pacing::new(settings.clock, settings.clock_role, settings.frame_rate, outputs.frame_rate(), settings.vsync);
-        let keys = spec.config.keys.unwrap_or(2);
+        let dsks = spec.config.dsks.unwrap_or(2);
         let scenes = settings.show.catalog.scenes();
         let per_frame = settings.show.state.per_frame();
         let mut me = Me {
             program: Program::new(settings.transition_rate),
-            keys: (0..keys).map(|_| KeyLayer::default()).collect(),
+            dsks: (0..dsks).map(|_| Dsk::default()).collect(),
             show: settings.show,
             scenes,
             per_frame,
@@ -178,14 +178,14 @@ impl Me {
 
     /// Every source this ME shows or has ready: program, preview, the keys'.
     pub(super) fn sources(&self) -> impl Iterator<Item = &Arc<SourceThread>> {
-        [&self.program.pgm, &self.program.pvw].into_iter().flatten().chain(self.keys.iter().filter_map(|key| key.src.as_ref()))
+        [&self.program.pgm, &self.program.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|key| key.src.as_ref()))
     }
 
     /// The end: the sources first (their threads need GL turns to free their objects), then this context's.
     pub(super) fn close(&mut self) {
         drop(self.program.pgm.take());
         drop(self.program.pvw.take());
-        for key in self.keys.iter_mut() {
+        for key in self.dsks.iter_mut() {
             drop(key.src.take());
         }
         // the multiview lets go of this ME's frames before their textures go

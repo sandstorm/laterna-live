@@ -3,7 +3,8 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::api::snapshot::{KeyLayerView, MeView};
+use laterna_core::api::command::SceneId;
+use laterna_core::api::snapshot::{DskView, MeView};
 
 use super::me::Me;
 
@@ -37,7 +38,7 @@ impl Me {
             warnings,
             down: self.outputs.down.iter().map(|(r, e)| (r.clone(), e.to_string())).collect(),
             retry_in: self.outputs.reopen.seconds(),
-            keys: self.keys.iter().map(|d| KeyLayerView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.state.on(), level: d.state.level(), tie: d.state.tie(), rate: d.state.rate() }).collect(),
+            dsks: self.dsks.iter().map(|d| DskView { source: d.src.as_ref().map(|s| SceneId(s.name.clone())), on_air: d.state.on(), level: d.state.level(), tie: d.state.tie(), rate: d.state.rate() }).collect(),
         }));
     }
 }

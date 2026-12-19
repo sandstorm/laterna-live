@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{KeyCommand, MeCommand, SceneId};
+use laterna_core::api::command::{DskCommand, DskId, MeCommand, SceneId};
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::{MeConfig, MeSpec};
 use laterna_core::testing::{capture_log, log_lines};
@@ -12,7 +12,7 @@ use laterna_core::testing::{capture_log, log_lines};
 use crate::clock::Clock;
 use crate::source::registry::Ask;
 use super::handle::{start, Cmd, MeHandle, MeSettings};
-use super::keys::KeyLayer;
+use super::dsks::Dsk;
 
 /// Outputs that keep their frames in memory.
 pub(crate) fn recording() -> Arc<dyn OutputFactory> {
@@ -45,7 +45,7 @@ fn key_plays_its_out_animation() {
         t += 1;
     }
     assert_eq!(src.out_seconds(), Some(0.2));
-    let mut d = KeyLayer::default();
+    let mut d = Dsk::default();
     d.set_source(src.clone());
     d.state.cut();
     d.auto(0.5);
@@ -92,31 +92,31 @@ fn mes_share_a_source() {
     let clock = Arc::new(Clock::default());
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
-    let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
+    let config = MeConfig { width: Some(32), height: Some(18), dsks: Some(3), ..Default::default() };
     let settings = |reader: usize| MeSettings { transition_rate: laterna_core::show::settings::TransitionRate::from_secs(0.1), automix: false, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), clock_role: if reader == 0 { crate::clock::ClockRole::Leader } else { crate::clock::ClockRole::Follower }, reader };
     let spec = |name: &str| MeSpec { name: name.into(), config: config.clone(), routes: vec![], window: None };
     let a = start(spec("A"), gl.share_group(), settings(0), recording()).unwrap();
     let b = start(spec("B"), gl.share_group(), settings(1), recording()).unwrap();
     for h in [&a, &b] {
-        h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Source(scene(key)))));
+        h.send(Cmd::Me(MeCommand::Dsk(DskId(2), DskCommand::Source(scene(key)))));
     }
     std::thread::sleep(Duration::from_millis(600));
-    let view = |h: &MeHandle| h.view().keys.clone();
-    assert_eq!(view(&a).len(), 3, "three key layers");
-    assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
-    assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
+    let view = |h: &MeHandle| h.view().dsks.clone();
+    assert_eq!(view(&a).len(), 3, "three DSKs");
+    assert_eq!(view(&a)[2].source.as_ref().map(|s| s.as_str()), Some(id.as_str()));
+    assert_eq!(view(&b)[2].source.as_ref().map(|s| s.as_str()), Some(id.as_str()));
     assert_eq!(show.sources.live_sources(&show.catalog.find(&id).unwrap().file), 1, "one source for both MEs (the fresh copies are their own)");
     for h in [&a, &b] {
-        h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Cut)));
+        h.send(Cmd::Me(MeCommand::Dsk(DskId(2), DskCommand::Cut)));
     }
     std::thread::sleep(Duration::from_millis(400));
-    assert!(view(&a)[2].on && view(&b)[2].on);
+    assert!(view(&a)[2].on_air && view(&b)[2].on_air);
     assert!(!view(&a)[2].tie);
     // armed from the grid: the source again (tapped: armed), tapped once more: disarmed
-    a.send(Cmd::Me(MeCommand::Key(1, KeyCommand::Arm(scene(key)))));
+    a.send(Cmd::Me(MeCommand::Dsk(DskId(1), DskCommand::Arm(scene(key)))));
     std::thread::sleep(Duration::from_millis(100));
     assert!(view(&a)[1].tie);
-    a.send(Cmd::Me(MeCommand::Key(1, KeyCommand::Arm(scene(key)))));
+    a.send(Cmd::Me(MeCommand::Dsk(DskId(1), DskCommand::Arm(scene(key)))));
     std::thread::sleep(Duration::from_millis(100));
     assert!(!view(&a)[1].tie);
     // restart on take on preview: cued, it runs there; its fresh copy loads meanwhile and goes on air at the CUT

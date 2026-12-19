@@ -1,9 +1,9 @@
-// The grid: the bank's columns with the rows of the APC (the banks, SEL, KEY 1..n, PGM, PVW); what is on air colours it.
+// The grid: the bank's columns with the rows of the APC (the banks, SEL, DSK 1..n, PGM, PVW); what is on air colours it.
 // Built again only when the layout changes (main.ts); the tally (many times a second) only sets classes and texts.
 import { byId, html, classes } from "../common.ts";
 import type { Me, Scene, UiState } from "../generated/index.ts";
 import { currentState, act } from "./link.ts";
-import { layout, nameOf, isKeyRow, keyIndex, rowsOf, rowLabel, visible, type Row } from "./layout.ts";
+import { layout, nameOf, isDskRow, dskIndex, rowsOf, rowLabel, visible, type Row } from "./layout.ts";
 import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from "./banks.ts";
 import { arranging } from "./view.ts";
 import { selected, select } from "./strip.ts";
@@ -27,41 +27,41 @@ function buttonTop(scene: Scene, row: Row, number: number | undefined): HTMLElem
   </span>`;
 }
 
-/** A key row's two halves: [secondary | primary] (their texts come with the tally). */
-function keyHalves(scene: Scene, row: Row): HTMLElement {
-  const key = keyIndex(row);
-  /** The left half: arms the key with this scene, or disarms it. */
+/** A DSK row's two halves: [secondary | primary] (their texts come with the tally). */
+function dskHalves(scene: Scene, row: Row): HTMLElement {
+  const dsk = dskIndex(row);
+  /** The left half: arms the DSK with this scene, or disarms it. */
   const arm = (ev: Event) => {
     ev.stopPropagation();
-    act("keyarm", { key, id: scene.id });
+    act("dskarm", { dsk, id: scene.id });
     selectPressed(scene.id);
   };
-  /** The right half: fades the key in or out now. */
+  /** The right half: fades the DSK in or out now. */
   const go = (ev: Event) => {
     ev.stopPropagation();
-    act("keyauto", { key });
+    act("dskauto", { dsk });
     selectPressed(scene.id);
   };
   return html`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
 }
 
-/** A scene's button on a row: PVW cues it, PGM takes it, a key row arms it. Its picture and name are on PVW, the name
+/** A scene's button on a row: PVW cues it, PGM takes it, a DSK row arms it. Its picture and name are on PVW, the name
  *  on the keys too; PGM, right above PVW, is plain. */
 function sceneButton(scene: Scene, row: Row, number: number | undefined): HTMLElement {
   const thumb = scene.thumb && row === "pvw";
-  /** Cues it (PVW), takes it (PGM) or arms it (a key row). */
+  /** Cues it (PVW), takes it (PGM) or arms it (a DSK row). */
   const press = () => {
-    if (isKeyRow(row)) act("keyarm", { key: keyIndex(row), id: scene.id });
+    if (isDskRow(row)) act("dskarm", { dsk: dskIndex(row), id: scene.id });
     else act(row === "pgm" ? "program" : "cue", { id: scene.id });
     selectPressed(scene.id);
   };
-  return html`<button class=${classes("src", isKeyRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumb}");` : null}
+  return html`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumb}");` : null}
       title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
     ${buttonTop(scene, row, number)}
     ${row !== "pgm" ? html`<span class="label">${nameOf(scene.id)}</span>` : null}
     <span class="ms"></span>
     <div class="cost"><span></span></div>
-    ${isKeyRow(row) && !arranging ? keyHalves(scene, row) : null}
+    ${isDskRow(row) && !arranging ? dskHalves(scene, row) : null}
   </button>`;
 }
 
@@ -90,7 +90,7 @@ function selButtons(bank: Bank): HTMLElement[] {
 /** the visible PVW buttons of the bank, in order (keys 1-9) */
 export let sceneOrder: number[] = [];
 
-/** Builds the grid of ME `me`'s shown bank: the banks, SEL, KEY 1..n, PGM, PVW (the rows of the APC). */
+/** Builds the grid of ME `me`'s shown bank: the banks, SEL, DSK 1..n, PGM, PVW (the rows of the APC). */
 export function buildGrid(me: Me): void {
   const shown = layout();
   const entries = currentState().entries;
@@ -106,21 +106,21 @@ export function buildGrid(me: Me): void {
   const cells = [...bankButtons(me, banks, cols), html`<div class="rule all"></div>`, ...selButtons(bank)];
   sceneOrder = bank.filter((i): i is number => i !== null && visible(shown, me, "pvw", entries[i]));
   for (const row of rows) {
-    // a gap between the key rows and PGM
+    // a gap between the DSK rows and PGM
     if (row === "pgm" && rows[0] !== "pgm") {
       for (let k = 0; k < cols; k++) cells.push(html`<div class="rowgap"></div>`);
       labels.push(html`<div class="rowgap"></div>`);
       tracks.push("4px");
     }
     labels.push(html`<div class="rl">${rowLabel(row)}</div>`);
-    tracks.push(isKeyRow(row) ? "48px" : "76px");
+    tracks.push(isDskRow(row) ? "48px" : "76px");
     for (const i of bank) {
       if (i === null || !visible(shown, me, row, entries[i])) {
         cells.push(html`<div class="cell"><div class="empty"></div></div>`);
         continue;
       }
       const n = sceneOrder.indexOf(i) + 1;
-      const numbered = !isKeyRow(row) && n > 0 && n <= 9;
+      const numbered = !isDskRow(row) && n > 0 && n <= 9;
       cells.push(html`<div class="cell">${sceneButton(entries[i], row, numbered ? n : undefined)}</div>`);
     }
   }
@@ -161,22 +161,22 @@ function swipeBetweenBanks(wrap: HTMLElement): void {
   });
 }
 
-/** A key row's button: the key's current source (armed or on air: yellow, two halves); disarmed and off air it is a
+/** A DSK row's button: the DSK's current source (armed or on air: yellow, two halves); disarmed and off air it is a
  *  plain button again. */
-function keyTally(button: HTMLElement, me: Me, row: Row, id: string): void {
-  const key = me.keys[keyIndex(row)];
-  const current = key?.src === id && (key.tie || key.on || key.level > 0);
-  const onAir = current && key.level > 0;
+function dskTally(button: HTMLElement, me: Me, row: Row, id: string): void {
+  const dsk = me.dsks[dskIndex(row)];
+  const current = dsk?.source === id && (dsk.tie || dsk.onAir || dsk.level > 0);
+  const onAir = current && dsk.level > 0;
   button.classList.toggle("on", current);
   button.classList.toggle("air", onAir);
-  button.classList.toggle("armed", current && key.tie);
+  button.classList.toggle("armed", current && dsk.tie);
   const halves = button.querySelector(".halves");
   if (!halves || !current) return;
   // [secondary | primary]: armed: disarm | fade in now (TO PGM); on air: off with the take | fade out now (OFF)
   const [secondary, primary] = halves.children as unknown as [HTMLElement, HTMLElement];
-  secondary.textContent = key.tie ? "✕ disarm" : "off with take";
+  secondary.textContent = dsk.tie ? "✕ disarm" : "off with take";
   primary.textContent = onAir ? "OFF" : "TO PGM";
-  secondary.dataset.short = key.tie ? "✕" : "take";
+  secondary.dataset.short = dsk.tie ? "✕" : "take";
   primary.dataset.short = onAir ? "OFF" : "PGM";
 }
 
@@ -194,6 +194,6 @@ export function tally(state: UiState, me: Me): void {
     else if (row === "pvw") {
       button.classList.toggle("on", id === me.pvw?.name);
       button.classList.toggle("mixing", mixing);
-    } else keyTally(button, me, row, id);
+    } else dskTally(button, me, row, id);
   }
 }

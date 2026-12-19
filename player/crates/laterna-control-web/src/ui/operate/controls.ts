@@ -35,11 +35,11 @@ export function asControl(box: HTMLElement, sync: Control["sync"]): Control {
   return Object.assign(box, { sync }) as Control;
 }
 
-/** Whether scene `id` is on air on any ME: on PGM (or mixing into it) or in a key that is on. */
+/** Whether scene `id` is on air on any ME: on PGM (or mixing into it) or in a DSK that is on. */
 function onAir(id: string): boolean {
   return (state?.mes ?? []).some((me) => {
     const mixingIn = me.mix != null && me.pvw?.name === id;
-    return me.pgm?.name === id || mixingIn || (me.keys ?? []).some((k) => k.src === id && k.level > 0);
+    return me.pgm?.name === id || mixingIn || (me.dsks ?? []).some((dsk) => dsk.source === id && dsk.level > 0);
   });
 }
 

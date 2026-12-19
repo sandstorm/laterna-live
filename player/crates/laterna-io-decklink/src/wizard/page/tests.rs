@@ -19,7 +19,7 @@ fn asks_the_page() {
                 assert_eq!((&r["switched"], &r["goal"], &r["checked"]), (&json!(true), &json!("synced"), &json!(true)), "{}", r);
                 assert_eq!(r["outputs"].as_array().unwrap().len(), 1);
                 assert!(r["outputs"][0]["decklink"].as_str().unwrap().ends_with(":1080p25:fillkey"), "{}", r);
-                return if cancel { Err("cancelled".into()) } else { Ok(json!({"me": "A", "feed": "keys"})) };
+                return if cancel { Err("cancelled".into()) } else { Ok(json!({"me": "A", "feed": "dsks"})) };
             }
             let step = q["step"].as_str().unwrap().to_string();
             if steps.last() != Some(&step) {

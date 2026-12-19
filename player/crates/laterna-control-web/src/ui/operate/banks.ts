@@ -2,7 +2,7 @@
 import { html, classes } from "../common.ts";
 import type { Me, Scene } from "../generated/index.ts";
 import { currentState, message, redraw } from "./link.ts";
-import { layout, saveLayout, isKeyRow, rowsOf, rowLabel, visible, columns, type Row } from "./layout.ts";
+import { layout, saveLayout, isDskRow, rowsOf, rowLabel, visible, columns, type Row } from "./layout.ts";
 
 export const BANKS = 8;
 
@@ -70,9 +70,9 @@ export function bankName(me: Me, n: number, bank: Bank): string {
   return layout().banks[me.name]?.names?.[n] || groupsOf(bank);
 }
 
-/** Buttons for the rows of the ME a scene has a button on (PGM / PVW, each key), to switch them. */
+/** Buttons for the rows of the ME a scene has a button on (PGM / PVW, each DSK), to switch them. */
 export function rowButtons(me: Me, scene: Scene): HTMLElement[] {
-  const rows = ["pvw", ...rowsOf(me).filter(isKeyRow)];
+  const rows = ["pvw", ...rowsOf(me).filter(isDskRow)];
   return rows.map((row) => {
     const on = visible(layout(), me, row, scene);
     const label = row === "pvw" ? "PGM / PVW" : rowLabel(row);
@@ -87,6 +87,6 @@ function setVisible(me: Me, row: Row, scene: Scene, on: boolean): void {
   // every scene stays in its place, also one that has no button any more
   const banks = own?.slots ? shown.banks : { ...shown.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
   const meVisibility = { ...(shown.vis[me.name] ?? {}) };
-  for (const r of isKeyRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...(meVisibility[r] ?? {}), [scene.id]: on };
+  for (const r of isDskRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...(meVisibility[r] ?? {}), [scene.id]: on };
   saveLayout({ ...shown, banks, vis: { ...shown.vis, [me.name]: meVisibility } });
 }

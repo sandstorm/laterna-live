@@ -107,14 +107,14 @@ impl Feeds {
 pub fn layers_of(feed: Feed, keep: f32, mix: &[(GLuint, f32)], keys: &[Option<(GLuint, f32)>]) -> (Vec<(GLuint, f32)>, Vec<(GLuint, f32)>) {
     let base = match feed {
         Feed::Program | Feed::Clean => mix.iter().map(|&(t, a)| (t, a * keep)).collect(),
-        Feed::Key(_) | Feed::Keys => vec![],
+        Feed::Dsk(_) | Feed::Dsks => vec![],
     };
     let over = keys
         .iter()
         .enumerate()
         .filter(|(k, _)| match feed {
-            Feed::Program | Feed::Keys => true,
-            Feed::Key(i) => *k == i,
+            Feed::Program | Feed::Dsks => true,
+            Feed::Dsk(dsk) => *k == dsk.index(),
             Feed::Clean => false,
         })
         .filter_map(|(_, x)| x.map(|(t, a)| (t, a * keep)))
@@ -156,7 +156,7 @@ mod tests {
         let (mix, keys) = ([(1, 0.75), (2, 0.25)], [Some((3, 1.0)), None, Some((5, 0.5))]);
         assert_eq!(layers_of(Feed::Program, 0.5, &mix, &keys), (vec![(1, 0.375), (2, 0.125)], vec![(3, 0.5), (5, 0.25)]));
         assert_eq!(layers_of(Feed::Clean, 1.0, &mix, &keys), (mix.to_vec(), vec![]));
-        assert_eq!(layers_of(Feed::Keys, 1.0, &mix, &keys), (vec![], vec![(3, 1.0), (5, 0.5)]));
-        assert_eq!(layers_of(Feed::Key(2), 1.0, &mix, &keys), (vec![], vec![(5, 0.5)]));
+        assert_eq!(layers_of(Feed::Dsks, 1.0, &mix, &keys), (vec![], vec![(3, 1.0), (5, 0.5)]));
+        assert_eq!(layers_of(Feed::Dsk(laterna_core::api::command::DskId(2)), 1.0, &mix, &keys), (vec![], vec![(5, 0.5)]));
     }
 }

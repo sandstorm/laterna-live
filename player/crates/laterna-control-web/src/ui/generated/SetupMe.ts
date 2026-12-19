@@ -2,6 +2,6 @@
 
 export type SetupMe = { name: string, size: [number, number], 
 /**
- * its key layers
+ * its DSKs
  */
-keys: number, };
+dsks: number, };

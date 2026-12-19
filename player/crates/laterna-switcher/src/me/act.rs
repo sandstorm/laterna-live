@@ -15,7 +15,7 @@ impl Me {
     /// tie is used up.
     pub(super) fn swap(&mut self) {
         self.take_fresh();
-        for key in self.keys.iter_mut() {
+        for key in self.dsks.iter_mut() {
             key.state.set_tie(false);
         }
         let program = &mut self.program;
@@ -44,7 +44,7 @@ impl Me {
         if on_air {
             targets.extend(self.program.pgm.iter());
         }
-        for key in &self.keys {
+        for key in &self.dsks {
             if on_air || !key.state.shows() {
                 targets.extend(key.src.iter());
             }
@@ -63,10 +63,10 @@ impl Me {
         }
         let Some(index) = self.index_of(name) else { return };
         let shows = |source: &Option<Arc<SourceThread>>| source.as_ref().is_some_and(|source| source.name == name);
-        for k in 0..self.keys.len() {
-            if shows(&self.keys[k].src) {
+        for k in 0..self.dsks.len() {
+            if shows(&self.dsks[k].src) {
                 log::info!("{}: saved {}: reloading on KEY {}", self.name, name, k + 1);
-                self.load(index, Dest::KeyLayer(k), false);
+                self.load(index, Dest::Dsk(k), false);
             }
         }
         let auto = self.program.transition.auto.is_some();
@@ -82,7 +82,7 @@ impl Me {
         if on_pvw && !auto {
             log::info!("{}: saved {}: reloading on preview", self.name, name);
             self.load(index, Dest::Pvw { reloaded: true }, false);
-        } else if !on_pgm && !self.keys.iter().any(|key| shows(&key.src)) {
+        } else if !on_pgm && !self.dsks.iter().any(|key| shows(&key.src)) {
             log::info!("{}: saved {}", self.name, name);
         }
     }
@@ -111,8 +111,8 @@ impl Me {
             }
             MeCommand::Cut => self.cut(),
             MeCommand::Auto => self.auto(),
-            MeCommand::Key(k, _) if k >= self.keys.len() => {}
-            MeCommand::Key(k, command) => self.key(k, command),
+            MeCommand::Dsk(dsk, _) if dsk.index() >= self.dsks.len() => {}
+            MeCommand::Dsk(dsk, command) => self.dsk(dsk.index(), command),
             MeCommand::Brightness(brightness) => self.brightness = (brightness as f64).clamp(0.0, 1.0),
             MeCommand::Ftb => {
                 self.program.transition.toggle_ftb();
@@ -128,7 +128,7 @@ impl Me {
     fn cut(&mut self) {
         if self.program.transition.auto.is_some() {
             log::info!("{}: CUT", self.name);
-            for key in self.keys.iter_mut().filter(|key| key.state.tie()) {
+            for key in self.dsks.iter_mut().filter(|key| key.state.tie()) {
                 key.state.finish_fade();
             }
             self.swap();
@@ -155,7 +155,7 @@ impl Me {
             return;
         }
         log::info!("{}: AUTO {:.2} s", self.name, rate);
-        for key in self.keys.iter_mut().filter(|key| key.state.tie()) {
+        for key in self.dsks.iter_mut().filter(|key| key.state.tie()) {
             key.auto(rate);
         }
         self.start_keys();
@@ -164,7 +164,7 @@ impl Me {
             self.program.transition.start_auto(Instant::now());
         } else {
             // only keys: their tie is used up now (with a PVW take: when it ends)
-            self.keys.iter_mut().for_each(|key| key.state.set_tie(false));
+            self.dsks.iter_mut().for_each(|key| key.state.set_tie(false));
         }
     }
 }

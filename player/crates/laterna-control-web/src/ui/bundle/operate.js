@@ -1779,19 +1779,19 @@ function nameOf(id) {
   if (!state) return id;
   return layout().names[id] || (state.entries.find((scene) => scene.id === id)?.name ?? id);
 }
-var isKeyRow = (row) => row.startsWith("key");
-var keyIndex = (row) => Number(row.slice(3)) - 1;
+var isDskRow = (row) => row.startsWith("dsk");
+var dskIndex = (row) => Number(row.slice(3)) - 1;
 function rowsOf(me) {
-  return [...(me.keys ?? []).map((_, k) => "key" + (k + 1)), "pgm", "pvw"];
+  return [...(me.dsks ?? []).map((_, k) => "dsk" + (k + 1)), "pgm", "pvw"];
 }
 function rowLabel(row) {
-  return isKeyRow(row) ? "KEY " + row.slice(3) : row.toUpperCase();
+  return isDskRow(row) ? "DSK " + row.slice(3) : row.toUpperCase();
 }
 function visible(shown, me, row, scene) {
   const settingRow = row === "pgm" ? "pvw" : row;
   const own = shown.vis[me.name]?.[settingRow]?.[scene.id];
   const forAll = shown.vis["*"]?.[settingRow]?.[scene.id];
-  return own ?? forAll ?? isKeyRow(settingRow) === (scene.role === "key");
+  return own ?? forAll ?? isDskRow(settingRow) === (scene.role === "key");
 }
 function restartOf(shown, scene) {
   return scene.id in shown.autoRestart ? shown.autoRestart[scene.id] : scene.autoRestart;
@@ -1877,7 +1877,7 @@ function bankName(me, n, bank) {
   return layout().banks[me.name]?.names?.[n] || groupsOf(bank);
 }
 function rowButtons(me, scene) {
-  const rows = ["pvw", ...rowsOf(me).filter(isKeyRow)];
+  const rows = ["pvw", ...rowsOf(me).filter(isDskRow)];
   return rows.map((row) => {
     const on = visible(layout(), me, row, scene);
     const label = row === "pvw" ? "PGM / PVW" : rowLabel(row);
@@ -1889,7 +1889,7 @@ function setVisible(me, row, scene, on) {
   const own = shown.banks[me.name];
   const banks = own?.slots ? shown.banks : { ...shown.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
   const meVisibility = { ...shown.vis[me.name] ?? {} };
-  for (const r of isKeyRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...meVisibility[r] ?? {}, [scene.id]: on };
+  for (const r of isDskRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...meVisibility[r] ?? {}, [scene.id]: on };
   saveLayout({ ...shown, banks, vis: { ...shown.vis, [me.name]: meVisibility } });
 }
 
@@ -2194,13 +2194,13 @@ function meSummary(me, index, active) {
   const health = me.health;
   const dropped = health?.dropped ?? 0;
   const load = health?.headroom != null ? percent(1 - health.headroom) : "–";
-  const keysOnAir = (me.keys ?? []).map((key, n) => key.level > 0 ? html2`<span class="tag pgm">KEY ${n + 1}</span>` : null);
+  const dsksOnAir = (me.dsks ?? []).map((dsk, n) => dsk.level > 0 ? html2`<span class="tag pgm">DSK ${n + 1}</span>` : null);
   return html2`<div class=${classes("me", active && "active")}>
     <button class="mename" onclick=${() => act("me", { me: index })}>
       <span class="name">${me.name}</span>
       ${onBus("pgm", mixing ? `${Math.round(me.mix * 100)}%` : "PGM", me.pgm)}
       ${onBus(mixing ? "pgm" : "pvw", "PVW", me.pvw)}
-      ${keysOnAir}
+      ${dsksOnAir}
       ${me.automix ? html2`<span class="tag warn">AUTOMIX</span>` : null}
       ${me.loading?.length ? html2`<span class="tag warn">loading</span>` : null}
     </button>
@@ -2602,7 +2602,7 @@ function asControl(box, sync) {
 function onAir(id) {
   return (state?.mes ?? []).some((me) => {
     const mixingIn = me.mix != null && me.pvw?.name === id;
-    return me.pgm?.name === id || mixingIn || (me.keys ?? []).some((k) => k.src === id && k.level > 0);
+    return me.pgm?.name === id || mixingIn || (me.dsks ?? []).some((dsk) => dsk.source === id && dsk.level > 0);
   });
 }
 function numberControl(scene, param, send2) {
@@ -2914,16 +2914,16 @@ function buttonTop(scene, row, number) {
     ${scale ? html2`<span class="capb">${scale.div === 2 ? "½" : "¼"}</span>` : null}
   </span>`;
 }
-function keyHalves(scene, row) {
-  const key = keyIndex(row);
+function dskHalves(scene, row) {
+  const dsk = dskIndex(row);
   const arm = (ev) => {
     ev.stopPropagation();
-    act("keyarm", { key, id: scene.id });
+    act("dskarm", { dsk, id: scene.id });
     selectPressed(scene.id);
   };
   const go = (ev) => {
     ev.stopPropagation();
-    act("keyauto", { key });
+    act("dskauto", { dsk });
     selectPressed(scene.id);
   };
   return html2`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
@@ -2931,17 +2931,17 @@ function keyHalves(scene, row) {
 function sceneButton(scene, row, number) {
   const thumb = scene.thumb && row === "pvw";
   const press = () => {
-    if (isKeyRow(row)) act("keyarm", { key: keyIndex(row), id: scene.id });
+    if (isDskRow(row)) act("dskarm", { dsk: dskIndex(row), id: scene.id });
     else act(row === "pgm" ? "program" : "cue", { id: scene.id });
     selectPressed(scene.id);
   };
-  return html2`<button class=${classes("src", isKeyRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumb}");` : null}
+  return html2`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumb}");` : null}
       title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
     ${buttonTop(scene, row, number)}
     ${row !== "pgm" ? html2`<span class="label">${nameOf(scene.id)}</span>` : null}
     <span class="ms"></span>
     <div class="cost"><span></span></div>
-    ${isKeyRow(row) && !arranging ? keyHalves(scene, row) : null}
+    ${isDskRow(row) && !arranging ? dskHalves(scene, row) : null}
   </button>`;
 }
 function bankButtons(me, banks, cols) {
@@ -2983,14 +2983,14 @@ function buildGrid(me) {
       tracks.push("4px");
     }
     labels.push(html2`<div class="rl">${rowLabel(row)}</div>`);
-    tracks.push(isKeyRow(row) ? "48px" : "76px");
+    tracks.push(isDskRow(row) ? "48px" : "76px");
     for (const i of bank) {
       if (i === null || !visible(shown, me, row, entries[i])) {
         cells.push(html2`<div class="cell"><div class="empty"></div></div>`);
         continue;
       }
       const n = sceneOrder.indexOf(i) + 1;
-      const numbered = !isKeyRow(row) && n > 0 && n <= 9;
+      const numbered = !isDskRow(row) && n > 0 && n <= 9;
       cells.push(html2`<div class="cell">${sceneButton(entries[i], row, numbered ? n : void 0)}</div>`);
     }
   }
@@ -3027,19 +3027,19 @@ function swipeBetweenBanks(wrap) {
     showBank(bankOf(state2.mes[state2.active]) + (dx < 0 ? 1 : -1));
   });
 }
-function keyTally(button, me, row, id) {
-  const key = me.keys[keyIndex(row)];
-  const current = key?.src === id && (key.tie || key.on || key.level > 0);
-  const onAir2 = current && key.level > 0;
+function dskTally(button, me, row, id) {
+  const dsk = me.dsks[dskIndex(row)];
+  const current = dsk?.source === id && (dsk.tie || dsk.onAir || dsk.level > 0);
+  const onAir2 = current && dsk.level > 0;
   button.classList.toggle("on", current);
   button.classList.toggle("air", onAir2);
-  button.classList.toggle("armed", current && key.tie);
+  button.classList.toggle("armed", current && dsk.tie);
   const halves = button.querySelector(".halves");
   if (!halves || !current) return;
   const [secondary, primary] = halves.children;
-  secondary.textContent = key.tie ? "✕ disarm" : "off with take";
+  secondary.textContent = dsk.tie ? "✕ disarm" : "off with take";
   primary.textContent = onAir2 ? "OFF" : "TO PGM";
-  secondary.dataset.short = key.tie ? "✕" : "take";
+  secondary.dataset.short = dsk.tie ? "✕" : "take";
   primary.dataset.short = onAir2 ? "OFF" : "PGM";
 }
 function tally(state2, me) {
@@ -3055,7 +3055,7 @@ function tally(state2, me) {
     else if (row === "pvw") {
       button.classList.toggle("on", id === me.pvw?.name);
       button.classList.toggle("mixing", mixing);
-    } else keyTally(button, me, row, id);
+    } else dskTally(button, me, row, id);
   }
 }
 
@@ -3262,7 +3262,7 @@ function tools(me) {
 }
 function rowsBadge(me, scene) {
   const shown = layout();
-  const on = ["pvw", ...rowsOf(me).filter(isKeyRow)].filter((row) => visible(shown, me, row, scene));
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => visible(shown, me, row, scene));
   if (on.length === 1 && on[0] === "pvw") return "";
   if (!on.length) return "off";
   return on.map((row) => row === "pvw" ? "PGM" : "K" + row.slice(3)).join(" ");
@@ -3499,20 +3499,20 @@ function renderFaders(controller) {
 
 // src/ui/operate/more.ts
 var AUTOMIX_BEATS = [0, 8, 16, 32, 64];
-function keyLayer(key, index) {
-  const status = key.level > 0 ? html2`<span class="state air">ON AIR</span>` : key.tie ? html2`<span class="state armed">ARMED</span>` : null;
+function dskLayer(dsk, index) {
+  const status = dsk.level > 0 ? html2`<span class="state air">ON AIR</span>` : dsk.tie ? html2`<span class="state armed">ARMED</span>` : null;
   return html2`<div class="keylayer">
-    <div class="title">KEY ${index + 1} · <b>${key.src ? nameOf(key.src) : "no source"}</b>${status}</div>
-    <div class="bar"><div style=${{ width: `${key.level * 100}%` }}></div></div>
+    <div class="title">DSK ${index + 1} · <b>${dsk.source ? nameOf(dsk.source) : "no source"}</b>${status}</div>
+    <div class="bar"><div style=${{ width: `${dsk.level * 100}%` }}></div></div>
     <div class="rate">
-      <button onclick=${() => act("keyrate-", { key: index })}>−</button>
-      <div class="val">${key.rate.toFixed(2)} s</div>
-      <button onclick=${() => act("keyrate+", { key: index })}>+</button>
+      <button onclick=${() => act("dskrate-", { dsk: index })}>−</button>
+      <div class="val">${dsk.rate.toFixed(2)} s</div>
+      <button onclick=${() => act("dskrate+", { dsk: index })}>+</button>
     </div>
   </div>`;
 }
 function renderKeys(me) {
-  morphChildren(byId("keylayers"), (me.keys ?? []).map(keyLayer));
+  morphChildren(byId("keylayers"), (me.dsks ?? []).map(dskLayer));
 }
 function renderMore(state2, me) {
   byId("rate").textContent = byId("autorate").textContent = `${me.rate.toFixed(2)} s`;
@@ -3575,7 +3575,7 @@ document.addEventListener("visibilitychange", stayAwake);
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
   const scenes = state2.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
-  const parts = [state2.active, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.keys ?? []).length, JSON.stringify(state2.groups), scenes];
+  const parts = [state2.active, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
   return parts.join("#");
 }
 function buildView(state2, me) {

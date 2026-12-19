@@ -1649,19 +1649,19 @@ async function getJson(url) {
 }
 
 // src/ui/setup/model.ts
-function feedsOf(keys) {
-  const keyPicture = (k) => k % 2 ? "k2" : "k1";
-  const keyFeeds = Array.from({ length: keys }, (_, k) => ({
-    id: `key${k + 1}`,
-    label: `KEY ${k + 1}`,
-    desc: `key ${k + 1} alone, on transparent`,
-    pic: [keyPicture(k)]
+function feedsOf(dsks) {
+  const dskPicture = (k) => k % 2 ? "k2" : "k1";
+  const dskFeeds = Array.from({ length: dsks }, (_, k) => ({
+    id: `dsk${k + 1}`,
+    label: `DSK ${k + 1}`,
+    desc: `DSK ${k + 1} alone, on transparent`,
+    pic: [dskPicture(k)]
   }));
   return [
     { id: "program", label: "PROGRAM", desc: "everything on air", pic: ["bg", "k1", "k2"] },
-    { id: "clean", label: "CLEAN", desc: "without the keys", pic: ["bg"] },
-    ...keyFeeds,
-    { id: "keys", label: "KEYS", desc: keys === 2 ? "both keys, on transparent" : "all keys, on transparent", pic: ["k1", "k2"] }
+    { id: "clean", label: "CLEAN", desc: "without the DSKs", pic: ["bg"] },
+    ...dskFeeds,
+    { id: "dsks", label: "DSKS", desc: dsks === 2 ? "both DSKs, on transparent" : "all DSKs, on transparent", pic: ["k1", "k2"] }
   ];
 }
 var FEEDS = feedsOf(8);
@@ -1798,7 +1798,7 @@ var SIZES = [
 function currentMes() {
   return info().mes.map((me) => {
     const configured = info().show?.mes.find((c) => c.name === me.name);
-    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], keys: configured?.keys ?? null, frameRate: configured?.frameRate ?? null };
+    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], dsks: configured?.dsks ?? null, frameRate: configured?.frameRate ?? null };
   });
 }
 function numberOf(input) {
@@ -1809,7 +1809,7 @@ function openMeSettings(me) {
   const dialog2 = byId("me");
   const mes = currentMes();
   const index = me ? info().mes.indexOf(me) : -1;
-  const now = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, frameRate: null };
+  const now = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, dsks: null, frameRate: null };
   const removable = me !== null && mes.length > 1;
   function setSize(width, height) {
     inputs.width.value = String(width);
@@ -1822,7 +1822,7 @@ function openMeSettings(me) {
       name: inputs.name.value.trim(),
       width: numberOf(inputs.width),
       height: numberOf(inputs.height),
-      keys: numberOf(inputs.keys),
+      dsks: numberOf(inputs.dsks),
       frameRate: numberOf(inputs.frameRate)
     };
     sendMes(dialog2, error, me ? mes.map((m, k) => k === index ? edited : m) : [...mes, edited]);
@@ -1839,10 +1839,10 @@ function openMeSettings(me) {
     <label>Width<input name="width" type="number" inputmode="decimal" value=${now.width ?? ""}></label>
     <label>Height<input name="height" type="number" inputmode="decimal" value=${now.height ?? ""}></label>
     <div class="sizes">${SIZES.map(([width, height]) => html2`<button type="button" onclick=${() => setSize(width, height)}>${width}×${height}</button>`)}</div>
-    <label>Keys<input name="keys" type="number" inputmode="decimal" value=${now.keys ?? 2}></label>
+    <label>DSKs<input name="dsks" type="number" inputmode="decimal" value=${now.dsks ?? 2}></label>
     <label>Frames per second<input name="frameRate" type="number" inputmode="decimal" placeholder=${`show: ${setup.frameRate.applied}`} value=${now.frameRate ?? ""}></label>
     <p>An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
-      the switcher: every output is black for some seconds. Program and preview come back, keys start off.</p>
+      the switcher: every output is black for some seconds. Program and preview come back, DSKs start off.</p>
     ${error}
     <div class="btns">
       ${removable ? html2`<button type="button" class="rmme" onclick=${remove}>remove ME</button>` : null}
@@ -2112,7 +2112,7 @@ function meCard(me) {
       <div><span class="name">${me.name}</span><span class="meta">${me.size[0]}×${me.size[1]}</span></div>
       ${info().show ? html2`<button onclick=${() => openMeSettings(me)}>settings</button>` : null}
     </div>
-    <div class="feeds">${feedsOf(me.keys ?? 2).map((feed) => feedButton(me, feed))}</div>
+    <div class="feeds">${feedsOf(me.dsks ?? 2).map((feed) => feedButton(me, feed))}</div>
   </div>`;
 }
 
@@ -2228,7 +2228,7 @@ function renderQuestion(question, answer) {
 }
 function renderResult(result, answer) {
   let me = info().mes[0];
-  let feed = result.goal === "fill" ? "program" : "keys";
+  let feed = result.goal === "fill" ? "program" : "dsks";
   function chooseMe(ev) {
     me = info().mes.find((m) => m.name === ev.target.value);
     draw();
@@ -2240,7 +2240,7 @@ function renderResult(result, answer) {
     answer({ me: me.name, feed });
   }
   function draw() {
-    const feeds = feedsOf(me.keys ?? 2);
+    const feeds = feedsOf(me.dsks ?? 2);
     if (!feeds.some((f) => f.id === feed)) feed = feeds[0].id;
     const fits = new RegExp(`^${me.size[1]}[pi]`).test(result.mode);
     morphChildren(dialog(), fragment`

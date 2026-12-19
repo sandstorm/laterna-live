@@ -17,7 +17,7 @@ pub struct Saved {
     pub mes: Option<Value>,
 }
 
-/// Keeps a configuration in memory: `read` gives it with the MEs saved since (name, size, keys, frame rate; the
+/// Keeps a configuration in memory: `read` gives it with the MEs saved since (name, size, DSKs, frame rate; the
 /// outputs follow a new name), `saved` what was saved.
 pub struct MemoryConfig {
     config: Mutex<ShowConfig>,
@@ -42,7 +42,7 @@ impl ConfigStore for MemoryConfig {
     }
     fn mes(&self) -> Option<Value> {
         let config = self.config.lock();
-        let mes: Vec<Value> = config.mes.iter().map(|me| serde_json::json!({"name": me.name, "keys": me.config.keys, "frameRate": me.config.frame_rate})).collect();
+        let mes: Vec<Value> = config.mes.iter().map(|me| serde_json::json!({"name": me.name, "dsks": me.config.dsks, "frameRate": me.config.frame_rate})).collect();
         Some(serde_json::json!({"frameRate": config.frame_rate, "mes": mes}))
     }
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
@@ -84,7 +84,7 @@ impl ConfigStore for MemoryConfig {
     }
 }
 
-/// An ME as `save_mes` takes it (`{"was", "name", "width", "height", "keys", "frameRate"}`): the old one's routes (on
+/// An ME as `save_mes` takes it (`{"was", "name", "width", "height", "dsks", "frameRate"}`): the old one's routes (on
 /// the new name) and window, the new settings.
 fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
     let name = me["name"].as_str().ok_or("an ME without a name")?.to_string();
@@ -94,7 +94,7 @@ fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
     spec.config = MeConfig {
         width: number("width").map(|w| w as i32),
         height: number("height").map(|h| h as i32),
-        keys: number("keys").map(|k| k as usize),
+        dsks: number("dsks").map(|k| k as usize),
         frame_rate: serde_json::from_value(me["frameRate"].clone()).ok(),
     };
     for route in spec.routes.iter_mut() {

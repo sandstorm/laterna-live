@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::show::config::MAX_KEYS;
+use crate::show::config::MAX_DSKS;
 use crate::show::settings::AutoRestart;
 use super::scene::{FrameRateCap, RenderScale};
 
@@ -55,7 +55,7 @@ impl Layout {
     }
 }
 
-/// A row name: "pvw", "pgm", "key1".."key8".
+/// A row name: "pvw", "pgm", "dsk1".."dsk8".
 pub fn row_name(k: &str) -> bool {
-    k == "pvw" || k == "pgm" || k.strip_prefix("key").and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| (1..=MAX_KEYS).contains(&n))
+    k == "pvw" || k == "pgm" || k.strip_prefix("dsk").and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| (1..=MAX_DSKS).contains(&n))
 }

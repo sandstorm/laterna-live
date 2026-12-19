@@ -14,7 +14,7 @@ address:
 http://show-mac.local:8600/?pin=4711
 ```
 
-Operate shows a grid: one column per scene, rows PVW (cued), PGM (on air) and the key layers, one strip per ME
+Operate shows a grid: one column per scene, rows PVW (cued), PGM (on air) and the DSKs (downstream keys), one strip per ME
 (a mix effects bus: an output with its own program, e.g. the LED wall). A press sends a small JSON message:
 
 ```rust

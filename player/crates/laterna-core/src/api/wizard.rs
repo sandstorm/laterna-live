@@ -150,7 +150,7 @@ mod tests {
         let answer = |v| serde_json::from_value::<WizardAnswer>(v).unwrap();
         assert_eq!(answer(json!({"pick": 2})), WizardAnswer::Pick { pick: 2 });
         assert_eq!(answer(json!({"go": "left"})), WizardAnswer::Go { go: Side::Left });
-        assert_eq!(answer(json!({"me": "A", "feed": "keys"})), WizardAnswer::OnAir { me: "A".into(), feed: "keys".into() });
+        assert_eq!(answer(json!({"me": "A", "feed": "dsks"})), WizardAnswer::OnAir { me: "A".into(), feed: "dsks".into() });
         assert!(serde_json::from_value::<WizardAnswer>(json!({"go": "up"})).is_err());
     }
 }
