@@ -262,7 +262,7 @@ impl Switcher {
 
     /// A measuring run's table (also of one that ended early), once; `renderer`: the GPU it ran on.
     pub fn measure_report(&self, renderer: &str) -> Option<String> {
-        let mut m = self.shared.measure.lock().take()?;
+        let m = self.shared.measure.lock().take()?;
         let s = self.handle.snapshot();
         let me = s.mes.get(m.me)?;
         let window = match me.window {

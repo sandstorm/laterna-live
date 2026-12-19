@@ -67,17 +67,15 @@ impl Reopen {
     pub fn idle(&mut self) {
         self.at = None;
     }
-    pub fn due(&mut self) -> bool {
-        if self.job.is_some() {
-            return false;
+    /// Something is down: the next try after the wait, unless one is set already.
+    pub fn down(&mut self) {
+        if self.at.is_none() {
+            self.again();
         }
-        match self.at {
-            Some(t) => Instant::now() >= t,
-            None => {
-                self.again();
-                false
-            }
-        }
+    }
+    /// A try is due now (none while one runs).
+    pub fn due(&self) -> bool {
+        self.job.is_none() && self.at.is_some_and(|t| Instant::now() >= t)
     }
     /// Seconds until the next try (0: trying).
     pub fn seconds(&self) -> u64 {
@@ -121,6 +119,7 @@ mod tests {
     #[test]
     fn waits_longer_for_one_that_keeps_failing() {
         let mut r = Reopen::default();
+        r.down();
         assert!(!r.due(), "the first failure: after the wait");
         assert_eq!(r.seconds(), 3);
         for s in [3, 6, 12, 24, 48, 60, 60] {

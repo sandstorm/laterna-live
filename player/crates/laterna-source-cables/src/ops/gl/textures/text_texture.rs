@@ -265,8 +265,8 @@ impl Op for TextTextureV6 {
     }
 
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
-        if e.cgl.fonts.version != self.font_version {
-            self.font_version = e.cgl.fonts.version;
+        if e.cgl.fonts.version() != self.font_version {
+            self.font_version = e.cgl.fonts.version();
             self.needs_refresh = true;
         }
         if self.needs_refresh {
@@ -767,8 +767,8 @@ impl Op for TextTextureV5 {
     }
 
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
-        if e.cgl.fonts.version != self.font_version {
-            self.font_version = e.cgl.fonts.version;
+        if e.cgl.fonts.version() != self.font_version {
+            self.font_version = e.cgl.fonts.version();
             self.needs_refresh = true;
         }
         if self.needs_refresh {
@@ -1059,8 +1059,8 @@ impl Op for TextTextureV34 {
     }
 
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
-        if e.cgl.fonts.version != self.font_version {
-            self.font_version = e.cgl.fonts.version;
+        if e.cgl.fonts.version() != self.font_version {
+            self.font_version = e.cgl.fonts.version();
             self.needs_refresh = true;
         }
         if self.canvas_w as f64 != self.size(e).0 {
@@ -1153,7 +1153,7 @@ pub fn text_texture_v2(b: &mut Builder) -> Box<dyn Op> {
 
 impl TextTextureV12 {
     fn refresh(&mut self, e: &mut Engine) {
-        self.font_version = e.cgl.fonts.version;
+        self.font_version = e.cgl.fonts.version();
         let (tw, th) = (e.num(self.tex_width), e.num(self.tex_height));
         let mut c = Canvas::new((tw.max(0.0) as usize).max(1), (th.max(0.0) as usize).max(1));
         let (cw, ch) = (c.w as f64, c.h as f64);
@@ -1221,7 +1221,7 @@ impl Op for TextTextureV12 {
 
     /// patch event "fontLoaded" (v2) / the browser swapping in a loaded font (v1): refresh()
     fn before_frame(&mut self, e: &mut Engine, _now: f64) {
-        if self.loaded && e.cgl.fonts.version != self.font_version {
+        if self.loaded && e.cgl.fonts.version() != self.font_version {
             self.refresh(e);
         }
     }

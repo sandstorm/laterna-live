@@ -154,12 +154,13 @@ impl Measure {
     }
 
     /// The table. `about`: the conditions, for its first line.
-    pub fn report(&mut self, about: &str) -> String {
-        self.rows.sort_by(|a, b| b.badness().total_cmp(&a.badness()));
-        let wide = self.rows.iter().map(|r| r.id.chars().count()).max().unwrap_or(0).max(5);
+    pub fn report(&self, about: &str) -> String {
+        let mut rows: Vec<&Row> = self.rows.iter().collect();
+        rows.sort_by(|a, b| b.badness().total_cmp(&a.badness()));
+        let wide = rows.iter().map(|r| r.id.chars().count()).max().unwrap_or(0).max(5);
         let mut t = format!("{}\n{} of {} patches measured, {} s each, the worst first\nsmooth: no frame dropped (a dropped frame: the picture before it stays on for one more)\n\n", about, self.rows.len(), self.patches, self.settings.each);
         let _ = writeln!(t, "{:wide$}  smooth  dropped/s  frames/s  headroom  limit    ms/frame   max  computing  waiting   GPU  mixer GPU", "patch");
-        for r in &self.rows {
+        for r in rows {
             t.push_str(&r.line(wide));
             if let Some(n) = r.first {
                 let _ = writeln!(t, "{:wide$}    measured twice; {:.1} dropped/s the first time{}", "", n, if r.dropped() > 0.0 { "" } else { ": something else was in its way" });

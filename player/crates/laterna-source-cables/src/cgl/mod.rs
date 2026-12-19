@@ -62,12 +62,12 @@ pub struct Cgl {
     /// cgl.currentTextureEffect (set by ImageCompose ops while their children run)
     pub current_effect: Option<std::rc::Rc<std::cell::RefCell<crate::texture::TextureEffect>>>,
     effect_mesh: Option<Mesh>,
-    empty_texture: Option<std::rc::Rc<crate::texture::Texture>>,
+    empty_texture: std::cell::OnceCell<std::rc::Rc<crate::texture::Texture>>,
     /// Texture.getRandomTexture (cgl.randomTexture): created by Engine::random_texture
     pub random_texture: Option<std::rc::Rc<crate::texture::Texture>>,
     /// Texture.getTempTexture (cgl.tempTexture): created by Engine::temp_texture
     pub temp_texture: Option<std::rc::Rc<crate::texture::Texture>>,
-    black_texture: Option<std::rc::Rc<crate::texture::Texture>>,
+    black_texture: std::cell::OnceCell<std::rc::Rc<crate::texture::Texture>>,
     // --- lights ---
     /// cgl.tempData.lightStack: light ops push while their children run, materials read it
     pub light_stack: Vec<Light>,
@@ -155,10 +155,10 @@ impl Cgl {
             fb_stack: vec![],
             current_effect: None,
             effect_mesh: None,
-            empty_texture: None,
+            empty_texture: Default::default(),
             random_texture: None,
             temp_texture: None,
-            black_texture: None,
+            black_texture: Default::default(),
             light_stack: vec![], // --- lights ---
             pbr_env_stack: vec![],
         };
@@ -230,22 +230,20 @@ impl Cgl {
     }
 
     /// CGL.Texture.getBlackTexture: 8x8 opaque black, nearest, repeat
-    pub fn black_texture(&mut self) -> std::rc::Rc<crate::texture::Texture> {
-        if self.black_texture.is_none() {
-            use crate::texture::*;
-            let px: Vec<u8> = (0..8 * 8).flat_map(|_| [0, 0, 0, 255]).collect();
-            self.black_texture = Some(Texture::new(&self.gl, 8, 8, Filter::Nearest, Wrap::Repeat, PixelFormat::Rgba8, Some(&px)));
-        }
-        self.black_texture.clone().unwrap()
+    pub fn black_texture(&self) -> std::rc::Rc<crate::texture::Texture> {
+        use crate::texture::*;
+        self.black_texture
+            .get_or_init(|| {
+                let px: Vec<u8> = (0..8 * 8).flat_map(|_| [0, 0, 0, 255]).collect();
+                Texture::new(&self.gl, 8, 8, Filter::Nearest, Wrap::Repeat, PixelFormat::Rgba8, Some(&px))
+            })
+            .clone()
     }
 
     /// CGL.Texture.getEmptyTexture: 8x8 transparent black, nearest, repeat
-    pub fn empty_texture(&mut self) -> std::rc::Rc<crate::texture::Texture> {
-        if self.empty_texture.is_none() {
-            use crate::texture::*;
-            self.empty_texture = Some(Texture::new(&self.gl, 8, 8, Filter::Nearest, Wrap::Repeat, PixelFormat::Rgba8, Some(&[0u8; 8 * 8 * 4])));
-        }
-        self.empty_texture.clone().unwrap()
+    pub fn empty_texture(&self) -> std::rc::Rc<crate::texture::Texture> {
+        use crate::texture::*;
+        self.empty_texture.get_or_init(|| Texture::new(&self.gl, 8, 8, Filter::Nearest, Wrap::Repeat, PixelFormat::Rgba8, Some(&[0u8; 8 * 8 * 4]))).clone()
     }
 
     // -- texture effects ------------------------------------------------------------------------

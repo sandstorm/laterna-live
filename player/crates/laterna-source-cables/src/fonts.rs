@@ -7,6 +7,7 @@
 //! installed later is found after a restart.
 
 use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -180,13 +181,14 @@ pub struct FaceEntry {
 
 #[derive(Default)]
 pub struct FontDb {
-    loaded: HashMap<(String, u16), Option<Arc<LoadedFont>>>,
+    /// what `get_weight` found, by (family list, weight)
+    loaded: RefCell<HashMap<(String, u16), Option<Arc<LoadedFont>>>>,
     // --- text ---
     /// document.fonts FontFace entries added by Ops.Html.FontFile: (css family, lowercase) -> font.
     /// They win over system fonts of the same name.
     registered: Vec<(String, Arc<LoadedFont>)>,
     /// bumped whenever a FontFace is added or removed (the "fontLoaded" patch event)
-    pub version: u64,
+    version: u64,
 }
 
 /// CSS font-weight keyword or number
@@ -200,9 +202,9 @@ pub fn css_weight(w: &str) -> u16 {
 
 impl FontDb {
     /// Resolves a CSS font family list at a weight (regular = 400), with fallbacks.
-    pub fn get_weight(&mut self, css_family: &str, weight: u16) -> Option<Arc<LoadedFont>> {
+    pub fn get_weight(&self, css_family: &str, weight: u16) -> Option<Arc<LoadedFont>> {
         let key = (css_family.to_string(), weight);
-        if let Some(f) = self.loaded.get(&key) {
+        if let Some(f) = self.loaded.borrow().get(&key) {
             return f.clone();
         }
         let mut candidates: Vec<String> = vec![];
@@ -216,7 +218,7 @@ impl FontDb {
         // --- text --- FontFace entries (document.fonts) before system fonts
         if let Some((_, f)) = candidates.iter().find_map(|c| self.registered.iter().find(|(n, _)| n == c)) {
             let font = Some(f.clone());
-            self.loaded.insert(key, font.clone());
+            self.loaded.borrow_mut().insert(key, font.clone());
             return font;
         }
         // (reads files)
@@ -228,12 +230,17 @@ impl FontDb {
                 .min_by_key(|f| (f.italic, (f.weight as i32 - weight as i32).abs()))
         });
         let font = face.and_then(|f| laterna_base_gl::without_turn(|| LoadedFont::load(&f.path)).ok());
-        self.loaded.insert(key, font.clone());
+        self.loaded.borrow_mut().insert(key, font.clone());
         font
     }
 
-    pub fn get(&mut self, css_family: &str) -> Option<Arc<LoadedFont>> {
+    pub fn get(&self, css_family: &str) -> Option<Arc<LoadedFont>> {
         self.get_weight(css_family, 400)
+    }
+
+    /// Changes whenever a FontFace is added or removed (the "fontLoaded" patch event).
+    pub fn version(&self) -> u64 {
+        self.version
     }
 
     // --- text ---
@@ -244,7 +251,7 @@ impl FontDb {
         let fam = family.trim().to_lowercase();
         self.registered.retain(|(n, _)| *n != fam);
         self.registered.push((fam, font));
-        self.loaded.clear();
+        self.loaded.get_mut().clear();
         self.version += 1;
         Ok(())
     }
@@ -255,7 +262,7 @@ impl FontDb {
         let n = self.registered.len();
         self.registered.retain(|(f, _)| *f != fam);
         if self.registered.len() != n {
-            self.loaded.clear();
+            self.loaded.get_mut().clear();
             self.version += 1;
         }
     }
@@ -400,11 +407,11 @@ mod tests {
 
         let mut db = FontDb::default();
         db.register("My Font", &p).unwrap();
-        assert_eq!(db.version, 1);
+        assert_eq!(db.version(), 1);
         let f = db.get("\"My Font\"").unwrap();
         assert!(measure(&f, 100.0, "cables") > 100.0);
         db.unregister("my font");
-        assert_eq!(db.version, 2);
+        assert_eq!(db.version(), 2);
 
         // another engine gets the same font, not a copy
         let mut other = FontDb::default();

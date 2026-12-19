@@ -340,6 +340,7 @@ impl Me {
         if !self.outputs.down.iter().any(|(_, e)| e.retried()) {
             return self.outputs.reopen.idle();
         }
+        self.outputs.reopen.down();
         if !self.outputs.reopen.due() {
             return;
         }

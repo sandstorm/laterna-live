@@ -315,8 +315,8 @@ impl Op for TextMeshV2 {
 
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
         // --- text --- patch event "fontLoaded" (a FontFile added or removed a font)
-        if e.cgl.fonts.version != self.font_version {
-            self.font_version = e.cgl.fonts.version;
+        if e.cgl.fonts.version() != self.font_version {
+            self.font_version = e.cgl.fonts.version();
             self.create_texture = true;
             self.create_mesh = true;
         }
