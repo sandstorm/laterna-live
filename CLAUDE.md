@@ -148,7 +148,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
     (requests that wait for their answer), `socket` (Operate's WebSocket), `pin`, `address`, `http`, `ui_files` (the
     compiled-in pages and bundles), `app` (manifest, icon), `images` (image choices and uploads)), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
-    `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
+    `-control-editor` (the cables editor's file backend; the binary hands it the native op list).
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (the modules and
   `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `run_switcher.rs` (the show config from show.json
   or a folder, the switcher's `Config`, the shell started), `outputs.rs` (the `OutputFactory`: DeckLink, Syphon,

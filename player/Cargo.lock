@@ -1157,12 +1157,10 @@ dependencies = [
 name = "laterna"
 version = "0.1.0"
 dependencies = [
- "arc-swap",
  "clap",
  "core-graphics",
  "fern",
  "foreign-types",
- "gltf",
  "laterna-algo-audio-beat",
  "laterna-algo-audio-levels",
  "laterna-algo-frametime",
@@ -1187,8 +1185,6 @@ dependencies = [
  "raw-window-handle",
  "serde_json",
  "winit",
- "zune-core",
- "zune-png",
 ]
 
 [[package]]

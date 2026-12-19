@@ -12,7 +12,6 @@ pub enum ShowDir {
     /// show.json in it, else one ME over its subfolders
     Show(PathBuf),
     /// one ME over its subfolders
-    #[cfg_attr(not(feature = "live"), allow(dead_code))]
     Folder(PathBuf),
 }
 
@@ -25,7 +24,6 @@ pub fn measure_settings(each: u64, only: Vec<String>, out: Option<PathBuf>) -> M
 }
 
 /// The switcher: the MEs of <dir>/show.json, or one ME over a folder; `measure`: `laterna measure`.
-#[cfg(feature = "live")]
 pub fn run(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(), String> {
     use laterna_base_media::audio;
     use laterna_core::Rate;
@@ -89,12 +87,6 @@ pub fn run(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
     restart::after(shell::run(options, start), config.as_deref())
 }
 
-#[cfg(not(feature = "live"))]
-pub fn run(_dir: ShowDir, _f: &SwitcherArgs, _measure: Option<Measure>) -> Result<(), String> {
-    Err("the switcher: built without the \"live\" feature".into())
-}
-
-#[cfg(feature = "live")]
 mod live {
     use std::collections::HashMap;
     use std::path::PathBuf;

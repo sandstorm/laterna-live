@@ -4,32 +4,23 @@
 //!
 //! This file parses the command line (cli.rs) and hands it to the switcher (run_switcher.rs) or `laterna devices`.
 
-#[cfg(feature = "live")]
 mod beat_listener;
 mod cli;
 mod decklink;
 mod devices;
 mod display;
-#[cfg(feature = "live")]
 mod logger;
-#[cfg(feature = "live")]
 mod outputs;
 mod paths;
 mod png_sequence;
-#[cfg(feature = "live")]
 mod restart;
 mod run_switcher;
-#[cfg(feature = "live")]
 mod shell;
-#[cfg(feature = "live")]
 mod show_folder;
 mod source_kinds;
-#[cfg(feature = "live")]
 mod source_loader;
 mod stop;
-#[cfg(feature = "live")]
 mod surfaces;
-#[cfg(feature = "live")]
 mod thumbnails;
 mod window;
 

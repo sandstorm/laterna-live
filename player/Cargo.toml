@@ -40,19 +40,17 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-default = ["syphon", "decklink", "live", "video"]
+default = ["syphon", "decklink", "video"]
 # macOS: Syphon server (output) and client (input): crates/laterna-io-syphon
 syphon = ["dep:laterna-io-syphon"]
 # macOS + Linux: Blackmagic DeckLink output: crates/laterna-io-decklink (driver, Desktop Video, loaded at run time)
 decklink = ["dep:laterna-io-decklink"]
-# live: the switcher (terminal UI + multiview window)
-live = ["dep:libc", "dep:laterna-algo-audio-beat", "dep:laterna-algo-audio-levels", "dep:laterna-control-web", "dep:laterna-control-apc", "dep:laterna-control-editor"]
 # Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
 video = ["laterna-base-media/video", "laterna-source-cables/video"]
 
 [dependencies]
-laterna-algo-audio-beat = { path = "crates/laterna-algo-audio-beat", optional = true } # live: the tempo of the sound
-laterna-algo-audio-levels = { path = "crates/laterna-algo-audio-levels", optional = true } # live: the levels of the sound
+laterna-algo-audio-beat = { path = "crates/laterna-algo-audio-beat" } # the tempo of the sound
+laterna-algo-audio-levels = { path = "crates/laterna-algo-audio-levels" } # the levels of the sound
 laterna-algo-frametime = { path = "crates/laterna-algo-frametime" }
 laterna-base-gl = { path = "crates/laterna-base-gl" }
 laterna-base-media = { path = "crates/laterna-base-media", default-features = false }
@@ -63,21 +61,17 @@ laterna-source-shadertoy = { path = "crates/laterna-source-shadertoy" }
 laterna-core = { path = "crates/laterna-core" }
 laterna-switcher = { path = "crates/laterna-switcher" }
 laterna-store-folder = { path = "crates/laterna-store-folder" }
-laterna-control-web = { path = "crates/laterna-control-web", optional = true }
-laterna-control-apc = { path = "crates/laterna-control-apc", optional = true }
-laterna-control-editor = { path = "crates/laterna-control-editor", optional = true }
-arc-swap = "1"
+laterna-control-web = { path = "crates/laterna-control-web" }
+laterna-control-apc = { path = "crates/laterna-control-apc" }
+laterna-control-editor = { path = "crates/laterna-control-editor" }
 parking_lot = "0.12"
 laterna-io-decklink = { path = "crates/laterna-io-decklink", optional = true }
 laterna-io-syphon = { path = "crates/laterna-io-syphon", optional = true }
 serde_json = "1"
-zune-core = "0.5"
-zune-png = "0.5.2"
 winit = "0.30"
 raw-window-handle = "0.6"
-gltf = { version = "1.4.1", default-features = false, features = ["names"] } # main.rs: GLB of a patch export
 clap = { version = "4.6", features = ["derive"] } # the command line
-libc = { version = "0.2", optional = true } # live: stderr into the terminal UI's log
+libc = "0.2" # signals: quitting on Ctrl-C (stop.rs)
 log = "0.4"
 fern = "0.7" # the log to stderr, a file and the last lines
 

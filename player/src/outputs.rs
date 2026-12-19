@@ -6,7 +6,6 @@ use crate::png_sequence;
 
 /// The outputs of a live ME's routes (no windows), in their order; the DeckLink ones open together (one playback
 /// group: they start on the same frame).
-#[cfg(feature = "live")]
 pub fn me_outputs(routes: &[laterna_core::show::route::Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
     use laterna_core::show::route::Sink;
     let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();

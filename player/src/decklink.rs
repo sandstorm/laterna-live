@@ -31,13 +31,12 @@ pub fn list() -> Result<(), String> {
 
 /// The DeckLink wizard in Setup (laterna-switcher's switcher::setup), remembering the connectors in
 /// ~/.config/laterna/decklink-connectors.json.
-#[cfg(all(feature = "live", any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+#[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 pub fn wizard(simulate: bool, ask: &mut dyn FnMut(serde_json::Value) -> Result<serde_json::Value, String>) -> Result<serde_json::Value, String> {
     laterna_io_decklink::wizard::page(simulate, crate::paths::config_file("decklink-connectors.json").as_deref(), ask)
 }
 
 /// The DeckLink devices (index, name, output modes) for Setup; none without the driver.
-#[cfg(feature = "live")]
 pub fn devices() -> Vec<(String, String, Vec<String>)> {
     #[allow(unused_mut)]
     let mut out: Vec<(String, String, Vec<String>)> = vec![];
