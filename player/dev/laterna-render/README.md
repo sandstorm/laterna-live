@@ -9,7 +9,7 @@ corpus op table. It links only the content crates, not the switcher or the outpu
 
 - The clock: frame k of a patch runs at 10 s + k/60 s (the reference page starts its clock at 10 s); a shader's
   frame k at k/60 s. `--load-frames` repeats t=0 as the reference did while loading.
-- Picking the content from the file (`patch.json`, `.fs`, `image.glsl`; `player/src/sources.rs`, shared with the switcher).
+- Picking the content from the file (`patch.json`, `.fs`, `image.glsl`; `player/src/content_kinds.rs`, shared with the switcher).
 - A headless GLES3 context, readback to PNG, the fixed `Math.random` seed (`--seed` changes it).
 
 ## Interface (CLI)

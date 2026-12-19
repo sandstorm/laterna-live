@@ -213,7 +213,7 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Open from docs/agent-notes/review-2026-12-16.md: S6 (PIN length, lockout), then P9 (video decoder threads, measure).
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
-- [x] Setup: DeckLink wizard on the web page (live/setup.rs).
+- [x] Setup: DeckLink wizard on the web page (live/decklink_wizard.rs).
 - [x] The wizard on the page works with the real card (owner, 2026-12-19); the terminal `decklink-setup` is gone.
 - [ ] Later: what `play` did and the switcher does not (`play` was removed 2026-12-19): play a single `patch.json` given
       as a file (today it has to sit in a show folder), and reload on save without the editor (`--watch`; today only
