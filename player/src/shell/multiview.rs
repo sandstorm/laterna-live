@@ -10,7 +10,7 @@ use laterna_switcher::render::multiview::Multiview;
 use laterna_core::show::route;
 use laterna_switcher::switcher::Switcher;
 
-use super::windows::MeWindow;
+use super::me_windows::MeWindow;
 use super::Shell;
 
 /// The multiview's frame rate (the main thread's pace; the outputs run at their MEs').

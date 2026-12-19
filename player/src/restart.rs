@@ -5,7 +5,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Set when `run` ended to start again (main.rs then calls `start_again`).
+/// Set when `run` ended to start again (read by `after`).
 static AGAIN: AtomicBool = AtomicBool::new(false);
 /// The MEs run: an error from here on is not one of their setup.
 static STARTED: AtomicBool = AtomicBool::new(false);

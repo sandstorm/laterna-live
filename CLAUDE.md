@@ -140,15 +140,21 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     laterna-switcher or each other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; UI JSON to
     `Command`, `Snapshot` to UI JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
-  In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (CLI, the output
-  factory, the switcher's `Config` and ports), `source_loader.rs` (`SourceKinds`: the three source crates as
-  `SourceLoader`), `show_folder.rs` (a show folder as `Show`), `surfaces.rs` (the Web UI, editor, APC, sound
-  input and thumbnails started beside the switcher, `Workers` dropped in reverse order), `logger.rs` (`fern`: stderr, the log file, the last lines for the Web UI),
-  `restart.rs` (another number of MEs: start the process again), `thumbnails.rs`, `beat_listener.rs` (the sound input for `Beat`),
-  `display.rs` (display modes, the display link as `DisplayRefreshes`), `window.rs`. In `player/src/shell`: `mod.rs`
-  (winit's event loop, starts the `Switcher`, quits), `keys.rs` (keys and `--demo` scripts as `KeyAction`s →
-  `Command`s), `windows.rs` (the `Windows` port: output windows and their displays), `multiview.rs` (presents laterna-switcher's
-  `Multiview`, `--snap`, a test run's verdict).
+  In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (the modules and
+  `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `run_switcher.rs` (the show config from show.json
+  or a folder, the switcher's `Config`, the shell started), `outputs.rs` (the `OutputFactory`: DeckLink, Syphon,
+  PNG), `decklink.rs` (device lists, the wizard for Setup), `devices.rs` (`laterna devices`), `source_loader.rs`
+  (`SourceKinds`: the three source crates as `SourceLoader`), `show_folder.rs` (a show folder as `Show`),
+  `surfaces.rs` (the Web UI, editor, APC, sound input and thumbnails started beside the switcher, `Workers` dropped in
+  reverse order), `logger.rs` (`fern`: stderr, the log file, the last lines for the Web UI), `restart.rs` (another
+  number of MEs: start the process again), `thumbnails/` (the worker; `shot`: laterna-render in a process; `picture`),
+  `beat_listener.rs` (the sound input for `Beat`), `display/` (`mode`: modes and advice; macOS: `mac_modes` switching,
+  `link`: the display link as `DisplayRefreshes`, `awake`), `window.rs`. In `player/src/shell` (one `Shell` in
+  `state.rs`, its methods by concern): `run.rs` (winit's event loop or the headless loop, quitting), `start.rs`
+  (starts the `Switcher`, the multiview window), `events.rs`, `step.rs`, `keys.rs` (keys and `--demo` scripts as
+  `KeyAction`s → `Command`s), `window_port.rs` (the `Windows` port), `window_asks.rs`, `output_window.rs`,
+  `me_windows.rs`, `display_fit.rs` (output windows and their displays), `multiview.rs` (presents
+  laterna-switcher's `Multiview`, `--snap`, a test run's verdict).
   The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only source + base. Diagnostics are cargo examples in the crate they test
   (`laterna-source-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`

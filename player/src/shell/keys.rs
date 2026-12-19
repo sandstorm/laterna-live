@@ -3,6 +3,11 @@
 //!   Tab: next ME   ↑/↓ select   Enter or 1-9: cue to PVW   Ctrl+1-9: straight to PGM (a hot cut; PVW stays)
 //!   Space: AUTO   C: CUT   B: FTB   +/-: rate   E: the selected patch in the editor   D: automix   S: rescan
 //!   O: output window   F: fullscreen   T: on top   P: snap   Q twice: quit
+//!
+//! `--demo "<script>"` presses keys at fixed times, once: "0.5:2 1:space 2.2:snap 3:b 4:tab" (names: space, enter,
+//! up, down, tab, ctrl+1..9, key1-auto …, bright-50 (the ME at 50 %), or the key's character; `snap` writes the
+//! multiview to `--snap <dir>`/snap_N.png). `--seconds` quits after that long. Together with `--no-window` this is
+//! the switcher's test.
 
 use std::time::Instant;
 
