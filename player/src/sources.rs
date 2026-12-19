@@ -1,12 +1,14 @@
 //! What a show folder can hold and how it becomes content: a cables patch (`patch.json`), an ISF shader
-//! (`<name>.fs`) or Shadertoy code (`image.glsl`). Used by the switcher's sources and by `render`.
+//! (`<name>.fs`) or Shadertoy code (`image.glsl`). Used by the switcher's sources and by laterna-render (which
+//! includes this file).
 
 use laterna_cables::Patch;
 use laterna_core::content::Content;
 use laterna_core::gl::Headless;
 
-/// The frame protocol's clock base for cables patches (main.rs).
-const CLOCK_BASE: f64 = crate::CLOCK_BASE;
+/// The frame protocol's clock base for cables patches: frame k runs at 10 s + k/60 s (the reference page starts
+/// its clock at 10 s; docs/protocol.md).
+pub const CLOCK_BASE: f64 = 10.0;
 
 /// What a source folder holds.
 #[derive(Clone, Copy, Debug, PartialEq)]

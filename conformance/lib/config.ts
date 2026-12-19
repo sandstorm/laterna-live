@@ -21,5 +21,8 @@ export const paths = {
   /** its reference page (WebGL2), kept out of static/ so it does not touch the other references' keys */
   shaderRef: resolve(root, "conformance", "shader-ref"),
   out: env("CONFORMANCE_OUT", "out"),
-  player: env("PLAYER", "player/target/release/laterna"),
+  /** laterna-render: render, bench, list-ops (docs/protocol.md) */
+  player: env("PLAYER", "player/target/release/laterna-render"),
+  /** the laterna binary: the switcher, play */
+  laterna: env("LATERNA", "player/target/release/laterna"),
 };

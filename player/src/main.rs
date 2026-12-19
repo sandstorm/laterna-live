@@ -1,10 +1,7 @@
 #![allow(dead_code)] // parts of the CGL port are not used by the current op set yet
 //! laterna (Laterna Live): live video and shader player; runs cables patches, ISF and Shadertoy shaders without a browser or JavaScript engine.
 //!
-//! Conformance CLI (see docs/protocol.md):
-//!   laterna list-ops
-//!   laterna render --patch <file> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>]
-//!   laterna bench  --patch <file> --out <file.json> --width <w> --height <h> --frames <n> [--warmup <n>] [--no-draw]
+//! Renders for conformance, thumbnails and stills: the laterna-render binary (player/dev/laterna-render).
 //!
 //! Window (real time, F = fullscreen, Esc = quit):
 //!   laterna play --patch <file> [--assets <dir>] [--width 1920 --height 1080] [--fullscreen] [--display <n>] [--no-vsync]
@@ -63,17 +60,12 @@ use laterna_core::{audio, gl, image, mixer, pack, png};
 use std::collections::HashMap;
 use std::time::Instant;
 
-/// The protocol clock: frame k runs at 10 s + k/60 s (the reference page starts its clock at 10 s).
-const CLOCK_BASE: f64 = 10.0;
-const FPS: f64 = 60.0;
+use sources::CLOCK_BASE;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let result = match args.get(1).map(|s| s.as_str()) {
-        Some("list-ops") => list_ops(),
         Some("audio-list") => audio::list(),
-        Some("render") => flags_of("render", &args[2..]).and_then(|f| render(&f)),
-        Some("bench") => flags_of("bench", &args[2..]).and_then(|f| bench(&f)),
         Some("play") => flags_of("play", &args[2..]).and_then(|f| play(&f)),
         Some("live") => flags_of("live", &args[2..]).and_then(|f| live(&f)),
         Some("gpu-probe") => flags_of("gpu-probe", &args[2..]).and_then(|f| gpu_probe::run(&f)),
@@ -90,7 +82,7 @@ fn main() {
             Ok(())
         }
         Some("syphon-grab") => flags_of("syphon-grab", &args[2..]).and_then(|f| syphon_grab(&f)),
-        _ => Err("usage: laterna list-ops | render ... | bench ... | play ... | live ... | gpu-probe (see docs/protocol.md)".into()),
+        _ => Err("usage: laterna play ... | live ... | gpu-probe ... (renders: laterna-render)".into()),
     };
     if let Err(e) = result {
         eprintln!("error: {}", e);
@@ -99,9 +91,7 @@ fn main() {
 }
 
 /// The flags each command reads; any other is an error (a typo like --fullscren would otherwise be ignored).
-const KNOWN_FLAGS: [(&str, &[&str]); 6] = [
-    ("render", &["patch", "out", "width", "height", "frames", "assets", "load-frames", "no-draw", "seed", "params", "pace"]),
-    ("bench", &["patch", "out", "width", "height", "frames", "warmup", "assets", "no-draw"]),
+const KNOWN_FLAGS: [(&str, &[&str]); 4] = [
     ("play", &[
         "patch", "assets", "width", "height", "fullscreen", "display", "no-vsync", "syphon", "decklink", "no-window", "fps", "seconds",
         "watch", "control", "audio-in", "seed",
@@ -161,24 +151,6 @@ fn flag<T: std::str::FromStr>(f: &HashMap<String, String>, k: &str, default: Opt
         Some(v) => v.parse().map_err(|_| format!("bad value for --{}: {}", k, v)),
         None => default.ok_or(format!("missing --{}", k)),
     }
-}
-
-fn list_ops() -> Result<(), String> {
-    let mut names: Vec<_> = ops::registry().keys().copied().collect();
-    names.sort();
-    println!("[{}]", names.iter().map(|n| format!("\"{}\"", n)).collect::<Vec<_>>().join(","));
-    Ok(())
-}
-
-fn load(f: &HashMap<String, String>) -> Result<(engine::Engine, gl::Headless, engine::LoadReport), String> {
-    let path: String = flag(f, "patch", None)?;
-    let width: i32 = flag(f, "width", Some(640))?;
-    let height: i32 = flag(f, "height", Some(360))?;
-    let headless = gl::Headless::new(width, height)?;
-    let (mut e, report) = load_patch(&headless, &path, f.get("assets"))?;
-    e.cgl.target_fbo = headless.fbo;
-    e.cgl.skip_draws = f.contains_key("no-draw");
-    Ok((e, headless, report))
 }
 
 /// One patch engine on an existing GL context.
@@ -562,161 +534,6 @@ fn syphon_grab(_f: &HashMap<String, String>) -> Result<(), String> {
     syphon_list()
 }
 
-/// "1,30,60" or "1-180" (inclusive) or a mix of both.
-fn frame_list(spec: &str) -> Result<Vec<u64>, String> {
-    let mut v = vec![];
-    for part in spec.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
-        let bad = || format!("bad frame spec: {}", part);
-        if let Some((a, b)) = part.split_once('-') {
-            let (a, b): (u64, u64) = (a.parse().map_err(|_| bad())?, b.parse().map_err(|_| bad())?);
-            v.extend(a..=b);
-        } else {
-            v.push(part.parse().map_err(|_| bad())?);
-        }
-    }
-    Ok(v)
-}
-
-/// `render --pace <ms>`: a pause after each frame, at least that long and five times what the frame took, so that the GPU
-/// is free for a show most of the time (its scheduler knows no priority of ours).
-fn pause(gl: &gl::Headless, began: Instant, pace: u64) {
-    if pace > 0 {
-        unsafe { (gl.gl.Finish)() };
-        std::thread::sleep(std::time::Duration::from_millis(pace).max(began.elapsed() * 5));
-    }
-}
-
-/// `render` for a shader (an ISF .fs, Shadertoy image.glsl): frame k at k / FPS seconds, as for patches;
-/// `--params '{"name": value}'` sets its controls before the first frame. report.json as for patches (no ops).
-fn render_shader(f: &HashMap<String, String>, path: &str) -> Result<(), String> {
-    let out: String = flag(f, "out", None)?;
-    let frames = frame_list(&flag::<String>(f, "frames", Some("1,30,60,120".into()))?)?;
-    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    let headless = gl::Headless::new(flag(f, "width", Some(640))?, flag(f, "height", Some(360))?)?;
-    let mut c = sources::open(&headless, path)?;
-    if let Some(p) = f.get("params") {
-        let v: serde_json::Value = serde_json::from_str(p).map_err(|e| format!("--params: {}", e))?;
-        for (name, value) in v.as_object().ok_or("--params: a JSON object {name: value}")? {
-            c.set_param(name, value);
-        }
-    }
-    headless.bind_default();
-    let mut sink = output::PngSequence { dir: out.clone(), frames: frames.clone() };
-    let mut errors = vec![];
-    let pace = flag(f, "pace", Some(0))?;
-    for k in 1..=*frames.iter().max().unwrap_or(&0) {
-        let began = Instant::now();
-        c.frame(k as f64 / FPS, headless.fbo);
-        errors.extend(c.take_log());
-        sink.present(&headless, headless.fbo, k)?;
-        pause(&headless, began, pace);
-    }
-    errors.extend(c.note());
-    let list = errors.iter().map(|s| json_string(s)).collect::<Vec<_>>().join(",");
-    std::fs::write(format!("{}/report.json", out), format!("{{\"unsupportedOps\":[],\"errors\":[{}],\"renderer\":{}}}\n", list, json_string(&headless.gl.string(gl::RENDERER))))
-        .map_err(|e| e.to_string())
-}
-
-fn render(f: &HashMap<String, String>) -> Result<(), String> {
-    let path: String = flag(f, "patch", None)?;
-    if sources::Kind::of(std::path::Path::new(&path)) != sources::Kind::Cables {
-        return render_shader(f, &path);
-    }
-    let out: String = flag(f, "out", None)?;
-    seed_random(f, false)?;
-    let frames = frame_list(&flag::<String>(f, "frames", Some("1,30,60,120".into()))?)?;
-    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    let (mut e, headless, report) = load(f)?;
-    headless.bind_default();
-    let last = *frames.iter().max().unwrap_or(&0);
-    let mut sink = output::PngSequence { dir: out.clone(), frames: frames.clone() };
-    let trace = std::env::var_os("CONF_TRACE_RANDOM").is_some();
-    if trace {
-        eprintln!("random draws after load: {}", engine::random_draws());
-    }
-    // frames the reference ran at t=0 while its loading looked stalled (meta.json loadFrames)
-    let load_frames: u64 = flag(f, "load-frames", Some(0))?;
-    for _ in 0..load_frames {
-        e.frame(CLOCK_BASE);
-    }
-    e.loading = false;
-    let pace = flag(f, "pace", Some(0))?;
-    for k in 1..=last {
-        let began = Instant::now();
-        e.frame(CLOCK_BASE + k as f64 / FPS);
-        if trace {
-            eprintln!("random draws after frame {}: {}", k, engine::random_draws());
-        }
-        sink.present(&headless, headless.fbo, k)?;
-        pause(&headless, began, pace);
-    }
-    let mut errors = e.log.clone();
-    errors.extend(e.cgl.errors.iter().cloned());
-    errors.extend(report.warnings.iter().cloned());
-    let list = |v: &[String]| v.iter().map(|s| json_string(s)).collect::<Vec<_>>().join(",");
-    let renderer = headless.gl.string(gl::RENDERER);
-    std::fs::write(
-        format!("{}/report.json", out),
-        format!("{{\"unsupportedOps\":[{}],\"errors\":[{}],\"renderer\":{}}}\n", list(&report.unsupported), list(&errors), json_string(&renderer)),
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-/// Renders `frames` frames as fast as possible and records per-frame timings.
-fn bench(f: &HashMap<String, String>) -> Result<(), String> {
-    let out: String = flag(f, "out", None)?;
-    let frames: u64 = flag(f, "frames", Some(600))?;
-    let warmup: u64 = flag(f, "warmup", Some(60))?;
-    let t_load = Instant::now();
-    let (mut e, headless, report) = load(f)?;
-    let load_ms = t_load.elapsed().as_secs_f64() * 1000.0;
-    headless.bind_default();
-    e.loading = false;
-    let (mut cpu, mut total) = (vec![], vec![]);
-    for k in 1..=(warmup + frames) {
-        let t0 = Instant::now();
-        e.frame(CLOCK_BASE + k as f64 / FPS);
-        let t1 = Instant::now();
-        unsafe { (headless.gl.Finish)() };
-        let t2 = Instant::now();
-        if k > warmup {
-            cpu.push((t1 - t0).as_secs_f64() * 1000.0);
-            total.push((t2 - t0).as_secs_f64() * 1000.0);
-        }
-    }
-    let nums = |v: &[f64]| v.iter().map(|x| format!("{:.4}", x)).collect::<Vec<_>>().join(",");
-    let list = |v: &[String]| v.iter().map(|s| json_string(s)).collect::<Vec<_>>().join(",");
-    std::fs::write(
-        &out,
-        format!(
-            "{{\"runtime\":\"native\",\"renderer\":{},\"loadMs\":{:.3},\"ops\":{},\"unsupportedOps\":[{}],\"cpuMs\":[{}],\"totalMs\":[{}]}}\n",
-            json_string(&headless.gl.string(gl::RENDERER)),
-            load_ms,
-            e.ops.len(),
-            list(&report.unsupported),
-            nums(&cpu),
-            nums(&total)
-        ),
-    )
-    .map_err(|e| e.to_string())
-}
-
-fn json_string(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
-}
-
 #[cfg(test)]
 mod flag_tests {
     use super::*;
@@ -731,7 +548,6 @@ mod flag_tests {
         let e = flags_of("play", &args("--patch p.json --fullscren")).unwrap_err();
         assert!(e.contains("unknown flag --fullscren"), "{}", e);
         assert!(flags_of("live", &args("--show s --web 8600 --pin 1234")).is_ok());
-        assert!(flags_of("render", &args("--patch a --out o --width 1 --height 1 --frames 1 --params {}")).is_ok());
-        assert!(flags_of("render", &args("--patch a --fullscreen --x")).unwrap_err().contains("flags --fullscreen --x"));
+        assert!(flags_of("play", &args("--patch a --fullscren --x")).unwrap_err().contains("flags --fullscren --x"));
     }
 }

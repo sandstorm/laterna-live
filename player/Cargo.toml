@@ -1,10 +1,11 @@
 # The workspace: laterna-core (GL, the Content trait, images, audio, video, mixing), the content crates laterna-cables
 # (cables.gl in Rust), laterna-isf and laterna-shadertoy, and this package, the laterna binary (players, live switcher,
-# outputs, editor backend). The binary and target/ stay here.
+# outputs, editor backend), and dev/laterna-render (renders for conformance, thumbnails, stills; content crates only).
+# The binary and target/ stay here.
 [workspace]
-members = ["crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy"]
+members = ["crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 # cargo build / test in player/ cover them all
-default-members = [".", "crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy"]
+default-members = [".", "crates/laterna-core", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 
 [package]
 name = "laterna"

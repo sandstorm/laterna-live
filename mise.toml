@@ -201,7 +201,7 @@ description = "Fetch the cables.gl monthly challenge patches pinned in corpus/ch
 run = "node conformance/fetch.ts challenges"
 
 [tasks."player:build"]
-description = "Build the native player (release); copies ANGLE from .deps/angle next to the binary when present (macOS)"
+description = "Build laterna and laterna-render (release) into player/target/release; copies ANGLE from .deps/angle next to them when present (macOS)"
 dir = "player"
 run = [
   "cargo build --release",

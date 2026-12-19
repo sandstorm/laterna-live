@@ -1,0 +1,19 @@
+[package]
+name = "laterna-render"
+version = "0.1.0"
+edition = "2021"
+description = "Laterna Live's development binary: frames of a patch or shader as PNG on the protocol clock (conformance, thumbnails, stills, ProRes), frame times, the ported ops (docs/protocol.md)"
+
+[features]
+default = ["video"]
+# Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
+video = ["laterna-core/video", "laterna-cables/video"]
+
+[dependencies]
+# content crates only: no switcher, no outputs
+laterna-core = { path = "../../crates/laterna-core", default-features = false }
+laterna-cables = { path = "../../crates/laterna-cables", default-features = false }
+laterna-isf = { path = "../../crates/laterna-isf" }
+laterna-shadertoy = { path = "../../crates/laterna-shadertoy" }
+serde_json = "1"
+clap = { version = "4.6", features = ["derive"] }

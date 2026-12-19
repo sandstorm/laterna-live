@@ -40,7 +40,7 @@ console.log(`fetched ${first.summary}`);
 if (first.patchOps.length) console.log(`note: ops the player may not have: ${first.patchOps.join(" ")}`);
 let updated = first.updated;
 
-const player = spawn(paths.player, ["play", "--patch", join(dir, "patch.json"), "--assets", join(dir, "assets"), ...(live ? ["--watch"] : []), ...playerArgs], { stdio: "inherit" });
+const player = spawn(paths.laterna, ["play", "--patch", join(dir, "patch.json"), "--assets", join(dir, "assets"), ...(live ? ["--watch"] : []), ...playerArgs], { stdio: "inherit" });
 player.on("exit", (code) => process.exit(code ?? 0));
 process.on("SIGINT", () => player.kill("SIGINT"));
 

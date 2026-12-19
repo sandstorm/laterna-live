@@ -16,7 +16,7 @@ const root = new URL("..", import.meta.url).pathname;
 const show = process.argv[2] || join(root, "tutorial/show");
 const img = process.argv[3] || join(root, "tutorial/img");
 const only = process.argv[4] ?? "";
-const player = process.env.LATERNA_PLAYER || join(root, "player/target/release/laterna");
+const player = process.env.LATERNA_PLAYER || join(root, "player/target/release/laterna-render");
 
 /** lesson -> [width, height, frame (at 60 per second)] */
 const STILLS: Record<string, [number, number, number]> = {
