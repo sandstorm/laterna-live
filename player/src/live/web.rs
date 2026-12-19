@@ -10,7 +10,7 @@
 //!                     {"hue": {"id", "name", "pos": 0..1}}: a colour's fader (hue.rs),
 //!                     {"preset": {"id", "slot": 1..14, "op": "store" | "recall"}}, {"reset": id}, {"randomize": id},
 //!                     {"sel": id | null}: the SEL patch, {"layer": {"me", "n"}}: the layer it shows (shared with the controller)
-//!   GET  /api/state   the source pool (groups, patches with their cost), its layout, the MEs with tally, key
+//!   GET  /api/state   the scene pool (groups, patches with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down)
 //!   POST /api/act     {"me": 0, "action": "cue", "index": 2, "id": "video/03-lt-bar"}   (index: a pool entry, id: its

@@ -194,7 +194,7 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 
 ## 3b. Switcher (live/, web page)
 
-- [x] Model: one source pool in groups, scene / key per patch, restart on take per patch / group, any number of key
+- [x] Model: one scene pool in groups, background / key per patch, restart on take per patch / group, any number of key
       layers per ME, sources shared between MEs (render once), one show clock (Dec 2026). The Operate page shows it.
 - [x] Failure containment (docs/agent-notes/review-2026-12-16.md S1, S2, S5, S8, S10, P2): see docs/agent-notes/handoff-2026-12.md "What fails takes only itself down".
       Not checked on hardware: pull a DeckLink cable / the reference while on air, unplug the LED display; does the second

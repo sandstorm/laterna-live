@@ -1,6 +1,6 @@
-//! Automix: an ME that runs itself, on the beat. It cues another scene, takes it on the one of every n-th beat (a CUT, every
+//! Automix: an ME that runs itself, on the beat. It cues another background, takes it on the one of every n-th beat (a CUT, every
 //! other time an AUTO that ends there), and at once when the bass comes back after a break. Without a tempo it counts as if
-//! at 120 BPM. This is only when to do what; the mixer picks the scene and does it (me.rs).
+//! at 120 BPM. This is only when to do what; the mixer picks the background and does it (me.rs).
 
 /// What the mixer sees now.
 #[derive(Clone, Copy)]
@@ -23,13 +23,13 @@ pub struct Sees {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Move {
-    /// another scene to preview
+    /// another background to preview
     Cue,
     Cut,
     Auto,
 }
 
-/// A break: no bass for this many beats. The scene on air stays at least as long.
+/// A break: no bass for this many beats. The background on air stays at least as long.
 const BREAK: f64 = 4.0;
 
 pub struct Automix {
@@ -37,11 +37,11 @@ pub struct Automix {
     pub every: u16,
     /// the last beat seen
     beat: f64,
-    /// the stretch of `every` beats up to which there is a scene
+    /// the stretch of `every` beats up to which there is a background
     stretch: i64,
     /// the beat of the last take
     taken: f64,
-    /// preview has the next scene
+    /// preview has the next background
     cued: bool,
     hits: i64,
     /// the beat of the last hit
@@ -98,7 +98,7 @@ impl Automix {
         if s.busy {
             return None;
         }
-        // (the scene that went off stays on preview for a moment: an operator may want it back)
+        // (the background that went off stays on preview for a moment: an operator may want it back)
         if !self.cued && beat - self.taken >= 2.0 {
             self.cued = true;
             return Some(Move::Cue);

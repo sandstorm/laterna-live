@@ -77,7 +77,7 @@ mod tests {
     use super::super::apc::tests::entry;
     use super::*;
 
-    /// Columns as the page shows them: the layout's order first, scenes on PVW / PGM, keys by name on the key rows,
+    /// Columns as the page shows them: the layout's order first, backgrounds on PVW / PGM, keys by name on the key rows,
     /// hidden ones left out.
     #[test]
     fn one_after_the_other() {

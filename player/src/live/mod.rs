@@ -73,7 +73,7 @@ use me::{MeHandle, MeSettings, MeSpec, Cmd, MakeOutputs};
 
 pub struct Options {
     pub mes: Vec<MeSpec>,
-    /// the source pool's groups
+    /// the scene pool's groups
     pub groups: Vec<pool::Group>,
     /// what drives the show clock: "internal", an ME's name, or None (the ME with a DeckLink output, else the
     /// internal clock; with one ME that ME)
@@ -84,7 +84,7 @@ pub struct Options {
     pub vsync: bool,
     /// AUTO / FTB duration in seconds
     pub rate: f64,
-    /// scenes restart on take too (keys do by default; pool.rs)
+    /// backgrounds restart on take too (keys do by default; pool.rs)
     pub restart_at_take: bool,
     pub demo: Demo,
     pub snap_dir: Option<PathBuf>,
@@ -159,7 +159,7 @@ pub enum Action {
     Rescan,
     Fullscreen,
     OutputWindow,
-    /// another scene by itself every so many beats (0: off; None: on or off)
+    /// another background by itself every so many beats (0: off; None: on or off)
     Automix(Option<u16>),
     MultiviewCapture,
     Quit,

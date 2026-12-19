@@ -687,7 +687,7 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         s.midi(&[0x90, pad(ROW_PGM, 5), 127]);
         assert!(rx.try_recv().is_err(), "an empty column does nothing");
         s.midi(&[0x90, pad(ROW_KEY, 0), 127]);
-        assert!(rx.try_recv().is_err(), "a scene has no button on the key rows");
+        assert!(rx.try_recv().is_err(), "a background has no button on the key rows");
         s.midi(&[0x90, CUT, 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::Cut);
         s.midi(&[0x90, SCENE, 127]);

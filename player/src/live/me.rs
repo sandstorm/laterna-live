@@ -259,7 +259,7 @@ pub struct MeView {
     pub ftb_on: bool,
     /// the ME's brightness 0..1
     pub brightness: f64,
-    /// automix takes another scene every so many beats (0: off)
+    /// automix takes another background every so many beats (0: off)
     pub automix: u16,
     /// the last second's frame timing
     pub timing: Option<timing::Second>,
@@ -663,7 +663,7 @@ struct Me {
     /// see BusView::reloaded
     reloaded_at: Option<Instant>,
     automix: Option<Automix>,
-    /// the scenes automix had last
+    /// the backgrounds automix had last
     recent: VecDeque<String>,
     started: Instant,
     log: Log,
@@ -833,7 +833,7 @@ impl Me {
     }
 
     /// Program and preview as they were when the show last ran. The first time (or if those patches are gone): black
-    /// on program, the first scene on preview. Keys and FTB start off.
+    /// on program, the first background on preview. Keys and FTB start off.
     fn power_up(&mut self) {
         if let Some((pgm, pvw)) = self.pool.last_on(&self.name) {
             // the program first: it lands first, so a patch on both is one running copy
@@ -1594,7 +1594,7 @@ impl Me {
                     Some(m) => m.every = every,
                     None => self.automix = Some(Automix::new(every, self.pvw.is_some())),
                 }
-                self.say(if every == 0 { "automix off".to_string() } else { format!("automix: another scene every {} beats", every) });
+                self.say(if every == 0 { "automix off".to_string() } else { format!("automix: another background every {} beats", every) });
             }
             // UI actions
             _ => {}
@@ -1654,7 +1654,7 @@ impl Me {
             rate: self.rate,
         };
         let act = match m.step(sees) {
-            Some(Move::Cue) => self.another_scene(m.takes).map(Action::CueIndex),
+            Some(Move::Cue) => self.another_background(m.takes).map(Action::CueIndex),
             Some(Move::Cut) => Some(Action::Cut),
             Some(Move::Auto) => Some(Action::Auto),
             None => None,
@@ -1663,8 +1663,8 @@ impl Me {
         act
     }
 
-    /// A random scene for automix: one with a PVW button on this ME, none of the last few.
-    fn another_scene(&mut self, n: usize) -> Option<usize> {
+    /// A random background for automix: one with a PVW button on this ME, none of the last few.
+    fn another_background(&mut self, n: usize) -> Option<usize> {
         let layout = self.pool.layout();
         if let Some(p) = &self.pgm {
             self.recent.push_back(p.name.clone());
@@ -2554,26 +2554,26 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
         assert!(clock.now() > t0, "A drives the show clock");
         // a PGM button changes only the program: the patch on preview goes on air and stays on preview
-        let scene = pool.entries().iter().position(|e| !e.name.contains("-lt-")).unwrap();
-        let scene_id = pool.entries()[scene].id.clone();
+        let bg = pool.entries().iter().position(|e| !e.name.contains("-lt-")).unwrap();
+        let bg_id = pool.entries()[bg].id.clone();
         let rows = |h: &MeHandle| {
             let v = h.view.lock().unwrap();
             (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
         };
-        a.send(Cmd::Act(Action::CueIndex(scene)));
+        a.send(Cmd::Act(Action::CueIndex(bg)));
         std::thread::sleep(Duration::from_millis(800));
-        a.send(Cmd::Act(Action::Program(scene)));
+        a.send(Cmd::Act(Action::Program(bg)));
         std::thread::sleep(Duration::from_millis(200));
-        assert_eq!(rows(&a), (Some(scene_id.clone()), Some(scene_id.clone())));
+        assert_eq!(rows(&a), (Some(bg_id.clone()), Some(bg_id.clone())));
         a.send(Cmd::Act(Action::Program(key)));
         std::thread::sleep(Duration::from_millis(1200));
-        assert_eq!(rows(&a), (Some(id.clone()), Some(scene_id.clone())), "preview untouched");
+        assert_eq!(rows(&a), (Some(id.clone()), Some(bg_id.clone())), "preview untouched");
         // the page names the patch by id: a stale index does not matter
-        let third = pool.entries().iter().find(|e| e.id != id && e.id != scene_id).unwrap().id.clone();
+        let third = pool.entries().iter().find(|e| e.id != id && e.id != bg_id).unwrap().id.clone();
         a.send(Cmd::ActOn(third.clone(), Action::CueIndex(usize::MAX)));
         std::thread::sleep(Duration::from_millis(800));
         assert_eq!(rows(&a).1, Some(third.clone()));
-        a.send(Cmd::ActOn("no/such".into(), Action::CueIndex(scene)));
+        a.send(Cmd::ActOn("no/such".into(), Action::CueIndex(bg)));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(rows(&a).1, Some(third.clone()), "an unknown id does nothing");
         assert!(log.lock().unwrap().iter().any(|l| l.contains("no/such: no such patch")));

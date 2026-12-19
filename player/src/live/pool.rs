@@ -1,4 +1,4 @@
-//! The show's sources: one pool of patches in groups (a group is a folder of the show, its subfolders holding a
+//! The show's scenes: one pool of patches in groups (a group is a folder of the show, its subfolders holding a
 //! `patch.json`, a Shadertoy `image.glsl` or an ISF `*.fs`: source_thread::content_file), shared by every ME, and the operator page's layout of them.
 //!
 //! An entry's id is its folder relative to the show root ("video/03-lt-bar"; with `--folder` just the name).
@@ -7,7 +7,7 @@
 //! are visible: `"vis": {"<ME>" | "*": {"pvw" | "pgm" | "dskN": {id: bool}}}` (an ME's own setting, else "*", else
 //! by name: `key-…` / `lt-…` patches on the key rows, the others on PVW / PGM).
 //!
-//! Earlier layouts are converted when read: version 2's scene / key roles (where they differ from the name) become
+//! Earlier layouts are converted when read: version 2's background / key roles ("scenes" / "keys") (where they differ from the name) become
 //! "*" visibility, its stars the visibility of that ME's rows; the per-folder layout.json files before that are
 //! merged first.
 //!
@@ -176,7 +176,7 @@ pub struct Pool {
     /// per id: the last second's cost while it ran
     /// per patch: its last second's cost and when it was measured
     costs: Mutex<HashMap<String, (Cost, std::time::Instant)>>,
-    /// --restart-at-take: scenes restart on take too
+    /// --restart-at-take: backgrounds restart on take too
     restart_scenes: bool,
     sources: Mutex<HashMap<SourceKey, Weak<SourceThread>>>,
     /// every source made (shared or held), by id: control values reach them all
@@ -1056,7 +1056,7 @@ fn load_layout(root: &Path, legacy: &[(String, PathBuf)]) -> Value {
         return v;
     }
     keep_broken(&root.join(LAYOUT));
-    let (mut order, mut keys, mut scenes) = (vec![], vec![], vec![]);
+    let (mut order, mut keys, mut backgrounds) = (vec![], vec![], vec![]);
     let mut stars = Map::new();
     let mut seen: Vec<&PathBuf> = vec![];
     for (_, folder) in legacy {
@@ -1071,16 +1071,16 @@ fn load_layout(root: &Path, legacy: &[(String, PathBuf)]) -> Value {
         let mut st = Map::new();
         if l.get("sections").is_some() || l.get("stars").is_some() {
             keys.extend(ids(&l["sections"]["keys"]));
-            scenes.extend(ids(&l["sections"]["scenes"]));
+            backgrounds.extend(ids(&l["sections"]["scenes"]));
             for (k, list) in l["stars"].as_object().into_iter().flatten() {
                 st.insert(k.clone(), json!(ids(list)));
             }
         } else {
-            // {order, scene, key}: "key" starred a patch for every key row
-            let (sc, ky) = (ids(&l["scene"]), ids(&l["key"]));
-            keys.extend(ky.iter().filter(|n| !sc.contains(n)).cloned());
-            scenes.extend(sc.clone());
-            st.insert("scene".into(), json!(sc));
+            // {order, scene, key}: "scene" starred backgrounds, "key" a patch for every key row
+            let (bg, ky) = (ids(&l["scene"]), ids(&l["key"]));
+            keys.extend(ky.iter().filter(|n| !bg.contains(n)).cloned());
+            backgrounds.extend(bg.clone());
+            st.insert("scene".into(), json!(bg));
             st.insert("dsk1".into(), json!(ky));
             st.insert("dsk2".into(), json!(ky));
         }
@@ -1088,7 +1088,7 @@ fn load_layout(root: &Path, legacy: &[(String, PathBuf)]) -> Value {
             stars.insert(me.clone(), Value::Object(st.clone()));
         }
     }
-    json!({"version": 2, "order": order, "keys": keys, "scenes": scenes, "restart": {}, "stars": stars})
+    json!({"version": 2, "order": order, "keys": keys, "scenes": backgrounds, "restart": {}, "stars": stars})
 }
 
 #[cfg(test)]

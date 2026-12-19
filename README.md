@@ -65,7 +65,7 @@ laterna --help                      # all flags (put the show folder first)
   with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 14 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (under ⋯) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
-- **automix** (under ⋯, key D) lets the active ME run itself: every 8 to 64 beats another random scene of those visible on
+- **automix** (under ⋯, key D) lets the active ME run itself: every 8 to 64 beats another random background (not a key) of those visible on
   it, on the one (a CUT or an AUTO that ends there), and at once when the bass comes back after a break. Without a tempo it
   counts at 120 BPM. You can cue and take as usual meanwhile.
 - **bright** (the fader at the bottom right) dims everything the active ME sends out, e.g. the LED wall during a talk. The multiview stays
