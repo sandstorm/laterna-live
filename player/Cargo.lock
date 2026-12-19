@@ -1232,6 +1232,10 @@ dependencies = [
 [[package]]
 name = "laterna-base-gl"
 version = "0.1.0"
+dependencies = [
+ "clap",
+ "laterna-content-cables",
+]
 
 [[package]]
 name = "laterna-base-media"

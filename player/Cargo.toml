@@ -50,10 +50,6 @@ midir = { version = "0.11", optional = true } # live: the APC Mini MK2 controlle
 cap-std = { version = "4.0.3", optional = true } # live: files served to the browser cannot leave their folder
 percent-encoding = { version = "2.3.2", optional = true } # live: URLs
 
-# diagnostics: cargo run --release --example <name> (mise tasks gpu:probe, syphon:grab)
-[[example]]
-name = "gpu-probe"
-
 [profile.release]
 opt-level = 3
 debug = false

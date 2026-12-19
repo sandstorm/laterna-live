@@ -5,3 +5,8 @@ edition = "2021"
 description = "OpenGL ES 3 through EGL, loaded at run time (dlopen): contexts, share groups, window surfaces, GL turns, render targets, packing frames for output cards"
 
 [dependencies]
+
+[dev-dependencies]
+# examples/gpu-probe.rs: --patch times a cables patch (a dev-only cycle: laterna-content-cables builds on this crate)
+clap = { version = "4.6", features = ["derive"] }
+laterna-content-cables = { path = "../laterna-content-cables", default-features = false }
