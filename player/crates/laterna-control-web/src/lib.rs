@@ -64,6 +64,15 @@ const UI_FILES: &[(&str, &str)] = ui_files![
     "operate/master.js",
     "operate/more.js",
     "operate/awake.js",
+    "setup/setup.css",
+    "setup/main.js",
+    "setup/model.js",
+    "setup/state.js",
+    "setup/board.js",
+    "setup/cards.js",
+    "setup/identify.js",
+    "setup/me.js",
+    "setup/wizard.js",
 ];
 
 /// Answers a request it knows, else hands it back.

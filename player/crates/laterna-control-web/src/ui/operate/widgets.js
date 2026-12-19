@@ -2,7 +2,7 @@
 import { el } from "../common.js";
 
 export const percent = (x) => `${Math.round(x * 100)} %`;
-export const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 export const toHex = (c) => "#" + [0, 1, 2].map((k) => Math.round(clamp01(c?.[k] ?? 0) * 255).toString(16).padStart(2, "0")).join("");
 export const fromHex = (h, a) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255).concat([a ?? 1]);
 export const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
