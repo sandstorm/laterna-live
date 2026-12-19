@@ -455,9 +455,9 @@ enum Dest {
     /// the source of downstream key k
     KeyLayer(usize),
     /// restart on take: a fresh copy of the patch on preview, waiting at its first frame for the take
-    Fresh,
+    RestartCopy,
     /// the same for key k's source (while the key is off air)
-    FreshKeyLayer(usize),
+    RestartCopyKey(usize),
 }
 
 impl Dest {
@@ -465,8 +465,8 @@ impl Dest {
     fn same_place(self, o: Dest) -> bool {
         match (self, o) {
             (Dest::Pvw { .. }, Dest::Pvw { .. }) | (Dest::Pgm, Dest::Pgm) => true,
-            (Dest::KeyLayer(a), Dest::KeyLayer(b)) | (Dest::FreshKeyLayer(a), Dest::FreshKeyLayer(b)) => a == b,
-            (Dest::Fresh, Dest::Fresh) => true,
+            (Dest::KeyLayer(a), Dest::KeyLayer(b)) | (Dest::RestartCopyKey(a), Dest::RestartCopyKey(b)) => a == b,
+            (Dest::RestartCopy, Dest::RestartCopy) => true,
             _ => false,
         }
     }
@@ -483,7 +483,7 @@ struct KeyLayer {
     tie: bool,
     rate: f64,
     /// restart on take: a fresh copy of the source waiting at its first frame (see `Me::arm`)
-    fresh: Fresh,
+    restart_copy: RestartCopy,
     /// going off with the patch's own out animation: (start, its outSeconds); the key stays up until it ends
     out: Option<(Instant, f64)>,
     /// the source's `onAir` variable as last set (1 while on air)
@@ -495,7 +495,7 @@ struct KeyLayer {
 /// Restart on take: a fresh copy of a patch, loading in the background and then waiting at its first frame for
 /// the take (PVW's patch, an off-air key's source).
 #[derive(Default)]
-struct Fresh {
+struct RestartCopy {
     src: Option<Arc<SceneThread>>,
     /// the patch it was asked for
     patch: Option<String>,
@@ -510,7 +510,7 @@ enum Taken {
     None,
 }
 
-impl Fresh {
+impl RestartCopy {
     /// Asks for a fresh copy of `patch`; true when it was not asked for yet (then the caller loads it).
     fn want(&mut self, patch: &str) -> bool {
         if self.patch.as_deref() == Some(patch) {
@@ -549,7 +549,7 @@ impl Fresh {
 
 impl Default for KeyLayer {
     fn default() -> KeyLayer {
-        KeyLayer { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: Fresh::default(), out: None, air_var: false, aired: false }
+        KeyLayer { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, restart_copy: RestartCopy::default(), out: None, air_var: false, aired: false }
     }
 }
 
@@ -616,7 +616,7 @@ impl KeyLayer {
         if self.aired && !self.on && self.level <= 0.0 && self.fade.is_none() && self.out.is_none() && !self.tie {
             self.aired = false;
             self.src = None;
-            self.fresh.clear();
+            self.restart_copy.clear();
         }
     }
 }
@@ -626,7 +626,7 @@ struct Me {
     pgm: Option<Arc<SceneThread>>,
     pvw: Option<Arc<SceneThread>>,
     /// restart on take: a fresh copy of the patch on preview, waiting at its first frame (`arm`)
-    fresh: Fresh,
+    restart_copy: RestartCopy,
     /// render scales already asked for, per patch (a load that fails is not tried again every frame)
     rescaled: std::collections::HashSet<(String, super::scene_thread::Scale)>,
     keys: Vec<KeyLayer>,
@@ -779,7 +779,7 @@ impl Me {
         let mut b = Me {
             pgm: None,
             pvw: None,
-            fresh: Fresh::default(),
+            restart_copy: RestartCopy::default(),
             rescaled: Default::default(),
             keys: (0..keys).map(|_| KeyLayer::default()).collect(),
             loading: vec![],
@@ -1217,7 +1217,7 @@ impl Me {
     fn load(&mut self, i: usize, dest: Dest, fresh: bool) {
         let e = self.entries[i].clone();
         // restart on take: the fresh copy waits at its first frame until the take
-        let held = matches!(dest, Dest::Fresh | Dest::FreshKeyLayer(_));
+        let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyKey(_));
         self.loading.retain(|(_, d)| !d.same_place(dest));
         match self.pool.source(&e, (self.width, self.height), fresh, held, self.group, self.log.clone(), self.tag.clone()) {
             Ok(s) => self.loading.push((s, dest)),
@@ -1274,15 +1274,15 @@ impl Me {
                     self.keys[k].air_var = false;
                     self.say(format!("KEY {}: {}", k + 1, name));
                 }
-                Dest::Fresh => {
+                Dest::RestartCopy => {
                     if self.pvw.as_ref().is_some_and(|p| p.name == s.name) {
-                        self.fresh.arrive(s);
+                        self.restart_copy.arrive(s);
                     }
                 }
-                Dest::FreshKeyLayer(k) => {
+                Dest::RestartCopyKey(k) => {
                     let d = &mut self.keys[k];
                     if !d.on && d.src.as_ref().is_some_and(|p| p.name == s.name) {
-                        d.fresh.arrive(s);
+                        d.restart_copy.arrive(s);
                     }
                 }
             }
@@ -1335,7 +1335,7 @@ impl Me {
     /// the start). Before a take.
     fn take_fresh(&mut self) {
         let Some(name) = self.pvw.as_ref().map(|p| p.name.clone()) else { return };
-        match self.fresh.take(&name) {
+        match self.restart_copy.take(&name) {
             Taken::Ready(f) => self.pvw = Some(f),
             Taken::NotYet => self.say(format!("{}: its fresh copy is not loaded yet, it goes on air as it runs", name)),
             Taken::None => {}
@@ -1353,13 +1353,13 @@ impl Me {
         if self.auto.is_none() {
             match restarts(self, &self.pvw) {
                 Some(i) => {
-                    if self.fresh.want(&self.entries[i].id) {
-                        self.load(i, Dest::Fresh, true);
+                    if self.restart_copy.want(&self.entries[i].id) {
+                        self.load(i, Dest::RestartCopy, true);
                     }
                 }
                 None => {
-                    self.fresh.clear();
-                    self.loading.retain(|(_, d)| *d != Dest::Fresh);
+                    self.restart_copy.clear();
+                    self.loading.retain(|(_, d)| *d != Dest::RestartCopy);
                 }
             }
         }
@@ -1369,13 +1369,13 @@ impl Me {
             match want {
                 Some(i) => {
                     let name = self.entries[i].id.clone();
-                    if self.keys[k].fresh.want(&name) {
-                        self.load(i, Dest::FreshKeyLayer(k), true);
+                    if self.keys[k].restart_copy.want(&name) {
+                        self.load(i, Dest::RestartCopyKey(k), true);
                     }
                 }
                 None if !self.keys[k].on => {
-                    self.keys[k].fresh.clear();
-                    self.loading.retain(|(_, d)| *d != Dest::FreshKeyLayer(k));
+                    self.keys[k].restart_copy.clear();
+                    self.loading.retain(|(_, d)| *d != Dest::RestartCopyKey(k));
                 }
                 None => {}
             }
@@ -1400,12 +1400,12 @@ impl Me {
             if let Some((n, sc)) = stale(self, &self.keys[k].src) {
                 todo.push((n, sc, Dest::KeyLayer(k)));
             }
-            if stale(self, &self.keys[k].fresh.src).is_some() {
-                self.keys[k].fresh.clear();
+            if stale(self, &self.keys[k].restart_copy.src).is_some() {
+                self.keys[k].restart_copy.clear();
             }
         }
-        if stale(self, &self.fresh.src).is_some() {
-            self.fresh.clear();
+        if stale(self, &self.restart_copy.src).is_some() {
+            self.restart_copy.clear();
         }
         for (name, sc, dest) in todo {
             let busy = self.auto.is_some() || self.loading.iter().any(|(_, d)| d.same_place(dest));
@@ -1446,7 +1446,7 @@ impl Me {
     /// take, keys off air; PGM and keys on air only with `on_air`.
     fn edit_value(&mut self, patch: &str, param: &str, value: serde_json::Value, on_air: bool) {
         let mut targets: Vec<&Arc<SceneThread>> = vec![];
-        targets.extend(self.pvw.iter().chain(self.fresh.src.iter()));
+        targets.extend(self.pvw.iter().chain(self.restart_copy.src.iter()));
         if on_air {
             targets.extend(self.pgm.iter());
         }
@@ -1454,7 +1454,7 @@ impl Me {
             if on_air || !(d.on || d.level > 0.0) {
                 targets.extend(d.src.iter());
             }
-            targets.extend(d.fresh.src.iter());
+            targets.extend(d.restart_copy.src.iter());
         }
         for s in targets.into_iter().filter(|s| s.name == patch) {
             s.set_param(param, value.clone());
@@ -1630,11 +1630,11 @@ impl Me {
     fn start_keys(&mut self) {
         for d in self.keys.iter_mut().filter(|d| d.on) {
             if let Some(name) = d.src.as_ref().map(|s| s.name.clone()) {
-                if let Taken::Ready(f) = d.fresh.take(&name) {
+                if let Taken::Ready(f) = d.restart_copy.take(&name) {
                     d.src = Some(f);
                 }
             }
-            d.fresh.clear();
+            d.restart_copy.clear();
             if let Some(s) = d.src.as_ref().filter(|s| s.held()) {
                 s.start();
             }
