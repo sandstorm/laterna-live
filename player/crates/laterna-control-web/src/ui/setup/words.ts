@@ -48,7 +48,7 @@ export function changes(): Change[] {
   for (const r of draft) {
     const was = applied.find((a) => outputKey(a) === outputKey(r));
     if (!was) out.push({ text: `${name(r)}: new, shows ${shows(r)}`, warn: false });
-    else if (was.on !== r.on) out.push({ text: `${name(r)}: ${r.on ? `on, shows ${shows(r)}` : "off"}`, warn: !r.on });
+    else if (was.open !== r.open) out.push({ text: `${name(r)}: ${r.open ? `on, shows ${shows(r)}` : "off"}`, warn: !r.open });
     else if (!sameRoute(was, r)) {
       const signalChange = r.decklink !== undefined && was.decklink !== r.decklink ? ` (${signal(was.decklink)} → ${signal(r.decklink)})` : "";
       out.push({ text: `${name(r)}: ${shows(was)} → ${shows(r)}${signalChange}`, warn: false });
@@ -60,7 +60,7 @@ export function changes(): Change[] {
   // an ME whose set of DeckLink outputs changes reopens all of them (they start together, in sync)
   const deckLinksOf = (routes: SetupRoute[], me: string) =>
     routes
-      .filter((r) => r.me === me && r.on && r.decklink !== undefined)
+      .filter((r) => r.me === me && r.open && r.decklink !== undefined)
       .map((r) => r.decklink)
       .sort()
       .join("|");

@@ -11,7 +11,7 @@ pub(super) fn startable(dir: &Path, json: &serde_json::Value) -> Result<(), Stri
     let show = parse(dir, json)?;
     for me in &show.mes {
         let (Some(width), Some(height)) = (me.config.width, me.config.height) else { continue };
-        for route in me.routes.iter().filter(|r| r.on) {
+        for route in me.routes.iter().filter(|r| r.open) {
             let Sink::DeckLink(spec) = &route.sink else { continue };
             let Some((columns, lines)) = decklink_size(spec) else { continue };
             if (columns, lines) != (width, height) {

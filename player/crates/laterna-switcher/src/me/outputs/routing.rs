@@ -23,8 +23,8 @@ pub enum RoutePhase {
 pub fn apply_routes(mes: &[(MeName, Sender<Cmd>)], routes: &[Route]) -> Result<(), String> {
     laterna_core::show::route::check(routes, &mes.iter().map(|b| b.0.clone()).collect::<Vec<_>>())?;
     // (one that is switched off is closed as one that is gone)
-    let on: Vec<Route> = routes.iter().filter(|r| r.on).cloned().collect();
-    send_routes(mes, &on, &[RoutePhase::Close, RoutePhase::Open])
+    let open: Vec<Route> = routes.iter().filter(|r| r.open).cloned().collect();
+    send_routes(mes, &open, &[RoutePhase::Close, RoutePhase::Open])
 }
 
 /// Every ME tries its failed outputs again now (it does so by itself every few seconds); returns at once.

@@ -39,7 +39,7 @@ async function retryNow(button: HTMLButtonElement): Promise<void> {
 /** An HDMI output's display menu: the displays no other HDMI output uses. */
 function displayMenu(r: SetupRoute, i: number): HTMLElement {
   const displays = info().displays ?? [];
-  const free = (k: number) => !setup.draft.some((x) => x !== r && x.window && x.on && x.display === k);
+  const free = (k: number) => !setup.draft.some((x) => x !== r && x.window && x.open && x.display === k);
   const unknown = r.display === null || r.display === undefined || !displays[r.display];
   const setDisplay = (ev: Event) => {
     const value = (ev.target as HTMLSelectElement).value;
@@ -87,7 +87,7 @@ export function outputCard(output: SetupRoute, i: number): HTMLElement {
   function switchOnOff(ev: Event): void {
     ev.stopPropagation();
     edit(() => {
-      setup.draft[i].on = !output.on;
+      setup.draft[i].open = !output.open;
       selectOutput(null);
     });
   }
@@ -106,7 +106,7 @@ export function outputCard(output: SetupRoute, i: number): HTMLElement {
     retryNow(ev.currentTarget as HTMLButtonElement);
   }
 
-  return html`<div class=${classes("out", selected && "sel", !output.on && "off", changed && "changed", down && "down")}
+  return html`<div class=${classes("out", selected && "sel", !output.open && "off", changed && "changed", down && "down")}
       style=${{ "--mec": meColor(output.me) }} data-i=${i} onclick=${toggleRouting}>
     <div class="row">
       <div class="icon">${icon}</div>
@@ -114,10 +114,10 @@ export function outputCard(output: SetupRoute, i: number): HTMLElement {
       <span class="src"><span class="dot"></span>${output.me} · ${feedLabel(output.feed)}${output.ftb ? "" : " · no FTB"}</span>
       <button class="route" onclick=${routeButton}>${selected ? "tap a feed…" : "route"}</button>
       <button class="id" title="hold: this output flashes a test image with its name, connection, size and frame rate"
-        disabled=${!output.on || !!down} onpointerdown=${holdIdentify} onclick=${notOnTheCard} oncontextmenu=${(ev: Event) => ev.preventDefault()}>IDENTIFY</button>
+        disabled=${!output.open || !!down} onpointerdown=${holdIdentify} onclick=${notOnTheCard} oncontextmenu=${(ev: Event) => ev.preventDefault()}>IDENTIFY</button>
       <button class="rm" onclick=${remove}>✕ remove</button>
       ${switchable
-        ? html`<button class=${classes("sw", output.on && "on")} title=${output.on ? "switch it off; its settings stay" : "switch it on"} onclick=${switchOnOff}>${output.on ? "ON" : "OFF"}</button>`
+        ? html`<button class=${classes("sw", output.open && "on")} title=${output.open ? "switch it off; its settings stay" : "switch it on"} onclick=${switchOnOff}>${output.open ? "ON" : "OFF"}</button>`
         : null}
     </div>
     ${down
@@ -138,7 +138,7 @@ export function outputCard(output: SetupRoute, i: number): HTMLElement {
 
 /** A feed's button on an ME's card: tapped, the selected output shows it. */
 function feedButton(me: SetupMe, feed: Feed): HTMLElement {
-  const used = setup.draft.some((r) => r.on && r.me === me.name && r.feed === feed.id);
+  const used = setup.draft.some((r) => r.open && r.me === me.name && r.feed === feed.id);
   const routeHere = () => {
     if (setup.selected === null) {
       byId("msg").textContent = "first tap an output (or its “route” button), then the feed";

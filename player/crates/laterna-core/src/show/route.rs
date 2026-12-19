@@ -86,18 +86,18 @@ pub struct Route {
     /// the output's brightness 0..1 (times the ME's): evens out an LED wall against a monitor
     pub trim: f64,
     /// false: switched off, its settings kept; nothing is opened for it
-    pub on: bool,
+    pub open: bool,
 }
 
 impl Route {
     /// A program feed with FTB, on.
     fn program(sink: Sink, me: &str) -> Route {
-        Route { sink, me: me.into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true }
+        Route { sink, me: me.into(), feed: Feed::Program, ftb: true, trim: 1.0, open: true }
     }
 
-    /// Switched on (true) or off, its settings kept.
-    pub fn with_on(self, on: bool) -> Route {
-        Route { on, ..self }
+    /// Open (true) or switched off, its settings kept.
+    pub fn with_open(self, open: bool) -> Route {
+        Route { open, ..self }
     }
 
     /// The DeckLink device of the route (its spec's first part), for clash checks.
@@ -112,7 +112,7 @@ impl Route {
 /// An output as show.json and the pages have it: `{"decklink": "0:1080p50:fill", "me": "VIDEO", "feed": "clean",
 /// "ftb": true}`. The sink, one of: `"decklink"` (a `--decklink` spec: device, mode, fill | key | fillkey | internal),
 /// `"syphon": name` or `"window": true`. `feed`: program (default), clean, dsk1, dsk2, dsks; `ftb`: fades with FTB
-/// (default true); `trim`: its own brightness 0..1 (default 1, after the ME's; written only below 1); `on` (default
+/// (default true); `trim`: its own brightness 0..1 (default 1, after the ME's; written only below 1); `open` (default
 /// true, written only when off). "me" may be left out where there is only one ME (`route`).
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(optional_fields))]
@@ -132,7 +132,7 @@ pub struct RouteJson {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trim: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub on: Option<bool>,
+    pub open: Option<bool>,
 }
 
 impl RouteJson {
@@ -151,7 +151,7 @@ impl RouteJson {
             _ => return Err(format!("output {}: which \"me\"?", described())),
         };
         let trim = self.trim.filter(|t| t.is_finite()).unwrap_or(1.0).clamp(0.0, 1.0);
-        Ok(Route { sink, me, feed: self.feed, ftb: self.ftb.unwrap_or(true), trim, on: self.on.unwrap_or(true) })
+        Ok(Route { sink, me, feed: self.feed, ftb: self.ftb.unwrap_or(true), trim, open: self.open.unwrap_or(true) })
     }
 }
 
@@ -171,8 +171,8 @@ impl From<Route> for RouteJson {
             Sink::Window => (None, None, Some(true)),
         };
         let trim = (route.trim < 1.0).then_some(route.trim);
-        let on = (!route.on).then_some(false);
-        RouteJson { decklink, syphon, window, me: route.me, feed: route.feed, ftb: Some(route.ftb), trim, on }
+        let open = (!route.open).then_some(false);
+        RouteJson { decklink, syphon, window, me: route.me, feed: route.feed, ftb: Some(route.ftb), trim, open }
     }
 }
 
@@ -244,8 +244,8 @@ mod tests {
         assert_eq!(route(json_of(&r)), r);
         let full = route(json!({"syphon": "wall", "me": "LED"}));
         assert_eq!(full.trim, 1.0);
-        assert!(json_of(&full).get("trim").is_none() && json_of(&full).get("on").is_none());
-        let off = Route { on: false, ..full };
+        assert!(json_of(&full).get("trim").is_none() && json_of(&full).get("open").is_none());
+        let off = Route { open: false, ..full };
         assert_eq!(route(json_of(&off)), off);
         assert_eq!(route(json!({"syphon": "w", "me": "LED", "trim": 3})).trim, 1.0, "clamped");
     }
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn parse_and_write_routes() {
         let r = route(json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
-        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), me: "VIDEO".into(), feed: Feed::Dsks, ftb: false, trim: 1.0, on: true });
+        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), me: "VIDEO".into(), feed: Feed::Dsks, ftb: false, trim: 1.0, open: true });
         assert_eq!(json_of(&r), json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
         let w = serde_json::from_value::<RouteJson>(json!({"window": true, "feed": "clean"})).unwrap().route(Some(&"LED".into())).unwrap();
         assert_eq!((&w.sink, w.me.as_str(), w.feed, w.ftb), (&Sink::Window, "LED", Feed::Clean, true));

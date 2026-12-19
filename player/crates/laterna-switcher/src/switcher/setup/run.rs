@@ -97,7 +97,7 @@ fn new_routes(old: &[Route], chosen: &Chosen) -> Result<Vec<Route>, String> {
     let feed = Feed::parse(&chosen.feed)?;
     let mut routes: Vec<Route> = old.iter().filter(|r| stays(r, &chosen.result)).cloned().collect();
     for output in &chosen.result.outputs {
-        routes.push(Route { sink: Sink::DeckLink(output.decklink.clone()), me: chosen.me.clone(), feed, ftb: true, trim: 1.0, on: true });
+        routes.push(Route { sink: Sink::DeckLink(output.decklink.clone()), me: chosen.me.clone(), feed, ftb: true, trim: 1.0, open: true });
     }
     Ok(routes)
 }

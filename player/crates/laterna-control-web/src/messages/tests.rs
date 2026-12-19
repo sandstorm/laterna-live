@@ -105,9 +105,9 @@ fn setup_requests() {
         OutputsRequest::Routing(r) => r.request().map(Some),
         OutputsRequest::Retry { .. } => Ok(None),
     };
-    let r = routing(json!({"routes": [{"syphon": "x", "me": "LED"}, {"window": true, "me": "LED", "on": false, "display": 1}], "frameRate": 25})).unwrap().unwrap();
+    let r = routing(json!({"routes": [{"syphon": "x", "me": "LED"}, {"window": true, "me": "LED", "open": false, "display": 1}], "frameRate": 25})).unwrap().unwrap();
     assert_eq!(r.routes.len(), 2);
-    assert!(!r.routes[1].on, "a window's on is its route's too");
+    assert!(!r.routes[1].open, "a window's open is its route's too");
     assert_eq!(r.windows, [WindowRequest { route: 1, open: Some(false), display: Some(DisplayId(1)) }]);
     assert_eq!((r.frame_rate, r.trim), (Some(FrameRate::per_second(25)), false));
     let w = routing(json!({"routes": [{"window": true, "me": "LED"}], "trim": true})).unwrap().unwrap();

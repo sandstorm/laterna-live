@@ -9,7 +9,7 @@ import { openWizard } from "./wizard.ts";
 /** A new output's routing: on, the program of `me`, fading with FTB. */
 function newOutput(sink: Partial<SetupRoute>, me: string): void {
   edit(() => {
-    setup.draft.push({ ...sink, me, feed: "program", ftb: true, on: true } as SetupRoute);
+    setup.draft.push({ ...sink, me, feed: "program", ftb: true, open: true } as SetupRoute);
     selectOutput(setup.draft.length - 1);
   });
 }
@@ -37,7 +37,7 @@ export function addButtons(): HTMLElement[] {
   const meWithoutWindow = info().mes.find((m) => !setup.draft.some((r) => r.window && r.me === m.name))?.name;
   if (info().windows && meWithoutWindow !== undefined) {
     (info().displays ?? []).forEach((name, k) => {
-      if (setup.draft.some((r) => r.window && r.on && r.display === k)) return;
+      if (setup.draft.some((r) => r.window && r.open && r.display === k)) return;
       buttons.push(html`<button onclick=${() => newOutput({ window: true, display: k }, meWithoutWindow)}>+ HDMI: ${name}</button>`);
     });
   }

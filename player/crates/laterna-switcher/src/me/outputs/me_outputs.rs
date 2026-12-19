@@ -46,7 +46,7 @@ impl MeOutputs {
     /// not open (a card another program uses, not plugged in) is down, as if it had failed on air: the show starts
     /// without it, `retry_step` tries it again.
     pub fn open(me: &str, routes: &[Route], make: Arc<dyn OutputFactory>) -> MeOutputs {
-        let sinks: Vec<Route> = routes.iter().filter(|r| r.sink != Sink::Window && r.on).cloned().collect();
+        let sinks: Vec<Route> = routes.iter().filter(|r| r.sink != Sink::Window && r.open).cloned().collect();
         let (mut list, mut down): (Vec<(Route, Box<dyn Output>)>, Vec<(Route, OutputError)>) = (vec![], vec![]);
         for group in open_groups(sinks) {
             match make.open(&group) {

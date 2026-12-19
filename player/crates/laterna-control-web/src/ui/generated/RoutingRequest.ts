@@ -2,7 +2,7 @@
 import type { SetupRoute } from "./SetupRoute.ts";
 
 /**
- * A routing (with each output window's "on" and "display"), the show's frame rate from now on; `trim`: only trims
+ * A routing (with each output window's "open" and "display"), the show's frame rate from now on; `trim`: only trims
  * changed (sent while a slider moves).
  */
 export type RoutingRequest = { routes: Array<SetupRoute>, frameRate?: number, trim?: boolean, };

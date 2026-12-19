@@ -66,7 +66,7 @@ fn plan_windows(req: &RouteRequest, names: &[MeName], now: &[OutputWindowState],
         let asked = req.windows.iter().find(|w| w.route == k);
         // (a page that does not say: as it is)
         let open = asked.and_then(|w| w.open).unwrap_or(is.open);
-        routes[k] = routes[k].clone().with_on(open);
+        routes[k] = routes[k].clone().with_open(open);
         let display = asked.and_then(|w| w.display).or(is.display);
         if let Some(display) = display.filter(|_| open) {
             claim_display(&mut taken, display, name, displays, is.open)?;

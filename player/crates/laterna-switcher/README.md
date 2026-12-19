@@ -92,7 +92,7 @@ fn main() -> Result<(), String> {
 
     // An ME of 64x32 at 25 fps; its program goes to an output that keeps its frames in memory
     // (a recording output takes the place of a Syphon server here).
-    let route = Route { sink: Sink::Syphon("led-out".into()), me: "LED".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
+    let route = Route { sink: Sink::Syphon("led-out".into()), me: "LED".into(), feed: Feed::Program, ftb: true, trim: 1.0, open: true };
     let led = MeSpec { name: "LED".into(), config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route], window: None };
     let config = Config {
         mes: vec![led],

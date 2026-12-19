@@ -9,4 +9,4 @@ export type Route = { decklink?: string, syphon?: string, window?: boolean,
 /**
  * empty: left out
  */
-me: MeName, feed: Feed, ftb?: boolean, trim?: number, on?: boolean, };
+me: MeName, feed: Feed, ftb?: boolean, trim?: number, open?: boolean, };

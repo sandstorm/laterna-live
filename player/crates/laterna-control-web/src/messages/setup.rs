@@ -17,7 +17,7 @@ pub enum OutputsRequest {
     Routing(RoutingRequest),
 }
 
-/// A routing (with each output window's "on" and "display"), the show's frame rate from now on; `trim`: only trims
+/// A routing (with each output window's "open" and "display"), the show's frame rate from now on; `trim`: only trims
 /// changed (sent while a slider moves).
 #[derive(Deserialize, TS)]
 pub struct RoutingRequest {
@@ -80,12 +80,12 @@ pub enum WizardRequestJson {
 }
 
 impl RoutingRequest {
-    /// The routing as the switcher takes it; the window routes' "on" and display are what is asked of the windows.
+    /// The routing as the switcher takes it; the window routes' "open" and display are what is asked of the windows.
     pub fn request(self) -> Result<RouteRequest, String> {
         let routes = self.routes.iter().map(|asked| Route::try_from(asked.route.clone())).collect::<Result<Vec<_>, _>>()?;
         let windows = (self.routes.iter().enumerate())
             .filter(|(_, asked)| asked.route.window.is_some())
-            .map(|(route, asked)| WindowRequest { route, open: asked.route.on, display: asked.display })
+            .map(|(route, asked)| WindowRequest { route, open: asked.route.open, display: asked.display })
             .collect();
         Ok(RouteRequest { routes, windows, frame_rate: self.frame_rate, trim: self.trim.unwrap_or(false) })
     }

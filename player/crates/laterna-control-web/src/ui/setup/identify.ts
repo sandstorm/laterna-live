@@ -18,7 +18,7 @@ export function testingAll(): boolean {
 
 /** Asks the outputs that show the test image (once; it fades unless asked again). */
 function ask(): void {
-  const shown = setup.draft.filter((r) => r.on && (allOutputs || outputKey(r) === held));
+  const shown = setup.draft.filter((r) => r.open && (allOutputs || outputKey(r) === held));
   const outputs: IdentifyRequestJson["outputs"] = shown.map((r) => {
     const [, name, sub] = title(r);
     const connection = r.decklink !== undefined ? `${sub} ${r.decklink.split(":").slice(1).join(" ")}` : sub;

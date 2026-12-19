@@ -189,7 +189,7 @@ fn leader_me(config: &Config) -> Result<Option<usize>, String> {
         Some(Reference::Internal) => None,
         Some(Reference::Me(name)) => Some(specs.iter().position(|spec| spec.name == *name).ok_or(format!("reference: no ME {}", name))?),
         None if specs.len() == 1 => Some(0),
-        None => specs.iter().position(|spec| spec.routes.iter().any(|route| route.on && matches!(route.sink, Sink::DeckLink(_)))),
+        None => specs.iter().position(|spec| spec.routes.iter().any(|route| route.open && matches!(route.sink, Sink::DeckLink(_)))),
     })
 }
 
@@ -220,11 +220,11 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
         let fps = settings.frame_rate;
         started.own_frame_rate.push(spec.config.frame_rate.is_some());
         let name = spec.name.clone();
-        let window_off = spec.routes.iter().any(|route| route.sink == Sink::Window && !route.on);
+        let window_off = spec.routes.iter().any(|route| route.sink == Sink::Window && !route.open);
         let handle = me::start(spec, ports.gl, settings, ports.outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;
         let open = handle.window.is_some() && !window_off;
         for route in started.routes.iter_mut().filter(|route| route.sink == Sink::Window && route.me == handle.name) {
-            route.on = open;
+            route.open = open;
         }
         started.windows.push(OutputWindowState { open: open && config.window_mode == WindowMode::Windows, has: handle.window.is_some(), display: handle.window.and_then(|w| w.display) });
         handle.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&handle.name))));

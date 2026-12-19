@@ -17,7 +17,7 @@ the preview and then swaps, FTB fades to black. Frame rates are exact `FrameRate
 ```
  Group  { name: "led", folder: "show/led", restart: None }
  Scene  { id: "led/01-waves", name: "01-waves", group: 0, file: "show/led/01-waves/patch.json" }
- Route  { sink: DeckLink("0:1080p50:fill"), me: "LED", feed: Program, ftb: true, trim: 1.0, on: true }
+ Route  { sink: DeckLink("0:1080p50:fill"), me: "LED", feed: Program, ftb: true, trim: 1.0, open: true }
  ShowState: arrangement (order, buttons, banks), scenes (SceneLook by id), controls (SceneControls by id), onAir (MeOnAir by ME), selected, beat
  SceneLook { role: Key, name: Some("Name"), auto_restart: None, frame_rate_cap: None, render_scale: None }
  SceneControls: values { "speed": Float(0.5), "tint": Color([1.0, 0.5, 0.0, 1.0]) }   ParamValue by name

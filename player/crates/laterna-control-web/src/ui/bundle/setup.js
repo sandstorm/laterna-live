@@ -1737,7 +1737,7 @@ function changes() {
   for (const r of draft) {
     const was = applied.find((a) => outputKey(a) === outputKey(r));
     if (!was) out.push({ text: `${name(r)}: new, shows ${shows(r)}`, warn: false });
-    else if (was.on !== r.on) out.push({ text: `${name(r)}: ${r.on ? `on, shows ${shows(r)}` : "off"}`, warn: !r.on });
+    else if (was.open !== r.open) out.push({ text: `${name(r)}: ${r.open ? `on, shows ${shows(r)}` : "off"}`, warn: !r.open });
     else if (!sameRoute(was, r)) {
       const signalChange = r.decklink !== void 0 && was.decklink !== r.decklink ? ` (${signal(was.decklink)} → ${signal(r.decklink)})` : "";
       out.push({ text: `${name(r)}: ${shows(was)} → ${shows(r)}${signalChange}`, warn: false });
@@ -1746,7 +1746,7 @@ function changes() {
   for (const a of applied) {
     if (!draft.some((r) => outputKey(r) === outputKey(a))) out.push({ text: `${name(a)}: removed (stops sending)`, warn: false });
   }
-  const deckLinksOf = (routes, me) => routes.filter((r) => r.me === me && r.on && r.decklink !== void 0).map((r) => r.decklink).sort().join("|");
+  const deckLinksOf = (routes, me) => routes.filter((r) => r.me === me && r.open && r.decklink !== void 0).map((r) => r.decklink).sort().join("|");
   for (const m of info().mes) {
     const before = deckLinksOf(applied, m.name);
     if (before !== deckLinksOf(draft, m.name) && before !== "") {
@@ -1764,7 +1764,7 @@ function testingAll() {
   return allOutputs;
 }
 function ask() {
-  const shown2 = setup.draft.filter((r) => r.on && (allOutputs || outputKey(r) === held));
+  const shown2 = setup.draft.filter((r) => r.open && (allOutputs || outputKey(r) === held));
   const outputs = shown2.map((r) => {
     const [, name, sub] = title(r);
     const connection = r.decklink !== void 0 ? `${sub} ${r.decklink.split(":").slice(1).join(" ")}` : sub;
@@ -2003,7 +2003,7 @@ async function retryNow(button) {
 }
 function displayMenu(r, i) {
   const displays = info().displays ?? [];
-  const free = (k) => !setup.draft.some((x) => x !== r && x.window && x.on && x.display === k);
+  const free = (k) => !setup.draft.some((x) => x !== r && x.window && x.open && x.display === k);
   const unknown = r.display === null || r.display === void 0 || !displays[r.display];
   const setDisplay = (ev) => {
     const value = ev.target.value;
@@ -2042,7 +2042,7 @@ function outputCard(output, i) {
   function switchOnOff(ev) {
     ev.stopPropagation();
     edit(() => {
-      setup.draft[i].on = !output.on;
+      setup.draft[i].open = !output.open;
       selectOutput(null);
     });
   }
@@ -2057,7 +2057,7 @@ function outputCard(output, i) {
     ev.stopPropagation();
     retryNow(ev.currentTarget);
   }
-  return html2`<div class=${classes("out", selected && "sel", !output.on && "off", changed && "changed", down && "down")}
+  return html2`<div class=${classes("out", selected && "sel", !output.open && "off", changed && "changed", down && "down")}
       style=${{ "--mec": meColor(output.me) }} data-i=${i} onclick=${toggleRouting}>
     <div class="row">
       <div class="icon">${icon}</div>
@@ -2065,9 +2065,9 @@ function outputCard(output, i) {
       <span class="src"><span class="dot"></span>${output.me} · ${feedLabel(output.feed)}${output.ftb ? "" : " · no FTB"}</span>
       <button class="route" onclick=${routeButton}>${selected ? "tap a feed…" : "route"}</button>
       <button class="id" title="hold: this output flashes a test image with its name, connection, size and frame rate"
-        disabled=${!output.on || !!down} onpointerdown=${holdIdentify} onclick=${notOnTheCard} oncontextmenu=${(ev) => ev.preventDefault()}>IDENTIFY</button>
+        disabled=${!output.open || !!down} onpointerdown=${holdIdentify} onclick=${notOnTheCard} oncontextmenu=${(ev) => ev.preventDefault()}>IDENTIFY</button>
       <button class="rm" onclick=${remove}>✕ remove</button>
-      ${switchable ? html2`<button class=${classes("sw", output.on && "on")} title=${output.on ? "switch it off; its settings stay" : "switch it on"} onclick=${switchOnOff}>${output.on ? "ON" : "OFF"}</button>` : null}
+      ${switchable ? html2`<button class=${classes("sw", output.open && "on")} title=${output.open ? "switch it off; its settings stay" : "switch it on"} onclick=${switchOnOff}>${output.open ? "ON" : "OFF"}</button>` : null}
     </div>
     ${down ? html2`<div class="downbox">
           <span>OUTPUT DOWN: ${down} · tried again every few seconds</span>
@@ -2083,7 +2083,7 @@ function outputCard(output, i) {
   </div>`;
 }
 function feedButton(me, feed) {
-  const used = setup.draft.some((r) => r.on && r.me === me.name && r.feed === feed.id);
+  const used = setup.draft.some((r) => r.open && r.me === me.name && r.feed === feed.id);
   const routeHere = () => {
     if (setup.selected === null) {
       byId("msg").textContent = "first tap an output (or its “route” button), then the feed";
@@ -2267,7 +2267,7 @@ function renderResult(result, answer) {
 // src/ui/setup/add.ts
 function newOutput(sink, me) {
   edit(() => {
-    setup.draft.push({ ...sink, me, feed: "program", ftb: true, on: true });
+    setup.draft.push({ ...sink, me, feed: "program", ftb: true, open: true });
     selectOutput(setup.draft.length - 1);
   });
 }
@@ -2287,7 +2287,7 @@ function addButtons() {
   const meWithoutWindow = info().mes.find((m) => !setup.draft.some((r) => r.window && r.me === m.name))?.name;
   if (info().windows && meWithoutWindow !== void 0) {
     (info().displays ?? []).forEach((name, k) => {
-      if (setup.draft.some((r) => r.window && r.on && r.display === k)) return;
+      if (setup.draft.some((r) => r.window && r.open && r.display === k)) return;
       buttons.push(html2`<button onclick=${() => newOutput({ window: true, display: k }, meWithoutWindow)}>+ HDMI: ${name}</button>`);
     });
   }
@@ -2331,7 +2331,7 @@ function drawWires() {
     const route = setup.draft[Number(output.dataset.i)];
     const was = oldWire(route);
     if (was) wires.unshift([output, was, true]);
-    if (route.on) wires.push([output, route, false]);
+    if (route.open) wires.push([output, route, false]);
   }
   const drawn = [];
   for (const [output, route, old] of wires) {
@@ -2410,13 +2410,13 @@ function meColor(name) {
 }
 function windowRoute(me) {
   const window2 = info().windows?.[me];
-  return { window: true, me, feed: "program", ftb: true, on: window2?.open ?? false, display: window2?.display ?? null };
+  return { window: true, me, feed: "program", ftb: true, open: window2?.open ?? false, display: window2?.display ?? null };
 }
 function withWindows(routes) {
   const windows = info().windows ?? {};
   const routed = routes.map((r) => {
-    if (!r.window) return { ...r, on: r.on !== false };
-    return { ...r, on: !!windows[r.me]?.open, display: windows[r.me]?.display ?? null };
+    if (!r.window) return { ...r, open: r.open !== false };
+    return { ...r, open: !!windows[r.me]?.open, display: windows[r.me]?.display ?? null };
   });
   for (const m of info().mes) {
     const hasRoute = routed.some((r) => r.window && r.me === m.name);
@@ -2457,10 +2457,10 @@ function takeWindowsOpenedAtTheComputer(now) {
   }
   for (const applied of setup.applied.filter((r) => r.window)) {
     const isOpen = now.windows?.[applied.me]?.open ?? false;
-    if (applied.on === isOpen) continue;
+    if (applied.open === isOpen) continue;
     const edited = setup.draft.find((r) => outputKey(r) === outputKey(applied));
-    if (edited && edited.on === applied.on) edited.on = isOpen;
-    applied.on = isOpen;
+    if (edited && edited.open === applied.open) edited.open = isOpen;
+    applied.open = isOpen;
     changed = true;
   }
   return changed;
@@ -2500,8 +2500,8 @@ function ownFrameRate(me) {
 }
 function oldWire(r) {
   const was = setup.undo.at(-1)?.routes.find((a) => outputKey(a) === outputKey(r));
-  const elsewhere = was && (!r.on || was.me !== r.me || was.feed !== r.feed);
-  return was?.on && elsewhere ? was : null;
+  const elsewhere = was && (!r.open || was.me !== r.me || was.feed !== r.feed);
+  return was?.open && elsewhere ? was : null;
 }
 function undoLast() {
   const step = setup.undo.pop();

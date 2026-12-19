@@ -46,7 +46,7 @@ export function drawWires(): void {
     const route = setup.draft[Number(output.dataset.i)];
     const was = oldWire(route);
     if (was) wires.unshift([output, was, true]);
-    if (route.on) wires.push([output, route, false]);
+    if (route.open) wires.push([output, route, false]);
   }
   const drawn: SVGElement[] = [];
   for (const [output, route, old] of wires) {

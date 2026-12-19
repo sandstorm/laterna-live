@@ -55,7 +55,7 @@ impl Output for Failing {
 #[test]
 fn an_me_survives_failing_outputs() {
     let _gl = gl::TEST_LOCK.lock();
-    let route = |sink| Route { sink, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
+    let route = |sink| Route { sink, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, open: true };
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     for name in ["fails", "panics"] {
         let dir = format!("failing-{}", name);
@@ -128,7 +128,7 @@ fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
 #[test]
 fn failed_cards_come_back_by_themselves() {
     let _gl = gl::TEST_LOCK.lock();
-    let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0, on: true };
+    let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0, open: true };
     let routes = vec![route("good:1080p50:fill", Feed::Dsks), route("bad:1080p50:key", Feed::Dsks)];
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
@@ -183,7 +183,7 @@ fn reroute_moves_outputs_between_mes() {
     let _gl = gl::TEST_LOCK.lock();
     let show = test_show();
     let clock = Arc::new(Clock::default());
-    let route = |name: &str, me: &str, feed| Route { sink: Sink::Syphon(format!("reroute-{}", name)), me: me.into(), feed, ftb: true, trim: 1.0, on: true };
+    let route = |name: &str, me: &str, feed| Route { sink: Sink::Syphon(format!("reroute-{}", name)), me: me.into(), feed, ftb: true, trim: 1.0, open: true };
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };

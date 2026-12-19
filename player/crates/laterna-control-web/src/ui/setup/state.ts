@@ -68,15 +68,15 @@ export function meColor(name: string): string {
 /** The HDMI output of an ME that has one but no routing for it (opened at the computer). */
 function windowRoute(me: string): SetupRoute {
   const window = info().windows?.[me];
-  return { window: true, me, feed: "program", ftb: true, on: window?.open ?? false, display: window?.display ?? null };
+  return { window: true, me, feed: "program", ftb: true, open: window?.open ?? false, display: window?.display ?? null };
 }
 
 /** The routing with the HDMI outputs as they are now. */
 function withWindows(routes: SetupRoute[]): SetupRoute[] {
   const windows = info().windows ?? {};
   const routed = routes.map((r): SetupRoute => {
-    if (!r.window) return { ...r, on: r.on !== false };
-    return { ...r, on: !!windows[r.me]?.open, display: windows[r.me]?.display ?? null };
+    if (!r.window) return { ...r, open: r.open !== false };
+    return { ...r, open: !!windows[r.me]?.open, display: windows[r.me]?.display ?? null };
   });
   for (const m of info().mes) {
     const hasRoute = routed.some((r) => r.window && r.me === m.name);
@@ -124,10 +124,10 @@ function takeWindowsOpenedAtTheComputer(now: Outputs): boolean {
   }
   for (const applied of setup.applied.filter((r) => r.window)) {
     const isOpen = now.windows?.[applied.me]?.open ?? false;
-    if (applied.on === isOpen) continue;
+    if (applied.open === isOpen) continue;
     const edited = setup.draft.find((r) => outputKey(r) === outputKey(applied));
-    if (edited && edited.on === applied.on) edited.on = isOpen;
-    applied.on = isOpen;
+    if (edited && edited.open === applied.open) edited.open = isOpen;
+    applied.open = isOpen;
     changed = true;
   }
   return changed;
@@ -175,8 +175,8 @@ export function ownFrameRate(me: string): number | null {
 /** What this output showed before the last change (where undo goes back to), if that is something else. */
 export function oldWire(r: SetupRoute): SetupRoute | null {
   const was = setup.undo.at(-1)?.routes.find((a) => outputKey(a) === outputKey(r));
-  const elsewhere = was && (!r.on || was.me !== r.me || was.feed !== r.feed);
-  return was?.on && elsewhere ? was : null;
+  const elsewhere = was && (!r.open || was.me !== r.me || was.feed !== r.feed);
+  return was?.open && elsewhere ? was : null;
 }
 
 /** Back to the routing before the last change. */

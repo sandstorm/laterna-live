@@ -10,4 +10,4 @@ export type SetupRoute = { display?: DisplayId | null, decklink?: string, syphon
 /**
  * empty: left out
  */
-me: MeName, feed: Feed, ftb?: boolean, trim?: number, on?: boolean, };
+me: MeName, feed: Feed, ftb?: boolean, trim?: number, open?: boolean, };
