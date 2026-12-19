@@ -19,54 +19,59 @@ use crate::surfaces::Workers;
 pub(super) struct Shell {
     /// The command line, as the shell was started with it.
     pub(super) opts: Options,
-    /// What `start` starts the switcher with; it takes it, so this is `None` once the show runs.
+    /// The switcher's config, the show and the control surfaces, kept here until the switcher is started.
+    /// The switcher can only start once the window system is ready (winit calls `resumed`), so they wait here;
+    /// `start` moves them out, and from then on this is `None`.
     pub(super) start: Option<Start>,
-    /// Commands to the switcher, its snapshot back; `None` until `start`.
+    /// Talks to the running switcher: sends it commands and reads its latest snapshot. `None` before it started.
     pub(super) handle: Option<Handle>,
-    /// The switcher, the multiview, the GL context and the ME windows; `None` until `start`.
+    /// Everything that exists only while the show runs: the switcher, the multiview, the GL context and the ME
+    /// windows. `None` before the switcher started.
     pub(super) running: Option<Running>,
-    /// What runs beside the switcher: control surfaces, the sound input, thumbnails; dropped in reverse order by
-    /// `close`.
+    /// The helpers that run beside the switcher: control surfaces, the sound input, thumbnails. `close` stops them
+    /// in reverse order.
     pub(super) workers: Workers,
-    /// The Web UI on this machine, `(http://127.0.0.1:<port>, PIN)`, for the editor key (E); `None`: it is off.
+    /// The Web UI's local address and PIN, `(http://127.0.0.1:<port>, PIN)`. The E key opens the editor there.
+    /// `None` when the Web UI is off.
     pub(super) local_web: Option<(String, String)>,
-    /// When the show started: `--demo` script times and `--seconds` count from here.
+    /// When the show started. The `--demo` script's times and `--seconds` are counted from here.
     pub(super) started: Instant,
     pub(super) keys: Keys,
     pub(super) output_windows: OutputWindows,
     pub(super) displays: Displays,
     pub(super) multiview: MultiviewState,
-    pub(super) ending: Quitting,
+    pub(super) quitting: Quitting,
 }
 
 /// The keyboard and `--demo` scripts.
 #[derive(Default)]
 pub(super) struct Keys {
-    /// Ctrl (or Cmd) is held: the window keys read it.
+    /// Whether Ctrl (or Cmd) is held down right now.
     pub(super) ctrl: bool,
-    /// Per ME, the scene the arrow keys stand on; `None`: the first scene.
+    /// For each ME, the scene the arrow keys have moved to. `None` means the first scene.
     pub(super) cursor: Vec<Option<String>>,
-    /// Keys from the windows, carried out in the next `step` (with the snapshot of that frame).
+    /// Keys pressed in the windows that are not handled yet. `step` handles them at the start of the next frame.
     pub(super) pending: Vec<KeyAction>,
-    /// `--demo`: `(seconds after start, key)` still to come, in time order; removed as they are pressed.
+    /// The rest of the `--demo` script: `(seconds after start, key)`, in time order. Each key is removed once pressed.
     pub(super) script: Vec<(f64, String)>,
-    /// Q was pressed once at this moment: a second Q within 2 seconds quits, any other key disarms.
+    /// When Q was pressed. Quitting needs Q twice within 2 seconds; any other key clears this.
     pub(super) quit_armed: Option<Instant>,
-    /// P was pressed: the next frame's multiview is written to a PNG (reading it needs the GL turn of `draw`).
+    /// P was pressed: the next multiview frame is saved as a PNG. (It waits for `draw`, which has the GPU then.)
     pub(super) snap: bool,
 }
 
 /// The ME output windows: what the switcher asks of them, and the refresh rates it reads back.
 pub(super) struct OutputWindows {
-    /// The switcher's asks (open, fullscreen, on top, rates), sent through `port`; carried out on the main thread,
-    /// where winit lets windows be made.
+    /// What the switcher asks of the windows (open, fullscreen, on top, refresh rates). It arrives through `port`
+    /// and is handled here on the main thread, because only the main thread may create windows.
     pub(super) asks: Receiver<Ask>,
-    /// The switcher's `Windows` port; `None` with `--no-window` (the switcher then gets none).
+    /// The switcher's way to reach the windows (its `Windows` port). `None` with `--no-window`.
     pub(super) port: Option<Arc<WindowPort>>,
-    /// Per ME, its output window's display refresh in Hz (0: none shown); written each frame by `draw`, read by the
-    /// switcher through `port`.
+    /// For each ME, the refresh rate in Hz of the display its output window is on (0: no window shown). `draw`
+    /// updates it every frame; the switcher reads it through `port`.
     pub(super) hz: Arc<Mutex<Vec<f64>>>,
-    /// Windows to open or hide at the next chance: making a window needs the event loop, which `windows_asked` has.
+    /// Output windows to open or hide. They wait here until `windows_asked` runs, because creating a window needs
+    /// the event loop, and only that function has it.
     pub(super) wishes: Vec<WindowWish>,
 }
 
@@ -86,36 +91,36 @@ impl WindowWish {
 
 /// The displays connected, told to the switcher when they change.
 pub(super) struct Displays {
-    /// As last told to the switcher (Setup shows them).
+    /// The displays as last sent to the switcher (Setup lists them).
     pub(super) told: Vec<String>,
-    /// When the displays are listed again (once a second).
+    /// When to look for connected displays again (once a second).
     pub(super) next_listing: Instant,
-    /// When the output windows' displays are checked again (macOS: mode and refresh, `check_displays`).
+    /// When to check the output windows' displays again (mode and refresh rate, `check_displays`).
     #[cfg(target_os = "macos")]
     pub(super) next_check: Instant,
 }
 
 /// The multiview window's pace and health.
 pub(super) struct MultiviewState {
-    /// When its next frame is drawn: at MULTIVIEW_FPS, without waiting for the display (a swap that waits holds
-    /// ANGLE's lock and would stall the MEs).
+    /// When to draw the next multiview frame. It is drawn at MULTIVIEW_FPS on its own timer, not in step with the
+    /// display: waiting for the display would hold ANGLE's lock and stall the MEs.
     pub(super) next_frame: Instant,
-    /// Its window failed to present: not tried again before this moment (the MEs go on meanwhile).
+    /// The multiview window failed to show a frame; try again at this moment. The MEs keep running meanwhile.
     pub(super) down_until: Option<Instant>,
-    /// PNGs written so far (P, a script's "snap"): the next file's number.
+    /// How many PNGs were saved so far (P, or "snap" in a script); numbers the next file.
     pub(super) snaps: usize,
 }
 
 /// Quitting, restarting, and how the run ends.
 #[derive(Default)]
 pub(super) struct Quitting {
-    /// The main loop ends after this frame.
+    /// Stop the main loop after this frame.
     pub(super) quit: bool,
-    /// Quit, then start the process again (another number of MEs, the R key).
+    /// After quitting, start the process again (when the number of MEs changed, or on the R key).
     pub(super) restart: bool,
-    /// `close` ran: everything is let go; a second call does nothing.
+    /// `close` has already run, so a second call does nothing.
     pub(super) closed: bool,
-    /// Why the run failed (a test run: an ME stopped, an output stayed down); the process exits with it.
+    /// Why the run failed (in a test run: an ME stopped, or an output stayed down). The process exits with this error.
     pub(super) error: Option<String>,
 }
 
@@ -144,7 +149,7 @@ impl Shell {
                 next_check: now,
             },
             multiview: MultiviewState { next_frame: now, down_until: None, snaps: 0 },
-            ending: Quitting::default(),
+            quitting: Quitting::default(),
         }
     }
 

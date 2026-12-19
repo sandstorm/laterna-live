@@ -18,7 +18,7 @@ impl ApplicationHandler for Shell {
             return;
         }
         if let Err(e) = self.open_windows(el) {
-            self.ending.error = Some(e);
+            self.quitting.error = Some(e);
             el.exit();
         }
     }
@@ -48,7 +48,7 @@ impl ApplicationHandler for Shell {
             }
             WindowEvent::RedrawRequested if Some(id) == mv_id => {
                 self.step();
-                if self.ending.quit {
+                if self.quitting.quit {
                     el.exit();
                 }
             }

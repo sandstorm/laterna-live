@@ -94,11 +94,11 @@ impl Shell {
         let down = s.mes.iter().find_map(|m| m.view.down.first().map(|(r, e)| format!("ME {}: {}: {}", m.name, route::describe(r), e))).or(down);
         if let (Some(e), true) = (stopped, self.opts.no_window) {
             // a test run (no windows) fails when an ME stops; with windows the operator sees it and goes on
-            self.ending.error = Some(e);
-            self.ending.quit = true;
-        } else if self.opts.seconds.is_some() && self.ending.error.is_none() {
+            self.quitting.error = Some(e);
+            self.quitting.quit = true;
+        } else if self.opts.seconds.is_some() && self.quitting.error.is_none() {
             // a test run goes on without a failed output, and fails at its end
-            self.ending.error = down;
+            self.quitting.error = down;
         }
     }
 

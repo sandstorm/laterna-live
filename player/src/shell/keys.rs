@@ -103,12 +103,12 @@ impl Shell {
                 None
             }
             KeyAction::Restart => {
-                self.ending.restart = true;
+                self.quitting.restart = true;
                 None
             }
             KeyAction::Quit => {
                 if self.keys.quit_armed.is_some_and(|t| t.elapsed().as_secs_f64() < 2.0) {
-                    self.ending.quit = true;
+                    self.quitting.quit = true;
                 } else {
                     self.keys.quit_armed = Some(Instant::now());
                     log::info!("press Q again to quit");
