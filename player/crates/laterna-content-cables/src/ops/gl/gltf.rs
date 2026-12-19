@@ -15,7 +15,8 @@ use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::glm;
 use crate::gltf_load::{CalcNormals, Gltf, LoadOptions};
 use crate::ops::Registry;
-use crate::ops::gl::textures::texture::{decode, upload};
+use crate::ops::gl::textures::texture::{decode, resolve_asset, upload};
+use crate::ops::js::parse_float;
 use crate::texture::{Filter, Texture, Wrap};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -258,7 +259,7 @@ impl GltfSceneV4 {
             vertices_xzy: e.get(self.vert_format).as_str() == "XZ-Y",
             calc_normals: calc_normals_mode(e.get(self.calc_normals)),
         };
-        let parsed = match crate::ops::gl::textures::texture::resolve_asset(e, &name) {
+        let parsed = match resolve_asset(e, &name) {
             None => Err(format!("file not found: {}", name)),
             Some(path) => laterna_base_gl::without_turn(|| std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| Gltf::parse(&b, opts))),
         };
@@ -274,7 +275,7 @@ impl GltfSceneV4 {
                 let off = view.get("byteOffset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
                 let len = view.get("byteLength").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
                 let Some(bytes) = bin.get(off..off + len) else { continue };
-                match crate::ops::gl::gltf::image_texture(e, bytes, r.filter, r.wrap, false, false) {
+                match image_texture(e, bytes, r.filter, r.wrap, false, false) {
                     Ok((t, _, _)) => g.textures[i] = Some(t),
                     Err(err) => {
                         e.log.push(format!("GltfScene_v5 texture {}: {}", i, err));
@@ -840,7 +841,7 @@ impl Op for GltfTexture {
         let Some(images) = g.raw_json.get("images").and_then(|v| v.as_array()) else { return };
         self.scene = Some(scene.clone());
         let name = e.get(self.name).as_str();
-        let num: f64 = crate::ops::js::parse_float(&name);
+        let num: f64 = parse_float(&name);
         let img = images
             .iter()
             .filter(|im| im.get("name").and_then(|n| n.as_str()) == Some(&*name) || im.get("bufferView").and_then(|v| v.as_f64()) == Some(num))
@@ -868,7 +869,7 @@ impl Op for GltfTexture {
             _ => Filter::Mipmap,
         };
         let (flip, premul) = (e.bool(self.flip), e.bool(self.unpack_alpha));
-        match crate::ops::gl::gltf::image_texture(e, bytes, filter, self.wrap_mode, flip, premul) {
+        match image_texture(e, bytes, filter, self.wrap_mode, flip, premul) {
             Ok((tex, w, h)) => {
                 e.set_num(self.width, w as f64);
                 e.set_num(self.height, h as f64);

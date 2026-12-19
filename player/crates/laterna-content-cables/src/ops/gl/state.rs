@@ -14,9 +14,9 @@ pub fn face_culling_v2(b: &mut Builder) -> Box<dyn Op> {
             return;
         }
         let face = match c.s(2).as_str() {
-            "Front Sides" => laterna_base_gl::FRONT,
-            "All" => laterna_base_gl::FRONT_AND_BACK,
-            _ => laterna_base_gl::BACK,
+            "Front Sides" => gl::FRONT,
+            "All" => gl::FRONT_AND_BACK,
+            _ => gl::BACK,
         };
         let on = c.b(3);
         c.e.cgl.push_cull_face(on);
@@ -48,14 +48,14 @@ pub fn blend_mode(b: &mut Builder) -> Box<dyn Op> {
         c.e.cgl.pop_blend_mode();
         let gl = &c.e.cgl.gl;
         unsafe {
-            (gl.BlendEquationSeparate)(laterna_base_gl::FUNC_ADD, laterna_base_gl::FUNC_ADD);
-            (gl.BlendFuncSeparate)(laterna_base_gl::SRC_ALPHA, laterna_base_gl::ONE_MINUS_SRC_ALPHA, laterna_base_gl::ONE, laterna_base_gl::ONE_MINUS_SRC_ALPHA);
+            (gl.BlendEquationSeparate)(gl::FUNC_ADD, gl::FUNC_ADD);
+            (gl.BlendFuncSeparate)(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
         }
     })
 }
 
 /// gl[name] for GlBlendFunc's dropdowns (an unknown name is undefined, which WebGL takes as 0: ZERO)
-fn blend_factor(name: &str) -> laterna_base_gl::GLenum {
+fn blend_factor(name: &str) -> gl::GLenum {
     use laterna_base_gl::*;
     match name {
         "ONE" => ONE,

@@ -294,7 +294,7 @@ impl PointCloudFromTexture {
         if self.num_verts > 0 {
             let mut mesh = Mesh::new(&e.cgl.gl, &geom);
             e.cgl.state.vao = 0;
-            mesh.prim = Some(laterna_base_gl::POINTS);
+            mesh.prim = Some(gl::POINTS);
             self.mesh = Some(mesh);
         }
         if self.mesh.is_none() {

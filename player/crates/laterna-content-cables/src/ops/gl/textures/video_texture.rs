@@ -8,6 +8,7 @@
 
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
+use crate::ops::gl::textures::texture::resolve_asset;
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
 use laterna_base_media::video::Video;
 use std::rc::Rc;
@@ -119,7 +120,7 @@ impl VideoTexture {
         if name.len() <= 1 {
             return;
         }
-        let opened = crate::ops::gl::textures::texture::resolve_asset(e, &name).ok_or_else(|| format!("file not found: {}", name)).and_then(|p| Video::open(&p, looping));
+        let opened = resolve_asset(e, &name).ok_or_else(|| format!("file not found: {}", name)).and_then(|p| Video::open(&p, looping));
         match opened {
             Ok(v) => {
                 e.set_num(self.duration, v.duration);

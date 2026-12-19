@@ -8,7 +8,7 @@ use laterna_base_media::audio;
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
 use crate::ops::func::P::*;
-use crate::ops::func::{Ev, func};
+use crate::ops::func::{Cx, Ev, func};
 use std::rc::Rc;
 
 fn node_of(v: &Value) -> Option<Rc<AudioNode>> {
@@ -29,7 +29,7 @@ fn audio_input(b: &mut Builder, v3: bool) -> Box<dyn Op> {
     let ports = if v3 { &ports[..] } else { &ports[..7] };
     let mut input: Option<std::sync::Arc<audio::AudioIn>> = None;
     func(b, ports, false, move |c, ev| {
-        let gain = |c: &crate::ops::func::Cx| if c.b(2) { 0.0 } else { c.n(1) };
+        let gain = |c: &Cx| if c.b(2) { 0.0 } else { c.n(1) };
         match ev {
             Ev::Loaded | Ev::Trigger(4) => {
                 let label = c.s(0);

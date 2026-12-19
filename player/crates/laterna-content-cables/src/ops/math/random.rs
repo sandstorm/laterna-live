@@ -5,7 +5,7 @@ use crate::ops::Registry;
 use crate::ops::boolean::BoolIn;
 use crate::ops::func::P::*;
 use crate::ops::func::{Cx, Ev, func};
-use crate::ops::js::round_half_up;
+use crate::ops::js::{round_half_up, to_int32};
 use crate::ops::multiport::{Multi, MultiOp};
 
 // Ops.Math.RandomNumbers -------------------------------------------------------------------------
@@ -235,10 +235,10 @@ pub fn perlin_noise_math_v2(b: &mut Builder) -> Box<dyn Op> {
             let (mut xi, mut yi, mut zi) = (x.floor(), y.floor(), z.floor());
             let (mut xf, mut yf, mut zf) = (x - xi, y - yi, z - zi);
             let sc = |i: f64| 0.5 * (1.0 - (i * std::f64::consts::PI).cos());
-            let at = |of: f64, add: i32| p[(crate::ops::js::to_int32(of + add as f64) & SIZE) as usize];
+            let at = |of: f64, add: i32| p[(to_int32(of + add as f64) & SIZE) as usize];
             let (mut r, mut ampl) = (0.0, 0.5);
             for _ in 0..4 {
-                let mut of = xi + (crate::ops::js::to_int32(yi).wrapping_shl(YWRAPB as u32)) as f64 + (crate::ops::js::to_int32(zi).wrapping_shl(ZWRAPB as u32)) as f64;
+                let mut of = xi + (to_int32(yi).wrapping_shl(YWRAPB as u32)) as f64 + (to_int32(zi).wrapping_shl(ZWRAPB as u32)) as f64;
                 let (rxf, ryf) = (sc(xf), sc(yf));
                 let mut n1 = at(of, 0);
                 n1 += rxf * (at(of, 1) - n1);
@@ -254,11 +254,11 @@ pub fn perlin_noise_math_v2(b: &mut Builder) -> Box<dyn Op> {
                 n1 += sc(zf) * (n2 - n1);
                 r += n1 * ampl;
                 ampl *= 0.5;
-                xi = crate::ops::js::to_int32(xi).wrapping_shl(1) as f64;
+                xi = to_int32(xi).wrapping_shl(1) as f64;
                 xf *= 2.0;
-                yi = crate::ops::js::to_int32(yi).wrapping_shl(1) as f64;
+                yi = to_int32(yi).wrapping_shl(1) as f64;
                 yf *= 2.0;
-                zi = crate::ops::js::to_int32(zi).wrapping_shl(1) as f64;
+                zi = to_int32(zi).wrapping_shl(1) as f64;
                 zf *= 2.0;
                 if xf >= 1.0 {
                     xi += 1.0;

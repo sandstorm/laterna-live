@@ -93,7 +93,7 @@ pub fn cables_logo_v1(b: &mut Builder) -> Box<dyn Op> {
 
 impl CablesLogoV1 {
     fn build(&mut self, e: &mut Engine) {
-        let g = crate::ops::gl::meshes::cables_logo::cables_logo_geometry(e.num(self.scale));
+        let g = cables_logo_geometry(e.num(self.scale));
         // i.set(null); i.set(u)
         e.set(self.geom_out, Value::Obj(Rc::new(g.clone())));
         rebuild_mesh_allow_empty(e, &mut self.mesh, &g);

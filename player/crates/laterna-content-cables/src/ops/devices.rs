@@ -174,6 +174,8 @@ impl Op for MouseV4 {
     }
 }
 
+// Ops.Devices.Mouse.MouseButtons -------------------------------------------------------------------
+
 pub fn mouse_buttons(b: &mut Builder) -> Box<dyn Op> {
     b.out_trigger("Click Left");
     b.out_trigger("Click Right");

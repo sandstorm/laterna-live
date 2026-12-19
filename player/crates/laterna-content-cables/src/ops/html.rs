@@ -3,6 +3,7 @@
 
 use crate::engine::{Builder, Engine, Kind, Op, PortId, Value};
 use crate::ops::Registry;
+use crate::ops::gl::textures::texture::resolve_asset;
 
 // Ops.Html.FontFile / FontFile_v2 --------------------------------------------------------------------
 
@@ -55,7 +56,7 @@ impl FontFile {
         if file.is_empty() || family.is_empty() {
             return;
         }
-        let res = match crate::ops::gl::textures::texture::resolve_asset(e, &file) {
+        let res = match resolve_asset(e, &file) {
             Some(path) => e.cgl.fonts.register(&family, &path),
             None => Err(format!("file not found: {}", file)),
         };
@@ -156,12 +157,8 @@ pub fn window_has_focus(b: &mut Builder) -> Box<dyn Op> {
     b.e.set_num(focus, 1.0);
     let visible = b.out_number("Tab Visible");
     b.e.set_num(visible, 1.0);
-    Box::new(NoOp)
+    Box::new(NoLogic)
 }
-
-struct NoOp;
-
-impl Op for NoOp {}
 
 /// op.outString(name): a string out port, initially ""
 pub(crate) fn out_string(b: &mut Builder, name: &str) -> PortId {
@@ -177,8 +174,6 @@ pub(crate) fn out_bool_num(b: &mut Builder, name: &str, v: bool) -> PortId {
     b.e.ports[p].value = Value::Num(v as i32 as f64);
     p
 }
-
-// Ops.Devices.Mouse.MouseButtons -------------------------------------------------------------------
 
 pub(crate) struct NoLogic;
 

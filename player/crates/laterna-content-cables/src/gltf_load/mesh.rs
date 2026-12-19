@@ -5,9 +5,6 @@ use crate::cgl::{Cgl, Geometry, Mesh};
 use gltf::json;
 use std::rc::Rc;
 
-// ---------------------------------------------------------------------------------------------
-// gltfMesh: geometry from a primitive
-
 pub(super) const LINES: u32 = 0x0001;
 
 impl Prim {

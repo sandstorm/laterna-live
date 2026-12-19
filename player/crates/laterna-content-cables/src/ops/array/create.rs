@@ -5,7 +5,7 @@ use crate::ops::Registry;
 use crate::ops::array::util::{js_loop_count, set_array_twice, StrArray};
 use crate::ops::func::P::*;
 use crate::ops::func::{Ev, func};
-use crate::ops::js::{js_number, js_number_to_string, js_split, js_trim};
+use crate::ops::js::{js_number, js_number_to_string, js_split, js_trim, parse_float};
 use crate::ops::multiport::{Multi, multi_op};
 use std::rc::Rc;
 
@@ -347,7 +347,7 @@ impl Op for ArrayBuffer {
 
 fn is_numeric(s: &str) -> bool {
     // CABLES.isNumeric: !isNaN(parseFloat(n)) && isFinite(n)
-    !crate::ops::js::parse_float(s).is_nan() && js_number(s).is_finite()
+    !parse_float(s).is_nan() && js_number(s).is_finite()
 }
 
 pub fn string_to_array_v3(b: &mut Builder) -> Box<dyn Op> {
@@ -460,7 +460,7 @@ pub fn numbers_to_array_multi_port_v2(b: &mut Builder) -> Box<dyn Op> {
             .iter()
             .map(|p| {
                 let v = match e.get(*p) {
-                    Value::Str(s) => crate::ops::js::parse_float(s),
+                    Value::Str(s) => parse_float(s),
                     v => v.num(),
                 };
                 if v.is_nan() { 0.0 } else { v }

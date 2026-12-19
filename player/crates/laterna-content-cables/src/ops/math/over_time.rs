@@ -4,7 +4,7 @@ use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
 use crate::ops::func::P::*;
 use crate::ops::func::{Ev, func};
-use crate::ops::js::{js_max, js_min};
+use crate::ops::js::{js_max, js_min, parse_float};
 
 /// Ops.Math.Accumulator: adds "Add to number" * multiplier per 100 ms of performance.now()
 pub fn accumulator(b: &mut Builder) -> Box<dyn Op> {
@@ -108,7 +108,7 @@ impl Op for DeltaSum {
         } else if p == self.limit || p == self.min || p == self.max {
             self.update(e);
         } else if p == self.val {
-            let mut v = crate::ops::js::parse_float(&e.get(self.val).as_str());
+            let mut v = parse_float(&e.get(self.val).as_str());
             let rubber = e.num(self.rubber);
             if e.bool(self.limit) && rubber != 0.0 {
                 let (min, max) = (e.num(self.min), e.num(self.max));

@@ -11,6 +11,8 @@ use crate::engine::{Builder, Engine, Op, PortId};
 use laterna_base_gl::{Gl, GLuint};
 use crate::ops::Registry;
 use crate::ops::gl::framebuffer::Framebuffer2;
+use crate::ops::gl::matrix::camera::look_at;
+use crate::ops::gl::textures::text_texture::simple_rect;
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
 use crate::glm;
 use laterna_base_gl as gl;
@@ -125,7 +127,7 @@ impl CubemapFb {
         clear_like_new(e);
         let (dir, up) = FACES[i];
         e.cgl.set_model(glm::identity());
-        e.cgl.set_view(crate::ops::gl::matrix::camera::look_at([0.0; 3], dir, up));
+        e.cgl.set_view(look_at([0.0; 3], dir, up));
         e.cgl.set_projection(glm::perspective(std::f64::consts::PI / 180.0 * 90.0, 1.0, 0.1, 1000.0));
         draw(e);
         e.cgl.pop_p_matrix();
@@ -266,7 +268,7 @@ impl PbrEnvironmentLight {
         let format = if e.bool(self.force8bit) { PixelFormat::Rgba8 } else { PixelFormat::Rgba16F }; // RG16F
         let fb = Framebuffer2::new(&e.cgl.gl, size, size, format, 0, Filter::Linear, Wrap::ClampToEdge, true, true);
         if self.rect.is_none() {
-            self.rect = Some(crate::ops::gl::textures::text_texture::simple_rect(e));
+            self.rect = Some(simple_rect(e));
         }
         fb.render_start(e);
         Self::draw(e, self.lut_shader, self.rect.as_ref().unwrap());

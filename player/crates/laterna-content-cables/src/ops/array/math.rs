@@ -5,7 +5,7 @@ use crate::ops::Registry;
 use crate::ops::array::util::{groups, nums, set_array_twice};
 use crate::ops::func::P::*;
 use crate::ops::func::{Ev, func};
-use crate::ops::js::{js_max_signed_zero, js_min, js_min_signed_zero};
+use crate::ops::js::{js_max, js_max_signed_zero, js_min, js_min_signed_zero};
 use std::rc::Rc;
 
 // Ops.Array.ArrayMathArray (legacy) -------------------------------------------------------------
@@ -261,10 +261,6 @@ impl Op for MapRangeArray {
         }
         self.exec(e);
     }
-}
-
-fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() { f64::NAN } else { a.max(b) }
 }
 
 /// In -> Result element-wise, the output starting as an empty array; `null_out`: no input sets null

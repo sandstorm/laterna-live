@@ -4,6 +4,7 @@ use crate::cgl::{Geometry, Mesh, Shader, ShaderId, Stage, UniformValue};
 use crate::engine::{Builder, Engine, MAX_CELLS, Op, PortId, Value};
 use crate::ops::Registry;
 use crate::ops::gl::meshes::common::{rebuild_mesh, rebuild_mesh_allow_empty};
+use crate::ops::js::js_round;
 use crate::glm;
 use laterna_base_gl as gl;
 use std::rc::Rc;
@@ -184,8 +185,8 @@ impl RectangleV2 {
         let (w, h) = (e.num(self.width), e.num(self.height));
         let x = match e.get(self.pivot[0]).as_str().as_str() { "right" => -w / 2.0, "left" => w / 2.0, _ => 0.0 };
         let y = match e.get(self.pivot[1]).as_str().as_str() { "top" => -h / 2.0, "bottom" => h / 2.0, _ => 0.0 };
-        let cols = e.limit("Rectangle columns", crate::ops::js::js_round(e.num(self.grid[0])).max(1.0), MAX_CELLS);
-        let rows = e.limit("Rectangle rows", crate::ops::js::js_round(e.num(self.grid[1])).max(1.0), (MAX_CELLS / cols).floor()) as usize;
+        let cols = e.limit("Rectangle columns", js_round(e.num(self.grid[0])).max(1.0), MAX_CELLS);
+        let rows = e.limit("Rectangle rows", js_round(e.num(self.grid[1])).max(1.0), (MAX_CELLS / cols).floor()) as usize;
         let cols = cols as usize;
         let (sc, sr) = (w / cols as f64, h / rows as f64);
         let mut g = Geometry::default();
@@ -594,7 +595,7 @@ impl Op for FullscreenRectangleV2 {
             e.cgl.draw(&mesh);
         }
         self.mesh = Some(mesh);
-        unsafe { (e.cgl.gl.Clear)(laterna_base_gl::DEPTH_BUFFER_BIT) };
+        unsafe { (e.cgl.gl.Clear)(gl::DEPTH_BUFFER_BIT) };
         e.cgl.pop_p_matrix();
         e.cgl.pop_model_matrix();
         e.cgl.pop_view_matrix();

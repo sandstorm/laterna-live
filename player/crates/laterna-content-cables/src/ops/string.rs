@@ -5,7 +5,7 @@ use crate::ops::Registry;
 use crate::ops::array::util::StrArray;
 use crate::ops::func::P::*;
 use crate::ops::func::{Ev, func};
-use crate::ops::js::js_number_to_string;
+use crate::ops::js::{js_number_to_string, parse_float};
 use crate::ops::multiport::{Multi, multi_op, switch_op, switch_update, truthy};
 use crate::ops::vars::out_string;
 use std::rc::Rc;
@@ -299,7 +299,7 @@ pub fn string_to_number(b: &mut Builder) -> Box<dyn Op> {
             c.setv(2, Value::Bool(false));
             let v = c.v(0);
             let n = match &v {
-                Value::Str(s) => crate::ops::js::parse_float(s),
+                Value::Str(s) => parse_float(s),
                 Value::Num(n) => *n,
                 _ => f64::NAN,
             };
@@ -521,7 +521,7 @@ pub fn concat_v3(b: &mut Builder) -> Box<dyn Op> {
             let v = e.get(*p);
             if truthy(v) {
                 s += &match v {
-                    Value::Num(n) => crate::ops::js::js_number_to_string(*n),
+                    Value::Num(n) => js_number_to_string(*n),
                     v => v.as_str(),
                 };
             }

@@ -6,7 +6,8 @@
 use crate::cgl::{Shader, ShaderId, Stage, UniformValue};
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
-use crate::ops::gl::image_compose::effect::{blend_defines, DEFAULT_VERT, effect, no_pre, P, Spec, U};
+use crate::ops::gl::image_compose::compose::draw_image_v3;
+use crate::ops::gl::image_compose::effect::{blend_defines, DEFAULT_VERT, effect, MAX_PASSES, no_pre, P, Spec, U};
 use crate::ops::gl::textures::texture::{filter_of, hdr_format, wrap_of};
 use crate::texture::{Filter, Texture, TextureEffect, Wrap};
 use laterna_base_gl as gl;
@@ -216,7 +217,7 @@ impl Op for FastBlurV1 {
     fn triggered(&mut self, e: &mut Engine, _p: PortId) {
         let Some(fx) = e.cgl.current_effect.clone() else { return };
         let src = fx.borrow().current_source();
-        let t = e.limit("FastBlur amount", e.num(self.amount), crate::ops::gl::image_compose::effect::MAX_PASSES);
+        let t = e.limit("FastBlur amount", e.num(self.amount), MAX_PASSES);
         {
             let s = &mut e.cgl.shaders[self.shader];
             s.set_uniform("width", UniformValue::F1(src.width as f32));
@@ -461,7 +462,7 @@ impl Op for DrawImageV2 {
 // Ops.Gl.TextureEffects.DrawImage_v3: same op id, ports and shaders as Ops.Gl.ImageCompose.DrawImage_v3; the old
 // version additionally does `Mask Src.set("alpha channel")` right after creating the port (before onChange is set).
 pub fn draw_image_v3_texfx(b: &mut Builder) -> Box<dyn Op> {
-    let op = crate::ops::gl::image_compose::compose::draw_image_v3(b);
+    let op = draw_image_v3(b);
     if let Some(p) = b.e.find_port(b.op, "Mask Src") {
         b.e.ports[p].value = Value::Str("alpha channel".into());
     }

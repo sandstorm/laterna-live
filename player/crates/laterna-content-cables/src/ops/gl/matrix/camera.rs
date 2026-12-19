@@ -550,7 +550,7 @@ impl Op for Camera {
         }
         let eye = self.eye.map(|p| e.num(p));
         let center = self.center.map(|p| e.num(p));
-        let look = crate::ops::gl::matrix::camera::look_at(eye, center, [0.0, 1.0, 0.0]);
+        let look = look_at(eye, center, [0.0, 1.0, 0.0]);
         e.cgl.v_matrix = glm::multiply(&e.cgl.v_matrix, &look);
         e.trigger(self.trigger);
         e.cgl.pop_view_matrix();
@@ -714,7 +714,7 @@ impl Op for LookatCamera {
         e.set(self.arr, crate::engine::Value::Arr(std::rc::Rc::new(vals.to_vec())));
         // vec3.set into Float32Arrays
         let f = |i: usize| [vals[i], vals[i + 1], vals[i + 2]].map(|x| x as f32 as f64);
-        let look = crate::ops::gl::matrix::camera::look_at(f(0), f(3), f(6));
+        let look = look_at(f(0), f(3), f(6));
         e.cgl.v_matrix = glm::multiply(&e.cgl.v_matrix, &look);
         e.trigger(self.trigger);
         e.cgl.pop_view_matrix();

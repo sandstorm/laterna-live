@@ -123,47 +123,6 @@ pub(crate) fn js_max_signed_zero(a: f64, b: f64) -> f64 {
     }
 }
 
-#[cfg(test)]
-mod arrays2_tests {
-    use super::*;
-
-    #[test]
-    fn number_to_string_matches_javascript() {
-        for (x, s) in [
-            (0.0, "0"), (-0.0, "0"), (1.0, "1"), (-1.5, "-1.5"), (0.1 + 0.2, "0.30000000000000004"), (100.0, "100"),
-            (1e21, "1e+21"), (1e20, "100000000000000000000"), (123456789012345680000.0, "123456789012345680000"),
-            (0.000001, "0.000001"), (0.0000001, "1e-7"), (1.5e-7, "1.5e-7"), (2.5e25, "2.5e+25"), (f64::NAN, "NaN"),
-            (f64::INFINITY, "Infinity"), (f64::NEG_INFINITY, "-Infinity"), (0.123, "0.123"), (12.5, "12.5"),
-        ] {
-            assert_eq!(js_number_to_string(x), s, "{x}");
-        }
-    }
-
-    #[test]
-    fn number_from_string_matches_javascript() {
-        let nan = |s: &str| js_number(s).is_nan();
-        assert_eq!(js_number(" 12 "), 12.0);
-        assert_eq!(js_number(""), 0.0);
-        assert_eq!(js_number("\n"), 0.0);
-        assert_eq!(js_number(".5"), 0.5);
-        assert_eq!(js_number("5."), 5.0);
-        assert_eq!(js_number("-1e3"), -1000.0);
-        assert_eq!(js_number("0x1F"), 31.0);
-        assert_eq!(js_number("-Infinity"), f64::NEG_INFINITY);
-        assert!(nan("inf") && nan("NaN") && nan("1,5") && nan("-0x1") && nan("e5") && nan("1e") && nan("hund") && nan("."));
-    }
-
-    #[test]
-    fn split_and_trim_match_javascript() {
-        assert_eq!(js_split("a,b,", ","), ["a", "b", ""]);
-        assert_eq!(js_split("abc", ""), ["a", "b", "c"]);
-        assert_eq!(js_trim("\u{feff} x\u{a0}\n"), "x");
-        assert_eq!(js_trim("\u{85}x"), "\u{85}x"); // NEL is not JavaScript whitespace
-        assert_eq!(js_min_signed_zero(0.0, -0.0).to_bits(), (-0.0f64).to_bits());
-        assert!(js_max_signed_zero(1.0, f64::NAN).is_nan());
-    }
-}
-
 /// JavaScript parseFloat: the longest numeric prefix after leading whitespace.
 pub(crate) fn parse_float(s: &str) -> f64 {
     let t = s.trim_start();
@@ -224,30 +183,6 @@ pub(crate) fn js_round(x: f64) -> f64 {
     if x - f >= 0.5 { f + 1.0 } else { f }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn js_round_matches_math_round() {
-        assert_eq!(js_round(2.5), 3.0);
-        assert_eq!(js_round(-2.5), -2.0);
-        assert_eq!(js_round(-2.6), -3.0);
-        assert_eq!(js_round(0.49999999999999994), 0.0);
-        assert_eq!(js_round(1.234 * 100.0) / 100.0, 1.23);
-    }
-    #[test]
-    fn parse_float_prefix() {
-        assert_eq!(parse_float("  1.5abc"), 1.5);
-        assert_eq!(parse_float("-.5e1x"), -5.0);
-        assert_eq!(parse_float("3."), 3.0);
-        assert_eq!(parse_float("1e"), 1.0);
-        assert!(parse_float("abc").is_nan());
-        assert!(parse_float("").is_nan());
-        assert_eq!(parse_float("-Infinity"), f64::NEG_INFINITY);
-    }
-}
-
 /// `arr[i] = v` on a JavaScript array: grows with holes (NaN here); negative / NaN indices are no elements
 pub(crate) fn js_store(a: &mut Vec<f64>, i: f64, v: f64) {
     if !(i >= 0.0) || i.fract() != 0.0 || i >= MAX_ELEMENTS {
@@ -276,4 +211,63 @@ pub fn to_int32(x: f64) -> i32 {
 /// Math.round as floor(x + 0.5): differs from `js_round` for 0.49999999999999994 and odd numbers above 2^52
 pub(crate) fn round_half_up(x: f64) -> f64 {
     (x + 0.5).floor()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn number_to_string_matches_javascript() {
+        for (x, s) in [
+            (0.0, "0"), (-0.0, "0"), (1.0, "1"), (-1.5, "-1.5"), (0.1 + 0.2, "0.30000000000000004"), (100.0, "100"),
+            (1e21, "1e+21"), (1e20, "100000000000000000000"), (123456789012345680000.0, "123456789012345680000"),
+            (0.000001, "0.000001"), (0.0000001, "1e-7"), (1.5e-7, "1.5e-7"), (2.5e25, "2.5e+25"), (f64::NAN, "NaN"),
+            (f64::INFINITY, "Infinity"), (f64::NEG_INFINITY, "-Infinity"), (0.123, "0.123"), (12.5, "12.5"),
+        ] {
+            assert_eq!(js_number_to_string(x), s, "{x}");
+        }
+    }
+
+    #[test]
+    fn number_from_string_matches_javascript() {
+        let nan = |s: &str| js_number(s).is_nan();
+        assert_eq!(js_number(" 12 "), 12.0);
+        assert_eq!(js_number(""), 0.0);
+        assert_eq!(js_number("\n"), 0.0);
+        assert_eq!(js_number(".5"), 0.5);
+        assert_eq!(js_number("5."), 5.0);
+        assert_eq!(js_number("-1e3"), -1000.0);
+        assert_eq!(js_number("0x1F"), 31.0);
+        assert_eq!(js_number("-Infinity"), f64::NEG_INFINITY);
+        assert!(nan("inf") && nan("NaN") && nan("1,5") && nan("-0x1") && nan("e5") && nan("1e") && nan("hund") && nan("."));
+    }
+
+    #[test]
+    fn split_and_trim_match_javascript() {
+        assert_eq!(js_split("a,b,", ","), ["a", "b", ""]);
+        assert_eq!(js_split("abc", ""), ["a", "b", "c"]);
+        assert_eq!(js_trim("\u{feff} x\u{a0}\n"), "x");
+        assert_eq!(js_trim("\u{85}x"), "\u{85}x"); // NEL is not JavaScript whitespace
+        assert_eq!(js_min_signed_zero(0.0, -0.0).to_bits(), (-0.0f64).to_bits());
+        assert!(js_max_signed_zero(1.0, f64::NAN).is_nan());
+    }
+    #[test]
+    fn js_round_matches_math_round() {
+        assert_eq!(js_round(2.5), 3.0);
+        assert_eq!(js_round(-2.5), -2.0);
+        assert_eq!(js_round(-2.6), -3.0);
+        assert_eq!(js_round(0.49999999999999994), 0.0);
+        assert_eq!(js_round(1.234 * 100.0) / 100.0, 1.23);
+    }
+    #[test]
+    fn parse_float_prefix() {
+        assert_eq!(parse_float("  1.5abc"), 1.5);
+        assert_eq!(parse_float("-.5e1x"), -5.0);
+        assert_eq!(parse_float("3."), 3.0);
+        assert_eq!(parse_float("1e"), 1.0);
+        assert!(parse_float("abc").is_nan());
+        assert!(parse_float("").is_nan());
+        assert_eq!(parse_float("-Infinity"), f64::NEG_INFINITY);
+    }
 }

@@ -3,6 +3,7 @@
 use crate::cgl::{Shader, ShaderId, Stage, UniformValue};
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
+use crate::ops::gl::framebuffer::Framebuffer2;
 use crate::ops::gl::image_compose::effect::{DEFAULT_VERT, effect, Effect, new_effect_with_vert, no_defines, no_pre, P, Spec, U};
 use crate::ops::gl::textures::texture::{filter_of, hdr_format, wrap_of};
 use crate::texture::{Filter, PixelFormat, Texture, TextureEffect, Wrap};
@@ -283,7 +284,7 @@ struct ImageComposeSnapshot {
     out_tex: PortId,
     shader: ShaderId,
     mesh: Option<crate::cgl::Mesh>,
-    fb: Option<crate::ops::gl::framebuffer::Framebuffer2>,
+    fb: Option<Framebuffer2>,
     settings: Option<(PixelFormat, Wrap, Filter)>,
 }
 
@@ -324,7 +325,7 @@ impl Op for ImageComposeSnapshot {
                     fb.set_size(w, h);
                 }
             }
-            None => self.fb = Some(crate::ops::gl::framebuffer::Framebuffer2::new(&e.cgl.gl, w, h, src.format, 0, src.filter, src.wrap, true, true)),
+            None => self.fb = Some(Framebuffer2::new(&e.cgl.gl, w, h, src.format, 0, src.filter, src.wrap, true, true)),
         }
         if self.mesh.is_none() {
             // MESHES.getSimpleRect

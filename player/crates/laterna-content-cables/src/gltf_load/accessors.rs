@@ -2,9 +2,6 @@
 
 use gltf::json;
 
-// ---------------------------------------------------------------------------------------------
-// accessor buffers (parseGltf)
-
 #[derive(Clone)]
 pub(super) enum AccData {
     F32(Vec<f32>),

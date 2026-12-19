@@ -310,8 +310,12 @@ impl Op for MathExpression {
     }
 }
 
+pub(crate) fn register(r: &mut Registry) {
+    r.insert("Ops.Math.MathExpression", math_expression);
+}
+
 #[cfg(test)]
-mod expression_tests {
+mod tests {
     use super::*;
 
     fn eval(src: &str, p: [f64; 4]) -> Option<f64> {
@@ -353,8 +357,4 @@ mod expression_tests {
         assert!(parse_expression("foo").is_err());
         assert!(matches!(parse_expression("  "), Ok(None)));
     }
-}
-
-pub(crate) fn register(r: &mut Registry) {
-    r.insert("Ops.Math.MathExpression", math_expression);
 }
