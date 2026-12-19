@@ -1,42 +1,130 @@
 # laterna-algo-frametime
 
-The maths of frame time, values in and values out: even animation time from uneven frame moments, what a frame's
-time went to, how full the machine is, why pictures dropped, and when to swap a window whose queue is full.
+**Even animation time from uneven frames, and the numbers that say how well frames keep up.**
 
-Rule of the `algo` group: no threads, files, sockets, devices, GL, global state or clock of its own; no crate of
-ours. Every time is an argument (seconds as `f64`, or an `Instant` handed in).
+This is a pure (side-effect-free) algorithm: it has no clock, threads or GL. You hand it times; it hands back numbers.
 
-## What it hides
+## Frame time, briefly
 
-- `Steady`: a frame's moment on screen is a whole number of periods after the last, but the moment its thread
-  renders wanders by milliseconds. `Steady` advances by exactly one period per frame and still follows the wall clock:
-  a single late frame changes nothing, a small lasting offset is made up by running a few per cent faster or slower,
-  frames that stay late or a long stall are followed in whole periods. It never goes back.
-- `SwapDelay`: when a window's swap keeps waiting (its queue frees a buffer only some ms after the refresh), how
-  long to wait before the swap instead (waiting there holds no lock); it backs off slowly once swaps are fast again.
-- The arithmetic of per-second statistics and of the load each part of a frame puts on its limit.
+A display or output card shows a new picture every **period**: at 50 Hz that is every 20 ms. The thread that renders
+the picture does not wake up exactly on time; it wanders by a few milliseconds. If an animation used that "now", it
+would move in uneven steps (judder), although no picture was dropped.
 
-## Public interface
+```
+display refresh:  │   20 ms   │   20 ms   │   20 ms   │   20 ms   │
+render thread:    10.000      10.021      10.039      10.062      10.080   seconds on the wall clock
+Steady time:      10.000      10.020      10.040      10.060      10.080   exactly one period apart
+```
 
-- **`Steady::default()`, `advance(wall_s, period_s) -> time`**, `time()`.
-- **`SwapDelay::default()`, `swapped(waited_s, refresh_s)`**; `s`: the seconds to wait before the next swap.
-- **`Stage`** (`Clock`, `Turn`, `Commands`, `Sources`, `Compose`, `Outputs`, `Window`, `Multiview`, `Pace`; `ALL`,
-  `name()`, `idle()`), **`Times`** (ms per stage: `get(stage)`, `work()`), **`describe(&times)`** ("sources 3.1, mix 1.2").
-- **`TimeWindowStats`**: the frames of a time window as long as the caller chooses (fps, late frames, worst
-  interval, mean and worst `Times`, GPU ms per stage).
-- **`Drops`**: `add(now, n, cause)` once a second; `last_minute(now)`, `recent(now)` (60 seconds), `last(now)`.
-- **`Load { patch, mixer, gpu }`**: `headroom()` → what is left and the part that limits it.
-- **`Cost`**: a source's cost per second (mean, CPU, max, GPU turn, fps, GPU ms); `waits()`.
+In Rust a frame moment is a plain `f64` of seconds, and a frame's cost is milliseconds per **stage** (the named
+steps of a frame in the switcher):
 
-The parts that read the clock (`Lap`, `Stats`, `CostMeter`) are the laterna binary's `src/timing.rs`.
+```rust
+use laterna_algo_frametime::{Stage, Times};
+
+let now: f64 = 10.021;    // seconds, on whatever clock you use
+let period: f64 = 0.02;   // 50 frames per second
+let mut times = Times::default();     // [f32; 9]: ms per Stage
+times.0[Stage::Sources as usize] = 3.1;
+times.0[Stage::Compose as usize] = 1.2;
+```
+
+In the switcher, the show clock (`player/src/live/clock.rs`) turns each tick into animation time; each ME
+(`player/src/live/me.rs`) measures its stages with `Lap` and sums them per second with `Stats` (both in
+`player/src/timing.rs`, the part that reads the clock), and the web page shows the result.
+
+## Core Idea: three separate tools
+
+The parts share nothing; use the one you need.
+
+```
+ A  "now" at each frame ──► Steady::advance(now, period) ──► time: one period per frame, stays with the clock
+
+ B  how long a swap waited ──► SwapDelay::swapped(waited, refresh) ──► .s: sleep this long before the next swap
+
+ C  ms per Stage of a frame (Times) ──► TimeWindowStats (filled 1×/s by the switcher) ──► describe(&worst)
+    pictures dropped, 1×/s ──────────► Drops::add ──► last_minute / recent / last
+    share of patch, mixer, GPU ──────► Load::headroom ──► (room left 0..1, what limits it)
+```
+
+- **A** is for animation: patches and videos read its time.
+- **B** is for an output window whose display queue is full: waiting before the swap costs nothing, waiting in it
+  holds the GL lock.
+- **C** is bookkeeping for the operator: is it smooth, what was dropped, how much room is left.
+
+## A: even time (`Steady`)
+
+Input: "now" (seconds) and the period it is meant to have, once per frame. Output: that frame's time.
 
 ```rust
 use laterna_algo_frametime::Steady;
 
-let mut s = Steady::default();
-let period = 1.0 / 50.0;
-// frame moments that wander by a millisecond give times exactly one period apart
-let t0 = s.advance(10.000, period);
-let t1 = s.advance(10.021, period);
-assert!((t1 - t0 - period).abs() < 1e-9);
+let mut steady = Steady::default();
+let t0 = steady.advance(10.000, 0.02); // the first frame: its "now"
+let t1 = steady.advance(10.021, 0.02); // 1 ms late: still exactly 10.020
+assert!((t1 - t0 - 0.02).abs() < 1e-9);
+let t = steady.time();                 // the last frame's time, without advancing
+```
+
+A single late frame changes nothing. A small lasting offset (a display at 59.94 instead of 60 Hz) is made up by
+running a few per cent faster or slower. Frames that stay late, or a stall, are followed in whole periods. It never
+goes back.
+
+## B: when to swap (`SwapDelay`)
+
+Input: after each swap, how long it waited and the display's period. Output: `s`, seconds to sleep before the next.
+
+```rust
+use laterna_algo_frametime::SwapDelay;
+
+let mut delay = SwapDelay::default();
+for _ in 0..3 {
+    delay.swapped(0.007, 1.0 / 60.0); // three swaps in a row waited 7 ms: the queue is full
+}
+assert!(delay.s > 0.0);               // sleep delay.s before the next swap (it never grows past 0.6 periods)
+```
+
+## C: frame statistics (`Times`, `TimeWindowStats`, `Drops`, `Load`)
+
+Input: values you measured. Output: what the operator reads.
+
+```rust
+use laterna_algo_frametime::{describe, Drops, Load, TimeWindowStats, Times};
+use std::time::Instant;
+
+let stats = TimeWindowStats { fps: 49.0, late: 1, worst_ms: 41.0, worst: times, ..Default::default() };
+println!("{} fps, busiest frame: {}", stats.fps, describe(&stats.worst)); // "sources 3.1, mix 1.2"
+let work: f32 = times.work();             // ms of the stages that are work (Clock, Window and Pace are spare time)
+
+let mut drops = Drops::default();
+drops.add(Instant::now(), 2, "patch not done".into()); // once a second: pictures dropped in it, and why
+let lost: u32 = drops.last_minute(Instant::now());     // 2
+
+let (room, limit) = Load { patch: 0.25, mixer: 0.1, gpu: Some(0.5) }.headroom(); // (0.5, "GPU")
+```
+
+`Cost` (a source's ms per frame, CPU part, GPU ms, fps) is the same kind of plain record, per source.
+
+## Example: animation time for a 50 Hz render loop
+
+```rust
+use laterna_algo_frametime::{describe, Stage, Steady, Times};
+use std::time::Instant;
+
+let start = Instant::now();
+let mut steady = Steady::default();
+for _ in 0..3 {
+    // the animation time of this frame: from the wall clock, but evenly spaced
+    let time = steady.advance(start.elapsed().as_secs_f64(), 1.0 / 50.0);
+
+    // render the frame at `time`, and book how long it took
+    let rendered = Instant::now();
+    let mut times = Times::default();
+    times.0[Stage::Sources as usize] = rendered.elapsed().as_secs_f32() * 1000.0;
+
+    // more work than a period: tell someone
+    if times.work() > 20.0 {
+        println!("frame at {:.3} s too slow: {}", time, describe(&times));
+    }
+}
 ```
