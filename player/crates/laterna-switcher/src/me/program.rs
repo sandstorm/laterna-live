@@ -9,7 +9,8 @@ use std::time::Instant;
 
 use super::restart_copy::RestartCopy;
 use super::transition::Transition;
-use crate::source::{RenderScale, SourceThread};
+use crate::source::SourceThread;
+use laterna_core::show::state::RenderScale;
 
 /// Where a scene that is loading goes once it is ready.
 #[derive(Clone, Copy, PartialEq, Debug)]

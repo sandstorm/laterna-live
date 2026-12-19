@@ -1,0 +1,188 @@
+//! `SourceThread`: the handle of a source's thread, what the MEs hold (ticks, frames, values, its health).
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use laterna_algo_frametime::Cost;
+use laterna_base_gl::{Gl, GLuint, ShareGroup};
+use laterna_core::ports::SourceLoader;
+use laterna_core::show::state::{FrameRateCap, RenderScale};
+use laterna_source::Param;
+use parking_lot::{Condvar, Mutex};
+
+use super::catch::catch;
+use super::frame_ring::FrameRing;
+use super::link::{Follows, SourceState, Status, ThreadLink, STUCK};
+use super::orphans::ORPHANS;
+use super::thread;
+use crate::clock::Tick;
+use crate::show::beat::Beat;
+
+/// What a new source renders: the scene's id, its file and how to load it, at which size and scale.
+pub struct SourceSpec {
+    pub name: String,
+    pub file: PathBuf,
+    pub loader: Arc<dyn SourceLoader>,
+    pub size: (i32, i32),
+    pub scale: RenderScale,
+    /// waits at its first frame until `start`
+    pub held: bool,
+}
+
+/// The handle of a source thread (the MEs' side).
+pub struct SourceThread {
+    pub name: String,
+    /// the size it renders at (set at the start: another one is another source)
+    pub scale: RenderScale,
+    pub(super) shared: Arc<ThreadLink>,
+    pub(super) thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl SourceThread {
+    /// Starts loading on a new thread (returns at once; see `status`).
+    pub fn spawn(spec: SourceSpec, group: ShareGroup) -> Result<SourceThread, String> {
+        let shared = Arc::new(ThreadLink { state: Mutex::new(SourceState::new(spec.held)), wake: Condvar::new(), frames: FrameRing::default() });
+        let (sh, name, scale) = (shared.clone(), spec.name.clone(), spec.scale);
+        let thread = std::thread::Builder::new()
+            .name(format!("source {}", name))
+            .stack_size(thread::STACK)
+            .spawn(move || {
+                let r = catch(|| thread::run(&sh, &spec, group));
+                if let Err(e) = r.and_then(|r| r) {
+                    sh.state.lock().status = Status::Failed(e);
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(SourceThread { name, scale, shared, thread: Some(thread) })
+    }
+
+    fn state(&self) -> parking_lot::MutexGuard<'_, SourceState> {
+        self.shared.state.lock()
+    }
+
+    pub fn status(&self) -> Status {
+        self.state().status.clone()
+    }
+    pub fn load_note(&self) -> Option<String> {
+        self.state().load_note.clone()
+    }
+    /// How long it took to load.
+    pub fn load_took(&self) -> Duration {
+        self.state().load_took
+    }
+    /// The last frame's render time.
+    pub fn took(&self) -> Duration {
+        self.state().took
+    }
+    /// Frames it did not get to, since it was loaded.
+    pub fn missed(&self) -> u64 {
+        self.state().missed
+    }
+    /// The last second's cost (None in the first second).
+    pub fn cost(&self) -> Option<Cost> {
+        self.state().cost
+    }
+    pub fn held(&self) -> bool {
+        self.state().held
+    }
+
+    /// Asks for the next frame (`cap`: how often the scene renders).
+    pub fn tick(&self, tick: Tick, cap: FrameRateCap) {
+        let mut s = self.state();
+        if tick.n != s.tick.n {
+            let runs = s.status == Status::Ready && !s.held && cap.fps <= 0.0;
+            s.missed += (s.fresh && runs) as u64;
+            s.fresh = true;
+        }
+        s.tick = tick;
+        s.cap = cap;
+        self.shared.wake.notify_all();
+    }
+
+    /// Sets the scene's number variable `name` before its next frame (a cables patch: patch.setVarValue).
+    pub fn set_var(&self, name: &str, v: f64) {
+        self.set_param(name, serde_json::json!(v));
+    }
+
+    /// Sets a control (or a cables patch's variable) before its next frame.
+    pub fn set_param(&self, name: &str, v: serde_json::Value) {
+        let mut s = self.state();
+        s.vars.retain(|(n, _)| n != name);
+        s.vars.push((name.to_string(), v));
+    }
+
+    /// The values that follow the beat or the sound from its next frame on (all of them).
+    pub fn set_follows(&self, beat: &Arc<Beat>, follows: Follows) {
+        let mut s = self.state();
+        s.follows = follows;
+        s.beat = Some(beat.clone());
+    }
+
+    /// Its controls (empty while loading).
+    pub fn params(&self) -> Vec<Param> {
+        self.state().params.clone()
+    }
+
+    /// How long the scene's own out animation takes (its variable `outSeconds`), if it has one.
+    pub fn out_seconds(&self) -> Option<f64> {
+        self.state().out_seconds
+    }
+
+    /// Runs from now on with its time starting at 0 (a take of a held source, a hot cut, restart turned off).
+    pub fn start(&self) {
+        let mut s = self.state();
+        s.held = false;
+        s.restart_clock = true;
+        // its time starts with the next tick, not with one from before
+        s.tick = Tick::default();
+        s.fresh = false;
+        self.shared.wake.notify_all();
+    }
+
+    /// The newest frame's texture for ME `reader`, kept until `release` (the ME's frame); the ME's GPU waits for
+    /// it to be complete (`g`: the ME's GL). None before the first one.
+    pub fn acquire(&self, g: &Gl, reader: usize) -> Option<GLuint> {
+        let (i, _) = self.shared.frames.acquire(g, reader)?;
+        Some(self.state().textures[i])
+    }
+    /// ME `reader`'s reads of the acquired frame are issued.
+    pub fn release(&self, g: &Gl, reader: usize) {
+        self.shared.frames.release(g, reader);
+    }
+
+    /// Its frame takes longer than STUCK (it may still end).
+    pub fn stuck(&self) -> bool {
+        let s = self.state();
+        s.status == Status::Ready && s.busy.is_some_and(|t| t.elapsed() > STUCK)
+    }
+
+    /// Neither failed nor stuck: a use of the scene can share it (else it is loaded anew).
+    pub fn healthy(&self) -> bool {
+        !self.failed() && !self.stuck()
+    }
+
+    /// Failed to load, or loading / running.
+    pub fn failed(&self) -> bool {
+        self.error().is_some()
+    }
+    /// Why it failed.
+    pub fn error(&self) -> Option<String> {
+        match &self.state().status {
+            Status::Failed(e) => Some(e.clone()),
+            _ => None,
+        }
+    }
+}
+
+impl Drop for SourceThread {
+    fn drop(&mut self) {
+        self.state().quit = true;
+        self.shared.wake.notify_all();
+        if let Some(t) = self.thread.take() {
+            let mut o = ORPHANS.lock();
+            o.retain(|t| !t.is_finished());
+            o.push(t);
+        }
+    }
+}

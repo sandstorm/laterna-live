@@ -46,7 +46,8 @@ mod tests {
     use super::*;
     const KINDS: SourceKinds = SourceKinds { env: Env::render(Env::PROTOCOL_SEED) };
     use laterna_switcher::clock::Tick;
-    use laterna_switcher::source::{join_orphans, FrameRateCap, RenderScale, SourceSpec, SourceThread, Status};
+    use laterna_core::show::state::{FrameRateCap, RenderScale};
+    use laterna_switcher::source::{join_orphans, SourceSpec, SourceThread, Status};
     use laterna_switcher::testing::{read_pixel, wait_ready};
     use laterna_base_gl as gl;
     use std::sync::Arc;
