@@ -1,8 +1,8 @@
 # laterna-control-apc
 
-**The Akai APC Mini MK2 as the switcher's controller: pads cue and take, faders move a scene's values.**
+**The Akai APC Mini MK2 as a show's controller: pads cue and take, faders move a scene's values.**
 
-An adapter: it operates the switcher only through laterna-core's `Command`s and reads it only from its `Snapshot`.
+An adapter: it operates the show only through laterna-core's `Command`s and reads it only from its `Snapshot`.
 
 ## MIDI controllers, briefly
 
@@ -16,7 +16,7 @@ move fader 1 halfway:          [0xB0, 0x30, 0x40]    control change, controller 
 light pad 0 red, full:         [0x96, 0x00, 0x05]    (sent to the device) channel 6 = full brightness, velocity 5 = red
 ```
 
-So the device has no idea of a switcher: it reports presses and positions, and shows whatever colours it is sent.
+So the device has no idea of a show: it reports presses and positions, and shows whatever colours it is sent.
 The meaning (which pad is which scene, what is lit) comes from here.
 
 ## Core Idea
@@ -27,26 +27,26 @@ The meaning (which pad is which scene, what is lit) comes from here.
      │
      └► Handle::snapshot() ──► ApcView (the active ME's layer, the SEL scene) ──► leds_of ──► MIDI out (changes only)
                                                                               └► ControllerView ──► Command::Show
-                                                                                 (the page and the multiview show the faders)
+                                                                                 (where each fader is, for any view to show)
 ```
 
 The layout (rows top to bottom): the layer, SEL, KEY 1, KEY 2, PGM, PVW, then two rows of the SEL scene's presets.
-Columns are the scenes of the layer the active ME shows, as on the control page. `src/lib.rs` documents every pad
+Columns are the scenes of the layer the active ME shows. `src/lib.rs` documents every pad
 and button.
 
 A fader takes over only once it reaches the value it moves (pickup), so a fader left somewhere else never makes a
-value jump. Until then the page and the multiview show where it is.
+value jump. Until then `ControllerView` says where it is.
 
 ## Input
 
 ```rust
-let (handle, owner) = laterna_core::handle::pair(); // in the switcher: its own Handle
+let (handle, owner) = laterna_core::handle::pair(); // the show keeps the Owner
 let apc = laterna_control_apc::start(handle, |s| eprintln!("{}", s)); // looks for the device every 2 s
 // … the show runs …
 drop(apc); // stops, the device goes dark
 ```
 
-The device may come and go while the switcher runs (`say` tells: "controller: APC mini mk2", "controller gone").
+The device may come and go while it runs (`say` tells: "controller: APC mini mk2", "controller gone").
 
 ## Output
 
@@ -56,14 +56,14 @@ The device may come and go while the switcher runs (`say` tells: "controller: AP
 - **The device's LEDs**: tally (PGM red, PVW green, an armed key blinks), SEL blue, presets that hold something blue,
   TAP on the beat.
 
-## Example: a switcher that only logs what the controller asks for
+## Example: a show that only logs what the controller asks for
 
 ```rust
 use laterna_core::handle;
 use laterna_core::snapshot::{MeSnapshot, Snapshot};
 
 let (show, owner) = handle::pair();
-// what the controller shows: one ME "LED", no scenes (a switcher publishes the whole show, every frame)
+// what the controller shows: one ME "LED", no scenes (an Owner publishes the whole show, every frame)
 owner.publish(Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }], ..Default::default() });
 let _apc = laterna_control_apc::start(show, |s| println!("{}", s));
 for _ in 0..100 {

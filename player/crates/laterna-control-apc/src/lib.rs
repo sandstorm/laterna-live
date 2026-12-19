@@ -1,7 +1,7 @@
-//! Akai APC Mini MK2 as the switcher's hardware surface (one device; it follows the active ME and switches it).
+//! Akai APC Mini MK2 as a show's hardware surface (one device; it follows the active ME and switches it).
 //!
 //! The 8 × 8 pads, top to bottom (fixed: rows never move up when an ME has fewer keys), the columns the ME's
-//! scenes as the control page shows them (the first 8 of the layer):
+//! scenes (the first 8 of the layer):
 //!   row 0   the layer (laterna_core::layers): which patches the columns are
 //!   row 1   SEL (blue): the patch whose controls the faders move; a press on a pad of rows 2 to 5 selects it too
 //!   row 2-3 KEY 1, KEY 2: arm / disarm the patch as that key (armed blinks); CUT or AUTO takes it
@@ -9,14 +9,14 @@
 //!   row 5   PVW: cue
 //!   row 6-7 the SEL patch's presets 1..7 and 8..14: a press recalls (on letting go), held 0.6 s or with Shift it stores; the last
 //!           pads of these rows: the randomizer, and below it reset (the patch's defaults)
-//! Round buttons, right from the top: ME 1, ME 2, two free, CUT beside the PGM row, AUTO beside PVW (as on the control
-//! page), (free), tap tempo (away from AUTO). Bottom, over the faders: that fader's value is fixed (dark), follows the beat (red) or the sound (blinks; the bass, unless set
+//! Round buttons, right from the top: ME 1, ME 2, two free, CUT beside the PGM row, AUTO beside PVW,
+//! (free), tap tempo (away from AUTO). Bottom, over the faders: that fader's value is fixed (dark), follows the beat (red) or the sound (blinks; the bass, unless set
 //! otherwise), one after the other; with Shift the first two
 //! are KEY 1 AUTO and KEY 2 AUTO. No FTB here: a stray press must not black out the show.
 //! Faders 1..8: the SEL patch's first eight sliders (numbers with a range, and colours: their hue); the ninth: the ME's brightness.
-//! A fader takes over only once it reaches the current value (pickup); the control page shows both.
+//! A fader takes over only once it reaches the current value (pickup); `ControllerView` carries both.
 //!
-//! MIDI (as the old openrndr show used it): pads are notes 0..63 from the bottom left; a pad's LED is a note-on with
+//! MIDI: pads are notes 0..63 from the bottom left; a pad's LED is a note-on with
 //! the colour as velocity (palette below) and the brightness / blink as the channel. The round buttons are notes
 //! 0x64.. (bottom) and 0x70.. (right), LED velocity 0 off, 1 on, 2 blink; Shift is 0x7A. Faders are CC 0x30..0x38.
 
@@ -76,7 +76,7 @@ const ORANGE: u8 = 9;
 const FULL: u8 = 6; // 100 %
 const BLINK: u8 = 14; // 1/4
 
-/// a preset pad held this long stores, as on the page
+/// a preset pad held this long stores
 const HOLD: Duration = Duration::from_millis(600);
 /// a fader closer than this to the value takes over
 const CATCH: f64 = 0.02;
@@ -242,7 +242,7 @@ impl ApcView {
     fn keys(&self) -> usize {
         self.s.mes[self.me].view.keys.len()
     }
-    /// a scene's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (as the page decides it)
+    /// a scene's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (the show state's `visible`)
     fn visible(&self, row: &str, e: &Scene) -> bool {
         self.s.state.visible(self.me_name(), row, e)
     }
@@ -273,7 +273,7 @@ struct Surface {
     bound: Option<(usize, Option<String>)>,
     /// LED state sent, by note: (channel, velocity)
     leds: HashMap<u8, (u8, u8)>,
-    /// what the page and the multiview show of it, as last sent
+    /// the view of it, as last sent
     shown: ControllerView,
     device: Option<String>,
 }
@@ -415,10 +415,10 @@ impl Surface {
         }
         let Some(e) = v.at(col) else { return };
         let id = SceneId(e.id.clone());
-        // switching selects, as on the page
+        // switching selects
         let select = || self.send(Command::Show(ShowCommand::Select(Some(id.clone()))));
         match row {
-            // SEL: the shared one (the page's strip follows); again: none
+            // SEL: the shared one; again: none
             ROW_SEL => self.send(Command::Show(ShowCommand::Select((v.sel().as_deref() != Some(id.as_str())).then_some(id.clone())))),
             r if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                 let k = r - ROW_KEY;
@@ -449,7 +449,7 @@ impl Surface {
             return;
         };
         let now = t.norm();
-        // set from elsewhere since (the page, a preset): pick it up again (what it set arrives a frame late)
+        // set from elsewhere since (another control surface, a preset): pick it up again (what it set arrives a frame late)
         if f.caught && f.set.is_some_and(|(x, t)| (x - now).abs() > CATCH && t.elapsed() > Duration::from_millis(300)) {
             f.caught = false;
         }
@@ -484,7 +484,7 @@ impl Surface {
         }
     }
 
-    /// What the page and the multiview show of the controller, when it changed.
+    /// The view of the controller (`Command::Show`), when it changed.
     fn publish(&mut self, c: ControllerView) {
         if c != self.shown {
             self.shown = c.clone();
@@ -763,7 +763,7 @@ mod tests {
         assert_eq!(sent(&owner).len(), 1, "the brightness fader still holds");
     }
 
-    /// What the page shows of it goes out once, when it changes.
+    /// The view of the faders goes out once, when it changes.
     #[test]
     fn the_page_sees_the_faders() {
         let (mut s, owner) = surface();
