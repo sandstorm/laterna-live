@@ -27,18 +27,18 @@ mod window;
 use clap::{CommandFactory, Parser};
 
 use cli::{Cli, Command};
-use run_switcher::{measure_settings, ShowDir};
+use run_switcher::measure_settings;
 
 fn main() {
     let cli = Cli::parse();
     let result = match cli.command {
         Some(Command::Measure(m)) => {
             let settings = measure_settings(m.each, m.only, m.out);
-            run_switcher::run(ShowDir::Show(m.show), &m.switcher, Some(settings))
+            run_switcher::run(m.show, &m.switcher, Some(settings))
         }
         Some(Command::Devices(d)) => devices::devices(&d),
         None => match cli.show {
-            Some(show) => run_switcher::run(ShowDir::Show(show), &cli.switcher, None),
+            Some(show) => run_switcher::run(show, &cli.switcher, None),
             None => {
                 let _ = Cli::command().print_help();
                 std::process::exit(2);
