@@ -4,7 +4,7 @@
 
 use laterna_content_cables::Patch;
 use laterna_content::Content;
-use laterna_base_gl::Context;
+use laterna_base_gl::OffscreenGlContext;
 
 /// The frame protocol's clock base for cables patches: frame k runs at 10 s + k/60 s (the reference page starts
 /// its clock at 10 s; docs/protocol.md).
@@ -61,7 +61,7 @@ pub fn stamp(file: &std::path::Path) -> Option<std::time::SystemTime> {
 }
 
 /// The content of `file` (see content_file) for the current context of `ctx`.
-pub fn open(ctx: &Context, file: &str) -> Result<Box<dyn Content>, String> {
+pub fn open(ctx: &OffscreenGlContext, file: &str) -> Result<Box<dyn Content>, String> {
     let path = std::path::Path::new(file);
     Ok(match Kind::of(path) {
         Kind::Cables => Box::new(Patch::load(ctx, file, None, CLOCK_BASE)?.0),

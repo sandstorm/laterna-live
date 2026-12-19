@@ -14,7 +14,7 @@ for `laterna-content-shadertoy`.
 ## Public interface
 
 - **`Isf::load(&ctx, fs_path)`**: loads `<name>.fs` (and `<name>.vs` if present) for a laterna-base-gl
-  `Context` current on this thread, rendering at its size.
+  `OffscreenGlContext` current on this thread, rendering at its size.
 - **`Isf::from_source(&ctx, src, vs, dir)`**: the same from text; images resolve against `dir`.
 - **`Isf` implements `Content`**: `frame(time, fbo)`, `params()` (inputs other than images and audio, as controls:
   event, bool, long as choice, float, point2D, color), `set_param(name, json)`.
@@ -23,10 +23,10 @@ for `laterna-content-shadertoy`.
 - **`glsl::fragment` / `glsl::vertex`**: the GLES3 source for a document.
 
 ```rust
-use laterna_base_gl::Context;
+use laterna_base_gl::OffscreenGlContext;
 use laterna_content::Content;
 
-let ctx = Context::new(640, 360)?;
+let ctx = OffscreenGlContext::new(640, 360)?;
 let mut s = laterna_content_isf::Isf::load(&ctx, std::path::Path::new("shaders/plasma/plasma.fs"))?;
 s.set_param("speed", &serde_json::json!(0.5));
 s.frame(1.0, ctx.fbo);

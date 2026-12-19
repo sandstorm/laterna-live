@@ -28,7 +28,7 @@ crate is empty. Depends on laterna-core and laterna-base-gl only.
 use laterna_core::output::Output;
 
 let mut wall = laterna_io_syphon::SyphonServer::new("wall")?;
-wall.present(&ctx, ctx.fbo, 1)?; // ctx: a laterna_base_gl::Context; its framebuffer goes out
+wall.present(&ctx, ctx.fbo, 1)?; // ctx: a laterna_base_gl::OffscreenGlContext; its framebuffer goes out
 ```
 
 `examples/syphon-grab.rs` (`mise r syphon:grab --server <name> --out f.png`) grabs one frame of a server as PNG, to

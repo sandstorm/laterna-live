@@ -99,7 +99,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `algo` (pure, values in and out, no crate of ours): `-algo-beat` (tempo, levels, the beat network),
     `-algo-frametime` (Steady, frame statistics, SwapDelay), `-algo-keyframes` (cables' Anim, easings, Timer),
     `-algo-spectrum` (Chrome's AnalyserNode maths);
-  - `base`: `-base-gl` (EGL + GLES3 by dlopen, `Context`, share groups, GL turns, `RenderTarget`, `pack`),
+  - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`);
   - `content`: `laterna-content` (the `Content` trait, `Param`), `-content-cables` (cables.gl in Rust: engine, ops,
     shaders), `-content-isf`, `-content-shadertoy` (on -content-isf);

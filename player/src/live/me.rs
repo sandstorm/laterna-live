@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use laterna_base_gl::{self as gl, GLuint, Context, ShareGroup, WindowSurface};
+use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, ShareGroup, WindowSurface};
 use laterna_core::mixer::Mixer;
 use laterna_base_gl::RenderTarget;
 use laterna_core::output::Output;
@@ -617,7 +617,7 @@ struct Me {
     /// the multiview slot this frame goes into
     slot: usize,
     name: String,
-    gl: Context,
+    gl: OffscreenGlContext,
     width: i32,
     height: i32,
     sel: usize,
@@ -694,7 +694,7 @@ impl Me {
         }
         let window_feed = spec.routes.iter().find(|r| r.sink == Sink::Window).map(feed_key).unwrap_or(PROGRAM);
         let (width, height) = frame_size(&spec.config, outputs.iter().filter_map(|(_, o)| o.size()))?;
-        let gl = Context::new_shared(&group, width, height)?;
+        let gl = OffscreenGlContext::new_shared(&group, width, height)?;
         let group = gl.share_group();
         let mixer = Mixer::new(&gl.gl)?;
         let (tex_w, tex_h) = tile_size(width, height);
@@ -2184,7 +2184,7 @@ mod tests {
     /// Frames 5 to 8 fail: with an error, or with a panic.
     struct Failing(bool);
     impl Output for Failing {
-        fn present(&mut self, _: &Context, _: GLuint, index: u64) -> Result<(), String> {
+        fn present(&mut self, _: &OffscreenGlContext, _: GLuint, index: u64) -> Result<(), String> {
             match (5..=8).contains(&index) {
                 true if self.0 => panic!("test output"),
                 true => Err("cable out".into()),
@@ -2205,7 +2205,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&out);
         let frames: Vec<u64> = (1..100_000).collect();
         let route = |sink| Route { sink, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         for name in ["fails", "panics"] {
             let dir = out.join(name);
             let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Png(dir.to_string_lossy().into_owned(), frames.clone()))];
@@ -2255,7 +2255,7 @@ mod tests {
     static OPENED: Mutex<Vec<Vec<String>>> = Mutex::new(Vec::new());
     struct Card(bool);
     impl Output for Card {
-        fn present(&mut self, _: &Context, _: GLuint, _: u64) -> Result<(), String> {
+        fn present(&mut self, _: &OffscreenGlContext, _: GLuint, _: u64) -> Result<(), String> {
             if self.0 && BREAK.swap(false, Ordering::SeqCst) { Err("the card stopped taking frames".into()) } else { Ok(()) }
         }
         fn frame_rate(&self) -> Option<f64> {
@@ -2280,7 +2280,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0, on: true };
         let routes = vec![route("good:1080p50:fill", Feed::Keys), route("bad:1080p50:key", Feed::Keys)];
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         let log: Log = Default::default();
         let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
@@ -2345,7 +2345,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let show = test_show();
         let e = show.catalog.scenes().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         let src = show.sources.source(Ask { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
         let mut d = KeyLayer { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
         let until = Instant::now() + Duration::from_secs(5);
@@ -2394,7 +2394,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&out);
         let frames: Vec<u64> = (1..100_000).collect();
         let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(out.join(name).to_string_lossy().into_owned(), frames.clone()), me: me.into(), feed, ftb: true, trim: 1.0, on: true };
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
@@ -2443,7 +2443,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let show = test_show();
         let ids: Vec<String> = show.catalog.scenes().iter().map(|e| e.id.clone()).collect();
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         for (pgm, pvw) in [(0, 1), (1, 1)] {
             let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
             show.state.set_last_on("A", want.clone());
@@ -2479,7 +2479,7 @@ mod tests {
         let id = show.catalog.scenes()[key].id.clone();
         assert!(show.state.per_frame().restart(&show.catalog.scenes()[key], show.catalog.groups()));
         let clock = Arc::new(Clock::default());
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
         let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };

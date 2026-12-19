@@ -14,7 +14,7 @@ real cables runtime in Chrome.
 
 ## Public interface
 
-- **`Patch::load(&ctx, path, assets, base)`** loads a patch for a laterna-base-gl `Context` current on this thread; returns the
+- **`Patch::load(&ctx, path, assets, base)`** loads a patch for a laterna-base-gl `OffscreenGlContext` current on this thread; returns the
   `Patch` and a `LoadReport` (`unsupported` op names, `warnings`). `base` is the engine clock at time 0.
 - **`Patch` implements `laterna_content::Content`**: `frame(time, fbo)`, `params()` (patch variables and
   unlinked shader uniforms as controls), `set_param`, `take_log`, `note`. The binary only uses this.
@@ -50,7 +50,7 @@ pub fn double(b: &mut Builder) -> Box<dyn Op> {
 Loading and drawing a patch:
 
 ```rust
-let ctx = laterna_base_gl::Context::new(640, 360)?;
+let ctx = laterna_base_gl::OffscreenGlContext::new(640, 360)?;
 let (mut patch, report) = laterna_content_cables::Patch::load(&ctx, "patch.json", None, 10.0)?;
 patch.frame(1.0, ctx.fbo); // via Content
 ```

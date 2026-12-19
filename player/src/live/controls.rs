@@ -322,7 +322,7 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(controls.param_defs("sh/glow").iter().map(|p| p.name.as_str()).collect::<Vec<_>>()[..1], [AUDIO], "first, for every patch");
         assert_eq!(controls.own_params("sh/glow").len(), 3, "read from the file before it runs");
 
-        let gl = laterna_base_gl::Context::new(8, 8).unwrap();
+        let gl = laterna_base_gl::OffscreenGlContext::new(8, 8).unwrap();
         let red = |s: &SourceThread| {
             let t = std::time::Instant::now();
             loop {

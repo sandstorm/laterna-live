@@ -31,7 +31,7 @@ use laterna_content::{Content, Param};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use laterna_base_gl::{self as gl, GLuint, Context, ShareGroup};
+use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, ShareGroup};
 use laterna_core::mixer::Mixer;
 use laterna_base_gl::RenderTarget;
 use crate::timing::CostMeter;
@@ -339,7 +339,7 @@ fn run(sh: &ThreadLink, name: &str, patch: &str, group: ShareGroup, (w, h): (i32
     // the patch renders at (rw, rh); its slots (what the MEs read) are at the full size
     let (rw, rh) = scale.of(w, h);
     let scaled = (rw, rh) != (w, h);
-    let ctx = Context::new_shared(&group, rw, rh)?;
+    let ctx = OffscreenGlContext::new_shared(&group, rw, rh)?;
     let res = catch(|| load(&ctx, patch, (rw, rh), (w, h))).and_then(|r| r);
     let (mut content, work, slots) = match res {
         Ok(v) => v,
@@ -673,7 +673,7 @@ type Loaded = (Box<dyn Content>, RenderTarget, Vec<RenderTarget>);
 pub use crate::content_kinds::{content_file, open, stamp, Kind};
 
 /// The content with its work target at the render size, the slots at the output size.
-fn load(ctx: &Context, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) -> Result<Loaded, String> {
+fn load(ctx: &OffscreenGlContext, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) -> Result<Loaded, String> {
     #[cfg(test)]
     let mut content: Box<dyn Content> = match file {
         CRASH_TEST => Box::new(CrashTest(ctx.gl, 0)),
@@ -735,7 +735,7 @@ mod tests {
     #[test]
     fn a_crash_keeps_the_last_frame() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         let log: Log = Default::default();
         let s = SourceThread::spawn("boom".into(), CRASH_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), false, log.clone(), String::new()).unwrap();
         let t = Instant::now();
@@ -774,7 +774,7 @@ mod tests {
     #[test]
     fn a_stuck_frame_is_noticed() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
         let s = SourceThread::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), false, Default::default(), String::new()).unwrap();
         let mut n = 0;
@@ -827,7 +827,7 @@ mod tests {
         let file = dir.join("patch.json");
         std::fs::write(&file, patch.to_string()).unwrap();
         let file = file.to_string_lossy().into_owned();
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         let before = gl.gl.live_objects();
         let mut during = before;
         for k in 0..12 {
@@ -863,7 +863,7 @@ mod tests {
     #[test]
     fn its_time_is_the_show_clocks() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = SourceThread::spawn("times".into(), TIMES_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), true, Default::default(), String::new()).unwrap();
         let t0 = Instant::now();
         while s.status() == Status::Loading && t0.elapsed() < Duration::from_secs(10) {
@@ -889,7 +889,7 @@ mod tests {
     #[test]
     fn example_shaders_compile() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Context::new(32, 18).unwrap();
+        let ctx = OffscreenGlContext::new(32, 18).unwrap();
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/shaders");
         let mut n = 0;
         for d in std::fs::read_dir(&root).unwrap().flatten() {
@@ -911,7 +911,7 @@ mod tests {
         std::fs::write(dir.join("red.fs"), "/*{\"ISFVSN\": \"2\", \"INPUTS\": [{\"NAME\": \"amount\", \"TYPE\": \"float\", \"DEFAULT\": 0.0}]}*/\nvoid main() { gl_FragColor = vec4(amount, 0.0, 0.0, 1.0); }").unwrap();
         let file = content_file(&dir).unwrap();
         assert_eq!(Kind::of(&file), Kind::Isf);
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = SourceThread::spawn("red".into(), file.to_string_lossy().into_owned(), gl.share_group(), (16, 16), RenderScale::default(), false, Default::default(), String::new()).unwrap();
         s.set_param("amount", serde_json::json!(1.0));
         let t = Instant::now();
@@ -943,7 +943,7 @@ mod tests {
     fn a_scaled_source_fills_its_output() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let patch = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video/01-bg-gradient/patch.json");
-        let gl = Context::new(32, 16).unwrap();
+        let gl = OffscreenGlContext::new(32, 16).unwrap();
         let scale = RenderScale { div: 4, dither: true };
         assert_eq!(scale.of(32, 16), (8, 4));
         let s = SourceThread::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 16), scale, false, Default::default(), String::new()).unwrap();
@@ -978,7 +978,7 @@ mod tests {
     fn a_capped_source_renders_less() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let patch = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video/01-bg-gradient/patch.json");
-        let gl = Context::new(16, 16).unwrap();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = SourceThread::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 18), RenderScale::default(), false, Default::default(), String::new()).unwrap();
         let cap = FrameRateCap { fps: 2.0, blend: true };
         let t = Instant::now();

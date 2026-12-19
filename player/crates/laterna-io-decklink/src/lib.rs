@@ -26,7 +26,7 @@ use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Arc, Mutex};
 
 use laterna_base_gl::pack::{Format, Packer};
-use laterna_base_gl::{Context, GLuint};
+use laterna_base_gl::{OffscreenGlContext, GLuint};
 use laterna_core::output::Output;
 
 pub mod wizard;
@@ -303,7 +303,7 @@ impl DeckLinkOutput {
 }
 
 impl Output for DeckLinkOutput {
-    fn present(&mut self, h: &Context, src: GLuint, _index: u64) -> Result<(), String> {
+    fn present(&mut self, h: &OffscreenGlContext, src: GLuint, _index: u64) -> Result<(), String> {
         if h.width != self.width || h.height != self.height {
             return Err(format!(
                 "--decklink {}: the patch renders {}x{}, the mode is {}x{} (leave out --width/--height)",
@@ -332,7 +332,7 @@ impl Output for DeckLinkOutput {
         Ok(())
     }
 
-    fn close(&mut self, h: &Context) {
+    fn close(&mut self, h: &OffscreenGlContext) {
         if let Some(p) = self.packer.take() {
             p.delete(&h.gl);
         }

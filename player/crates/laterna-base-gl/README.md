@@ -17,13 +17,13 @@ other crate that draws (content, mixer, outputs) gets its GL from here. It is th
 
 ## Public interface
 
-- **`Context::new(w, h)`**: a GLES 3 context, current on this thread, with an offscreen RGBA8 + depth framebuffer
+- **`OffscreenGlContext::new(w, h)`**: a GLES 3 context, current on this thread, with an offscreen RGBA8 + depth framebuffer
   `fbo`. Fields `gl`, `width`, `height`, `fbo`. `read_rgba()` / `read_rgba_from(fbo)`: RGBA bytes, top row first.
 - **`Gl`**: the GLES 3 entry points as function pointers, called `unsafe { (g.Clear)(mask) }`; the constants
   (`FRAMEBUFFER`, `TEXTURE_2D`, …) at the crate root. `g.program(vs, fs)` compiles and links; `g.string(RENDERER)`.
-- **Threads**: `ctx.share_group()` → `ShareGroup` (`Send`); `Context::new_shared(&group, w, h)` on another thread shares
+- **Threads**: `ctx.share_group()` → `ShareGroup` (`Send`); `OffscreenGlContext::new_shared(&group, w, h)` on another thread shares
   textures (not framebuffers or VAOs). `destroy()` when done.
-- **Windows**: `Context::for_windows(w, h, native_display)`, `create_window_surface(native_window, vsync)`,
+- **Windows**: `OffscreenGlContext::for_windows(w, h, native_display)`, `create_window_surface(native_window, vsync)`,
   `present(&win, w, h)` (letterboxed), `present_from(&win, …, src, …)`.
 - **Turns**: `ctx.turn()` (a guard; `None` when not serialized), `without_turn(|| …)` around anything that blocks
   without GL (files, decoding, channels), `let_others()` inside long GL work.
@@ -34,9 +34,9 @@ other crate that draws (content, mixer, outputs) gets its GL from here. It is th
   `g.live_objects()` counts programs, buffers and textures, for leak checks.
 
 ```rust
-use laterna_base_gl::{self as gl, Context};
+use laterna_base_gl::{self as gl, OffscreenGlContext};
 
-let ctx = Context::new(640, 360)?;
+let ctx = OffscreenGlContext::new(640, 360)?;
 let g = &ctx.gl;
 unsafe {
     (g.BindFramebuffer)(gl::FRAMEBUFFER, ctx.fbo);

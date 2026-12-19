@@ -1,4 +1,4 @@
-//! The port where finished frames go. Every output gets a framebuffer of the context after each frame (`Context::fbo`,
+//! The port where finished frames go. Every output gets a framebuffer of the context after each frame (`OffscreenGlContext::fbo`,
 //! or in the switcher the feed it is routed to; GL rows bottom-up): GPU outputs (Syphon) copy it on the GPU, the rest
 //! read pixels back.
 //!
@@ -6,13 +6,13 @@
 //! sequence (tests). Planned (see README "Live outputs"): fill + key on two windows/displays (colour on one, alpha as
 //! grey on the other).
 
-use laterna_base_gl::{Context, GLuint};
+use laterna_base_gl::{OffscreenGlContext, GLuint};
 
 pub trait Output {
     /// Sends the frame in framebuffer `src` (of `gl`'s context, `gl`'s size); `index` counts frames from 1.
-    fn present(&mut self, gl: &Context, src: GLuint, index: u64) -> Result<(), String>;
+    fn present(&mut self, gl: &OffscreenGlContext, src: GLuint, index: u64) -> Result<(), String>;
     /// Releases GL resources; called once while the context is still current.
-    fn close(&mut self, _gl: &Context) {}
+    fn close(&mut self, _gl: &OffscreenGlContext) {}
     /// Lets go of an output that failed, after `close`, without making the caller wait (a card can take seconds to
     /// stop: see `retire_on_thread`).
     fn retire(self: Box<Self>) {}

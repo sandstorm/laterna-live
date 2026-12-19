@@ -224,13 +224,13 @@ impl Mixer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_base_gl::{Context, RenderTarget};
+    use laterna_base_gl::{OffscreenGlContext, RenderTarget};
 
     /// dim: colour times the factor, alpha as it was (a key keeps its shape).
     #[test]
     fn dim_darkens_colour_not_alpha() {
         let _l = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let h = Context::new(8, 8).unwrap();
+        let h = OffscreenGlContext::new(8, 8).unwrap();
         let g = &h.gl;
         let m = Mixer::new(g).unwrap();
         let t = RenderTarget::new(g, 8, 8).unwrap();
@@ -272,7 +272,7 @@ mod tests {
     fn cross_dissolve_is_a_times_one_minus_t_plus_b_times_t() {
         let _l = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let (w, h) = (8, 4);
-        let ctx = Context::new(w, h).unwrap();
+        let ctx = OffscreenGlContext::new(w, h).unwrap();
         let g = &ctx.gl;
         let m = Mixer::new(g).unwrap();
         let (a, b, out) = (RenderTarget::new(g, w, h).unwrap(), RenderTarget::new(g, w, h).unwrap(), RenderTarget::new(g, w, h).unwrap());

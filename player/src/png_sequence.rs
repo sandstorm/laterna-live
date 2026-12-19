@@ -1,6 +1,6 @@
 //! Frames of an ME as numbered PNG files (conformance of the switcher, `--png` in tests).
 
-use laterna_base_gl::{Context, GLuint};
+use laterna_base_gl::{OffscreenGlContext, GLuint};
 use laterna_base_media::png;
 use laterna_core::output::Output;
 
@@ -11,7 +11,7 @@ pub struct PngSequence {
 }
 
 impl Output for PngSequence {
-    fn present(&mut self, gl: &Context, src: GLuint, index: u64) -> Result<(), String> {
+    fn present(&mut self, gl: &OffscreenGlContext, src: GLuint, index: u64) -> Result<(), String> {
         if !self.frames.contains(&index) {
             return Ok(());
         }

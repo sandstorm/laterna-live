@@ -13,7 +13,7 @@
 
 use std::ffi::{c_char, c_int, c_void, CString};
 
-use laterna_base_gl::{self as gl, GLenum, GLuint, Context};
+use laterna_base_gl::{self as gl, GLenum, GLuint, OffscreenGlContext};
 use laterna_core::output::Output;
 
 extern "C" {
@@ -74,7 +74,7 @@ struct BoundSurface {
 
 impl BoundSurface {
     /// Takes ownership of `surface` (one CFRetain).
-    fn new(h: &Context, surface: *mut c_void) -> Result<BoundSurface, String> {
+    fn new(h: &OffscreenGlContext, surface: *mut c_void) -> Result<BoundSurface, String> {
         unsafe {
             let (width, height) = (IOSurfaceGetWidth(surface) as i32, IOSurfaceGetHeight(surface) as i32);
             let dpy = h.egl_display();
@@ -131,7 +131,7 @@ impl BoundSurface {
         }
     }
 
-    fn release(&mut self, h: &Context) {
+    fn release(&mut self, h: &OffscreenGlContext) {
         unsafe {
             let dpy = h.egl_display();
             let p = h.egl_proc("eglReleaseTexImage");
@@ -174,13 +174,13 @@ impl SyphonServer {
 }
 
 impl Output for SyphonServer {
-    fn close(&mut self, h: &Context) {
+    fn close(&mut self, h: &OffscreenGlContext) {
         if let Some(mut b) = self.bound.take() {
             b.release(h);
         }
     }
 
-    fn present(&mut self, h: &Context, src: GLuint, _index: u64) -> Result<(), String> {
+    fn present(&mut self, h: &OffscreenGlContext, src: GLuint, _index: u64) -> Result<(), String> {
         // nobody watching: no copy, no wait for the GPU (a client that connects gets the next frame)
         if !self.has_clients() {
             return Ok(());
