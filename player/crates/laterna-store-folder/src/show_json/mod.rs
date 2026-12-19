@@ -1,0 +1,52 @@
+//! `<show>/show.json` as laterna-core's `ConfigStore`: read and checked into a `ShowConfig` (`parse`), and the few
+//! parts written back (`write`: the MEs as `edit_mes` changes them, the routing, the frame rate). Everything else in
+//! the file stays as it is.
+
+mod edit_mes;
+mod parse;
+mod startable;
+mod write;
+
+use std::path::{Path, PathBuf};
+
+use laterna_core::ports::ConfigStore;
+use laterna_core::show::config::ShowConfig;
+use laterna_core::show::route::Route;
+use laterna_core::Rate;
+use serde_json::{Map, Value};
+
+/// `<dir>/show.json`.
+pub struct ShowJson {
+    dir: PathBuf,
+}
+
+impl ShowJson {
+    pub fn new(dir: &Path) -> ShowJson {
+        ShowJson { dir: dir.to_path_buf() }
+    }
+
+    fn file(&self) -> PathBuf {
+        self.dir.join("show.json")
+    }
+}
+
+impl ConfigStore for ShowJson {
+    fn read(&self) -> Result<ShowConfig, String> {
+        parse::read(&self.dir)
+    }
+    fn mes(&self) -> Option<Value> {
+        write::mes_summary(&self.file())
+    }
+    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
+        write::save_routes(&self.file(), routes, windows)
+    }
+    fn save_fps(&self, fps: Rate) -> Result<(), String> {
+        write::save_fps(&self.file(), fps)
+    }
+    fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String> {
+        write::save_mes(&self.file(), mes)
+    }
+    fn take_back(&self) -> Result<bool, String> {
+        write::take_back(&self.file())
+    }
+}

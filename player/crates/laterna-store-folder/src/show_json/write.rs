@@ -1,0 +1,124 @@
+//! The parts of show.json that are written back: the MEs (the file before kept as show.json.before, `take_back`),
+//! the routing with the output windows, the frame rate. The rest of the file stays as it is.
+
+use std::path::{Path, PathBuf};
+
+use laterna_core::show::route::Route;
+use laterna_core::Rate;
+use serde_json::{json, Map, Value};
+
+use super::edit_mes::edit_mes;
+use super::startable::startable;
+use crate::write_json;
+
+/// show.json as it was before the last `save_mes`.
+fn before(file: &Path) -> PathBuf {
+    file.with_extension("json.before")
+}
+
+fn read_json(file: &Path) -> Result<Value, String> {
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
+    serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))
+}
+
+/// Writes these MEs into show.json (`edit_mes`), if the show would start; the one before is kept as
+/// show.json.before. Returns the renamed ones (old, new).
+pub(super) fn save_mes(file: &Path, mes: &Value) -> Result<Vec<(String, String)>, String> {
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
+    let show: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
+    let (edited, renamed) = edit_mes(&show, mes)?;
+    startable(file.parent().unwrap_or(Path::new(".")), &edited)?;
+    std::fs::write(before(file), text).map_err(|e| format!("{}: {}", before(file).display(), e))?;
+    write_json(file, &edited)?;
+    Ok(renamed)
+}
+
+/// show.json.before back in place. False: there is none.
+pub(super) fn take_back(file: &Path) -> Result<bool, String> {
+    let before = before(file);
+    if !before.is_file() {
+        return Ok(false);
+    }
+    std::fs::rename(&before, file).map(|_| true).map_err(|e| format!("{}: {}", before.display(), e))
+}
+
+/// Writes the show's frame rate: a whole number as one (50), else as people write it (59.94).
+pub(super) fn save_fps(file: &Path, fps: Rate) -> Result<(), String> {
+    let mut show = read_json(file)?;
+    show["fps"] = if fps.den() == 1 { json!(fps.num()) } else { json!(fps.to_fps_2()) };
+    write_json(file, &show)
+}
+
+/// Writes the routing as "outputs". `windows`: the MEs whose output window changes, as show.json has it (null: none
+/// any more).
+pub(super) fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
+    let mut show = read_json(file)?;
+    let mes = show.get_mut("mes").and_then(|l| l.as_array_mut()).into_iter().flatten();
+    for me in mes.filter_map(|me| me.as_object_mut()) {
+        let name = me.get("name").and_then(|n| n.as_str()).unwrap_or_default().to_string();
+        match windows.get(&name) {
+            Some(Value::Null) => drop(me.remove("window")),
+            Some(window) => drop(me.insert("window".into(), window.clone())),
+            None => {}
+        }
+    }
+    show["outputs"] = Value::Array(routes.iter().map(|r| r.to_json()).collect());
+    write_json(file, &show)
+}
+
+/// The MEs as show.json has them: {"fps", "mes": [{"name", "keys", "fps"}]}.
+pub(super) fn mes_summary(file: &Path) -> Option<Value> {
+    let show = read_json(file).ok()?;
+    let mes: Vec<Value> = show["mes"].as_array()?.iter().map(|me| json!({"name": me["name"], "keys": me["keys"], "fps": me["fps"]})).collect();
+    Some(json!({"fps": show["fps"], "mes": mes}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::show_json::edit_mes::tests::me_show;
+
+    /// Writing the MEs, the routing and the frame rate leaves the rest of show.json as it is.
+    #[test]
+    fn show_json_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("show.json");
+        std::fs::write(&file, me_show().to_string()).unwrap();
+        save_fps(&file, Rate::new(60000, 1001)).unwrap();
+        assert_eq!(read_json(&file).unwrap()["fps"], json!(59.94), "as people write it");
+        save_fps(&file, Rate::per_second(25)).unwrap();
+        let routes = vec![Route::parse(&json!({"syphon": "wall", "me": "LED"}), None).unwrap()];
+        save_routes(&file, &routes, &Map::from_iter([("STAGE".to_string(), Value::Null)])).unwrap();
+        let v = read_json(&file).unwrap();
+        assert_eq!((v["fps"].clone(), v["outputs"].as_array().unwrap().len(), v["clock"].clone()), (json!(25), 1, json!("STAGE")));
+        assert!(v["mes"][0].get("window").is_none());
+        let renamed = save_mes(&file, &json!([{"was": "LED", "name": "WALL", "width": 768, "height": 256}])).unwrap();
+        assert_eq!(renamed, [("LED".to_string(), "WALL".to_string())]);
+        assert!(before(&file).is_file());
+        assert_eq!(mes_summary(&file).unwrap()["mes"][0]["name"], "WALL");
+        assert!(take_back(&file).unwrap());
+        assert_eq!(mes_summary(&file).unwrap()["mes"][0]["name"], "STAGE");
+        assert!(!take_back(&file).unwrap());
+    }
+
+    #[test]
+    fn routing_saved_in_show_json() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("show.json");
+        std::fs::write(&file, r#"{"mes": [{"name": "KEY", "width": 1920}], "groups": [{"folder": "k"}], "x": 1}"#).unwrap();
+        let routes = vec![Route::parse(&json!({"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}), None).unwrap()];
+        save_routes(&file, &routes, &Map::new()).unwrap();
+        let v = read_json(&file).unwrap();
+        assert_eq!(v["x"], 1);
+        assert_eq!(v["mes"][0], json!({"name": "KEY", "width": 1920}));
+        assert_eq!(v["outputs"], json!([{"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}]));
+        // the output windows: one that is new or on another display, one that is gone
+        let at1 = json!({"display": 1, "fullscreen": true});
+        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), at1.clone())])).unwrap();
+        assert_eq!(read_json(&file).unwrap()["mes"][0]["window"], at1);
+        save_routes(&file, &routes, &Map::new()).unwrap();
+        assert_eq!(read_json(&file).unwrap()["mes"][0]["window"], at1, "not asked for: stays");
+        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), Value::Null)])).unwrap();
+        assert!(read_json(&file).unwrap()["mes"][0].get("window").is_none());
+    }
+}
