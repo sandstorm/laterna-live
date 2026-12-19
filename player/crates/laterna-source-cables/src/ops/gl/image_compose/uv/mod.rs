@@ -1,0 +1,70 @@
+//! Ops.Gl.ImageCompose.*: effects that move texture coordinates (flip, mirror, polar, twirl, pixelate, displacement, ...).
+
+mod barrel_distortion;
+mod bulge_pinch;
+mod chromatic_aberration;
+mod flip;
+mod interlace;
+mod kaleidoscope;
+mod mirror;
+mod pattern_lookup;
+mod pixel_displacement;
+mod pixelate;
+mod polar_coords;
+mod repeat_texture;
+mod rgb_offset;
+mod rotate_texture;
+mod scale_texture;
+mod scroll_texture;
+mod skew_stretch_image;
+mod spec_hooks;
+mod twirl;
+
+use crate::ops::Registry;
+use crate::ops::gl::image_compose::effect::effect;
+use barrel_distortion::BARREL_DISTORTION_V3;
+use bulge_pinch::BULGE_PINCH;
+use chromatic_aberration::{CHROMATIC_ABERRATION_V1, CHROMATIC_ABERRATION_V2};
+use flip::FLIP;
+use interlace::INTERLACE;
+use kaleidoscope::KALEIDOSCOPE_V2;
+use mirror::MIRROR;
+use pattern_lookup::PATTERN_LOOKUP_V2;
+use pixel_displacement::{PIXEL_DISPLACEMENT_V3, PIXEL_DISPLACEMENT_V4};
+use pixelate::PIXELATE_V2;
+use polar_coords::POLAR_COORDS;
+use repeat_texture::REPEAT_TEXTURE_V2;
+use rgb_offset::RGB_OFFSET_V2;
+use rotate_texture::ROTATE_TEXTURE_V2;
+use scale_texture::SCALE_TEXTURE_V3;
+use scroll_texture::SCROLL_TEXTURE;
+use skew_stretch_image::SKEW_STRETCH_IMAGE_V2;
+use twirl::{TWIRL_V2, TWIRL_V4};
+
+pub(crate) fn register(r: &mut Registry) {
+    r.insert("Ops.Gl.ImageCompose.BarrelDistortion_v3", |b| effect(b, &BARREL_DISTORTION_V3));
+    r.insert("Ops.Gl.ImageCompose.BulgePinch", |b| effect(b, &BULGE_PINCH));
+    r.insert("Ops.Gl.ImageCompose.ChromaticAberration_v2", |b| effect(b, &CHROMATIC_ABERRATION_V2));
+    r.insert("Ops.Gl.ImageCompose.ChromaticAberration", |b| effect(b, &CHROMATIC_ABERRATION_V1));
+    r.insert("Ops.Gl.ImageCompose.Flip", |b| effect(b, &FLIP));
+    r.insert("Ops.Gl.ImageCompose.Interlace", |b| effect(b, &INTERLACE));
+    r.insert("Ops.Gl.ImageCompose.Kaleidoscope_v2", |b| effect(b, &KALEIDOSCOPE_V2));
+    r.insert("Ops.Gl.ImageCompose.Mirror", |b| effect(b, &MIRROR));
+    r.insert("Ops.Gl.ImageCompose.PatternLookup_v2", |b| effect(b, &PATTERN_LOOKUP_V2));
+    r.insert("Ops.Gl.ImageCompose.Pixelate_v2", |b| effect(b, &PIXELATE_V2));
+    r.insert("Ops.Gl.ImageCompose.PixelDisplacement_v3", |b| effect(b, &PIXEL_DISPLACEMENT_V3));
+    r.insert("Ops.Gl.ImageCompose.PixelDisplacement_v4", |b| effect(b, &PIXEL_DISPLACEMENT_V4));
+    r.insert("Ops.Gl.ImageCompose.PolarCoords", |b| effect(b, &POLAR_COORDS));
+    r.insert("Ops.Gl.ImageCompose.RepeatTexture_v2", |b| effect(b, &REPEAT_TEXTURE_V2));
+    r.insert("Ops.Gl.ImageCompose.RGBOffset_v2", |b| effect(b, &RGB_OFFSET_V2));
+    r.insert("Ops.Gl.ImageCompose.RotateTexture_v2", |b| effect(b, &ROTATE_TEXTURE_V2));
+    r.insert("Ops.Gl.ImageCompose.ScaleTexture_v3", |b| effect(b, &SCALE_TEXTURE_V3));
+    r.insert("Ops.Gl.ImageCompose.ScrollTexture", |b| effect(b, &SCROLL_TEXTURE));
+    r.insert("Ops.Gl.ImageCompose.SkewStretchImage_v2", |b| effect(b, &SKEW_STRETCH_IMAGE_V2));
+    r.insert("Ops.Gl.ImageCompose.Twirl_v2", |b| effect(b, &TWIRL_V2));
+    r.insert("Ops.Gl.ImageCompose.Twirl_v4", |b| effect(b, &TWIRL_V4));
+    r.insert("Ops.Gl.TextureEffects.ChromaticAberration", |b| effect(b, &CHROMATIC_ABERRATION_V1));
+    r.insert("Ops.Gl.TextureEffects.PixelDisplacement_v3", |b| effect(b, &PIXEL_DISPLACEMENT_V3));
+    r.insert("Ops.Gl.TextureEffects.ScrollTexture", |b| effect(b, &SCROLL_TEXTURE));
+    r.insert("Ops.Gl.TextureEffects.Twirl_v4", |b| effect(b, &TWIRL_V4));
+}

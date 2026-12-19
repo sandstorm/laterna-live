@@ -1,0 +1,71 @@
+//! Ops.Gl.ImageCompose.*: blurs, sharpening, edges, lens effects and other filters.
+
+mod blur;
+mod border;
+mod clarity;
+mod denoise;
+mod dither;
+mod edge_detection;
+mod emboss;
+mod fast_blur;
+mod fog;
+mod fxaa;
+mod lens_dirt;
+mod lens_scratches;
+mod one_pass_blur;
+mod pseudo_lens_flares;
+mod round_corners;
+mod sharpen;
+mod spec_hooks;
+mod to_normal_map;
+mod vignette;
+mod wobble;
+mod zoom_blur;
+
+use crate::ops::Registry;
+use crate::ops::gl::image_compose::effect::effect;
+use blur::blur;
+use border::BORDER_V2;
+use clarity::CLARITY;
+use denoise::DENOISE;
+use dither::DITHER_V2;
+use edge_detection::EDGE_DETECTION_V4;
+use emboss::EMBOSS;
+use fast_blur::fast_blur_v2;
+use fog::fog_v4;
+use fxaa::FXAA;
+use lens_dirt::LENS_DIRT_V2;
+use lens_scratches::LENS_SCRATCHES_V2;
+use one_pass_blur::one_pass_blur;
+use pseudo_lens_flares::PSEUDO_LENS_FLARES;
+use round_corners::ROUND_CORNERS;
+use sharpen::SHARPEN;
+use to_normal_map::TO_NORMAL_MAP_V2;
+use vignette::VIGNETTE_V3;
+use wobble::WOBBLE_V2;
+use zoom_blur::ZOOM_BLUR_V2;
+
+pub(crate) fn register(r: &mut Registry) {
+    r.insert("Ops.Gl.ImageCompose.Blur", blur);
+    r.insert("Ops.Gl.ImageCompose.Border_v2", |b| effect(b, &BORDER_V2));
+    r.insert("Ops.Gl.ImageCompose.Clarity", |b| effect(b, &CLARITY));
+    r.insert("Ops.Gl.ImageCompose.Denoise", |b| effect(b, &DENOISE));
+    r.insert("Ops.Gl.ImageCompose.Dither_v2", |b| effect(b, &DITHER_V2));
+    r.insert("Ops.Gl.ImageCompose.EdgeDetection_v4", |b| effect(b, &EDGE_DETECTION_V4));
+    r.insert("Ops.Gl.ImageCompose.Emboss", |b| effect(b, &EMBOSS));
+    r.insert("Ops.Gl.ImageCompose.FastBlur_v2", fast_blur_v2);
+    r.insert("Ops.Gl.ImageCompose.Fog_v4", fog_v4);
+    r.insert("Ops.Gl.ImageCompose.FXAA", |b| effect(b, &FXAA));
+    r.insert("Ops.Gl.ImageCompose.LensDirt_v2", |b| effect(b, &LENS_DIRT_V2));
+    r.insert("Ops.Gl.ImageCompose.LensScratches_v2", |b| effect(b, &LENS_SCRATCHES_V2));
+    r.insert("Ops.Gl.ImageCompose.OnePassBlur", one_pass_blur);
+    r.insert("Ops.Gl.ImageCompose.PseudoLensFlares", |b| effect(b, &PSEUDO_LENS_FLARES));
+    r.insert("Ops.Gl.ImageCompose.RoundCorners", |b| effect(b, &ROUND_CORNERS));
+    r.insert("Ops.Gl.ImageCompose.Sharpen", |b| effect(b, &SHARPEN));
+    r.insert("Ops.Gl.ImageCompose.ToNormalMap_v2", |b| effect(b, &TO_NORMAL_MAP_V2));
+    r.insert("Ops.Gl.ImageCompose.Vignette_v3", |b| effect(b, &VIGNETTE_V3));
+    r.insert("Ops.Gl.ImageCompose.Wobble_v2", |b| effect(b, &WOBBLE_V2));
+    r.insert("Ops.Gl.ImageCompose.ZoomBlur_v2", |b| effect(b, &ZOOM_BLUR_V2));
+    r.insert("Ops.Gl.TextureEffects.Blur", blur);
+    r.insert("Ops.Gl.TextureEffects.EdgeDetection_v4", |b| effect(b, &EDGE_DETECTION_V4));
+}
