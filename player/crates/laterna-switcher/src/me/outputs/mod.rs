@@ -1,11 +1,7 @@
-//! An ME's outputs: those its routes name (DeckLink, Syphon, PNG), each with its feed, and the output window. One that
-//! fails is closed (on a thread of its own: a card may take seconds) and listed as down; the others and the ME go on,
-//! at the same frame rate, paced by the system clock when the card that failed was the one that clocked them. Down
-//! outputs are opened again by themselves every few seconds (`reopen`), DeckLink cards on a thread; an ME's cards
-//! start together (fill and key on the same frame). A new routing comes in two steps over all MEs (`apply_routes`).
-//!
-//! Here: `me_outputs` (`MeOutputs`), `out_surface` (the output window), `present`, `reroute` (a routing, a retry, a
-//! card back), `reopen` (when to try again), `routing` (the two steps over all MEs).
+//! An ME's outputs (`MeOutputs`): those its routes name (DeckLink, Syphon, PNG), each with its feed, and the output
+//! window (`out_surface`). One that fails is closed and listed as down while the ME goes on at the same frame rate;
+//! down outputs are opened again by themselves (`reopen`, `reroute`). A new routing comes in two steps over all MEs
+//! (`routing`: `apply_routes`).
 
 mod me_outputs;
 mod out_surface;

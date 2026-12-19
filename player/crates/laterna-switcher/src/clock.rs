@@ -1,14 +1,7 @@
-//! The show clock: one tick per show frame, for every ME. One ME is the master (the one whose outputs set the
-//! pace: a DeckLink card's clock, else the system clock at the show's frame rate) and advances the clock at the
-//! start of each of its frames; the others wait for the next tick and render then. Or no ME is the master and a
-//! thread advances it at the frame rate ("clock": "internal"). Sources are ticked with the tick, so a source
-//! used by two MEs renders once per tick.
-//!
-//! A tick's time is a frame number at the frame rate (`FrameTime`): one frame per tick, kept with the wall clock in
-//! whole frames (laterna_algo_frametime::Steady).
-//!
-//! When the master stops ticking (it hangs or ended), the first follower that has waited long enough advances the
-//! clock itself, so the other MEs and their sources go on; the master's next tick takes over again.
+//! The show clock: one tick per show frame, for every ME. The master ME (whose outputs set the pace: a DeckLink
+//! card's clock, else the system clock) advances it at the start of each of its frames; the others wait for the next
+//! tick. Or a `ClockThread` advances it at the frame rate ("clock": "internal"). A tick's time is a frame number at
+//! the frame rate (`FrameTime`), kept with the wall clock in whole frames (`Steady`).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

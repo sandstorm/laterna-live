@@ -48,25 +48,12 @@ impl Switcher {
         if config.mes.is_empty() {
             return Err("no MEs".into());
         }
-        if config.measure.is_some() {
-            show.state.start_measuring();
-        } else {
-            show.state.stop_measuring();
-        }
-        if !config.restore {
-            show.state.forget_last();
-        }
+        prepare_state(&config, &show);
         let clock = Arc::new(Clock::default());
-        let specs = &config.mes;
-        let master = match config.clock.as_deref() {
-            Some("internal") => None,
-            Some(name) => Some(specs.iter().position(|s| s.name == name).ok_or(format!("clock: no ME {}", name))?),
-            None if specs.len() == 1 => Some(0),
-            None => specs.iter().position(|s| s.routes.iter().any(|r| r.on && matches!(r.sink, Sink::DeckLink(_)))),
-        };
+        let master = master_me(&config)?;
         let clock_thread = match master {
             Some(m) => {
-                log::info!("show clock: ME {}", specs[m].name);
+                log::info!("show clock: ME {}", config.mes[m].name);
                 None
             }
             None => {
@@ -74,50 +61,22 @@ impl Switcher {
                 Some(ClockThread::start(&clock, config.fps))
             }
         };
-        let mut routes: Vec<Route> = specs.iter().flat_map(|s| s.routes.iter().cloned()).collect();
-        let (mut handles, mut infos, mut windows, mut own_fps) = (vec![], vec![], vec![], vec![]);
-        for (reader, spec) in config.mes.iter().cloned().enumerate() {
-            let settings = MeSettings {
-                rate: config.rate,
-                automix: config.automix,
-                fps: spec.config.fps.unwrap_or(config.fps),
-                vsync: config.vsync,
-                show: show.for_me(),
-                clock: clock.clone(),
-                master: master == Some(reader),
-                reader,
-            };
-            let fps = settings.fps;
-            own_fps.push(spec.config.fps.is_some());
-            let name = spec.name.clone();
-            let off = spec.routes.iter().any(|r| r.sink == Sink::Window && !r.on);
-            let h = me::start(spec, ports.gl, settings, ports.outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;
-            let open = h.window.is_some() && !off;
-            routes = routes.into_iter().map(|r| if r.sink == Sink::Window && r.me == h.name { r.with_on(open) } else { r }).collect();
-            windows.push(OutputWindow { open: open && config.multiview, has: h.window.is_some(), display: h.window.and_then(|w| w.0) });
-            h.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&h.name) as f32)));
-            infos.push(MeInfo { name: h.name.clone(), frames: h.frames.clone(), window: h.window, window_open: open, fps });
-            handles.push(h);
-        }
-        let shared = Arc::new(Shared { mes: Mutex::new(infos.clone()), senders: Mutex::new(handles.iter().map(|h| h.sender()).collect()), ..Default::default() });
-        if let Some(s) = config.measure.as_ref() {
-            // the ME with the largest picture, with an output window: as demanding as it gets
-            let me = (0..infos.len()).max_by_key(|&i| infos[i].frames.width as i64 * infos[i].frames.height as i64).unwrap_or(0);
-            if config.multiview && infos[me].window.is_none() {
-                ports.windows.window(me, WindowCommand::Show { open: true, display: None });
-            }
-            *shared.measure.lock() = Some(Measure::new(me, measure::Settings { each: s.each, only: s.only.clone() }, &show.catalog.scenes())?);
+        let started = start_mes(&config, &show, &ports, &clock, master)?;
+        let senders = started.handles.iter().map(|h| h.sender()).collect();
+        let shared = Arc::new(Shared { mes: Mutex::new(started.infos.clone()), senders: Mutex::new(senders), ..Default::default() });
+        if let Some(asked) = config.measure.as_ref() {
+            *shared.measure.lock() = Some(start_measuring(asked, &config, &show, &ports, &started.infos)?);
         }
         let routing = Arc::new(Routing {
-            mes: handles.iter().map(|h| (h.name.clone(), h.sender())).collect(),
-            routes: Mutex::new(routes),
+            mes: started.handles.iter().map(|h| (h.name.clone(), h.sender())).collect(),
+            routes: Mutex::new(started.routes),
             config: ports.config.clone(),
             wizard: ports.wizard,
             setup: Default::default(),
         });
         let (handle, owner) = handle::pair();
         let (mark, alive) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
-        let fps = infos.iter().map(|i| i.fps).collect();
+        let fps = started.infos.iter().map(|i| i.fps).collect();
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|c| c.mes()),
             reload_on_air: config.reload_on_air,
@@ -127,15 +86,15 @@ impl Switcher {
             ports,
             show,
             owner,
-            mes: handles,
+            mes: started.handles,
             fps,
-            own_fps,
+            own_fps: started.own_fps,
             clock,
             clock_thread,
             routing,
             master,
             alive: alive.clone(),
-            windows,
+            windows: started.windows,
             displays: vec![],
             controller: Default::default(),
             answers: Default::default(),
@@ -208,4 +167,78 @@ impl Drop for Switcher {
             let _ = t.join();
         }
     }
+}
+
+/// A measuring run neither uses nor changes what was on air; `--no-restore` forgets it.
+fn prepare_state(config: &Config, show: &Show) {
+    if config.measure.is_some() {
+        show.state.start_measuring();
+    } else {
+        show.state.stop_measuring();
+    }
+    if !config.restore {
+        show.state.forget_last();
+    }
+}
+
+/// The ME that advances the show clock (None: a clock thread does): the one show.json names, the only one, else
+/// the first with a DeckLink output.
+fn master_me(config: &Config) -> Result<Option<usize>, String> {
+    let specs = &config.mes;
+    Ok(match config.clock.as_deref() {
+        Some("internal") => None,
+        Some(name) => Some(specs.iter().position(|spec| spec.name == name).ok_or(format!("clock: no ME {}", name))?),
+        None if specs.len() == 1 => Some(0),
+        None => specs.iter().position(|spec| spec.routes.iter().any(|route| route.on && matches!(route.sink, Sink::DeckLink(_)))),
+    })
+}
+
+/// The MEs started, and what the loop needs of them.
+struct StartedMes {
+    handles: Vec<me::MeHandle>,
+    infos: Vec<MeInfo>,
+    windows: Vec<OutputWindow>,
+    /// per ME: it has a frame rate of its own
+    own_fps: Vec<bool>,
+    /// every ME's routes, the window routes on as the windows open
+    routes: Vec<Route>,
+}
+
+fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, master: Option<usize>) -> Result<StartedMes, String> {
+    let mut started = StartedMes { handles: vec![], infos: vec![], windows: vec![], own_fps: vec![], routes: config.mes.iter().flat_map(|spec| spec.routes.iter().cloned()).collect() };
+    for (reader, spec) in config.mes.iter().cloned().enumerate() {
+        let settings = MeSettings {
+            rate: config.rate,
+            automix: config.automix,
+            fps: spec.config.fps.unwrap_or(config.fps),
+            vsync: config.vsync,
+            show: show.for_me(),
+            clock: clock.clone(),
+            master: master == Some(reader),
+            reader,
+        };
+        let fps = settings.fps;
+        started.own_fps.push(spec.config.fps.is_some());
+        let name = spec.name.clone();
+        let window_off = spec.routes.iter().any(|route| route.sink == Sink::Window && !route.on);
+        let handle = me::start(spec, ports.gl, settings, ports.outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;
+        let open = handle.window.is_some() && !window_off;
+        for route in started.routes.iter_mut().filter(|route| route.sink == Sink::Window && route.me == handle.name) {
+            route.on = open;
+        }
+        started.windows.push(OutputWindow { open: open && config.multiview, has: handle.window.is_some(), display: handle.window.and_then(|w| w.0) });
+        handle.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&handle.name) as f32)));
+        started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: open, fps });
+        started.handles.push(handle);
+    }
+    Ok(started)
+}
+
+/// A measuring run on the ME with the largest picture, with an output window: as demanding as it gets.
+fn start_measuring(asked: &measure::Settings, config: &Config, show: &Show, ports: &Ports, infos: &[MeInfo]) -> Result<Measure, String> {
+    let me = (0..infos.len()).max_by_key(|&i| infos[i].frames.width as i64 * infos[i].frames.height as i64).unwrap_or(0);
+    if config.multiview && infos[me].window.is_none() {
+        ports.windows.window(me, WindowCommand::Show { open: true, display: None });
+    }
+    Measure::new(me, measure::Settings { each: asked.each, only: asked.only.clone() }, &show.catalog.scenes())
 }
