@@ -1,0 +1,11 @@
+[package]
+name = "laterna-algo-beat"
+version = "0.1.0"
+edition = "2021"
+description = "Tempo, bar and band levels from sound: the level and hit detector, the Beat This! network, the beat grid (tap, x2, /2, resync)"
+
+[dependencies]
+rustfft = "6" # the levels of the sound
+rten = { version = "0.24", default-features = false, features = ["onnx_format", "fft"] } # runs the beat network (models/)
+rten-tensor = "0.24"
+rubato = "3" # the sound at the network's sample rate

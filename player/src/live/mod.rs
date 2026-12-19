@@ -34,7 +34,6 @@
 mod apc;
 mod automix;
 mod beat;
-mod beat_net;
 mod hue;
 pub mod identify;
 mod thumbnails;

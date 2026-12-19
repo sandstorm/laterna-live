@@ -3,9 +3,9 @@
 # outputs, editor backend), and dev/laterna-render (renders for conformance, thumbnails, stills; content crates only).
 # The binary and target/ stay here.
 [workspace]
-members = ["crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
+members = ["crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
 # cargo build / test in player/ cover them all
-default-members = [".", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
+default-members = [".", "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
 
 [package]
 name = "laterna"
@@ -20,11 +20,12 @@ syphon = []
 # macOS + Linux: Blackmagic DeckLink output; headers vendored in vendor/decklink, driver (Desktop Video) loaded at run time
 decklink = []
 # live: the switcher (terminal UI + multiview window)
-live = ["dep:libc", "dep:tiny_http", "dep:midir", "dep:cap-std", "dep:percent-encoding", "dep:rustfft", "dep:rten", "dep:rten-tensor", "dep:rubato"]
+live = ["dep:libc", "dep:tiny_http", "dep:midir", "dep:cap-std", "dep:percent-encoding", "dep:laterna-algo-beat"]
 # Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
 video = ["laterna-base-media/video", "laterna-content-cables/video"]
 
 [dependencies]
+laterna-algo-beat = { path = "crates/laterna-algo-beat", optional = true } # live: tempo and levels of the sound
 laterna-algo-frametime = { path = "crates/laterna-algo-frametime" }
 laterna-base-gl = { path = "crates/laterna-base-gl" }
 laterna-content = { path = "crates/laterna-content" }
@@ -46,10 +47,6 @@ libc = { version = "0.2", optional = true } # live: stderr into the terminal UI'
 tiny_http = { version = "0.12", optional = true } # live: the cables editor (browser page) served by the switcher
 midir = { version = "0.11", optional = true } # live: the APC Mini MK2 controller (Linux: libasound2-dev)
 cap-std = { version = "4.0.3", optional = true } # live: files served to the browser cannot leave their folder
-rustfft = { version = "6", optional = true } # live: the levels of the sound
-rten = { version = "0.24", optional = true, default-features = false, features = ["onnx_format", "fft"] } # live: runs the beat network (models/)
-rten-tensor = { version = "0.24", optional = true }
-rubato = { version = "3", optional = true } # live: the sound at the network's sample rate
 percent-encoding = { version = "2.3.2", optional = true } # live: URLs
 
 # diagnostics: cargo run --release --example <name> (mise tasks gpu:probe, syphon:grab)

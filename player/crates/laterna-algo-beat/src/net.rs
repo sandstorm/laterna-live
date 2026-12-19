@@ -8,7 +8,7 @@ use rten_tensor::AsView;
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Async, FixedAsync, Resampler, SincInterpolationParameters, SincInterpolationType, WindowFunction};
 
-use super::beat::Estimate;
+use crate::Estimate;
 
 /// what the network was trained on
 const RATE: f64 = 22050.0;
@@ -31,7 +31,7 @@ impl Net {
         let load = |d: &'static [u8]| Model::load_static_slice(d).map_err(|e| format!("beat network: {}", e));
         // two threads: the rest of the CPU belongs to the patches
         let options = RunOptions::default().with_thread_pool(Some(Arc::new(ThreadPool::with_num_threads(2))));
-        Ok(Net { mel: load(include_bytes!("../../models/mel_spectrogram.onnx"))?, beats: load(include_bytes!("../../models/beat_this_small.onnx"))?, options })
+        Ok(Net { mel: load(include_bytes!("../models/mel_spectrogram.onnx"))?, beats: load(include_bytes!("../models/beat_this_small.onnx"))?, options })
     }
 
     /// The tempo and the beat of `sound` (mono). None: too short, silent, or no beat in it. `known`: the tempo so far, which
