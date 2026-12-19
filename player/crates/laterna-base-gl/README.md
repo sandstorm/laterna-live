@@ -1,53 +1,133 @@
 # laterna-base-gl
 
-OpenGL ES 3 through EGL, loaded at run time with `dlopen`: no build-time GL dependency. Every
-other crate that draws (content, mixer, outputs) gets its GL from here. It is the only place with EGL `unsafe`.
+**A GPU to draw with: OpenGL ES 3 contexts, loaded at run time, and the ways a finished frame leaves the GPU.**
 
-## What it hides
+Base: every crate that draws (content, mixer, outputs) gets its GL from here. It is the only place with EGL `unsafe`,
+and it needs no GL at build time: the libraries are opened with `dlopen` when the first context is made.
 
-- Finding and loading the libraries: `$LATERNA_EGL` / `$LATERNA_GLES`, then the binary's folder (also `..` for
-  `cargo test` binaries and examples, `../Frameworks` for an app bundle), then the system path. macOS: ANGLE's
-  `libEGL.dylib` / `libGLESv2.dylib` (Metal backend; `mise run laterna:build` copies them next to the binary). Linux:
-  Mesa's `libEGL.so.1` / `libGLESv2.so.2`; headless contexts use the surfaceless platform (no X server).
-- EGL configs, share groups, window surfaces (macOS `CALayer`, X11 window id), swap intervals.
-- GL turns: with `SERIALIZE` set (drivers that break when contexts of one share group run on several threads at
-  once), each thread renders in turn behind a fair ticket lock.
-- Packing frames into what output cards take (BGRA, 8-bit YUV 4:2:2 "2vuy", key as grey) on the GPU, with an
-  asynchronous readback that never stalls.
+## GL, briefly
 
-## Public interface
+The GPU draws into a **framebuffer**: a picture of `width × height` pixels in GPU memory, 4 bytes per pixel (red,
+green, blue, alpha, each 0..255). You never touch those bytes directly; you call GL functions ("clear it red", "run
+this shader over these triangles"), and read the picture back only when you need it on the CPU.
 
-- **`OffscreenGlContext::new(w, h)`**: a GLES 3 context, current on this thread, with an offscreen RGBA8 + depth framebuffer
-  `fbo`. Fields `gl`, `width`, `height`, `fbo`. `read_rgba()` / `read_rgba_from(fbo)`: RGBA bytes, top row first.
-- **`Gl`**: the GLES 3 entry points as function pointers, called `unsafe { (g.Clear)(mask) }`; the constants
-  (`FRAMEBUFFER`, `TEXTURE_2D`, …) at the crate root. `g.program(vs, fs)` compiles and links; `g.string(RENDERER)`.
-- **Threads**: `ctx.share_group()` → `ShareGroup` (`Send`); `OffscreenGlContext::new_shared(&group, w, h)` on another thread shares
-  textures (not framebuffers or VAOs). `destroy()` when done.
-- **Windows**: `OffscreenGlContext::for_windows(w, h, native_display)`, `create_window_surface(native_window, vsync)`,
-  `present(&win, w, h)` (letterboxed), `present_from(&win, …, src, …)`.
-- **Turns**: `ctx.turn()` (a guard; `None` when not serialized), `without_turn(|| …)` around anything that blocks
-  without GL (files, decoding, channels), `let_others()` inside long GL work.
-- **`RenderTarget::new(&g, w, h)`**: a colour texture + depth framebuffer (`fbo`, `texture`); `delete(&g)`.
-- **`pack::Packer::new(&g, w, h, Format::Bgra | Format::Yuv422 { rec601 }, key)`**, `push(&g, src_fbo, |bytes, stride| …)`
-  hands back the frame from `RING - 1` pushes ago; `pack::Readback` does the same for plain RGBA8.
-- **Tests** that make a context take `TEST_LOCK` first (ANGLE breaks when test threads interleave);
-  `g.live_objects()` counts programs, buffers and textures, for leak checks.
+```
+framebuffer on the GPU, 4 × 2 pixels           read back to the CPU: Vec<u8>, top row first
+┌─────┬─────┬─────┬─────┐
+│ red │ red │ red │ red │    ──► [255, 0, 0, 255,  255, 0, 0, 255,  … ]    4 × 2 × 4 = 32 bytes
+├─────┼─────┼─────┼─────┤          r   g  b   a
+│ red │ red │ red │ red │
+└─────┴─────┴─────┴─────┘
+```
+
+The same picture built on the CPU, to compare with what came back:
+
+```rust
+let (width, height) = (4usize, 2usize);
+let red: Vec<u8> = [255u8, 0, 0, 255].repeat(width * height); // RGBA8, row after row
+```
+
+A **context** is GL's state for one thread: which libraries, which framebuffer, which shaders. Every GL call goes to
+the context that is current on the calling thread. In the switcher, `player/src/live/mod.rs` makes the first one;
+each ME (`live/me.rs`) and each source thread gets a context of its own in the same **share group**, so a texture one
+thread renders can be read by another.
+
+The libraries: `$LATERNA_EGL` / `$LATERNA_GLES`, else next to the binary (`mise run laterna:build` copies ANGLE there
+on macOS), else the system's (Mesa on Linux; offscreen contexts need no X server).
+
+## Core Idea
+
+```
+ OffscreenGlContext::new(w, h) ──► ctx.gl: Gl ──► unsafe { (g.Clear)(…) } … ──► ctx.fbo (its own offscreen framebuffer)
+        │                          (GL functions                                   │
+        │                           as pointers)                                   │
+        │                                                                          ├─► read_rgba() ──► Vec<u8>, top row first
+        └─ share_group() ──► ShareGroup ──► another thread:                        ├─► present_from(&window, …) ──► a window
+                                            OffscreenGlContext::new_shared         └─► pack::Packer::push ──► BGRA or YUV bytes
+                                            (same textures, own framebuffer)            for an output card, 2 frames later
+```
+
+Separate from that, **turns**: some drivers break when several threads use GL at once. With `SERIALIZE` set, a
+thread renders only inside `ctx.turn()`, and gives the turn away while it waits for something else
+(`without_turn(|| …)`).
+
+## Input: a context and GL calls
 
 ```rust
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 
-let ctx = OffscreenGlContext::new(640, 360)?;
-let g = &ctx.gl;
+let ctx = OffscreenGlContext::new(640, 360)?; // current on this thread from now on
+let g = &ctx.gl;                              // Gl: every GLES 3 function, called through a pointer
+println!("GPU: {}", g.string(gl::RENDERER));
 unsafe {
     (g.BindFramebuffer)(gl::FRAMEBUFFER, ctx.fbo);
     (g.ClearColor)(1.0, 0.0, 0.0, 1.0);
     (g.Clear)(gl::COLOR_BUFFER_BIT);
 }
-let rgba = ctx.read_rgba();
 ```
 
-GL objects are freed explicitly (`delete(&g)`, `destroy()`), not in `Drop`: a `Drop` cannot know whether its
-context is current.
+GL constants (`FRAMEBUFFER`, `TEXTURE_2D`, …) are at the crate root. `g.program(vertex, fragment)` compiles and
+links a shader program (errors are the driver's log). `RenderTarget::new(g, w, h)` is one more framebuffer with a
+texture you can read from in a shader.
 
-Diagnostics: `laterna-content-cables/examples/gpu-probe.rs` (`mise r gpu:probe`): can this GPU time itself (timer queries vs a fence vs
-`glFinish`), and with `--patch` the frame times of a cables patch.
+## Output: the frame, three ways
+
+```rust
+// 1. as bytes on the CPU (tests, PNG files): blocks until the GPU is done
+let rgba: Vec<u8> = ctx.read_rgba();          // 640 × 360 × 4 bytes, top row first
+assert_eq!(&rgba[..4], &[255, 0, 0, 255]);
+
+// 2. into a window: OffscreenGlContext::for_windows(…), create_window_surface(native_window, vsync),
+//    then every frame present_from(&surface, window_w, window_h, ctx.fbo, 640, 360, None) (scaled, black bars)
+
+// 3. for an output card, without waiting: the bytes of the frame from 2 pushes ago
+use laterna_base_gl::pack::{Format, Packer};
+let mut packer = Packer::new(g, 640, 360, Format::Yuv422 { rec601: false }, false)?;
+packer.push(g, ctx.fbo, |bytes, stride| {
+    // 8-bit YUV 4:2:2 ("2vuy"), rows top first, `stride` bytes each: hand them to the card
+});
+packer.delete(g);
+```
+
+GL objects are freed explicitly (`delete(g)`, `destroy()`), not in `Drop`: a `Drop` cannot know whether its context
+is current.
+
+## Example: a shader on a render thread
+
+```rust
+use laterna_base_gl::{self as gl, OffscreenGlContext, RenderTarget};
+
+// the main thread's context, and its share group for a render thread
+let main = OffscreenGlContext::new(16, 16)?;
+let group = main.share_group();
+let thread = std::thread::spawn(move || -> Result<Vec<u8>, String> {
+    // a context of its own, sharing textures with `main`
+    let ctx = OffscreenGlContext::new_shared(&group, 320, 180)?;
+    let g = &ctx.gl;
+    let _turn = ctx.turn(); // the GPU to ourselves while GL is serialized (None otherwise)
+    // a full-screen triangle, coloured by position
+    let vs = "#version 300 es\nvoid main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));\n gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }";
+    let fs = "#version 300 es\nprecision highp float; out vec4 c;\nvoid main() { c = vec4(gl_FragCoord.x / 320.0, 0.0, 0.5, 1.0); }";
+    let program = g.program(vs, fs)?;
+    let target = RenderTarget::new(g, 320, 180)?; // its texture could go to another thread's shader
+    unsafe {
+        let mut vao = 0;
+        (g.GenVertexArrays)(1, &mut vao);
+        (g.BindFramebuffer)(gl::FRAMEBUFFER, target.fbo);
+        (g.Viewport)(0, 0, 320, 180);
+        (g.UseProgram)(program);
+        (g.BindVertexArray)(vao);
+        (g.DrawArrays)(gl::TRIANGLES, 0, 3);
+        (g.DeleteVertexArrays)(1, &vao);
+        (g.DeleteProgram)(program);
+    }
+    let pixels = ctx.read_rgba_from(target.fbo); // a gradient from black to red, over blue
+    target.delete(g);
+    ctx.destroy(); // a shared context that is done (still inside the turn)
+    Ok(pixels)
+});
+let pixels = thread.join().unwrap()?;
+```
+
+Tests that make a context take `TEST_LOCK` first (ANGLE breaks when test threads interleave). The GPU diagnostics
+are `laterna-content-cables/examples/gpu-probe.rs` (`mise r gpu:probe`).
