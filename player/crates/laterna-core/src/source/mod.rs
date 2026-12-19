@@ -11,7 +11,7 @@
 //! A scene can be capped (the show's state, per scene): it renders at most `fps` frames a second,
 //! e.g. a slow background at 2. Between its renders it either holds the last frame or, with `blend`, crossfades
 //! from the previous render to the newest over the interval (one interval behind, smooth for slow pictures): a
-//! cheap blend per tick instead of the whole scene. Each second the source sums up its cost (CPU ms per frame,
+//! cheap blend per tick instead of the whole scene. Each second the source sums up its cost (time per frame and its CPU part,
 //! frames rendered) for control surfaces.
 //!
 //! A scene that crashes (a panic in its source) takes only itself down: its status is Failed, its last frame stays for
@@ -89,11 +89,11 @@ struct SourceState {
     textures: [GLuint; RING],
     cap: FrameRateCap,
     /// the last frame's render time
-    ms: f64,
+    took: Duration,
     /// the last second's
     cost: Option<Cost>,
-    /// load time
-    load_ms: f64,
+    /// how long it took to load
+    load_took: Duration,
     /// "unsupported: ..." from the load report
     load_note: Option<String>,
     /// parameter values to set (`onAir`, the scene's controls), before the next frame
@@ -122,9 +122,9 @@ impl SourceState {
             restart_clock: false,
             textures: [0; RING],
             cap: FrameRateCap::default(),
-            ms: 0.0,
+            took: Duration::ZERO,
             cost: None,
-            load_ms: 0.0,
+            load_took: Duration::ZERO,
             load_note: None,
             vars: vec![],
             follows: Default::default(),
@@ -191,11 +191,13 @@ impl SourceThread {
     pub fn load_note(&self) -> Option<String> {
         self.state().load_note.clone()
     }
-    pub fn load_ms(&self) -> f64 {
-        self.state().load_ms
+    /// How long it took to load.
+    pub fn load_took(&self) -> Duration {
+        self.state().load_took
     }
-    pub fn ms(&self) -> f64 {
-        self.state().ms
+    /// The last frame's render time.
+    pub fn took(&self) -> Duration {
+        self.state().took
     }
     /// Frames it did not get to, since it was loaded.
     pub fn missed(&self) -> u64 {

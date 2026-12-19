@@ -23,11 +23,11 @@ use crate::show_state::FrameRateCap;
 /// more than a thread's default 2 MB (the main thread has 8). Only what is used takes memory.
 pub const STACK: usize = 16 << 20;
 
-/// What this thread has computed so far, ms (waiting does not count).
-fn thread_cpu_ms() -> f64 {
+/// What this thread has computed so far (waiting does not count).
+fn thread_cpu() -> Duration {
     let mut t: libc::timespec = unsafe { std::mem::zeroed() };
     unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t) };
-    t.tv_sec as f64 * 1000.0 + t.tv_nsec as f64 / 1e6
+    Duration::new(t.tv_sec as u64, t.tv_nsec as u32)
 }
 
 /// The thread: load, render until told to quit, keep the last frame of a crash, free.
@@ -40,10 +40,10 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), 
         r.ctx.release_current();
     }
     drop(guard);
-    let load_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let load_took = t0.elapsed();
     let note = r.source.as_ref().and_then(|c| c.note());
     sh.state.lock().params = r.source.as_ref().map(|c| c.params()).unwrap_or_default();
-    log::info!("loaded {} ({:.0} ms){}", spec.name, load_ms, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default());
+    log::info!("loaded {} ({:.0} ms){}", spec.name, load_took.as_secs_f64() * 1000.0, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default());
     let mut failed = None;
     loop {
         // the first frame at once (also when held), then one per tick
@@ -64,7 +64,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), 
         }
         if std::mem::take(&mut r.first) {
             let mut s = sh.state.lock();
-            s.load_ms = load_ms;
+            s.load_took = load_took;
             s.load_note = note.clone();
             s.status = Status::Ready;
         }
@@ -214,17 +214,17 @@ impl Renderer {
         }
         let t_turn = Instant::now();
         let turn = self.ctx.turn();
-        let turn_ms = t_turn.elapsed().as_secs_f32() * 1000.0;
+        let turn_wait = t_turn.elapsed();
         // every frame of the ring being read (MEs behind): skip this tick
         let Some(i) = sh.frames.begin_write(&self.ctx.gl) else { return Ok(()) };
         let t = Instant::now();
-        let cpu = thread_cpu_ms();
+        let cpu = thread_cpu();
         sh.state.lock().busy = Some(t);
         if let Some(gt) = self.gpu.as_mut() {
             let mut out = [None];
             gt.poll(&self.ctx.gl, &mut out);
-            if let Some(ms) = out[0] {
-                self.meter.add_gpu(ms);
+            if let Some(t) = out[0] {
+                self.meter.add_gpu(t);
             }
             if due {
                 gt.begin(0);
@@ -245,16 +245,16 @@ impl Renderer {
         }
         sh.frames.publish(g, i, false);
         drop(turn);
-        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        let took = t.elapsed();
         if due {
-            self.meter.add(ms as f32, (thread_cpu_ms() - cpu) as f32, turn_ms);
+            self.meter.add(took, thread_cpu().saturating_sub(cpu), turn_wait);
         }
         let out = self.source.as_ref().and_then(|c| c.number("outSeconds")).filter(|n| *n > 0.0);
         let mut s = sh.state.lock();
         s.busy = None;
         s.out_seconds = out;
         if due {
-            s.ms = ms;
+            s.took = took;
         }
         if let Some(c) = self.meter.window() {
             s.cost = Some(c);
@@ -388,11 +388,11 @@ mod tests {
 
     #[test]
     fn waiting_is_not_computing() {
-        let t = thread_cpu_ms();
+        let t = thread_cpu();
         std::thread::sleep(Duration::from_millis(50));
-        assert!(thread_cpu_ms() - t < 20.0);
-        let (from, t) = (thread_cpu_ms(), Instant::now());
-        while thread_cpu_ms() - from < 5.0 {
+        assert!(thread_cpu() - t < Duration::from_millis(20));
+        let (from, t) = (thread_cpu(), Instant::now());
+        while thread_cpu() - from < Duration::from_millis(5) {
             assert!(t.elapsed() < Duration::from_secs(10));
         }
     }

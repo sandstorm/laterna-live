@@ -134,8 +134,9 @@ impl Measure {
             Some(Phase::Measuring(since, seconds, drops, samples)) => {
                 if v.drops.seconds_seen() != *seconds {
                     if let (Some(w), Some((cost, true))) = (&v.timing, info.and_then(|i| i.cost)) {
-                        let mixer = w.gpu.iter().flatten().sum::<f32>() * w.fps;
-                        let gpu = (cost.gpu_ms.unwrap_or(0.0) * cost.fps + mixer) / 1000.0;
+                        // the GPU's share of a second: the scene's renders and the ME's stages
+                        let mixer = w.gpu.iter().flatten().sum::<Duration>().as_secs_f32() * w.fps;
+                        let gpu = cost.gpu.unwrap_or_default().as_secs_f32() * cost.fps + mixer;
                         if let Some(load) = v.load(&cost, s.per_frame.cap(&id).fps, gpu) {
                             samples.push(Sample { fps: cost.fps, dropped: v.drops.total() - *drops, cost, load });
                         }
@@ -177,6 +178,11 @@ fn mean(s: &[Sample], f: impl Fn(&Sample) -> f32) -> f32 {
     s.iter().map(f).sum::<f32>() / s.len().max(1) as f32
 }
 
+/// Milliseconds, for the table.
+fn ms(d: Duration) -> f32 {
+    d.as_secs_f32() * 1000.0
+}
+
 impl Row {
     fn dropped(&self) -> f32 {
         self.result.as_ref().map_or(0.0, |s| mean(s, |s| s.dropped as f32))
@@ -195,14 +201,14 @@ impl Row {
             Err(e) => return format!("{:wide$}  FAILED: {}\n", self.id, e),
             Ok(s) => s,
         };
-        let (ms, cpu) = (mean(s, |s| s.cost.mean_ms), mean(s, |s| s.cost.cpu_ms));
+        let (took, cpu) = (mean(s, |s| ms(s.cost.mean)), mean(s, |s| ms(s.cost.cpu)));
         let dropped = mean(s, |s| s.dropped as f32);
         let load = Load { patch: mean(s, |s| s.load.patch), mixer: mean(s, |s| s.load.mixer), gpu: s[0].load.gpu.map(|_| mean(s, |s| s.load.gpu.unwrap_or(0.0))) };
         let (room, limit) = load.headroom();
-        let limit = if limit == "patch" && cpu < 0.5 * ms { "waiting" } else { limit };
-        let gpu = s[0].cost.gpu_ms.map_or("–".into(), |_| format!("{:.1}", mean(s, |s| s.cost.gpu_ms.unwrap_or(0.0))));
+        let limit = if limit == "patch" && cpu < 0.5 * took { "waiting" } else { limit };
+        let gpu = s[0].cost.gpu.map_or("–".into(), |_| format!("{:.1}", mean(s, |s| ms(s.cost.gpu.unwrap_or_default()))));
         // the rest of the GPU's time goes to the mixes and the multiview
-        let mixer_gpu = s[0].load.gpu.map_or("–".into(), |_| format!("{:.1}", mean(s, |s| (s.load.gpu.unwrap_or(0.0) * 1000.0 / s.cost.fps.max(1.0) - s.cost.gpu_ms.unwrap_or(0.0)).max(0.0))));
+        let mixer_gpu = s[0].load.gpu.map_or("–".into(), |_| format!("{:.1}", mean(s, |s| (s.load.gpu.unwrap_or(0.0) * 1000.0 / s.cost.fps.max(1.0) - ms(s.cost.gpu.unwrap_or_default())).max(0.0))));
         format!(
             "{:wide$}  {:<6}  {:>9.1}  {:>8.1}  {:>6.0} %  {:<9}{:>7.1}  {:>5.1}  {:>9.1}  {:>7.1}  {:>4}  {:>9}\n",
             self.id,
@@ -211,10 +217,10 @@ impl Row {
             mean(s, |s| s.fps),
             room * 100.0,
             limit,
-            ms,
-            s.iter().map(|s| s.cost.max_ms).fold(0.0, f32::max),
+            took,
+            s.iter().map(|s| ms(s.cost.max)).fold(0.0, f32::max),
             cpu,
-            (ms - cpu).max(0.0),
+            (took - cpu).max(0.0),
             gpu,
             mixer_gpu
         )
@@ -227,7 +233,7 @@ mod tests {
 
     #[test]
     fn the_worst_comes_first() {
-        let s = |dropped, ms, cpu| Sample { fps: 50.0, dropped, cost: Cost { mean_ms: ms, cpu_ms: cpu, ..Default::default() }, load: Load { patch: ms / 20.0, mixer: 0.1, gpu: None } };
+        let s = |dropped, ms: f32, cpu: f32| Sample { fps: 50.0, dropped, cost: Cost { mean: Duration::from_secs_f32(ms / 1000.0), cpu: Duration::from_secs_f32(cpu / 1000.0), ..Default::default() }, load: Load { patch: ms / 20.0, mixer: 0.1, gpu: None } };
         let row = |id: &str, result| Row { id: id.into(), result, cause: String::new(), first: None };
         let mut m = Measure {
             me: 0,

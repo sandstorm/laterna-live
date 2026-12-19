@@ -359,7 +359,7 @@ impl Me {
                     self.health.frame_crashed();
                     self.crash(e.clone());
                     // no output paced this frame
-                    std::thread::sleep(Duration::from_secs_f64(self.pacing.period()));
+                    std::thread::sleep(self.pacing.period());
                     if self.health.crashes() < MAX_CRASHES { Ok(()) } else { Err(e) }
                 }
             };
@@ -384,7 +384,7 @@ impl Me {
     }
 
     /// One frame, in the stages the timing shows: transitions, sources, compose, outputs, window, multiview.
-    fn frame(&mut self, dt: f64) -> Result<(), String> {
+    fn frame(&mut self, dt: Duration) -> Result<(), String> {
         let mix = self.advance(dt);
         self.health.mark(Stage::Commands);
         let tex = self.tick_sources(dt)?;
@@ -452,8 +452,8 @@ impl Me {
     }
 
     /// The transitions one frame on: AUTO (its mix; the take once it ends), the keys' fades, FTB.
-    fn advance(&mut self, dt: f64) -> f64 {
-        let (mix, done) = self.program.transition.step(Instant::now(), dt);
+    fn advance(&mut self, dt: Duration) -> f64 {
+        let (mix, done) = self.program.transition.step(Instant::now(), dt.as_secs_f64());
         if done {
             self.swap();
         }
@@ -463,7 +463,7 @@ impl Me {
 
     /// Finished loads to their place, the sources told to render their next frame (on their threads), the feeds'
     /// framebuffers made, and the sources' newest frames taken.
-    fn tick_sources(&mut self, dt: f64) -> Result<Textures, String> {
+    fn tick_sources(&mut self, dt: Duration) -> Result<Textures, String> {
         self.land();
         self.arm();
         self.rescale();
@@ -471,7 +471,7 @@ impl Me {
         // the program first: when the ME falls behind, the preview renders only every 4th frame (not during
         // AUTO: then it is going on air)
         let auto = self.program.transition.running();
-        let pvw_due = auto || dt <= 1.25 * self.pacing.period() || self.frame % 4 == 0;
+        let pvw_due = auto || dt <= self.pacing.period().mul_f64(1.25) || self.frame % 4 == 0;
         // on air every frame (or as capped); behind: off-air keys like the preview
         let tick = |s: &Arc<SourceThread>| s.tick(self.pacing.tick(), self.per_frame.cap(&s.name));
         if let Some(s) = &self.program.pgm {
@@ -555,7 +555,7 @@ impl Me {
     }
 
     /// The frame's times into the second's statistics; once a second: what dropped and why, and the costs.
-    fn end_frame(&mut self, dt: f64, late: bool) {
+    fn end_frame(&mut self, dt: Duration, late: bool) {
         let Some(w) = self.health.end_frame(dt, late) else { return };
         self.pacing.measured(w.fps as f64);
         if w.late > 0 {
@@ -565,7 +565,7 @@ impl Me {
                 w.late,
                 if w.late == 1 { "" } else { "s" },
                 w.fps,
-                w.worst_ms,
+                w.longest.as_secs_f64() * 1000.0,
                 timing::describe(&w.worst)
             );
         }
@@ -587,8 +587,8 @@ impl Me {
         let t = &self.program.transition;
         let (timing, drops) = self.last_second.clone();
         self.views.store(Arc::new(MeView {
-            pgm: self.program.pgm.as_ref().map(|s| (s.name.clone(), s.ms())),
-            pvw: self.program.pvw.as_ref().map(|s| (s.name.clone(), s.ms(), s.held())),
+            pgm: self.program.pgm.as_ref().map(|s| (s.name.clone(), s.took())),
+            pvw: self.program.pvw.as_ref().map(|s| (s.name.clone(), s.took(), s.held())),
             loading: self.program.loading.iter().map(|(s, _)| s.name.clone()).collect(),
             mix: t.mix(now),
             rate: t.rate(),
@@ -602,7 +602,7 @@ impl Me {
             wrong_hz: self.pacing.wrong_hz(window),
             reloaded: self.program.reloaded_at,
             drops,
-            pace_ms: self.pacing.pace(window) * 1000.0,
+            pace: self.pacing.pace(window),
             clocked: self.pacing.clocked(),
             uneven_hz: self.pacing.uneven_hz(window),
             error: None,

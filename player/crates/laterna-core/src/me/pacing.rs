@@ -33,14 +33,14 @@ pub struct Pacing {
     /// the output window's swaps wait for the display
     vsync: bool,
     /// how long the last swap of the output window took (long: it waited for the display)
-    swap_ms: f64,
+    swap_took: Duration,
     /// the last frame waited for the display's refresh itself, not in the swap
     linked: bool,
     /// refreshes of the display that came without a new picture, since the last frame
     refreshes_missed: u32,
     swap_delay: SwapDelay,
-    /// the longest a swap itself took in this second, ms
-    swap_worst: f64,
+    /// the longest a swap itself took in this second
+    swap_worst: Duration,
     /// the refreshes of the output window's display (its id), while they come
     link: Option<(u32, Box<dyn DisplayRefreshes>)>,
     /// no refreshes came: the link is tried again then
@@ -62,11 +62,11 @@ impl Pacing {
             fps_default,
             clocked: output_rate.is_some(),
             vsync,
-            swap_ms: 0.0,
+            swap_took: Duration::ZERO,
             linked: false,
             refreshes_missed: 0,
             swap_delay: SwapDelay::default(),
-            swap_worst: 0.0,
+            swap_worst: Duration::ZERO,
             link: None,
             link_again: None,
             last: Instant::now(),
@@ -94,8 +94,8 @@ impl Pacing {
         self.clocked
     }
 
-    /// The longest a swap itself took in this second, ms.
-    pub fn swap_worst(&self) -> f64 {
+    /// The longest a swap itself took in this second.
+    pub fn swap_worst(&self) -> Duration {
         self.swap_worst
     }
 
@@ -106,7 +106,7 @@ impl Pacing {
 
     /// A new second: its longest swap so far is none.
     pub fn new_second(&mut self) {
-        self.swap_worst = 0.0;
+        self.swap_worst = Duration::ZERO;
     }
 
     /// An output with its own clock paces the ME (or none does any longer); the frame rate stays.
@@ -114,9 +114,9 @@ impl Pacing {
         self.clocked = on;
     }
 
-    /// Seconds from one frame to the next at the frame rate.
-    pub fn period(&self) -> f64 {
-        self.fps_cfg.period().as_secs_f64()
+    /// From one frame to the next at the frame rate.
+    pub fn period(&self) -> Duration {
+        self.fps_cfg.period()
     }
 
     /// The show clock's tick for this frame: the master advances it, a follower waits for its next one (in time with
@@ -125,26 +125,26 @@ impl Pacing {
         self.tick = if self.master { self.clock.advance(self.fps_cfg) } else { self.clock.wait_after(self.tick.n, self.fps_cfg) };
     }
 
-    /// Seconds since the last frame, and the frames missed since: the display's refreshes without a new picture where
+    /// The time since the last frame, and the frames missed since: the display's refreshes without a new picture where
     /// they are known, else a frame later than 1.5 periods.
-    pub fn since_last(&mut self, window: Option<&OutSurface>) -> (f64, u32) {
-        let dt = self.last.elapsed().as_secs_f64();
+    pub fn since_last(&mut self, window: Option<&OutSurface>) -> (Duration, u32) {
+        let dt = self.last.elapsed();
         self.last = Instant::now();
         let pace = self.pace(window);
         let missed = std::mem::take(&mut self.refreshes_missed);
-        let missed = if self.linked { missed } else if dt > 1.5 * pace { ((dt / pace).round() as u32).saturating_sub(1).max(1) } else { 0 };
+        let missed = if self.linked { missed } else if dt > pace.mul_f64(1.5) { ((dt.as_secs_f64() / pace.as_secs_f64()).round() as u32).saturating_sub(1).max(1) } else { 0 };
         (dt, missed)
     }
 
     /// The output window's display sets this ME's pace (its swap waits for the refresh).
     pub fn vsynced(&self, window: Option<&OutSurface>) -> bool {
-        self.master && window.is_some() && self.vsync && !self.clocked && (self.linked || self.swap_ms > 2.0)
+        self.master && window.is_some() && self.vsync && !self.clocked && (self.linked || self.swap_took > Duration::from_millis(2))
     }
 
-    /// Seconds from one frame to the next: the display's refreshes if its window sets the pace, else the frame rate.
-    pub fn pace(&self, window: Option<&OutSurface>) -> f64 {
+    /// From one frame to the next: the display's refreshes if its window sets the pace, else the frame rate.
+    pub fn pace(&self, window: Option<&OutSurface>) -> Duration {
         match window {
-            Some(w) if w.hz() > 0.0 && self.vsynced(window) => w.interval(self.fps_cfg) as f64 / w.hz(),
+            Some(w) if w.hz() > 0.0 && self.vsynced(window) => Duration::from_secs_f64(w.interval(self.fps_cfg) as f64 / w.hz()),
             _ => self.period(),
         }
     }
@@ -208,22 +208,22 @@ impl Pacing {
     pub fn swap(&mut self, gl: &OffscreenGlContext, win: &OutSurface, fbo: GLuint, (w, h): (i32, i32)) -> Result<(), String> {
         let t = Instant::now();
         self.linked = self.vsync && !self.clocked && self.wait_refresh(win);
-        if self.linked && self.swap_delay.delay() > 0.0 {
-            gl::without_turn(|| std::thread::sleep(Duration::from_secs_f64(self.swap_delay.delay())));
+        if self.linked && !self.swap_delay.delay().is_zero() {
+            gl::without_turn(|| std::thread::sleep(self.swap_delay.delay()));
         }
         let swap = Instant::now();
         let interval = if !self.vsync || self.clocked { 0 } else if self.linked { 1 } else { win.interval(self.fps_cfg) };
         let (ww, wh) = win.size();
         let res = gl.present_from(&win.surface, ww, wh, fbo, w, h, Some(interval));
-        self.swap_ms = t.elapsed().as_secs_f64() * 1000.0;
+        self.swap_took = t.elapsed();
         if self.linked {
-            let waited = swap.elapsed().as_secs_f64();
-            self.swap_worst = self.swap_worst.max(waited * 1000.0);
-            self.swap_delay.swapped(waited, 1.0 / Some(win.hz()).filter(|hz| *hz > 0.0).unwrap_or(60.0));
+            let waited = swap.elapsed();
+            self.swap_worst = self.swap_worst.max(waited);
+            self.swap_delay.swapped(waited, Duration::from_secs_f64(1.0 / Some(win.hz()).filter(|hz| *hz > 0.0).unwrap_or(60.0)));
         }
         if res.is_err() {
             // no swap paces the next frame
-            self.swap_ms = 0.0;
+            self.swap_took = Duration::ZERO;
         }
         res
     }

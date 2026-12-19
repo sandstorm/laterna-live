@@ -105,8 +105,8 @@ impl Health {
     }
 
     /// The frame's times into the second's sums; the second's statistics once it is over.
-    pub fn end_frame(&mut self, dt: f64, late: bool) -> Option<TimeWindowStats> {
-        self.stats.end_frame(&self.times, (dt * 1000.0) as f32, late)
+    pub fn end_frame(&mut self, interval: Duration, late: bool) -> Option<TimeWindowStats> {
+        self.stats.end_frame(&self.times, interval, late)
     }
 
     /// The second is over: its drops with their cause.
@@ -141,9 +141,9 @@ impl Health {
         if let Some(t) = self.gpu.as_mut() {
             let mut out = [None; GPU_STAGES.len()];
             t.poll(g, &mut out);
-            for (s, ms) in GPU_STAGES.iter().zip(out) {
-                if let Some(ms) = ms {
-                    self.stats.add_gpu(*s, ms);
+            for (s, t) in GPU_STAGES.iter().zip(out) {
+                if let Some(t) = t {
+                    self.stats.add_gpu(*s, t);
                 }
             }
         }
@@ -179,28 +179,29 @@ impl Health {
     }
 }
 
-/// Where a second's drops came from, as far as it is known. `pace`: ms a frame has; `missed_by`: the last source on
-/// air that missed a frame; `on_air`: the sources on air; `work`: the ME's own busiest frame (ms, without waiting);
-/// `swap_worst`: the longest swap (ms); `window`: there is an output window.
-pub fn drop_cause(pace: f32, missed_by: Option<(&str, Option<Cost>)>, on_air: &[(&str, Option<Cost>)], w: &TimeWindowStats, work: f32, swap_worst: f64, window: bool) -> String {
+/// Where a second's drops came from, as far as it is known. `pace`: the time a frame has; `missed_by`: the last source
+/// on air that missed a frame; `on_air`: the sources on air; `work`: the ME's own busiest frame (without waiting);
+/// `swap_worst`: the longest swap; `window`: there is an output window.
+pub fn drop_cause(pace: Duration, missed_by: Option<(&str, Option<Cost>)>, on_air: &[(&str, Option<Cost>)], w: &TimeWindowStats, work: Duration, swap_worst: Duration, window: bool) -> String {
+    let ms = |d: Duration| d.as_secs_f64() * 1000.0;
     // a scene on air that alone fills the GPU
-    let gpu = missed_by.iter().chain(on_air).filter_map(|(n, c)| c.and_then(|c| c.gpu_ms.filter(|g| *g > c.mean_ms)).map(|g| (n, g)));
-    if let Some((n, ms)) = gpu.into_iter().find(|(_, ms)| *ms > 0.8 * pace) {
-        return format!("{} needs {:.0} ms of GPU, a frame has {:.0}", n, ms, pace);
+    let gpu = missed_by.iter().chain(on_air).filter_map(|(n, c)| c.and_then(|c| c.gpu.filter(|g| *g > c.mean)).map(|g| (n, g)));
+    if let Some((n, g)) = gpu.into_iter().find(|(_, g)| *g > pace.mul_f64(0.8)) {
+        return format!("{} needs {:.0} ms of GPU, a frame has {:.0}", n, ms(g), ms(pace));
     }
     if let Some((n, c)) = missed_by {
         return match c {
-            Some(c) if c.max_ms > pace && c.waits() => format!("{} took up to {:.0} ms, a frame has {:.0}; it computes {:.1} ms, the rest is waiting for the graphics driver", n, c.max_ms, pace, c.cpu_ms),
-            Some(c) if c.max_ms > pace => format!("{} took up to {:.0} ms, a frame has {:.0}", n, c.max_ms, pace),
+            Some(c) if c.max > pace && c.waits() => format!("{} took up to {:.0} ms, a frame has {:.0}; it computes {:.1} ms, the rest is waiting for the graphics driver", n, ms(c.max), ms(pace), ms(c.cpu)),
+            Some(c) if c.max > pace => format!("{} took up to {:.0} ms, a frame has {:.0}", n, ms(c.max), ms(pace)),
             _ => format!("{} was not done in time", n),
         };
     }
     if work > pace {
-        let most = Stage::ALL.into_iter().filter(|s| !s.idle()).max_by(|a, b| w.worst.get(*a).total_cmp(&w.worst.get(*b))).unwrap();
-        return format!("the mixer took {:.0} ms ({}), a frame has {:.0}", work, most.name(), pace);
+        let most = Stage::ALL.into_iter().filter(|s| !s.idle()).max_by_key(|s| w.worst.get(*s)).unwrap();
+        return format!("the mixer took {:.0} ms ({}), a frame has {:.0}", ms(work), most.name(), ms(pace));
     }
-    if swap_worst > 4.0 {
-        return format!("not the scene or the mixer: handing a frame to the display took up to {:.0} ms", swap_worst);
+    if swap_worst > Duration::from_millis(4) {
+        return format!("not the scene or the mixer: handing a frame to the display took up to {:.0} ms", ms(swap_worst));
     }
     format!("not the scene or the mixer: the GPU, {} or the system", if window { "the display" } else { "an output" })
 }
@@ -248,9 +249,9 @@ impl Me {
     /// Where the last second's drops came from (see `drop_cause`).
     pub(super) fn drop_cause(&self, w: &TimeWindowStats) -> impl FnOnce(&Health) -> String {
         let window = self.outputs.window.as_deref();
-        let pace = (self.pacing.pace(window) * 1000.0) as f32;
+        let pace = self.pacing.pace(window);
         let on_air: Vec<(String, Option<Cost>)> = self.program.pgm.iter().chain(self.keys.iter().filter(|d| d.state.level() > 0.0).filter_map(|d| d.src.as_ref())).map(|s| (s.name.clone(), s.cost())).collect();
-        let work = w.worst.work() - if self.pacing.clocked() { w.worst.get(Stage::Outputs) } else { 0.0 };
+        let work = w.worst.work() - if self.pacing.clocked() { w.worst.get(Stage::Outputs) } else { Duration::ZERO };
         let (swap_worst, has_window, w) = (self.pacing.swap_worst(), window.is_some(), *w);
         move |h: &Health| {
             let missed_by = h.missed_by.as_ref().map(|s| (s.name.clone(), s.cost()));
@@ -264,18 +265,22 @@ impl Me {
 mod tests {
     use super::*;
 
-    fn cost(mean_ms: f32, max_ms: f32, gpu_ms: Option<f32>) -> Option<Cost> {
-        Some(Cost { mean_ms, max_ms, gpu_ms, ..Default::default() })
+    fn ms(v: u64) -> Duration {
+        Duration::from_millis(v)
+    }
+
+    fn cost(mean: u64, max: u64, gpu: Option<u64>) -> Option<Cost> {
+        Some(Cost { mean: ms(mean), max: ms(max), gpu: gpu.map(ms), ..Default::default() })
     }
 
     #[test]
     fn drops_have_a_cause() {
         let w = TimeWindowStats::default();
-        assert!(drop_cause(20.0, None, &[("bg", cost(5.0, 6.0, Some(18.0)))], &w, 0.0, 0.0, true).starts_with("bg needs 18 ms of GPU"));
-        assert!(drop_cause(20.0, Some(("lt", cost(5.0, 30.0, None))), &[], &w, 0.0, 0.0, true).starts_with("lt took up to 30 ms"));
-        assert!(drop_cause(20.0, Some(("lt", None)), &[], &w, 0.0, 0.0, true).contains("not done in time"));
-        assert!(drop_cause(20.0, None, &[], &w, 25.0, 0.0, true).starts_with("the mixer took 25 ms"));
-        assert!(drop_cause(20.0, None, &[], &w, 0.0, 9.0, true).contains("handing a frame to the display took up to 9 ms"));
-        assert!(drop_cause(20.0, None, &[], &w, 0.0, 0.0, false).ends_with("the GPU, an output or the system"));
+        assert!(drop_cause(ms(20), None, &[("bg", cost(5, 6, Some(18)))], &w, ms(0), ms(0), true).starts_with("bg needs 18 ms of GPU"));
+        assert!(drop_cause(ms(20), Some(("lt", cost(5, 30, None))), &[], &w, ms(0), ms(0), true).starts_with("lt took up to 30 ms"));
+        assert!(drop_cause(ms(20), Some(("lt", None)), &[], &w, ms(0), ms(0), true).contains("not done in time"));
+        assert!(drop_cause(ms(20), None, &[], &w, ms(25), ms(0), true).starts_with("the mixer took 25 ms"));
+        assert!(drop_cause(ms(20), None, &[], &w, ms(0), ms(9), true).contains("handing a frame to the display took up to 9 ms"));
+        assert!(drop_cause(ms(20), None, &[], &w, ms(0), ms(0), false).ends_with("the GPU, an output or the system"));
     }
 }

@@ -270,8 +270,8 @@ impl Switcher {
             Some(OutputWindow { open: true, .. }) => "output window".into(),
             _ => "no output window".into(),
         };
-        let pace = me.view.pace_ms;
-        let about = format!("{} {}x{}, {:.1} ms a frame ({:.0}/s), {}, {}", me.name, me.size.0, me.size.1, pace, 1000.0 / pace.max(0.001), window, renderer);
+        let pace = me.view.pace.as_secs_f64();
+        let about = format!("{} {}x{}, {:.1} ms a frame ({:.0}/s), {}, {}", me.name, me.size.0, me.size.1, pace * 1000.0, 1.0 / pace.max(1e-6), window, renderer);
         Some(m.report(&about))
     }
 }

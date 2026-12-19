@@ -8,6 +8,7 @@
 //! Off with `LATERNA_GPU_TIMING=0`, and where the extension or its counter is missing.
 
 use std::ffi::c_void;
+use std::time::Duration;
 
 use laterna_base_gl::{GLenum, GLint, GLuint, Gl, OffscreenGlContext};
 
@@ -111,9 +112,9 @@ impl GpuTimers {
         self.next[r] = (slot + 1) % RING as u8;
     }
 
-    /// Once per frame, before its ranges: the finished results since the last poll, ms per range (summed; None:
+    /// Once per frame, before its ranges: the finished results since the last poll, the time per range (summed; None:
     /// nothing new), without waiting. A disjoint (the GPU's clock changed) drops what was pending.
-    pub fn poll(&mut self, g: &Gl, out: &mut [Option<f32>]) {
+    pub fn poll(&mut self, g: &Gl, out: &mut [Option<Duration>]) {
         self.frame = self.frame.wrapping_add(1);
         out.iter_mut().for_each(|o| *o = None);
         if self.count.iter().all(|c| *c == 0) {
@@ -134,7 +135,7 @@ impl GpuTimers {
                 self.pending[r].copy_within(1.., 0);
                 self.count[r] -= 1;
                 if dis == 0 {
-                    *out[r].get_or_insert(0.0) += ns as f32 / 1e6;
+                    *out[r].get_or_insert(Duration::ZERO) += Duration::from_nanos(ns);
                 }
             }
         }

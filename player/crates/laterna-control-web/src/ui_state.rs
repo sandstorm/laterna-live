@@ -1,7 +1,7 @@
 //! The snapshot as the UI reads it: Operate's state (GET /api/state, pushed on the socket) and Setup's
 //! (GET /api/outputs).
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, Stage, TimeWindowStats};
 use laterna_core::clock::Rate;
@@ -32,7 +32,7 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
             let thumb = x.editor.then(|| x.images.screenshot(&s.scenes, &e.id)).flatten().map(|(ext, t)| format!("/patch/{}/screenshot.{}?t={}", url, ext, t));
             // an image control's choices (the files of the scene's folder and the show's images/)
             let images = info.params.iter().any(|p| p.kind == ParamKind::Image).then(|| x.images.image_choices(&s.scenes, &e.id));
-            let cost = info.cost.map(|(c, live)| json!({"ms": c.mean_ms, "cpuMs": c.cpu_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
+            let cost = info.cost.map(|(c, live)| json!({"ms": ms(c.mean), "cpuMs": ms(c.cpu), "maxMs": ms(c.max), "turnMs": ms(c.turn), "fps": c.fps, "gpuMs": c.gpu.map(ms), "live": live}));
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "role": s.state.role(&e.id),
                 "restart": info.restart, "cost": cost,
@@ -45,9 +45,9 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
         .collect();
     let groups: Vec<Value> = s.groups.iter().map(|g| json!({"name": g.name, "restart": g.restart})).collect();
     // the GPU time of everything that runs, per second
-    let running: f32 = s.info.iter().filter_map(|i| i.cost).filter(|(_, live)| *live).filter_map(|(c, _)| Some(c.gpu_ms? * c.fps)).sum();
-    let mixers: f32 = s.mes.iter().filter_map(|m| m.view.timing.as_ref()).map(|w| w.gpu.iter().flatten().sum::<f32>() * w.fps).sum();
-    let gpu = (running + mixers) / 1000.0;
+    let running: f32 = s.info.iter().filter_map(|i| i.cost).filter(|(_, live)| *live).filter_map(|(c, _)| Some(c.gpu?.as_secs_f32() * c.fps)).sum();
+    let mixers: f32 = s.mes.iter().filter_map(|m| m.view.timing.as_ref()).map(|w| w.gpu.iter().flatten().sum::<Duration>().as_secs_f32() * w.fps).sum();
+    let gpu = running + mixers;
     let cost_of = |id: &str| s.scene(id).and_then(|(_, i)| i.cost);
     let mes: Vec<Value> = s
         .mes
@@ -57,8 +57,8 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
             let on_air = v.pgm.as_ref().and_then(|p| cost_of(&p.0)).filter(|(_, live)| *live).map(|(c, _)| c);
             json!({
                 "name": m.name, "size": [m.size.0, m.size.1],
-                "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
-                "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
+                "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": ms(p.1)})),
+                "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": ms(p.1), "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
                 "automix": v.automix, "bank": m.bank, "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
                 "down": down(v),
@@ -114,7 +114,7 @@ fn gpu_parts(v: &MeView, cost_of: &dyn Fn(&str) -> Option<(Cost, bool)>) -> Valu
     let mut air: Vec<&str> = v.pgm.iter().map(|p| p.0.as_str()).chain(v.keys.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_deref())).collect();
     air.sort();
     air.dedup();
-    let of = |id: &str| cost_of(id).filter(|(_, live)| *live).map_or(0.0, |(c, _)| c.gpu_ms.unwrap_or(0.0) * c.fps / 1000.0);
+    let of = |id: &str| cost_of(id).filter(|(_, live)| *live).map_or(0.0, |(c, _)| c.gpu.unwrap_or_default().as_secs_f32() * c.fps);
     let pvw = v.pvw.as_ref().map(|p| p.0.as_str()).filter(|p| !air.contains(p));
     json!({"air": air.iter().map(|id| of(id)).sum::<f32>(), "preview": pvw.map_or(0.0, of)})
 }
@@ -125,21 +125,26 @@ fn gpu_parts(v: &MeView, cost_of: &dyn Fn(&str) -> Option<(Cost, bool)>) -> Valu
 fn health(v: &MeView, cost: Option<Cost>, cap: f32, gpu: f32) -> Value {
     let now = Instant::now();
     let last = v.drops.last(now);
-    let load = cost.and_then(|c| v.load(&c, cap, gpu).map(|l| (l, if c.mean_ms > 0.0 { l.patch * c.cpu_ms / c.mean_ms } else { 0.0 })));
+    let load = cost.and_then(|c| v.load(&c, cap, gpu).map(|l| (l, if c.mean.is_zero() { 0.0 } else { l.patch * c.cpu.div_duration_f32(c.mean) })));
     json!({
-        "dropped": v.drops.last_minute(now), "recent": v.drops.recent(now), "lastDrop": last, "cause": last.map(|_| v.drops.cause().to_string()),
-        "smooth": last.is_none_or(|s| s > 10.0) && v.uneven_hz.is_none() && v.error.is_none(),
-        "unevenHz": v.uneven_hz, "paceMs": v.pace_ms,
+        "dropped": v.drops.last_minute(now), "recent": v.drops.recent(now), "lastDrop": last.map(|d| d.as_secs_f64()), "cause": last.map(|_| v.drops.cause().to_string()),
+        "smooth": last.is_none_or(|d| d > Duration::from_secs(10)) && v.uneven_hz.is_none() && v.error.is_none(),
+        "unevenHz": v.uneven_hz, "paceMs": ms(v.pace),
         "headroom": load.map(|(l, _)| l.headroom().0), "limit": load.map(|(l, _)| l.headroom().1),
         "load": load.map(|(l, work)| json!({"patch": l.patch, "patchWork": work, "mixer": l.mixer, "gpu": l.gpu})),
     })
 }
 
+/// Milliseconds, as the pages show times.
+fn ms(d: Duration) -> f64 {
+    d.as_nanos() as f64 / 1e6
+}
+
 /// A second of an ME's frames: fps, late frames, the frame period, ms per stage (mean, and in the busiest frame).
 fn timing(w: &TimeWindowStats, target: Rate) -> Value {
-    let stages: Vec<Value> = Stage::ALL.iter().map(|s| json!({"name": s.name(), "idle": s.idle(), "mean": w.mean.get(*s), "worst": w.worst.get(*s), "gpu": w.gpu[*s as usize]})).collect();
-    let gpu: Option<f32> = w.gpu.iter().flatten().copied().reduce(|a, b| a + b);
-    json!({"fps": w.fps, "late": w.late, "worstMs": w.worst_ms, "periodMs": 1000.0 / target.fps(), "work": w.mean.work(), "worstWork": w.worst.work(), "gpu": gpu, "stages": stages})
+    let stages: Vec<Value> = Stage::ALL.iter().map(|s| json!({"name": s.name(), "idle": s.idle(), "mean": ms(w.mean.get(*s)), "worst": ms(w.worst.get(*s)), "gpu": w.gpu[*s as usize].map(ms)})).collect();
+    let gpu = w.gpu.iter().flatten().copied().reduce(|a, b| a + b).map(ms);
+    json!({"fps": w.fps, "late": w.late, "worstMs": ms(w.longest), "periodMs": 1000.0 / target.fps(), "work": ms(w.mean.work()), "worstWork": ms(w.worst.work()), "gpu": gpu, "stages": stages})
 }
 
 #[cfg(test)]
@@ -160,7 +165,7 @@ mod tests {
     fn state_lists_mes_and_tally() {
         let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
         let x = Extra { editor: true, images: &images, build: "b" };
-        let view = MeView { pgm: Some(("led/a b".into(), 1.0)), rate: 1.0, ..Default::default() };
+        let view = MeView { pgm: Some(("led/a b".into(), Duration::from_millis(1))), rate: 1.0, ..Default::default() };
         let mut s = Snapshot {
             mes: vec![MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(view), ..Default::default() }],
             scenes: Arc::new(vec![scene("led/a b"), scene("led/lt-x")]),
@@ -180,10 +185,10 @@ mod tests {
         assert_eq!((&v["reloadPgm"], &v["sel"]), (&json!(false), &Value::Null));
         assert_eq!(v["layout"]["order"], json!([]));
         assert_eq!(v["entries"][0]["cost"], Value::Null, "no cost before it ran");
-        s.info[0].cost = Some((Cost { mean_ms: 2.0, ..Default::default() }, true));
+        s.info[0].cost = Some((Cost { mean: Duration::from_millis(2), ..Default::default() }, true));
         assert_eq!(state(&s, &x)["entries"][0]["cost"]["live"], true);
         assert_eq!(v["mes"][0]["timing"], Value::Null);
-        let w = TimeWindowStats { fps: 50.0, mean: Times([1.0; STAGES]), ..Default::default() };
+        let w = TimeWindowStats { fps: 50.0, mean: Times([Duration::from_millis(1); STAGES]), ..Default::default() };
         let t = timing(&w, Rate::per_second(50));
         assert_eq!(t["periodMs"], 20.0);
         assert_eq!(t["work"], 6.0, "waiting (clock, display, pace) left out");
@@ -194,9 +199,9 @@ mod tests {
 
     #[test]
     fn health_of_the_scene_on_air() {
-        let w = TimeWindowStats { fps: 50.0, mean: Times([1.0; STAGES]), ..Default::default() };
-        let mut v = MeView { pace_ms: 20.0, timing: Some(w), ..Default::default() };
-        let cost = Cost { mean_ms: 5.0, gpu_ms: Some(1.0), ..Default::default() };
+        let w = TimeWindowStats { fps: 50.0, mean: Times([Duration::from_millis(1); STAGES]), ..Default::default() };
+        let mut v = MeView { pace: Duration::from_millis(20), timing: Some(w), ..Default::default() };
+        let cost = Cost { mean: Duration::from_millis(5), gpu: Some(Duration::from_millis(1)), ..Default::default() };
         let h = health(&v, Some(cost), 0.0, 0.5);
         assert_eq!((&h["smooth"], &h["dropped"], &h["headroom"], &h["limit"]), (&json!(true), &json!(0), &json!(0.5), &json!("GPU")));
         assert_eq!(h["load"]["patch"], 0.25);

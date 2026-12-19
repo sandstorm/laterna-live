@@ -1,4 +1,4 @@
-//! Where a frame's time goes: a frame's named stages (`Stage`), milliseconds per stage (`Times`), statistics over a
+//! Where a frame's time goes: a frame's named stages (`Stage`), the time per stage (`Times`), statistics over a
 //! time window (`TimeWindowStats`, the caller chooses its length: mean per stage, the slowest frame's stages, fps,
 //! late frames), pictures dropped over the last minute (`Drops`), how full each part of a frame is (`Load`) and a
 //! source's cost (`Cost`). It reads no clock: times come in as arguments.
@@ -57,16 +57,16 @@ impl Stage {
     }
 }
 
-/// Milliseconds per stage.
+/// The time per stage.
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
-pub struct Times(pub [f32; STAGES]);
+pub struct Times(pub [Duration; STAGES]);
 
 impl Times {
-    pub fn get(&self, s: Stage) -> f32 {
+    pub fn get(&self, s: Stage) -> Duration {
         self.0[s as usize]
     }
     /// The stages that are work (not idle), summed.
-    pub fn work(&self) -> f32 {
+    pub fn work(&self) -> Duration {
         Stage::ALL.iter().filter(|s| !s.idle()).map(|s| self.get(*s)).sum()
     }
 }
@@ -78,14 +78,14 @@ pub struct TimeWindowStats {
     pub fps: f32,
     /// frames later than 1.5 periods
     pub late: u32,
-    /// the longest frame interval, ms
-    pub worst_ms: f32,
-    /// per stage, ms per frame
+    /// the longest frame interval
+    pub longest: Duration,
+    /// per stage, the mean per frame
     pub mean: Times,
     /// the stages of the frame with the most work
     pub worst: Times,
-    /// GPU ms per stage (mean of the results that came in; None: not measured)
-    pub gpu: [Option<f32>; STAGES],
+    /// GPU time per stage (mean of the results that came in; None: not measured)
+    pub gpu: [Option<Duration>; STAGES],
 }
 
 /// Pictures that were due on air and did not come (the ME missed its time, or the patch was not done with its frame),
@@ -136,9 +136,9 @@ impl Drops {
         }
         r
     }
-    /// Seconds since the last one (None: none in the last minute).
-    pub fn last(&self, now: Instant) -> Option<f64> {
-        self.seconds.back().map(|(t, _)| now.saturating_duration_since(*t).as_secs_f64()).filter(|s| *s < 60.0)
+    /// How long ago the last one came (None: none in the last minute).
+    pub fn last(&self, now: Instant) -> Option<Duration> {
+        self.seconds.back().map(|(t, _)| now.saturating_duration_since(*t)).filter(|s| *s < Duration::from_secs(60))
     }
 }
 
@@ -163,30 +163,31 @@ impl Load {
     }
 }
 
-/// "sources 3.1, mix 1.2, …" (the stages over 0.05 ms).
+/// "sources 3.1, mix 1.2, …" (ms; the stages over 0.05 ms).
 pub fn describe(t: &Times) -> String {
-    Stage::ALL.iter().filter(|s| t.get(**s) >= 0.05).map(|s| format!("{} {:.1}", s.name(), t.get(*s))).collect::<Vec<_>>().join(", ")
+    Stage::ALL.iter().filter(|s| t.get(**s) >= Duration::from_micros(50)).map(|s| format!("{} {:.1}", s.name(), t.get(*s).as_secs_f64() * 1000.0)).collect::<Vec<_>>().join(", ")
 }
 
-/// A source's cost over the last second: CPU ms per rendered frame and frames rendered per second.
+/// A source's cost over the last second: time per rendered frame and frames rendered per second.
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct Cost {
-    /// from the start of a frame to its end
-    pub mean_ms: f32,
+    /// from the start of a frame to its end (the mean)
+    pub mean: Duration,
     /// of that, what its thread computed (the rest it waited: locks in the graphics driver, files)
-    pub cpu_ms: f32,
-    pub max_ms: f32,
+    pub cpu: Duration,
+    /// the longest frame
+    pub max: Duration,
     /// waiting for the GPU turn before rendering (serialized GL)
-    pub turn_ms: f32,
+    pub turn: Duration,
     pub fps: f32,
-    /// GPU ms per rendered frame (None: not measured)
-    pub gpu_ms: Option<f32>,
+    /// GPU time per rendered frame (None: not measured)
+    pub gpu: Option<Duration>,
 }
 
 impl Cost {
     /// Most of a frame's time is waiting, not work.
     pub fn waits(&self) -> bool {
-        self.cpu_ms < 0.5 * self.mean_ms
+        self.cpu < self.mean / 2
     }
 }
 
@@ -204,7 +205,7 @@ mod tests {
         d.add(s(1), 2, "a".into());
         d.add(s(30), 1, "b".into());
         d.add(s(31), 0, "c".into());
-        assert_eq!((d.last_minute(s(40)), d.last(s(40)), d.cause.as_str()), (3, Some(10.0), "b"));
+        assert_eq!((d.last_minute(s(40)), d.last(s(40)), d.cause.as_str()), (3, Some(Duration::from_secs(10)), "b"));
         let r = d.recent(s(31));
         assert_eq!((r.len(), r[58], r[29], r.iter().sum::<u32>()), (60, 1, 2, 3));
         assert_eq!(d.last_minute(s(62)), 1, "the first are over a minute old");

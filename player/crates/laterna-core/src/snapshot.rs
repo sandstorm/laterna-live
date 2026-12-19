@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 use crate::clock::Rate;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, Drops, Load, Stage, TimeWindowStats};
 use serde_json::Value;
@@ -101,10 +101,10 @@ impl KeyLayerView {
 /// What an ME does: its thread builds it whole every frame and swaps it in (`MeHandle::view`).
 #[derive(Clone, Default, Debug)]
 pub struct MeView {
-    /// on program: the scene and its frame time, ms
-    pub pgm: Option<(String, f64)>,
-    /// on preview: the scene, its frame time, and whether it waits at its first frame (restart on take)
-    pub pvw: Option<(String, f64, bool)>,
+    /// on program: the scene and its frame's render time
+    pub pgm: Option<(String, Duration)>,
+    /// on preview: the scene, its frame's render time, and whether it waits at its first frame (restart on take)
+    pub pvw: Option<(String, Duration, bool)>,
     /// AUTO running: how far, 0..1
     pub mix: Option<f64>,
     /// the transition rate, s
@@ -128,8 +128,8 @@ pub struct MeView {
     pub loading: Vec<String>,
     /// pictures that did not come, over the last minute
     pub drops: Drops,
-    /// the time between two frames, ms: the show's, or the display's if the output window sets the pace
-    pub pace_ms: f64,
+    /// the time between two frames: the show's, or the display's if the output window sets the pace
+    pub pace: Duration,
     /// a DeckLink card sets the pace: the outputs stage mostly waits for it
     pub clocked: bool,
     /// the window's display refreshes at this rate, which the ME's frames do not divide evenly
@@ -155,12 +155,12 @@ impl MeView {
     /// What the scene on air and this ME use of a frame (None: not measured yet). `cost`: the scene's; `cap`: its
     /// frame rate cap (0: none); `gpu`: the part of the GPU's time that everything running takes.
     pub fn load(&self, cost: &Cost, cap: f32, gpu: f32) -> Option<Load> {
-        let w = self.timing.as_ref().filter(|_| self.pace_ms > 0.0)?;
-        let pace = self.pace_ms as f32;
+        let w = self.timing.as_ref().filter(|_| !self.pace.is_zero())?;
+        let pace = self.pace;
         // a DeckLink card's queue is waited for in the outputs stage
-        let work = w.mean.work() - if self.clocked { w.mean.get(Stage::Outputs) } else { 0.0 };
-        let per_render = if cap > 0.0 { pace.max(1000.0 / cap) } else { pace };
-        Some(Load { patch: cost.mean_ms / per_render, mixer: work / pace, gpu: cost.gpu_ms.map(|_| gpu) })
+        let work = w.mean.work() - if self.clocked { w.mean.get(Stage::Outputs) } else { Duration::ZERO };
+        let per_render = if cap > 0.0 { pace.max(Duration::from_secs_f32(1.0 / cap)) } else { pace };
+        Some(Load { patch: cost.mean.div_duration_f32(per_render), mixer: work.div_duration_f32(pace), gpu: cost.gpu.map(|_| gpu) })
     }
 }
 
@@ -242,12 +242,13 @@ mod tests {
 
     #[test]
     fn load_of_the_scene_on_air() {
-        let w = TimeWindowStats { fps: 50.0, mean: Times([1.0; STAGES]), ..Default::default() };
-        let v = MeView { pace_ms: 20.0, timing: Some(w), ..Default::default() };
-        let cost = Cost { mean_ms: 5.0, gpu_ms: Some(1.0), ..Default::default() };
+        let ms = Duration::from_millis;
+        let w = TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() };
+        let v = MeView { pace: ms(20), timing: Some(w), ..Default::default() };
+        let cost = Cost { mean: ms(5), gpu: Some(ms(1)), ..Default::default() };
         let l = v.load(&cost, 0.0, 0.5).unwrap();
-        assert_eq!((l.patch, l.gpu), (0.25, Some(0.5)));
-        assert_eq!(v.load(&cost, 10.0, 0.5).unwrap().patch, 5.0 / 100.0, "capped: 100 ms per render");
+        assert!((l.patch - 0.25).abs() < 1e-6 && (l.mixer - 0.3).abs() < 1e-6 && l.gpu == Some(0.5), "{:?}", l);
+        assert!((v.load(&cost, 10.0, 0.5).unwrap().patch - 0.05).abs() < 1e-6, "capped: 100 ms per render");
         assert!(MeView::default().load(&cost, 0.0, 0.5).is_none(), "not measured yet");
     }
 
@@ -255,7 +256,7 @@ mod tests {
     fn the_beat_counts_on() {
         let at = Instant::now();
         let b = BeatView { beat: Some(4.0), bpm: 120.0, at, ..Default::default() };
-        assert_eq!(b.beat_at(at + std::time::Duration::from_millis(500)), Some(5.0));
+        assert_eq!(b.beat_at(at + Duration::from_millis(500)), Some(5.0));
         assert_eq!(BeatView::default().beat_at(at), None);
     }
 }
