@@ -1,0 +1,18 @@
+//! Live audio input: a capture stream (cpal) on a chosen device, mixed down to mono into a ring buffer that every
+//! reader of the process shares.
+//!
+//! `input` / `select` (registry.rs) find or open an `AudioIn` (input.rs) by a device spec (spec.rs); device.rs opens
+//! the cpal stream, whose callback writes into a `Sink` (sink.rs). A device that stops delivering is silent and is
+//! opened again once it is back.
+
+mod device;
+mod input;
+mod node;
+mod registry;
+mod sink;
+mod spec;
+
+pub use device::{devices, list};
+pub use input::AudioIn;
+pub use node::AudioNode;
+pub use registry::{input, select, SPEC};

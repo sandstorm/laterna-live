@@ -38,7 +38,8 @@ impl Colour {
             _ if frame.height() >= 720 => Matrix::Bt709,
             _ => Matrix::Bt601,
         };
-        let jpeg_format = matches!(frame.format(), ff::format::Pixel::YUVJ420P | ff::format::Pixel::YUVJ422P | ff::format::Pixel::YUVJ444P);
+        use ff::format::Pixel::{YUVJ420P, YUVJ422P, YUVJ444P};
+        let jpeg_format = matches!(frame.format(), YUVJ420P | YUVJ422P | YUVJ444P);
         Colour { matrix, full_range: frame.color_range() == Range::JPEG || jpeg_format }
     }
 

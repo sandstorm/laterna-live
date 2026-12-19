@@ -78,8 +78,9 @@ fn to_srgb(icc: &[u8], rgba: &mut [u8]) {
     let dst = ColorProfile::new_srgb();
     let opts = TransformOptions { rendering_intent: RenderingIntent::RelativeColorimetric, ..Default::default() };
     let Ok(t) = src.create_transform_8bit(Layout::Rgba, &dst, Layout::Rgba, opts) else { return };
-    // an sRGB-equivalent profile: every probe colour comes back within 1
-    let probe: Vec<u8> = (0..216u32).flat_map(|i| [(i % 6 * 51) as u8, (i / 6 % 6 * 51) as u8, (i / 36 * 51) as u8, 255]).collect();
+    // an sRGB-equivalent profile: every probe colour (a 6×6×6 cube of RGB) comes back within 1
+    let level = |n: u32| (n % 6 * 51) as u8;
+    let probe: Vec<u8> = (0..216u32).flat_map(|i| [level(i), level(i / 6), level(i / 36), 255]).collect();
     let mut out = vec![0u8; probe.len()];
     if t.transform(&probe, &mut out).is_err() || probe.iter().zip(&out).all(|(a, b)| a.abs_diff(*b) <= 1) {
         return;
