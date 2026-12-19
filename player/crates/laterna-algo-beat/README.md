@@ -78,7 +78,7 @@ Bands: bass 30–150 Hz, mid 150–2000 Hz, high 2–12 kHz, all 30 Hz–12 kHz.
 ## B: the beat (`Net` → `Tempo` → `Grid`)
 
 Input: the **last 12 seconds** (`MEMORY`) of the same samples, about once a second, and the time on your clock.
-The crate keeps no sound itself: live, you keep a rolling 12 s (below); for a file, pass any 12 s of it directly.
+The crate keeps no sound itself.
 
 ```rust
 use laterna_algo_beat::{Net, Tempo, MEMORY};
