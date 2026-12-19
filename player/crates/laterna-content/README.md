@@ -2,8 +2,8 @@
 
 The port for what Laterna Live can show: the `Content` trait and its controls (`Param`). Tiny on purpose. Every
 kind of content implements it in its own crate (`laterna-content-cables`, `laterna-content-isf`,
-`laterna-content-shadertoy`); the switcher's scene threads and `laterna-render` drive a `Box<dyn Content>` and know
-nothing else about it.
+`laterna-content-shadertoy`); the switcher's source threads (`SourceThread`: what renders a scene) and
+`laterna-render` drive a `Box<dyn Content>` and know nothing else about it.
 
 ## What it hides
 
@@ -12,7 +12,7 @@ framebuffer name of the context current on the calling thread).
 
 ## Public interface
 
-What a scene thread calls, with the content's GL context current:
+What a source thread calls, with the content's GL context current:
 
 | method                   | meaning                                                                               |
 |--------------------------|---------------------------------------------------------------------------------------|

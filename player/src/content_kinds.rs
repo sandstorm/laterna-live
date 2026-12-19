@@ -1,5 +1,5 @@
 //! What a show folder can hold and how it becomes content: a cables patch (`patch.json`), an ISF shader
-//! (`<name>.fs`) or Shadertoy code (`image.glsl`). Used by the switcher's scene threads and by laterna-render (which
+//! (`<name>.fs`) or Shadertoy code (`image.glsl`). Used by the switcher's source threads and by laterna-render (which
 //! includes this file).
 
 use laterna_content_cables::Patch;
