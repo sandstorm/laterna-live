@@ -1,5 +1,5 @@
 //! A show folder as laterna-core's `Show`: its scenes scanned (laterna-store-folder), its state in state.json, the
-//! scenes loaded by `ContentKinds`.
+//! scenes loaded by `SourceKinds`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -9,25 +9,25 @@ use laterna_core::show::Show;
 use laterna_core::show_config::Group;
 use laterna_store_folder::FolderStore;
 
-use crate::content_loader::ContentKinds;
+use crate::source_loader::SourceKinds;
 
 /// The show in `root` with these groups. `legacy`: (ME name, its folder) of shows from before the groups, whose
 /// layout.json files are merged.
 pub fn open(root: PathBuf, groups: Vec<Group>, restart_backgrounds: bool, legacy: &[(String, PathBuf)]) -> Result<Show, String> {
-    let catalog = Catalog::new(root.clone(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, crate::content_kinds::content_file)))?;
+    let catalog = Catalog::new(root.clone(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, crate::source_kinds::source_file)))?;
     if catalog.scenes().is_empty() {
         let folders: Vec<String> = catalog.groups().iter().map(|g| g.folder.display().to_string()).collect();
         return Err(format!("{}: no subfolders with a patch.json, image.glsl or *.fs", folders.join(", ")));
     }
     let store = FolderStore::open(root, legacy.to_vec(), catalog.scenes().to_vec());
-    Show::with(catalog, Box::new(store), Arc::new(ContentKinds), restart_backgrounds)
+    Show::with(catalog, Box::new(store), Arc::new(SourceKinds), restart_backgrounds)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::SystemTime;
-    use crate::content_kinds::content_file;
+    use crate::source_kinds::source_file;
 
     /// A shader folder whose files change (the .fs, a picture) is reported once; cables patches are not watched.
     #[test]
@@ -89,7 +89,7 @@ mod tests {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/neoscon-live");
         let show = laterna_core::store::ConfigStore::read(&laterna_store_folder::ShowJson::new(&dir)).unwrap();
         assert_eq!(show.mes.iter().map(|m| (m.name.as_str(), m.config.width, m.config.height)).collect::<Vec<_>>(), [("LED", Some(768), Some(256)), ("STAGE", Some(1920), Some(1080))]);
-        let entries = laterna_store_folder::scan(&dir, &show.groups, content_file).unwrap();
+        let entries = laterna_store_folder::scan(&dir, &show.groups, source_file).unwrap();
         let count = |g: usize| entries.iter().filter(|e| e.group == g).count();
         assert_eq!((count(0), count(1), count(2)), (30, 6, 8), "led, bigscreen, lower thirds");
         assert!(entries.iter().any(|e| e.id == "lowerthirds/03-lt-neoscon-bar"));

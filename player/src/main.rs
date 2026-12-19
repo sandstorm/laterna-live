@@ -14,11 +14,11 @@ mod restart;
 #[cfg(feature = "live")]
 mod thumbnails;
 mod png_sequence;
-mod content_kinds;
+mod source_kinds;
 #[cfg(feature = "live")]
 mod beat_listener;
 #[cfg(feature = "live")]
-mod content_loader;
+mod source_loader;
 #[cfg(feature = "live")]
 mod show_folder;
 

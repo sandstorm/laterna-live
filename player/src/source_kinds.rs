@@ -39,7 +39,7 @@ impl Kind {
 }
 
 /// The file a folder shows: its `patch.json`, else `image.glsl`, else its first `*.fs` (by name).
-pub fn content_file(dir: &std::path::Path) -> Option<std::path::PathBuf> {
+pub fn source_file(dir: &std::path::Path) -> Option<std::path::PathBuf> {
     for n in ["patch.json", "image.glsl"] {
         if dir.join(n).is_file() {
             return Some(dir.join(n));
@@ -60,7 +60,7 @@ pub fn stamp(file: &std::path::Path) -> Option<std::time::SystemTime> {
     std::fs::read_dir(dir).ok()?.flatten().filter_map(|e| mtime(&e.path())).max()
 }
 
-/// The content of `file` (see content_file) for the current context of `ctx`.
+/// The content of `file` (see source_file) for the current context of `ctx`.
 pub fn open(ctx: &OffscreenGlContext, file: &str) -> Result<Box<dyn Source>, String> {
     let path = std::path::Path::new(file);
     Ok(match Kind::of(path) {

@@ -1,20 +1,20 @@
-//! The content kinds a show folder can hold (content_kinds.rs) as laterna-core's `ContentLoader`.
+//! The content kinds a show folder can hold (source_kinds.rs) as laterna-core's `SourceLoader`.
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use laterna_base_gl::OffscreenGlContext;
 use laterna_source::{Source, Param};
-use laterna_core::content_loader::ContentLoader;
+use laterna_core::source_loader::SourceLoader;
 
-use crate::content_kinds::{content_file, open, stamp, Kind};
+use crate::source_kinds::{source_file, open, stamp, Kind};
 
 /// Cables patches, ISF and Shadertoy shaders.
-pub struct ContentKinds;
+pub struct SourceKinds;
 
-impl ContentLoader for ContentKinds {
+impl SourceLoader for SourceKinds {
     fn find(&self, dir: &Path) -> Option<PathBuf> {
-        content_file(dir)
+        source_file(dir)
     }
     fn kind(&self, file: &Path) -> &'static str {
         Kind::of(file).name()
@@ -47,7 +47,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     fn spawn(file: &Path, size: (i32, i32), scale: RenderScale, gl: &OffscreenGlContext) -> SourceThread {
-        let spec = SourceSpec { name: "s".into(), file: file.into(), loader: Arc::new(ContentKinds), size, scale, held: false };
+        let spec = SourceSpec { name: "s".into(), file: file.into(), loader: Arc::new(SourceKinds), size, scale, held: false };
         SourceThread::spawn(spec, gl.share_group()).unwrap()
     }
 
@@ -59,8 +59,8 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/shaders");
         let mut n = 0;
         for d in std::fs::read_dir(&root).unwrap().flatten() {
-            let Some(file) = ContentKinds.find(&d.path()) else { continue };
-            let mut c = ContentKinds.load(&ctx, &file).unwrap_or_else(|e| panic!("{}: {}", file.display(), e));
+            let Some(file) = SourceKinds.find(&d.path()) else { continue };
+            let mut c = SourceKinds.load(&ctx, &file).unwrap_or_else(|e| panic!("{}: {}", file.display(), e));
             c.frame(1.0, ctx.fbo);
             assert!(c.take_log().is_empty(), "{}", file.display());
             n += 1;
@@ -76,9 +76,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cn-isf-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("red.fs"), "/*{\"ISFVSN\": \"2\", \"INPUTS\": [{\"NAME\": \"amount\", \"TYPE\": \"float\", \"DEFAULT\": 0.0}]}*/\nvoid main() { gl_FragColor = vec4(amount, 0.0, 0.0, 1.0); }").unwrap();
-        let file = ContentKinds.find(&dir).unwrap();
-        assert_eq!(ContentKinds.kind(&file), "isf");
-        assert_eq!(ContentKinds.params(&file).unwrap().len(), 1);
+        let file = SourceKinds.find(&dir).unwrap();
+        assert_eq!(SourceKinds.kind(&file), "isf");
+        assert_eq!(SourceKinds.params(&file).unwrap().len(), 1);
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = spawn(&file, (16, 16), RenderScale::default(), &gl);
         s.set_param("amount", serde_json::json!(1.0));

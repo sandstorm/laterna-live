@@ -3,7 +3,7 @@
 **A live show of scenes: its data, and the switcher that loads, mixes, keys and sends its scenes to outputs.**
 
 The centre, in the sense of ports and adapters: no files, sockets, devices or windows. What it needs from outside
-comes in through its ports (`ContentLoader`, `OutputFactory` and `Output`, `Store`, `ConfigStore`, `Windows`,
+comes in through its ports (`SourceLoader`, `OutputFactory` and `Output`, `Store`, `ConfigStore`, `Windows`,
 `DisplayRefreshes`); what operates it is a `Command`, what it shows is a `Snapshot`.
 
 ## A show, briefly
@@ -24,14 +24,14 @@ clock ticks the MEs together.
 ```
  Catalog (the scenes) ─┐    Store::load ──► State (ShowState, PerFrame swapped whole) ──► Store::save
                        ▼
- Show::with(catalog, store, Arc<dyn ContentLoader>) ── Show { catalog, state, sources, controls, costs, beat }
+ Show::with(catalog, store, Arc<dyn SourceLoader>) ── Show { catalog, state, sources, controls, costs, beat }
                        │
                        ▼
  Switcher::start(Config, Show, Ports) ── the clock, one thread per ME, one thread for the commands
    Handle::send(Command) ──► the switcher's thread ──► me::Cmd per ME, values, routing, setup, measuring
    Handle::snapshot()    ◄── Snapshot, published after each batch of commands, at least every 30 ms
    ME thread, per tick:  pace ─► program (PGM/PVW, AUTO/CUT/FTB) ─► keys ─► feeds (Mixer) ─► Output::present
-   scenes:               SourceThread (ContentLoader::load ─► Source::frame) ─► FrameRing ─► the MEs
+   scenes:               SourceThread (SourceLoader::load ─► Source::frame) ─► FrameRing ─► the MEs
    windows:              Windows::window(me, ..) asked; OutputCommand::WindowShown answers
    failures:             a scene's panic stays in its source; an output's OutputError says Retry, Reopen or GiveUp
 
@@ -43,7 +43,7 @@ clock ticks the MEs together.
 The ports, implemented once: scenes to content, routes to outputs, the state and the config kept, the windows.
 
 ```rust
-impl ContentLoader for MyKinds {
+impl SourceLoader for MyKinds {
     fn find(&self, dir: &Path) -> Option<PathBuf> { ... }             // the file a scene folder shows
     fn kind(&self, file: &Path) -> &'static str { ... }               // "cables", "isf", ...
     fn stamp(&self, file: &Path) -> Option<SystemTime> { ... }        // a new time: a new source

@@ -110,7 +110,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     program, keys, feeds, outputs, health, automix), the mixer, `switcher/` (`Switcher::start(Config, Show, Ports)`:
     the clock, the MEs and the one thread that carries out every `Command` and publishes the `Snapshot`; `routing`,
     `setup` (the DeckLink wizard's run), `measure`, `watchdog`), `multiview` (the multiview picture from the frame
-    rings and the snapshot). Ports: `ContentLoader` (scenes to `Source`), `OutputFactory` + `Output` (`OutputError`:
+    rings and the snapshot). Ports: `SourceLoader` (scenes to `Source`), `OutputFactory` + `Output` (`OutputError`:
     retry, reopen, give up), `DisplayRefreshes`, `Store` (the state), `ConfigStore` (show.json), `Windows` (output
     windows; answered by `OutputCommand::WindowShown` / `Displays`). Operated by `Command` (scenes by `SceneId`), seen
     as `Snapshot`, through `Handle` (send never blocks; the snapshot is swapped whole). `testing`: a `TestLoader` (red,
@@ -126,8 +126,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `Command`, `Snapshot` to page JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (CLI, the output
-  factory, the switcher's `Config` and ports), `content_loader.rs` (`ContentKinds`: the three content crates as
-  `ContentLoader`), `show_folder.rs` (a show folder as `Show`), `surfaces.rs` (the control page, editor, APC, sound
+  factory, the switcher's `Config` and ports), `source_loader.rs` (`SourceKinds`: the three content crates as
+  `SourceLoader`), `show_folder.rs` (a show folder as `Show`), `surfaces.rs` (the control page, editor, APC, sound
   input and thumbnails started beside the switcher, `Workers` dropped in reverse order), `logger.rs` (the log file),
   `restart.rs` (new MEs: start the process again), `thumbnails.rs`, `beat_listener.rs` (the sound input for `Beat`),
   `display.rs` (display modes, the display link as `DisplayRefreshes`), `window.rs`. In `player/src/shell`: `mod.rs`

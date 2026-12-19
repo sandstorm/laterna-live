@@ -338,7 +338,7 @@ needs a profile on the show machine first (no GPU here).
 - [ ] laterna-io-syphon: no `SyphonServer::name()`; `pump(seconds)` discovers and waits; dropping a server without
       `close` leaks GL objects.
 - [ ] laterna-render: `--patch` also takes .fs / image.glsl; help says "10 s + k/60 s" but shaders run at k/60 s;
-      flags ignored for shaders without a warning; `bench` only takes patches; shares `content_kinds.rs` by `#[path]`.
+      flags ignored for shaders without a warning; `bench` only takes patches; shares `source_kinds.rs` by `#[path]`.
 
 ## 5c. Restructuring: left over (2026-12-19, see docs/agent-notes/restructure-done-2026-12-19.md)
 

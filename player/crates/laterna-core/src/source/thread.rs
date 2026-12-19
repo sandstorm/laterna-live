@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_source::Source;
 
-use crate::content_loader::ContentLoader;
+use crate::source_loader::SourceLoader;
 use crate::mixer::Mixer;
 
 use crate::beat::Beat;
@@ -88,7 +88,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), 
 /// A loaded content with its GL objects and where it is in time.
 struct Renderer {
     ctx: OffscreenGlContext,
-    loader: Arc<dyn ContentLoader>,
+    loader: Arc<dyn SourceLoader>,
     content: Option<Box<dyn Source>>,
     /// what the content renders into, at the render size
     work: RenderTarget,

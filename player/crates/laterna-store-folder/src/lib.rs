@@ -56,9 +56,9 @@ pub fn write_json(file: &Path, v: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// The scenes of the groups: each group's subfolders that `content_file` finds a file in (the caller decides
+/// The scenes of the groups: each group's subfolders that `source_file` finds a file in (the caller decides
 /// what counts, e.g. patch.json, image.glsl, *.fs), sorted by name, the groups in order. An id is the folder relative to `root`.
-pub fn scan(root: &Path, groups: &[Group], content_file: impl Fn(&Path) -> Option<PathBuf>) -> Result<Vec<Scene>, String> {
+pub fn scan(root: &Path, groups: &[Group], source_file: impl Fn(&Path) -> Option<PathBuf>) -> Result<Vec<Scene>, String> {
     let mut out = vec![];
     for (g, group) in groups.iter().enumerate() {
         let dir = std::fs::read_dir(&group.folder).map_err(|e| format!("{}: {}", group.folder.display(), e))?;
@@ -66,7 +66,7 @@ pub fn scan(root: &Path, groups: &[Group], content_file: impl Fn(&Path) -> Optio
             .flatten()
             .map(|d| d.path())
             .filter_map(|p| {
-                let file = content_file(&p)?;
+                let file = source_file(&p)?;
                 let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 Some(Scene { id: rel_id(root, &p), name, group: g, file })
             })

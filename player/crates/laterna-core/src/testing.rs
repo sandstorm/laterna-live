@@ -1,4 +1,4 @@
-//! For tests without files or devices: a `ContentLoader` whose contents fill red, follow a control,
+//! For tests without files or devices: a `SourceLoader` whose contents fill red, follow a control,
 //! crash, hang or note their times; a show of such scenes with its state in memory; outputs that keep their frames in
 //! memory; helpers to start a source and read its frame.
 
@@ -15,7 +15,7 @@ use laterna_source::{Source, Param, ParamKind};
 use serde_json::json;
 
 use crate::catalog::{Catalog, Scene};
-use crate::content_loader::ContentLoader;
+use crate::source_loader::SourceLoader;
 use crate::output::{Output, OutputError};
 use crate::route::{Route, Sink};
 use crate::show::Show;
@@ -46,7 +46,7 @@ pub fn times() -> Vec<f64> {
 /// Loads the test contents by file name (a scene's file is `<its folder>/<content>`); a folder found by `find` shows RED.
 pub struct TestLoader;
 
-impl ContentLoader for TestLoader {
+impl SourceLoader for TestLoader {
     fn find(&self, dir: &Path) -> Option<PathBuf> {
         Some(dir.join(RED))
     }

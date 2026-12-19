@@ -9,12 +9,12 @@ use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_base_media::png;
 use std::time::Instant;
 
-/// What a folder holds and how it becomes content: shared with the switcher (until laterna-core loads content through a ContentLoader port).
+/// What a folder holds and how it becomes content: shared with the switcher (until laterna-core loads content through a SourceLoader port).
 #[allow(dead_code)] // the switcher's part of it
-#[path = "../../../src/content_kinds.rs"]
-mod content_kinds;
+#[path = "../../../src/source_kinds.rs"]
+mod source_kinds;
 
-use content_kinds::CLOCK_BASE;
+use source_kinds::CLOCK_BASE;
 const FPS: f64 = 60.0;
 
 #[derive(Parser)]
@@ -164,7 +164,7 @@ fn write_report(out: &str, unsupported: &[String], errors: &[String], renderer: 
 }
 
 fn render(a: &RenderArgs) -> Result<(), String> {
-    if content_kinds::Kind::of(std::path::Path::new(&a.patch)) != content_kinds::Kind::Cables {
+    if source_kinds::Kind::of(std::path::Path::new(&a.patch)) != source_kinds::Kind::Cables {
         return render_shader(a);
     }
     if let Some(seed) = a.seed {
@@ -203,7 +203,7 @@ fn render_shader(a: &RenderArgs) -> Result<(), String> {
     let frames = frame_list(&a.frames)?;
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
     let ctx = OffscreenGlContext::new(a.width, a.height)?;
-    let mut c = content_kinds::open(&ctx, &a.patch)?;
+    let mut c = source_kinds::open(&ctx, &a.patch)?;
     if let Some(p) = &a.params {
         let v: serde_json::Value = serde_json::from_str(p).map_err(|e| format!("--params: {}", e))?;
         for (name, value) in v.as_object().ok_or("--params: a JSON object {name: value}")? {

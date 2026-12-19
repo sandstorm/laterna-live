@@ -14,7 +14,7 @@ use crate::catalog::Scene;
 use crate::show_state::RenderScale;
 use parking_lot::Mutex;
 
-use crate::content_loader::ContentLoader;
+use crate::source_loader::SourceLoader;
 
 use crate::source::{SourceSpec, SourceThread};
 
@@ -25,7 +25,7 @@ type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), RenderScale);
 pub type Prime = Box<dyn Fn(&str, &SourceThread) + Send + Sync>;
 
 pub struct SourceRegistry {
-    loader: Arc<dyn ContentLoader>,
+    loader: Arc<dyn SourceLoader>,
     shared: Mutex<HashMap<SourceKey, Weak<SourceThread>>>,
     /// every source made (shared or held), by id: control values reach them all
     all: Mutex<Vec<(String, Weak<SourceThread>)>>,
@@ -45,12 +45,12 @@ pub struct Ask<'a> {
 }
 
 impl SourceRegistry {
-    pub fn new(loader: Arc<dyn ContentLoader>) -> SourceRegistry {
+    pub fn new(loader: Arc<dyn SourceLoader>) -> SourceRegistry {
         SourceRegistry { loader, shared: Default::default(), all: Default::default(), notes: Default::default(), prime: OnceLock::new() }
     }
 
     /// What loads the scenes.
-    pub fn loader(&self) -> &Arc<dyn ContentLoader> {
+    pub fn loader(&self) -> &Arc<dyn SourceLoader> {
         &self.loader
     }
 

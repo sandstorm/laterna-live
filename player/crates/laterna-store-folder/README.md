@@ -11,7 +11,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
  <show>/show.json ──► ShowJson::read ────► ShowConfig { mes, groups, fps, clock }
                                                         │ groups
                                                         ▼
- <show>/<group>/<scene>/ ──► scan(root, groups, content_file) ──► Vec<Scene>   sorted by name, group by group
+ <show>/<group>/<scene>/ ──► scan(root, groups, source_file) ──► Vec<Scene>   sorted by name, group by group
 
  <show>/state.json ─────────────┐
  else <show>/layout.json        ├─► FolderStore::load() ──► ShowState
@@ -31,7 +31,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 ## Input
 
 - **The show's folder** (`root`): `show.json`, the group folders, `state.json` or an older `layout.json`.
-- **What a scene is**: `scan` takes a `content_file(dir) -> Option<PathBuf>`; the caller decides which files
+- **What a scene is**: `scan` takes a `source_file(dir) -> Option<PathBuf>`; the caller decides which files
   count (e.g. patch.json, image.glsl, *.fs).
 - **Shows from before the groups**: `FolderStore::open(root, legacy, scenes)` with `legacy` = (ME name, its folder);
   `scenes` for converting a version 2 layout. Today's shows pass `vec![]` and the scanned scenes.

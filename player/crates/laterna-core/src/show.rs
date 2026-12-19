@@ -15,7 +15,7 @@ use parking_lot::Mutex;
 use crate::beat::Beat;
 use crate::controls::Controls;
 use crate::costs::Costs;
-use crate::content_loader::ContentLoader;
+use crate::source_loader::SourceLoader;
 use crate::sources::SourceRegistry;
 use crate::state::State;
 
@@ -32,7 +32,7 @@ pub struct Show {
 
 impl Show {
     /// The show of `catalog`, its state kept by `store`.
-    pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn ContentLoader>, restart_backgrounds: bool) -> Result<Show, String> {
+    pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn SourceLoader>, restart_backgrounds: bool) -> Result<Show, String> {
         let catalog = Arc::new(catalog);
         let state = Arc::new(State::load(store, &catalog.scenes(), restart_backgrounds)?);
         let beat = Arc::new(Beat::new(state.read(|s| s.beat.clone()).unwrap_or_default()));
@@ -46,7 +46,7 @@ impl Show {
         MeParts { catalog: self.catalog.clone(), state: self.state.clone(), sources: self.sources.clone(), costs: self.costs.clone(), beat: self.beat.clone() }
     }
 
-    /// Scenes the loader watches (`ContentLoader::watched`) whose stamp changed since the last call (looked at every
+    /// Scenes the loader watches (`SourceLoader::watched`) whose stamp changed since the last call (looked at every
     /// half second at most); the first call only takes note.
     pub fn changed_shaders(&self) -> Vec<String> {
         let mut st = self.shaders.0.lock();

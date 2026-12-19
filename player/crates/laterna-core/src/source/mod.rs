@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::{Gl, GLuint, ShareGroup};
 use laterna_source::Param;
-use crate::content_loader::ContentLoader;
+use crate::source_loader::SourceLoader;
 
 use crate::beat::{Beat, Follow};
 use crate::clock::Tick;
@@ -147,7 +147,7 @@ struct ThreadLink {
 pub struct SourceSpec {
     pub name: String,
     pub file: PathBuf,
-    pub loader: Arc<dyn ContentLoader>,
+    pub loader: Arc<dyn SourceLoader>,
     pub size: (i32, i32),
     pub scale: RenderScale,
     /// waits at its first frame until `start`

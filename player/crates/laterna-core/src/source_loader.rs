@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use laterna_base_gl::OffscreenGlContext;
 use laterna_source::{Source, Param};
 
-pub trait ContentLoader: Send + Sync {
+pub trait SourceLoader: Send + Sync {
     /// The file the folder `dir` shows (None: it shows nothing).
     fn find(&self, dir: &Path) -> Option<PathBuf>;
     /// The kind of content in `file`, as the control page names it ("cables", "isf", "shadertoy").
