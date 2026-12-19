@@ -178,7 +178,7 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
       (Syphoner, Resolume, OBS). `glFinish` before publish stalls the CPU each frame; use a sync object if it shows.
 - [ ] Inputs (after outputs): Ops.Gl.Textures.WebcamTexture mapped to a Syphon client (`SyphonClient` exists; bind
       its IOSurface as a texture like the server side) or a DeckLink input, chosen by CLI flag.
-- [x] DeckLink SDK 16.6 headers vendored in player/vendor/decklink (`mise run decklink:sdk` guides the download,
+- [x] DeckLink SDK 16.6 headers vendored in player/crates/laterna-io-decklink/vendor/decklink (`mise run decklink:sdk` guides the download,
       checks and extracts; only the include folders, EULA clause 0.1).
 - [x] DeckLink output (`play --decklink`, `decklink-list`): C++ shim over DeckLinkAPIDispatch, scheduled playback of
       8-bit BGRA, PBO readback, fill / key-as-grey / external + internal keyer. Output checked by the owner on real

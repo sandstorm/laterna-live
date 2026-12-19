@@ -9,7 +9,7 @@ use laterna_base_gl::{self as gl, Context};
 use laterna_base_media::png;
 use std::time::Instant;
 
-/// What a folder holds and how it becomes content: shared with the switcher (until laterna-core loads content itself).
+/// What a folder holds and how it becomes content: shared with the switcher (until laterna-core loads content through a ContentLoader port).
 #[allow(dead_code)] // the switcher's part of it
 #[path = "../../../src/content_kinds.rs"]
 mod content_kinds;

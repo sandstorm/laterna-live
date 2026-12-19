@@ -20,7 +20,7 @@ const MASTER_LOST: u32 = 3;
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Tick {
     pub n: u64,
-    /// show time in seconds, evenly spaced (steady.rs): what animations run on, not the moment a thread gets to render
+    /// show time in seconds, evenly spaced (laterna_algo_frametime::Steady): what animations run on, not the moment a thread gets to render
     pub time: f64,
     /// since the tick before
     pub step: f64,

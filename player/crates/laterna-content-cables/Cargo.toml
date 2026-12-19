@@ -6,7 +6,7 @@ description = "cables.gl rebuilt in Rust, as Laterna Live content: the patch eng
 
 [features]
 default = ["video"]
-# Ops.Gl.Textures.VideoTexture_v4 (laterna-core's video decoding, with the system's FFmpeg)
+# Ops.Gl.Textures.VideoTexture_v4 (laterna-base-media's video decoding, with the system's FFmpeg)
 video = ["laterna-base-media/video"]
 
 [dependencies]
