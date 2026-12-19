@@ -342,14 +342,18 @@ needs a profile on the show machine first (no GPU here).
 
 ## 5c. Restructuring: left over (2026-12-19, see docs/agent-notes/restructure-done-2026-12-19.md)
 
-- [ ] `Switcher::start(config, ports)` in laterna-core: the command loop out of the binary's shell.
-- [ ] show.json through the `Store` port (today the binary calls `laterna_store_folder::show_file`).
-- [ ] `parking_lot` for `lock().unwrap()`; one ring-buffer logger replacing `Log` / `say`.
-- [ ] Decide: commit `shows/*/state.json` or put it in .gitignore.
+- [x] `Switcher::start(config, show, ports)` in laterna-core: the command loop, routing, DeckLink setup, measuring,
+      watchdog and multiview drawing out of the binary (which keeps `shell/`: winit, keys, windows, presenting).
+- [x] show.json through laterna-core's `ConfigStore` port (laterna-store-folder's `ShowJson`).
+- [x] `parking_lot` everywhere; one logger (`log` crate, laterna-base-log keeps the last lines).
+- [x] `shows/*/state.json` in .gitignore (runtime state).
+- [ ] Show-machine check of the moved switcher: output windows (O, F, Outputs page), display rate, multiview, Q, a
+      measuring run with `--out`, new MEs from the Outputs page (restart), DeckLink setup wizard.
 - [ ] Naming doubts, not decided: `Owner` (switcher side of `Handle`), `ValueCommand::Live`, window things as
       `OutputCommand`s, JSON key `"entries"` (code says scenes), `Cmd` next to `MeCommand`, `OutputError::GiveUp`,
-      `ClockThread` / `Workers`, the binary's `live/` folder, core's `show` next to `show_config` / `show_state`,
-      identifiers that point upward (`SWITCHER_VARS`, `wizard::page`, `Stage::Multiview`), user-visible texts that
+      `ClockThread` / `Workers`, the binary's `shell/` folder, `ConfigStore` / `ShowJson`, `Windows` (port) next to
+      `WindowCommand`, `OutputCommand::WindowShown` / `Displays`, `Routing`, `Ending`, core's `show` next to `show_config` /
+      `show_state`, identifiers that point upward (`SWITCHER_VARS`, `wizard::page`, `Stage::Multiview`), user-visible texts that
       say "switcher". Small cables JS helper names: later.
 
 ## 6. Housekeeping

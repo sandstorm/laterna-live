@@ -100,33 +100,40 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `-algo-frametime` (Steady, frame statistics, SwapDelay), `-algo-keyframes` (cables' Anim, easings, Timer),
     `-algo-spectrum` (Chrome's AnalyserNode maths);
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
-    `-base-media` (image, png, pixelfont, audio input, video with feature `video`);
+    `-base-media` (image, png, pixelfont, audio input, video with feature `video`), `-base-log` (the `log` crate's
+    logger: the last lines in a ring, stderr, a file);
   - `content`: `laterna-content` (the `Content` trait, `Param`), `-content-cables` (cables.gl in Rust: engine, ops,
     shaders), `-content-isf`, `-content-shadertoy` (on -content-isf);
   - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
     JSON, `layers`, `route`) and the switcher that plays it: `show::Show` (`state`, `sources`, `controls`, `costs`,
     `beat`), the show `clock`, `source` (a scene on its own thread, `frame_ring`), `me/` (one thread per ME: pacing,
-    program, keys, feeds, outputs, health, automix), the mixer. Ports: `ContentLoader` (scenes to `Content`),
-    `OutputFactory` + `Output` (`OutputError`: retry, reopen, give up), `DisplayRefreshes`, `Store`. Operated by
-    `Command` (scenes by `SceneId`), seen as `Snapshot`, through `Handle` (send never blocks; the snapshot is swapped
-    whole). `testing`: a `TestLoader` (red, a control, a crash, a hang), a show of it, recording outputs,
-    `store::testing::MemoryStore`. No files, sockets or devices in it;
-  - `store` (adapter, implements `Store`, depends only on core): `-store-folder` (show.json read and written, the scene
-    scan, `<show>/state.json` written atomically on its own thread; reads the older `layout.json` versions, never
-    writes them);
+    program, keys, feeds, outputs, health, automix), the mixer, `switcher/` (`Switcher::start(Config, Show, Ports)`:
+    the clock, the MEs and the one thread that carries out every `Command` and publishes the `Snapshot`; `routing`,
+    `setup` (the DeckLink wizard's run), `measure`, `watchdog`), `multiview` (the multiview picture from the frame
+    rings and the snapshot). Ports: `ContentLoader` (scenes to `Content`), `OutputFactory` + `Output` (`OutputError`:
+    retry, reopen, give up), `DisplayRefreshes`, `Store` (the state), `ConfigStore` (show.json), `Windows` (output
+    windows; answered by `OutputCommand::WindowShown` / `Displays`). Operated by `Command` (scenes by `SceneId`), seen
+    as `Snapshot`, through `Handle` (send never blocks; the snapshot is swapped whole). `testing`: a `TestLoader` (red,
+    a control, a crash, a hang), a show of it, recording outputs, `store::testing::{MemoryStore, MemoryConfig}`. No
+    files, sockets, devices or windows in it;
+  - `store` (adapter, implements `Store` and `ConfigStore`, depends only on core): `-store-folder` (`ShowJson`:
+    show.json read and written; the scene scan, `<show>/state.json` written atomically on its own thread; reads the
+    older `layout.json` versions, never writes them);
   - `io` (adapters, implement `Output`, depend only on core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (shim, vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on core + base / algo, never on each
     other): `-control-web` (the control page and the Outputs page: `control.html`, `outputs.html`, page JSON to
     `Command`, `Snapshot` to page JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
-  In `player/src`: `main.rs` (CLI, the output factory), `content_loader.rs` (`ContentKinds`: the three content crates
-  as `ContentLoader`), `show_folder.rs` (a show folder as `Show`), `beat_listener.rs` (the sound input for `Beat`),
-  `display.rs` (display modes, the display link as `DisplayRefreshes`). In `player/src/live`: `mod.rs` (`Options`,
-  the `Shell` struct, `run`, `Workers` dropped in reverse order of start), `shell.rs` (the one owner of the switcher:
-  carries out the `Command`s, keys and `--demo` scripts are its `KeyAction`s, publishes the `Snapshot`, closes),
-  `multiview.rs`, `displays.rs` (output windows and their displays), `measure.rs`, `outputs.rs` (applies the
-  Outputs page's routing), `watchdog.rs` (the log file, the logger, hangs).
+  In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (CLI, the output
+  factory, the switcher's `Config` and ports), `content_loader.rs` (`ContentKinds`: the three content crates as
+  `ContentLoader`), `show_folder.rs` (a show folder as `Show`), `surfaces.rs` (the control page, editor, APC, sound
+  input and thumbnails started beside the switcher, `Workers` dropped in reverse order), `logger.rs` (the log file),
+  `restart.rs` (new MEs: start the process again), `thumbnails.rs`, `beat_listener.rs` (the sound input for `Beat`),
+  `display.rs` (display modes, the display link as `DisplayRefreshes`), `window.rs`. In `player/src/shell`: `mod.rs`
+  (winit's event loop, starts the `Switcher`, quits), `keys.rs` (keys and `--demo` scripts as `KeyAction`s →
+  `Command`s), `windows.rs` (the `Windows` port: output windows and their displays), `multiview.rs` (presents core's
+  `Multiview`, `--snap`, a test run's verdict).
   The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only content + base. Diagnostics are cargo examples in the crate they test
   (`laterna-content-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
