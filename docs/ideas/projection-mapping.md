@@ -71,7 +71,7 @@ From search excerpts of its help pages (the pages themselves could not be opened
 ## How it would fit into the switcher
 
 **Mapping belongs to the ME, not to the output.** Warping the finished picture at the output would be the smaller change
-(each output gets its picture at one place, `present_outputs` / `present_window` in `player/src/live/bus.rs`), but then
+(each output gets its picture at one place, `present_outputs` / `present_window` in `player/src/live/me.rs`), but then
 no effect could know the surfaces.
 
 - **Surfaces** are saved in the show, per ME: corners, group, order, and the ME's vanishing point. Changing scenes does not
