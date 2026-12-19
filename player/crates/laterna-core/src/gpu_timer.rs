@@ -156,7 +156,7 @@ mod tests {
     /// Sampled: of 16 frames two are measured, and their results come in without waiting.
     #[test]
     fn sampled_ranges_report_without_waiting() {
-        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock();
         let h = OffscreenGlContext::new(64, 64).unwrap();
         let Some(mut t) = GpuTimers::new(&h, 2) else { return eprintln!("no timer queries here: skipped") };
         let g = &h.gl;

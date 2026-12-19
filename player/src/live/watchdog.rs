@@ -8,7 +8,9 @@ use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
+
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use super::me::{MeView, Log};
@@ -67,7 +69,7 @@ pub fn install() {
 /// A line of the log, with the seconds since the start.
 pub fn write(s: &str) {
     if let Some((f, start)) = FILE.get() {
-        let _ = writeln!(f.lock().unwrap_or_else(|e| e.into_inner()), "{:9.3} {}", start.elapsed().as_secs_f64(), s);
+        let _ = writeln!(f.lock(), "{:9.3} {}", start.elapsed().as_secs_f64(), s);
     }
 }
 
@@ -142,7 +144,7 @@ pub fn start(watched: Vec<Watched>, log: Log) -> Watchdog {
             std::thread::park_timeout(Duration::from_secs(1));
             for (w, s) in watched.iter().zip(&mut seen) {
                 // (not waited for: what hangs may hold it)
-                let loading = w.view.as_ref().and_then(|v| v.try_lock().ok().map(|v| v.loading.clone()));
+                let loading = w.view.as_ref().and_then(|v| v.try_lock().map(|v| v.loading.clone()));
                 for l in s.look(w, w.mark.load(Ordering::Relaxed), loading, Instant::now()) {
                     super::me::say(&log, l);
                 }

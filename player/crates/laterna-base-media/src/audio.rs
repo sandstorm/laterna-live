@@ -11,7 +11,9 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -37,7 +39,7 @@ impl Sink {
     }
     /// On the audio thread: never more than RING samples, so the ring never grows (no allocation there).
     fn push(&self, frames: impl Iterator<Item = f32>) {
-        let mut r = self.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let mut r = self.ring.lock();
         let mut n = 0;
         for s in frames {
             n += 1;
@@ -117,7 +119,7 @@ impl AudioIn {
                         eprintln!("audio input \"{}\": no sound any more; silent until it is back", label);
                     }
                     drop(stream.take());
-                    sink.ring.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                    sink.ring.lock().clear();
                     seen = sink.delivered.load(Ordering::Relaxed);
                     sink.failed.store(false, Ordering::Relaxed);
                     while stream.is_none() {
@@ -136,7 +138,7 @@ impl AudioIn {
     }
 
     fn sink(&self) -> Arc<Sink> {
-        self.reads.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.reads.lock().clone()
     }
 
     /// The samples that came so far (for `since`).
@@ -147,7 +149,7 @@ impl AudioIn {
     /// The mono samples after the `seen`-th, oldest first (of those still held); `seen` is brought up to date.
     pub fn since(&self, seen: &mut u64) -> Vec<f32> {
         let sink = self.sink();
-        let ring = sink.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let ring = sink.ring.lock();
         let now = sink.samples.load(Ordering::Relaxed);
         let n = (now.saturating_sub(*seen) as usize).min(ring.len());
         *seen = now;
@@ -164,7 +166,7 @@ impl AudioIn {
     pub fn latest(&self, n: usize) -> Vec<f32> {
         let mut out = vec![0.0; n];
         let sink = self.sink();
-        let ring = sink.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let ring = sink.ring.lock();
         let (front, back) = ring.as_slices();
         newest_into(front, back, &mut out);
         drop(ring);
@@ -320,13 +322,13 @@ fn opened<'a>(all: &'a mut HashMap<String, Arc<AudioIn>>, spec: &str) -> Result<
 
 /// Every reader listens to this device from now on, also those already reading; None: each to its own again. Returns it.
 pub fn select(spec: Option<&str>) -> Result<Option<Arc<AudioIn>>, String> {
-    let mut all = OPENED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = OPENED.lock();
     let all = all.get_or_insert_with(HashMap::new);
     let to = spec.map(|s| opened(all, s).cloned()).transpose();
     let one = to.as_ref().ok().and_then(|t| t.as_ref());
-    *SELECTED.lock().unwrap_or_else(|e| e.into_inner()) = one.and(spec).map(String::from);
+    *SELECTED.lock() = one.and(spec).map(String::from);
     for a in all.values() {
-        *a.reads.lock().unwrap_or_else(|e| e.into_inner()) = one.unwrap_or(a).own.clone();
+        *a.reads.lock() = one.unwrap_or(a).own.clone();
     }
     to
 }
@@ -336,7 +338,7 @@ pub fn input(label: &str) -> Option<Arc<AudioIn>> {
     if !LIVE.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
-    let selected = SELECTED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let selected = SELECTED.lock().clone();
     let forced = selected.as_ref().or(SPEC.get());
     let spec = match forced {
         Some(s) => s.clone(),
@@ -344,7 +346,7 @@ pub fn input(label: &str) -> Option<Arc<AudioIn>> {
         None => label.to_string(),
     };
     // held while it opens: two readers that ask at once open it once
-    let mut all = OPENED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = OPENED.lock();
     let all = all.get_or_insert_with(HashMap::new);
     let mut get = |spec: &str| -> Option<Arc<AudioIn>> {
         match opened(all, spec) {

@@ -19,7 +19,9 @@ pub mod parse;
 
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use laterna_core::command::{Command, OutputCommand, Reply, RouteAnswer, ShowCommand};
@@ -72,7 +74,7 @@ impl Web {
     fn state_text(&self) -> Arc<str> {
         let s = self.show.snapshot();
         // held during the build: another page waits for this one instead of building its own
-        let mut built = self.built.lock().unwrap_or_else(|e| e.into_inner());
+        let mut built = self.built.lock();
         if let Some((_, text)) = built.as_ref().filter(|(b, _)| Arc::ptr_eq(b, &s)) {
             return text.clone();
         }

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use laterna_core::catalog::Scene;
 use laterna_core::show_state::SHOW_FILE;
-use std::sync::Mutex;
+use parking_lot::Mutex;
 
 /// The show's shared images (uploads from the page land here).
 const IMAGES: &str = "images";
@@ -30,16 +30,16 @@ impl<T> Default for Cached<T> {
 
 impl<T: Clone> Cached<T> {
     fn get(&self, key: &str, look: impl FnOnce() -> T) -> T {
-        if let Some((_, v)) = self.0.lock().unwrap().get(key).filter(|(t, _)| t.elapsed() < LOOK) {
+        if let Some((_, v)) = self.0.lock().get(key).filter(|(t, _)| t.elapsed() < LOOK) {
             return v.clone();
         }
         // (not under the lock: a slow disk holds up this caller only)
         let v = look();
-        self.0.lock().unwrap().insert(key.to_string(), (Instant::now(), v.clone()));
+        self.0.lock().insert(key.to_string(), (Instant::now(), v.clone()));
         v
     }
     fn forget(&self) {
-        self.0.lock().unwrap().clear();
+        self.0.lock().clear();
     }
 }
 
@@ -74,7 +74,7 @@ impl ImageLibrary {
 
     /// After a rescan: everything looked at again.
     fn fresh(&self, scenes: &Arc<Vec<Scene>>) {
-        let mut seen = self.seen.lock().unwrap();
+        let mut seen = self.seen.lock();
         if !Arc::ptr_eq(&seen, scenes) {
             *seen = scenes.clone();
             self.screenshots.forget();

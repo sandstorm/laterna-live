@@ -54,7 +54,7 @@ mod tests {
     /// The example shaders in shows/shaders load and render.
     #[test]
     fn example_shaders_compile() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(32, 18).unwrap();
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/shaders");
         let mut n = 0;
@@ -72,7 +72,7 @@ mod tests {
     /// its picture.
     #[test]
     fn an_isf_folder_is_a_source() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let dir = std::env::temp_dir().join(format!("cn-isf-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("red.fs"), "/*{\"ISFVSN\": \"2\", \"INPUTS\": [{\"NAME\": \"amount\", \"TYPE\": \"float\", \"DEFAULT\": 0.0}]}*/\nvoid main() { gl_FragColor = vec4(amount, 0.0, 0.0, 1.0); }").unwrap();
@@ -93,7 +93,7 @@ mod tests {
     /// not of one that renders smaller (a mixer scales it up), or one that does not load.
     #[test]
     fn dropped_sources_free_their_gl_objects() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let dir = std::env::temp_dir().join(format!("cn-source-leak-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let link = |a: &str, p: &str, b: &str, q: &str| serde_json::json!({"objOut": a, "portOut": p, "objIn": b, "portIn": q});

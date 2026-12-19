@@ -332,7 +332,7 @@ mod tests {
     /// randomize within the ranges.
     #[test]
     fn controls_values_presets() {
-        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock();
         let (show, store) = test_show();
         let controls = &show.controls;
         let e = show.catalog.find("video/02-glow").unwrap();

@@ -42,7 +42,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup, log: &Log, tag
     drop(guard);
     let load_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let note = r.content.as_ref().and_then(|c| c.note());
-    sh.state.lock().unwrap().params = r.content.as_ref().map(|c| c.params()).unwrap_or_default();
+    sh.state.lock().params = r.content.as_ref().map(|c| c.params()).unwrap_or_default();
     say(log, format!("{}loaded {} ({:.0} ms){}", tag, spec.name, load_ms, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default()));
     let mut failed = None;
     loop {
@@ -63,7 +63,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup, log: &Log, tag
             }
         }
         if std::mem::take(&mut r.first) {
-            let mut s = sh.state.lock().unwrap();
+            let mut s = sh.state.lock();
             s.load_ms = load_ms;
             s.load_note = note.clone();
             s.status = Status::Ready;
@@ -72,14 +72,14 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup, log: &Log, tag
     if let Some(e) = failed {
         // the MEs may still show its last frame, so its ring stays until the last one lets go of it; what the
         // content itself holds is freed now
-        sh.state.lock().unwrap().status = Status::Failed(e.clone());
+        sh.state.lock().status = Status::Failed(e.clone());
         if !r.first {
             say(log, format!("{}{}: {} (its last frame stays; cue it again for a new copy)", tag, spec.name, e));
         }
         r.drop_content();
-        let mut s = sh.state.lock().unwrap();
+        let mut s = sh.state.lock();
         while !s.quit {
-            s = sh.wake.wait(s).unwrap();
+            sh.wake.wait(&mut s);
         }
     }
     r.free(sh);
@@ -146,7 +146,7 @@ impl Renderer {
         let gpu = GpuTimers::new(&ctx, 1);
         // values set before it loaded apply from its first frame
         let (vars, follows, beat) = {
-            let mut s = sh.state.lock().unwrap();
+            let mut s = sh.state.lock();
             (std::mem::take(&mut s.vars), s.follows.clone(), s.beat.clone())
         };
         Ok(Renderer {
@@ -179,7 +179,7 @@ impl Renderer {
 
     /// Waits for a tick it has not rendered (and that it is not held at); false: quit.
     fn next_tick(&mut self, sh: &ThreadLink) -> bool {
-        let mut s = sh.state.lock().unwrap();
+        let mut s = sh.state.lock();
         loop {
             if s.quit {
                 return false;
@@ -188,7 +188,7 @@ impl Renderer {
             if s.fresh && !s.held {
                 break;
             }
-            s = sh.wake.wait_timeout(s, Duration::from_millis(200)).unwrap().0;
+            sh.wake.wait_for(&mut s, Duration::from_millis(200));
         }
         s.fresh = false;
         self.tick = s.tick;
@@ -219,7 +219,7 @@ impl Renderer {
         let Some(i) = sh.frames.begin_write(&self.ctx.gl) else { return Ok(()) };
         let t = Instant::now();
         let cpu = thread_cpu_ms();
-        sh.state.lock().unwrap().busy = Some(t);
+        sh.state.lock().busy = Some(t);
         if let Some(gt) = self.gpu.as_mut() {
             let mut out = [None];
             gt.poll(&self.ctx.gl, &mut out);
@@ -241,7 +241,7 @@ impl Renderer {
         let g = &self.ctx.gl;
         if self.first {
             // before the ME can see the ring
-            sh.state.lock().unwrap().textures = std::array::from_fn(|i| self.ring[i].texture);
+            sh.state.lock().textures = std::array::from_fn(|i| self.ring[i].texture);
         }
         sh.frames.publish(g, i, false);
         drop(turn);
@@ -250,7 +250,7 @@ impl Renderer {
             self.meter.add(ms as f32, (thread_cpu_ms() - cpu) as f32, turn_ms);
         }
         let out = self.content.as_ref().and_then(|c| c.number("outSeconds")).filter(|n| *n > 0.0);
-        let mut s = sh.state.lock().unwrap();
+        let mut s = sh.state.lock();
         s.busy = None;
         s.out_seconds = out;
         if due {

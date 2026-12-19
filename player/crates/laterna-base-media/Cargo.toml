@@ -10,6 +10,7 @@ default = ["video"]
 video = ["dep:ffmpeg-next", "dep:laterna-base-gl"]
 
 [dependencies]
+parking_lot = "0.12"
 ffmpeg-next = { version = "9.1", optional = true }
 # video: the decoder's waits give up the GL turn (laterna_base_gl::without_turn)
 laterna-base-gl = { path = "../laterna-base-gl", optional = true }

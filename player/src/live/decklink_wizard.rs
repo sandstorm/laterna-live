@@ -3,7 +3,9 @@
 //! on an error, and when no page has shown the wizard for a while (a closed tab must not keep the outputs off).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::Arc;
+
+use parking_lot::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -43,7 +45,7 @@ pub struct Setup {
 
 impl Setup {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner())
+        self.state.lock()
     }
 
     pub fn running(&self) -> bool {
@@ -72,7 +74,7 @@ impl Setup {
             s.question = None;
             s.answer = Some(answer);
             self.changed.notify_all();
-            drop(self.changed.wait_timeout_while(s, Duration::from_millis(400), |s| s.running && s.question.is_none()));
+            self.changed.wait_while_for(&mut s, |s| s.running && s.question.is_none(), Duration::from_millis(400));
         }
     }
 
@@ -100,7 +102,7 @@ impl Setup {
             if s.seen.is_none_or(|t| t.elapsed() > AWAY) {
                 break Err(format!("ended: no page has shown it for {} minutes", AWAY.as_secs() / 60));
             }
-            s = self.changed.wait_timeout(s, Duration::from_secs(1)).unwrap_or_else(|e| e.into_inner()).0;
+            self.changed.wait_for(&mut s, Duration::from_secs(1));
         };
         s.question = None;
         end
@@ -156,7 +158,7 @@ fn is_card(r: &Route) -> bool {
 
 fn run(shared: &Outputs, wizard: Wizard, simulate: bool) -> Result<String, String> {
     let mes = &shared.mes;
-    let old = shared.routes.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let old = shared.routes.lock().clone();
     let closes = !simulate && old.iter().any(is_card);
     if closes {
         shared.setup.lock().off_air = true;
@@ -234,7 +236,7 @@ mod tests {
             while let Ok(c) = rx.recv() {
                 if let Cmd::Route(routes, phase, ack) = c {
                     if matches!(phase, RoutePhase::Open) {
-                        g.lock().unwrap().push(routes.iter().map(describe).collect::<Vec<_>>().join(", "));
+                        g.lock().push(routes.iter().map(describe).collect::<Vec<_>>().join(", "));
                     }
                     let _ = ack.send(Ok(()));
                 }
@@ -242,7 +244,7 @@ mod tests {
         });
         let mut s = outputs_with("A", tx);
         s.wizard = Some(wizard);
-        *s.routes.lock().unwrap() = [json!({"decklink": "0:1080p50:fill"}), json!({"decklink": "Duo (4):1080p50:fill"}), json!({"syphon": "x"})]
+        *s.routes.lock() = [json!({"decklink": "0:1080p50:fill"}), json!({"decklink": "Duo (4):1080p50:fill"}), json!({"syphon": "x"})]
             .iter()
             .map(|v| Route::parse(v, Some("A")).unwrap())
             .collect();
@@ -283,7 +285,7 @@ mod tests {
             let v: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
             println!("\n@{}", request(&shared, laterna_control_web::parse::setup_request(&v)));
         }
-        println!("\n#{:?}", got.lock().unwrap());
+        println!("\n#{:?}", got.lock());
     }
 
     #[test]
@@ -293,7 +295,7 @@ mod tests {
         assert!(start(&shared, false).is_err(), "one at a time");
         let p = until(&shared, "question", |p| !p["question"].is_null());
         assert!(shared.setup.off_air());
-        assert_eq!(got.lock().unwrap().last().unwrap(), "Syphon \"x\"", "the cards are free");
+        assert_eq!(got.lock().last().unwrap(), "Syphon \"x\"", "the cards are free");
         assert_eq!(p["question"]["result"]["replaces"], json!(["DeckLink 0:1080p50:fill (A program)"]));
         let n = p["n"].as_u64().unwrap();
         shared.setup.answer(n + 1, json!({}));
@@ -301,8 +303,8 @@ mod tests {
         shared.setup.answer(n, json!({"me": "A", "feed": "keys"}));
         let p = until(&shared, "end", |p| p["running"] == false);
         assert_eq!(p["ended"]["ok"], true, "{}", p);
-        assert_eq!(got.lock().unwrap().last().unwrap(), "DeckLink Duo (4):1080p50:fill, Syphon \"x\", DeckLink 0:1080p25:fillkey");
-        assert_eq!(shared.routes.lock().unwrap().len(), 3);
+        assert_eq!(got.lock().last().unwrap(), "DeckLink Duo (4):1080p50:fill, Syphon \"x\", DeckLink 0:1080p25:fillkey");
+        assert_eq!(shared.routes.lock().len(), 3);
         assert!(!shared.setup.off_air());
     }
 
@@ -314,21 +316,21 @@ mod tests {
         shared.setup.cancel();
         let p = until(&shared, "cancel", |p| p["running"] == false);
         assert_eq!(p["ended"]["ok"], false);
-        assert_eq!(got.lock().unwrap().last().unwrap(), BEFORE);
+        assert_eq!(got.lock().last().unwrap(), BEFORE);
         // an ME that is not there
         start(&shared, false).unwrap();
         let p = until(&shared, "question", |p| !p["question"].is_null());
         shared.setup.answer(p["n"].as_u64().unwrap(), json!({"me": "NOPE", "feed": "keys"}));
         until(&shared, "refused", |p| p["running"] == false);
-        assert_eq!(got.lock().unwrap().last().unwrap(), BEFORE);
+        assert_eq!(got.lock().last().unwrap(), BEFORE);
         let (shared, got) = show(|_, _| panic!("in the wizard"));
         start(&shared, false).unwrap();
         until(&shared, "panic", |p| p["running"] == false);
-        assert_eq!(got.lock().unwrap().last().unwrap(), BEFORE);
+        assert_eq!(got.lock().last().unwrap(), BEFORE);
         // simulated: the show is left alone
         let (shared, got) = show(|_, _| Ok(json!({})));
         start(&shared, true).unwrap();
         until(&shared, "simulated", |p| p["running"] == false);
-        assert!(got.lock().unwrap().is_empty());
+        assert!(got.lock().is_empty());
     }
 }

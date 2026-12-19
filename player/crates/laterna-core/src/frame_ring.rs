@@ -9,7 +9,7 @@
 //! Fences are waited on and deleted only under the mutex, so neither side deletes one the other is about to use.
 
 use std::ffi::c_void;
-use std::sync::Mutex;
+use parking_lot::Mutex;
 
 use laterna_base_gl::{self as gl, Gl};
 
@@ -71,7 +71,7 @@ impl FrameRing {
     /// Producer: the frame to write next, None when all are busy (skip this frame); the GPU waits until the
     /// consumers' last reads of it are done.
     pub fn begin_write(&self, g: &Gl) -> Option<usize> {
-        let s = self.state.lock().unwrap();
+        let s = self.state.lock();
         let i = (0..RING).find(|i| Some(*i) != s.latest && !s.reading.contains(&Some(*i)))?;
         for r in &s.read {
             r[i].wait(g);
@@ -82,7 +82,7 @@ impl FrameRing {
     /// Producer: frame `i` is written (its commands are issued); it becomes the newest.
     pub fn publish(&self, g: &Gl, i: usize, flag: bool) {
         let f = Fence::insert(g);
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         s.written[i].delete(g);
         s.written[i] = f;
         s.flag[i] = flag;
@@ -92,7 +92,7 @@ impl FrameRing {
     /// Consumer `reader`: the newest frame and its flag, marked as being read until `release`; the GPU waits until
     /// it is written. None before the first frame.
     pub fn acquire(&self, g: &Gl, reader: usize) -> Option<(usize, bool)> {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         let i = s.latest?;
         if s.reading.len() <= reader {
             s.reading.resize(reader + 1, None);
@@ -106,7 +106,7 @@ impl FrameRing {
     /// Consumer `reader`: the reads of the acquired frame are issued.
     pub fn release(&self, g: &Gl, reader: usize) {
         let f = Fence::insert(g);
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         if let Some(i) = s.reading.get_mut(reader).and_then(|r| r.take()) {
             s.read[reader][i].delete(g);
             s.read[reader][i] = f;
@@ -118,7 +118,7 @@ impl FrameRing {
 
     /// Deletes the fences (the producer, at the end).
     pub fn delete(&self, g: &Gl) {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         for f in s.written.iter_mut() {
             f.delete(g);
         }

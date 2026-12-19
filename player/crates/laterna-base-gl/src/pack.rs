@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn packs_like_the_cpu_conversion() {
-        let _gl = crate::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = crate::TEST_LOCK.lock();
         let (w, h) = (64, 8);
         let hl = OffscreenGlContext::new(w, h).expect("GL");
         let g = &hl.gl;

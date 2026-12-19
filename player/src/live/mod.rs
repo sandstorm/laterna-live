@@ -52,7 +52,9 @@ pub use laterna_core::{beat, clock, me, route, show};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use winit::application::ApplicationHandler;

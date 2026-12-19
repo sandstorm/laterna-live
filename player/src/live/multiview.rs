@@ -96,7 +96,7 @@ impl Shell {
                 }
                 (b.read[slot].0, has_pvw.then_some(b.read[slot].1))
             });
-            let v = b.h.view.lock().unwrap();
+            let v = b.h.view.lock();
             if let Some(e) = &v.error {
                 stopped = Some(format!("ME {}: {}", b.h.name, e));
             }
@@ -125,7 +125,7 @@ impl Shell {
                 let y = top - th;
                 top = y;
                 let (auto, has_pvw, reloaded, brightness) = {
-                    let v = b.h.view.lock().unwrap();
+                    let v = b.h.view.lock();
                     (v.mix.is_some(), v.pvw.is_some(), v.reloaded.is_some_and(|t| t.elapsed().as_secs_f64() < RELOADED_SECS), v.brightness)
                 };
                 bright_bar(&rect, brightness, faders.get(8).filter(|_| i == active).and_then(FaderView::waits), STRIPE + 2 * TILE_W, y, th);

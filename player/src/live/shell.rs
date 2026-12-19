@@ -528,12 +528,12 @@ impl Shell {
             .map(|(i, b)| MeSnapshot {
                 name: b.h.name.clone(),
                 size: (b.h.frames.width, b.h.frames.height),
-                view: b.h.view.lock().unwrap().clone(),
+                view: b.h.view.lock().clone(),
                 layer: show.state.layer(&b.h.name),
                 window: self.windows.get(i).copied(),
             })
             .collect();
-        let log = self.log.lock().unwrap();
+        let log = self.log.lock();
         let o = self.outputs.as_ref();
         self.owner.publish(Snapshot {
             mes,
@@ -547,7 +547,7 @@ impl Shell {
             on_top: self.on_top,
             multiview: !self.opts.no_window,
             outputs: OutputsView {
-                routes: o.map(|o| o.routes.lock().unwrap().clone()).unwrap_or_default(),
+                routes: o.map(|o| o.routes.lock().clone()).unwrap_or_default(),
                 displays: self.displays.clone(),
                 fps: self.opts.fps,
                 show_mes: self.show_mes.clone(),
@@ -591,7 +591,7 @@ impl Shell {
         // values changed without the page (a brightness from the script or a controller) are kept too
         if let Some(show) = &self.show {
             for b in self.running.iter().flat_map(|r| &r.mes) {
-                let on = b.h.view.lock().unwrap().on();
+                let on = b.h.view.lock().on();
                 if let Some(on) = on {
                     show.state.set_last_on(&b.h.name, on);
                 }

@@ -1248,6 +1248,9 @@ dependencies = [
 [[package]]
 name = "laterna-base-gl"
 version = "0.1.0"
+dependencies = [
+ "parking_lot",
+]
 
 [[package]]
 name = "laterna-base-media"
@@ -1258,6 +1261,7 @@ dependencies = [
  "image-webp",
  "laterna-base-gl",
  "moxcms",
+ "parking_lot",
  "zune-core",
  "zune-jpeg",
  "zune-png",
@@ -1282,6 +1286,7 @@ dependencies = [
  "laterna-base-gl",
  "laterna-base-media",
  "laterna-content",
+ "parking_lot",
  "serde",
  "serde_json",
  "ttf-parser",
@@ -1324,6 +1329,7 @@ version = "0.1.0"
 dependencies = [
  "cap-std",
  "laterna-core",
+ "parking_lot",
  "percent-encoding",
  "serde_json",
  "tiny_http",
@@ -1338,6 +1344,7 @@ dependencies = [
  "laterna-base-media",
  "laterna-core",
  "libc",
+ "parking_lot",
  "percent-encoding",
  "serde_json",
  "tiny_http",
@@ -1370,6 +1377,7 @@ dependencies = [
  "laterna-base-gl",
  "laterna-base-media",
  "laterna-core",
+ "parking_lot",
  "serde_json",
 ]
 

@@ -511,7 +511,7 @@ mod tests {
     /// Inputs as uniforms, a persistent buffer that adds up over frames, the last pass to the output.
     #[test]
     fn passes_inputs_and_a_persistent_buffer() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(8, 8).unwrap();
         let src = r#"/*{
   "ISFVSN": "2",
@@ -542,7 +542,7 @@ void main() {
     /// A compile error says where.
     #[test]
     fn compile_errors_are_reported() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(8, 8).unwrap();
         let err = Isf::from_source(&ctx, "/*{\"ISFVSN\": \"2\"}*/\nvoid main() { gl_FragColor = nope; }", None, Path::new(".")).err().unwrap();
         assert!(err.contains("fragment shader") && err.contains("nope"), "{}", err);

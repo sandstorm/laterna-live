@@ -375,11 +375,11 @@ pub static SERIALIZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 
 /// Tests that use GL take this lock: ANGLE breaks when contexts on test threads interleave (also the tests of
 /// crates built on this one).
-pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub static TEST_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 /// A ticket lock (first come, first served): a thread that is behind takes its next turn right after its
 /// last one, and an unfair mutex would let it win every time (the others would starve).
-static GL_TICKETS: std::sync::Mutex<(u64, u64)> = std::sync::Mutex::new((0, 0));
-static GL_TURN: std::sync::Condvar = std::sync::Condvar::new();
+static GL_TICKETS: parking_lot::Mutex<(u64, u64)> = parking_lot::Mutex::new((0, 0));
+static GL_TURN: parking_lot::Condvar = parking_lot::Condvar::new();
 
 thread_local! {
     /// since when this thread has the turn
@@ -395,18 +395,18 @@ impl Drop for SerialGuard {
 }
 
 fn begin_turn() {
-    let mut t = GL_TICKETS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = GL_TICKETS.lock();
     let mine = t.0;
     t.0 += 1;
     while t.1 != mine {
-        t = GL_TURN.wait(t).unwrap_or_else(|e| e.into_inner());
+        GL_TURN.wait(&mut t);
     }
     TURN_SINCE.set(Some(std::time::Instant::now()));
 }
 
 fn end_turn() {
     TURN_SINCE.set(None);
-    let mut t = GL_TICKETS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = GL_TICKETS.lock();
     t.1 += 1;
     GL_TURN.notify_all();
 }

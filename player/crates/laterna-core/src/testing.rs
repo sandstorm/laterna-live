@@ -5,7 +5,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
@@ -39,7 +41,7 @@ static TIMES_SEEN: Mutex<Vec<f64>> = Mutex::new(Vec::new());
 
 /// The times the TIMES content rendered, since the last call.
 pub fn times() -> Vec<f64> {
-    std::mem::take(&mut *TIMES_SEEN.lock().unwrap())
+    std::mem::take(&mut *TIMES_SEEN.lock())
 }
 
 /// Loads the test contents by file name (a scene's file is `<its folder>/<content>`); a folder found by `find` shows RED.
@@ -141,7 +143,7 @@ struct Times;
 
 impl Content for Times {
     fn frame(&mut self, time: f64, _fbo: GLuint) {
-        TIMES_SEEN.lock().unwrap().push(time);
+        TIMES_SEEN.lock().push(time);
     }
 }
 
@@ -203,7 +205,7 @@ impl Output for Recorder {
     fn present(&mut self, gl: &OffscreenGlContext, src: GLuint, index: u64) -> Result<(), OutputError> {
         if self.frames.contains(&index) {
             let rgba = gl.read_rgba_from(src);
-            RECORDED.lock().unwrap().get_or_insert_default().entry(self.name.clone()).or_default().push((index, rgba));
+            RECORDED.lock().get_or_insert_default().entry(self.name.clone()).or_default().push((index, rgba));
         }
         Ok(())
     }
@@ -222,5 +224,5 @@ pub fn recording_outputs(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, Outpu
 
 /// The frames recorded under `name` so far: index, RGBA rows.
 pub fn recorded(name: &str) -> Vec<(u64, Vec<u8>)> {
-    RECORDED.lock().unwrap().as_ref().and_then(|m| m.get(name).cloned()).unwrap_or_default()
+    RECORDED.lock().as_ref().and_then(|m| m.get(name).cloned()).unwrap_or_default()
 }

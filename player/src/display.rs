@@ -197,7 +197,7 @@ mod mac {
     }
 
     use std::ffi::c_void;
-    use std::sync::{Condvar, Mutex};
+    use parking_lot::{Condvar, Mutex};
     use std::time::Duration;
 
     type Callback = extern "C" fn(*mut c_void, *const c_void, *const c_void, u64, *mut u64, *mut c_void) -> i32;
@@ -221,7 +221,8 @@ mod mac {
         /// showed the old picture again. None: none came (the display sleeps or is gone).
         fn wait(&self, last: &mut u64, n: u64) -> Option<u64> {
             let due = *last + n;
-            let (now, _) = self.came.wait_timeout_while(self.n.lock().unwrap(), Duration::from_millis(150), |now| *now < due).unwrap();
+            let mut now = self.n.lock();
+            self.came.wait_while_for(&mut now, |now| *now < due, Duration::from_millis(150));
             *last = *now;
             now.checked_sub(due)
         }
@@ -231,7 +232,7 @@ mod mac {
     fn counts_the_refreshes_without_a_new_picture() {
         let r = Refreshes::default();
         let mut last = 0;
-        let come = |n| *r.n.lock().unwrap() += n;
+        let come = |n| *r.n.lock() += n;
         come(1);
         assert_eq!(r.wait(&mut last, 1), Some(0), "in time");
         come(3);
@@ -243,7 +244,7 @@ mod mac {
 
     extern "C" fn refreshed(_: *mut c_void, _: *const c_void, _: *const c_void, _: u64, _: *mut u64, ctx: *mut c_void) -> i32 {
         let r = unsafe { &*(ctx as *const Refreshes) };
-        *r.n.lock().unwrap() += 1;
+        *r.n.lock() += 1;
         r.came.notify_all();
         0
     }

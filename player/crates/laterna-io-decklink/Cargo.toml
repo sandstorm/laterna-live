@@ -6,6 +6,7 @@ build = "build.rs"
 description = "Blackmagic DeckLink playout as a laterna-core Output (fill, key, the card's keyers), and the wizard that finds out how a card is cabled; the shim and the vendored SDK headers"
 
 [dependencies]
+parking_lot = "0.12"
 laterna-base-gl = { path = "../laterna-base-gl" }
 laterna-base-media = { path = "../laterna-base-media", default-features = false } # the wizard: test pattern text, PNGs of a simulated card
 laterna-core = { path = "../laterna-core" }

@@ -8,7 +8,9 @@
 //! clock itself, so the other MEs and their sources go on; the master's next tick takes over again.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::Arc;
+
+use parking_lot::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Steady;
@@ -58,7 +60,7 @@ impl Default for Clock {
 impl Clock {
     /// The next tick (the master, at the start of its frame).
     pub fn advance(&self, period: Duration) -> Tick {
-        self.step(&mut self.state.lock().unwrap(), period, false)
+        self.step(&mut self.state.lock(), period, false)
     }
 
     fn step(&self, s: &mut State, period: Duration, lost: bool) -> Tick {
@@ -72,20 +74,20 @@ impl Clock {
     }
 
     pub fn now(&self) -> u64 {
-        self.state.lock().unwrap().tick.n
+        self.state.lock().tick.n
     }
 
     /// Waits for a tick after `last` (a follower). Without one for MASTER_LOST frame periods (the master stopped) it
     /// advances the clock itself, from then on every `period` until the master ticks again.
     pub fn wait_after(&self, last: u64, period: Duration) -> Tick {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         while s.tick.n <= last {
             let due = s.at + if s.lost { period } else { period * MASTER_LOST };
             let now = Instant::now();
             if now >= due {
                 return self.step(&mut s, period, true);
             }
-            s = self.cv.wait_timeout(s, due - now).unwrap().0;
+            self.cv.wait_for(&mut s, due - now);
         }
         s.tick
     }
@@ -160,6 +162,6 @@ mod tests {
         // 600 ms: 3 periods until the master counts as lost, then one tick per period (30 at most; a busy machine: fewer)
         assert!((8..=32).contains(&n), "{} ticks", n);
         assert_eq!(c.advance(period).n, n + 1);
-        assert!(!c.state.lock().unwrap().lost, "the master is back");
+        assert!(!c.state.lock().lost, "the master is back");
     }
 }

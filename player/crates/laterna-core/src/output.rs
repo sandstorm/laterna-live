@@ -82,12 +82,12 @@ pub trait DisplayRefreshes {
 pub type OpenRefreshes = fn(display: u32) -> Option<Box<dyn DisplayRefreshes>>;
 
 /// Threads closing failed outputs.
-static RETIRING: std::sync::Mutex<Vec<std::thread::JoinHandle<()>>> = std::sync::Mutex::new(Vec::new());
+static RETIRING: parking_lot::Mutex<Vec<std::thread::JoinHandle<()>>> = parking_lot::Mutex::new(Vec::new());
 
 /// Drops `o` on a thread of its own.
 pub fn retire_on_thread<T: Send + 'static>(o: T) {
     if let Ok(t) = std::thread::Builder::new().name("close output".into()).spawn(move || drop(o)) {
-        let mut all = RETIRING.lock().unwrap();
+        let mut all = RETIRING.lock();
         all.retain(|t| !t.is_finished());
         all.push(t);
     }
@@ -97,7 +97,7 @@ pub fn retire_on_thread<T: Send + 'static>(o: T) {
 pub fn join_retired() {
     loop {
         {
-            let mut all = RETIRING.lock().unwrap();
+            let mut all = RETIRING.lock();
             all.retain(|t| !t.is_finished());
             if all.is_empty() {
                 return;

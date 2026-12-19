@@ -6,7 +6,9 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{OffscreenGlContext, WindowSurface};
@@ -105,13 +107,13 @@ impl OutSurface {
     }
     /// Notes what is wrong with the display; whether that is new.
     pub fn set_advice(&self, a: Option<String>) -> bool {
-        let mut now = self.advice.lock().unwrap();
+        let mut now = self.advice.lock();
         let new = *now != a;
         *now = a;
         new
     }
     pub fn advice(&self) -> Option<String> {
-        self.advice.lock().unwrap().clone()
+        self.advice.lock().clone()
     }
     pub fn set_refresh(&self, mhz: u32) {
         self.refresh_mhz.store(mhz as u64, Ordering::Relaxed);
@@ -484,7 +486,7 @@ pub(crate) mod tests {
     /// a routing that only changes a trim does not touch it. A crash in the ME's own frame costs that frame.
     #[test]
     fn an_me_survives_failing_outputs() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let frames: Vec<u64> = (1..100_000).collect();
         let route = |sink| Route { sink, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
         let gl = OffscreenGlContext::new(16, 16).unwrap();
@@ -496,7 +498,7 @@ pub(crate) mod tests {
             let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
             let a = start(spec, gl.share_group(), settings, Arc::new(outputs), Default::default(), true).unwrap();
             std::thread::sleep(Duration::from_millis(1000));
-            let v = a.view.lock().unwrap().clone();
+            let v = a.view.lock().clone();
             assert_eq!(v.error, None, "{}: it goes on", name);
             assert_eq!(v.target_fps, 40.0, "{}: at the same frame rate", name);
             assert_eq!(v.warnings.len(), 1, "{}: {:?}", name, v.warnings);
@@ -512,21 +514,21 @@ pub(crate) mod tests {
             let trimmed = vec![Route { trim: 0.5, ..routes[0].clone() }, routes[1].clone()];
             apply_routes(&mes, &trimmed).unwrap();
             std::thread::sleep(Duration::from_millis(100));
-            assert_eq!(a.view.lock().unwrap().down[0].0, trimmed[0], "still down, with its new trim");
+            assert_eq!(a.view.lock().down[0].0, trimmed[0], "still down, with its new trim");
             // opened again: it works (its bad frames are over); the other output is not touched
             retry_outputs(&mes).unwrap();
             std::thread::sleep(Duration::from_millis(100));
-            assert!(a.view.lock().unwrap().warnings.is_empty(), "back");
+            assert!(a.view.lock().warnings.is_empty(), "back");
             // one that does not open is down too, and keeps no other from opening
             let more = format!("{}-more", dir);
             let unopened = vec![routes[0].clone(), route(Sink::Syphon("missing".into())), route(Sink::Png(more.clone(), frames.clone()))];
             assert!(apply_routes(&mes, &unopened).unwrap_err().contains("no such output"));
             std::thread::sleep(Duration::from_millis(200));
-            assert_eq!(a.view.lock().unwrap().down, [(unopened[1].clone(), "no such output".to_string())]);
+            assert_eq!(a.view.lock().down, [(unopened[1].clone(), "no such output".to_string())]);
             assert!(!recorded(&more).is_empty());
             apply_routes(&mes, &routes[1..]).unwrap();
             std::thread::sleep(Duration::from_millis(100));
-            assert!(a.view.lock().unwrap().warnings.is_empty(), "no longer routed: no longer missed");
+            assert!(a.view.lock().warnings.is_empty(), "no longer routed: no longer missed");
         }
     }
 
@@ -545,7 +547,7 @@ pub(crate) mod tests {
     }
     fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
         let names: Vec<String> = routes.iter().filter_map(|r| r.decklink_device().map(String::from)).collect();
-        OPENED.lock().unwrap().push(names.clone());
+        OPENED.lock().push(names.clone());
         std::thread::sleep(Duration::from_millis(300)); // a card is slow to open
         if names.iter().any(|n| n == "bad") && GONE.load(Ordering::SeqCst) {
             return Err(OutputError::Retry("bad: no such device".into()));
@@ -558,7 +560,7 @@ pub(crate) mod tests {
     /// middle of a try is not disturbed by it.
     #[test]
     fn failed_cards_come_back_by_themselves() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0, on: true };
         let routes = vec![route("good:1080p50:fill", Feed::Keys), route("bad:1080p50:key", Feed::Keys)];
         let gl = OffscreenGlContext::new(16, 16).unwrap();
@@ -568,12 +570,12 @@ pub(crate) mod tests {
         let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
         let a = start(spec, gl.share_group(), settings, Arc::new(cards), log.clone(), true).unwrap();
         let mes = vec![("A".to_string(), a.sender())];
-        let opened = || std::mem::take(&mut *OPENED.lock().unwrap());
-        let view = || a.view.lock().unwrap().clone();
+        let opened = || std::mem::take(&mut *OPENED.lock());
+        let view = || a.view.lock().clone();
         let wait = |what: &str, ok: &dyn Fn() -> bool| {
             let t = Instant::now();
             while !ok() {
-                assert!(t.elapsed() < Duration::from_secs(8), "{}: {:?} {:?}", what, view().down, log.lock().unwrap());
+                assert!(t.elapsed() < Duration::from_secs(8), "{}: {:?} {:?}", what, view().down, log.lock());
                 std::thread::sleep(Duration::from_millis(5));
             }
         };
@@ -589,7 +591,7 @@ pub(crate) mod tests {
         // its card is back; the operator does not want to wait
         GONE.store(false, Ordering::SeqCst);
         retry_outputs(&mes).unwrap();
-        wait("back", &|| view().down.is_empty() && OPENED.lock().unwrap().len() == 2);
+        wait("back", &|| view().down.is_empty() && OPENED.lock().len() == 2);
         let o = opened();
         assert_eq!(o[0], ["bad"]);
         let mut both = o[1].clone();
@@ -599,7 +601,7 @@ pub(crate) mod tests {
         BREAK.store(true, Ordering::SeqCst);
         wait("fails again", &|| view().down.len() == 1);
         retry_outputs(&mes).unwrap();
-        wait("trying", &|| !OPENED.lock().unwrap().is_empty());
+        wait("trying", &|| !OPENED.lock().is_empty());
         apply_routes(&mes, &routes[..1]).unwrap();
         std::thread::sleep(Duration::from_millis(500));
         assert!(view().down.is_empty() && view().error.is_none());
@@ -611,7 +613,7 @@ pub(crate) mod tests {
     /// on one show clock (A drives it, B follows) and one show.
     #[test]
     fn reroute_moves_outputs_between_mes() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let show = test_show();
         let clock = Arc::new(Clock::default());
         let frames: Vec<u64> = (1..100_000).collect();
@@ -629,7 +631,7 @@ pub(crate) mod tests {
         // an ME that does not exist: refused, nothing changes
         assert!(apply_routes(&mes, &[png("one", "C", Feed::Program)]).is_err());
         apply_routes(&mes, &[png("one", "B", Feed::Clean), png("two", "A", Feed::Keys)]).unwrap();
-        let log_text = log.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n");
+        let log_text = log.lock().iter().cloned().collect::<Vec<_>>().join("\n");
         assert!(log_text.contains("A: output closed: PNG"), "{}", log_text);
         assert!(log_text.contains("B: output: PNG") && log_text.contains("B clean"), "{}", log_text);
         let n = recorded("reroute-one").len();

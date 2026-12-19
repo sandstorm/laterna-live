@@ -41,7 +41,7 @@ mod tests {
     /// fragCoord, iResolution and iTime as in Shadertoy; the picture is opaque.
     #[test]
     fn main_image_runs() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(8, 4).unwrap();
         let code = "void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  vec2 uv = fragCoord / iResolution.xy;\n  fragColor = vec4(uv.x, iTime, float(iFrame) / 255.0, 0.0);\n}";
         let mut s = Isf::from_source(&ctx, &to_isf(code), None, Path::new(".")).unwrap();

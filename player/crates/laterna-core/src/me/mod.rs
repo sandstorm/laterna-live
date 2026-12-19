@@ -25,7 +25,9 @@ mod program;
 
 use std::collections::VecDeque;
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
@@ -133,7 +135,7 @@ pub type Log = Arc<Mutex<VecDeque<String>>>;
 /// A line for the log in the view (the last 200), also to the `log` crate's logger (target: this module).
 pub fn say(log: &Log, s: String) {
     log::info!("{}", s);
-    let mut l = log.lock().unwrap();
+    let mut l = log.lock();
     l.push_back(s);
     while l.len() > 200 {
         l.pop_front();
@@ -374,7 +376,7 @@ impl Me {
             drop(guard);
             if let Err(e) = res {
                 self.say(format!("stopped: {}", e));
-                self.view.lock().unwrap().error = Some(e);
+                self.view.lock().error = Some(e);
                 // keep the thread (and its frames) until its handle is dropped
                 for c in rx.iter() {
                     if matches!(c, Cmd::Quit) {
@@ -579,7 +581,7 @@ impl Me {
         let cause = self.drop_cause(&w);
         self.health.end_second(cause);
         self.pacing.swap_worst = 0.0;
-        let mut v = self.view.lock().unwrap();
+        let mut v = self.view.lock();
         v.timing = Some(w);
         v.drops = self.health.drops.clone();
         drop(v);
@@ -595,7 +597,7 @@ impl Me {
         let now = Instant::now();
         let window = self.outputs.window.as_deref();
         let t = &self.program.transition;
-        let mut v = self.view.lock().unwrap();
+        let mut v = self.view.lock();
         v.pgm = self.program.pgm.as_ref().map(|s| (s.name.clone(), s.ms()));
         v.pvw = self.program.pvw.as_ref().map(|s| (s.name.clone(), s.ms(), s.held()));
         v.loading = self.program.loading.iter().map(|(s, _)| s.name.clone()).collect();
@@ -676,7 +678,7 @@ pub(crate) mod tests {
     /// sets `onAir` to 0 and keeps the key up for that long.
     #[test]
     fn key_plays_its_out_animation() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let show = test_show();
         let e = show.catalog.scenes().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
@@ -711,7 +713,7 @@ pub(crate) mod tests {
     /// A show started again has its last program and preview, also the same scene on both.
     #[test]
     fn starts_as_it_was() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let show = test_show();
         let ids: Vec<String> = show.catalog.scenes().iter().map(|e| e.id.clone()).collect();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
@@ -722,8 +724,8 @@ pub(crate) mod tests {
             let spec = MeSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
             let a = start(spec, gl.share_group(), settings, recording(), Default::default(), false).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
-            while a.view.lock().unwrap().on() != Some(want.clone()) {
-                assert!(Instant::now() < until, "{:?} is not {:?}", a.view.lock().unwrap().on(), want);
+            while a.view.lock().on() != Some(want.clone()) {
+                assert!(Instant::now() < until, "{:?} is not {:?}", a.view.lock().on(), want);
                 std::thread::sleep(Duration::from_millis(20));
             }
         }
@@ -733,7 +735,7 @@ pub(crate) mod tests {
     /// also has a fresh copy waiting at its first frame, which goes on air with the key.
     #[test]
     fn mes_share_a_source() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let show = test_show();
         let key = show.catalog.scenes().iter().position(|e| e.name.contains("-lt-")).unwrap();
         let id = show.catalog.scenes()[key].id.clone();
@@ -751,7 +753,7 @@ pub(crate) mod tests {
             h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Source(scene(key)))));
         }
         std::thread::sleep(Duration::from_millis(600));
-        let view = |h: &MeHandle| h.view.lock().unwrap().keys.clone();
+        let view = |h: &MeHandle| h.view.lock().keys.clone();
         assert_eq!(view(&a).len(), 3, "three key layers");
         assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
         assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
@@ -774,8 +776,8 @@ pub(crate) mod tests {
         std::thread::sleep(Duration::from_millis(1200));
         a.send(Cmd::Me(MeCommand::Cut));
         std::thread::sleep(Duration::from_millis(200));
-        assert_eq!(a.view.lock().unwrap().pgm.as_ref().map(|p| p.0.clone()).as_deref(), Some(id.as_str()));
-        let log_text = log.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n");
+        assert_eq!(a.view.lock().pgm.as_ref().map(|p| p.0.clone()).as_deref(), Some(id.as_str()));
+        let log_text = log.lock().iter().cloned().collect::<Vec<_>>().join("\n");
         assert!(!log_text.contains("not loaded yet"), "{}", log_text);
         let t0 = clock.now();
         std::thread::sleep(Duration::from_millis(300));
@@ -784,7 +786,7 @@ pub(crate) mod tests {
         let bg = show.catalog.scenes().iter().position(|e| !e.name.contains("-lt-")).unwrap();
         let bg_id = show.catalog.scenes()[bg].id.clone();
         let rows = |h: &MeHandle| {
-            let v = h.view.lock().unwrap();
+            let v = h.view.lock();
             (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
         };
         a.send(Cmd::Me(MeCommand::Cue(scene(bg))));
@@ -803,7 +805,7 @@ pub(crate) mod tests {
         a.send(Cmd::Me(MeCommand::Cue("no/such".into())));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(rows(&a).1, Some(third.clone()), "an unknown id does nothing");
-        assert!(log.lock().unwrap().iter().any(|l| l.contains("no/such: no such scene")));
+        assert!(log.lock().iter().any(|l| l.contains("no/such: no such scene")));
         // the scene on air can be cued too (as on an ATEM): on both rows
         a.send(Cmd::Me(MeCommand::Cue(scene(key))));
         std::thread::sleep(Duration::from_millis(200));

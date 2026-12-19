@@ -28,7 +28,9 @@
 mod thread;
 
 use std::path::PathBuf;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::Arc;
+
+use parking_lot::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
@@ -173,15 +175,15 @@ impl SourceThread {
             .spawn(move || {
                 let r = catch(|| thread::run(&sh, &spec, group, &log, &tag));
                 if let Err(e) = r.and_then(|r| r) {
-                    sh.state.lock().unwrap_or_else(|e| e.into_inner()).status = Status::Failed(e);
+                    sh.state.lock().status = Status::Failed(e);
                 }
             })
             .map_err(|e| e.to_string())?;
         Ok(SourceThread { name, scale, shared, thread: Some(thread) })
     }
 
-    fn state(&self) -> std::sync::MutexGuard<'_, SourceState> {
-        self.shared.state.lock().unwrap()
+    fn state(&self) -> parking_lot::MutexGuard<'_, SourceState> {
+        self.shared.state.lock()
     }
 
     pub fn status(&self) -> Status {
@@ -301,7 +303,7 @@ impl Drop for SourceThread {
         self.state().quit = true;
         self.shared.wake.notify_all();
         if let Some(t) = self.thread.take() {
-            let mut o = ORPHANS.lock().unwrap();
+            let mut o = ORPHANS.lock();
             o.retain(|t| !t.is_finished());
             o.push(t);
         }
@@ -317,7 +319,7 @@ pub fn join_orphans() {
 }
 
 fn join_within(wait: Duration) {
-    let all: Vec<_> = ORPHANS.lock().unwrap().drain(..).collect();
+    let all: Vec<_> = ORPHANS.lock().drain(..).collect();
     let until = Instant::now() + wait;
     for t in all {
         while !t.is_finished() && Instant::now() < until {
@@ -343,11 +345,11 @@ mod tests {
         let shared = Arc::new(ThreadLink { state: Mutex::new(SourceState::new(false)), wake: Condvar::new(), frames: FrameRing::default() });
         let s = SourceThread { name: "x".into(), scale: RenderScale::default(), shared: shared.clone(), thread: None };
         let tick = |n, cap| s.tick(Tick::frame(n, 50.0), FrameRateCap { fps: cap, ..Default::default() });
-        let began = || shared.state.lock().unwrap().fresh = false;
+        let began = || shared.state.lock().fresh = false;
         tick(1, 0.0);
         tick(2, 0.0);
         assert_eq!(s.missed(), 0, "still loading");
-        shared.state.lock().unwrap().status = Status::Ready;
+        shared.state.lock().status = Status::Ready;
         began();
         tick(3, 0.0);
         tick(3, 0.0);
@@ -364,7 +366,7 @@ mod tests {
     /// and its thread ends once it is dropped.
     #[test]
     fn a_crash_keeps_the_last_frame() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let log: Log = Default::default();
         let s = spawn("boom", CRASH, (16, 16), RenderScale::default(), false, &gl, log.clone());
@@ -377,7 +379,7 @@ mod tests {
         }
         assert_eq!(s.error().as_deref(), Some("crashed: third frame"));
         std::thread::sleep(Duration::from_millis(100));
-        assert!(log.lock().unwrap().iter().any(|l| l.contains("boom: crashed: third frame")));
+        assert!(log.lock().iter().any(|l| l.contains("boom: crashed: third frame")));
         // two MEs read on, again and again
         for k in 0..6 {
             assert_eq!(read_pixel(&gl, &s, k % 2, (8, 8)), [255, 0, 0, 255]);
@@ -390,7 +392,7 @@ mod tests {
     /// end; and it is fine again once the frame ends.
     #[test]
     fn a_stuck_frame_is_noticed() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
         let s = spawn("stuck", STUCK_AT_3, (16, 16), RenderScale::default(), false, &gl, Default::default());
@@ -431,7 +433,7 @@ mod tests {
     /// its thread renders them, and the ticks from before the take do not count.
     #[test]
     fn its_time_is_the_show_clocks() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = spawn("times", TIMES, (16, 16), RenderScale::default(), true, &gl, Default::default());
         let t0 = Instant::now();
@@ -457,7 +459,7 @@ mod tests {
     /// At a quarter of the size (with dither): it renders at 8x4 and its output is the full 32x16, filled.
     #[test]
     fn a_scaled_source_fills_its_output() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(32, 16).unwrap();
         let scale = RenderScale { div: 4, dither: true };
         assert_eq!(scale.of(32, 16), (8, 4));
@@ -473,7 +475,7 @@ mod tests {
     /// tick all the same.
     #[test]
     fn a_capped_source_renders_less() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = spawn("red", RED, (32, 18), RenderScale::default(), false, &gl, Default::default());
         let cap = FrameRateCap { fps: 2.0, blend: true };
@@ -495,7 +497,7 @@ mod tests {
     /// A value set before the scene loaded reaches its first frame; its controls are known once it loaded.
     #[test]
     fn values_reach_the_content() {
-        let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = spawn("glow", GLOW, (16, 16), RenderScale::default(), false, &gl, Default::default());
         s.set_param("level", serde_json::json!(1.0));

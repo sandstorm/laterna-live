@@ -10,6 +10,7 @@ default = ["video"]
 video = ["laterna-base-media/video"]
 
 [dependencies]
+parking_lot = "0.12"
 laterna-algo-keyframes = { path = "../laterna-algo-keyframes" }
 laterna-algo-spectrum = { path = "../laterna-algo-spectrum" }
 laterna-base-gl = { path = "../laterna-base-gl" }

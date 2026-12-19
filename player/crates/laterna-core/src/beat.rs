@@ -8,7 +8,7 @@
 //! - **`Follow`**: what a value follows: a curve over some beats, or a level, between two ends. Each running patch works
 //!   out its values at its own frames, from the beat position (`Beat::now`).
 
-use std::sync::Mutex;
+use parking_lot::Mutex;
 use std::time::Instant;
 
 use laterna_algo_beat::{Estimate, Tempo};
@@ -64,20 +64,20 @@ impl Beat {
     }
 
     pub fn now(&self, t: f64) -> Now {
-        let s = self.state.lock().unwrap();
+        let s = self.state.lock();
         Now { beat: s.tempo.grid.map(|g| g.beat(t)), bpm: s.tempo.grid.map_or(0.0, |g| g.bpm), levels: s.levels, hits: s.hits.map(|(n, at)| (n, (t - at).max(0.0))), attack: s.settings.attack, release: s.settings.release }
     }
 
     /// There is something to show.
     pub fn on(&self) -> bool {
-        let s = self.state.lock().unwrap();
+        let s = self.state.lock();
         s.tempo.grid.is_some() || !s.settings.input.is_empty()
     }
 
     /// A command; new settings are returned, to be kept.
     pub fn command(&self, c: BeatCommand) -> Option<Settings> {
         let now = self.time();
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         match c {
             BeatCommand::Tap => s.tempo.tap(now),
             BeatCommand::Resync => s.tempo.resync(now),
@@ -105,7 +105,7 @@ impl Beat {
 
     pub fn to_json(&self) -> Value {
         let t = self.time();
-        let s = self.state.lock().unwrap();
+        let s = self.state.lock();
         let mut v = serde_json::to_value(&s.settings).unwrap_or_default();
         v["bpm"] = json!(s.tempo.grid.map(|g| g.bpm));
         v["beat"] = json!(s.tempo.grid.map(|g| g.beat(t)));
@@ -122,18 +122,18 @@ impl Beat {
 
     /// The settings, and whether the list of inputs was asked for since the last call.
     pub fn wanted(&self) -> (Settings, bool) {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         (s.settings.clone(), std::mem::take(&mut s.look))
     }
 
     /// The inputs there are: name, channels.
     pub fn set_devices(&self, devices: Vec<(String, u16)>) {
-        self.state.lock().unwrap().devices = devices;
+        self.state.lock().devices = devices;
     }
 
     /// An input was opened (or did not open: why); the levels start again.
     pub fn opened(&self, error: Option<String>) {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         s.error = error;
         s.levels = [0.0; 4];
         s.silent = false;
@@ -141,14 +141,14 @@ impl Beat {
 
     /// What the tempo finder could not do.
     pub fn failed(&self, error: String) {
-        self.state.lock().unwrap().error = Some(error);
+        self.state.lock().error = Some(error);
     }
 
     /// The levels now (bass, mid, high, all; 0..1), whether the input was silent for a while, and per band how many
     /// hits came since the last call.
     pub fn heard(&self, levels: [f32; 4], silent: bool, new_hits: [i64; 4]) {
         let now = self.time();
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         s.levels = levels;
         s.silent = silent;
         for (h, n) in s.hits.iter_mut().zip(new_hits).filter(|(_, n)| *n != 0) {
@@ -158,12 +158,12 @@ impl Beat {
 
     /// The tempo the finder should look near (None: anything).
     pub fn known_bpm(&self) -> Option<f64> {
-        self.state.lock().unwrap().tempo.known()
+        self.state.lock().tempo.known()
     }
 
     /// What the finder found in the sound up to `at` (`time`).
     pub fn found(&self, e: Option<Estimate>, at: f64) {
-        self.state.lock().unwrap().tempo.heard(e, at);
+        self.state.lock().tempo.heard(e, at);
     }
 }
 

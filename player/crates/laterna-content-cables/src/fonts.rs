@@ -10,7 +10,9 @@ use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
+
+use parking_lot::Mutex;
 use std::time::SystemTime;
 
 /// Families the browser would substitute (CSS generic names, metric-compatible clones).
@@ -52,14 +54,14 @@ impl LoadedFont {
         let at = |e: std::io::Error| format!("{}: {}", path.display(), e);
         let time = std::fs::metadata(path).map_err(at)?.modified().ok();
         let known = |files: &Vec<(PathBuf, Option<SystemTime>, Arc<LoadedFont>)>| files.iter().find(|(p, t, _)| p == path && *t == time).map(|x| x.2.clone());
-        if let Some(f) = known(&FILES.lock().unwrap()) {
+        if let Some(f) = known(&FILES.lock()) {
             return Ok(f);
         }
         // read outside the lock: another source may need a font that is there
         let data = std::fs::read(path).map_err(at)?;
         let data = if data.starts_with(b"wOF") { decode_font_file(&data)? } else { data };
         let font = Arc::new(LoadedFont::from_data(data).ok_or_else(|| format!("{}: not a font", path.display()))?);
-        let mut files = FILES.lock().unwrap();
+        let mut files = FILES.lock();
         if let Some(f) = known(&files) {
             return Ok(f);
         }

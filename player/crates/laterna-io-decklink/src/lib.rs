@@ -23,7 +23,9 @@
 
 use std::ffi::{c_char, c_int, c_long, c_void, CStr, CString};
 use std::sync::mpsc::{sync_channel, SyncSender};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
 
 use laterna_base_gl::pack::{Format, Packer};
 use laterna_base_gl::{OffscreenGlContext, GLuint};
@@ -146,9 +148,9 @@ impl Sender {
                 for job in rx {
                     match job {
                         Job::Frame { handle, name, buf, stride, back } => {
-                            let skip = back.lock().unwrap().failed;
+                            let skip = back.lock().failed;
                             let r = if skip { 0 } else { unsafe { cn_dl_output_packed(handle.0, buf.as_ptr(), stride as c_long) } };
-                            let mut b = back.lock().unwrap();
+                            let mut b = back.lock();
                             if r != 0 {
                                 b.failed = true;
                                 b.err = Some(match r {
@@ -310,7 +312,7 @@ impl Output for DeckLinkOutput {
                 self.name, h.width, h.height, self.width, self.height
             )));
         }
-        if let Some(e) = self.back.lock().unwrap().err.take() {
+        if let Some(e) = self.back.lock().err.take() {
             return Err(OutputError::Retry(e));
         }
         if self.packer.is_none() {
@@ -320,7 +322,7 @@ impl Output for DeckLinkOutput {
         let mut frame = None;
         let back = &self.back;
         packer.push(&h.gl, src, |bytes, stride| {
-            let mut buf = back.lock().unwrap().pool.pop().unwrap_or_default();
+            let mut buf = back.lock().pool.pop().unwrap_or_default();
             buf.clear();
             buf.extend_from_slice(bytes);
             frame = Some((buf, stride));

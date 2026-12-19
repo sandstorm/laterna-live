@@ -74,7 +74,7 @@ struct Ctx {
     core_bundle: String,
     /// saves and edited values go to the show
     show: Handle,
-    settings: std::sync::Mutex<Value>,
+    settings: parking_lot::Mutex<Value>,
     /// where they are kept across starts
     settings_file: Option<PathBuf>,
 }
@@ -91,7 +91,7 @@ impl Backend {
         let deps = EditorDeps::find()?;
         let ops = OpCatalog::load(&deps.cables_src, native_ops)?;
         let core_bundle = ops.core_bundle();
-        Ok(Backend { ctx: Ctx { root: root.to_path_buf(), deps, ops, core_bundle, show, settings: std::sync::Mutex::new(load_settings(settings_file.as_deref())), settings_file } })
+        Ok(Backend { ctx: Ctx { root: root.to_path_buf(), deps, ops, core_bundle, show, settings: parking_lot::Mutex::new(load_settings(settings_file.as_deref())), settings_file } })
     }
 
     /// Answers the request if it is one of the editor's routes; else hands it back.
@@ -355,7 +355,7 @@ fn editor_config(ctx: &Ctx, name: &str) -> Value {
     json!({
         "isTrustedPatch": true,
         "user": user(),
-        "usersettings": {"settings": ctx.settings.lock().unwrap().clone()},
+        "usersettings": {"settings": ctx.settings.lock().clone()},
         "isDevEnv": false,
         "env": "local",
         "patchId": name,
@@ -459,7 +459,7 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
         "getBuildInfo" => ok(build_info(ctx)),
         "saveUserSettings" => {
             if let Some(s) = data.get("settings") {
-                *ctx.settings.lock().unwrap() = s.clone();
+                *ctx.settings.lock() = s.clone();
                 save_settings(ctx.settings_file.as_deref(), s);
             }
             ok(json!({}))
@@ -726,7 +726,7 @@ mod tests {
         let deps = EditorDeps::find().ok()?;
         let ops = OpCatalog::load(&deps.cables_src, HashSet::from(["Ops.Math.Sum".to_string()])).unwrap();
         let (show, owner) = laterna_core::handle::pair();
-        Some((Ctx { root: root.to_path_buf(), deps, ops, core_bundle: String::new(), show, settings: std::sync::Mutex::new(json!({})), settings_file: None }, owner))
+        Some((Ctx { root: root.to_path_buf(), deps, ops, core_bundle: String::new(), show, settings: parking_lot::Mutex::new(json!({})), settings_file: None }, owner))
     }
 
     #[test]

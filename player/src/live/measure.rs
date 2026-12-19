@@ -251,7 +251,7 @@ impl super::Shell {
     pub(super) fn measure_report(&mut self) {
         let (Some(mut m), Some(r)) = (self.measure.take(), &self.running) else { return };
         let b = &r.mes[m.me];
-        let v = b.h.view.lock().unwrap().clone();
+        let v = b.h.view.lock().clone();
         let _turn = r.gl.turn();
         let window = match &b.out {
             Some(o) if o.visible => format!("output window {}", if o.window.fullscreen().is_some() { "fullscreen" } else { "(not fullscreen)" }),

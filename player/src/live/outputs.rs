@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
-use std::sync::Mutex;
+use parking_lot::Mutex;
 
 use laterna_core::command::{RouteAnswer, RouteRequest};
 use laterna_core::snapshot::OutputWindow;
@@ -87,7 +87,7 @@ pub fn put_routes(o: &Outputs, routes: &[Route], windows: &Map<String, Value>) -
             return RouteAnswer { error: Some(e.clone()), ..Default::default() };
         }
     }
-    *o.routes.lock().unwrap() = routes.to_vec();
+    *o.routes.lock() = routes.to_vec();
     let saved = match &o.show_file {
         Some(f) => laterna_store_folder::show_file::save_routes(f, routes, windows).map(|_| true),
         None => Ok(false),
@@ -165,7 +165,7 @@ pub mod tests {
         o.show_file = Some(file.clone());
         let syphon = Route::parse(&json!({"syphon": "x", "me": "A"}), None).unwrap();
         assert_eq!(put_routes(&o, std::slice::from_ref(&syphon), &Map::new()), RouteAnswer { saved: true, ..Default::default() });
-        assert_eq!(*o.routes.lock().unwrap(), [syphon]);
+        assert_eq!(*o.routes.lock(), [syphon]);
         let saved = serde_json::from_str::<Value>(&std::fs::read_to_string(&file).unwrap()).unwrap();
         assert_eq!(saved["outputs"][0]["syphon"], "x");
         save_fps(&o, 25.0).unwrap();
