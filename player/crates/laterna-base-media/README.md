@@ -41,8 +41,8 @@ They share nothing; use the one you need.
  png    RGBA bytes ──► png::encode_rgba ──► PNG file bytes
  font   "TEXT" ──► pixelfont::text ──► drawn into your RGBA bytes (5×7 pixels a letter, scaled to fit a box)
 
- audio  sound card ──► (a thread per device, mono, the last 32768 samples) ──► AudioIn ──► latest(n) / since(&mut seen)
-                       opened once, shared by every reader; reopened when it comes back
+ audio  sound card ──► (callback: mono mix ──► wait-free ring) ──► the last 32768 samples ──► AudioIn ──► latest(n) / since(seen)
+                       one stream per device, shared by every reader; reopened when it comes back (by its id)
 
  video  file ──► Video::open ──► (a decoder thread, frames ahead) ──► frame_at(t) ──► Frame { time, rgba }
 ```
@@ -78,10 +78,10 @@ Output: mono samples, read whenever you like, from any thread.
 
 ```rust
 if let Some(mic) = &mic {
-    let rate: f64 = mic.sample_rate();       // e.g. 48000.0
-    let window: Vec<f32> = mic.latest(2048); // the newest 2048, oldest first (zeros before enough came)
-    let mut seen = mic.delivered();           // a position in the stream…
-    let fresh: Vec<f32> = mic.since(&mut seen); // …and only what came after it (moves `seen` on)
+    let rate: f64 = mic.sample_rate();                    // e.g. 48000.0
+    let window: Vec<f32> = mic.latest(2048);              // the newest 2048, oldest first (zeros before enough came)
+    let seen: u64 = mic.delivered();                      // a position in the stream…
+    let (fresh, next): (Vec<f32>, u64) = mic.since(seen); // …only what came after it, and the position for next time
 }
 ```
 
@@ -126,4 +126,5 @@ std::fs::write("level.png", png::encode_rgba(w as u32, h as u32, &px))?;
 ```
 
 Feature `video` (default) links the system's FFmpeg (`brew install ffmpeg`; Linux: the `libav*-dev` packages).
+Sound goes through cpal's default host: CoreAudio on macOS, ALSA on Linux (PipeWire and PulseAudio take ALSA clients).
 Errors are `Result<_, String>`, readable for the log.
