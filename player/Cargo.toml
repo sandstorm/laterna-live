@@ -3,9 +3,9 @@
 # outputs, editor backend), and dev/laterna-render (renders for conformance, thumbnails, stills; content crates only).
 # The binary and target/ stay here.
 [workspace]
-members = ["crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
+members = ["crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
 # cargo build / test in player/ cover them all
-default-members = [".", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
+default-members = [".", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
 
 [package]
 name = "laterna"
@@ -25,6 +25,7 @@ live = ["dep:libc", "dep:tiny_http", "dep:midir", "dep:cap-std", "dep:percent-en
 video = ["laterna-base-media/video", "laterna-content-cables/video"]
 
 [dependencies]
+laterna-algo-frametime = { path = "crates/laterna-algo-frametime" }
 laterna-base-gl = { path = "crates/laterna-base-gl" }
 laterna-content = { path = "crates/laterna-content" }
 laterna-base-media = { path = "crates/laterna-base-media", default-features = false }

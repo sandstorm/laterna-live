@@ -30,7 +30,7 @@ use serde_json::{json, Map, Value};
 use tiny_http::{Method, Request, Response, Server};
 
 use super::me::{MeView, Log};
-use crate::timing::{Second, Stage};
+use laterna_algo_frametime::{Second, Stage};
 use super::pool::Pool;
 use super::route::{Route, Sink};
 use super::Action;
@@ -841,19 +841,19 @@ fn gpu_parts(v: &MeView, pool: &Pool) -> Value {
 }
 
 /// What the patch on air and its ME use of a frame (None: not measured yet). `cost`, `cap`, `gpu`: see `health`.
-pub fn load(v: &MeView, cost: &crate::timing::Cost, cap: f32, gpu: f32) -> Option<crate::timing::Load> {
+pub fn load(v: &MeView, cost: &laterna_algo_frametime::Cost, cap: f32, gpu: f32) -> Option<laterna_algo_frametime::Load> {
     let w = v.timing.as_ref().filter(|_| v.pace_ms > 0.0)?;
     let pace = v.pace_ms as f32;
     // a DeckLink card's queue is waited for in the outputs stage
     let work = w.mean.work() - if v.clocked { w.mean.get(Stage::Outputs) } else { 0.0 };
     let per_render = if cap > 0.0 { pace.max(1000.0 / cap) } else { pace };
-    Some(crate::timing::Load { patch: cost.mean_ms / per_render, mixer: work / pace, gpu: cost.gpu_ms.map(|_| gpu) })
+    Some(laterna_algo_frametime::Load { patch: cost.mean_ms / per_render, mixer: work / pace, gpu: cost.gpu_ms.map(|_| gpu) })
 }
 
 /// The operator's three questions: are frames dropped (how many in the last minute, why), does it play smoothly, and
 /// how much room does the patch on air leave (0..1, and what limits it). `cost`, `cap`: the patch on air's; `gpu`: the
 /// part of the GPU's time that everything running takes.
-fn health(v: &MeView, cost: Option<crate::timing::Cost>, cap: f32, gpu: f32) -> Value {
+fn health(v: &MeView, cost: Option<laterna_algo_frametime::Cost>, cap: f32, gpu: f32) -> Value {
     let now = std::time::Instant::now();
     let last = v.drops.last(now);
     let load = cost.and_then(|c| load(v, &c, cap, gpu).map(|l| (l, if c.mean_ms > 0.0 { l.patch * c.cpu_ms / c.mean_ms } else { 0.0 })));
@@ -995,16 +995,16 @@ pub mod tests {
         assert_eq!(s["reloadPgm"], false);
         assert_eq!(s["layout"]["order"], json!([]));
         assert_eq!(s["entries"][0]["cost"], Value::Null, "no cost before it ran");
-        shared.pool.set_cost("led/a b", crate::timing::Cost { mean_ms: 2.0, ..Default::default() });
+        shared.pool.set_cost("led/a b", laterna_algo_frametime::Cost { mean_ms: 2.0, ..Default::default() });
         assert_eq!(state(&shared, true)["entries"][0]["cost"]["live"], true, "measured just now: it runs");
         assert_eq!(s["mes"][0]["timing"], Value::Null);
-        let w = Second { fps: 50.0, mean: crate::timing::Times([1.0; crate::timing::STAGES]), ..Default::default() };
+        let w = Second { fps: 50.0, mean: laterna_algo_frametime::Times([1.0; laterna_algo_frametime::STAGES]), ..Default::default() };
         let t = timing_json(&w, 50.0);
         assert_eq!(t["periodMs"], 20.0);
         assert_eq!(t["work"], 6.0, "waiting (clock, display, pace) left out");
         // smooth, dropped, headroom
         let mut v = MeView { pace_ms: 20.0, timing: Some(w), ..Default::default() };
-        let cost = crate::timing::Cost { mean_ms: 5.0, gpu_ms: Some(1.0), ..Default::default() };
+        let cost = laterna_algo_frametime::Cost { mean_ms: 5.0, gpu_ms: Some(1.0), ..Default::default() };
         let h = health(&v, Some(cost), 0.0, 0.5);
         assert_eq!((&h["smooth"], &h["dropped"], &h["headroom"], &h["limit"]), (&json!(true), &json!(0), &json!(0.5), &json!("GPU")));
         assert_eq!(h["load"]["patch"], 0.25);

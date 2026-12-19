@@ -42,7 +42,7 @@ use super::scene_thread::AUDIO;
 use super::me::Log;
 use super::scene_thread::{FrameRateCap, Kind, RenderScale, SceneThread};
 use laterna_content::{Param, ParamKind};
-use crate::timing::Cost;
+use laterna_algo_frametime::Cost;
 use laterna_base_gl::ShareGroup;
 
 pub const LAYOUT: &str = "layout.json";

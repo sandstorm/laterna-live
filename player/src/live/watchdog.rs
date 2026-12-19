@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use super::me::{MeView, Log};
-use crate::timing::Stage;
+use laterna_algo_frametime::Stage;
 
 const KEPT: usize = 5;
 /// No frame for this long: it hangs.

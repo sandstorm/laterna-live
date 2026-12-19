@@ -34,7 +34,8 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, GLuint, Context, ShareGroup};
 use laterna_core::mixer::Mixer;
 use laterna_base_gl::RenderTarget;
-use crate::timing::{Cost, CostMeter};
+use crate::timing::CostMeter;
+use laterna_algo_frametime::Cost;
 
 use super::beat::{Follow, Beat};
 use super::me::{say, Log};

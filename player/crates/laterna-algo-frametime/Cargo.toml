@@ -1,0 +1,7 @@
+[package]
+name = "laterna-algo-frametime"
+version = "0.1.0"
+edition = "2021"
+description = "Frame time maths: even animation time from uneven frames, per-second frame statistics, dropped frames, load, swap delay"
+
+[dependencies]

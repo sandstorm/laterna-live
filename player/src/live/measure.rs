@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use super::me::MeView;
 use super::pool::Pool;
 use super::{web, Action};
-use crate::timing::{Cost, Load};
+use laterna_algo_frametime::{Cost, Load};
 
 const SETTLE: Duration = Duration::from_millis(1500);
 const LOAD_LIMIT: Duration = Duration::from_secs(30);

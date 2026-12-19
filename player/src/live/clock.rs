@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::steady::Steady;
+use laterna_algo_frametime::Steady;
 
 /// Frame periods without a tick after which the master counts as stopped.
 const MASTER_LOST: u32 = 3;

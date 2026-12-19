@@ -1177,6 +1177,7 @@ dependencies = [
  "core-graphics",
  "foreign-types",
  "gltf",
+ "laterna-algo-frametime",
  "laterna-base-gl",
  "laterna-base-media",
  "laterna-content",
@@ -1201,6 +1202,10 @@ dependencies = [
  "zune-inflate",
  "zune-png",
 ]
+
+[[package]]
+name = "laterna-algo-frametime"
+version = "0.1.0"
 
 [[package]]
 name = "laterna-algo-keyframes"

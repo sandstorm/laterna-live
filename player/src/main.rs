@@ -20,7 +20,6 @@ mod decklink_wizard;
 use laterna_core::output::Output;
 #[cfg(feature = "live")]
 mod timing;
-mod steady;
 mod stop;
 mod window;
 mod display;

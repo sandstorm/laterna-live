@@ -1,75 +1,10 @@
-//! Where a frame's time goes: named stages, measured with one clock read per stage (`Lap`), summed up per second
-//! (`Stats` → `Second`: mean per stage, the slowest frame's stages, fps, late frames). CPU time on the measuring
-//! thread: GPU work shows up where something waits for it (a swap, a readback, a fence).
-//!
-//! The switcher's MEs (live/me.rs) mark these stages; the web page draws them as a bar against the frame period.
-//! Idle stages (waiting for the show clock, the next frame or the display's refresh) are time the ME has to spare, not cost.
-//! GPU time (gpu_timer.rs) is added per stage where the context can measure it; it arrives a frame or two late,
-//! so it is averaged over the results that came in during the second.
+//! Where a frame's time goes, measured with the clock: consecutive stages (`Lap`), summed up per second (`Stats` →
+//! `Second`), a source's cost per second (`CostMeter` → `Cost`). The types and the pure maths are in
+//! laterna-algo-frametime; this is the part that reads `Instant::now()`.
 
-use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Stage {
-    /// waiting for the show clock's tick (an ME that follows it)
-    Clock,
-    /// waiting for this thread's turn on the GPU (serialized GL: the other MEs and sources render meanwhile)
-    Turn,
-    /// operator commands, the demo show, transitions
-    Commands,
-    /// patches that finished loading put in place, the sources asked for their next frame
-    Sources,
-    /// the PGM / PVW mix and the key layers into every feed that is used
-    Compose,
-    /// DeckLink, Syphon, PNG (a DeckLink card's full queue paces the ME here)
-    Outputs,
-    /// the output window's swap: with vsync nearly all of it waits for the display's next refresh
-    Window,
-    /// the copy for the multiview and the web page's tally
-    Multiview,
-    /// sleeping until the next frame is due (the ME paces itself)
-    Pace,
-}
-
-pub const STAGES: usize = 9;
-
-impl Stage {
-    pub const ALL: [Stage; STAGES] = [Stage::Clock, Stage::Turn, Stage::Commands, Stage::Sources, Stage::Compose, Stage::Outputs, Stage::Window, Stage::Multiview, Stage::Pace];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Stage::Clock => "clock",
-            Stage::Turn => "gpu turn",
-            Stage::Commands => "commands",
-            Stage::Sources => "sources",
-            Stage::Compose => "mix",
-            Stage::Outputs => "outputs",
-            Stage::Window => "window",
-            Stage::Multiview => "multiview",
-            Stage::Pace => "pace",
-        }
-    }
-
-    /// Spare time, not work.
-    pub fn idle(self) -> bool {
-        matches!(self, Stage::Clock | Stage::Window | Stage::Pace)
-    }
-}
-
-/// Milliseconds per stage.
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
-pub struct Times(pub [f32; STAGES]);
-
-impl Times {
-    pub fn get(&self, s: Stage) -> f32 {
-        self.0[s as usize]
-    }
-    /// The stages that are work (not idle), summed.
-    pub fn work(&self) -> f32 {
-        Stage::ALL.iter().filter(|s| !s.idle()).map(|s| self.get(*s)).sum()
-    }
-}
+use laterna_algo_frametime::{Cost, Second, Stage, Times, STAGES};
 
 /// Measures consecutive stages: each `mark` books the time since the previous one.
 pub struct Lap(Instant, std::sync::Arc<std::sync::atomic::AtomicU64>);
@@ -93,22 +28,6 @@ impl Lap {
     pub fn last(&self) -> std::sync::Arc<std::sync::atomic::AtomicU64> {
         self.1.clone()
     }
-}
-
-/// One second of frames.
-#[derive(Clone, Copy, Default, Debug)]
-pub struct Second {
-    pub fps: f32,
-    /// frames later than 1.5 periods
-    pub late: u32,
-    /// the longest frame interval, ms
-    pub worst_ms: f32,
-    /// per stage, ms per frame
-    pub mean: Times,
-    /// the stages of the frame with the most work
-    pub worst: Times,
-    /// GPU ms per stage (mean of the results that came in; None: not measured)
-    pub gpu: [Option<f32>; STAGES],
 }
 
 pub struct Stats {
@@ -165,96 +84,6 @@ impl Stats {
     }
 }
 
-/// Pictures that were due on air and did not come (the ME missed its time, or the patch was not done with its frame),
-/// over the last minute.
-#[derive(Clone, Default, Debug)]
-pub struct Drops {
-    seconds: VecDeque<(Instant, u32)>,
-    /// what the last ones came from
-    pub cause: String,
-    /// since the start: all of them, and how many times (once a second) they were counted
-    pub total: u64,
-    pub seconds_seen: u64,
-}
-
-impl Drops {
-    pub fn add(&mut self, now: Instant, n: u32, cause: String) {
-        self.total += n as u64;
-        self.seconds_seen += 1;
-        self.seconds.retain(|(t, _)| now - *t < Duration::from_secs(60));
-        if n > 0 {
-            self.seconds.push_back((now, n));
-            self.cause = cause;
-        }
-    }
-    pub fn last_minute(&self, now: Instant) -> u32 {
-        self.seconds.iter().filter(|(t, _)| now.saturating_duration_since(*t) < Duration::from_secs(60)).map(|(_, n)| n).sum()
-    }
-    /// Each second of the last minute, the oldest first.
-    pub fn recent(&self, now: Instant) -> Vec<u32> {
-        let mut r = vec![0; 60];
-        for (t, n) in &self.seconds {
-            let ago = now.saturating_duration_since(*t).as_secs() as usize;
-            if ago < r.len() {
-                r[59 - ago] += n;
-            }
-        }
-        r
-    }
-    /// Seconds since the last one (None: none in the last minute).
-    pub fn last(&self, now: Instant) -> Option<f64> {
-        self.seconds.back().map(|(t, _)| now.saturating_duration_since(*t).as_secs_f64()).filter(|s| *s < 60.0)
-    }
-}
-
-/// How much of its limit (1.0) each part of a frame uses. The parts run at the same time, so the fullest one decides
-/// how much room is left.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Load {
-    /// the patch on air (its own thread, computing or waiting), of the time it has per render
-    pub patch: f32,
-    /// CPU of the ME's thread (mix, outputs)
-    pub mixer: f32,
-    /// the GPU, for everything that runs: all patches and MEs share it (None: the patch's is not measured)
-    pub gpu: Option<f32>,
-}
-
-impl Load {
-    /// What is left, and the part that limits it.
-    pub fn headroom(&self) -> (f32, &'static str) {
-        let all = [(self.gpu.unwrap_or(0.0), "GPU"), (self.patch, "patch"), (self.mixer, "mixer CPU")];
-        let (used, what) = all.into_iter().fold((0.0, "GPU"), |a, b| if b.0 > a.0 { b } else { a });
-        ((1.0 - used).max(0.0), what)
-    }
-}
-
-/// "sources 3.1, mix 1.2, …" (the stages over 0.05 ms).
-pub fn describe(t: &Times) -> String {
-    Stage::ALL.iter().filter(|s| t.get(**s) >= 0.05).map(|s| format!("{} {:.1}", s.name(), t.get(*s))).collect::<Vec<_>>().join(", ")
-}
-
-/// A source's cost over the last second: CPU ms per rendered frame and frames rendered per second.
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
-pub struct Cost {
-    /// from the start of a frame to its end
-    pub mean_ms: f32,
-    /// of that, what its thread computed (the rest it waited: locks in the graphics driver, files)
-    pub cpu_ms: f32,
-    pub max_ms: f32,
-    /// waiting for the GPU turn before rendering (serialized GL)
-    pub turn_ms: f32,
-    pub fps: f32,
-    /// GPU ms per rendered frame (None: not measured)
-    pub gpu_ms: Option<f32>,
-}
-
-impl Cost {
-    /// Most of a frame's time is waiting, not work.
-    pub fn waits(&self) -> bool {
-        self.cpu_ms < 0.5 * self.mean_ms
-    }
-}
-
 /// Collects a source's frames into a `Cost` once a second.
 pub struct CostMeter {
     since: Instant,
@@ -302,30 +131,7 @@ impl CostMeter {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn drops_of_the_last_minute() {
-        let t = Instant::now();
-        let s = |n| t + Duration::from_secs(n);
-        let mut d = Drops::default();
-        d.add(s(0), 0, "nothing".into());
-        assert_eq!((d.last_minute(s(1)), d.last(s(1))), (0, None));
-        d.add(s(1), 2, "a".into());
-        d.add(s(30), 1, "b".into());
-        d.add(s(31), 0, "c".into());
-        assert_eq!((d.last_minute(s(40)), d.last(s(40)), d.cause.as_str()), (3, Some(10.0), "b"));
-        let r = d.recent(s(31));
-        assert_eq!((r.len(), r[58], r[29], r.iter().sum::<u32>()), (60, 1, 2, 3));
-        assert_eq!(d.last_minute(s(62)), 1, "the first are over a minute old");
-        assert_eq!((d.last_minute(s(95)), d.last(s(95))), (0, None));
-    }
-
-    #[test]
-    fn headroom_is_what_the_fullest_part_leaves() {
-        assert_eq!(Load { patch: 0.25, mixer: 0.1, gpu: Some(0.5) }.headroom(), (0.5, "GPU"));
-        assert_eq!(Load { patch: 0.75, mixer: 0.1, gpu: None }.headroom(), (0.25, "patch"));
-        assert_eq!(Load { patch: 1.5, mixer: 0.1, gpu: None }.headroom(), (0.0, "patch"));
-    }
+    use laterna_algo_frametime::describe;
 
     #[test]
     fn stages_add_up_per_second() {
