@@ -8,7 +8,6 @@ mod editor;
 #[cfg(feature = "live")]
 mod live;
 mod png_sequence;
-mod pixelfont;
 mod content_kinds;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 mod decklink;

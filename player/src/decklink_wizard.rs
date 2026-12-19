@@ -10,7 +10,7 @@
 //! Then the page shows the cabling and the outputs go on air. Simulated (no card): a fake configuration, and the test
 //! pattern is written as PNG files instead.
 
-use crate::pixelfont::text;
+use laterna_base_media::pixelfont::text;
 use std::ffi::{c_char, c_int, CStr, CString};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use super::route::{Route, Sink};
 use laterna_base_gl::{self as gl, Gl, GLuint};
 use laterna_base_gl::RenderTarget;
-use crate::pixelfont::{glyph, text};
+use laterna_base_media::pixelfont::{glyph, text};
 
 /// The page repeats what it wants; without it (the page is gone) the feeds come back after this.
 const LASTS: Duration = Duration::from_millis(1800);
