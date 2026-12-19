@@ -36,7 +36,7 @@ fn actions_from_operate() {
     assert_eq!(act(json!({"action": "keyrate-", "key": 0}), &s), me(1, MeCommand::Key(0, KeyCommand::RateDown)));
     assert!(act(json!({"action": "dskauto", "key": 0}), &s).is_err(), "no older names");
     assert!(act(json!({"action": "cut", "key": 0}), &s).is_err(), "a key action has its own name");
-    assert!(act(json!({"action": "keycut"}), &s).is_err(), "a key action needs its key");
+    assert!(act(json!({"action": "keyauto"}), &s).is_err(), "a key action needs its key");
     assert_eq!(act(json!({"action": "brightness", "value": 1.5}), &s), me(1, MeCommand::Brightness(1.0)));
     assert!(act(json!({"action": "brightness"}), &s).is_err(), "brightness needs a value");
     assert_eq!(act(json!({"action": "automix", "value": 8}), &s), me(1, MeCommand::Automix(Some(8))));

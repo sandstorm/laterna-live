@@ -76,9 +76,7 @@ pub enum Action {
     OnTop,
     DisplayRate,
     ShowRate,
-    KeySource,
     KeyArm,
-    KeyCut,
     KeyAuto,
     #[serde(rename = "keyrate+")]
     KeyRateUp,
@@ -219,9 +217,7 @@ impl Act {
     fn key_command(&self) -> Result<KeyCommand, String> {
         use Action::*;
         Ok(match self.action {
-            KeySource => KeyCommand::Source(self.scene()?),
             KeyArm => KeyCommand::Arm(self.scene()?),
-            KeyCut => KeyCommand::Cut,
             KeyAuto => KeyCommand::Auto,
             KeyRateUp => KeyCommand::RateUp,
             KeyRateDown => KeyCommand::RateDown,
