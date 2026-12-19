@@ -1,11 +1,30 @@
-# The workspace: laterna-core (GL, the Content trait, images, audio, video, mixing), the content crates laterna-content-cables
-# (cables.gl in Rust), laterna-content-isf and laterna-content-shadertoy, and this package, the laterna binary (players, live switcher,
-# outputs, editor backend), and dev/laterna-render (renders for conformance, thumbnails, stills; content crates only).
-# The binary and target/ stay here.
+# The workspace. Crates are named laterna-<group>-<what> and lie flat in crates/ (docs/agent-notes/restructure-2026-12-19.md):
+#   algo     pure algorithms, values in and out, nothing of ours: beat, frametime, keyframes, spectrum
+#   base     what any audio / video program needs: gl (EGL + GLES3, contexts, packing), media (images, audio, video)
+#   content  the Content port (laterna-content) and one crate per kind: cables, isf, shadertoy
+#   core     the centre: for now the mixer and the Output port (the switcher in live/ moves there later)
+#   io       outputs through devices, implementing core's Output: decklink, syphon
+# This package is the laterna binary (switcher, outputs, editor backend, wiring); dev/laterna-render renders for
+# conformance, thumbnails and stills (content crates only). The binary and target/ stay here.
 [workspace]
-members = ["crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-io-decklink", "crates/laterna-io-syphon", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
+members = [
+    "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum",
+    "crates/laterna-base-gl", "crates/laterna-base-media",
+    "crates/laterna-content", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy",
+    "crates/laterna-core",
+    "crates/laterna-io-decklink", "crates/laterna-io-syphon",
+    "dev/laterna-render",
+]
 # cargo build / test in player/ cover them all
-default-members = [".", "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-io-decklink", "crates/laterna-io-syphon", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
+default-members = [
+    ".",
+    "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum",
+    "crates/laterna-base-gl", "crates/laterna-base-media",
+    "crates/laterna-content", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy",
+    "crates/laterna-core",
+    "crates/laterna-io-decklink", "crates/laterna-io-syphon",
+    "dev/laterna-render",
+]
 
 [package]
 name = "laterna"
@@ -27,14 +46,14 @@ video = ["laterna-base-media/video", "laterna-content-cables/video"]
 laterna-algo-beat = { path = "crates/laterna-algo-beat", optional = true } # live: tempo and levels of the sound
 laterna-algo-frametime = { path = "crates/laterna-algo-frametime" }
 laterna-base-gl = { path = "crates/laterna-base-gl" }
-laterna-content = { path = "crates/laterna-content" }
 laterna-base-media = { path = "crates/laterna-base-media", default-features = false }
-laterna-core = { path = "crates/laterna-core" }
-laterna-io-decklink = { path = "crates/laterna-io-decklink", optional = true }
-laterna-io-syphon = { path = "crates/laterna-io-syphon", optional = true }
+laterna-content = { path = "crates/laterna-content" }
 laterna-content-cables = { path = "crates/laterna-content-cables", default-features = false }
 laterna-content-isf = { path = "crates/laterna-content-isf" }
 laterna-content-shadertoy = { path = "crates/laterna-content-shadertoy" }
+laterna-core = { path = "crates/laterna-core" }
+laterna-io-decklink = { path = "crates/laterna-io-decklink", optional = true }
+laterna-io-syphon = { path = "crates/laterna-io-syphon", optional = true }
 serde_json = "1"
 zune-core = "0.5"
 zune-png = "0.5.2"
