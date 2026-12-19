@@ -572,8 +572,9 @@ const CURVES: [(&str, Curve); 9] = [
 ];
 const LEVELS: [&str; 4] = ["bass", "mid", "high", "all"];
 
+/// What a value follows: a curve over some beats, the level of a band, or the hits in one.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Follow {
+pub enum Signal {
     Beat { curve: Curve, beats: f64 },
     Level(usize),
     /// another step at each hit in a band: the other end, a random value or colour
@@ -597,7 +598,7 @@ pub enum Ends {
 /// What a value follows, between `from` and `to`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Anim {
-    pub follow: Follow,
+    pub signal: Signal,
     pub ends: Ends,
     /// what changes in steps (random, at each hit) glides there instead of jumping
     pub soft: bool,
@@ -609,15 +610,15 @@ impl Anim {
     /// The ends of a colour are [r, g, b, a].
     pub fn parse(v: &Value) -> Option<Anim> {
         let num = |k: &str| v[k].as_f64().filter(|n| n.is_finite());
-        let follow = match v["mode"].as_str()? {
-            "beat" => Follow::Beat { curve: CURVES.iter().find(|(n, _)| v["curve"] == *n)?.1, beats: num("beats").filter(|b| (0.05..=256.0).contains(b))? },
+        let signal = match v["mode"].as_str()? {
+            "beat" => Signal::Beat { curve: CURVES.iter().find(|(n, _)| v["curve"] == *n)?.1, beats: num("beats").filter(|b| (0.05..=256.0).contains(b))? },
             "audio" => {
                 let band = LEVELS.iter().position(|n| v["band"] == *n)?;
                 match v["each"].as_str() {
-                    None | Some("level") => Follow::Level(band),
-                    Some("switch") => Follow::Hits { band, each: Each::Switch },
-                    Some("random") => Follow::Hits { band, each: Each::Random },
-                    Some("randomColor") => Follow::Hits { band, each: Each::RandomColor },
+                    None | Some("level") => Signal::Level(band),
+                    Some("switch") => Signal::Hits { band, each: Each::Switch },
+                    Some("random") => Signal::Hits { band, each: Each::Random },
+                    Some("randomColor") => Signal::Hits { band, each: Each::RandomColor },
                     _ => return None,
                 }
             }
@@ -631,19 +632,19 @@ impl Anim {
             (Some(a), Some(b)) => Ends::Numbers(a, b),
             _ => Ends::Colors(color("from")?, color("to")?),
         };
-        let any_color = matches!(follow, Follow::Beat { curve: Curve::RandomColor, .. } | Follow::Hits { each: Each::RandomColor, .. });
+        let any_color = matches!(signal, Signal::Beat { curve: Curve::RandomColor, .. } | Signal::Hits { each: Each::RandomColor, .. });
         if any_color && matches!(ends, Ends::Numbers(..)) {
             return None;
         }
-        Some(Anim { follow, ends, soft: v["soft"] == true })
+        Some(Anim { signal, ends, soft: v["soft"] == true })
     }
 
     /// `name`: the value's own; two that are random do not go together.
     /// `level`: how far it goes from its first end (1: as set, 0: not at all; more: sooner at the other end).
     pub fn value(&self, name: &str, now: &Now, level: f64) -> Value {
-        let k = match self.follow {
-            Follow::Level(b) => now.levels[b] as f64,
-            Follow::Hits { band, each } => {
+        let k = match self.signal {
+            Signal::Level(b) => now.levels[b] as f64,
+            Signal::Hits { band, each } => {
                 let (n, ago) = now.hits[band];
                 let p = (ago / if self.soft { now.release.max(0.4) } else { now.attack }).min(1.0);
                 match each {
@@ -655,7 +656,7 @@ impl Anim {
                     Each::RandomColor => return self.any_color(name, n, p, level),
                 }
             }
-            Follow::Beat { curve: curve @ (Curve::Random | Curve::RandomColor), beats } => {
+            Signal::Beat { curve: curve @ (Curve::Random | Curve::RandomColor), beats } => {
                 // (no tempo yet: the first one)
                 let b = now.beat.unwrap_or(0.0) / beats;
                 let (n, secs) = (b.floor(), beats * 60.0 / now.bpm.max(1.0));
@@ -666,7 +667,7 @@ impl Anim {
                     _ => return self.any_color(name, n as i64, p, level),
                 }
             }
-            Follow::Beat { curve, beats } => match now.beat {
+            Signal::Beat { curve, beats } => match now.beat {
                 Some(b) => {
                     let n = (b / beats).floor();
                     along(curve, b / beats - n, n as i64, beats * 60.0 / now.bpm.max(1.0), name, now)
