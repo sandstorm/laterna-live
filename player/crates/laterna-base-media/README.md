@@ -131,10 +131,8 @@ if let Some(frame) = clip.frame_at(2.5) {                // blocks until that fr
 ```
 
 Times keep running when it loops (the second pass of a 2 s clip is 2..4 s); a time back, or more than 2 s ahead,
-seeks. Alpha (ProRes 4444, VP9 through libvpx) is kept. The shader uses swscale's matrix and range numbers and
-interpolates chroma between sample centres as swscale does: its RGBA is within 1 of swscale's. Formats it does not
-read (packed 4:2:2, palettes) go through swscale on the CPU. `examples/video-probe.rs` shows which path a file takes
-on a machine and how long each step takes.
+seeks. Alpha (ProRes 4444, VP9 through libvpx) is kept. The shader's RGBA is within 1 of swscale's; formats it does
+not read (packed 4:2:2, palettes) go through swscale. `examples/video-probe.rs`: which path a file takes, and how long.
 
 ## Example: a level meter from the live input
 

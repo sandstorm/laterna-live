@@ -4,8 +4,8 @@
 //! The thread decodes ahead (a few frames, a bounded channel) and, with `looping`, starts again at the end with the
 //! times running on (the second pass of a 2 s clip is 2..4 s), so a looping video never waits for a seek. `frame_at`
 //! blocks until the frame for its time is decoded: renders are exact, and the decoder is ahead while playing.
-//! A picture is the decoder's planes (YUV, alpha when the clip has it); the shader converts them with the stream's matrix and range
-//! (BT.709 for HD, BT.601 below 720 lines when untagged), like Chrome. `Decode::Hardware` decodes on the GPU
+//! A picture is the decoder's planes (YUV, alpha when the clip has it); the shader converts them with the stream's
+//! matrix and range (BT.709 for HD, BT.601 below 720 lines when untagged), like Chrome. `Decode::Hardware` decodes on the GPU
 //! (VideoToolbox, VAAPI) where the platform has the codec, and falls back to software. Audio is not played.
 
 pub mod colour;
