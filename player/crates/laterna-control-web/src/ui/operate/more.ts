@@ -33,6 +33,11 @@ function automixNow(): Automix | null {
   return state.mes[state.activeMe]?.automix ?? null;
 }
 
+/** Key D: automix on the active ME (every 16 beats, AUTO), or off. */
+export function toggleAutomix(): void {
+  setAutomix(automixNow() ? null : { gap: { every: 16 }, take: "auto" });
+}
+
 /** A DSK: its source, armed / on air, the level, the rate (switching happens in the grid's DSK rows). */
 function dskLayer(dsk: Dsk, index: number): HTMLElement {
   const status = dsk.level > 0 ? html`<span class="state air">ON AIR</span>` : dsk.tie ? html`<span class="state armed">ARMED</span>` : null;

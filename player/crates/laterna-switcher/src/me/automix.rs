@@ -10,8 +10,8 @@ use crate::show::beat::chance;
 /// What the mixer sees now.
 #[derive(Clone, Copy)]
 pub struct Sees {
-    /// the beat and the tempo (None: there is none)
-    pub beat: Option<(f64, f64)>,
+    /// the beat count (None: there is no tempo)
+    pub beat: Option<f64>,
     /// seconds, going on steadily
     pub secs: f64,
     /// the hits in the bass so far
@@ -116,7 +116,7 @@ impl Automixer {
 
     /// What to do at this frame, given what the mixer sees.
     pub fn step(&mut self, sees: Sees) -> Option<Move> {
-        let beat = sees.beat.map_or(sees.secs * 2.0, |(beat, _)| beat);
+        let beat = sees.beat.unwrap_or(sees.secs * 2.0);
         let last = std::mem::replace(&mut self.beat, beat);
         if !((-0.5..2.0).contains(&(beat - last))) {
             // the first time, or the count jumped (a tempo came or went, "1 = now"): on the gap's grid from here on
@@ -182,7 +182,7 @@ impl super::me::Me {
         let program = &self.program;
         let other_on_preview = program.pvw.as_ref().is_some_and(|pvw| program.pgm.as_ref().is_none_or(|pgm| pgm.name != pvw.name));
         let sees = Sees {
-            beat: now.beat.map(|beat| (beat, now.bpm)),
+            beat: now.beat,
             secs: self.started.elapsed().as_secs_f64(),
             hits: now.hits[0].0,
             ready: other_on_preview && !program.cueing(),
@@ -237,7 +237,7 @@ mod tests {
                 hits += 1;
             }
             last = b.floor();
-            if let Some(m) = a.step(Sees { beat: Some((b, bpm)), secs: t, hits, ready: true, empty: false, busy: false }) {
+            if let Some(m) = a.step(Sees { beat: Some(b), secs: t, hits, ready: true, empty: false, busy: false }) {
                 out.push((b, m));
             }
             t += 0.02;
@@ -296,9 +296,9 @@ mod tests {
         assert!(run(&mut a, 15.0..29.0, 120.0, 0.0..0.0).is_empty(), "theirs stays its gap, and what they cued on preview");
         // waits for what loads, then goes on the next beat
         let mut b = Automixer::new(automix("4", Take::Cut), "b".into(), true);
-        let mut s = Sees { beat: Some((3.9, 120.0)), secs: 0.0, hits: 0, ready: false, empty: false, busy: false };
+        let mut s = Sees { beat: Some(3.9), secs: 0.0, hits: 0, ready: false, empty: false, busy: false };
         let mut at = |b: &mut Automixer, beat: f64, ready: bool| {
-            (s.beat, s.ready) = (Some((beat, 120.0)), ready);
+            (s.beat, s.ready) = (Some(beat), ready);
             b.step(s)
         };
         assert_eq!(at(&mut b, 3.9, false), None);

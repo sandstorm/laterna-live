@@ -5,7 +5,7 @@ cables.gl patches, ISF and Shadertoy shaders, and ships a conformance suite that
 against the real cables runtime in headless Chrome. Read README.md (what exists), TODO.md (what's next),
 docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is curated by a person; `docs/agent-notes/` holds dated notes written by agents, never updated (handoff-2026-12.md: decisions, history, gotchas; restructure-2026-12-19.md: the restructuring in progress). New agent write-ups go to `docs/agent-notes/`.
 
-## CommandInbox preferences (keep these)
+## Owner preferences (keep these)
 
 - Maximum runtime performance: native ops in Rust, **no JavaScript engine** in the player, no Electron/web shell.
   The cables editor UI stays in the browser.
@@ -76,7 +76,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
    `Shader::add_uniform` skips declarations already in the source; `toggle_define` for `#define`s.
 4. Declare the file in its folder's `mod.rs` and register the op in that `register` fn.
 5. Add a case in `conformance/cases/index.ts` (PatchBuilder: `p.op`, `p.link`, `p.animate` for keyframes;
-   optional `frames: [...]`). WindowsRequest the owner to run conformance for that id; look at the images when SSIM < 1.
+   optional `frames: [...]`). Ask the owner to run conformance for that id; look at the images when SSIM < 1.
 6. Update README status counts.
 
 ## Semantics that matter (learned the hard way)

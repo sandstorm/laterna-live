@@ -3518,6 +3518,9 @@ function automixNow() {
   const state2 = currentState();
   return state2.mes[state2.activeMe]?.automix ?? null;
 }
+function toggleAutomix() {
+  setAutomix(automixNow() ? null : { gap: { every: 16 }, take: "auto" });
+}
 function dskLayer(dsk, index) {
   const status = dsk.level > 0 ? html2`<span class="state air">ON AIR</span>` : dsk.tie ? html2`<span class="state armed">ARMED</span>` : null;
   return html2`<div class="keylayer">
@@ -3679,8 +3682,7 @@ function onKey(ev, state2) {
     return;
   }
   if (key.toLowerCase() === "d" && !ev.ctrlKey && !ev.metaKey) {
-    const on = state2.mes[state2.activeMe]?.automix;
-    message({ automix: { me: null, automix: on ? null : { gap: { every: 16 }, take: "auto" } } });
+    toggleAutomix();
     return;
   }
   const action = KEY_ACTIONS[key.toLowerCase()];

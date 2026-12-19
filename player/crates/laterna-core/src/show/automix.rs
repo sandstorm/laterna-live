@@ -1,6 +1,4 @@
-//! Automix as it is set: how long between two takes (`Gap`, in `TakeLength`s) and how it takes (`Take`). The ME
-//! that runs itself is laterna-switcher's; this is what the command line, the commands, the snapshot and the pages
-//! carry. JSON: `{"gap": {"every": 8}, "take": "auto"}`, `{"gap": {"random": {"min": 2, "max": 16}}, "take": "random"}`.
+//! Automix as it is set: how long between two takes (`Gap`, in `TakeLength`s) and how it takes (`Take`). JSON: `{"gap": {"every": 8}, "take": "auto"}`, `{"gap": {"random": {"min": 2, "max": 16}}, "take": "random"}`.
 
 use std::num::NonZeroU8;
 use std::str::FromStr;
@@ -75,10 +73,10 @@ pub enum Gap {
 impl Gap {
     /// A random gap; `min` longer than `max` is refused.
     pub fn random(min: TakeLength, max: TakeLength) -> Result<Gap, String> {
-        match min <= max {
-            true => Ok(Gap::Random { min, max }),
-            false => Err(format!("{} to {} beats: the shorter first", min.beats(), max.beats())),
+        if min > max {
+            return Err(format!("{} to {} beats: the shorter first", min.beats(), max.beats()));
         }
+        Ok(Gap::Random { min, max })
     }
 
     /// The lengths it chooses from.

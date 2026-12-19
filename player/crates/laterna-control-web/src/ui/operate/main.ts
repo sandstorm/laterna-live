@@ -1,7 +1,7 @@
 // Operate: draws every state the show sends; the keys for a keyboard.
 import { byId } from "../common.ts";
 import type { Action, Me, UiState } from "../generated/index.ts";
-import { state, act, start, message } from "./link.ts";
+import { state, act, start } from "./link.ts";
 import { arrangement, arrangementText, settleArrangement } from "./arrangement.ts";
 import { bankOf, showBank } from "./banks.ts";
 import { arranging, toggleArrange, needsBuild, built } from "./view.ts";
@@ -12,7 +12,7 @@ import { drag } from "./arrange-drag.ts";
 import { selected, select, syncSelected, renderStrip } from "./strip.ts";
 import { renderBeat } from "./beat.ts";
 import { renderBrightness, renderSurface, renderFaders } from "./brightness.ts";
-import { renderKeys, renderMore } from "./more.ts";
+import { renderKeys, renderMore, toggleAutomix } from "./more.ts";
 import { flyoutButton, closeFlyout } from "./flyout.ts";
 import "./awake.ts";
 
@@ -99,9 +99,7 @@ function onKey(ev: KeyboardEvent, state: UiState): void {
     return;
   }
   if (key.toLowerCase() === "d" && !ev.ctrlKey && !ev.metaKey) {
-    // automix on (every 16 beats, AUTO) or off
-    const on = state.mes[state.activeMe]?.automix;
-    message({ automix: { me: null, automix: on ? null : { gap: { every: 16 }, take: "auto" } } });
+    toggleAutomix();
     return;
   }
   const action = KEY_ACTIONS[key.toLowerCase()];

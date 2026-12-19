@@ -86,7 +86,7 @@ use laterna_core::api::handle;
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 
 let (show, inbox) = handle::pair();
-// what the controller shows: one ME "LED", no scenes (an CommandInbox publishes the whole show, every frame)
+// what the controller shows: one ME "LED", no scenes (a CommandInbox publishes the whole show, every frame)
 inbox.publish(Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }], ..Default::default() });
 let _apc = laterna_control_apc::start(show);
 for _ in 0..100 {
