@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
-use laterna_core::ports::SourceLoader;
+use laterna_core::ports::{SourceKind, SourceLoader};
 use laterna_source::{Param, ParamKind, ParamValue, Source};
 use parking_lot::Mutex;
 
@@ -35,8 +35,8 @@ impl SourceLoader for TestLoader {
     fn find(&self, dir: &Path) -> Option<PathBuf> {
         Some(dir.join(RED))
     }
-    fn kind(&self, _file: &Path) -> &'static str {
-        "test"
+    fn kind(&self, _file: &Path) -> SourceKind {
+        SourceKind::Cables
     }
     fn stamp(&self, _file: &Path) -> Option<SystemTime> {
         None

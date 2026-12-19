@@ -86,7 +86,7 @@ export function beatButton(scene: Scene, param: Param): HTMLButtonElement {
 
 /** The ends a new follow starts with: from where the value stands to the farther end; for a colour to its opposite. */
 function startingEnds(id: string, param: Param): { from: FollowEnd; to: FollowEnd } {
-  const scene = currentState().entries.find((x) => x.id === id);
+  const scene = currentState().scenes.find((x) => x.id === id);
   const now: ParamValue = scene?.values?.[param.name] ?? param.default;
   if (param.kind === "color") {
     const color = Array.isArray(now) ? now : [];
@@ -109,7 +109,7 @@ function followEditor(id: string, param: Param, at: DOMRect): void {
   const panel = byId("flyfollow");
   const isColor = param.kind === "color";
   const range = param.kind === "float" ? param : { min: null, max: null };
-  const before = currentState().entries.find((x) => x.id === id)?.anims?.[param.name];
+  const before = currentState().scenes.find((x) => x.id === id)?.anims?.[param.name];
   let follow: Follow | null = before ? { ...before } : null;
   /** sends what the value follows now */
   const save = () => sendFollow(id, param.name, follow ? { ...follow } : null);

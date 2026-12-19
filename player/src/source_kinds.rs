@@ -29,13 +29,6 @@ impl Kind {
             _ => Kind::Cables,
         }
     }
-    pub fn name(self) -> &'static str {
-        match self {
-            Kind::Cables => "cables",
-            Kind::Isf => "isf",
-            Kind::Shadertoy => "shadertoy",
-        }
-    }
 }
 
 /// The file a folder shows: its `patch.json`, else `image.glsl`, else its first `*.fs` (by name).

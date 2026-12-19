@@ -79,10 +79,10 @@ function bankButtons(me: Me, banks: Bank[], cols: number): HTMLElement[] {
 
 /** The SEL buttons of the bank's columns. */
 function selButtons(bank: Bank): HTMLElement[] {
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   return bank.map((i) => {
     if (i === null) return html`<div></div>`;
-    const id = entries[i].id;
+    const id = scenes[i].id;
     return html`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected === id ? null : id)}>SEL</button>`;
   });
 }
@@ -93,7 +93,7 @@ export let sceneOrder: number[] = [];
 /** Builds the grid of ME `me`'s shown bank: the banks, SEL, DSK 1..n, PGM, PVW (the rows of the APC). */
 export function buildGrid(me: Me): void {
   const shown = layout();
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   const rows = rowsOf(me);
   const banks = banksOf(me);
   const cols = columnsOf(me);
@@ -104,7 +104,7 @@ export function buildGrid(me: Me): void {
   const tracks = ["34px", "5px", "42px"];
   const labels = [html`<div class="rl">BANK</div>`, html`<div class="rule"></div>`, html`<div class="rl sel">SEL</div>`];
   const cells = [...bankButtons(me, banks, cols), html`<div class="rule all"></div>`, ...selButtons(bank)];
-  sceneOrder = bank.filter((i): i is number => i !== null && visible(shown, me, "pvw", entries[i]));
+  sceneOrder = bank.filter((i): i is number => i !== null && visible(shown, me, "pvw", scenes[i]));
   for (const row of rows) {
     // a gap between the DSK rows and PGM
     if (row === "pgm" && rows[0] !== "pgm") {
@@ -115,13 +115,13 @@ export function buildGrid(me: Me): void {
     labels.push(html`<div class="rl">${rowLabel(row)}</div>`);
     tracks.push(isDskRow(row) ? "48px" : "76px");
     for (const i of bank) {
-      if (i === null || !visible(shown, me, row, entries[i])) {
+      if (i === null || !visible(shown, me, row, scenes[i])) {
         cells.push(html`<div class="cell"><div class="empty"></div></div>`);
         continue;
       }
       const n = sceneOrder.indexOf(i) + 1;
       const numbered = !isDskRow(row) && n > 0 && n <= 9;
-      cells.push(html`<div class="cell">${sceneButton(entries[i], row, numbered ? n : undefined)}</div>`);
+      cells.push(html`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : undefined)}</div>`);
     }
   }
 
@@ -183,7 +183,7 @@ function dskTally(button: HTMLElement, me: Me, row: Row, id: string): void {
 /** What is on air and next: the buttons' colours, and each scene's cost. */
 export function tally(state: UiState, me: Me): void {
   const mixing = me.transitionPosition != null;
-  const sceneOf = new Map(state.entries.map((scene) => [scene.id, scene]));
+  const sceneOf = new Map(state.scenes.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1000 / 50;
   const caps = layout().cap;
   for (const button of byId("grid").querySelectorAll<HTMLElement>(".src")) {

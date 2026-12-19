@@ -160,7 +160,7 @@ function builtFromOf(s: UiState, scene: Scene): string {
 /** The SEL strip for the selected scene: built when it changed, its values and presets synced with every state. */
 export function renderStrip(s: UiState): void {
   const box = byId("strip");
-  const scene = s.entries.find((x) => x.id === selected);
+  const scene = s.scenes.find((x) => x.id === selected);
   for (const b of byId("grid").querySelectorAll<HTMLElement>(".selb")) b.classList.toggle("on", b.dataset.sel === selected);
   if (!scene) {
     box.hidden = true;

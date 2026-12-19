@@ -2,8 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::api::command::{ControllerView, MeId};
+use laterna_core::api::command::{ControllerView, MeId, SceneId};
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
+use laterna_core::ports::SourceKind;
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
 use laterna_core::show::state::{Follows, Role, ShowState, Values, PRESETS};
@@ -30,9 +31,9 @@ pub struct UiState {
     pub build: String,
     pub groups: Vec<Group>,
     /// the scenes (one column each), in the catalog's order
-    pub entries: Vec<Scene>,
-    /// the show's state; Operate reads its layout (`Layout`) from it
-    pub layout: ShowState,
+    pub scenes: Vec<Scene>,
+    /// the show's state; Operate reads its arrangement from it
+    pub show_state: ShowState,
     pub mes: Vec<Me>,
     /// the ME Operate works on (index into `mes`)
     pub active_me: MeId,
@@ -66,7 +67,7 @@ pub struct Group {
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Scene {
-    pub id: String,
+    pub id: SceneId,
     pub name: String,
     /// index into `UiState.groups`
     pub group: usize,
@@ -77,8 +78,7 @@ pub struct Scene {
     pub cost: Option<Cost>,
     /// why it does not run
     pub note: Option<String>,
-    /// "cables", "isf", "shadertoy"
-    pub kind: String,
+    pub kind: SourceKind,
     pub params: Vec<Param>,
     /// an image control's choices (the files of the scene's folder and the show's images/); null without one
     pub images: Option<Vec<String>>,
@@ -144,8 +144,8 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
     UiState {
         build: extra.build.to_string(),
         groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone(), auto_restart: group.auto_restart }).collect(),
-        entries: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
-        layout: (*snapshot.state).clone(),
+        scenes: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
+        show_state: (*snapshot.state).clone(),
         mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
         active_me: snapshot.active_me,
         log: snapshot.log.clone(),
@@ -166,14 +166,14 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
     let url = id.replace(' ', "%20");
     let has_images = info.params.iter().any(|param| param.kind == ParamKind::Image);
     Scene {
-        id: id.clone(),
+        id: SceneId(id.clone()),
         name: scene.name.clone(),
         group: scene.group,
         role: snapshot.state.role(id),
         auto_restart: info.auto_restart,
         cost: info.cost.map(|(cost, live)| Cost { ms: ms(cost.mean), cpu_ms: ms(cost.cpu), max_ms: ms(cost.max), turn_ms: ms(cost.turn), fps: cost.fps, gpu_ms: cost.gpu.map(ms), live }),
         note: info.note.clone(),
-        kind: info.kind.to_string(),
+        kind: info.kind,
         params: info.params.clone(),
         images: has_images.then(|| extra.images.image_choices(&snapshot.scenes, id)),
         values: snapshot.state.values(id),
@@ -182,7 +182,7 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         hues: info.hues.clone(),
         presets: snapshot.state.presets(id),
         params_known: info.params_known,
-        edit: (extra.editor && info.kind == "cables").then(|| format!("/edit/{}", url)),
+        edit: (extra.editor && info.kind == SourceKind::Cables).then(|| format!("/edit/{}", url)),
         thumb: extra.editor.then(|| extra.images.screenshot(&snapshot.scenes, id)).flatten().map(|(ext, saved)| format!("/patch/{}/screenshot.{}?t={}", url, ext, saved)),
     }
 }

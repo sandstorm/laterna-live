@@ -18,7 +18,7 @@ import "./awake.ts";
 
 /** What the grid (or arrange) is built from: what is on air only colours its buttons, so a take never builds it. */
 function gridBuiltFrom(state: UiState, me: Me): string {
-  const scenes = state.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
+  const scenes = state.scenes.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
   const parts = [state.activeMe, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
   return parts.join("#");
 }
@@ -94,7 +94,7 @@ function onKey(ev: KeyboardEvent, state: UiState): void {
   // 1-9: the visible PVW buttons as numbered on the page (with ctrl / cmd: to PGM)
   if (/^[1-9]$/.test(key)) {
     const i = sceneOrder[Number(key) - 1];
-    if (i !== undefined) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state.entries[i].id });
+    if (i !== undefined) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state.scenes[i].id });
     ev.preventDefault();
     return;
   }

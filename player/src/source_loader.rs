@@ -5,7 +5,7 @@ use std::time::SystemTime;
 
 use laterna_base_gl::OffscreenGlContext;
 use laterna_source::{Env, Param, Source};
-use laterna_core::ports::SourceLoader;
+use laterna_core::ports::{SourceKind, SourceLoader};
 
 use crate::source_kinds::{source_file, open, stamp, Kind};
 
@@ -24,8 +24,12 @@ impl SourceLoader for SourceKinds {
     fn find(&self, dir: &Path) -> Option<PathBuf> {
         source_file(dir)
     }
-    fn kind(&self, file: &Path) -> &'static str {
-        Kind::of(file).name()
+    fn kind(&self, file: &Path) -> SourceKind {
+        match Kind::of(file) {
+            Kind::Cables => SourceKind::Cables,
+            Kind::Isf => SourceKind::Isf,
+            Kind::Shadertoy => SourceKind::Shadertoy,
+        }
     }
     fn stamp(&self, file: &Path) -> Option<SystemTime> {
         stamp(file)
@@ -84,7 +88,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("red.fs"), "/*{\"ISFVSN\": \"2\", \"INPUTS\": [{\"NAME\": \"amount\", \"TYPE\": \"float\", \"DEFAULT\": 0.0}]}*/\nvoid main() { gl_FragColor = vec4(amount, 0.0, 0.0, 1.0); }").unwrap();
         let file = KINDS.find(&dir).unwrap();
-        assert_eq!(KINDS.kind(&file), "isf");
+        assert_eq!(KINDS.kind(&file), SourceKind::Isf);
         assert_eq!(KINDS.params(&file).unwrap().len(), 1);
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = spawn(&file, (16, 16), RenderScale::default(), &gl);

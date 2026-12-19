@@ -10,6 +10,6 @@ mod windows;
 
 pub use output::{Output, OutputError, OutputFactory};
 pub use retire::{join_retired, retire_on_thread};
-pub use source_loader::SourceLoader;
+pub use source_loader::{SourceKind, SourceLoader};
 pub use store::{ConfigStore, Store};
 pub use windows::{DisplayRefreshes, NoWindows, OpenRefreshes, Windows};

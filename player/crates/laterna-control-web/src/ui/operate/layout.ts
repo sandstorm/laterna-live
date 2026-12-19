@@ -12,7 +12,7 @@ let pendingSince = 0;
 
 /** The layout shown: ours on its way, else the show's; every field there. */
 export function layout(): Layout {
-  const shown: Partial<Layout> = pendingLayout ?? currentState().layout ?? {};
+  const shown: Partial<Layout> = pendingLayout ?? currentState().showState ?? {};
   return {
     order: shown.order ?? [],
     autoRestart: shown.autoRestart ?? {},
@@ -27,7 +27,7 @@ export function layout(): Layout {
 /** A scene's name for its id: its own name in the layout, else the catalog's (sources on air are named by id). */
 export function nameOf(id: string): string {
   if (!state) return id;
-  return layout().names[id] || (state.entries.find((scene) => scene.id === id)?.name ?? id);
+  return layout().names[id] || (state.scenes.find((scene) => scene.id === id)?.name ?? id);
 }
 
 /** a row of the grid: "pvw", "pgm", "dsk1".."dskN" (layout names; the actions take the DSK's index) */
@@ -60,15 +60,15 @@ export function restartOf(shown: Layout, scene: Scene): boolean {
 /** Entry indexes of a group (all scenes without one) in column order: the layout's order first, the rest as the
  *  catalog lists them. */
 export function columns(group?: number): number[] {
-  const entries = currentState().entries;
-  const indexOf = new Map(entries.map((scene, i) => [scene.id, i]));
+  const scenes = currentState().scenes;
+  const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
   const ordered = layout()
     .order.filter((id) => indexOf.has(id))
     .map((id) => indexOf.get(id)!);
-  entries.forEach((_, i) => {
+  scenes.forEach((_, i) => {
     if (!ordered.includes(i)) ordered.push(i);
   });
-  return ordered.filter((i) => group === undefined || entries[i].group === group);
+  return ordered.filter((i) => group === undefined || scenes[i].group === group);
 }
 
 /** The page's fields of a layout as text, whatever the order of their keys (to compare two). */
@@ -84,7 +84,7 @@ export function layoutText(fields: Layout | null | undefined): string {
 
 /** The layout from now on: shown at once, sent to the show. */
 export function saveLayout(next: Layout): void {
-  const order = next.order.length ? next.order : columns().map((i) => currentState().entries[i].id);
+  const order = next.order.length ? next.order : columns().map((i) => currentState().scenes[i].id);
   const saved: Layout = { order, autoRestart: next.autoRestart, cap: next.cap, scale: next.scale, vis: next.vis, banks: next.banks, names: next.names };
   pendingLayout = saved;
   pendingSince = Date.now();
@@ -97,6 +97,6 @@ export function saveLayout(next: Layout): void {
  *  changes. */
 export function settleLayout(state: UiState): void {
   if (!pendingLayout) return;
-  const confirmed = layoutText(state.layout) === layoutText(pendingLayout);
+  const confirmed = layoutText(state.showState) === layoutText(pendingLayout);
   if (confirmed || Date.now() - pendingSince > 3000) pendingLayout = null;
 }

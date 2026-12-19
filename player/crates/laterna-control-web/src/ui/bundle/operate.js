@@ -1764,7 +1764,7 @@ function rebuild() {
 var pendingLayout = null;
 var pendingSince = 0;
 function layout() {
-  const shown = pendingLayout ?? currentState().layout ?? {};
+  const shown = pendingLayout ?? currentState().showState ?? {};
   return {
     order: shown.order ?? [],
     autoRestart: shown.autoRestart ?? {},
@@ -1777,7 +1777,7 @@ function layout() {
 }
 function nameOf(id) {
   if (!state) return id;
-  return layout().names[id] || (state.entries.find((scene) => scene.id === id)?.name ?? id);
+  return layout().names[id] || (state.scenes.find((scene) => scene.id === id)?.name ?? id);
 }
 var isDskRow = (row) => row.startsWith("dsk");
 var dskIndex = (row) => Number(row.slice(3)) - 1;
@@ -1797,13 +1797,13 @@ function restartOf(shown, scene) {
   return scene.id in shown.autoRestart ? shown.autoRestart[scene.id] : scene.autoRestart;
 }
 function columns(group) {
-  const entries = currentState().entries;
-  const indexOf = new Map(entries.map((scene, i) => [scene.id, i]));
+  const scenes = currentState().scenes;
+  const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
   const ordered = layout().order.filter((id) => indexOf.has(id)).map((id) => indexOf.get(id));
-  entries.forEach((_, i) => {
+  scenes.forEach((_, i) => {
     if (!ordered.includes(i)) ordered.push(i);
   });
-  return ordered.filter((i) => group === void 0 || entries[i].group === group);
+  return ordered.filter((i) => group === void 0 || scenes[i].group === group);
 }
 function layoutText(fields) {
   const sorted = (v) => {
@@ -1815,7 +1815,7 @@ function layoutText(fields) {
   return JSON.stringify(names.map((name) => sorted(fields?.[name] ?? {})));
 }
 function saveLayout(next) {
-  const order = next.order.length ? next.order : columns().map((i) => currentState().entries[i].id);
+  const order = next.order.length ? next.order : columns().map((i) => currentState().scenes[i].id);
   const saved = { order, autoRestart: next.autoRestart, cap: next.cap, scale: next.scale, vis: next.vis, banks: next.banks, names: next.names };
   pendingLayout = saved;
   pendingSince = Date.now();
@@ -1825,7 +1825,7 @@ function saveLayout(next) {
 }
 function settleLayout(state2) {
   if (!pendingLayout) return;
-  const confirmed = layoutText(state2.layout) === layoutText(pendingLayout);
+  const confirmed = layoutText(state2.showState) === layoutText(pendingLayout);
   if (confirmed || Date.now() - pendingSince > 3e3) pendingLayout = null;
 }
 
@@ -1836,24 +1836,24 @@ function columnsOf(me) {
 }
 function banksOf(me) {
   const shown = layout();
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   const cols = columnsOf(me);
   const own = shown.banks[me.name]?.slots;
   let filled;
   if (own) {
-    const indexOf = new Map(entries.map((scene, i) => [scene.id, i]));
+    const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
     filled = own.map((bank) => bank.map((id) => id === null ? null : indexOf.get(id) ?? null));
   } else {
     const rows = rowsOf(me);
     const groups = currentState().groups ?? [];
-    const placed2 = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown, me, row, entries[i])));
+    const placed2 = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown, me, row, scenes[i])));
     filled = Array.from({ length: BANKS }, (_, k) => placed2.slice(k * cols, (k + 1) * cols));
   }
   return Array.from({ length: BANKS }, (_, k) => Array.from({ length: cols }, (_2, c) => filled[k]?.[c] ?? null));
 }
 function slotIds(me) {
-  const entries = currentState().entries;
-  return banksOf(me).map((bank) => bank.map((i) => i === null ? null : entries[i].id));
+  const scenes = currentState().scenes;
+  return banksOf(me).map((bank) => bank.map((i) => i === null ? null : scenes[i].id));
 }
 var bankChosen = null;
 function bankOf(me) {
@@ -1869,8 +1869,8 @@ function showBank(n) {
   redraw();
 }
 function groupsOf(bank) {
-  const { entries, groups } = currentState();
-  const names = bank.filter((i) => i !== null).map((i) => groups?.[entries[i].group]?.name);
+  const { scenes, groups } = currentState();
+  const names = bank.filter((i) => i !== null).map((i) => groups?.[scenes[i].group]?.name);
   return [...new Set(names)].join(", ");
 }
 function bankName(me, n, bank) {
@@ -2318,7 +2318,7 @@ function beatButton(scene, param) {
   return html2`<button class=${classes("fb beatb", follow && "on")} title=${FOLLOW_TITLE} onclick=${open}>${follow ? followText(follow) : "♩ beat"}</button>`;
 }
 function startingEnds(id, param) {
-  const scene = currentState().entries.find((x) => x.id === id);
+  const scene = currentState().scenes.find((x) => x.id === id);
   const now = scene?.values?.[param.name] ?? param.default;
   if (param.kind === "color") {
     const color = Array.isArray(now) ? now : [];
@@ -2336,7 +2336,7 @@ function followEditor(id, param, at) {
   const panel = byId("flyfollow");
   const isColor = param.kind === "color";
   const range = param.kind === "float" ? param : { min: null, max: null };
-  const before = currentState().entries.find((x) => x.id === id)?.anims?.[param.name];
+  const before = currentState().scenes.find((x) => x.id === id)?.anims?.[param.name];
   let follow = before ? { ...before } : null;
   const save = () => sendFollow(id, param.name, follow ? { ...follow } : null);
   const segment = (choices, value, pick) => html2`<div class="mseg">${choices.map(([v, text]) => {
@@ -2875,7 +2875,7 @@ function builtFromOf(s, scene) {
 }
 function renderStrip(s) {
   const box = byId("strip");
-  const scene = s.entries.find((x) => x.id === selected);
+  const scene = s.scenes.find((x) => x.id === selected);
   for (const b of byId("grid").querySelectorAll(".selb")) b.classList.toggle("on", b.dataset.sel === selected);
   if (!scene) {
     box.hidden = true;
@@ -2955,17 +2955,17 @@ function bankButtons(me, banks, cols) {
   });
 }
 function selButtons(bank) {
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   return bank.map((i) => {
     if (i === null) return html2`<div></div>`;
-    const id = entries[i].id;
+    const id = scenes[i].id;
     return html2`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected === id ? null : id)}>SEL</button>`;
   });
 }
 var sceneOrder = [];
 function buildGrid(me) {
   const shown = layout();
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   const rows = rowsOf(me);
   const banks = banksOf(me);
   const cols = columnsOf(me);
@@ -2975,7 +2975,7 @@ function buildGrid(me) {
   const tracks = ["34px", "5px", "42px"];
   const labels = [html2`<div class="rl">BANK</div>`, html2`<div class="rule"></div>`, html2`<div class="rl sel">SEL</div>`];
   const cells = [...bankButtons(me, banks, cols), html2`<div class="rule all"></div>`, ...selButtons(bank)];
-  sceneOrder = bank.filter((i) => i !== null && visible(shown, me, "pvw", entries[i]));
+  sceneOrder = bank.filter((i) => i !== null && visible(shown, me, "pvw", scenes[i]));
   for (const row of rows) {
     if (row === "pgm" && rows[0] !== "pgm") {
       for (let k = 0; k < cols; k++) cells.push(html2`<div class="rowgap"></div>`);
@@ -2985,13 +2985,13 @@ function buildGrid(me) {
     labels.push(html2`<div class="rl">${rowLabel(row)}</div>`);
     tracks.push(isDskRow(row) ? "48px" : "76px");
     for (const i of bank) {
-      if (i === null || !visible(shown, me, row, entries[i])) {
+      if (i === null || !visible(shown, me, row, scenes[i])) {
         cells.push(html2`<div class="cell"><div class="empty"></div></div>`);
         continue;
       }
       const n = sceneOrder.indexOf(i) + 1;
       const numbered = !isDskRow(row) && n > 0 && n <= 9;
-      cells.push(html2`<div class="cell">${sceneButton(entries[i], row, numbered ? n : void 0)}</div>`);
+      cells.push(html2`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : void 0)}</div>`);
     }
   }
   const grid = html2`<div class="grid" style=${{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px`, gridTemplateRows: tracks.join(" ") }}>
@@ -3044,7 +3044,7 @@ function dskTally(button, me, row, id) {
 }
 function tally(state2, me) {
   const mixing = me.transitionPosition != null;
-  const sceneOf = new Map(state2.entries.map((scene) => [scene.id, scene]));
+  const sceneOf = new Map(state2.scenes.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1e3 / 50;
   const caps = layout().cap;
   for (const button of byId("grid").querySelectorAll(".src")) {
@@ -3072,9 +3072,9 @@ function setColumns(me, cols) {
   saveSlots(me, slotIds(me), cols);
 }
 function scenesBeyond(me) {
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   const own = layout().banks[me.name]?.slots ?? [];
-  return own.flatMap((bank) => bank.slice(columnsOf(me))).filter((id) => id !== null && entries.some((scene) => scene.id === id)).length;
+  return own.flatMap((bank) => bank.slice(columnsOf(me))).filter((id) => id !== null && scenes.some((scene) => scene.id === id)).length;
 }
 function nameBank(me, n, name) {
   const now = layout();
@@ -3109,16 +3109,16 @@ function putScene(me, id, from, to) {
 }
 function resetBanks(me) {
   const now = layout();
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   const own = {};
   for (const [row, ids] of Object.entries(now.vis[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
   const vis = { ...now.vis, [me.name]: own };
-  for (const scene of entries) {
+  for (const scene of scenes) {
     if (rowsOf(me).some((row) => visible({ ...now, vis }, me, row, scene))) continue;
     for (const row of ["pvw", "pgm"]) (own[row] ??= {})[scene.id] = true;
   }
   const { slots: _dropped, ...rest } = now.banks[me.name] ?? {};
-  rest.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= entries.length) ?? 16;
+  rest.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= scenes.length) ?? 16;
   saveLayout({ ...now, vis, banks: { ...now.banks, [me.name]: rest } });
 }
 function pressReset(me) {
@@ -3251,7 +3251,7 @@ function tools(me) {
   let note = "";
   if (beyond) note = `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
   else if (cols > 8) note = "the APC has the first 8 (blue line)";
-  const picked = currentState().entries.find((scene) => scene.id === selected);
+  const picked = currentState().scenes.find((scene) => scene.id === selected);
   return html2`<div class="tools">
     <span>banks of <b>${me.name}</b></span>
     <span>columns</span>
@@ -3283,13 +3283,13 @@ function freePlace(me, at, extra) {
   return html2`<div class=${classes("tile free", extra)} data-l=${at.bank} data-k=${at.column} onclick=${put}></div>`;
 }
 function bankRow(me, bank, n) {
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   const cols = columnsOf(me);
   const name = nameField("bname", layout().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
   const places = bank.map((i, column) => {
     const at = { bank: n, column };
     const apcEnd = column === 7 && cols > 8 && "apcend";
-    return i !== null ? tile(me, entries[i], at, apcEnd) : freePlace(me, at, apcEnd);
+    return i !== null ? tile(me, scenes[i], at, apcEnd) : freePlace(me, at, apcEnd);
   });
   return html2`<div class="lrow" style=${{ gridTemplateColumns: `34px minmax(90px, 1.4fr) repeat(${cols}, minmax(0, 1fr))` }}>
     <button class=${n === bankOf(me) ? "on" : null} title="show this bank" onclick=${() => showBank(n)}>${n + 1}</button>
@@ -3298,11 +3298,11 @@ function bankRow(me, bank, n) {
   </div>`;
 }
 function gallery(me, inBanks) {
-  const { entries, groups } = currentState();
+  const { scenes, groups } = currentState();
   const stock = (groups ?? []).flatMap((group, g) => {
     const inGroup = columns(g);
     if (!inGroup.length) return [];
-    return [html2`<h5>${group.name}</h5>`, ...inGroup.map((i) => tile(me, entries[i], null, inBanks.has(i) && "placed"))];
+    return [html2`<h5>${group.name}</h5>`, ...inGroup.map((i) => tile(me, scenes[i], null, inBanks.has(i) && "placed"))];
   });
   const reset = resetAsked ? html2`<button class="resetall sure" onclick=${() => pressReset(me)}>REALLY RESET?<small>the banks of ${me.name} are arranged anew, group by group</small></button>` : html2`<button class="resetall" onclick=${() => pressReset(me)}>RESET<small>put ALL patches into the banks</small></button>`;
   return html2`<div class="gallery"><div class="stock">${stock}</div>${reset}</div>`;
@@ -3518,7 +3518,7 @@ function renderMore(state2, me) {
   byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
   for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
   byId("editorreload").classList.toggle("on", state2.editorReload === "program");
-  byId("editorreload").hidden = !state2.editor && !state2.entries.some((scene) => scene.kind !== "cables");
+  byId("editorreload").hidden = !state2.editor && !state2.scenes.some((scene) => scene.kind !== "cables");
   byId("alwaysontop").classList.toggle("on", state2.alwaysOnTop);
   byId("alwaysontop").hidden = state2.windowMode === "headless";
   const log = byId("log");
@@ -3574,7 +3574,7 @@ document.addEventListener("visibilitychange", stayAwake);
 
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
-  const scenes = state2.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
+  const scenes = state2.scenes.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
   const parts = [state2.activeMe, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
   return parts.join("#");
 }
@@ -3638,7 +3638,7 @@ function onKey(ev, state2) {
   }
   if (/^[1-9]$/.test(key)) {
     const i = sceneOrder[Number(key) - 1];
-    if (i !== void 0) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state2.entries[i].id });
+    if (i !== void 0) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state2.scenes[i].id });
     ev.preventDefault();
     return;
   }

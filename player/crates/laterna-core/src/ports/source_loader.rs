@@ -7,12 +7,27 @@ use std::time::SystemTime;
 
 use laterna_base_gl::OffscreenGlContext;
 use laterna_source::{Param, Source};
+use serde::Serialize;
+
+/// What a scene's source is. As JSON: "cables", "isf", "shadertoy".
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
+pub enum SourceKind {
+    /// a cables patch
+    #[default]
+    Cables,
+    /// an ISF shader
+    Isf,
+    /// Shadertoy code
+    Shadertoy,
+}
 
 pub trait SourceLoader: Send + Sync {
     /// The file the folder `dir` shows (None: it shows nothing).
     fn find(&self, dir: &Path) -> Option<PathBuf>;
-    /// The kind of source in `file`, as the control page names it ("cables", "isf", "shadertoy").
-    fn kind(&self, file: &Path) -> &'static str;
+    /// The kind of source in `file`.
+    fn kind(&self, file: &Path) -> SourceKind;
     /// When the source in `file` last changed (its file, or the newest file it uses). A new time makes a new source.
     fn stamp(&self, file: &Path) -> Option<SystemTime>;
     /// Its controls as far as the file says without loading it (None: known once it ran).

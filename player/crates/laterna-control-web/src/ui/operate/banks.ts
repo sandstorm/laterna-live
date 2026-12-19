@@ -17,17 +17,17 @@ export function columnsOf(me: Me): number {
 /** The ME's banks: its own, else its visible scenes group by group, one bank after the other. */
 export function banksOf(me: Me): Bank[] {
   const shown = layout();
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   const cols = columnsOf(me);
   const own = shown.banks[me.name]?.slots;
   let filled: Bank[];
   if (own) {
-    const indexOf = new Map(entries.map((scene, i) => [scene.id, i]));
+    const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
     filled = own.map((bank) => bank.map((id) => (id === null ? null : (indexOf.get(id) ?? null))));
   } else {
     const rows = rowsOf(me);
     const groups = currentState().groups ?? [];
-    const placed = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown, me, row, entries[i])));
+    const placed = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown, me, row, scenes[i])));
     filled = Array.from({ length: BANKS }, (_, k) => placed.slice(k * cols, (k + 1) * cols));
   }
   return Array.from({ length: BANKS }, (_, k) => Array.from({ length: cols }, (_, c) => filled[k]?.[c] ?? null));
@@ -35,8 +35,8 @@ export function banksOf(me: Me): Bank[] {
 
 /** The ME's banks with scene ids. */
 export function slotIds(me: Me): (string | null)[][] {
-  const entries = currentState().entries;
-  return banksOf(me).map((bank) => bank.map((i) => (i === null ? null : entries[i].id)));
+  const scenes = currentState().scenes;
+  return banksOf(me).map((bank) => bank.map((i) => (i === null ? null : scenes[i].id)));
 }
 
 /** a bank chosen here, until the show has it */
@@ -60,8 +60,8 @@ export function showBank(n: number): void {
 
 /** The groups a bank's scenes are from, as its name. */
 export function groupsOf(bank: Bank): string {
-  const { entries, groups } = currentState();
-  const names = bank.filter((i) => i !== null).map((i) => groups?.[entries[i].group]?.name);
+  const { scenes, groups } = currentState();
+  const names = bank.filter((i) => i !== null).map((i) => groups?.[scenes[i].group]?.name);
   return [...new Set(names)].join(", ");
 }
 

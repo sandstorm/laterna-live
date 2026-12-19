@@ -16,6 +16,7 @@ use crate::api::answer::Answers;
 use crate::api::command::{ControllerView, MeId};
 use crate::api::me_view::MeView;
 use crate::api::wizard::SetupView;
+use crate::ports::SourceKind;
 use crate::show::catalog::Scene;
 use crate::show::route::Route;
 use crate::show::config::{Group, MeName};
@@ -89,8 +90,7 @@ pub struct OutputWindow {
 /// What is known about a scene besides its folder.
 #[derive(Clone, Default, Debug)]
 pub struct SceneInfo {
-    /// "cables", "isf" or "shadertoy"
-    pub kind: &'static str,
+    pub kind: SourceKind,
     /// its controls (the first, for every scene: how strongly the sound moves it)
     pub params: Vec<Param>,
     /// the controls are those its running source offers (a cables patch's are known once it ran)

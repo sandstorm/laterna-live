@@ -73,6 +73,7 @@ export type { ShowState } from "./ShowState.ts";
 export type { Side } from "./Side.ts";
 export type { SoundInput } from "./SoundInput.ts";
 export type { SoundSettings } from "./SoundSettings.ts";
+export type { SourceKind } from "./SourceKind.ts";
 export type { StageTiming } from "./StageTiming.ts";
 export type { Timing } from "./Timing.ts";
 export type { TransitionRate } from "./TransitionRate.ts";

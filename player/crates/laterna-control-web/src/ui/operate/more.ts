@@ -33,7 +33,7 @@ export function renderMore(state: UiState, me: Me): void {
   byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
   for (const button of byId("automix").querySelectorAll<HTMLElement>("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
   byId("editorreload").classList.toggle("on", state.editorReload === "program");
-  byId("editorreload").hidden = !state.editor && !state.entries.some((scene) => scene.kind !== "cables");
+  byId("editorreload").hidden = !state.editor && !state.scenes.some((scene) => scene.kind !== "cables");
   byId("alwaysontop").classList.toggle("on", state.alwaysOnTop);
   byId("alwaysontop").hidden = state.windowMode === "headless";
   const log = byId("log");

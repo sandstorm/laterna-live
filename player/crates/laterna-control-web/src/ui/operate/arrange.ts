@@ -19,7 +19,7 @@ function tools(me: Me): HTMLElement {
   let note = "";
   if (beyond) note = `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
   else if (cols > 8) note = "the APC has the first 8 (blue line)";
-  const picked = currentState().entries.find((scene) => scene.id === selected);
+  const picked = currentState().scenes.find((scene) => scene.id === selected);
   return html`<div class="tools">
     <span>banks of <b>${me.name}</b></span>
     <span>columns</span>
@@ -59,13 +59,13 @@ function freePlace(me: Me, at: Place, extra: string | false): HTMLElement {
 
 /** A bank's row: show it, its name, its places. */
 function bankRow(me: Me, bank: (number | null)[], n: number): HTMLElement {
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   const cols = columnsOf(me);
   const name = nameField("bname", layout().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
   const places = bank.map((i, column) => {
     const at = { bank: n, column };
     const apcEnd = column === 7 && cols > 8 && "apcend";
-    return i !== null ? tile(me, entries[i], at, apcEnd) : freePlace(me, at, apcEnd);
+    return i !== null ? tile(me, scenes[i], at, apcEnd) : freePlace(me, at, apcEnd);
   });
   return html`<div class="lrow" style=${{ gridTemplateColumns: `34px minmax(90px, 1.4fr) repeat(${cols}, minmax(0, 1fr))` }}>
     <button class=${n === bankOf(me) ? "on" : null} title="show this bank" onclick=${() => showBank(n)}>${n + 1}</button>
@@ -76,11 +76,11 @@ function bankRow(me: Me, bank: (number | null)[], n: number): HTMLElement {
 
 /** The scenes below, group by group (those in a bank dimmed), and RESET. */
 function gallery(me: Me, inBanks: Set<number | null>): HTMLElement {
-  const { entries, groups } = currentState();
+  const { scenes, groups } = currentState();
   const stock = (groups ?? []).flatMap((group, g) => {
     const inGroup = columns(g);
     if (!inGroup.length) return [];
-    return [html`<h5>${group.name}</h5>`, ...inGroup.map((i) => tile(me, entries[i], null, inBanks.has(i) && "placed"))];
+    return [html`<h5>${group.name}</h5>`, ...inGroup.map((i) => tile(me, scenes[i], null, inBanks.has(i) && "placed"))];
   });
   const reset = resetAsked
     ? html`<button class="resetall sure" onclick=${() => pressReset(me)}>REALLY RESET?<small>the banks of ${me.name} are arranged anew, group by group</small></button>`

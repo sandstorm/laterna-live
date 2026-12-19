@@ -17,11 +17,11 @@ export type UiState = { build: string, groups: Array<Group>,
 /**
  * the scenes (one column each), in the catalog's order
  */
-entries: Array<Scene>, 
+scenes: Array<Scene>, 
 /**
- * the show's state; Operate reads its layout (`Layout`) from it
+ * the show's state; Operate reads its arrangement from it
  */
-layout: ShowState, mes: Array<Me>, 
+showState: ShowState, mes: Array<Me>, 
 /**
  * the ME Operate works on (index into `mes`)
  */

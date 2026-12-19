@@ -6,6 +6,7 @@ use laterna_core::api::command::{ControllerView, FaderView, MeId};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, SetupView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
+use laterna_core::ports::SourceKind;
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
@@ -78,9 +79,9 @@ fn busy_show() -> Snapshot {
     ];
     let cost = Cost { mean: ms(5), cpu: ms(2), max: ms(9), turn: ms(1), fps: 50.0, gpu: Some(ms(1)) };
     let info = vec![
-        SceneInfo { kind: "cables", params, params_known: true, follow_values: Values::from([("tint".to_string(), ParamValue::Color([0.5; 4]))]), hues: [("tint".to_string(), 0.25)].into(), cost: Some((cost, true)), ..Default::default() },
-        SceneInfo { kind: "isf", auto_restart: AutoRestart(true), note: Some("failed".into()), cost: Some((Cost { gpu: None, ..cost }, false)), ..Default::default() },
-        SceneInfo { kind: "shadertoy", ..Default::default() },
+        SceneInfo { kind: SourceKind::Cables, params, params_known: true, follow_values: Values::from([("tint".to_string(), ParamValue::Color([0.5; 4]))]), hues: [("tint".to_string(), 0.25)].into(), cost: Some((cost, true)), ..Default::default() },
+        SceneInfo { kind: SourceKind::Isf, auto_restart: AutoRestart(true), note: Some("failed".into()), cost: Some((Cost { gpu: None, ..cost }, false)), ..Default::default() },
+        SceneInfo { kind: SourceKind::Shadertoy, ..Default::default() },
     ];
     let question = WizardQuestion::Pick(WizardScreen {
         step: "1 of 2".into(),
@@ -129,14 +130,14 @@ fn state_lists_mes_and_tally() {
     assert_eq!(v["mes"][0]["program"]["scene"], "led/a b");
     assert_eq!(v["mes"][0]["retryIn"], json!({"after": 3}), "whole seconds, rounded up");
     assert_eq!(v["mes"][0]["displayFit"], json!({"hz": 59.94, "fit": "uneven"}));
-    assert_eq!(v["entries"][0]["edit"], "/edit/led/a%20b");
-    assert_eq!(v["entries"][1]["edit"], Value::Null, "only cables has the editor");
-    assert_eq!((&v["entries"][0]["role"], &v["entries"][1]["role"]), (&json!("background"), &json!("key")), "as stored");
-    assert_eq!(v["entries"][1]["autoRestart"], true);
-    assert_eq!(v["entries"][0]["presets"][2], true);
+    assert_eq!(v["scenes"][0]["edit"], "/edit/led/a%20b");
+    assert_eq!(v["scenes"][1]["edit"], Value::Null, "only cables has the editor");
+    assert_eq!((&v["scenes"][0]["role"], &v["scenes"][1]["role"]), (&json!("background"), &json!("key")), "as stored");
+    assert_eq!(v["scenes"][1]["autoRestart"], true);
+    assert_eq!(v["scenes"][0]["presets"][2], true);
     assert_eq!(v["mes"][0]["size"], json!([768, 256]));
     assert_eq!(v["controller"]["bank"], 2, "counted from 1");
-    assert_eq!(serde_json::to_value(state(&Snapshot::default(), &x)).unwrap()["entries"], json!([]));
+    assert_eq!(serde_json::to_value(state(&Snapshot::default(), &x)).unwrap()["scenes"], json!([]));
     let t = timing(&TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() }, FrameRate::per_second(50));
     assert_eq!((t.period_ms, t.work, t.stages[0].name.as_str()), (20.0, 6.0, "clock"), "waiting (clock, display, pace) left out");
 }

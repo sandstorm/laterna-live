@@ -5,11 +5,13 @@ import type { Follow } from "./Follow.ts";
 import type { Param } from "./Param.ts";
 import type { ParamValue } from "./ParamValue.ts";
 import type { Role } from "./Role.ts";
+import type { SceneId } from "./SceneId.ts";
+import type { SourceKind } from "./SourceKind.ts";
 
 /**
  * A scene of the catalog with what its source says about it.
  */
-export type Scene = { id: string, name: string, 
+export type Scene = { id: SceneId, name: string, 
 /**
  * index into `UiState.groups`
  */
@@ -25,11 +27,7 @@ cost: Cost | null,
 /**
  * why it does not run
  */
-note: string | null, 
-/**
- * "cables", "isf", "shadertoy"
- */
-kind: string, params: Array<Param>, 
+note: string | null, kind: SourceKind, params: Array<Param>, 
 /**
  * an image control's choices (the files of the scene's folder and the show's images/); null without one
  */

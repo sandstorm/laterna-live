@@ -35,11 +35,11 @@ export function setColumns(me: Me, cols: number): void {
 
 /** How many scenes are in columns that are not shown. */
 export function scenesBeyond(me: Me): number {
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   const own = layout().banks[me.name]?.slots ?? [];
   return own
     .flatMap((bank) => bank.slice(columnsOf(me)))
-    .filter((id) => id !== null && entries.some((scene) => scene.id === id)).length;
+    .filter((id) => id !== null && scenes.some((scene) => scene.id === id)).length;
 }
 
 /** Bank `n` of the ME is called `name` from now on (empty: by its groups). */
@@ -85,18 +85,18 @@ export function putScene(me: Me, id: string, from: Place | null, to: Place | nul
 /** Every scene into the ME's banks, group by group; one that was hidden on all of the ME's rows gets a button again. */
 function resetBanks(me: Me): void {
   const now = layout();
-  const entries = currentState().entries;
+  const scenes = currentState().scenes;
   // the ME's own visibility, only what it shows
   const own: Record<string, Record<string, boolean>> = {};
   for (const [row, ids] of Object.entries(now.vis[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
   const vis = { ...now.vis, [me.name]: own };
-  for (const scene of entries) {
+  for (const scene of scenes) {
     if (rowsOf(me).some((row) => visible({ ...now, vis }, me, row, scene))) continue;
     for (const row of ["pvw", "pgm"]) (own[row] ??= {})[scene.id] = true;
   }
   const { slots: _dropped, ...rest } = now.banks[me.name] ?? {};
   // as many columns as they all need
-  rest.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= entries.length) ?? 16;
+  rest.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= scenes.length) ?? 16;
   saveLayout({ ...now, vis, banks: { ...now.banks, [me.name]: rest } });
 }
 
