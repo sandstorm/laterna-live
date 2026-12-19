@@ -340,6 +340,18 @@ needs a profile on the show machine first (no GPU here).
 - [ ] laterna-render: `--patch` also takes .fs / image.glsl; help says "10 s + k/60 s" but shaders run at k/60 s;
       flags ignored for shaders without a warning; `bench` only takes patches; shares `content_kinds.rs` by `#[path]`.
 
+## 5c. Restructuring: left over (2026-12-19, see docs/agent-notes/restructure-done-2026-12-19.md)
+
+- [ ] `Switcher::start(config, ports)` in laterna-core: the command loop out of the binary's shell.
+- [ ] show.json through the `Store` port (today the binary calls `laterna_store_folder::show_file`).
+- [ ] `parking_lot` for `lock().unwrap()`; one ring-buffer logger replacing `Log` / `say`.
+- [ ] Decide: commit `shows/*/state.json` or put it in .gitignore.
+- [ ] Naming doubts, not decided: `Owner` (switcher side of `Handle`), `ValueCommand::Live`, window things as
+      `OutputCommand`s, JSON key `"entries"` (code says scenes), `Cmd` next to `MeCommand`, `OutputError::GiveUp`,
+      `ClockThread` / `Workers`, the binary's `live/` folder, core's `show` next to `show_config` / `show_state`,
+      identifiers that point upward (`SWITCHER_VARS`, `wizard::page`, `Stage::Multiview`), user-visible texts that
+      say "switcher". Small cables JS helper names: later.
+
 ## 6. Housekeeping
 
 - [ ] Remove the `CONF_DEBUG_EVAL` hook from `conformance/lib/reference.ts` when no longer needed (or keep, it's opt-in)
