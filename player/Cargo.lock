@@ -1194,6 +1194,7 @@ dependencies = [
  "laterna-algo-beat",
  "laterna-algo-frametime",
  "laterna-base-gl",
+ "laterna-base-log",
  "laterna-base-media",
  "laterna-content",
  "laterna-content-cables",
@@ -1249,6 +1250,14 @@ dependencies = [
 name = "laterna-base-gl"
 version = "0.1.0"
 dependencies = [
+ "parking_lot",
+]
+
+[[package]]
+name = "laterna-base-log"
+version = "0.1.0"
+dependencies = [
+ "log",
  "parking_lot",
 ]
 
@@ -1319,6 +1328,7 @@ name = "laterna-control-apc"
 version = "0.1.0"
 dependencies = [
  "laterna-core",
+ "log",
  "midir",
  "serde_json",
 ]
@@ -1329,6 +1339,7 @@ version = "0.1.0"
 dependencies = [
  "cap-std",
  "laterna-core",
+ "log",
  "parking_lot",
  "percent-encoding",
  "serde_json",
@@ -1344,6 +1355,7 @@ dependencies = [
  "laterna-base-media",
  "laterna-core",
  "libc",
+ "log",
  "parking_lot",
  "percent-encoding",
  "serde_json",
@@ -1359,6 +1371,7 @@ dependencies = [
  "laterna-algo-beat",
  "laterna-algo-frametime",
  "laterna-base-gl",
+ "laterna-base-log",
  "laterna-base-media",
  "laterna-content",
  "libc",
@@ -1411,6 +1424,7 @@ name = "laterna-store-folder"
 version = "0.1.0"
 dependencies = [
  "laterna-core",
+ "log",
  "serde_json",
  "tempfile",
 ]

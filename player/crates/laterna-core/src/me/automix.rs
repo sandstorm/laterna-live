@@ -133,7 +133,7 @@ impl super::Me {
             Some(m) => m.every = every,
             None => self.automix = Some(Automix::new(every, self.program.pvw.is_some())),
         }
-        self.say(if every == 0 { "automix off".to_string() } else { format!("automix: another background every {} beats", every) });
+        log::info!("{}: {}", self.name, if every == 0 { "automix off".to_string() } else { format!("automix: another background every {} beats", every) });
     }
 
     /// What automix does now, if it is on and it is time.

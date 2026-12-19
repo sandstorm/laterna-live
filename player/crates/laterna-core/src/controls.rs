@@ -183,7 +183,7 @@ impl Controls {
 
     fn follow(&self, id: &str, name: &str, to: &Value) {
         if let Err(e) = self.set_follow(id, name, to) {
-            eprintln!("{} {}: {}", id, name, e);
+            log::warn!("{} {}: {}", id, name, e);
         }
     }
 
@@ -356,10 +356,10 @@ mod tests {
             }
             unreachable!()
         };
-        let a = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: false, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
+        let a = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: false, held: false }, gl.share_group()).unwrap();
         controls.set_param("video/02-glow", "level", json!(1.0));
         assert_eq!(red(&a), 255, "live on the running copy");
-        let b = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
+        let b = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
         assert_eq!(red(&b), 255, "a new copy starts with it");
         drop((a, b));
 
@@ -375,7 +375,7 @@ mod tests {
         let up = json!({"mode": "audio", "band": "all", "from": 0.5, "to": 1.0});
         controls.set_follow("video/02-glow", "level", &up).unwrap();
         assert!(controls.set_follow("video/02-glow", "level", &json!({"mode": "nope"})).is_err());
-        let c = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
+        let c = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
         assert!((127..=128).contains(&red(&c)), "silence: where it starts");
         assert_eq!(controls.follow_values("video/02-glow")["level"], json!(0.5));
         drop(c);

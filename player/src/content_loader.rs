@@ -48,7 +48,7 @@ mod tests {
 
     fn spawn(file: &Path, size: (i32, i32), scale: RenderScale, gl: &OffscreenGlContext) -> SourceThread {
         let spec = SourceSpec { name: "s".into(), file: file.into(), loader: Arc::new(ContentKinds), size, scale, held: false };
-        SourceThread::spawn(spec, gl.share_group(), Default::default(), String::new()).unwrap()
+        SourceThread::spawn(spec, gl.share_group()).unwrap()
     }
 
     /// The example shaders in shows/shaders load and render.

@@ -52,7 +52,7 @@ impl Drop for Running {
 
 impl Shell {
     pub(super) fn snap(&mut self) {
-        let Some(dir) = self.opts.snap_dir.clone() else { return self.say("snap: no --snap <dir>") };
+        let Some(dir) = self.opts.snap_dir.clone() else { return log::info!("snap: no --snap <dir>") };
         let _ = std::fs::create_dir_all(&dir);
         let Some(r) = &self.running else { return };
         let (mw, mh) = r.mv_size;
@@ -68,8 +68,8 @@ impl Shell {
         let flipped: Vec<u8> = px.chunks((mw * 4) as usize).rev().flatten().copied().collect();
         let file = dir.join(format!("snap_{}.png", self.snaps));
         match std::fs::write(&file, laterna_base_media::png::encode_rgba(mw as u32, mh as u32, &flipped)) {
-            Ok(()) => self.say(format!("snap: {}", file.display())),
-            Err(e) => self.say(format!("{}: {}", file.display(), e)),
+            Ok(()) => log::info!("snap: {}", file.display()),
+            Err(e) => log::info!("{}: {}", file.display(), e),
         }
     }
 
@@ -209,13 +209,13 @@ impl Shell {
         match res {
             Ok(()) if shown => {
                 if self.mv_down.take().is_some() {
-                    self.say("multiview: back");
+                    log::info!("multiview: back");
                 }
             }
             Ok(()) => {}
             Err(e) => {
                 if self.mv_down.is_none() {
-                    self.say(format!("multiview: {} (the MEs go on)", e));
+                    log::info!("multiview: {} (the MEs go on)", e);
                 }
                 self.mv_down = Some(Instant::now() + Duration::from_secs(1));
                 down.get_or_insert(format!("multiview: {}", e));

@@ -4,16 +4,14 @@
 //! The files: ~/Library/Logs/laterna/live.log (macOS), ~/.local/state/laterna/live.log (Linux); the runs
 //! before it are live.1.log to live.5.log.
 
-use std::fs::File;
-use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
-use super::me::{MeView, Log};
+use super::me::MeView;
 use laterna_algo_frametime::Stage;
 
 const KEPT: usize = 5;
@@ -22,55 +20,28 @@ const HANGS: Duration = Duration::from_secs(3);
 /// A patch that loads for this long is said to.
 const LOADS_LONG: Duration = Duration::from_secs(10);
 
-static FILE: OnceLock<(Mutex<File>, Instant)> = OnceLock::new();
-
 fn folder() -> Option<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME")?);
     Some(if cfg!(target_os = "macos") { home.join("Library/Logs/laterna") } else { home.join(".local/state/laterna") })
 }
 
-/// Starts this run's file; its path. None: it cannot be written (the terminal still shows the log).
-pub fn open_log() -> Option<PathBuf> {
+/// The logger from now on: the lines of laterna's own crates to the terminal and, with `file`, to this run's file
+/// (its path, if it can be written).
+pub fn install(file: bool) -> Option<PathBuf> {
+    let (file, path) = file.then(open_log).flatten().unzip();
+    let _ = laterna_base_log::install(laterna_base_log::Settings { keep: 200, only: "laterna", stderr: true, file, ..Default::default() });
+    path
+}
+
+/// This run's file, the runs before renamed.
+fn open_log() -> Option<(std::fs::File, PathBuf)> {
     let dir = folder()?;
     std::fs::create_dir_all(&dir).ok()?;
     let name = |k: usize| dir.join(if k == 0 { "live.log".into() } else { format!("live.{}.log", k) });
     for k in (0..KEPT).rev() {
         let _ = std::fs::rename(name(k), name(k + 1));
     }
-    let f = File::create(name(0)).ok()?;
-    FILE.set((Mutex::new(f), Instant::now())).ok()?;
-    Some(name(0))
-}
-
-/// The `log` crate's logger: the lines of laterna's own crates to the terminal and the log file.
-struct Lines;
-
-impl log::Log for Lines {
-    fn enabled(&self, m: &log::Metadata) -> bool {
-        m.target().starts_with("laterna")
-    }
-    fn log(&self, r: &log::Record) {
-        if self.enabled(r.metadata()) {
-            let s = r.args().to_string();
-            eprintln!("{}", s);
-            write(&s);
-        }
-    }
-    fn flush(&self) {}
-}
-
-/// Logs to the terminal and the file from now on.
-pub fn install() {
-    if log::set_logger(&Lines).is_ok() {
-        log::set_max_level(log::LevelFilter::Info);
-    }
-}
-
-/// A line of the log, with the seconds since the start.
-pub fn write(s: &str) {
-    if let Some((f, start)) = FILE.get() {
-        let _ = writeln!(f.lock(), "{:9.3} {}", start.elapsed().as_secs_f64(), s);
-    }
+    Some((std::fs::File::create(name(0)).ok()?, name(0)))
 }
 
 /// Something that should get somewhere all the time.
@@ -135,7 +106,7 @@ impl Drop for Watchdog {
     }
 }
 
-pub fn start(watched: Vec<Watched>, log: Log) -> Watchdog {
+pub fn start(watched: Vec<Watched>) -> Watchdog {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
     let thread = std::thread::Builder::new().name("watchdog".into()).spawn(move || {
@@ -146,7 +117,7 @@ pub fn start(watched: Vec<Watched>, log: Log) -> Watchdog {
                 // (not waited for: what hangs may hold it)
                 let loading = w.view.as_ref().and_then(|v| v.try_lock().map(|v| v.loading.clone()));
                 for l in s.look(w, w.mark.load(Ordering::Relaxed), loading, Instant::now()) {
-                    super::me::say(&log, l);
+                    log::warn!("{}", l);
                 }
             }
         }

@@ -1,0 +1,9 @@
+[package]
+name = "laterna-base-log"
+version = "0.1.0"
+edition = "2021"
+description = "The log crate's lines kept in a ring of the last ones, each also written to stderr and a file"
+
+[dependencies]
+log = "0.4"
+parking_lot = "0.12"

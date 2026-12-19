@@ -130,20 +130,8 @@ impl Drop for MeHandle {
     }
 }
 
-pub type Log = Arc<Mutex<VecDeque<String>>>;
-
-/// A line for the log in the view (the last 200), also to the `log` crate's logger (target: this module).
-pub fn say(log: &Log, s: String) {
-    log::info!("{}", s);
-    let mut l = log.lock();
-    l.push_back(s);
-    while l.len() > 200 {
-        l.pop_front();
-    }
-}
-
 /// Starts the ME thread; returns once its context, outputs and frame textures exist (or failed).
-pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>, log: Log, prefix: bool) -> Result<MeHandle, String> {
+pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>) -> Result<MeHandle, String> {
     let (tx, rx) = channel();
     let (ready_tx, ready_rx) = channel::<Result<Arc<Frames>, String>>();
     let view = Arc::new(Mutex::new(MeView::default()));
@@ -152,9 +140,8 @@ pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs
     let thread = std::thread::Builder::new()
         .name(format!("ME {}", spec.name))
         .spawn(move || {
-            let tag = if prefix { format!("{}: ", spec.name) } else { String::new() };
             let guard = gl::serial();
-            let me = Me::new(spec, group, settings, make_outputs, log, view2, tag);
+            let me = Me::new(spec, group, settings, make_outputs, view2);
             if guard.is_some() {
                 if let Ok(b) = &me {
                     b.gl.release_current();
@@ -244,16 +231,14 @@ struct Me {
     width: i32,
     height: i32,
     started: Instant,
-    log: Log,
-    tag: String,
     view: Arc<Mutex<MeView>>,
     frame: u64,
 }
 
 impl Me {
-    fn new(spec: MeSpec, group: ShareGroup, s: MeSettings, make_outputs: Arc<dyn OutputFactory>, log: Log, view: Arc<Mutex<MeView>>, tag: String) -> Result<Me, String> {
+    fn new(spec: MeSpec, group: ShareGroup, s: MeSettings, make_outputs: Arc<dyn OutputFactory>, view: Arc<Mutex<MeView>>) -> Result<Me, String> {
         // the outputs first: a DeckLink mode decides the frame size
-        let outputs = MeOutputs::open(&spec.routes, make_outputs, &log, &tag);
+        let outputs = MeOutputs::open(&spec.name, &spec.routes, make_outputs);
         let feeds = Feeds::new(&spec.routes);
         let (width, height) = frame_size(&spec.config, outputs.sizes())?;
         let gl = OffscreenGlContext::new_shared(&group, width, height)?;
@@ -303,12 +288,10 @@ impl Me {
             width,
             height,
             started: Instant::now(),
-            log,
-            tag,
             view,
             frame: 0,
         };
-        b.say(format!("{}x{} on {}", width, height, b.gl.gl.string(gl::RENDERER)));
+        log::info!("{}: {}x{} on {}", b.name, width, height, b.gl.gl.string(gl::RENDERER));
         b.power_up();
         Ok(b)
     }
@@ -327,10 +310,6 @@ impl Me {
         if self.program.loading.is_empty() {
             self.cue(self.scenes.iter().position(|e| !key_by_name(&e.name)).unwrap_or(0));
         }
-    }
-
-    fn say(&self, s: impl Into<String>) {
-        say(&self.log, format!("{}{}", self.tag, s.into()));
     }
 
     fn index_of(&self, id: &str) -> Option<usize> {
@@ -375,7 +354,7 @@ impl Me {
             };
             drop(guard);
             if let Err(e) = res {
-                self.say(format!("stopped: {}", e));
+                log::warn!("{}: stopped: {}", self.name, e);
                 self.view.lock().error = Some(e);
                 // keep the thread (and its frames) until its handle is dropped
                 for c in rx.iter() {
@@ -448,7 +427,7 @@ impl Me {
                 Cmd::Identify(asked) => {
                     let mine = asked.into_iter().filter(|a| a.route.me == self.name).collect();
                     if let Err(e) = self.outputs.identify.set(&self.gl.gl, mine, (self.width, self.height), self.pacing.fps_cfg) {
-                        self.say(format!("test image: {}", e));
+                        log::warn!("{}: test image: {}", self.name, e);
                     }
                 }
                 Cmd::Quit => return true,
@@ -569,14 +548,15 @@ impl Me {
         let Some(w) = self.health.end_frame(dt, late) else { return };
         self.pacing.fps = w.fps as f64;
         if w.late > 0 {
-            self.say(format!(
-                "{} late frame{} in the last second ({:.0} fps, the longest {:.0} ms; the busiest frame, ms: {})",
+            log::info!(
+                "{}: {} late frame{} in the last second ({:.0} fps, the longest {:.0} ms; the busiest frame, ms: {})",
+                self.name,
                 w.late,
                 if w.late == 1 { "" } else { "s" },
                 w.fps,
                 w.worst_ms,
                 timing::describe(&w.worst)
-            ));
+            );
         }
         let cause = self.drop_cause(&w);
         self.health.end_second(cause);
@@ -664,6 +644,7 @@ pub(crate) mod tests {
     use crate::clock::Clock;
     use crate::sources::Ask;
     use crate::command::{KeyCommand, SceneId};
+    use crate::testing::{capture_log, log_lines};
 
     /// Outputs that keep their frames in memory.
     pub(crate) fn recording() -> Arc<dyn OutputFactory> {
@@ -682,7 +663,7 @@ pub(crate) mod tests {
         let show = test_show();
         let e = show.catalog.scenes().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
-        let src = show.sources.source(Ask { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
+        let src = show.sources.source(Ask { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
         let until = Instant::now() + Duration::from_secs(5);
         while src.status() != crate::source::Status::Ready && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(20));
@@ -722,7 +703,7 @@ pub(crate) mod tests {
             show.state.set_last_on("A", want.clone());
             let settings = MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: Default::default(), master: true, reader: 0 };
             let spec = MeSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
-            let a = start(spec, gl.share_group(), settings, recording(), Default::default(), false).unwrap();
+            let a = start(spec, gl.share_group(), settings, recording()).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
             while a.view.lock().on() != Some(want.clone()) {
                 assert!(Instant::now() < until, "{:?} is not {:?}", a.view.lock().on(), want);
@@ -743,12 +724,12 @@ pub(crate) mod tests {
         assert!(show.state.per_frame().restart(&show.catalog.scenes()[key], show.catalog.groups()));
         let clock = Arc::new(Clock::default());
         let gl = OffscreenGlContext::new(16, 16).unwrap();
-        let log: Log = Default::default();
+        capture_log();
         let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
         let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str| MeSpec { name: name.into(), folder: None, config: config.clone(), routes: vec![], window: None };
-        let a = start(spec("A"), gl.share_group(), settings(0), recording(), log.clone(), true).unwrap();
-        let b = start(spec("B"), gl.share_group(), settings(1), recording(), log.clone(), true).unwrap();
+        let a = start(spec("A"), gl.share_group(), settings(0), recording()).unwrap();
+        let b = start(spec("B"), gl.share_group(), settings(1), recording()).unwrap();
         for h in [&a, &b] {
             h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Source(scene(key)))));
         }
@@ -777,7 +758,7 @@ pub(crate) mod tests {
         a.send(Cmd::Me(MeCommand::Cut));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(a.view.lock().pgm.as_ref().map(|p| p.0.clone()).as_deref(), Some(id.as_str()));
-        let log_text = log.lock().iter().cloned().collect::<Vec<_>>().join("\n");
+        let log_text = log_lines();
         assert!(!log_text.contains("not loaded yet"), "{}", log_text);
         let t0 = clock.now();
         std::thread::sleep(Duration::from_millis(300));
@@ -805,7 +786,7 @@ pub(crate) mod tests {
         a.send(Cmd::Me(MeCommand::Cue("no/such".into())));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(rows(&a).1, Some(third.clone()), "an unknown id does nothing");
-        assert!(log.lock().iter().any(|l| l.contains("no/such: no such scene")));
+        assert!(log_lines().contains("no/such: no such scene"));
         // the scene on air can be cued too (as on an ATEM): on both rows
         a.send(Cmd::Me(MeCommand::Cue(scene(key))));
         std::thread::sleep(Duration::from_millis(200));

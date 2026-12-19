@@ -12,7 +12,6 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use super::me::{say, Log};
 use laterna_core::catalog::{Catalog, Scene};
 use laterna_core::handle::Handle;
 use laterna_core::snapshot::MeView;
@@ -49,10 +48,10 @@ impl Drop for Thumbnails {
 }
 
 /// `mes`: the MEs' names and sizes; `show`: what they are doing.
-pub fn start(catalog: Arc<Catalog>, root: PathBuf, mes: Vec<(String, (i32, i32))>, show: Handle, log: Log) -> Thumbnails {
+pub fn start(catalog: Arc<Catalog>, root: PathBuf, mes: Vec<(String, (i32, i32))>, show: Handle) -> Thumbnails {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
-    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&catalog, &root, &mes, &show, &log, &st)).ok();
+    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&catalog, &root, &mes, &show, &st)).ok();
     Thumbnails { stop, thread }
 }
 
@@ -94,7 +93,7 @@ fn gave_none(patch: &Path) -> bool {
     matches!((time(&patch.with_file_name(NONE)), time(patch)), (Some(none), Some(patch)) if none >= patch)
 }
 
-fn run(catalog: &Catalog, root: &Path, mes: &[(String, (i32, i32))], show: &Handle, log: &Log, stop: &AtomicBool) {
+fn run(catalog: &Catalog, root: &Path, mes: &[(String, (i32, i32))], show: &Handle, stop: &AtomicBool) {
     // laterna-render, next to this executable (laterna:build puts both into target/release)
     let Some(exe) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("laterna-render"))) else { return };
     if !wait(AFTER, stop) {
@@ -104,7 +103,7 @@ fn run(catalog: &Catalog, root: &Path, mes: &[(String, (i32, i32))], show: &Hand
     if todo.is_empty() {
         return;
     }
-    say(log, format!("screenshots: {} patches have none; making them in the background while the show is quiet", todo.len()));
+    log::info!("screenshots: {} patches have none; making them in the background while the show is quiet", todo.len());
     let (mut made, mut without) = (0, vec![]);
     for e in &todo {
         if !wait_quiet(show, stop) {
@@ -129,7 +128,7 @@ fn run(catalog: &Catalog, root: &Path, mes: &[(String, (i32, i32))], show: &Hand
             }
         }
     }
-    say(log, format!("screenshots: {} made{}", made, if without.is_empty() { String::new() } else { format!("; none for {}", without.join(", ")) }));
+    log::info!("screenshots: {} made{}", made, if without.is_empty() { String::new() } else { format!("; none for {}", without.join(", ")) });
 }
 
 /// The picture size a group's patches are most likely made for: that of the ME called like its folder, else the largest.

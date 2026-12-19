@@ -189,7 +189,7 @@ impl Me {
     /// The ME's own code crashed: it goes on with the next frame, `MeView::warnings` has it for a while.
     pub(super) fn crash(&mut self, e: String) {
         if self.health.crashes <= 1 {
-            self.say(format!("{} (the ME goes on)", e));
+            log::warn!("{}: {} (the ME goes on)", self.name, e);
         }
         self.health.crashed(e);
     }
@@ -212,10 +212,10 @@ impl Me {
         }
         self.health.noted = crashed.iter().map(|(n, _)| n.clone()).collect();
         for n in stuck.iter().filter(|n| !self.health.stuck.contains(n)) {
-            self.say(format!("{}: hangs (a frame takes more than 3 s; its last frame stays, cue it again for a new copy)", n));
+            log::warn!("{}: {}: hangs (a frame takes more than 3 s; its last frame stays, cue it again for a new copy)", self.name, n);
         }
         for n in self.health.stuck.iter().filter(|n| !stuck.contains(n)) {
-            self.say(format!("{}: no longer hangs", n));
+            log::info!("{}: {}: no longer hangs", self.name, n);
         }
         self.health.stuck = stuck;
         let mut v = self.outputs.warnings();

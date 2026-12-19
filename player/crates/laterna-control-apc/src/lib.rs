@@ -98,7 +98,7 @@ impl Drop for Running {
 }
 
 /// Looks for the device (now and every two seconds) and runs it.
-pub fn start(show: Handle, say: impl Fn(String) + Send + 'static) -> Running {
+pub fn start(show: Handle) -> Running {
     let stop = Arc::new(AtomicBool::new(false));
     let mut s = Surface::new(show);
     let st = stop.clone();
@@ -114,14 +114,14 @@ pub fn start(show: Handle, say: impl Fn(String) + Send + 'static) -> Running {
                     match (&conn, present) {
                         (None, Some(_)) => match Conn::open() {
                             Ok(c) => {
-                                say(format!("controller: {}", c.name));
+                                log::info!("controller: {}", c.name);
                                 s.connected(&c.name);
                                 conn = Some(c);
                             }
-                            Err(e) => say(format!("controller: {}", e)),
+                            Err(e) => log::warn!("controller: {}", e),
                         },
                         (Some(c), None) => {
-                            say(format!("controller gone: {}", c.name));
+                            log::info!("controller gone: {}", c.name);
                             conn = None;
                             s.disconnected();
                         }

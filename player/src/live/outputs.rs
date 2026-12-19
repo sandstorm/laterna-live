@@ -11,7 +11,7 @@ use laterna_core::snapshot::OutputWindow;
 use serde_json::{json, Map, Value};
 
 use super::decklink_wizard::{Setup, Wizard};
-use super::me::{self, Cmd, Log};
+use super::me::{self, Cmd};
 use super::route::{Route, Sink};
 
 /// What applying a routing works with.
@@ -25,7 +25,6 @@ pub struct Outputs {
     /// the DeckLink wizard (None: built without DeckLink) and its run
     pub wizard: Option<Wizard>,
     pub setup: Setup,
-    pub log: Log,
 }
 
 /// A routing as the switcher carries it out: the routes (output windows on or off as asked), the output windows
@@ -122,7 +121,7 @@ pub mod tests {
 
     /// The routing of one ME "A" whose command channel is `tx`.
     pub fn outputs_with(me: &str, tx: Sender<Cmd>) -> Outputs {
-        Outputs { mes: vec![(me.into(), tx)], routes: Default::default(), show_file: None, wizard: None, setup: Default::default(), log: Default::default() }
+        Outputs { mes: vec![(me.into(), tx)], routes: Default::default(), show_file: None, wizard: None, setup: Default::default() }
     }
 
     fn window(me: &str) -> Route {

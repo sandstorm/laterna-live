@@ -216,7 +216,7 @@ impl Me {
                 self.keys[k].state.cut();
                 self.keys[k].state.tie = false;
                 self.start_keys();
-                self.say(format!("KEY {} {}", k + 1, if self.keys[k].state.on { "on air" } else { "off" }));
+                log::info!("{}: KEY {} {}", self.name, k + 1, if self.keys[k].state.on { "on air" } else { "off" });
             }
             KeyCommand::Auto => {
                 let d = &mut self.keys[k];
@@ -225,7 +225,7 @@ impl Me {
                     d.auto(rate);
                     d.state.tie = false;
                     self.start_keys();
-                    self.say(format!("KEY {} AUTO {:.2} s ({})", k + 1, rate, if self.keys[k].state.on { "on" } else { "off" }));
+                    log::info!("{}: KEY {} AUTO {:.2} s ({})", self.name, k + 1, rate, if self.keys[k].state.on { "on" } else { "off" });
                 }
             }
             KeyCommand::Tie => self.keys[k].state.tie = !self.keys[k].state.tie,

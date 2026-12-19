@@ -102,7 +102,7 @@ impl Shell {
         }
         o.visible = true;
         for s in said {
-            self.say(s);
+            log::info!("{}", s);
         }
         Ok(())
     }
@@ -125,7 +125,7 @@ impl Shell {
             }
         }
         for s in said {
-            self.say(s);
+            log::info!("{}", s);
         }
     }
 
@@ -147,11 +147,11 @@ impl Shell {
             }
             Err(e) => format!("{}: output display: {}", b.h.name, e),
         };
-        self.say(text);
+        log::info!("{}", text);
     }
     #[cfg(not(target_os = "macos"))]
     pub(super) fn display_rate(&mut self, _: usize) {
-        self.say("the display's refresh rate is set in the system's settings here");
+        log::info!("the display's refresh rate is set in the system's settings here");
     }
 
     /// The show runs at this rate from now on: its internal clock, the MEs without a rate of their own (one with a
@@ -183,7 +183,7 @@ impl Shell {
             }
         }
         for s in said {
-            self.say(s);
+            log::info!("{}", s);
         }
     }
 
@@ -194,7 +194,7 @@ impl Shell {
             return;
         }
         if self.clock_thread.is_some() {
-            return self.say("the show has an internal clock: its frame rate is set on the Outputs page");
+            return log::info!("the show has an internal clock: its frame rate is set on the Outputs page");
         }
         self.opts.fps = hz;
         // an ME with a DeckLink card keeps the card's rate
@@ -202,7 +202,7 @@ impl Shell {
             b.fps = hz;
             b.h.send(Cmd::Fps(hz));
         }
-        self.say(format!("the show runs at {} fps until it ends (show.json: \"fps\": {})", hz, hz));
+        log::info!("the show runs at {} fps until it ends (show.json: \"fps\": {})", hz, hz);
     }
 
 }

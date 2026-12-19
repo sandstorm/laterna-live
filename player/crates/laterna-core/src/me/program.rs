@@ -172,9 +172,9 @@ impl Me {
         let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyKey(_));
         self.program.loading.retain(|(_, d)| !d.same_place(dest));
         let ask = Ask { scene: &e, size: (self.width, self.height), scale: self.per_frame.scale(&e.id), fresh, held };
-        match self.show.sources.source(ask, self.group, self.log.clone(), self.tag.clone()) {
+        match self.show.sources.source(ask, self.group) {
             Ok(s) => self.program.loading.push((s, dest)),
-            Err(err) => self.say(format!("{}: {}", e.id, err)),
+            Err(err) => log::warn!("{}: {}: {}", self.name, e.id, err),
         }
     }
 
@@ -190,7 +190,7 @@ impl Me {
             }
             let (s, dest) = self.program.loading.remove(k);
             if let Status::Failed(err) = status {
-                self.say(format!("{}: {}", s.name, err));
+                log::warn!("{}: {}: {}", self.name, s.name, err);
                 self.show.sources.set_note(&s.name, Some(err));
                 continue;
             }
@@ -217,12 +217,12 @@ impl Me {
                     let name = s.name.clone();
                     p.pgm = Some(s);
                     p.pgm_stale = false;
-                    self.say(format!("on air: {}", name));
+                    log::info!("{}: on air: {}", self.name, name);
                 }
                 Dest::KeyLayer(k) => {
                     let name = s.name.clone();
                     self.keys[k].set_source(s);
-                    self.say(format!("KEY {}: {}", k + 1, name));
+                    log::info!("{}: KEY {}: {}", self.name, k + 1, name);
                 }
                 Dest::RestartCopy => {
                     if p.pvw.as_ref().is_some_and(|v| v.name == s.name) {
@@ -245,7 +245,7 @@ impl Me {
             return;
         }
         if self.program.transition.auto.is_some() {
-            return self.say("AUTO in progress: cue after the transition");
+            return log::info!("{}: AUTO in progress: cue after the transition", self.name);
         }
         let name = self.scenes[i].id.clone();
         let p = &mut self.program;
@@ -257,7 +257,7 @@ impl Me {
         if runs(&p.pgm, &name) {
             p.loading.retain(|(_, d)| !matches!(d, Dest::Pvw { .. }));
             p.pvw = p.pgm.clone();
-            return self.say(format!("cued: {} (also on air)", name));
+            return log::info!("{}: cued: {} (also on air)", self.name, name);
         }
         self.load(i, Dest::Pvw { reloaded: false }, false);
     }
@@ -266,7 +266,7 @@ impl Me {
     fn program(&mut self, i: usize) {
         let name = self.scenes[i].id.clone();
         if self.program.transition.auto.is_some() {
-            return self.say("AUTO in progress");
+            return log::info!("{}: AUTO in progress", self.name);
         }
         if runs(&self.program.pgm, &name) {
             return;
@@ -277,7 +277,7 @@ impl Me {
             self.take_fresh();
             self.program.pgm = self.program.pvw.clone();
             self.program.pgm_stale = false;
-            return self.say(format!("on air: {}", name));
+            return log::info!("{}: on air: {}", self.name, name);
         }
         self.load(i, Dest::Pgm, false);
     }
@@ -289,7 +289,7 @@ impl Me {
         let Some(name) = p.pvw.as_ref().map(|v| v.name.clone()) else { return };
         match p.restart_copy.take(&name) {
             Taken::Ready(f) => p.pvw = Some(f),
-            Taken::NotYet => self.say(format!("{}: its fresh copy is not loaded yet, it goes on air as it runs", name)),
+            Taken::NotYet => log::info!("{}: {}: its fresh copy is not loaded yet, it goes on air as it runs", self.name, name),
             Taken::None => {}
         }
         if let Some(s) = self.program.pvw.as_ref().filter(|s| s.held()) {
@@ -365,7 +365,7 @@ impl Me {
             if busy || !self.program.rescaled.insert((name.clone(), sc)) {
                 continue;
             }
-            self.say(format!("{}: rendering at {}", name, match sc.div { 1 => "full size", 2 => "half size", _ => "a quarter of the size" }));
+            log::info!("{}: {}: rendering at {}", self.name, name, match sc.div { 1 => "full size", 2 => "half size", _ => "a quarter of the size" });
             self.load(i, dest, false);
         }
     }
@@ -382,13 +382,13 @@ impl Me {
         let stale = std::mem::take(&mut p.pgm_stale);
         p.transition.auto = None;
         let name = |s: &Option<Arc<SourceThread>>| s.as_ref().map_or("black".to_string(), |s| s.name.clone());
-        self.say(format!("on air: {} (preview: {})", name(&self.program.pgm), name(&self.program.pvw)));
+        log::info!("{}: on air: {} (preview: {})", self.name, name(&self.program.pgm), name(&self.program.pvw));
         // the scene that went off air runs on, on preview (restart on take: `arm` loads its next fresh copy);
         // saved in the editor while it was on air: loaded again (unless something was cued)
         let name = self.program.pvw.as_ref().map(|s| s.name.clone()).filter(|_| stale);
         if let Some(name) = name {
             if let (Some(i), false) = (self.index_of(&name), self.program.cueing()) {
-                self.say(format!("{}: saved while on air, reloading on preview", name));
+                log::info!("{}: {}: saved while on air, reloading on preview", self.name, name);
                 self.load(i, Dest::Pvw { reloaded: true }, true);
             }
         }
@@ -425,7 +425,7 @@ impl Me {
         let Some(i) = self.index_of(name) else { return };
         for k in 0..self.keys.len() {
             if self.keys[k].src.as_ref().is_some_and(|s| s.name == name) {
-                self.say(format!("saved {}: reloading on KEY {}", name, k + 1));
+                log::info!("{}: saved {}: reloading on KEY {}", self.name, name, k + 1);
                 self.load(i, Dest::KeyLayer(k), false);
             }
         }
@@ -434,16 +434,16 @@ impl Me {
         let on_pgm = self.program.pgm.as_ref().is_some_and(|s| s.name == name);
         if on_pgm && (!pgm_too || auto) {
             self.program.pgm_stale = true;
-            self.say(format!("saved {} (on air: not reloaded now, but when it goes back to preview)", name));
+            log::info!("{}: saved {} (on air: not reloaded now, but when it goes back to preview)", self.name, name);
         } else if on_pgm {
-            self.say(format!("saved {}: reloading on air", name));
+            log::info!("{}: saved {}: reloading on air", self.name, name);
             self.load(i, Dest::Pgm, false);
         }
         if on_pvw && !auto {
-            self.say(format!("saved {}: reloading on preview", name));
+            log::info!("{}: saved {}: reloading on preview", self.name, name);
             self.load(i, Dest::Pvw { reloaded: true }, false);
         } else if !on_pgm && !self.keys.iter().any(|d| d.src.as_ref().is_some_and(|s| s.name == name)) {
-            self.say(format!("saved {}", name));
+            log::info!("{}: saved {}", self.name, name);
         }
     }
 
@@ -451,7 +451,7 @@ impl Me {
     pub(super) fn scene(&self, id: &SceneId) -> Option<usize> {
         let i = self.index_of(id.as_str());
         if i.is_none() {
-            self.say(format!("{}: no such scene (rescanned?)", id.as_str()));
+            log::warn!("{}: {}: no such scene (rescanned?)", self.name, id.as_str());
         }
         i
     }
@@ -472,13 +472,13 @@ impl Me {
             MeCommand::Cut => {
                 if self.program.transition.auto.is_some() {
                     // the running AUTO ends at once (its tied keys too)
-                    self.say("CUT");
+                    log::info!("{}: CUT", self.name);
                     for d in self.keys.iter_mut().filter(|d| d.state.tie) {
                         d.state.finish_fade();
                     }
                     self.swap();
                 } else if self.program.pvw.is_some() || self.tied() {
-                    self.say("CUT");
+                    log::info!("{}: CUT", self.name);
                     self.cut_tied();
                     if self.program.pvw.is_some() {
                         self.swap();
@@ -494,7 +494,7 @@ impl Me {
                             self.swap();
                         }
                     } else {
-                        self.say(format!("AUTO {:.2} s", rate));
+                        log::info!("{}: AUTO {:.2} s", self.name, rate);
                         for d in self.keys.iter_mut().filter(|d| d.state.tie) {
                             d.auto(rate);
                         }
@@ -515,7 +515,7 @@ impl Me {
             MeCommand::Ftb => {
                 let t = &mut self.program.transition;
                 t.ftb_on = !t.ftb_on;
-                self.say(if self.program.transition.ftb_on { "FTB: to black" } else { "FTB: back" });
+                log::info!("{}: {}", self.name, if self.program.transition.ftb_on { "FTB: to black" } else { "FTB: back" });
             }
             MeCommand::RateUp => self.program.transition.rate = (self.program.transition.rate + 0.25).min(10.0),
             MeCommand::RateDown => self.program.transition.rate = (self.program.transition.rate - 0.25).max(0.0),

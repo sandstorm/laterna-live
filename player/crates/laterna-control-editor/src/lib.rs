@@ -469,7 +469,7 @@ fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
         "checkNumAssetPatches" => ok(json!({"countPatches": 0, "countOps": 0})),
         "errorReport" | "opSaveLayout" | "toggleFav" | "setProjectName" => ok(json!({})),
         _ => {
-            eprintln!("editor: no handler for {}", cmd);
+            log::warn!("editor: no handler for {}", cmd);
             err(&format!("not available in the switcher's editor: {}", cmd), "info")
         }
     }
@@ -486,7 +486,7 @@ fn save_settings(file: Option<&Path>, s: &Value) {
     if let Some(f) = file {
         let _ = f.parent().map(std::fs::create_dir_all);
         if let Err(e) = std::fs::write(&f, s.to_string()) {
-            eprintln!("editor: could not keep the settings in {}: {}", f.display(), e);
+            log::warn!("editor: could not keep the settings in {}: {}", f.display(), e);
         }
     }
 }

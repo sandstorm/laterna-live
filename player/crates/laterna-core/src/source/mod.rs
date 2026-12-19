@@ -41,7 +41,6 @@ use crate::content_loader::ContentLoader;
 use crate::beat::{Beat, Follow};
 use crate::clock::Tick;
 use crate::frame_ring::{FrameRing, RING};
-use crate::me::Log;
 pub use crate::show_state::{FrameRateCap, RenderScale};
 
 #[derive(Clone, PartialEq, Debug)]
@@ -166,14 +165,14 @@ pub struct SourceThread {
 
 impl SourceThread {
     /// Starts loading on a new thread (returns at once; see `status`).
-    pub fn spawn(spec: SourceSpec, group: ShareGroup, log: Log, tag: String) -> Result<SourceThread, String> {
+    pub fn spawn(spec: SourceSpec, group: ShareGroup) -> Result<SourceThread, String> {
         let shared = Arc::new(ThreadLink { state: Mutex::new(SourceState::new(spec.held)), wake: Condvar::new(), frames: FrameRing::default() });
         let (sh, name, scale) = (shared.clone(), spec.name.clone(), spec.scale);
         let thread = std::thread::Builder::new()
             .name(format!("source {}", name))
             .stack_size(thread::STACK)
             .spawn(move || {
-                let r = catch(|| thread::run(&sh, &spec, group, &log, &tag));
+                let r = catch(|| thread::run(&sh, &spec, group));
                 if let Err(e) = r.and_then(|r| r) {
                     sh.state.lock().status = Status::Failed(e);
                 }
@@ -328,7 +327,7 @@ fn join_within(wait: Duration) {
         if t.is_finished() {
             let _ = t.join();
         } else {
-            eprintln!("{}: does not end, left behind", t.thread().name().unwrap_or("source"));
+            log::warn!("{}: does not end, left behind", t.thread().name().unwrap_or("source"));
         }
     }
 }
@@ -368,8 +367,8 @@ mod tests {
     fn a_crash_keeps_the_last_frame() {
         let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
-        let log: Log = Default::default();
-        let s = spawn("boom", CRASH, (16, 16), RenderScale::default(), false, &gl, log.clone());
+        capture_log();
+        let s = spawn("boom", CRASH, (16, 16), RenderScale::default(), false, &gl);
         let t = Instant::now();
         let mut tick = 0;
         while !s.failed() && t.elapsed() < Duration::from_secs(10) {
@@ -379,7 +378,7 @@ mod tests {
         }
         assert_eq!(s.error().as_deref(), Some("crashed: third frame"));
         std::thread::sleep(Duration::from_millis(100));
-        assert!(log.lock().iter().any(|l| l.contains("boom: crashed: third frame")));
+        assert!(log_lines().contains("boom: crashed: third frame"));
         // two MEs read on, again and again
         for k in 0..6 {
             assert_eq!(read_pixel(&gl, &s, k % 2, (8, 8)), [255, 0, 0, 255]);
@@ -395,7 +394,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
-        let s = spawn("stuck", STUCK_AT_3, (16, 16), RenderScale::default(), false, &gl, Default::default());
+        let s = spawn("stuck", STUCK_AT_3, (16, 16), RenderScale::default(), false, &gl);
         let mut n = 0;
         let mut until = |s: &SourceThread, done: &dyn Fn(&SourceThread) -> bool| {
             let t = Instant::now();
@@ -418,7 +417,7 @@ mod tests {
 
         // one that is still stuck at the end
         STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
-        let s = spawn("stuck", STUCK_AT_3, (16, 16), RenderScale::default(), false, &gl, Default::default());
+        let s = spawn("stuck", STUCK_AT_3, (16, 16), RenderScale::default(), false, &gl);
         until(&s, &|s| s.stuck());
         drop(s);
         let t = Instant::now();
@@ -435,7 +434,7 @@ mod tests {
     fn its_time_is_the_show_clocks() {
         let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
-        let s = spawn("times", TIMES, (16, 16), RenderScale::default(), true, &gl, Default::default());
+        let s = spawn("times", TIMES, (16, 16), RenderScale::default(), true, &gl);
         let t0 = Instant::now();
         while s.status() == Status::Loading && t0.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(5));
@@ -463,7 +462,7 @@ mod tests {
         let gl = OffscreenGlContext::new(32, 16).unwrap();
         let scale = RenderScale { div: 4, dither: true };
         assert_eq!(scale.of(32, 16), (8, 4));
-        let s = spawn("red", RED, (32, 16), scale, false, &gl, Default::default());
+        let s = spawn("red", RED, (32, 16), scale, false, &gl);
         wait_ready(&s);
         // red reaches every corner of the full size (opaque, not left black)
         for (x, y) in [(0, 0), (31, 0), (0, 15), (31, 15)] {
@@ -477,7 +476,7 @@ mod tests {
     fn a_capped_source_renders_less() {
         let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
-        let s = spawn("red", RED, (32, 18), RenderScale::default(), false, &gl, Default::default());
+        let s = spawn("red", RED, (32, 18), RenderScale::default(), false, &gl);
         let cap = FrameRateCap { fps: 2.0, blend: true };
         let t = Instant::now();
         let mut tick = 0;
@@ -499,7 +498,7 @@ mod tests {
     fn values_reach_the_content() {
         let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
-        let s = spawn("glow", GLOW, (16, 16), RenderScale::default(), false, &gl, Default::default());
+        let s = spawn("glow", GLOW, (16, 16), RenderScale::default(), false, &gl);
         s.set_param("level", serde_json::json!(1.0));
         wait_ready(&s);
         assert_eq!(s.params().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["level", "tint", "on"]);

@@ -14,7 +14,6 @@ use crate::catalog::Scene;
 use crate::show_state::RenderScale;
 use parking_lot::Mutex;
 
-use crate::me::Log;
 use crate::content_loader::ContentLoader;
 
 use crate::source::{SourceSpec, SourceThread};
@@ -61,7 +60,7 @@ impl SourceRegistry {
     }
 
     /// The source for `a.scene` at `a.size`: the one an ME of this size already runs (unless fresh), else a new one.
-    pub fn source(&self, a: Ask, group: ShareGroup, log: Log, tag: String) -> Result<Arc<SourceThread>, String> {
+    pub fn source(&self, a: Ask, group: ShareGroup) -> Result<Arc<SourceThread>, String> {
         let e = a.scene;
         let key = (e.file.clone(), self.loader.stamp(&e.file), a.size, a.scale);
         let mut map = self.shared.lock();
@@ -72,7 +71,7 @@ impl SourceRegistry {
             }
         }
         let spec = SourceSpec { name: e.id.clone(), file: e.file.clone(), loader: self.loader.clone(), size: a.size, scale: a.scale, held: a.held };
-        let s = Arc::new(SourceThread::spawn(spec, group, log, tag)?);
+        let s = Arc::new(SourceThread::spawn(spec, group)?);
         if let Some(p) = self.prime.get() {
             p(&e.id, &s);
         }

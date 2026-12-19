@@ -5,6 +5,7 @@ edition = "2021"
 description = "The web pages that run a show (control page for a browser or an iPad, Outputs page): their messages as Commands, the Snapshot as their JSON"
 
 [dependencies]
+log = "0.4"
 parking_lot = "0.12"
 laterna-core = { path = "../laterna-core" }
 laterna-algo-frametime = { path = "../laterna-algo-frametime" } # the frame timing the page shows

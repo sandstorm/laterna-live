@@ -49,7 +49,6 @@ use shell::KeyAction;
 
 pub use laterna_core::{beat, clock, me, route, show};
 
-use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -155,7 +154,6 @@ struct Shell {
     clock: Option<Arc<clock::Clock>>,
     clock_thread: Option<ClockThread>,
     specs: Vec<MeSpec>,
-    log: me::Log,
     /// the commands in, the snapshot out
     owner: Owner,
     /// the ME the keys and the page act on
@@ -235,11 +233,8 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         Demo::Off => vec![],
     };
     let specs = std::mem::take(&mut opts.mes);
-    watchdog::install();
-    if !cfg!(test) {
-        if let Some(f) = watchdog::open_log() {
-            eprintln!("log: {}", f.display());
-        }
+    if let Some(f) = watchdog::install(!cfg!(test)) {
+        log::info!("log: {}", f.display());
     }
     let no_window = opts.no_window;
     let (_, owner) = handle::pair();
@@ -251,7 +246,6 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         clock: None,
         clock_thread: None,
         specs,
-        log: Arc::new(Mutex::new(VecDeque::new())),
         owner,
         active: 0,
         cursor: vec![],

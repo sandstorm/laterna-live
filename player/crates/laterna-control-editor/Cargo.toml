@@ -5,6 +5,7 @@ edition = "2021"
 description = "The cables editor (cables_ui in the browser) on the show's patches: a file backend; saves and edited values as Commands"
 
 [dependencies]
+log = "0.4"
 parking_lot = "0.12"
 laterna-core = { path = "../laterna-core" }
 serde_json = "1"

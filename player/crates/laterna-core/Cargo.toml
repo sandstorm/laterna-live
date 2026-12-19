@@ -9,6 +9,7 @@ laterna-algo-beat = { path = "../laterna-algo-beat" }
 laterna-algo-frametime = { path = "../laterna-algo-frametime" }
 laterna-content = { path = "../laterna-content" }
 laterna-base-gl = { path = "../laterna-base-gl" }
+laterna-base-log = { path = "../laterna-base-log" } # testing: the log kept for assertions
 # the pixel font of the outputs' test picture
 laterna-base-media = { path = "../laterna-base-media", default-features = false }
 arc-swap = "1"

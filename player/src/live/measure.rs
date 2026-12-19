@@ -242,7 +242,7 @@ impl super::Shell {
         match m.step(&self.owner.handle().snapshot()) {
             Next::Wait => {}
             Next::Command(c) => self.me_command(me, c),
-            Next::Say(s) => self.say(s),
+            Next::Say(s) => log::info!("{}", s),
             Next::Done => self.quit = true,
         }
     }

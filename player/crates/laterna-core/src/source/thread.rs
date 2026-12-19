@@ -13,7 +13,6 @@ use crate::mixer::Mixer;
 use crate::beat::Beat;
 use crate::clock::Tick;
 use crate::frame_ring::RING;
-use crate::me::{say, Log};
 use super::{catch, Follows, SourceSpec, Status, ThreadLink, AUDIO};
 use crate::gpu_timer::GpuTimers;
 use crate::timing::CostMeter;
@@ -31,7 +30,7 @@ fn thread_cpu_ms() -> f64 {
 }
 
 /// The thread: load, render until told to quit, keep the last frame of a crash, free.
-pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup, log: &Log, tag: &str) -> Result<(), String> {
+pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), String> {
     let t0 = Instant::now();
     let guard = gl::serial();
     let mut r = Renderer::load(sh, spec, group)?;
@@ -43,7 +42,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup, log: &Log, tag
     let load_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let note = r.content.as_ref().and_then(|c| c.note());
     sh.state.lock().params = r.content.as_ref().map(|c| c.params()).unwrap_or_default();
-    say(log, format!("{}loaded {} ({:.0} ms){}", tag, spec.name, load_ms, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default()));
+    log::info!("loaded {} ({:.0} ms){}", spec.name, load_ms, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default());
     let mut failed = None;
     loop {
         // the first frame at once (also when held), then one per tick
@@ -59,7 +58,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup, log: &Log, tag
         }
         if let Some(c) = r.content.as_mut() {
             for l in c.take_log() {
-                say(log, format!("{}{}: {}", tag, spec.name, l));
+                log::info!("{}: {}", spec.name, l);
             }
         }
         if std::mem::take(&mut r.first) {
@@ -74,7 +73,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup, log: &Log, tag
         // content itself holds is freed now
         sh.state.lock().status = Status::Failed(e.clone());
         if !r.first {
-            say(log, format!("{}{}: {} (its last frame stays; cue it again for a new copy)", tag, spec.name, e));
+            log::warn!("{}: {} (its last frame stays; cue it again for a new copy)", spec.name, e);
         }
         r.drop_content();
         let mut s = sh.state.lock();

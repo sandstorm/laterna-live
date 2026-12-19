@@ -41,7 +41,7 @@ value jump. Until then `ControllerView` says where it is.
 
 ```rust
 let (handle, owner) = laterna_core::handle::pair(); // the show keeps the Owner
-let apc = laterna_control_apc::start(handle, |s| eprintln!("{}", s)); // looks for the device every 2 s
+let apc = laterna_control_apc::start(handle); // looks for the device every 2 s
 // … the show runs …
 drop(apc); // stops, the device goes dark
 ```

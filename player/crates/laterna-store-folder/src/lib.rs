@@ -109,7 +109,7 @@ impl FolderStore {
                     if let Some((s, _, _)) = p.take() {
                         if written.as_ref() != Some(&s) {
                             if let Err(e) = write_json(&file, &s.to_json()) {
-                                eprintln!("{}", e);
+                                log::warn!("{}", e);
                             }
                             written = Some(s);
                         }
@@ -191,8 +191,8 @@ fn keep_broken(file: &Path) {
     let mut to = file.to_path_buf().into_os_string();
     to.push(".broken");
     match std::fs::copy(file, &to) {
-        Ok(_) => eprintln!("{}: not readable, starting without it; kept as {}", file.display(), Path::new(&to).display()),
-        Err(e) => eprintln!("{}: not readable, starting without it ({})", file.display(), e),
+        Ok(_) => log::warn!("{}: not readable, starting without it; kept as {}", file.display(), Path::new(&to).display()),
+        Err(e) => log::warn!("{}: not readable, starting without it ({})", file.display(), e),
     }
 }
 
@@ -203,7 +203,7 @@ fn load(root: &Path, legacy: &[(String, PathBuf)], scenes: &[Scene]) -> ShowStat
         match ShowState::from_json(&v) {
             Ok(s) => return s,
             Err(e) => {
-                eprintln!("{}: {}", file.display(), e);
+                log::warn!("{}: {}", file.display(), e);
                 keep_broken(&file);
             }
         }
@@ -211,7 +211,7 @@ fn load(root: &Path, legacy: &[(String, PathBuf)], scenes: &[Scene]) -> ShowStat
     let layout = read_object(&root.join(LAYOUT)).filter(|v| v["version"] == 2 || v["version"] == 3).unwrap_or_else(|| merge_legacy(root, legacy));
     if layout["version"] == 3 {
         return ShowState::from_json(&layout).unwrap_or_else(|e| {
-            eprintln!("{}: {}", root.join(LAYOUT).display(), e);
+            log::warn!("{}: {}", root.join(LAYOUT).display(), e);
             ShowState::default()
         });
     }

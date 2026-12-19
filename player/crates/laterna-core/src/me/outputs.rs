@@ -18,7 +18,7 @@ use crate::route::{describe, Route, Sink};
 use crate::identify::Identify;
 use crate::reopen::{Cards, Reopen};
 use super::feeds::feed_key;
-use super::{say, Cmd, Log, Me};
+use super::{Cmd, Me};
 
 /// The two steps of a new routing, each sent to every ME and waited for: first every ME closes the outputs it
 /// no longer has (so a device can move to another ME), then every ME opens the ones it lacks.
@@ -165,7 +165,7 @@ impl MeOutputs {
     /// Opens the outputs of `routes` (not the window): the DeckLink ones together, each other one alone. One that does
     /// not open (a card another program uses, not plugged in) is down, as if it had failed on air: the show starts
     /// without it, `retry_step` tries it again.
-    pub fn open(routes: &[Route], make: Arc<dyn OutputFactory>, log: &Log, tag: &str) -> MeOutputs {
+    pub fn open(me: &str, routes: &[Route], make: Arc<dyn OutputFactory>) -> MeOutputs {
         let sinks: Vec<Route> = routes.iter().filter(|r| r.sink != Sink::Window && r.on).cloned().collect();
         let (cards, others): (Vec<Route>, Vec<Route>) = sinks.into_iter().partition(is_card);
         let (mut list, mut down): (Vec<(Route, Box<dyn Output>)>, Vec<(Route, OutputError)>) = (vec![], vec![]);
@@ -176,7 +176,7 @@ impl MeOutputs {
             }
         }
         for (r, e) in &down {
-            say(log, format!("{}OUTPUT DOWN: {}: {} ({})", tag, describe(r), e, if e.retried() { "the show starts without it; tried again every few seconds" } else { "the show starts without it" }));
+            log::warn!("{}: OUTPUT DOWN: {}: {} ({})", me, describe(r), e, if e.retried() { "the show starts without it; tried again every few seconds" } else { "the show starts without it" });
         }
         MeOutputs { list, make, down, reopen: Reopen::default(), identify: Default::default(), window: None, window_down: None }
     }
@@ -252,7 +252,7 @@ impl Me {
                 for (r, mut out) in gone {
                     out.close(&self.gl);
                     drop(out);
-                    self.say(format!("output closed: {}", describe(&r)));
+                    log::info!("{}: output closed: {}", self.name, describe(&r));
                 }
                 Ok(())
             }
@@ -290,7 +290,7 @@ impl Me {
                 let window = self.outputs.window.is_some();
                 self.feeds.drop_unused(&self.gl.gl, self.outputs.routes(), window);
                 if let Err(e) = &res {
-                    self.say(format!("routing: {}", e));
+                    log::warn!("{}: routing: {}", self.name, e);
                 }
                 res
             }
@@ -303,7 +303,7 @@ impl Me {
             o.close(&self.gl);
             return Err(OutputError::GiveUp(format!("{}x{}, but ME {} is {}x{}", w, h, self.name, self.width, self.height)));
         }
-        self.say(format!("output: {} ← {} {}{}", describe(&r), self.name, r.feed.name(), if r.ftb { "" } else { " (no FTB)" }));
+        log::info!("{}: output: {} ← {} {}{}", self.name, describe(&r), self.name, r.feed.name(), if r.ftb { "" } else { " (no FTB)" });
         self.outputs.list.push((r, o));
         Ok(())
     }
@@ -326,7 +326,7 @@ impl Me {
                     for (r, mut o) in others {
                         o.close(&self.gl);
                         cards.0.push(o);
-                        self.say(format!("{} restarts together with the output that comes back", describe(&r)));
+                        log::info!("{}: {} restarts together with the output that comes back", self.name, describe(&r));
                         self.outputs.down.push((r, OutputError::Retry("restarts together with the ME's other DeckLink outputs".into())));
                     }
                     self.follow_outputs();
@@ -382,7 +382,7 @@ impl Me {
             }
         }
         for s in said {
-            self.say(s);
+            log::warn!("{}: {}", self.name, s);
         }
         self.outputs.reopen.again();
     }
@@ -402,7 +402,7 @@ impl Me {
             let (r, mut out) = self.outputs.list.remove(i);
             out.close(&self.gl);
             out.retire();
-            self.say(format!("OUTPUT DOWN: {}: {} (the ME goes on)", describe(&r), e));
+            log::warn!("{}: OUTPUT DOWN: {}: {} (the ME goes on)", self.name, describe(&r), e);
             if matches!(e, OutputError::Reopen(_)) {
                 self.outputs.reopen.now();
             } else {
@@ -425,14 +425,14 @@ impl Me {
         match self.pacing.swap(&self.gl, &win, fbo, (self.width, self.height)) {
             Ok(()) => {
                 if self.outputs.window_down.take().is_some() {
-                    self.say("output window: back");
+                    log::info!("{}: output window: back", self.name);
                 }
             }
             Err(e) => {
                 // the rest of the frame needs the context, not the window
                 self.gl.make_current_surfaceless();
                 if self.outputs.window_down.is_none() {
-                    self.say(format!("OUTPUT DOWN: window: {} (the ME goes on)", e));
+                    log::warn!("{}: OUTPUT DOWN: window: {} (the ME goes on)", self.name, e);
                 }
                 self.outputs.window_down = Some((e, Instant::now() + Duration::from_secs(1)));
             }
@@ -446,7 +446,7 @@ pub(crate) mod tests {
     use super::super::{start, MeConfig, MeSettings, MeSpec};
     use super::*;
     use crate::clock::Clock;
-    use crate::testing::{recorded, recording_outputs};
+    use crate::testing::{capture_log, log_lines, recorded, recording_outputs};
     use laterna_base_gl::{self as gl, GLuint};
     use crate::command::IdentifyAsk;
     use crate::route::Feed;
@@ -496,7 +496,7 @@ pub(crate) mod tests {
             let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
             let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
             let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
-            let a = start(spec, gl.share_group(), settings, Arc::new(outputs), Default::default(), true).unwrap();
+            let a = start(spec, gl.share_group(), settings, Arc::new(outputs)).unwrap();
             std::thread::sleep(Duration::from_millis(1000));
             let v = a.view.lock().clone();
             assert_eq!(v.error, None, "{}: it goes on", name);
@@ -565,17 +565,17 @@ pub(crate) mod tests {
         let routes = vec![route("good:1080p50:fill", Feed::Keys), route("bad:1080p50:key", Feed::Keys)];
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-        let log: Log = Default::default();
+        capture_log();
         let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
         let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
-        let a = start(spec, gl.share_group(), settings, Arc::new(cards), log.clone(), true).unwrap();
+        let a = start(spec, gl.share_group(), settings, Arc::new(cards)).unwrap();
         let mes = vec![("A".to_string(), a.sender())];
         let opened = || std::mem::take(&mut *OPENED.lock());
         let view = || a.view.lock().clone();
         let wait = |what: &str, ok: &dyn Fn() -> bool| {
             let t = Instant::now();
             while !ok() {
-                assert!(t.elapsed() < Duration::from_secs(8), "{}: {:?} {:?}", what, view().down, log.lock());
+                assert!(t.elapsed() < Duration::from_secs(8), "{}: {:?} {:?}", what, view().down, log_lines());
                 std::thread::sleep(Duration::from_millis(5));
             }
         };
@@ -619,19 +619,19 @@ pub(crate) mod tests {
         let frames: Vec<u64> = (1..100_000).collect();
         let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(format!("reroute-{}", name), frames.clone()), me: me.into(), feed, ftb: true, trim: 1.0, on: true };
         let gl = OffscreenGlContext::new(16, 16).unwrap();
-        let log: Log = Default::default();
+        capture_log();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str, routes| MeSpec { name: name.into(), folder: None, config: config.clone(), routes, window: None };
-        let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs), log.clone(), true).unwrap();
-        let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs), log.clone(), true).unwrap();
+        let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs)).unwrap();
+        let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs)).unwrap();
         std::thread::sleep(Duration::from_millis(400));
         assert!(recorded("reroute-one").len() > 0, "A writes one");
         let mes = vec![("A".to_string(), a.sender()), ("B".to_string(), b.sender())];
         // an ME that does not exist: refused, nothing changes
         assert!(apply_routes(&mes, &[png("one", "C", Feed::Program)]).is_err());
         apply_routes(&mes, &[png("one", "B", Feed::Clean), png("two", "A", Feed::Keys)]).unwrap();
-        let log_text = log.lock().iter().cloned().collect::<Vec<_>>().join("\n");
+        let log_text = log_lines();
         assert!(log_text.contains("A: output closed: PNG"), "{}", log_text);
         assert!(log_text.contains("B: output: PNG") && log_text.contains("B clean"), "{}", log_text);
         let n = recorded("reroute-one").len();

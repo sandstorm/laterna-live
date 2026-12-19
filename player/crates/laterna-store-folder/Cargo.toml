@@ -5,6 +5,7 @@ edition = "2021"
 description = "A show as a folder: reads and checks show.json, finds the scenes, keeps the show's state (state.json) atomically on its own thread"
 
 [dependencies]
+log = "0.4"
 laterna-core = { path = "../laterna-core" }
 serde_json = "1"
 tempfile = "3"

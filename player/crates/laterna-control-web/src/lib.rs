@@ -206,7 +206,7 @@ pub fn persistent_pin(cli: Option<String>, file: Option<PathBuf>) -> String {
     if let (Some(f), true) = (&file, saved.as_ref() != Some(&pin)) {
         let _ = f.parent().map(std::fs::create_dir_all);
         if let Err(e) = std::fs::write(f, &pin) {
-            eprintln!("web: could not remember the PIN in {}: {}", f.display(), e);
+            log::warn!("web: could not remember the PIN in {}: {}", f.display(), e);
         }
     }
     pin

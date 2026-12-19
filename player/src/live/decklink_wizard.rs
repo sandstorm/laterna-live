@@ -126,7 +126,7 @@ pub fn start(shared: &Arc<Outputs>, simulate: bool) -> Result<(), String> {
             Ok(t) => (true, t),
             Err(e) => (false, e),
         };
-        me::say(&sh.log, format!("DeckLink setup: {}", text));
+        log::info!("DeckLink setup: {}", text);
         let mut s = sh.setup.lock();
         *s = State { n: s.n, ended: Some((ok, text)), ..Default::default() };
     });
@@ -162,7 +162,7 @@ fn run(shared: &Outputs, wizard: Wizard, simulate: bool) -> Result<String, Strin
     let closes = !simulate && old.iter().any(is_card);
     if closes {
         shared.setup.lock().off_air = true;
-        me::say(&shared.log, "DeckLink setup: the DeckLink outputs are off air until it ends".into());
+        log::info!("DeckLink setup: the DeckLink outputs are off air until it ends");
         let others: Vec<Route> = old.iter().filter(|r| !is_card(r)).cloned().collect();
         // an output that does not open has nothing to do with the cards
         let _ = me::apply_routes(mes, &others);

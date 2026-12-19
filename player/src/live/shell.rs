@@ -33,18 +33,14 @@ pub(super) enum KeyAction {
 }
 
 impl Shell {
-    pub(super) fn say(&self, s: impl Into<String>) {
-        me::say(&self.log, s.into());
-    }
-
     /// Starts the MEs (sharing textures with `gl`), the multiview and the web page.
     pub(super) fn init(&mut self, gl: OffscreenGlContext, mv_window: Option<(WindowSurface, Window)>, el: Option<&ActiveEventLoop>) -> Result<(), String> {
         crate::display::stay_awake();
         if let Some(n) = me_config::note() {
-            self.say(n);
+            log::info!("{}", n);
         }
         let renderer = gl.gl.string(gl::RENDERER);
-        self.say(format!("renderer: {}", renderer));
+        log::info!("renderer: {}", renderer);
         // ANGLE on its OpenGL backend breaks with contexts used from several threads at once: take turns there
         // (LATERNA_GL_SERIAL=1 / 0 forces it on / off)
         let serial = match std::env::var("LATERNA_GL_SERIAL").as_deref() {
@@ -54,16 +50,15 @@ impl Shell {
         };
         gl::SERIALIZE.store(serial, Ordering::Relaxed);
         if serial {
-            self.say("GL serialized: the MEs take turns on the GPU (ANGLE OpenGL backend)");
+            log::info!("GL serialized: the MEs take turns on the GPU (ANGLE OpenGL backend)");
         }
         let group = gl.share_group();
-        let multi = self.specs.len() > 1;
         // the routing as show.json / the command line gave it (the Outputs page shows and changes it)
         let mut routes: Vec<route::Route> = self.specs.iter().flat_map(|s| s.routes.iter().cloned()).collect();
         let legacy: Vec<(String, std::path::PathBuf)> = self.specs.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
         let show = crate::show_folder::open(self.opts.root.clone(), self.opts.groups.clone(), self.opts.restart_at_take, &legacy)?;
         let groups = show.catalog.groups().len();
-        self.say(format!("{} scenes in {} group{}", show.catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" }));
+        log::info!("{} scenes in {} group{}", show.catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" });
         show.state.measuring.store(self.opts.measure.is_some(), Ordering::Relaxed);
         if !self.opts.restore {
             show.state.forget_last();
@@ -78,11 +73,11 @@ impl Shell {
             None => self.specs.iter().position(|s| s.routes.iter().any(|r| r.on && matches!(r.sink, route::Sink::DeckLink(_)))),
         };
         match master {
-            Some(m) => self.say(format!("show clock: ME {}", self.specs[m].name)),
+            Some(m) => log::info!("show clock: ME {}", self.specs[m].name),
             None => {
                 self.clock = Some(clock.clone());
                 self.clock_thread = Some(ClockThread::start(&clock, self.opts.fps));
-                self.say(format!("show clock: internal, {} fps", self.opts.fps));
+                log::info!("show clock: internal, {} fps", self.opts.fps);
             }
         }
         let mut mes = vec![];
@@ -94,7 +89,7 @@ impl Shell {
                 (Some((Some(i), _)), Some(el)) => match el.available_monitors().nth(i) {
                     Some(m) => Some(m),
                     None => {
-                        self.say(format!("{}: display {} is not connected: output window on the main display, not fullscreen", spec.name, i));
+                        log::info!("{}: display {} is not connected: output window on the main display, not fullscreen", spec.name, i);
                         missing = true;
                         el.primary_monitor().or_else(|| el.available_monitors().next())
                     }
@@ -116,7 +111,7 @@ impl Shell {
             let own_fps = spec.config.fps.is_some();
             let name = spec.name.clone();
             let off = spec.routes.iter().any(|r| r.sink == route::Sink::Window && !r.on);
-            let h = me::start(spec, group, settings, self.opts.make_outputs.clone(), self.log.clone(), multi).map_err(|e| format!("ME {}: {}", name, e))?;
+            let h = me::start(spec, group, settings, self.opts.make_outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;
             // framebuffers in this context on the ME's textures
             let _turn = gl.turn();
             let mut read = vec![];
@@ -158,14 +153,12 @@ impl Shell {
             show_file: self.opts.show_file.clone(),
             wizard: self.opts.wizard,
             setup: Default::default(),
-            log: self.log.clone(),
         });
         self.outputs = Some(outputs);
         self.running = Some(Running { mes, multiview, mv_size, gl, mv_window });
         // the first snapshot before anyone reads one
         self.publish();
-        let log = self.log.clone();
-        self.workers.start(apc::start(self.owner.handle(), move |s| me::say(&log, s)));
+        self.workers.start(apc::start(self.owner.handle()));
 
         // the web page: control surface + editor
         if let Some(addr) = self.opts.web.clone() {
@@ -174,7 +167,7 @@ impl Shell {
                 match laterna_control_editor::Backend::new(&self.opts.root, native, crate::paths::config_file("editor-settings.json"), self.owner.handle()) {
                     Ok(b) => Some(Box::new(move |req| b.handle(req))),
                     Err(e) => {
-                        self.say(format!("editor off: {}", e));
+                        log::info!("editor off: {}", e);
                         None
                     }
                 }
@@ -185,7 +178,7 @@ impl Shell {
             if self.opts.edit && !show.state.measuring.load(Ordering::Relaxed) && !cfg!(test) {
                 let r = self.running.as_ref().unwrap();
                 let sizes = r.mes.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
-                self.workers.start(thumbnails::start(show.catalog.clone(), self.opts.root.clone(), sizes, self.owner.handle(), self.log.clone()));
+                self.workers.start(thumbnails::start(show.catalog.clone(), self.opts.root.clone(), sizes, self.owner.handle()));
             }
             let pin = web::persistent_pin(self.opts.pin.clone(), crate::paths::config_file("switcher-pin"));
             let config = web::Config {
@@ -199,17 +192,17 @@ impl Shell {
             };
             match web::start(config, self.owner.handle()) {
                 Ok((url, port)) => {
-                    self.say(format!("control: {}   (browser / iPad; the PIN is in the address)", url));
+                    log::info!("control: {}   (browser / iPad; the PIN is in the address)", url);
                     self.local_web = Some((format!("http://127.0.0.1:{}", port), pin));
                 }
-                Err(e) => self.say(format!("web page off: {}", e)),
+                Err(e) => log::info!("web page off: {}", e),
             }
         }
         self.started = Instant::now();
         let r = self.running.as_ref().unwrap();
         let mut watched: Vec<watchdog::Watched> = r.mes.iter().map(|b| watchdog::Watched { name: b.h.name.clone(), mark: b.h.frames.mark.clone(), view: Some(b.h.view.clone()) }).collect();
         watched.push(watchdog::Watched { name: "multiview and control".into(), mark: self.mark.clone(), view: None });
-        self.workers.start(watchdog::start(watched, self.log.clone()));
+        self.workers.start(watchdog::start(watched));
         me_config::started();
         Ok(())
     }
@@ -255,7 +248,7 @@ impl Shell {
 
     pub(super) fn me_command(&mut self, me: usize, c: MeCommand) {
         let Some(r) = &self.running else { return };
-        let Some(b) = r.mes.get(me) else { return self.say(format!("no ME {}", me)) };
+        let Some(b) = r.mes.get(me) else { return log::info!("no ME {}", me) };
         match &c {
             MeCommand::Brightness(v) => {
                 if let Some(show) = &self.show {
@@ -282,7 +275,7 @@ impl Shell {
             ValueCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
             ValueCommand::Follow { name, follow } => {
                 if let Err(e) = controls.set_follow(id, &name, &follow) {
-                    self.say(format!("{}: {}", id, e));
+                    log::info!("{}: {}", id, e);
                 }
             }
             ValueCommand::NextFollow { name } => controls.next_anim(id, &name),
@@ -342,7 +335,7 @@ impl Shell {
                 if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
                     w.set_window_level(if on { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
                 }
-                self.say(if on { "multiview: always on top" } else { "multiview: normal window" });
+                log::info!("{}", if on { "multiview: always on top" } else { "multiview: normal window" });
             }
             OutputCommand::DisplayRate(MeId(i)) if i < n => self.display_rate(i),
             OutputCommand::ShowRate(MeId(i)) if i < n => self.show_rate(i),
@@ -394,9 +387,9 @@ impl Shell {
                         for (c, id) in self.cursor.iter_mut().zip(at) {
                             *c = id.and_then(|id| now.iter().position(|s| s.id == id)).unwrap_or(0);
                         }
-                        self.say(format!("rescan: {} scenes", n));
+                        log::info!("rescan: {} scenes", n);
                     }
-                    Err(e) => self.say(format!("rescan: {}", e)),
+                    Err(e) => log::info!("rescan: {}", e),
                 }
             }
             ShowCommand::SceneSaved(id) => self.route_saved(id.as_str()),
@@ -406,7 +399,7 @@ impl Shell {
             ShowCommand::ActiveMe(MeId(i)) => {
                 if let Some(b) = self.running.as_ref().and_then(|r| r.mes.get(i)) {
                     self.active = i;
-                    self.say(format!("active ME: {}", b.h.name));
+                    log::info!("active ME: {}", b.h.name);
                 }
             }
             ShowCommand::Layer(MeId(i), n) => {
@@ -416,7 +409,7 @@ impl Shell {
             }
             ShowCommand::ReloadOnAir(on) => {
                 self.reload_on_air = on;
-                self.say(if on { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
+                log::info!("{}", if on { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
             }
             ShowCommand::Mes(mes, reply) => {
                 let r = self.outputs.as_ref().map_or(Err("starting".into()), |o| outputs::save_mes(o, &show.state, &mes));
@@ -470,7 +463,7 @@ impl Shell {
                     self.quit = true;
                 } else {
                     self.quit_armed = Some(Instant::now());
-                    self.say("press Q again to quit");
+                    log::info!("press Q again to quit");
                 }
                 return;
             }
@@ -482,13 +475,13 @@ impl Shell {
 
     /// Opens the editor for the scene under ME `i`'s cursor in the browser on this machine.
     pub(super) fn edit(&self, i: usize) {
-        let Some((base, pin)) = &self.local_web else { return self.say("editor: the web page is off") };
+        let Some((base, pin)) = &self.local_web else { return log::info!("editor: the web page is off") };
         let Some(e) = self.scenes().get(self.cursor[i]).cloned() else { return };
         let url = format!("{}/edit/{}?pin={}", base, e.id.replace(' ', "%20"), pin);
         let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
         match std::process::Command::new(opener).arg(&url).spawn() {
-            Ok(_) => self.say(format!("editor: {}", url)),
-            Err(e) => self.say(format!("{} {}: {}", opener, url, e)),
+            Ok(_) => log::info!("editor: {}", url),
+            Err(e) => log::info!("{} {}: {}", opener, url, e),
         }
     }
 
@@ -533,7 +526,6 @@ impl Shell {
                 window: self.windows.get(i).copied(),
             })
             .collect();
-        let log = self.log.lock();
         let o = self.outputs.as_ref();
         self.owner.publish(Snapshot {
             mes,
@@ -542,7 +534,7 @@ impl Shell {
             info,
             per_frame,
             beat: show.beat.view(),
-            log: log.iter().skip(log.len().saturating_sub(40)).cloned().collect(),
+            log: laterna_base_log::last(40).iter().map(|l| l.to_string()).collect(),
             reload_on_air: self.reload_on_air,
             on_top: self.on_top,
             multiview: !self.opts.no_window,
@@ -639,9 +631,9 @@ impl Shell {
         }
         if let Some(r) = self.running.take() {
             // dropping the ME handles ends their threads (outputs closed, GL objects freed)
-            self.say("quitting: closing the outputs");
+            log::info!("quitting: closing the outputs");
             drop(r);
-            self.say("outputs closed");
+            log::info!("outputs closed");
         }
         // (after the MEs: one that follows the clock waits for its ticks)
         self.clock_thread = None;
@@ -723,8 +715,8 @@ impl ApplicationHandler for Shell {
         for (i, open, full) in std::mem::take(&mut self.want_output) {
             let name = self.running.as_ref().and_then(|r| r.mes.get(i)).map(|b| b.h.name.clone()).unwrap_or_default();
             match self.set_output(el, i, open, full) {
-                Ok(()) => self.say(format!("{}: output window {}", name, if open { "open" } else { "hidden" })),
-                Err(e) => self.say(format!("{}: output window: {}", name, e)),
+                Ok(()) => log::info!("{}: output window {}", name, if open { "open" } else { "hidden" }),
+                Err(e) => log::info!("{}: output window: {}", name, e),
             }
             let is = self.running.as_ref().and_then(|r| r.mes.get(i)).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
             if let Some(w) = self.windows.get_mut(i) {

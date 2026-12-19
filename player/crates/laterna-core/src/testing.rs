@@ -16,7 +16,6 @@ use serde_json::json;
 
 use crate::catalog::{Catalog, Scene};
 use crate::content_loader::ContentLoader;
-use crate::me::Log;
 use crate::output::{Output, OutputError};
 use crate::route::{Route, Sink};
 use crate::show::Show;
@@ -160,9 +159,19 @@ pub fn test_show() -> (Show, Arc<MemoryStore>) {
 }
 
 /// A source of the test content `file` in `gl`'s share group.
-pub fn spawn(name: &str, file: &str, size: (i32, i32), scale: RenderScale, held: bool, gl: &OffscreenGlContext, log: Log) -> SourceThread {
+pub fn spawn(name: &str, file: &str, size: (i32, i32), scale: RenderScale, held: bool, gl: &OffscreenGlContext) -> SourceThread {
     let spec = SourceSpec { name: name.into(), file: file.into(), loader: Arc::new(TestLoader), size, scale, held };
-    SourceThread::spawn(spec, gl.share_group(), log, String::new()).unwrap()
+    SourceThread::spawn(spec, gl.share_group()).unwrap()
+}
+
+/// The log from now on kept for `log_lines` (the lines of every test in this process).
+pub fn capture_log() {
+    let _ = laterna_base_log::install(laterna_base_log::Settings { keep: 100_000, only: "laterna", ..Default::default() });
+}
+
+/// The lines logged since `capture_log`, as a person reads them.
+pub fn log_lines() -> String {
+    laterna_base_log::last(usize::MAX).iter().map(|l| l.to_string()).collect::<Vec<_>>().join("\n")
 }
 
 /// Waits until it loaded (10 s at most).
