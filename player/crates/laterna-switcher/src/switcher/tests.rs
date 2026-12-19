@@ -9,6 +9,7 @@ use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::ports::{ConfigStore, NoWindows};
+use laterna_core::show::brightness::Brightness;
 use laterna_core::show::config::{MeConfig, MeSpec, ShowConfig};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
@@ -155,7 +156,7 @@ fn changed_mes_are_rebuilt_in_place() {
     let ask = RequestId::fresh();
     h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![route], windows: vec![], frame_rate: None, trim: false })));
     assert_eq!(answer(&h, ask, |s| s.answers.route.as_ref()).error, None);
-    h.send(Command::Me(MeId(0), MeCommand::Brightness(0.5)));
+    h.send(Command::Me(MeId(0), MeCommand::Brightness(Brightness::new(0.5))));
     h.send(Command::Me(MeId(0), MeCommand::Cue(id("01-red"))));
     until(&h, "cued", |s| rows(s).1 == Some("video/01-red".into()));
     let frames = sw.mes()[0].frames.clone();
@@ -172,7 +173,7 @@ fn changed_mes_are_rebuilt_in_place() {
     until(&h, "rebuilt", |s| s.mes[0].name == "WALL" && s.mes[0].size == (48, 16) && s.mes[0].view.dsks.len() == 1 && rows(s).1 == Some("video/01-red".into()));
     let s = h.snapshot();
     assert_eq!(s.outputs.routes[0].me, "WALL", "the route follows the name");
-    assert_eq!((s.state.brightness("WALL"), s.state.brightness("A")), (0.5, 1.0));
+    assert_eq!((s.state.brightness("WALL").get(), s.state.brightness("A").get()), (0.5, 1.0));
     assert_eq!(saved.read().unwrap().mes[0].name, "WALL");
     // it runs: cut what came back on preview
     h.send(Command::Me(MeId(0), MeCommand::Cut));

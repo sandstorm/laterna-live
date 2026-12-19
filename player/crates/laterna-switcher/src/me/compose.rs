@@ -19,7 +19,7 @@ impl Me {
         let size = (self.width, self.height);
         self.feeds.compose_program(&self.mixer, &self.gl.gl, self.gl.fbo, size, keep, &layers, &keys);
         self.multiview_program();
-        self.feeds.finish(&self.mixer, &self.gl.gl, self.gl.fbo, size, keep, self.brightness, &layers, &keys);
+        self.feeds.finish(&self.mixer, &self.gl.gl, self.gl.fbo, size, keep, self.brightness.get() as f64, &layers, &keys);
     }
 
     /// The program for the multiview, shrunk into a slot that is neither the newest nor being read: before the brightness, so

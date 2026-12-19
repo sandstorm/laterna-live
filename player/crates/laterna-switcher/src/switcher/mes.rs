@@ -95,7 +95,7 @@ impl Desk {
         let settings = self.me_settings(i, &spec);
         let (fps, own_frame_rate, name) = (settings.frame_rate, spec.config.frame_rate.is_some(), spec.name.clone());
         let handle = me::start(spec.clone(), self.ports.gl, settings, self.ports.outputs.clone())?;
-        handle.send(Cmd::Me(MeCommand::Brightness(self.show.state.brightness(&handle.name) as f32)));
+        handle.send(Cmd::Me(MeCommand::Brightness(self.show.state.brightness(&handle.name))));
         let window = &mut self.windows[i];
         window.has |= handle.window.is_some();
         window.display = window.display.or(handle.window.and_then(|w| w.0));

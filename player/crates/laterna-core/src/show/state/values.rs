@@ -102,6 +102,7 @@ impl ShowState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::show::brightness::Brightness;
     use serde_json::json;
 
     fn follow(v: serde_json::Value) -> Follow {
@@ -122,9 +123,9 @@ mod tests {
     #[test]
     fn a_change_is_a_new_value() {
         let before = ShowState::default().with_value("x", "level", ParamValue::Float(1.0)).with_sel(Some("x".into()));
-        let after = before.clone().with_value("x", "level", ParamValue::Float(2.0)).with_sel(None).with_brightness("LED", 7.0);
-        assert_eq!((before.values("x")["level"].clone(), before.sel(), before.brightness("LED")), (ParamValue::Float(1.0), Some("x"), 1.0), "the old one is as it was");
-        assert_eq!((after.values("x")["level"].clone(), after.sel(), after.brightness("LED")), (ParamValue::Float(2.0), None, 1.0));
+        let after = before.clone().with_value("x", "level", ParamValue::Float(2.0)).with_sel(None).with_brightness("LED", Brightness::new(7.0));
+        assert_eq!((before.values("x")["level"].clone(), before.sel(), before.brightness("LED")), (ParamValue::Float(1.0), Some("x"), Brightness::FULL), "the old one is as it was");
+        assert_eq!((after.values("x")["level"].clone(), after.sel(), after.brightness("LED")), (ParamValue::Float(2.0), None, Brightness::FULL));
         assert_eq!(after.clone().with_values("x", Values::new()).values("x"), Values::new(), "no values: the defaults");
         assert_eq!(after.with_last_on("A", (None, Some("x".into()))).without_on_air().last_on("A"), None);
     }

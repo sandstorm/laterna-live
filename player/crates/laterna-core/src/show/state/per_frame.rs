@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::show::catalog::Scene;
 use crate::show::config::Group;
+use crate::show::brightness::Brightness;
 use crate::show::settings::AutoRestart;
 use super::ShowState;
 use super::scene::{FrameRateCap, RenderScale, Role};
@@ -15,7 +16,7 @@ pub struct PerFrame {
     caps: HashMap<String, FrameRateCap>,
     scales: HashMap<String, RenderScale>,
     auto_restart: HashMap<String, AutoRestart>,
-    brightness: HashMap<String, f64>,
+    brightness: HashMap<String, Brightness>,
     /// the scenes whose role is key
     keys: HashSet<String>,
     /// every scene restarts on take (--auto-restart), not only keys
@@ -49,8 +50,8 @@ impl PerFrame {
         self.scales.get(id).copied().unwrap_or_default()
     }
 
-    pub fn brightness(&self, me: &str) -> f64 {
-        self.brightness.get(me).copied().unwrap_or(1.0)
+    pub fn brightness(&self, me: &str) -> Brightness {
+        self.brightness.get(me).copied().unwrap_or_default()
     }
 
     /// The scene's role is key.

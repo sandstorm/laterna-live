@@ -227,7 +227,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
             route.on = open;
         }
         started.windows.push(OutputWindow { open: open && config.window_mode == WindowMode::Windows, has: handle.window.is_some(), display: handle.window.and_then(|w| w.0) });
-        handle.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&handle.name) as f32)));
+        handle.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&handle.name))));
         started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: open, frame_rate: fps });
         started.handles.push(handle);
     }

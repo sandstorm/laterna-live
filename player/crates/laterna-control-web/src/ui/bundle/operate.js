@@ -3453,7 +3453,7 @@ function renderBeat(b) {
   updateBeat(b);
 }
 
-// src/ui/operate/master.ts
+// src/ui/operate/brightness.ts
 var SEND_EVERY_MS = 50;
 var dragging = false;
 var draggedTo = 1;
@@ -3472,12 +3472,12 @@ function dragBrightness(value) {
   else sendTimer = setTimeout(sendBrightness, wait);
 }
 var brightness = fader(0, 1, 1, dragBrightness, (held) => dragging = held);
-byId("master").append(brightness, html2`<span class="fn"></span>`);
+byId("brightness").append(brightness, html2`<span class="fn"></span>`);
 function renderBrightness(value) {
   const shown = dragging ? draggedTo : value;
   if (!dragging) brightness.show(value);
   byId("brightval").textContent = `${Math.round(shown * 100)}%`;
-  byId("master").classList.toggle("low", shown < 0.995);
+  byId("brightness").classList.toggle("low", shown < 0.995);
 }
 function renderController(controller) {
   byId("apc").hidden = !controller?.device;
@@ -3494,7 +3494,7 @@ function markFader(box, apcFader, n) {
 function renderFaders(controller) {
   const playsThisScene = controller?.device && controller.sel === selected;
   byId("strip").querySelectorAll(".vert").forEach((box, k) => markFader(box, playsThisScene && k < 8 ? controller.faders[k] : null, k + 1));
-  markFader(byId("master"), controller?.device ? controller.faders[8] : null, 9);
+  markFader(byId("brightness"), controller?.device ? controller.faders[8] : null, 9);
 }
 
 // src/ui/operate/more.ts

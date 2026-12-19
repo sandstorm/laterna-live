@@ -4,6 +4,7 @@ use std::time::Instant;
 use laterna_core::api::command::{BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, ShowCommand, ValueCommand};
 use laterna_core::api::me_view::{DskView, MeView, OnProgram};
 use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
+use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::ShowState;
 use serde_json::json;
@@ -24,7 +25,7 @@ fn show(state: ShowState) -> Snapshot {
         Param { name: "tint".into(), label: "tint".into(), kind: ParamKind::Color, default: ParamValue::Color([0.0, 1.0, 0.0, 1.0]) },
     ];
     let info = SceneInfo { params, hues: [("tint".to_string(), 0.33)].into(), ..Default::default() };
-    let view = MeView { brightness: 1.0, dsks: vec![DskView::default(), DskView::default()], ..Default::default() };
+    let view = MeView { dsks: vec![DskView::default(), DskView::default()], ..Default::default() };
     Snapshot {
         mes: vec![MeSnapshot { name: "LED".into(), view: Arc::new(view), ..Default::default() }],
         scenes: Arc::new(vec![scene("sh/a"), scene("sh/b")]),
@@ -145,7 +146,7 @@ fn faders_pick_up() {
     assert_eq!(a.fader(2, 64), [Command::Values("sh/a".into(), ValueCommand::Hue { name: "tint".into(), pos: 64.0 / 127.0 })]);
     // the master fader: the ME's brightness (1.0), caught at the top
     assert!(a.fader(8, 30).is_empty());
-    assert_eq!(a.fader(8, 127), [Command::Me(MeId(0), MeCommand::Brightness(1.0))]);
+    assert_eq!(a.fader(8, 127), [Command::Me(MeId(0), MeCommand::Brightness(Brightness::FULL))]);
     // another SEL scene: its faders let go, the master stays
     a.s = sel(Some("sh/b"));
     assert!(a.fader(1, 100).is_empty(), "let go");

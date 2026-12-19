@@ -7,6 +7,7 @@ use laterna_algo_frametime::{Cost, FrameRate};
 use laterna_core::api::command::SceneId;
 use laterna_core::api::me_view::{DisplayFit, FadeToBlack, MeView, RetryIn};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
+use laterna_core::show::brightness::Brightness;
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::TransitionRate;
 use serde::Serialize;
@@ -28,7 +29,7 @@ pub struct Me {
     pub transition_rate: TransitionRate,
     pub fade_to_black: FadeToBlack,
     /// 0..1
-    pub brightness: f64,
+    pub brightness: Brightness,
     /// beats between automix takes; 0: off
     pub automix: u16,
     /// the bank control surfaces show

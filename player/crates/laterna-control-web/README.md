@@ -147,8 +147,8 @@ src/ui/operate.html            Operate: the page, its build and socket port
   operate/beat.ts      tempo, TAP, the sound input
   operate/mes.ts       the ME bar and the red alarm bar
   operate/health.ts    dropped frames and load (sparklines), a scene's cost
-  operate/master.ts    the ME's brightness, the APC's fader marks
-  operate/more.ts      behind ⋯: AUTO rate, keys, automix, switches, the log
+  operate/brightness.ts the ME's brightness, the APC's fader marks
+  operate/more.ts      behind ⋯: AUTO rate, DSKs, automix, switches, the log
   operate/flyout.ts, widgets.ts, awake.ts   flyouts; slider, fader, name field; the iPad's display stays on
   operate/base.css, grid.css, strip.css     in this order
 src/ui/setup.html              Setup

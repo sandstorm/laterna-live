@@ -12,6 +12,7 @@ use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{MeConfig, MeSpec};
+use laterna_core::show::brightness::Brightness;
 use laterna_core::show::state::PerFrame;
 
 use crate::render::mixer::Mixer;
@@ -88,7 +89,7 @@ pub(super) struct Me {
     /// the backgrounds automix had last
     pub(super) recent: VecDeque<String>,
     /// the ME's brightness 0..1 (everything it sends out; the show's state keeps it)
-    pub(super) brightness: f64,
+    pub(super) brightness: Brightness,
     /// the slot of `frames` this frame goes into
     pub(super) tile: usize,
     pub(super) name: String,
@@ -140,7 +141,7 @@ impl Me {
             pacing,
             automix: settings.automix.then(|| Automix::new(automix::BEATS, false)),
             recent: Default::default(),
-            brightness: 1.0,
+            brightness: Brightness::FULL,
             tile: 0,
             name: spec.name.clone(),
             gl,

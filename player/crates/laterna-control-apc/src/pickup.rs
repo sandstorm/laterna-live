@@ -4,6 +4,7 @@
 use std::time::{Duration, Instant};
 
 use laterna_core::api::command::FaderView;
+use laterna_core::show::brightness::Brightness;
 
 use crate::device::FADERS;
 
@@ -15,7 +16,7 @@ const CATCH: f64 = 0.02;
 pub enum Target {
     Param { id: String, name: String, label: String, min: f64, max: f64, value: f64 },
     Hue { id: String, name: String, label: String, pos: f64 },
-    Brightness(f64),
+    Brightness(Brightness),
 }
 
 impl Target {
@@ -24,7 +25,7 @@ impl Target {
         match self {
             Target::Param { min, max, value, .. } => ((value - min) / (max - min)).clamp(0.0, 1.0),
             Target::Hue { pos, .. } => *pos,
-            Target::Brightness(b) => b.clamp(0.0, 1.0),
+            Target::Brightness(b) => b.get() as f64,
         }
     }
 
@@ -113,7 +114,7 @@ mod tests {
     #[test]
     fn caught_on_crossing_or_near() {
         let mut p = Pickup::default();
-        let t = Target::Brightness(0.5);
+        let t = Target::Brightness(Brightness::new(0.5));
         let now = Instant::now();
         assert!(!p.moved(8, 1.0, Some(&t), now), "far away");
         assert!(!p.moved(8, 0.8, Some(&t), now));
@@ -128,8 +129,8 @@ mod tests {
     fn a_change_from_elsewhere_lets_go() {
         let mut p = Pickup::default();
         let now = Instant::now();
-        assert!(p.moved(8, 0.5, Some(&Target::Brightness(0.5)), now));
-        assert!(p.moved(8, 0.6, Some(&Target::Brightness(0.1)), now + Duration::from_millis(100)), "its own value, a frame late");
-        assert!(!p.moved(8, 0.7, Some(&Target::Brightness(0.1)), now + Duration::from_millis(500)));
+        assert!(p.moved(8, 0.5, Some(&Target::Brightness(Brightness::new(0.5))), now));
+        assert!(p.moved(8, 0.6, Some(&Target::Brightness(Brightness::new(0.1))), now + Duration::from_millis(100)), "its own value, a frame late");
+        assert!(!p.moved(8, 0.7, Some(&Target::Brightness(Brightness::new(0.1))), now + Duration::from_millis(500)));
     }
 }

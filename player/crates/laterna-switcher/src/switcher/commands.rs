@@ -10,7 +10,7 @@ impl Desk {
     pub(super) fn me_command(&mut self, me: usize, command: MeCommand) {
         let Some(handle) = self.mes.get(me) else { return log::warn!("no ME {}", me) };
         if let MeCommand::Brightness(brightness) = &command {
-            self.show.state.set_brightness(&handle.name, *brightness as f64);
+            self.show.state.set_brightness(&handle.name, *brightness);
         }
         handle.send(Cmd::Me(command));
     }

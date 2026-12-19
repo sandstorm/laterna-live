@@ -204,7 +204,7 @@ impl Act {
             Ftb => on(MeCommand::Ftb),
             RateUp => on(MeCommand::RateUp),
             RateDown => on(MeCommand::RateDown),
-            Brightness => on(MeCommand::Brightness(self.value.ok_or("brightness needs a value")?.clamp(0.0, 1.0) as f32)),
+            Brightness => on(MeCommand::Brightness(laterna_core::show::brightness::Brightness::new(self.value.ok_or("brightness needs a value")? as f32))),
             Automix => on(MeCommand::Automix(self.value.map(|v| v.clamp(0.0, 256.0) as u16))),
             Me => Ok(Command::Show(ShowCommand::ActiveMe(me))),
             Rescan => Ok(Command::Show(ShowCommand::Rescan)),

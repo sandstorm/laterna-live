@@ -11,6 +11,7 @@ use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
 use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
+use crate::show::brightness::Brightness;
 use crate::show::state::{Follow, Layout, Role};
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
@@ -79,7 +80,7 @@ pub enum MeCommand {
     /// a downstream key
     Dsk(DskId, DskCommand),
     /// all the ME sends out, 0..1 (kept in the show's state)
-    Brightness(f32),
+    Brightness(Brightness),
     /// another background by itself every so many beats (0: off; None: on or off)
     Automix(Option<u16>),
 }

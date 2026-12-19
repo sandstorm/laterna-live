@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::ports::Store;
 use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
+use crate::show::brightness::Brightness;
 use crate::show::state::{Follows, LastOn, Layout, PRESETS, PerFrame, ShowState, Values};
 
 pub struct State {
@@ -142,10 +143,10 @@ impl State {
     }
 
     /// An ME's brightness 0..1 as last set (1 if never).
-    pub fn brightness(&self, me: &str) -> f64 {
+    pub fn brightness(&self, me: &str) -> Brightness {
         self.read(|s| s.brightness(me))
     }
-    pub fn set_brightness(&self, me: &str, brightness: f64) {
+    pub fn set_brightness(&self, me: &str, brightness: Brightness) {
         self.change(|s| s.clone().with_brightness(me, brightness));
     }
 

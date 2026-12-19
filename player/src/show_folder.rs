@@ -28,6 +28,7 @@ pub fn open(root: PathBuf, groups: Vec<Group>, auto_restart_all: AutoRestart, en
 mod tests {
     use super::*;
     const RENDER: Env = Env::render(Env::PROTOCOL_SEED);
+    use laterna_core::show::brightness::Brightness;
     use std::time::SystemTime;
     use crate::source_kinds::source_file;
 
@@ -71,14 +72,14 @@ mod tests {
         assert!(!show.state.per_frame().auto_restart(&e[0], show.catalog.groups()).0);
         assert!(show.state.per_frame().auto_restart(&e[1], show.catalog.groups()).0, "its group restarts");
         show.state.set_layout(laterna_core::show::state::Layout::parse(&serde_json::json!({"order": ["lt/03-lt-x"], "autoRestart": {"bg/01-a": true}})).unwrap());
-        show.state.set_brightness("LED", 0.42);
+        show.state.set_brightness("LED", Brightness::new(0.42));
         show.state.set_sel(Some("bg/01-a".into()));
         assert!(show.state.per_frame().auto_restart(&e[0], show.catalog.groups()).0);
         show.state.flush();
         assert!(root.join("state.json").is_file() && !root.join("layout.json").exists());
         drop(show);
         let again = open(root.clone(), groups(), AutoRestart(false), RENDER).unwrap();
-        assert_eq!((again.state.brightness("LED"), again.state.sel().as_deref()), (0.42, Some("bg/01-a")));
+        assert_eq!((again.state.brightness("LED"), again.state.sel().as_deref()), (Brightness::new(0.42), Some("bg/01-a")));
         assert_eq!(again.state.read(|s| s.order().to_vec()), ["lt/03-lt-x"]);
         assert!(open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), auto_restart: None }], AutoRestart(false), RENDER).is_err(), "no scenes");
         let _ = std::fs::remove_dir_all(&root);

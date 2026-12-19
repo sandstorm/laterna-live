@@ -75,9 +75,9 @@
 /* the controls without a fader, beside the faders: switches as wide as one, what needs more room as wide as two */
 .faders .other { grid-column: span 2; text-align: left; } .faders .other.bool, .faders .other.event, .faders .other.float { grid-column: span 1; }
 
-.master { grid-column: 3; min-height: 0; background: var(--panel); border-radius: 10px 10px 0 0; border-top: 3px solid #555; padding: 8px 6px; }
-.master.low .v { color: var(--yellow); font-weight: 700; }
-.master .vf { flex: 1; min-height: 100px; height: auto; max-height: 320px; }
+.brightness { grid-column: 3; min-height: 0; background: var(--panel); border-radius: 10px 10px 0 0; border-top: 3px solid #555; padding: 8px 6px; }
+.brightness.low .v { color: var(--yellow); font-weight: 700; }
+.brightness .vf { flex: 1; min-height: 100px; height: auto; max-height: 320px; }
 @media (max-width: 759px) { .faders { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ctrl.wide { grid-column: span 2; }
 @media (max-width: 520px) { .ctrl.wide { grid-column: auto; } }

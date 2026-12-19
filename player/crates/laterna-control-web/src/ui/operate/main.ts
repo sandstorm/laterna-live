@@ -11,7 +11,7 @@ import { buildArrange } from "./arrange.ts";
 import { drag } from "./arrange-drag.ts";
 import { selected, select, syncSelected, renderStrip } from "./strip.ts";
 import { renderBeat } from "./beat.ts";
-import { renderBrightness, renderController, renderFaders } from "./master.ts";
+import { renderBrightness, renderController, renderFaders } from "./brightness.ts";
 import { renderKeys, renderMore } from "./more.ts";
 import { flyoutButton, closeFlyout } from "./flyout.ts";
 import "./awake.ts";

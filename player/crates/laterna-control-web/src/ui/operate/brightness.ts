@@ -31,14 +31,14 @@ function dragBrightness(value: number): void {
 }
 
 const brightness = fader(0, 1, 1, dragBrightness, (held) => (dragging = held));
-byId("master").append(brightness, html`<span class="fn"></span>`);
+byId("brightness").append(brightness, html`<span class="fn"></span>`);
 
 /** The ME's brightness: the show's, or where it is being dragged to. */
 export function renderBrightness(value: number): void {
   const shown = dragging ? draggedTo : value;
   if (!dragging) brightness.show(value);
   byId("brightval").textContent = `${Math.round(shown * 100)}%`;
-  byId("master").classList.toggle("low", shown < 0.995);
+  byId("brightness").classList.toggle("low", shown < 0.995);
 }
 
 /** Which ME and bank the APC plays (behind ⋯). */
@@ -65,5 +65,5 @@ export function renderFaders(controller: Controller): void {
   byId("strip")
     .querySelectorAll(".vert")
     .forEach((box, k) => markFader(box, playsThisScene && k < 8 ? controller.faders[k] : null, k + 1));
-  markFader(byId("master"), controller?.device ? controller.faders[8] : null, 9);
+  markFader(byId("brightness"), controller?.device ? controller.faders[8] : null, 9);
 }

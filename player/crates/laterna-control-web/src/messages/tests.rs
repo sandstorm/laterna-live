@@ -4,6 +4,7 @@ use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
 use laterna_core::show::state::Role;
 use laterna_core::FrameRate;
+use laterna_core::show::brightness::Brightness;
 use serde_json::{json, Value};
 
 use super::*;
@@ -39,7 +40,7 @@ fn actions_from_operate() {
     assert!(act(json!({"action": "keyauto", "dsk": 0}), &s).is_err(), "no older names");
     assert!(act(json!({"action": "cut", "dsk": 0}), &s).is_err(), "a DSK action has its own name");
     assert!(act(json!({"action": "dskauto"}), &s).is_err(), "a DSK action needs its DSK");
-    assert_eq!(act(json!({"action": "brightness", "value": 1.5}), &s), me(1, MeCommand::Brightness(1.0)));
+    assert_eq!(act(json!({"action": "brightness", "value": 1.5}), &s), me(1, MeCommand::Brightness(Brightness::FULL)));
     assert!(act(json!({"action": "brightness"}), &s).is_err(), "brightness needs a value");
     assert_eq!(act(json!({"action": "automix", "value": 8}), &s), me(1, MeCommand::Automix(Some(8))));
     assert_eq!(act(json!({"action": "automix"}), &s), me(1, MeCommand::Automix(None)));

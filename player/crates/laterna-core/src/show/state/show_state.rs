@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::show::banks;
 use crate::show::catalog::Scene;
+use crate::show::brightness::Brightness;
 use crate::show::settings::AutoRestart;
 use super::beat::BeatSettings;
 use super::layout::{row_name, Layout, MeBanks};
@@ -75,8 +76,8 @@ pub struct ShowState {
     /// what the values followed when a preset was stored, by id and slot
     #[serde(rename = "presetAnims")]
     pub(super) preset_follows: BTreeMap<String, BTreeMap<String, Option<Follows>>>,
-    /// per ME, 0..1
-    pub(super) brightness: BTreeMap<String, f64>,
+    /// per ME
+    pub(super) brightness: BTreeMap<String, Brightness>,
     /// per ME: what was on program and preview
     pub(super) on: BTreeMap<String, OnAir>,
     pub(super) beat: Option<BeatSettings>,
@@ -137,9 +138,6 @@ impl ShowState {
         for rows in self.vis.values_mut() {
             rows.retain(|row, _| row_name(row));
         }
-        for brightness in self.brightness.values_mut() {
-            *brightness = if brightness.is_finite() { brightness.clamp(0.0, 1.0) } else { 1.0 };
-        }
         self.banks = self.banks.into_iter().map(|(me, me_banks)| (me, banks::cleaned(me_banks))).collect();
         self.names = self.names.into_iter().filter_map(|(id, name)| Some((id, banks::clean_name(&name)?))).collect();
         self.beat = self.beat.map(|beat| BeatSettings::default().with(&serde_json::to_value(beat).unwrap_or_default()));
@@ -199,14 +197,14 @@ impl ShowState {
         self
     }
 
-    /// An ME's brightness 0..1 as last set (1 if never).
-    pub fn brightness(&self, me: &str) -> f64 {
-        self.brightness.get(me).copied().unwrap_or(1.0)
+    /// An ME's brightness as last set (full if never).
+    pub fn brightness(&self, me: &str) -> Brightness {
+        self.brightness.get(me).copied().unwrap_or_default()
     }
 
     /// With an ME's brightness, rounded to 0.001.
-    pub fn with_brightness(mut self, me: &str, brightness: f64) -> ShowState {
-        self.brightness.insert(me.to_string(), (brightness.clamp(0.0, 1.0) * 1000.0).round() / 1000.0);
+    pub fn with_brightness(mut self, me: &str, brightness: Brightness) -> ShowState {
+        self.brightness.insert(me.to_string(), brightness.rounded());
         self
     }
 
@@ -280,7 +278,7 @@ mod tests {
         assert_eq!(s.cap["z"].fps, 240.0);
         assert_eq!(s.scale.keys().collect::<Vec<_>>(), ["x"], "half or quarter only");
         assert_eq!(s.vis["A"].keys().collect::<Vec<_>>(), ["pvw"]);
-        assert_eq!((s.brightness("A"), s.brightness("B")), (1.0, 1.0));
+        assert_eq!((s.brightness("A"), s.brightness("B")), (Brightness::FULL, Brightness::FULL));
         assert_eq!(s.names, BTreeMap::from([("x".to_string(), "Opener".to_string())]));
         assert_eq!(s.beat.as_ref().unwrap().attack, 5.0);
         assert!(ShowState::from_json(&json!({"autoRestart": {"x": 1}})).is_err(), "a wrong type is an error");
@@ -288,20 +286,20 @@ mod tests {
 
     #[test]
     fn the_pages_layout() {
-        let s = ShowState::default().with_value("x", "level", ParamValue::Float(1.0)).with_brightness("LED", 0.4217);
+        let s = ShowState::default().with_value("x", "level", ParamValue::Float(1.0)).with_brightness("LED", Brightness::new(0.4217));
         assert!(Layout::parse(&json!({"order": [1]})).is_err());
         assert!(Layout::parse(&json!({"autoRestart": {}})).is_err(), "order is needed");
         let s = s.with_layout(Layout::parse(&json!({"order": ["x"], "cap": {"x": {"fps": 0}}, "autoRestart": {"x": true}})).unwrap());
         assert_eq!((s.order.clone(), s.cap.len(), s.auto_restart["x"]), (vec!["x".to_string()], 0, AutoRestart(true)));
-        assert_eq!((s.values("x")["level"].clone(), s.brightness("LED")), (ParamValue::Float(1.0), 0.422), "the rest stays");
+        assert_eq!((s.values("x")["level"].clone(), s.brightness("LED")), (ParamValue::Float(1.0), Brightness::new(0.422)), "the rest stays");
     }
 
     #[test]
     fn mes_renamed_crosswise() {
-        let s = ShowState::default().with_last_on("A", (Some("x".into()), None)).with_brightness("B", 0.5);
+        let s = ShowState::default().with_last_on("A", (Some("x".into()), None)).with_brightness("B", Brightness::new(0.5));
         let s = s.with_mes_renamed(&[("A".into(), "B".into()), ("B".into(), "A".into())]);
         assert_eq!((s.last_on("A"), s.last_on("B")), (None, Some((Some("x".into()), None))));
-        assert_eq!(s.brightness("A"), 0.5);
+        assert_eq!(s.brightness("A"), Brightness::new(0.5));
     }
 
     #[test]

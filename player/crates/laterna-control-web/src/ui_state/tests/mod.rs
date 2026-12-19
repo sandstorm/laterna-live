@@ -6,6 +6,7 @@ use laterna_core::api::command::{ControllerView, FaderView};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, SetupView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
+use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
 use laterna_core::show::route::Route;
@@ -42,7 +43,7 @@ fn busy_show() -> Snapshot {
         transition_position: Some(0.25),
         transition_rate: TransitionRate::from_secs(1.0),
         fade_to_black: FadeToBlack { level: 0.5, on: true, rate: TransitionRate::from_secs(1.0) },
-        brightness: 0.8,
+        brightness: Brightness::new(0.8),
         automix: 8,
         timing: Some(window),
         frame_rate: FrameRate::per_second(50),
@@ -66,7 +67,7 @@ fn busy_show() -> Snapshot {
         .with_follows("led/a b", [("tint".to_string(), up)].into())
         .with_preset("led/a b", 3, Values::from([("speed".to_string(), ParamValue::Float(1.0))]))
         .with_sel(Some("led/a b".into()))
-        .with_brightness("LED", 0.8);
+        .with_brightness("LED", Brightness::new(0.8));
     let params = vec![
         param("speed", ParamKind::Float { min: Some(0.0), max: Some(4.0) }, ParamValue::Float(1.0)),
         param("tint", ParamKind::Color, ParamValue::Color([1.0; 4])),

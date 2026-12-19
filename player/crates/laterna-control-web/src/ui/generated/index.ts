@@ -9,6 +9,7 @@ export type { BankMessage } from "./BankMessage.ts";
 export type { BeatMessage } from "./BeatMessage.ts";
 export type { BeatPage } from "./BeatPage.ts";
 export type { BeatSettings } from "./BeatSettings.ts";
+export type { Brightness } from "./Brightness.ts";
 export type { CardPicture } from "./CardPicture.ts";
 export type { ControlName } from "./ControlName.ts";
 export type { Controller } from "./Controller.ts";

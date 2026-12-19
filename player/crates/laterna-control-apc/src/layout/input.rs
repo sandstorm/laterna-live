@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use laterna_core::api::command::{BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
+use laterna_core::show::brightness::Brightness;
 
 use super::grid::{preset_pad, preset_slot, AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
 use super::state::Layout;
@@ -118,7 +119,7 @@ impl Layout {
         match &targets[k] {
             Some(Target::Param { id, name, min, max, .. }) => vec![values(id, ValueCommand::Set { name: name.clone(), value: ParamValue::Float(min + hw * (max - min)) })],
             Some(Target::Hue { id, name, .. }) => vec![values(id, ValueCommand::Hue { name: name.clone(), pos: hw })],
-            Some(Target::Brightness(_)) => vec![v.act(MeCommand::Brightness(hw as f32))],
+            Some(Target::Brightness(_)) => vec![v.act(MeCommand::Brightness(Brightness::new(hw as f32)))],
             None => vec![],
         }
     }
