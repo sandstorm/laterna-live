@@ -33,7 +33,7 @@
 //! Every patch renders on its own thread (source_thread.rs): loading one never stalls a program; each ME presents its
 //! outputs, its output window included, from its own thread.
 
-mod automix;
+
 mod beat;
 mod hue;
 pub mod identify;
@@ -867,7 +867,7 @@ impl Shell {
             ValueCommand::Live { param, value } => {
                 // live in the scene's copies on every ME (on air only when saves reload on air too)
                 for b in self.running.iter().flat_map(|r| &r.mes) {
-                    b.h.send(Cmd::Edit { patch: id.to_string(), param: param.clone(), value: value.clone(), on_air: self.reload_on_air });
+                    b.h.send(Cmd::Edit { scene: id.to_string(), param: param.clone(), value: value.clone(), on_air: self.reload_on_air });
                 }
             }
         }
