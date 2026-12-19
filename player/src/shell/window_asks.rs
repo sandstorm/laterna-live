@@ -7,29 +7,30 @@ use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowLevel;
 
 use super::window_port::Ask;
+use super::state::WindowWish;
 use super::Shell;
 
 impl Shell {
     /// What the switcher asked meanwhile.
     pub(super) fn windows_asked(&mut self, el: &ActiveEventLoop) {
-        let asks: Vec<Ask> = self.asks.try_iter().collect();
+        let asks: Vec<Ask> = self.output_windows.asks.try_iter().collect();
         for a in asks {
             match a {
                 Ask::Window(i, WindowCommand::Toggle) => {
                     let open = self.me_window(i).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
-                    self.want_output.push((i, !open, false));
+                    self.output_windows.wishes.push(WindowWish { me: i, open: !open, fullscreen: false });
                 }
-                Ask::Window(i, WindowCommand::Fullscreen) => self.want_output.push((i, true, true)),
+                Ask::Window(i, WindowCommand::Fullscreen) => self.output_windows.wishes.push(WindowWish { me: i, open: true, fullscreen: true }),
                 Ask::Window(i, WindowCommand::Show { open, display }) => {
                     let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { continue };
                     if let Some(m) = display.and_then(|d| el.available_monitors().nth(d)) {
                         // to another display: closed first (that one gets its mode back)
                         if b.monitor.as_ref() != Some(&m) && b.out.as_ref().is_some_and(|o| o.visible) {
-                            self.want_output.push((i, false, false));
+                            self.output_windows.wishes.push(WindowWish::hide(i));
                         }
                         (b.monitor, b.full) = (Some(m), true);
                     }
-                    self.want_output.push((i, open, b.full));
+                    self.output_windows.wishes.push(WindowWish { me: i, open, fullscreen: b.full });
                 }
                 Ask::OnTop(on) => {
                     if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
@@ -40,7 +41,7 @@ impl Shell {
                 Ask::Fps(i, fps) => self.me_fps(i, fps),
             }
         }
-        for (i, open, full) in std::mem::take(&mut self.want_output) {
+        for WindowWish { me: i, open, fullscreen: full } in std::mem::take(&mut self.output_windows.wishes) {
             let name = self.me_window(i).map(|b| b.name.clone()).unwrap_or_default();
             match self.set_output(el, i, open, full) {
                 Ok(()) => log::info!("{}: output window {}", name, if open { "open" } else { "hidden" }),
@@ -49,8 +50,8 @@ impl Shell {
             let is = self.me_window(i).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
             self.send(Command::Outputs(OutputCommand::WindowShown(MeId(i), is)));
         }
-        if Instant::now() >= self.next_displays {
-            self.next_displays = Instant::now() + Duration::from_secs(1);
+        if Instant::now() >= self.displays.next_listing {
+            self.displays.next_listing = Instant::now() + Duration::from_secs(1);
             let main = el.primary_monitor();
             let displays: Vec<String> = el
                 .available_monitors()
@@ -60,8 +61,8 @@ impl Shell {
                     format!("{} {}×{}{}", name, s.width, s.height, if main.as_ref() == Some(&m) { " (main display)" } else { "" })
                 })
                 .collect();
-            if displays != self.displays {
-                self.displays = displays.clone();
+            if displays != self.displays.told {
+                self.displays.told = displays.clone();
                 self.send(Command::Outputs(OutputCommand::Displays(displays)));
             }
         }

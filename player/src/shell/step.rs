@@ -11,29 +11,29 @@ impl Shell {
         let Some(r) = &self.running else { return };
         r.switcher.alive();
         match r.switcher.ending() {
-            Some(Ending::Measured) => self.quit = true,
-            Some(Ending::Restart) => self.restart = true,
+            Some(Ending::Measured) => self.ending.quit = true,
+            Some(Ending::Restart) => self.ending.restart = true,
             None => {}
         }
         let rebuilt = r.switcher.rebuilt();
         if !rebuilt.is_empty() {
             self.mes_rebuilt(&rebuilt);
         }
-        if self.restart {
+        if self.ending.restart {
             crate::restart::again();
-            self.quit = true;
+            self.ending.quit = true;
         }
         let now = self.started.elapsed().as_secs_f64();
-        if self.quit || self.opts.seconds.is_some_and(|s| now >= s) || crate::stop::asked() {
-            self.quit = true;
+        if self.ending.quit || self.opts.seconds.is_some_and(|s| now >= s) || crate::stop::asked() {
+            self.ending.quit = true;
             return;
         }
-        for k in std::mem::take(&mut self.pending) {
+        for k in std::mem::take(&mut self.keys.pending) {
             self.key(k);
         }
-        let mut snap = std::mem::take(&mut self.snap_pending);
-        while self.script.first().is_some_and(|(t, _)| *t <= now) {
-            let (_, k) = self.script.remove(0);
+        let mut snap = std::mem::take(&mut self.keys.snap);
+        while self.keys.script.first().is_some_and(|(t, _)| *t <= now) {
+            let (_, k) = self.keys.script.remove(0);
             match k.as_str() {
                 "snap" => snap = true, // after this frame's multiview
                 k => {

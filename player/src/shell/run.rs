@@ -21,14 +21,14 @@ pub fn run(opts: Options, start: Start) -> Result<(), String> {
     if no_window {
         let result = shell.run_headless();
         shell.close();
-        return result.and(shell.error.map_or(Ok(()), Err));
+        return result.and(shell.ending.error.map_or(Ok(()), Err));
     }
     let event_loop = crate::window::event_loop()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let result = event_loop.run_app(&mut shell).map_err(|e| e.to_string());
     shell.close();
     result?;
-    shell.error.map_or(Ok(()), Err)
+    shell.ending.error.map_or(Ok(()), Err)
 }
 
 impl Shell {
@@ -39,7 +39,7 @@ impl Shell {
         let start = Instant::now();
         for k in 1.. {
             self.step();
-            if self.quit {
+            if self.ending.quit {
                 break;
             }
             #[cfg(all(target_os = "macos", feature = "syphon"))]
@@ -55,7 +55,7 @@ impl Shell {
 
     /// Lets go of everything, the outputs above all; a second call does nothing.
     pub(super) fn close(&mut self) {
-        if std::mem::replace(&mut self.closed, true) {
+        if std::mem::replace(&mut self.ending.closed, true) {
             return;
         }
         // the workers in reverse order: the controller goes dark, the sound input stops

@@ -67,15 +67,15 @@ impl Shell {
             return;
         }
         if k != KeyAction::Quit {
-            self.quit_armed = None;
+            self.keys.quit_armed = None;
         }
         let me = s.active.min(n - 1);
-        self.cursor.resize(n, None);
-        let at = self.cursor[me].as_ref().and_then(|id| s.scenes.iter().position(|e| e.id == *id)).unwrap_or(0);
+        self.keys.cursor.resize(n, None);
+        let at = self.keys.cursor[me].as_ref().and_then(|id| s.scenes.iter().position(|e| e.id == *id)).unwrap_or(0);
         // the n-th scene for the active ME (there is none: nothing happens); the cursor goes there
         let mut on_nth = |i: usize, c: &dyn Fn(SceneId) -> MeCommand| {
             let e = s.scenes.get(i)?;
-            self.cursor[me] = Some(e.id.clone());
+            self.keys.cursor[me] = Some(e.id.clone());
             Some(Command::Me(MeId(me), c(SceneId(e.id.clone()))))
         };
         let c = match k {
@@ -87,7 +87,7 @@ impl Shell {
             KeyAction::Up | KeyAction::Down => {
                 let len = s.scenes.len().max(1);
                 let i = if k == KeyAction::Up { (at + len - 1) % len } else { (at + 1) % len };
-                self.cursor[me] = s.scenes.get(i).map(|e| e.id.clone());
+                self.keys.cursor[me] = s.scenes.get(i).map(|e| e.id.clone());
                 None
             }
             KeyAction::NextMe => Some(Command::Show(ShowCommand::ActiveMe(MeId((me + 1) % n)))),
@@ -99,18 +99,18 @@ impl Shell {
                 None
             }
             KeyAction::Capture => {
-                self.snap_pending = true;
+                self.keys.snap = true;
                 None
             }
             KeyAction::Restart => {
-                self.restart = true;
+                self.ending.restart = true;
                 None
             }
             KeyAction::Quit => {
-                if self.quit_armed.is_some_and(|t| t.elapsed().as_secs_f64() < 2.0) {
-                    self.quit = true;
+                if self.keys.quit_armed.is_some_and(|t| t.elapsed().as_secs_f64() < 2.0) {
+                    self.ending.quit = true;
                 } else {
-                    self.quit_armed = Some(Instant::now());
+                    self.keys.quit_armed = Some(Instant::now());
                     log::info!("press Q again to quit");
                 }
                 None

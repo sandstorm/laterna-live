@@ -13,10 +13,10 @@ impl Shell {
     #[cfg(target_os = "macos")]
     pub(super) fn check_displays(&mut self) {
         use winit::platform::macos::MonitorHandleExtMacOS;
-        if Instant::now() < self.next_check {
+        if Instant::now() < self.displays.next_check {
             return;
         }
-        self.next_check = Instant::now() + Duration::from_secs(1);
+        self.displays.next_check = Instant::now() + Duration::from_secs(1);
         for b in self.running.iter().flat_map(|r| &r.mes) {
             let Some(o) = b.out.as_ref().filter(|o| o.visible) else { continue };
             let id = o.window.fullscreen().and(o.window.current_monitor()).map(|m| m.native_id());

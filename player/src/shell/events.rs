@@ -9,6 +9,7 @@ use winit::window::WindowId;
 
 use super::keys::{window_key, KeyAction};
 use super::multiview::MULTIVIEW_FPS;
+use super::state::WindowWish;
 use super::Shell;
 
 impl ApplicationHandler for Shell {
@@ -17,7 +18,7 @@ impl ApplicationHandler for Shell {
             return;
         }
         if let Err(e) = self.open_windows(el) {
-            self.error = Some(e);
+            self.ending.error = Some(e);
             el.exit();
         }
     }
@@ -28,18 +29,18 @@ impl ApplicationHandler for Shell {
         let out_me = r.mes.iter().position(|b| b.out.as_ref().is_some_and(|o| o.window.id() == id));
         match event {
             // closing an output window hides it; closing the multiview is a quit request like Q
-            WindowEvent::CloseRequested if out_me.is_some() => self.want_output.push((out_me.unwrap(), false, false)),
-            WindowEvent::CloseRequested => self.pending.push(KeyAction::Quit),
+            WindowEvent::CloseRequested if out_me.is_some() => self.output_windows.wishes.push(WindowWish::hide(out_me.unwrap())),
+            WindowEvent::CloseRequested => self.keys.pending.push(KeyAction::Quit),
             WindowEvent::ScaleFactorChanged { .. } => {
                 if let Some(o) = out_me.and_then(|i| r.mes[i].out.as_ref()) {
                     crate::window::plain_output(&o.window);
                 }
             }
-            WindowEvent::ModifiersChanged(m) => self.ctrl = m.state().control_key() || m.state().super_key(),
+            WindowEvent::ModifiersChanged(m) => self.keys.ctrl = m.state().control_key() || m.state().super_key(),
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
-                if let Some(a) = window_key(&logical_key, self.ctrl) {
+                if let Some(a) = window_key(&logical_key, self.keys.ctrl) {
                     // O / F in an output window act on that window's ME
-                    self.pending.push(match a {
+                    self.keys.pending.push(match a {
                         KeyAction::Window(None, w) => KeyAction::Window(out_me, w),
                         a => a,
                     });
@@ -47,7 +48,7 @@ impl ApplicationHandler for Shell {
             }
             WindowEvent::RedrawRequested if Some(id) == mv_id => {
                 self.step();
-                if self.quit {
+                if self.ending.quit {
                     el.exit();
                 }
             }
@@ -64,15 +65,15 @@ impl ApplicationHandler for Shell {
         }
         if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
             let now = Instant::now();
-            if now >= self.next_mv {
+            if now >= self.multiview.next_frame {
                 w.request_redraw();
                 let period = Duration::from_secs_f64(1.0 / MULTIVIEW_FPS);
-                self.next_mv += period;
-                if self.next_mv < now {
-                    self.next_mv = now + period;
+                self.multiview.next_frame += period;
+                if self.multiview.next_frame < now {
+                    self.multiview.next_frame = now + period;
                 }
             }
-            el.set_control_flow(ControlFlow::WaitUntil(self.next_mv));
+            el.set_control_flow(ControlFlow::WaitUntil(self.multiview.next_frame));
         }
     }
 

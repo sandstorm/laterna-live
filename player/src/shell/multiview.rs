@@ -41,7 +41,7 @@ impl Shell {
         let guard = r.gl.turn();
         r.multiview.draw(&r.gl, &s);
         // the output windows are presented by their MEs (their size and display from here)
-        let mut hz = self.hz.lock();
+        let mut hz = self.output_windows.hz.lock();
         hz.resize(r.mes.len(), 0.0);
         for (i, b) in r.mes.iter().enumerate() {
             if let Some(o) = b.out.as_ref().filter(|o| o.visible) {
@@ -59,7 +59,7 @@ impl Shell {
         drop(hz);
         let (mw, mh) = r.multiview.size();
         let mut res = Ok(());
-        let shown = self.mv_down.is_none_or(|again| Instant::now() >= again);
+        let shown = self.multiview.down_until.is_none_or(|again| Instant::now() >= again);
         if let Some((surface, window)) = r.mv_window.as_ref().filter(|_| shown) {
             let size = window.inner_size();
             res = r.gl.present_from(surface, size.width as i32, size.height as i32, r.multiview.fbo(), mw, mh, Some(0));
@@ -77,16 +77,16 @@ impl Shell {
         let mut down = None;
         match res {
             Ok(()) if shown => {
-                if self.mv_down.take().is_some() {
+                if self.multiview.down_until.take().is_some() {
                     log::info!("multiview: back");
                 }
             }
             Ok(()) => {}
             Err(e) => {
-                if self.mv_down.is_none() {
+                if self.multiview.down_until.is_none() {
                     log::warn!("multiview: {} (the MEs go on)", e);
                 }
-                self.mv_down = Some(Instant::now() + Duration::from_secs(1));
+                self.multiview.down_until = Some(Instant::now() + Duration::from_secs(1));
                 down = Some(format!("multiview: {}", e));
             }
         }
@@ -94,19 +94,19 @@ impl Shell {
         let down = s.mes.iter().find_map(|m| m.view.down.first().map(|(r, e)| format!("ME {}: {}: {}", m.name, route::describe(r), e))).or(down);
         if let (Some(e), true) = (stopped, self.opts.no_window) {
             // a test run (no windows) fails when an ME stops; with windows the operator sees it and goes on
-            self.error = Some(e);
-            self.quit = true;
-        } else if self.opts.seconds.is_some() && self.error.is_none() {
+            self.ending.error = Some(e);
+            self.ending.quit = true;
+        } else if self.opts.seconds.is_some() && self.ending.error.is_none() {
             // a test run goes on without a failed output, and fails at its end
-            self.error = down;
+            self.ending.error = down;
         }
     }
 
     fn snap(&mut self, w: u32, h: u32, rgba: &[u8]) {
         let Some(dir) = self.opts.snap_dir.clone() else { return log::info!("snap: no --snap <dir>") };
         let _ = std::fs::create_dir_all(&dir);
-        self.snaps += 1;
-        let file = dir.join(format!("snap_{}.png", self.snaps));
+        self.multiview.snaps += 1;
+        let file = dir.join(format!("snap_{}.png", self.multiview.snaps));
         match std::fs::write(&file, laterna_base_media::png::encode_rgba(w, h, rgba)) {
             Ok(()) => log::info!("snap: {}", file.display()),
             Err(e) => log::warn!("{}: {}", file.display(), e),

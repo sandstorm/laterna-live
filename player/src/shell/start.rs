@@ -16,6 +16,7 @@ use winit::window::{Window, WindowLevel};
 use super::multiview::Running;
 use super::options::Start;
 use super::me_windows::MeWindow;
+use super::state::WindowWish;
 use super::Shell;
 
 impl Shell {
@@ -41,7 +42,7 @@ impl Shell {
         }
         let groups = show.catalog.groups().len();
         log::info!("{} scenes in {} group{}", show.catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" });
-        let windows: Arc<dyn Windows> = match &self.port {
+        let windows: Arc<dyn Windows> = match &self.output_windows.port {
             Some(p) => p.clone(),
             None => Arc::new(NoWindows),
         };
@@ -66,7 +67,7 @@ impl Shell {
             };
             let full = m.window.is_some_and(|w| w.1) && !missing;
             if m.window_open && el.is_some() {
-                self.want_output.push((i, true, full));
+                self.output_windows.wishes.push(WindowWish { me: i, open: true, fullscreen: full });
             }
             mes.push(MeWindow { name: m.name.clone(), size: (m.frames.width, m.frames.height), out: None, monitor, fps: m.fps, full });
         }
