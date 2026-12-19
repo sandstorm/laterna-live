@@ -1,5 +1,3 @@
-mod legacy;
-
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -120,35 +118,6 @@ fn busy_show() -> Snapshot {
         controller: ControllerView { device: Some("APC".into()), me: "LED".into(), bank: 1, sel: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hw: Some(0.25), caught: false }] },
         ..Default::default()
     }
-}
-
-/// `v` without what changes between two calls (the seconds since the last drop).
-fn steady(mut v: Value) -> Value {
-    for me in v["mes"].as_array_mut().into_iter().flatten() {
-        me["health"]["lastDrop"] = Value::Null;
-    }
-    v
-}
-
-#[test]
-fn the_same_json_as_before() {
-    let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
-    for editor in [true, false] {
-        let x = Extra { editor, images: &images, build: "b" };
-        for s in [busy_show(), Snapshot::default()] {
-            let typed = serde_json::to_value(state(&s, &x)).unwrap();
-            assert_eq!(steady(typed), steady(legacy::state(&s, &x)));
-        }
-    }
-    let devices = || vec![("0".to_string(), "DeckLink Duo".to_string(), vec!["1080p50".to_string()])];
-    for s in [busy_show(), Snapshot { multiview: true, ..Default::default() }, Snapshot::default()] {
-        let typed = outputs(&s, devices().into_iter().map(|(id, name, modes)| Device { id, name, modes }).collect(), true, true, 7);
-        assert_eq!(serde_json::to_value(typed).unwrap(), legacy::outputs(&s, devices(), true, true, 7));
-        assert_eq!(serde_json::to_value(wizard(&s, None)).unwrap(), legacy::wizard(&s));
-    }
-    let mut with_error = legacy::wizard(&busy_show());
-    with_error["error"] = json!("no");
-    assert_eq!(serde_json::to_value(wizard(&busy_show(), Some("no".into()))).unwrap(), with_error);
 }
 
 #[test]
