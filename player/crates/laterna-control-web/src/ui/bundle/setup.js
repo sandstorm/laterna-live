@@ -1748,12 +1748,12 @@ function currentMes() {
     return { was: m.name, name: m.name, width: m.size[0], height: m.size[1], keys: configured?.keys ?? null, fps: configured?.fps ?? null };
   });
 }
-function field(label, value, number = false) {
-  return html2`<label>${label}<input type=${number ? "number" : null} inputmode=${number ? "decimal" : null} value=${value ?? ""}></label>`;
+function inputOf(form, name) {
+  return form.elements.namedItem(name);
 }
-function numberOf(label) {
-  const input = label.querySelector("input");
-  return input.value === "" ? null : Number(input.value);
+function numberIn(form, name) {
+  const typed = inputOf(form, name).value;
+  return typed === "" ? null : Number(typed);
 }
 function openMeSettings(me) {
   if (setup.sending) return;
@@ -1761,51 +1761,47 @@ function openMeSettings(me) {
   const mes = currentMes();
   const index = me ? info().mes.indexOf(me) : -1;
   const now = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, fps: null };
-  const nameField = field("Name", now.name);
-  nameField.querySelector("input").maxLength = 24;
-  const widthField = field("Width", now.width, true);
-  const heightField = field("Height", now.height, true);
-  const keysField = field("Keys", now.keys ?? 2, true);
-  const fpsField = field("Frames per second", now.fps, true);
-  fpsField.querySelector("input").placeholder = `show: ${setup.fps.applied}`;
-  const error = html2`<div class="err"></div>`;
-  const setSize = (width, height) => {
-    widthField.querySelector("input").value = String(width);
-    heightField.querySelector("input").value = String(height);
-  };
-  const save = () => {
+  const removable = me !== null && mes.length > 1;
+  const form = html2`<form>
+    <h3>${me ? `Settings of ${me.name}` : "New ME"}</h3>
+    <label>Name<input name="name" maxlength="24" value=${now.name}></label>
+    <label>Width<input name="width" type="number" inputmode="decimal" value=${now.width ?? ""}></label>
+    <label>Height<input name="height" type="number" inputmode="decimal" value=${now.height ?? ""}></label>
+    <div class="sizes">${SIZES.map(([w, h]) => html2`<button type="button" onclick=${() => setSize(w, h)}>${w}×${h}</button>`)}</div>
+    <label>Keys<input name="keys" type="number" inputmode="decimal" value=${now.keys ?? 2}></label>
+    <label>Frames per second<input name="fps" type="number" inputmode="decimal" placeholder=${`show: ${setup.fps.applied}`} value=${now.fps ?? ""}></label>
+    <p>An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
+      the switcher: every output is black for some seconds. Program and preview come back, keys start off.</p>
+    <div class="err"></div>
+    <div class="btns">
+      ${removable ? html2`<button type="button" class="rmme" onclick=${remove}>remove ME</button>` : null}
+      <button type="button" onclick=${() => dialog2.close()}>cancel</button>
+      <button type="submit" class="go">save</button>
+    </div>
+  </form>`;
+  const error = form.querySelector(".err");
+  function setSize(width, height) {
+    inputOf(form, "width").value = String(width);
+    inputOf(form, "height").value = String(height);
+  }
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
     const edited = {
       was: now.was,
-      name: nameField.querySelector("input").value.trim(),
-      width: numberOf(widthField),
-      height: numberOf(heightField),
-      keys: numberOf(keysField),
-      fps: numberOf(fpsField)
+      name: inputOf(form, "name").value.trim(),
+      width: numberIn(form, "width"),
+      height: numberIn(form, "height"),
+      keys: numberIn(form, "keys"),
+      fps: numberIn(form, "fps")
     };
     sendMes(dialog2, error, me ? mes.map((m, k) => k === index ? edited : m) : [...mes, edited]);
   };
-  const remove = (ev) => {
+  function remove(ev) {
     const button = ev.currentTarget;
     if (button.textContent === "remove ME") button.textContent = `really remove ${me.name} and its outputs?`;
     else sendMes(dialog2, error, mes.filter((_, k) => k !== index));
-  };
-  const removable = me && mes.length > 1;
-  dialog2.replaceChildren(
-    html2`<h3>${me ? `Settings of ${me.name}` : "New ME"}</h3>`,
-    nameField,
-    widthField,
-    heightField,
-    html2`<div class="sizes">${SIZES.map(([w, h]) => html2`<button onclick=${() => setSize(w, h)}>${w}×${h}</button>`)}</div>`,
-    keysField,
-    fpsField,
-    html2`<p>An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts the switcher: every output is black for some seconds. Program and preview come back, keys start off.</p>`,
-    error,
-    html2`<div class="btns">
-      ${removable ? html2`<button class="rmme" onclick=${remove}>remove ME</button>` : null}
-      <button onclick=${() => dialog2.close()}>cancel</button>
-      <button class="go" onclick=${save}>save</button>
-    </div>`
-  );
+  }
+  dialog2.replaceChildren(form);
   dialog2.showModal();
 }
 async function sendMes(dialog2, error, mes) {
