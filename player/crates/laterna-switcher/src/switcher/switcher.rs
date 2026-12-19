@@ -1,8 +1,8 @@
 //! `Switcher`: starts the clock, the MEs and the command loop, and is what the window side holds.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Instant;
 
@@ -12,14 +12,14 @@ use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::route::{Route, Sink};
 use parking_lot::Mutex;
 
-use super::desk::Desk;
-use super::measure::{self, Measure};
-use super::routing::Routing;
-use super::config::{Config, Ending, MeInfo, Ports};
-use super::watchdog;
 use crate::clock::{Clock, ClockThread};
 use crate::me::{self, Cmd, MeSettings};
 use crate::show::Show;
+use super::config::{Config, Ending, MeInfo, Ports};
+use super::desk::Desk;
+use super::measure::{self, Measure};
+use super::routing::Routing;
+use super::watchdog;
 
 pub struct Switcher {
     handle: Handle,

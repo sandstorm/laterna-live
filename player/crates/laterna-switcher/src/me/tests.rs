@@ -4,19 +4,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::MeCommand;
+use laterna_core::api::command::{KeyCommand, MeCommand, SceneId};
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::{MeConfig, MeSpec};
-
-use super::handle::{Cmd, MeSettings};
-use super::keys::KeyLayer;
-use super::handle::{start, MeHandle};
-
-use laterna_core::api::command::{KeyCommand, SceneId};
 use laterna_core::testing::{capture_log, log_lines};
 
 use crate::clock::Clock;
 use crate::source::registry::Ask;
+use super::handle::{start, Cmd, MeHandle, MeSettings};
+use super::keys::KeyLayer;
 
 /// Outputs that keep their frames in memory.
 pub(crate) fn recording() -> Arc<dyn OutputFactory> {

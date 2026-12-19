@@ -3,10 +3,9 @@
 //! own output (JSON, LEDs, a table).
 
 use std::sync::Arc;
-use laterna_algo_frametime::Rate;
 use std::time::{Duration, Instant};
 
-use laterna_algo_frametime::{Cost, Drops, Load, Stage, TimeWindowStats};
+use laterna_algo_frametime::{Cost, Drops, Load, Rate, Stage, TimeWindowStats};
 use serde_json::Value;
 
 pub use laterna_source::{Param, ParamKind};

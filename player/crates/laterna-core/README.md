@@ -2,9 +2,10 @@
 
 **A live show of scenes as data, the commands and snapshot to operate it, and the ports it is played through.**
 
-The centre, in the sense of ports and adapters: plain values and traits. No threads of its own, no GL calls, no files,
-sockets, devices or windows. What plays a show (laterna-switcher) builds on it; adapters (stores, outputs, control
-surfaces) implement its ports or speak its `Command` and `Snapshot`, and need nothing else.
+The centre, in the sense of ports and adapters: plain values and traits. No threads of its own (only
+`ports::retire_on_thread` lends one to an output that closes slowly), no GL calls, no files, sockets, devices or
+windows. Adapters (stores, outputs, control surfaces) implement its ports or speak its `Command` and `Snapshot`,
+and need nothing else.
 
 ## A show, briefly
 

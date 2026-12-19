@@ -4,12 +4,13 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use laterna_core::show::state::RenderScale;
+
+use crate::source::registry::Ask;
+use crate::source::{SourceThread, Status};
 use super::me::{runs, Me};
 use super::program::Dest;
 use super::restart_copy::Taken;
-use crate::source::registry::Ask;
-use crate::source::{SourceThread, Status};
-use laterna_core::show::state::RenderScale;
 
 impl Me {
     /// Gets scene `i` for `dest` (replacing a load for the same place): the source another ME of this size runs,

@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_algo_frametime::{Cost, Stage, TimeWindowStats, Times, STAGES};
+use laterna_algo_frametime::{Cost, STAGES, Stage, TimeWindowStats, Times};
 
 /// How long a window of statistics lasts.
 const WINDOW: Duration = Duration::from_secs(1);

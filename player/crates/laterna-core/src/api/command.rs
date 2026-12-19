@@ -3,8 +3,8 @@
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 
 use std::sync::mpsc::Sender;
-use laterna_algo_frametime::Rate;
 
+use laterna_algo_frametime::Rate;
 use serde_json::Value;
 
 use crate::show::route::Route;

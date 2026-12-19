@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::{Source, Param};
+use laterna_source::{Param, Source};
 
 pub trait SourceLoader: Send + Sync {
     /// The file the folder `dir` shows (None: it shows nothing).

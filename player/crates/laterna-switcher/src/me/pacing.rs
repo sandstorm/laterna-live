@@ -5,15 +5,13 @@
 //! missed.
 
 use std::sync::Arc;
-use crate::clock::Rate;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::SwapDelay;
-
-use laterna_core::ports::DisplayRefreshes;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
+use laterna_core::ports::DisplayRefreshes;
 
-use crate::clock::{Clock, FrameTime, Tick};
+use crate::clock::{Clock, FrameTime, Rate, Tick};
 use super::outputs::OutSurface;
 
 pub struct Pacing {

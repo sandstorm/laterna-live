@@ -5,9 +5,9 @@ use std::time::Instant;
 
 use laterna_core::api::command::{MeCommand, SceneId};
 
+use crate::source::SourceThread;
 use super::me::Me;
 use super::program::Dest;
-use crate::source::SourceThread;
 
 impl Me {
     /// The take: PVW becomes PGM (a scene that restarts on take as its fresh copy). A tied key went with it: its

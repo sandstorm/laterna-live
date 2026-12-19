@@ -13,9 +13,9 @@ use laterna_core::show::route::Route;
 use laterna_core::testing::MemoryConfig;
 use serde_json::json;
 
-use super::{Config, Ending, Ports, Switcher};
 use crate::clock::Rate;
 use crate::testing::{recording_outputs, test_show};
+use super::{Config, Ending, Ports, Switcher};
 
 fn me(name: &str) -> MeSpec {
     MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), keys: Some(2), ..Default::default() }, routes: vec![], window: None }

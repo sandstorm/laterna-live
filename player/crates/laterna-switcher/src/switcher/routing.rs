@@ -3,18 +3,18 @@
 //! its own, never on the switcher's.
 
 use std::sync::Arc;
-use crate::clock::Rate;
 use std::sync::mpsc::Sender;
-use parking_lot::Mutex;
 
 use laterna_core::api::command::{RouteAnswer, RouteRequest};
 use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::ports::ConfigStore;
+use laterna_core::show::route::{Route, Sink};
+use parking_lot::Mutex;
 use serde_json::{json, Map, Value};
 
-use super::setup::{Setup, Wizard};
+use crate::clock::Rate;
 use crate::me::{self, Cmd};
-use laterna_core::show::route::{Route, Sink};
+use super::setup::{Setup, Wizard};
 
 /// What applying a routing works with.
 pub struct Routing {

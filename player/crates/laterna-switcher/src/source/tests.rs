@@ -5,15 +5,15 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::show::state::{FrameRateCap, RenderScale};
+use laterna_core::testing::{capture_log, log_lines};
 use parking_lot::{Condvar, Mutex};
 
-use super::frame_ring::FrameRing;
-use super::link::{SourceState, Status, ThreadLink, STUCK};
-use super::orphans::{join_orphans, join_within};
-use super::source_thread::SourceThread;
 use crate::clock::Tick;
 use crate::testing::*;
-use laterna_core::testing::{capture_log, log_lines};
+use super::frame_ring::FrameRing;
+use super::link::{STUCK, SourceState, Status, ThreadLink};
+use super::orphans::{join_orphans, join_within};
+use super::source_thread::SourceThread;
 
 /// A frame counts as missed when the next one is due before the thread began it.
 #[test]

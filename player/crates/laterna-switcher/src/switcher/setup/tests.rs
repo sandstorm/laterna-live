@@ -7,10 +7,10 @@ use laterna_core::show::route::{describe, Route};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 
-use super::wizard::{start, Wizard};
-use crate::switcher::routing::Routing;
 use crate::me::{Cmd, RoutePhase};
+use crate::switcher::routing::Routing;
 use crate::switcher::routing::tests::routing_with;
+use super::wizard::{start, Wizard};
 
 /// An ME "A" that writes down each routing it gets, and a show with two DeckLink outputs and a Syphon one.
 fn show(wizard: Wizard) -> (Arc<Routing>, Arc<Mutex<Vec<String>>>) {

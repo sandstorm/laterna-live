@@ -1,6 +1,6 @@
 //! A scene's values set: one, a colour by its hue, all at once; reset, presets, randomize.
 
-use laterna_core::show::state::{Values, PRESETS};
+use laterna_core::show::state::{PRESETS, Values};
 use laterna_source::{Param, ParamKind};
 use serde_json::{json, Value};
 

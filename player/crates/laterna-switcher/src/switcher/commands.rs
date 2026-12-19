@@ -2,8 +2,8 @@
 
 use laterna_core::api::command::{MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
 
-use super::desk::Desk;
 use crate::me::Cmd;
+use super::desk::Desk;
 
 impl Desk {
     pub(super) fn me_command(&mut self, me: usize, c: MeCommand) {

@@ -7,13 +7,13 @@
 //! The key signal (alpha) of a card shows it too: the texts white on black, the bars in grey.
 
 use std::time::{Duration, Instant};
-use crate::clock::Rate;
 
-use laterna_core::show::route::Sink;
-use laterna_core::api::command::IdentifyAsk;
-use laterna_base_gl::{self as gl, Gl, GLuint};
-use laterna_base_gl::RenderTarget;
+use laterna_base_gl::{self as gl, GLuint, Gl, RenderTarget};
 use laterna_base_media::pixelfont::{glyph, text};
+use laterna_core::api::command::IdentifyAsk;
+use laterna_core::show::route::Sink;
+
+use crate::clock::Rate;
 
 /// The page repeats what it wants; without it (the page is gone) the feeds come back after this.
 const LASTS: Duration = Duration::from_millis(1800);

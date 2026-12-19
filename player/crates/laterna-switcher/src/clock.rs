@@ -10,11 +10,11 @@
 //! When the master stops ticking (it hangs or ended), the first follower that has waited long enough advances the
 //! clock itself, so the other MEs and their sources go on; the master's next tick takes over again.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use parking_lot::{Condvar, Mutex};
-use std::time::Instant;
 
 pub use laterna_algo_frametime::{FrameTime, Rate};
 use laterna_algo_frametime::Steady;

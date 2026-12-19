@@ -1,13 +1,12 @@
 //! `Beat`: the show's tempo and sound levels as they are heard, and what was chosen for them; `Now` is a moment of it.
 
-use parking_lot::Mutex;
 use std::time::Instant;
 
 use laterna_algo_audio_beat::{Estimate, Tempo};
-use serde_json::{json, Value};
-
 use laterna_core::api::command::BeatCommand;
 use laterna_core::api::snapshot::BeatView;
+use parking_lot::Mutex;
+use serde_json::{json, Value};
 
 /// Chosen by command, kept in the show's state ("beat").
 pub use laterna_core::show::state::BeatSettings as Settings;

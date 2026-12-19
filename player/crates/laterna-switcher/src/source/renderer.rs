@@ -9,16 +9,16 @@ use laterna_base_gl::{OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_core::show::state::FrameRateCap;
 use laterna_source::Source;
 
-use super::catch::catch;
-use super::frame_ring::RING;
-use super::link::{Follows, ThreadLink, AUDIO};
-use super::source_thread::SourceSpec;
-use super::thread::thread_cpu;
 use crate::clock::Tick;
 use crate::render::gpu_timer::GpuTimers;
 use crate::render::mixer::Mixer;
 use crate::show::beat::Beat;
 use crate::timing::CostMeter;
+use super::catch::catch;
+use super::frame_ring::RING;
+use super::link::{AUDIO, Follows, ThreadLink};
+use super::source_thread::SourceSpec;
+use super::thread::thread_cpu;
 
 /// A loaded source with its GL objects and where it is in time.
 pub(super) struct Renderer {

@@ -10,9 +10,9 @@ use laterna_core::show::state::FrameRateCap;
 use laterna_source::Param;
 use parking_lot::{Condvar, Mutex};
 
-use super::frame_ring::{FrameRing, RING};
 use crate::clock::Tick;
 use crate::show::beat::{Beat, Follow};
+use super::frame_ring::{FrameRing, RING};
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Status {

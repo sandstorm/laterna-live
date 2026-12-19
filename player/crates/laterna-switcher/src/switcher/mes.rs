@@ -3,15 +3,15 @@
 use std::sync::Arc;
 
 use laterna_core::api::command::MeCommand;
+use laterna_core::show::config::MeSpec;
 use parking_lot::Mutex;
 use serde_json::Value;
 
+use crate::me::{self, Cmd, MeSettings};
+use super::config::{Ending, MeInfo};
 use super::desk::Desk;
 use super::routing::{self, Routing};
-use super::config::{Ending, MeInfo};
 use super::watchdog;
-use crate::me::{self, Cmd, MeSettings};
-use laterna_core::show::config::MeSpec;
 
 impl Desk {
     /// The show's MEs from now on, saved first. Another number of MEs starts the switcher again (`Ending::Restart`);

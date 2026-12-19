@@ -4,20 +4,18 @@
 //! surfaces the rest.
 
 use std::collections::HashMap;
-
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
+use laterna_core::ports::{SourceLoader, Store};
 use laterna_core::show::catalog::Catalog;
-use laterna_core::ports::Store;
+use laterna_core::show::costs::Costs;
+use laterna_core::show::state::State;
 use parking_lot::Mutex;
 
 use crate::show::beat::Beat;
 use crate::show::controls::Controls;
-use laterna_core::show::costs::Costs;
-use laterna_core::ports::SourceLoader;
 use crate::source::registry::SourceRegistry;
-use laterna_core::show::state::State;
 
 #[derive(Clone)]
 pub struct Show {

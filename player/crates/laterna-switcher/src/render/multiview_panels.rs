@@ -5,8 +5,8 @@ use std::time::Instant;
 use laterna_core::api::command::FaderView;
 use laterna_core::api::snapshot::BeatView;
 
-use super::multiview::{Rect, BEAT_H, BRIGHT_W, STRIPE};
 use crate::me::TILE_W;
+use super::multiview::{BEAT_H, BRIGHT_W, Rect, STRIPE};
 
 /// Text in a 5×7 pixel font of rects (scale: pixel size), on a box; `top` is the top edge (GL y up).
 pub(super) fn pixel_text(rect: Rect, text: &str, x: i32, top: i32, scale: i32, bg: [f32; 3], fg: [f32; 3]) {

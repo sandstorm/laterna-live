@@ -9,8 +9,8 @@ use laterna_core::api::command::SetupRequest;
 use parking_lot::{Condvar, Mutex, MutexGuard};
 use serde_json::{json, Value};
 
-use super::run::run;
 use crate::switcher::routing::Routing;
+use super::run::run;
 
 /// Runs the wizard (with a simulated card): asks the page question by question; what the page chose at the end.
 pub type Wizard = fn(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String>;

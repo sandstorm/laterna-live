@@ -6,9 +6,9 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use laterna_core::show::route::{describe, Feed, Route, Sink};
 use serde_json::{json, Value};
 
-use super::wizard::Wizard;
 use crate::me;
 use crate::switcher::routing::{put_routes, Routing};
+use super::wizard::Wizard;
 
 fn is_card(r: &Route) -> bool {
     matches!(r.sink, Sink::DeckLink(_))

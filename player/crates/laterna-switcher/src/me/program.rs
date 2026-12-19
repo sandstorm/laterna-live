@@ -7,10 +7,11 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
+use laterna_core::show::state::RenderScale;
+
+use crate::source::SourceThread;
 use super::restart_copy::RestartCopy;
 use super::transition::Transition;
-use crate::source::SourceThread;
-use laterna_core::show::state::RenderScale;
 
 /// Where a scene that is loading goes once it is ready.
 #[derive(Clone, Copy, PartialEq, Debug)]

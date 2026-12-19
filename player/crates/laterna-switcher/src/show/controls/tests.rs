@@ -3,8 +3,8 @@
 use laterna_core::api::command::BeatCommand;
 use serde_json::{json, Value};
 
-use crate::source::{SourceThread, Status, AUDIO};
 use crate::source::registry::Ask;
+use crate::source::{AUDIO, SourceThread, Status};
 use crate::testing::{read_pixel, test_show};
 
 /// Controls of a scene: a value set reaches a running copy and a new one, is saved; presets, reset,

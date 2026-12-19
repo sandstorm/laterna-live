@@ -3,10 +3,10 @@
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::show::route::{describe, Route, Sink};
 
+use crate::me::me::Me;
 use super::me_outputs::is_card;
 use super::reopen::Cards;
 use super::routing::RoutePhase;
-use crate::me::me::Me;
 
 impl Me {
     /// One step of a new routing (apply_routes). An output stays open when its route's sink is still this ME's;

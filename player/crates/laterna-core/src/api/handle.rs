@@ -2,8 +2,8 @@
 //! the last published `Snapshot` (no lock). Whatever plays the show holds the `Owner`: it takes the commands and
 //! publishes.
 
-use std::sync::mpsc::{channel, Receiver, Sender, TryIter};
 use std::sync::Arc;
+use std::sync::mpsc::{channel, Receiver, Sender, TryIter};
 
 use arc_swap::ArcSwap;
 

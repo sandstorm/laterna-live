@@ -7,9 +7,9 @@ use laterna_core::show::state::Values;
 use laterna_source::ParamKind;
 use serde_json::{json, Value};
 
-use super::controls::Controls;
 use crate::show::beat::{Ends, Follow};
 use crate::source::AUDIO;
+use super::controls::Controls;
 
 impl Controls {
     /// What the values of a source follow; only of controls that are numbers or colours, with ends of their kind.

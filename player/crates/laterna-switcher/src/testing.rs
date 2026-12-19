@@ -4,25 +4,23 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-
-use parking_lot::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
-use laterna_source::{Source, Param, ParamKind};
+use laterna_core::ports::{Output, OutputError, SourceLoader};
+use laterna_core::show::catalog::{Catalog, Scene};
+use laterna_core::show::config::Group;
+use laterna_core::show::route::{Route, Sink};
+use laterna_core::show::state::{RenderScale, Role, ShowState};
+use laterna_core::testing::MemoryStore;
+use laterna_source::{Param, ParamKind, Source};
+use parking_lot::Mutex;
 use serde_json::json;
 
-use laterna_core::show::catalog::{Catalog, Scene};
-use laterna_core::ports::SourceLoader;
-use laterna_core::ports::{Output, OutputError};
-use laterna_core::show::route::{Route, Sink};
 use crate::show::Show;
-use laterna_core::show::config::Group;
-use laterna_core::show::state::{RenderScale, Role, ShowState};
 use crate::source::{SourceSpec, SourceThread, Status};
-use laterna_core::testing::MemoryStore;
 
 /// Fills its frame red, opaque; keeps the numbers it is given (`outSeconds`).
 pub const RED: &str = "red";

@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::scene::{FrameRateCap, RenderScale};
 use crate::show::config::MAX_KEYS;
+use super::scene::{FrameRateCap, RenderScale};
 
 /// An ME's banks (`banks`): columns per bank, the scenes in them (None: one after the other), their names.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

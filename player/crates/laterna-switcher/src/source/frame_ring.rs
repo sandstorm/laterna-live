@@ -9,9 +9,9 @@
 //! Fences are waited on and deleted only under the mutex, so neither side deletes one the other is about to use.
 
 use std::ffi::c_void;
-use parking_lot::Mutex;
 
 use laterna_base_gl::{self as gl, Gl};
+use parking_lot::Mutex;
 
 pub const RING: usize = 4;
 

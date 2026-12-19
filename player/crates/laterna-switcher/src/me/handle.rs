@@ -1,7 +1,7 @@
 //! Starting an ME's thread, and what the switcher holds of it: `MeHandle` (its view, its frames) and its commands (`Cmd`).
 
-use std::sync::mpsc::{channel, Sender};
 use std::sync::Arc;
+use std::sync::mpsc::{channel, Sender};
 
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, ShareGroup};
@@ -10,11 +10,11 @@ use laterna_core::api::snapshot::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::MeSpec;
 
+use crate::clock::Rate;
+use crate::show::MeParts;
 use super::frames::Frames;
 use super::me::Me;
 use super::outputs::{OutSurface, RoutePhase};
-use crate::clock::Rate;
-use crate::show::MeParts;
 
 pub struct MeSettings {
     pub rate: f64,

@@ -2,17 +2,17 @@
 //! stop it), scenes that crashed or hang, frames dropped and why (`drop_cause`), the time of each stage of a frame
 //! (CPU, and GPU where the driver can measure it), summed up per second.
 
-use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, Drops, Stage, TimeWindowStats, Times};
 use laterna_base_gl::{Gl, OffscreenGlContext};
 
-use crate::source::SourceThread;
-use super::me::Me;
 use crate::render::gpu_timer::GpuTimers;
+use crate::source::SourceThread;
 use crate::timing::{Lap, Stats};
+use super::me::Me;
 
 /// the stages whose GPU time an ME measures
 const GPU_STAGES: [Stage; 3] = [Stage::Compose, Stage::Outputs, Stage::Multiview];

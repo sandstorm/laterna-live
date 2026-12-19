@@ -7,10 +7,10 @@ use laterna_base_gl::OffscreenGlContext;
 use laterna_core::ports::{Output, OutputError, OutputFactory};
 use laterna_core::show::route::{describe, Route, Sink};
 
-use super::out_surface::OutSurface;
-use super::reopen::Reopen;
 use crate::clock::Rate;
 use crate::render::identify::Identify;
+use super::out_surface::OutSurface;
+use super::reopen::Reopen;
 
 /// A DeckLink output: an ME's cards open and start together.
 pub(super) fn is_card(r: &Route) -> bool {

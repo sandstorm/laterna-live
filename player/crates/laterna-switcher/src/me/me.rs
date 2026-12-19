@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use arc_swap::ArcSwap;
-use laterna_algo_frametime::{self as timing};
+use laterna_algo_frametime::self as timing;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_core::api::snapshot::MeView;
 use laterna_core::ports::OutputFactory;
@@ -14,6 +14,10 @@ use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{MeConfig, MeSpec};
 use laterna_core::show::state::PerFrame;
 
+use crate::render::mixer::Mixer;
+use crate::show::MeParts;
+use crate::source::SourceThread;
+use crate::source::frame_ring::{FrameRing, RING};
 use super::automix::{self, Automix};
 use super::feeds::Feeds;
 use super::frames::{tile_size, Frames};
@@ -23,10 +27,6 @@ use super::keys::KeyLayer;
 use super::outputs::MeOutputs;
 use super::pacing::Pacing;
 use super::program::{Dest, Program};
-use crate::render::mixer::Mixer;
-use crate::show::MeParts;
-use crate::source::frame_ring::{FrameRing, RING};
-use crate::source::SourceThread;
 
 /// Bilinear filtering, for a texture that is drawn scaled.
 fn linear(g: &gl::Gl, tex: GLuint) {

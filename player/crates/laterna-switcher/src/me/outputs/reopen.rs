@@ -1,13 +1,11 @@
 //! Opening an ME's failed outputs again by itself (`Me::retry_step`): when the next try is due, and the thread that
 //! opens DeckLink cards (a card takes a second or more to open or close; the ME goes on meanwhile).
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use std::sync::Arc;
-
-use laterna_core::ports::{OutputError, OutputFactory};
+use laterna_core::ports::{Output, OutputError, OutputFactory};
 use laterna_core::show::route::Route;
-use laterna_core::ports::Output;
 
 /// Between two tries.
 const WAIT: Duration = Duration::from_secs(3);

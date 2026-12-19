@@ -9,10 +9,10 @@
 use std::fmt::Write;
 use std::time::{Duration, Instant};
 
-use laterna_core::show::catalog::Scene;
+use laterna_algo_frametime::{Cost, Load};
 use laterna_core::api::command::{MeCommand, SceneId};
 use laterna_core::api::snapshot::Snapshot;
-use laterna_algo_frametime::{Cost, Load};
+use laterna_core::show::catalog::Scene;
 
 const SETTLE: Duration = Duration::from_millis(1500);
 const LOAD_LIMIT: Duration = Duration::from_secs(30);

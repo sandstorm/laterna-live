@@ -3,8 +3,9 @@
 //! starts the show again.
 
 use std::collections::HashMap;
-use laterna_algo_frametime::Rate;
 use std::path::PathBuf;
+
+use laterna_algo_frametime::Rate;
 
 use crate::show::route::Route;
 

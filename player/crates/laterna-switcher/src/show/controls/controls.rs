@@ -10,10 +10,10 @@ use laterna_source::{Param, ParamKind};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 
-use super::cached::Cached;
 use crate::show::beat::Beat;
 use crate::source::registry::SourceRegistry;
-use crate::source::{SourceThread, Status, AUDIO};
+use crate::source::{AUDIO, SourceThread, Status};
+use super::cached::Cached;
 
 pub struct Controls {
     pub(super) catalog: Arc<Catalog>,

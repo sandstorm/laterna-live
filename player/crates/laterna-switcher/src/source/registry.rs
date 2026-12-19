@@ -10,11 +10,10 @@ use std::sync::{Arc, OnceLock, Weak};
 use std::time::SystemTime;
 
 use laterna_base_gl::ShareGroup;
+use laterna_core::ports::SourceLoader;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::RenderScale;
 use parking_lot::Mutex;
-
-use laterna_core::ports::SourceLoader;
 
 use crate::source::{SourceSpec, SourceThread};
 

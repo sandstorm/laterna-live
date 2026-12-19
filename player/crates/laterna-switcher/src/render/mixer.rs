@@ -5,8 +5,9 @@
 //!   out = layer0 * (1 - o1) + layer1 * o1          (cross-dissolve from layer 0 to layer 1)
 //! More transition shaders (wipe, additive, luma key) can be added as compositor modes.
 
-use laterna_base_gl::{self as gl, Gl, GLuint};
 use std::ffi::CString;
+
+use laterna_base_gl::{self as gl, GLuint, Gl};
 
 /// How the opacity of the incoming layer follows the fade progress.
 #[derive(Clone, Copy)]

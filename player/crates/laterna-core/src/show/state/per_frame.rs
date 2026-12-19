@@ -2,10 +2,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::scene::{FrameRateCap, RenderScale, Role};
-use super::ShowState;
 use crate::show::catalog::Scene;
 use crate::show::config::Group;
+use super::ShowState;
+use super::scene::{FrameRateCap, RenderScale, Role};
 
 /// What an ME needs from the state in every frame, published as a new `Arc` when it changes (no lock in the frame
 /// loop).

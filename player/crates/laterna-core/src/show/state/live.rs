@@ -4,15 +4,16 @@
 //! frame loop never waits for the lock control surfaces take.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use arc_swap::ArcSwap;
-use crate::show::catalog::Scene;
-use crate::show::state::{Layout, LastOn, PerFrame, ShowState, Values, PRESETS};
-use crate::ports::Store;
 use parking_lot::Mutex;
 use serde_json::Value;
+
+use crate::ports::Store;
+use crate::show::catalog::Scene;
+use crate::show::state::{LastOn, Layout, PRESETS, PerFrame, ShowState, Values};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)

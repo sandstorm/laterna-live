@@ -1,26 +1,22 @@
 //! The outputs' tests: failing outputs, cards back by themselves, a routing that moves outputs between MEs.
 
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use laterna_base_gl::OffscreenGlContext;
+use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
+use laterna_core::api::command::IdentifyAsk;
 use laterna_core::ports::{Output, OutputError};
-use laterna_core::show::route::{Route, Sink};
+use laterna_core::show::config::{MeConfig, MeSpec};
+use laterna_core::show::route::{Feed, Route, Sink};
+use laterna_core::testing::{capture_log, log_lines};
 use parking_lot::Mutex;
 
-use super::routing::{apply_routes, retry_outputs};
-use crate::clock::Rate;
-use crate::me::handle::Cmd;
-use crate::me::handle::{start, MeSettings};
+use crate::clock::{Clock, Rate};
+use crate::me::handle::{start, Cmd, MeSettings};
 use crate::me::tests::test_show;
-use laterna_core::show::config::{MeConfig, MeSpec};
-use crate::clock::Clock;
-use laterna_core::testing::{capture_log, log_lines};
 use crate::testing::{recorded, recording_outputs};
-use laterna_base_gl::{self as gl, GLuint};
-use laterna_core::api::command::IdentifyAsk;
-use laterna_core::show::route::Feed;
+use super::routing::{apply_routes, retry_outputs};
 
 /// Recording outputs, and as Syphon outputs: "missing" does not open, "fails" and "panics" are `Failing`.
 fn outputs(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {

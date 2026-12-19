@@ -1,7 +1,7 @@
 //! The command loop's side (`Desk`): everything it carries out commands on, its rounds, the watchdog's view of it.
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use laterna_core::api::command::{Command, ControllerView, MeId};
@@ -9,14 +9,14 @@ use laterna_core::api::handle::Owner;
 use laterna_core::api::snapshot::OutputWindow;
 use serde_json::Value;
 
-use super::measure::Next;
-use super::routing::Routing;
-use super::config::{Config, Ending, Ports};
-use super::switcher::Shared;
-use super::watchdog::{Watchdog, Watched};
 use crate::clock::{Clock, ClockThread, Rate};
 use crate::me::{Cmd, MeHandle};
 use crate::show::Show;
+use super::config::{Config, Ending, Ports};
+use super::measure::Next;
+use super::routing::Routing;
+use super::switcher::Shared;
+use super::watchdog::{Watchdog, Watched};
 
 /// How often the snapshot is published at least (the control surfaces' pace).
 pub(super) const PUBLISH: Duration = Duration::from_millis(30);

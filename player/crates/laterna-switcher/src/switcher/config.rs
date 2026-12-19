@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
+use laterna_core::show::config::MeSpec;
 
-use super::measure;
-use super::setup::Wizard;
 use crate::clock::Rate;
 use crate::me::Frames;
-use laterna_core::show::config::MeSpec;
+use super::measure;
+use super::setup::Wizard;
 
 /// How the show runs.
 pub struct Config {

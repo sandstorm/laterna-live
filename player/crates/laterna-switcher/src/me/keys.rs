@@ -13,10 +13,10 @@ use std::time::Instant;
 use laterna_core::api::command::KeyCommand;
 
 use crate::source::SourceThread;
-use super::program::Dest;
-use super::restart_copy::{RestartCopy, Taken};
 use super::key_state::KeyState;
 use super::me::{runs, Me};
+use super::program::Dest;
+use super::restart_copy::{RestartCopy, Taken};
 
 /// A key layer: its state and its source.
 #[derive(Default)]

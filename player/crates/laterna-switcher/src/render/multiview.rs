@@ -6,11 +6,10 @@
 use std::sync::Arc;
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget};
-
 use laterna_core::api::command::FaderView;
-use crate::me::{Frames, TILE_W};
 use laterna_core::api::snapshot::Snapshot;
 
+use crate::me::{Frames, TILE_W};
 use super::multiview_panels::{beat_panel, bright_bar, fader_panel, pixel_text};
 
 /// Per ME a row of two tiles (PVW | PGM), TILE_W wide each, after the active-ME stripe.

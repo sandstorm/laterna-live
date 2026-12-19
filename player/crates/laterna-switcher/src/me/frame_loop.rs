@@ -1,17 +1,17 @@
 //! The frame loop: pace, commands, transitions, the sources' next frames, compose, present, publish; once a second
 //! the statistics.
 
-use std::sync::mpsc::Receiver;
 use std::sync::Arc;
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
 use laterna_core::api::command::MeCommand;
 use laterna_core::api::snapshot::MeView;
 
-use super::handle::Cmd;
-use super::me::{Me, Textures, MAX_CRASHES};
 use crate::source::{catch, SourceThread};
+use super::handle::Cmd;
+use super::me::{MAX_CRASHES, Me, Textures};
 
 impl Me {
     /// The frame loop: pace → commands → program → keys → compose → present → publish, until told to quit.

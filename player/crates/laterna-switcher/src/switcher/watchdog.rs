@@ -1,14 +1,13 @@
 //! A thread that says which ME or window no longer gets anywhere, and where it stopped; and which scene takes long to
 //! load.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-
-use arc_swap::ArcSwap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use laterna_core::api::snapshot::MeView;
+use arc_swap::ArcSwap;
 use laterna_algo_frametime::Stage;
+use laterna_core::api::snapshot::MeView;
 
 /// No frame for this long: it hangs.
 const HANGS: Duration = Duration::from_secs(3);

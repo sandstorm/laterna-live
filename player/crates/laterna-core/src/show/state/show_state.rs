@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::show::catalog::Scene;
 use super::beat::BeatSettings;
 use super::layout::{row_name, Layout, MeBanks};
 use super::scene::{FrameRateCap, RenderScale, Role};
 use super::values::Values;
-use crate::show::catalog::Scene;
 
 /// The format's version, written into every file.
 pub const VERSION: u32 = 3;

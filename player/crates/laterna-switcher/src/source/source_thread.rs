@@ -5,19 +5,19 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use laterna_algo_frametime::Cost;
-use laterna_base_gl::{Gl, GLuint, ShareGroup};
+use laterna_base_gl::{GLuint, Gl, ShareGroup};
 use laterna_core::ports::SourceLoader;
 use laterna_core::show::state::{FrameRateCap, RenderScale};
 use laterna_source::Param;
 use parking_lot::{Condvar, Mutex};
 
-use super::catch::catch;
-use super::frame_ring::FrameRing;
-use super::link::{Follows, SourceState, Status, ThreadLink, STUCK};
-use super::orphans::ORPHANS;
-use super::thread;
 use crate::clock::Tick;
 use crate::show::beat::Beat;
+use super::catch::catch;
+use super::frame_ring::FrameRing;
+use super::link::{Follows, STUCK, SourceState, Status, ThreadLink};
+use super::orphans::ORPHANS;
+use super::thread;
 
 /// What a new source renders: the scene's id, its file and how to load it, at which size and scale.
 pub struct SourceSpec {
