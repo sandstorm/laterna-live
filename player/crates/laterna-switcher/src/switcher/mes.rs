@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::desk::Desk;
 use super::routing::{self, Routing};
 use super::config::{Ending, MeInfo};
-use super::watchdog::{self};
+use super::watchdog;
 use crate::me::{self, Cmd, MeSettings};
 use laterna_core::show::config::MeSpec;
 

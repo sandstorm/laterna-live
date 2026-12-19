@@ -30,7 +30,6 @@ mod me;
 mod outputs;
 mod pacing;
 mod program;
-mod reopen;
 #[cfg(test)]
 pub(crate) mod tests;
 mod view;

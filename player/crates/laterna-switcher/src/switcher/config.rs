@@ -5,7 +5,7 @@ use std::sync::Arc;
 use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
 
-use super::measure::{self};
+use super::measure;
 use super::setup::Wizard;
 use crate::clock::Rate;
 use crate::me::Frames;

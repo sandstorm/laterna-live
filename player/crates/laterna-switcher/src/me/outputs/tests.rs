@@ -1,0 +1,230 @@
+//! The outputs' tests: failing outputs, cards back by themselves, a routing that moves outputs between MEs.
+
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use laterna_base_gl::OffscreenGlContext;
+use laterna_core::ports::{Output, OutputError};
+use laterna_core::show::route::{Route, Sink};
+use parking_lot::Mutex;
+
+use super::routing::{apply_routes, retry_outputs};
+use crate::clock::Rate;
+use crate::me::handle::Cmd;
+use crate::me::handle::{start, MeSettings};
+use crate::me::tests::test_show;
+use laterna_core::show::config::{MeConfig, MeSpec};
+use crate::clock::Clock;
+use laterna_core::testing::{capture_log, log_lines};
+use crate::testing::{recorded, recording_outputs};
+use laterna_base_gl::{self as gl, GLuint};
+use laterna_core::api::command::IdentifyAsk;
+use laterna_core::show::route::Feed;
+
+/// Recording outputs, and as Syphon outputs: "missing" does not open, "fails" and "panics" are `Failing`.
+fn outputs(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
+    routes
+        .iter()
+        .map(|r| match &r.sink {
+            Sink::Syphon(n) if n == "missing" => Err(OutputError::Retry("no such output".into())),
+            Sink::Syphon(n) => Ok(Box::new(Failing(n == "panics")) as Box<dyn Output>),
+            _ => Ok(recording_outputs(std::slice::from_ref(r))?.remove(0)),
+        })
+        .collect()
+}
+
+fn has(name: &str, frame: u64) -> bool {
+    recorded(name).iter().any(|(i, _)| *i == frame)
+}
+
+/// Frames 5 to 8 fail: with an error, or with a panic.
+struct Failing(bool);
+impl Output for Failing {
+    fn present(&mut self, _: &OffscreenGlContext, _: GLuint, index: u64) -> Result<(), OutputError> {
+        match (5..=8).contains(&index) {
+            true if self.0 => panic!("test output"),
+            true => Err(OutputError::Retry("cable out".into())),
+            false => Ok(()),
+        }
+    }
+    fn frame_rate(&self) -> Option<Rate> {
+        Some(Rate::per_second(40))
+    }
+}
+
+/// An output that fails is closed and reported; the ME goes on with the others at the failed one's frame rate, and
+/// a routing that only changes a trim does not touch it. A crash in the ME's own frame costs that frame.
+#[test]
+fn an_me_survives_failing_outputs() {
+    let _gl = gl::TEST_LOCK.lock();
+    let frames: Vec<u64> = (1..100_000).collect();
+    let route = |sink| Route { sink, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    for name in ["fails", "panics"] {
+        let dir = format!("failing-{}", name);
+        let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Png(dir.clone(), frames.clone()))];
+        let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
+        let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
+        let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
+        let a = start(spec, gl.share_group(), settings, Arc::new(outputs)).unwrap();
+        std::thread::sleep(Duration::from_millis(1000));
+        let v = a.view();
+        assert_eq!(v.error, None, "{}: it goes on", name);
+        assert_eq!(v.target_fps, Rate::per_second(40), "{}: at the same frame rate", name);
+        assert_eq!(v.warnings.len(), 1, "{}: {:?}", name, v.warnings);
+        assert!(has(&dir, 9), "{}: the other output goes on", name);
+        if name == "panics" {
+            assert!(v.down.is_empty());
+            assert!(v.warnings[0].contains("test output"), "{:?}", v.warnings);
+            continue;
+        }
+        assert_eq!(v.down, [(routes[0].clone(), "cable out".to_string())]);
+        assert!(has(&dir, 5), "the others get the frame that failed");
+        let mes = vec![("A".to_string(), a.sender())];
+        let trimmed = vec![Route { trim: 0.5, ..routes[0].clone() }, routes[1].clone()];
+        apply_routes(&mes, &trimmed).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(a.view().down[0].0, trimmed[0], "still down, with its new trim");
+        // opened again: it works (its bad frames are over); the other output is not touched
+        retry_outputs(&mes).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(a.view().warnings.is_empty(), "back");
+        // one that does not open is down too, and keeps no other from opening
+        let more = format!("{}-more", dir);
+        let unopened = vec![routes[0].clone(), route(Sink::Syphon("missing".into())), route(Sink::Png(more.clone(), frames.clone()))];
+        assert!(apply_routes(&mes, &unopened).unwrap_err().contains("no such output"));
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(a.view().down, [(unopened[1].clone(), "no such output".to_string())]);
+        assert!(!recorded(&more).is_empty());
+        apply_routes(&mes, &routes[1..]).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(a.view().warnings.is_empty(), "no longer routed: no longer missed");
+    }
+}
+
+/// Test cards, by device: "gone" does not open while GONE, "bad" fails once (its third frame after BREAK).
+static GONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static BREAK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static OPENED: Mutex<Vec<Vec<String>>> = Mutex::new(Vec::new());
+struct Card(bool);
+impl Output for Card {
+    fn present(&mut self, _: &OffscreenGlContext, _: GLuint, _: u64) -> Result<(), OutputError> {
+        if self.0 && BREAK.swap(false, Ordering::SeqCst) { Err(OutputError::Retry("the card stopped taking frames".into())) } else { Ok(()) }
+    }
+    fn frame_rate(&self) -> Option<Rate> {
+        Some(Rate::per_second(40))
+    }
+}
+fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
+    let names: Vec<String> = routes.iter().filter_map(|r| r.decklink_device().map(String::from)).collect();
+    OPENED.lock().push(names.clone());
+    std::thread::sleep(Duration::from_millis(300)); // a card is slow to open
+    if names.iter().any(|n| n == "bad") && GONE.load(Ordering::SeqCst) {
+        return Err(OutputError::Retry("bad: no such device".into()));
+    }
+    Ok(names.iter().map(|n| Box::new(Card(n == "bad")) as Box<dyn Output>).collect())
+}
+
+/// Fill + key on two cards; the key fails and its card is gone for a while: the fill stays on air and the ME keeps
+/// its pace while the key is tried again; once it opens, both restart together. A routing that changes in the
+/// middle of a try is not disturbed by it.
+#[test]
+fn failed_cards_come_back_by_themselves() {
+    let _gl = gl::TEST_LOCK.lock();
+    let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0, on: true };
+    let routes = vec![route("good:1080p50:fill", Feed::Keys), route("bad:1080p50:key", Feed::Keys)];
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
+    capture_log();
+    let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
+    let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
+    let a = start(spec, gl.share_group(), settings, Arc::new(cards)).unwrap();
+    let mes = vec![("A".to_string(), a.sender())];
+    let opened = || std::mem::take(&mut *OPENED.lock());
+    let view = || a.view();
+    let wait = |what: &str, ok: &dyn Fn() -> bool| {
+        let t = Instant::now();
+        while !ok() {
+            assert!(t.elapsed() < Duration::from_secs(8), "{}: {:?} {:?}", what, view().down, log_lines());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    assert_eq!(opened(), [["good", "bad"]]);
+    GONE.store(true, Ordering::SeqCst);
+    BREAK.store(true, Ordering::SeqCst);
+    wait("the key fails", &|| view().down.len() == 1);
+    assert!((1..=3).contains(&view().retry_in), "the page shows when it is tried again");
+    // by itself after 3 s: only the failed one, the fill stays on air
+    wait("tried", &|| view().down[0].1 == "bad: no such device");
+    assert_eq!(opened(), [["bad"]]);
+    assert_eq!((view().down.len(), view().target_fps), (1, Rate::per_second(40)));
+    // its card is back; the operator does not want to wait
+    GONE.store(false, Ordering::SeqCst);
+    retry_outputs(&mes).unwrap();
+    wait("back", &|| view().down.is_empty() && OPENED.lock().len() == 2);
+    let o = opened();
+    assert_eq!(o[0], ["bad"]);
+    let mut both = o[1].clone();
+    both.sort();
+    assert_eq!(both, ["bad", "good"], "both restart together");
+    // down again, and the routing drops it while it is being opened
+    BREAK.store(true, Ordering::SeqCst);
+    wait("fails again", &|| view().down.len() == 1);
+    retry_outputs(&mes).unwrap();
+    wait("trying", &|| !OPENED.lock().is_empty());
+    apply_routes(&mes, &routes[..1]).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(view().down.is_empty() && view().error.is_none());
+    assert_eq!(opened(), [vec!["bad"], vec!["good"]]);
+    drop(a);
+}
+
+/// A running ME takes a new routing: an output moves to another ME (closed there first), one is added. Two MEs
+/// on one show clock (A drives it, B follows) and one show.
+#[test]
+fn reroute_moves_outputs_between_mes() {
+    let _gl = gl::TEST_LOCK.lock();
+    let show = test_show();
+    let clock = Arc::new(Clock::default());
+    let frames: Vec<u64> = (1..100_000).collect();
+    let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(format!("reroute-{}", name), frames.clone()), me: me.into(), feed, ftb: true, trim: 1.0, on: true };
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    capture_log();
+    let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
+    let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
+    let spec = |name: &str, routes| MeSpec { name: name.into(), config: config.clone(), routes, window: None };
+    let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs)).unwrap();
+    let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs)).unwrap();
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(recorded("reroute-one").len() > 0, "A writes one");
+    let mes = vec![("A".to_string(), a.sender()), ("B".to_string(), b.sender())];
+    // an ME that does not exist: refused, nothing changes
+    assert!(apply_routes(&mes, &[png("one", "C", Feed::Program)]).is_err());
+    apply_routes(&mes, &[png("one", "B", Feed::Clean), png("two", "A", Feed::Keys)]).unwrap();
+    let log_text = log_lines();
+    assert!(log_text.contains("A: output closed: PNG"), "{}", log_text);
+    assert!(log_text.contains("B: output: PNG") && log_text.contains("B clean"), "{}", log_text);
+    let n = recorded("reroute-one").len();
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(recorded("reroute-two").len() > 0, "A writes two");
+    assert!(recorded("reroute-one").len() > n, "B goes on writing one");
+    // the test image on one output (its feed is empty), while it is asked for
+    let last = |name: &str| {
+        let f = recorded(&format!("reroute-{}", name));
+        f[f.len() - 1].1.clone()
+    };
+    let empty = last("two");
+    let ask = IdentifyAsk { route: png("two", "A", Feed::Keys), lines: ["PNG".into(), "two".into()], flash: false };
+    for (_, tx) in &mes {
+        tx.send(Cmd::Identify(vec![ask.clone()])).unwrap();
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    // (the frame at its edge: white, opaque)
+    let white = |rgba: &[u8]| rgba.windows(64).any(|w| w.iter().all(|b| *b == 255));
+    assert!(white(&last("two")) && !white(&empty), "the test image");
+    assert!(!white(&last("one")), "the other output shows its feed");
+    std::thread::sleep(Duration::from_millis(2200));
+    assert!(last("two") == empty, "nobody asks any more: its feed again");
+    drop((a, b));
+}

@@ -3,8 +3,8 @@
 use laterna_core::api::command::{Command, MeId, OutputCommand, Reply, RouteAnswer, RouteRequest, WindowCommand};
 
 use super::desk::Desk;
-use super::routing::{self};
-use super::setup::{self};
+use super::routing;
+use super::setup;
 use crate::clock::{ClockThread, Rate};
 use crate::me::{self, Cmd};
 

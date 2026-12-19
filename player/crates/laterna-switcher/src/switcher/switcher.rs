@@ -16,7 +16,7 @@ use super::desk::Desk;
 use super::measure::{self, Measure};
 use super::routing::Routing;
 use super::config::{Config, Ending, MeInfo, Ports};
-use super::watchdog::{self};
+use super::watchdog;
 use crate::clock::{Clock, ClockThread};
 use crate::me::{self, Cmd, MeSettings};
 use crate::show::Show;
