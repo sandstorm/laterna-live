@@ -2,9 +2,8 @@
 
 **Frames shared with other Mac apps through Syphon, on the GPU.**
 
-An adapter: a Syphon server implements the switcher's `laterna_core::output::Output` port; a client reads another
-app's frames. macOS only (on other systems the crate is empty); the laterna binary's feature `syphon` (on by
-default) turns it on.
+An adapter: a Syphon server implements laterna-core's `laterna_core::output::Output` port; a client reads
+another app's frames. macOS only (on other systems the crate is empty).
 
 ## Syphon, briefly
 
@@ -15,16 +14,15 @@ one and draw its latest frame. Nothing is sent over a cable or a network; there 
 frame is newest.
 
 ```
-  laterna (this crate)                                          other apps
+  this crate                                                    other apps
  ┌─────────────────────────────┐                               ┌───────────────────────────┐
- │ ME renders into ctx.fbo     │                               │ MadMapper: maps "wall"    │
+ │ render into ctx.fbo         │                               │ MadMapper: maps "wall"    │
  │   └─► SyphonServer "wall" ──┼──► IOSurface (GPU memory) ◄───┼── onto an LED layout      │
  └─────────────────────────────┘      announced by name        └───────────────────────────┘
 ```
 
 Servers find each other through macOS notifications, which need a running loop on the main thread: a window's
-event loop has one; without a window, call `pump`. In the switcher, the Outputs page routes an ME's feed to a
-Syphon name; the ME opens a `SyphonServer` and hands it every frame it renders.
+event loop has one; without a window, call `pump`.
 
 ## Core Idea: server and client
 
@@ -39,8 +37,7 @@ Syphon name; the ME opens a `SyphonServer` and hands it every frame it renders.
  SyphonClient::connect("app/name") ──► has_new_frame() ──► read_rgba() ──► (w, h, RGBA bytes, top row first)
 ```
 
-The two share nothing but the name. Laterna only publishes; the client exists to check from another process what
-went out (`examples/syphon-grab.rs`).
+The two share nothing but the name. The client exists to check from another process what a server sends (`examples/syphon-grab.rs`).
 
 ## A: the server (`SyphonServer`)
 
@@ -79,7 +76,7 @@ let fps: Option<f64> = wall.frame_rate(); // None: Syphon has no clock, it never
 use laterna_io_syphon::SyphonClient;
 
 for (app, name, _uuid) in laterna_io_syphon::list() {
-    println!("{app}/{name}"); // also: laterna devices syphon
+    println!("{app}/{name}");
 }
 // "name", "app/name", or "" for the first server; None until discovery found it (pump a little and retry)
 laterna_io_syphon::pump(0.5);
@@ -92,7 +89,7 @@ if let Some(client) = SyphonClient::connect("wall") {
 }
 ```
 
-`mise r syphon:grab --server <name> --out f.png` runs the same as a tool. `build.rs` compiles the vendored Syphon
-core (`vendor/syphon`, only the parts without OpenGL / Metal; `mise run syphon:vendor` updates it) and a C shim
+`cargo run --example syphon-grab -- --server <name> --out f.png` runs the same as a tool. `build.rs` compiles the vendored Syphon
+core (`vendor/syphon`, only the parts without OpenGL / Metal) and a C shim
 (`native/syphon_shim.m`): no Xcode project, no Syphon.framework. Publishing needs ANGLE
 (`EGL_ANGLE_iosurface_client_buffer`). `cargo test` does not cover Syphon: check with a real app after changes here.

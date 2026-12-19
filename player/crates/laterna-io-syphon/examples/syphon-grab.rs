@@ -1,8 +1,7 @@
-//! syphon-grab (macOS): connects to a Syphon server and writes its next frame as PNG; checks `--syphon` (or a
-//! Syphon route of the switcher) from another process.
+//! syphon-grab (macOS): connects to a Syphon server and writes its next frame as PNG; checks from
+//! another process what a server sends.
 //!
 //!   cargo run --release --example syphon-grab -- [--server <name | app/name>] --out <file.png> [--timeout <s>]
-//!   (mise r syphon:grab builds and runs it)
 
 use clap::Parser;
 #[cfg(target_os = "macos")]

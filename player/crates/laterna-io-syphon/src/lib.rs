@@ -151,7 +151,7 @@ impl BoundSurface {
     }
 }
 
-/// `--syphon <name>`: publishes every frame as a Syphon server.
+/// Publishes every frame as a Syphon server of the given name.
 pub struct SyphonServer {
     server: *mut c_void,
     bound: Option<BoundSurface>,
