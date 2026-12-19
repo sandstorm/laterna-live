@@ -5,7 +5,7 @@
 
 use serde_json::{json, Value as Json};
 
-use crate::gl::GLuint;
+use laterna_base_gl::GLuint;
 
 /// What kind of control a parameter takes.
 #[derive(Clone, Debug, PartialEq)]

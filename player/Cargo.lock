@@ -1177,6 +1177,7 @@ dependencies = [
  "core-graphics",
  "foreign-types",
  "gltf",
+ "laterna-base-gl",
  "laterna-cables",
  "laterna-core-tmp",
  "laterna-isf",
@@ -1200,11 +1201,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "laterna-base-gl"
+version = "0.1.0"
+
+[[package]]
 name = "laterna-cables"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "gltf",
+ "laterna-base-gl",
  "laterna-core-tmp",
  "serde",
  "serde_json",
@@ -1219,6 +1225,7 @@ dependencies = [
  "cpal",
  "ffmpeg-next",
  "image-webp",
+ "laterna-base-gl",
  "moxcms",
  "rustfft",
  "serde_json",
@@ -1231,6 +1238,7 @@ dependencies = [
 name = "laterna-isf"
 version = "0.1.0"
 dependencies = [
+ "laterna-base-gl",
  "laterna-core-tmp",
  "serde_json",
 ]
@@ -1240,6 +1248,7 @@ name = "laterna-render"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "laterna-base-gl",
  "laterna-cables",
  "laterna-core-tmp",
  "laterna-isf",
@@ -1251,6 +1260,7 @@ dependencies = [
 name = "laterna-shadertoy"
 version = "0.1.0"
 dependencies = [
+ "laterna-base-gl",
  "laterna-core-tmp",
  "laterna-isf",
  "serde_json",

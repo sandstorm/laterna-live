@@ -29,7 +29,8 @@ mod paths;
 mod gpu_timer;
 
 use laterna_cables::{engine, ops};
-use laterna_core_tmp::{audio, gl, image, mixer, pack, png};
+use laterna_base_gl::{self as gl, pack};
+use laterna_core_tmp::{audio, image, mixer, png};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;

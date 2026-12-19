@@ -4,7 +4,8 @@
 //! Laterna Live content.
 
 // laterna-core's modules under their old paths (`crate::gl`, …), for the port's own code
-use laterna_core_tmp::{audio, gl, image};
+use laterna_base_gl as gl;
+use laterna_core_tmp::{audio, image};
 #[cfg(test)]
 use laterna_core_tmp::png;
 #[cfg(feature = "video")]

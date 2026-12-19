@@ -10,6 +10,7 @@ default = ["video"]
 video = ["dep:ffmpeg-next"]
 
 [dependencies]
+laterna-base-gl = { path = "../laterna-base-gl" }
 ffmpeg-next = { version = "9.1", optional = true }
 serde_json = "1"      # control values
 # image decoding (PNG, JPEG)

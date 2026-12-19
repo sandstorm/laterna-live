@@ -11,6 +11,7 @@ video = ["laterna-core-tmp/video", "laterna-cables/video"]
 
 [dependencies]
 # content crates only: no switcher, no outputs
+laterna-base-gl = { path = "../../crates/laterna-base-gl" }
 laterna-core-tmp = { path = "../../crates/laterna-core-tmp", default-features = false }
 laterna-cables = { path = "../../crates/laterna-cables", default-features = false }
 laterna-isf = { path = "../../crates/laterna-isf" }

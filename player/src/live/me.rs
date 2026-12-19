@@ -24,7 +24,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::gl::{self, GLuint, Headless, ShareGroup, WindowSurface};
-use crate::mixer::{Mixer, RenderTarget};
+use crate::mixer::Mixer;
+use laterna_base_gl::RenderTarget;
 use crate::output::Output;
 
 use super::automix::{Automix, Move, Sees};

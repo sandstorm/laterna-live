@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use laterna_core_tmp::gl::Headless;
+use laterna_base_gl::Headless;
 use laterna_isf::Isf;
 
 /// The ISF document for Shadertoy code.
@@ -36,7 +36,7 @@ pub fn load(ctx: &Headless, file: &Path) -> Result<Isf, String> {
 mod tests {
     use super::*;
     use laterna_core_tmp::content::Content;
-    use laterna_core_tmp::gl;
+    use laterna_base_gl as gl;
 
     /// fragCoord, iResolution and iTime as in Shadertoy; the picture is opaque.
     #[test]

@@ -32,7 +32,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::gl::{self, GLuint, Headless, ShareGroup};
-use crate::mixer::{Mixer, RenderTarget};
+use crate::mixer::Mixer;
+use laterna_base_gl::RenderTarget;
 use crate::timing::{Cost, CostMeter};
 
 use super::beat::{Follow, Beat};

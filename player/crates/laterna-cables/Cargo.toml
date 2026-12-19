@@ -10,6 +10,7 @@ default = ["video"]
 video = ["laterna-core-tmp/video"]
 
 [dependencies]
+laterna-base-gl = { path = "../laterna-base-gl" }
 laterna-core-tmp = { path = "../laterna-core-tmp", default-features = false }
 # patch files
 serde_json = "1"

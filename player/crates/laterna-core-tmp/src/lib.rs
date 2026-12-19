@@ -5,10 +5,8 @@
 
 pub mod audio;
 pub mod content;
-pub mod gl;
 pub mod image;
 pub mod mixer;
-pub mod pack;
 pub mod png;
 #[cfg(feature = "video")]
 pub mod video;

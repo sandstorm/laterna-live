@@ -69,7 +69,7 @@ use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
 
 use crate::gl::{self, GLuint, Headless, WindowSurface};
-use crate::mixer::RenderTarget;
+use laterna_base_gl::RenderTarget;
 use me::{MeHandle, MeSettings, MeSpec, Cmd, MakeOutputs};
 
 pub struct Options {

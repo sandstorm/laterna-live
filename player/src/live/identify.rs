@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use super::route::{Route, Sink};
 use crate::gl::{self, Gl, GLuint};
-use crate::mixer::RenderTarget;
+use laterna_base_gl::RenderTarget;
 use crate::pixelfont::{glyph, text};
 
 /// The page repeats what it wants; without it (the page is gone) the feeds come back after this.

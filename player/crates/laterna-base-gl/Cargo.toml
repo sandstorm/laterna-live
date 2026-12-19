@@ -1,0 +1,7 @@
+[package]
+name = "laterna-base-gl"
+version = "0.1.0"
+edition = "2021"
+description = "OpenGL ES 3 through EGL, loaded at run time (dlopen): contexts, share groups, window surfaces, GL turns, render targets, packing frames for output cards"
+
+[dependencies]

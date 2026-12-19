@@ -55,7 +55,7 @@ impl Video {
             .name("video".into())
             .spawn(move || decode_thread(p, looping, s, meta_tx, tx))
             .map_err(|e| e.to_string())?;
-        let meta = crate::gl::without_turn(|| meta_rx.recv()).map_err(|_| "video: decoder thread ended".to_string())??;
+        let meta = laterna_base_gl::without_turn(|| meta_rx.recv()).map_err(|_| "video: decoder thread ended".to_string())??;
         Ok(Video { width: meta.width, height: meta.height, duration: meta.duration, rx, seek, gen: 0, cur: None, next: None, ended: false, pass_offset: 0.0, looping })
     }
 
@@ -72,7 +72,7 @@ impl Video {
         loop {
             // a frame that is not there yet: the others render while this waits
             let got = match self.rx.try_recv() {
-                Err(TryRecvError::Empty) => crate::gl::without_turn(|| self.rx.recv()).map_err(|_| TryRecvError::Disconnected),
+                Err(TryRecvError::Empty) => laterna_base_gl::without_turn(|| self.rx.recv()).map_err(|_| TryRecvError::Disconnected),
                 r => r,
             };
             match got {

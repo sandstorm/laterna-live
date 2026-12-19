@@ -4,7 +4,7 @@
 
 use laterna_cables::Patch;
 use laterna_core_tmp::content::Content;
-use laterna_core_tmp::gl::Headless;
+use laterna_base_gl::Headless;
 
 /// The frame protocol's clock base for cables patches: frame k runs at 10 s + k/60 s (the reference page starts
 /// its clock at 10 s; docs/protocol.md).

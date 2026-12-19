@@ -5,7 +5,7 @@
 
 use clap::{Args, Parser, Subcommand};
 use laterna_cables::{engine, ops, Patch};
-use laterna_core_tmp::gl::{self, Headless};
+use laterna_base_gl::{self as gl, Headless};
 use laterna_core_tmp::png;
 use std::time::Instant;
 
