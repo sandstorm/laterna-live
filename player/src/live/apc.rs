@@ -256,7 +256,7 @@ impl Target {
 }
 
 /// One look at the active ME.
-struct Snap {
+struct Snapshot {
     me: usize,
     me_name: String,
     view: MeView,
@@ -269,7 +269,7 @@ struct Snap {
     sel: Option<String>,
 }
 
-impl Snap {
+impl Snapshot {
     /// the patch in a column of the layer shown
     fn at(&self, col: usize) -> Option<usize> {
         *self.layers[self.layer].get(col)?
@@ -328,7 +328,7 @@ impl Surface {
         self.view.lock().unwrap().device = None;
     }
 
-    fn snap(&self) -> Option<Snap> {
+    fn snapshot(&self) -> Option<Snapshot> {
         if self.mes.is_empty() {
             return None;
         }
@@ -340,11 +340,11 @@ impl Surface {
         let layers = layers(&layout, &me_name, &entries, view.keys.len());
         let layer = self.pool.layer(&me_name);
         let sel = self.pool.sel().filter(|id| entries.iter().any(|e| &e.id == id));
-        Some(Snap { me, me_name, view, entries, layers, layer, layout, sel })
+        Some(Snapshot { me, me_name, view, entries, layers, layer, layout, sel })
     }
 
     /// the fader targets of the SEL patch (up to 8) and the brightness
-    fn targets(&self, s: &Snap) -> Vec<Option<Target>> {
+    fn targets(&self, s: &Snapshot) -> Vec<Option<Target>> {
         let mut t: Vec<Option<Target>> = vec![None; FADERS];
         if let Some(id) = s.sel_id() {
             let (values, hues) = (self.pool.values(&id), self.pool.hues(&id));
@@ -391,7 +391,7 @@ impl Surface {
     }
 
     fn press(&mut self, note: u8) {
-        let Some(s) = self.snap() else { return };
+        let Some(s) = self.snapshot() else { return };
         let me = s.me;
         match note {
             SHIFT => self.shift = true,
@@ -431,7 +431,7 @@ impl Surface {
         }
     }
 
-    fn pad(&mut self, s: &Snap, row: usize, col: usize) {
+    fn pad(&mut self, s: &Snapshot, row: usize, col: usize) {
         if row >= ROW_PRESETS {
             if let Some(id) = s.sel_id() {
                 let slot = (row - ROW_PRESETS) * PRESET_COLS + col;
@@ -476,7 +476,7 @@ impl Surface {
     }
 
     fn fader(&mut self, k: usize, hw: f64) {
-        let Some(s) = self.snap() else { return };
+        let Some(s) = self.snapshot() else { return };
         self.rebind(&s);
         let targets = self.targets(&s);
         let f = &mut self.faders[k];
@@ -506,7 +506,7 @@ impl Surface {
     }
 
     /// Another ME or SEL patch: the faders let go (they are somewhere else than the new values).
-    fn rebind(&mut self, s: &Snap) {
+    fn rebind(&mut self, s: &Snapshot) {
         let now = Some((s.me, s.sel_id()));
         if self.bound != now {
             let me_changed = self.bound.as_ref().map(|b| b.0) != Some(s.me);
@@ -522,7 +522,7 @@ impl Surface {
 
     fn tick(&mut self, c: &mut Conn) {
         self.held();
-        let Some(s) = self.snap() else { return };
+        let Some(s) = self.snapshot() else { return };
         self.rebind(&s);
         let targets = self.targets(&s);
         {
@@ -548,7 +548,7 @@ impl Surface {
     }
 
     /// Every LED: (note, (channel, velocity)).
-    fn leds_of(&self, s: &Snap) -> Vec<(u8, (u8, u8))> {
+    fn leds_of(&self, s: &Snapshot) -> Vec<(u8, (u8, u8))> {
         let mut out = vec![];
         let v = &s.view;
         let presets = s.sel_id().map(|id| self.pool.presets(&id)).unwrap_or([false; PRESETS]);
