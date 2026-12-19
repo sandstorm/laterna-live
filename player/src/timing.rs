@@ -1,5 +1,5 @@
 //! Where a frame's time goes: named stages, measured with one clock read per stage (`Lap`), summed up per second
-//! (`Stats` → `Window`: mean per stage, the slowest frame's stages, fps, late frames). CPU time on the measuring
+//! (`Stats` → `Second`: mean per stage, the slowest frame's stages, fps, late frames). CPU time on the measuring
 //! thread: GPU work shows up where something waits for it (a swap, a readback, a fence).
 //!
 //! The switcher's MEs (live/me.rs) mark these stages; the web page draws them as a bar against the frame period.
@@ -97,7 +97,7 @@ impl Lap {
 
 /// One second of frames.
 #[derive(Clone, Copy, Default, Debug)]
-pub struct Window {
+pub struct Second {
     pub fps: f32,
     /// frames later than 1.5 periods
     pub late: u32,
@@ -137,7 +137,7 @@ impl Stats {
 
     /// A frame's stages and the interval since the previous frame (`late`: it came too late); once a second the
     /// window that ends here.
-    pub fn end_frame(&mut self, t: &Times, interval_ms: f32, late: bool) -> Option<Window> {
+    pub fn end_frame(&mut self, t: &Times, interval_ms: f32, late: bool) -> Option<Second> {
         self.frames += 1;
         self.late += late as u32;
         self.worst_ms = self.worst_ms.max(interval_ms);
@@ -152,7 +152,7 @@ impl Stats {
             return None;
         }
         let n = self.frames.max(1) as f64;
-        let w = Window {
+        let w = Second {
             fps: (self.frames as f64 / el) as f32,
             late: self.late,
             worst_ms: self.worst_ms,
