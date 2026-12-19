@@ -8,7 +8,8 @@ use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
 use super::measure::{self};
 use super::setup::Wizard;
 use crate::clock::Rate;
-use crate::me::{Frames, MeSpec};
+use crate::me::Frames;
+use laterna_core::show::config::MeSpec;
 
 /// How the show runs.
 pub struct Config {

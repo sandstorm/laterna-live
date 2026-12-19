@@ -14,7 +14,7 @@ use laterna_core::api::command::KeyCommand;
 
 use crate::source::SourceThread;
 use super::program::{Dest, RestartCopy, Taken};
-use super::{runs, Me};
+use super::me::{runs, Me};
 
 /// A key layer's state.
 #[derive(Clone, Debug, PartialEq)]

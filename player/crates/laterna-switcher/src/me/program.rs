@@ -11,7 +11,7 @@ use laterna_core::api::command::{MeCommand, SceneId};
 
 use crate::source::registry::Ask;
 use crate::source::{RenderScale, SourceThread, Status};
-use super::{runs, Me};
+use super::me::{runs, Me};
 
 /// Where a scene that is loading goes once it is ready.
 #[derive(Clone, Copy, PartialEq, Debug)]

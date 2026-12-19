@@ -134,7 +134,7 @@ impl Automix {
 /// Beats between two takes, unless chosen.
 pub const BEATS: u16 = 16;
 
-impl super::Me {
+impl super::me::Me {
     /// Automix on (every so many beats), off (0), or toggled (None).
     pub(super) fn set_automix(&mut self, every: Option<u16>) {
         let every = every.unwrap_or(if self.automix.is_some() { 0 } else { BEATS });

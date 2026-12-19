@@ -1,0 +1,117 @@
+//! Starting an ME's thread, and what the switcher holds of it: `MeHandle` (its view, its frames) and its commands (`Cmd`).
+
+use std::sync::mpsc::{channel, Sender};
+use std::sync::Arc;
+
+use arc_swap::ArcSwap;
+use laterna_base_gl::{self as gl, ShareGroup};
+use laterna_core::api::command::{IdentifyAsk, MeCommand};
+use laterna_core::api::snapshot::MeView;
+use laterna_core::ports::OutputFactory;
+use laterna_core::show::config::MeSpec;
+
+use super::frames::Frames;
+use super::me::Me;
+use super::outputs::{OutSurface, RoutePhase};
+use crate::clock::Rate;
+use crate::show::MeParts;
+
+pub struct MeSettings {
+    pub rate: f64,
+    /// starts with automix on
+    pub automix: bool,
+    pub fps: Rate,
+    /// swaps of the output window wait for the display (and pace the ME)
+    pub vsync: bool,
+    pub show: MeParts,
+    pub clock: Arc<crate::clock::Clock>,
+    /// this ME advances the show clock (else it waits for its ticks)
+    pub master: bool,
+    /// this ME's number: its reader number for shared sources
+    pub reader: usize,
+}
+
+pub enum Cmd {
+    Me(MeCommand),
+    /// a scene was saved in the editor: its id ("pgm:" first: reload it on air too)
+    Saved(String),
+    /// a value edited in the editor (a source param, e.g. "port/<op>/<port>") for the copies of `scene` here;
+    /// those on air (PGM, a key on) only with `on_air`
+    Edit { scene: String, param: String, value: serde_json::Value, on_air: bool },
+    /// the output window shown (presented by the ME from now on) or hidden (None)
+    Window(Option<Arc<OutSurface>>),
+    /// another frame rate (an output with a clock keeps its own)
+    Fps(Rate),
+    /// a new routing (all MEs' routes; the ME takes its own), one step of apply_routes; answers when done
+    Route(Vec<laterna_core::show::route::Route>, RoutePhase, Sender<Result<(), String>>),
+    /// these outputs (the ME takes its own) show the test image instead of their feeds; asked again all the time
+    Identify(Vec<IdentifyAsk>),
+    Quit,
+}
+
+pub struct MeHandle {
+    pub name: String,
+    pub frames: Arc<Frames>,
+    /// what the ME does, swapped whole once a frame (`view`)
+    pub(crate) views: Arc<ArcSwap<MeView>>,
+    pub window: Option<(Option<usize>, bool)>,
+    tx: Sender<Cmd>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl MeHandle {
+    /// What the ME does, as of its last frame.
+    pub fn view(&self) -> Arc<MeView> {
+        self.views.load_full()
+    }
+
+    pub fn send(&self, c: Cmd) {
+        let _ = self.tx.send(c);
+    }
+    /// for another thread (one that applies routings)
+    pub fn sender(&self) -> Sender<Cmd> {
+        self.tx.clone()
+    }
+}
+
+impl Drop for MeHandle {
+    fn drop(&mut self) {
+        let _ = self.tx.send(Cmd::Quit);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// Starts the ME thread; returns once its context, outputs and frame textures exist (or failed).
+pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>) -> Result<MeHandle, String> {
+    let (tx, rx) = channel();
+    let (ready_tx, ready_rx) = channel::<Result<Arc<Frames>, String>>();
+    let views = Arc::new(ArcSwap::from_pointee(MeView::default()));
+    let (name, window) = (spec.name.clone(), spec.window);
+    let views2 = views.clone();
+    let thread = std::thread::Builder::new()
+        .name(format!("ME {}", spec.name))
+        .spawn(move || {
+            let guard = gl::serial();
+            let me = Me::new(spec, group, settings, make_outputs, views2);
+            if guard.is_some() {
+                if let Ok(b) = &me {
+                    b.gl.release_current();
+                }
+            }
+            drop(guard);
+            let mut me = match me {
+                Ok(b) => b,
+                Err(e) => {
+                    let _ = ready_tx.send(Err(e));
+                    return;
+                }
+            };
+            let _ = ready_tx.send(Ok(me.frames.clone()));
+            me.run(rx);
+        })
+        .map_err(|e| e.to_string())?;
+    let frames = ready_rx.recv().map_err(|_| format!("ME {}: thread ended", name))??;
+    Ok(MeHandle { name, frames, views, window, tx, thread: Some(thread) })
+}

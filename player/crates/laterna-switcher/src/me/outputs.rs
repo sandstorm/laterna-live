@@ -19,7 +19,8 @@ use laterna_core::show::route::{describe, Route, Sink};
 use crate::render::identify::Identify;
 use crate::me::reopen::{Cards, Reopen};
 use super::feeds::feed_key;
-use super::{Cmd, Me};
+use super::handle::Cmd;
+use super::me::Me;
 
 /// The two steps of a new routing, each sent to every ME and waited for: first every ME closes the outputs it
 /// no longer has (so a device can move to another ME), then every ME opens the ones it lacks.
@@ -445,7 +446,8 @@ impl Me {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::super::tests::test_show;
-    use super::super::{start, MeConfig, MeSettings, MeSpec};
+    use super::super::handle::{start, MeSettings};
+    use laterna_core::show::config::{MeConfig, MeSpec};
     use super::*;
     use crate::clock::Clock;
     use laterna_core::testing::{capture_log, log_lines};

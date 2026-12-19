@@ -1,0 +1,166 @@
+//! The ME's tests: its frame loop with test sources, keys, power up, sources shared between MEs.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use laterna_base_gl::{self as gl, OffscreenGlContext};
+use laterna_core::api::command::MeCommand;
+use laterna_core::ports::OutputFactory;
+use laterna_core::show::config::{MeConfig, MeSpec};
+
+use super::handle::{Cmd, MeSettings};
+use super::keys::KeyLayer;
+use super::handle::{start, MeHandle};
+
+use laterna_core::api::command::{KeyCommand, SceneId};
+use laterna_core::testing::{capture_log, log_lines};
+
+use crate::clock::Clock;
+use crate::source::registry::Ask;
+
+/// Outputs that keep their frames in memory.
+pub(crate) fn recording() -> Arc<dyn OutputFactory> {
+    Arc::new(crate::testing::recording_outputs)
+}
+
+pub(crate) fn test_show() -> crate::show::Show {
+    crate::testing::test_show().0
+}
+
+/// A key whose scene has an out animation (`outSeconds`, set from outside here, as the patch would): going off
+/// sets `onAir` to 0 and keeps the key up for that long.
+#[test]
+fn key_plays_its_out_animation() {
+    let _gl = gl::TEST_LOCK.lock();
+    let show = test_show();
+    let e = show.catalog.scenes().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let src = show.sources.source(Ask { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
+    let until = Instant::now() + Duration::from_secs(5);
+    while src.status() != crate::source::Status::Ready && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(src.out_seconds(), None, "no out animation: a fade");
+    src.set_var("outSeconds", 0.2);
+    let mut t = 0;
+    while src.out_seconds().is_none() && t < 200 {
+        src.tick(crate::clock::Tick::frame(t + 1, crate::clock::Rate::per_second(50)), Default::default());
+        std::thread::sleep(Duration::from_millis(20));
+        t += 1;
+    }
+    assert_eq!(src.out_seconds(), Some(0.2));
+    let mut d = KeyLayer::default();
+    d.set_source(src.clone());
+    d.state.cut();
+    d.auto(0.5);
+    assert!(!d.state.on() && !d.state.fading() && d.state.playing_out());
+    d.step();
+    assert_eq!(d.state.level(), 1.0, "up while the scene animates out");
+    std::thread::sleep(Duration::from_millis(250));
+    d.step();
+    assert_eq!(d.state.level(), 0.0);
+    assert!(d.src.is_none(), "off air and disarmed: unloaded");
+}
+
+/// A show started again has its last program and preview, also the same scene on both.
+#[test]
+fn starts_as_it_was() {
+    let _gl = gl::TEST_LOCK.lock();
+    let show = test_show();
+    let ids: Vec<String> = show.catalog.scenes().iter().map(|e| e.id.clone()).collect();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    for (pgm, pvw) in [(0, 1), (1, 1)] {
+        let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
+        show.state.set_last_on("A", want.clone());
+        let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(30), vsync: false, show: show.for_me(), clock: Default::default(), master: true, reader: 0 };
+        let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
+        let a = start(spec, gl.share_group(), settings, recording()).unwrap();
+        let until = Instant::now() + Duration::from_secs(20);
+        while a.view().on() != Some(want.clone()) {
+            assert!(Instant::now() < until, "{:?} is not {:?}", a.view().on(), want);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+/// Two MEs take the same key: one source renders it for both. It restarts on take (a key), so each ME
+/// also has a fresh copy waiting at its first frame, which goes on air with the key.
+#[test]
+fn mes_share_a_source() {
+    let _gl = gl::TEST_LOCK.lock();
+    let show = test_show();
+    let key = show.catalog.scenes().iter().position(|e| e.name.contains("-lt-")).unwrap();
+    let id = show.catalog.scenes()[key].id.clone();
+    let scene = |i: usize| SceneId(show.catalog.scenes()[i].id.clone());
+    assert!(show.state.per_frame().restart(&show.catalog.scenes()[key], show.catalog.groups()));
+    let clock = Arc::new(Clock::default());
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    capture_log();
+    let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
+    let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: crate::clock::Rate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
+    let spec = |name: &str| MeSpec { name: name.into(), config: config.clone(), routes: vec![], window: None };
+    let a = start(spec("A"), gl.share_group(), settings(0), recording()).unwrap();
+    let b = start(spec("B"), gl.share_group(), settings(1), recording()).unwrap();
+    for h in [&a, &b] {
+        h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Source(scene(key)))));
+    }
+    std::thread::sleep(Duration::from_millis(600));
+    let view = |h: &MeHandle| h.view().keys.clone();
+    assert_eq!(view(&a).len(), 3, "three key layers");
+    assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
+    assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
+    assert_eq!(show.sources.live_sources(&show.catalog.find(&id).unwrap().file), 1, "one source for both MEs (the fresh copies are their own)");
+    for h in [&a, &b] {
+        h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Cut)));
+    }
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(view(&a)[2].on && view(&b)[2].on);
+    assert!(!view(&a)[2].tie);
+    // armed from the grid: the source again (tapped: armed), tapped once more: disarmed
+    a.send(Cmd::Me(MeCommand::Key(1, KeyCommand::Arm(scene(key)))));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(view(&a)[1].tie);
+    a.send(Cmd::Me(MeCommand::Key(1, KeyCommand::Arm(scene(key)))));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(!view(&a)[1].tie);
+    // restart on take on preview: cued, it runs there; its fresh copy loads meanwhile and goes on air at the CUT
+    a.send(Cmd::Me(MeCommand::Cue(scene(key))));
+    std::thread::sleep(Duration::from_millis(1200));
+    a.send(Cmd::Me(MeCommand::Cut));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(a.view().pgm.as_ref().map(|p| p.0.clone()).as_deref(), Some(id.as_str()));
+    let log_text = log_lines();
+    assert!(!log_text.contains("not loaded yet"), "{}", log_text);
+    let t0 = clock.now();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(clock.now() > t0, "A drives the show clock");
+    // a PGM button changes only the program: the scene on preview goes on air and stays on preview
+    let bg = show.catalog.scenes().iter().position(|e| !e.name.contains("-lt-")).unwrap();
+    let bg_id = show.catalog.scenes()[bg].id.clone();
+    let rows = |h: &MeHandle| {
+        let v = h.view();
+        (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
+    };
+    a.send(Cmd::Me(MeCommand::Cue(scene(bg))));
+    std::thread::sleep(Duration::from_millis(800));
+    a.send(Cmd::Me(MeCommand::Program(scene(bg))));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(rows(&a), (Some(bg_id.clone()), Some(bg_id.clone())));
+    a.send(Cmd::Me(MeCommand::Program(scene(key))));
+    std::thread::sleep(Duration::from_millis(1200));
+    assert_eq!(rows(&a), (Some(id.clone()), Some(bg_id.clone())), "preview untouched");
+    // by id: what a rescan changes does not matter
+    let third = show.catalog.scenes().iter().find(|e| e.id != id && e.id != bg_id).unwrap().id.clone();
+    a.send(Cmd::Me(MeCommand::Cue(SceneId(third.clone()))));
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(rows(&a).1, Some(third.clone()));
+    a.send(Cmd::Me(MeCommand::Cue("no/such".into())));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(rows(&a).1, Some(third.clone()), "an unknown id does nothing");
+    assert!(log_lines().contains("no/such: no such scene"));
+    // the scene on air can be cued too (as on an ATEM): on both rows
+    a.send(Cmd::Me(MeCommand::Cue(scene(key))));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(rows(&a), (Some(id.clone()), Some(id.clone())), "on air and on preview");
+    drop((a, b));
+}

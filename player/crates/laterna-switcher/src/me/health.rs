@@ -10,7 +10,7 @@ use laterna_algo_frametime::{Cost, Drops, Stage, TimeWindowStats, Times};
 use laterna_base_gl::{Gl, OffscreenGlContext};
 
 use crate::source::SourceThread;
-use super::Me;
+use super::me::Me;
 use crate::render::gpu_timer::GpuTimers;
 use crate::timing::{Lap, Stats};
 

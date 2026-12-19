@@ -7,7 +7,7 @@ use std::sync::Arc;
 use arc_swap::ArcSwap;
 use std::time::{Duration, Instant};
 
-use crate::me::MeView;
+use laterna_core::api::snapshot::MeView;
 use laterna_algo_frametime::Stage;
 
 /// No frame for this long: it hangs.
