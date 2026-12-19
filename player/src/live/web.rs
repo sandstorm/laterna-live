@@ -741,7 +741,7 @@ fn parse_action(s: &str, index: Option<usize>, key: Option<usize>, value: Option
         ("automix", _) => Action::Automix(value.map(|v| v.clamp(0.0, 256.0) as u16)),
         ("output", _) => Action::OutputWindow,
         ("fullscreen", _) => Action::Fullscreen,
-        ("snap", _) => Action::Snap,
+        ("snap", _) => Action::MultiviewCapture,
         ("ontop", _) => Action::OnTop,
         ("reloadpgm", _) => Action::ReloadPgm,
         _ => return None,

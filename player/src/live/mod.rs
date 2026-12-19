@@ -162,7 +162,7 @@ pub enum Action {
     OutputWindow,
     /// another scene by itself every so many beats (0: off; None: on or off)
     Automix(Option<u16>),
-    Snap,
+    MultiviewCapture,
     Quit,
     NextMe,
     SelectMe(usize),
@@ -885,7 +885,7 @@ impl App {
             }
             Action::DisplayRate => self.display_rate(i),
             Action::ShowRate => self.show_rate(i),
-            Action::Snap => self.snap_pending = true,
+            Action::MultiviewCapture => self.snap_pending = true,
             Action::OnTop => {
                 let on = !self.switches.on_top.fetch_xor(true, Ordering::Relaxed);
                 if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
@@ -1553,7 +1553,7 @@ fn char_action(c: char) -> Option<Action> {
         'f' => Action::Fullscreen,
         'o' => Action::OutputWindow,
         'd' => Action::Automix(None),
-        'p' => Action::Snap,
+        'p' => Action::MultiviewCapture,
         't' => Action::OnTop,
         'q' => Action::Quit,
         'e' => Action::Edit(None),
