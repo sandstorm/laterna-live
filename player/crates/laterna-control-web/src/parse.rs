@@ -196,7 +196,7 @@ mod tests {
         assert_eq!(act(&json!({"action": "ontop"}), &s), Ok(Command::Outputs(OutputCommand::OnTop(true))), "a toggle: the other way");
         assert_eq!(act(&json!({"action": "reloadpgm"}), &Snapshot { reload_on_air: true, ..show() }), Ok(Command::Show(ShowCommand::ReloadOnAir(false))));
         assert_eq!(act(&json!({"action": "output", "me": 0}), &s), Ok(Command::Outputs(OutputCommand::Window(MeId(0), WindowCommand::Toggle))));
-        assert!(act(&json!({"action": "quit"}), &s).is_err(), "the page cannot quit the switcher");
+        assert!(act(&json!({"action": "quit"}), &s).is_err(), "the page cannot quit the show");
         assert_eq!(act(&json!({"action": "keyarm", "key": 1, "id": "lt/a"}), &s), me(1, MeCommand::Key(1, KeyCommand::Arm("lt/a".into()))));
         assert_eq!(act(&json!({"action": "keyrate-", "key": 0}), &s), me(1, MeCommand::Key(0, KeyCommand::RateDown)));
         assert!(act(&json!({"action": "dskauto", "key": 0}), &s).is_err(), "no older names");

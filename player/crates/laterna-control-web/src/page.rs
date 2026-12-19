@@ -77,7 +77,7 @@ pub fn state(s: &Snapshot, x: &Extra) -> Value {
 }
 
 /// The Outputs page's state: the MEs, the routing, the output windows and displays, the DeckLink devices there are.
-/// `devices`: (index, name, output modes); `run`: this run of the switcher (a page that waits for the next one sees it
+/// `devices`: (index, name, output modes); `run`: this run of the process (a page that waits for the next one sees it
 /// change).
 pub fn outputs(s: &Snapshot, devices: Vec<(String, String, Vec<String>)>, syphon: bool, saves: bool, run: u64) -> Value {
     json!({

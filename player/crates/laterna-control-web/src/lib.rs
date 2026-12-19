@@ -1,4 +1,4 @@
-//! The switcher's web server: the control page (control.html, for a browser or an iPad on the LAN), the Outputs page
+//! The show's web server: the control page (control.html, for a browser or an iPad on the LAN), the Outputs page
 //! (outputs.html) and, handed in, the cables editor. Everything needs the PIN: the address printed at start carries
 //! it (`?pin=1234`), the page keeps it in a cookie. The pages' messages become `Command`s (parse.rs); what they show
 //! is the last `Snapshot` as JSON (page.rs).
@@ -157,7 +157,7 @@ pub fn start(config: Config, show: Handle) -> Result<(String, u16), String> {
     Ok((local_name().map_or(url.clone(), |name| format!("http://{}:{}/?pin={}   or   {}", name, port, web.config.pin, url)), port))
 }
 
-/// Another switcher has the page's port: the browser would go on showing that one, and both would write the same
+/// Another server has the page's port: the browser would go on showing that one, and both would write the same
 /// layout and want the same cards. One that is just quitting gets `wait` for it.
 pub fn port_free(addr: &str, wait: std::time::Duration) -> Result<(), String> {
     let until = std::time::Instant::now() + wait;
@@ -374,7 +374,7 @@ fn handle(mut req: Request, web: &Web) {
             let v = body(&mut req);
             json_response(req, &web.message(parse::identify(&v).map(|a| Command::Outputs(OutputCommand::Identify(a)))));
         }
-        // the show's MEs from now on (show.json); the switcher starts again
+        // the show's MEs from now on (show.json); the show starts again
         "/api/mes" if post => {
             let v = body(&mut req);
             let r = match web.ask(|r| Command::Show(ShowCommand::Mes(v["mes"].clone(), r))).and_then(|r| r) {
@@ -409,7 +409,7 @@ fn handle(mut req: Request, web: &Web) {
     }
 }
 
-/// This run of the switcher (a page that waits for the next one sees it change).
+/// This run of the process (a page that waits for the next one sees it change).
 fn run_id() -> u64 {
     static ID: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *ID.get_or_init(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64))

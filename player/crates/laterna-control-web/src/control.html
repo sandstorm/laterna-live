@@ -376,7 +376,7 @@ function connect() {
   };
   sock.onclose = () => {
     if (ws === sock) ws = null;
-    // the switcher restarted (a new socket port): the page again
+    // the show restarted (a new socket port): the page again
     if (++wsFails >= 3) fetch("/", { cache: "no-store" }).then((r) => { if (r.ok) location.reload(); }).catch(() => {});
     setTimeout(connect, 1000);
   };
@@ -736,7 +736,7 @@ function setVisible(b, row, e, on) {
   saveLayout({ ...l, layers, vis: { ...l.vis, [b.name]: me } });
 }
 
-// ---- layers: eight sets of columns per ME, as the switcher has them (laterna_core::layers), one of them shown
+// ---- layers: eight sets of columns per ME, as the show has them (laterna_core::layers), one of them shown
 const LAYERS = 8;
 const colsOf = (b) => layout().layers[b.name]?.cols ?? 8;
 /** per layer, per column: the patch's entry index or null */
@@ -752,7 +752,7 @@ function layersOf(b) {
   }
   return Array.from({ length: LAYERS }, (_, k) => Array.from({ length: cols }, (_, c) => ls[k]?.[c] ?? null));
 }
-let layerSet = null; // ours until the switcher has it: {me, n, at}
+let layerSet = null; // ours until the show has it: {me, n, at}
 function layerOf(b) {
   if (layerSet && (layerSet.me !== b.name || b.layer === layerSet.n || Date.now() - layerSet.at > 600)) layerSet = null;
   return layerSet?.n ?? b.layer ?? 0;
@@ -1205,14 +1205,14 @@ function renderKeys(b) {
   });
 }
 
-// ---- SEL: the selected patch's controls (controls.rs: values live wherever it runs, saved per patch; 14 preset
+// ---- SEL: the selected patch's controls (values live wherever it runs, saved per patch; 14 preset
 // slots: tap recalls, hold stores; reset; 🎲 picks new floats, colours and points within their ranges)
 let selected = (() => { try { return localStorage.getItem("cn-sel"); } catch (e) { return null; } })();
 let stripShown = "";
 // the control being dragged or typed in: state updates leave it alone
 let editing = null;
 
-// the SEL patch is the switcher's (shared with the APC): a pick here goes there, one there comes here
+// the SEL patch is the show's (shared with any other control surface): a pick here goes there, one there comes here
 let serverSel, selSentAt = 0;
 function select(id) {
   serverSel = id;
@@ -1221,7 +1221,7 @@ function select(id) {
   keepSel(id);
   if (state) render(state);
 }
-/** the switcher's SEL from a state: taken over (the page's own pick goes there first if the switcher has none) */
+/** the show's SEL from a state: taken over (the page's own pick goes there first if the show has none) */
 function syncSel(s) {
   const now = s.sel ?? null;
   if (serverSel === undefined) {
@@ -1308,7 +1308,7 @@ function fader(min, max, value, onValue, onHold = () => {}) {
 /** every patch's first control: how strongly the beat and the sound move it */
 const AUDIO = "@audio";
 const ranged = (p) => p.kind === "float" && p.min != null && p.max != null && p.max > p.min;
-/** it has a vertical fader, on the page and on the APC (apc.rs `targets`) */
+/** it has a vertical fader, on the page and on the APC */
 const hasFader = (p) => ranged(p) || p.kind === "color";
 
 /** a point's range: its own, else 0..1, or 0..the ME's size for one in pixels (an ISF point2D without MIN / MAX) */
@@ -1324,7 +1324,7 @@ function onAir(id) {
   return (state?.mes ?? []).some((b) => b.pgm?.name === id || (b.mix != null && b.pvw?.name === id) || (b.keys ?? []).some((k) => k.src === id && k.level > 0));
 }
 
-// ---- beat and sound (beat.rs) -------------------------------------------------------------------------------------
+// ---- beat and sound -----------------------------------------------------------------------------------------------
 
 /** the beat as last told, to go on from between two states */
 let beatAt = null;
@@ -1519,7 +1519,7 @@ function followEditor(id, p, at) {
   draw();
 }
 
-/** one control; .sync(value, hue) shows a value from the switcher (a colour: with where its fader is) */
+/** one control; .sync(value, hue) shows a value from the show (a colour: with where its fader is) */
 function control(e, p) {
   const box = el("div", "ctrl");
   const head = el("div", "cl");
@@ -1586,7 +1586,7 @@ function control(e, p) {
       break;
     }
     case "color": {
-      // the fader turns the hue, white at the top, black at the bottom (hue.rs); any other colour: a tap on the field below it
+      // the fader turns the hue, white at the top, black at the bottom; any other colour: a tap on the field below it
       const follows = !!e.anims?.[p.name];
       const inp = el("input");
       inp.type = "color";
@@ -1796,7 +1796,7 @@ function renderStrip(s) {
   }
   const cost = box.querySelector(".scost");
   cost.textContent = cost.title = costText(e);
-  // the values (as the switcher has them; the control in hand stays as it is)
+  // the values (as the show has them; the control in hand stays as it is)
   for (const c of box.querySelectorAll(".ctrl")) {
     const p = (e.params ?? []).find((q) => q.name === c.dataset.name);
     if (!p || c.dataset.name === editing) continue;
@@ -1806,11 +1806,11 @@ function renderStrip(s) {
 }
 
 function render(s) {
-  // a switcher with a newer page (it was built and started again meanwhile)
+  // a show with a newer page (it was built and started again meanwhile)
   if (s.build && s.build !== BUILD) return location.reload();
   state = s;
   syncSel(s);
-  // a change of ours until the switcher has it (or did not take it): then its layout, with the other pages' changes
+  // a change of ours until the show has it (or did not take it): then its layout, with the other pages' changes
   if (pendingLayout && (sameLayout(s.layout, pendingLayout) || Date.now() - pendingAt > 3000)) pendingLayout = null;
   renderMes(s);
   const b = s.mes[s.active];
@@ -1891,7 +1891,7 @@ function poll() {
 
 $("cut").onclick = () => act("cut");
 $("auto").onclick = () => act("auto");
-// the ME's brightness: sent while dragging (at most every 50 ms), the switcher's value shown otherwise
+// the ME's brightness: sent while dragging (at most every 50 ms), the show's value shown otherwise
 let brightDrag = false, brightNow = 1, brightSent = 0, brightTimer = null;
 function renderController(c) {
   $("apc").hidden = !c?.device;
@@ -1945,7 +1945,7 @@ $("more").onclick = () => { if (state) renderHealth(state); fly($("flymore"), $(
 document.addEventListener("focusout", () => scrollTo(0, 0));
 $("setup").onclick = () => { setup = !setup; closeFly(); if (state) render(state); };
 
-// the same keys as in the switcher's windows, for a keyboard (or an iPad keyboard)
+// keys, for a keyboard (or an iPad keyboard)
 document.addEventListener("keydown", (ev) => {
   if (!state || ["INPUT", "SELECT"].includes(ev.target.tagName)) return;
   if (ev.key === "Escape" && flyFor) return closeFly();

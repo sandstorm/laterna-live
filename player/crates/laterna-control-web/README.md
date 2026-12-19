@@ -1,13 +1,14 @@
 # laterna-control-web
 
-**The switcher's web pages: the control page (a browser or an iPad on the LAN) and the Outputs page.**
+**The web pages that run a show: the control page (a browser or an iPad on the LAN) and the Outputs page.**
 
-An adapter: it operates the switcher only through laterna-core's `Command`s and reads it only from its `Snapshot`.
+An adapter: it operates the show only through laterna-core's `Command`s and reads it only from its `Snapshot`.
 
-## Operating a switcher, briefly
+## Operating a show, briefly
 
-The switcher runs on one machine (the GPU, the HDMI and DeckLink outputs); the operator stands somewhere else with an
-iPad. So the operator's screen is a web page, served by the switcher itself on the LAN, with a PIN in its address:
+The show runs on one machine (the GPU, the HDMI and DeckLink outputs); the operator stands somewhere else with an
+iPad. So the operator's screen is a web page, served by this crate on the same machine, on the LAN, with a PIN in its
+address:
 
 ```
 http://show-mac.local:8600/?pin=4711
@@ -23,14 +24,14 @@ let press = json!({"act": {"action": "cue", "me": 0, "id": "led/01-waves"}}); //
 let slider = json!({"param": {"id": "led/01-waves", "name": "speed", "value": 0.5}}); // a control of that scene
 ```
 
-and it shows what comes back about 30 times a second: the switcher's state as one JSON object (the scenes, the MEs
+and it shows what comes back about 30 times a second: the show's state as one JSON object (the scenes, the MEs
 with tally, timing and health, the beat, the log). The Outputs page (`/outputs`) changes the routing: which ME goes to
 which HDMI display, DeckLink card or Syphon server.
 
 ## Core Idea
 
 ```
-  page (control.html) ──WebSocket / POST──► parse::message ──► Command ──► Handle::send   (the switcher carries it out)
+  page (control.html) ──WebSocket / POST──► parse::message ──► Command ──► Handle::send   (the Owner carries it out)
   Outputs page (outputs.html) ── POST ────► parse::routing  ──► Command with a Reply ──► waits for the answer
                                                                                          (applying waits for every ME)
 
@@ -38,7 +39,7 @@ which HDMI display, DeckLink card or Syphon server.
                                        └─► page::outputs ──► GET /api/outputs
 ```
 
-The crate keeps no switcher state of its own. What it keeps is the pages' business: the PIN, the JSON last built,
+The crate keeps no show state of its own. What it keeps is the pages' business: the PIN, the JSON last built,
 and which images an image control can choose (`images.rs`: the scene's folder and the show's `images/`, where uploads
 go).
 
@@ -47,12 +48,12 @@ go).
 ```rust
 use laterna_control_web::{persistent_pin, port_free, start, Config};
 
-port_free("0.0.0.0:8600", std::time::Duration::from_secs(8))?; // refuses to start beside another switcher
+port_free("0.0.0.0:8600", std::time::Duration::from_secs(8))?; // an error while another server holds the port
 let config = Config {
     addr: "0.0.0.0:8600".into(),
-    pin: persistent_pin(None, Some("/tmp/switcher-pin".into())), // the same PIN on every start (bookmarks keep working)
+    pin: persistent_pin(None, Some("/tmp/show-pin".into())), // the same PIN on every start (bookmarks keep working)
     root: "show".into(),            // the show's folder: images, thumbnails
-    editor: None,                   // or Some(Box::new(move |req| backend.handle(req))): laterna-control-editor
+    editor: None,                   // or Some(Box::new(|req| …)): gets every request the pages do not answer
     devices: || vec![],             // the DeckLink devices for the Outputs page: (index, name, output modes)
     syphon: false,
     saves: true,                    // the Outputs page's changes are saved in show.json
@@ -60,7 +61,7 @@ let config = Config {
 let (url, _port) = start(config, handle)?;
 ```
 
-`handle` is the switcher's `laterna_core::handle::Handle`. The server runs on its own threads until the process ends.
+`handle` is a `laterna_core::handle::Handle` (`handle::pair()`; the show keeps the Owner). The server runs on its own threads until the process ends.
 
 ## Output
 
@@ -83,7 +84,7 @@ let seen = Snapshot { active: 1, ..Default::default() };
 let c = parse::message(&json!({"act": {"action": "program", "id": "led/01-waves"}}), &seen)?;
 assert_eq!(c, Command::Me(MeId(1), MeCommand::Program("led/01-waves".into())));
 
-// What the switcher could not take is the page's error text.
+// A message that makes no command: its error is the text the page shows.
 assert!(parse::message(&json!({"act": {"action": "cue"}}), &seen).is_err()); // which scene?
 ```
 

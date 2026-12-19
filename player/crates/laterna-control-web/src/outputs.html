@@ -97,7 +97,7 @@ dialog .btns .go { background: var(--red); color: #fff; font-weight: 700; }
 #me input { font: 16px/1 system-ui; color: var(--fg); background: #000; border: 1px solid #444; border-radius: 8px; padding: 10px; width: 9em; }
 #me .sizes { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0; } #me .sizes button { padding: 8px 12px; min-height: 44px; }
 #me p { color: var(--dim); font-size: 13px; } #me .btns { flex-wrap: wrap; } #me .rmme { background: #4a1715; color: #ff9b94; margin-right: auto; }
-/* the DeckLink wizard (live/decklink_wizard.rs): one question at a time */
+/* the DeckLink wizard: one question at a time */
 #setup { max-width: 720px; padding: 18px; }
 #setup .step { font-size: 11px; letter-spacing: .12em; color: var(--dim); font-weight: 800; text-transform: uppercase; margin-bottom: 8px; }
 #setup p { margin: 0 0 8px; white-space: pre-wrap; } #setup p.warn { color: var(--yellow); } #setup h3 { margin: 14px 0 8px; }
@@ -594,7 +594,7 @@ $("undo").onclick = () => {
   render();
 };
 
-/** what was changed on the page goes to the switcher (one at a time; what changed meanwhile goes after it) */
+/** what was changed on the page goes to the show (one at a time; what changed meanwhile goes after it) */
 function send() {
   const from = applied, want = copy(draft), fromFps = showFps.applied, fps = showFps.draft, what = changes().map((c) => c.text).join(" · "), back = undoing;
   undoing = null;
@@ -612,7 +612,7 @@ function send() {
     .then(() => { sending = false; sends++; render(); });
 }
 
-// ---- the test image (identify.rs): the switcher shows it as long as it is asked for again and again
+// ---- the test image: the outputs show it as long as it is asked for again and again
 let testAll = false, held = null, testTimer = null; // held: the key of the output whose IDENTIFY is pressed, it flashes
 function ask() {
   const rs = draft.filter((r) => r.on && (testAll || key(r) === held));
@@ -681,7 +681,7 @@ function openMe(m) {
   box.showModal();
 }
 
-/** the switcher starts again: the page goes on with the new one */
+/** the show starts again: the page goes on with the new one */
 function waitForStart() {
   const run = info.run, since = Date.now();
   const look = () => fetch("/api/outputs", { cache: "no-store" }).then((r) => r.json()).then((s) => {
@@ -718,7 +718,7 @@ function openSetup() {
   box.showModal();
 }
 
-/** the wizard runs (perhaps started on another device): show it, and tell the switcher that someone is there */
+/** the wizard runs (perhaps started on another device): show it, and tell the show that someone is there */
 function showSetup() {
   if (!$("setup").open) $("setup").showModal();
   if (!setupTimer) setupTimer = setInterval(setupApi, 500);

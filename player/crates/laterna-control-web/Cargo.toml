@@ -2,7 +2,7 @@
 name = "laterna-control-web"
 version = "0.1.0"
 edition = "2021"
-description = "The switcher's web pages (control page for a browser or an iPad, Outputs page): their messages as Commands, the Snapshot as their JSON"
+description = "The web pages that run a show (control page for a browser or an iPad, Outputs page): their messages as Commands, the Snapshot as their JSON"
 
 [dependencies]
 laterna-core = { path = "../laterna-core" }
