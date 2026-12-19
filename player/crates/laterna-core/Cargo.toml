@@ -5,7 +5,7 @@ edition = "2021"
 description = "A live show of scenes as data (configuration, scenes, state, routes), the Command / Snapshot / Handle to operate it, and the ports it is played through (sources, outputs, storage, windows); no threads, files, sockets or devices"
 
 [dependencies]
-laterna-algo-frametime = { path = "../laterna-algo-frametime" }
+laterna-algo-frametime = { path = "../laterna-algo-frametime", features = ["serde"] }
 laterna-source = { path = "../laterna-source" }
 # only the types of the ports' signatures (a GL context, a framebuffer); no GL calls
 laterna-base-gl = { path = "../laterna-base-gl" }

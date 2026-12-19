@@ -3,16 +3,17 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::api::command::FrameRate;
 use laterna_core::api::snapshot::{OutputWindow, Snapshot};
 use laterna_core::api::wizard::{WizardEnd, WizardQuestion};
 use laterna_core::show::route::Route;
+use laterna_core::FrameRate;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::me::{down, DownOutput};
 
 #[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct Outputs {
     pub mes: Vec<SetupMe>,
     /// the routing in effect
@@ -22,7 +23,8 @@ pub struct Outputs {
     /// the displays connected now
     pub displays: Vec<String>,
     /// the show's frame rate
-    pub fps: f64,
+    #[ts(as = "f64")]
+    pub frame_rate: FrameRate,
     /// the MEs as show.json has them; null: no show.json
     pub show: Option<ShowMes>,
     /// this run of the process (another when the MEs start again)
@@ -46,18 +48,22 @@ pub struct SetupMe {
     pub keys: usize,
 }
 
-/// The MEs as show.json has them (its "fps", and per ME "name", "keys", "fps").
+/// The MEs as show.json has them (its "frameRate", and per ME "name", "keys", "frameRate").
 #[derive(Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct ShowMes {
-    pub fps: Option<FrameRate>,
+    #[ts(as = "Option<f64>")]
+    pub frame_rate: Option<FrameRate>,
     pub mes: Vec<ShowMe>,
 }
 
 #[derive(Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct ShowMe {
     pub name: String,
     pub keys: Option<u32>,
-    pub fps: Option<FrameRate>,
+    #[ts(as = "Option<f64>")]
+    pub frame_rate: Option<FrameRate>,
 }
 
 /// A DeckLink device: its index, its name, the modes it can send.
@@ -93,7 +99,7 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
         routes: snapshot.outputs.routes.clone(),
         windows: snapshot.multiview.then(|| snapshot.mes.iter().filter_map(|me| Some((me.name.clone(), me.window?))).collect()),
         displays: snapshot.outputs.displays.clone(),
-        fps: snapshot.outputs.fps.to_fps_2(),
+        frame_rate: snapshot.outputs.frame_rate,
         show: snapshot.outputs.show_mes.clone().and_then(|mes| serde_json::from_value(mes).ok()),
         run,
         down: snapshot.mes.iter().flat_map(|me| down(&me.view)).collect(),

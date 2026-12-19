@@ -12,7 +12,7 @@ A scene renders on a thread of its own once something cues it: loading a heavy p
 thread. An ME is a thread too: every tick of the show clock it takes the newest frame of each source it shows,
 mixes program and preview (AUTO), lays the keys over them, composes each output's feed and presents it. The master
 ME (the one with a DeckLink card) or an internal clock thread advances the clock; the others follow its ticks. A tick
-is a frame number at a `Rate`; a scene's time in seconds is computed from it once per frame.
+is a frame number at a `FrameRate`; a scene's time in seconds is computed from it once per frame.
 
 ```
  Tick { n: 1500, at: FrameTime(1500, 50/1) }      → the scene's time: 30.0 s
@@ -75,7 +75,7 @@ use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::{Group, MeConfig, MeSpec};
 use laterna_core::show::route::{Feed, Route, Sink};
 use laterna_core::testing::MemoryStore;
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use laterna_switcher::show::Show;
 use laterna_switcher::switcher::{Config, Ports, Switcher};
 use laterna_switcher::testing::{recorded, recording_outputs, TestLoader, RED};
@@ -92,7 +92,7 @@ fn main() -> Result<(), String> {
     // (a recording output takes the place of a Syphon server here).
     let route = Route { sink: Sink::Syphon("led-out".into()), me: "LED".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
     let led = MeSpec { name: "LED".into(), config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route], window: None };
-    let config = Config { mes: vec![led], clock: None, fps: Rate::per_second(25), vsync: false, rate: 1.0, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
+    let config = Config { mes: vec![led], clock: None, frame_rate: FrameRate::per_second(25), vsync: false, rate: 1.0, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
     // The MEs share their frames with this context (a multiview would draw in it).
     let gl = OffscreenGlContext::new(16, 16)?;
     let ports = Ports { outputs: Arc::new(recording_outputs), config: None, windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };

@@ -6232,7 +6232,7 @@ export const cases: OpCase[] = [
   // DateAndTime: Timestamp (virtual Date.now) updates every 500 / 200 ms on the virtual timer clock
   probeCase("date-and-time", [
     { op: "Ops.Date.DateAndTime", out: "Timestamp", via: ["Ops.Math.Modulo", "number1", "result", { number2: 2000 }], scale: [0.0005, 0.1] },
-    { op: "Ops.Date.DateAndTime", values: { "Update Rate": 200 }, out: "Timestamp", via: ["Ops.Math.Modulo", "number1", "result", { number2: 2000 }], scale: [0.0005, 0.1] },
+    { op: "Ops.Date.DateAndTime", values: { "Update FrameRate": 200 }, out: "Timestamp", via: ["Ops.Math.Modulo", "number1", "result", { number2: 2000 }], scale: [0.0005, 0.1] },
   ], [], [1, 29, 31, 60, 90, 120]),
   {
     // SimpleSpline_v2: a line strip, the same points as LINES limited to 4 points, and a strip whose

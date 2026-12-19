@@ -5,7 +5,7 @@
 
 use laterna_base_media::pixelfont::{glyph, text};
 
-use crate::clock::Rate;
+use crate::clock::FrameRate;
 
 /// The line's way across, seconds.
 const SWEEP: f64 = 2.0;
@@ -16,7 +16,7 @@ fn strip(h: i32) -> i32 {
 }
 
 /// The white rectangles of the moving part at `time` (x, y from the bottom, width, height).
-pub(super) fn moving(w: i32, h: i32, time: f64, rate: Rate) -> Vec<(i32, i32, i32, i32)> {
+pub(super) fn moving(w: i32, h: i32, time: f64, rate: FrameRate) -> Vec<(i32, i32, i32, i32)> {
     let mut rects = vec![];
     let line = (w / 200).max(2);
     rects.push((((time / SWEEP).rem_euclid(1.0) * w as f64) as i32, 0, line, h));
@@ -114,7 +114,7 @@ mod tests {
         let a = |x: usize, y: usize| key[((h - 1 - y) * w + x) * 4 + 3];
         assert_eq!((a(w / 2, h * 66 / 100), a(8, 8)), (0, 191), "the key: the box black, the white bar light grey");
         assert!(key.chunks(4).any(|p| p == [255, 255, 255, 255]), "and the text in it");
-        let at = |t: f64| moving(768, 256, t, Rate::per_second(50));
+        let at = |t: f64| moving(768, 256, t, FrameRate::per_second(50));
         assert_eq!((at(0.0)[0].0, at(1.0)[0].0, at(2.5)[0].0), (0, 384, 192));
         assert!(at(0.5).len() < at(0.5 + 0.48).len() + 60, "only white where a digit is");
         // every size a show may have
@@ -129,7 +129,7 @@ mod tests {
     fn identify_png() {
         let (w, h) = (1920usize, 1080usize);
         let mut px = picture(w, h, &["DeckLink 3", "DeckLink Duo (4) - 1080p50 fill", "STAGE - program", "1920x1080  50 FPS"], true);
-        for (x, y, rw, rh) in moving(w as i32, h as i32, 13.06, Rate::per_second(50)) {
+        for (x, y, rw, rh) in moving(w as i32, h as i32, 13.06, FrameRate::per_second(50)) {
             for yy in y..(y + rh).min(h as i32) {
                 for xx in x..(x + rw).min(w as i32) {
                     px[(yy as usize * w + xx as usize) * 4..][..4].copy_from_slice(&[255; 4]);

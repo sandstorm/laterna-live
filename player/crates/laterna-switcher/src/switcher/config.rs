@@ -6,7 +6,7 @@ use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
 use laterna_core::show::config::MeSpec;
 
-use crate::clock::Rate;
+use crate::clock::FrameRate;
 use crate::me::Frames;
 use super::measure;
 use super::setup::Wizard;
@@ -18,7 +18,7 @@ pub struct Config {
     /// internal clock; with one ME that ME)
     pub clock: Option<String>,
     /// the show's frame rate (the internal clock, the MEs without one of their own)
-    pub fps: Rate,
+    pub frame_rate: FrameRate,
     /// swaps of the output windows wait for the display
     pub vsync: bool,
     /// AUTO / FTB duration in seconds
@@ -61,7 +61,7 @@ pub struct MeInfo {
     /// its output window opens at the start
     pub window_open: bool,
     /// its frame rate at the start
-    pub fps: Rate,
+    pub frame_rate: FrameRate,
 }
 
 /// Why the switcher wants to end.

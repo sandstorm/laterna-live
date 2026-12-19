@@ -1,4 +1,4 @@
-// node_modules/htl/dist/index.js
+// ../../../../../player/crates/laterna-control-web/node_modules/htl/dist/index.js
 function renderHtml(string) {
   const template = document.createElement("template");
   template.innerHTML = string;
@@ -752,7 +752,7 @@ function setStyles(style, values) {
   }
 }
 
-// node_modules/idiomorph/dist/idiomorph.esm.js
+// ../../../../../player/crates/laterna-control-web/node_modules/idiomorph/dist/idiomorph.esm.js
 var Idiomorph = (function() {
   "use strict";
   const noOp = () => {
@@ -2105,7 +2105,7 @@ function healthLine(me, health) {
 function renderHealth(state2) {
   const lines = state2.mes.flatMap((me) => {
     if (!me.health) return [];
-    return [html2`<h4>${me.name} · ${me.size[0]}×${me.size[1]} · ${me.fps.toFixed(0)} fps</h4>`, healthLine(me, me.health)];
+    return [html2`<h4>${me.name} · ${me.size[0]}×${me.size[1]} · ${me.measuredFps.toFixed(0)} fps</h4>`, healthLine(me, me.health)];
   });
   byId("health").replaceChildren(...lines);
 }
@@ -2163,11 +2163,11 @@ function alarmButtons(state2) {
   const wrongRate = state2.mes.findIndex((me) => me.wrongHz);
   if (wrongRate >= 0) {
     const me = state2.mes[wrongRate];
-    const fps = Number(me.targetFps.toFixed(2));
+    const fps = Number(me.frameRate.toFixed(2));
     const hz = Math.round(me.wrongHz);
     buttons.push(
       html2`<button title="the output display goes black for a moment" onclick=${() => act("displayrate", { me: wrongRate })}>display → ${fps} Hz</button>`,
-      html2`<button title=${'until the switcher ends; for good: "fps" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`
+      html2`<button title=${'until the switcher ends; for good: "frameRate" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`
     );
   }
   const retryIn = state2.mes.filter((me) => me.down?.length).map((me) => me.retryIn ?? 0);

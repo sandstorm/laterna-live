@@ -152,7 +152,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
 ### show.json
 
 ```json
-{"fps": 50,
+{"frameRate": 50,
  "groups": [{"name": "Wall", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "restart": true}],
  "mes": [
    {"name": "LED",   "width": 768,  "height": 256,  "window": {"display": 1, "fullscreen": true}},

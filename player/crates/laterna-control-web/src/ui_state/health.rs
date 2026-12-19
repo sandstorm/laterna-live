@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_algo_frametime::{Cost, Rate, Stage, TimeWindowStats};
+use laterna_algo_frametime::{Cost, FrameRate, Stage, TimeWindowStats};
 use laterna_core::api::snapshot::MeView;
 use serde::Serialize;
 use ts_rs::TS;
@@ -90,7 +90,7 @@ pub(super) fn health(view: &MeView, cost: Option<Cost>, cap: f32, gpu: f32) -> H
     }
 }
 
-pub(super) fn timing(window: &TimeWindowStats, target: Rate) -> Timing {
+pub(super) fn timing(window: &TimeWindowStats, target: FrameRate) -> Timing {
     let stage = |stage: &Stage| StageTiming { name: stage.name().to_string(), idle: stage.idle(), mean: ms(window.mean.get(*stage)), worst: ms(window.worst.get(*stage)), gpu: window.gpu[*stage as usize].map(ms) };
     let stages = Stage::ALL.iter().map(stage).collect();
     Timing {

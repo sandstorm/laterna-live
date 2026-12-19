@@ -35,7 +35,7 @@ export function title(r: RouteAsked): [string, string, string] {
 export function changes(): Change[] {
   const { applied, draft } = setup;
   const out: Change[] = [];
-  if (setup.fps.draft !== setup.fps.applied) out.push({ text: `show: ${setup.fps.applied} → ${setup.fps.draft} fps`, warn: false });
+  if (setup.frameRate.draft !== setup.frameRate.applied) out.push({ text: `show: ${setup.frameRate.applied} → ${setup.frameRate.draft} fps`, warn: false });
   const name = (r: RouteAsked) => title(r)[1];
   const shows = (r: RouteAsked) => {
     const where = r.window ? ` on ${displayName(r.display)}` : "";

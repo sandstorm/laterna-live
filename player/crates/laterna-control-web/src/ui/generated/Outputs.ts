@@ -23,7 +23,7 @@ displays: Array<string>,
 /**
  * the show's frame rate
  */
-fps: number, 
+frameRate: number, 
 /**
  * the MEs as show.json has them; null: no show.json
  */

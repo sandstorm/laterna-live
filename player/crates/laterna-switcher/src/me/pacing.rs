@@ -11,7 +11,7 @@ use laterna_algo_frametime::SwapDelay;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
 use laterna_core::ports::DisplayRefreshes;
 
-use crate::clock::{Clock, FrameTime, Rate, Tick};
+use crate::clock::{Clock, FrameTime, FrameRate, Tick};
 use super::outputs::OutSurface;
 
 /// When the ME's next frame is due, and what paced the last one.
@@ -24,9 +24,9 @@ pub struct Pacing {
     /// frames a second, measured
     fps: f64,
     /// the frame rate it aims at: an output's clock, else `show_rate`
-    target_rate: Rate,
+    target_rate: FrameRate,
     /// the show's (or the ME's own) frame rate
-    show_rate: Rate,
+    show_rate: FrameRate,
     /// an output (DeckLink) clocks the ME
     clocked: bool,
     /// the output window's swaps wait for the display
@@ -51,7 +51,7 @@ pub struct Pacing {
 }
 
 impl Pacing {
-    pub fn new(clock: Arc<Clock>, master: bool, show_rate: Rate, output_rate: Option<Rate>, vsync: bool) -> Pacing {
+    pub fn new(clock: Arc<Clock>, master: bool, show_rate: FrameRate, output_rate: Option<FrameRate>, vsync: bool) -> Pacing {
         Pacing {
             clock,
             master,
@@ -84,7 +84,7 @@ impl Pacing {
     }
 
     /// The frame rate it aims at: an output's clock, else the show's.
-    pub fn target_fps(&self) -> Rate {
+    pub fn target_fps(&self) -> FrameRate {
         self.target_rate
     }
 
@@ -186,7 +186,7 @@ impl Pacing {
     }
 
     /// Another frame rate for the show (an output with a clock keeps its own).
-    pub fn set_fps(&mut self, fps: Rate) {
+    pub fn set_fps(&mut self, fps: FrameRate) {
         self.show_rate = fps;
         if !self.clocked {
             self.target_rate = fps;
@@ -194,7 +194,7 @@ impl Pacing {
     }
 
     /// The outputs changed: `rate` is that of one with its own clock; `kept_card`: a failed card's rate stays.
-    pub fn follow(&mut self, rate: Option<Rate>, kept_card: bool) {
+    pub fn follow(&mut self, rate: Option<FrameRate>, kept_card: bool) {
         self.clocked = rate.is_some();
         self.target_rate = rate.or(kept_card.then_some(self.target_rate)).unwrap_or(self.show_rate);
     }
@@ -258,7 +258,7 @@ impl Pacing {
 }
 
 /// How many refreshes a frame lasts, if it is a whole number (59.94 Hz counts as 60).
-pub fn refreshes(hz: f64, rate: Rate) -> Option<u32> {
+pub fn refreshes(hz: f64, rate: FrameRate) -> Option<u32> {
     let fps = rate.fps();
     let per_frame = (hz / fps).round();
     (per_frame >= 1.0 && (hz - per_frame * fps).abs() <= 0.1 * per_frame).then_some(per_frame as u32)
@@ -268,8 +268,8 @@ pub fn refreshes(hz: f64, rate: Rate) -> Option<u32> {
 mod tests {
     use super::*;
 
-    fn r(n: u32) -> Rate {
-        Rate::per_second(n)
+    fn r(n: u32) -> FrameRate {
+        FrameRate::per_second(n)
     }
 
     #[test]

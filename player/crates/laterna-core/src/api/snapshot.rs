@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use laterna_algo_frametime::{Cost, Drops, Load, Rate, Stage, TimeWindowStats};
+use laterna_algo_frametime::{Cost, Drops, Load, FrameRate, Stage, TimeWindowStats};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -124,10 +124,11 @@ pub struct MeView {
     /// the last second's frame timing
     pub timing: Option<TimeWindowStats>,
     /// the frame rate the ME aims at
-    pub target_fps: Rate,
+    pub frame_rate: FrameRate,
     /// the output window's display refreshes at this rate, which does not fit the frame rate
     pub wrong_hz: Option<f64>,
-    pub fps: f64,
+    /// frames a second, measured over the last second
+    pub measured_fps: f64,
     /// when a save in the editor last reloaded the scene on preview (the multiview shows RELOADED for a while)
     pub reloaded: Option<Instant>,
     /// scenes loading (in the background)
@@ -256,7 +257,7 @@ pub struct OutputsView {
     /// the displays connected now, as show.json counts them
     pub displays: Vec<String>,
     /// the show's frame rate
-    pub fps: Rate,
+    pub frame_rate: FrameRate,
     /// the MEs as show.json has them (for their settings; None: no show.json)
     pub show_mes: Option<Value>,
     /// the DeckLink setup (None: built without DeckLink)

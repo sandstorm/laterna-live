@@ -6,7 +6,7 @@ use laterna_base_gl::{self as gl, GLuint, Gl, RenderTarget};
 use laterna_core::api::command::IdentifyAsk;
 use laterna_core::show::route::Sink;
 
-use crate::clock::Rate;
+use crate::clock::FrameRate;
 use super::picture::{moving, picture};
 
 /// The page repeats what it wants; without it (the page is gone) the feeds come back after this.
@@ -32,14 +32,14 @@ struct Shown {
 pub struct Identify {
     asked: Vec<IdentifyAsk>,
     /// the frame rate in the pictures (a card in another mode has it only once it is open again)
-    rate: Option<Rate>,
+    rate: Option<FrameRate>,
     shown: Vec<Shown>,
     until: Option<Instant>,
 }
 
 impl Identify {
     /// These outputs of the ME show it now (none: all show their feeds again).
-    pub fn set(&mut self, g: &Gl, asked: Vec<IdentifyAsk>, size: (i32, i32), rate: Rate) -> Result<(), String> {
+    pub fn set(&mut self, g: &Gl, asked: Vec<IdentifyAsk>, size: (i32, i32), rate: FrameRate) -> Result<(), String> {
         self.until = Some(Instant::now() + LASTS);
         if self.same_pictures(&asked, rate) {
             for (shown, ask) in self.shown.iter_mut().zip(&asked) {
@@ -57,7 +57,7 @@ impl Identify {
     }
 
     /// The same pictures as now: at most which of them flash differs.
-    fn same_pictures(&self, asked: &[IdentifyAsk], rate: Rate) -> bool {
+    fn same_pictures(&self, asked: &[IdentifyAsk], rate: FrameRate) -> bool {
         let same = |a: &IdentifyAsk, b: &IdentifyAsk| (&a.route, &a.lines) == (&b.route, &b.lines);
         asked.len() == self.asked.len() && asked.iter().zip(&self.asked).all(|(a, b)| same(a, b)) && Some(rate) == self.rate
     }
@@ -71,7 +71,7 @@ impl Identify {
     }
 
     /// Draws this frame's (`time`: the show clock's). Leaves the scissor off and no framebuffer of its own bound (`back`).
-    pub fn draw(&mut self, g: &Gl, size: (i32, i32), time: f64, rate: Rate, back: GLuint) {
+    pub fn draw(&mut self, g: &Gl, size: (i32, i32), time: f64, rate: FrameRate, back: GLuint) {
         if self.shown.is_empty() {
             return;
         }
@@ -96,7 +96,7 @@ impl Identify {
 
 impl Shown {
     /// The picture of `ask`'s output, painted once.
-    fn new(g: &Gl, ask: &IdentifyAsk, (w, h): (i32, i32), rate: Rate) -> Result<Shown, String> {
+    fn new(g: &Gl, ask: &IdentifyAsk, (w, h): (i32, i32), rate: FrameRate) -> Result<Shown, String> {
         let still = RenderTarget::new(g, w, h)?;
         let card = matches!(ask.route.sink, Sink::DeckLink(_));
         let feed = format!("{} - {}", ask.route.me, ask.route.feed.name());
@@ -109,7 +109,7 @@ impl Shown {
     }
 
     /// The still picture with what moves at `time` on it, or dark while it flashes.
-    fn draw(&self, g: &Gl, (w, h): (i32, i32), time: f64, rate: Rate) {
+    fn draw(&self, g: &Gl, (w, h): (i32, i32), time: f64, rate: FrameRate) {
         unsafe {
             (g.Disable)(gl::SCISSOR_TEST);
             (g.ColorMask)(1, 1, 1, 1);

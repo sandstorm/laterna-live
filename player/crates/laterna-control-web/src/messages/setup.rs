@@ -4,7 +4,7 @@
 use laterna_core::api::command::{IdentifyAsk, MeEdit, RouteRequest, SetupRequest, WindowAsk};
 use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::route::Route;
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use ts_rs::TS;
@@ -22,8 +22,9 @@ pub enum OutputsRequest {
 #[derive(Deserialize, TS)]
 pub struct RoutingRequest {
     pub routes: Vec<RouteAsked>,
-    #[ts(optional)]
-    pub fps: Option<f64>,
+    #[serde(rename = "frameRate")]
+    #[ts(optional, as = "Option<f64>")]
+    pub frame_rate: Option<FrameRate>,
     #[ts(optional)]
     pub trim: Option<bool>,
 }
@@ -95,8 +96,7 @@ impl RoutingRequest {
             .filter(|(_, asked)| asked.route.contains_key("window"))
             .map(|(route, asked)| WindowAsk { route, open: asked.route.get("on").and_then(|on| on.as_bool()), display: asked.display })
             .collect();
-        let fps = self.fps.map(|fps| Rate::from_fps(fps).ok_or("the show's frame rate is a number above 0")).transpose()?;
-        Ok(RouteRequest { routes, windows, fps, trim: self.trim.unwrap_or(false) })
+        Ok(RouteRequest { routes, windows, frame_rate: self.frame_rate, trim: self.trim.unwrap_or(false) })
     }
 }
 

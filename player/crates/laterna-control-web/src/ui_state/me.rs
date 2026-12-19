@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use laterna_algo_frametime::Cost;
+use laterna_algo_frametime::{Cost, FrameRate};
 use laterna_core::api::snapshot::{MeSnapshot, MeView, Snapshot};
 use laterna_core::show::route::Route;
 use serde::Serialize;
@@ -31,7 +31,8 @@ pub struct Me {
     pub automix: u16,
     /// the bank control surfaces show
     pub bank: usize,
-    pub fps: f64,
+    /// frames a second, measured
+    pub measured_fps: f64,
     /// the ME stopped: why
     pub error: Option<String>,
     /// what is wrong while it goes on
@@ -43,7 +44,8 @@ pub struct Me {
     pub retry_in: u64,
     /// the display refreshes at this rate, which does not fit the ME's
     pub wrong_hz: Option<f64>,
-    pub target_fps: f64,
+    #[ts(as = "f64")]
+    pub frame_rate: FrameRate,
     pub gpu_parts: GpuParts,
     pub health: Health,
     /// the last second's frames (null: none yet)
@@ -110,17 +112,17 @@ impl Me {
             brightness: view.brightness,
             automix: view.automix,
             bank: me.bank,
-            fps: view.fps,
+            measured_fps: view.measured_fps,
             error: view.error.clone(),
             warnings: view.warnings.clone(),
             loading: view.loading.clone(),
             down: down(view),
             retry_in: view.retry_in,
             wrong_hz: view.wrong_hz,
-            target_fps: view.target_fps.fps(),
+            frame_rate: view.frame_rate,
             gpu_parts: gpu_parts(view, &cost_of),
             health: health(view, on_air, cap, gpu_load(snapshot)),
-            timing: view.timing.as_ref().map(|window| timing(window, view.target_fps)),
+            timing: view.timing.as_ref().map(|window| timing(window, view.frame_rate)),
             keys: view.keys.iter().map(|key| KeyLayer { src: key.src.clone(), on: key.on, level: key.level, tie: key.tie, rate: key.rate }).collect(),
         }
     }

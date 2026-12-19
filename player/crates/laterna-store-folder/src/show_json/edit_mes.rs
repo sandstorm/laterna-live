@@ -13,7 +13,7 @@ struct Renaming {
     name: String,
 }
 
-/// show.json with these MEs (`[{"was": its name now or null, "name", "width", "height", "keys", "fps"}]`; null: not
+/// show.json with these MEs (`[{"was": its name now or null, "name", "width", "height", "keys", "frameRate"}]`; null: not
 /// set), and the renamed ones (old, new).
 pub(super) fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(String, String)>), String> {
     let old_mes = show["mes"].as_array().cloned().unwrap_or_default();
@@ -48,7 +48,7 @@ fn check_name(me: &Value, taken: &[Renaming]) -> Result<Renaming, String> {
     Ok(Renaming { was: me["was"].as_str().map(String::from), name })
 }
 
-/// The ME's object in show.json: the old one (if it was there) with the new name, size, keys and fps.
+/// The ME's object in show.json: the old one (if it was there) with the new name, size, keys and frame rate.
 fn edited_me(me: &Value, renaming: &Renaming, old_mes: &[Value]) -> Result<Map<String, Value>, String> {
     let mut fields = match &renaming.was {
         Some(was) => old_mes.iter().find(|o| name_of(o) == *was).and_then(|o| o.as_object().cloned()).ok_or(format!("there is no ME {} any more", was))?,
@@ -59,7 +59,7 @@ fn edited_me(me: &Value, renaming: &Renaming, old_mes: &[Value]) -> Result<Map<S
         let size = me[key].as_u64().filter(|v| SIZES.contains(v)).ok_or(format!("{}: {} is {} to {}", renaming.name, key, SIZES.start(), SIZES.end()))?;
         fields.insert(key.into(), json!(size));
     }
-    for key in ["keys", "fps"] {
+    for key in ["keys", "frameRate"] {
         match &me[key] {
             Value::Null => fields.remove(key),
             value => fields.insert(key.into(), value.clone()),
@@ -118,10 +118,10 @@ pub(super) mod tests {
 
     #[test]
     fn mes_added_renamed_removed() {
-        let stage = json!({"was": "STAGE", "name": " MAIN ", "width": 1920, "height": 1080, "keys": 4, "fps": null});
-        let (v, renamed) = edit_mes(&me_show(), &json!([stage, {"was": null, "name": "WALL", "width": 512, "height": 512, "keys": 0, "fps": 25}])).unwrap();
+        let stage = json!({"was": "STAGE", "name": " MAIN ", "width": 1920, "height": 1080, "keys": 4, "frameRate": null});
+        let (v, renamed) = edit_mes(&me_show(), &json!([stage, {"was": null, "name": "WALL", "width": 512, "height": 512, "keys": 0, "frameRate": 25}])).unwrap();
         assert_eq!(v["mes"][0], json!({"name": "MAIN", "width": 1920, "height": 1080, "keys": 4, "window": {"display": 1, "fullscreen": true}}), "what else it has stays");
-        assert_eq!(v["mes"][1], json!({"name": "WALL", "width": 512, "height": 512, "keys": 0, "fps": 25}));
+        assert_eq!(v["mes"][1], json!({"name": "WALL", "width": 512, "height": 512, "keys": 0, "frameRate": 25}));
         assert_eq!(v["outputs"], json!([{"window": true, "me": "MAIN"}, {"decklink": "2:1080p50:fill", "me": "MAIN"}]), "LED's went with it");
         assert_eq!((v["clock"].as_str(), renamed), (Some("MAIN"), vec![("STAGE".to_string(), "MAIN".to_string())]));
         startable(Path::new("/x"), &v).unwrap();

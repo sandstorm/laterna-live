@@ -1,6 +1,6 @@
 //! Display modes: what a display runs at, the mode a show wants, and what is wrong with a display for it.
 
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use laterna_switcher::me::refreshes;
 
 /// A display mode: points, pixels (more than the points: scaled, "HiDPI") and refresh rate (0: unknown).
@@ -37,7 +37,7 @@ pub fn wanted_size((w, h): (i32, i32)) -> (u64, u64) {
 
 /// The mode for a show at `fps`: that size without scaling, a frame lasting the fewest whole refreshes, the rate
 /// closest to the show's.
-pub(super) fn pick(modes: &[Mode], size: (u64, u64), fps: Rate) -> Option<usize> {
+pub(super) fn pick(modes: &[Mode], size: (u64, u64), fps: FrameRate) -> Option<usize> {
     let mut fit: Vec<(u32, f64, usize)> = modes
         .iter()
         .enumerate()
@@ -49,7 +49,7 @@ pub(super) fn pick(modes: &[Mode], size: (u64, u64), fps: Rate) -> Option<usize>
 }
 
 /// What is wrong with the display for a show at `fps`. `own`: the operator's display (only its rate counts).
-pub(super) fn advice(m: &Mode, own: bool, mirrored: bool, size: (u64, u64), fps: Rate) -> Option<String> {
+pub(super) fn advice(m: &Mode, own: bool, mirrored: bool, size: (u64, u64), fps: FrameRate) -> Option<String> {
     let mut v = vec![];
     if m.hz > 0.0 && refreshes(m.hz, fps).is_none() {
         v.push(format!("it refreshes at {} Hz, the show is set to {} fps: set it to {} Hz", rate(m.hz), fps, fps));
@@ -71,8 +71,8 @@ pub(super) fn advice(m: &Mode, own: bool, mirrored: bool, size: (u64, u64), fps:
 mod tests {
     use super::*;
 
-    fn r(fps: f64) -> Rate {
-        Rate::from_fps(fps).unwrap()
+    fn r(fps: f64) -> FrameRate {
+        FrameRate::from_fps(fps).unwrap()
     }
 
     fn m(size: (u64, u64), k: u64, hz: f64) -> Mode {

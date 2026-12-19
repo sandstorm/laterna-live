@@ -5,15 +5,15 @@ use std::sync::Arc;
 
 use laterna_core::api::command::WindowCommand;
 use laterna_core::ports::Windows;
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use parking_lot::Mutex;
 
 /// What the switcher asked of the windows.
 pub(super) enum Ask {
     Window(usize, WindowCommand),
     OnTop(bool),
-    DisplayRate(usize, Rate),
-    Fps(usize, Rate),
+    DisplayRate(usize, FrameRate),
+    Fps(usize, FrameRate),
 }
 
 /// The `Windows` port: asks go to the main thread (`Shell::windows_asked`), which keeps the refresh rates up to date.
@@ -30,10 +30,10 @@ impl Windows for WindowPort {
     fn on_top(&self, on: bool) {
         let _ = self.asks.lock().send(Ask::OnTop(on));
     }
-    fn display_rate(&self, me: usize, fps: Rate) {
+    fn display_rate(&self, me: usize, fps: FrameRate) {
         let _ = self.asks.lock().send(Ask::DisplayRate(me, fps));
     }
-    fn fps(&self, me: usize, fps: Rate) {
+    fn frame_rate(&self, me: usize, fps: FrameRate) {
         let _ = self.asks.lock().send(Ask::Fps(me, fps));
     }
     fn refresh_hz(&self, me: usize) -> f64 {

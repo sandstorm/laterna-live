@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use laterna_algo_frametime::{Cost, Rate, TimeWindowStats, Times, STAGES};
+use laterna_algo_frametime::{Cost, FrameRate, TimeWindowStats, Times, STAGES};
 use laterna_core::api::command::{ControllerView, FaderView};
 use laterna_core::api::snapshot::{BeatPage, KeyLayerView, MeSnapshot, MeView, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, SetupView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
@@ -44,9 +44,9 @@ fn busy_show() -> Snapshot {
         brightness: 0.8,
         automix: 8,
         timing: Some(window),
-        target_fps: Rate::per_second(50),
+        frame_rate: FrameRate::per_second(50),
         wrong_hz: Some(60.0),
-        fps: 49.9,
+        measured_fps: 49.9,
         loading: vec!["led/c".into()],
         drops,
         pace: ms(20),
@@ -57,7 +57,7 @@ fn busy_show() -> Snapshot {
         keys: vec![KeyLayerView { src: Some("lt/x".into()), on: true, level: 0.5, tie: true, rate: 0.75 }, KeyLayerView::default()],
         ..Default::default()
     };
-    let stage = MeView { error: Some("stopped".into()), target_fps: Rate::new(60000, 1001), ..Default::default() };
+    let stage = MeView { error: Some("stopped".into()), frame_rate: FrameRate::new(60000, 1001), ..Default::default() };
     let up = Follow::from_json(&json!({"mode": "beat", "curve": "sine", "beats": 4, "from": [0, 0, 0, 1], "to": [1, 0.5, 0, 1]})).unwrap();
     let state = ShowState::default()
         .with_role("lt/x", Role::Key)
@@ -111,7 +111,7 @@ fn busy_show() -> Snapshot {
         outputs: OutputsView {
             routes: vec![route(json!({"syphon": "wall", "me": "LED", "feed": "clean"})), route(json!({"window": true, "me": "LED", "on": false}))],
             displays: vec!["Built-in".into(), "LG".into()],
-            fps: Rate::new(60000, 1001),
+            frame_rate: FrameRate::new(60000, 1001),
             show_mes: Some(json!({"fps": 50, "mes": [{"name": "LED", "keys": 2, "fps": null}, {"name": "STAGE", "keys": null, "fps": "60000/1001"}]})),
             setup: Some(setup),
         },
@@ -134,7 +134,7 @@ fn state_lists_mes_and_tally() {
     assert_eq!(v["mes"][0]["size"], json!([768, 256]));
     assert_eq!(v["controller"]["bank"], 2, "counted from 1");
     assert_eq!(serde_json::to_value(state(&Snapshot::default(), &x)).unwrap()["entries"], json!([]));
-    let t = timing(&TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() }, Rate::per_second(50));
+    let t = timing(&TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() }, FrameRate::per_second(50));
     assert_eq!((t.period_ms, t.work, t.stages[0].name.as_str()), (20.0, 6.0, "clock"), "waiting (clock, display, pace) left out");
 }
 

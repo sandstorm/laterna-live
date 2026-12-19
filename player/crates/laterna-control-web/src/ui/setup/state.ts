@@ -1,7 +1,7 @@
 // The routing: as the show has it (applied) and as it is being edited (draft); what goes to the show and back.
 import { byId, getJson, postJson } from "../common.ts";
 import type { Outputs, RouteAsked, RoutingReply } from "../generated/index.ts";
-import { copyRoutes, outputKey, parseDeckLink, deckLinkSpec, framesPerSecond } from "./model.ts";
+import { copyRoutes, outputKey, parseDeckLink, deckLinkSpec } from "./model.ts";
 import { changes } from "./words.ts";
 import { render } from "./board.ts";
 import { showWizard } from "./wizard.ts";
@@ -9,7 +9,7 @@ import { showWizard } from "./wizard.ts";
 /** the routing before a change, to go back to */
 export interface UndoStep {
   routes: RouteAsked[];
-  fps?: number;
+  frameRate?: number;
   /** what the change was, in words */
   what: string;
 }
@@ -23,7 +23,7 @@ export const setup = {
   /** the routing as edited (it goes to the show at once) */
   draft: [] as RouteAsked[],
   /** the show's frame rate, applied and edited */
-  fps: { applied: 0, draft: 0 },
+  frameRate: { applied: 0, draft: 0 },
   /** the output being routed (an index into draft): the next feed tapped goes to it */
   selected: null as number | null,
   /** the routings before the last changes, the last one last */
@@ -145,7 +145,7 @@ export async function load(): Promise<void> {
   setup.info = loaded;
   setup.applied = withWindows(loaded.routes);
   setup.draft = copyRoutes(setup.applied);
-  setup.fps = { applied: loaded.fps, draft: loaded.fps };
+  setup.frameRate = { applied: loaded.frameRate, draft: loaded.frameRate };
   setup.undo = [];
   setup.selected = null;
   render();
@@ -153,10 +153,10 @@ export async function load(): Promise<void> {
 }
 
 /** The show's frame rate; its DeckLink outputs go along where the card has that mode. */
-export function setFps(fps: number): void {
-  setup.fps.draft = fps;
+export function setFrameRate(fps: number): void {
+  setup.frameRate.draft = fps;
   for (const r of setup.draft) {
-    if (r.decklink === undefined || ownFps(r.me)) continue;
+    if (r.decklink === undefined || ownFrameRate(r.me)) continue;
     const spec = parseDeckLink(r.decklink);
     const size = spec.mode.match(/^(\d+p)[\d.]+$/)?.[1];
     const modes = info().devices.find((d) => d.id === spec.dev)?.modes;
@@ -168,9 +168,8 @@ export function setFps(fps: number): void {
 }
 
 /** The ME's frame rate where it is not the show's. */
-export function ownFps(me: string): number | null {
-  const fps = info().show?.mes.find((m) => m.name === me)?.fps;
-  return fps === null || fps === undefined ? null : framesPerSecond(fps);
+export function ownFrameRate(me: string): number | null {
+  return info().show?.mes.find((m) => m.name === me)?.frameRate ?? null;
 }
 
 /** What this output showed before the last change (where undo goes back to), if that is something else. */
@@ -185,7 +184,7 @@ export function undoLast(): void {
   const step = setup.undo.pop();
   if (!step) return;
   setup.draft = copyRoutes(step.routes);
-  if (step.fps !== undefined) setup.fps.draft = step.fps;
+  if (step.frameRate !== undefined) setup.frameRate.draft = step.frameRate;
   setup.selected = null;
   undoing = step.what;
   render();
@@ -194,9 +193,9 @@ export function undoLast(): void {
 /** Sends what was changed on the page to the show (one change at a time; what changed meanwhile goes after it). */
 export async function send(): Promise<void> {
   const before = setup.applied;
-  const fpsBefore = setup.fps.applied;
+  const frameRateBefore = setup.frameRate.applied;
   const routes = copyRoutes(setup.draft);
-  const fps = setup.fps.draft;
+  const frameRate = setup.frameRate.draft;
   const what = changes()
     .map((c) => c.text)
     .join(" · ");
@@ -204,18 +203,18 @@ export async function send(): Promise<void> {
   undoing = null;
   setup.sending = true;
   try {
-    const answer = await postJson<RoutingReply>("/api/outputs", { routes, ...(fps !== fpsBefore ? { fps } : {}) });
+    const answer = await postJson<RoutingReply>("/api/outputs", { routes, ...(frameRate !== frameRateBefore ? { frameRate } : {}) });
     if (!answer.ok && !answer.partly) throw answer.error;
     setup.applied = routes;
-    setup.fps.applied = fps;
+    setup.frameRate.applied = frameRate;
     if (undone === null) {
-      setup.undo.push({ routes: before, fps: fpsBefore, what });
+      setup.undo.push({ routes: before, frameRate: frameRateBefore, what });
       setup.undo.splice(0, setup.undo.length - 50);
     }
     status = (undone !== null ? "undone: " + undone : what) + (answer.ok ? "" : " · in part: " + answer.error);
   } catch (error) {
     setup.draft = copyRoutes(before);
-    setup.fps.draft = fpsBefore;
+    setup.frameRate.draft = frameRateBefore;
     setup.selected = null;
     status = "not changed: " + (typeof error === "string" ? error : "switcher not reachable");
   }

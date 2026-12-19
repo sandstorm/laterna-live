@@ -7,7 +7,7 @@ use laterna_base_gl::OffscreenGlContext;
 use laterna_core::ports::{Output, OutputError, OutputFactory};
 use laterna_core::show::route::{describe, Route, Sink};
 
-use crate::clock::Rate;
+use crate::clock::FrameRate;
 use crate::render::identify::Identify;
 use super::out_surface::OutSurface;
 use super::reopen::Reopen;
@@ -67,7 +67,7 @@ impl MeOutputs {
     }
 
     /// The frame rate of an output with its own clock (DeckLink), if one is open.
-    pub fn frame_rate(&self) -> Option<Rate> {
+    pub fn frame_rate(&self) -> Option<FrameRate> {
         self.list.iter().find_map(|(_, output)| output.frame_rate())
     }
 

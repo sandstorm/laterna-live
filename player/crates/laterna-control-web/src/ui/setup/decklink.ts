@@ -2,7 +2,7 @@
 import { html } from "../common.ts";
 import type { RouteAsked } from "../generated/index.ts";
 import { SIGNALS, deckLinkSpec, modeFps, type DeckLinkSpec } from "./model.ts";
-import { setup, info, ownFps } from "./state.ts";
+import { setup, info, ownFrameRate } from "./state.ts";
 import { edit } from "./cards.ts";
 
 /** The connectors of a DeckLink output and what each carries. */
@@ -31,7 +31,7 @@ export function deckLinkNotes(r: RouteAsked, spec: DeckLinkSpec): HTMLElement[] 
     notes.push(html`<div class="note">a key feed as fill only: the keys show on black (use Fill + Key for a keyer)</div>`);
   }
   const rate = modeFps(spec.mode);
-  const showRate = ownFps(r.me) ?? setup.fps.draft;
+  const showRate = ownFrameRate(r.me) ?? setup.frameRate.draft;
   if (rate !== null && rate !== showRate) notes.push(html`<div class="note">runs at ${rate} fps, and ${r.me} with it; the show is at ${showRate}</div>`);
   const me = info().mes.find((m) => m.name === r.me);
   if (me && !spec.mode.startsWith(String(me.size[1]))) {

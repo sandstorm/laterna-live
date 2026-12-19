@@ -19,7 +19,6 @@ export type { DownOutput } from "./DownOutput.ts";
 export type { Each } from "./Each.ts";
 export type { Follow } from "./Follow.ts";
 export type { FollowEnd } from "./FollowEnd.ts";
-export type { FrameRate } from "./FrameRate.ts";
 export type { FrameRateCap } from "./FrameRateCap.ts";
 export type { GpuParts } from "./GpuParts.ts";
 export type { Group } from "./Group.ts";

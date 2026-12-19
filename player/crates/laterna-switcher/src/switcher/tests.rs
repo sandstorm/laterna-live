@@ -15,7 +15,7 @@ use laterna_core::testing::MemoryConfig;
 use laterna_source::ParamValue;
 use serde_json::json;
 
-use crate::clock::Rate;
+use crate::clock::FrameRate;
 use crate::testing::{recording_outputs, test_show};
 use super::{Config, Ending, Ports, Switcher};
 
@@ -25,14 +25,14 @@ fn me(name: &str) -> MeSpec {
 
 /// An ME as Setup saves it.
 fn edit(was: Option<&str>, name: &str, width: u32, height: u32, keys: Option<u32>) -> MeEdit {
-    MeEdit { was: was.map(String::from), name: name.into(), width: Some(width), height: Some(height), keys, fps: None }
+    MeEdit { was: was.map(String::from), name: name.into(), width: Some(width), height: Some(height), keys, frame_rate: None }
 }
 
 /// A switcher of one ME "A" over the test show, its config kept in memory.
 fn start(gl: &OffscreenGlContext) -> (Switcher, Arc<MemoryConfig>) {
     let (show, _) = test_show();
-    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![me("A")], groups: show.catalog.groups().to_vec(), fps: None, clock: None, on_top: None, keep_display_mode: false }));
-    let config = Config { mes: vec![me("A")], clock: None, fps: Rate::per_second(30), vsync: false, rate: 0.2, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
+    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![me("A")], groups: show.catalog.groups().to_vec(), frame_rate: None, clock: None, on_top: None, keep_display_mode: false }));
+    let config = Config { mes: vec![me("A")], clock: None, frame_rate: FrameRate::per_second(30), vsync: false, rate: 0.2, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
     let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
     (Switcher::start(config, show, ports).unwrap(), saved)
 }
@@ -130,8 +130,8 @@ fn another_number_of_mes_restarts_it() {
     let h = sw.handle();
     assert!(h.snapshot().outputs.show_mes.is_some());
     let ask = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![], windows: vec![], fps: Some(Rate::per_second(25)), trim: false })));
-    until(&h, "fps", |s| s.outputs.fps == Rate::per_second(25));
+    h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![], windows: vec![], frame_rate: Some(FrameRate::per_second(25)), trim: false })));
+    until(&h, "fps", |s| s.outputs.frame_rate == FrameRate::per_second(25));
     assert_eq!(sw.ending(), None);
     let mes = vec![edit(Some("A"), "A", 32, 18, None), edit(None, "B", 32, 18, None)];
     let ask = RequestId::fresh();
@@ -152,7 +152,7 @@ fn changed_mes_are_rebuilt_in_place() {
     let h = sw.handle();
     let route = Route::parse(&json!({"syphon": "rebuilt-a", "me": "A"}), None).unwrap();
     let ask = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![route], windows: vec![], fps: None, trim: false })));
+    h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![route], windows: vec![], frame_rate: None, trim: false })));
     assert_eq!(answer(&h, ask, |s| s.answers.route.as_ref()).error, None);
     h.send(Command::Me(MeId(0), MeCommand::Brightness(0.5)));
     h.send(Command::Me(MeId(0), MeCommand::Cue(id("01-red"))));
@@ -191,7 +191,7 @@ fn every_handle_sees_the_answer() {
     let (sw, _) = start(&gl);
     let (h, other) = (sw.handle(), sw.handle());
     let refused = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route(refused, RouteRequest { routes: vec![], windows: vec![], fps: Some(Rate::per_second(500)), trim: false })));
+    h.send(Command::Outputs(OutputCommand::Route(refused, RouteRequest { routes: vec![], windows: vec![], frame_rate: Some(FrameRate::per_second(500)), trim: false })));
     let mine = answer(&h, refused, |s| s.answers.route.as_ref());
     assert!(mine.error.as_ref().is_some_and(|e| e.contains("1 to 240")), "{:?}", mine);
     assert_eq!(answer(&other, refused, |s| s.answers.route.as_ref()), mine);

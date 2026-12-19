@@ -11,7 +11,7 @@ use laterna_core::api::snapshot::OutputWindow;
 use parking_lot::Mutex;
 use serde_json::Value;
 
-use crate::clock::{Clock, ClockThread, Rate};
+use crate::clock::{Clock, ClockThread, FrameRate};
 use crate::me::{Cmd, MeHandle};
 use crate::show::Show;
 use super::config::{Config, Ending, Ports};
@@ -28,14 +28,14 @@ pub(super) struct Desk {
     /// as started (the show's frame rate now: `show_fps`)
     pub(super) config: Config,
     /// the show's frame rate now: the internal clock's, and the MEs' without a rate of their own
-    pub(super) show_fps: Rate,
+    pub(super) show_fps: FrameRate,
     pub(super) ports: Ports,
     pub(super) show: Show,
     pub(super) owner: Owner,
     /// field order = drop order: the MEs before the clock they may wait for
     pub(super) mes: Vec<MeHandle>,
     /// per ME: its frame rate now, and whether it has one of its own (the show's does not change it)
-    pub(super) fps: Vec<Rate>,
+    pub(super) fps: Vec<FrameRate>,
     pub(super) own_fps: Vec<bool>,
     pub(super) clock: Arc<Clock>,
     pub(super) clock_thread: Option<ClockThread>,

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 
 #[derive(Parser)]
 #[command(name = "laterna", version, args_conflicts_with_subcommands = true)]
@@ -83,7 +83,7 @@ pub struct SwitcherArgs {
     pub height: Option<i32>,
     /// frame rate: 50, 59.94, 60000/1001 (default 60, or show.json "fps")
     #[arg(long)]
-    pub fps: Option<Rate>,
+    pub fps: Option<FrameRate>,
     /// downstream key layers of the ME
     #[arg(long)]
     pub keys: Option<usize>,

@@ -27,7 +27,11 @@ automix: number,
 /**
  * the bank control surfaces show
  */
-bank: number, fps: number, 
+bank: number, 
+/**
+ * frames a second, measured
+ */
+measuredFps: number, 
 /**
  * the ME stopped: why
  */
@@ -47,7 +51,7 @@ retryIn: number,
 /**
  * the display refreshes at this rate, which does not fit the ME's
  */
-wrongHz: number | null, targetFps: number, gpuParts: GpuParts, health: Health, 
+wrongHz: number | null, frameRate: number, gpuParts: GpuParts, health: Health, 
 /**
  * the last second's frames (null: none yet)
  */

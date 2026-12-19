@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use parking_lot::{Condvar, Mutex};
 
-pub use laterna_algo_frametime::{FrameTime, Rate};
+pub use laterna_algo_frametime::{FrameTime, FrameRate};
 use laterna_algo_frametime::Steady;
 
 /// Frame periods without a tick after which the master counts as stopped.
@@ -26,13 +26,13 @@ pub struct Tick {
 
 impl Default for Tick {
     fn default() -> Tick {
-        Tick { n: 0, at: FrameTime::new(0, Rate::default()) }
+        Tick { n: 0, at: FrameTime::new(0, FrameRate::default()) }
     }
 }
 
 impl Tick {
     /// Tick `n` at frame `n` of `rate`.
-    pub fn frame(n: u64, rate: Rate) -> Tick {
+    pub fn frame(n: u64, rate: FrameRate) -> Tick {
         Tick { n, at: FrameTime::new(n as i64, rate) }
     }
 
@@ -66,11 +66,11 @@ impl Default for Clock {
 
 impl Clock {
     /// The next tick (the master, at the start of its frame).
-    pub fn advance(&self, rate: Rate) -> Tick {
+    pub fn advance(&self, rate: FrameRate) -> Tick {
         self.step(&mut self.state.lock(), rate, false)
     }
 
-    fn step(&self, s: &mut State, rate: Rate, lost: bool) -> Tick {
+    fn step(&self, s: &mut State, rate: FrameRate, lost: bool) -> Tick {
         s.at = Instant::now();
         let at = s.steady.advance(s.at - self.epoch, rate);
         s.tick = Tick { n: s.tick.n + 1, at };
@@ -85,7 +85,7 @@ impl Clock {
 
     /// Waits for a tick after `last` (a follower). Without one for MASTER_LOST frame periods (the master stopped) it
     /// advances the clock itself, from then on every period of `rate` until the master ticks again.
-    pub fn wait_after(&self, last: u64, rate: Rate) -> Tick {
+    pub fn wait_after(&self, last: u64, rate: FrameRate) -> Tick {
         let period = rate.period();
         let mut s = self.state.lock();
         while s.tick.n <= last {
@@ -101,7 +101,7 @@ impl Clock {
 
     /// Advances the clock at `rate` on a thread until `stop` is set (the internal clock). Frame k is due k periods
     /// after the start, computed from k; a thread too far behind starts over.
-    pub fn run_internal(self: &Arc<Self>, rate: Rate, stop: Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
+    pub fn run_internal(self: &Arc<Self>, rate: FrameRate, stop: Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
         let clock = self.clone();
         std::thread::Builder::new()
             .name("show clock".into())
@@ -130,7 +130,7 @@ pub struct ClockThread {
 }
 
 impl ClockThread {
-    pub fn start(clock: &Arc<Clock>, rate: Rate) -> ClockThread {
+    pub fn start(clock: &Arc<Clock>, rate: FrameRate) -> ClockThread {
         let stop = Arc::new(AtomicBool::new(false));
         ClockThread { thread: Some(clock.run_internal(rate, stop.clone())), stop }
     }
@@ -154,14 +154,14 @@ mod tests {
     fn followers_wait_for_the_next_tick() {
         let c = Arc::new(Clock::default());
         let c2 = c.clone();
-        let t = std::thread::spawn(move || c2.wait_after(0, Rate::new(1, 5)));
+        let t = std::thread::spawn(move || c2.wait_after(0, FrameRate::new(1, 5)));
         std::thread::sleep(Duration::from_millis(20));
-        let tick = c.advance(Rate::per_second(50));
+        let tick = c.advance(FrameRate::per_second(50));
         assert_eq!(tick.n, 1);
         assert_eq!(t.join().unwrap(), tick, "the same time for both");
         let stop = Arc::new(AtomicBool::new(false));
-        let h = c.run_internal(Rate::per_second(200), stop.clone());
-        let t = c.wait_after(1, Rate::per_second(1));
+        let h = c.run_internal(FrameRate::per_second(200), stop.clone());
+        let t = c.wait_after(1, FrameRate::per_second(1));
         assert!(t.n > 1);
         stop.store(true, Ordering::Relaxed);
         h.join().unwrap();
@@ -172,7 +172,7 @@ mod tests {
     #[test]
     fn followers_keep_the_clock_going_without_the_master() {
         let c = Arc::new(Clock::default());
-        let period = Rate::per_second(50);
+        let period = FrameRate::per_second(50);
         c.advance(period);
         let start = Instant::now();
         let follow = || {

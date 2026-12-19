@@ -1,7 +1,7 @@
 //! macOS: a display's modes through CoreGraphics; switching to the show's mode and back (`Switched`).
 
 use core_graphics::display::{CGConfigureOption, CGDisplay, CGDisplayMode};
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use laterna_switcher::me::refreshes;
 
 use super::mode::{advice, pick, Mode};
@@ -75,7 +75,7 @@ pub fn current(id: u32) -> Option<Mode> {
 
 /// Switches the display to the show's mode; None: it has that mode already, has none that fits, or is the
 /// operator's.
-pub fn switch(id: u32, size: (u64, u64), fps: Rate) -> Result<Option<Switched>, String> {
+pub fn switch(id: u32, size: (u64, u64), fps: FrameRate) -> Result<Option<Switched>, String> {
     let d = CGDisplay::new(id);
     let Some(was) = d.display_mode() else { return Ok(None) };
     if own(&d) || d.is_in_mirror_set() {
@@ -103,7 +103,7 @@ impl Switched {
 
 /// The operator asks for it: the display's picture as it is, at a refresh rate that fits `fps` (also their own
 /// display's).
-pub fn set_rate(id: u32, fps: Rate) -> Result<Switched, String> {
+pub fn set_rate(id: u32, fps: FrameRate) -> Result<Switched, String> {
     let was = CGDisplay::new(id).display_mode().ok_or("no such display")?;
     let now = mode(&was);
     let to = modes(id)
@@ -118,7 +118,7 @@ pub fn set_rate(id: u32, fps: Rate) -> Result<Switched, String> {
 }
 
 /// What is wrong with the display now.
-pub fn check(id: u32, size: (u64, u64), fps: Rate) -> Option<String> {
+pub fn check(id: u32, size: (u64, u64), fps: FrameRate) -> Option<String> {
     let d = CGDisplay::new(id);
     advice(&mode(&d.display_mode()?), own(&d), d.is_in_mirror_set(), size, fps)
 }

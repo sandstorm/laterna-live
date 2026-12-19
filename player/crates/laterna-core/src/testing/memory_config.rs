@@ -1,6 +1,6 @@
 //! A `ConfigStore` that keeps the configuration in memory and notes what was saved.
 
-use laterna_algo_frametime::Rate;
+use laterna_algo_frametime::FrameRate;
 use parking_lot::Mutex;
 use serde_json::{Map, Value};
 
@@ -13,7 +13,7 @@ use crate::show::route::Route;
 pub struct Saved {
     pub routes: Option<Vec<Route>>,
     pub windows: Map<String, Value>,
-    pub fps: Option<Rate>,
+    pub frame_rate: Option<FrameRate>,
     pub mes: Option<Value>,
 }
 
@@ -42,8 +42,8 @@ impl ConfigStore for MemoryConfig {
     }
     fn mes(&self) -> Option<Value> {
         let config = self.config.lock();
-        let mes: Vec<Value> = config.mes.iter().map(|me| serde_json::json!({"name": me.name, "keys": me.config.keys, "fps": me.config.fps.map(Rate::to_fps_2)})).collect();
-        Some(serde_json::json!({"fps": config.fps.map(Rate::to_fps_2), "mes": mes}))
+        let mes: Vec<Value> = config.mes.iter().map(|me| serde_json::json!({"name": me.name, "keys": me.config.keys, "frameRate": me.config.frame_rate})).collect();
+        Some(serde_json::json!({"frameRate": config.frame_rate, "mes": mes}))
     }
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
         let mut saved = self.saved.lock();
@@ -51,8 +51,8 @@ impl ConfigStore for MemoryConfig {
         saved.windows.extend(windows.clone());
         Ok(())
     }
-    fn save_fps(&self, fps: Rate) -> Result<(), String> {
-        self.saved.lock().fps = Some(fps);
+    fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String> {
+        self.saved.lock().frame_rate = Some(frame_rate);
         Ok(())
     }
     fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String> {
@@ -84,7 +84,7 @@ impl ConfigStore for MemoryConfig {
     }
 }
 
-/// An ME as `save_mes` takes it (`{"was", "name", "width", "height", "keys", "fps"}`): the old one's routes (on
+/// An ME as `save_mes` takes it (`{"was", "name", "width", "height", "keys", "frameRate"}`): the old one's routes (on
 /// the new name) and window, the new settings.
 fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
     let name = me["name"].as_str().ok_or("an ME without a name")?.to_string();
@@ -95,7 +95,7 @@ fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
         width: number("width").map(|w| w as i32),
         height: number("height").map(|h| h as i32),
         keys: number("keys").map(|k| k as usize),
-        fps: me["fps"].as_f64().and_then(Rate::from_fps),
+        frame_rate: serde_json::from_value(me["frameRate"].clone()).ok(),
     };
     for route in spec.routes.iter_mut() {
         route.me = name.clone();

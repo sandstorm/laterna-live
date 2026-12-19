@@ -5,4 +5,4 @@ import type { RouteAsked } from "./RouteAsked.ts";
  * A routing (with each output window's "on" and "display"), the show's frame rate from now on; `trim`: only trims
  * changed (sent while a slider moves).
  */
-export type RoutingRequest = { routes: Array<RouteAsked>, fps?: number, trim?: boolean, };
+export type RoutingRequest = { routes: Array<RouteAsked>, frameRate?: number, trim?: boolean, };

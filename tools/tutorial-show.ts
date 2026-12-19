@@ -3090,7 +3090,7 @@ const KEYS = ["11-lt-lower-third", "12-key-logo-bug", "key-14c-logo-dissolve", "
 const others = existsSync(join(out, "show.json")) ? JSON.parse(readFileSync(join(out, "show.json"), "utf8")).groups.filter((g: { folder: string }) => !CHAPTERS.some((c) => c[1] === g.folder)) : [];
 
 const show = {
-  fps: 50,
+  frameRate: 50,
   clock: "STAGE",
   onTop: false,
   groups: [...CHAPTERS.map(([name, folder, , restart]) => (restart ? { name, folder, restart: true } : { name, folder })), ...others],

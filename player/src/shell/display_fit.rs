@@ -4,7 +4,7 @@
 #[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
 
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 
 use super::Shell;
 
@@ -28,7 +28,7 @@ impl Shell {
     }
 
     #[cfg(target_os = "macos")]
-    pub(super) fn display_rate(&mut self, i: usize, fps: Rate) {
+    pub(super) fn display_rate(&mut self, i: usize, fps: FrameRate) {
         use winit::platform::macos::MonitorHandleExtMacOS;
         let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { return };
         let Some(o) = b.out.as_mut().filter(|o| o.visible) else { return };
@@ -45,12 +45,12 @@ impl Shell {
         }
     }
     #[cfg(not(target_os = "macos"))]
-    pub(super) fn display_rate(&mut self, _: usize, _: Rate) {
+    pub(super) fn display_rate(&mut self, _: usize, _: FrameRate) {
         log::info!("the display's refresh rate is set in the system's settings here");
     }
 
     /// ME `i` runs at `fps` from now on: the display its window is fullscreen on is switched to fit.
-    pub(super) fn me_fps(&mut self, i: usize, fps: Rate) {
+    pub(super) fn me_fps(&mut self, i: usize, fps: FrameRate) {
         let keep = self.opts.keep_display_mode;
         let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { return };
         b.fps = fps;

@@ -10,7 +10,7 @@ use laterna_core::api::snapshot::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::MeSpec;
 
-use crate::clock::Rate;
+use crate::clock::FrameRate;
 use crate::show::MeParts;
 use super::frames::Frames;
 use super::me::Me;
@@ -21,7 +21,7 @@ pub struct MeSettings {
     pub rate: f64,
     /// starts with automix on
     pub automix: bool,
-    pub fps: Rate,
+    pub fps: FrameRate,
     /// swaps of the output window wait for the display (and pace the ME)
     pub vsync: bool,
     pub show: MeParts,
@@ -43,7 +43,7 @@ pub enum Cmd {
     /// the output window shown (presented by the ME from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
     /// another frame rate (an output with a clock keeps its own)
-    Fps(Rate),
+    Fps(FrameRate),
     /// a new routing (all MEs' routes; the ME takes its own), one step of apply_routes; answers when done
     Route(Vec<laterna_core::show::route::Route>, RoutePhase, Sender<Result<(), String>>),
     /// these outputs (the ME takes its own) show the test image instead of their feeds; asked again all the time

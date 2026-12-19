@@ -1,7 +1,7 @@
 //! The ports where a show is kept: `Store` for its state between runs (`testing::MemoryStore` keeps it in memory),
 //! `ConfigStore` for its configuration (MEs, groups, routing, frame rate).
 
-use laterna_algo_frametime::Rate;
+use laterna_algo_frametime::FrameRate;
 use serde_json::{Map, Value};
 
 use crate::show::config::ShowConfig;
@@ -21,11 +21,11 @@ pub trait Store: Send + Sync {
 /// change while it runs. Writing keeps everything else the configuration holds.
 pub trait ConfigStore: Send + Sync {
     fn read(&self) -> Result<ShowConfig, String>;
-    /// The MEs as configured, for a page that edits them: {"fps", "mes": [{"name", "keys", "fps"}]}.
+    /// The MEs as configured, for a page that edits them: {"frameRate", "mes": [{"name", "keys", "frameRate"}]}.
     fn mes(&self) -> Option<Value>;
     /// The routing from now on; `windows`: the MEs whose output window changes (null: none any more).
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String>;
-    fn save_fps(&self, fps: Rate) -> Result<(), String>;
+    fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String>;
     /// The MEs from now on (as `mes` gives them, with all their settings); the renamed ones, (old, new).
     fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String>;
     /// The configuration as it was before the last `save_mes`, back in place; false: there was none.

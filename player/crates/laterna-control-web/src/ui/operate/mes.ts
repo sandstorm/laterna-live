@@ -42,11 +42,11 @@ function alarmButtons(state: UiState): HTMLElement[] {
   const wrongRate = state.mes.findIndex((me) => me.wrongHz);
   if (wrongRate >= 0) {
     const me = state.mes[wrongRate];
-    const fps = Number(me.targetFps.toFixed(2));
+    const fps = Number(me.frameRate.toFixed(2));
     const hz = Math.round(me.wrongHz!);
     buttons.push(
       html`<button title="the output display goes black for a moment" onclick=${() => act("displayrate", { me: wrongRate })}>display → ${fps} Hz</button>`,
-      html`<button title=${'until the switcher ends; for good: "fps" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`,
+      html`<button title=${'until the switcher ends; for good: "frameRate" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`,
     );
   }
   const retryIn = state.mes.filter((me) => me.down?.length).map((me) => me.retryIn ?? 0);

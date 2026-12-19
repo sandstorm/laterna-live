@@ -9,9 +9,9 @@ import { openMeSettings } from "./me.ts";
 
 const FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
 
-/** The show's frame rate menu: the usual rates and the show's own. Reads `setup.fps`. */
+/** The show's frame rate menu: the usual rates and the show's own. Reads `setup.frameRate`. */
 function frameRateOptions(): HTMLOptionElement[] {
-  const now = setup.fps.draft;
+  const now = setup.frameRate.draft;
   const rates = FRAME_RATES.includes(now) ? [...FRAME_RATES] : [...FRAME_RATES, now];
   rates.sort((a, b) => a - b);
   return rates.map((f) => html<HTMLOptionElement>`<option value=${f} selected=${f === now}>${f} fps</option>`);
@@ -70,7 +70,7 @@ function message(): string {
 /** Draws Setup from its state (morphed into the page: an open menu stays open); sends a change the draft has. */
 export function render(): void {
   if (!setup.info) return;
-  morphChildren(byId("fps"), frameRateOptions());
+  morphChildren(byId("frameRate"), frameRateOptions());
   const addMe = info().show ? html`<button id="addme" onclick=${() => openMeSettings(null)}>+ ME</button>` : null;
   morphChildren(byId("mes"), [...info().mes.map(meCard), ...(addMe ? [addMe] : [])]);
   morphChildren(byId("outs"), outputOrder().map((i) => outputCard(setup.draft[i], i)));

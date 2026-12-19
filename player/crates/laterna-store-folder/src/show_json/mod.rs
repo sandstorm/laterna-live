@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::ShowConfig;
 use laterna_core::show::route::Route;
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use serde_json::{Map, Value};
 
 /// `<dir>/show.json`.
@@ -40,8 +40,8 @@ impl ConfigStore for ShowJson {
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
         write::save_routes(&self.file(), routes, windows)
     }
-    fn save_fps(&self, fps: Rate) -> Result<(), String> {
-        write::save_fps(&self.file(), fps)
+    fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String> {
+        write::save_frame_rate(&self.file(), frame_rate)
     }
     fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String> {
         write::save_mes(&self.file(), mes)

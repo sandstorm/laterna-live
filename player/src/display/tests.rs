@@ -1,4 +1,4 @@
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 
 use super::link::Link;
 use super::mac_modes::mode_count;
@@ -6,8 +6,8 @@ use super::*;
 
 const HD: (u64, u64) = (1920, 1080);
 
-fn r(fps: f64) -> Rate {
-    Rate::from_fps(fps).unwrap()
+fn r(fps: f64) -> FrameRate {
+    FrameRate::from_fps(fps).unwrap()
 }
 
 /// The macOS calls themselves, reading only (the main display is never switched).

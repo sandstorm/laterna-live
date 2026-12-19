@@ -1,7 +1,6 @@
 // An ME's settings (name, size, keys, frame rate), a new ME, removing one: the show starts again with them.
 import { byId, html, getJson, postJson } from "../common.ts";
-import type { FrameRate, MeEdit, Outputs, Reply, SetupMe } from "../generated/index.ts";
-import { framesPerSecond } from "./model.ts";
+import type { MeEdit, Outputs, Reply, SetupMe } from "../generated/index.ts";
 import { setup, info, load, setStatus } from "./state.ts";
 
 const SIZES: [number, number][] = [
@@ -17,14 +16,14 @@ interface MeInputs extends HTMLFormControlsCollection {
   width: HTMLInputElement;
   height: HTMLInputElement;
   keys: HTMLInputElement;
-  fps: HTMLInputElement;
+  frameRate: HTMLInputElement;
 }
 
 /** The MEs as they are, to send back with one changed. */
 function currentMes(): MeEdit[] {
   return info().mes.map((me) => {
     const configured = info().show?.mes.find((c) => c.name === me.name);
-    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], keys: configured?.keys ?? null, fps: configured?.fps ?? null };
+    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], keys: configured?.keys ?? null, frameRate: configured?.frameRate ?? null };
   });
 }
 
@@ -33,19 +32,13 @@ function numberOf(input: HTMLInputElement): number | null {
   return input.value === "" ? null : Number(input.value);
 }
 
-/** The frame rate typed; the one from before when it is that one still (show.json may have it as "60000/1001"). */
-function typedFps(input: HTMLInputElement, before: FrameRate | null): FrameRate | null {
-  const typed = numberOf(input);
-  return before !== null && typed === framesPerSecond(before) ? before : typed;
-}
-
 /** Opens the settings of ME `me`, or (null) those of a new ME. Saving sends all MEs; the show starts again. */
 export function openMeSettings(me: SetupMe | null): void {
   if (setup.sending) return;
   const dialog = byId<HTMLDialogElement>("me");
   const mes = currentMes();
   const index = me ? info().mes.indexOf(me) : -1;
-  const now: MeEdit = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, fps: null };
+  const now: MeEdit = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, frameRate: null };
   const removable = me !== null && mes.length > 1;
 
   /** A size button: fills width and height. */
@@ -62,7 +55,7 @@ export function openMeSettings(me: SetupMe | null): void {
       width: numberOf(inputs.width),
       height: numberOf(inputs.height),
       keys: numberOf(inputs.keys),
-      fps: typedFps(inputs.fps, now.fps),
+      frameRate: numberOf(inputs.frameRate),
     };
     sendMes(dialog, error, me ? mes.map((m, k) => (k === index ? edited : m)) : [...mes, edited]);
   }
@@ -81,7 +74,7 @@ export function openMeSettings(me: SetupMe | null): void {
     <label>Height<input name="height" type="number" inputmode="decimal" value=${now.height ?? ""}></label>
     <div class="sizes">${SIZES.map(([width, height]) => html`<button type="button" onclick=${() => setSize(width, height)}>${width}×${height}</button>`)}</div>
     <label>Keys<input name="keys" type="number" inputmode="decimal" value=${now.keys ?? 2}></label>
-    <label>Frames per second<input name="fps" type="number" inputmode="decimal" placeholder=${`show: ${setup.fps.applied}`} value=${now.fps === null ? "" : framesPerSecond(now.fps)}></label>
+    <label>Frames per second<input name="frameRate" type="number" inputmode="decimal" placeholder=${`show: ${setup.frameRate.applied}`} value=${now.frameRate ?? ""}></label>
     <p>An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
       the switcher: every output is black for some seconds. Program and preview come back, keys start off.</p>
     ${error}

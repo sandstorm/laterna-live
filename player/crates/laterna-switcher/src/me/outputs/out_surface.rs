@@ -6,7 +6,7 @@ use laterna_base_gl::WindowSurface;
 use laterna_core::ports::OpenRefreshes;
 use parking_lot::Mutex;
 
-use crate::clock::Rate;
+use crate::clock::FrameRate;
 
 /// An ME's output window (HDMI): made on the thread that owns the windows, presented by the ME thread, so the
 /// program reaches the display at the ME's pace whatever that thread does.
@@ -61,7 +61,7 @@ impl OutSurface {
         self.refresh_mhz.load(Ordering::Relaxed) as f64 / 1000.0
     }
     /// Swaps at every n-th refresh, so a 120 Hz display shows a 60 fps ME without rendering twice as often.
-    pub(in crate::me) fn interval(&self, rate: Rate) -> i32 {
+    pub(in crate::me) fn interval(&self, rate: FrameRate) -> i32 {
         let hz = self.hz();
         if hz <= 0.0 {
             return 1;

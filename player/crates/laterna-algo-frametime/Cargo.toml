@@ -5,3 +5,8 @@ edition = "2021"
 description = "Frame time maths: even animation time from uneven frames, per-second frame statistics, dropped frames, load, swap delay"
 
 [dependencies]
+serde = { version = "1", optional = true }
+
+[features]
+# FrameRate as JSON: written as a number (50, 59.94), read from a number or a text ("60000/1001")
+serde = ["dep:serde"]

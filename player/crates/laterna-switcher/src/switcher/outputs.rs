@@ -6,7 +6,7 @@ use laterna_core::api::command::{Command, IdentifyAsk, MeId, OutputCommand, Rout
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::OutputWindow;
 
-use crate::clock::{ClockThread, Rate};
+use crate::clock::{ClockThread, FrameRate};
 use crate::me::{self, Cmd};
 use super::desk::{record, Desk};
 use super::routing::{self, Routing};
@@ -60,7 +60,7 @@ impl Desk {
             let mut answer = routing::put_routes(&routing, &plan.routes, &plan.configs);
             if answer.error.is_none() || answer.partly {
                 show_windows(&show, plan.windows.as_deref().unwrap_or_default(), &before);
-                if let Some(fps) = req.fps {
+                if let Some(fps) = req.frame_rate {
                     answer = set_fps(&routing, &shared, fps).unwrap_or(answer);
                 }
             }
@@ -112,7 +112,7 @@ impl Desk {
 
     /// The show runs at this rate from now on: its internal clock, the MEs without a rate of their own (one with a
     /// DeckLink card keeps the card's), and the displays their output windows are fullscreen on.
-    pub(super) fn set_show_fps(&mut self, fps: Rate) {
+    pub(super) fn set_show_fps(&mut self, fps: FrameRate) {
         self.show_fps = fps;
         if self.clock_thread.take().is_some() {
             self.clock_thread = Some(ClockThread::start(&self.clock, fps));
@@ -121,13 +121,13 @@ impl Desk {
         for (i, me) in self.mes.iter().enumerate().filter(|(i, _)| !self.own_fps[*i]) {
             self.fps[i] = fps;
             me.send(Cmd::Fps(fps));
-            self.ports.windows.fps(i, fps);
+            self.ports.windows.frame_rate(i, fps);
         }
     }
 
     /// The show runs at the refresh rate of ME `i`'s output display until it ends.
     pub(super) fn show_rate(&mut self, i: usize) {
-        let Some(hz) = Rate::from_fps(self.ports.windows.refresh_hz(i)).filter(|r| r.fps() >= 1.0) else { return };
+        let Some(hz) = FrameRate::from_fps(self.ports.windows.refresh_hz(i)).filter(|r| r.fps() >= 1.0) else { return };
         if self.clock_thread.is_some() {
             return log::info!("the show has an internal clock: its frame rate is set in Setup");
         }
@@ -152,8 +152,8 @@ fn show_windows(show: &Handle, windows: &[OutputWindow], before: &[OutputWindow]
 }
 
 /// A routing's frame rate: set (by the loop, in its next round), and saved; the answer when saving fails.
-fn set_fps(routing: &Routing, shared: &Shared, fps: Rate) -> Option<RouteAnswer> {
+fn set_fps(routing: &Routing, shared: &Shared, fps: FrameRate) -> Option<RouteAnswer> {
     *shared.show_fps.lock() = Some(fps);
-    let error = routing::save_fps(routing, fps).err()?;
+    let error = routing::save_frame_rate(routing, fps).err()?;
     Some(RouteAnswer { error: Some(error), partly: true, saved: false })
 }

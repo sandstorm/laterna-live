@@ -89,7 +89,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - Random: Math.random is an LCG seeded 1234567 in conformance renders; only op code draws from it (the reference page
   gives cables' uuids and random textures separate generators), so port `Math.random` calls 1:1 and model nothing internal. The switcher
   seeds from the clock (`--seed n` fixes it); the seed reaches a source in the `laterna_source::Env` it is loaded with.
-- Time: the show clock counts frames at a `Rate` (50/1, 60000/1001); a source gets `f64` seconds computed from the
+- Time: the show clock counts frames at a `FrameRate` (50/1, 60000/1001); a source gets `f64` seconds computed from the
   frame number once per frame (laterna-render: frame k at `FrameTime(k, 60/1)`, bit for bit `k as f64 / 60.0`).
   Measurements (stage times, costs, drops) are `Duration`s; milliseconds only where they are shown.
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
@@ -108,7 +108,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   (the shape of laterna-algo-audio-levels': core idea, input, output, an example). A crate depends only on groups above it:
   - `algo` (pure, values in and out, no crate of ours): `-algo-audio-levels` (band levels and hits),
     `-algo-audio-beat` (tempo and bar: the beat network, `Tempo`, `Grid`), `-algo-audio-spectrum` (Chrome's
-    AnalyserNode maths), `-algo-frametime` (`Rate` and `FrameTime`: exact frame rates and moments; Steady, frame statistics in `Duration`s, SwapDelay), `-algo-keyframes` (cables' Anim,
+    AnalyserNode maths), `-algo-frametime` (`FrameRate` and `FrameTime`: exact frame rates and moments; Steady, frame statistics in `Duration`s, SwapDelay), `-algo-keyframes` (cables' Anim,
     easings, Timer);
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`: FFmpeg via ffmpeg-next, planes
@@ -126,7 +126,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;
     `retire_on_thread`; `DisplayRefreshes`; `Store`: the state; `ConfigStore`: show.json; `Windows`: output windows,
     answered by `OutputCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryConfig`,
-    `capture_log`). `laterna_core::Rate` is laterna-algo-frametime's. It uses laterna-base-gl only for the types in
+    `capture_log`). `laterna_core::FrameRate` is laterna-algo-frametime's. It uses laterna-base-gl only for the types in
     the ports' signatures;
     `laterna-switcher` (core + base + algo), the engine that plays a show: `switcher/` (`Switcher::start(Config,
     Show, Ports)`; `desk`: the one thread that carries out every `Command` and publishes the `Snapshot`; `commands`,

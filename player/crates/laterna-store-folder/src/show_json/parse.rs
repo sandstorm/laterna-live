@@ -1,7 +1,7 @@
 //! show.json read and checked into a `ShowConfig`; every mistake named, with the file.
 //!
 //! ```json
-//! {"fps": 50, "clock": "VIDEO" | "internal", "onTop": false, "keepDisplayMode": false,
+//! {"frameRate": 50, "clock": "VIDEO" | "internal", "onTop": false, "keepDisplayMode": false,
 //!  "groups": [{"name": "Backgrounds", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "restart": true}],
 //!  "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 2}],
 //!  "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, ...]}
@@ -14,11 +14,11 @@ use std::path::Path;
 
 use laterna_core::show::config::{Group, MeConfig, MeSpec, ShowConfig};
 use laterna_core::show::route::{self, Route};
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use serde_json::{Map, Value};
 
 /// An ME's fields besides name and window: its settings.
-const ME_SETTINGS: [&str; 4] = ["width", "height", "fps", "keys"];
+const ME_SETTINGS: [&str; 4] = ["width", "height", "frameRate", "keys"];
 
 /// `<dir>/show.json`, checked.
 pub(super) fn read(dir: &Path) -> Result<ShowConfig, String> {
@@ -38,11 +38,11 @@ pub(super) fn parse(dir: &Path, json: &Value) -> Result<ShowConfig, String> {
             me.routes.push(route);
         }
     }
-    let fps = parse_fps(json).map_err(in_file)?;
+    let frame_rate = parse_frame_rate(json).map_err(in_file)?;
     let clock = parse_clock(json, &me_names).map_err(in_file)?;
     let on_top = json.get("onTop").and_then(|t| t.as_bool());
     let keep_display_mode = json.get("keepDisplayMode").and_then(|t| t.as_bool()).unwrap_or(false);
-    Ok(ShowConfig { mes, groups, fps, clock, on_top, keep_display_mode })
+    Ok(ShowConfig { mes, groups, frame_rate, clock, on_top, keep_display_mode })
 }
 
 /// "mes": at least one, each with a name; their routes still empty.
@@ -111,19 +111,10 @@ fn parse_outputs(json: &Value, me_names: &[String]) -> Result<Vec<Route>, String
     Ok(routes)
 }
 
-fn parse_fps(json: &Value) -> Result<Option<Rate>, String> {
-    match json.get("fps") {
+fn parse_frame_rate(json: &Value) -> Result<Option<FrameRate>, String> {
+    match json.get("frameRate") {
         None | Some(Value::Null) => Ok(None),
-        Some(fps) => rate_of(fps).map(Some).ok_or_else(|| format!("fps {}: a frame rate (50, 59.94, \"60000/1001\")", fps)),
-    }
-}
-
-/// A frame rate as show.json has it: 50, 59.94 or "60000/1001".
-fn rate_of(json: &Value) -> Option<Rate> {
-    match json {
-        Value::Number(n) => Rate::from_fps(n.as_f64()?),
-        Value::String(s) => Rate::parse(s),
-        _ => None,
+        Some(rate) => serde_json::from_value(rate.clone()).map(Some).map_err(|_| format!("frameRate {}: a frame rate (50, 59.94, \"60000/1001\")", rate)),
     }
 }
 
@@ -156,12 +147,12 @@ mod tests {
     /// Today's shape: groups, MEs with their flags and window, outputs routed to MEs, the clock.
     #[test]
     fn groups_mes_outputs() {
-        let (dir, s) = show(r#"{"fps": 50, "clock": "VIDEO", "onTop": false,
+        let (dir, s) = show(r#"{"frameRate": 50, "clock": "VIDEO", "onTop": false,
             "groups": [{"name": "Backgrounds", "folder": "led"}, {"folder": "video", "restart": true}],
-            "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 3, "fps": "60000/1001"}],
+            "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 3, "frameRate": "60000/1001"}],
             "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, {"syphon": "led", "me": "LED"}]}"#);
         let s = s.unwrap();
-        assert_eq!((s.fps, s.clock.as_deref(), s.on_top), (Some(Rate::per_second(50)), Some("VIDEO"), Some(false)));
+        assert_eq!((s.frame_rate, s.clock.as_deref(), s.on_top), (Some(FrameRate::per_second(50)), Some("VIDEO"), Some(false)));
         assert!(!s.keep_display_mode);
         assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(true))]);
         assert_eq!(s.groups[0].folder, dir.join("led"));
@@ -169,7 +160,7 @@ mod tests {
         assert_eq!((led.config.width, led.config.height), (Some(768), Some(256)));
         assert_eq!(led.window, Some((Some(1), true)));
         assert_eq!(s.mes[1].config.keys, Some(3));
-        assert_eq!((led.config.fps, s.mes[1].config.fps), (None, Some(Rate::new(60000, 1001))));
+        assert_eq!((led.config.frame_rate, s.mes[1].config.frame_rate), (None, Some(FrameRate::new(60000, 1001))));
         assert_eq!((s.mes[0].routes.len(), s.mes[1].routes.len()), (1, 1), "each output on its ME");
     }
 

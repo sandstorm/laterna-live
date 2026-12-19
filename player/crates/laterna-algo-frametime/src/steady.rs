@@ -11,7 +11,7 @@
 
 use std::time::Duration;
 
-use crate::rate::{FrameTime, Rate};
+use crate::frame_rate::{FrameTime, FrameRate};
 
 /// Frames in a row that must be more than half a period off before a frame is skipped or repeated.
 const PATIENCE: u32 = 10;
@@ -36,7 +36,7 @@ impl Steady {
 
     /// The next frame. `wall`: now (on any clock that does not jump), `rate`: the frame rate it is meant to have
     /// (another one than before: the frame nearest the same moment at the new rate).
-    pub fn advance(&mut self, wall: Duration, rate: Rate) -> FrameTime {
+    pub fn advance(&mut self, wall: Duration, rate: FrameRate) -> FrameTime {
         let w = wall.as_secs_f64();
         let Some((at, last)) = self.last else {
             self.offset = w;
@@ -80,11 +80,11 @@ impl Steady {
 mod tests {
     use super::*;
 
-    const R: Rate = Rate::per_second(50);
+    const R: FrameRate = FrameRate::per_second(50);
     const P: f64 = 0.02;
 
     /// Feeds frames at these moments (seconds); their frames.
-    fn run(s: &mut Steady, walls: impl Iterator<Item = f64>, rate: Rate) -> Vec<FrameTime> {
+    fn run(s: &mut Steady, walls: impl Iterator<Item = f64>, rate: FrameRate) -> Vec<FrameTime> {
         walls.map(|w| s.advance(Duration::from_secs_f64(w), rate)).collect()
     }
     fn steps(t: &[FrameTime]) -> Vec<i64> {
@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn a_clock_a_little_off_is_followed() {
         // a card 100 ppm fast, a display at 59.94 where 60 was meant, for ten minutes
-        for (real, rate) in [(0.02 * 0.9999, R), (1.0 / 59.94, Rate::per_second(60))] {
+        for (real, rate) in [(0.02 * 0.9999, R), (1.0 / 59.94, FrameRate::per_second(60))] {
             let mut s = Steady::default();
             let n = 30_000;
             let t = run(&mut s, (0..n).map(|k| k as f64 * real + jitter(k, 0.001)), rate);
@@ -134,7 +134,7 @@ mod tests {
     #[test]
     fn another_rate_than_meant_stays_with_the_wall_clock() {
         // a 60 Hz display where 50 was meant, 50 where 60 was meant
-        for (real, rate) in [(1.0 / 60.0, R), (0.02, Rate::per_second(60))] {
+        for (real, rate) in [(1.0 / 60.0, R), (0.02, FrameRate::per_second(60))] {
             let mut s = Steady::default();
             let t = run(&mut s, (0..3000).map(|k| k as f64 * real), rate);
             assert!(steps(&t).iter().all(|d| *d >= 0), "never back");
@@ -158,7 +158,7 @@ mod tests {
         // another frame rate on the way: the frame nearest the same moment (half a frame off at most), then frames of
         // the new one
         let last = s.frame().unwrap();
-        let r25 = Rate::per_second(25);
+        let r25 = FrameRate::per_second(25);
         let next = s.advance(Duration::from_secs_f64(400.0 * P + 2.0), r25);
         assert_eq!(next.rate, r25);
         assert!((next.seconds() - last.seconds() - 0.04).abs() <= 0.02 + 1e-9);

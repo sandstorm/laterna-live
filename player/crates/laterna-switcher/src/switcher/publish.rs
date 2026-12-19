@@ -66,7 +66,7 @@ impl Desk {
         OutputsView {
             routes: routing.routes.lock().clone(),
             displays: self.displays.clone(),
-            fps: self.show_fps,
+            frame_rate: self.show_fps,
             show_mes: self.show_mes.clone(),
             setup: routing.wizard.map(|_| routing.setup.view()),
         }

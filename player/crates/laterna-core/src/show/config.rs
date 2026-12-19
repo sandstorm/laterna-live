@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use laterna_algo_frametime::Rate;
+use laterna_algo_frametime::FrameRate;
 
 use crate::show::route::Route;
 
@@ -17,7 +17,7 @@ pub const MAX_KEYS: usize = 8;
 pub struct ShowConfig {
     pub mes: Vec<MeSpec>,
     pub groups: Vec<Group>,
-    pub fps: Option<Rate>,
+    pub frame_rate: Option<FrameRate>,
     /// "internal" or an ME's name
     pub clock: Option<String>,
     /// false starts the multiview as a normal window (default: above other windows)
@@ -41,7 +41,7 @@ pub struct Group {
 pub struct MeConfig {
     pub width: Option<i32>,
     pub height: Option<i32>,
-    pub fps: Option<Rate>,
+    pub frame_rate: Option<FrameRate>,
     /// its key layers (default 2, at most MAX_KEYS)
     pub keys: Option<usize>,
 }
@@ -52,7 +52,7 @@ impl MeConfig {
         fn num<T: std::str::FromStr>(f: &HashMap<String, String>, k: &str) -> Result<Option<T>, String> {
             f.get(k).map(|v| v.parse().map_err(|_| format!("bad {}: {}", k, v))).transpose()
         }
-        let c = MeConfig { width: num(f, "width")?, height: num(f, "height")?, fps: num(f, "fps")?, keys: num(f, "keys")? };
+        let c = MeConfig { width: num(f, "width")?, height: num(f, "height")?, frame_rate: num(f, "frameRate")?, keys: num(f, "keys")? };
         if c.keys.is_some_and(|k| k > MAX_KEYS) {
             return Err(format!("keys: at most {}", MAX_KEYS));
         }

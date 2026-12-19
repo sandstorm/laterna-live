@@ -2,7 +2,7 @@
 //! is routed to; GL rows bottom-up): GPU outputs copy it on the GPU, the rest read pixels back. An `OutputFactory`
 //! opens the outputs of routes; `OutputError` says what may be done about one that fails.
 
-use laterna_algo_frametime::Rate;
+use laterna_algo_frametime::FrameRate;
 use laterna_base_gl::{GLuint, OffscreenGlContext};
 
 use crate::show::route::Route;
@@ -47,7 +47,7 @@ pub trait Output {
     /// stop: see `retire_on_thread`).
     fn retire(self: Box<Self>) {}
     /// Outputs with their own clock (DeckLink) pace the render loop: present() blocks at this rate.
-    fn frame_rate(&self) -> Option<Rate> {
+    fn frame_rate(&self) -> Option<FrameRate> {
         None
     }
     /// Outputs that need a fixed frame size (a DeckLink video mode).

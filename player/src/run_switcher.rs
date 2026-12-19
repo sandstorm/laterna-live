@@ -9,7 +9,7 @@ use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{Group, MeConfig, MeSpec, ShowConfig};
 use laterna_core::show::route;
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use laterna_source::Env;
 use laterna_switcher::switcher::measure;
 
@@ -46,13 +46,13 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         log::info!("log: {}", file.display());
     }
     let show = show_folder::open(root, show_config.groups, f.restart_at_take, env)?;
-    let fps = f.fps.or(show_config.fps).unwrap_or(Rate::per_second(60));
+    let fps = f.fps.or(show_config.frame_rate).unwrap_or(FrameRate::per_second(60));
     let (measure, measure_out) = measure.unzip();
     let start = shell::Start {
         switcher: laterna_switcher::switcher::Config {
             mes: show_config.mes,
             clock: f.clock.clone().or(show_config.clock),
-            fps,
+            frame_rate: fps,
             vsync: !f.no_vsync,
             rate: f.rate,
             automix: f.demo,
@@ -110,7 +110,7 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     let routes = route::from_flags(&name, &flags);
     let group = Group { name: name.clone(), folder: folder.to_path_buf(), restart: None };
     let me = MeSpec { name, config: MeConfig::from_flags(&flags)?, routes, window };
-    Ok(ShowConfig { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None, keep_display_mode: false })
+    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, clock: None, on_top: None, keep_display_mode: false })
 }
 
 /// A folder ME's settings and outputs as show.json writes them (read by MeConfig::from_flags and route::from_flags).
@@ -123,7 +123,7 @@ fn me_flags(f: &SwitcherArgs) -> HashMap<String, String> {
     };
     put("width", f.width.map(|v| v.to_string()));
     put("height", f.height.map(|v| v.to_string()));
-    put("fps", f.fps.map(|v| v.to_string()));
+    put("frameRate", f.fps.map(|v| v.to_string()));
     put("keys", f.keys.map(|v| v.to_string()));
     put("syphon", f.syphon.clone());
     put("decklink", (!f.decklink.is_empty()).then(|| decklink_specs(&f.decklink).join(",")));

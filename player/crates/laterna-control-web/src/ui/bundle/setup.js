@@ -1,4 +1,4 @@
-// node_modules/htl/dist/index.js
+// ../../../../../player/crates/laterna-control-web/node_modules/htl/dist/index.js
 function renderHtml(string) {
   const template = document.createElement("template");
   template.innerHTML = string;
@@ -752,7 +752,7 @@ function setStyles(style, values) {
   }
 }
 
-// node_modules/idiomorph/dist/idiomorph.esm.js
+// ../../../../../player/crates/laterna-control-web/node_modules/idiomorph/dist/idiomorph.esm.js
 var Idiomorph = (function() {
   "use strict";
   const noOp = () => {
@@ -1704,11 +1704,6 @@ function modeFps(mode) {
   const fieldsPerFrame = m[1] === "i" ? 2 : 1;
   return Number(m[2]) / fieldsPerFrame;
 }
-function framesPerSecond(rate) {
-  if (typeof rate === "number") return rate;
-  const [frames, seconds] = rate.split("/").map(Number);
-  return Math.round(frames / (seconds || 1) * 100) / 100;
-}
 
 // src/ui/setup/words.ts
 function deviceName(id) {
@@ -1729,7 +1724,7 @@ function title(r) {
 function changes() {
   const { applied, draft } = setup;
   const out = [];
-  if (setup.fps.draft !== setup.fps.applied) out.push({ text: `show: ${setup.fps.applied} → ${setup.fps.draft} fps`, warn: false });
+  if (setup.frameRate.draft !== setup.frameRate.applied) out.push({ text: `show: ${setup.frameRate.applied} → ${setup.frameRate.draft} fps`, warn: false });
   const name = (r) => title(r)[1];
   const shows = (r) => {
     const where = r.window ? ` on ${displayName(r.display)}` : "";
@@ -1803,22 +1798,18 @@ var SIZES = [
 function currentMes() {
   return info().mes.map((me) => {
     const configured = info().show?.mes.find((c) => c.name === me.name);
-    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], keys: configured?.keys ?? null, fps: configured?.fps ?? null };
+    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], keys: configured?.keys ?? null, frameRate: configured?.frameRate ?? null };
   });
 }
 function numberOf(input) {
   return input.value === "" ? null : Number(input.value);
-}
-function typedFps(input, before) {
-  const typed = numberOf(input);
-  return before !== null && typed === framesPerSecond(before) ? before : typed;
 }
 function openMeSettings(me) {
   if (setup.sending) return;
   const dialog2 = byId("me");
   const mes = currentMes();
   const index = me ? info().mes.indexOf(me) : -1;
-  const now = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, fps: null };
+  const now = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, frameRate: null };
   const removable = me !== null && mes.length > 1;
   function setSize(width, height) {
     inputs.width.value = String(width);
@@ -1832,7 +1823,7 @@ function openMeSettings(me) {
       width: numberOf(inputs.width),
       height: numberOf(inputs.height),
       keys: numberOf(inputs.keys),
-      fps: typedFps(inputs.fps, now.fps)
+      frameRate: numberOf(inputs.frameRate)
     };
     sendMes(dialog2, error, me ? mes.map((m, k) => k === index ? edited : m) : [...mes, edited]);
   }
@@ -1849,7 +1840,7 @@ function openMeSettings(me) {
     <label>Height<input name="height" type="number" inputmode="decimal" value=${now.height ?? ""}></label>
     <div class="sizes">${SIZES.map(([width, height]) => html2`<button type="button" onclick=${() => setSize(width, height)}>${width}×${height}</button>`)}</div>
     <label>Keys<input name="keys" type="number" inputmode="decimal" value=${now.keys ?? 2}></label>
-    <label>Frames per second<input name="fps" type="number" inputmode="decimal" placeholder=${`show: ${setup.fps.applied}`} value=${now.fps === null ? "" : framesPerSecond(now.fps)}></label>
+    <label>Frames per second<input name="frameRate" type="number" inputmode="decimal" placeholder=${`show: ${setup.frameRate.applied}`} value=${now.frameRate ?? ""}></label>
     <p>An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
       the switcher: every output is black for some seconds. Program and preview come back, keys start off.</p>
     ${error}
@@ -1922,7 +1913,7 @@ function deckLinkNotes(r, spec) {
     notes.push(html2`<div class="note">a key feed as fill only: the keys show on black (use Fill + Key for a keyer)</div>`);
   }
   const rate = modeFps(spec.mode);
-  const showRate = ownFps(r.me) ?? setup.fps.draft;
+  const showRate = ownFrameRate(r.me) ?? setup.frameRate.draft;
   if (rate !== null && rate !== showRate) notes.push(html2`<div class="note">runs at ${rate} fps, and ${r.me} with it; the show is at ${showRate}</div>`);
   const me = info().mes.find((m) => m.name === r.me);
   if (me && !spec.mode.startsWith(String(me.size[1]))) {
@@ -2311,7 +2302,7 @@ function addButtons() {
 // src/ui/setup/board.ts
 var FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
 function frameRateOptions() {
-  const now = setup.fps.draft;
+  const now = setup.frameRate.draft;
   const rates = FRAME_RATES.includes(now) ? [...FRAME_RATES] : [...FRAME_RATES, now];
   rates.sort((a, b) => a - b);
   return rates.map((f) => html2`<option value=${f} selected=${f === now}>${f} fps</option>`);
@@ -2360,7 +2351,7 @@ function message() {
 }
 function render() {
   if (!setup.info) return;
-  morphChildren(byId("fps"), frameRateOptions());
+  morphChildren(byId("frameRate"), frameRateOptions());
   const addMe = info().show ? html2`<button id="addme" onclick=${() => openMeSettings(null)}>+ ME</button>` : null;
   morphChildren(byId("mes"), [...info().mes.map(meCard), ...addMe ? [addMe] : []]);
   morphChildren(byId("outs"), outputOrder().map((i) => outputCard(setup.draft[i], i)));
@@ -2387,7 +2378,7 @@ var setup = {
   /** the routing as edited (it goes to the show at once) */
   draft: [],
   /** the show's frame rate, applied and edited */
-  fps: { applied: 0, draft: 0 },
+  frameRate: { applied: 0, draft: 0 },
   /** the output being routed (an index into draft): the next feed tapped goes to it */
   selected: null,
   /** the routings before the last changes, the last one last */
@@ -2485,28 +2476,27 @@ async function load() {
   setup.info = loaded;
   setup.applied = withWindows(loaded.routes);
   setup.draft = copyRoutes(setup.applied);
-  setup.fps = { applied: loaded.fps, draft: loaded.fps };
+  setup.frameRate = { applied: loaded.frameRate, draft: loaded.frameRate };
   setup.undo = [];
   setup.selected = null;
   render();
   if (loaded.setup?.running) showWizard();
 }
-function setFps(fps2) {
-  setup.fps.draft = fps2;
+function setFrameRate(fps) {
+  setup.frameRate.draft = fps;
   for (const r of setup.draft) {
-    if (r.decklink === void 0 || ownFps(r.me)) continue;
+    if (r.decklink === void 0 || ownFrameRate(r.me)) continue;
     const spec = parseDeckLink(r.decklink);
     const size = spec.mode.match(/^(\d+p)[\d.]+$/)?.[1];
     const modes = info().devices.find((d) => d.id === spec.dev)?.modes;
-    const mode = size && modes?.find((m) => m === size + fps2);
+    const mode = size && modes?.find((m) => m === size + fps);
     if (mode) r.decklink = deckLinkSpec({ ...spec, mode });
   }
   setup.selected = null;
   render();
 }
-function ownFps(me) {
-  const fps2 = info().show?.mes.find((m) => m.name === me)?.fps;
-  return fps2 === null || fps2 === void 0 ? null : framesPerSecond(fps2);
+function ownFrameRate(me) {
+  return info().show?.mes.find((m) => m.name === me)?.frameRate ?? null;
 }
 function oldWire(r) {
   const was = setup.undo.at(-1)?.routes.find((a) => outputKey(a) === outputKey(r));
@@ -2517,33 +2507,33 @@ function undoLast() {
   const step = setup.undo.pop();
   if (!step) return;
   setup.draft = copyRoutes(step.routes);
-  if (step.fps !== void 0) setup.fps.draft = step.fps;
+  if (step.frameRate !== void 0) setup.frameRate.draft = step.frameRate;
   setup.selected = null;
   undoing = step.what;
   render();
 }
 async function send() {
   const before = setup.applied;
-  const fpsBefore = setup.fps.applied;
+  const frameRateBefore = setup.frameRate.applied;
   const routes = copyRoutes(setup.draft);
-  const fps2 = setup.fps.draft;
+  const frameRate2 = setup.frameRate.draft;
   const what = changes().map((c) => c.text).join(" · ");
   const undone = undoing;
   undoing = null;
   setup.sending = true;
   try {
-    const answer = await postJson("/api/outputs", { routes, ...fps2 !== fpsBefore ? { fps: fps2 } : {} });
+    const answer = await postJson("/api/outputs", { routes, ...frameRate2 !== frameRateBefore ? { frameRate: frameRate2 } : {} });
     if (!answer.ok && !answer.partly) throw answer.error;
     setup.applied = routes;
-    setup.fps.applied = fps2;
+    setup.frameRate.applied = frameRate2;
     if (undone === null) {
-      setup.undo.push({ routes: before, fps: fpsBefore, what });
+      setup.undo.push({ routes: before, frameRate: frameRateBefore, what });
       setup.undo.splice(0, setup.undo.length - 50);
     }
     status = (undone !== null ? "undone: " + undone : what) + (answer.ok ? "" : " · in part: " + answer.error);
   } catch (error) {
     setup.draft = copyRoutes(before);
-    setup.fps.draft = fpsBefore;
+    setup.frameRate.draft = frameRateBefore;
     setup.selected = null;
     status = "not changed: " + (typeof error === "string" ? error : "switcher not reachable");
   }
@@ -2553,8 +2543,8 @@ async function send() {
 }
 
 // src/ui/setup/main.ts
-var fps = byId("fps");
-fps.onchange = () => setFps(Number(fps.value));
+var frameRate = byId("frameRate");
+frameRate.onchange = () => setFrameRate(Number(frameRate.value));
 byId("undo").onclick = undoLast;
 setInterval(() => refreshDown(), 2e3);
 window.addEventListener("resize", () => requestAnimationFrame(drawWires));

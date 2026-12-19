@@ -1213,6 +1213,9 @@ dependencies = [
 [[package]]
 name = "laterna-algo-frametime"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "laterna-algo-keyframes"

@@ -1,7 +1,7 @@
 //! The ports of output windows: `Windows` opens and moves them, `DisplayRefreshes` waits for the refreshes of the
 //! display one is on.
 
-use laterna_algo_frametime::Rate;
+use laterna_algo_frametime::FrameRate;
 
 use crate::api::command::WindowCommand;
 
@@ -26,9 +26,9 @@ pub trait Windows: Send + Sync {
     /// The multiview window floats above the others, or not.
     fn on_top(&self, on: bool);
     /// The display of ME `me`'s output window to a refresh rate that fits `fps`.
-    fn display_rate(&self, me: usize, fps: Rate);
-    /// ME `me` runs at `fps` from now on: the display its output window is fullscreen on follows.
-    fn fps(&self, me: usize, fps: Rate);
+    fn display_rate(&self, me: usize, fps: FrameRate);
+    /// ME `me` runs at `frame_rate` from now on: the display its output window is fullscreen on follows.
+    fn frame_rate(&self, me: usize, frame_rate: FrameRate);
     /// How often the display of ME `me`'s output window refreshes, Hz (0: no window, or not known).
     fn refresh_hz(&self, me: usize) -> f64;
 }
@@ -39,8 +39,8 @@ pub struct NoWindows;
 impl Windows for NoWindows {
     fn window(&self, _: usize, _: WindowCommand) {}
     fn on_top(&self, _: bool) {}
-    fn display_rate(&self, _: usize, _: Rate) {}
-    fn fps(&self, _: usize, _: Rate) {}
+    fn display_rate(&self, _: usize, _: FrameRate) {}
+    fn frame_rate(&self, _: usize, _: FrameRate) {}
     fn refresh_hz(&self, _: usize) -> f64 {
         0.0
     }

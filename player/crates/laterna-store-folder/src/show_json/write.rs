@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use laterna_core::show::route::Route;
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use serde_json::{json, Map, Value};
 
 use super::edit_mes::edit_mes;
@@ -43,9 +43,9 @@ pub(super) fn take_back(file: &Path) -> Result<bool, String> {
 }
 
 /// Writes the show's frame rate: a whole number as one (50), else as people write it (59.94).
-pub(super) fn save_fps(file: &Path, fps: Rate) -> Result<(), String> {
+pub(super) fn save_frame_rate(file: &Path, frame_rate: FrameRate) -> Result<(), String> {
     let mut show = read_json(file)?;
-    show["fps"] = if fps.den() == 1 { json!(fps.num()) } else { json!(fps.to_fps_2()) };
+    show["frameRate"] = json!(frame_rate);
     write_json(file, &show)
 }
 
@@ -66,11 +66,11 @@ pub(super) fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, V
     write_json(file, &show)
 }
 
-/// The MEs as show.json has them: {"fps", "mes": [{"name", "keys", "fps"}]}.
+/// The MEs as show.json has them: {"frameRate", "mes": [{"name", "keys", "frameRate"}]}.
 pub(super) fn mes_summary(file: &Path) -> Option<Value> {
     let show = read_json(file).ok()?;
-    let mes: Vec<Value> = show["mes"].as_array()?.iter().map(|me| json!({"name": me["name"], "keys": me["keys"], "fps": me["fps"]})).collect();
-    Some(json!({"fps": show["fps"], "mes": mes}))
+    let mes: Vec<Value> = show["mes"].as_array()?.iter().map(|me| json!({"name": me["name"], "keys": me["keys"], "frameRate": me["frameRate"]})).collect();
+    Some(json!({"frameRate": show["frameRate"], "mes": mes}))
 }
 
 #[cfg(test)]
@@ -84,13 +84,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("show.json");
         std::fs::write(&file, me_show().to_string()).unwrap();
-        save_fps(&file, Rate::new(60000, 1001)).unwrap();
-        assert_eq!(read_json(&file).unwrap()["fps"], json!(59.94), "as people write it");
-        save_fps(&file, Rate::per_second(25)).unwrap();
+        save_frame_rate(&file, FrameRate::new(60000, 1001)).unwrap();
+        assert_eq!(read_json(&file).unwrap()["frameRate"], json!(59.94), "as people write it");
+        save_frame_rate(&file, FrameRate::per_second(25)).unwrap();
         let routes = vec![Route::parse(&json!({"syphon": "wall", "me": "LED"}), None).unwrap()];
         save_routes(&file, &routes, &Map::from_iter([("STAGE".to_string(), Value::Null)])).unwrap();
         let v = read_json(&file).unwrap();
-        assert_eq!((v["fps"].clone(), v["outputs"].as_array().unwrap().len(), v["clock"].clone()), (json!(25), 1, json!("STAGE")));
+        assert_eq!((v["frameRate"].clone(), v["outputs"].as_array().unwrap().len(), v["clock"].clone()), (json!(25), 1, json!("STAGE")));
         assert!(v["mes"][0].get("window").is_none());
         let renamed = save_mes(&file, &json!([{"was": "LED", "name": "WALL", "width": 768, "height": 256}])).unwrap();
         assert_eq!(renamed, [("LED".to_string(), "WALL".to_string())]);

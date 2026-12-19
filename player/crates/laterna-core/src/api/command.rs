@@ -2,7 +2,7 @@
 //! controller, an editor, a keyboard, a script). A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 
-use laterna_algo_frametime::Rate;
+use laterna_algo_frametime::FrameRate;
 use laterna_source::ParamValue;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -143,7 +143,7 @@ pub struct RouteRequest {
     /// per output window in `routes` (by index): open or not, and on which display (None: as it is)
     pub windows: Vec<WindowAsk>,
     /// the show's frame rate from now on, saved too
-    pub fps: Option<Rate>,
+    pub frame_rate: Option<FrameRate>,
     /// only trims changed (sent while a slider moves): the windows stay as they are
     pub trim: bool,
 }
@@ -212,6 +212,7 @@ pub enum ShowCommand {
 /// An ME as it is to be saved: its name before (None: a new ME), its name, size, key layers and frame rate (None: not
 /// set, the show's). Its JSON is that of show.json's "mes", with "was".
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MeEdit {
     pub was: Option<String>,
@@ -219,17 +220,8 @@ pub struct MeEdit {
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub keys: Option<u32>,
-    pub fps: Option<FrameRate>,
-}
-
-/// A frame rate as show.json has it: 50, 59.94 or "60000/1001".
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(untagged)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub enum FrameRate {
-    // (as written: 50 stays 50)
-    Number(#[cfg_attr(feature = "ts", ts(as = "f64"))] serde_json::Number),
-    Text(String),
+    #[cfg_attr(feature = "ts", ts(as = "Option<f64>"))]
+    pub frame_rate: Option<FrameRate>,
 }
 
 /// The tempo and the sound.

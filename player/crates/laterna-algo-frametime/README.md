@@ -24,14 +24,14 @@ render thread:    10.000      10.021      10.039      10.062      10.080   secon
 Steady frame:     0           1           2           3           4        at 50/1: 0, 0.02, 0.04, 0.06, 0.08 s
 ```
 
-In Rust a rate is a `Rate`, a moment a `FrameTime`, a frame's cost a `Duration` per **stage** (the named steps of a
+In Rust a rate is a `FrameRate`, a moment a `FrameTime`, a frame's cost a `Duration` per **stage** (the named steps of a
 frame: clock, sources, mix, outputs, …):
 
 ```rust
-use laterna_algo_frametime::{FrameTime, Rate, Stage, Times};
+use laterna_algo_frametime::{FrameTime, FrameRate, Stage, Times};
 use std::time::Duration;
 
-let ntsc = Rate::new(60000, 1001);                      // also Rate::parse("59.94"), "60000/1001"
+let ntsc = FrameRate::new(60000, 1001);                      // also FrameRate::parse("59.94"), "60000/1001"
 let at = FrameTime::new(60000, ntsc);
 assert_eq!(at.seconds(), 1001.0);                       // f64 seconds, for animations
 let mut times = Times::default();                       // [Duration; 9]: per Stage
@@ -41,10 +41,10 @@ times.0[Stage::Compose as usize] = Duration::from_micros(1200);
 
 ## Core Idea: four separate tools
 
-The parts share nothing but `Rate` and `FrameTime`; use the one you need.
+The parts share nothing but `FrameRate` and `FrameTime`; use the one you need.
 
 ```
- A  "50", "59.94", "60000/1001" ──► Rate ──► FrameTime { frame, rate } ──► seconds() / since_zero()
+ A  "50", "59.94", "60000/1001" ──► FrameRate ──► FrameTime { frame, rate } ──► seconds() / since_zero()
 
  B  "now" at each frame ──► Steady::advance(now, rate) ──► FrameTime: one frame per frame, stays with the clock
 
@@ -61,22 +61,22 @@ The parts share nothing but `Rate` and `FrameTime`; use the one you need.
   holds the GL lock.
 - **D** is bookkeeping: is it smooth, what was dropped, how much room is left.
 
-## A: rates and frame times (`Rate`, `FrameTime`)
+## A: rates and frame times (`FrameRate`, `FrameTime`)
 
 Input: a rate as a person writes it, or as a card reports it (time scale / frame duration). Output: the moment of
 any frame, as `f64` seconds or as a `Duration` to the nanosecond.
 
 ```rust
-use laterna_algo_frametime::{FrameTime, Rate};
+use laterna_algo_frametime::{FrameTime, FrameRate};
 use std::time::Duration;
 
-let rate: Rate = "59.94".parse().unwrap();              // 60000/1001; whole numbers stay whole: "50" is 50/1
+let rate: FrameRate = "59.94".parse().unwrap();              // 60000/1001; whole numbers stay whole: "50" is 50/1
 assert_eq!(rate.to_string(), "59.94");                  // two decimals, read back as the same rate
 assert_eq!(rate.period(), Duration::from_nanos(16_683_333));
-let card = Rate::new(60000, 1001);                      // a video card's time scale and frame duration
+let card = FrameRate::new(60000, 1001);                      // a video card's time scale and frame duration
 assert_eq!(card, rate);
 
-let k = FrameTime::new(120, Rate::per_second(60));
+let k = FrameTime::new(120, FrameRate::per_second(60));
 assert_eq!(k.seconds(), 120.0 / 60.0);                  // bit for bit: frame k at n/1 is k as f64 / n as f64
 let later = k.plus(30);
 assert_eq!(later.seconds_since(k), 0.5);
@@ -88,10 +88,10 @@ Input: "now" (a `Duration` on any clock that does not jump) and the rate, once p
 (`FrameTime`).
 
 ```rust
-use laterna_algo_frametime::{FrameTime, Rate, Steady};
+use laterna_algo_frametime::{FrameTime, FrameRate, Steady};
 use std::time::Duration;
 
-let r50 = Rate::per_second(50);
+let r50 = FrameRate::per_second(50);
 let mut steady = Steady::default();
 let f0 = steady.advance(Duration::from_millis(10_000), r50); // the first frame: frame 0
 let f1 = steady.advance(Duration::from_millis(10_021), r50); // 1 ms late: still the next frame
@@ -147,10 +147,10 @@ Milliseconds appear only where a person reads them (`describe`); everything else
 ## Example: a 59.94 Hz render loop
 
 ```rust
-use laterna_algo_frametime::{describe, Rate, Stage, Steady, Times};
+use laterna_algo_frametime::{describe, FrameRate, Stage, Steady, Times};
 use std::time::{Duration, Instant};
 
-let rate = Rate::new(60000, 1001);
+let rate = FrameRate::new(60000, 1001);
 let start = Instant::now();
 let mut steady = Steady::default();
 for _ in 0..3 {

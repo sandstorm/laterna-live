@@ -12,7 +12,7 @@ use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::route::{Route, Sink};
 use parking_lot::Mutex;
 
-use crate::clock::{Clock, ClockThread, Rate};
+use crate::clock::{Clock, ClockThread, FrameRate};
 use crate::me::{self, Cmd, MeSettings};
 use crate::show::Show;
 use super::config::{Config, Ending, MeInfo, Ports};
@@ -41,7 +41,7 @@ pub(super) struct Shared {
     /// the MEs started again with new settings since the window side last asked
     pub(super) rebuilt: Mutex<Vec<usize>>,
     /// a routing's frame rate, set by its thread once the routes are in; the loop sets it in its next round
-    pub(super) show_fps: Mutex<Option<Rate>>,
+    pub(super) show_fps: Mutex<Option<FrameRate>>,
 }
 
 impl Switcher {
@@ -64,12 +64,12 @@ impl Switcher {
         let routing = Arc::new(Routing { mes, routes: Mutex::new(started.routes), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let (handle, owner) = handle::pair();
         let (mark, alive) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
-        let fps = started.infos.iter().map(|info| info.fps).collect();
+        let fps = started.infos.iter().map(|info| info.frame_rate).collect();
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
             reload_on_air: config.reload_on_air,
             on_top: config.on_top,
-            show_fps: config.fps,
+            show_fps: config.frame_rate,
             config,
             ports,
             show,
@@ -163,8 +163,8 @@ fn start_clock(config: &Config, clock: &Arc<Clock>, master: Option<usize>) -> Op
         log::info!("show clock: ME {}", config.mes[me].name);
         return None;
     }
-    log::info!("show clock: internal, {} fps", config.fps);
-    Some(ClockThread::start(clock, config.fps))
+    log::info!("show clock: internal, {} fps", config.frame_rate);
+    Some(ClockThread::start(clock, config.frame_rate))
 }
 
 /// A measuring run neither uses nor changes what was on air; `--no-restore` forgets it.
@@ -208,7 +208,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, ma
         let settings = MeSettings {
             rate: config.rate,
             automix: config.automix,
-            fps: spec.config.fps.unwrap_or(config.fps),
+            fps: spec.config.frame_rate.unwrap_or(config.frame_rate),
             vsync: config.vsync,
             show: show.for_me(),
             clock: clock.clone(),
@@ -216,7 +216,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, ma
             reader,
         };
         let fps = settings.fps;
-        started.own_fps.push(spec.config.fps.is_some());
+        started.own_fps.push(spec.config.frame_rate.is_some());
         let name = spec.name.clone();
         let window_off = spec.routes.iter().any(|route| route.sink == Sink::Window && !route.on);
         let handle = me::start(spec, ports.gl, settings, ports.outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;
@@ -226,7 +226,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, ma
         }
         started.windows.push(OutputWindow { open: open && config.multiview, has: handle.window.is_some(), display: handle.window.and_then(|w| w.0) });
         handle.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&handle.name) as f32)));
-        started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: open, fps });
+        started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: open, frame_rate: fps });
         started.handles.push(handle);
     }
     Ok(started)

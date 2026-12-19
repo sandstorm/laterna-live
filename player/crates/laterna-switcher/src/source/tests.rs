@@ -20,7 +20,7 @@ use super::source_thread::SourceThread;
 fn counts_missed_frames() {
     let shared = Arc::new(ThreadLink { state: Mutex::new(SourceState::new(false)), wake: Condvar::new(), frames: FrameRing::default() });
     let s = SourceThread { name: "x".into(), scale: RenderScale::default(), shared: shared.clone(), thread: None };
-    let tick = |n, cap| s.tick(Tick::frame(n, crate::clock::Rate::per_second(50)), FrameRateCap { fps: cap, ..Default::default() });
+    let tick = |n, cap| s.tick(Tick::frame(n, crate::clock::FrameRate::per_second(50)), FrameRateCap { fps: cap, ..Default::default() });
     let began = || shared.state.lock().fresh = false;
     tick(1, 0.0);
     tick(2, 0.0);
@@ -50,7 +50,7 @@ fn a_crash_keeps_the_last_frame() {
     let mut tick = 0;
     while !s.failed() && t.elapsed() < Duration::from_secs(10) {
         tick += 1;
-        s.tick(Tick::frame(tick, crate::clock::Rate::per_second(50)), FrameRateCap::default());
+        s.tick(Tick::frame(tick, crate::clock::FrameRate::per_second(50)), FrameRateCap::default());
         std::thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(s.error().as_deref(), Some("crashed: third frame"));
@@ -77,7 +77,7 @@ fn a_stuck_frame_is_noticed() {
         let t = Instant::now();
         while !done(s) && t.elapsed() < Duration::from_secs(10) {
             n += 1;
-            s.tick(Tick::frame(n, crate::clock::Rate::per_second(50)), FrameRateCap::default());
+            s.tick(Tick::frame(n, crate::clock::FrameRate::per_second(50)), FrameRateCap::default());
             std::thread::sleep(Duration::from_millis(10));
         }
         t.elapsed()
@@ -116,14 +116,14 @@ fn its_time_is_the_show_clocks() {
     while s.status() == Status::Loading && t0.elapsed() < Duration::from_secs(10) {
         std::thread::sleep(Duration::from_millis(5));
     }
-    s.tick(Tick::frame(1000, crate::clock::Rate::per_second(50)), FrameRateCap::default());
+    s.tick(Tick::frame(1000, crate::clock::FrameRate::per_second(50)), FrameRateCap::default());
     std::thread::sleep(Duration::from_millis(30));
     s.start();
     std::thread::sleep(Duration::from_millis(30));
     for (k, ms) in [12, 31, 18, 25, 14].into_iter().enumerate() {
         // two MEs ask for the same frame
-        s.tick(Tick::frame(1004 + k as u64, crate::clock::Rate::per_second(50)), FrameRateCap::default());
-        s.tick(Tick::frame(1004 + k as u64, crate::clock::Rate::per_second(50)), FrameRateCap::default());
+        s.tick(Tick::frame(1004 + k as u64, crate::clock::FrameRate::per_second(50)), FrameRateCap::default());
+        s.tick(Tick::frame(1004 + k as u64, crate::clock::FrameRate::per_second(50)), FrameRateCap::default());
         std::thread::sleep(Duration::from_millis(ms));
     }
     drop(s);
@@ -159,7 +159,7 @@ fn a_capped_source_renders_less() {
     let mut tick = 0;
     while s.cost().is_none_or(|_| t.elapsed() < Duration::from_millis(2300)) && t.elapsed() < Duration::from_secs(10) {
         tick += 1;
-        s.tick(Tick::frame(tick, crate::clock::Rate::per_second(30)), cap);
+        s.tick(Tick::frame(tick, crate::clock::FrameRate::per_second(30)), cap);
         std::thread::sleep(Duration::from_millis(33));
     }
     let c = s.cost().expect("a cost after a second");

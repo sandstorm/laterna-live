@@ -1,5 +1,5 @@
 {
-  "fps": 50,
+  "frameRate": 50,
   "clock": "STAGE",
   "groups": [
     {"name": "LED effects", "folder": "led"},

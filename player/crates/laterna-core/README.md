@@ -12,7 +12,7 @@ and need nothing else.
 A show is groups of scenes; a scene is one column of the grid (a folder with a cables patch or a shader). An ME (mix
 effects bus) has a program (PGM, on air), a preview (PVW, next), key layers over the program, and outputs it feeds:
 each output gets a feed (program, clean, keys only) at a trim. CUT swaps program and preview, AUTO dissolves into
-the preview and then swaps, FTB fades to black. Frame rates are exact `Rate`s (50/1, 60000/1001).
+the preview and then swaps, FTB fades to black. Frame rates are exact `FrameRate`s (50/1, 60000/1001).
 
 ```
  Group  { name: "led", folder: "show/led", restart: None }
@@ -126,7 +126,7 @@ fn main() {
 ```
 
 `testing` has a `MemoryStore` and a `MemoryConfig` (the state and show.json kept in memory) and `capture_log` /
-`log_lines` for tests of adapters. Depends on `laterna-algo-frametime` (`Rate`, the measured costs in the
+`log_lines` for tests of adapters. Depends on `laterna-algo-frametime` (`FrameRate`, the measured costs in the
 snapshot), `laterna-source` (`Source`, `Param`), `laterna-base-gl` (only the types in the ports' signatures: a GL
 context, a framebuffer), serde, arc-swap, parking_lot, thiserror and log.
 

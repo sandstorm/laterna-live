@@ -151,7 +151,7 @@ function healthLine(me: Me, health: Health): HTMLElement {
 export function renderHealth(state: UiState): void {
   const lines = state.mes.flatMap((me) => {
     if (!me.health) return [];
-    return [html`<h4>${me.name} · ${me.size[0]}×${me.size[1]} · ${me.fps.toFixed(0)} fps</h4>`, healthLine(me, me.health)];
+    return [html`<h4>${me.name} · ${me.size[0]}×${me.size[1]} · ${me.measuredFps.toFixed(0)} fps</h4>`, healthLine(me, me.health)];
   });
   byId("health").replaceChildren(...lines);
 }

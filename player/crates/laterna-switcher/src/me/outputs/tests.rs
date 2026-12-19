@@ -12,7 +12,7 @@ use laterna_core::show::route::{Feed, Route, Sink};
 use laterna_core::testing::{capture_log, log_lines};
 use parking_lot::Mutex;
 
-use crate::clock::{Clock, Rate};
+use crate::clock::{Clock, FrameRate};
 use crate::me::handle::{start, Cmd, MeSettings};
 use crate::me::tests::test_show;
 use crate::testing::{recorded, recording_outputs};
@@ -44,8 +44,8 @@ impl Output for Failing {
             false => Ok(()),
         }
     }
-    fn frame_rate(&self) -> Option<Rate> {
-        Some(Rate::per_second(40))
+    fn frame_rate(&self) -> Option<FrameRate> {
+        Some(FrameRate::per_second(40))
     }
 }
 
@@ -60,13 +60,13 @@ fn an_me_survives_failing_outputs() {
         let dir = format!("failing-{}", name);
         let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Syphon(dir.clone()))];
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-        let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
+        let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
         let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
         let a = start(spec, gl.share_group(), settings, Arc::new(outputs)).unwrap();
         std::thread::sleep(Duration::from_millis(1000));
         let v = a.view();
         assert_eq!(v.error, None, "{}: it goes on", name);
-        assert_eq!(v.target_fps, Rate::per_second(40), "{}: at the same frame rate", name);
+        assert_eq!(v.frame_rate, FrameRate::per_second(40), "{}: at the same frame rate", name);
         assert_eq!(v.warnings.len(), 1, "{}: {:?}", name, v.warnings);
         assert!(has(&dir, 9), "{}: the other output goes on", name);
         if name == "panics" {
@@ -107,8 +107,8 @@ impl Output for Card {
     fn present(&mut self, _: &OffscreenGlContext, _: GLuint, _: u64) -> Result<(), OutputError> {
         if self.0 && BREAK.swap(false, Ordering::SeqCst) { Err(OutputError::Retry("the card stopped taking frames".into())) } else { Ok(()) }
     }
-    fn frame_rate(&self) -> Option<Rate> {
-        Some(Rate::per_second(40))
+    fn frame_rate(&self) -> Option<FrameRate> {
+        Some(FrameRate::per_second(40))
     }
 }
 fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
@@ -132,7 +132,7 @@ fn failed_cards_come_back_by_themselves() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
     capture_log();
-    let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
+    let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
     let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
     let a = start(spec, gl.share_group(), settings, Arc::new(cards)).unwrap();
     let mes = vec![("A".to_string(), a.sender())];
@@ -153,7 +153,7 @@ fn failed_cards_come_back_by_themselves() {
     // by itself after 3 s: only the failed one, the fill stays on air
     wait("tried", &|| view().down[0].1 == "bad: no such device");
     assert_eq!(opened(), [["bad"]]);
-    assert_eq!((view().down.len(), view().target_fps), (1, Rate::per_second(40)));
+    assert_eq!((view().down.len(), view().frame_rate), (1, FrameRate::per_second(40)));
     // its card is back; the operator does not want to wait
     GONE.store(false, Ordering::SeqCst);
     retry_outputs(&mes).unwrap();
@@ -186,7 +186,7 @@ fn reroute_moves_outputs_between_mes() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-    let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
+    let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
     let spec = |name: &str, routes| MeSpec { name: name.into(), config: config.clone(), routes, window: None };
     let a = start(spec("A", vec![route("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs)).unwrap();
     let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs)).unwrap();

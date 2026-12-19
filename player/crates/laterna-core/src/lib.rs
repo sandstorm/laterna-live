@@ -8,4 +8,4 @@ pub mod ports;
 pub mod show;
 pub mod testing;
 
-pub use laterna_algo_frametime::Rate;
+pub use laterna_algo_frametime::FrameRate;

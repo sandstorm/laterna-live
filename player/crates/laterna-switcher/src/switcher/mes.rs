@@ -92,13 +92,13 @@ impl Desk {
     pub(super) fn start_me(&mut self, i: usize, mut spec: MeSpec) -> Result<(), String> {
         spec.routes = self.routing.routes.lock().iter().filter(|r| r.me == spec.name).cloned().collect();
         let settings = self.me_settings(i, &spec);
-        let (fps, own_fps, name) = (settings.fps, spec.config.fps.is_some(), spec.name.clone());
+        let (fps, own_fps, name) = (settings.fps, spec.config.frame_rate.is_some(), spec.name.clone());
         let handle = me::start(spec.clone(), self.ports.gl, settings, self.ports.outputs.clone())?;
         handle.send(Cmd::Me(MeCommand::Brightness(self.show.state.brightness(&handle.name) as f32)));
         let window = &mut self.windows[i];
         window.has |= handle.window.is_some();
         window.display = window.display.or(handle.window.and_then(|w| w.0));
-        let info = MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: window.open, fps };
+        let info = MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: window.open, frame_rate: fps };
         self.fps[i] = fps;
         self.own_fps[i] = own_fps;
         self.config.mes[i] = spec;
@@ -115,7 +115,7 @@ impl Desk {
         MeSettings {
             rate: self.config.rate,
             automix: self.config.automix,
-            fps: spec.config.fps.unwrap_or(self.show_fps),
+            fps: spec.config.frame_rate.unwrap_or(self.show_fps),
             vsync: self.config.vsync,
             show: self.show.for_me(),
             clock: self.clock.clone(),

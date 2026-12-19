@@ -2,7 +2,7 @@ use laterna_core::api::command::{BeatCommand, Command, KeyCommand, MeCommand, Me
 use laterna_core::api::snapshot::{MeSnapshot, ParamValue, Snapshot};
 use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::state::Role;
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use serde_json::{json, Value};
 
 use super::*;
@@ -90,17 +90,17 @@ fn setup_requests() {
         OutputsRequest::Routing(r) => r.request().map(Some),
         OutputsRequest::Retry { .. } => Ok(None),
     };
-    let r = routing(json!({"routes": [{"syphon": "x", "me": "LED"}, {"window": true, "me": "LED", "on": false, "display": 1}], "fps": 25})).unwrap().unwrap();
+    let r = routing(json!({"routes": [{"syphon": "x", "me": "LED"}, {"window": true, "me": "LED", "on": false, "display": 1}], "frameRate": 25})).unwrap().unwrap();
     assert_eq!(r.routes.len(), 2);
     assert!(!r.routes[1].on, "a window's on is its route's too");
     assert_eq!(r.windows, [WindowAsk { route: 1, open: Some(false), display: Some(1) }]);
-    assert_eq!((r.fps, r.trim), (Some(Rate::per_second(25)), false));
+    assert_eq!((r.frame_rate, r.trim), (Some(FrameRate::per_second(25)), false));
     let w = routing(json!({"routes": [{"window": true, "me": "LED"}], "trim": true})).unwrap().unwrap();
     assert_eq!((w.windows[0].open, w.windows[0].display, w.trim), (None, None, true), "a window as it is");
     assert_eq!(routing(json!({"retry": true})), Ok(None));
     assert!(routing(json!({})).is_err());
-    assert!(routing(json!({"routes": [], "fps": "x"})).is_err());
-    assert!(routing(json!({"routes": [], "fps": 0})).is_err());
+    assert!(routing(json!({"routes": [], "frameRate": "x"})).is_err());
+    assert!(routing(json!({"routes": [], "frameRate": 0})).is_err());
     let asks = read::<IdentifyRequest>(&json!({"outputs": [{"output": {"syphon": "x", "me": "LED"}, "lines": ["Syphon", "x"], "flash": true}]}), "identify").unwrap().asks().unwrap();
     assert_eq!((asks[0].lines.clone(), asks[0].flash), (["Syphon".to_string(), "x".to_string()], true));
     let setup = |v: Value| read::<WizardRequest>(&v, "setup").map(SetupRequest::from);
@@ -108,6 +108,6 @@ fn setup_requests() {
     assert!(setup(json!({"n": 3, "answer": {"me": "A"}})).is_err(), "a feed too");
     assert_eq!(setup(json!({"start": true})), Ok(SetupRequest::Start { simulate: false }));
     assert_eq!(setup(json!({"cancel": true})), Ok(SetupRequest::Cancel));
-    let mes = read::<MesRequest>(&json!({"mes": [{"was": null, "name": "B", "width": 1920, "height": 1080, "keys": null, "fps": "60000/1001"}]}), "mes").unwrap();
-    assert_eq!(serde_json::to_value(&mes.mes).unwrap(), json!([{"was": null, "name": "B", "width": 1920, "height": 1080, "keys": null, "fps": "60000/1001"}]), "as sent");
+    let mes = read::<MesRequest>(&json!({"mes": [{"was": null, "name": "B", "width": 1920, "height": 1080, "keys": null, "frameRate": "60000/1001"}]}), "mes").unwrap();
+    assert_eq!(serde_json::to_value(&mes.mes).unwrap(), json!([{"was": null, "name": "B", "width": 1920, "height": 1080, "keys": null, "frameRate": 59.94}]), "as people write it");
 }

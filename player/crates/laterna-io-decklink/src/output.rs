@@ -6,7 +6,7 @@ use std::time::Duration;
 use laterna_base_gl::pack::Format;
 use laterna_base_gl::{GLuint, OffscreenGlContext};
 use laterna_core::ports::{Output, OutputError};
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use parking_lot::Mutex;
 
 use crate::ffi::{CardOutput, OpenRequest, Refusal, SendError};
@@ -24,7 +24,7 @@ pub struct DeckLinkOutput {
     key_only: bool,
     width: i32,
     height: i32,
-    rate: Option<Rate>,
+    rate: Option<FrameRate>,
     packer: CardPacker,
     grouped: bool,
     sender: Arc<Sender>,
@@ -107,7 +107,7 @@ impl DeckLinkOutput {
             key_only,
             width: opened.width,
             height: opened.height,
-            rate: known_rate.then(|| Rate::new(opened.scale as u32, opened.duration as u32)),
+            rate: known_rate.then(|| FrameRate::new(opened.scale as u32, opened.duration as u32)),
             packer: CardPacker::new(opened.width, opened.height, format, key_only),
             grouped: opened.grouped,
             sender,
@@ -121,7 +121,7 @@ impl DeckLinkOutput {
     }
 
     pub fn fps_cpu(&self) -> f64 {
-        self.rate.map_or(0.0, Rate::fps)
+        self.rate.map_or(0.0, FrameRate::fps)
     }
 
     /// Schedules a CPU frame (BGRA, top row first); blocks while the card's queue is full.
@@ -163,7 +163,7 @@ impl Output for DeckLinkOutput {
         laterna_core::ports::retire_on_thread(self);
     }
 
-    fn frame_rate(&self) -> Option<Rate> {
+    fn frame_rate(&self) -> Option<FrameRate> {
         self.rate
     }
 

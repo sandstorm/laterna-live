@@ -1,9 +1,9 @@
 //! The protocol clock (frame k at k/60 s) and the frames a render writes.
 
-use laterna_algo_frametime::{FrameTime, Rate};
+use laterna_algo_frametime::{FrameTime, FrameRate};
 
 /// The protocol's frame rate: frame k runs k/60 s after the start.
-const RATE: Rate = Rate::per_second(60);
+const RATE: FrameRate = FrameRate::per_second(60);
 
 /// Seconds from the start to frame `k` (cables patches add `CLOCK_BASE`).
 pub fn seconds(k: u64) -> f64 {

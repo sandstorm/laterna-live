@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use laterna_core::Rate;
+use laterna_core::FrameRate;
 use laterna_switcher::me::OutSurface;
 use laterna_switcher::render::multiview::Multiview;
 use winit::monitor::MonitorHandle;
@@ -35,7 +35,7 @@ pub(super) struct MeWindow {
     pub(super) out: Option<OutWin>,
     pub(super) monitor: Option<MonitorHandle>,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(super) fps: Rate,
+    pub(super) fps: FrameRate,
     /// its output window goes fullscreen (configured, and the display is there)
     pub(super) full: bool,
 }
@@ -52,7 +52,7 @@ impl Shell {
         let infos = r.switcher.mes();
         for &i in which {
             let (Some(m), Some(b)) = (infos.get(i), r.mes.get_mut(i)) else { continue };
-            (b.name, b.size, b.fps) = (m.name.clone(), (m.frames.width, m.frames.height), m.fps);
+            (b.name, b.size, b.fps) = (m.name.clone(), (m.frames.width, m.frames.height), m.frame_rate);
             if let Some(o) = &b.out {
                 o.window.set_title(&format!("Laterna Live — {} output", b.name));
                 if o.visible {
