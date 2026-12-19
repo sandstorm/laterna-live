@@ -28,5 +28,5 @@ laterna-render bench  --patch <file> --out <file.json> [--frames 600 --warmup 60
 - `--params` sets a shader's controls before the first frame; `--pace` sleeps after each frame (at least that many
   ms and five times the frame's time) so a running show keeps the GPU.
 
-Build: `mise run player:build` (or `cargo build --release` in `player/`). Feature `video` (default) needs the
+Build: `mise run laterna:build` (or `cargo build --release` in `player/`). Feature `video` (default) needs the
 system's FFmpeg.

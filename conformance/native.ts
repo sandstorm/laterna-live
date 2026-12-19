@@ -1,5 +1,5 @@
 // Runs a native player over every case that has a reference.
-//   node conformance/native.ts [--suite ops|corpus] [--only <id>[,<id>...]] [--player path] [--jobs n] [--force]
+//   node conformance/native.ts [--suite ops|corpus] [--only <id>[,<id>...]] [--render path] [--jobs n] [--force]
 //
 // A case is rendered again only when its inputs changed (player binary, patch, reference, size,
 // frames, assets folder listing); --force renders everything. Cases run --jobs at a time
@@ -19,17 +19,17 @@ import { paths } from "./lib/config.ts";
 import { DEFAULT_FRAMES, DEFAULT_HEIGHT, DEFAULT_WIDTH } from "./lib/protocol.ts";
 import { SUITES, suiteCases, type Suite } from "./lib/suites.ts";
 
-const { values: args } = parseArgs({ options: { suite: { type: "string", multiple: true }, only: { type: "string" }, player: { type: "string" }, jobs: { type: "string" }, force: { type: "boolean", default: false } } });
+const { values: args } = parseArgs({ options: { suite: { type: "string", multiple: true }, only: { type: "string" }, render: { type: "string" }, jobs: { type: "string" }, force: { type: "boolean", default: false } } });
 const jobs = Math.max(1, Number(args.jobs) || Math.ceil(availableParallelism() / 2));
-const player = args.player ?? paths.player;
-if (!existsSync(player)) throw new Error(`player not found: ${player} (run: mise run player:build)`);
+const renderer = args.render ?? paths.render;
+if (!existsSync(renderer)) throw new Error(`laterna-render not found: ${renderer} (run: mise run laterna:build)`);
 
-const listed = spawnSync(player, ["list-ops"], { encoding: "utf8" });
-if (listed.status !== 0) throw new Error("player list-ops failed:\n" + listed.stderr);
+const listed = spawnSync(renderer, ["list-ops"], { encoding: "utf8" });
+if (listed.status !== 0) throw new Error("laterna-render list-ops failed:\n" + listed.stderr);
 mkdirSync(join(paths.out, "native"), { recursive: true });
 writeFileSync(join(paths.out, "native", "supported-ops.json"), listed.stdout);
 
-const playerKey = sha(readFileSync(player));
+const rendererKey = sha(readFileSync(renderer));
 type Job = { label: string; out: string; cmd: string[]; key: string };
 const todo: Job[] = [];
 let cached = 0;
@@ -55,7 +55,7 @@ for (const suite of (args.suite ?? [...SUITES]) as Suite[]) {
     if (assets) cmd.push("--assets", assets);
     // a shader: every file of its folder counts (pictures, a .vs)
     const inputs = c.kind === "shader" ? listing(c.dir, null) : assets ? listing(assets, c.kind === "export" ? null : readFileSync(patch, "utf8")) : "";
-    const key = sha(playerKey, readFileSync(patch), readFileSync(join(refDir, "meta.json")), cmd.slice(5).join(" "), inputs);
+    const key = sha(rendererKey, readFileSync(patch), readFileSync(join(refDir, "meta.json")), cmd.slice(5).join(" "), inputs);
     if (!args.force && upToDate(out, key, frames)) {
       cached++;
       continue;
@@ -74,7 +74,7 @@ async function render({ label, out, cmd, key }: Job) {
   mkdirSync(out, { recursive: true });
   const t0 = performance.now();
   const run = await new Promise<{ status: number | null; signal: string | null; stdout: string; stderr: string }>((resolve) => {
-    const p = spawn(player, cmd, { timeout: 120000 });
+    const p = spawn(renderer, cmd, { timeout: 120000 });
     let stdout = "", stderr = "";
     p.stdout.on("data", (d) => (stdout += d));
     p.stderr.on("data", (d) => (stderr += d));
@@ -82,7 +82,7 @@ async function render({ label, out, cmd, key }: Job) {
     p.on("error", (e) => resolve({ status: -1, signal: null, stdout, stderr: stderr + String(e) }));
   });
   const seconds = (performance.now() - t0) / 1000;
-  writeFileSync(join(out, "run.json"), JSON.stringify({ command: [player, ...cmd], exitCode: run.status, signal: run.signal, seconds, inputKey: key, stdout: run.stdout, stderr: run.stderr }, null, 1));
+  writeFileSync(join(out, "run.json"), JSON.stringify({ command: [renderer, ...cmd], exitCode: run.status, signal: run.signal, seconds, inputKey: key, stdout: run.stdout, stderr: run.stderr }, null, 1));
   console.log(`${run.status === 0 ? "ok  " : "FAIL"} ${label}  ${seconds.toFixed(2)}s${run.status === 0 ? "" : "  " + (run.stderr || run.signal || "").trim().split("\n").pop()}`);
 }
 

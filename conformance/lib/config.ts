@@ -22,5 +22,5 @@ export const paths = {
   shaderRef: resolve(root, "conformance", "shader-ref"),
   out: env("CONFORMANCE_OUT", "out"),
   /** laterna-render: render, bench, list-ops (docs/protocol.md) */
-  player: env("PLAYER", "player/target/release/laterna-render"),
+  render: env("LATERNA_RENDER", "player/target/release/laterna-render"),
 };

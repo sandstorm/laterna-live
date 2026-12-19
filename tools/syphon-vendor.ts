@@ -2,7 +2,7 @@
 //
 // Fetches Syphon-Framework at COMMIT (or the commit given as argument) into .deps/syphon and copies the parts the
 // player compiles (no OpenGL/Metal renderers; see player/crates/laterna-io-syphon/vendor/syphon/README.md) into player/crates/laterna-io-syphon/vendor/syphon,
-// unchanged. To update: run with the new commit, build (`mise run player:build`), check Syphon output
+// unchanged. To update: run with the new commit, build (`mise run laterna:build`), check Syphon output
 // (`laterna <show folder> --syphon t` + `mise r syphon:grab --server t --out f.png`), then put the
 // new commit into COMMIT below and commit both.
 

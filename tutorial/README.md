@@ -7,7 +7,7 @@ page explaining it. You should already know ops, ports and links
 ## Run the lessons
 
 ```sh
-mise run player:build
+mise run laterna:build
 player/target/release/laterna tutorial/show
 ```
 

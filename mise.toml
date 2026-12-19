@@ -17,17 +17,17 @@ run = "node tools/editor/setup.ts"
 
 # ---- the player -------------------------------------------------------------------------------------------
 # Tab completion: install mise's shell completion once (`mise completion zsh > …`, see mise docs), then
-# `mise r player:play --<Tab>`, `--show <Tab>` (folders), `--decklink <Tab>` (devices + modes of the card).
+# `mise r laterna:show --<Tab>`, `--show <Tab>` (folders), `--decklink <Tab>` (devices + modes of the card).
 
-[tasks."player"]
-description = "Run laterna with any arguments: mise r player -- <show dir> [flags] | measure | devices (laterna --help)"
-depends = ["player:build"]
+[tasks."laterna"]
+description = "Run laterna with any arguments: mise r laterna -- <show dir> [flags] | measure | devices (laterna --help)"
+depends = ["laterna:build"]
 quiet = true
 run = "player/target/release/laterna"
 
-[tasks."player:play"]
-description = "The live switcher (ATEM-style PVW/PGM, CUT, AUTO, FTB; web control page + multiview window) over a show: mise r player:play --show <dir>"
-depends = ["player:build"]
+[tasks."laterna:show"]
+description = "The live switcher (ATEM-style PVW/PGM, CUT, AUTO, FTB; web control page + multiview window) over a show: mise r laterna:show --show <dir>"
+depends = ["laterna:build"]
 quiet = true
 usage = '''
 flag "--show <dir>" help="a folder with show.json (its MEs and outputs, e.g. LED over HDMI + overlays over DeckLink), or one subfolder per patch (one ME); operated from the printed web address"
@@ -61,7 +61,7 @@ show="${usage_show:-}"
 if [ -z "$show" ] && { [ "${usage_demo:-false}" = true ] || [ -n "${usage_script:-}" ]; }; then
   show=shows/neoscon
 fi
-[ -n "$show" ] || { echo "player:play: --show <dir> (a folder with show.json, or one subfolder per patch)" >&2; exit 2; }
+[ -n "$show" ] || { echo "laterna:show: --show <dir> (a folder with show.json, or one subfolder per patch)" >&2; exit 2; }
 args=("$show")
 for f in snap rate width height display fps seconds syphon decklink audio_in web pin; do
   v="usage_$f"; [ -n "${!v:-}" ] && args+=("--${f//_/-}" "${!v}")
@@ -74,9 +74,9 @@ elif [ "${usage_demo:-false}" = true ]; then args+=(--demo); fi
 exec player/target/release/laterna "${args[@]}"
 '''
 
-[tasks."player:measure"]
+[tasks."laterna:measure"]
 description = "Measure every patch of a show: each goes on air for a few seconds (on the show's real outputs!), then a table, the worst first -> out/measure/<show>.txt"
-depends = ["player:build"]
+depends = ["laterna:build"]
 quiet = true
 usage = '''
 flag "--show <dir>" default="tutorial/show" help="the show (a folder with show.json, or one subfolder per patch)"
@@ -96,19 +96,19 @@ exec player/target/release/laterna "${args[@]}"
 
 [tasks."audio:list"]
 description = "List audio inputs (for --audio-in)"
-depends = ["player:build"]
+depends = ["laterna:build"]
 quiet = true
 run = "player/target/release/laterna devices audio"
 
 [tasks."syphon:list"]
 description = "List the Syphon servers on this Mac"
-depends = ["player:build"]
+depends = ["laterna:build"]
 quiet = true
 run = "player/target/release/laterna devices syphon"
 
 [tasks."syphon:grab"]
 description = "Grab one frame from a Syphon server as PNG (checks --syphon from a second terminal)"
-depends = ["player:build"]
+depends = ["laterna:build"]
 quiet = true
 usage = '''
 flag "--server <name>" help="server name or app/name (default: the first)"
@@ -122,14 +122,14 @@ run = "node tools/syphon-vendor.ts"
 
 [tasks."decklink:list"]
 description = "DeckLink devices, keying support and output modes"
-depends = ["player:build"]
+depends = ["laterna:build"]
 quiet = true
 run = "player/target/release/laterna devices decklink"
 
 [tasks."decklink:setup"]
 description = "The DeckLink wizard is on the switcher's Outputs page (DeckLink setup…): prints how to get there"
 quiet = true
-run = 'echo "The DeckLink wizard is on the Outputs page of the switcher: start the show (mise r player:play --show <dir>), open the printed web address, Outputs > DeckLink setup… (it also simulates a card without one)."'
+run = 'echo "The DeckLink wizard is on the Outputs page of the switcher: start the show (mise r laterna:show --show <dir>), open the printed web address, Outputs > DeckLink setup… (it also simulates a card without one)."'
 
 [tasks."decklink:sdk"]
 description = "Vendor the DeckLink SDK headers into player/crates/laterna-io-decklink/vendor/decklink (explains the manual download; checks + extracts the zip from .deps/decklink-sdk)"
@@ -159,7 +159,7 @@ run = "node conformance/fetch.ts corpus"
 description = "Fetch the cables.gl monthly challenge patches pinned in corpus/challenges.json (+ assets) into .corpus/challenges; --update re-pins the list"
 run = "node conformance/fetch.ts challenges"
 
-[tasks."player:build"]
+[tasks."laterna:build"]
 description = "Build laterna and laterna-render (release) into player/target/release; copies ANGLE from .deps/angle next to them when present (macOS)"
 dir = "player"
 run = [
@@ -175,7 +175,7 @@ run = [
 
 [tasks."conformance"]
 description = "Everything: reference frames, native frames, report -> out/report/index.html"
-depends = ["deps", "corpus:fetch", "player:build"]
+depends = ["deps", "corpus:fetch", "laterna:build"]
 usage = '''
 flag "--suite <suite>" var=#true help="ops or corpus; repeatable (default: both)"
 flag "--only <id>" help="a single case id"
@@ -199,7 +199,7 @@ run = "node conformance/reference.ts{% for s in usage.suite | default(value=[]) 
 
 [tasks."conformance:native"]
 description = "Render the same cases with the native player"
-depends = ["player:build"]
+depends = ["laterna:build"]
 usage = '''
 flag "--suite <suite>" var=#true help="ops or corpus; repeatable (default: both)"
 flag "--only <id>" help="a single case id"
@@ -212,7 +212,7 @@ run = "node conformance/report.ts"
 
 [tasks."bench"]
 description = "Frame times: original cables runtime vs native player (stress patches + fully supported corpus patches)"
-depends = ["deps", "player:build"]
+depends = ["deps", "laterna:build"]
 run = [
   "node conformance/bench.ts",
   "node conformance/bench.ts --no-draw",
@@ -224,17 +224,17 @@ run = "node conformance/export-cases.ts"
 
 [tasks."render:prores"]
 description = "Offline render to ProRes 4444 with alpha, e.g. mise run render:prores -- --patch p.json --out clip.mov --key key.mov"
-depends = ["player:build"]
+depends = ["laterna:build"]
 run = "node tools/render-prores.ts"
 
 [tasks."corpus:ops"]
 description = "Per op: how many corpus patches use it and whether the native player supports it (static, no browser); --json for JSON"
-depends = ["corpus:fetch", "player:build"]
+depends = ["corpus:fetch", "laterna:build"]
 run = "node tools/corpus-ops.ts"
 
 [tasks."gpu:probe"]
 description = "Can this GPU time itself? Timer queries vs a fence vs glFinish on a test shader; --patch times a patch's frames"
-depends = ["player:build"]
+depends = ["laterna:build"]
 quiet = true
 usage = '''
 flag "--patch <file>" help="also time this patch's frames (GPU, fence, glFinish, CPU)"

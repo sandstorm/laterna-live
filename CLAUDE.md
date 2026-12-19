@@ -33,7 +33,7 @@ If the worktree is missing: `git worktree add .worktrees/agent agent` (or `-b ag
 
 ```sh
 mise run deps                 # .deps/: cables, cables_dev, gl-matrix at pinned commits
-mise run player:build         # cargo build --release in player/: laterna + laterna-render
+mise run laterna:build         # cargo build --release in player/: laterna + laterna-render
 player/target/release/laterna <show dir>   # the switcher; laterna measure <show>, laterna devices; --help
 player/target/release/laterna-render render|bench|list-ops   # docs/protocol.md
 mise r conformance --suite ops   # op cases only: reference (Chrome) + native + report  (the fast loop)
@@ -91,7 +91,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 ## Repo state notes
 
 - `player/Cargo.lock` is committed. `mise run deps` also pins Chrome for Testing (reference browser) and, on macOS,
-  ANGLE (`.deps/angle`); `player:build` copies ANGLE next to the binary, where laterna-base-gl looks first.
+  ANGLE (`.deps/angle`); `laterna:build` copies ANGLE next to the binary, where laterna-base-gl looks first.
 - `out/` holds generated references/reports (not needed; regenerate).
 - The original shaders in `player/crates/laterna-content-cables/shaders/` are copied unchanged from cables (MIT).
 - `player/` is a Cargo workspace. Crates are `laterna-<group>-<what>`, flat in `player/crates/`, each with a README

@@ -1,5 +1,5 @@
 // Frame-time benchmark: original cables runtime (Chrome) vs native player, same patches.
-//   node conformance/bench.ts [--frames 300] [--warmup 60] [--sizes 100,500,2000] [--player path]
+//   node conformance/bench.ts [--frames 300] [--warmup 60] [--sizes 100,500,2000] [--render path]
 //
 // Cases: generated stress patches (cases/stress.ts) plus every corpus patch whose ops the
 // player fully supports. Per frame it records CPU time (patch graph + GL calls issued) and
@@ -15,13 +15,13 @@ import { closeReferenceBrowser, renderReference, type BenchResult, type ExportCa
 import { corpusCases } from "./lib/suites.ts";
 
 const { values: args } = parseArgs({
-  options: { frames: { type: "string", default: "300" }, warmup: { type: "string", default: "60" }, sizes: { type: "string" }, player: { type: "string" }, "no-draw": { type: "boolean", default: false } },
+  options: { frames: { type: "string", default: "300" }, warmup: { type: "string", default: "60" }, sizes: { type: "string" }, render: { type: "string" }, "no-draw": { type: "boolean", default: false } },
 });
 const frames = Number(args.frames), warmup = Number(args.warmup);
 const sizes = args.sizes ? args.sizes.split(",").map(Number) : STRESS_SIZES;
-const player = args.player ?? paths.player;
-if (!existsSync(player)) throw new Error(`player not found: ${player} (run: mise run player:build)`);
-const supported = new Set<string>(JSON.parse(spawnSync(player, ["list-ops"], { encoding: "utf8" }).stdout));
+const renderer = args.render ?? paths.render;
+if (!existsSync(renderer)) throw new Error(`laterna-render not found: ${renderer} (run: mise run laterna:build)`);
+const supported = new Set<string>(JSON.parse(spawnSync(renderer, ["list-ops"], { encoding: "utf8" }).stdout));
 
 const cases: (ExportCase | SourceCase)[] = sizes.map((n) => {
   const patch = stressPatch(n) as { ops: { objName: string }[] };
@@ -56,7 +56,7 @@ for (const c of cases) {
   const patchFile = join(dir, "patch.json");
   const nativeFile = join(dir, "native.json");
   const t0 = performance.now();
-  const run = spawnSync(player, ["bench", "--patch", patchFile, "--out", nativeFile, "--width", String(DEFAULT_WIDTH), "--height", String(DEFAULT_HEIGHT), "--frames", String(frames), "--warmup", String(warmup), ...(args["no-draw"] ? ["--no-draw"] : [])], { encoding: "utf8" });
+  const run = spawnSync(renderer, ["bench", "--patch", patchFile, "--out", nativeFile, "--width", String(DEFAULT_WIDTH), "--height", String(DEFAULT_HEIGHT), "--frames", String(frames), "--warmup", String(warmup), ...(args["no-draw"] ? ["--no-draw"] : [])], { encoding: "utf8" });
   if (run.status !== 0) {
     console.log(`FAIL ${c.id}: native: ${run.stderr.trim()}`);
     continue;

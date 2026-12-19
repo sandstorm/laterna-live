@@ -18,7 +18,7 @@ import { corpusEntries, repoDirName, type CorpusEntry } from "../conformance/lib
 type OpKind = "core" | "local" | "ui";
 type PatchOps = { id: string; repo: string; ops: Set<string>; inner: Set<string>; error?: string };
 
-const { values: args } = parseArgs({ options: { json: { type: "boolean" }, player: { type: "string" } } });
+const { values: args } = parseArgs({ options: { json: { type: "boolean" }, render: { type: "string" } } });
 
 // ---------- JS object-literal reader (minified export syntax: unquoted keys, '…' strings, !0/!1, void 0) ----------
 
@@ -214,8 +214,8 @@ function kind(op: string): OpKind {
 
 // ---------- report ----------
 
-const listed = spawnSync(args.player ?? paths.player, ["list-ops"], { encoding: "utf8" });
-if (listed.status !== 0) throw new Error(`player list-ops failed (run: mise run player:build)\n${listed.stderr ?? ""}`);
+const listed = spawnSync(args.render ?? paths.render, ["list-ops"], { encoding: "utf8" });
+if (listed.status !== 0) throw new Error(`laterna-render list-ops failed (run: mise run laterna:build)\n${listed.stderr ?? ""}`);
 const supported = new Set<string>(JSON.parse(listed.stdout));
 
 const patches = corpusEntries().map((e) => {

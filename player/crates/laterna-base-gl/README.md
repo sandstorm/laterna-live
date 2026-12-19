@@ -7,7 +7,7 @@ other crate that draws (content, mixer, outputs) gets its GL from here. It is th
 
 - Finding and loading the libraries: `$LATERNA_EGL` / `$LATERNA_GLES`, then the binary's folder (also `..` for
   `cargo test` binaries and examples, `../Frameworks` for an app bundle), then the system path. macOS: ANGLE's
-  `libEGL.dylib` / `libGLESv2.dylib` (Metal backend; `mise run player:build` copies them next to the binary). Linux:
+  `libEGL.dylib` / `libGLESv2.dylib` (Metal backend; `mise run laterna:build` copies them next to the binary). Linux:
   Mesa's `libEGL.so.1` / `libGLESv2.so.2`; headless contexts use the surfaceless platform (no X server).
 - EGL configs, share groups, window surfaces (macOS `CALayer`, X11 window id), swap intervals.
 - GL turns: with `SERIALIZE` set (drivers that break when contexts of one share group run on several threads at

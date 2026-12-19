@@ -27,7 +27,7 @@ if (!a.patch || !a.out) throw new Error("usage: --patch <patch.json> --out <clip
 const frames = Math.round(Number(a.seconds) * Number(a.fps));
 const tmp = mkdtempSync(join(tmpdir(), "cables-prores-"));
 
-const r = spawnSync(paths.player, ["render", "--patch", a.patch, "--out", tmp, "--width", a.width!, "--height", a.height!, "--frames", `1-${frames}`], { stdio: "inherit" });
+const r = spawnSync(paths.render, ["render", "--patch", a.patch, "--out", tmp, "--width", a.width!, "--height", a.height!, "--frames", `1-${frames}`], { stdio: "inherit" });
 if (r.status !== 0) process.exit(1);
 
 if (a.alpha === "straight") {

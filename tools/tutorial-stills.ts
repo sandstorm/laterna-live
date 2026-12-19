@@ -1,5 +1,5 @@
 // Renders a still of every tutorial lesson with the native player into tutorial/img/<lesson>.png (the guide's
-// pictures). Needs a built player (mise r player:build).
+// pictures). Needs laterna-render (mise r laterna:build).
 //
 //   node tools/tutorial-stills.ts [<show dir>] [<img dir>] [<lesson name filters, comma separated>]      (mise r tutorial:stills)
 //
@@ -16,7 +16,7 @@ const root = new URL("..", import.meta.url).pathname;
 const show = process.argv[2] || join(root, "tutorial/show");
 const img = process.argv[3] || join(root, "tutorial/img");
 const only = process.argv[4] ?? "";
-const player = process.env.LATERNA_PLAYER || join(root, "player/target/release/laterna-render");
+const renderer = process.env.LATERNA_RENDER || join(root, "player/target/release/laterna-render");
 
 /** lesson -> [width, height, frame (at 60 per second)] */
 const STILLS: Record<string, [number, number, number]> = {
@@ -151,7 +151,7 @@ for (const chapter of readdirSync(show, { withFileTypes: true }).filter((d) => d
     if (!existsSync(patch) || !only.split(",").some((f) => lesson.includes(f))) continue;
     const [w, h, frame] = STILLS[lesson] ?? [960, 540, 30];
     const out = join(tmp, lesson);
-    execFileSync(player, ["render", "--patch", patch, "--out", out, "--width", String(w), "--height", String(h), "--frames", String(frame), "--seed", "7"], { stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync(renderer, ["render", "--patch", patch, "--out", out, "--width", String(w), "--height", String(h), "--frames", String(frame), "--seed", "7"], { stdio: ["ignore", "ignore", "inherit"] });
     const png = readFileSync(join(out, `frame_${String(frame).padStart(4, "0")}.png`));
     const key = chapter.startsWith("5-") || lesson.startsWith("key-");
     writeFileSync(join(img, `${lesson}.png`), key ? overBackdrop(png) : recompress(png));

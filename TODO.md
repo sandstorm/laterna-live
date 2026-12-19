@@ -120,7 +120,7 @@ scene reads, so scenes are independent and can run as separate engines.
 - [x] `mise run deps` (clones cables, cables_dev, gl-matrix at pinned commits into `.deps/`), `mise run corpus:fetch`.
 - [x] `mise r conformance --suite ops` → macOS (Apple GPU, ANGLE/Metal): 43 cases, 40 match, 3 close (TextTexture).
 - [x] macOS ANGLE: pinned prebuilt (kivy/angle-builder) fetched by `mise run deps`, copied next to the binary by
-      `player:build`. Linux: Mesa EGL works out of the box.
+      `laterna:build`. Linux: Mesa EGL works out of the box.
 - [ ] `mise run bench` on the target machine with a GPU — the VM numbers in README are software GL only.
 - [ ] Try your own patches: export from cables, then
       `laterna render --patch patch.json --out out/ --frames 1-120 --assets <export dir>`; the report.json

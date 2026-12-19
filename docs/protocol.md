@@ -29,8 +29,8 @@ A case gets the verdict of its worst frame. The tolerances absorb rasterizer dif
 ## Player CLI contract
 
 Any player, in any language, can be measured as long as it implements the following. Laterna Live implements it in
-`laterna-render` (player/dev/laterna-render), the binary next to `laterna`; the harness finds it as `paths.player`
-(env `PLAYER`, conformance/lib/config.ts).
+`laterna-render` (player/dev/laterna-render), the binary next to `laterna`; the harness finds it as `paths.render`
+(env `LATERNA_RENDER`, conformance/lib/config.ts).
 
 ```
 <player> list-ops

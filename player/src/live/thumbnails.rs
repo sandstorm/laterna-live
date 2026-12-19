@@ -88,7 +88,7 @@ fn gave_none(patch: &Path) -> bool {
 }
 
 fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mutex<MeView>>], log: &Log, stop: &AtomicBool) {
-    // laterna-render, next to this executable (player:build puts both into target/release)
+    // laterna-render, next to this executable (laterna:build puts both into target/release)
     let Some(exe) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("laterna-render"))) else { return };
     if !wait(AFTER, stop) {
         return;

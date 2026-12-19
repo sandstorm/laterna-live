@@ -16,7 +16,7 @@ Needs [mise](https://mise.jdx.dev) (it installs Node 22 and Rust).
 
 ```sh
 mise run deps                 # pinned dependencies (cables, ANGLE on macOS)
-mise run player:build         # builds player/target/release/laterna (and laterna-render)
+mise run laterna:build         # builds player/target/release/laterna (and laterna-render)
 player/target/release/laterna tutorial/show
 ```
 
@@ -144,7 +144,7 @@ are never switched. The Mac does not sleep while the switcher runs.
 
 ### Measuring a show
 
-`laterna measure <dir>` (or `mise r player:measure --show <dir>`) puts every patch on air for a few seconds and prints a table, the worst first:
+`laterna measure <dir>` (or `mise r laterna:measure --show <dir>`) puts every patch on air for a few seconds and prints a table, the worst first:
 dropped frames, headroom, and whether a patch computes or waits. It also goes to `out/measure/`. `--only 16i2,16c2`
 measures some of them. The patches really go out on the show's outputs: not during a show.
 
