@@ -1,11 +1,15 @@
 //! What a show needs from outside, as traits: scenes to sources (`SourceLoader`), frames to outputs (`OutputFactory`,
-//! `Output`, `OutputError`), its state and configuration kept (`Store`, `ConfigStore`), output windows (`Windows`) and
-//! their displays' refreshes (`DisplayRefreshes`).
+//! `Output`, `OutputError`; a failed one closed by `retire_on_thread`), its state and configuration kept (`Store`,
+//! `ConfigStore`), output windows (`Windows`) and their displays' refreshes (`DisplayRefreshes`).
 
 mod output;
+mod retire;
 mod source_loader;
 mod store;
+mod windows;
 
-pub use output::{join_retired, retire_on_thread, DisplayRefreshes, NoWindows, OpenRefreshes, Output, OutputError, OutputFactory, Windows};
+pub use output::{Output, OutputError, OutputFactory};
+pub use retire::{join_retired, retire_on_thread};
 pub use source_loader::SourceLoader;
 pub use store::{ConfigStore, Store};
+pub use windows::{DisplayRefreshes, NoWindows, OpenRefreshes, Windows};
