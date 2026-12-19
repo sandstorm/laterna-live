@@ -2,8 +2,9 @@
 
 **Even animation time from uneven frames, and the numbers that say how well frames keep up.**
 
-This is a pure (side-effect-free) algorithm: it has no clock, threads or GL. You hand it frame moments and
+Deterministic, with no effects outside itself: it has no clock, threads or GL. You hand it frame moments and
 measured milliseconds; it hands back animation time, a sleep before the next swap and frame statistics.
+It keeps state between calls (`&mut self`): the same calls in the same order give the same results.
 
 ## Frame time, briefly
 

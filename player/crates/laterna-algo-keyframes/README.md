@@ -2,8 +2,9 @@
 
 **cables.gl's keyframe animation and timeline clock, giving the same numbers as in the browser.**
 
-This is a pure (side-effect-free) algorithm: it reads no files and has no clock. You hand it keys and times; it hands
+Deterministic, with no effects outside itself: it reads no files and has no clock. You hand it keys and times; it hands
 back the animated value at each time. It is a 1:1 port of cables' `Anim` / `AnimKey` and `CABLES.Timer`.
+It keeps state between calls (`&mut self`): the same calls in the same order give the same results.
 
 ## Keyframes, briefly
 

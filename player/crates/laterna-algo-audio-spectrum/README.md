@@ -2,9 +2,10 @@
 
 **How loud each pitch is, as bytes, the way Chrome's Web Audio `AnalyserNode` computes them.**
 
-This is a pure (side-effect-free) algorithm: it does not open the sound card and has no clock. You hand it the newest
+Deterministic, with no effects outside itself: it does not open the sound card and has no clock. You hand it the newest
 samples; it hands back a byte per frequency bin and a byte per sample. Patches written for the browser see the
 same bytes here.
+It keeps state between calls (`&mut self`): the same calls in the same order give the same results.
 
 ## Sound and spectrum, briefly
 

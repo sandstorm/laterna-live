@@ -2,8 +2,9 @@
 
 **Tempo and bar from sound: where in the beat we are, at any time.**
 
-This is a pure (side-effect-free) algorithm: it does not open the sound card, read files or keep a clock. You hand it
+Deterministic, with no effects outside itself: it does not open the sound card, read files or keep a clock. You hand it
 samples and times; it hands back a beat grid.
+It keeps state between calls (`&mut self`): the same calls in the same order give the same results.
 
 ## Sound, briefly
 

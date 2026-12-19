@@ -2,8 +2,9 @@
 
 **How loud the bass, mids and highs are right now, and when they hit.**
 
-This is a pure (side-effect-free) algorithm: it does not open the sound card, read files or keep a clock. You hand it
+Deterministic, with no effects outside itself: it does not open the sound card, read files or keep a clock. You hand it
 samples; it hands back band levels and hit counts.
+It keeps state between calls (`&mut self`): the same calls in the same order give the same results.
 
 ## Sound, briefly
 
