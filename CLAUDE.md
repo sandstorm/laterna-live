@@ -123,12 +123,12 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `io` (adapters, implement `Output`, depend only on core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (shim, vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on core + base / algo, never on each
-    other): `-control-web` (the control page and the Outputs page: `control.html`, `outputs.html`, page JSON to
-    `Command`, `Snapshot` to page JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
+    other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html` and their modules; UI JSON to
+    `Command`, `Snapshot` to UI JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (CLI, the output
   factory, the switcher's `Config` and ports), `source_loader.rs` (`SourceKinds`: the three source crates as
-  `SourceLoader`), `show_folder.rs` (a show folder as `Show`), `surfaces.rs` (the control page, editor, APC, sound
+  `SourceLoader`), `show_folder.rs` (a show folder as `Show`), `surfaces.rs` (the Web UI, editor, APC, sound
   input and thumbnails started beside the switcher, `Workers` dropped in reverse order), `logger.rs` (the log file),
   `restart.rs` (new MEs: start the process again), `thumbnails.rs`, `beat_listener.rs` (the sound input for `Beat`),
   `display.rs` (display modes, the display link as `DisplayRefreshes`), `window.rs`. In `player/src/shell`: `mod.rs`

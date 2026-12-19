@@ -1,4 +1,4 @@
-// What Operate shows: the grid, or setup (all layers of the ME at once); and when either is built again.
+// What Operate shows: the grid, or the setup mode (all layers of the ME at once); and when either is built again.
 
 export let setup = false;
 export function toggleSetup() {

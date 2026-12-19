@@ -1,4 +1,4 @@
-/* Operate: the grid (layers, SEL, KEY rows, PGM, PVW, CUT / AUTO) and setup (all layers of the ME, dragged into place) */
+/* Operate: the grid (layers, SEL, KEY rows, PGM, PVW, CUT / AUTO) and the setup mode (all layers of the ME, scenes dragged into place) */
 .src .cost { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0,0,0,.5); }
 .src .cost > span { display: block; height: 100%; width: 0; background: var(--green); }
 .src .cost.warm > span { background: var(--yellow); }

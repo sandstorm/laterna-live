@@ -124,7 +124,6 @@ export function renderStrip(s) {
     if (!(e.params ?? []).some((p) => p.name !== AUDIO)) {
       box.append(el("p", "dim", e.kind !== "cables" ? "No controls." : !e.paramsKnown ? "Its variables show here once it has loaded (cue it)."
         : "No controls: this patch has no variables. Add them in the editor (Ops.Vars.VarSetNumber / Bool / String) and read them where needed."));
-      
     }
   }
   const cost = box.querySelector(".scost");
