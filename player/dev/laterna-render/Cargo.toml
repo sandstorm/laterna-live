@@ -10,7 +10,8 @@ default = ["video"]
 video = ["laterna-base-media/video", "laterna-source-cables/video"]
 
 [dependencies]
-# source crates only: no switcher, no outputs
+# source crates only (and frame time maths): no switcher, no outputs
+laterna-algo-frametime = { path = "../../crates/laterna-algo-frametime" }
 laterna-base-gl = { path = "../../crates/laterna-base-gl" }
 laterna-source = { path = "../../crates/laterna-source" }
 laterna-base-media = { path = "../../crates/laterna-base-media", default-features = false }

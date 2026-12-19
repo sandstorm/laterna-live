@@ -14,8 +14,16 @@ use std::time::Instant;
 #[path = "../../../src/source_kinds.rs"]
 mod source_kinds;
 
+use laterna_algo_frametime::{FrameTime, Rate};
 use source_kinds::CLOCK_BASE;
-const FPS: f64 = 60.0;
+
+/// The protocol's frame rate: frame k runs k/60 s after the start.
+const RATE: Rate = Rate::per_second(60);
+
+/// Seconds from the start to frame `k` (cables patches add `CLOCK_BASE`).
+fn seconds(k: u64) -> f64 {
+    FrameTime::new(k as i64, RATE).seconds()
+}
 
 #[derive(Parser)]
 #[command(name = "laterna-render", version, about = "Frames of a patch or shader as PNG on the protocol clock, frame times, the ported ops (docs/protocol.md)")]
@@ -184,7 +192,7 @@ fn render(a: &RenderArgs) -> Result<(), String> {
     e.loading = false;
     for k in 1..=*frames.iter().max().unwrap_or(&0) {
         let began = Instant::now();
-        e.frame(CLOCK_BASE + k as f64 / FPS);
+        e.frame(CLOCK_BASE + seconds(k));
         if trace {
             eprintln!("random draws after frame {}: {}", k, engine::random_draws());
         }
@@ -197,7 +205,7 @@ fn render(a: &RenderArgs) -> Result<(), String> {
     write_report(&a.out, &report.unsupported, &errors, &ctx.gl.string(gl::RENDERER))
 }
 
-/// `render` for a shader (an ISF .fs, Shadertoy image.glsl): frame k at k / FPS seconds, as for patches;
+/// `render` for a shader (an ISF .fs, Shadertoy image.glsl): frame k at k/60 s, as for patches;
 /// `--params '{"name": value}'` sets its controls before the first frame. report.json as for patches (no ops).
 fn render_shader(a: &RenderArgs) -> Result<(), String> {
     let frames = frame_list(&a.frames)?;
@@ -214,7 +222,7 @@ fn render_shader(a: &RenderArgs) -> Result<(), String> {
     let mut errors = vec![];
     for k in 1..=*frames.iter().max().unwrap_or(&0) {
         let began = Instant::now();
-        c.frame(k as f64 / FPS, ctx.fbo);
+        c.frame(seconds(k), ctx.fbo);
         errors.extend(c.take_log());
         save(&ctx, &a.out, &frames, k)?;
         pause(&ctx, began, a.pace);
@@ -233,7 +241,7 @@ fn bench(a: &BenchArgs) -> Result<(), String> {
     let (mut cpu, mut total) = (vec![], vec![]);
     for k in 1..=(a.warmup + a.frames) {
         let t0 = Instant::now();
-        e.frame(CLOCK_BASE + k as f64 / FPS);
+        e.frame(CLOCK_BASE + seconds(k));
         let t1 = Instant::now();
         unsafe { (ctx.gl.Finish)() };
         let t2 = Instant::now();
@@ -280,6 +288,15 @@ fn json_string(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The protocol clock as it was computed before frame numbers: the same f64, bit for bit, so renders do not change.
+    #[test]
+    fn frame_times_are_bit_identical() {
+        for k in 0..10_000u64 {
+            assert_eq!(seconds(k).to_bits(), (k as f64 / 60.0).to_bits(), "shader frame {}", k);
+            assert_eq!((CLOCK_BASE + seconds(k)).to_bits(), (CLOCK_BASE + k as f64 / 60.0).to_bits(), "patch frame {}", k);
+        }
+    }
 
     #[test]
     fn frame_lists() {
