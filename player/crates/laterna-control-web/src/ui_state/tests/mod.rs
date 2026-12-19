@@ -12,7 +12,7 @@ use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, TransitionRate, WindowMode};
-use laterna_core::show::state::{BeatSettings, Follow, Role, ShowState, Values};
+use laterna_core::show::state::{BeatSettings, Animation, Role, ShowState, Values};
 use serde_json::{json, Value};
 
 use super::health::{health, timing};
@@ -32,7 +32,7 @@ fn ms(n: u64) -> Duration {
 }
 
 /// A show with something in every field the UI reads: two MEs (one with keys, a failed output, frame timing and
-/// drops), scenes with controls, values, follows and presets, a controller, the beat, the routing, the DeckLink setup.
+/// drops), scenes with controls, values, animations and presets, a controller, the beat, the routing, the DeckLink setup.
 fn busy_show() -> Snapshot {
     let route = |v| Route::parse(&v, None).unwrap();
     let mut drops = laterna_algo_frametime::Drops::default();
@@ -60,12 +60,12 @@ fn busy_show() -> Snapshot {
         ..Default::default()
     };
     let stage = MeView { error: Some("stopped".into()), frame_rate: FrameRate::new(60000, 1001), ..Default::default() };
-    let up = Follow::from_json(&json!({"mode": "beat", "curve": "sine", "beats": 4, "from": [0, 0, 0, 1], "to": [1, 0.5, 0, 1]})).unwrap();
+    let up = serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": [0, 0, 0, 1], "to": [1, 0.5, 0, 1]})).unwrap();
     let state = ShowState::default()
         .with_role("lt/x", Role::Key)
         .with_value("led/a b", "speed", ParamValue::Float(0.5))
         .with_value("led/a b", "tint", ParamValue::Color([1.0, 0.5, 0.0, 1.0]))
-        .with_follows("led/a b", [("tint".to_string(), up)].into())
+        .with_animations("led/a b", [("tint".to_string(), up)].into())
         .with_preset("led/a b", 3, Values::from([("speed".to_string(), ParamValue::Float(1.0))]))
         .with_selected(Some("led/a b".into()))
         .with_brightness("LED", Brightness::new(0.8));
@@ -79,7 +79,7 @@ fn busy_show() -> Snapshot {
     ];
     let cost = Cost { mean: ms(5), cpu: ms(2), max: ms(9), turn: ms(1), fps: 50.0, gpu: Some(ms(1)) };
     let info = vec![
-        SceneInfo { kind: SourceKind::Cables, params, params_known: true, follow_values: Values::from([("tint".to_string(), ParamValue::Color([0.5; 4]))]), hues: [("tint".to_string(), 0.25)].into(), cost: Some((cost, true)), ..Default::default() },
+        SceneInfo { kind: SourceKind::Cables, params, params_known: true, animation_values: Values::from([("tint".to_string(), ParamValue::Color([0.5; 4]))]), hues: [("tint".to_string(), 0.25)].into(), cost: Some((cost, true)), ..Default::default() },
         SceneInfo { kind: SourceKind::Isf, auto_restart: AutoRestart(true), note: Some("failed".into()), cost: Some((Cost { gpu: None, ..cost }, false)), ..Default::default() },
         SceneInfo { kind: SourceKind::Shadertoy, ..Default::default() },
     ];

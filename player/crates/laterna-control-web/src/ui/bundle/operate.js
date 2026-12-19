@@ -2255,7 +2255,7 @@ document.addEventListener(
   true
 );
 
-// src/ui/operate/follow.ts
+// src/ui/operate/animation.ts
 var CURVES = [
   ["sine", "sine"],
   ["triangle", "triangle"],
@@ -2281,41 +2281,41 @@ var BANDS = [
   ["high", "high"],
   ["all", "all"]
 ];
-var pendingFollows = /* @__PURE__ */ new Map();
+var pendingAnimations = /* @__PURE__ */ new Map();
 var sendFrame = 0;
-function sendFollow(id, name, anim) {
-  pendingFollows.set(id + "\n" + name, { id, name, anim });
+function sendAnimation(id, name, animation) {
+  pendingAnimations.set(id + "\n" + name, { id, name, animation });
   if (sendFrame) return;
   sendFrame = requestAnimationFrame(() => {
     sendFrame = 0;
-    for (const follow of pendingFollows.values()) message({ anim: follow });
-    pendingFollows.clear();
+    for (const set of pendingAnimations.values()) message({ setAnimation: set });
+    pendingAnimations.clear();
   });
 }
 function labelOf(choices, value) {
   return choices.find(([v]) => v === value)?.[1] ?? String(value);
 }
-function followText(follow) {
-  if (!follow) return "♩";
-  if (follow.mode === "beat") {
-    const curve = follow.curve === "randomColor" ? "any colour" : labelOf(CURVES, follow.curve);
-    return `♩ ${curve} · ${labelOf(BEATS, follow.beats)}`;
+function animationText(animation) {
+  if (!animation) return "♩";
+  if (animation.mode === "beat") {
+    const curve = animation.curve === "randomColor" ? "any colour" : labelOf(CURVES, animation.curve);
+    return `♩ ${curve} · ${labelOf(BEATS, animation.beats)}`;
   }
-  const hits = follow.each === "level" ? "" : follow.each === "switch" ? " · switch" : " · random";
-  return `≋ ${follow.band}${hits}`;
+  const hits = animation.each === "level" ? "" : animation.each === "switch" ? " · switch" : " · random";
+  return `≋ ${animation.band}${hits}`;
 }
-var FOLLOW_TITLE = "fixed, or follow the beat or the sound";
-function openFollow(scene, param, button) {
-  if (openFlyout(byId("flyfollow"), button)) followEditor(scene.id, param, button.getBoundingClientRect());
+var ANIMATION_TITLE = "fixed, or follow the beat or the sound";
+function openAnimation(scene, param, button) {
+  if (openFlyout(byId("flyanimation"), button)) animationEditor(scene.id, param, button.getBoundingClientRect());
 }
-function followButton(scene, param) {
-  const open = (ev) => openFollow(scene, param, ev.currentTarget);
-  return html2`<button class="fb" title=${FOLLOW_TITLE} onclick=${open}>${followText(scene.anims?.[param.name])}</button>`;
+function animationButton(scene, param) {
+  const open = (ev) => openAnimation(scene, param, ev.currentTarget);
+  return html2`<button class="fb" title=${ANIMATION_TITLE} onclick=${open}>${animationText(scene.animations?.[param.name])}</button>`;
 }
 function beatButton(scene, param) {
-  const follow = scene.anims?.[param.name];
-  const open = (ev) => openFollow(scene, param, ev.currentTarget);
-  return html2`<button class=${classes("fb beatb", follow && "on")} title=${FOLLOW_TITLE} onclick=${open}>${follow ? followText(follow) : "♩ beat"}</button>`;
+  const animation = scene.animations?.[param.name];
+  const open = (ev) => openAnimation(scene, param, ev.currentTarget);
+  return html2`<button class=${classes("fb beatb", animation && "on")} title=${ANIMATION_TITLE} onclick=${open}>${animation ? animationText(animation) : "♩ beat"}</button>`;
 }
 function startingEnds(id, param) {
   const scene = currentState().scenes.find((x) => x.id === id);
@@ -2332,13 +2332,13 @@ function startingEnds(id, param) {
   const max = range.max ?? (Math.max(value * 2, 0) || 1);
   return { from: value, to: max - value >= value - min ? max : min };
 }
-function followEditor(id, param, at) {
-  const panel = byId("flyfollow");
+function animationEditor(id, param, at) {
+  const panel = byId("flyanimation");
   const isColor = param.kind === "color";
   const range = param.kind === "float" ? param : { min: null, max: null };
-  const before = currentState().scenes.find((x) => x.id === id)?.anims?.[param.name];
-  let follow = before ? { ...before } : null;
-  const save = () => sendFollow(id, param.name, follow ? { ...follow } : null);
+  const before = currentState().scenes.find((x) => x.id === id)?.animations?.[param.name];
+  let animation = before ? { ...before } : null;
+  const save = () => sendAnimation(id, param.name, animation ? { ...animation } : null);
   const segment = (choices, value, pick) => html2`<div class="mseg">${choices.map(([v, text]) => {
     const choose = () => {
       pick(v);
@@ -2348,10 +2348,10 @@ function followEditor(id, param, at) {
     return html2`<button class=${v === value ? "on" : null} onclick=${choose}>${text}</button>`;
   })}</div>`;
   const setMode = (mode) => {
-    const kept = follow ? { from: follow.from, to: follow.to, soft: !!follow.soft } : { ...startingEnds(id, param), soft: false };
-    if (mode === "fixed") follow = null;
-    else if (mode === "beat") follow = { mode, curve: isColor ? "randomColor" : "sine", beats: isColor ? 1 : 4, ...kept };
-    else follow = { mode: "audio", band: "bass", each: isColor ? "randomColor" : "level", ...kept };
+    const kept = animation ? { from: animation.from, to: animation.to, soft: !!animation.soft } : { ...startingEnds(id, param), soft: false };
+    if (mode === "fixed") animation = null;
+    else if (mode === "beat") animation = { mode, curve: isColor ? "randomColor" : "sine", beats: isColor ? 1 : 4, ...kept };
+    else animation = { mode: "audio", band: "bass", each: isColor ? "randomColor" : "level", ...kept };
   };
   const beatChoices = (f) => {
     const curves = CURVES.map(([v, t]) => [v, v === "random" && isColor ? "random between" : t]);
@@ -2386,7 +2386,7 @@ function followEditor(id, param, at) {
     };
     return fragment`${label}${numberInput(range.min, range.max, f[end], slid)}`;
   };
-  const followChoices = (f) => {
+  const animationChoices = (f) => {
     const steps = f.mode === "beat" ? f.curve === "random" || f.curve === "randomColor" : f.each !== "level";
     const anyColourChosen = (f.mode === "beat" ? f.curve : f.each) === "randomColor";
     const ends = ["from", "to"].map((end) => isColor ? colourEnd(f, end) : numberEnd(f, end));
@@ -2396,7 +2396,7 @@ function followEditor(id, param, at) {
   };
   const MODES = [["fixed", "fixed"], ["beat", "♩ beat"], ["audio", "≋ audio"]];
   const draw2 = () => {
-    panel.replaceChildren(fragment`<h4>${param.label}</h4>${segment(MODES, follow?.mode ?? "fixed", setMode)}${follow ? followChoices(follow) : null}`);
+    panel.replaceChildren(fragment`<h4>${param.label}</h4>${segment(MODES, animation?.mode ?? "fixed", setMode)}${animation ? animationChoices(animation) : null}`);
     placeFlyout(panel, at);
   };
   draw2();
@@ -2435,7 +2435,7 @@ function setParam(id, name, value) {
 
 // src/ui/operate/faders.ts
 function faderControl(scene, param, send2) {
-  const follows = !!scene.anims?.[param.name];
+  const animated = !!scene.animations?.[param.name];
   const isIntensity = param.name === AUDIO;
   const valueText = html2`<span class="v"></span>`;
   const show = (value) => valueText.textContent = isIntensity ? percent(value) : formatValue(value);
@@ -2444,9 +2444,9 @@ function faderControl(scene, param, send2) {
     send2(value);
   };
   const held = (holding) => holding ? startEditing(param.name) : stopEditing();
-  const slider = fader(param.min, param.max, param.default, moved, held, follows && "off");
+  const slider = fader(param.min, param.max, param.default, moved, held, animated && "off");
   const over = isIntensity ? html2`<span class="nobeat">intensity</span>` : beatButton(scene, param);
-  const box = html2`<div class=${classes("ctrl vert", follows && "follows")} data-name=${param.name}>
+  const box = html2`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>
     <b title=${param.label}>${param.label}</b>${valueText}${over}${slider}<span class="fn"></span>
   </div>`;
   return asControl(box, (value) => {
@@ -2456,7 +2456,7 @@ function faderControl(scene, param, send2) {
   });
 }
 function colorControl(scene, param, send2) {
-  const follows = !!scene.anims?.[param.name];
+  const animated = !!scene.animations?.[param.name];
   let alpha = 1;
   let dragging2 = false;
   const valueText = html2`<span class="v"></span>`;
@@ -2465,9 +2465,9 @@ function colorControl(scene, param, send2) {
     send2(fromHex(field.value, alpha));
   };
   const turned = (pos) => sendSoon(scene.id + "\n" + param.name, { hue: { id: scene.id, name: param.name, pos } });
-  const hue = fader(0, 1, 0, turned, (holding) => dragging2 = holding, classes("hue", follows && "off"));
-  const field = html2`<input type="color" title="any colour" disabled=${follows} oninput=${picked} ${whileEditing(param.name)}>`;
-  const box = html2`<div class=${classes("ctrl vert", follows && "follows")} data-name=${param.name}>
+  const hue = fader(0, 1, 0, turned, (holding) => dragging2 = holding, classes("hue", animated && "off"));
+  const field = html2`<input type="color" title="any colour" disabled=${animated} oninput=${picked} ${whileEditing(param.name)}>`;
+  const box = html2`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>
     <b title=${param.label}>${param.label}</b>${valueText}${beatButton(scene, param)}${hue}<span class="fn"></span>${field}
   </div>`;
   return asControl(box, (value, huePos) => {
@@ -2606,7 +2606,7 @@ function onAir(id) {
   });
 }
 function numberControl(scene, param, send2) {
-  const follows = !!scene.anims?.[param.name];
+  const animated = !!scene.animations?.[param.name];
   const valueText = html2`<span class="v"></span>`;
   const typed = (ev) => {
     const value = parseFloat(ev.target.value);
@@ -2614,9 +2614,9 @@ function numberControl(scene, param, send2) {
     valueText.textContent = formatValue(value);
     send2(value);
   };
-  const input = html2`<input type="number" step="any" value=${param.default} disabled=${follows} oninput=${typed} ${whileEditing(param.name)}>`;
-  const box = html2`<div class=${classes("ctrl", follows && "follows", "other float")} data-name=${param.name}>
-    <div class="cl"><b>${param.label}</b>${valueText}${followButton(scene, param)}</div>
+  const input = html2`<input type="number" step="any" value=${param.default} disabled=${animated} oninput=${typed} ${whileEditing(param.name)}>`;
+  const box = html2`<div class=${classes("ctrl", animated && "animated", "other float")} data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b>${valueText}${animationButton(scene, param)}</div>
     ${input}
   </div>`;
   return asControl(box, (value) => {
@@ -2868,10 +2868,10 @@ function buildStrip(box, scene) {
 }
 function builtFromOf(s, scene) {
   const now = layout();
-  const follows = (scene.params ?? []).map((param) => followText(scene.anims?.[param.name]));
+  const animations = (scene.params ?? []).map((param) => animationText(scene.animations?.[param.name]));
   const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.activeMe];
   const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.activeMe]?.size ?? ""];
-  return JSON.stringify([follows, own, controls]);
+  return JSON.stringify([animations, own, controls]);
 }
 function renderStrip(s) {
   const box = byId("strip");
@@ -2880,7 +2880,7 @@ function renderStrip(s) {
   if (!scene) {
     box.hidden = true;
     builtFrom2 = "";
-    if (!byId("flyfollow").hidden) closeFlyout();
+    if (!byId("flyanimation").hidden) closeFlyout();
     return;
   }
   box.hidden = false;
@@ -2894,7 +2894,7 @@ function renderStrip(s) {
   for (const c of box.querySelectorAll(".ctrl")) {
     const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
     if (!param || c.dataset.name === editing) continue;
-    c.sync(scene.animValues?.[param.name] ?? scene.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
+    c.sync(scene.animationValues?.[param.name] ?? scene.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
   }
   box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.presets?.[k]));
 }

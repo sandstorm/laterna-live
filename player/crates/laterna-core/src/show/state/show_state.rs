@@ -15,7 +15,7 @@ use super::beat::BeatSettings;
 use super::layout::{row_name, Layout, MeBanks};
 use super::scene::{FrameRateCap, RenderScale, Role};
 use super::lenient;
-use super::values::{Follows, Values};
+use super::values::{Animations, Values};
 
 /// The format's version, written into every file.
 pub const VERSION: u32 = 3;
@@ -35,11 +35,11 @@ pub struct OnAir {
 /// {"version": 3, "order": [id], "roles": {id: "key"}, "autoRestart": {id: bool}, "cap": {id: {"fps", "blend"}},
 ///  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "dskN": {id: bool}}}, "banks": {ME: …},
 ///  "names": {id: name}, "values": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
-///  "anims": {id: {name: follow}}, "animsOff": {id: {name: {mode: follow}}},
-///  "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness": {ME: 0..1}, "onAir": {ME: {"program", "preview"}},
+///  "animations": {id: {name: animation}}, "lastAnimations": {id: {name: {mode: animation}}},
+///  "presetAnimations": {id: {"1".."14": {name: animation} | null}}, "brightness": {ME: 0..1}, "onAir": {ME: {"program", "preview"}},
 ///  "beat": {…} | null, "selected": id | null}
 /// ```
-/// A scene not in "roles" is a background. A value or follow that does not parse is left out with a warning
+/// A scene not in "roles" is a background. A value or animation that does not parse is left out with a warning
 /// (`lenient`). A field this version does not know is kept as it is (`other`), so a newer version's data survives a
 /// run of an older one.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -64,15 +64,12 @@ pub struct ShowState {
     pub(super) values: BTreeMap<String, Values>,
     /// by id, by slot "1".."14": every control value
     pub(super) presets: BTreeMap<String, BTreeMap<String, Values>>,
-    /// what values follow, by id: {name: follow}
-    #[serde(rename = "anims")]
-    pub(super) follows: BTreeMap<String, Follows>,
-    /// what a value followed last, by id and name: {mode: follow}
-    #[serde(rename = "animsOff")]
-    pub(super) follows_off: BTreeMap<String, BTreeMap<String, Follows>>,
-    /// what the values followed when a preset was stored, by id and slot
-    #[serde(rename = "presetAnims")]
-    pub(super) preset_follows: BTreeMap<String, BTreeMap<String, Option<Follows>>>,
+    /// what moves the values, by id: {name: animation}
+    pub(super) animations: BTreeMap<String, Animations>,
+    /// what moved a value last, by id and name: {mode: animation}
+    pub(super) last_animations: BTreeMap<String, BTreeMap<String, Animations>>,
+    /// what moved the values when a preset was stored, by id and slot
+    pub(super) preset_animations: BTreeMap<String, BTreeMap<String, Option<Animations>>>,
     /// per ME
     pub(super) brightness: BTreeMap<String, Brightness>,
     /// per ME: what was on program and preview
@@ -100,9 +97,9 @@ impl Default for ShowState {
             names: Default::default(),
             values: Default::default(),
             presets: Default::default(),
-            follows: Default::default(),
-            follows_off: Default::default(),
-            preset_follows: Default::default(),
+            animations: Default::default(),
+            last_animations: Default::default(),
+            preset_animations: Default::default(),
             brightness: Default::default(),
             on_air: Default::default(),
             beat: None,
@@ -253,17 +250,17 @@ mod tests {
         let v = json!({"version": 3, "order": ["g/a"], "roles": {"g/a": "key"}, "autoRestart": {"g/a": true}, "cap": {"g/a": {"fps": 2.0, "blend": false}},
             "scale": {"g/a": {"div": 2, "dither": true}}, "vis": {"*": {"pvw": {"g/a": false}}}, "banks": {"LED": {"cols": 8, "slots": [["g/a", null]]}},
             "names": {"g/a": "Opener"}, "values": {"g/a": {"level": 0.5, "tint": [1.0, 0.5, 0.0, 1.0]}}, "presets": {"g/a": {"3": {"level": 1.0}}},
-            "anims": {"g/a": {"level": beat}}, "animsOff": {"g/a": {"level": {"audio": audio}}},
-            "presetAnims": {"g/a": {"3": null}}, "brightness": {"LED": 0.5}, "onAir": {"LED": {"program": "g/a", "preview": null}},
+            "animations": {"g/a": {"level": beat}}, "lastAnimations": {"g/a": {"level": {"audio": audio}}},
+            "presetAnimations": {"g/a": {"3": null}}, "brightness": {"LED": 0.5}, "onAir": {"LED": {"program": "g/a", "preview": null}},
             "beat": {"input": "x", "channels": "1,2", "attack": 0.5, "release": 0.25}, "selected": "g/a", "future": {"keep": [1, 2]}});
         let s = ShowState::from_json(&v).unwrap();
         assert_eq!(s.other["future"], json!({"keep": [1, 2]}), "an unknown field is kept");
         assert_eq!(s.to_json(), v, "written as read");
         assert_eq!(ShowState::from_json(&s.to_json()).unwrap(), s);
         assert_eq!(s.on_air("LED"), Some(OnAir { program: Some("g/a".into()), preview: None }));
-        assert_eq!(s.preset("g/a", 3), Some((Values::from([("level".to_string(), ParamValue::Float(1.0))]), Follows::new())));
+        assert_eq!(s.preset("g/a", 3), Some((Values::from([("level".to_string(), ParamValue::Float(1.0))]), Animations::new())));
         assert_eq!(s.values("g/a")["tint"], ParamValue::Color([1.0, 0.5, 0.0, 1.0]));
-        assert_eq!(s.follows("g/a")["level"].mode(), "beat");
+        assert_eq!(s.animations("g/a")["level"].mode(), "beat");
     }
 
     #[test]

@@ -21,8 +21,8 @@ impl Desk {
         match command {
             ValueCommand::Set { name, value } => controls.set_param(id, &name, value),
             ValueCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
-            ValueCommand::Follow { name, follow } => controls.set_follow(id, &name, follow),
-            ValueCommand::NextFollow { name } => controls.next_anim(id, &name),
+            ValueCommand::SetAnimation { name, animation } => controls.set_animation(id, &name, animation),
+            ValueCommand::CycleAnimation { name } => controls.cycle_animation(id, &name),
             ValueCommand::StorePreset(slot) => controls.store_preset(id, slot.number()),
             ValueCommand::RecallPreset(slot) => controls.recall_preset(id, slot.number()),
             ValueCommand::Reset => controls.reset(id),

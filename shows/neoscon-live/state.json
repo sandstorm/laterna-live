@@ -1,6 +1,6 @@
 {
-  "anims": {},
-  "animsOff": {},
+  "animations": {},
+  "lastAnimations": {},
   "beat": null,
   "brightness": {},
   "cap": {},
@@ -9,7 +9,7 @@
   "onAir": {},
   "order": [],
   "values": {},
-  "presetAnims": {},
+  "presetAnimations": {},
   "presets": {},
   "autoRestart": {},
   "roles": {

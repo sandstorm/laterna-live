@@ -42,7 +42,7 @@ impl Desk {
             kind: show.sources.loader().kind(&scene.file),
             params: show.controls.param_defs(&scene.id),
             params_known: show.controls.params_known(&scene.id),
-            follow_values: show.controls.follow_values(&scene.id),
+            animation_values: show.controls.animation_values(&scene.id),
             hues: show.controls.hues(&scene.id),
             auto_restart: per_frame.auto_restart(scene, groups),
             note: show.sources.note(&scene.id),

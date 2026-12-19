@@ -1,18 +1,18 @@
-//! The scenes' control values (`ParamValue`), their presets and what the values follow (`Follow`: the beat, the
+//! The scenes' control values (`ParamValue`), their presets and what moves the values (`Animation`: the beat, the
 //! sound). Whether a value fits its control is checked where the controls are known (`ParamValue::fits`).
 
 use std::collections::BTreeMap;
 
 use laterna_source::ParamValue;
 
-use super::follow::Follow;
+use super::animation::Animation;
 use super::ShowState;
 
 /// Control values by name.
 pub type Values = BTreeMap<String, ParamValue>;
 
-/// What values follow, by name.
-pub type Follows = BTreeMap<String, Follow>;
+/// What moves values, by name.
+pub type Animations = BTreeMap<String, Animation>;
 
 /// Preset slots per scene.
 pub const PRESETS: usize = 14;
@@ -55,46 +55,46 @@ impl ShowState {
         std::array::from_fn(|k| p.is_some_and(|p| p.contains_key(&(k + 1).to_string())))
     }
 
-    /// With `values`, and what the values of `id` follow now, in slot `k` (1..=14; another slot: unchanged).
+    /// With `values`, and what moves the values of `id` now, in slot `k` (1..=14; another slot: unchanged).
     pub fn with_preset(mut self, id: &str, k: usize, values: Values) -> ShowState {
         if !(1..=PRESETS).contains(&k) {
             return self;
         }
         self.presets.entry(id.to_string()).or_default().insert(k.to_string(), values);
-        let follows = self.follows.get(id).cloned();
-        self.preset_follows.entry(id.to_string()).or_default().insert(k.to_string(), follows);
+        let animations = self.animations.get(id).cloned();
+        self.preset_animations.entry(id.to_string()).or_default().insert(k.to_string(), animations);
         self
     }
 
-    /// Slot `k` of `id`: the values and what they followed (None: empty).
-    pub fn preset(&self, id: &str, k: usize) -> Option<(Values, Follows)> {
+    /// Slot `k` of `id`: the values and what moved them (None: empty).
+    pub fn preset(&self, id: &str, k: usize) -> Option<(Values, Animations)> {
         let values = self.presets.get(id)?.get(&k.to_string())?.clone();
-        let follows = self.preset_follows.get(id).and_then(|p| p.get(&k.to_string())).cloned().flatten().unwrap_or_default();
-        Some((values, follows))
+        let animations = self.preset_animations.get(id).and_then(|p| p.get(&k.to_string())).cloned().flatten().unwrap_or_default();
+        Some((values, animations))
     }
 
-    /// What the values of `id` follow (the others are fixed).
-    pub fn follows(&self, id: &str) -> Follows {
-        self.follows.get(id).cloned().unwrap_or_default()
+    /// What moves the values of `id` (the others are fixed).
+    pub fn animations(&self, id: &str) -> Animations {
+        self.animations.get(id).cloned().unwrap_or_default()
     }
 
-    pub fn with_follows(mut self, id: &str, follows: Follows) -> ShowState {
-        if follows.is_empty() {
-            self.follows.remove(id);
+    pub fn with_animations(mut self, id: &str, animations: Animations) -> ShowState {
+        if animations.is_empty() {
+            self.animations.remove(id);
         } else {
-            self.follows.insert(id.to_string(), follows);
+            self.animations.insert(id.to_string(), animations);
         }
         self
     }
 
-    /// What `name` of `id` followed last, by mode ("beat", "audio").
-    pub fn kept_follows(&self, id: &str, name: &str) -> Follows {
-        self.follows_off.get(id).and_then(|m| m.get(name)).cloned().unwrap_or_default()
+    /// What moved `name` of `id` last, by mode ("beat", "audio").
+    pub fn kept_animations(&self, id: &str, name: &str) -> Animations {
+        self.last_animations.get(id).and_then(|m| m.get(name)).cloned().unwrap_or_default()
     }
 
-    /// With `old` kept as what `name` of `id` followed last in its mode.
-    pub fn with_kept_follow(mut self, id: &str, name: &str, old: Follow) -> ShowState {
-        self.follows_off.entry(id.to_string()).or_default().entry(name.to_string()).or_default().insert(old.mode().to_string(), old);
+    /// With `old` kept as what moved `name` of `id` last in its mode.
+    pub fn with_kept_animation(mut self, id: &str, name: &str, old: Animation) -> ShowState {
+        self.last_animations.entry(id.to_string()).or_default().entry(name.to_string()).or_default().insert(old.mode().to_string(), old);
         self
     }
 }
@@ -106,19 +106,19 @@ mod tests {
     use crate::show::state::OnAir;
     use serde_json::json;
 
-    fn follow(v: serde_json::Value) -> Follow {
-        Follow::from_json(&v).unwrap()
+    fn animation(v: serde_json::Value) -> Animation {
+        serde_json::from_value::<Animation>(v).unwrap()
     }
 
     #[test]
-    fn presets_and_follows() {
-        let up = follow(json!({"mode": "audio", "band": "all", "from": 0, "to": 1}));
-        let s = ShowState::default().with_follows("x", Follows::from([("level".to_string(), up)]));
+    fn presets_and_animations() {
+        let up = animation(json!({"mode": "audio", "band": "all", "from": 0, "to": 1}));
+        let s = ShowState::default().with_animations("x", Animations::from([("level".to_string(), up)]));
         let s = s.with_preset("x", 4, Values::from([("level".to_string(), ParamValue::Float(0.5))])).with_preset("x", 15, Values::new());
         assert_eq!(s.presets("x"), std::array::from_fn(|k| k == 3));
         assert_eq!(s.preset("x", 4).unwrap().1["level"], up);
-        let s = s.with_kept_follow("x", "level", up).with_kept_follow("x", "level", follow(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0, "to": 1})));
-        assert_eq!(s.kept_follows("x", "level").keys().collect::<Vec<_>>(), ["audio", "beat"]);
+        let s = s.with_kept_animation("x", "level", up).with_kept_animation("x", "level", animation(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0, "to": 1})));
+        assert_eq!(s.kept_animations("x", "level").keys().collect::<Vec<_>>(), ["audio", "beat"]);
     }
 
     #[test]

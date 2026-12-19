@@ -1,5 +1,5 @@
 {
-  "anims": {
+  "animations": {
     "3-audio/08-spectrum-shader": {
       "shader/bg": {
         "band": "bass",
@@ -147,7 +147,7 @@
       }
     }
   },
-  "animsOff": {
+  "lastAnimations": {
     "2-dynamics/05-fast-hits": {
       "bpm": {
         "beat": {
@@ -812,7 +812,7 @@
       "size": 1.7625
     }
   },
-  "presetAnims": {
+  "presetAnimations": {
     "3-audio/08-spectrum-shader": {
       "1": {
         "shader/bg": {

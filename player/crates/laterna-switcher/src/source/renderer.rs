@@ -16,11 +16,11 @@ use laterna_source::{ParamValue, Source};
 use crate::clock::Tick;
 use crate::render::gpu_timer::GpuTimers;
 use crate::render::mixer::Mixer;
-use crate::show::beat::{follow_value, Beat};
+use crate::show::beat::{animation_value, Beat};
 use crate::timing::CostMeter;
 use super::catch::catch;
 use super::frame_ring::RING;
-use super::link::{AUDIO, Follows, ThreadLink};
+use super::link::{AUDIO, Animations, ThreadLink};
 use super::source_thread::SourceSpec;
 use super::thread::thread_cpu;
 
@@ -52,7 +52,7 @@ pub(super) struct Renderer {
     /// the tick it rendered last (a capped one does not render every tick)
     pub(super) rendered: Option<FrameTime>,
     pub(super) vars: Vec<(String, ParamValue)>,
-    pub(super) follows: Follows,
+    pub(super) animations: Animations,
     pub(super) beat: Option<Arc<Beat>>,
     /// how strongly the beat and the sound move it (`AUDIO`)
     pub(super) level: f64,
@@ -81,9 +81,9 @@ impl Renderer {
         };
         let gpu = GpuTimers::new(&ctx, 1);
         // values set before it loaded apply from its first frame
-        let (vars, follows, beat) = {
+        let (vars, animations, beat) = {
             let mut state = link.state.lock();
-            (std::mem::take(&mut state.vars), state.follows.clone(), state.beat.clone())
+            (std::mem::take(&mut state.vars), state.animations.clone(), state.beat.clone())
         };
         Ok(Renderer {
             ctx,
@@ -105,7 +105,7 @@ impl Renderer {
             cap: FrameRateCap::default(),
             rendered: None,
             vars,
-            follows,
+            animations,
             beat,
             level: 1.0,
             ahead: None,
@@ -134,7 +134,7 @@ impl Renderer {
         }
         self.cap = state.cap;
         self.vars.append(&mut state.vars);
-        self.follows = state.follows.clone();
+        self.animations = state.animations.clone();
         true
     }
 
@@ -224,7 +224,7 @@ impl Renderer {
     fn draw(&mut self) -> Result<(), String> {
         let time = if self.first { 0.0 } else { self.tick.at.seconds_since(self.start).max(0.0) };
         self.take_audio_level();
-        self.add_follow_values();
+        self.add_animation_values();
         let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
         catch(|| {
             for (name, value) in vars.drain(..) {
@@ -243,13 +243,13 @@ impl Renderer {
     }
 
     /// The values that follow the beat or the sound, at this frame's beat position.
-    fn add_follow_values(&mut self) {
-        let Some(beat) = self.beat.as_ref().filter(|_| !self.follows.is_empty()) else { return };
+    fn add_animation_values(&mut self) {
+        let Some(beat) = self.beat.as_ref().filter(|_| !self.animations.is_empty()) else { return };
         let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds());
         self.ahead = Some(ahead);
         let now = beat.now(self.tick.seconds() + ahead);
         let level = self.level;
-        self.vars.extend(self.follows.iter().map(|(name, follow)| (name.clone(), follow_value(follow, name, &now, level))));
+        self.vars.extend(self.animations.iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))));
     }
 
     /// Frees what the source holds (in a turn; a crash in it is left out).

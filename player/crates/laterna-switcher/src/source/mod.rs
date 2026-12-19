@@ -17,6 +17,6 @@ mod tests;
 mod thread;
 
 pub use catch::catch;
-pub use link::{Follows, Status, AUDIO};
+pub use link::{Animations, Status, AUDIO};
 pub use orphans::join_orphans;
 pub use source_thread::{SourceSpec, SourceThread};

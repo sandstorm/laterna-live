@@ -65,7 +65,7 @@ impl Layout {
                         return vec![v.act(MeCommand::Dsk(DskId(k as u8), DskCommand::Auto))];
                     }
                 } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &v.targets()[k] {
-                    return vec![values(id, ValueCommand::NextFollow { name: name.clone() })];
+                    return vec![values(id, ValueCommand::CycleAnimation { name: name.clone() })];
                 }
                 vec![]
             }

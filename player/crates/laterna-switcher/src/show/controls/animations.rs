@@ -1,59 +1,59 @@
-//! What a scene's values follow (the beat, the sound), kept, cycled, and handed to its running sources.
+//! What moves a scene's values (the beat, the sound): animations kept, cycled, and handed to its running sources.
 
 use std::sync::Arc;
 
 use laterna_core::api::command::BeatCommand;
-use laterna_core::show::state::{Curve, Each, Ends, Follow, Follows, Signal, Values};
+use laterna_core::show::state::{Curve, Each, Ends, Animation, Animations, Signal, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 
-use crate::show::beat::follow_value;
+use crate::show::beat::animation_value;
 use crate::source::AUDIO;
 use super::controls::Controls;
 
-/// Whether `name` (one of `defs`, else not known yet) can follow `follow`: a number between numbers, a colour between
+/// Whether `name` (one of `defs`, else not known yet) can be moved by `animation`: a number between numbers, a colour between
 /// colours.
-fn fits(defs: &[Param], name: &str, follow: &Follow) -> bool {
-    let fits_kind = |param: &Param| matches!((&param.kind, follow.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..)));
+fn fits(defs: &[Param], name: &str, animation: &Animation) -> bool {
+    let fits_kind = |param: &Param| matches!((&param.kind, animation.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..)));
     defs.iter().find(|param| param.name == name).is_none_or(fits_kind)
 }
 
 impl Controls {
     /// What the values of a source follow; only of controls that are numbers or colours, with ends of their kind.
-    pub(super) fn follows_of(&self, id: &str) -> crate::source::Follows {
+    pub(super) fn animations_of(&self, id: &str) -> crate::source::Animations {
         let defs = self.param_defs(id);
-        Arc::new(self.state.follows(id).into_iter().filter(|(name, follow)| fits(&defs, name, follow)).collect())
+        Arc::new(self.state.animations(id).into_iter().filter(|(name, animation)| fits(&defs, name, animation)).collect())
     }
 
     /// The values of `id` that follow something, as they are now.
-    pub fn follow_values(&self, id: &str) -> Values {
+    pub fn animation_values(&self, id: &str) -> Values {
         let now = self.beat.now(self.beat.time());
         let level = self.state.values(id).get(AUDIO).and_then(|value| value.as_f64()).unwrap_or(1.0);
-        self.follows_of(id).iter().map(|(name, follow)| (name.clone(), follow_value(follow, name, &now, level))).collect()
+        self.animations_of(id).iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect()
     }
 
-    pub(super) fn set_follows(&self, id: &str, follows: Follows) {
-        self.state.change(|state| state.clone().with_follows(id, follows));
-        let fitting = self.follows_of(id);
+    pub(super) fn set_animations(&self, id: &str, animations: Animations) {
+        self.state.change(|state| state.clone().with_animations(id, animations));
+        let fitting = self.animations_of(id);
         for source in self.sources.running(id) {
-            source.set_follows(&self.beat, fitting.clone());
+            source.set_animations(&self.beat, fitting.clone());
         }
     }
 
-    /// The value `name` follows `to` from now on (None: fixed again, at what it was set to). A follow whose ends do
+    /// The value `name` follows `to` from now on (None: fixed again, at what it was set to). An animation whose ends do
     /// not fit the control is refused (logged).
-    pub fn set_follow(&self, id: &str, name: &str, to: Option<Follow>) {
-        if let Some(follow) = to.filter(|follow| !fits(&self.param_defs(id), name, follow)) {
-            return log::warn!("{} {}: cannot follow {} (its ends are not of the control's kind)", id, name, follow.to_json());
+    pub fn set_animation(&self, id: &str, name: &str, to: Option<Animation>) {
+        if let Some(animation) = to.filter(|animation| !fits(&self.param_defs(id), name, animation)) {
+            return log::warn!("{} {}: cannot follow {} (its ends are not of the control's kind)", id, name, serde_json::to_string(&animation).unwrap_or_default());
         }
-        let mut all = self.state.follows(id);
-        // what it followed is kept, one per mode, for `next_anim`
-        if let Some(old) = all.remove(name).filter(|old| Some(old.mode()) != to.map(|follow| follow.mode())) {
-            self.state.change(|state| state.clone().with_kept_follow(id, name, old));
+        let mut all = self.state.animations(id);
+        // what it followed is kept, one per mode, for `cycle_animation`
+        if let Some(old) = all.remove(name).filter(|old| Some(old.mode()) != to.map(|animation| animation.mode())) {
+            self.state.change(|state| state.clone().with_kept_animation(id, name, old));
         }
-        if let Some(follow) = to {
-            all.insert(name.to_string(), follow);
+        if let Some(animation) = to {
+            all.insert(name.to_string(), animation);
         }
-        self.set_follows(id, all);
+        self.set_animations(id, all);
         if to.is_none() {
             self.fix(id, name);
         }
@@ -70,22 +70,22 @@ impl Controls {
 
     /// The button over a fader: fixed, then with the beat, then with the sound, then fixed again. Beat and sound as they
     /// were last for this value, else as `first_ends` and `first_signal` make them.
-    pub fn next_anim(&self, id: &str, name: &str) {
-        let now = self.state.follows(id).get(name).copied();
-        let mode = match now.map(|follow| follow.mode()) {
+    pub fn cycle_animation(&self, id: &str, name: &str) {
+        let now = self.state.animations(id).get(name).copied();
+        let mode = match now.map(|animation| animation.mode()) {
             None => "beat",
             Some("beat") => "audio",
-            Some(_) => return self.set_follow(id, name, None),
+            Some(_) => return self.set_animation(id, name, None),
         };
-        if let Some(last) = self.state.read(|state| state.kept_follows(id, name)).get(mode).copied() {
-            return self.set_follow(id, name, Some(last));
+        if let Some(last) = self.state.read(|state| state.kept_animations(id, name)).get(mode).copied() {
+            return self.set_animation(id, name, Some(last));
         }
         let Some(param) = self.own_params(id).into_iter().find(|p| p.name == name) else { return };
         let value = self.state.values(id).get(name).cloned().unwrap_or_else(|| param.default.clone());
         // the ends it has, else from its value
-        let Some(ends) = now.map(|follow| follow.ends).or_else(|| first_ends(&param.kind, &value)) else { return };
+        let Some(ends) = now.map(|animation| animation.ends).or_else(|| first_ends(&param.kind, &value)) else { return };
         let signal = first_signal(mode, param.kind == ParamKind::Color);
-        self.set_follow(id, name, Some(Follow { signal, ends, soft: false }));
+        self.set_animation(id, name, Some(Animation { signal, ends, soft: false }));
     }
 
     /// A command to the beat; its settings are kept.

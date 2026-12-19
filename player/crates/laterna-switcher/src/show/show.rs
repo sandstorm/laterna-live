@@ -1,5 +1,5 @@
 //! The show's parts while it runs, each with one job: `Catalog` (the scenes), `State` (what is kept between runs),
-//! `SourceRegistry` (running sources, shared between the MEs), `Costs`, `Controls` (control values, presets, follows),
+//! `SourceRegistry` (running sources, shared between the MEs), `Costs`, `Controls` (control values, presets, animations),
 //! the beat. The MEs get the catalog, the state's `PerFrame`, the registry, the costs and the beat (`MeParts`); control
 //! surfaces the rest.
 

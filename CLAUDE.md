@@ -118,7 +118,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
     files, sockets, devices or windows): `show/` (`config::ShowConfig`, `catalog::Catalog` of `Scene`s,
-    `state::ShowState` with its JSON (control values typed: `ParamValue`, `Follow`) and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
+    `state::ShowState` with its JSON (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
     `costs`), `api/` (`command::Command` in, scenes by `SceneId`; `snapshot::Snapshot` out with its plain views
     (`me_view::MeView`, `BeatView`, …); `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
     `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `SetupView`;

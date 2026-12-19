@@ -1,4 +1,4 @@
-//! What a source's handle and its thread share: its `Status`, the frame it is asked for, its values and follows, what
+//! What a source's handle and its thread share: its `Status`, the frame it is asked for, its values and animations, what
 //! it measured.
 
 use std::sync::Arc;
@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::GLuint;
-use laterna_core::show::state::{Follow, FrameRateCap};
+use laterna_core::show::state::{Animation, FrameRateCap};
 use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
 
@@ -23,7 +23,7 @@ pub enum Status {
 }
 
 /// name -> what it follows
-pub type Follows = Arc<Vec<(String, Follow)>>;
+pub type Animations = Arc<Vec<(String, Animation)>>;
 
 /// Every scene's first control: how strongly the beat and the sound move it, both the values that follow them and what
 /// the scene hears itself (0..2, 1: as it is).
@@ -59,7 +59,7 @@ pub(super) struct SourceState {
     /// parameter values to set (`onAir`, the scene's controls), before the next frame
     pub(super) vars: Vec<(String, ParamValue)>,
     /// the values that follow the beat or the sound, worked out at each frame
-    pub(super) follows: Follows,
+    pub(super) animations: Animations,
     pub(super) beat: Option<Arc<Beat>>,
     /// its controls (after loading)
     pub(super) params: Vec<Param>,
@@ -87,7 +87,7 @@ impl SourceState {
             load_took: Duration::ZERO,
             load_note: None,
             vars: vec![],
-            follows: Default::default(),
+            animations: Default::default(),
             beat: None,
             params: vec![],
             out_seconds: None,

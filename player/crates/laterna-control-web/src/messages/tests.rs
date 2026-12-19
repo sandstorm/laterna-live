@@ -58,11 +58,12 @@ fn messages_from_operate() {
     let wrong = message(json!({"param": {"id": "sh/a", "name": "level", "value": {"x": 1}}}), &s).unwrap_err();
     assert!(wrong.starts_with("level: not a control value"), "{}", wrong);
     assert_eq!(message(json!({"hue": {"id": "sh/a", "name": "tint", "pos": 0.25}}), &s), values(ValueCommand::Hue { name: "tint".into(), pos: 0.25 }));
-    assert_eq!(message(json!({"anim": {"id": "sh/a", "name": "level", "anim": null}}), &s), values(ValueCommand::Follow { name: "level".into(), follow: None }));
+    assert_eq!(message(json!({"setAnimation": {"id": "sh/a", "name": "level", "animation": null}}), &s), values(ValueCommand::SetAnimation { name: "level".into(), animation: None }));
     let up = json!({"mode": "audio", "band": "bass", "each": "level", "from": 0.0, "to": 1.0, "soft": false});
-    assert!(matches!(message(json!({"anim": {"id": "sh/a", "name": "level", "anim": up}}), &s), Ok(Command::Values(_, ValueCommand::Follow { follow: Some(f), .. })) if f.to_json() == up));
-    assert!(message(json!({"anim": {"id": "sh/a", "name": "level", "anim": {"mode": "beat"}}}), &s).unwrap_err().starts_with("level: no curve"));
-    assert_eq!(message(json!({"follow": {"id": "sh/a", "name": "level"}}), &s), values(ValueCommand::NextFollow { name: "level".into() }));
+    assert!(matches!(message(json!({"setAnimation": {"id": "sh/a", "name": "level", "animation": up}}), &s), Ok(Command::Values(_, ValueCommand::SetAnimation { animation: Some(a), .. })) if serde_json::to_value(a).unwrap() == up));
+    let wrong = message(json!({"setAnimation": {"id": "sh/a", "name": "level", "animation": {"mode": "beat"}}}), &s).unwrap_err();
+    assert!(wrong.contains("missing field `curve`"), "{}", wrong);
+    assert_eq!(message(json!({"cycleAnimation": {"id": "sh/a", "name": "level"}}), &s), values(ValueCommand::CycleAnimation { name: "level".into() }));
     assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "store"}}), &s), values(ValueCommand::StorePreset(PresetSlot(3))));
     assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "recall"}}), &s), values(ValueCommand::RecallPreset(PresetSlot(3))));
     assert_eq!(message(json!({"reset": "sh/a"}), &s), values(ValueCommand::Reset));

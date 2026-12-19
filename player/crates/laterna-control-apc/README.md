@@ -66,7 +66,7 @@ use laterna_core::api::command::{Command, ShowCommand};
 for c in owner.commands() {
     match c {
         Command::Me(me, c) => {}     // the active ME: Cut, Auto, Cue(id), Program(id), Key(k, Arm(id) | Auto), Brightness(0..1)
-        Command::Values(id, c) => {} // the SEL scene: Set, Hue, NextFollow, StorePreset(1..), RecallPreset(1..), Randomize, Reset
+        Command::Values(id, c) => {} // the SEL scene: Set, Hue, CycleAnimation, StorePreset(1..), RecallPreset(1..), Randomize, Reset
         Command::Show(ShowCommand::Controller(v)) => {} // when it changed: v.faders[k] label, value 0..1, hw (where the fader is), caught
         Command::Show(c) => {}       // Select(id), ActiveMe(me), Bank(me, col), Beat(Tap)
         _ => {}

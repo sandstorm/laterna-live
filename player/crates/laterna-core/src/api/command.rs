@@ -13,7 +13,7 @@ use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::brightness::Brightness;
 use crate::show::config::MeName;
-use crate::show::state::{Follow, Layout, Role};
+use crate::show::state::{Animation, Layout, Role};
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
@@ -159,10 +159,10 @@ pub enum ValueCommand {
     Set { name: String, value: ParamValue },
     /// a colour's fader: its hue, 0..1
     Hue { name: String, pos: f64 },
-    /// what the value follows from now on: the beat or the sound (None: fixed again)
-    Follow { name: String, follow: Option<Follow> },
+    /// what moves the value from now on: the beat or the sound (None: fixed again)
+    SetAnimation { name: String, animation: Option<Animation> },
     /// the button over a fader: fixed, the beat, the sound, fixed again
-    NextFollow { name: String },
+    CycleAnimation { name: String },
     StorePreset(PresetSlot),
     RecallPreset(PresetSlot),
     /// every value back to its default

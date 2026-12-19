@@ -18,14 +18,14 @@ the preview and then swaps, FTB fades to black. Frame rates are exact `FrameRate
  Group  { name: "led", folder: "show/led", restart: None }
  Scene  { id: "led/01-waves", name: "01-waves", group: 0, file: "show/led/01-waves/patch.json" }
  Route  { sink: DeckLink("0:1080p50:fill"), me: "LED", feed: Program, ftb: true, trim: 1.0, on: true }
- ShowState: order, roles (key / background), values, presets, follows, brightness, what was on air, SEL
+ ShowState: order, roles (key / background), values, presets, animations, brightness, what was on air, SEL
  values:  { "led/01-waves": { "speed": Float(0.5), "tint": Color([1.0, 0.5, 0.0, 1.0]) } }   ParamValue by name
- follows: { "led/01-waves": { "speed": Follow { signal: Beat { curve: Sine, beats: 4.0 }, ends: Numbers(0.5, 2.0), soft: false } } }
+ animations: { "led/01-waves": { "speed": Animation { signal: Beat { curve: Sine, beats: 4.0 }, ends: Numbers(0.5, 2.0), soft: false } } }
 ```
 
 ```rust
 use laterna_core::api::snapshot::ParamValue;
-use laterna_core::show::state::{Follow, Role, ShowState};
+use laterna_core::show::state::{Animation, Role, ShowState};
 use serde_json::json;
 
 // A value is changed by making a new one: the old state stays as it was.
@@ -33,10 +33,10 @@ let state = ShowState::default().with_role("lt/03-name", Role::Key).with_value("
 assert_eq!(state.values("led/01-waves")["speed"], ParamValue::Float(0.5));
 
 // JSON (state.json, a page's message) is parsed once, where it comes in; what is wrong is an error there.
-let up = Follow::from_json(&json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0.5, "to": 2})).unwrap();
-let state = state.with_follows("led/01-waves", [("speed".to_string(), up)].into());
-assert_eq!(state.follows("led/01-waves")["speed"].mode(), "beat");
-assert!(Follow::from_json(&json!({"mode": "beat", "curve": "wobble"})).is_err());
+let up: Animation = serde_json::from_value(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0.5, "to": 2})).unwrap();
+let state = state.with_animations("led/01-waves", [("speed".to_string(), up)].into());
+assert_eq!(state.animations("led/01-waves")["speed"].mode(), "beat");
+assert!(serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "wobble"})).is_err());
 ```
 
 ## Core Idea
@@ -131,5 +131,5 @@ fn main() {
 snapshot), `laterna-source` (`Source`, `Param`), `laterna-base-gl` (only the types in the ports' signatures: a GL
 context, a framebuffer), serde, arc-swap, parking_lot, thiserror and log.
 
-Feature `ts`: `ts_rs::TS` on the types surfaces see as JSON (the state, routes, `Follow`, the DeckLink setup's
+Feature `ts`: `ts_rs::TS` on the types surfaces see as JSON (the state, routes, `Animation`, the DeckLink setup's
 question, `BeatPage`, `MeEdit`), so that a surface written in TypeScript can generate its types from them.

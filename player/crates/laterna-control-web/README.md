@@ -74,8 +74,8 @@ let (url, _port) = start(config, handle)?;
   answers the HTTP request once the snapshot carries that id (`Snapshot::answers`), 60 s at most.
 - **The URL** to print: `http://<lan address>:<port>/?pin=…` (and the machine's `.local` name, which survives DHCP).
 - Errors in a message go back to that UI only (`{"ok": false, "error": …}`); it shows them. Every message is
-  read into its Rust type (`messages`); a control's value (`ParamValue`) and what it follows (`Follow`) are read with
-  the control's name, so their errors name it.
+  read into its Rust type (`messages`); a control's value (`ParamValue`) is read with the control's name, so its
+  errors name it.
 
 ## Example: what a press in Operate becomes
 
@@ -143,7 +143,7 @@ src/ui/operate.html            Operate: the page, its build and socket port
   operate/editing.ts   the control in hand (state updates leave it alone), values sent once a frame
   operate/pad.ts, images.ts   the point and image controls
   operate/settings.ts  a scene's restart on take, frame rate, resolution, name, rows
-  operate/follow.ts    what a value follows (beat or sound), its flyout
+  operate/animation.ts what moves a value (beat or sound), its flyout
   operate/beat.ts      tempo, TAP, the sound input
   operate/mes.ts       the ME bar and the red alarm bar
   operate/health.ts    dropped frames and load (sparklines), a scene's cost

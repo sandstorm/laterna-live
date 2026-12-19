@@ -4,7 +4,7 @@ use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, 
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
-use laterna_core::show::state::{Follow, Layout, Role};
+use laterna_core::show::state::{Animation, Layout, Role};
 use serde::Deserialize;
 use serde_json::Value;
 use ts_rs::TS;
@@ -22,10 +22,10 @@ pub enum Message {
     Param(ParamMessage),
     /// a colour's hue fader
     Hue(HueMessage),
-    /// what a value follows from now on (null: it is fixed)
-    Anim(AnimMessage),
+    /// what moves a value from now on (null: it is fixed)
+    SetAnimation(SetAnimationMessage),
     /// the button over a fader: fixed, the beat, the sound, fixed again
-    Follow(ControlName),
+    CycleAnimation(ControlName),
     Preset(PresetMessage),
     /// every value of the scene back to its default
     Reset(String),
@@ -113,12 +113,11 @@ pub struct HueMessage {
 }
 
 #[derive(Deserialize, TS)]
-pub struct AnimMessage {
+pub struct SetAnimationMessage {
     pub id: String,
     pub name: String,
     #[serde(default)]
-    #[ts(as = "Option<Follow>")]
-    pub anim: Value,
+    pub animation: Option<Animation>,
 }
 
 #[derive(Deserialize, TS)]
@@ -162,11 +161,8 @@ impl Message {
                 values(param.id, ValueCommand::Set { name: param.name, value })
             }
             Message::Hue(hue) => values(hue.id, ValueCommand::Hue { name: hue.name, pos: hue.pos }),
-            Message::Anim(anim) => {
-                let follow = if anim.anim.is_null() { None } else { Some(Follow::from_json(&anim.anim).map_err(|e| format!("{}: {}", anim.name, e))?) };
-                values(anim.id, ValueCommand::Follow { name: anim.name, follow })
-            }
-            Message::Follow(next) => values(next.id, ValueCommand::NextFollow { name: next.name }),
+            Message::SetAnimation(set) => values(set.id, ValueCommand::SetAnimation { name: set.name, animation: set.animation }),
+            Message::CycleAnimation(next) => values(next.id, ValueCommand::CycleAnimation { name: next.name }),
             Message::Preset(preset) => {
                 let command = if let PresetOp::Store = preset.op { ValueCommand::StorePreset(preset.slot) } else { ValueCommand::RecallPreset(preset.slot) };
                 values(preset.id, command)

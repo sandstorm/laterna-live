@@ -32,7 +32,7 @@ pub struct Snapshot {
     pub groups: Vec<Group>,
     /// per scene, in the order of `scenes`
     pub info: Vec<SceneInfo>,
-    /// what is kept between runs: order, buttons, banks, values, presets, follows, the SEL scene
+    /// what is kept between runs: order, buttons, banks, values, presets, animations, the SEL scene
     pub state: Arc<ShowState>,
     /// what the MEs read in every frame (frame rate caps, render scales, restart on take)
     pub per_frame: Arc<PerFrame>,
@@ -96,7 +96,7 @@ pub struct SceneInfo {
     /// the controls are those its running source offers (a cables patch's are known once it ran)
     pub params_known: bool,
     /// the values that follow something, as they are now
-    pub follow_values: Values,
+    pub animation_values: Values,
     /// where each colour's fader is, 0..1, by name
     pub hues: BTreeMap<String, f64>,
     /// restarts on take

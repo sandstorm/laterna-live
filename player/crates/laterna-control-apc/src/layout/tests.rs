@@ -84,7 +84,7 @@ fn pads_and_buttons_act() {
     assert_eq!(a.button(Button::Scene(0), true), [Command::Show(ShowCommand::ActiveMe(MeId(0)))]);
     assert!(a.button(Button::Scene(1), true).is_empty(), "there is one ME");
     // the buttons over the faders: what the value follows, with Shift the DSKs
-    assert_eq!(a.button(Button::Track(1), true), [Command::Values("sh/b".into(), ValueCommand::NextFollow { name: "level".into() })]);
+    assert_eq!(a.button(Button::Track(1), true), [Command::Values("sh/b".into(), ValueCommand::CycleAnimation { name: "level".into() })]);
     a.button(Button::Shift, true);
     assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Dsk(DskId(1), DskCommand::Auto))]);
     a.button(Button::Shift, false);

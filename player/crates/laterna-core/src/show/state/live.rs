@@ -15,7 +15,7 @@ use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
 use crate::show::config::MeName;
-use crate::show::state::{Follows, Layout, OnAir, PRESETS, PerFrame, ShowState, Values};
+use crate::show::state::{Animations, Layout, OnAir, PRESETS, PerFrame, ShowState, Values};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
@@ -162,8 +162,8 @@ impl State {
     }
 
     /// What the values of `id` follow, by name (the others are fixed).
-    pub fn follows(&self, id: &str) -> Follows {
-        self.read(|s| s.follows(id))
+    pub fn animations(&self, id: &str) -> Animations {
+        self.read(|s| s.animations(id))
     }
 }
 

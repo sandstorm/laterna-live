@@ -4,7 +4,7 @@
 import { html, classes } from "../common.ts";
 import type { Param, ParamValue, Scene } from "../generated/index.ts";
 import { state } from "./link.ts";
-import { followButton } from "./follow.ts";
+import { animationButton } from "./animation.ts";
 import { formatValue } from "./widgets.ts";
 import { setParam, whileEditing } from "./editing.ts";
 import { colorControl, faderControl } from "./faders.ts";
@@ -45,7 +45,7 @@ function onAir(id: string): boolean {
 
 /** A number without a range: a number field, and what it follows. */
 function numberControl(scene: Scene, param: ParamOf<"float">, send: Send): Control {
-  const follows = !!scene.anims?.[param.name];
+  const animated = !!scene.animations?.[param.name];
   const valueText = html`<span class="v"></span>`;
   /** a number typed: shown and sent */
   const typed = (ev: Event) => {
@@ -54,9 +54,9 @@ function numberControl(scene: Scene, param: ParamOf<"float">, send: Send): Contr
     valueText.textContent = formatValue(value);
     send(value);
   };
-  const input = html<HTMLInputElement>`<input type="number" step="any" value=${param.default as number} disabled=${follows} oninput=${typed} ${whileEditing(param.name)}>`;
-  const box = html`<div class=${classes("ctrl", follows && "follows", "other float")} data-name=${param.name}>
-    <div class="cl"><b>${param.label}</b>${valueText}${followButton(scene, param)}</div>
+  const input = html<HTMLInputElement>`<input type="number" step="any" value=${param.default as number} disabled=${animated} oninput=${typed} ${whileEditing(param.name)}>`;
+  const box = html`<div class=${classes("ctrl", animated && "animated", "other float")} data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b>${valueText}${animationButton(scene, param)}</div>
     ${input}
   </div>`;
   return asControl(box, (value) => {

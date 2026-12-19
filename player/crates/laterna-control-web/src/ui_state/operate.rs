@@ -7,7 +7,7 @@ use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapsho
 use laterna_core::ports::SourceKind;
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
-use laterna_core::show::state::{Follows, PRESETS, Role, ShowState, Values};
+use laterna_core::show::state::{Animations, PRESETS, Role, ShowState, Values};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -84,10 +84,10 @@ pub struct Scene {
     pub images: Option<Vec<String>>,
     /// the values set (the others are at their defaults)
     pub values: Values,
-    /// what a value follows (the beat or the sound)
-    pub anims: Follows,
+    /// what moves a value (the beat or the sound)
+    pub animations: Animations,
     /// the values that follow something, as they are now
-    pub anim_values: Values,
+    pub animation_values: Values,
     /// where a colour's hue fader is, 0..1
     pub hues: BTreeMap<String, f64>,
     /// which of the preset slots hold something
@@ -176,8 +176,8 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         params: info.params.clone(),
         images: has_images.then(|| extra.images.image_choices(&snapshot.scenes, id)),
         values: snapshot.state.values(id),
-        anims: snapshot.state.follows(id),
-        anim_values: info.follow_values.clone(),
+        animations: snapshot.state.animations(id),
+        animation_values: info.animation_values.clone(),
         hues: info.hues.clone(),
         presets: snapshot.state.presets(id),
         params_known: info.params_known,

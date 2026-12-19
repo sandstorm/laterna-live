@@ -1,7 +1,7 @@
 //! The controls' tests: values reach running and new copies and are kept; presets, reset, randomize.
 
 use laterna_core::api::command::BeatCommand;
-use laterna_core::show::state::Follow;
+use laterna_core::show::state::Animation;
 use laterna_source::ParamValue;
 use serde_json::{json, Value};
 
@@ -53,41 +53,41 @@ fn controls_values_presets() {
     assert_eq!(show.state.values("video/02-glow")["on"], ParamValue::Bool(true), "a preset holds every value");
 
     // a value that follows the beat: on a running copy and a new one, kept by presets, fixed again with null
-    let follow = |v: Value| Follow::from_json(&v).unwrap();
-    let up = follow(json!({"mode": "audio", "band": "all", "from": 0.5, "to": 1.0}));
-    controls.set_follow("video/02-glow", "level", Some(up));
-    controls.set_follow("video/02-glow", "tint", Some(up));
-    assert!(show.state.follows("video/02-glow").get("tint").is_none(), "a colour does not follow numbers");
+    let animation = |v: Value| serde_json::from_value::<Animation>(v).unwrap();
+    let up = animation(json!({"mode": "audio", "band": "all", "from": 0.5, "to": 1.0}));
+    controls.set_animation("video/02-glow", "level", Some(up));
+    controls.set_animation("video/02-glow", "tint", Some(up));
+    assert!(show.state.animations("video/02-glow").get("tint").is_none(), "a colour does not follow numbers");
     let c = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
     assert!((127..=128).contains(&red(&c)), "silence: where it starts");
-    assert_eq!(controls.follow_values("video/02-glow")["level"], ParamValue::Float(0.5));
+    assert_eq!(controls.animation_values("video/02-glow")["level"], ParamValue::Float(0.5));
     drop(c);
     controls.store_preset("video/02-glow", 4);
     controls.recall_preset("video/02-glow", 3);
-    assert!(show.state.follows("video/02-glow").is_empty(), "stored before it was animated");
+    assert!(show.state.animations("video/02-glow").is_empty(), "stored before it was animated");
     controls.recall_preset("video/02-glow", 4);
-    assert_eq!(show.state.follows("video/02-glow")["level"], up);
+    assert_eq!(show.state.animations("video/02-glow")["level"], up);
     controls.beat(BeatCommand::Settings(json!({"attack": 0.5})));
     show.state.set_layout(laterna_core::show::state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
     assert_eq!(show.state.to_json()["beat"]["attack"], json!(0.5));
-    assert_eq!(show.state.follows("video/02-glow")["level"], up, "a layout from the page keeps it");
-    controls.set_follow("video/02-glow", "level", None);
-    assert!(show.state.follows("video/02-glow").is_empty());
+    assert_eq!(show.state.animations("video/02-glow")["level"], up, "a layout from the page keeps it");
+    controls.set_animation("video/02-glow", "level", None);
+    assert!(show.state.animations("video/02-glow").is_empty());
     // the button over the fader: fixed, beat, sound, fixed; each as it was last
     let next = |n: &str| {
-        controls.next_anim("video/02-glow", n);
-        show.state.follows("video/02-glow").get(n).copied()
+        controls.cycle_animation("video/02-glow", n);
+        show.state.animations("video/02-glow").get(n).copied()
     };
-    assert_eq!(next("level").unwrap().to_json()["curve"], "sine", "never followed the beat: a first choice");
-    let beat = follow(json!({"mode": "beat", "curve": "up", "beats": 2, "from": 0.2, "to": 0.4}));
-    controls.set_follow("video/02-glow", "level", Some(beat));
+    assert_eq!(serde_json::to_value(next("level").unwrap()).unwrap()["curve"], "sine", "never followed the beat: a first choice");
+    let beat = animation(json!({"mode": "beat", "curve": "up", "beats": 2, "from": 0.2, "to": 0.4}));
+    controls.set_animation("video/02-glow", "level", Some(beat));
     assert_eq!(next("level"), Some(up), "the sound as it was set");
     assert_eq!(next("level"), None);
     assert_eq!(next("level"), Some(beat));
     next("level");
     next("level");
-    assert_eq!(next("tint").unwrap().to_json()["curve"], "randomColor");
-    let a = next("tint").unwrap().to_json();
+    assert_eq!(serde_json::to_value(next("tint").unwrap()).unwrap()["curve"], "randomColor");
+    let a = serde_json::to_value(next("tint").unwrap()).unwrap();
     assert_eq!((&a["mode"], &a["band"], &a["each"]), (&json!("audio"), &json!("bass"), &json!("randomColor")));
     assert_eq!(next("tint"), None);
     // a colour's fader: blue is two thirds around, the top is white, the bottom black

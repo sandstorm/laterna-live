@@ -15,7 +15,7 @@ use crate::clock::Tick;
 use crate::show::beat::Beat;
 use super::catch::catch;
 use super::frame_ring::FrameRing;
-use super::link::{Follows, STUCK, SourceState, Status, ThreadLink};
+use super::link::{Animations, STUCK, SourceState, Status, ThreadLink};
 use super::orphans::ORPHANS;
 use super::thread;
 
@@ -113,9 +113,9 @@ impl SourceThread {
     }
 
     /// The values that follow the beat or the sound from its next frame on (all of them).
-    pub fn set_follows(&self, beat: &Arc<Beat>, follows: Follows) {
+    pub fn set_animations(&self, beat: &Arc<Beat>, animations: Animations) {
         let mut state = self.state();
-        state.follows = follows;
+        state.animations = animations;
         state.beat = Some(beat.clone());
     }
 

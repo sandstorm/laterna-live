@@ -50,7 +50,7 @@
 /* what a value follows: a small button in its head, the choice in a flyout */
 .ctrl .cl .v { margin-left: auto; min-width: 5ch; text-align: right; }
 .ctrl .cl .fb { flex: none; min-width: 44px; height: 34px; padding: 0 10px; font-size: 13px; color: var(--dim); }
-.ctrl.follows .cl .fb { background: var(--blue); color: #fff; font-weight: 700; }
+.ctrl.animated .cl .fb { background: var(--blue); color: #fff; font-weight: 700; }
 /* a fader as on the APC, up is more. A drag moves it from where it is, wherever the finger lands: a touch alone changes nothing */
 .vf { position: relative; width: 100%; height: clamp(120px, 21vh, 220px); touch-action: none; cursor: ns-resize; outline: none; }
 .vf::before, .vf .fill { content: ""; position: absolute; left: 50%; width: 8px; margin-left: -4px; bottom: 0; border-radius: 4px; }

@@ -1,6 +1,6 @@
 {
-  "anims": {},
-  "animsOff": {},
+  "animations": {},
+  "lastAnimations": {},
   "beat": null,
   "brightness": {},
   "cap": {},
@@ -70,7 +70,7 @@
       "shader/size": 0.5169
     }
   },
-  "presetAnims": {},
+  "presetAnimations": {},
   "presets": {
     "09-tixy-organic-blob": {
       "1": {

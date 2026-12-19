@@ -48,7 +48,7 @@ impl Controls {
         for (name, value) in self.state.values(id) {
             source.set_param(&name, self.for_source(value));
         }
-        source.set_follows(&self.beat, self.follows_of(id));
+        source.set_animations(&self.beat, self.animations_of(id));
     }
 
     /// `value` as a source takes it (laterna-core's `for_source`: a file of the show's folder as its full path).

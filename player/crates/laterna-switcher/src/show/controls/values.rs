@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use laterna_core::show::hue;
-use laterna_core::show::state::{Follows, PRESETS, Values};
+use laterna_core::show::state::{Animations, PRESETS, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 
 use super::controls::Controls;
@@ -30,10 +30,10 @@ impl Controls {
         if !defs.iter().any(|p| p.kind == ParamKind::Color) {
             return BTreeMap::new();
         }
-        let (values, follows) = (self.state.values(id), self.follow_values(id));
+        let (values, animations) = (self.state.values(id), self.animation_values(id));
         let set = self.hues.lock();
         let pos = |param: &Param| {
-            let now = follows.get(&param.name).or(values.get(&param.name)).unwrap_or(&param.default).as_color()?;
+            let now = animations.get(&param.name).or(values.get(&param.name)).unwrap_or(&param.default).as_color()?;
             Some((param.name.clone(), hue::pos(now, set.get(&(id.to_string(), param.name.clone())))))
         };
         defs.iter().filter(|p| p.kind == ParamKind::Color).filter_map(pos).collect()
@@ -68,7 +68,7 @@ impl Controls {
 
     /// Back to the defaults, nothing animated.
     pub fn reset(&self, id: &str) {
-        self.set_follows(id, Follows::new());
+        self.set_animations(id, Animations::new());
         self.set_all(id, Values::new());
     }
 
@@ -85,8 +85,8 @@ impl Controls {
 
     /// Recalls slot `slot` (an empty slot does nothing).
     pub fn recall_preset(&self, id: &str, slot: usize) {
-        if let Some((values, follows)) = self.state.read(|state| state.preset(id, slot)) {
-            self.set_follows(id, follows);
+        if let Some((values, animations)) = self.state.read(|state| state.preset(id, slot)) {
+            self.set_animations(id, animations);
             self.set_all(id, values);
         }
     }

@@ -1,6 +1,6 @@
 {
-  "anims": {},
-  "animsOff": {},
+  "animations": {},
+  "lastAnimations": {},
   "beat": null,
   "brightness": {},
   "cap": {
@@ -23,7 +23,7 @@
     "video/01-bg-gradient"
   ],
   "values": {},
-  "presetAnims": {},
+  "presetAnimations": {},
   "presets": {},
   "autoRestart": {},
   "roles": {

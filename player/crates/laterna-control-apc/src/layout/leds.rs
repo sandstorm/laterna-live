@@ -1,4 +1,4 @@
-//! The `Snapshot` as the APC's lights: the pads, the round buttons on the right, and the follow buttons over the
+//! The `Snapshot` as the APC's lights: the pads, the round buttons on the right, and the animation buttons over the
 //! faders.
 
 use std::time::Instant;
@@ -103,15 +103,15 @@ impl Layout {
     /// Over each fader: its value follows the beat (on) or the sound (blinks); with Shift: the DSKs on air.
     fn fader_buttons(&self, view: &ApcView) -> Vec<Led> {
         let me = &view.show.mes[view.me].view;
-        let follows = view.selected().map(|id| view.show.state.follows(&id)).unwrap_or_default();
+        let animations = view.selected().map(|id| view.show.state.animations(&id)).unwrap_or_default();
         let key_on_air = |k: usize| me.dsks.get(k).map(|key| button_light(key.shows(), key.tie)).unwrap_or(ButtonLight::Off);
         let mut out = vec![];
         for (k, target) in view.targets().iter().take(8).enumerate() {
             let light = match target {
                 _ if self.shift => key_on_air(k),
                 Some(Target::Param { name, .. } | Target::Hue { name, .. }) => {
-                    let by_sound = follows.get(name).is_some_and(|follow| follow.mode() == "audio");
-                    button_light(follows.contains_key(name), by_sound)
+                    let by_sound = animations.get(name).is_some_and(|animation| animation.mode() == "audio");
+                    button_light(animations.contains_key(name), by_sound)
                 }
                 _ => ButtonLight::Off,
             };
