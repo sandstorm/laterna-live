@@ -3,8 +3,6 @@
 //! GLES3. The conformance suite compares it frame by frame with the real cables runtime. `patch::Patch` is a patch as
 //! Laterna Live content.
 
-#![allow(dead_code)] // parts of the CGL port are not used by the current op set yet
-
 // laterna-core's modules under their old paths (`crate::gl`, …), for the port's own code
 use laterna_core::{audio, gl, image};
 #[cfg(test)]

@@ -18,8 +18,8 @@ enum Uni {
     Bool(PortId),
     /// vec2/3/4: one float port per component
     Vec(Vec<PortId>),
-    /// float[n] and mat4: array ports (not sent: the player has no array/matrix uniform values)
-    Array(PortId),
+    /// float[n] and mat4: array ports (not sent: the player has no array/matrix uniform values); only the port is created
+    Array,
     Tex(PortId),
 }
 
@@ -91,8 +91,8 @@ impl CustomShader {
                     match ty {
                         "float" if !self.has_input(&uni) => {
                             if array_len.is_some() {
-                                let p = add(e, &uni, Kind::Array, Value::None);
-                                self.uniforms.push((uni, Uni::Array(p)));
+                                add(e, &uni, Kind::Array, Value::None);
+                                self.uniforms.push((uni, Uni::Array));
                             } else {
                                 let p = add(e, &uni, Kind::Value, Value::Num(0.0));
                                 e.cgl.shaders[self.shader].add_uniform(Stage::Undeclared, &uni, UniformValue::F1(0.0));
@@ -110,8 +110,8 @@ impl CustomShader {
                             self.uniforms.push((uni, Uni::Bool(p)));
                         }
                         "mat4" if !self.has_input(&uni) => {
-                            let p = add(e, &uni, Kind::Array, Value::None);
-                            self.uniforms.push((uni, Uni::Array(p)));
+                            add(e, &uni, Kind::Array, Value::None);
+                            self.uniforms.push((uni, Uni::Array));
                         }
                         "sampler2D" | "samplerCube" if !self.has_input(&uni) => {
                             let p = add(e, &uni, Kind::Object, Value::None);

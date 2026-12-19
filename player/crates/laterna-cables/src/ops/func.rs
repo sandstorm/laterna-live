@@ -92,9 +92,6 @@ impl Cx<'_> {
     pub fn trig(&mut self, i: usize) {
         self.e.trigger(self.p[i]);
     }
-    pub fn linked(&self, i: usize) -> bool {
-        self.e.is_linked(self.p[i])
-    }
     pub fn port(&self, i: usize) -> PortId {
         self.p[i]
     }
