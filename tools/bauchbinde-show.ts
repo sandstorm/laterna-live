@@ -288,8 +288,9 @@ const bus = join(out, "video");
 // layout.json (the control page's sections, columns and stars) and the routing in show.json ("outputs", set on the
 // Outputs page) are the operator's: kept
 const layout = existsSync(join(bus, "layout.json")) ? readFileSync(join(bus, "layout.json")) : null;
-// the show's layout (pool layout version 3, <show>/layout.json) too
+// the show's state (<show>/state.json; before: <show>/layout.json, version 3) too
 const showLayout = existsSync(join(out, "layout.json")) ? readFileSync(join(out, "layout.json")) : null;
+const showState = existsSync(join(out, "state.json")) ? readFileSync(join(out, "state.json")) : null;
 let outputs: unknown[] = [];
 try { outputs = JSON.parse(readFileSync(join(out, "show.json"), "utf8")).outputs ?? []; } catch {}
 rmSync(out, { recursive: true, force: true });
@@ -309,4 +310,5 @@ for (const s of STYLES) {
 }
 if (layout) writeFileSync(join(bus, "layout.json"), layout);
 if (showLayout) writeFileSync(join(out, "layout.json"), showLayout);
+if (showState) writeFileSync(join(out, "state.json"), showState);
 console.log(`wrote ${BACKGROUNDS.length} backgrounds and ${STYLES.length} lower thirds to ${bus}`);

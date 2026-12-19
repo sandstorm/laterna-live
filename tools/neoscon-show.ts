@@ -437,8 +437,9 @@ const scenes: Scene[] = [
   ...SHADERTOY_AUDIO.map(([name, dir, fixes]): Scene => [name, shadertoyFrag(dir, fixes, true), { bpm: BPM }, "audio"]),
 ];
 
-// layout.json (the control page's columns: order and stars) is the operator's: kept
+// state.json (and the older layout.json: the control page's columns, values, presets) is the operator's: kept
 const layout = existsSync(join(out, "layout.json")) ? readFileSync(join(out, "layout.json")) : null;
+const state = existsSync(join(out, "state.json")) ? readFileSync(join(out, "state.json")) : null;
 rmSync(out, { recursive: true, force: true });
 scenes.forEach(([name, frag, values, kind], i) => {
   const dir = join(out, `${String(i + 1).padStart(2, "0")}-${name}`);
@@ -452,4 +453,5 @@ KEYS.forEach(([name, files, make], i) => {
   writeFileSync(join(dir, "patch.json"), JSON.stringify(make(), null, 1) + "\n");
 });
 if (layout) writeFileSync(join(out, "layout.json"), layout);
+if (state) writeFileSync(join(out, "state.json"), state);
 console.log(`wrote ${scenes.length} scenes and ${KEYS.length} keys to ${out}`);
