@@ -112,7 +112,7 @@ pub enum ValueCommand {
     /// every value back to its default
     Reset,
     Randomize,
-    /// a content parameter set live in the running copies, not kept (the editor: "port/<op>/<port>")
+    /// a source parameter set live in the running copies, not kept (the editor: "port/<op>/<port>")
     Live { param: String, value: Value },
 }
 

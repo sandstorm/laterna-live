@@ -16,7 +16,7 @@ use parking_lot::Mutex;
 use serde_json::{json, Value};
 
 use crate::beat::{Beat, Ends, Follow};
-use crate::show_state::for_content;
+use crate::show_state::for_source;
 use crate::source::{SourceThread, Status, AUDIO};
 use crate::sources::SourceRegistry;
 use crate::state::State;
@@ -27,7 +27,7 @@ pub struct Controls {
     sources: Arc<SourceRegistry>,
     /// the show's beat and sound, which values can follow
     pub beat: Arc<Beat>,
-    /// per id: the controls its content offers (with the file's save time they were read for)
+    /// per id: the controls its source offers (with the file's save time they were read for)
     defs: Mutex<HashMap<String, (Option<SystemTime>, Vec<Param>)>>,
     /// per id: the scene file's save time
     saved: Cached<Option<SystemTime>>,
@@ -53,13 +53,13 @@ impl Controls {
     /// The values set and what they follow, for a new source of `id`.
     fn prime(&self, id: &str, s: &SourceThread) {
         for (n, v) in self.state.values(id) {
-            s.set_param(&n, self.for_content(v));
+            s.set_param(&n, self.for_source(v));
         }
         s.set_follows(&self.beat, self.follows_of(id));
     }
 
-    fn for_content(&self, v: Value) -> Value {
-        for_content(self.catalog.root(), v)
+    fn for_source(&self, v: Value) -> Value {
+        for_source(self.catalog.root(), v)
     }
 
     /// The controls of the scene `id`: first, for every scene, how strongly the sound moves it; then its own.
@@ -68,7 +68,7 @@ impl Controls {
         std::iter::once(audio).chain(self.own_params(id)).collect()
     }
 
-    /// The scene's own controls: what its running content offers, an ISF file's inputs, else none known yet (a cables
+    /// The scene's own controls: what its running source offers, an ISF file's inputs, else none known yet (a cables
     /// patch's variables show once it ran).
     pub fn own_params(&self, id: &str) -> Vec<Param> {
         let Some(e) = self.catalog.find(id) else { return vec![] };
@@ -91,7 +91,7 @@ impl Controls {
         d
     }
 
-    /// Whether the controls of `id` are known (an ISF file's, or its content loaded once): none known means none.
+    /// Whether the controls of `id` are known (an ISF file's, or its source loaded once): none known means none.
     pub fn params_known(&self, id: &str) -> bool {
         self.defs.lock().contains_key(id)
     }
@@ -136,7 +136,7 @@ impl Controls {
             let fixed = self.state.values(id).get(name).cloned().or_else(|| self.param_defs(id).iter().find(|p| p.name == name).map(|p| p.default.clone()));
             if let Some(v) = fixed {
                 for s in self.sources.running(id) {
-                    s.set_param(name, self.for_content(v.clone()));
+                    s.set_param(name, self.for_source(v.clone()));
                 }
             }
         }
@@ -201,7 +201,7 @@ impl Controls {
             self.state.change(|s| s.set_value(id, name, v.clone()));
         }
         for s in self.sources.running(id) {
-            s.set_param(name, self.for_content(v.clone()));
+            s.set_param(name, self.for_source(v.clone()));
         }
     }
 
@@ -241,7 +241,7 @@ impl Controls {
         for p in defs.iter().filter(|p| p.kind != ParamKind::Event) {
             let v = values.get(&p.name).cloned().unwrap_or_else(|| p.default.clone());
             for s in &running {
-                s.set_param(&p.name, self.for_content(v.clone()));
+                s.set_param(&p.name, self.for_source(v.clone()));
             }
         }
         self.state.change(|s| s.set_values(id, values));

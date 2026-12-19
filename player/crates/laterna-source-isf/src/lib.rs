@@ -1,4 +1,4 @@
-//! ISF (Interactive Shader Format, Vidvox; used by VDMX, HeavyM, …) shaders as live content. A shader folder holds
+//! ISF (Interactive Shader Format, Vidvox; used by VDMX, HeavyM, …) shaders as live sources. A shader folder holds
 //! `<name>.fs` (and optionally `<name>.vs`) plus the images it imports. Supported: the inputs event, bool, long,
 //! float, point2D, color (controls, see `Source::params`), image (a file named after the input in the folder),
 //! audio / audioFFT (the machine's audio input); several passes with targets, persistent and float buffers,

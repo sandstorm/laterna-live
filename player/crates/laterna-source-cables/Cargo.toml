@@ -2,7 +2,7 @@
 name = "laterna-source-cables"
 version = "0.1.0"
 edition = "2021"
-description = "cables.gl rebuilt in Rust, as Laterna Live content: the patch engine, its ops and shaders"
+description = "cables.gl rebuilt in Rust, as a Laterna Live source: the patch engine, its ops and shaders"
 
 [features]
 default = ["video"]

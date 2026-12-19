@@ -2,12 +2,12 @@
 
 **One interface for anything that draws frames (a cables patch, an ISF shader, Shadertoy): the `Source` trait.**
 
-Source: this crate is only the interface. Each kind of content implements it; whoever plays one holds a
+Source: this crate is only the interface. Each kind of source implements it; whoever plays one holds a
 `Box<dyn Source>` and needs nothing else. It has no GL dependency.
 
 ## Source, briefly
 
-A **content** is something that draws a picture for a given time. The one who drives it asks for frame after frame,
+A **source** is something that draws a picture for a given time. The one who drives it asks for frame after frame,
 each with its time in seconds since the start, and says where to draw: a GL framebuffer, passed as its number (a
 `u32` name in the GL context that is current on the calling thread, see `laterna-base-gl`).
 
@@ -17,7 +17,7 @@ time:     0.00     0.02     0.04     0.06   … seconds (50 frames per second)
 frame():  ▣        ▣        ▣        ▣      each call draws one picture into the framebuffer `fbo`
 ```
 
-Besides that, a content has **controls** (`Param`): a name, a kind and a default. Their values are JSON:
+Besides that, a source has **controls** (`Param`): a name, a kind and a default. Their values are JSON:
 
 ```rust
 use laterna_source::{Param, ParamKind};
@@ -32,7 +32,7 @@ let speed = Param {
 let value = json!(2.5); // a value for it
 ```
 
-A driver runs each content on a thread of its own: it opens the file as a `Box<dyn Source>`, calls `set_live()`, then
+A driver runs each source on a thread of its own: it opens the file as a `Box<dyn Source>`, calls `set_live()`, then
 `frame(time, fbo)` once per frame. It shows `params()` as controls and sends their values back through `set_param`.
 
 ## Core Idea
@@ -42,7 +42,7 @@ A driver runs each content on a thread of its own: it opens the file as a `Box<d
  time, fbo ─┼─► frame(time, fbo) ──────────────────────────► a picture in fbo │
  name, JSON ┼─► set_param(name, &value)   (from the next frame on)            │
             │   params() ──────────────────────────────────► Vec<Param> ──────┼─► controls to show (Param::to_json)
-            │   number("outSeconds") ──────────────────────► Option<f64> ─────┼─► a number the content publishes
+            │   number("outSeconds") ──────────────────────► Option<f64> ─────┼─► a number the source publishes
             │   take_log(), note() ────────────────────────► lines for the log┼─► your log
             └────────────────────────────────────────────────────────────────┘
 ```
@@ -51,40 +51,40 @@ Only `frame` is required; every other method has a default that does nothing.
 
 ## Input: what the driver calls
 
-With the content's GL context current on the calling thread:
+With the source's GL context current on the calling thread:
 
 ```rust
-fn drive(content: &mut dyn laterna_source::Source, fbo: u32) {
-    content.set_live();                                  // once, after loading: a stuck frame panics, not blocks
-    content.set_param("speed", &serde_json::json!(2.5)); // whenever a control's value changes
+fn drive(source: &mut dyn laterna_source::Source, fbo: u32) {
+    source.set_live();                                  // once, after loading: a stuck frame panics, not blocks
+    source.set_param("speed", &serde_json::json!(2.5)); // whenever a control's value changes
     for k in 0..3 {
-        content.frame(k as f64 / 50.0, fbo);             // 50 frames per second, into fbo
+        source.frame(k as f64 / 50.0, fbo);             // 50 frames per second, into fbo
     }
 }
 ```
 
 The JSON of a value, by `ParamKind`: `Float` a number, `Bool` a bool, `Choice` one of its `values`, `Color`
 `[r, g, b, a]` (0..1), `Point` `[x, y]`, `Text` a string, `Event` `true` for one frame, `Image` a file name in the
-content's folder or `"show:<path>"`.
+source's folder or `"show:<path>"`.
 
 ## Output: what comes back
 
 ```rust
-fn report(content: &mut dyn laterna_source::Source) {
-    for p in content.params() {
+fn report(source: &mut dyn laterna_source::Source) {
+    for p in source.params() {
         println!("{}", p.to_json()); // {"default":1.0,"kind":"float","label":"Speed","max":4.0,"min":0.0,"name":"speed"}
     }
-    let out = content.number("outSeconds"); // Some(1.5): a cables patch's number variable
-    for line in content.take_log() {        // what went wrong since the last call
+    let out = source.number("outSeconds"); // Some(1.5): a cables patch's number variable
+    for line in source.take_log() {        // what went wrong since the last call
         eprintln!("{line}");
     }
-    if let Some(n) = content.note() {       // "unsupported: …": what it can't do
+    if let Some(n) = source.note() {       // "unsupported: …": what it can't do
         eprintln!("{n}");
     }
 }
 ```
 
-## Example: a content of your own
+## Example: a source of your own
 
 ```rust
 use laterna_source::{Source, Param, ParamKind};

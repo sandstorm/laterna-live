@@ -1,4 +1,4 @@
-//! The content kinds a show folder can hold (source_kinds.rs) as laterna-core's `SourceLoader`.
+//! The source kinds a show folder can hold (source_kinds.rs) as laterna-core's `SourceLoader`.
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;

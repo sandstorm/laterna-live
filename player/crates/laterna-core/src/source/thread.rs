@@ -1,4 +1,4 @@
-//! A source's thread: loads the content, then renders a frame per tick it is asked for (`Renderer::frame`) into the
+//! The thread that runs a source: loads it, then renders a frame per tick it is asked for (`Renderer::frame`) into the
 //! frame ring, until the handle is dropped; then it frees what it made.
 
 use std::sync::Arc;
@@ -40,8 +40,8 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), 
     }
     drop(guard);
     let load_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let note = r.content.as_ref().and_then(|c| c.note());
-    sh.state.lock().params = r.content.as_ref().map(|c| c.params()).unwrap_or_default();
+    let note = r.source.as_ref().and_then(|c| c.note());
+    sh.state.lock().params = r.source.as_ref().map(|c| c.params()).unwrap_or_default();
     log::info!("loaded {} ({:.0} ms){}", spec.name, load_ms, note.as_ref().map(|n| format!(", {}", n)).unwrap_or_default());
     let mut failed = None;
     loop {
@@ -56,7 +56,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), 
                 break;
             }
         }
-        if let Some(c) = r.content.as_mut() {
+        if let Some(c) = r.source.as_mut() {
             for l in c.take_log() {
                 log::info!("{}: {}", spec.name, l);
             }
@@ -70,12 +70,12 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), 
     }
     if let Some(e) = failed {
         // the MEs may still show its last frame, so its ring stays until the last one lets go of it; what the
-        // content itself holds is freed now
+        // source itself holds is freed now
         sh.state.lock().status = Status::Failed(e.clone());
         if !r.first {
             log::warn!("{}: {} (its last frame stays; cue it again for a new copy)", spec.name, e);
         }
-        r.drop_content();
+        r.drop_source();
         let mut s = sh.state.lock();
         while !s.quit {
             sh.wake.wait(&mut s);
@@ -85,12 +85,12 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), 
     Ok(())
 }
 
-/// A loaded content with its GL objects and where it is in time.
+/// A loaded source with its GL objects and where it is in time.
 struct Renderer {
     ctx: OffscreenGlContext,
     loader: Arc<dyn SourceLoader>,
-    content: Option<Box<dyn Source>>,
-    /// what the content renders into, at the render size
+    source: Option<Box<dyn Source>>,
+    /// what the source renders into, at the render size
     work: RenderTarget,
     /// the frame ring's textures, at the output size
     ring: Vec<RenderTarget>,
@@ -123,19 +123,19 @@ struct Renderer {
 }
 
 impl Renderer {
-    /// The content of `spec` with its work target at the render size, the ring at the output size.
+    /// The source of `spec` with its work target at the render size, the ring at the output size.
     fn load(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<Renderer, String> {
         let (w, h) = spec.size;
         let (rw, rh) = spec.scale.of(w, h);
         let ctx = OffscreenGlContext::new_shared(&group, rw, rh)?;
         let made = catch(|| -> Result<_, String> {
-            let mut content = spec.loader.load(&ctx, &spec.file)?;
-            content.set_live();
+            let mut source = spec.loader.load(&ctx, &spec.file)?;
+            source.set_live();
             let work = RenderTarget::new(&ctx.gl, rw, rh)?;
             let ring = (0..RING).map(|_| RenderTarget::new(&ctx.gl, w, h)).collect::<Result<Vec<_>, _>>()?;
-            Ok((content, work, ring))
+            Ok((source, work, ring))
         });
-        let (content, work, ring) = match made.and_then(|r| r) {
+        let (source, work, ring) = match made.and_then(|r| r) {
             Ok(v) => v,
             Err(e) => {
                 ctx.destroy();
@@ -151,7 +151,7 @@ impl Renderer {
         Ok(Renderer {
             ctx,
             loader: spec.loader.clone(),
-            content: Some(content),
+            source: Some(source),
             work,
             ring,
             size: (w, h),
@@ -202,7 +202,7 @@ impl Renderer {
         true
     }
 
-    /// One tick: the content renders (unless capped and not due), its frame goes into the ring and is published.
+    /// One tick: the source renders (unless capped and not due), its frame goes into the ring and is published.
     fn frame(&mut self, sh: &ThreadLink) -> Result<(), String> {
         // capped: render once the interval is over (a little early rather than a tick late)
         let interval = if self.cap.fps > 0.0 { 1.0 / self.cap.fps as f64 } else { 0.0 };
@@ -248,7 +248,7 @@ impl Renderer {
         if due {
             self.meter.add(ms as f32, (thread_cpu_ms() - cpu) as f32, turn_ms);
         }
-        let out = self.content.as_ref().and_then(|c| c.number("outSeconds")).filter(|n| *n > 0.0);
+        let out = self.source.as_ref().and_then(|c| c.number("outSeconds")).filter(|n| *n > 0.0);
         let mut s = sh.state.lock();
         s.busy = None;
         s.out_seconds = out;
@@ -261,7 +261,7 @@ impl Renderer {
         Ok(())
     }
 
-    /// The content renders its frame into `work`, with the values set since and those that follow the beat.
+    /// The source renders its frame into `work`, with the values set since and those that follow the beat.
     fn draw(&mut self) -> Result<(), String> {
         let time = if self.first { 0.0 } else { (self.tick.time - self.start).max(0.0) };
         let (level, loader) = (&mut self.level, &self.loader);
@@ -279,12 +279,12 @@ impl Renderer {
             let now = b.now(self.tick.time + a);
             self.vars.extend(self.follows.iter().map(|(n, f)| (n.clone(), f.value(n, &now, self.level))));
         }
-        let (content, vars, fbo) = (self.content.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
+        let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
         catch(|| {
             for (n, v) in vars.drain(..) {
-                content.set_param(&n, &v);
+                source.set_param(&n, &v);
             }
-            content.frame(time, fbo);
+            source.frame(time, fbo);
         })
     }
 
@@ -346,11 +346,11 @@ impl Renderer {
         Ok(())
     }
 
-    /// Frees what the content holds (in a turn; a crash in it is left out).
-    fn drop_content(&mut self) {
+    /// Frees what the source holds (in a turn; a crash in it is left out).
+    fn drop_source(&mut self) {
         let _turn = self.ctx.turn();
-        let content = self.content.take();
-        let _ = catch(|| drop(content));
+        let source = self.source.take();
+        let _ = catch(|| drop(source));
     }
 
     /// Frees what this source made (textures are shared: they would outlive the context).
@@ -359,7 +359,7 @@ impl Renderer {
         if turn.is_none() {
             self.ctx.make_current_surfaceless();
         }
-        drop(self.content.take());
+        drop(self.source.take());
         let g = &self.ctx.gl;
         if let Some(gt) = self.gpu.as_mut() {
             gt.delete();

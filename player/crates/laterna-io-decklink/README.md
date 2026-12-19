@@ -61,7 +61,7 @@ let mut outs = DeckLinkOutput::open_all(&["0:1080p50:fill", "1:1080p50:key"])?;
 let (w, h) = outs[0].size().unwrap(); // 1920 x 1080: the context must have the mode's size
 let ctx = OffscreenGlContext::new(w, h)?;
 for index in 1..=250 {
-    // what a content would draw: red at alpha 0.5 (premultiplied, as cables renders: rgb already times alpha)
+    // what a source would draw: red at alpha 0.5 (premultiplied, as cables renders: rgb already times alpha)
     unsafe {
         (ctx.gl.BindFramebuffer)(FRAMEBUFFER, ctx.fbo);
         (ctx.gl.ClearColor)(0.5, 0.0, 0.0, 0.5);

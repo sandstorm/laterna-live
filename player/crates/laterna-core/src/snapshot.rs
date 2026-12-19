@@ -170,7 +170,7 @@ pub struct SceneInfo {
     pub kind: &'static str,
     /// its controls (the first, for every scene: how strongly the sound moves it)
     pub params: Vec<Param>,
-    /// the controls are those its running content offers (a cables patch's are known once it ran)
+    /// the controls are those its running source offers (a cables patch's are known once it ran)
     pub params_known: bool,
     /// the values that follow something, as they are now
     pub follow_values: Values,

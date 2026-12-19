@@ -1,6 +1,6 @@
 # laterna-source-isf
 
-**ISF shaders as live content: their inputs become controls, their passes run every frame.**
+**ISF shaders as live sources: their inputs become controls, their passes run every frame.**
 
 Source: a `laterna_source::Source`. It loads a `.fs` file (or ISF source text) and draws its frames into a
 framebuffer you give it.

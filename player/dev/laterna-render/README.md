@@ -2,7 +2,7 @@
 
 **Frames of a patch or shader as PNG files, on a fixed clock; frame times; the list of ported ops.**
 
-A development binary, next to `laterna`: no switcher, no window, no outputs. It links only the content crates and
+A development binary, next to `laterna`: no switcher, no window, no outputs. It links only the source crates and
 laterna-base-gl / -media.
 
 ## The frame protocol, briefly

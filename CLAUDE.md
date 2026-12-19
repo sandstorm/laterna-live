@@ -102,7 +102,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`), `-base-log` (the `log` crate's
     logger: the last lines in a ring, stderr, a file);
-  - `content`: `laterna-source` (the `Source` trait, `Param`), `-source-cables` (cables.gl in Rust: engine, ops,
+  - `source`: `laterna-source` (the `Source` trait, `Param`), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
     JSON, `layers`, `route`) and the switcher that plays it: `show::Show` (`state`, `sources`, `controls`, `costs`,
@@ -126,7 +126,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `Command`, `Snapshot` to page JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (CLI, the output
-  factory, the switcher's `Config` and ports), `source_loader.rs` (`SourceKinds`: the three content crates as
+  factory, the switcher's `Config` and ports), `source_loader.rs` (`SourceKinds`: the three source crates as
   `SourceLoader`), `show_folder.rs` (a show folder as `Show`), `surfaces.rs` (the control page, editor, APC, sound
   input and thumbnails started beside the switcher, `Workers` dropped in reverse order), `logger.rs` (the log file),
   `restart.rs` (new MEs: start the process again), `thumbnails.rs`, `beat_listener.rs` (the sound input for `Beat`),
@@ -135,6 +135,6 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   `Command`s), `windows.rs` (the `Windows` port: output windows and their displays), `multiview.rs` (presents core's
   `Multiview`, `--snap`, a test run's verdict).
   The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
-  bench, list-ops) links only content + base. Diagnostics are cargo examples in the crate they test
+  bench, list-ops) links only source + base. Diagnostics are cargo examples in the crate they test
   (`laterna-source-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
   runs them all.

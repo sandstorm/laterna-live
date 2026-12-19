@@ -1,6 +1,6 @@
 # laterna-source-shadertoy
 
-**Shadertoy code as live content, pasted as it is.**
+**Shadertoy code as a live source, pasted as it is.**
 
 Source: a `laterna_source::Source`. It wraps Shadertoy code into an ISF shader and lets `laterna-source-isf`
 run it.

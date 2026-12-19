@@ -2,7 +2,7 @@
 name = "laterna-core"
 version = "0.1.0"
 edition = "2021"
-description = "A live show of scenes: its data, and the MEs that load, mix, key and send its scenes to outputs. Ports for content, outputs, storage; no files, sockets or devices"
+description = "A live show of scenes: its data, and the MEs that load, mix, key and send its scenes to outputs. Ports for sources, outputs, storage; no files, sockets or devices"
 
 [dependencies]
 laterna-algo-beat = { path = "../laterna-algo-beat" }

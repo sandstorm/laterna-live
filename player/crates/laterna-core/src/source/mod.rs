@@ -14,11 +14,11 @@
 //! cheap blend per tick instead of the whole scene. Each second the source sums up its cost (CPU ms per frame,
 //! frames rendered) for control surfaces.
 //!
-//! A scene that crashes (a panic in its content) takes only itself down: its status is Failed, its last frame stays for
+//! A scene that crashes (a panic in its source) takes only itself down: its status is Failed, its last frame stays for
 //! the MEs that show it, and loading the scene again makes a new source. Not caught: a stack overflow, a crash in
 //! the GL driver or a decoder.
 //!
-//! A scene that hangs: content that runs live ends endless loops itself (`Source::set_live`). A thread stuck anywhere
+//! A scene that hangs: a source that runs live ends endless loops itself (`Source::set_live`). A thread stuck anywhere
 //! else (a video, the GL driver) cannot be ended: `stuck` says so, its last frame stays, and cueing the scene again
 //! loads a new copy. With serialized GL it can hold the GL turn, and then all MEs wait for it.
 //!
@@ -495,7 +495,7 @@ mod tests {
 
     /// A value set before the scene loaded reaches its first frame; its controls are known once it loaded.
     #[test]
-    fn values_reach_the_content() {
+    fn values_reach_the_source() {
         let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = spawn("glow", GLOW, (16, 16), RenderScale::default(), false, &gl);

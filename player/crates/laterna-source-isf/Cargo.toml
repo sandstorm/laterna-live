@@ -2,7 +2,7 @@
 name = "laterna-source-isf"
 version = "0.1.0"
 edition = "2021"
-description = "ISF (Interactive Shader Format) shaders as live content: header, inputs, passes, persistent buffers, images, audio"
+description = "ISF (Interactive Shader Format) shaders as live sources: header, inputs, passes, persistent buffers, images, audio"
 
 [dependencies]
 laterna-algo-spectrum = { path = "../laterna-algo-spectrum" }

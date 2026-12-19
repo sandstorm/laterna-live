@@ -40,7 +40,7 @@ clock ticks the MEs together.
 
 ## Input
 
-The ports, implemented once: scenes to content, routes to outputs, the state and the config kept, the windows.
+The ports, implemented once: scenes to sources, routes to outputs, the state and the config kept, the windows.
 
 ```rust
 impl SourceLoader for MyKinds {
@@ -89,7 +89,7 @@ use laterna_core::switcher::{Config, Ports, Switcher};
 use laterna_core::testing::{recorded, recording_outputs, TestLoader, RED};
 
 fn main() -> Result<(), String> {
-    // One group with one scene; its file names the test content that fills red.
+    // One group with one scene; its file names the test source that fills red.
     let groups = vec![Group { name: "led".into(), folder: "show/led".into(), restart: None }];
     let scenes = vec![Scene { id: "led/01-red".into(), name: "01-red".into(), group: 0, file: format!("show/led/01-red/{}", RED).into() }];
     let catalog = Catalog::fixed("show".into(), groups, scenes);
@@ -116,7 +116,7 @@ fn main() -> Result<(), String> {
 }
 ```
 
-`testing` (always built) has the `TestLoader` contents (red, a control, a crash, a hang), a show of them, recording
+`testing` (always built) has the `TestLoader` sources (red, a control, a crash, a hang), a show of them, recording
 outputs, and `store::testing` a `MemoryStore` and `MemoryConfig`. Depends on `laterna-base-gl`, `laterna-base-media`
 (the pixel font of the test picture and the multiview), `laterna-base-log` (the lines tests read back),
 `laterna-source`, `laterna-algo-frametime`, `laterna-algo-beat`, serde, arc-swap, parking_lot, thiserror and log.

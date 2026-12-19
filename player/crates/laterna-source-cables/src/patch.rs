@@ -1,4 +1,4 @@
-//! A cables patch as live content (`laterna_source::Source`): its variables and its shaders' uniforms become
+//! A cables patch as a live source (`laterna_source::Source`): its variables and its shaders' uniforms become
 //! controls, its number variables the numbers it publishes.
 
 use std::path::Path;
@@ -13,7 +13,7 @@ use laterna_source::{Source, Param, ParamKind};
 /// not controls.
 pub const SWITCHER_VARS: [&str; 2] = ["onAir", "outSeconds"];
 
-/// A cables patch as content.
+/// A cables patch as a source.
 pub struct Patch {
     pub engine: Engine,
     /// the engine's clock at time 0 (the frame protocol starts at 10 s)

@@ -73,7 +73,7 @@ pub enum Cmd {
     Me(MeCommand),
     /// a scene was saved in the editor: its id ("pgm:" first: reload it on air too)
     Saved(String),
-    /// a value edited in the editor (a content param, e.g. "port/<op>/<port>") for the copies of `scene` here;
+    /// a value edited in the editor (a source param, e.g. "port/<op>/<port>") for the copies of `scene` here;
     /// those on air (PGM, a key on) only with `on_air`
     Edit { scene: String, param: String, value: serde_json::Value, on_air: bool },
     /// the output window shown (presented by the ME from now on) or hidden (None)

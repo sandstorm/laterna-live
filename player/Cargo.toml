@@ -1,15 +1,15 @@
 # The workspace. Crates are named laterna-<group>-<what> and lie flat in crates/ (docs/agent-notes/restructure-2026-12-19.md):
 #   algo     pure algorithms, values in and out, nothing of ours: beat, frametime, keyframes, spectrum
 #   base     what any audio / video program needs: gl (EGL + GLES3, contexts, packing), media (images, audio, video)
-#   content  the Source port (laterna-source) and one crate per kind: cables, isf, shadertoy
+#   source   the Source port (laterna-source) and one crate per kind: cables, isf, shadertoy
 #   core     the centre: the show's data (config, scenes, state) and the switcher (sources, MEs, mixer); ports for
-#            content, outputs, storage
+#            sources, outputs, storage
 #   store    where a show is kept, implementing core's Store: folder (show.json, state.json)
 #   io       outputs through devices, implementing core's Output: decklink, syphon
 #   control  what operates the switcher, sending core's Commands and reading its Snapshot: web (the pages), apc (the
 #            controller), editor (the cables editor's backend)
 # This package is the laterna binary (switcher, outputs, wiring); dev/laterna-render renders for
-# conformance, thumbnails and stills (content crates only). The binary and target/ stay here.
+# conformance, thumbnails and stills (source crates only). The binary and target/ stay here.
 [workspace]
 members = [
     "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum",

@@ -1,4 +1,4 @@
-//! Shadertoy shaders as live content. A shader folder holds `image.glsl` (the code of the Image tab, pasted as it
+//! Shadertoy shaders as live sources. A shader folder holds `image.glsl` (the code of the Image tab, pasted as it
 //! is: `void mainImage(out vec4 fragColor, in vec2 fragCoord)`) and the pictures for its channels, `iChannel0.png`
 //! … `iChannel3.png` (or .jpg / .webp). The code becomes an ISF document (the channels image inputs) and runs on
 //! laterna-source-isf. Uniforms: iResolution, iTime, iTimeDelta, iFrame, iFrameRate, iDate, iMouse (always 0),

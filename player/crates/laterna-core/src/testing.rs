@@ -1,4 +1,4 @@
-//! For tests without files or devices: a `SourceLoader` whose contents fill red, follow a control,
+//! For tests without files or devices: a `SourceLoader` whose sources fill red, follow a control,
 //! crash, hang or note their times; a show of such scenes with its state in memory; outputs that keep their frames in
 //! memory; helpers to start a source and read its frame.
 
@@ -38,12 +38,12 @@ pub static STUCK_GO: AtomicBool = AtomicBool::new(false);
 pub const TIMES: &str = "times";
 static TIMES_SEEN: Mutex<Vec<f64>> = Mutex::new(Vec::new());
 
-/// The times the TIMES content rendered, since the last call.
+/// The times the TIMES source rendered, since the last call.
 pub fn times() -> Vec<f64> {
     std::mem::take(&mut *TIMES_SEEN.lock())
 }
 
-/// Loads the test contents by file name (a scene's file is `<its folder>/<content>`); a folder found by `find` shows RED.
+/// Loads the test sources by file name (a scene's file is `<its folder>/<source>`); a folder found by `find` shows RED.
 pub struct TestLoader;
 
 impl SourceLoader for TestLoader {
@@ -66,7 +66,7 @@ impl SourceLoader for TestLoader {
             CRASH => Box::new(Crash(ctx.gl, 0)),
             STUCK_AT_3 => Box::new(Stuck(0)),
             TIMES => Box::new(Times),
-            _ => return Err(format!("{}: no such test content", file.display())),
+            _ => return Err(format!("{}: no such test source", file.display())),
         })
     }
 }
@@ -151,14 +151,14 @@ impl Source for Times {
 pub fn test_show() -> (Show, Arc<MemoryStore>) {
     let root = PathBuf::from("/test");
     let groups = vec![Group { name: "video".into(), folder: root.join("video"), restart: None }];
-    let scene = |name: &str, content: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(content) };
+    let scene = |name: &str, file: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(file) };
     let scenes = vec![scene("01-red", RED), scene("02-glow", GLOW), scene("03-lt-key", RED), scene("04-red", RED)];
     let store = Arc::new(MemoryStore::default());
     let show = Show::with(Catalog::fixed(root.clone(), groups, scenes), Box::new(store.clone()), Arc::new(TestLoader), false).expect("a test show");
     (show, store)
 }
 
-/// A source of the test content `file` in `gl`'s share group.
+/// A source thread of the test source `file` in `gl`'s share group.
 pub fn spawn(name: &str, file: &str, size: (i32, i32), scale: RenderScale, held: bool, gl: &OffscreenGlContext) -> SourceThread {
     let spec = SourceSpec { name: name.into(), file: file.into(), loader: Arc::new(TestLoader), size, scale, held };
     SourceThread::spawn(spec, gl.share_group()).unwrap()

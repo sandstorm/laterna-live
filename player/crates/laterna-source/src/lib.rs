@@ -1,4 +1,4 @@
-//! What a live source shows, whatever made it: a cables patch, an ISF or a Shadertoy shader. One thread drives a
+//! The pictures of a scene, whatever makes them: a cables patch, an ISF or a Shadertoy shader. One thread drives a
 //! `Source`: it renders a frame at a time into a framebuffer, offers its controls (`params`) and takes their values,
 //! and publishes numbers (a cables patch's number variables).
 
@@ -19,11 +19,11 @@ pub enum ParamKind {
     Text,
     /// a trigger: true for one frame (ISF "event")
     Event,
-    /// an image file: its name in the content's folder (as the content names it), or "show:<path>" in the show's folder
+    /// an image file: its name in the source's folder (as the source names it), or "show:<path>" in the show's folder
     Image,
 }
 
-/// A control of a content: its value is JSON (a number, a bool, [r, g, b, a], [x, y], a string).
+/// A control of a source: its value is JSON (a number, a bool, [r, g, b, a], [x, y], a string).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Param {
     pub name: String,
@@ -63,7 +63,7 @@ impl Param {
     }
 }
 
-/// A source's picture maker, driven by one thread with its GL context current.
+/// What draws a scene's pictures, driven by one thread with its GL context current.
 pub trait Source {
     /// Renders the frame `time` seconds after the start into `fbo` (a GL framebuffer name of the current context, at
     /// the size it was loaded for).

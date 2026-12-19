@@ -1,7 +1,7 @@
 //! laterna-render: Laterna Live's development binary. Renders frames of a cables patch, an ISF or a Shadertoy shader
 //! to PNG on the protocol clock (docs/protocol.md), times frames, lists the ported ops. Callers: the conformance
 //! harness, the switcher's thumbnails (thumbnails.rs starts it from the folder of the running `laterna`), tutorial
-//! stills, ProRes renders, the corpus op table. It links only the content crates, not the switcher.
+//! stills, ProRes renders, the corpus op table. It links only the source crates, not the switcher.
 
 use clap::{Args, Parser, Subcommand};
 use laterna_source_cables::{engine, ops, Patch};
@@ -9,7 +9,7 @@ use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_base_media::png;
 use std::time::Instant;
 
-/// What a folder holds and how it becomes content: shared with the switcher (until laterna-core loads content through a SourceLoader port).
+/// What a folder holds and how it becomes a source: shared with the switcher.
 #[allow(dead_code)] // the switcher's part of it
 #[path = "../../../src/source_kinds.rs"]
 mod source_kinds;

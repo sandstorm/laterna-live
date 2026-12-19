@@ -34,8 +34,8 @@ pub const VERSION: u32 = 3;
 /// A value naming a file in the show's folder starts with this: "show:images/x.png" (an image the page uploaded).
 pub const SHOW_FILE: &str = "show:";
 
-/// A value as the content takes it: a file of the show's folder ("show:images/x.png") as its full path.
-pub fn for_content(root: &std::path::Path, v: Value) -> Value {
+/// A value as the source takes it: a file of the show's folder ("show:images/x.png") as its full path.
+pub fn for_source(root: &std::path::Path, v: Value) -> Value {
     match v.as_str().and_then(|s| s.strip_prefix(SHOW_FILE)) {
         Some(rest) => Value::String(root.join(rest).to_string_lossy().into_owned()),
         None => v,
