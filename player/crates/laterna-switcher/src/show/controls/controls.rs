@@ -1,0 +1,92 @@
+//! `Controls`: the scenes' controls as their sources offer them, and every new source primed with the values set.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use laterna_core::show::catalog::Catalog;
+use laterna_core::show::state::{for_source, State};
+use laterna_source::{Param, ParamKind};
+use parking_lot::Mutex;
+use serde_json::{json, Value};
+
+use super::cached::Cached;
+use crate::show::beat::Beat;
+use crate::source::registry::SourceRegistry;
+use crate::source::{SourceThread, Status, AUDIO};
+
+pub struct Controls {
+    pub(super) catalog: Arc<Catalog>,
+    pub(super) state: Arc<State>,
+    pub(super) sources: Arc<SourceRegistry>,
+    /// the show's beat and sound, which values can follow
+    pub beat: Arc<Beat>,
+    /// per id: the controls its source offers (with the file's save time they were read for)
+    pub(super) defs: Mutex<HashMap<String, (Option<SystemTime>, Vec<Param>)>>,
+    /// per id: the scene file's save time
+    pub(super) saved: Cached<Option<SystemTime>>,
+    pub(super) rng: Mutex<u64>,
+    /// per id and control: the colour as its fader set it
+    pub(super) hues: Mutex<HashMap<(String, String), laterna_core::show::hue::Set>>,
+}
+
+impl Controls {
+    /// Every new source of `sources` gets the values set and what they follow before its first frame.
+    pub fn new(catalog: Arc<Catalog>, state: Arc<State>, sources: Arc<SourceRegistry>, beat: Arc<Beat>) -> Arc<Controls> {
+        let rng = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1;
+        let c = Arc::new(Controls { catalog, state, sources, beat, defs: Default::default(), saved: Default::default(), rng: Mutex::new(rng), hues: Default::default() });
+        let w = Arc::downgrade(&c);
+        c.sources.on_new(Box::new(move |id, s| {
+            if let Some(c) = w.upgrade() {
+                c.prime(id, s);
+            }
+        }));
+        c
+    }
+
+    /// The values set and what they follow, for a new source of `id`.
+    pub(super) fn prime(&self, id: &str, s: &SourceThread) {
+        for (n, v) in self.state.values(id) {
+            s.set_param(&n, self.for_source(v));
+        }
+        s.set_follows(&self.beat, self.follows_of(id));
+    }
+
+    pub(super) fn for_source(&self, v: Value) -> Value {
+        for_source(self.catalog.root(), v)
+    }
+
+    /// The controls of the scene `id`: first, for every scene, how strongly the sound moves it; then its own.
+    pub fn param_defs(&self, id: &str) -> Vec<Param> {
+        let audio = Param { name: AUDIO.into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: json!(1.0) };
+        std::iter::once(audio).chain(self.own_params(id)).collect()
+    }
+
+    /// The scene's own controls: what its running source offers, an ISF file's inputs, else none known yet (a cables
+    /// patch's variables show once it ran).
+    pub fn own_params(&self, id: &str) -> Vec<Param> {
+        let Some(e) = self.catalog.find(id) else { return vec![] };
+        let mtime = self.saved.get(id, || self.sources.loader().stamp(&e.file));
+        if let Some((t, d)) = self.defs.lock().get(id) {
+            if *t == mtime {
+                return d.clone();
+            }
+        }
+        // a copy that has loaded knows (none is an answer too)
+        let running = self.sources.running(id).into_iter().find(|s| s.status() == Status::Ready).map(|s| s.params());
+        let d = match running {
+            Some(p) => p,
+            None => match self.sources.loader().params(&e.file) {
+                Some(p) => p,
+                None => return vec![],
+            },
+        };
+        self.defs.lock().insert(id.to_string(), (mtime, d.clone()));
+        d
+    }
+
+    /// Whether the controls of `id` are known (an ISF file's, or its source loaded once): none known means none.
+    pub fn params_known(&self, id: &str) -> bool {
+        self.defs.lock().contains_key(id)
+    }
+}

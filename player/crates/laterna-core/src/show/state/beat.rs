@@ -31,3 +31,17 @@ impl BeatSettings {
         BeatSettings { input: text("input", &self.input), channels, attack: secs("attack", self.attack), release: secs("release", self.release) }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn settings_are_cleaned() {
+        let s = BeatSettings::default().with(&json!({"input": "Mic", "channels": "1-2", "attack": 99}));
+        assert_eq!((s.input.as_str(), s.channels.as_str(), s.attack, s.release), ("Mic", "1-2", 5.0, 0.25));
+        assert_eq!(s.with(&json!({"channels": "x;"})).channels, "");
+        assert_eq!(BeatSettings::default().with(&serde_json::to_value(&s).unwrap()), s);
+    }
+}
