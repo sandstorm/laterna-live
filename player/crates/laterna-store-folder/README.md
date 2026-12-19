@@ -23,14 +23,14 @@ An adapter: it implements laterna-core's `Store` port and depends on `laterna-co
                                 at most 2 s after the first     old or new, never half
  flush() / drop: writes what is left
 
- Outputs page ──► show_file::save_mes / save_routes / save_fps ──► show.json   (the rest of the file stays)
+ MEs, routes, fps ──► show_file::save_mes / save_routes / save_fps ──► show.json   (the rest of the file stays)
 ```
 
 ## Input
 
 - **The show's folder** (`root`): `show.json`, the group folders, `state.json` or an older `layout.json`.
-- **What a scene is**: `scan` takes a `content_file(dir) -> Option<PathBuf>`; the binary knows the kinds
-  (patch.json, image.glsl, *.fs).
+- **What a scene is**: `scan` takes a `content_file(dir) -> Option<PathBuf>`; the caller decides which files
+  count (e.g. patch.json, image.glsl, *.fs).
 - **Shows from before the groups**: `FolderStore::open(root, legacy, scenes)` with `legacy` = (ME name, its folder);
   `scenes` for converting a version 2 layout. Today's shows pass `vec![]` and the scanned scenes.
 - **The state** to keep: `save(&state)` from any thread, as often as it changes.
@@ -40,9 +40,9 @@ An adapter: it implements laterna-core's `Store` port and depends on `laterna-co
 - **`ShowConfig`** from `show_file::read(dir)`: every mistake named, with the file.
 - **`Vec<Scene>`** from `scan`: id = the folder relative to `root`, '/'-separated.
 - **`ShowState`** from `load()`: state.json, else layout.json, else the defaults.
-- **Files**: `<show>/state.json` (pretty JSON, version 3); `show.json` when the Outputs page saves, the one before
-  kept as `show.json.before`. `write_json(file, &json)` writes any of the show's files the same atomic way; a symlink
-  stays a link, the file keeps its permissions.
+- **Files**: `<show>/state.json` (pretty JSON, version 3); `show.json` when `save_mes` / `save_routes` /
+  `save_fps` write it, the one before kept as `show.json.before`. `write_json(file, &json)` writes any of the
+  show's files the same atomic way; a symlink stays a link, the file keeps its permissions.
 
 ## Example: open a show and keep its state
 
@@ -50,15 +50,15 @@ An adapter: it implements laterna-core's `Store` port and depends on `laterna-co
 use laterna_core::store::Store;
 use laterna_store_folder::{scan, show_file, FolderStore};
 
-let root = std::path::PathBuf::from("shows/neoscon-live");
+let root = std::path::PathBuf::from("my-show");
 // show.json, checked: MEs, groups, outputs, frame rate, clock.
 let config = show_file::read(&root)?;
-// The scenes: subfolders of the groups that hold a patch.json (the binary also finds ISF and Shadertoy files).
+// The scenes: subfolders of the groups that hold a patch.json (any test of a folder will do).
 let scenes = scan(&root, &config.groups, |dir| Some(dir.join("patch.json")).filter(|f| f.is_file()))?;
 // The store of this show (no folders from before the groups).
 let store = FolderStore::open(root, vec![], scenes);
 let mut state = store.load()?;
-// A change from the page: kept, written to state.json on the store's thread half a second later.
+// A change: kept, written to state.json on the store's thread half a second later.
 state.set_brightness("LED", 0.5);
 store.save(&state);
 // Quitting: write what is left now.

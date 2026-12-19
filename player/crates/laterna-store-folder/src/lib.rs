@@ -53,8 +53,8 @@ pub fn write_json(file: &Path, v: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// The scenes of the groups: each group's subfolders that `content_file` finds a file in (patch.json, image.glsl,
-/// *.fs: the binary knows the kinds), sorted by name, the groups in order. An id is the folder relative to `root`.
+/// The scenes of the groups: each group's subfolders that `content_file` finds a file in (the caller decides
+/// what counts, e.g. patch.json, image.glsl, *.fs), sorted by name, the groups in order. An id is the folder relative to `root`.
 pub fn scan(root: &Path, groups: &[Group], content_file: impl Fn(&Path) -> Option<PathBuf>) -> Result<Vec<Scene>, String> {
     let mut out = vec![];
     for (g, group) in groups.iter().enumerate() {

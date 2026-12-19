@@ -1,5 +1,5 @@
-//! `show.json`: read and checked into a `ShowConfig`, and the few places where the switcher writes it (the MEs, the
-//! routing and the frame rate from the Outputs page). Everything else in the file stays as it is.
+//! `show.json`: read and checked into a `ShowConfig`, and the few parts that are written back (the MEs,
+//! the routing and the frame rate). Everything else in the file stays as it is.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -256,7 +256,7 @@ pub fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, Value>) 
     write_json(file, &v)
 }
 
-/// The MEs as show.json has them, for the Outputs page: {"fps", "mes": [{"name", "keys", "fps"}]}.
+/// The MEs as show.json has them: {"fps", "mes": [{"name", "keys", "fps"}]}.
 pub fn mes_summary(file: &Path) -> Option<Value> {
     let v = read_json(file).ok()?;
     let mes = v["mes"].as_array().or(v["buses"].as_array())?;
@@ -374,7 +374,7 @@ mod tests {
         assert!(check(Path::new("/x"), &v).unwrap_err().contains("at most"));
     }
 
-    /// The Outputs page writes the MEs, the routing and the frame rate; the rest of show.json stays.
+    /// Writing the MEs, the routing and the frame rate leaves the rest of show.json as it is.
     #[test]
     fn show_json_written() {
         let dir = tempfile::tempdir().unwrap();
