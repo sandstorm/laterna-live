@@ -3,7 +3,7 @@ import { $ } from "../common.js";
 import { state, act, start } from "./link.js";
 import { layout, layoutText, settleLayout } from "./layout.js";
 import { layerOf, showLayer } from "./layers.js";
-import { setup, toggleSetup, needsBuild, builtFor } from "./view.js";
+import { arranging, toggleArrange, needsBuild, builtFor } from "./view.js";
 import { renderMes } from "./mes.js";
 import { buildGrid, tally, sceneOrder } from "./grid.js";
 import { buildArrange, drag } from "./arrange.js";
@@ -22,13 +22,13 @@ function render(s) {
   if (!b) return;
   $("editall").hidden = !s.editor;
   // what's on air only colours buttons: the grid is rebuilt for layout changes, never for a take
-  const key = [s.active, setup, setup ? selected : "", layerOf(b), layoutText(layout()), (b.keys ?? []).length, JSON.stringify(s.groups),
+  const key = [s.active, arranging, arranging ? selected : "", layerOf(b), layoutText(layout()), (b.keys ?? []).length, JSON.stringify(s.groups),
     s.entries.map((e) => e.id + (e.thumb ?? "") + (e.note ?? "") + e.restart).join("|")].join("#");
-  $("arrange").hidden = !setup;
-  $("deck").hidden = $("desk").hidden = setup;
+  $("arrange").hidden = !arranging;
+  $("deck").hidden = $("desk").hidden = arranging;
   if (needsBuild(key) && !drag && !document.activeElement?.classList?.contains("lname")) {
     builtFor(key);
-    if (setup) buildArrange(b);
+    if (arranging) buildArrange(b);
     else { buildGrid(b); $("hint").textContent = ""; }
   }
   const mixing = b.mix !== null && b.mix !== undefined;
@@ -36,7 +36,7 @@ function render(s) {
   renderKeys(b);
   renderBeat(s.beat);
   renderStrip(s);
-  $("setup").classList.toggle("on", setup);
+  $("arrangebtn").classList.toggle("on", arranging);
   $("auto").classList.toggle("lit", mixing);
   $("autobar").style.width = mixing ? `${b.mix * 100}%` : "0";
   renderBrightness(b.brightness ?? 1);
@@ -49,7 +49,7 @@ $("cut").onclick = () => act("cut");
 $("auto").onclick = () => act("auto");
 // (an on-screen keyboard pushes the page up; it stays there without this)
 document.addEventListener("focusout", () => scrollTo(0, 0));
-$("setup").onclick = () => { toggleSetup(); closeFly(); if (state) render(state); };
+$("arrangebtn").onclick = () => { toggleArrange(); closeFly(); if (state) render(state); };
 
 // keys, for a keyboard (or an iPad keyboard)
 document.addEventListener("keydown", (ev) => {

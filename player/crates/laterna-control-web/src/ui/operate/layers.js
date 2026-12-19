@@ -32,7 +32,7 @@ export function showLayer(n) {
   message({ layer: { me: b.name, n } });
   redraw();
 }
-/** a layer's name: its own (setup), else the groups its patches are from */
+/** a layer's name: its own (arrange), else the groups its patches are from */
 export const layerName = (b, n, l) => layout().layers[b.name]?.names?.[n] || groupsOf(l);
 export const groupsOf = (l) => [...new Set(l.filter((i) => i != null).map((i) => state.groups?.[state.entries[i].group]?.name))].join(", ");
 

@@ -3,7 +3,7 @@ import { $, el } from "../common.js";
 import { state, act } from "./link.js";
 import { layout, nameOf, keyRow, rowsOf, rowLabel, visible } from "./layout.js";
 import { LAYERS, colsOf, layersOf, layerOf, showLayer, layerName } from "./layers.js";
-import { setup } from "./view.js";
+import { arranging } from "./view.js";
 import { selected, select } from "./strip.js";
 import { showCost } from "./health.js";
 
@@ -25,7 +25,7 @@ function sourceButton(e, i, row, num) {
   // its picture and name are on PVW, the name on the keys too; PGM, right above PVW, is plain
   d.title = nameOf(e.id);
   d.append(top, ...(row !== "pgm" ? [el("span", "label", nameOf(e.id))] : []), el("span", "ms"), costBar());
-  if (keyRow(row) && !setup) {
+  if (keyRow(row) && !arranging) {
     const k = +row.slice(3) - 1;
     const h = el("div", "halves");
     const left = el("span", "arm"), right = el("span", "go");

@@ -19,7 +19,7 @@ To build:
 
 To check on the real devices (owner):
 
-- [ ] iPad: layout, swipe, flyouts, above all dragging in setup.
+- [ ] iPad: layout, swipe, flyouts, above all dragging in arrange.
 - [ ] APC: fader pickup, LED colours, holding a preset pad to store.
 - [ ] Multiview: the small faders under the preview (never rendered by the agent).
 - [ ] DeckLink: frame rate change, Ctrl+C.

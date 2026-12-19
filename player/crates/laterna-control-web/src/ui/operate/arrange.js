@@ -1,4 +1,4 @@
-// The setup mode (the "setup" button): all layers of the ME at once. A patch is dragged into a place (the others make
+// The arrange mode (the "arrange" button): all layers of the ME at once. A patch is dragged into a place (the others make
 // room, and show it while it is dragged, as on a phone's home screen), out of one to the patches below (gone from
 // there), or tapped and then a free place tapped.
 import { $, el } from "../common.js";

@@ -1,7 +1,7 @@
 // The layout: the show's (one for every ME).
 // the show's state (state.json; laterna_core::show_state, version 3 of the old layout.json): {"order": [ids], "restart": {id: bool}, "cap": {id: {fps, blend}},
 //                                    "vis": {"<ME>" | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}}
-// Every patch is a column with a button on every row (PVW, PGM, KEY 1..n). Setup makes buttons visible or hidden: for
+// Every patch is a column with a button on every row (PVW, PGM, KEY 1..n). Arrange makes buttons visible or hidden: for
 // this ME, else "*", else by name (key-… / lt-… on the key rows, the others on PVW / PGM). Hidden buttons leave a
 // gap, so a patch stays in its column; a column with no visible button is left out.
 import { state, redraw, sendLayout } from "./link.js";
