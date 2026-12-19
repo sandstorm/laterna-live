@@ -126,7 +126,7 @@ fn dl_free(p: *mut c_char) {
     unsafe { cn_dl_free(p as *mut std::ffi::c_void) }
 }
 
-/// decklink-list's mode lines of a Duo 2 device.
+/// `laterna devices decklink`'s mode lines of a Duo 2 device.
 const SIM_MODES: &str = "    525i59.94 NTSC ntsc   720x486     29.970 fps
     625i50 PAL     pal    720x576     25.000 fps
     1080p23.98     23ps  1920x1080    23.976 fps
@@ -308,7 +308,7 @@ fn short_name(d: &Device) -> String {
     d.name.strip_prefix("DeckLink ").unwrap_or(&d.name).to_string()
 }
 
-/// `decklink-list`: the card and its expected connectors after the mode list.
+/// `laterna devices decklink`: the card and its expected connectors after the mode list.
 pub fn print_card() {
     let devs = Source::Driver.devices();
     if devs.is_empty() {

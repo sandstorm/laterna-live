@@ -154,7 +154,7 @@ The live audio inputs and the AnalyserNode maths behind the WebAudio ops, ISF au
 - **`Analyser`**: Chrome's RealtimeAnalyser, with the fields `fft_size`, `smoothing`, `min_db` and `max_db` (defaults
   2048 / 0.8 / -100 / -30). `analyse(&samples)` returns `(frequency_bytes, time_domain_bytes)`, like
   `getByteFrequencyData` / `getByteTimeDomainData`.
-- `audio::devices()` returns `(name, channels)` for each input. `audio::list()` prints them (`laterna audio-list`).
+- `audio::devices()` returns `(name, channels)` for each input. `audio::list()` prints them (`laterna devices audio`).
 
 ### `video` (feature `video`)
 

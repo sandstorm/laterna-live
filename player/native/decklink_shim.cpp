@@ -315,7 +315,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
         }
     }
     if (!o->device) {
-        set_err(err, errlen, "no DeckLink device \"" + sel + "\" (" + std::to_string(devs.size()) + " found; see decklink-list)");
+        set_err(err, errlen, "no DeckLink device \"" + sel + "\" (" + std::to_string(devs.size()) + " found; see laterna devices decklink)");
         close_output(o);
         return nullptr;
     }
@@ -369,7 +369,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
             return nullptr;
         }
         if (!supports(o->output, dm, bmdFormat8BitYUV)) {
-            set_err(err, errlen, dev_name + ": mode " + want + " is not supported for output (see decklink-list)");
+            set_err(err, errlen, dev_name + ": mode " + want + " is not supported for output (see laterna devices decklink)");
             close_output(o);
             return nullptr;
         }

@@ -5,7 +5,7 @@
 //! Device choice: `laterna <show> --audio-in "<name>[:<channels>]"` (a case-insensitive part of the device name,
 //! or "default"; channels 1-based, "1" or "1,2" or "3-4"; default: all channels averaged). Without it,
 //! an AudioInput op's "Audio Input" device label is used when a device has that name, else the system
-//! default input. `laterna audio-list` lists the inputs.
+//! default input. `laterna devices audio` lists the inputs.
 //!
 //! One stream per device for the process, on a thread of its own: every patch reads the same ring, so one that just
 //! loaded (a take) has the last samples at once. It stays open. A device that fails or stops delivering (unplugged)

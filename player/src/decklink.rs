@@ -1,7 +1,7 @@
 //! Blackmagic DeckLink output (SDI/HDMI playout) through native/decklink_shim.cpp.
 //!
 //! `--decklink <device>[:<mode>][:fill|key|fillkey|internal][:psf]`, repeatable (psf: 1080p as segmented frames instead of true progressive):
-//!   device   index or part of the display name (see `decklink-list`)
+//!   device   index or part of the display name (see `laterna devices decklink`)
 //!   mode     DeckLink mode name ("1080p50", "2160p25", "1080i59.94") or four-character code ("Hp50"); default 1080p50
 //!   fill     colour only (default; alpha ignored by the card)
 //!   key      alpha as grey: with a second --decklink … :fill on another device/connector, fill + key on two outputs
