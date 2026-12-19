@@ -21,7 +21,7 @@ pub struct Levels {
     /// samples since the last analysis
     fresh: usize,
     loudest: [f32; 4],
-    pub levels: [f32; 4],
+    pub bands: [f32; 4],
     /// per band (as the levels): how often it hit so far, and what finds the hits
     pub hits: [i64; 4],
     growth: [Growth; 4],
@@ -65,7 +65,7 @@ impl Levels {
             buf: VecDeque::from(vec![0.0; WINDOW]),
             fresh: 0,
             loudest: [QUIET; 4],
-            levels: [0.0; 4],
+            bands: [0.0; 4],
             hits: [0; 4],
             growth: Default::default(),
         }
@@ -98,8 +98,8 @@ impl Levels {
             self.loudest[k] = m.max(self.loudest[k] * (-dt / 8.0).exp() as f32).max(QUIET);
             let l = m / self.loudest[k];
             self.hits[k] += self.growth[k].hit(l, dt) as i64;
-            let t = if l > self.levels[k] { attack } else { release };
-            self.levels[k] += (l - self.levels[k]) * (1.0 - (-dt / t.max(1e-4)).exp()) as f32;
+            let t = if l > self.bands[k] { attack } else { release };
+            self.bands[k] += (l - self.bands[k]) * (1.0 - (-dt / t.max(1e-4)).exp()) as f32;
         }
     }
 }
@@ -144,7 +144,7 @@ mod tests {
     fn silence_is_quiet() {
         let mut d = Levels::new(48000.0);
         d.push(&vec![0.0; 48000 * 9], 0.01, 0.2);
-        assert!(d.levels.iter().all(|l| *l < 0.01));
+        assert!(d.bands.iter().all(|l| *l < 0.01));
     }
 
     /// The kicks of a bar are the bass's hits, one each; steady noise has (almost) none.
@@ -163,9 +163,9 @@ mod tests {
         let mut d = Levels::new(48000.0);
         let tone = |hz: f32, a: f32| (0..24000).map(|i| a * (std::f32::consts::TAU * hz * i as f32 / 48000.0).sin()).collect::<Vec<_>>();
         d.push(&tone(80.0, 0.5), 0.01, 0.1);
-        assert!(d.levels[0] > 0.9 && d.levels[2] < 0.5, "{:?}", d.levels);
+        assert!(d.bands[0] > 0.9 && d.bands[2] < 0.5, "{:?}", d.bands);
         d.push(&tone(5000.0, 0.5), 0.01, 0.1);
-        assert!(d.levels[2] > 0.9 && d.levels[0] < 0.1, "{:?}", d.levels);
+        assert!(d.bands[2] > 0.9 && d.bands[0] < 0.1, "{:?}", d.bands);
     }
 
 }

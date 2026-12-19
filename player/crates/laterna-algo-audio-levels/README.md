@@ -35,7 +35,7 @@ Hand them on as they arrive: any block size, as often as you get them.
 ```
  samples (blocks) ──► Levels::push ──► every 10 ms: FFT of the last 1024 samples
                                           │
-                                          ├─► levels [bass, mid, high, all]  0..1, smoothed (attack, release)
+                                          ├─► bands  [bass, mid, high, all]  0..1, smoothed (attack, release)
                                           └─► hits   [counts]                 a band suddenly louder (kicks, snares)
 ```
 
@@ -61,11 +61,11 @@ levels.push(&block, 0.01, 0.3); // attack 10 ms (rise), release 300 ms (fall bac
 Two fields, read whenever you like.
 
 ```rust
-let [bass, mid, high, all] = levels.levels; // f32, 0..1: 1 = as loud as the loudest of the last seconds
+let [bass, mid, high, all] = levels.bands; // f32, 0..1: 1 = as loud as the loudest of the last seconds
 let hits_before = levels.hits;              // [i64; 4]: how many hits (sudden rises: kicks, snares) so far
 levels.push(&block, 0.01, 0.3);
 if levels.hits[0] > hits_before[0] {
-    println!("kick! bass now {:.2}", levels.levels[0]); // e.g. flash the screen
+    println!("kick! bass now {:.2}", levels.bands[0]); // e.g. flash the screen
 }
 ```
 

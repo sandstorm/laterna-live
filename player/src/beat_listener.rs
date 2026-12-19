@@ -113,7 +113,7 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
         let most = (MEMORY * levels.rate) as usize;
         memory.drain(..memory.len().saturating_sub(most));
         let now = beat.time();
-        beat.heard(levels.levels, sound.elapsed() > Duration::from_secs(2), std::array::from_fn(|k| levels.hits[k] - before[k]));
+        beat.heard(levels.bands, sound.elapsed() > Duration::from_secs(2), std::array::from_fn(|k| levels.hits[k] - before[k]));
         if asked.elapsed().as_secs_f64() >= LOOK {
             asked = Instant::now();
             // (still at the last one: the next second)
