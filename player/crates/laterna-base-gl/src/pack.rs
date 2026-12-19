@@ -3,8 +3,8 @@
 //! An SDI card wants 8-bit YUV 4:2:2 ("2vuy": Cb Y0 Cr Y1, half the bytes of RGBA) or BGRA (its keyers), rows top
 //! first; a key output wants the alpha as grey. Converting that on the CPU costs a pass over every pixel per
 //! output and frame on the render thread; here a shader writes the exact bytes into an RGBA8 target (one texel =
-//! four output bytes), so the CPU only copies memory. The YUV maths are the integer maths of
-//! native/decklink_shim.cpp (limited range, Rec. 709; Rec. 601 for SD), bit for bit.
+//! four output bytes), so the CPU only copies memory. The YUV maths are 16-bit fixed-point integer maths
+//! (limited range, Rec. 709; Rec. 601 for SD), the same bytes as the CPU conversion in the tests.
 
 use std::ffi::CString;
 
@@ -255,7 +255,7 @@ mod tests {
     use super::*;
     use crate::OffscreenGlContext;
 
-    /// native/decklink_shim.cpp's bgra_row_to_2vuy, for comparison
+    /// BGRA to 2vuy on the CPU, in integer maths, for comparison
     fn row_2vuy(s: &[u8], key: bool, rec601: bool) -> Vec<u8> {
         let (yr, yg, yb) = if rec601 { (16829, 33039, 6416) } else { (11966, 40254, 4064) };
         let (ur, ug, ub) = if rec601 { (-9714, -19070, 28784) } else { (-6596, -22189, 28784) };

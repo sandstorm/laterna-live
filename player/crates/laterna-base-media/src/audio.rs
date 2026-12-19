@@ -1,13 +1,12 @@
-//! Live audio input for the WebAudio ops: a capture stream (cpal) on a chosen device, mixed down to
-//! mono into a ring buffer (the AnalyserNode maths are laterna-algo-spectrum).
+//! Live audio input: a capture stream (cpal) on a chosen device, mixed down to mono into a ring buffer.
 //!
-//! Device choice: `laterna <show> --audio-in "<name>[:<channels>]"` (a case-insensitive part of the device name,
-//! or "default"; channels 1-based, "1" or "1,2" or "3-4"; default: all channels averaged). Without it,
-//! an AudioInput op's "Audio Input" device label is used when a device has that name, else the system
-//! default input. `laterna devices audio` lists the inputs.
+//! Device choice: a spec "<name>[:<channels>]" (a case-insensitive part of the device name, or "default"; channels
+//! 1-based, "1" or "1,2" or "3-4"; default: all channels averaged), for the whole process in `SPEC` or from now on with
+//! `select`. Without one, the label a reader asks `input` for is used when a device has that name, else the system
+//! default input. `devices` lists the inputs.
 //!
-//! One stream per device for the process, on a thread of its own: every patch reads the same ring, so one that just
-//! loaded (a take) has the last samples at once. It stays open. A device that fails or stops delivering (unplugged)
+//! One stream per device for the process, on a thread of its own: every reader reads the same ring, so one that starts
+//! late has the last samples at once. It stays open. A device that fails or stops delivering (unplugged)
 //! is silent, and opened again as soon as it is back.
 
 use std::collections::{HashMap, VecDeque};
@@ -76,7 +75,7 @@ struct Watch {
 
 const WATCH: Watch = Watch { every: Duration::from_millis(250), stall: Duration::from_secs(3), retry: Duration::from_secs(2) };
 
-/// How long a patch waits for a device to open.
+/// How long a reader waits for a device to open.
 const OPEN_WAIT: Duration = Duration::from_secs(10);
 
 impl AudioIn {
@@ -181,7 +180,7 @@ thread_local! {
     static LEVEL: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
 }
 
-/// How loud this thread hears the inputs (`latest`; 1: as they are). A live patch runs on a thread of its own.
+/// How loud this thread hears the inputs (`latest`; 1: as they are). Each reading thread sets its own.
 pub fn set_level(level: f32) {
     LEVEL.set(level);
 }
@@ -297,18 +296,18 @@ pub fn devices() -> Vec<(String, u16)> {
     all.filter_map(|d| Some((d.name().ok()?, d.default_input_config().ok()?.channels()))).collect()
 }
 
-/// Only the switcher opens devices; `laterna-render` (conformance, ProRes) analyses silence, like the reference
-/// page, where nobody clicks the microphone's Start.
+/// Devices open only once this is set (a live program); until then `input` gives None and readers analyse silence,
+/// so renders are repeatable.
 pub static LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// --audio-in: overrides the devices named in the patch (set once at startup)
+/// A device spec for every reader, overriding the labels they ask for (set once at startup)
 pub static SPEC: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-/// The inputs opened so far, by device spec: shared by all engines of the process. One that did not open is not kept
-/// (the next patch that wants it tries again).
+/// The inputs opened so far, by device spec: shared by all readers of the process. One that did not open is not kept
+/// (the next reader that wants it tries again).
 static OPENED: Mutex<Option<HashMap<String, Arc<AudioIn>>>> = Mutex::new(None);
 
-/// The input all patches listen to, whatever device they name (`select`).
+/// The input every reader listens to, whatever label it asks for (`select`).
 static SELECTED: Mutex<Option<String>> = Mutex::new(None);
 
 fn opened<'a>(all: &'a mut HashMap<String, Arc<AudioIn>>, spec: &str) -> Result<&'a Arc<AudioIn>, String> {
@@ -319,7 +318,7 @@ fn opened<'a>(all: &'a mut HashMap<String, Arc<AudioIn>>, spec: &str) -> Result<
     Ok(&all[spec])
 }
 
-/// Every patch listens to this device from now on, also those that run; None: each to its own again. Returns it.
+/// Every reader listens to this device from now on, also those already reading; None: each to its own again. Returns it.
 pub fn select(spec: Option<&str>) -> Result<Option<Arc<AudioIn>>, String> {
     let mut all = OPENED.lock().unwrap_or_else(|e| e.into_inner());
     let all = all.get_or_insert_with(HashMap::new);
@@ -332,7 +331,7 @@ pub fn select(spec: Option<&str>) -> Result<Option<Arc<AudioIn>>, String> {
     to
 }
 
-/// The input for an AudioInput op whose device dropdown says `label` ("Default"/"None": the system input).
+/// The input for a device label ("Default"/"None": the system input).
 pub fn input(label: &str) -> Option<Arc<AudioIn>> {
     if !LIVE.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
@@ -344,7 +343,7 @@ pub fn input(label: &str) -> Option<Arc<AudioIn>> {
         None if label.is_empty() || label == "Default" || label == "None" => "default".into(),
         None => label.to_string(),
     };
-    // held while it opens: two patches that load at once open it once
+    // held while it opens: two readers that ask at once open it once
     let mut all = OPENED.lock().unwrap_or_else(|e| e.into_inner());
     let all = all.get_or_insert_with(HashMap::new);
     let mut get = |spec: &str| -> Option<Arc<AudioIn>> {
@@ -356,11 +355,11 @@ pub fn input(label: &str) -> Option<Arc<AudioIn>> {
             }
         }
     };
-    // a device named in the patch that is not here: the default input
+    // a label no device has: the default input
     get(&spec).or_else(|| (forced.is_none() && spec != "default").then(|| get("default")).flatten())
 }
 
-/// An "audioNode" port value: a source and the gain applied on the way (Gain ops, volume, mute).
+/// An audio source and the gain applied on the way (gain, volume, mute).
 pub struct AudioNode {
     pub input: Option<Arc<AudioIn>>,
     pub gain: f64,

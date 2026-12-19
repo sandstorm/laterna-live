@@ -1,5 +1,5 @@
-//! Video files for Ops.Gl.Textures.VideoTexture_v4: FFmpeg (ffmpeg-next, linked against the system's FFmpeg) decodes
-//! on a thread of its own into RGBA frames; the op asks for the frame at a time on the patch clock.
+//! Video files: FFmpeg (ffmpeg-next, linked against the system's FFmpeg) decodes
+//! on a thread of its own into RGBA frames; the caller asks for the frame at a time on its own clock.
 //!
 //! The thread decodes ahead (a few frames, a bounded channel) and, with `looping`, starts again at the end with the
 //! times running on (the second pass of a 2 s clip is 2..4 s), so a looping video never waits for a seek. `frame_at`

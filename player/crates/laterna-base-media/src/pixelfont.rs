@@ -1,4 +1,4 @@
-//! Text in a 5x7 pixel font, into RGBA pixels: the DeckLink wizard's test pattern, the switcher's output test image (identify).
+//! Text in a 5x7 pixel font, into RGBA pixels (test patterns, labels).
 
 /// Draws `s` with the 5x7 font, scaled to fit (x, y, bw, bh), centred.
 pub fn text(px: &mut [u8], w: usize, s: &str, x: usize, y: usize, bw: usize, bh: usize, c: [u8; 4]) {

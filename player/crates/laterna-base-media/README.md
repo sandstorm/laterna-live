@@ -2,8 +2,8 @@
 
 **Pictures and sound in and out: image files, PNG, a pixel font, live audio input, video files.**
 
-Base: for any audio / video program; it knows nothing of shows or patches. Images decode the way Chrome decodes
-them, so a patch looks the same as in the browser.
+Base: for any audio / video program. Images decode the way Chrome decodes them, so a picture looks the same as in a
+browser.
 
 ## Pictures and sound, briefly
 
@@ -31,10 +31,6 @@ let picture = Rgba {
 
 **Sound** is samples: numbers between -1.0 and 1.0, e.g. 48,000 per second, mono (see `laterna-algo-beat`'s README
 for a picture). A **video** is a picture per moment in time.
-
-In Laterna Live, patches load their textures with `image::decode` and their sound with `audio::input`
-(`laterna-content-cables`, `laterna-content-isf`), the switcher's beat thread (`player/src/live/beat.rs`) reads the
-audio input, and frames and thumbnails are saved with `png::encode_rgba`.
 
 ## Core Idea: four separate tools
 
@@ -71,7 +67,7 @@ analyse silence (renders must be repeatable).
 ```rust
 use laterna_base_media::audio;
 
-audio::LIVE.store(true, std::sync::atomic::Ordering::Relaxed); // once at startup (the switcher does)
+audio::LIVE.store(true, std::sync::atomic::Ordering::Relaxed); // once at startup, in a live program
 for (name, channels) in audio::devices() {
     println!("{name}: {channels} channels");
 }

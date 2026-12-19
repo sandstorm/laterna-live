@@ -2,8 +2,8 @@
 
 **A GPU to draw with: OpenGL ES 3 contexts, loaded at run time, and the ways a finished frame leaves the GPU.**
 
-Base: every crate that draws (content, mixer, outputs) gets its GL from here. It is the only place with EGL `unsafe`,
-and it needs no GL at build time: the libraries are opened with `dlopen` when the first context is made.
+Base: OpenGL ES 3 for anything that draws. It is the only place with EGL `unsafe`, and it needs no GL at
+build time: the libraries are opened with `dlopen` when the first context is made.
 
 ## GL, briefly
 
@@ -28,12 +28,11 @@ let red: Vec<u8> = [255u8, 0, 0, 255].repeat(width * height); // RGBA8, row afte
 ```
 
 A **context** is GL's state for one thread: which libraries, which framebuffer, which shaders. Every GL call goes to
-the context that is current on the calling thread. In the switcher, `player/src/live/mod.rs` makes the first one;
-each ME (`live/me.rs`) and each source thread gets a context of its own in the same **share group**, so a texture one
-thread renders can be read by another.
+the context that is current on the calling thread. Make one context first; every other thread that draws gets a
+context of its own in the same **share group**, so a texture one thread renders can be read by another.
 
-The libraries: `$LATERNA_EGL` / `$LATERNA_GLES`, else next to the binary (`mise run laterna:build` copies ANGLE there
-on macOS), else the system's (Mesa on Linux; offscreen contexts need no X server).
+The libraries: `$LATERNA_EGL` / `$LATERNA_GLES`, else next to the executable (on macOS: ANGLE), else the system's
+(Mesa on Linux; offscreen contexts need no X server).
 
 ## Core Idea
 
@@ -129,5 +128,4 @@ let thread = std::thread::spawn(move || -> Result<Vec<u8>, String> {
 let pixels = thread.join().unwrap()?;
 ```
 
-Tests that make a context take `TEST_LOCK` first (ANGLE breaks when test threads interleave). The GPU diagnostics
-are `laterna-content-cables/examples/gpu-probe.rs` (`mise r gpu:probe`).
+Tests that make a context take `TEST_LOCK` first (ANGLE breaks when test threads interleave).

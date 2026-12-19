@@ -367,7 +367,7 @@ pub struct NativeDisplay {
     pub display: *mut c_void,
 }
 
-/// GL from several threads (live MEs): some drivers break when contexts of one share group are used at the
+/// GL from several threads: some drivers break when contexts of one share group are used at the
 /// same time, or even just interleaved without eglMakeCurrent in between (ANGLE on its OpenGL backend: clears
 /// land, draws do not). There each thread takes a turn (`OffscreenGlContext::turn`): the lock, its context made current,
 /// and released again at the end of the turn.
@@ -376,8 +376,8 @@ pub static SERIALIZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// Tests that use GL take this lock: ANGLE breaks when contexts on test threads interleave (also the tests of
 /// crates built on this one).
 pub static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-/// A ticket lock (first come, first served): an ME that is behind takes its next turn right after its last
-/// one, and an unfair mutex would let it win every time (the UI thread would starve).
+/// A ticket lock (first come, first served): a thread that is behind takes its next turn right after its
+/// last one, and an unfair mutex would let it win every time (the others would starve).
 static GL_TICKETS: std::sync::Mutex<(u64, u64)> = std::sync::Mutex::new((0, 0));
 static GL_TURN: std::sync::Condvar = std::sync::Condvar::new();
 
@@ -453,7 +453,7 @@ pub fn without_turn<T>(f: impl FnOnce() -> T) -> T {
     f()
 }
 
-/// In long GL work (loading a patch, compiling its shaders): lets the threads that wait for a turn go first once this
+/// In long GL work (loading many textures, compiling shaders): lets the threads that wait for a turn go first once this
 /// one has had it for a while.
 pub fn let_others() {
     const SLICE: std::time::Duration = std::time::Duration::from_millis(3);
@@ -485,7 +485,7 @@ pub const EGL_PLATFORM_X11_KHR: c_uint = 0x31D5;
 pub struct WindowSurface {
     surface: *mut c_void,
 }
-// an EGL surface handle: used by one thread at a time (an ME presents its output window from its thread)
+// an EGL surface handle: used by one thread at a time (the one that presents into the window)
 unsafe impl Send for WindowSurface {}
 unsafe impl Sync for WindowSurface {}
 

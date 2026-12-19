@@ -1,8 +1,8 @@
-//! An offscreen colour texture with a depth buffer: what a patch renders into, what the mixer and the packer read.
+//! An offscreen colour texture with a depth buffer: rendered into, then read by shaders and the packer.
 
 use crate::{self as gl, Gl, GLuint};
 
-/// An offscreen colour texture + depth buffer that a patch renders into.
+/// An offscreen colour texture + depth buffer to render into.
 pub struct RenderTarget {
     pub fbo: GLuint,
     pub texture: GLuint,
