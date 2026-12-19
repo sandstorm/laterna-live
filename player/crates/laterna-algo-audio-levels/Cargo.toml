@@ -1,0 +1,8 @@
+[package]
+name = "laterna-algo-audio-levels"
+version = "0.1.0"
+edition = "2021"
+description = "Band levels (bass, mid, high, all) and hits from sound, with attack and release"
+
+[dependencies]
+rustfft = "6"

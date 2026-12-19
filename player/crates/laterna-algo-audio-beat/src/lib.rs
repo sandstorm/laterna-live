@@ -1,28 +1,15 @@
-//! Tempo, bar and band levels from sound. No device, no thread of its own, no clock: every
-//! time is an argument.
+//! Tempo and bar from sound. No device, no thread of its own, no clock: every time is an argument.
 //!
-//! - **`Detector`**: band levels (bass, mid, high, all; 0..1 of the loudest of the last seconds, smoothed by attack and
-//!   release) and hits (a band getting louder fast: the kicks) from samples as they come.
 //! - **`Net`**: the tempo and the beat in the last seconds of sound (`MEMORY`), by the small "Beat This!" network
 //!   (models/README.md): an `Estimate`.
 //! - **`Tempo`**: the beat that goes on (`Grid`: its position at a time), from estimates (`heard`), TAP, a typed tempo,
 //!   ×2 / ÷2 and RESYNC (now is the one). Without a clear beat the last tempo goes on.
 
-use std::collections::VecDeque;
-use std::sync::Arc;
-
-use rustfft::{num_complex::Complex, Fft, FftPlanner};
-
 mod net;
 pub use net::Net;
 
-const WINDOW: usize = 1024;
 /// seconds of sound the tempo is looked for in
 pub const MEMORY: f64 = 12.0;
-/// bass, mid, high, all: Hz
-const BANDS: [(f32, f32); 4] = [(30.0, 150.0), (150.0, 2000.0), (2000.0, 12000.0), (30.0, 12000.0)];
-/// a sound quieter than this is not turned up
-const QUIET: f32 = 0.002;
 /// how clear a beat must be to be followed, and to start or change the tempo (noise reaches 0.54; of the estimates on songs
 /// below 0.5 half are wrong, above 0.6 one in forty)
 const CLEAR: f64 = 0.55;
@@ -38,98 +25,6 @@ pub struct Estimate {
     pub confidence: f64,
     /// that beat's place in its bar of four (0: the one), if it is clear
     pub in_bar: Option<i64>,
-}
-
-pub struct Detector {
-    pub rate: f64,
-    hop: usize,
-    hann: Vec<f32>,
-    fft: Arc<dyn Fft<f32>>,
-    buf: VecDeque<f32>,
-    /// samples since the last analysis
-    fresh: usize,
-    loudest: [f32; 4],
-    pub levels: [f32; 4],
-    /// per band (as the levels): how often it hit so far, and what finds the hits
-    pub hits: [i64; 4],
-    growth: [Growth; 4],
-}
-
-/// How fast a band gets louder, to tell a hit from what goes on all the time.
-#[derive(Clone, Copy, Default)]
-struct Growth {
-    /// its loudness the last two times (a hit takes two to be in the window)
-    was: [f32; 2],
-    mean: f32,
-    top: f32,
-    /// seconds since the last hit
-    since: f64,
-}
-
-impl Growth {
-    /// One hop of `dt` seconds: whether the band, `loud` now (1: its loudest), hits.
-    fn hit(&mut self, loud: f32, dt: f64) -> bool {
-        let grown = (loud - self.was[0]).max(0.0);
-        self.was = [self.was[1], loud];
-        let usual = self.mean;
-        self.mean += (grown - self.mean) * (1.0 - (-dt).exp()) as f32;
-        self.top = grown.max(self.top * (-dt / 4.0).exp() as f32);
-        self.since += dt;
-        let hit = grown > 0.15 && grown > 0.5 * self.top && grown > 3.0 * usual && self.since > 0.12;
-        if hit {
-            self.since = 0.0;
-        }
-        hit
-    }
-}
-
-impl Detector {
-    pub fn new(rate: f64) -> Detector {
-        Detector {
-            rate,
-            hop: (rate / 100.0).round().max(1.0) as usize,
-            hann: (0..WINDOW).map(|i| 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / WINDOW as f32).cos()).collect(),
-            fft: FftPlanner::new().plan_fft_forward(WINDOW),
-            buf: VecDeque::from(vec![0.0; WINDOW]),
-            fresh: 0,
-            loudest: [QUIET; 4],
-            levels: [0.0; 4],
-            hits: [0; 4],
-            growth: Default::default(),
-        }
-    }
-
-    fn per_second(&self) -> f64 {
-        self.rate / self.hop as f64
-    }
-
-    pub fn push(&mut self, samples: &[f32], attack: f64, release: f64) {
-        for s in samples {
-            self.buf.pop_front();
-            self.buf.push_back(*s);
-            self.fresh += 1;
-            if self.fresh == self.hop {
-                self.fresh = 0;
-                self.analyse(attack, release);
-            }
-        }
-    }
-
-    fn analyse(&mut self, attack: f64, release: f64) {
-        let mut x: Vec<Complex<f32>> = self.buf.iter().zip(&self.hann).map(|(s, h)| Complex::new(s * h, 0.0)).collect();
-        self.fft.process(&mut x);
-        let mags: Vec<f32> = x[..WINDOW / 2].iter().map(|c| c.norm() * 4.0 / WINDOW as f32).collect();
-        let bin = |hz: f32| ((hz * WINDOW as f32 / self.rate as f32).round() as usize).clamp(1, WINDOW / 2);
-        let dt = 1.0 / self.per_second();
-        for (k, (from, to)) in BANDS.iter().enumerate() {
-            let m = mags[bin(*from)..bin(*to).max(bin(*from) + 1)].iter().map(|m| m * m).sum::<f32>().sqrt();
-            self.loudest[k] = m.max(self.loudest[k] * (-dt / 8.0).exp() as f32).max(QUIET);
-            let l = m / self.loudest[k];
-            self.hits[k] += self.growth[k].hit(l, dt) as i64;
-            let t = if l > self.levels[k] { attack } else { release };
-            self.levels[k] += (l - self.levels[k]) * (1.0 - (-dt / t.max(1e-4)).exp()) as f32;
-        }
-    }
 }
 
 /// The beat that goes on: its position `beat` at the time `at`.
@@ -358,9 +253,6 @@ mod tests {
 
     #[test]
     fn noise_and_silence_have_no_tempo() {
-        let mut d = Detector::new(48000.0);
-        d.push(&vec![0.0; 48000 * 9], 0.01, 0.2);
-        assert!(d.levels.iter().all(|l| *l < 0.01));
         let net = Net::new().unwrap();
         assert_eq!(net.estimate(&vec![0.0; 48000 * 9], 48000.0, None), None);
         let e = net.estimate(&(0..48000 * 9).map(|i| 0.2 * noise(i)).collect::<Vec<_>>(), 48000.0, None);
@@ -379,28 +271,6 @@ mod tests {
         t.tap(14.6);
         assert!(!t.auto && (t.grid.as_ref().unwrap().bpm - 50.0).abs() < 0.1);
     }
-
-    /// The kicks of a bar are the bass's hits, one each; steady noise has (almost) none.
-    #[test]
-    fn hits_are_the_kicks() {
-        let mut d = Detector::new(48000.0);
-        d.push(&music(120.0, 10.0, 48000.0), 0.01, 0.25);
-        assert!((18..=21).contains(&d.hits[0]), "{:?}", d.hits);
-        let mut d = Detector::new(48000.0);
-        d.push(&(0..480_000).map(noise).collect::<Vec<_>>(), 0.01, 0.25);
-        assert!(d.hits[3] <= 2, "{:?}", d.hits);
-    }
-
-    #[test]
-    fn levels_follow_their_band() {
-        let mut d = Detector::new(48000.0);
-        let tone = |hz: f32, a: f32| (0..24000).map(|i| a * (std::f32::consts::TAU * hz * i as f32 / 48000.0).sin()).collect::<Vec<_>>();
-        d.push(&tone(80.0, 0.5), 0.01, 0.1);
-        assert!(d.levels[0] > 0.9 && d.levels[2] < 0.5, "{:?}", d.levels);
-        d.push(&tone(5000.0, 0.5), 0.01, 0.1);
-        assert!(d.levels[2] > 0.9 && d.levels[0] < 0.1, "{:?}", d.levels);
-    }
-
     #[test]
     fn the_tempo_is_followed_and_corrected() {
         let mut t = Tempo::default();

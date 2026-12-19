@@ -1,6 +1,6 @@
 //! The show's sound input for laterna-core's `Beat`: a thread reads the chosen input (laterna-base-media's audio,
 //! cpal), hands levels and hits to the beat at once and the last seconds of sound once a second to a second thread,
-//! which looks for the tempo in them (laterna-algo-beat's net).
+//! which looks for the tempo in them (laterna-algo-audio-beat's net).
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,7 +8,8 @@ use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use laterna_algo_beat::{Detector, Net, MEMORY};
+use laterna_algo_audio_beat::{Net, MEMORY};
+use laterna_algo_audio_levels::Levels;
 use laterna_base_media::audio;
 use laterna_core::beat::{Beat, Settings};
 
@@ -75,7 +76,7 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
     let mut open: Option<String> = None;
     let mut input: Option<Arc<audio::AudioIn>> = None;
     let mut again = Instant::now();
-    let mut detector = Detector::new(48000.0);
+    let mut levels = Levels::new(48000.0);
     let (mut heard, mut asked) = (0, Instant::now());
     // when there was something to hear
     let mut sound = Instant::now();
@@ -93,30 +94,30 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
             input = r.ok().flatten();
             open = want;
             again = Instant::now() + Duration::from_secs(3);
-            detector = Detector::new(input.as_ref().map_or(48000.0, |i| i.sample_rate()));
+            levels = Levels::new(input.as_ref().map_or(48000.0, |i| i.sample_rate()));
             heard = input.as_ref().map_or(0, |i| i.delivered());
             memory.clear();
         }
         let Some(i) = &input else { continue };
-        if i.sample_rate() != detector.rate {
-            detector = Detector::new(i.sample_rate());
+        if i.sample_rate() != levels.rate {
+            levels = Levels::new(i.sample_rate());
             memory.clear();
         }
         let samples = i.since(&mut heard);
-        let before = detector.hits;
-        detector.push(&samples, settings.attack, settings.release);
+        let before = levels.hits;
+        levels.push(&samples, settings.attack, settings.release);
         if samples.iter().any(|s| s.abs() > 0.001) {
             sound = Instant::now();
         }
         memory.extend(&samples);
-        let most = (MEMORY * detector.rate) as usize;
+        let most = (MEMORY * levels.rate) as usize;
         memory.drain(..memory.len().saturating_sub(most));
         let now = beat.time();
-        beat.heard(detector.levels, sound.elapsed() > Duration::from_secs(2), std::array::from_fn(|k| detector.hits[k] - before[k]));
+        beat.heard(levels.levels, sound.elapsed() > Duration::from_secs(2), std::array::from_fn(|k| levels.hits[k] - before[k]));
         if asked.elapsed().as_secs_f64() >= LOOK {
             asked = Instant::now();
             // (still at the last one: the next second)
-            let _ = sounds.try_send((memory.iter().copied().collect(), detector.rate, now));
+            let _ = sounds.try_send((memory.iter().copied().collect(), levels.rate, now));
         }
     }
 }

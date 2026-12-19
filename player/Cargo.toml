@@ -1,5 +1,5 @@
 # The workspace. Crates are named laterna-<group>-<what> and lie flat in crates/ (docs/agent-notes/restructure-2026-12-19.md):
-#   algo     pure algorithms, values in and out, nothing of ours: beat, frametime, keyframes, spectrum
+#   algo     pure algorithms, values in and out, nothing of ours: audio-beat, audio-levels, audio-spectrum, frametime, keyframes
 #   base     what any audio / video program needs: gl (EGL + GLES3, contexts, packing), media (images, audio, video)
 #   source   the Source port (laterna-source) and one crate per kind: cables, isf, shadertoy
 #   core     the centre: the show's data (config, scenes, state) and the switcher (sources, MEs, mixer); ports for
@@ -12,7 +12,7 @@
 # conformance, thumbnails and stills (source crates only). The binary and target/ stay here.
 [workspace]
 members = [
-    "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-audio-spectrum",
+    "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
     "crates/laterna-base-gl", "crates/laterna-base-log", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
     "crates/laterna-core",
@@ -24,7 +24,7 @@ members = [
 # cargo build / test in player/ cover them all
 default-members = [
     ".",
-    "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-audio-spectrum",
+    "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
     "crates/laterna-base-gl", "crates/laterna-base-log", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
     "crates/laterna-core",
@@ -46,12 +46,13 @@ syphon = ["dep:laterna-io-syphon"]
 # macOS + Linux: Blackmagic DeckLink output: crates/laterna-io-decklink (driver, Desktop Video, loaded at run time)
 decklink = ["dep:laterna-io-decklink"]
 # live: the switcher (terminal UI + multiview window)
-live = ["dep:libc", "dep:laterna-algo-beat", "dep:laterna-control-web", "dep:laterna-control-apc", "dep:laterna-control-editor"]
+live = ["dep:libc", "dep:laterna-algo-audio-beat", "dep:laterna-algo-audio-levels", "dep:laterna-control-web", "dep:laterna-control-apc", "dep:laterna-control-editor"]
 # Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
 video = ["laterna-base-media/video", "laterna-source-cables/video"]
 
 [dependencies]
-laterna-algo-beat = { path = "crates/laterna-algo-beat", optional = true } # live: tempo and levels of the sound
+laterna-algo-audio-beat = { path = "crates/laterna-algo-audio-beat", optional = true } # live: the tempo of the sound
+laterna-algo-audio-levels = { path = "crates/laterna-algo-audio-levels", optional = true } # live: the levels of the sound
 laterna-algo-frametime = { path = "crates/laterna-algo-frametime" }
 laterna-base-gl = { path = "crates/laterna-base-gl" }
 laterna-base-log = { path = "crates/laterna-base-log" }

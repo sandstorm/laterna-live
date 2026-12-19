@@ -5,7 +5,7 @@ edition = "2021"
 description = "A live show of scenes: its data, and the MEs that load, mix, key and send its scenes to outputs. Ports for sources, outputs, storage; no files, sockets or devices"
 
 [dependencies]
-laterna-algo-beat = { path = "../laterna-algo-beat" }
+laterna-algo-audio-beat = { path = "../laterna-algo-audio-beat" }
 laterna-algo-frametime = { path = "../laterna-algo-frametime" }
 laterna-source = { path = "../laterna-source" }
 laterna-base-gl = { path = "../laterna-base-gl" }

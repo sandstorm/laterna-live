@@ -1191,7 +1191,8 @@ dependencies = [
  "core-graphics",
  "foreign-types",
  "gltf",
- "laterna-algo-beat",
+ "laterna-algo-audio-beat",
+ "laterna-algo-audio-levels",
  "laterna-algo-frametime",
  "laterna-base-gl",
  "laterna-base-log",
@@ -1219,19 +1220,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "laterna-algo-audio-spectrum"
+name = "laterna-algo-audio-beat"
+version = "0.1.0"
+dependencies = [
+ "rten",
+ "rten-tensor",
+ "rubato",
+]
+
+[[package]]
+name = "laterna-algo-audio-levels"
 version = "0.1.0"
 dependencies = [
  "rustfft",
 ]
 
 [[package]]
-name = "laterna-algo-beat"
+name = "laterna-algo-audio-spectrum"
 version = "0.1.0"
 dependencies = [
- "rten",
- "rten-tensor",
- "rubato",
  "rustfft",
 ]
 
@@ -1321,7 +1328,7 @@ name = "laterna-core"
 version = "0.1.0"
 dependencies = [
  "arc-swap",
- "laterna-algo-beat",
+ "laterna-algo-audio-beat",
  "laterna-algo-frametime",
  "laterna-base-gl",
  "laterna-base-log",

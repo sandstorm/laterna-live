@@ -2,7 +2,7 @@
 //! patches that listen themselves get it too), one tempo, one attack and release. What listens to the input reports
 //! here (`wanted`, `opened`, `heard`, `found`); `Beat` itself opens no device.
 //!
-//! - **Tempo**: found in the last 12 s of sound, once a second (`found`, `Tempo` of laterna-algo-beat), with the one of the bar, or by TAP, which turns the detection off until "auto". ×2 / ÷2 and RESYNC (now is
+//! - **Tempo**: found in the last 12 s of sound, once a second (`found`, `Tempo` of laterna-algo-audio-beat), with the one of the bar, or by TAP, which turns the detection off until "auto". ×2 / ÷2 and RESYNC (now is
 //!   the one) correct either. Without a clear beat the last tempo goes on.
 //! - **Levels**: bass, mid, high and all, 0..1 of the loudest of the last seconds, smoothed by attack and release.
 //! - **`Follow`**: what a value follows: a curve over some beats, or a level, between two ends. Each running patch works
@@ -11,7 +11,7 @@
 use parking_lot::Mutex;
 use std::time::Instant;
 
-use laterna_algo_beat::{Estimate, Tempo};
+use laterna_algo_audio_beat::{Estimate, Tempo};
 use serde_json::{json, Value};
 
 use crate::command::BeatCommand;

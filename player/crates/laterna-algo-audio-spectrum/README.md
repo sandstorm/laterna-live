@@ -9,7 +9,7 @@ same bytes here.
 ## Sound and spectrum, briefly
 
 A sound card delivers sound as **samples**: numbers between -1.0 and 1.0, e.g. 48,000 per second (see
-`laterna-algo-beat`'s README for more). A **spectrum** says how much of each pitch (frequency) is in a stretch of
+`laterna-algo-audio-levels`'s README for more). A **spectrum** says how much of each pitch (frequency) is in a stretch of
 those samples: low bins are bass, high bins are treble. An FFT computes it.
 
 ```

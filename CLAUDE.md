@@ -95,10 +95,11 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - `out/` holds generated references/reports (not needed; regenerate).
 - The original shaders in `player/crates/laterna-source-cables/shaders/` are copied unchanged from cables (MIT).
 - `player/` is a Cargo workspace. Crates are `laterna-<group>-<what>`, flat in `player/crates/`, each with a README
-  (the shape of laterna-algo-beat's: core idea, input, output, an example). A crate depends only on groups above it:
-  - `algo` (pure, values in and out, no crate of ours): `-algo-beat` (tempo, levels, the beat network),
-    `-algo-frametime` (Steady, frame statistics, SwapDelay), `-algo-keyframes` (cables' Anim, easings, Timer),
-    `-algo-audio-spectrum` (Chrome's AnalyserNode maths);
+  (the shape of laterna-algo-audio-levels': core idea, input, output, an example). A crate depends only on groups above it:
+  - `algo` (pure, values in and out, no crate of ours): `-algo-audio-levels` (band levels and hits),
+    `-algo-audio-beat` (tempo and bar: the beat network, `Tempo`, `Grid`), `-algo-audio-spectrum` (Chrome's
+    AnalyserNode maths), `-algo-frametime` (Steady, frame statistics, SwapDelay), `-algo-keyframes` (cables' Anim,
+    easings, Timer);
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`), `-base-log` (the `log` crate's
     logger: the last lines in a ring, stderr, a file);

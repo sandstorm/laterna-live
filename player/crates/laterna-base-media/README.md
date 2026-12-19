@@ -29,7 +29,7 @@ let picture = Rgba {
 };
 ```
 
-**Sound** is samples: numbers between -1.0 and 1.0, e.g. 48,000 per second, mono (see `laterna-algo-beat`'s README
+**Sound** is samples: numbers between -1.0 and 1.0, e.g. 48,000 per second, mono (see `laterna-algo-audio-levels`'s README
 for a picture). A **video** is a picture per moment in time.
 
 ## Core Idea: four separate tools
