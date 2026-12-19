@@ -275,7 +275,7 @@ impl Snap {
         *self.layers[self.layer].get(col)?
     }
     fn keys(&self) -> usize {
-        self.view.dsks.len()
+        self.view.keys.len()
     }
     /// a patch's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (as the page decides it)
     fn visible(&self, row: &str, e: &Entry) -> bool {
@@ -337,7 +337,7 @@ impl Surface {
         let entries = self.pool.entries();
         let layout = self.pool.layout();
         let me_name = self.mes[me].name.clone();
-        let layers = layers(&layout, &me_name, &entries, view.dsks.len());
+        let layers = layers(&layout, &me_name, &entries, view.keys.len());
         let layer = self.pool.layer(&me_name);
         let sel = self.pool.sel().filter(|id| entries.iter().any(|e| &e.id == id));
         Some(Snap { me, me_name, view, entries, layers, layer, layout, sel })
@@ -409,7 +409,7 @@ impl Surface {
                 let k = (n - TRACK) as usize;
                 if self.shift {
                     if k < s.keys() {
-                        self.act(me, Action::DskAuto(k), None);
+                        self.act(me, Action::KeyAuto(k), None);
                     }
                 } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &self.targets(&s)[k] {
                     self.pool.next_anim(id, name);
@@ -460,7 +460,7 @@ impl Surface {
                 let k = r - ROW_KEY;
                 if k < s.keys() && s.visible(&format!("dsk{}", k + 1), e) {
                     select();
-                    self.act(s.me, Action::DskArm(k, i), id);
+                    self.act(s.me, Action::KeyArm(k, i), id);
                 }
             }
             ROW_PGM if s.visible("pgm", e) => {
@@ -579,7 +579,7 @@ impl Surface {
                     (ROW_SEL, Some((_, e))) => (FULL, if s.sel.as_deref() == Some(e.id.as_str()) { BLUE } else { GREY }),
                     (r, Some((_, e))) if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                         let k = r - ROW_KEY;
-                        match v.dsks.get(k) {
+                        match v.keys.get(k) {
                             Some(d) if s.visible(&format!("dsk{}", k + 1), e) => {
                                 let mine = d.src.as_deref() == Some(e.id.as_str());
                                 let air = mine && (d.on || d.level > 0.0);
@@ -601,7 +601,7 @@ impl Surface {
             }
         }
         let btn = |on: bool, blink: bool| (0, if blink { 2 } else if on { 1 } else { 0 });
-        let dsk = |k: usize| v.dsks.get(k).map(|d| btn(d.on || d.level > 0.0, d.tie)).unwrap_or((0, 0));
+        let key = |k: usize| v.keys.get(k).map(|d| btn(d.on || d.level > 0.0, d.tie)).unwrap_or((0, 0));
         out.extend([
             (CUT, btn(v.pvw.is_some(), false)),
             (AUTO, btn(v.pvw.is_some(), v.mix.is_some())),
@@ -613,7 +613,7 @@ impl Surface {
         let follows = s.sel_id().map(|id| self.pool.anims(&id)).unwrap_or_default();
         for (k, t) in self.targets(s).iter().take(8).enumerate() {
             let led = match t {
-                _ if self.shift => dsk(k),
+                _ if self.shift => key(k),
                 Some(Target::Param { name, .. } | Target::Hue { name, .. }) => btn(follows.contains_key(name), follows.get(name).is_some_and(|a| a["mode"] == "audio")),
                 _ => (0, 0),
             };
@@ -650,7 +650,7 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         }
         let groups = vec![super::super::pool::Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
         let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
-        let view = Arc::new(Mutex::new(MeView { brightness: 1.0, dsks: vec![Default::default(), Default::default()], ..Default::default() }));
+        let view = Arc::new(Mutex::new(MeView { brightness: 1.0, keys: vec![Default::default(), Default::default()], ..Default::default() }));
         let (tx, rx) = channel();
         let s = Surface {
             mes: vec![Me { name: "LED".into(), view: view.clone() }],
@@ -707,7 +707,7 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         s.midi(&[0x90, SHIFT, 127]);
         s.midi(&[0x90, TRACK + 1, 127]);
         s.midi(&[0x80, SHIFT, 0]);
-        assert_eq!(rx.try_recv().unwrap().1, Action::DskAuto(1));
+        assert_eq!(rx.try_recv().unwrap().1, Action::KeyAuto(1));
         // another layer: empty until the second patch is put there
         s.midi(&[0x90, pad(ROW_LAYER, 1), 127]);
         assert_eq!(s.pool.layer("LED"), 1);

@@ -1074,7 +1074,7 @@ fn load_layout(root: &Path, legacy: &[(String, PathBuf)]) -> Value {
                 st.insert(k.clone(), json!(ids(list)));
             }
         } else {
-            // {order, scene, key}: "key" starred a patch for every DSK row
+            // {order, scene, key}: "key" starred a patch for every key row
             let (sc, ky) = (ids(&l["scene"]), ids(&l["key"]));
             keys.extend(ky.iter().filter(|n| !sc.contains(n)).cloned());
             scenes.extend(sc.clone());
@@ -1110,7 +1110,7 @@ mod tests {
             std::fs::create_dir_all(root.join(p)).unwrap();
             std::fs::write(root.join(p).join("patch.json"), "{}").unwrap();
         }
-        // an earlier per-folder layout: 04-y is a key there, starred on DSK 2
+        // an earlier per-folder layout: 04-y is a key there, starred on key 2
         std::fs::write(root.join("lt").join(LAYOUT), r#"{"order": ["04-y", "03-lt-x"], "sections": {"scenes": [], "keys": ["04-y"]}, "stars": {"scene": [], "dsk2": ["04-y"]}}"#).unwrap();
         let groups = vec![
             Group { name: "Backgrounds".into(), folder: root.join("bg"), restart: None },
@@ -1130,10 +1130,10 @@ mod tests {
         assert_eq!(l["vis"]["*"]["dsk1"]["lt/04-y"], true);
         assert_eq!(l["vis"]["*"]["pvw"]["lt/04-y"], false);
         assert_eq!(l["restart"]["lt/04-y"], true, "it restarted as a key");
-        // VIDEO starred it alone on DSK 2: visible there, the others hidden
+        // VIDEO starred it alone on key 2: visible there, the others hidden
         assert_eq!(l["vis"]["VIDEO"]["dsk2"]["lt/04-y"], true);
         assert_eq!(l["vis"]["VIDEO"]["dsk2"]["lt/03-lt-x"], false);
-        assert!(l["vis"]["VIDEO"].get("dsk1").is_none(), "no stars on DSK 1: by role");
+        assert!(l["vis"]["VIDEO"].get("dsk1").is_none(), "no stars on key 1: by role");
         // the page sets restart for one patch; saved as <root>/layout.json, version 2
         let mut l2 = l.clone();
         l2["restart"] = json!({"bg/01-a": true});

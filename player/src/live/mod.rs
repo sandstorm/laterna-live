@@ -171,17 +171,17 @@ pub enum Action {
     /// saving in the editor reloads the patch on air too, or not
     ReloadPgm,
     /// downstream key k: patch i as its source
-    DskSource(usize, usize),
+    KeySource(usize, usize),
     /// downstream key k on / off air at once
-    DskCut(usize),
+    KeyCut(usize),
     /// downstream key k fades on / off (its own rate)
-    DskAuto(usize),
+    KeyAuto(usize),
     /// downstream key k goes on / off with the next CUT or AUTO
-    DskTie(usize),
+    KeyTie(usize),
     /// downstream key k: patch i as its source, armed for the next CUT or AUTO (its source already: armed or not)
-    DskArm(usize, usize),
+    KeyArm(usize, usize),
     /// downstream key k's rate: +0.25 s (true) or -0.25 s
-    DskRate(usize, bool),
+    KeyRate(usize, bool),
     /// the ME's brightness 0..1 (all it sends out; kept in the layout)
     Brightness(f32),
     /// the ME's output display gets a refresh rate that fits the show
@@ -198,8 +198,8 @@ impl Action {
             Action::CueIndex(_) => Action::CueIndex(i),
             Action::Program(_) => Action::Program(i),
             Action::Edit(_) => Action::Edit(Some(i)),
-            Action::DskSource(k, _) => Action::DskSource(k, i),
-            Action::DskArm(k, _) => Action::DskArm(k, i),
+            Action::KeySource(k, _) => Action::KeySource(k, i),
+            Action::KeyArm(k, _) => Action::KeyArm(k, i),
             a => a,
         }
     }
@@ -1058,7 +1058,7 @@ impl App {
                 "down" => Some(Action::Down),
                 "tab" => Some(Action::NextMe),
                 k if k.starts_with("ctrl+") => k[5..].parse::<usize>().ok().filter(|d| (1..=9).contains(d)).map(|d| Action::Program(d - 1)),
-                k if k.starts_with("dsk") => dsk_word(k),
+                k if k.starts_with("key") || k.starts_with("dsk") => key_word(k),
                 k if k.starts_with("bright-") => k[7..].parse::<f32>().ok().filter(|p| (0.0..=100.0).contains(p)).map(|p| Action::Brightness(p / 100.0)),
                 k => k.chars().next().and_then(char_action),
             };
@@ -1529,15 +1529,15 @@ fn window_key(k: &Key, ctrl: bool) -> Option<Action> {
     })
 }
 
-/// A downstream key in a --demo script: dsk1-src-4 (patch 4 as DSK 1's source), dsk1-cut, dsk1-auto, dsk2-tie.
-fn dsk_word(w: &str) -> Option<Action> {
-    let mut p = w.strip_prefix("dsk")?.split('-');
+/// A downstream key in a --demo script: key1-src-4 (patch 4 as key 1's source), key1-cut, key1-auto, key2-tie ("dsk1-…" also).
+fn key_word(w: &str) -> Option<Action> {
+    let mut p = w.strip_prefix("key").or(w.strip_prefix("dsk"))?.split('-');
     let k = p.next()?.parse::<usize>().ok().filter(|k| *k >= 1)? - 1;
     Some(match (p.next()?, p.next()) {
-        ("src", Some(i)) => Action::DskSource(k, i.parse::<usize>().ok().filter(|i| *i >= 1)? - 1),
-        ("cut", None) => Action::DskCut(k),
-        ("auto", None) => Action::DskAuto(k),
-        ("tie", None) => Action::DskTie(k),
+        ("src", Some(i)) => Action::KeySource(k, i.parse::<usize>().ok().filter(|i| *i >= 1)? - 1),
+        ("cut", None) => Action::KeyCut(k),
+        ("auto", None) => Action::KeyAuto(k),
+        ("tie", None) => Action::KeyTie(k),
         _ => return None,
     })
 }
@@ -1576,12 +1576,12 @@ mod tests {
 
     #[test]
     fn dsk_words() {
-        use super::{dsk_word, Action};
-        assert_eq!(dsk_word("dsk1-src-4"), Some(Action::DskSource(0, 3)));
-        assert_eq!(dsk_word("dsk2-auto"), Some(Action::DskAuto(1)));
-        assert_eq!(dsk_word("dsk1-tie"), Some(Action::DskTie(0)));
-        assert_eq!(dsk_word("dsk0-cut"), None);
-        assert_eq!(dsk_word("dsk1-src-0"), None);
-        assert_eq!(dsk_word("dsk1-cut-2"), None);
+        use super::{key_word, Action};
+        assert_eq!(key_word("key1-src-4"), Some(Action::KeySource(0, 3)));
+        assert_eq!(key_word("key2-auto"), Some(Action::KeyAuto(1)));
+        assert_eq!(key_word("key1-tie"), Some(Action::KeyTie(0)));
+        assert_eq!(key_word("key0-cut"), None);
+        assert_eq!(key_word("key1-src-0"), None);
+        assert_eq!(key_word("dsk1-cut-2"), None);
     }
 }

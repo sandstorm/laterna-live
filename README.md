@@ -119,7 +119,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
    {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "keys", "ftb": false}]}
 ```
 
-The feeds are `program`, `clean` (without keys), `keys` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
+The feeds are `program`, `clean` (without keys), `keys` and `key1`, `key2`, … (older shows: `dsk1`, …). An output is `decklink` (device,
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
 brightness). Use `laterna devices` to find devices.
 

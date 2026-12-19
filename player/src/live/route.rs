@@ -1,5 +1,5 @@
 //! Routing: which output shows what. Every ME makes feeds from its program: the whole program, the
-//! program without its keys (clean), each DSK alone or both DSKs (on transparent, for fill + key), each with or
+//! program without its keys (clean), each key alone or both keys (on transparent, for fill + key), each with or
 //! without FTB. An output (a DeckLink connector or pair, a Syphon server, a PNG sequence, the ME's output window)
 //! takes one feed of one ME, as an ATEM's aux outputs do.
 //!
@@ -17,13 +17,13 @@ use serde_json::{json, Value};
 /// What an ME sends out.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Feed {
-    /// everything: the PGM/PVW mix and the DSKs over it
+    /// everything: the PGM/PVW mix and the keys over it
     Program,
-    /// the mix without the DSKs
+    /// the mix without the keys
     Clean,
     /// downstream key k alone, on transparent
-    Dsk(usize),
-    /// all DSKs, on transparent
+    Key(usize),
+    /// all keys, on transparent
     Keys,
 }
 
@@ -33,18 +33,18 @@ impl Feed {
             "" | "program" | "pgm" => Ok(Feed::Program),
             "clean" => Ok(Feed::Clean),
             "keys" => Ok(Feed::Keys),
-            d if d.starts_with("dsk") => match d[3..].parse::<usize>() {
-                Ok(n) if (1..=super::me::MAX_KEYS).contains(&n) => Ok(Feed::Dsk(n - 1)),
-                _ => Err(format!("feed {}: dsk1..dsk{}", s, super::me::MAX_KEYS)),
+            d if d.starts_with("key") || d.starts_with("dsk") => match d[3..].parse::<usize>() {
+                Ok(n) if (1..=super::me::MAX_KEYS).contains(&n) => Ok(Feed::Key(n - 1)),
+                _ => Err(format!("feed {}: key1..key{}", s, super::me::MAX_KEYS)),
             },
-            _ => Err(format!("feed {}: program, clean, dsk1, dsk2, … or keys", s)),
+            _ => Err(format!("feed {}: program, clean, key1, key2, … or keys", s)),
         }
     }
     pub fn name(self) -> String {
         match self {
             Feed::Program => "program".into(),
             Feed::Clean => "clean".into(),
-            Feed::Dsk(k) => format!("dsk{}", k + 1),
+            Feed::Key(k) => format!("key{}", k + 1),
             Feed::Keys => "keys".into(),
         }
     }
@@ -201,9 +201,11 @@ mod tests {
         assert_eq!(Route::parse(&r.to_json(), None).unwrap(), r);
         let w = Route::parse(&json!({"window": true, "feed": "clean"}), Some("LED")).unwrap();
         assert_eq!((&w.sink, w.me.as_str(), w.feed, w.ftb), (&Sink::Window, "LED", Feed::Clean, true));
-        assert_eq!(Feed::parse("dsk2"), Ok(Feed::Dsk(1)));
-        assert!(Feed::parse("dsk3").is_ok());
-        assert!(Feed::parse("dsk9").is_err());
+        assert_eq!(Feed::parse("key2"), Ok(Feed::Key(1)));
+        assert_eq!(Feed::parse("dsk2"), Ok(Feed::Key(1)), "the older name");
+        assert_eq!(Feed::Key(1).name(), "key2");
+        assert!(Feed::parse("key3").is_ok());
+        assert!(Feed::parse("key9").is_err());
         assert!(Route::parse(&json!({"me": "x"}), None).is_err());
         let f = HashMap::from([("decklink".to_string(), "0:1080p50:fill, 1:1080p50:key".to_string()), ("syphon".to_string(), "".to_string())]);
         let old = from_flags("KEY", &f);

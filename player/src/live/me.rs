@@ -11,7 +11,7 @@
 //! fails is closed while the ME goes on at the same frame rate and is opened again by itself (reopen.rs), a crash in the ME's own frame costs that frame. The
 //! web page shows all of it (`MeView::warnings`).
 //!
-//! Key layers (downstream keys, "dskN" in routes; the ME's "keys", default 2) lie over the program, after the
+//! Key layers (downstream keys, "keyN" in routes; the ME's "keys", default 2) lie over the program, after the
 //! PGM/PVW mix: any patch of the pool, keyed by its alpha (premultiplied), each with ON AIR (cut), AUTO (a fade
 //! at its own rate) and TIE (it goes on or off with the next CUT / AUTO). FTB fades them too. The preview shows the
 //! keys that will be on after the next take.
@@ -260,7 +260,7 @@ pub const MAX_KEYS: usize = 8;
 
 /// What the UI shows of a downstream key.
 #[derive(Clone, Default)]
-pub struct DskView {
+pub struct KeyLayerView {
     /// its patch
     pub src: Option<String>,
     /// on air (or fading on)
@@ -313,7 +313,7 @@ pub struct MeView {
     pub down: Vec<(Route, String)>,
     /// seconds until they are tried again (0: trying)
     pub retry_in: u64,
-    pub dsks: Vec<DskView>,
+    pub keys: Vec<KeyLayerView>,
 }
 
 impl MeView {
@@ -453,11 +453,11 @@ enum Dest {
     /// straight on air (hot cut, a save reloading the patch on air)
     Pgm,
     /// the source of downstream key k
-    Dsk(usize),
+    KeyLayer(usize),
     /// restart on take: a fresh copy of the patch on preview, waiting at its first frame for the take
     Fresh,
     /// the same for key k's source (while the key is off air)
-    FreshDsk(usize),
+    FreshKeyLayer(usize),
 }
 
 impl Dest {
@@ -465,7 +465,7 @@ impl Dest {
     fn same_place(self, o: Dest) -> bool {
         match (self, o) {
             (Dest::Pvw { .. }, Dest::Pvw { .. }) | (Dest::Pgm, Dest::Pgm) => true,
-            (Dest::Dsk(a), Dest::Dsk(b)) | (Dest::FreshDsk(a), Dest::FreshDsk(b)) => a == b,
+            (Dest::KeyLayer(a), Dest::KeyLayer(b)) | (Dest::FreshKeyLayer(a), Dest::FreshKeyLayer(b)) => a == b,
             (Dest::Fresh, Dest::Fresh) => true,
             _ => false,
         }
@@ -473,7 +473,7 @@ impl Dest {
 }
 
 /// A key layer (downstream key).
-struct Dsk {
+struct KeyLayer {
     src: Option<Arc<Source>>,
     /// on air, or the state a running fade ends in
     on: bool,
@@ -547,13 +547,13 @@ impl Fresh {
     }
 }
 
-impl Default for Dsk {
-    fn default() -> Dsk {
-        Dsk { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: Fresh::default(), out: None, air_var: false, aired: false }
+impl Default for KeyLayer {
+    fn default() -> KeyLayer {
+        KeyLayer { src: None, on: false, level: 0.0, fade: None, tie: false, rate: 1.0, fresh: Fresh::default(), out: None, air_var: false, aired: false }
     }
 }
 
-impl Dsk {
+impl KeyLayer {
     /// On / off at once (no out animation: a hard cut).
     fn cut(&mut self) {
         self.fade = None;
@@ -629,7 +629,7 @@ struct Me {
     fresh: Fresh,
     /// render scales already asked for, per patch (a load that fails is not tried again every frame)
     rescaled: std::collections::HashSet<(String, super::source::Scale)>,
-    dsks: Vec<Dsk>,
+    keys: Vec<KeyLayer>,
     /// patches loading on their threads, and where they go
     loading: Vec<(Arc<Source>, Dest)>,
     /// the program was saved in the editor while on air: loaded again once it is back on preview
@@ -781,7 +781,7 @@ impl Me {
             pvw: None,
             fresh: Fresh::default(),
             rescaled: Default::default(),
-            dsks: (0..keys).map(|_| Dsk::default()).collect(),
+            keys: (0..keys).map(|_| KeyLayer::default()).collect(),
             loading: vec![],
             pgm_stale: false,
             pool: s.pool,
@@ -977,7 +977,7 @@ impl Me {
         // the sources first (their threads need GL turns to free their objects), then this context's
         drop(self.pgm.take());
         drop(self.pvw.take());
-        for d in self.dsks.iter_mut() {
+        for d in self.keys.iter_mut() {
             drop(d.src.take());
         }
         self.loading.clear();
@@ -1084,7 +1084,7 @@ impl Me {
     fn warnings(&mut self) -> Vec<String> {
         let mut crashed: Vec<(String, String)> = vec![];
         let mut stuck: Vec<String> = vec![];
-        for s in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
+        for s in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.keys.iter().filter_map(|d| d.src.as_ref())) {
             if let Some(e) = s.error().filter(|_| !crashed.iter().any(|(n, _)| *n == s.name)) {
                 crashed.push((s.name.clone(), e));
             }
@@ -1129,7 +1129,7 @@ impl Me {
 
     /// Counts the frames that patches on air did not get to since the ME's last frame.
     fn count_missed(&mut self) {
-        let keys = self.dsks.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_ref());
+        let keys = self.keys.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_ref());
         let pvw = self.pvw.as_ref().filter(|_| self.auto.is_some());
         let mut now: Vec<(*const Source, u64)> = vec![];
         for s in self.pgm.iter().chain(pvw).chain(keys) {
@@ -1152,7 +1152,7 @@ impl Me {
     fn drop_cause(&self, w: &timing::Window) -> String {
         let pace = (self.pace() * 1000.0) as f32;
         // a patch on air that alone fills the GPU
-        let air = self.missed_by.iter().chain(&self.pgm).chain(self.dsks.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_ref()));
+        let air = self.missed_by.iter().chain(&self.pgm).chain(self.keys.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_ref()));
         if let Some((s, ms)) = air.filter_map(|s| s.cost().and_then(|c| c.gpu_ms.filter(|g| *g > c.mean_ms)).map(|g| (s, g))).find(|(_, ms)| *ms > 0.8 * pace) {
             return format!("{} needs {:.0} ms of GPU, a frame has {:.0}", s.name, ms, pace);
         }
@@ -1175,7 +1175,7 @@ impl Me {
     }
 
     fn publish_costs(&self) {
-        for s in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
+        for s in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.keys.iter().filter_map(|d| d.src.as_ref())) {
             if let Some(c) = s.cost() {
                 self.pool.set_cost(&s.name, c);
             }
@@ -1209,7 +1209,7 @@ impl Me {
             v.down = self.down.clone();
         }
         v.retry_in = self.reopen.seconds();
-        v.dsks = self.dsks.iter().map(|d| DskView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.on, level: d.level, tie: d.tie, rate: d.rate }).collect();
+        v.keys = self.keys.iter().map(|d| KeyLayerView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.on, level: d.level, tie: d.tie, rate: d.rate }).collect();
     }
 
     /// Gets patch `i` for `dest` (replacing a load for the same place): the source another ME of this size runs,
@@ -1217,7 +1217,7 @@ impl Me {
     fn load(&mut self, i: usize, dest: Dest, fresh: bool) {
         let e = self.entries[i].clone();
         // restart on take: the fresh copy waits at its first frame until the take
-        let held = matches!(dest, Dest::Fresh | Dest::FreshDsk(_));
+        let held = matches!(dest, Dest::Fresh | Dest::FreshKeyLayer(_));
         self.loading.retain(|(_, d)| !d.same_place(dest));
         match self.pool.source(&e, (self.width, self.height), fresh, held, self.group, self.log.clone(), self.tag.clone()) {
             Ok(s) => self.loading.push((s, dest)),
@@ -1268,10 +1268,10 @@ impl Me {
                     self.pgm_stale = false;
                     self.say(format!("on air: {}", name));
                 }
-                Dest::Dsk(k) => {
+                Dest::KeyLayer(k) => {
                     let name = s.name.clone();
-                    self.dsks[k].src = Some(s);
-                    self.dsks[k].air_var = false;
+                    self.keys[k].src = Some(s);
+                    self.keys[k].air_var = false;
                     self.say(format!("KEY {}: {}", k + 1, name));
                 }
                 Dest::Fresh => {
@@ -1279,8 +1279,8 @@ impl Me {
                         self.fresh.arrive(s);
                     }
                 }
-                Dest::FreshDsk(k) => {
-                    let d = &mut self.dsks[k];
+                Dest::FreshKeyLayer(k) => {
+                    let d = &mut self.keys[k];
                     if !d.on && d.src.as_ref().is_some_and(|p| p.name == s.name) {
                         d.fresh.arrive(s);
                     }
@@ -1363,19 +1363,19 @@ impl Me {
                 }
             }
         }
-        for k in 0..self.dsks.len() {
-            let d = &self.dsks[k];
+        for k in 0..self.keys.len() {
+            let d = &self.keys[k];
             let want = if d.on || d.fade.is_some() { None } else { restarts(self, &d.src) };
             match want {
                 Some(i) => {
                     let name = self.entries[i].id.clone();
-                    if self.dsks[k].fresh.want(&name) {
-                        self.load(i, Dest::FreshDsk(k), true);
+                    if self.keys[k].fresh.want(&name) {
+                        self.load(i, Dest::FreshKeyLayer(k), true);
                     }
                 }
-                None if !self.dsks[k].on => {
-                    self.dsks[k].fresh.clear();
-                    self.loading.retain(|(_, d)| *d != Dest::FreshDsk(k));
+                None if !self.keys[k].on => {
+                    self.keys[k].fresh.clear();
+                    self.loading.retain(|(_, d)| *d != Dest::FreshKeyLayer(k));
                 }
                 None => {}
             }
@@ -1396,12 +1396,12 @@ impl Me {
         if let Some((n, sc)) = stale(self, &self.pvw) {
             todo.push((n, sc, Dest::Pvw { reloaded: false }));
         }
-        for k in 0..self.dsks.len() {
-            if let Some((n, sc)) = stale(self, &self.dsks[k].src) {
-                todo.push((n, sc, Dest::Dsk(k)));
+        for k in 0..self.keys.len() {
+            if let Some((n, sc)) = stale(self, &self.keys[k].src) {
+                todo.push((n, sc, Dest::KeyLayer(k)));
             }
-            if stale(self, &self.dsks[k].fresh.src).is_some() {
-                self.dsks[k].fresh.clear();
+            if stale(self, &self.keys[k].fresh.src).is_some() {
+                self.keys[k].fresh.clear();
             }
         }
         if stale(self, &self.fresh.src).is_some() {
@@ -1422,7 +1422,7 @@ impl Me {
     /// tie is used up.
     fn swap(&mut self) {
         self.take_fresh();
-        for d in self.dsks.iter_mut() {
+        for d in self.keys.iter_mut() {
             d.tie = false;
         }
         std::mem::swap(&mut self.pgm, &mut self.pvw);
@@ -1450,7 +1450,7 @@ impl Me {
         if on_air {
             targets.extend(self.pgm.iter());
         }
-        for d in &self.dsks {
+        for d in &self.keys {
             if on_air || !(d.on || d.level > 0.0) {
                 targets.extend(d.src.iter());
             }
@@ -1471,10 +1471,10 @@ impl Me {
             self.entries = self.pool.entries();
         }
         let Some(i) = self.index_of(name) else { return };
-        for k in 0..self.dsks.len() {
-            if self.dsks[k].src.as_ref().is_some_and(|s| s.name == name) {
+        for k in 0..self.keys.len() {
+            if self.keys[k].src.as_ref().is_some_and(|s| s.name == name) {
                 self.say(format!("saved {}: reloading on KEY {}", name, k + 1));
-                self.load(i, Dest::Dsk(k), false);
+                self.load(i, Dest::KeyLayer(k), false);
             }
         }
         let on_pvw = self.pvw.as_ref().is_some_and(|s| s.name == name);
@@ -1489,7 +1489,7 @@ impl Me {
         if on_pvw && self.auto.is_none() {
             self.say(format!("saved {}: reloading on preview", name));
             self.load(i, Dest::Pvw { reloaded: true }, false);
-        } else if !on_pgm && !self.dsks.iter().any(|d| d.src.as_ref().is_some_and(|s| s.name == name)) {
+        } else if !on_pgm && !self.keys.iter().any(|d| d.src.as_ref().is_some_and(|s| s.name == name)) {
             self.say(format!("saved {}", name));
         }
     }
@@ -1517,7 +1517,7 @@ impl Me {
                 if self.auto.is_some() {
                     // the running AUTO ends at once (its tied keys too)
                     self.say("CUT");
-                    for d in self.dsks.iter_mut().filter(|d| d.tie && d.fade.is_some()) {
+                    for d in self.keys.iter_mut().filter(|d| d.tie && d.fade.is_some()) {
                         d.fade = None;
                         d.level = if d.on { 1.0 } else { 0.0 };
                     }
@@ -1540,7 +1540,7 @@ impl Me {
                     } else {
                         self.say(format!("AUTO {:.2} s", self.rate));
                         let rate = self.rate;
-                        for d in self.dsks.iter_mut().filter(|d| d.tie) {
+                        for d in self.keys.iter_mut().filter(|d| d.tie) {
                             d.auto(rate);
                         }
                         self.start_keys();
@@ -1549,49 +1549,49 @@ impl Me {
                             self.auto = Some(Instant::now());
                         } else {
                             // only keys: their tie is used up now (with a PVW take: when it ends)
-                            self.dsks.iter_mut().for_each(|d| d.tie = false);
+                            self.keys.iter_mut().for_each(|d| d.tie = false);
                         }
                     }
                 }
             }
-            Action::DskArm(k, i) if k < self.dsks.len() && i < n => {
+            Action::KeyArm(k, i) if k < self.keys.len() && i < n => {
                 // the key's source: armed for the next take (tapped again: disarmed)
                 let name = self.entries[i].id.clone();
-                let loading = self.loading.iter().any(|(s, d)| *d == Dest::Dsk(k) && s.name == name);
-                if loading || runs(&self.dsks[k].src, &name) {
-                    self.dsks[k].tie = !self.dsks[k].tie;
+                let loading = self.loading.iter().any(|(s, d)| *d == Dest::KeyLayer(k) && s.name == name);
+                if loading || runs(&self.keys[k].src, &name) {
+                    self.keys[k].tie = !self.keys[k].tie;
                 } else {
                     // a new copy of the key's crashed patch comes where the old one is: armed or not as before
-                    let again = self.dsks[k].src.as_ref().is_some_and(|s| s.name == name);
-                    self.load(i, Dest::Dsk(k), false);
-                    self.dsks[k].tie |= !again;
+                    let again = self.keys[k].src.as_ref().is_some_and(|s| s.name == name);
+                    self.load(i, Dest::KeyLayer(k), false);
+                    self.keys[k].tie |= !again;
                 }
             }
-            Action::DskSource(k, i) if k < self.dsks.len() && i < n => {
+            Action::KeySource(k, i) if k < self.keys.len() && i < n => {
                 let name = &self.entries[i].id;
-                let same = runs(&self.dsks[k].src, name);
-                if !same && !self.loading.iter().any(|(s, d)| *d == Dest::Dsk(k) && &s.name == name) {
-                    self.load(i, Dest::Dsk(k), false);
+                let same = runs(&self.keys[k].src, name);
+                if !same && !self.loading.iter().any(|(s, d)| *d == Dest::KeyLayer(k) && &s.name == name) {
+                    self.load(i, Dest::KeyLayer(k), false);
                 }
             }
-            Action::DskCut(k) if k < self.dsks.len() => {
-                self.dsks[k].cut();
-                self.dsks[k].tie = false;
+            Action::KeyCut(k) if k < self.keys.len() => {
+                self.keys[k].cut();
+                self.keys[k].tie = false;
                 self.start_keys();
-                self.say(format!("KEY {} {}", k + 1, if self.dsks[k].on { "on air" } else { "off" }));
+                self.say(format!("KEY {} {}", k + 1, if self.keys[k].on { "on air" } else { "off" }));
             }
-            Action::DskAuto(k) if k < self.dsks.len() => {
-                let d = &mut self.dsks[k];
+            Action::KeyAuto(k) if k < self.keys.len() => {
+                let d = &mut self.keys[k];
                 if d.fade.is_none() {
                     d.auto(d.rate);
                     d.tie = false;
                     self.start_keys();
-                    self.say(format!("KEY {} AUTO {:.2} s ({})", k + 1, self.dsks[k].rate, if self.dsks[k].on { "on" } else { "off" }));
+                    self.say(format!("KEY {} AUTO {:.2} s ({})", k + 1, self.keys[k].rate, if self.keys[k].on { "on" } else { "off" }));
                 }
             }
-            Action::DskTie(k) if k < self.dsks.len() => self.dsks[k].tie = !self.dsks[k].tie,
-            Action::DskRate(k, up) if k < self.dsks.len() => {
-                let d = &mut self.dsks[k];
+            Action::KeyTie(k) if k < self.keys.len() => self.keys[k].tie = !self.keys[k].tie,
+            Action::KeyRate(k, up) if k < self.keys.len() => {
+                let d = &mut self.keys[k];
                 d.rate = if up { (d.rate + 0.25).min(10.0) } else { (d.rate - 0.25).max(0.0) };
             }
             Action::Brightness(b) => self.brightness = (b as f64).clamp(0.0, 1.0),
@@ -1628,7 +1628,7 @@ impl Me {
 
     /// Keys going on air: a source that restarts on take as its fresh copy, starting now.
     fn start_keys(&mut self) {
-        for d in self.dsks.iter_mut().filter(|d| d.on) {
+        for d in self.keys.iter_mut().filter(|d| d.on) {
             if let Some(name) = d.src.as_ref().map(|s| s.name.clone()) {
                 if let Taken::Ready(f) = d.fresh.take(&name) {
                     d.src = Some(f);
@@ -1650,13 +1650,13 @@ impl Me {
 
     /// A downstream key is tied to the next take.
     fn tied(&self) -> bool {
-        self.dsks.iter().any(|d| d.tie)
+        self.keys.iter().any(|d| d.tie)
     }
 
     /// A CUT: the tied downstream keys go on or off with it (their tie used up; going off with their out
     /// animation if they have one).
     fn cut_tied(&mut self) {
-        for d in self.dsks.iter_mut().filter(|d| d.tie) {
+        for d in self.keys.iter_mut().filter(|d| d.tie) {
             d.take();
             d.tie = false;
         }
@@ -1878,14 +1878,14 @@ impl Me {
         v
     }
 
-    /// Renders a feed into `fbo`: `mix` = the PGM/PVW layers, `keys` = per DSK (texture, level), both before FTB;
+    /// Renders a feed into `fbo`: `mix` = the PGM/PVW layers, `keys` = per key (texture, level), both before FTB;
     /// `keep` = 1 - FTB for feeds that follow it.
     fn compose(&self, fbo: GLuint, feed: Feed, keep: f32, mix: &[(GLuint, f32)], keys: &[Option<(GLuint, f32)>]) {
         let g = &self.gl.gl;
         let (w, h) = (self.width, self.height);
         let base: Vec<(GLuint, f32)> = match feed {
             Feed::Program | Feed::Clean => mix.iter().map(|&(t, a)| (t, a * keep)).collect(),
-            Feed::Dsk(_) | Feed::Keys => vec![],
+            Feed::Key(_) | Feed::Keys => vec![],
         };
         self.mixer.weighted_sum(g, fbo, w, h, &base);
         let over: Vec<(GLuint, f32)> = keys
@@ -1893,7 +1893,7 @@ impl Me {
             .enumerate()
             .filter(|(k, _)| match feed {
                 Feed::Program | Feed::Keys => true,
-                Feed::Dsk(i) => *k == i,
+                Feed::Key(i) => *k == i,
                 Feed::Clean => false,
             })
             .filter_map(|(_, x)| x.map(|(t, a)| (t, a * keep)))
@@ -1936,7 +1936,7 @@ impl Me {
                 mix = 0.0;
             }
         }
-        for d in self.dsks.iter_mut() {
+        for d in self.keys.iter_mut() {
             d.step();
         }
         self.start_keys();
@@ -1964,7 +1964,7 @@ impl Me {
         if let (Some(s), true) = (&self.pvw, pvw_due) {
             tick(s);
         }
-        for d in &self.dsks {
+        for d in &self.keys {
             if let (Some(s), true) = (&d.src, d.level > 0.0 || d.on || pvw_due) {
                 tick(s);
             }
@@ -1981,7 +1981,7 @@ impl Me {
         Ok(Textures {
             pgm: self.pgm.as_ref().and_then(|s| s.acquire(g, r)),
             pvw: self.pvw.as_ref().and_then(|s| s.acquire(g, r)),
-            dsks: self.dsks.iter().map(|d| d.src.as_ref().and_then(|s| s.acquire(g, r))).collect(),
+            keys: self.keys.iter().map(|d| d.src.as_ref().and_then(|s| s.acquire(g, r))).collect(),
         })
     }
 
@@ -2022,7 +2022,7 @@ impl Me {
         if let (Some(t), true) = (tex.pvw, self.auto.is_some()) {
             layers.push((t, mix as f32));
         }
-        let keys: Vec<Option<(GLuint, f32)>> = self.dsks.iter().zip(&tex.dsks).map(|(d, t)| Some(((*t)?, d.level as f32))).collect();
+        let keys: Vec<Option<(GLuint, f32)>> = self.keys.iter().zip(&tex.keys).map(|(d, t)| Some(((*t)?, d.level as f32))).collect();
         self.compose(self.gl.fbo, Feed::Program, keep, &layers, &keys);
         self.multiview_program();
         self.dim(self.gl.fbo, self.brightness);
@@ -2168,13 +2168,13 @@ impl Me {
         if let Some(t) = tex.pvw {
             self.mixer.weighted_sum(g, self.pvw_full.fbo, w, h, &[(t, 1.0)]);
             // what the next take shows: the keys that stay on, and the tied ones switched
-            let after: Vec<(GLuint, f32)> = self.dsks.iter().zip(&tex.dsks).filter(|(d, _)| d.on != d.tie).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
+            let after: Vec<(GLuint, f32)> = self.keys.iter().zip(&tex.keys).filter(|(d, _)| d.on != d.tie).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
             self.mixer.over(g, self.pvw_full.fbo, w, h, &after);
             self.shrink(self.pvw_full.fbo, self.slots[self.slot].1.fbo);
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
         // fences, no glFinish: the UI's GPU waits for this frame, the sources' GPUs for these reads
-        for src in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.dsks.iter().filter_map(|d| d.src.as_ref())) {
+        for src in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.keys.iter().filter_map(|d| d.src.as_ref())) {
             src.release(g, self.reader);
         }
         self.frames.slots.publish(g, self.slot, tex.pvw.is_some());
@@ -2215,7 +2215,7 @@ const PROGRAM: FeedKey = (Feed::Program, true, TRIM_STEPS);
 struct Textures {
     pgm: Option<GLuint>,
     pvw: Option<GLuint>,
-    dsks: Vec<Option<GLuint>>,
+    keys: Vec<Option<GLuint>>,
 }
 
 #[cfg(test)]
@@ -2430,7 +2430,7 @@ mod tests {
         let e = pool.entries().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
         let gl = Headless::new(16, 16).unwrap();
         let src = pool.source(&e, (32, 18), true, false, gl.share_group(), Default::default(), String::new()).unwrap();
-        let mut d = Dsk { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
+        let mut d = KeyLayer { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
         let until = Instant::now() + Duration::from_secs(5);
         while src.status() != super::super::source::Status::Ready && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(20));
@@ -2439,7 +2439,7 @@ mod tests {
         d.auto(0.5);
         assert!(!d.on && d.fade.is_some() && d.out.is_none());
         // the patch says its out animation takes 0.2 s (here set from outside, as the patch would)
-        d = Dsk { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
+        d = KeyLayer { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
         src.set_var("outSeconds", 0.2);
         let mut t = 0;
         while src.out_seconds().is_none() && t < 200 {
@@ -2457,11 +2457,11 @@ mod tests {
         assert_eq!(d.level, 0.0);
         assert!(d.src.is_none(), "off air and disarmed: unloaded");
         // armed again before it went off: it stays
-        d = Dsk { src: Some(src.clone()), on: false, level: 0.0, tie: true, aired: true, ..Default::default() };
+        d = KeyLayer { src: Some(src.clone()), on: false, level: 0.0, tie: true, aired: true, ..Default::default() };
         d.step();
         assert!(d.src.is_some(), "armed: kept");
         // only picked as the source (never on air): kept for the next CUT / AUTO
-        d = Dsk { src: Some(src.clone()), ..Default::default() };
+        d = KeyLayer { src: Some(src.clone()), ..Default::default() };
         d.step();
         assert!(d.src.is_some(), "not on air yet: kept");
     }
@@ -2570,25 +2570,25 @@ mod tests {
         let a = start(spec("A"), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B"), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
         for h in [&a, &b] {
-            h.send(Cmd::Act(Action::DskSource(2, key)));
+            h.send(Cmd::Act(Action::KeySource(2, key)));
         }
         std::thread::sleep(Duration::from_millis(600));
-        let view = |h: &MeHandle| h.view.lock().unwrap().dsks.clone();
+        let view = |h: &MeHandle| h.view.lock().unwrap().keys.clone();
         assert_eq!(view(&a).len(), 3, "three key layers");
         assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
         assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
         assert_eq!(pool.live_sources(&id), 1, "one source for both MEs (the fresh copies are their own)");
         for h in [&a, &b] {
-            h.send(Cmd::Act(Action::DskCut(2)));
+            h.send(Cmd::Act(Action::KeyCut(2)));
         }
         std::thread::sleep(Duration::from_millis(400));
         assert!(view(&a)[2].on && view(&b)[2].on);
         assert!(!view(&a)[2].tie);
         // armed from the grid: the source again (tapped: armed), tapped once more: disarmed
-        a.send(Cmd::Act(Action::DskArm(1, key)));
+        a.send(Cmd::Act(Action::KeyArm(1, key)));
         std::thread::sleep(Duration::from_millis(100));
         assert!(view(&a)[1].tie);
-        a.send(Cmd::Act(Action::DskArm(1, key)));
+        a.send(Cmd::Act(Action::KeyArm(1, key)));
         std::thread::sleep(Duration::from_millis(100));
         assert!(!view(&a)[1].tie);
         // restart on take on preview: cued, it runs there; its fresh copy loads meanwhile and goes on air at the CUT

@@ -139,7 +139,7 @@ function feedsOf(keys) {
   return [
     { id: "program", label: "PROGRAM", desc: "everything on air", pic: ["bg", "k1", "k2"] },
     { id: "clean", label: "CLEAN", desc: "without the keys", pic: ["bg"] },
-    ...Array.from({ length: keys }, (_, k) => ({ id: `dsk${k + 1}`, label: `DSK ${k + 1}`, desc: `key ${k + 1} alone, on transparent`, pic: [pic(k)] })),
+    ...Array.from({ length: keys }, (_, k) => ({ id: `key${k + 1}`, label: `KEY ${k + 1}`, desc: `key ${k + 1} alone, on transparent`, pic: [pic(k)] })),
     { id: "keys", label: "KEYS", desc: keys === 2 ? "both keys, on transparent" : "all keys, on transparent", pic: ["k1", "k2"] },
   ];
 }
@@ -344,7 +344,7 @@ function outCard(r, i) {
     const me = info.mes.find((m) => m.name === r.me);
     if ((dl.signal === "fillkey" || dl.signal === "key" || dl.signal === "internal") && (r.feed === "program" || r.feed === "clean"))
       d.append(el("div", "note", "a key signal carries the feed's alpha: with program / clean that is solid where the background is"));
-    if ((dl.signal === "fill") && (/^dsk\d+$/.test(r.feed) || r.feed === "keys"))
+    if ((dl.signal === "fill") && (/^key\d+$/.test(r.feed) || r.feed === "keys"))
       d.append(el("div", "note", "a key feed as fill only: the keys show on black (use Fill + Key for a keyer)"));
     const rate = modeFps(dl.mode), show = ownFps(r.me) ?? showFps.draft;
     if (rate !== null && rate !== show) d.append(el("div", "note", `runs at ${rate} fps, and ${r.me} with it; the show is at ${show}`));

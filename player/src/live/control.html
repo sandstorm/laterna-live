@@ -175,15 +175,15 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .rate button { height: 44px; font-size: 22px; font-weight: 700; }
 .rate .val { text-align: center; font-variant-numeric: tabular-nums; }
 .apc { font-size: 12px; color: var(--dim); }
-.dsk { background: var(--panel); border-radius: 8px; padding: 8px; display: grid; grid-template-columns: 1fr; gap: 6px; }
-.dsk .state { font-size: 11px; font-weight: 800; letter-spacing: .08em; margin-left: 6px; }
-.dsk .state.armed { color: var(--yellow); }
-.dsk .state.air { color: var(--red); }
-.dsk .title { grid-column: 1 / -1; font-size: 12px; font-weight: 700; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dsk .title b { color: var(--fg); }
-.dsk button { height: 48px; font-weight: 800; font-size: 13px; }
-.dsk .rate { grid-column: 1 / -1; grid-template-columns: 52px 1fr 52px; }
-.dsk .rate button { height: 44px; font-size: 18px; }
+.keylayer { background: var(--panel); border-radius: 8px; padding: 8px; display: grid; grid-template-columns: 1fr; gap: 6px; }
+.keylayer .state { font-size: 11px; font-weight: 800; letter-spacing: .08em; margin-left: 6px; }
+.keylayer .state.armed { color: var(--yellow); }
+.keylayer .state.air { color: var(--red); }
+.keylayer .title { grid-column: 1 / -1; font-size: 12px; font-weight: 700; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keylayer .title b { color: var(--fg); }
+.keylayer button { height: 48px; font-weight: 800; font-size: 13px; }
+.keylayer .rate { grid-column: 1 / -1; grid-template-columns: 52px 1fr 52px; }
+.keylayer .rate button { height: 44px; font-size: 18px; }
 .toggle { height: 46px; text-align: left; padding: 0 12px; }
 .toggle.on { background: var(--yellow); color: #000; font-weight: 700; }
 .small { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -337,7 +337,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 <div class="fly" id="flymore" hidden>
   <div class="links"><a href="/outputs">outputs</a><a id="editall" href="/edit" target="_blank" hidden>editor ↗</a></div>
   <div class="rate"><button id="ratedn">−</button><div class="val">AUTO <span id="rate">1.00 s</span></div><button id="rateup">+</button></div>
-  <div id="dsks"></div>
+  <div id="keylayers"></div>
   <div class="apc" id="apc" hidden><div>APC <span id="apcinfo"></span></div></div>
   <div><h4>automix: another scene by itself, on the beat</h4><div class="mseg" id="automix"></div></div>
   <button class="toggle" id="reloadpgm">reload on air after save</button>
@@ -536,7 +536,7 @@ function renderMes(s) {
     d.classList.toggle("active", i === s.active);
     const on = (cls, tag, p) => { const x = el("span", "on"); x.append(el("span", "tag " + cls, tag), " " + (p ? nameOf(p.name) : "black")); return x; };
     const t = [el("span", "name", b.name), on("pgm", mixing ? `${Math.round(b.mix * 100)}%` : "PGM", b.pgm), on(mixing ? "pgm" : "pvw", "PVW", b.pvw)];
-    (b.dsks ?? []).forEach((k, n) => { if (k.level > 0) t.push(el("span", "tag pgm", `KEY ${n + 1}`)); });
+    (b.keys ?? []).forEach((k, n) => { if (k.level > 0) t.push(el("span", "tag pgm", `KEY ${n + 1}`)); });
     if (b.automix) t.push(el("span", "tag warn", "AUTOMIX"));
     if (b.loading?.length) t.push(el("span", "tag warn", "loading"));
     d.children[0].replaceChildren(...t);
@@ -683,7 +683,7 @@ function layout() {
 
 const keyRow = (row) => row.startsWith("dsk");
 /** the ME's rows: pvw, pgm, dsk1..dskN (layout names; the actions take the key index) */
-const rowsOf = (b) => [...(b.dsks ?? []).map((_, k) => "dsk" + (k + 1)), "pgm", "pvw"];
+const rowsOf = (b) => [...(b.keys ?? []).map((_, k) => "dsk" + (k + 1)), "pgm", "pvw"];
 const rowLabel = (row) => (keyRow(row) ? "KEY " + row.slice(3) : row.toUpperCase());
 
 /** PVW and PGM are one setting (layout row "pvw", "pgm" written alike) */
@@ -796,15 +796,15 @@ function sourceButton(e, i, row, num) {
     const k = +row.slice(3) - 1;
     const h = el("div", "halves");
     const left = el("span", "arm"), right = el("span", "go");
-    left.onclick = (ev) => { ev.stopPropagation(); act("dskarm", i, { dsk: k }); follow(e.id); };
-    right.onclick = (ev) => { ev.stopPropagation(); act("dskauto", undefined, { dsk: k }); follow(e.id); };
+    left.onclick = (ev) => { ev.stopPropagation(); act("keyarm", i, { key: k }); follow(e.id); };
+    right.onclick = (ev) => { ev.stopPropagation(); act("keyauto", undefined, { key: k }); follow(e.id); };
     h.append(left, right);
     d.append(h);
   }
   d.dataset.id = e.id;
   d.dataset.row = row;
   d.onclick = () => {
-    if (keyRow(row)) act("dskarm", i, { dsk: +row.slice(3) - 1 });
+    if (keyRow(row)) act("keyarm", i, { key: +row.slice(3) - 1 });
     else act(row === "pgm" ? "program" : "cue", i);
     follow(e.id);
   };
@@ -1184,17 +1184,17 @@ function costText(e) {
 }
 
 /** per key: its source, armed / on air, the level, the rate (switching happens in the grid's KEY rows) */
-function renderDsks(b) {
-  const box = $("dsks");
-  const ds = b.dsks ?? [];
+function renderKeys(b) {
+  const box = $("keylayers");
+  const ds = b.keys ?? [];
   if (box.children.length !== ds.length) {
     box.replaceChildren(...ds.map((_, k) => {
-      const d = el("div", "dsk");
+      const d = el("div", "keylayer");
       const bar = el("div", "bar"); bar.append(el("div"));
       const rate = el("div", "rate");
       const dn = el("button", "", "−"), up = el("button", "", "+");
-      dn.onclick = () => act("dskrate-", undefined, { dsk: k });
-      up.onclick = () => act("dskrate+", undefined, { dsk: k });
+      dn.onclick = () => act("keyrate-", undefined, { key: k });
+      up.onclick = () => act("keyrate+", undefined, { key: k });
       rate.append(dn, el("div", "val"), up);
       d.append(el("div", "title"), bar, rate);
       return d;
@@ -1325,7 +1325,7 @@ function pointRange(p) {
 
 /** whether patch `id` is on air on any ME: on PGM (or mixing into it) or in a key that is on */
 function onAir(id) {
-  return (state?.mes ?? []).some((b) => b.pgm?.name === id || (b.mix != null && b.pvw?.name === id) || (b.dsks ?? []).some((k) => k.src === id && k.level > 0));
+  return (state?.mes ?? []).some((b) => b.pgm?.name === id || (b.mix != null && b.pvw?.name === id) || (b.keys ?? []).some((k) => k.src === id && k.level > 0));
 }
 
 // ---- beat and sound (beat.rs) -------------------------------------------------------------------------------------
@@ -1821,7 +1821,7 @@ function render(s) {
   if (!b) return;
   $("editall").hidden = !s.editor;
   // what's on air only colours buttons: the grid is rebuilt for layout changes, never for a take
-  const key = [s.active, setup, setup ? selected : "", layerOf(b), layoutText(layout()), (b.dsks ?? []).length, JSON.stringify(s.groups),
+  const key = [s.active, setup, setup ? selected : "", layerOf(b), layoutText(layout()), (b.keys ?? []).length, JSON.stringify(s.groups),
     s.entries.map((e) => e.id + (e.thumb ?? "") + (e.note ?? "") + e.restart).join("|")].join("#");
   $("arrange").hidden = !setup;
   $("deck").hidden = $("desk").hidden = setup;
@@ -1842,7 +1842,7 @@ function render(s) {
       d.classList.toggle("on", id === b.pvw?.name);
       d.classList.toggle("mixing", mixing);
     } else {
-      const k = b.dsks[+row.slice(3) - 1];
+      const k = b.keys[+row.slice(3) - 1];
       // armed or on air: the key's current source (yellow, two halves); disarmed and off air it is a plain button again
       const cur = k?.src === id && (k.tie || k.on || k.level > 0), air = cur && k.level > 0;
       d.classList.toggle("on", cur);
@@ -1858,7 +1858,7 @@ function render(s) {
       }
     }
   }
-  renderDsks(b);
+  renderKeys(b);
   renderBeat(s.beat);
   renderStrip(s);
   $("setup").classList.toggle("on", setup);

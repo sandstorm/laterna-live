@@ -14,7 +14,7 @@
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down)
 //!   POST /api/act     {"me": 0, "action": "cue", "index": 2, "id": "video/03-lt-bar"}   (index: a pool entry, id: its
-//!                     id, which wins: the ME resolves it; key layer actions: "dsk": k; {"action": "brightness",
+//!                     id, which wins: the ME resolves it; key layer actions: "key": k; {"action": "brightness",
 //!                     "value": 0..1}: the ME's brightness)
 //!   POST /api/layout  {"layout": {"order": [ids], "restart": {id: bool}, "vis": {ME: {row: {id: bool}}},
 //!                     "cap": {id: {"fps": 2, "blend": true}}, "scale": {id: {"div": 2 | 4, "dither": bool}},
@@ -44,7 +44,7 @@ fn outputs_state(shared: &Shared) -> Value {
     let routes = shared.routing.routes.lock().unwrap().iter().map(|r| r.to_json()).collect::<Vec<_>>();
     let devices = (shared.routing.devices)().into_iter().map(|(i, name, modes)| json!({"id": i, "name": name, "modes": modes})).collect::<Vec<_>>();
     json!({
-        "mes": shared.mes.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1], "keys": b.view.lock().unwrap().dsks.len()})).collect::<Vec<_>>(),
+        "mes": shared.mes.iter().map(|b| json!({"name": b.name, "size": [b.size.0, b.size.1], "keys": b.view.lock().unwrap().keys.len()})).collect::<Vec<_>>(),
         "routes": routes,
         // per ME: its output window (null: started without windows)
         "windows": shared.switches.multiview.load(Ordering::Relaxed).then(|| shared.mes.iter().zip(shared.switches.windows.lock().unwrap().iter()).map(|(b, w)| (b.name.clone(), json!({"open": w.open, "has": w.has, "display": w.display}))).collect::<Map<_, _>>()),
@@ -470,7 +470,7 @@ fn socket(stream: std::net::TcpStream, pin: &str, shared: &Shared, acts: &Sender
     }
 }
 
-/// A message from the page's socket: {"act": {"me", "action", "index", "dsk"}} or {"layout": {…}}; an answer
+/// A message from the page's socket: {"act": {"me", "action", "index", "key"}} or {"layout": {…}}; an answer
 /// only for an error.
 fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
     if let Some(a) = v.get("act") {
@@ -534,13 +534,13 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
     Some(json!({"ok": false, "error": "unknown message"}))
 }
 
-/// {"me": 0, "action": "cue", "index": 2, "dsk": k} to the ME ("bus": the older name of "me").
+/// {"me": 0, "action": "cue", "index": 2, "key": k} to the ME (older names: "bus" for "me", "dsk" for "key", "dsk…" for "key…" actions).
 fn act(v: &Value, acts: &Sender<WebAct>) -> Value {
     let me = v.get("me").or(v.get("bus")).and_then(|b| b.as_u64()).map(|b| b as usize);
     let index = v.get("index").and_then(|b| b.as_u64()).map(|b| b as usize);
-    let dsk = v.get("dsk").and_then(|b| b.as_u64()).map(|b| b as usize);
+    let key = v.get("key").or(v.get("dsk")).and_then(|b| b.as_u64()).map(|b| b as usize);
     let value = v.get("value").and_then(|b| b.as_f64());
-    match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index, dsk, value) {
+    match parse_action(v.get("action").and_then(|a| a.as_str()).unwrap_or(""), index, key, value) {
         Some(a) => {
             let _ = acts.send((me, a, v.get("id").and_then(|x| x.as_str()).map(String::from)));
             json!({"ok": true})
@@ -710,16 +710,17 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<Sh
     editor::not_found(req);
 }
 
-fn parse_action(s: &str, index: Option<usize>, dsk: Option<usize>, value: Option<f64>) -> Option<Action> {
-    if let Some(k) = dsk {
+fn parse_action(s: &str, index: Option<usize>, key: Option<usize>, value: Option<f64>) -> Option<Action> {
+    if let Some(k) = key {
+        let Some(s) = s.strip_prefix("key").or(s.strip_prefix("dsk")) else { return None };
         return Some(match (s, index) {
-            ("dsksource", Some(i)) => Action::DskSource(k, i),
-            ("dskarm", Some(i)) => Action::DskArm(k, i),
-            ("dskcut", _) => Action::DskCut(k),
-            ("dskauto", _) => Action::DskAuto(k),
-            ("dsktie", _) => Action::DskTie(k),
-            ("dskrate+", _) => Action::DskRate(k, true),
-            ("dskrate-", _) => Action::DskRate(k, false),
+            ("source", Some(i)) => Action::KeySource(k, i),
+            ("arm", Some(i)) => Action::KeyArm(k, i),
+            ("cut", _) => Action::KeyCut(k),
+            ("auto", _) => Action::KeyAuto(k),
+            ("tie", _) => Action::KeyTie(k),
+            ("rate+", _) => Action::KeyRate(k, true),
+            ("rate-", _) => Action::KeyRate(k, false),
             _ => return None,
         });
     }
@@ -814,7 +815,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
                 "retryIn": v.retry_in, "wrongHz": v.wrong_hz, "targetFps": v.target_fps, "gpuParts": gpu_parts(&v, pool),
                 "health": health(&v, v.pgm.as_ref().and_then(|p| pool.cost(&p.0)).filter(|(_, live)| *live).map(|(c, _)| c), v.pgm.as_ref().map_or(0.0, |p| pool.cap(&p.0).fps), gpu),
                 "timing": v.timing.as_ref().map(|w| timing_json(w, v.target_fps)),
-                "dsks": v.dsks.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
+                "keys": v.keys.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
             })
         })
         .collect();
@@ -830,7 +831,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
 
 /// The GPU's load (1.0: all of it) by the patches this ME has on air and by the one only on preview.
 fn gpu_parts(v: &MeView, pool: &Pool) -> Value {
-    let mut air: Vec<&str> = v.pgm.iter().map(|p| p.0.as_str()).chain(v.dsks.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_deref())).collect();
+    let mut air: Vec<&str> = v.pgm.iter().map(|p| p.0.as_str()).chain(v.keys.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_deref())).collect();
     air.sort();
     air.dedup();
     let of = |id: &str| pool.cost(id).filter(|(_, live)| *live).map_or(0.0, |(c, _)| c.gpu_ms.unwrap_or(0.0) * c.fps / 1000.0);
@@ -950,10 +951,11 @@ pub mod tests {
         assert_eq!(rx.try_recv().unwrap(), (None, Action::CueIndex(3), Some("led/b".to_string())));
         assert_eq!(parse_action("cue", None, None, None), None, "cue needs an index");
         assert_eq!(parse_action("quit", None, None, None), None, "the page cannot quit the switcher");
-        assert_eq!(parse_action("dsksource", Some(3), Some(1), None), Some(Action::DskSource(1, 3)));
-        assert_eq!(parse_action("dskauto", None, Some(0), None), Some(Action::DskAuto(0)));
-        assert_eq!(parse_action("dskrate-", None, Some(0), None), Some(Action::DskRate(0, false)));
-        assert_eq!(parse_action("cut", None, Some(0), None), None, "a DSK action needs a DSK name");
+        assert_eq!(parse_action("keysource", Some(3), Some(1), None), Some(Action::KeySource(1, 3)));
+        assert_eq!(parse_action("keyauto", None, Some(0), None), Some(Action::KeyAuto(0)));
+        assert_eq!(parse_action("dskauto", None, Some(0), None), Some(Action::KeyAuto(0)), "the older name");
+        assert_eq!(parse_action("keyrate-", None, Some(0), None), Some(Action::KeyRate(0, false)));
+        assert_eq!(parse_action("cut", None, Some(0), None), None, "a key action needs a key name");
         assert_eq!(parse_action("brightness", None, None, Some(0.5)), Some(Action::Brightness(0.5)));
         assert_eq!(parse_action("brightness", None, None, None), None, "brightness needs a value");
     }
@@ -1018,8 +1020,8 @@ pub mod tests {
         assert!(state_text(&shared, true, true).contains("\"sel\":\"led/lt-x\""));
         // the socket's messages: an action to the ME (no answer), a layout (an answer only when it is refused)
         let (tx, rx) = std::sync::mpsc::channel();
-        assert_eq!(message(&shared, &json!({"act": {"me": 0, "action": "dskarm", "index": 1, "dsk": 0}}), &tx), None);
-        assert_eq!(rx.try_recv().unwrap(), (Some(0), Action::DskArm(0, 1), None));
+        assert_eq!(message(&shared, &json!({"act": {"me": 0, "action": "keyarm", "index": 1, "key": 0}}), &tx), None);
+        assert_eq!(rx.try_recv().unwrap(), (Some(0), Action::KeyArm(0, 1), None));
         assert_eq!(message(&shared, &json!({"act": {"action": "nope"}}), &tx).unwrap()["ok"], false);
         assert_eq!(message(&shared, &json!({"layout": {"order": [1]}}), &tx).unwrap()["ok"], false);
         assert_eq!(message(&shared, &json!({"layout": {"order": []}}), &tx), None);
