@@ -119,13 +119,13 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
     files, sockets, devices or windows): `show/` (`config::ShowConfig`, `catalog::Catalog` of `Scene`s,
     `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
-    `costs`), `api/` (`command::Command` in, scenes by `SceneId`; `snapshot::Snapshot` out with its plain views
+    `costs`), `api/` (`command::Command` in, scenes by `SceneId`, its JSON in `command_json` (`{"me": 0, "do": "cue", "scene": …}`); `InternalCommand`: what only the show's own parts send; `snapshot::Snapshot` out with its plain views
     (`me_view::MeView`, `BeatView`, …); `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
     `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `WizardView`;
     `handle::SwitcherHandle`: send never blocks, the snapshot is swapped whole; no reply channels), `ports/`
     (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;
     `retire_on_thread`; `DisplayRefreshes`; `Store`: the state; `ConfigStore`: show.json; `Windows`: output windows,
-    answered by `OutputCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryConfig`,
+    answered by `InternalCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryConfig`,
     `capture_log`). `laterna_core::FrameRate` is laterna-algo-frametime's. It uses laterna-base-gl only for the types in
     the ports' signatures;
     `laterna-switcher` (core + base + algo), the engine that plays a show: `switcher/` (`Switcher::start(Config,
@@ -148,7 +148,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
     laterna-switcher or each other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; the UI's JSON as Rust types,
-    `messages/` to `Command`, `Snapshot` to `ui_state/`, their TypeScript generated into `ui/generated/` by ts-rs
+    Operate and Setup send laterna-core's `Command`s as JSON (`messages/`: only the routing request and the replies), `Snapshot` to `ui_state/`, their TypeScript generated into `ui/generated/` by ts-rs
     (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
     (requests that wait for their answer), `socket` (Operate's WebSocket), `pin`, `address`, `http`, `ui_files` (the
     compiled-in pages and bundles), `app` (manifest, icon), `images` (image choices and uploads)), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),

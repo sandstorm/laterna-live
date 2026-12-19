@@ -99,7 +99,7 @@ fn mes_share_a_source() {
     let a = start(spec("A"), gl.share_group(), settings(0), recording()).unwrap();
     let b = start(spec("B"), gl.share_group(), settings(1), recording()).unwrap();
     for h in [&a, &b] {
-        h.send(Cmd::Me(MeCommand::Dsk(DskId(2), DskCommand::Source(scene(key)))));
+        h.send(Cmd::Me(MeCommand::Dsk { dsk: DskId(2), command: DskCommand::Source { scene: scene(key) } }));
     }
     std::thread::sleep(Duration::from_millis(600));
     let view = |h: &MeHandle| h.view().dsks.clone();
@@ -108,20 +108,20 @@ fn mes_share_a_source() {
     assert_eq!(view(&b)[2].source.as_ref().map(|s| s.as_str()), Some(id.as_str()));
     assert_eq!(show.sources.live_sources(&show.catalog.find(&id).unwrap().file), 1, "one source for both MEs (the fresh copies are their own)");
     for h in [&a, &b] {
-        h.send(Cmd::Me(MeCommand::Dsk(DskId(2), DskCommand::Cut { on_air: true })));
+        h.send(Cmd::Me(MeCommand::Dsk { dsk: DskId(2), command: DskCommand::Cut { on_air: true } }));
     }
     std::thread::sleep(Duration::from_millis(400));
     assert!(view(&a)[2].on_air && view(&b)[2].on_air);
     assert!(!view(&a)[2].tie);
     // armed from the grid: the source again, armed; then disarmed
-    a.send(Cmd::Me(MeCommand::Dsk(DskId(1), DskCommand::Arm { scene: scene(key), armed: true })));
+    a.send(Cmd::Me(MeCommand::Dsk { dsk: DskId(1), command: DskCommand::Arm { scene: scene(key), armed: true } }));
     std::thread::sleep(Duration::from_millis(100));
     assert!(view(&a)[1].tie);
-    a.send(Cmd::Me(MeCommand::Dsk(DskId(1), DskCommand::Arm { scene: scene(key), armed: false })));
+    a.send(Cmd::Me(MeCommand::Dsk { dsk: DskId(1), command: DskCommand::Arm { scene: scene(key), armed: false } }));
     std::thread::sleep(Duration::from_millis(100));
     assert!(!view(&a)[1].tie);
     // restart on take on preview: cued, it runs there; its fresh copy loads meanwhile and goes on air at the CUT
-    a.send(Cmd::Me(MeCommand::Cue(scene(key))));
+    a.send(Cmd::Me(MeCommand::Cue { scene: scene(key) }));
     std::thread::sleep(Duration::from_millis(1200));
     a.send(Cmd::Me(MeCommand::Cut));
     std::thread::sleep(Duration::from_millis(200));
@@ -138,25 +138,25 @@ fn mes_share_a_source() {
         let v = h.view();
         (v.program.as_ref().map(|p| p.scene.0.clone()), v.preview.as_ref().map(|p| p.scene.0.clone()))
     };
-    a.send(Cmd::Me(MeCommand::Cue(scene(bg))));
+    a.send(Cmd::Me(MeCommand::Cue { scene: scene(bg) }));
     std::thread::sleep(Duration::from_millis(800));
-    a.send(Cmd::Me(MeCommand::Program(scene(bg))));
+    a.send(Cmd::Me(MeCommand::Program { scene: scene(bg) }));
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(rows(&a), (Some(bg_id.clone()), Some(bg_id.clone())));
-    a.send(Cmd::Me(MeCommand::Program(scene(key))));
+    a.send(Cmd::Me(MeCommand::Program { scene: scene(key) }));
     std::thread::sleep(Duration::from_millis(1200));
     assert_eq!(rows(&a), (Some(id.clone()), Some(bg_id.clone())), "preview untouched");
     // by id: what a rescan changes does not matter
     let third = show.catalog.scenes().iter().find(|e| e.id != id && e.id != bg_id).unwrap().id.clone();
-    a.send(Cmd::Me(MeCommand::Cue(SceneId(third.clone()))));
+    a.send(Cmd::Me(MeCommand::Cue { scene: SceneId(third.clone()) }));
     std::thread::sleep(Duration::from_millis(800));
     assert_eq!(rows(&a).1, Some(third.clone()));
-    a.send(Cmd::Me(MeCommand::Cue("no/such".into())));
+    a.send(Cmd::Me(MeCommand::Cue { scene: "no/such".into() }));
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(rows(&a).1, Some(third.clone()), "an unknown id does nothing");
     assert!(log_lines().contains("no/such: no such scene"));
     // the scene on air can be cued too (as on an ATEM): on both rows
-    a.send(Cmd::Me(MeCommand::Cue(scene(key))));
+    a.send(Cmd::Me(MeCommand::Cue { scene: scene(key) }));
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(rows(&a), (Some(id.clone()), Some(id.clone())), "on air and on preview");
     drop((a, b));

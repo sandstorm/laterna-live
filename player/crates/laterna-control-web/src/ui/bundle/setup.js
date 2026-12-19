@@ -1768,9 +1768,9 @@ function ask() {
   const outputs = shown2.map((r) => {
     const [, name, sub] = title(r);
     const connection = r.decklink !== void 0 ? `${sub} ${r.decklink.split(":").slice(1).join(" ")}` : sub;
-    return { output: r, lines: [name, connection], flash: outputKey(r) === held };
+    return { route: r, lines: [name, connection], flash: outputKey(r) === held };
   });
-  post("/api/identify", { outputs }).catch(() => {
+  post("/api/command", { do: "identify", outputs }).catch(() => {
   });
 }
 function identify(all, hold) {
@@ -1863,7 +1863,7 @@ async function sendMes(dialog2, error, mes) {
   error.textContent = "";
   for (const button of buttons) button.disabled = true;
   try {
-    const reply = await postJson("/api/mes", { mes });
+    const reply = await postJson("/api/mes", mes);
     if (!reply.ok) return failed(reply.error ?? "");
     dialog2.close();
     waitForStart();
@@ -1990,7 +1990,7 @@ async function retryNow(button) {
   button.disabled = true;
   byId("msg").textContent = "trying…";
   try {
-    const answer = await postJson("/api/outputs", { retry: true });
+    const answer = await postJson("/api/retry", null);
     if (!answer.ok) byId("msg").textContent = "not tried: " + answer.error;
     setTimeout(() => {
       button.disabled = false;
@@ -2137,7 +2137,7 @@ function openWizard() {
   const offAirList = cards.map((r) => `${title(r)[1]} (${r.me})`).join(", ");
   shown = "";
   async function start() {
-    const state = await askWizard({ start: true, simulate });
+    const state = await askWizard({ do: "start", simulate });
     if (state && !state.error) showWizard();
   }
   dialog().replaceChildren(fragment`
@@ -2168,7 +2168,7 @@ dialog().addEventListener("cancel", (ev) => {
 });
 function cancelWizard(ev) {
   ev.currentTarget.disabled = true;
-  askWizard({ cancel: true });
+  askWizard({ do: "cancel" });
 }
 function cardPicture(picture) {
   const plug = (label, below, cls) => html2`<div class=${cls}><i class="plug" style="display: block;"></i><b>${label}</b><span>${below}</span></div>`;
@@ -2189,7 +2189,7 @@ function renderWizard(state) {
   const question = state.question;
   const answer = (given) => {
     for (const button of dialog().querySelectorAll("button")) button.disabled = true;
-    askWizard({ n: state.n, answer: given });
+    askWizard({ do: "answer", n: state.n, answer: given });
   };
   if (!state.running) renderEnd(!!state.ended?.ok, state.ended?.text ?? "");
   else if (!question)

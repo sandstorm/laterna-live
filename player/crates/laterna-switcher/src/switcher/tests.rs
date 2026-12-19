@@ -77,11 +77,11 @@ fn cue_cut_auto() {
     let (sw, _) = start(&gl);
     let h = sw.handle();
     let some = |s: &str| Some(format!("video/{}", s));
-    h.send(Command::Me(MeId(0), MeCommand::Cue(id("01-red"))));
+    h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
     until(&h, "cued", |s| rows(s).1 == some("01-red"));
     h.send(Command::Me(MeId(0), MeCommand::Cut));
     until(&h, "cut", |s| rows(s).0 == some("01-red"));
-    h.send(Command::Me(MeId(0), MeCommand::Cue(id("02-glow"))));
+    h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("02-glow") }));
     until(&h, "cued", |s| rows(s).1 == some("02-glow") && s.mes[0].view.loading.is_empty());
     h.send(Command::Me(MeId(0), MeCommand::Auto));
     until(&h, "auto", |s| rows(s) == (some("02-glow"), some("01-red")));
@@ -94,12 +94,12 @@ fn keys_and_the_active_me() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let (sw, _) = start(&gl);
     let h = sw.handle();
-    h.send(Command::Me(MeId(0), MeCommand::Dsk(DskId(1), DskCommand::Arm { scene: id("03-lt-key"), armed: true })));
+    h.send(Command::Me(MeId(0), MeCommand::Dsk { dsk: DskId(1), command: DskCommand::Arm { scene: id("03-lt-key"), armed: true } }));
     until(&h, "armed", |s| s.mes[0].view.dsks.get(1).is_some_and(|k| k.tie && k.source.as_ref().map(|s| s.as_str()) == Some("video/03-lt-key")));
     h.send(Command::Me(MeId(0), MeCommand::Cut));
     until(&h, "on air", |s| s.mes[0].view.dsks[1].on_air);
-    h.send(Command::Show(ShowCommand::Bank(MeId(0), BankId(2))));
-    h.send(Command::Show(ShowCommand::ActiveMe(MeId(5))));
+    h.send(Command::Show(ShowCommand::Bank { me: MeId(0), bank: BankId(2) }));
+    h.send(Command::Show(ShowCommand::ActiveMe { me: MeId(5) }));
     until(&h, "bank", |s| s.mes[0].bank == BankId(2) && s.active_me == MeId(0));
 }
 
@@ -115,10 +115,10 @@ fn values_and_presets() {
     let set = |v: f64| h.send(Command::Scene(glow.clone(), SceneCommand::SetValue { name: "level".into(), value: ParamValue::Float(v) }));
     set(0.5);
     until(&h, "set", |s| level(s) == Some(ParamValue::Float(0.5)));
-    h.send(Command::Scene(glow.clone(), SceneCommand::StorePreset(PresetSlot(1))));
+    h.send(Command::Scene(glow.clone(), SceneCommand::StorePreset { slot: PresetSlot(1) }));
     set(0.9);
     until(&h, "set again", |s| level(s) == Some(ParamValue::Float(0.9)));
-    h.send(Command::Scene(glow.clone(), SceneCommand::RecallPreset(PresetSlot(1))));
+    h.send(Command::Scene(glow.clone(), SceneCommand::RecallPreset { slot: PresetSlot(1) }));
     until(&h, "recalled", |s| level(s) == Some(ParamValue::Float(0.5)));
 }
 
@@ -132,12 +132,12 @@ fn another_number_of_mes_restarts_it() {
     let h = sw.handle();
     assert!(h.snapshot().outputs.show_mes.is_some());
     let ask = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![], windows: vec![], frame_rate: Some(FrameRate::per_second(25)), trim: false })));
+    h.send(Command::Outputs(OutputCommand::Route { id: ask, request: RouteRequest { routes: vec![], windows: vec![], frame_rate: Some(FrameRate::per_second(25)), trim: false } }));
     until(&h, "fps", |s| s.outputs.frame_rate == FrameRate::per_second(25));
     assert_eq!(sw.ending(), None);
     let mes = vec![edit(Some("A"), "A", 32, 18, None), edit(None, "B", 32, 18, None)];
     let ask = RequestId::fresh();
-    h.send(Command::Show(ShowCommand::Mes(ask, mes.clone())));
+    h.send(Command::Show(ShowCommand::Mes { id: ask, mes: mes.clone() }));
     assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
     assert_eq!(saved.saved().mes, Some(json!(mes)));
     assert_eq!(sw.ending(), Some(Ending::Restart));
@@ -154,15 +154,15 @@ fn changed_mes_are_rebuilt_in_place() {
     let h = sw.handle();
     let route = serde_json::from_value::<Route>(json!({"syphon": "rebuilt-a", "me": "A"})).unwrap();
     let ask = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route(ask, RouteRequest { routes: vec![route], windows: vec![], frame_rate: None, trim: false })));
+    h.send(Command::Outputs(OutputCommand::Route { id: ask, request: RouteRequest { routes: vec![route], windows: vec![], frame_rate: None, trim: false } }));
     assert_eq!(answer(&h, ask, |s| s.answers.route.as_ref()).error, None);
-    h.send(Command::Me(MeId(0), MeCommand::Brightness(Brightness::new(0.5))));
-    h.send(Command::Me(MeId(0), MeCommand::Cue(id("01-red"))));
+    h.send(Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::new(0.5) }));
+    h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
     until(&h, "cued", |s| rows(s).1 == Some("video/01-red".into()));
     let frames = sw.mes()[0].frames.clone();
     let mes = vec![edit(Some("A"), "WALL", 48, 16, Some(1))];
     let ask = RequestId::fresh();
-    h.send(Command::Show(ShowCommand::Mes(ask, mes)));
+    h.send(Command::Show(ShowCommand::Mes { id: ask, mes: mes }));
     assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
     assert_eq!(sw.ending(), None, "no restart");
     assert_eq!(sw.rebuilt(), [0]);
@@ -180,7 +180,7 @@ fn changed_mes_are_rebuilt_in_place() {
     until(&h, "cut", |s| rows(s).0 == Some("video/01-red".into()));
     // the same settings again: nothing is started again
     let ask = RequestId::fresh();
-    h.send(Command::Show(ShowCommand::Mes(ask, vec![edit(Some("WALL"), "WALL", 48, 16, Some(1))])));
+    h.send(Command::Show(ShowCommand::Mes { id: ask, mes: vec![edit(Some("WALL"), "WALL", 48, 16, Some(1))] }));
     assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
     assert!(sw.rebuilt().is_empty());
 }
@@ -193,7 +193,7 @@ fn every_handle_sees_the_answer() {
     let (sw, _) = start(&gl);
     let (h, other) = (sw.handle(), sw.handle());
     let refused = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route(refused, RouteRequest { routes: vec![], windows: vec![], frame_rate: Some(FrameRate::per_second(500)), trim: false })));
+    h.send(Command::Outputs(OutputCommand::Route { id: refused, request: RouteRequest { routes: vec![], windows: vec![], frame_rate: Some(FrameRate::per_second(500)), trim: false } }));
     let mine = answer(&h, refused, |s| s.answers.route.as_ref());
     assert!(mine.error.as_ref().is_some_and(|e| e.contains("1 to 240")), "{:?}", mine);
     assert_eq!(answer(&other, refused, |s| s.answers.route.as_ref()), mine);
@@ -202,6 +202,6 @@ fn every_handle_sees_the_answer() {
     assert_eq!(answer(&h, retry, |s| s.answers.retry.as_ref()), Ok(()));
     assert_eq!(h.snapshot().answers.route.as_ref().map(|a| a.id), Some(refused), "the routing's answer stays");
     let setup = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Setup(setup, WizardRequest::Start { simulate: true })));
+    h.send(Command::Outputs(OutputCommand::Setup { id: setup, request: WizardRequest::Start { simulate: true } }));
     assert_eq!(answer(&other, setup, |s| s.answers.setup.as_ref()), Err("built without DeckLink".into()));
 }

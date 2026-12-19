@@ -30,8 +30,8 @@ impl MeAutomix {
     pub(super) fn operator(&mut self, command: &MeCommand) {
         let Some(automixer) = &mut self.automixer else { return };
         match command {
-            MeCommand::Cut | MeCommand::Auto | MeCommand::Program(_) => automixer.operator_took(),
-            MeCommand::Cue(_) => automixer.operator_cued(),
+            MeCommand::Cut | MeCommand::Auto | MeCommand::Program { .. } => automixer.operator_took(),
+            MeCommand::Cue { .. } => automixer.operator_cued(),
             _ => {}
         }
     }
@@ -68,7 +68,7 @@ impl Me {
             busy: program.transition.running(),
         };
         let command = match automixer.step(sees) {
-            Some(Move::Cue) => self.another_background(automixer.takes()).map(|index| MeCommand::Cue(SceneId(self.show.scenes[index].id.clone()))),
+            Some(Move::Cue) => self.another_background(automixer.takes()).map(|index| MeCommand::Cue { scene: SceneId(self.show.scenes[index].id.clone()) }),
             Some(Move::Cut) => Some(MeCommand::Cut),
             Some(Move::Auto) => Some(MeCommand::Auto),
             None => None,

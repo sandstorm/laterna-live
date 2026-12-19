@@ -215,7 +215,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
             route.open = open;
         }
         let window = OutputWindowState { open: open && config.window_mode == WindowMode::Windows, has: handle.window.is_some(), display: handle.window.and_then(|w| w.display) };
-        handle.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&handle.name))));
+        handle.send(Cmd::Me(MeCommand::Brightness { brightness: show.state.brightness(&handle.name) }));
         started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: open, frame_rate: fps });
         started.slots.push(MeSlot { me: Some(handle), frame_rate: fps, own_frame_rate, window });
     }

@@ -99,28 +99,28 @@ impl Me {
     /// An operator's command.
     pub(super) fn act(&mut self, command: MeCommand) {
         match command {
-            MeCommand::Cue(id) => {
+            MeCommand::Cue { scene: id } => {
                 if let Some(index) = self.scene(&id) {
                     self.cue(index);
                 }
             }
-            MeCommand::Program(id) => {
+            MeCommand::Program { scene: id } => {
                 if let Some(index) = self.scene(&id) {
                     self.program(index);
                 }
             }
             MeCommand::Cut => self.cut(),
             MeCommand::Auto => self.auto(),
-            MeCommand::Dsk(dsk, _) if dsk.index() >= self.dsks.len() => {}
-            MeCommand::Dsk(dsk, command) => self.dsk(dsk.index(), command),
-            MeCommand::Brightness(brightness) => self.brightness = brightness,
-            MeCommand::FadeToBlack(on) => {
+            MeCommand::Dsk { dsk, .. } if dsk.index() >= self.dsks.len() => {}
+            MeCommand::Dsk { dsk, command } => self.dsk(dsk.index(), command),
+            MeCommand::Brightness { brightness } => self.brightness = brightness,
+            MeCommand::FadeToBlack { on } => {
                 self.program.transition.set_ftb(on);
                 log::info!("{}: {}", self.name, if self.program.transition.ftb_on() { "FTB: to black" } else { "FTB: back" });
             }
             MeCommand::RateUp => self.program.transition.set_rate(self.program.transition.rate().longer()),
             MeCommand::RateDown => self.program.transition.set_rate(self.program.transition.rate().shorter()),
-            MeCommand::Automix(every) => self.set_automix(every),
+            MeCommand::Automix { automix } => self.set_automix(automix),
         }
     }
 

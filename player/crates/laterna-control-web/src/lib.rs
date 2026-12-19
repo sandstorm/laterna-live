@@ -1,5 +1,5 @@
 //! The show's web server: the Web UI (Operate, for a browser or an iPad on the LAN, and Setup) and, handed in, the
-//! cables editor, all behind a PIN (`pin`). The UI's messages are typed (`messages`) and become `Command`s; what it
+//! cables editor, all behind a PIN (`pin`). The UI sends laterna-core's `Command`s as JSON (and the few requests that are none: `messages`); what it
 //! shows is the last `Snapshot` as typed views (`ui_state`), serialized to JSON; both are its TypeScript types too
 //! (`typescript`). `server` starts it, `routes` answers each request, `socket` is Operate's live connection.
 

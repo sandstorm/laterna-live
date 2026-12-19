@@ -1,7 +1,7 @@
 // Behind ⋯: the links, AUTO's rate, the DSKs, the APC, automix, the switches for the computer's windows, health and the log.
 import { byId, html, morphChildren } from "../common.ts";
-import type { Automix, Dsk, Gap, Me, Take, UiState } from "../generated/index.ts";
-import { state, act, currentState, message } from "./link.ts";
+import type { Automix, Command, Dsk, Gap, Me, Take, UiState } from "../generated/index.ts";
+import { state, currentState, onActiveMe, onDsk, send } from "./link.ts";
 import { nameOf } from "./arrangement.ts";
 import { renderHealth } from "./health.ts";
 import { openFlyout } from "./flyout.ts";
@@ -24,13 +24,24 @@ const TAKES: [Take, string][] = [
 
 /** The active ME runs itself this way from now on (null: off). */
 function setAutomix(automix: Automix | null): void {
-  message({ automix: { me: null, automix } });
+  send(onActiveMe({ do: "automix", automix }));
 }
 
 /** The active ME's automix as it is now. */
 function automixNow(): Automix | null {
   const state = currentState();
   return state.mes[state.activeMe]?.automix ?? null;
+}
+
+/** The active ME's output window opened, or hidden when it is open. */
+export function toggleOutputWindow(): Command {
+  const state = currentState();
+  return { do: "showWindow", me: state.activeMe, open: !state.mes[state.activeMe]?.windowOpen, display: null };
+}
+
+/** The active ME's output window fullscreen on its display. */
+export function fullscreen(): Command {
+  return { do: "fullscreen", me: currentState().activeMe };
 }
 
 /** Key D: automix on the active ME (every 16 beats, AUTO), or off. */
@@ -45,9 +56,9 @@ function dskLayer(dsk: Dsk, index: number): HTMLElement {
     <div class="title">DSK ${index + 1} · <b>${dsk.source ? nameOf(dsk.source) : "no source"}</b>${status}</div>
     <div class="bar"><div style=${{ width: `${dsk.level * 100}%` }}></div></div>
     <div class="rate">
-      <button onclick=${() => act("dskrate-", { dsk: index })}>−</button>
+      <button onclick=${() => send(onDsk(index, { do: "rateDown" }))}>−</button>
       <div class="val">${dsk.rate.toFixed(2)} s</div>
-      <button onclick=${() => act("dskrate+", { dsk: index })}>+</button>
+      <button onclick=${() => send(onDsk(index, { do: "rateUp" }))}>+</button>
     </div>
   </div>`;
 }
@@ -78,12 +89,12 @@ export function renderMore(state: UiState, me: Me): void {
   if (atEnd) log.scrollTop = log.scrollHeight;
 }
 
-byId("ratedn").onclick = () => act("rate-");
-byId("rateup").onclick = () => act("rate+");
+byId("ratedn").onclick = () => send(onActiveMe({ do: "rateDown" }));
+byId("rateup").onclick = () => send(onActiveMe({ do: "rateUp" }));
 /** Reload on air after a save: on or off, the other way than the state says now. */
-byId("editorreload").onclick = () => message({ editorReload: currentState().editorReload === "program" ? "preview" : "program" });
+byId("editorreload").onclick = () => send({ do: "setEditorReload", reload: currentState().editorReload === "program" ? "preview" : "program" });
 /** Multiview on top: on or off, the other way than the state says now. */
-byId("alwaysontop").onclick = () => message({ alwaysOnTop: !currentState().alwaysOnTop });
+byId("alwaysontop").onclick = () => send({ do: "setAlwaysOnTop", on: !currentState().alwaysOnTop });
 byId("automix").append(
   ...GAPS.map(([label, gap]) => {
     /** this gap from now on (the take as it was), or off */
@@ -101,9 +112,9 @@ byId("automixtake").append(
     return html`<button data-take=${take} onclick=${choose}>${label}</button>`;
   }),
 );
-byId("output").onclick = () => act("output");
-byId("fullscreen").onclick = () => act("fullscreen");
-byId("rescan").onclick = () => act("rescan");
+byId("output").onclick = () => send(toggleOutputWindow());
+byId("fullscreen").onclick = () => send(fullscreen());
+byId("rescan").onclick = () => send({ do: "rescan" });
 /** Opens what is behind ⋯, with the health as it is now. */
 function openMore(): void {
   if (state) renderHealth(state);

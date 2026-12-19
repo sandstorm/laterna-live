@@ -43,7 +43,7 @@ impl ApcMemory {
     /// A preset pad let go before it stored: recall.
     fn release(&mut self, row: usize, col: usize, s: &Snapshot) -> Vec<Command> {
         match self.held.take_if(|h| preset_pad(h.0) == (row, col)) {
-            Some((slot, id, _)) if s.state.controls(&id).filled_slots()[slot] => vec![values(&id, SceneCommand::RecallPreset(PresetSlot(slot as u8 + 1)))],
+            Some((slot, id, _)) if s.state.controls(&id).filled_slots()[slot] => vec![values(&id, SceneCommand::RecallPreset { slot: PresetSlot(slot as u8 + 1) })],
             _ => vec![],
         }
     }
@@ -57,13 +57,13 @@ impl ApcMemory {
             CUT => vec![v.act(MeCommand::Cut)],
             AUTO => vec![v.act(MeCommand::Auto)],
             TAP => vec![Command::Show(ShowCommand::Beat(BeatCommand::Tap))],
-            Button::Scene(k) if k < MES && (k as usize) < v.show.mes.len() => vec![Command::Show(ShowCommand::ActiveMe(MeId(k as usize)))],
+            Button::Scene(k) if k < MES && (k as usize) < v.show.mes.len() => vec![Command::Show(ShowCommand::ActiveMe { me: MeId(k as usize) })],
             Button::Scene(_) => vec![],
             Button::Track(k) => {
                 let k = k as usize;
                 if self.shift {
                     if let Some(dsk) = v.dsk(k) {
-                        return vec![v.act(MeCommand::Dsk(DskId(k as u8), dsk.auto()))];
+                        return vec![v.act(MeCommand::Dsk { dsk: DskId(k as u8), command: dsk.auto() })];
                     }
                 } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &v.targets()[k] {
                     return vec![values(id, SceneCommand::CycleAnimation { name: name.clone() })];
@@ -87,24 +87,24 @@ impl ApcMemory {
             return vec![];
         }
         if row == ROW_BANK {
-            return vec![Command::Show(ShowCommand::Bank(MeId(v.me), BankId(col as u8)))];
+            return vec![Command::Show(ShowCommand::Bank { me: MeId(v.me), bank: BankId(col as u8) })];
         }
         let Some(e) = v.at(col) else { return vec![] };
         let id = SceneId(e.id.clone());
         // switching selects
-        let select = Command::Show(ShowCommand::Select(Some(id.clone())));
+        let select = Command::Show(ShowCommand::Select { scene: Some(id.clone()) });
         match row {
             // SEL: the shared one; again: none
-            ROW_SEL => vec![Command::Show(ShowCommand::Select((v.selected().as_deref() != Some(id.as_str())).then_some(id)))],
+            ROW_SEL => vec![Command::Show(ShowCommand::Select { scene: (v.selected().as_deref() != Some(id.as_str())).then_some(id) })],
             r if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&r) => {
                 let k = r - ROW_DSK;
                 match v.dsk(k).filter(|_| v.visible(Row::Dsk(DskId(k as u8)), e)) {
-                    Some(dsk) => vec![select, v.act(MeCommand::Dsk(DskId(k as u8), dsk.arm(id)))],
+                    Some(dsk) => vec![select, v.act(MeCommand::Dsk { dsk: DskId(k as u8), command: dsk.arm(id) })],
                     None => vec![],
                 }
             }
-            ROW_PGM if v.visible(Row::Pgm, e) => vec![select, v.act(MeCommand::Program(id))],
-            ROW_PVW if v.visible(Row::Pvw, e) => vec![select, v.act(MeCommand::Cue(id))],
+            ROW_PGM if v.visible(Row::Pgm, e) => vec![select, v.act(MeCommand::Program { scene: id })],
+            ROW_PVW if v.visible(Row::Pvw, e) => vec![select, v.act(MeCommand::Cue { scene: id })],
             _ => vec![],
         }
     }
@@ -119,7 +119,7 @@ impl ApcMemory {
         match &targets[k] {
             Some(Target::Param { id, name, min, max, .. }) => vec![values(id, SceneCommand::SetValue { name: name.clone(), value: ParamValue::Float(min + hw * (max - min)) })],
             Some(Target::Hue { id, name, .. }) => vec![values(id, SceneCommand::Hue { name: name.clone(), pos: hw })],
-            Some(Target::Brightness(_)) => vec![v.act(MeCommand::Brightness(Brightness::new(hw as f32)))],
+            Some(Target::Brightness(_)) => vec![v.act(MeCommand::Brightness { brightness: Brightness::new(hw as f32) })],
             None => vec![],
         }
     }

@@ -1,6 +1,6 @@
-// The connection: a WebSocket (state pushed on change, actions sent on it); polling over HTTP while it is down.
+// The connection: a WebSocket (state pushed on change, commands sent on it); polling over HTTP while it is down.
 import { byId, post } from "../common.ts";
-import type { Act, Action, Arrangement, Message, Reply, UiState } from "../generated/index.ts";
+import type { Command, DskCommand, MeCommand, Reply, SceneCommand, UiState } from "../generated/index.ts";
 
 const page = document.documentElement.dataset;
 /** which UI the show serves: a state from another one loads the page again */
@@ -86,34 +86,36 @@ function connect(): void {
   };
 }
 
-/** Whether messages can go on the socket. */
+/** Whether commands can go on the socket. */
 function socketOpen(): boolean {
   return socket !== null && socket.readyState === WebSocket.OPEN;
 }
 
-/** On the socket; while it is down, as `body` to `url` over HTTP (and the state polled at once). */
-function send(message: Message, url: string, body: unknown): void {
-  if (socketOpen()) socket!.send(JSON.stringify(message));
+/** Commands for the show, carried out in this order: on the socket; while it is down, over HTTP (and the state
+ *  polled at once). */
+export function send(...commands: Command[]): void {
+  if (!commands.length) return;
+  const body = commands.length === 1 ? commands[0] : commands;
+  if (socketOpen()) socket!.send(JSON.stringify(body));
   else
-    post(url, body)
+    post("/api/command", body)
       .then(() => poll())
       .catch(() => {});
 }
 
-/** A message for the show (over HTTP while the socket is down). */
-export function message(sent: Message): void {
-  send(sent, "/api/message", sent);
+/** `command` for the ME the page acts on. */
+export function onActiveMe(command: MeCommand): Command {
+  return { me: currentState().activeMe, ...command };
 }
 
-/** An action on the active ME (or `extra.me`); a scene's by its id (`extra.id`). */
-export function act(action: Action, extra: Partial<Act> = {}): void {
-  const body: Act = { action, me: state?.activeMe ?? 0, ...extra };
-  send({ act: body }, "/api/act", body);
+/** `command` for DSK `dsk` (0..) of the ME the page acts on. */
+export function onDsk(dsk: number, command: DskCommand): Command {
+  return { me: currentState().activeMe, dsk, ...command };
 }
 
-/** The show's arrangement from now on. */
-export function sendArrangement(arrangement: Arrangement): void {
-  send({ arrangement }, "/api/arrangement", { arrangement });
+/** `command` for scene `scene`'s controls. */
+export function onScene(scene: string, command: SceneCommand): Command {
+  return { scene, ...command };
 }
 
 let polling = false;

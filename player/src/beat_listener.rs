@@ -126,10 +126,11 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laterna_core::show::state::SoundSettings;
 
     #[test]
     fn the_input_by_name_and_channels() {
-        let s = Settings::default().with(&serde_json::json!({"input": "Mic", "channels": "1-2"}));
+        let s = Settings::default().with(&SoundSettings { input: Some("Mic".into()), channels: Some("1-2".into()), ..Default::default() });
         assert_eq!(spec(&s).as_deref(), Some("Mic:1-2"));
         assert_eq!(spec(&Settings::default()), None);
     }

@@ -146,7 +146,7 @@ pub fn request(routing: &Arc<Routing>, req: WizardRequest) -> Result<(), String>
     match req {
         WizardRequest::Look => {}
         WizardRequest::Start { simulate } => start(routing, simulate)?,
-        WizardRequest::Answer(question_number, answer) => routing.setup.answer(question_number, answer),
+        WizardRequest::Answer { n: question_number, answer } => routing.setup.answer(question_number, answer),
         WizardRequest::Cancel => routing.setup.cancel(),
     }
     routing.setup.look();

@@ -11,8 +11,8 @@ pub(super) struct OperatorSettings {
     pub(super) editor_reload: EditorReload,
     /// The multiview above other windows (`OutputCommand::SetAlwaysOnTop`).
     pub(super) always_on_top: AlwaysOnTop,
-    /// The controller (APC Mini) as its thread last reported it (`ShowCommand::Surface`): its faders, picked up or not.
+    /// The controller (APC Mini) as its thread last reported it (`InternalCommand::Surface`): its faders, picked up or not.
     pub(super) surface: SurfaceView,
-    /// The displays plugged in, as the main thread last reported them (`OutputCommand::Displays`); empty until then.
+    /// The displays plugged in, as the main thread last reported them (`InternalCommand::Displays`); empty until then.
     pub(super) displays: Vec<String>,
 }

@@ -1,7 +1,7 @@
 // An output's brightness (trim, after the ME's): in effect at once, while dragging too (no apply needed), at most
 // every 150 ms.
 import { byId, html, classes, postJson } from "../common.ts";
-import type { SetupRoute, RoutingReply } from "../generated/index.ts";
+import type { SetupRoute, RoutingReply, RoutingRequest } from "../generated/index.ts";
 import { copyRoutes, outputKey } from "./model.ts";
 import { setup } from "./state.ts";
 import { title } from "./words.ts";
@@ -15,7 +15,7 @@ let trimTimer: ReturnType<typeof setTimeout> | undefined;
 async function sendTrim(): Promise<void> {
   trimSentAt = Date.now();
   try {
-    const answer = await postJson<RoutingReply>("/api/outputs", { routes: setup.applied.map((a) => ({ ...a })), trim: true });
+    const answer = await postJson<RoutingReply>("/api/outputs", { routes: setup.applied.map((a) => ({ ...a })), trim: true } satisfies RoutingRequest);
     byId("msg").textContent = answer.ok ? "" : "brightness not applied: " + answer.error;
   } catch {
     byId("msg").textContent = "switcher not reachable";

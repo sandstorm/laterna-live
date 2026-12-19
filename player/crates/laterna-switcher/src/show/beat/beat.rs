@@ -86,15 +86,15 @@ impl Beat {
         match command {
             BeatCommand::Tap => state.tempo.tap(now),
             BeatCommand::Resync => state.tempo.resync(now),
-            BeatCommand::Scale(scale) => state.tempo.scale(now, scale.factor()),
-            BeatCommand::Bpm(bpm) if bpm > 0.0 => state.tempo.set(now, bpm),
-            BeatCommand::Auto(on) => state.tempo.set_auto(on),
-            BeatCommand::Look => state.look = true,
-            BeatCommand::Settings(changes) => {
+            BeatCommand::Scale { scale } => state.tempo.scale(now, scale.factor()),
+            BeatCommand::Bpm { bpm } if bpm > 0.0 => state.tempo.set(now, bpm),
+            BeatCommand::AutoTempo { on } => state.tempo.set_auto(on),
+            BeatCommand::FindInputs => state.look = true,
+            BeatCommand::Sound(changes) => {
                 state.settings = state.settings.with(&changes);
                 return Some(state.settings.clone());
             }
-            BeatCommand::Bpm(_) => {}
+            BeatCommand::Bpm { .. } => {}
         }
         None
     }

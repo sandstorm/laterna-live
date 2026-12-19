@@ -1,6 +1,6 @@
 // The routing: as the show has it (applied) and as it is being edited (draft); what goes to the show and back.
 import { byId, getJson, postJson } from "../common.ts";
-import type { Outputs, SetupRoute, RoutingReply } from "../generated/index.ts";
+import type { Outputs, SetupRoute, RoutingReply, RoutingRequest } from "../generated/index.ts";
 import { copyRoutes, outputKey, parseDeckLink, deckLinkSpec } from "./model.ts";
 import { changes } from "./words.ts";
 import { render } from "./board.ts";
@@ -203,7 +203,7 @@ export async function send(): Promise<void> {
   undoing = null;
   setup.sending = true;
   try {
-    const answer = await postJson<RoutingReply>("/api/outputs", { routes, ...(frameRate !== frameRateBefore ? { frameRate } : {}) });
+    const answer = await postJson<RoutingReply>("/api/outputs", { routes, ...(frameRate !== frameRateBefore ? { frameRate } : {}) } satisfies RoutingRequest);
     if (!answer.ok && !answer.partly) throw answer.error;
     setup.applied = routes;
     setup.frameRate.applied = frameRate;

@@ -2,7 +2,7 @@
 // A change is shown at once and sent; the show's look counts again once it has the change (or did not take it).
 import { sortedJson } from "../common.ts";
 import type { Scene, SceneLook, UiState } from "../generated/index.ts";
-import { currentState, message, redraw } from "./link.ts";
+import { currentState, redraw, send } from "./link.ts";
 import { rebuild } from "./view.ts";
 
 /** looks changed here that the show has not confirmed yet, by scene: shown meanwhile */
@@ -24,7 +24,7 @@ export function saveLook(scene: Scene, look: SceneLook): void {
   pending.set(scene.id, { look, since: Date.now() });
   rebuild();
   redraw();
-  message({ look: { scene: scene.id, look } });
+  send({ do: "setLook", scene: scene.id, look });
 }
 
 /** A look the show has, or one it did not take after a while, is no longer ours. */

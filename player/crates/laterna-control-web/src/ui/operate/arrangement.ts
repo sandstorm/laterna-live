@@ -4,7 +4,7 @@
 // so a scene stays in its column; a column with no visible button is left out.
 import { sortedJson } from "../common.ts";
 import type { Arrangement, Me, Scene, UiState } from "../generated/index.ts";
-import { state, currentState, redraw, sendArrangement } from "./link.ts";
+import { state, currentState, redraw, send } from "./link.ts";
 import { lookById, lookOf } from "./looks.ts";
 import { rebuild } from "./view.ts";
 
@@ -78,7 +78,7 @@ export function saveArrangement(next: Arrangement): void {
   pendingSince = Date.now();
   rebuild();
   redraw();
-  sendArrangement(saved);
+  send({ do: "setArrangement", arrangement: saved });
 }
 
 /** A change of ours is shown until the show has it (or did not take it): then its arrangement, with the other pages'

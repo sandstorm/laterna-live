@@ -37,6 +37,10 @@ automix: Automix | null,
  */
 bank: BankId, 
 /**
+ * its output window is open (false: hidden, or it has none)
+ */
+windowOpen: boolean, 
+/**
  * frames a second, measured
  */
 measuredFps: number, 

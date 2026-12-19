@@ -66,11 +66,21 @@ The three parts are independent: `show` is data, `api` carries it between thread
 Commands, from any thread; `send` never blocks:
 
 ```rust
-handle.send(Command::Me(MeId(0), MeCommand::Cue(SceneId("led/01-waves".into()))));  // then Cut, Auto, FadeToBlack(true), Dsk(k, ..)
+handle.send(Command::Me(MeId(0), MeCommand::Cue { scene: SceneId("led/01-waves".into()) }));  // then Cut, Auto, FadeToBlack { on }, Dsk { dsk, command }
 handle.send(Command::Scene(SceneId("led/01-waves".into()), SceneCommand::SetValue { name: "speed".into(), value: ParamValue::Float(0.5) }));
 // a command that has an answer names itself; the answer comes in the snapshot (below)
 let ask = RequestId::fresh();
 handle.send(Command::Outputs(OutputCommand::Retry(ask)));
+// what only the show's own parts tell it (windows, a hardware surface, the editor) is an InternalCommand
+handle.send(InternalCommand::Displays(vec!["Built-in".into()]));
+```
+
+A `Command` is JSON too (`api::command_json`), as a page sends it: its target, then what to do and its values.
+
+```rust
+let cue: Command = serde_json::from_str(r#"{"me": 0, "do": "cue", "scene": "led/01-waves"}"#)?;
+let value: Command = serde_json::from_str(r#"{"scene": "led/01-waves", "do": "setValue", "name": "speed", "value": 0.5}"#)?;
+let tap: Command = serde_json::from_str(r#"{"do": "tap"}"#)?;
 ```
 
 A port implemented once, e.g. where the state is kept:
@@ -102,7 +112,7 @@ s.answers.retry.as_ref().filter(|a| a.id == ask); // Some(Answered { id, answer:
 ## Example: a control surface and the side that answers it
 
 ```rust
-use laterna_core::api::command::{Command, MeCommand, MeId, SceneId};
+use laterna_core::api::command::{Command, Inbound, MeCommand, MeId, SceneId};
 use laterna_core::api::handle;
 use laterna_core::api::me_view::{MeView, OnProgram};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
@@ -115,12 +125,12 @@ fn main() {
     let (handle, inbox) = handle::pair();
 
     // A control surface cues a scene on ME 0 and takes it.
-    handle.send(Command::Me(MeId(0), MeCommand::Cue(SceneId("led/01-waves".into()))));
+    handle.send(Command::Me(MeId(0), MeCommand::Cue { scene: SceneId("led/01-waves".into()) }));
     handle.send(Command::Me(MeId(0), MeCommand::Cut));
 
     // The playing side takes the commands in a batch and publishes what it did.
     let first = inbox.wait(Duration::from_millis(10));
-    let taken: Vec<Command> = first.into_iter().chain(inbox.commands()).collect();
+    let taken: Vec<Inbound> = first.into_iter().chain(inbox.commands()).collect();
     let view = MeView { program: Some(OnProgram { scene: "led/01-waves".into(), render_time: Duration::ZERO }), ..Default::default() };
     let me = MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(view), ..Default::default() };
     inbox.publish(Snapshot { mes: vec![me], state: Arc::new(ShowState::default()), ..Default::default() });
@@ -136,4 +146,4 @@ snapshot), `laterna-source` (`Source`, `Param`), `laterna-base-gl` (only the typ
 context, a framebuffer), serde, arc-swap, parking_lot, thiserror and log.
 
 Feature `ts`: `ts_rs::TS` on the types surfaces see as JSON (the state, routes, `Animation`, the DeckLink setup's
-question, `BeatPage`, `MeEdit`), so that a surface written in TypeScript can generate its types from them.
+question, `BeatPage`, `MeEdit`, the commands: `command_json::CommandJson` is the TypeScript type of `Command`), so that a surface written in TypeScript can generate its types from them.

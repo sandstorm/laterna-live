@@ -1,7 +1,7 @@
 // The ME's brightness (the fader at the strip's right) and the APC: which ME and bank it plays, where its faders are.
 import { byId, html } from "../common.ts";
 import type { FaderView, SurfaceView } from "../generated/index.ts";
-import { act } from "./link.ts";
+import { onActiveMe, send } from "./link.ts";
 import { selected } from "./strip.ts";
 import { fader } from "./widgets.ts";
 
@@ -17,7 +17,7 @@ let sendTimer: ReturnType<typeof setTimeout> | undefined;
 /** Sends where the brightness was dragged to. */
 function sendBrightness(): void {
   sentAt = Date.now();
-  act("brightness", { value: draggedTo });
+  send(onActiveMe({ do: "brightness", brightness: draggedTo }));
 }
 
 /** The brightness fader is dragged: shown at once, sent at most every SEND_EVERY_MS. */

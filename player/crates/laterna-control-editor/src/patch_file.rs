@@ -1,7 +1,7 @@
 //! A patch.json read for the editor (with op ids and positions it needs) and written back from it (with op names,
 //! the name ops are loaded by); a save tells the show to load the scene again.
 
-use laterna_core::api::command::{Command, SceneId, ShowCommand};
+use laterna_core::api::command::{InternalCommand, SceneId};
 use serde_json::{json, Value};
 
 use crate::backend::Ctx;
@@ -92,7 +92,7 @@ pub(crate) fn save_patch(ctx: &Ctx, name: &str, data: &Value) -> Value {
     if let Err(e) = std::fs::write(&tmp, out).and_then(|_| std::fs::rename(&tmp, &file)) {
         return err(&format!("{}: {}", file.display(), e), "error");
     }
-    ctx.show.send(Command::Show(ShowCommand::SceneSaved(SceneId(name.to_string()))));
+    ctx.show.send(InternalCommand::SceneSaved(SceneId(name.to_string())));
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
     ok(json!({"msg": "PROJECT_SAVED", "updated": now, "updatedByUser": "local"}))
 }

@@ -1,0 +1,117 @@
+//! `Command`'s JSON: one object, its target first, then what to do (`"do"`) and its values:
+//!
+//! ```text
+//!   {"me": 0, "do": "cue", "scene": "led/x"}                          an ME          MeCommand
+//!   {"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed": true}  one of its DSKs DskCommand
+//!   {"scene": "led/x", "do": "setValue", "name": "speed", "value": 0.5}  a scene     SceneCommand
+//!   {"do": "showWindow", "me": 0, "open": true, "display": null}       the outputs   OutputCommand
+//!   {"do": "tap"}                                                      the tempo     BeatCommand
+//!   {"do": "select", "scene": "led/x"}                                 the show      ShowCommand
+//! ```
+//!
+//! Each family is an enum tagged by "do"; a name belongs to one family only (the DSK's, picked by "dsk", aside), so
+//! "do" says which family reads the rest.
+
+use serde::de::{DeserializeOwned, Error as _};
+use serde::ser::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{json, Map, Value};
+
+use crate::api::command::{BeatCommand, Command, MeCommand, OutputCommand, ShowCommand};
+
+impl Serialize for Command {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let fields = match self {
+            Command::Me(me, MeCommand::Dsk { dsk, command }) => with_target(&[("me", json!(me)), ("dsk", json!(dsk))], command),
+            Command::Me(me, command) => with_target(&[("me", json!(me))], command),
+            Command::Scene(scene, command) => with_target(&[("scene", json!(scene))], command),
+            Command::Outputs(command) => with_target(&[], command),
+            Command::Show(ShowCommand::Beat(command)) => with_target(&[], command),
+            Command::Show(command) => with_target(&[], command),
+        };
+        fields.map_err(S::Error::custom)?.serialize(s)
+    }
+}
+
+/// `command`'s fields (with "do") after its target's.
+fn with_target(target: &[(&str, Value)], command: &impl Serialize) -> Result<Map<String, Value>, serde_json::Error> {
+    let Value::Object(fields) = serde_json::to_value(command)? else { return Err(serde::ser::Error::custom("a command is an object")) };
+    Ok(target.iter().map(|(key, value)| (key.to_string(), value.clone())).chain(fields).collect())
+}
+
+impl<'de> Deserialize<'de> for Command {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Command, D::Error> {
+        let v = Value::deserialize(d)?;
+        let what = v.get("do").and_then(Value::as_str).ok_or_else(|| D::Error::custom("a command needs \"do\""))?;
+        let wrong = |e: serde_json::Error| D::Error::custom(format!("{}: {}", what, e));
+        if v.get("dsk").is_some() {
+            let command = serde_json::from_value(v.clone()).map_err(wrong)?;
+            return Ok(Command::Me(target(&v, "me")?, MeCommand::Dsk { dsk: target(&v, "dsk")?, command }));
+        }
+        if let Some(command) = family::<MeCommand>(&v) {
+            return Ok(Command::Me(target(&v, "me")?, command.map_err(wrong)?));
+        }
+        if let Some(command) = family(&v) {
+            return Ok(Command::Scene(target(&v, "scene")?, command.map_err(wrong)?));
+        }
+        if let Some(command) = family::<OutputCommand>(&v) {
+            return Ok(Command::Outputs(command.map_err(wrong)?));
+        }
+        if let Some(command) = family::<BeatCommand>(&v) {
+            return Ok(Command::Show(ShowCommand::Beat(command.map_err(wrong)?)));
+        }
+        match family::<ShowCommand>(&v) {
+            Some(command) => Ok(Command::Show(command.map_err(wrong)?)),
+            None => Err(D::Error::custom(format!("there is no command \"{}\"", what))),
+        }
+    }
+}
+
+/// The target `key` of command `v` (`{"me": 0, …}`).
+fn target<T: DeserializeOwned, E: serde::de::Error>(v: &Value, key: &str) -> Result<T, E> {
+    let what = v["do"].as_str().unwrap_or_default();
+    match v.get(key) {
+        Some(t) => T::deserialize(t).map_err(|e| E::custom(format!("{}: \"{}\": {}", what, key, e))),
+        None => Err(E::custom(format!("{}: which {}? (\"{}\")", what, key, key))),
+    }
+}
+
+/// `v` as a command of family `T`, if "do" is one of its names (None: another family's).
+fn family<T: DeserializeOwned>(v: &Value) -> Option<Result<T, serde_json::Error>> {
+    match T::deserialize(v) {
+        Err(e) if e.to_string().starts_with("unknown variant") => None,
+        read => Some(read),
+    }
+}
+
+#[cfg(feature = "ts")]
+use crate::api::command::{DskCommand, DskId, MeId, SceneCommand, SceneId};
+
+/// The TypeScript type of `Command`'s JSON (only for the bindings).
+#[cfg(feature = "ts")]
+#[derive(ts_rs::TS)]
+#[ts(rename = "Command", untagged)]
+pub enum CommandJson {
+    Dsk {
+        me: MeId,
+        dsk: DskId,
+        #[ts(flatten)]
+        command: DskCommand,
+    },
+    Me {
+        me: MeId,
+        #[ts(flatten)]
+        command: MeCommand,
+    },
+    Scene {
+        scene: SceneId,
+        #[ts(flatten)]
+        command: SceneCommand,
+    },
+    Outputs(OutputCommand),
+    Beat(BeatCommand),
+    Show(ShowCommand),
+}
+
+#[cfg(test)]
+mod tests;

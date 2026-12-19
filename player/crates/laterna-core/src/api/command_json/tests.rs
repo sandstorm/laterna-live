@@ -1,0 +1,150 @@
+//! Each family's JSON as documented: read from the text, written back to the same value.
+
+use serde_json::{json, Value};
+
+use crate::api::command::*;
+use crate::show::automix::{Automix, Take};
+use crate::show::brightness::Brightness;
+use crate::show::config::DisplayId;
+use crate::show::settings::{AlwaysOnTop, EditorReload};
+use crate::show::state::{Arrangement, SceneLook, SoundSettings};
+use laterna_source::ParamValue;
+
+/// `text` reads as `command`, and `command` writes the same JSON.
+fn same(text: &str, command: Command) {
+    let read: Command = serde_json::from_str(text).unwrap_or_else(|e| panic!("{}: {}", text, e));
+    assert_eq!(read, command, "{}", text);
+    assert_eq!(serde_json::to_value(&command).unwrap(), serde_json::from_str::<Value>(text).unwrap(), "{}", text);
+}
+
+/// Why `text` is no command.
+fn refused(text: &str) -> String {
+    serde_json::from_str::<Command>(text).unwrap_err().to_string()
+}
+
+#[test]
+fn an_me() {
+    let me = |c| Command::Me(MeId(0), c);
+    same(r#"{"me": 0, "do": "cue", "scene": "led/x"}"#, me(MeCommand::Cue { scene: "led/x".into() }));
+    same(r#"{"me": 0, "do": "program", "scene": "led/x"}"#, me(MeCommand::Program { scene: "led/x".into() }));
+    same(r#"{"me": 0, "do": "cut"}"#, me(MeCommand::Cut));
+    same(r#"{"me": 0, "do": "auto"}"#, me(MeCommand::Auto));
+    same(r#"{"me": 0, "do": "fadeToBlack", "on": true}"#, me(MeCommand::FadeToBlack { on: true }));
+    same(r#"{"me": 0, "do": "rateUp"}"#, me(MeCommand::RateUp));
+    same(r#"{"me": 0, "do": "brightness", "brightness": 0.5}"#, me(MeCommand::Brightness { brightness: Brightness::new(0.5) }));
+    let automix = Automix { gap: "2-16".parse().unwrap(), take: Take::Random };
+    same(r#"{"me": 0, "do": "automix", "automix": {"gap": {"random": {"min": 2, "max": 16}}, "take": "random"}}"#, me(MeCommand::Automix { automix: Some(automix) }));
+    same(r#"{"me": 0, "do": "automix", "automix": null}"#, me(MeCommand::Automix { automix: None }));
+    assert!(refused(r#"{"do": "cue", "scene": "led/x"}"#).contains("which me"), "no ME: none is taken for it");
+    assert!(refused(r#"{"me": 0, "do": "cue"}"#).contains("missing field `scene`"));
+    assert!(refused(r#"{"me": 0, "do": "automix", "automix": {"gap": {"every": 6}}}"#).starts_with("automix:"), "1, 2 or a multiple of 4 beats");
+}
+
+#[test]
+fn a_dsk() {
+    let dsk = |c| Command::Me(MeId(0), MeCommand::Dsk { dsk: DskId(1), command: c });
+    same(r#"{"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed": true}"#, dsk(DskCommand::Arm { scene: "lt/a".into(), armed: true }));
+    same(r#"{"me": 0, "dsk": 1, "do": "source", "scene": "lt/a"}"#, dsk(DskCommand::Source { scene: "lt/a".into() }));
+    same(r#"{"me": 0, "dsk": 1, "do": "cut", "onAir": false}"#, dsk(DskCommand::Cut { on_air: false }));
+    same(r#"{"me": 0, "dsk": 1, "do": "auto", "onAir": true}"#, dsk(DskCommand::Auto { on_air: true }));
+    same(r#"{"me": 0, "dsk": 1, "do": "rateDown"}"#, dsk(DskCommand::RateDown));
+    assert!(refused(r#"{"me": 0, "dsk": 1, "do": "cue", "scene": "x"}"#).contains("unknown variant"), "an ME's command is no DSK's");
+}
+
+#[test]
+fn a_scene() {
+    let scene = |c| Command::Scene("led/x".into(), c);
+    same(r#"{"scene": "led/x", "do": "setValue", "name": "speed", "value": 0.5}"#, scene(SceneCommand::SetValue { name: "speed".into(), value: ParamValue::Float(0.5) }));
+    same(r#"{"scene": "led/x", "do": "hue", "name": "tint", "pos": 0.25}"#, scene(SceneCommand::Hue { name: "tint".into(), pos: 0.25 }));
+    same(r#"{"scene": "led/x", "do": "setAnimation", "name": "speed", "animation": null}"#, scene(SceneCommand::SetAnimation { name: "speed".into(), animation: None }));
+    let up = json!({"mode": "audio", "band": "bass", "each": "level", "from": 0.0, "to": 1.0, "soft": false});
+    let text = json!({"scene": "led/x", "do": "setAnimation", "name": "speed", "animation": up}).to_string();
+    same(&text, scene(SceneCommand::SetAnimation { name: "speed".into(), animation: Some(serde_json::from_value(up).unwrap()) }));
+    same(r#"{"scene": "led/x", "do": "cycleAnimation", "name": "speed"}"#, scene(SceneCommand::CycleAnimation { name: "speed".into() }));
+    same(r#"{"scene": "led/x", "do": "storePreset", "slot": 3}"#, scene(SceneCommand::StorePreset { slot: PresetSlot(3) }));
+    same(r#"{"scene": "led/x", "do": "recallPreset", "slot": 3}"#, scene(SceneCommand::RecallPreset { slot: PresetSlot(3) }));
+    same(r#"{"scene": "led/x", "do": "reset"}"#, scene(SceneCommand::Reset));
+    same(r#"{"scene": "led/x", "do": "randomize"}"#, scene(SceneCommand::Randomize));
+    assert!(refused(r#"{"scene": "led/x", "do": "setValue", "name": "speed", "value": {"x": 1}}"#).starts_with("setValue:"));
+    assert!(refused(r#"{"scene": "led/x", "do": "setAnimation", "name": "speed", "animation": {"mode": "beat"}}"#).contains("missing field `curve`"));
+}
+
+#[test]
+fn the_outputs() {
+    let outputs = |c| Command::Outputs(c);
+    same(r#"{"do": "fullscreen", "me": 1}"#, outputs(OutputCommand::Fullscreen { me: MeId(1) }));
+    same(r#"{"do": "showWindow", "me": 1, "open": true, "display": null}"#, outputs(OutputCommand::ShowWindow { me: MeId(1), open: true, display: None }));
+    same(r#"{"do": "showWindow", "me": 1, "open": false, "display": 2}"#, outputs(OutputCommand::ShowWindow { me: MeId(1), open: false, display: Some(DisplayId(2)) }));
+    same(r#"{"do": "setAlwaysOnTop", "on": false}"#, outputs(OutputCommand::SetAlwaysOnTop { on: AlwaysOnTop(false) }));
+    same(r#"{"do": "displayRate", "me": 0}"#, outputs(OutputCommand::DisplayRate { me: MeId(0) }));
+    same(r#"{"do": "showRate", "me": 0}"#, outputs(OutputCommand::ShowRate { me: MeId(0) }));
+    let identify: Command = serde_json::from_str(r#"{"do": "identify", "outputs": [{"route": {"syphon": "x", "me": "LED"}, "lines": ["Syphon", "x"], "flash": true}]}"#).unwrap();
+    let Command::Outputs(OutputCommand::Identify { outputs }) = identify else { panic!("{:?}", identify) };
+    assert_eq!((outputs[0].lines.clone(), outputs[0].flash), (["Syphon".to_string(), "x".to_string()], true));
+}
+
+#[test]
+fn the_tempo() {
+    let beat = |c| Command::Show(ShowCommand::Beat(c));
+    same(r#"{"do": "tap"}"#, beat(BeatCommand::Tap));
+    same(r#"{"do": "resync"}"#, beat(BeatCommand::Resync));
+    same(r#"{"do": "scale", "scale": "half"}"#, beat(BeatCommand::Scale { scale: TempoScale::Half }));
+    same(r#"{"do": "bpm", "bpm": 128.0}"#, beat(BeatCommand::Bpm { bpm: 128.0 }));
+    same(r#"{"do": "autoTempo", "on": false}"#, beat(BeatCommand::AutoTempo { on: false }));
+    same(r#"{"do": "findInputs"}"#, beat(BeatCommand::FindInputs));
+    same(r#"{"do": "sound", "input": "Mic", "channels": "1-2"}"#, beat(BeatCommand::Sound(SoundSettings { input: Some("Mic".into()), channels: Some("1-2".into()), ..Default::default() })));
+}
+
+#[test]
+fn the_show() {
+    let show = |c| Command::Show(c);
+    same(r#"{"do": "rescan"}"#, show(ShowCommand::Rescan));
+    same(r#"{"do": "select", "scene": "led/x"}"#, show(ShowCommand::Select { scene: Some("led/x".into()) }));
+    same(r#"{"do": "select", "scene": null}"#, show(ShowCommand::Select { scene: None }));
+    same(r#"{"do": "activeMe", "me": 1}"#, show(ShowCommand::ActiveMe { me: MeId(1) }));
+    same(r#"{"do": "bank", "me": 1, "bank": 2}"#, show(ShowCommand::Bank { me: MeId(1), bank: BankId(2) }));
+    same(r#"{"do": "setEditorReload", "reload": "preview"}"#, show(ShowCommand::SetEditorReload { reload: EditorReload::PreviewOnly }));
+    same(r#"{"do": "setLook", "scene": "led/x", "look": {"role": "key"}}"#, show(ShowCommand::SetLook { scene: "led/x".into(), look: serde_json::from_str::<SceneLook>(r#"{"role": "key"}"#).unwrap() }));
+    let arranged: Command = serde_json::from_str(r#"{"do": "setArrangement", "arrangement": {"order": ["sh/a"]}}"#).unwrap();
+    assert!(matches!(arranged, Command::Show(ShowCommand::SetArrangement { arrangement: Arrangement { ref order, .. } }) if order == &[SceneId::from("sh/a")]));
+    assert!(refused(r#"{"do": "setArrangement", "arrangement": {"order": [1]}}"#).starts_with("setArrangement:"));
+}
+
+#[test]
+fn what_is_no_command() {
+    assert_eq!(refused(r#"{"do": "quit"}"#), "there is no command \"quit\"");
+    assert_eq!(refused(r#"{"act": {"action": "cut"}}"#), "a command needs \"do\"");
+    assert!(refused(r#"{"do": "mes"}"#).contains("no command"), "a request with an answer has no JSON");
+    assert!(refused(r#"{"do": "sceneSaved", "scene": "x"}"#).contains("no command"), "nor has an internal command");
+}
+
+#[test]
+fn every_name_belongs_to_one_family() {
+    // the families but the DSK's are told apart by "do" alone: a name in two of them would hide one
+    let families = [names::<MeCommand>(), names::<SceneCommand>(), names::<OutputCommand>(), names::<BeatCommand>(), names::<ShowCommand>()];
+    let all: Vec<&String> = families.iter().flatten().collect();
+    assert!(all.len() > 30, "{:?}", all);
+    for name in &all {
+        assert_eq!(all.iter().filter(|other| other == &name).count(), 1, "{} in two families", name);
+    }
+}
+
+/// The names of family `T`'s commands (as serde lists them when a name is unknown).
+fn names<T: serde::de::DeserializeOwned + std::fmt::Debug>() -> Vec<String> {
+    let error = serde_json::from_value::<T>(json!({"do": "?"})).unwrap_err().to_string();
+    error.split("expected one of ").nth(1).unwrap().split(", ").map(|name| name.trim_matches('`').to_string()).collect()
+}
+
+#[test]
+fn the_bodies_of_requests_with_an_answer() {
+    use crate::api::wizard::WizardAnswer;
+    let wizard = |text: &str| serde_json::from_str::<WizardRequest>(text).map_err(|e| e.to_string());
+    assert_eq!(wizard(r#"{"do": "start", "simulate": true}"#), Ok(WizardRequest::Start { simulate: true }));
+    assert_eq!(wizard(r#"{"do": "start"}"#), Ok(WizardRequest::Start { simulate: false }));
+    assert_eq!(wizard(r#"{"do": "answer", "n": 3, "answer": {"pick": 1}}"#), Ok(WizardRequest::Answer { n: 3, answer: WizardAnswer::Pick { pick: 1 } }));
+    assert!(wizard(r#"{"do": "answer", "n": 3, "answer": {"me": "A"}}"#).is_err(), "a feed too");
+    assert_eq!(wizard(r#"{"do": "cancel"}"#), Ok(WizardRequest::Cancel));
+    assert_eq!(wizard(r#"{"do": "look"}"#), Ok(WizardRequest::Look));
+    let mes: Vec<MeEdit> = serde_json::from_str(r#"[{"was": null, "name": "B", "width": 1920, "height": 1080, "dsks": null, "frameRate": "60000/1001"}]"#).unwrap();
+    assert_eq!(serde_json::to_value(&mes).unwrap(), json!([{"was": null, "name": "B", "width": 1920, "height": 1080, "dsks": null, "frameRate": 59.94}]), "as people write it");
+}

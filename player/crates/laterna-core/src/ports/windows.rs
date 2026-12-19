@@ -20,7 +20,7 @@ pub trait DisplayRefreshes {
 pub type OpenRefreshes = fn(display: u32) -> Option<Box<dyn DisplayRefreshes>>;
 
 /// The MEs' output windows and the multiview window, which live on the window system's thread: asked from here, they
-/// answer with `OutputCommand::WindowShown` and `OutputCommand::Displays` once they are done.
+/// answer with `InternalCommand::WindowShown` and `InternalCommand::Displays` once they are done.
 pub trait Windows: Send + Sync {
     /// ME `me`'s output window opened, hidden or moved (`WindowCommand`).
     fn window(&self, me: usize, w: WindowCommand);

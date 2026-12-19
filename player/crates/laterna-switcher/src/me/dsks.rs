@@ -101,7 +101,7 @@ impl Me {
                     }
                 }
             }
-            DskCommand::Source(id) => {
+            DskCommand::Source { scene: id } => {
                 let Some(index) = self.scene(&id) else { return };
                 let name = self.show.scenes[index].id.clone();
                 if !runs(&self.dsks[k].src, &name) && !self.loading_for_dsk(k, &name) {

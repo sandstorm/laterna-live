@@ -37,21 +37,21 @@ pub fn ask<T: Clone>(show: &SwitcherHandle, command: impl FnOnce(RequestId) -> C
 mod tests {
     use super::*;
     use laterna_core::api::answer::Answers;
-    use laterna_core::api::command::ShowCommand;
+    use laterna_core::api::command::{Inbound, ShowCommand};
     use laterna_core::api::handle::pair;
 
     #[test]
     fn waits_for_its_id() {
         let (h, owner) = pair();
         let side = std::thread::spawn(move || {
-            let Some(Command::Show(ShowCommand::Mes(id, _))) = owner.wait(Duration::from_secs(5)) else { panic!("no command") };
+            let Some(Inbound::Command(Command::Show(ShowCommand::Mes { id, .. }))) = owner.wait(Duration::from_secs(5)) else { panic!("no command") };
             // another request's answer first
             owner.publish(Snapshot { answers: Answers::default().with_mes(RequestId(0), Err("not this".into())), ..Default::default() });
             std::thread::sleep(Duration::from_millis(50));
             owner.publish(Snapshot { answers: Answers::default().with_mes(id, Ok(())), ..Default::default() });
             owner
         });
-        let (answer, _) = ask(&h, |id| Command::Show(ShowCommand::Mes(id, vec![])), |s| s.answers.mes.as_ref()).unwrap();
+        let (answer, _) = ask(&h, |id| Command::Show(ShowCommand::Mes { id, mes: vec![] }), |s| s.answers.mes.as_ref()).unwrap();
         assert_eq!(answer, Ok(()));
         side.join().unwrap();
     }

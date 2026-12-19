@@ -100,7 +100,7 @@ async function sendMes(dialog: HTMLDialogElement, error: HTMLElement, mes: MeEdi
   error.textContent = "";
   for (const button of buttons) button.disabled = true;
   try {
-    const reply = await postJson<Reply>("/api/mes", { mes });
+    const reply = await postJson<Reply>("/api/mes", mes satisfies MeEdit[]);
     if (!reply.ok) return failed(reply.error ?? "");
     dialog.close();
     waitForStart();

@@ -4,6 +4,7 @@ import type { Scene } from "../generated/index.ts";
 import { beatButton } from "./animation.ts";
 import { fader, toHex, fromHex, formatValue, percent } from "./widgets.ts";
 import { sendSoon, startEditing, stopEditing, whileEditing } from "./editing.ts";
+import { onScene } from "./link.ts";
 import { AUDIO, asControl, type Control, type ParamOf, type Send } from "./controls.ts";
 
 /** A ranged number: a vertical fader with the name and the value over it, as on the APC. The intensity (@audio)
@@ -45,7 +46,7 @@ export function colorControl(scene: Scene, param: ParamOf<"color">, send: Send):
     send(fromHex(field.value, alpha));
   };
   /** the hue fader dragged: sent as where it is */
-  const turned = (pos: number) => sendSoon(scene.id + "\n" + param.name, { hue: { id: scene.id, name: param.name, pos } });
+  const turned = (pos: number) => sendSoon(scene.id + "\n" + param.name, onScene(scene.id, { do: "hue", name: param.name, pos }));
   const hue = fader(0, 1, 0, turned, (holding) => (dragging = holding), classes("hue", animated && "off"));
   const field = html<HTMLInputElement>`<input type="color" title="any colour" disabled=${animated} oninput=${picked} ${whileEditing(param.name)}>`;
   const box = html`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>

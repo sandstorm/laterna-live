@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use laterna_core::api::command::{Command, SurfaceView, ShowCommand};
+use laterna_core::api::command::{InternalCommand, SurfaceView};
 use laterna_core::api::handle::SwitcherHandle;
 
 use device::Device;
@@ -109,11 +109,11 @@ fn step(device: &mut Device, memory: &mut ApcMemory, show: &SwitcherHandle, show
 struct Shown(SurfaceView);
 
 impl Shown {
-    /// Sends `c` (`ShowCommand::Surface`) when it differs from what was sent.
+    /// Sends `c` (`InternalCommand::Surface`) when it differs from what was sent.
     fn publish(&mut self, show: &SwitcherHandle, c: SurfaceView) {
         if c != self.0 {
             self.0 = c.clone();
-            show.send(Command::Show(ShowCommand::Surface(c)));
+            show.send(InternalCommand::Surface(c));
         }
     }
 }
@@ -131,8 +131,8 @@ mod tests {
         let c = SurfaceView { device: Some("APC mini mk2 Control".into()), me: "LED".into(), ..Default::default() };
         shown.publish(&show, c.clone());
         shown.publish(&show, c.clone());
-        assert_eq!(inbox.commands().collect::<Vec<_>>(), [Command::Show(ShowCommand::Surface(c))]);
+        assert_eq!(inbox.commands().collect::<Vec<_>>(), [InternalCommand::Surface(c).into()]);
         shown.publish(&show, SurfaceView::default());
-        assert_eq!(inbox.commands().collect::<Vec<_>>(), [Command::Show(ShowCommand::Surface(SurfaceView::default()))]);
+        assert_eq!(inbox.commands().collect::<Vec<_>>(), [InternalCommand::Surface(SurfaceView::default()).into()]);
     }
 }

@@ -1,11 +1,11 @@
-//! What a control surface asks of the running show: one `Command` type for every surface (a page, a
-//! controller, an editor, a keyboard, a script). A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
+//! What a control surface asks of the running show: one `Command` type for every surface (a page, a controller, a
+//! keyboard, a script), as Rust values or as JSON (`command_json`); what only the show's own parts send is an
+//! `InternalCommand`. A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 
 use laterna_algo_frametime::FrameRate;
 use laterna_source::ParamValue;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
@@ -14,7 +14,7 @@ use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::config::{DisplayId, MeName};
-use crate::show::state::{Animation, Arrangement, SceneLook};
+use crate::show::state::{Animation, Arrangement, SceneLook, SoundSettings};
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
@@ -113,6 +113,10 @@ impl TempoScale {
     }
 }
 
+/// What a control surface asks of the show. Its JSON names the target first, then what to do (`"do"`) and its
+/// values: `{"me": 0, "do": "cue", "scene": "led/x"}`, `{"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed":
+/// true}`, `{"scene": "led/x", "do": "setValue", "name": "speed", "value": 0.5}`, `{"do": "tap"}` (command_json.rs).
+/// The commands that wait for an answer (they carry a `RequestId`) have no JSON: their sender chooses the id.
 #[derive(PartialEq, Debug)]
 pub enum Command {
     Me(MeId, MeCommand),
@@ -121,34 +125,74 @@ pub enum Command {
     Show(ShowCommand),
 }
 
+/// What only the show's own parts send: the windows' reports, what a hardware surface shows, a scene saved or
+/// edited in the editor. There is no JSON for it: a page cannot send one.
+#[derive(PartialEq, Debug)]
+pub enum InternalCommand {
+    /// the ME's output window is open, or hidden, now (the `Windows` port's answer)
+    WindowShown(MeId, bool),
+    /// the displays connected now, in the order `WindowCommand::Show` counts them
+    Displays(Vec<String>),
+    /// what a hardware control surface shows (the multiview shows it too)
+    Surface(SurfaceView),
+    /// a scene was saved (the editor): reloaded where it runs
+    SceneSaved(SceneId),
+    /// a source parameter of the scene set live in the running copies, not kept (the editor: "port/<op>/<port>")
+    Live { scene: SceneId, param: String, value: ParamValue },
+}
+
+/// What a `SwitcherHandle` carries: a surface's command, or one of the show's own parts'.
+#[derive(PartialEq, Debug)]
+pub enum Inbound {
+    Command(Command),
+    Internal(InternalCommand),
+}
+
+impl From<Command> for Inbound {
+    fn from(c: Command) -> Inbound {
+        Inbound::Command(c)
+    }
+}
+
+impl From<InternalCommand> for Inbound {
+    fn from(c: InternalCommand) -> Inbound {
+        Inbound::Internal(c)
+    }
+}
+
 /// What an ME does, as on an ATEM.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum MeCommand {
     /// the scene on preview (once it is loaded)
-    Cue(SceneId),
+    Cue { scene: SceneId },
     /// the scene straight on air (a hot cut; preview stays)
-    Program(SceneId),
+    Program { scene: SceneId },
     /// preview and program swap at once (with the tied DSKs)
     Cut,
     /// preview dissolves over program at the ME's rate, then they swap
     Auto,
     /// fade to black (true), or back
-    FadeToBlack(bool),
+    FadeToBlack { on: bool },
     /// the transition rate, ±0.25 s
     RateUp,
     RateDown,
-    /// a downstream key
-    Dsk(DskId, DskCommand),
+    /// a downstream key (its JSON names the DSK beside the ME: `{"me": 0, "dsk": 1, "do": …}`)
+    #[serde(skip)]
+    Dsk { dsk: DskId, command: DskCommand },
     /// all the ME sends out, 0..1 (kept in the show's state)
-    Brightness(Brightness),
+    Brightness { brightness: Brightness },
     /// the ME runs itself from now on, this way (None: off)
-    Automix(Option<Automix>),
+    Automix { automix: Option<Automix> },
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum DskCommand {
     /// the scene as the DSK's source
-    Source(SceneId),
+    Source { scene: SceneId },
     /// the scene as the DSK's source, armed for the next CUT or AUTO (true) or not
     Arm { scene: SceneId, armed: bool },
     /// on (true) or off air at once
@@ -161,7 +205,9 @@ pub enum DskCommand {
 }
 
 /// The controls of a scene (a SEL strip, faders).
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum SceneCommand {
     /// a control's value (kept; an event fires once)
     SetValue { name: String, value: ParamValue },
@@ -171,41 +217,44 @@ pub enum SceneCommand {
     SetAnimation { name: String, animation: Option<Animation> },
     /// the button over a fader: fixed, the beat, the sound, fixed again
     CycleAnimation { name: String },
-    StorePreset(PresetSlot),
-    RecallPreset(PresetSlot),
+    StorePreset { slot: PresetSlot },
+    RecallPreset { slot: PresetSlot },
     /// every value back to its default
     Reset,
+    /// new floats, colours and points within their ranges
     Randomize,
-    /// a source parameter set live in the running copies, not kept (the editor: "port/<op>/<port>")
-    Live { param: String, value: ParamValue },
 }
 
 /// The show's outputs: routing, output windows, devices.
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum OutputCommand {
     /// a new routing, applied to the running MEs and saved in show.json (answer: `Answers::route`)
-    Route(RequestId, RouteRequest),
+    #[serde(skip)]
+    Route { id: RequestId, request: RouteRequest },
     /// these outputs show the test image for the next moment (asked again as long as it is wanted)
-    Identify(Vec<IdentifyRequest>),
+    Identify { outputs: Vec<IdentifyRequest> },
     /// the outputs that failed are tried again now (answer: `Answers::retry`)
+    #[serde(skip)]
     Retry(RequestId),
-    /// an ME's output window
-    Window(MeId, WindowCommand),
+    /// the ME's output window open, fullscreen on its display
+    Fullscreen { me: MeId },
+    /// the ME's output window open (on this display from now on, fullscreen; None: where it is) or hidden
+    ShowWindow { me: MeId, open: bool, display: Option<DisplayId> },
     /// the multiview window floats above other windows, or not
-    SetAlwaysOnTop(AlwaysOnTop),
+    SetAlwaysOnTop { on: AlwaysOnTop },
     /// the display of the ME's output window gets a refresh rate that fits the show
-    DisplayRate(MeId),
+    DisplayRate { me: MeId },
     /// the show runs at the refresh rate of the ME's output display (until it ends)
-    ShowRate(MeId),
+    ShowRate { me: MeId },
     /// the DeckLink setup started, answered, cancelled or looked at (answer: `Answers::setup`; what it shows:
     /// `OutputsView::setup`)
-    Setup(RequestId, WizardRequest),
-    /// the ME's output window is open, or hidden, now (the `Windows` port's answer)
-    WindowShown(MeId, bool),
-    /// the displays connected now, in the order `WindowCommand::Show` counts them
-    Displays(Vec<String>),
+    #[serde(skip)]
+    Setup { id: RequestId, request: WizardRequest },
 }
 
+/// What the `Windows` port is asked to do with an ME's output window.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum WindowCommand {
     /// open, fullscreen on its display
@@ -243,48 +292,59 @@ pub struct RouteAnswer {
 }
 
 /// An output that shows the test image: its route, the words for it (name, connection), flashing or not.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct IdentifyRequest {
     pub route: Route,
     pub lines: [String; 2],
+    #[serde(default)]
     pub flash: bool,
 }
 
-#[derive(Clone, PartialEq, Debug)]
+/// A step of the DeckLink setup. As JSON: `{"do": "start", "simulate": false}`, `{"do": "answer", "n": 3, "answer":
+/// {"pick": 1}}`, `{"do": "cancel"}`, `{"do": "look"}`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum WizardRequest {
     /// a surface shows it (the setup ends when none has for a while)
     Look,
-    Start { simulate: bool },
-    /// the answer to question n
-    Answer(u64, WizardAnswer),
+    /// with a made-up card (`simulate`) or the real ones
+    Start {
+        #[serde(default)]
+        simulate: bool,
+    },
+    /// the answer to question `n`
+    Answer { n: u64, answer: WizardAnswer },
     Cancel,
 }
 
 /// The show as a whole.
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ShowCommand {
     /// the show's folders looked at again
     Rescan,
-    /// a scene was saved (the editor): reloaded where it runs
-    SceneSaved(SceneId),
     /// the grid's layout (order, buttons, banks), in effect at once
-    SetArrangement(Arrangement),
+    SetArrangement { arrangement: Arrangement },
     /// how a scene is set up (role, name, restart on take, frame rate cap, render scale), in effect at once
-    SetLook(SceneId, SceneLook),
+    SetLook { scene: SceneId, look: SceneLook },
+    /// the tempo and the sound (its JSON is that of the `BeatCommand`: `{"do": "tap"}`)
+    #[serde(skip)]
     Beat(BeatCommand),
     /// the SEL scene, whose controls a SEL strip and faders show
-    Select(Option<SceneId>),
+    Select { scene: Option<SceneId> },
     /// the ME control surfaces act on
-    ActiveMe(MeId),
+    ActiveMe { me: MeId },
     /// the bank (`banks`) an ME shows on control surfaces
-    Bank(MeId, BankId),
+    Bank { me: MeId, bank: BankId },
     /// a scene saved in the editor reloads on preview only, or on program too
-    SetEditorReload(EditorReload),
+    SetEditorReload { reload: EditorReload },
     /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
     /// starts the show again (answer: `Answers::mes`)
-    Mes(RequestId, Vec<MeEdit>),
-    /// what a hardware control surface shows (the multiview shows it too)
-    Surface(SurfaceView),
+    #[serde(skip)]
+    Mes { id: RequestId, mes: Vec<MeEdit> },
 }
 
 /// An ME as it is to be saved: its name before (None: a new ME), its name, size, DSKs and frame rate (None: not
@@ -303,19 +363,21 @@ pub struct MeEdit {
 }
 
 /// The tempo and the sound.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum BeatCommand {
     Tap,
     /// the beat starts now
     Resync,
-    Scale(TempoScale),
-    Bpm(f64),
-    /// the tempo from the sound, or only from taps
-    Auto(bool),
+    Scale { scale: TempoScale },
+    Bpm { bpm: f64 },
+    /// the tempo from the sound (true), or only from taps
+    AutoTempo { on: bool },
     /// the sound inputs looked for again
-    Look,
-    /// settings {input, channels, attack, release} (some of them), kept in the show's state
-    Settings(Value),
+    FindInputs,
+    /// some of the sound's settings, kept in the show's state
+    Sound(SoundSettings),
 }
 
 /// What a hardware control surface (the APC) shows: its device, the ME and bank it is on, the SEL scene, its faders.

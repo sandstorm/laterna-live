@@ -4,19 +4,20 @@
 //!   /                 Operate (ui/operate.html)
 //!   ws://<host>:<socket port>/?pin=…   Operate's connection (`socket`, its port given in the page)
 //!   GET  /api/state   the state (Operate polls it while the socket is down)
-//!   POST /api/message a socket message (Operate while its socket is down); POST /api/act, /api/arrangement: one of them
-//!   /setup            Setup (ui/setup.html): GET|POST /api/outputs, POST /api/identify, POST /api/mes,
-//!                     GET|POST /api/setup (the DeckLink setup); each POST waits for its answer in the snapshot (ask.rs)
+//!   POST /api/command a `Command` or a list of them, as on the socket (Operate while its socket is down, Setup)
+//!   /setup            Setup (ui/setup.html): GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, POST /api/mes
+//!                     (`MeEdit`s), GET|POST /api/setup (a `WizardRequest`: the DeckLink setup); each POST waits for its
+//!                     answer in the snapshot (ask.rs)
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
 //!   /ui/<file>, /app.webmanifest, /icon-<n>.png   the pages' scripts and styles, the app (`app`)
 //!   anything else     the editor (/edit, /patch/...), if there is one
 //! ```
 
-use laterna_core::api::command::{Command, OutputCommand, WizardRequest, ShowCommand};
+use laterna_core::api::command::{Command, ShowCommand};
 use tiny_http::{Method, Request, Response};
 
 use crate::http::{header, html_response, json_body, json_response, json_text_response, mime, not_found, query};
-use crate::messages::{self, read, Act, MesRequest, Message, OutputsRequest, Reply, UploadReply, WizardRequestJson};
+use crate::messages::{self, read, Reply, UploadReply};
 use crate::pin;
 use crate::ui_files::{mes_saved, run_id, SETUP_HTML, UI_FILES};
 use crate::web::Web;
@@ -50,36 +51,25 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
             let _ = request.respond(Response::from_string(manifest).with_header(header("Content-Type", "application/manifest+json")));
         }
         "/api/state" => json_text_response(request, &web.state_text()),
-        "/api/act" if post => {
-            let act = read::<Act>(&json_body(&mut request), "act");
-            json_response(request, &web.operate(act.map(Message::Act)));
-        }
-        "/api/message" if post => {
-            let message = read::<Message>(&json_body(&mut request), "message");
-            json_response(request, &web.operate(message));
-        }
-        "/api/arrangement" if post => {
-            let arrangement = read(&json_body(&mut request)["arrangement"], "arrangement");
-            json_response(request, &web.operate(arrangement.map(Message::Arrangement)));
+        "/api/command" if post => {
+            let commands = messages::commands(&json_body(&mut request));
+            json_response(request, &web.send(commands));
         }
         "/api/image" if !post => image(request, &url, web),
         "/api/upload" if post => upload(request, &url, web),
         "/api/outputs" if post => {
-            let outputs = read::<OutputsRequest>(&json_body(&mut request), "outputs");
-            json_response(request, &web.set_outputs(outputs));
+            let routing = read(&json_body(&mut request), "outputs");
+            json_response(request, &web.set_outputs(routing));
         }
         "/api/outputs" => {
             let devices = (web.config.devices)().into_iter().map(|(id, name, modes)| ui_state::Device { id, name, modes }).collect();
             json_response(request, &ui_state::outputs(&web.show.snapshot(), devices, web.config.syphon, web.config.saves, run_id()));
         }
-        "/api/identify" if post => {
-            let requests = read::<messages::IdentifyRequestJson>(&json_body(&mut request), "identify").and_then(|identify| identify.requests());
-            json_response(request, &Reply::of(requests.map(|requests| web.show.send(Command::Outputs(OutputCommand::Identify(requests))))));
-        }
+        "/api/retry" if post => json_response(request, &web.retry()),
         "/api/mes" if post => save_mes(request, web),
         // the DeckLink wizard: what to show
         "/api/setup" if post => {
-            let setup = read::<Option<WizardRequestJson>>(&json_body(&mut request), "setup").map(|asked| asked.map_or(WizardRequest::Look, WizardRequest::from));
+            let setup = read(&json_body(&mut request), "setup");
             json_response(request, &web.setup(setup));
         }
         "/api/setup" => json_response(request, &web.look_at_setup()),
@@ -116,8 +106,8 @@ fn upload(mut request: Request, url: &str, web: &Web) {
 /// POST /api/mes: the show's MEs from now on (show.json): changed ones start again in place, another number
 /// restarts the show.
 fn save_mes(mut request: Request, web: &Web) {
-    let mes = read::<MesRequest>(&json_body(&mut request), "mes");
-    let ask_saved = |mes: MesRequest| ask::ask(&web.show, |id| Command::Show(ShowCommand::Mes(id, mes.mes)), |s| s.answers.mes.as_ref());
+    let mes = read(&json_body(&mut request), "mes");
+    let ask_saved = |mes| ask::ask(&web.show, |id| Command::Show(ShowCommand::Mes { id, mes }), |s| s.answers.mes.as_ref());
     let saved = mes.and_then(ask_saved).and_then(|(answer, _)| answer);
     if saved.is_ok() {
         mes_saved();

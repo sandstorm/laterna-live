@@ -1,8 +1,8 @@
 // The top line's MEs (what is on air and next, how it plays) and the red bar over everything: what is wrong now.
 // Both are drawn whole from each state and morphed into the page (a button keeps being the one under the finger).
 import { byId, html, classes, morphChildren, postJson } from "../common.ts";
-import type { Me, OnPreview, OnProgram, RoutingReply, UiState } from "../generated/index.ts";
-import { act } from "./link.ts";
+import type { Me, OnPreview, OnProgram, Reply, UiState } from "../generated/index.ts";
+import { send } from "./link.ts";
 import { nameOf } from "./arrangement.ts";
 import { recordLoad, renderHealth } from "./health.ts";
 import { percent } from "./widgets.ts";
@@ -14,7 +14,7 @@ let retrying = false;
 async function retryNow(): Promise<void> {
   retrying = true;
   try {
-    const answer = await postJson<RoutingReply>("/api/outputs", { retry: true });
+    const answer = await postJson<Reply>("/api/retry", null);
     if (!answer.ok) byId("hint").textContent = "not tried: " + answer.error;
   } catch {
     byId("hint").textContent = "switcher not reachable";
@@ -38,15 +38,15 @@ function alarmLines(state: UiState): string[] {
 function alarmButtons(state: UiState): HTMLElement[] {
   const buttons: HTMLElement[] = [];
   const black = state.mes.findIndex((me) => me.fadeToBlack.on || me.fadeToBlack.level > 0);
-  if (black >= 0) buttons.push(html`<button onclick=${() => act("ftb", { me: black })}>fade up</button>`);
+  if (black >= 0) buttons.push(html`<button onclick=${() => send({ me: black, do: "fadeToBlack", on: false })}>fade up</button>`);
   const wrongRate = state.mes.findIndex((me) => me.displayFit);
   if (wrongRate >= 0) {
     const me = state.mes[wrongRate];
     const fps = Number(me.frameRate.toFixed(2));
     const hz = Math.round(me.displayFit!.hz);
     buttons.push(
-      html`<button title="the output display goes black for a moment" onclick=${() => act("displayrate", { me: wrongRate })}>display → ${fps} Hz</button>`,
-      html`<button title=${'until the switcher ends; for good: "frameRate" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`,
+      html`<button title="the output display goes black for a moment" onclick=${() => send({ do: "displayRate", me: wrongRate })}>display → ${fps} Hz</button>`,
+      html`<button title=${'until the switcher ends; for good: "frameRate" in show.json'} onclick=${() => send({ do: "showRate", me: wrongRate })}>show → ${hz} fps</button>`,
     );
   }
   const retryIn = state.mes.filter((me) => me.down?.length).map((me) => (me.retryIn === "now" ? 0 : me.retryIn.after));
@@ -82,7 +82,7 @@ function meSummary(me: Me, index: number, active: boolean): HTMLElement {
   const load = health?.headroom != null ? percent(1 - health.headroom) : "–";
   const dsksOnAir = (me.dsks ?? []).map((dsk, n) => (dsk.level > 0 ? html`<span class="tag pgm">DSK ${n + 1}</span>` : null));
   return html`<div class=${classes("me", active && "active")}>
-    <button class="mename" onclick=${() => act("me", { me: index })}>
+    <button class="mename" onclick=${() => send({ do: "activeMe", me: index })}>
       <span class="name">${me.name}</span>
       ${onBus("pgm", mixing ? `${Math.round(me.transitionPosition! * 100)}%` : "PGM", me.program)}
       ${onBus(mixing ? "pgm" : "pvw", "PVW", me.preview)}
@@ -102,6 +102,6 @@ export function renderMes(state: UiState): void {
   renderAlarm(state);
   state.mes.forEach(recordLoad);
   morphChildren(byId("mebar"), state.mes.map((me, i) => meSummary(me, i, i === state.activeMe)));
-  morphChildren(byId("mes"), state.mes.map((me, i) => html`<button class=${i === state.activeMe ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
+  morphChildren(byId("mes"), state.mes.map((me, i) => html`<button class=${i === state.activeMe ? "on" : null} title=${me.name} onclick=${() => send({ do: "activeMe", me: i })}>${me.name}</button>`));
   if (!byId("flymore").hidden) renderHealth(state);
 }

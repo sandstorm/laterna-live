@@ -1,6 +1,6 @@
 // The cards: an output (what it shows, its settings, IDENTIFY, ON / OFF, its brightness) and an ME with its feeds to tap.
 import { byId, html, classes, postJson } from "../common.ts";
-import type { SetupRoute, RoutingReply, SetupMe } from "../generated/index.ts";
+import type { Reply, SetupRoute, SetupMe } from "../generated/index.ts";
 import { feedsOf, feedLabel, parseDeckLink, outputKey, sameRoute, type Feed } from "./model.ts";
 import { setup, info, selectOutput, meColor, downOf, refreshDown } from "./state.ts";
 import { title, displayName } from "./words.ts";
@@ -24,7 +24,7 @@ async function retryNow(button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
   byId("msg").textContent = "trying…";
   try {
-    const answer = await postJson<RoutingReply>("/api/outputs", { retry: true });
+    const answer = await postJson<Reply>("/api/retry", null);
     if (!answer.ok) byId("msg").textContent = "not tried: " + answer.error;
     setTimeout(() => {
       button.disabled = false;

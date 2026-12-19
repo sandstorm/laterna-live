@@ -9,7 +9,7 @@ mod me_output_window;
 mod port;
 
 use laterna_base_gl::OffscreenGlContext;
-use laterna_core::api::command::{Command, MeId, OutputCommand, WindowCommand};
+use laterna_core::api::command::{InternalCommand, MeId, WindowCommand};
 use laterna_core::show::config::OutputWindow;
 use laterna_core::show::settings::AlwaysOnTop;
 use laterna_switcher::switcher::{MeInfo, Switcher};
@@ -117,10 +117,10 @@ impl OutputWindows {
                 Ok(()) => log::info!("{}: output window {}", w.name, if open { "open" } else { "hidden" }),
                 Err(e) => log::warn!("{}: output window: {}", w.name, e),
             }
-            switcher.handle().send(Command::Outputs(OutputCommand::WindowShown(MeId(me), w.visible().is_some())));
+            switcher.handle().send(InternalCommand::WindowShown(MeId(me), w.visible().is_some()));
         }
         if let Some(displays) = self.displays.changed(el) {
-            switcher.handle().send(Command::Outputs(OutputCommand::Displays(displays)));
+            switcher.handle().send(InternalCommand::Displays(displays));
         }
         #[cfg(target_os = "macos")]
         if self.displays.check_due() {

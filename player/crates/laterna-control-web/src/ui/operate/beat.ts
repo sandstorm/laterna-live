@@ -1,8 +1,8 @@
 // The beat: tempo and TAP in the top line, the rest (tempo by hand, the sound input, attack and release) in a flyout.
 // Built once, with the first beat the show sends; every state then updates it.
 import { byId, html, fragment, classes } from "../common.ts";
-import type { BeatMessage, BeatPage } from "../generated/index.ts";
-import { message } from "./link.ts";
+import type { BeatCommand, BeatPage } from "../generated/index.ts";
+import { send } from "./link.ts";
 import { openFlyout } from "./flyout.ts";
 import { fillTrack } from "./widgets.ts";
 
@@ -13,10 +13,6 @@ let beatAt: { beat: number | null; bpm: number | null; t: number } | null = null
 /** updates the beat's elements; null until they are built */
 let updateBeat: ((b: BeatPage) => void) | null = null;
 
-/** Tells the show something about the beat. */
-function say(beat: BeatMessage): void {
-  message({ beat });
-}
 
 /** A menu's options ([value, label]), one chosen. */
 function setOptions(menu: HTMLSelectElement, options: [string, string][], value: string): void {
@@ -40,8 +36,8 @@ function beatDots(): HTMLElement {
 }
 
 /** A button that tells the show `beat()`. */
-function sayButton(text: string, title: string, beat: () => BeatMessage): HTMLButtonElement {
-  return html<HTMLButtonElement>`<button title=${title} onclick=${() => say(beat())}>${text}</button>`;
+function sayButton(text: string, title: string, beat: () => BeatCommand): HTMLButtonElement {
+  return html<HTMLButtonElement>`<button title=${title} onclick=${() => send(beat())}>${text}</button>`;
 }
 
 /** A slider for a time in seconds up to `max`, finer where it is short: its name, the slider and the value;
@@ -52,7 +48,7 @@ function timeSlider(name: "attack" | "release", title: string, max: number): { p
   /** Sends the time while the slider is dragged. */
   const slide = () => {
     value.textContent = milliseconds(seconds());
-    say(name === "attack" ? { attack: seconds() } : { release: seconds() });
+    send(name === "attack" ? { do: "sound", attack: seconds() } : { do: "sound", release: seconds() });
   };
   const range = html<HTMLInputElement>`<input type="range" min="0" max="1" step="0.005" title=${title} oninput=${slide}>`;
   const value = html`<b></b>`;
@@ -91,12 +87,12 @@ function buildBeat(): (b: BeatPage) => void {
 
   /** Opens the flyout (the show then sends the sound inputs). */
   const openPanel = () => {
-    if (openFlyout(panel, tempo)) say({ look: true });
+    if (openFlyout(panel, tempo)) send({ do: "findInputs" });
   };
   /** A tap along with the music. */
   const tapAlong = (ev: PointerEvent) => {
     ev.preventDefault();
-    say({ tap: true });
+    send({ do: "tap" });
   };
   const tempo = html<HTMLButtonElement>`<button class="bpm" title="tempo, sound input, attack and release" onclick=${openPanel}>–</button>`;
   byId("beat").replaceChildren(
@@ -107,16 +103,16 @@ function buildBeat(): (b: BeatPage) => void {
 
   /** A typed tempo, from 20 bpm on. */
   const typeTempo = () => {
-    if (Number(bpm.value) >= 20) say({ bpm: Number(bpm.value) });
+    if (Number(bpm.value) >= 20) send({ do: "bpm", bpm: Number(bpm.value) });
     bpm.blur();
   };
   /** Another sound input: all its channels. */
-  const chooseInput = () => say({ input: input.value, channels: "" });
+  const chooseInput = () => send({ do: "sound", input: input.value, channels: "" });
   /** Other channels of the input. */
-  const chooseChannels = () => say({ channels: channels.value });
+  const chooseChannels = () => send({ do: "sound", channels: channels.value });
   const bpm = html<HTMLInputElement>`<input type="number" min="20" max="400" step="any" inputmode="decimal"
     title="the tempo, beats a minute (a typed one turns auto off)" onchange=${typeTempo}>`;
-  const auto: HTMLButtonElement = sayButton("auto", "the tempo follows the sound", () => ({ auto: !auto.classList.contains("on") }));
+  const auto: HTMLButtonElement = sayButton("auto", "the tempo follows the sound", () => ({ do: "autoTempo", on: !auto.classList.contains("on") }));
   const levels = html`<div class="levels">${BANDS.map((band) => html`<span><i></i><b>${band}</b></span>`)}</div>`;
   const input = html<HTMLSelectElement>`<select onchange=${chooseInput}></select>`;
   const channels = html<HTMLSelectElement>`<select onchange=${chooseChannels}></select>`;
@@ -128,9 +124,9 @@ function buildBeat(): (b: BeatPage) => void {
     <h4>Tempo</h4>
     <div class="tempo">
       ${bpm}
-      ${sayButton("÷2", "half the tempo", () => ({ scale: "half" }))}
-      ${sayButton("×2", "twice the tempo", () => ({ scale: "double" }))}
-      ${sayButton("1 = now", "now is the one (beat 1)", () => ({ resync: true }))}
+      ${sayButton("÷2", "half the tempo", () => ({ do: "scale", scale: "half" }))}
+      ${sayButton("×2", "twice the tempo", () => ({ do: "scale", scale: "double" }))}
+      ${sayButton("1 = now", "now is the one (beat 1)", () => ({ do: "resync" }))}
       ${auto}
     </div>
     ${says}

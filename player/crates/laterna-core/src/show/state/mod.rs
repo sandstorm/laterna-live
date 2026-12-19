@@ -18,7 +18,7 @@ mod values;
 
 pub use animation::{Animation, AnimationJson, Band, Curve, Each, EachJson, End, Ends, Signal, PICKED_CURVES};
 pub use arrangement::{Arrangement, MeBanks};
-pub use beat::BeatSettings;
+pub use beat::{BeatSettings, SoundSettings};
 pub use buttons::{ButtonScope, Buttons, Row};
 pub use live::State;
 pub use on_air::{MeOnAir, OnAir};

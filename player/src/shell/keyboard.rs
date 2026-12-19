@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_core::api::command::{Command, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, WindowCommand};
+use laterna_core::api::command::{Command, MeCommand, MeId, OutputCommand, SceneId, ShowCommand};
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::automix::Automix;
 use laterna_core::show::settings::AlwaysOnTop;
@@ -90,26 +90,26 @@ impl Keyboard {
         };
         let c = match k {
             KeyAction::Me(c) => Some(Command::Me(MeId(me), c)),
-            KeyAction::CueNth(i) => on_nth(i, &MeCommand::Cue),
-            KeyAction::ProgramNth(i) => on_nth(i, &MeCommand::Program),
-            KeyAction::Cue => on_nth(at, &MeCommand::Cue),
+            KeyAction::CueNth(i) => on_nth(i, &|scene| MeCommand::Cue { scene }),
+            KeyAction::ProgramNth(i) => on_nth(i, &|scene| MeCommand::Program { scene }),
+            KeyAction::Cue => on_nth(at, &|scene| MeCommand::Cue { scene }),
             KeyAction::Up | KeyAction::Down => {
                 let len = s.scenes.len().max(1);
                 let i = if k == KeyAction::Up { (at + len - 1) % len } else { (at + 1) % len };
                 self.scene_at[me] = s.scenes.get(i).map(|e| e.id.clone());
                 None
             }
-            KeyAction::NextMe => Some(Command::Show(ShowCommand::ActiveMe(MeId((me + 1) % n)))),
+            KeyAction::NextMe => Some(Command::Show(ShowCommand::ActiveMe { me: MeId((me + 1) % n) })),
             KeyAction::Rescan => Some(Command::Show(ShowCommand::Rescan)),
             KeyAction::OutputWindow(at) => {
                 let i = at.unwrap_or(me);
                 let open = s.mes.get(i).and_then(|m| m.window).is_some_and(|w| w.open);
-                Some(Command::Outputs(OutputCommand::Window(MeId(i), WindowCommand::Show { open: !open, display: None })))
+                Some(Command::Outputs(OutputCommand::ShowWindow { me: MeId(i), open: !open, display: None }))
             }
-            KeyAction::Fullscreen(at) => Some(Command::Outputs(OutputCommand::Window(MeId(at.unwrap_or(me)), WindowCommand::Fullscreen))),
-            KeyAction::FadeToBlack => Some(Command::Me(MeId(me), MeCommand::FadeToBlack(!s.mes[me].view.fade_to_black.on))),
-            KeyAction::Automix => Some(Command::Me(MeId(me), MeCommand::Automix(s.mes[me].view.automix.is_none().then(Automix::default)))),
-            KeyAction::AlwaysOnTop => Some(Command::Outputs(OutputCommand::SetAlwaysOnTop(AlwaysOnTop(!s.always_on_top.0)))),
+            KeyAction::Fullscreen(at) => Some(Command::Outputs(OutputCommand::Fullscreen { me: MeId(at.unwrap_or(me)) })),
+            KeyAction::FadeToBlack => Some(Command::Me(MeId(me), MeCommand::FadeToBlack { on: !s.mes[me].view.fade_to_black.on })),
+            KeyAction::Automix => Some(Command::Me(MeId(me), MeCommand::Automix { automix: s.mes[me].view.automix.is_none().then(Automix::default) })),
+            KeyAction::AlwaysOnTop => Some(Command::Outputs(OutputCommand::SetAlwaysOnTop { on: AlwaysOnTop(!s.always_on_top.0) })),
             KeyAction::Edit => {
                 if let Some(e) = s.scenes.get(at) {
                     taken.edit = Some(e.id.clone());

@@ -80,7 +80,7 @@ impl ShowState {
         let scenes = self.scenes.into_iter().map(|(id, look)| (id, look.cleaned())).filter(|(_, look)| !look.is_default()).collect();
         let controls = self.controls.into_iter().map(|(id, controls)| (id, controls.cleaned())).filter(|(_, controls)| !controls.is_empty()).collect();
         let on_air = self.on_air.into_iter().map(|(me, on_air)| (me, MeOnAir { brightness: on_air.brightness.rounded(), ..on_air })).collect();
-        let beat = self.beat.map(|beat| BeatSettings::default().with(&serde_json::to_value(beat).unwrap_or_default()));
+        let beat = self.beat.map(BeatSettings::cleaned);
         ShowState { version: VERSION, arrangement: self.arrangement.cleaned(), scenes, controls, on_air, beat, ..self }
     }
 

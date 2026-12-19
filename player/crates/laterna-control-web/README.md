@@ -15,13 +15,16 @@ http://show-mac.local:8600/?pin=4711
 ```
 
 Operate shows a grid: one column per scene, rows PVW (cued), PGM (on air) and the DSKs (downstream keys), one strip per ME
-(a mix effects bus: an output with its own program, e.g. the LED wall). A press sends a small JSON message:
+(a mix effects bus: an output with its own program, e.g. the LED wall). A press sends a `Command` of laterna-core as
+JSON: its target first, then what to do (`"do"`) and its values:
 
 ```rust
 use serde_json::json;
 
-let press = json!({"act": {"action": "cue", "me": 0, "id": "led/01-waves"}}); // PVW button of scene led/01-waves
-let slider = json!({"param": {"id": "led/01-waves", "name": "speed", "value": 0.5}}); // a control of that scene
+let press = json!({"me": 0, "do": "cue", "scene": "led/01-waves"}); // PVW button of scene led/01-waves on ME 0
+let key = json!({"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed": true}); // DSK 2's row
+let slider = json!({"scene": "led/01-waves", "do": "setValue", "name": "speed", "value": 0.5}); // a control of that scene
+let tap = json!({"do": "tap"}); // the tempo
 ```
 
 and it shows what comes back about 30 times a second: the show's state as one JSON object (the scenes, the MEs
@@ -31,15 +34,16 @@ display, DeckLink card or Syphon server.
 ## Core Idea
 
 ```
-  Operate (ui/operate.html) ──WebSocket / POST──► messages::Message ──► Command ──► SwitcherHandle::send   (the CommandInbox carries it out)
-  Setup (ui/setup.html) ──────── POST ──────────► messages::OutputsRequest, … ──► Command with a RequestId ──► ask: waits
-                                                                 until the snapshot answers that id (applying waits for every ME)
+  Operate (ui/operate.html) ──WebSocket / POST /api/command──► Command (or a list) ──► SwitcherHandle::send   (the CommandInbox carries it out)
+  Setup (ui/setup.html) ──────── POST ──► RoutingRequest (messages), MeEdit list, WizardRequest, retry
+                                              ──► Command with a RequestId ──► ask: waits until the snapshot answers that id
+                                                                                         (applying waits for every ME)
 
   SwitcherHandle::snapshot() ──► Arc<Snapshot> ──► ui_state::state ──► UiState ──► JSON text, built once per snapshot ──► every open Operate
                                        ├─► ui_state::outputs ──► Outputs ──► GET /api/outputs
                                        └─► ui_state::wizard  ──► WizardState ──► GET|POST /api/setup (the DeckLink setup's question)
 
-  the Rust types of that JSON ──► typescript::write ──► src/ui/generated/*.ts (mise r ui:types) ──► imported by the UI|POST /api/setup (the DeckLink setup's question)
+  the Rust types of that JSON ──► typescript::write ──► src/ui/generated/*.ts (mise r ui:types) ──► imported by the UI
 ```
 
 The crate keeps no show state of its own. What it keeps is the UI's business: the PIN, the JSON last built,
@@ -68,34 +72,32 @@ let (url, _port) = start(config, handle)?;
 
 ## Output
 
-- **Commands** on the handle, one per press: `Command::Me(me, MeCommand::Cue(scene))`, `Command::Scene(scene, …)`,
-  `Command::Outputs(OutputCommand::Route(id, request))`, … Scenes are named by id, never by index. A POST of Setup
-  that has an answer (routing, retry, MEs, a DeckLink setup step) sends its command with a fresh `RequestId` and
-  answers the HTTP request once the snapshot carries that id (`Snapshot::answers`), 60 s at most.
+- **Commands** on the handle, as the UI sent them: `Command::Me(me, MeCommand::Cue { scene })`, `Command::Scene(scene,
+  …)`, … Every command names its ME; scenes are named by id, never by index. A POST of Setup that has an answer
+  (routing, retry, MEs, a DeckLink setup step) sends its command with a fresh `RequestId` and answers the HTTP request
+  once the snapshot carries that id (`Snapshot::answers`), 60 s at most.
 - **The URL** to print: `http://<lan address>:<port>/?pin=…` (and the machine's `.local` name, which survives DHCP).
-- Errors in a message go back to that UI only (`{"ok": false, "error": …}`); it shows them. Every message is
-  read into its Rust type (`messages`); a control's value (`ParamValue`) is read with the control's name, so its
-  errors name it.
+- Errors in a command go back to that UI only (`{"ok": false, "error": …}`); it shows them. Of a list, none is sent
+  when one is wrong. What Setup sends that is no `Command` (a routing with its windows) is read in `messages`.
 
 ## Example: what a press in Operate becomes
 
 ```rust
-use laterna_control_web::messages::{read, Message};
+use laterna_control_web::messages::commands;
 use laterna_core::api::command::{Command, MeCommand, MeId};
-use laterna_core::api::snapshot::Snapshot;
 use serde_json::json;
 
-// Operate's messages need the snapshot it saw: an action without "me" is for the active ME, a toggle turns the
-// switch the other way.
-let seen = Snapshot { active: 1, ..Default::default() };
-let press: Message = read(&json!({"act": {"action": "program", "id": "led/01-waves"}}), "message")?;
-let c = press.command(&seen)?;
-assert_eq!(c, Command::Me(MeId(1), MeCommand::Program("led/01-waves".into())));
+// What the page sends is the command: no state of the page needed to read it.
+let press = commands(&json!({"me": 1, "do": "program", "scene": "led/01-waves"}))?;
+assert_eq!(press, [Command::Me(MeId(1), MeCommand::Program { scene: "led/01-waves".into() })]);
 
-// A message that makes no command: its error is the text Operate shows.
-let cue: Message = read(&json!({"act": {"action": "cue"}}), "message")?;
-assert!(cue.command(&seen).is_err()); // which scene?
-assert!(read::<Message>(&json!({"act": {"action": "quit"}}), "message").is_err()); // no such action
+// Several at once (a frame's values), carried out in their order.
+let two = commands(&json!([{"me": 0, "do": "cut"}, {"do": "tap"}]))?;
+assert_eq!(two.len(), 2);
+
+// What makes no command: its error is the text Operate shows.
+assert!(commands(&json!({"do": "cue", "scene": "led/01-waves"})).is_err()); // which ME?
+assert!(commands(&json!({"do": "quit"})).is_err()); // no such command
 ```
 
 ## The UI's files
@@ -121,16 +123,17 @@ is null or false is left out, `onclick=${f}` sets the handler, line breaks in a 
 drawn whole from each state goes into the page with `morphChildren` (idiomorph): what stays keeps its focus, an open
 menu and its scroll position. The grid and the SEL strip change many times a second; they are built when the layout
 or the scene changes, and in between only their classes and values are set. The JSON the switcher sends and takes is
-typed in Rust (`ui_state`, `messages`, and the laterna-core types in them); `src/ui/generated/` holds their
+typed in Rust (`ui_state`, laterna-core's `Command` and requests, `messages`, and the types in them); `src/ui/generated/` holds their
 TypeScript, one file per type and `index.ts` for all, and the UI imports its types from there.
 
 ```
-src/ui/generated/              the JSON's types, generated (mise r ui:types): UiState, Message, Outputs, SetupRoute,
-                               WizardState, … ; index.ts exports them all
+src/ui/generated/              the JSON's types, generated (mise r ui:types): UiState, Command (with MeCommand,
+                               DskCommand, SceneCommand), Outputs, SetupRoute, WizardRequest, WizardState, … ; index.ts
+                               exports them all
 src/ui/common.ts, common.css   both pages: byId, html / svg templates, morphChildren, post / getJson; the colours
 src/ui/operate.html            Operate: the page, its build and socket port
   operate/main.ts      render: every state the show sends, the keys for a keyboard
-  operate/link.ts      the WebSocket and polling, message / act, the state as last received
+  operate/link.ts      the WebSocket and polling, send (commands), onActiveMe / onDsk / onScene, the state as last received
   operate/view.ts      grid or arrange mode, and when either is built again
   operate/arrangement.ts the show's arrangement (order, buttons per row, banks), saved and pending
   operate/looks.ts     each scene's look (role, name, restart on take, frame rate cap, resolution), saved and pending

@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use laterna_core::api::answer::Answers;
-use laterna_core::api::command::{Command, MeId};
+use laterna_core::api::command::{Command, Inbound, MeId};
 use laterna_core::api::handle::CommandInbox;
 use laterna_core::show::settings::WindowMode;
 use parking_lot::Mutex;
@@ -101,13 +101,15 @@ impl Desk {
     /// Waits for commands until the next snapshot is due and carries them out; whether there were any.
     fn carry_out_commands(&mut self) -> bool {
         let first = self.inbox.wait(PUBLISH.saturating_sub(self.published.elapsed()));
-        let commands: Vec<Command> = first.into_iter().chain(self.inbox.commands()).collect();
+        let commands: Vec<Inbound> = first.into_iter().chain(self.inbox.commands()).collect();
         let asked = !commands.is_empty();
         let measuring = self.shared.measure.lock().is_some();
         for command in commands {
-            // a measuring run alone switches
-            if !(measuring && matches!(command, Command::Me(..))) {
-                self.command(command);
+            match command {
+                // a measuring run alone switches
+                Inbound::Command(Command::Me(..)) if measuring => {}
+                Inbound::Command(command) => self.command(command),
+                Inbound::Internal(command) => self.internal_command(command),
             }
         }
         asked

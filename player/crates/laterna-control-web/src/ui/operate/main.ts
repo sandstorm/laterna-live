@@ -1,7 +1,7 @@
 // Operate: draws every state the show sends; the keys for a keyboard.
 import { byId } from "../common.ts";
-import type { Action, Me, UiState } from "../generated/index.ts";
-import { state, act, start } from "./link.ts";
+import type { Command, Me, UiState } from "../generated/index.ts";
+import { state, onActiveMe, send, start } from "./link.ts";
 import { arrangement, arrangementText, settleArrangement } from "./arrangement.ts";
 import { lookOf, settleLooks } from "./looks.ts";
 import { bankOf, showBank } from "./banks.ts";
@@ -13,7 +13,7 @@ import { drag } from "./arrange-drag.ts";
 import { selected, select, syncSelected, renderStrip } from "./strip.ts";
 import { renderBeat } from "./beat.ts";
 import { renderBrightness, renderSurface, renderFaders } from "./brightness.ts";
-import { renderKeys, renderMore, toggleAutomix } from "./more.ts";
+import { fullscreen, renderKeys, renderMore, toggleAutomix, toggleOutputWindow } from "./more.ts";
 import { flyoutButton, closeFlyout } from "./flyout.ts";
 import "./awake.ts";
 
@@ -63,8 +63,8 @@ function render(state: UiState): void {
   renderMore(state, me);
 }
 
-byId("cut").onclick = () => act("cut");
-byId("auto").onclick = () => act("auto");
+byId("cut").onclick = () => send(onActiveMe({ do: "cut" }));
+byId("auto").onclick = () => send(onActiveMe({ do: "auto" }));
 // (an on-screen keyboard pushes the page up; it stays there without this)
 document.addEventListener("focusout", () => scrollTo(0, 0));
 /** Switches between the grid and arrange. */
@@ -75,8 +75,17 @@ function switchArrange(): void {
 }
 byId("arrangebtn").onclick = switchArrange;
 
-/** keys to actions on the active ME */
-const KEY_ACTIONS: Record<string, Action> = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", s: "rescan", o: "output", f: "fullscreen" };
+/** keys to commands, most of them for the active ME */
+const KEY_COMMANDS: Record<string, () => Command> = {
+  " ": () => onActiveMe({ do: "auto" }),
+  c: () => onActiveMe({ do: "cut" }),
+  "+": () => onActiveMe({ do: "rateUp" }),
+  "=": () => onActiveMe({ do: "rateUp" }),
+  "-": () => onActiveMe({ do: "rateDown" }),
+  s: () => ({ do: "rescan" }),
+  o: toggleOutputWindow,
+  f: fullscreen,
+};
 
 /** Keys, for a keyboard (or an iPad keyboard). */
 function onKey(ev: KeyboardEvent, state: UiState): void {
@@ -90,13 +99,14 @@ function onKey(ev: KeyboardEvent, state: UiState): void {
   }
   if (key === "Tab") {
     ev.preventDefault();
-    act("me", { me: (state.activeMe + 1) % state.mes.length });
+    send({ do: "activeMe", me: (state.activeMe + 1) % state.mes.length });
     return;
   }
   // 1-9: the visible PVW buttons as numbered on the page (with ctrl / cmd: to PGM)
   if (/^[1-9]$/.test(key)) {
     const i = sceneOrder[Number(key) - 1];
-    if (i !== undefined) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state.scenes[i].id });
+    const scene = i !== undefined ? state.scenes[i].id : undefined;
+    if (scene !== undefined) send(onActiveMe(ev.ctrlKey || ev.metaKey ? { do: "program", scene } : { do: "cue", scene }));
     ev.preventDefault();
     return;
   }
@@ -104,10 +114,10 @@ function onKey(ev: KeyboardEvent, state: UiState): void {
     toggleAutomix();
     return;
   }
-  const action = KEY_ACTIONS[key.toLowerCase()];
-  if (action && !ev.ctrlKey && !ev.metaKey) {
+  const command = KEY_COMMANDS[key.toLowerCase()];
+  if (command && !ev.ctrlKey && !ev.metaKey) {
     ev.preventDefault();
-    act(action);
+    send(command());
   }
 }
 document.addEventListener("keydown", (ev) => {

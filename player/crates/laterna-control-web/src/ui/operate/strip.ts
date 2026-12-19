@@ -3,7 +3,7 @@
 // controls change; the values are synced into it with every state.
 import { byId, html } from "../common.ts";
 import type { Scene, UiState } from "../generated/index.ts";
-import { message, redraw } from "./link.ts";
+import { onScene, redraw, send } from "./link.ts";
 import { arrangement, nameOf, restartOf } from "./arrangement.ts";
 import { lookOf } from "./looks.ts";
 import { control, hasFader, AUDIO, type Control } from "./controls.ts";
@@ -37,7 +37,7 @@ let selSentAt = 0;
 export function select(id: string | null): void {
   showsSel = id;
   selSentAt = Date.now();
-  message({ selected: id });
+  send({ do: "select", scene: id });
   keepSelected(id);
   redraw();
 }
@@ -49,7 +49,7 @@ export function syncSelected(s: UiState): void {
     showsSel = now;
     if (now === null && selected) {
       showsSel = selected;
-      message({ selected });
+      send({ do: "select", scene: selected });
     } else if (now !== selected) keepSelected(now);
     return;
   }
@@ -81,7 +81,7 @@ function presetSlot(scene: Scene, slot: number): HTMLButtonElement {
   const store = () => {
     stopHolding();
     stored = true;
-    message({ preset: { id: scene.id, slot, op: "store" } });
+    send(onScene(scene.id, { do: "storePreset", slot }));
     button.classList.add("flash");
     setTimeout(() => button.classList.remove("flash"), 300);
   };
@@ -96,7 +96,7 @@ function presetSlot(scene: Scene, slot: number): HTMLButtonElement {
   const release = () => {
     const wasHeld = holdTimer !== null;
     stopHolding();
-    if (wasHeld && !stored) message({ preset: { id: scene.id, slot, op: "recall" } });
+    if (wasHeld && !stored) send(onScene(scene.id, { do: "recallPreset", slot }));
   };
   /** no menu on a long press */
   const noMenu = (ev: Event) => ev.preventDefault();
@@ -107,9 +107,9 @@ function presetSlot(scene: Scene, slot: number): HTMLButtonElement {
 /** The strip's head: the name with the kind and cost, the settings; the presets, 🎲 and reset; edit ↗ and ✕. */
 function stripHead(scene: Scene): HTMLElement {
   /** new values for the floats, colours and points */
-  const randomize = () => message({ randomize: scene.id });
+  const randomize = () => send(onScene(scene.id, { do: "randomize" }));
   /** the patch's own values */
-  const reset = () => message({ reset: scene.id });
+  const reset = () => send(onScene(scene.id, { do: "reset" }));
   /** nothing selected */
   const close = () => select(null);
   const slots: HTMLElement[] = [];

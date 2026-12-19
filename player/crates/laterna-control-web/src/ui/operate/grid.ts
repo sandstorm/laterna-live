@@ -1,8 +1,8 @@
 // The grid: the bank's columns with the rows of the APC (the banks, SEL, DSK 1..n, PGM, PVW); what is on air colours it.
 // Built again only when the arrangement changes (main.ts); the tally (many times a second) only sets classes and texts.
 import { byId, html, classes } from "../common.ts";
-import type { Me, Scene, UiState } from "../generated/index.ts";
-import { currentState, act } from "./link.ts";
+import type { Command, Dsk, Me, Scene, UiState } from "../generated/index.ts";
+import { currentState, onActiveMe, onDsk, send } from "./link.ts";
 import { arrangement, nameOf, isDskRow, dskIndex, rowsOf, rowLabel, visible, type Row } from "./arrangement.ts";
 import { lookById, lookOf } from "./looks.ts";
 import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from "./banks.ts";
@@ -27,19 +27,31 @@ function buttonTop(scene: Scene, row: Row, number: number | undefined): HTMLElem
   </span>`;
 }
 
+/** DSK `dsk` of the active ME as the page shows it. */
+function dskNow(dsk: number): Dsk | undefined {
+  const state = currentState();
+  return state.mes[state.activeMe]?.dsks[dsk];
+}
+
+/** DSK `dsk` armed with `scene`, or disarmed when it is armed with it already. */
+function armDsk(dsk: number, scene: string): Command {
+  const now = dskNow(dsk);
+  return onDsk(dsk, { do: "arm", scene, armed: !(now?.tie && now.source === scene) });
+}
+
 /** A DSK row's two halves: [secondary | primary] (their texts come with the tally). */
 function dskHalves(scene: Scene, row: Row): HTMLElement {
   const dsk = dskIndex(row);
   /** The left half: arms the DSK with this scene, or disarms it. */
   const arm = (ev: Event) => {
     ev.stopPropagation();
-    act("dskarm", { dsk, id: scene.id });
+    send(armDsk(dsk, scene.id));
     selectPressed(scene.id);
   };
   /** The right half: fades the DSK in or out now. */
   const go = (ev: Event) => {
     ev.stopPropagation();
-    act("dskauto", { dsk });
+    send(onDsk(dsk, { do: "auto", onAir: !dskNow(dsk)?.onAir }));
     selectPressed(scene.id);
   };
   return html`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
@@ -51,8 +63,8 @@ function sceneButton(scene: Scene, row: Row, number: number | undefined): HTMLEl
   const thumb = scene.thumbnail && row === "pvw";
   /** Cues it (PVW), takes it (PGM) or arms it (a DSK row). */
   const press = () => {
-    if (isDskRow(row)) act("dskarm", { dsk: dskIndex(row), id: scene.id });
-    else act(row === "pgm" ? "program" : "cue", { id: scene.id });
+    if (isDskRow(row)) send(armDsk(dskIndex(row), scene.id));
+    else send(onActiveMe(row === "pgm" ? { do: "program", scene: scene.id } : { do: "cue", scene: scene.id }));
     selectPressed(scene.id);
   };
   return html`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumbnail}");` : null}

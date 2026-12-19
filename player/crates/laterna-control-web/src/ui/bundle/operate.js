@@ -1720,21 +1720,22 @@ function connect() {
 function socketOpen() {
   return socket !== null && socket.readyState === WebSocket.OPEN;
 }
-function send(message2, url, body) {
-  if (socketOpen()) socket.send(JSON.stringify(message2));
+function send(...commands) {
+  if (!commands.length) return;
+  const body = commands.length === 1 ? commands[0] : commands;
+  if (socketOpen()) socket.send(JSON.stringify(body));
   else
-    post(url, body).then(() => poll()).catch(() => {
+    post("/api/command", body).then(() => poll()).catch(() => {
     });
 }
-function message(sent) {
-  send(sent, "/api/message", sent);
+function onActiveMe(command) {
+  return { me: currentState().activeMe, ...command };
 }
-function act(action, extra = {}) {
-  const body = { action, me: state?.activeMe ?? 0, ...extra };
-  send({ act: body }, "/api/act", body);
+function onDsk(dsk, command) {
+  return { me: currentState().activeMe, dsk, ...command };
 }
-function sendArrangement(arrangement2) {
-  send({ arrangement: arrangement2 }, "/api/arrangement", { arrangement: arrangement2 });
+function onScene(scene, command) {
+  return { scene, ...command };
 }
 var polling = false;
 async function poll() {
@@ -1781,7 +1782,7 @@ function saveLook(scene, look) {
   pending.set(scene.id, { look, since: Date.now() });
   rebuild();
   redraw();
-  message({ look: { scene: scene.id, look } });
+  send({ do: "setLook", scene: scene.id, look });
 }
 function settleLooks(state2) {
   for (const [id, { look, since }] of pending) {
@@ -1837,7 +1838,7 @@ function saveArrangement(next) {
   pendingSince = Date.now();
   rebuild();
   redraw();
-  sendArrangement(saved);
+  send({ do: "setArrangement", arrangement: saved });
 }
 function settleArrangement(state2) {
   if (!pendingArrangement) return;
@@ -1878,10 +1879,11 @@ function bankOf(me) {
   return bankChosen?.n ?? me.bank ?? 0;
 }
 function showBank(n) {
-  const me = currentState().mes[currentState().activeMe];
+  const state2 = currentState();
+  const me = state2.mes[state2.activeMe];
   if (n < 0 || n >= BANKS) return;
   bankChosen = { me: me.name, n, at: Date.now() };
-  message({ bank: { me: me.name, n } });
+  send({ do: "bank", me: state2.activeMe, bank: n });
   redraw();
 }
 function groupsOf(bank) {
@@ -2155,7 +2157,7 @@ var retrying = false;
 async function retryNow() {
   retrying = true;
   try {
-    const answer = await postJson("/api/outputs", { retry: true });
+    const answer = await postJson("/api/retry", null);
     if (!answer.ok) byId("hint").textContent = "not tried: " + answer.error;
   } catch {
     byId("hint").textContent = "switcher not reachable";
@@ -2175,15 +2177,15 @@ function alarmLines(state2) {
 function alarmButtons(state2) {
   const buttons = [];
   const black = state2.mes.findIndex((me) => me.fadeToBlack.on || me.fadeToBlack.level > 0);
-  if (black >= 0) buttons.push(html2`<button onclick=${() => act("ftb", { me: black })}>fade up</button>`);
+  if (black >= 0) buttons.push(html2`<button onclick=${() => send({ me: black, do: "fadeToBlack", on: false })}>fade up</button>`);
   const wrongRate = state2.mes.findIndex((me) => me.displayFit);
   if (wrongRate >= 0) {
     const me = state2.mes[wrongRate];
     const fps = Number(me.frameRate.toFixed(2));
     const hz = Math.round(me.displayFit.hz);
     buttons.push(
-      html2`<button title="the output display goes black for a moment" onclick=${() => act("displayrate", { me: wrongRate })}>display → ${fps} Hz</button>`,
-      html2`<button title=${'until the switcher ends; for good: "frameRate" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`
+      html2`<button title="the output display goes black for a moment" onclick=${() => send({ do: "displayRate", me: wrongRate })}>display → ${fps} Hz</button>`,
+      html2`<button title=${'until the switcher ends; for good: "frameRate" in show.json'} onclick=${() => send({ do: "showRate", me: wrongRate })}>show → ${hz} fps</button>`
     );
   }
   const retryIn = state2.mes.filter((me) => me.down?.length).map((me) => me.retryIn === "now" ? 0 : me.retryIn.after);
@@ -2212,7 +2214,7 @@ function meSummary(me, index, active) {
   const load = health?.headroom != null ? percent(1 - health.headroom) : "–";
   const dsksOnAir = (me.dsks ?? []).map((dsk, n) => dsk.level > 0 ? html2`<span class="tag pgm">DSK ${n + 1}</span>` : null);
   return html2`<div class=${classes("me", active && "active")}>
-    <button class="mename" onclick=${() => act("me", { me: index })}>
+    <button class="mename" onclick=${() => send({ do: "activeMe", me: index })}>
       <span class="name">${me.name}</span>
       ${onBus("pgm", mixing ? `${Math.round(me.transitionPosition * 100)}%` : "PGM", me.program)}
       ${onBus(mixing ? "pgm" : "pvw", "PVW", me.preview)}
@@ -2230,8 +2232,39 @@ function renderMes(state2) {
   renderAlarm(state2);
   state2.mes.forEach(recordLoad);
   morphChildren(byId("mebar"), state2.mes.map((me, i) => meSummary(me, i, i === state2.activeMe)));
-  morphChildren(byId("mes"), state2.mes.map((me, i) => html2`<button class=${i === state2.activeMe ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
+  morphChildren(byId("mes"), state2.mes.map((me, i) => html2`<button class=${i === state2.activeMe ? "on" : null} title=${me.name} onclick=${() => send({ do: "activeMe", me: i })}>${me.name}</button>`));
   if (!byId("flymore").hidden) renderHealth(state2);
+}
+
+// src/ui/operate/editing.ts
+var editing = null;
+function stopEditing() {
+  editing = null;
+}
+function startEditing(name) {
+  editing = name;
+}
+function doneEditing(name) {
+  if (editing === name) editing = null;
+}
+function whileEditing(name) {
+  const done = () => doneEditing(name);
+  const start2 = () => startEditing(name);
+  return { onpointerdown: start2, onfocus: start2, onpointerup: done, onpointercancel: done, onblur: done };
+}
+var pendingValues = /* @__PURE__ */ new Map();
+var sendFrame = 0;
+function sendSoon(key, command) {
+  pendingValues.set(key, command);
+  if (sendFrame) return;
+  sendFrame = requestAnimationFrame(() => {
+    sendFrame = 0;
+    send(...pendingValues.values());
+    pendingValues.clear();
+  });
+}
+function setParam(id, name, value) {
+  sendSoon(id + "\n" + name, onScene(id, { do: "setValue", name, value }));
 }
 
 // src/ui/operate/flyout.ts
@@ -2297,16 +2330,8 @@ var BANDS = [
   ["high", "high"],
   ["all", "all"]
 ];
-var pendingAnimations = /* @__PURE__ */ new Map();
-var sendFrame = 0;
 function sendAnimation(id, name, animation) {
-  pendingAnimations.set(id + "\n" + name, { id, name, animation });
-  if (sendFrame) return;
-  sendFrame = requestAnimationFrame(() => {
-    sendFrame = 0;
-    for (const set of pendingAnimations.values()) message({ setAnimation: set });
-    pendingAnimations.clear();
-  });
+  sendSoon(id + "\n" + name + "\nanimation", onScene(id, { do: "setAnimation", name, animation }));
 }
 function labelOf(choices, value) {
   return choices.find(([v]) => v === value)?.[1] ?? String(value);
@@ -2418,37 +2443,6 @@ function animationEditor(id, param, at) {
   draw2();
 }
 
-// src/ui/operate/editing.ts
-var editing = null;
-function stopEditing() {
-  editing = null;
-}
-function startEditing(name) {
-  editing = name;
-}
-function doneEditing(name) {
-  if (editing === name) editing = null;
-}
-function whileEditing(name) {
-  const done = () => doneEditing(name);
-  const start2 = () => startEditing(name);
-  return { onpointerdown: start2, onfocus: start2, onpointerup: done, onpointercancel: done, onblur: done };
-}
-var pendingValues = /* @__PURE__ */ new Map();
-var sendFrame2 = 0;
-function sendSoon(key, m) {
-  pendingValues.set(key, m);
-  if (sendFrame2) return;
-  sendFrame2 = requestAnimationFrame(() => {
-    sendFrame2 = 0;
-    for (const pending2 of pendingValues.values()) message(pending2);
-    pendingValues.clear();
-  });
-}
-function setParam(id, name, value) {
-  sendSoon(id + "\n" + name, { param: { id, name, value } });
-}
-
 // src/ui/operate/faders.ts
 function faderControl(scene, param, send2) {
   const animated = !!scene.controls.animations?.[param.name];
@@ -2480,7 +2474,7 @@ function colorControl(scene, param, send2) {
     valueText.textContent = field.value;
     send2(fromHex(field.value, alpha));
   };
-  const turned = (pos) => sendSoon(scene.id + "\n" + param.name, { hue: { id: scene.id, name: param.name, pos } });
+  const turned = (pos) => sendSoon(scene.id + "\n" + param.name, onScene(scene.id, { do: "hue", name: param.name, pos }));
   const hue = fader(0, 1, 0, turned, (holding) => dragging2 = holding, classes("hue", animated && "off"));
   const field = html2`<input type="color" title="any colour" disabled=${animated} oninput=${picked} ${whileEditing(param.name)}>`;
   const box = html2`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>
@@ -2786,7 +2780,7 @@ var selSentAt = 0;
 function select(id) {
   showsSel = id;
   selSentAt = Date.now();
-  message({ selected: id });
+  send({ do: "select", scene: id });
   keepSelected(id);
   redraw();
 }
@@ -2796,7 +2790,7 @@ function syncSelected(s) {
     showsSel = now;
     if (now === null && selected) {
       showsSel = selected;
-      message({ selected });
+      send({ do: "select", scene: selected });
     } else if (now !== selected) keepSelected(now);
     return;
   }
@@ -2824,7 +2818,7 @@ function presetSlot(scene, slot) {
   const store = () => {
     stopHolding();
     stored = true;
-    message({ preset: { id: scene.id, slot, op: "store" } });
+    send(onScene(scene.id, { do: "storePreset", slot }));
     button.classList.add("flash");
     setTimeout(() => button.classList.remove("flash"), 300);
   };
@@ -2837,15 +2831,15 @@ function presetSlot(scene, slot) {
   const release = () => {
     const wasHeld = holdTimer !== null;
     stopHolding();
-    if (wasHeld && !stored) message({ preset: { id: scene.id, slot, op: "recall" } });
+    if (wasHeld && !stored) send(onScene(scene.id, { do: "recallPreset", slot }));
   };
   const noMenu = (ev) => ev.preventDefault();
   const button = html2`<button class="slot" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${stopHolding} onpointercancel=${stopHolding} oncontextmenu=${noMenu}>${slot}</button>`;
   return button;
 }
 function stripHead(scene) {
-  const randomize = () => message({ randomize: scene.id });
-  const reset = () => message({ reset: scene.id });
+  const randomize = () => send(onScene(scene.id, { do: "randomize" }));
+  const reset = () => send(onScene(scene.id, { do: "reset" }));
   const close = () => select(null);
   const slots = [];
   for (let k = 1; k <= PRESET_SLOTS; k++) {
@@ -2923,16 +2917,24 @@ function buttonTop(scene, row, number) {
     ${scale ? html2`<span class="capb">${scale.div === 2 ? "½" : "¼"}</span>` : null}
   </span>`;
 }
+function dskNow(dsk) {
+  const state2 = currentState();
+  return state2.mes[state2.activeMe]?.dsks[dsk];
+}
+function armDsk(dsk, scene) {
+  const now = dskNow(dsk);
+  return onDsk(dsk, { do: "arm", scene, armed: !(now?.tie && now.source === scene) });
+}
 function dskHalves(scene, row) {
   const dsk = dskIndex(row);
   const arm = (ev) => {
     ev.stopPropagation();
-    act("dskarm", { dsk, id: scene.id });
+    send(armDsk(dsk, scene.id));
     selectPressed(scene.id);
   };
   const go = (ev) => {
     ev.stopPropagation();
-    act("dskauto", { dsk });
+    send(onDsk(dsk, { do: "auto", onAir: !dskNow(dsk)?.onAir }));
     selectPressed(scene.id);
   };
   return html2`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
@@ -2940,8 +2942,8 @@ function dskHalves(scene, row) {
 function sceneButton(scene, row, number) {
   const thumb = scene.thumbnail && row === "pvw";
   const press = () => {
-    if (isDskRow(row)) act("dskarm", { dsk: dskIndex(row), id: scene.id });
-    else act(row === "pgm" ? "program" : "cue", { id: scene.id });
+    if (isDskRow(row)) send(armDsk(dskIndex(row), scene.id));
+    else send(onActiveMe(row === "pgm" ? { do: "program", scene: scene.id } : { do: "cue", scene: scene.id }));
     selectPressed(scene.id);
   };
   return html2`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumbnail}");` : null}
@@ -3325,9 +3327,6 @@ function buildArrange(me) {
 var BANDS2 = ["bass", "mid", "high", "all"];
 var beatAt = null;
 var updateBeat = null;
-function say(beat) {
-  message({ beat });
-}
 function setOptions(menu, options, value) {
   menu.replaceChildren(...options.map(([v, label]) => html2`<option value=${v}>${label}</option>`));
   menu.value = value;
@@ -3346,14 +3345,14 @@ function beatDots() {
   return dots;
 }
 function sayButton(text, title, beat) {
-  return html2`<button title=${title} onclick=${() => say(beat())}>${text}</button>`;
+  return html2`<button title=${title} onclick=${() => send(beat())}>${text}</button>`;
 }
 function timeSlider(name, title, max) {
   const seconds = () => Math.max(1e-3, max * Number(range.value) ** 3);
   const milliseconds = (s) => `${Math.round(s * 1e3)} ms`;
   const slide = () => {
     value.textContent = milliseconds(seconds());
-    say(name === "attack" ? { attack: seconds() } : { release: seconds() });
+    send(name === "attack" ? { do: "sound", attack: seconds() } : { do: "sound", release: seconds() });
   };
   const range = html2`<input type="range" min="0" max="1" step="0.005" title=${title} oninput=${slide}>`;
   const value = html2`<b></b>`;
@@ -3384,11 +3383,11 @@ function channelOptions(n, current) {
 function buildBeat() {
   const panel = byId("flybeat");
   const openPanel = () => {
-    if (openFlyout(panel, tempo)) say({ look: true });
+    if (openFlyout(panel, tempo)) send({ do: "findInputs" });
   };
   const tapAlong = (ev) => {
     ev.preventDefault();
-    say({ tap: true });
+    send({ do: "tap" });
   };
   const tempo = html2`<button class="bpm" title="tempo, sound input, attack and release" onclick=${openPanel}>–</button>`;
   byId("beat").replaceChildren(
@@ -3397,14 +3396,14 @@ function buildBeat() {
     html2`<button title="tap along: sets the tempo (from 4 taps on it turns auto off)" onpointerdown=${tapAlong}>TAP</button>`
   );
   const typeTempo = () => {
-    if (Number(bpm.value) >= 20) say({ bpm: Number(bpm.value) });
+    if (Number(bpm.value) >= 20) send({ do: "bpm", bpm: Number(bpm.value) });
     bpm.blur();
   };
-  const chooseInput = () => say({ input: input.value, channels: "" });
-  const chooseChannels = () => say({ channels: channels.value });
+  const chooseInput = () => send({ do: "sound", input: input.value, channels: "" });
+  const chooseChannels = () => send({ do: "sound", channels: channels.value });
   const bpm = html2`<input type="number" min="20" max="400" step="any" inputmode="decimal"
     title="the tempo, beats a minute (a typed one turns auto off)" onchange=${typeTempo}>`;
-  const auto = sayButton("auto", "the tempo follows the sound", () => ({ auto: !auto.classList.contains("on") }));
+  const auto = sayButton("auto", "the tempo follows the sound", () => ({ do: "autoTempo", on: !auto.classList.contains("on") }));
   const levels = html2`<div class="levels">${BANDS2.map((band) => html2`<span><i></i><b>${band}</b></span>`)}</div>`;
   const input = html2`<select onchange=${chooseInput}></select>`;
   const channels = html2`<select onchange=${chooseChannels}></select>`;
@@ -3416,9 +3415,9 @@ function buildBeat() {
     <h4>Tempo</h4>
     <div class="tempo">
       ${bpm}
-      ${sayButton("÷2", "half the tempo", () => ({ scale: "half" }))}
-      ${sayButton("×2", "twice the tempo", () => ({ scale: "double" }))}
-      ${sayButton("1 = now", "now is the one (beat 1)", () => ({ resync: true }))}
+      ${sayButton("÷2", "half the tempo", () => ({ do: "scale", scale: "half" }))}
+      ${sayButton("×2", "twice the tempo", () => ({ do: "scale", scale: "double" }))}
+      ${sayButton("1 = now", "now is the one (beat 1)", () => ({ do: "resync" }))}
       ${auto}
     </div>
     ${says}
@@ -3469,7 +3468,7 @@ var sentAt = 0;
 var sendTimer;
 function sendBrightness() {
   sentAt = Date.now();
-  act("brightness", { value: draggedTo });
+  send(onActiveMe({ do: "brightness", brightness: draggedTo }));
 }
 function dragBrightness(value) {
   draggedTo = value;
@@ -3520,11 +3519,18 @@ var TAKES = [
   ["random", "CUT or AUTO"]
 ];
 function setAutomix(automix) {
-  message({ automix: { me: null, automix } });
+  send(onActiveMe({ do: "automix", automix }));
 }
 function automixNow() {
   const state2 = currentState();
   return state2.mes[state2.activeMe]?.automix ?? null;
+}
+function toggleOutputWindow() {
+  const state2 = currentState();
+  return { do: "showWindow", me: state2.activeMe, open: !state2.mes[state2.activeMe]?.windowOpen, display: null };
+}
+function fullscreen() {
+  return { do: "fullscreen", me: currentState().activeMe };
 }
 function toggleAutomix() {
   setAutomix(automixNow() ? null : { gap: { every: 16 }, take: "auto" });
@@ -3535,9 +3541,9 @@ function dskLayer(dsk, index) {
     <div class="title">DSK ${index + 1} · <b>${dsk.source ? nameOf(dsk.source) : "no source"}</b>${status}</div>
     <div class="bar"><div style=${{ width: `${dsk.level * 100}%` }}></div></div>
     <div class="rate">
-      <button onclick=${() => act("dskrate-", { dsk: index })}>−</button>
+      <button onclick=${() => send(onDsk(index, { do: "rateDown" }))}>−</button>
       <div class="val">${dsk.rate.toFixed(2)} s</div>
-      <button onclick=${() => act("dskrate+", { dsk: index })}>+</button>
+      <button onclick=${() => send(onDsk(index, { do: "rateUp" }))}>+</button>
     </div>
   </div>`;
 }
@@ -3563,10 +3569,10 @@ function renderMore(state2, me) {
   log.textContent = text;
   if (atEnd) log.scrollTop = log.scrollHeight;
 }
-byId("ratedn").onclick = () => act("rate-");
-byId("rateup").onclick = () => act("rate+");
-byId("editorreload").onclick = () => message({ editorReload: currentState().editorReload === "program" ? "preview" : "program" });
-byId("alwaysontop").onclick = () => message({ alwaysOnTop: !currentState().alwaysOnTop });
+byId("ratedn").onclick = () => send(onActiveMe({ do: "rateDown" }));
+byId("rateup").onclick = () => send(onActiveMe({ do: "rateUp" }));
+byId("editorreload").onclick = () => send({ do: "setEditorReload", reload: currentState().editorReload === "program" ? "preview" : "program" });
+byId("alwaysontop").onclick = () => send({ do: "setAlwaysOnTop", on: !currentState().alwaysOnTop });
 byId("automix").append(
   ...GAPS.map(([label, gap]) => {
     const choose = () => setAutomix(gap && { gap, take: automixNow()?.take ?? "auto" });
@@ -3582,9 +3588,9 @@ byId("automixtake").append(
     return html2`<button data-take=${take2} onclick=${choose}>${label}</button>`;
   })
 );
-byId("output").onclick = () => act("output");
-byId("fullscreen").onclick = () => act("fullscreen");
-byId("rescan").onclick = () => act("rescan");
+byId("output").onclick = () => send(toggleOutputWindow());
+byId("fullscreen").onclick = () => send(fullscreen());
+byId("rescan").onclick = () => send({ do: "rescan" });
 function openMore() {
   if (state) renderHealth(state);
   openFlyout(byId("flymore"), byId("more"));
@@ -3660,8 +3666,8 @@ function render(state2) {
   renderFaders(state2.surface);
   renderMore(state2, me);
 }
-byId("cut").onclick = () => act("cut");
-byId("auto").onclick = () => act("auto");
+byId("cut").onclick = () => send(onActiveMe({ do: "cut" }));
+byId("auto").onclick = () => send(onActiveMe({ do: "auto" }));
 document.addEventListener("focusout", () => scrollTo(0, 0));
 function switchArrange() {
   toggleArrange();
@@ -3669,7 +3675,16 @@ function switchArrange() {
   if (state) render(state);
 }
 byId("arrangebtn").onclick = switchArrange;
-var KEY_ACTIONS = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", s: "rescan", o: "output", f: "fullscreen" };
+var KEY_COMMANDS = {
+  " ": () => onActiveMe({ do: "auto" }),
+  c: () => onActiveMe({ do: "cut" }),
+  "+": () => onActiveMe({ do: "rateUp" }),
+  "=": () => onActiveMe({ do: "rateUp" }),
+  "-": () => onActiveMe({ do: "rateDown" }),
+  s: () => ({ do: "rescan" }),
+  o: toggleOutputWindow,
+  f: fullscreen
+};
 function onKey(ev, state2) {
   const key = ev.key;
   if (key === "Escape" && flyoutButton) return closeFlyout();
@@ -3681,12 +3696,13 @@ function onKey(ev, state2) {
   }
   if (key === "Tab") {
     ev.preventDefault();
-    act("me", { me: (state2.activeMe + 1) % state2.mes.length });
+    send({ do: "activeMe", me: (state2.activeMe + 1) % state2.mes.length });
     return;
   }
   if (/^[1-9]$/.test(key)) {
     const i = sceneOrder[Number(key) - 1];
-    if (i !== void 0) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state2.scenes[i].id });
+    const scene = i !== void 0 ? state2.scenes[i].id : void 0;
+    if (scene !== void 0) send(onActiveMe(ev.ctrlKey || ev.metaKey ? { do: "program", scene } : { do: "cue", scene }));
     ev.preventDefault();
     return;
   }
@@ -3694,10 +3710,10 @@ function onKey(ev, state2) {
     toggleAutomix();
     return;
   }
-  const action = KEY_ACTIONS[key.toLowerCase()];
-  if (action && !ev.ctrlKey && !ev.metaKey) {
+  const command = KEY_COMMANDS[key.toLowerCase()];
+  if (command && !ev.ctrlKey && !ev.metaKey) {
     ev.preventDefault();
-    act(action);
+    send(command());
   }
 }
 document.addEventListener("keydown", (ev) => {

@@ -1,7 +1,8 @@
 // What moves a value (its animation): fixed, the beat (a curve over some beats) or the sound (a band's level or its hits); chosen in a flyout.
 import { byId, classes, fragment, html } from "../common.ts";
 import type { Band, Curve, Each, Animation, AnimationEnd, Param, ParamValue, Scene } from "../generated/index.ts";
-import { currentState, message } from "./link.ts";
+import { currentState, onScene } from "./link.ts";
+import { sendSoon } from "./editing.ts";
 import { openFlyout, placeFlyout } from "./flyout.ts";
 import { numberInput, toHex, fromHex, formatValue } from "./widgets.ts";
 
@@ -33,17 +34,9 @@ const BANDS: Choices<Band> = [
   ["all", "all"],
 ];
 
-// sent at most once a frame per value
-const pendingAnimations = new Map<string, { id: string; name: string; animation: Animation | null }>();
-let sendFrame = 0;
+/** What moves control `name` of scene `id` from now on (sent at most once a frame per value). */
 function sendAnimation(id: string, name: string, animation: Animation | null): void {
-  pendingAnimations.set(id + "\n" + name, { id, name, animation });
-  if (sendFrame) return;
-  sendFrame = requestAnimationFrame(() => {
-    sendFrame = 0;
-    for (const set of pendingAnimations.values()) message({ setAnimation: set });
-    pendingAnimations.clear();
-  });
+  sendSoon(id + "\n" + name + "\nanimation", onScene(id, { do: "setAnimation", name, animation }));
 }
 
 function labelOf<T>(choices: Choices<T>, value: T): string {

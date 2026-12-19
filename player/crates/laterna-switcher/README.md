@@ -114,7 +114,7 @@ fn main() -> Result<(), String> {
 
     // Cue the scene and cut it on air; a second later the output has had its frames.
     let handle = switcher.handle();
-    handle.send(Command::Me(MeId(0), MeCommand::Cue(SceneId("led/01-red".into()))));
+    handle.send(Command::Me(MeId(0), MeCommand::Cue { scene: SceneId("led/01-red".into()) }));
     std::thread::sleep(std::time::Duration::from_millis(300));
     handle.send(Command::Me(MeId(0), MeCommand::Cut));
     std::thread::sleep(std::time::Duration::from_secs(1));

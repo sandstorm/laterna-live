@@ -1,6 +1,6 @@
-//! Commands for an ME, a scene's values and the show.
+//! Commands for an ME, a scene's values and the show; the show's own parts' internal ones.
 
-use laterna_core::api::command::{MeCommand, MeId, SceneId, ShowCommand, SceneCommand};
+use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, ShowCommand, SceneCommand};
 use laterna_core::show::settings::EditorReload;
 
 use crate::me::Cmd;
@@ -9,7 +9,7 @@ use super::desk::{record, Desk};
 impl Desk {
     pub(super) fn me_command(&mut self, me: usize, command: MeCommand) {
         let Some(handle) = self.me(me) else { return log::warn!("no ME {}", me) };
-        if let MeCommand::Brightness(brightness) = &command {
+        if let MeCommand::Brightness { brightness } = &command {
             self.show.state.set_brightness(&handle.name, *brightness);
         }
         handle.send(Cmd::Me(command));
@@ -23,16 +23,10 @@ impl Desk {
             SceneCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
             SceneCommand::SetAnimation { name, animation } => controls.set_animation(id, &name, animation),
             SceneCommand::CycleAnimation { name } => controls.cycle_animation(id, &name),
-            SceneCommand::StorePreset(slot) => controls.store_preset(id, slot.number()),
-            SceneCommand::RecallPreset(slot) => controls.recall_preset(id, slot.number()),
+            SceneCommand::StorePreset { slot } => controls.store_preset(id, slot.number()),
+            SceneCommand::RecallPreset { slot } => controls.recall_preset(id, slot.number()),
             SceneCommand::Reset => controls.reset(id),
             SceneCommand::Randomize => controls.randomize(id),
-            SceneCommand::Live { param, value } => {
-                // live in the scene's copies on every ME (on program only when saves reload it too)
-                for me in self.running_mes() {
-                    me.send(Cmd::Edit { scene: id.to_string(), param: param.clone(), value: value.clone(), reload: self.operator.editor_reload });
-                }
-            }
         }
     }
 
@@ -43,23 +37,37 @@ impl Desk {
                 Ok(count) => log::info!("rescan: {} scenes", count),
                 Err(e) => log::warn!("rescan: {}", e),
             },
-            ShowCommand::SceneSaved(id) => self.route_saved(id.as_str()),
-            ShowCommand::SetArrangement(arrangement) => show.state.set_arrangement(arrangement),
-            ShowCommand::SetLook(id, look) => show.state.set_look(id.as_str(), look),
+            ShowCommand::SetArrangement { arrangement } => show.state.set_arrangement(arrangement),
+            ShowCommand::SetLook { scene, look } => show.state.set_look(scene.as_str(), look),
             ShowCommand::Beat(beat) => show.controls.beat(beat),
-            ShowCommand::Select(id) => show.state.set_selected(id),
-            ShowCommand::ActiveMe(me) => self.set_active_me(me),
-            ShowCommand::Bank(MeId(i), bank) => {
+            ShowCommand::Select { scene } => show.state.set_selected(scene),
+            ShowCommand::ActiveMe { me } => self.set_active_me(me),
+            ShowCommand::Bank { me: MeId(i), bank } => {
                 if let Some(me) = self.me(i) {
                     show.state.set_bank(&me.name, bank.index());
                 }
             }
-            ShowCommand::SetEditorReload(reload) => self.set_editor_reload(reload),
-            ShowCommand::Mes(id, mes) => {
+            ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
+            ShowCommand::Mes { id, mes } => {
                 let answer = self.set_mes(&mes);
                 record(&self.answers, |a| a.with_mes(id, answer));
             }
-            ShowCommand::Surface(surface) => self.operator.surface = surface,
+        }
+    }
+
+    /// What the show's own parts send: the windows' reports, a hardware surface, the editor.
+    pub(super) fn internal_command(&mut self, command: InternalCommand) {
+        match command {
+            InternalCommand::WindowShown(MeId(i), open) => self.window_shown(i, open),
+            InternalCommand::Displays(displays) => self.operator.displays = displays,
+            InternalCommand::Surface(surface) => self.operator.surface = surface,
+            InternalCommand::SceneSaved(id) => self.route_saved(id.as_str()),
+            InternalCommand::Live { scene, param, value } => {
+                // live in the scene's copies on every ME (on program only when saves reload it too)
+                for me in self.running_mes() {
+                    me.send(Cmd::Edit { scene: scene.0.clone(), param: param.clone(), value: value.clone(), reload: self.operator.editor_reload });
+                }
+            }
         }
     }
 

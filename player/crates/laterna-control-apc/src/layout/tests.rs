@@ -71,25 +71,25 @@ impl Apc {
 fn pads_and_buttons_act() {
     let mut a = Apc::new();
     let me = |c| Command::Me(MeId(0), c);
-    let select = |id: &str| Command::Show(ShowCommand::Select(Some(id.into())));
-    assert_eq!(a.press(ROW_PGM, 1), [select("sh/b"), me(MeCommand::Program("sh/b".into()))], "switching selects");
-    assert_eq!(a.press(ROW_PVW, 0)[1], me(MeCommand::Cue("sh/a".into())));
+    let select = |id: &str| Command::Show(ShowCommand::Select { scene: Some(id.into()) });
+    assert_eq!(a.press(ROW_PGM, 1), [select("sh/b"), me(MeCommand::Program { scene: "sh/b".into() })], "switching selects");
+    assert_eq!(a.press(ROW_PVW, 0)[1], me(MeCommand::Cue { scene: "sh/a".into() }));
     assert_eq!(a.press(ROW_SEL, 1), [select("sh/b")], "SEL is the shared one");
     a.s = selected(Some("sh/b"));
-    assert_eq!(a.press(ROW_SEL, 1), [Command::Show(ShowCommand::Select(None))], "again: none");
+    assert_eq!(a.press(ROW_SEL, 1), [Command::Show(ShowCommand::Select { scene: None })], "again: none");
     assert!(a.press(ROW_PGM, 5).is_empty(), "an empty column does nothing");
     assert!(a.press(ROW_DSK, 0).is_empty(), "a background has no button on the DSK rows");
     assert_eq!(a.button(CUT, true), [me(MeCommand::Cut)]);
     assert_eq!(a.button(TAP, true), [Command::Show(ShowCommand::Beat(BeatCommand::Tap))]);
-    assert_eq!(a.button(Button::Scene(0), true), [Command::Show(ShowCommand::ActiveMe(MeId(0)))]);
+    assert_eq!(a.button(Button::Scene(0), true), [Command::Show(ShowCommand::ActiveMe { me: MeId(0) })]);
     assert!(a.button(Button::Scene(1), true).is_empty(), "there is one ME");
     // the buttons over the faders: what the value follows, with Shift the DSKs
     assert_eq!(a.button(Button::Track(1), true), [Command::Scene("sh/b".into(), SceneCommand::CycleAnimation { name: "level".into() })]);
     a.button(Button::Shift, true);
-    assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Dsk(DskId(1), DskCommand::Auto { on_air: true }))]);
+    assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Dsk { dsk: DskId(1), command: DskCommand::Auto { on_air: true } })]);
     a.button(Button::Shift, false);
     // another bank: empty until a scene is put there
-    assert_eq!(a.press(ROW_BANK, 1), [Command::Show(ShowCommand::Bank(MeId(0), BankId(1)))]);
+    assert_eq!(a.press(ROW_BANK, 1), [Command::Show(ShowCommand::Bank { me: MeId(0), bank: BankId(1) })]);
     let mut snap = show(ShowState::default());
     snap.mes[0].bank = BankId(1);
     a.s = snap.clone();
@@ -97,7 +97,7 @@ fn pads_and_buttons_act() {
     let state = ShowState::default().with_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "banks": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
     snap.state = Arc::new(state);
     a.s = snap;
-    assert_eq!(a.press(ROW_PVW, 2)[1], me(MeCommand::Cue("sh/b".into())));
+    assert_eq!(a.press(ROW_PVW, 2)[1], me(MeCommand::Cue { scene: "sh/b".into() }));
 }
 
 #[test]
@@ -108,12 +108,12 @@ fn presets_of_the_sel_scene() {
     a.s = selected(Some("sh/a"));
     // Shift + pad stores
     a.button(Button::Shift, true);
-    assert_eq!(a.press(ROW_PRESETS, 2), [values(SceneCommand::StorePreset(PresetSlot(3)))]);
+    assert_eq!(a.press(ROW_PRESETS, 2), [values(SceneCommand::StorePreset { slot: PresetSlot(3) })]);
     a.button(Button::Shift, false);
     // held: stores too
     assert!(a.press(ROW_PRESETS, 4).is_empty());
     assert!(a.l.tick(&a.s, a.now).is_empty(), "not yet");
-    assert_eq!(a.l.tick(&a.s, a.now + HOLD), [values(SceneCommand::StorePreset(PresetSlot(5)))]);
+    assert_eq!(a.l.tick(&a.s, a.now + HOLD), [values(SceneCommand::StorePreset { slot: PresetSlot(5) })]);
     assert!(a.release(ROW_PRESETS, 4).is_empty(), "stored already");
     // let go early: recalls, if it holds something
     a.press(ROW_PRESETS + 1, 0);
@@ -121,7 +121,7 @@ fn presets_of_the_sel_scene() {
     let state = ShowState::default().with_selected(Some("sh/a".into())).with_controls("sh/a", |c| c.with_preset(PresetSlot(8), Default::default()));
     a.s = show(state);
     assert!(a.press(ROW_PRESETS + 1, 0).is_empty(), "on letting go");
-    assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(SceneCommand::RecallPreset(PresetSlot(8)))]);
+    assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(SceneCommand::RecallPreset { slot: PresetSlot(8) })]);
     // at the right the randomizer, below it reset
     assert_eq!(a.press(ROW_PRESETS, 7), [values(SceneCommand::Randomize)]);
     assert_eq!(a.press(ROW_PRESETS + 1, 7), [values(SceneCommand::Reset)]);
@@ -146,7 +146,7 @@ fn faders_pick_up() {
     assert_eq!(a.fader(2, 64), [Command::Scene("sh/a".into(), SceneCommand::Hue { name: "tint".into(), pos: 64.0 / 127.0 })]);
     // the master fader: the ME's brightness (1.0), caught at the top
     assert!(a.fader(8, 30).is_empty());
-    assert_eq!(a.fader(8, 127), [Command::Me(MeId(0), MeCommand::Brightness(Brightness::FULL))]);
+    assert_eq!(a.fader(8, 127), [Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::FULL })]);
     // another SEL scene: its faders let go, the master stays
     a.s = selected(Some("sh/b"));
     assert!(a.fader(1, 100).is_empty(), "let go");

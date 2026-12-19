@@ -1,7 +1,7 @@
 //! The cables editor on the show's patches: cables' own editor UI (cables_ui, built into .deps/editor) in the
 //! browser, this crate as its file backend. `Backend::handle` answers its routes (routes.rs): files, the op catalog
 //! (ops/), and the TalkerAPI commands (talker.rs) that read and save patch.json (patch_file.rs). A save sends
-//! `ShowCommand::SceneSaved`; a value edited in the editor is sent as `SceneCommand::Live` at once.
+//! `InternalCommand::SceneSaved`; a value edited in the editor is sent as `InternalCommand::Live` at once.
 
 mod assets;
 mod backend;

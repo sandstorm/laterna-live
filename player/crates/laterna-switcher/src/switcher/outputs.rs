@@ -22,18 +22,17 @@ impl Desk {
     pub(super) fn outputs_command(&mut self, command: OutputCommand) {
         let me_count = self.mes.len();
         match command {
-            OutputCommand::Route(id, req) => self.route_request(id, req),
-            OutputCommand::Identify(asks) => self.identify(asks),
+            OutputCommand::Route { id, request } => self.route_request(id, request),
+            OutputCommand::Identify { outputs } => self.identify(outputs),
             OutputCommand::Retry(id) => self.retry(id),
-            OutputCommand::Window(MeId(i), window) if i < me_count => self.ports.windows.window(i, window),
-            OutputCommand::Window(..) => {}
-            OutputCommand::WindowShown(MeId(i), open) => self.window_shown(i, open),
-            OutputCommand::Displays(displays) => self.operator.displays = displays,
-            OutputCommand::SetAlwaysOnTop(on_top) => self.set_always_on_top(on_top),
-            OutputCommand::DisplayRate(MeId(i)) if i < me_count => self.ports.windows.display_rate(i, self.mes[i].frame_rate),
-            OutputCommand::ShowRate(MeId(i)) if i < me_count => self.show_rate(i),
-            OutputCommand::DisplayRate(_) | OutputCommand::ShowRate(_) => {}
-            OutputCommand::Setup(id, req) => self.setup(id, req),
+            OutputCommand::Fullscreen { me: MeId(i) } if i < me_count => self.ports.windows.window(i, WindowCommand::Fullscreen),
+            OutputCommand::ShowWindow { me: MeId(i), open, display } if i < me_count => self.ports.windows.window(i, WindowCommand::Show { open, display }),
+            OutputCommand::Fullscreen { .. } | OutputCommand::ShowWindow { .. } => {}
+            OutputCommand::SetAlwaysOnTop { on } => self.set_always_on_top(on),
+            OutputCommand::DisplayRate { me: MeId(i) } if i < me_count => self.ports.windows.display_rate(i, self.mes[i].frame_rate),
+            OutputCommand::ShowRate { me: MeId(i) } if i < me_count => self.show_rate(i),
+            OutputCommand::DisplayRate { .. } | OutputCommand::ShowRate { .. } => {}
+            OutputCommand::Setup { id, request } => self.setup(id, request),
         }
     }
 
@@ -72,8 +71,10 @@ impl Desk {
         });
     }
 
-    /// Every ME shows the test image on the outputs asked for.
+    /// Every ME shows the test image on the outputs asked for, their lines cut to 60 characters.
     fn identify(&self, asks: Vec<IdentifyRequest>) {
+        let line = |text: &String| text.chars().take(60).collect::<String>();
+        let asks: Vec<IdentifyRequest> = asks.into_iter().map(|ask| IdentifyRequest { lines: ask.lines.each_ref().map(line), ..ask }).collect();
         for me in self.running_mes() {
             me.send(Cmd::Identify(asks.clone()));
         }
@@ -97,7 +98,7 @@ impl Desk {
     }
 
     /// The window side says whether ME `i`'s output window is shown.
-    fn window_shown(&mut self, i: usize, open: bool) {
+    pub(super) fn window_shown(&mut self, i: usize, open: bool) {
         if let Some(window) = self.mes.get_mut(i).map(|slot| &mut slot.window) {
             window.open = open;
             window.has |= open;
@@ -156,7 +157,7 @@ fn show_windows(show: &SwitcherHandle, windows: &[OutputWindowState], before: &[
     for (i, window) in windows.iter().enumerate() {
         if (window.open, window.display) != (before[i].open, before[i].display) {
             let display = window.display.filter(|_| window.has);
-            show.send(Command::Outputs(OutputCommand::Window(MeId(i), WindowCommand::Show { open: window.open, display })));
+            show.send(Command::Outputs(OutputCommand::ShowWindow { me: MeId(i), open: window.open, display }));
         }
     }
 }

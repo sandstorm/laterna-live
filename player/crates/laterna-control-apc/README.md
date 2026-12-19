@@ -61,14 +61,14 @@ The device may come and go while it runs (the log says so: "controller: APC mini
 ## Output
 
 ```rust
-use laterna_core::api::command::{Command, ShowCommand};
+use laterna_core::api::command::{Command, Inbound, InternalCommand};
 
 for c in inbox.commands() {
     match c {
-        Command::Me(me, c) => {}     // the active ME: Cut, Auto, Cue(id), Program(id), Key(k, Arm(id) | Auto), Brightness(0..1)
-        Command::Scene(id, c) => {} // the SEL scene: Set, Hue, CycleAnimation, StorePreset(1..), RecallPreset(1..), Randomize, Reset
-        Command::Show(ShowCommand::Surface(v)) => {} // when it changed: v.faders[k] label, value 0..1, hardware (where the fader is), picked_up
-        Command::Show(c) => {}       // Select(id), ActiveMe(me), Bank(me, col), Beat(Tap)
+        Inbound::Command(Command::Me(me, c)) => {}     // the active ME: Cut, Auto, Cue, Program, Dsk { k, Arm | Auto }, Brightness (0..1)
+        Inbound::Command(Command::Scene(id, c)) => {} // the SEL scene: SetValue, Hue, CycleAnimation, StorePreset (1..), RecallPreset, Randomize, Reset
+        Inbound::Command(Command::Show(c)) => {}       // Select, ActiveMe, Bank, Beat(Tap)
+        Inbound::Internal(InternalCommand::Surface(v)) => {} // when it changed: v.faders[k] label, value 0..1, hardware (where the fader is), picked_up
         _ => {}
     }
 }

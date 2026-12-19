@@ -1,7 +1,7 @@
 // The DeckLink wizard: one question at a time (which connector is which, format, fill + key), run by the show; any
 // device that has Setup open shows it.
 import { byId, html, fragment, getJson, postJson, morphChildren } from "../common.ts";
-import type { CardPicture, SetupMe, WizardAnswer, WizardRequestJson, WizardResult, WizardScreen, WizardState } from "../generated/index.ts";
+import type { CardPicture, SetupMe, WizardAnswer, WizardRequest, WizardResult, WizardScreen, WizardState } from "../generated/index.ts";
 import { feedsOf } from "./model.ts";
 import { setup, info, load } from "./state.ts";
 import { title } from "./words.ts";
@@ -17,7 +17,7 @@ let shown = "";
 const dialog = () => byId<HTMLDialogElement>("setup");
 
 /** Asks the show (or tells it an answer) and shows what it says. */
-async function askWizard(request?: WizardRequestJson): Promise<WizardState | undefined> {
+async function askWizard(request?: WizardRequest): Promise<WizardState | undefined> {
   try {
     const state = request ? await postJson<WizardState>("/api/setup", request) : await getJson<WizardState>("/api/setup");
     renderWizard(state);
@@ -37,7 +37,7 @@ export function openWizard(): void {
 
   /** Start: the show takes the cards and asks its first question. */
   async function start(): Promise<void> {
-    const state = await askWizard({ start: true, simulate });
+    const state = await askWizard({ do: "start", simulate });
     if (state && !state.error) showWizard();
   }
 
@@ -76,7 +76,7 @@ dialog().addEventListener("cancel", (ev) => {
 /** Cancel: the show ends the wizard and puts back what it took off air. */
 function cancelWizard(ev: Event): void {
   (ev.currentTarget as HTMLButtonElement).disabled = true;
-  askWizard({ cancel: true });
+  askWizard({ do: "cancel" });
 }
 
 /** A card's connectors: each with its label and what it shows below; the one asked about marked. */
@@ -103,7 +103,7 @@ function renderWizard(state: WizardState): void {
   /** Sends the answer to question `n`; the buttons wait for the next question. */
   const answer = (given: WizardAnswer) => {
     for (const button of dialog().querySelectorAll("button")) button.disabled = true;
-    askWizard({ n: state.n, answer: given });
+    askWizard({ do: "answer", n: state.n, answer: given });
   };
   if (!state.running) renderEnd(!!state.ended?.ok, state.ended?.text ?? "");
   else if (!question)

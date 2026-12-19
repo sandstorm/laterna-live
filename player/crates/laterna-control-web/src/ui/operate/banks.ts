@@ -1,7 +1,7 @@
 // Banks: eight sets of columns per ME, as the show has them (laterna_core::show::banks), one of them shown.
 import { html, classes } from "../common.ts";
 import type { Me, Scene } from "../generated/index.ts";
-import { currentState, message, redraw } from "./link.ts";
+import { currentState, redraw, send } from "./link.ts";
 import { arrangement, saveArrangement, isDskRow, rowsOf, rowLabel, visible, columns, type Row } from "./arrangement.ts";
 
 export const BANKS = 8;
@@ -51,10 +51,11 @@ export function bankOf(me: Me): number {
 
 /** Shows bank `n` of the active ME. */
 export function showBank(n: number): void {
-  const me = currentState().mes[currentState().activeMe];
+  const state = currentState();
+  const me = state.mes[state.activeMe];
   if (n < 0 || n >= BANKS) return;
   bankChosen = { me: me.name, n, at: Date.now() };
-  message({ bank: { me: me.name, n } });
+  send({ do: "bank", me: state.activeMe, bank: n });
   redraw();
 }
 

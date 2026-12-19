@@ -36,6 +36,8 @@ pub struct Me {
     pub automix: Option<Automix>,
     /// the bank control surfaces show
     pub bank: BankId,
+    /// its output window is open (false: hidden, or it has none)
+    pub window_open: bool,
     /// frames a second, measured
     pub measured_fps: f64,
     /// the ME stopped: why
@@ -120,6 +122,7 @@ impl Me {
             brightness: view.brightness,
             automix: view.automix,
             bank: me.bank,
+            window_open: me.window.is_some_and(|w| w.open),
             measured_fps: view.measured_fps,
             error: view.error.clone(),
             warnings: view.warnings.clone(),

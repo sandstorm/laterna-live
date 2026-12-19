@@ -1,6 +1,6 @@
 // The control in hand (state updates leave it alone), and values sent at most once a frame per control.
-import type { ParamValue } from "../generated/index.ts";
-import { message } from "./link.ts";
+import type { Command, ParamValue } from "../generated/index.ts";
+import { onScene, send } from "./link.ts";
 
 /** the control being dragged or typed in (its name): state updates leave it alone */
 export let editing: string | null = null;
@@ -24,22 +24,21 @@ export function whileEditing(name: string) {
   return { onpointerdown: start, onfocus: start, onpointerup: done, onpointercancel: done, onblur: done };
 }
 
-type Sent = Parameters<typeof message>[0];
-const pendingValues = new Map<string, Sent>();
+const pendingValues = new Map<string, Command>();
 let sendFrame = 0;
 
-/** Sends `m` with the next frame; another one for the same `key` before then replaces it. */
-export function sendSoon(key: string, m: Sent): void {
-  pendingValues.set(key, m);
+/** Sends `command` with the next frame; another one for the same `key` before then replaces it. */
+export function sendSoon(key: string, command: Command): void {
+  pendingValues.set(key, command);
   if (sendFrame) return;
   sendFrame = requestAnimationFrame(() => {
     sendFrame = 0;
-    for (const pending of pendingValues.values()) message(pending);
+    send(...pendingValues.values());
     pendingValues.clear();
   });
 }
 
 /** Sets control `name` of scene `id` to `value` (with the next frame). */
 export function setParam(id: string, name: string, value: ParamValue): void {
-  sendSoon(id + "\n" + name, { param: { id, name, value } });
+  sendSoon(id + "\n" + name, onScene(id, { do: "setValue", name, value }));
 }

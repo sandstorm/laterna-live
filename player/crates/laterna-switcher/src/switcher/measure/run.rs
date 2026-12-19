@@ -74,7 +74,7 @@ impl Measure {
         match &mut self.phase {
             None => {
                 self.phase = Some(Phase::Loading(now, false));
-                Next::Command(MeCommand::Program(SceneId(id)))
+                Next::Command(MeCommand::Program { scene: SceneId(id) })
             }
             Some(Phase::Loading(since, cued)) => {
                 let (since, cued) = (*since, *cued);
@@ -111,7 +111,7 @@ impl Measure {
         let on_air = view.program.as_ref().is_some_and(|program| program.scene.0 == id);
         if on_air && !cued {
             self.phase = Some(Phase::Loading(since, true));
-            return Next::Command(MeCommand::Cue(SceneId(id)));
+            return Next::Command(MeCommand::Cue { scene: SceneId(id) });
         }
         let on_preview = view.preview.as_ref().is_some_and(|preview| preview.scene.0 == id);
         let gave_up = now - since > LOAD_LIMIT || (!on_air && now - since > Duration::from_secs(1) && view.loading.is_empty());

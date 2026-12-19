@@ -1,7 +1,7 @@
 //! The controls' tests: values reach running and new copies and are kept; presets, reset, randomize.
 
 use laterna_core::api::command::BeatCommand;
-use laterna_core::show::state::Animation;
+use laterna_core::show::state::{Animation, SoundSettings};
 use laterna_source::ParamValue;
 use serde_json::{json, Value};
 
@@ -67,7 +67,7 @@ fn controls_values_presets() {
     assert!(show.state.animations("video/02-glow").is_empty(), "stored before it was animated");
     controls.recall_preset("video/02-glow", 4);
     assert_eq!(show.state.animations("video/02-glow")["level"], up);
-    controls.beat(BeatCommand::Settings(json!({"attack": 0.5})));
+    controls.beat(BeatCommand::Sound(SoundSettings { attack: Some(0.5), ..Default::default() }));
     show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap());
     assert_eq!(show.state.to_json()["beat"]["attack"], json!(0.5));
     assert_eq!(show.state.animations("video/02-glow")["level"], up, "an arrangement from the page keeps it");

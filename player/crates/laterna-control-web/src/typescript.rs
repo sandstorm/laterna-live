@@ -1,12 +1,15 @@
-//! The UI's TypeScript types, generated from the Rust types of its JSON (`ui_state`, `messages`, and the types of
-//! laterna-core and laterna-source in them) into src/ui/generated/, one file per type. They are committed:
+//! The UI's TypeScript types, generated from the Rust types of its JSON (`ui_state`, `messages`, laterna-core's
+//! `Command` and requests, and the types of laterna-core and laterna-source in them) into src/ui/generated/, one file per type. They are committed:
 //! `mise r ui:types` writes them, and a test fails when they are not those of the Rust types.
 
 use std::path::{Path, PathBuf};
 
 use ts_rs::{Config, TS};
 
-use crate::messages::{IdentifyRequestJson, Message, MesRequest, OutputsRequest, Reply, RoutingReply, UploadReply, WizardRequestJson};
+use laterna_core::api::command::{DskCommand, MeCommand, MeEdit, SceneCommand, WizardRequest};
+use laterna_core::api::command_json::CommandJson;
+
+use crate::messages::{Reply, RoutingReply, RoutingRequest, UploadReply};
 use crate::ui_state::{Outputs, UiState, WizardState};
 
 /// Where the UI's sources import them from.
@@ -25,11 +28,14 @@ pub fn write(dir: &Path) -> Result<(), String> {
     UiState::export_all(&cfg).map_err(wrong)?;
     Outputs::export_all(&cfg).map_err(wrong)?;
     WizardState::export_all(&cfg).map_err(wrong)?;
-    Message::export_all(&cfg).map_err(wrong)?;
-    OutputsRequest::export_all(&cfg).map_err(wrong)?;
-    IdentifyRequestJson::export_all(&cfg).map_err(wrong)?;
-    MesRequest::export_all(&cfg).map_err(wrong)?;
-    WizardRequestJson::export_all(&cfg).map_err(wrong)?;
+    CommandJson::export_all(&cfg).map_err(wrong)?;
+    // its families with a target, for the UI's helpers
+    MeCommand::export_all(&cfg).map_err(wrong)?;
+    DskCommand::export_all(&cfg).map_err(wrong)?;
+    SceneCommand::export_all(&cfg).map_err(wrong)?;
+    RoutingRequest::export_all(&cfg).map_err(wrong)?;
+    MeEdit::export_all(&cfg).map_err(wrong)?;
+    WizardRequest::export_all(&cfg).map_err(wrong)?;
     Reply::export_all(&cfg).map_err(wrong)?;
     RoutingReply::export_all(&cfg).map_err(wrong)?;
     UploadReply::export_all(&cfg).map_err(wrong)?;
