@@ -2,7 +2,7 @@
 
 **Shadertoy code as live content, pasted as it is.**
 
-Content: a `laterna_source::Content`. It wraps Shadertoy code into an ISF shader and lets `laterna-source-isf`
+Source: a `laterna_source::Source`. It wraps Shadertoy code into an ISF shader and lets `laterna-source-isf`
 run it.
 
 ## Shadertoy, briefly
@@ -32,7 +32,7 @@ A shader folder holds `image.glsl` (the Image tab, pasted) and optionally the pi
                                    header: four image inputs iChannel0 … iChannel3
                                    #define iTime TIME, iResolution vec3(RENDERSIZE, 1.0), iFrame FRAMEINDEX, …
                                    your code, then main() { mainImage(c, gl_FragCoord.xy); gl_FragColor = c (opaque) }
-            ──► Isf::from_source(&ctx, isf, None, folder) ──► laterna_source_isf::Isf  (a Content)
+            ──► Isf::from_source(&ctx, isf, None, folder) ──► laterna_source_isf::Isf  (a Source)
 ```
 
 `load` does both steps. Supported: iResolution, iTime, iTimeDelta, iFrame, iFrameRate, iDate, iChannel0-3,
@@ -42,7 +42,7 @@ iChannelResolution, iChannelTime; iMouse is always 0. One pass: no Buffer A-D, n
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::Content;
+use laterna_source::Source;
 use std::path::Path;
 
 // a GL context, current on this thread; the shader renders at its size
@@ -68,7 +68,7 @@ let isf: String = laterna_source_shadertoy::to_isf("void mainImage(out vec4 c, i
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::Content;
+use laterna_source::Source;
 use laterna_source_isf::Isf;
 use std::path::Path;
 

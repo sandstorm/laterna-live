@@ -174,7 +174,7 @@ mise run conformance          # → out/report/index.html
 
 - `player/`: Rust, a Cargo workspace of crates named `laterna-<group>-<what>` in `player/crates/`, each with a README:
   `algo-*` (pure algorithms: beat, frame time, cables keyframes, the Web Audio spectrum), `base-gl` (GLES3 through
-  EGL) and `base-media` (images, audio input, video), `laterna-source` (the `Content` trait) with one crate per kind
+  EGL) and `base-media` (images, audio input, video), `laterna-source` (the `Source` trait) with one crate per kind
   (`source-cables`: cables rebuilt in Rust, engine, ops, shaders; `source-isf`; `source-shadertoy`), `laterna-core`
   (the show's data: config, scenes, state; the switcher: sources, MEs, the mixer, routing, the multiview picture;
   the ports for content, outputs, storage and windows; the `Command`s and `Snapshot` it is operated by), `store-folder`

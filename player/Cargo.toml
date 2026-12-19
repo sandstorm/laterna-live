@@ -1,7 +1,7 @@
 # The workspace. Crates are named laterna-<group>-<what> and lie flat in crates/ (docs/agent-notes/restructure-2026-12-19.md):
 #   algo     pure algorithms, values in and out, nothing of ours: beat, frametime, keyframes, spectrum
 #   base     what any audio / video program needs: gl (EGL + GLES3, contexts, packing), media (images, audio, video)
-#   content  the Content port (laterna-source) and one crate per kind: cables, isf, shadertoy
+#   content  the Source port (laterna-source) and one crate per kind: cables, isf, shadertoy
 #   core     the centre: the show's data (config, scenes, state) and the switcher (sources, MEs, mixer); ports for
 #            content, outputs, storage
 #   store    where a show is kept, implementing core's Store: folder (show.json, state.json)

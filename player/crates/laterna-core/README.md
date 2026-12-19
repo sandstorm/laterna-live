@@ -31,7 +31,7 @@ clock ticks the MEs together.
    Handle::send(Command) ──► the switcher's thread ──► me::Cmd per ME, values, routing, setup, measuring
    Handle::snapshot()    ◄── Snapshot, published after each batch of commands, at least every 30 ms
    ME thread, per tick:  pace ─► program (PGM/PVW, AUTO/CUT/FTB) ─► keys ─► feeds (Mixer) ─► Output::present
-   scenes:               SourceThread (ContentLoader::load ─► Content::frame) ─► FrameRing ─► the MEs
+   scenes:               SourceThread (ContentLoader::load ─► Source::frame) ─► FrameRing ─► the MEs
    windows:              Windows::window(me, ..) asked; OutputCommand::WindowShown answers
    failures:             a scene's panic stays in its source; an output's OutputError says Retry, Reopen or GiveUp
 
@@ -47,7 +47,7 @@ impl ContentLoader for MyKinds {
     fn find(&self, dir: &Path) -> Option<PathBuf> { ... }             // the file a scene folder shows
     fn kind(&self, file: &Path) -> &'static str { ... }               // "cables", "isf", ...
     fn stamp(&self, file: &Path) -> Option<SystemTime> { ... }        // a new time: a new source
-    fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Content>, String> { ... }
+    fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String> { ... }
 }
 let outputs = |routes: &[Route]| -> Result<Vec<Box<dyn Output>>, OutputError> { ... };  // an OutputFactory
 ```

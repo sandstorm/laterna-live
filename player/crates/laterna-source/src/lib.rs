@@ -1,5 +1,5 @@
 //! What a live source shows, whatever made it: a cables patch, an ISF or a Shadertoy shader. One thread drives a
-//! `Content`: it renders a frame at a time into a framebuffer, offers its controls (`params`) and takes their values,
+//! `Source`: it renders a frame at a time into a framebuffer, offers its controls (`params`) and takes their values,
 //! and publishes numbers (a cables patch's number variables).
 
 use serde_json::{json, Value as Json};
@@ -64,7 +64,7 @@ impl Param {
 }
 
 /// A source's picture maker, driven by one thread with its GL context current.
-pub trait Content {
+pub trait Source {
     /// Renders the frame `time` seconds after the start into `fbo` (a GL framebuffer name of the current context, at
     /// the size it was loaded for).
     fn frame(&mut self, time: f64, fbo: u32);

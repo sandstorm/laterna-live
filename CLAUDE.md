@@ -102,7 +102,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`), `-base-log` (the `log` crate's
     logger: the last lines in a ring, stderr, a file);
-  - `content`: `laterna-source` (the `Content` trait, `Param`), `-source-cables` (cables.gl in Rust: engine, ops,
+  - `content`: `laterna-source` (the `Source` trait, `Param`), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
     JSON, `layers`, `route`) and the switcher that plays it: `show::Show` (`state`, `sources`, `controls`, `costs`,
@@ -110,7 +110,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     program, keys, feeds, outputs, health, automix), the mixer, `switcher/` (`Switcher::start(Config, Show, Ports)`:
     the clock, the MEs and the one thread that carries out every `Command` and publishes the `Snapshot`; `routing`,
     `setup` (the DeckLink wizard's run), `measure`, `watchdog`), `multiview` (the multiview picture from the frame
-    rings and the snapshot). Ports: `ContentLoader` (scenes to `Content`), `OutputFactory` + `Output` (`OutputError`:
+    rings and the snapshot). Ports: `ContentLoader` (scenes to `Source`), `OutputFactory` + `Output` (`OutputError`:
     retry, reopen, give up), `DisplayRefreshes`, `Store` (the state), `ConfigStore` (show.json), `Windows` (output
     windows; answered by `OutputCommand::WindowShown` / `Displays`). Operated by `Command` (scenes by `SceneId`), seen
     as `Snapshot`, through `Handle` (send never blocks; the snapshot is swapped whole). `testing`: a `TestLoader` (red,

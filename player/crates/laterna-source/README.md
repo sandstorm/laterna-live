@@ -1,11 +1,11 @@
 # laterna-source
 
-**One interface for anything that draws frames (a cables patch, an ISF shader, Shadertoy): the `Content` trait.**
+**One interface for anything that draws frames (a cables patch, an ISF shader, Shadertoy): the `Source` trait.**
 
-Content: this crate is only the interface. Each kind of content implements it; whoever plays one holds a
-`Box<dyn Content>` and needs nothing else. It has no GL dependency.
+Source: this crate is only the interface. Each kind of content implements it; whoever plays one holds a
+`Box<dyn Source>` and needs nothing else. It has no GL dependency.
 
-## Content, briefly
+## Source, briefly
 
 A **content** is something that draws a picture for a given time. The one who drives it asks for frame after frame,
 each with its time in seconds since the start, and says where to draw: a GL framebuffer, passed as its number (a
@@ -32,13 +32,13 @@ let speed = Param {
 let value = json!(2.5); // a value for it
 ```
 
-A driver runs each content on a thread of its own: it opens the file as a `Box<dyn Content>`, calls `set_live()`, then
+A driver runs each content on a thread of its own: it opens the file as a `Box<dyn Source>`, calls `set_live()`, then
 `frame(time, fbo)` once per frame. It shows `params()` as controls and sends their values back through `set_param`.
 
 ## Core Idea
 
 ```
-            ┌─────────────────────── Box<dyn Content> ───────────────────────┐
+            ┌─────────────────────── Box<dyn Source> ────────────────────────┐
  time, fbo ─┼─► frame(time, fbo) ──────────────────────────► a picture in fbo │
  name, JSON ┼─► set_param(name, &value)   (from the next frame on)            │
             │   params() ──────────────────────────────────► Vec<Param> ──────┼─► controls to show (Param::to_json)
@@ -54,7 +54,7 @@ Only `frame` is required; every other method has a default that does nothing.
 With the content's GL context current on the calling thread:
 
 ```rust
-fn drive(content: &mut dyn laterna_source::Content, fbo: u32) {
+fn drive(content: &mut dyn laterna_source::Source, fbo: u32) {
     content.set_live();                                  // once, after loading: a stuck frame panics, not blocks
     content.set_param("speed", &serde_json::json!(2.5)); // whenever a control's value changes
     for k in 0..3 {
@@ -70,7 +70,7 @@ content's folder or `"show:<path>"`.
 ## Output: what comes back
 
 ```rust
-fn report(content: &mut dyn laterna_source::Content) {
+fn report(content: &mut dyn laterna_source::Source) {
     for p in content.params() {
         println!("{}", p.to_json()); // {"default":1.0,"kind":"float","label":"Speed","max":4.0,"min":0.0,"name":"speed"}
     }
@@ -87,7 +87,7 @@ fn report(content: &mut dyn laterna_source::Content) {
 ## Example: a content of your own
 
 ```rust
-use laterna_source::{Content, Param, ParamKind};
+use laterna_source::{Source, Param, ParamKind};
 use serde_json::{json, Value as Json};
 
 /// One colour over the whole frame, pulsing at `speed` times a second.
@@ -95,7 +95,7 @@ struct Pulse {
     speed: f64,
 }
 
-impl Content for Pulse {
+impl Source for Pulse {
     fn frame(&mut self, time: f64, fbo: u32) {
         let level = 0.5 + 0.5 * (time * self.speed * std::f64::consts::TAU).sin();
         // with laterna-base-gl: bind `fbo`, ClearColor(level, 0, 0, 1), Clear(COLOR_BUFFER_BIT)
@@ -111,7 +111,7 @@ impl Content for Pulse {
     }
 }
 
-let mut pulse: Box<dyn Content> = Box::new(Pulse { speed: 1.0 }); // what a driver holds
+let mut pulse: Box<dyn Source> = Box::new(Pulse { speed: 1.0 }); // what a driver holds
 drive(pulse.as_mut(), 0);
 report(pulse.as_mut());
 ```

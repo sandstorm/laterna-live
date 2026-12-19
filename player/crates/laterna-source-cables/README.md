@@ -2,7 +2,7 @@
 
 **cables.gl patches, run in Rust without a JavaScript engine.**
 
-Content: a `laterna_source::Content`. It loads a `patch.json` and draws its frames into a framebuffer you give it.
+Source: a `laterna_source::Source`. It loads a `patch.json` and draws its frames into a framebuffer you give it.
 
 ## cables patches, briefly
 
@@ -48,13 +48,13 @@ results. `ops::registry()` maps each `objName` to its port.
                 patch.number("outSeconds")                number variables the patch publishes
 ```
 
-`Patch` implements `laterna_source::Content`; frames, controls, published numbers and the log all go through it.
+`Patch` implements `laterna_source::Source`; frames, controls, published numbers and the log all go through it.
 
 ## Input
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::Content;
+use laterna_source::Source;
 use laterna_source_cables::Patch;
 
 // a GL context, current on this thread; the patch renders at its size
@@ -88,7 +88,7 @@ let log: Vec<String> = patch.take_log(); // log lines since the last call (error
 ```rust
 use laterna_base_gl::OffscreenGlContext;
 use laterna_base_media::png;
-use laterna_source::Content;
+use laterna_source::Source;
 use laterna_source_cables::Patch;
 
 let ctx = OffscreenGlContext::new(640, 360)?;

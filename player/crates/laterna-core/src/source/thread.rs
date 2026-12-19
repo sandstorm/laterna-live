@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, ShareGroup};
-use laterna_source::Content;
+use laterna_source::Source;
 
 use crate::content_loader::ContentLoader;
 use crate::mixer::Mixer;
@@ -89,7 +89,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<(), 
 struct Renderer {
     ctx: OffscreenGlContext,
     loader: Arc<dyn ContentLoader>,
-    content: Option<Box<dyn Content>>,
+    content: Option<Box<dyn Source>>,
     /// what the content renders into, at the render size
     work: RenderTarget,
     /// the frame ring's textures, at the output size

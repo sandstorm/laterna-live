@@ -2,7 +2,7 @@
 
 **ISF shaders as live content: their inputs become controls, their passes run every frame.**
 
-Content: a `laterna_source::Content`. It loads a `.fs` file (or ISF source text) and draws its frames into a
+Source: a `laterna_source::Source`. It loads a `.fs` file (or ISF source text) and draws its frames into a
 framebuffer you give it.
 
 ## ISF, briefly
@@ -45,13 +45,13 @@ from frame to frame). A shader folder holds `<name>.fs` (and optionally `<name>.
  controls:     isf.params() / isf.set_param(name, json)      file_params(path): the same without GL
 ```
 
-`Isf` implements `laterna_source::Content`.
+`Isf` implements `laterna_source::Source`.
 
 ## Input
 
 ```rust
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::Content;
+use laterna_source::Source;
 use laterna_source_isf::Isf;
 use std::path::Path;
 
@@ -86,7 +86,7 @@ let note: Option<String> = isf.note(); // "no audio input: audio inputs are sile
 ```rust
 use laterna_base_gl::OffscreenGlContext;
 use laterna_base_media::png;
-use laterna_source::Content;
+use laterna_source::Source;
 use laterna_source_isf::Isf;
 use std::path::Path;
 

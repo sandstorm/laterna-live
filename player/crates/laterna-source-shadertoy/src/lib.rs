@@ -35,7 +35,7 @@ pub fn load(ctx: &OffscreenGlContext, file: &Path) -> Result<Isf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_source::Content;
+    use laterna_source::Source;
     use laterna_base_gl as gl;
 
     /// fragCoord, iResolution and iTime as in Shadertoy; the picture is opaque.

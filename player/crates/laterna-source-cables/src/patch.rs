@@ -1,4 +1,4 @@
-//! A cables patch as live content (`laterna_source::Content`): its variables and its shaders' uniforms become
+//! A cables patch as live content (`laterna_source::Source`): its variables and its shaders' uniforms become
 //! controls, its number variables the numbers it publishes.
 
 use std::path::Path;
@@ -7,7 +7,7 @@ use serde_json::{json, Value as Json};
 
 use crate::engine::{Engine, Value};
 use laterna_base_gl::{GLuint, OffscreenGlContext};
-use laterna_source::{Content, Param, ParamKind};
+use laterna_source::{Source, Param, ParamKind};
 
 /// Variables set or read from outside the patch: `onAir` (1 while it is on air), `outSeconds` (how long it takes to go);
 /// not controls.
@@ -309,7 +309,7 @@ fn to_value(v: &Json) -> Option<Value> {
 /// How long a live frame may go on triggering once it has triggered very often (`Engine::trigger_limit`).
 const LIVE_TRIGGERS: std::time::Duration = std::time::Duration::from_secs(2);
 
-impl Content for Patch {
+impl Source for Patch {
     fn set_live(&mut self) {
         self.engine.trigger_limit = Some(LIVE_TRIGGERS);
         self.engine.background_loading = true;

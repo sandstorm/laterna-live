@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use laterna_base_gl::OffscreenGlContext;
-use laterna_source::{Content, Param};
+use laterna_source::{Source, Param};
 use laterna_core::content_loader::ContentLoader;
 
 use crate::content_kinds::{content_file, open, stamp, Kind};
@@ -31,7 +31,7 @@ impl ContentLoader for ContentKinds {
     fn set_audio_level(&self, level: f64) {
         laterna_base_media::audio::set_level(level as f32);
     }
-    fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Content>, String> {
+    fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String> {
         open(ctx, &file.to_string_lossy())
     }
 }

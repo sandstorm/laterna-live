@@ -1,6 +1,6 @@
 //! ISF (Interactive Shader Format, Vidvox; used by VDMX, HeavyM, …) shaders as live content. A shader folder holds
 //! `<name>.fs` (and optionally `<name>.vs`) plus the images it imports. Supported: the inputs event, bool, long,
-//! float, point2D, color (controls, see `Content::params`), image (a file named after the input in the folder),
+//! float, point2D, color (controls, see `Source::params`), image (a file named after the input in the folder),
 //! audio / audioFFT (the machine's audio input); several passes with targets, persistent and float buffers,
 //! sized by expressions; IMPORTED images; TIME, TIMEDELTA, RENDERSIZE, PASSINDEX, FRAMEINDEX, DATE.
 
@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
-use laterna_source::{Content, Param, ParamKind};
+use laterna_source::{Source, Param, ParamKind};
 use laterna_base_gl::{self as gl, GLint, GLuint, Gl, OffscreenGlContext};
 use serde_json::{json, Value as Json};
 
@@ -381,7 +381,7 @@ fn date_now() -> [f32; 4] {
     [y as f32, m as f32, d as f32, secs as f32]
 }
 
-impl Content for Isf {
+impl Source for Isf {
     fn frame(&mut self, time: f64, fbo: GLuint) {
         let dt = self.last_time.map_or(0.0, |l| (time - l).max(0.0));
         self.last_time = Some(time);

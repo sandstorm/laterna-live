@@ -3,7 +3,7 @@
 //!
 //! - the show's data: `show_config` (what show.json says, checked), `catalog` (the scenes), `show_state` (what is
 //!   kept between runs), `layers`, `route` (which output shows what);
-//! - the ports: `content_loader::ContentLoader` (scenes to `Content`), `output::Output` and `output::OutputFactory`
+//! - the ports: `content_loader::ContentLoader` (scenes to `Source`), `output::Output` and `output::OutputFactory`
 //!   (where frames go), `output::DisplayRefreshes` (an output window's display), `store::Store` (the show's state kept);
 //! - the switcher: `show::Show` (the show while it runs: `state`, `sources`, `controls`, `costs`, `beat`), `clock`
 //!   (the show clock), `source` (a scene rendering on its own thread, `frame_ring`), `me` (an ME's thread: program,

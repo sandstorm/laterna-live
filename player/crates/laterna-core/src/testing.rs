@@ -11,7 +11,7 @@ use parking_lot::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
-use laterna_source::{Content, Param, ParamKind};
+use laterna_source::{Source, Param, ParamKind};
 use serde_json::json;
 
 use crate::catalog::{Catalog, Scene};
@@ -59,7 +59,7 @@ impl ContentLoader for TestLoader {
     fn params(&self, file: &Path) -> Option<Vec<Param>> {
         (file.file_name()? == GLOW).then(glow_params)
     }
-    fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Content>, String> {
+    fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String> {
         Ok(match file.file_name().and_then(|n| n.to_str()).unwrap_or("") {
             RED => Box::new(Fill { gl: ctx.gl, level: 1.0, params: vec![], numbers: vec![] }),
             GLOW => Box::new(Fill { gl: ctx.gl, level: 0.0, params: glow_params(), numbers: vec![] }),
@@ -95,7 +95,7 @@ struct Fill {
     numbers: Vec<(String, f64)>,
 }
 
-impl Content for Fill {
+impl Source for Fill {
     fn frame(&mut self, _time: f64, fbo: GLuint) {
         fill(&self.gl, fbo, self.level);
     }
@@ -119,7 +119,7 @@ impl Content for Fill {
 
 struct Crash(gl::Gl, u32);
 
-impl Content for Crash {
+impl Source for Crash {
     fn frame(&mut self, _time: f64, fbo: GLuint) {
         self.1 += 1;
         assert!(self.1 < 3, "third frame");
@@ -129,7 +129,7 @@ impl Content for Crash {
 
 struct Stuck(u32);
 
-impl Content for Stuck {
+impl Source for Stuck {
     fn frame(&mut self, _time: f64, _fbo: GLuint) {
         self.0 += 1;
         while self.0 == 3 && !STUCK_GO.load(Ordering::Relaxed) {
@@ -140,7 +140,7 @@ impl Content for Stuck {
 
 struct Times;
 
-impl Content for Times {
+impl Source for Times {
     fn frame(&mut self, time: f64, _fbo: GLuint) {
         TIMES_SEEN.lock().push(time);
     }

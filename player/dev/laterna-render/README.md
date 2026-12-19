@@ -29,7 +29,7 @@ listed are written. What the file is decides how it is read, as in the switcher:
 
  render --patch <file>     ──► OffscreenGlContext::new(width, height)
                                patch.json: Patch::load, Engine::frame(10 + k/60)   ┐
-                               .fs / image.glsl: Isf, Content::frame(k/60)         ┴► <out>/frame_NNNN.png, report.json
+                               .fs / image.glsl: Isf, Source::frame(k/60)          ┴► <out>/frame_NNNN.png, report.json
 
  bench  --patch patch.json ──► load, warm up, run N frames (glFinish after each) ──► <out>.json with times in ms
 ```
