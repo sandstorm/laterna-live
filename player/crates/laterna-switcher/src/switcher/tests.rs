@@ -1,0 +1,164 @@
+//! The switcher's tests: a switcher of one ME over the test show, operated by commands, seen in snapshots.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use laterna_base_gl::{self as gl, OffscreenGlContext};
+use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeId, OutputCommand, Reply, RouteRequest, SceneId, ShowCommand, ValueCommand};
+use laterna_core::api::handle::Handle;
+use laterna_core::api::snapshot::Snapshot;
+use laterna_core::ports::{ConfigStore, NoWindows};
+use laterna_core::show::config::{MeConfig, MeSpec, ShowConfig};
+use laterna_core::show::route::Route;
+use laterna_core::testing::MemoryConfig;
+use serde_json::json;
+
+use super::{Config, Ending, Ports, Switcher};
+use crate::clock::Rate;
+use crate::testing::{recording_outputs, test_show};
+
+fn me(name: &str) -> MeSpec {
+    MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), keys: Some(2), ..Default::default() }, routes: vec![], window: None }
+}
+
+/// A switcher of one ME "A" over the test show, its config kept in memory.
+fn start(gl: &OffscreenGlContext) -> (Switcher, Arc<MemoryConfig>) {
+    let (show, _) = test_show();
+    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![me("A")], groups: show.catalog.groups().to_vec(), fps: None, clock: None, on_top: None, keep_display_mode: false }));
+    let config = Config { mes: vec![me("A")], clock: None, fps: Rate::per_second(30), vsync: false, rate: 0.2, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
+    let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
+    (Switcher::start(config, show, ports).unwrap(), saved)
+}
+
+/// Waits (20 s at most) until the snapshot shows `ok`.
+fn until(h: &Handle, what: &str, ok: impl Fn(&Snapshot) -> bool) {
+    let end = Instant::now() + Duration::from_secs(20);
+    while !ok(&h.snapshot()) {
+        assert!(Instant::now() < end, "{}: {:?}", what, h.snapshot().mes[0].view);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn rows(s: &Snapshot) -> (Option<String>, Option<String>) {
+    let v = &s.mes[0].view;
+    (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
+}
+
+fn id(s: &str) -> SceneId {
+    SceneId(format!("video/{}", s))
+}
+
+/// Cue, CUT and AUTO as on an ATEM: after a take the old program sits on preview.
+#[test]
+fn cue_cut_auto() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start(&gl);
+    let h = sw.handle();
+    let some = |s: &str| Some(format!("video/{}", s));
+    h.send(Command::Me(MeId(0), MeCommand::Cue(id("01-red"))));
+    until(&h, "cued", |s| rows(s).1 == some("01-red"));
+    h.send(Command::Me(MeId(0), MeCommand::Cut));
+    until(&h, "cut", |s| rows(s).0 == some("01-red"));
+    h.send(Command::Me(MeId(0), MeCommand::Cue(id("02-glow"))));
+    until(&h, "cued", |s| rows(s).1 == some("02-glow") && s.mes[0].view.loading.is_empty());
+    h.send(Command::Me(MeId(0), MeCommand::Auto));
+    until(&h, "auto", |s| rows(s) == (some("02-glow"), some("01-red")));
+}
+
+/// A key armed from the grid and taken with the next CUT; the active ME and its bank are the switcher's.
+#[test]
+fn keys_and_the_active_me() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start(&gl);
+    let h = sw.handle();
+    h.send(Command::Me(MeId(0), MeCommand::Key(1, KeyCommand::Arm(id("03-lt-key")))));
+    until(&h, "armed", |s| s.mes[0].view.keys.get(1).is_some_and(|k| k.tie && k.src.as_deref() == Some("video/03-lt-key")));
+    h.send(Command::Me(MeId(0), MeCommand::Cut));
+    until(&h, "on air", |s| s.mes[0].view.keys[1].on);
+    h.send(Command::Show(ShowCommand::Bank(MeId(0), 2)));
+    h.send(Command::Show(ShowCommand::ActiveMe(MeId(5))));
+    until(&h, "bank", |s| s.mes[0].bank == 2 && s.active == 0);
+}
+
+/// Values are kept per scene; a preset brings them back.
+#[test]
+fn values_and_presets() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start(&gl);
+    let h = sw.handle();
+    let glow = id("02-glow");
+    let level = |s: &Snapshot| s.state.values(glow.as_str()).get("level").cloned();
+    let set = |v: f64| h.send(Command::Values(glow.clone(), ValueCommand::Set { name: "level".into(), value: json!(v) }));
+    set(0.5);
+    until(&h, "set", |s| level(s) == Some(json!(0.5)));
+    h.send(Command::Values(glow.clone(), ValueCommand::StorePreset(1)));
+    set(0.9);
+    until(&h, "set again", |s| level(s) == Some(json!(0.9)));
+    h.send(Command::Values(glow.clone(), ValueCommand::RecallPreset(1)));
+    until(&h, "recalled", |s| level(s) == Some(json!(0.5)));
+}
+
+/// Another number of MEs is saved, and the switcher asks to start again with them; the show's frame rate is the
+/// snapshot's.
+#[test]
+fn another_number_of_mes_restarts_it() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, saved) = start(&gl);
+    let h = sw.handle();
+    assert!(h.snapshot().outputs.show_mes.is_some());
+    h.send(Command::Outputs(OutputCommand::ShowFps(Rate::per_second(25))));
+    until(&h, "fps", |s| s.outputs.fps == Rate::per_second(25));
+    assert_eq!(sw.ending(), None);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mes = json!([{"was": "A", "name": "A", "width": 32, "height": 18}, {"was": null, "name": "B", "width": 32, "height": 18}]);
+    h.send(Command::Show(ShowCommand::Mes(mes.clone(), Reply(tx))));
+    assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Ok(()));
+    assert_eq!(saved.saved().mes, Some(mes));
+    assert_eq!(sw.ending(), Some(Ending::Restart));
+    assert!(sw.rebuilt().is_empty());
+}
+
+/// The same number of MEs with other settings: the ME is started again in place (a new name, size and keys), what
+/// was on it comes back, its routes and brightness follow it; no restart.
+#[test]
+fn changed_mes_are_rebuilt_in_place() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, saved) = start(&gl);
+    let h = sw.handle();
+    let route = Route::parse(&json!({"png": "rebuilt-a", "me": "A", "frames": []}), None).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    h.send(Command::Outputs(OutputCommand::Route(RouteRequest { routes: vec![route], windows: vec![], fps: None, trim: false }, Reply(tx))));
+    assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap().error, None);
+    h.send(Command::Me(MeId(0), MeCommand::Brightness(0.5)));
+    h.send(Command::Me(MeId(0), MeCommand::Cue(id("01-red"))));
+    until(&h, "cued", |s| rows(s).1 == Some("video/01-red".into()));
+    let frames = sw.mes()[0].frames.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mes = json!([{"was": "A", "name": "WALL", "width": 48, "height": 16, "keys": 1}]);
+    h.send(Command::Show(ShowCommand::Mes(mes, Reply(tx))));
+    assert_eq!(rx.recv_timeout(Duration::from_secs(10)).unwrap(), Ok(()));
+    assert_eq!(sw.ending(), None, "no restart");
+    assert_eq!(sw.rebuilt(), [0]);
+    assert!(sw.rebuilt().is_empty(), "said once");
+    let me = &sw.mes()[0];
+    assert_eq!((me.name.as_str(), me.frames.width, me.frames.height), ("WALL", 48, 16));
+    assert!(!Arc::ptr_eq(&frames, &me.frames), "new frames");
+    until(&h, "rebuilt", |s| s.mes[0].name == "WALL" && s.mes[0].size == (48, 16) && s.mes[0].view.keys.len() == 1 && rows(s).1 == Some("video/01-red".into()));
+    let s = h.snapshot();
+    assert_eq!(s.outputs.routes[0].me, "WALL", "the route follows the name");
+    assert_eq!((s.state.brightness("WALL"), s.state.brightness("A")), (0.5, 1.0));
+    assert_eq!(saved.read().unwrap().mes[0].name, "WALL");
+    // it runs: cut what came back on preview
+    h.send(Command::Me(MeId(0), MeCommand::Cut));
+    until(&h, "cut", |s| rows(s).0 == Some("video/01-red".into()));
+    // the same settings again: nothing is started again
+    let (tx, rx) = std::sync::mpsc::channel();
+    h.send(Command::Show(ShowCommand::Mes(json!([{"was": "WALL", "name": "WALL", "width": 48, "height": 16, "keys": 1}]), Reply(tx))));
+    assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Ok(()));
+    assert!(sw.rebuilt().is_empty());
+}
