@@ -13,6 +13,7 @@ use winit::window::{Fullscreen, Window, WindowLevel};
 
 use laterna_core::command::{Command, MeId, OutputCommand, WindowCommand};
 use laterna_core::me::OutSurface;
+use laterna_core::multiview::Multiview;
 use laterna_core::output::Windows;
 
 use super::Shell;
@@ -272,5 +273,32 @@ impl Shell {
         }
         #[cfg(not(target_os = "macos"))]
         let _ = keep;
+    }
+}
+
+impl Shell {
+    /// MEs the switcher started again with new settings: their name, size and frame rate here, the multiview made
+    /// anew on their frames, an output window handed to the new ME.
+    pub(super) fn mes_rebuilt(&mut self, which: &[usize]) {
+        let Some(r) = self.running.as_mut() else { return };
+        let infos = r.switcher.mes();
+        for &i in which {
+            let (Some(m), Some(b)) = (infos.get(i), r.mes.get_mut(i)) else { continue };
+            (b.name, b.size, b.fps) = (m.name.clone(), (m.frames.width, m.frames.height), m.fps);
+            if let Some(o) = &b.out {
+                o.window.set_title(&format!("Laterna Live — {} output", b.name));
+                if o.visible {
+                    r.switcher.present_window(i, Some(o.surface.clone()));
+                }
+            }
+        }
+        match Multiview::new(&r.gl, infos.iter().map(|m| m.frames.clone()).collect()) {
+            Ok(mv) => {
+                let mut old = std::mem::replace(&mut r.multiview, mv);
+                let _turn = r.gl.turn();
+                old.delete(&r.gl.gl);
+            }
+            Err(e) => log::warn!("multiview: {}", e),
+        }
     }
 }

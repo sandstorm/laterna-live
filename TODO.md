@@ -346,9 +346,15 @@ needs a profile on the show machine first (no GPU here).
       watchdog and multiview drawing out of the binary (which keeps `shell/`: winit, keys, windows, presenting).
 - [x] show.json through laterna-core's `ConfigStore` port (laterna-store-folder's `ShowJson`).
 - [x] `parking_lot` everywhere; one logger (`log` crate, laterna-base-log keeps the last lines).
-- [x] `shows/*/state.json` in .gitignore (runtime state).
+- [x] `shows/*/state.json` in .gitignore (runtime state); the tracked shows force-add theirs (their starting state).
+- [x] A scene's role (background | key) is stored in state.json `"roles"`; no name rule. Old formats are not read
+      (layout.json, per-ME `folder` / `decklink` / `syphon`, `buses`, `laterna live`, `--edit`).
+- [x] ME settings changed on the Outputs page rebuild that ME in place; only another number of MEs restarts.
+- [ ] Control page: a way to set a scene's role (message `{"role": {id, role}}` exists), and read `"role"` instead
+      of `"keyByName"` (then drop `keyByName` in page.rs).
 - [ ] Show-machine check of the moved switcher: output windows (O, F, Outputs page), display rate, multiview, Q, a
-      measuring run with `--out`, new MEs from the Outputs page (restart), DeckLink setup wizard.
+      measuring run with `--out`, new MEs from the Outputs page (restart), an ME changed in place (its output window
+      and DeckLink outputs come back, the multiview row resizes), DeckLink setup wizard.
 - [ ] Naming doubts, not decided: `Owner` (switcher side of `Handle`), `ValueCommand::Live`, window things as
       `OutputCommand`s, JSON key `"entries"` (code says scenes), `Cmd` next to `MeCommand`, `OutputError::GiveUp`,
       `ClockThread` / `Workers`, the binary's `shell/` folder, `ConfigStore` / `ShowJson`, `Windows` (port) next to

@@ -37,6 +37,7 @@ pub mod testing {
     use parking_lot::Mutex;
 
     use super::*;
+    use crate::show_config::{MeConfig, MeSpec};
 
     /// Keeps the state in memory: `load` gives what was saved last (at first: what it was made with).
     #[derive(Default)]
@@ -89,15 +90,18 @@ pub mod testing {
         pub mes: Option<Value>,
     }
 
-    /// Keeps a configuration in memory: `read` gives what it was made with, `saved` what was saved since.
+    /// Keeps a configuration in memory: `read` gives it with the MEs saved since (`save_mes` as show.json does it:
+    /// name, size, keys, frame rate; the outputs follow a new name), `saved` what was saved.
     pub struct MemoryConfig {
-        config: ShowConfig,
+        config: Mutex<ShowConfig>,
+        /// the configuration before the last `save_mes`
+        before: Mutex<Option<ShowConfig>>,
         saved: Mutex<Saved>,
     }
 
     impl MemoryConfig {
         pub fn new(config: ShowConfig) -> MemoryConfig {
-            MemoryConfig { config, saved: Default::default() }
+            MemoryConfig { config: Mutex::new(config), before: Default::default(), saved: Default::default() }
         }
 
         pub fn saved(&self) -> Saved {
@@ -107,11 +111,12 @@ pub mod testing {
 
     impl ConfigStore for MemoryConfig {
         fn read(&self) -> Result<ShowConfig, String> {
-            Ok(self.config.clone())
+            Ok(self.config.lock().clone())
         }
         fn mes(&self) -> Option<Value> {
-            let mes: Vec<Value> = self.config.mes.iter().map(|m| serde_json::json!({"name": m.name, "keys": m.config.keys, "fps": m.config.fps})).collect();
-            Some(serde_json::json!({"fps": self.config.fps, "mes": mes}))
+            let c = self.config.lock();
+            let mes: Vec<Value> = c.mes.iter().map(|m| serde_json::json!({"name": m.name, "keys": m.config.keys, "fps": m.config.fps})).collect();
+            Some(serde_json::json!({"fps": c.fps, "mes": mes}))
         }
         fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
             let mut s = self.saved.lock();
@@ -125,10 +130,38 @@ pub mod testing {
         }
         fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String> {
             self.saved.lock().mes = Some(mes.clone());
-            Ok(vec![])
+            let mut c = self.config.lock();
+            let old = c.clone();
+            let mut out = vec![];
+            let mut renamed = vec![];
+            for m in mes.as_array().ok_or("a list of MEs")? {
+                let name = m["name"].as_str().ok_or("an ME without a name")?.to_string();
+                let was = m["was"].as_str();
+                let mut spec = was.and_then(|w| old.mes.iter().find(|s| s.name == w)).cloned().unwrap_or(MeSpec { name: name.clone(), config: Default::default(), routes: vec![], window: None });
+                let num = |k: &str| m[k].as_u64();
+                spec.config = MeConfig { width: num("width").map(|v| v as i32), height: num("height").map(|v| v as i32), keys: num("keys").map(|v| v as usize), fps: m["fps"].as_f64() };
+                for r in spec.routes.iter_mut() {
+                    r.me = name.clone();
+                }
+                if let Some(w) = was.filter(|w| *w != name) {
+                    renamed.push((w.to_string(), name.clone()));
+                }
+                spec.name = name;
+                out.push(spec);
+            }
+            c.mes = out;
+            *self.before.lock() = Some(old);
+            Ok(renamed)
         }
         fn take_back(&self) -> Result<bool, String> {
-            Ok(self.saved.lock().mes.take().is_some())
+            self.saved.lock().mes = None;
+            match self.before.lock().take() {
+                Some(b) => {
+                    *self.config.lock() = b;
+                    Ok(true)
+                }
+                None => Ok(false),
+            }
         }
     }
 

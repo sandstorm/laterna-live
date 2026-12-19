@@ -178,8 +178,10 @@ while the show runs.
 removed. At the top: the **show's frame rate**; DeckLink outputs (where the card has that mode) and HDMI displays follow it, an
 ME with a frame rate of its own does not. Every change is live at once and saved; **undo** takes it back. **IDENTIFY** (hold) flashes a test image on one output,
 **TEST IMAGE: ALL OUTPUTS** puts it on all, without flashing: its name, connection, ME and feed, size and frame rate over colour bars, with a line and a
-counter that run in step on every output. An ME's **settings** (name, size, keys, frame rate), **+ ME** and **remove ME**
-start the switcher again; if it does not start with them, it goes back to the show.json before. An output that does not open
+counter that run in step on every output. An ME's **settings** (name, size, keys, frame rate) apply
+at once: that ME starts again with them, its outputs, program and preview come back (keys off), the other MEs go on; if it
+does not start, all is as before. **+ ME** and **remove ME** start the switcher again; if it does not start with them,
+it goes back to the show.json before. An output that does not open
 (a card another program uses) is shown as down and tried again; the show runs without it. The log of the last runs is in
 `~/Library/Logs/laterna` (Linux: `~/.local/state/laterna`).
 

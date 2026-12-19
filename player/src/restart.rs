@@ -1,6 +1,7 @@
-//! The MEs set up from the Outputs page: added, removed, renamed, another size, other keys. They go into show.json
-//! (laterna-core's `ConfigStore`) and the switcher starts again with them (frame buffers, threads and the controller
-//! all hang on the MEs). If it does not start with the new ones, it goes back to the old show.json.
+//! MEs added or removed on the Outputs page: they go into show.json (laterna-core's `ConfigStore`) and the switcher
+//! starts again with them (the windows, the multiview and the controller hang on the number of MEs). If it does not
+//! start with the new ones, it goes back to the old show.json. Other changes to an ME (name, size, keys, frame rate)
+//! the switcher makes in place.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

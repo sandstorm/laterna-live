@@ -129,7 +129,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   factory, the switcher's `Config` and ports), `source_loader.rs` (`SourceKinds`: the three source crates as
   `SourceLoader`), `show_folder.rs` (a show folder as `Show`), `surfaces.rs` (the Web UI, editor, APC, sound
   input and thumbnails started beside the switcher, `Workers` dropped in reverse order), `logger.rs` (the log file),
-  `restart.rs` (new MEs: start the process again), `thumbnails.rs`, `beat_listener.rs` (the sound input for `Beat`),
+  `restart.rs` (another number of MEs: start the process again), `thumbnails.rs`, `beat_listener.rs` (the sound input for `Beat`),
   `display.rs` (display modes, the display link as `DisplayRefreshes`), `window.rs`. In `player/src/shell`: `mod.rs`
   (winit's event loop, starts the `Switcher`, quits), `keys.rs` (keys and `--demo` scripts as `KeyAction`s →
   `Command`s), `windows.rs` (the `Windows` port: output windows and their displays), `multiview.rs` (presents core's

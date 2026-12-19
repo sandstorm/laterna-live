@@ -80,6 +80,7 @@ pub struct Ports {
 }
 
 /// An ME as the window side needs it.
+#[derive(Clone)]
 pub struct MeInfo {
     pub name: String,
     pub frames: Arc<Frames>,
@@ -96,14 +97,12 @@ pub struct MeInfo {
 pub enum Ending {
     /// the measuring run is done
     Measured,
-    /// the MEs changed: start again with them
+    /// another number of MEs: start again with them
     Restart,
 }
 
 pub struct Switcher {
     handle: Handle,
-    mes: Vec<MeInfo>,
-    senders: Vec<Sender<Cmd>>,
     shared: Arc<Shared>,
     /// counts the window side's frames (`alive`), for the watchdog
     alive: Arc<AtomicU64>,
@@ -116,6 +115,11 @@ struct Shared {
     quit: AtomicBool,
     ending: Mutex<Option<Ending>>,
     measure: Mutex<Option<Measure>>,
+    /// the MEs as the window side needs them, and their command channels
+    mes: Mutex<Vec<MeInfo>>,
+    senders: Mutex<Vec<Sender<Cmd>>>,
+    /// the MEs started again with new settings since the window side last asked
+    rebuilt: Mutex<Vec<usize>>,
 }
 
 impl Switcher {
@@ -173,7 +177,7 @@ impl Switcher {
             infos.push(MeInfo { name: h.name.clone(), frames: h.frames.clone(), window: h.window, window_open: open, fps });
             handles.push(h);
         }
-        let shared = Arc::new(Shared::default());
+        let shared = Arc::new(Shared { mes: Mutex::new(infos.clone()), senders: Mutex::new(handles.iter().map(|h| h.sender()).collect()), ..Default::default() });
         if let Some(s) = config.measure.as_ref() {
             // the ME with the largest picture, with an output window: as demanding as it gets
             let me = (0..infos.len()).max_by_key(|&i| infos[i].frames.width as i64 * infos[i].frames.height as i64).unwrap_or(0);
@@ -191,12 +195,6 @@ impl Switcher {
         });
         let (handle, owner) = handle::pair();
         let (mark, alive) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
-        let mut watched: Vec<Watched> = handles.iter().map(|h| Watched { name: h.name.clone(), mark: h.frames.mark.clone(), view: Some(h.view.clone()) }).collect();
-        watched.push(Watched { name: "commands".into(), mark: mark.clone(), view: None });
-        if config.multiview {
-            watched.push(Watched { name: "multiview".into(), mark: alive.clone(), view: None });
-        }
-        let senders = handles.iter().map(|h| h.sender()).collect();
         let fps = infos.iter().map(|i| i.fps).collect();
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|c| c.mes()),
@@ -212,6 +210,8 @@ impl Switcher {
             clock,
             clock_thread,
             routing,
+            master,
+            alive: alive.clone(),
             windows,
             displays: vec![],
             controller: Default::default(),
@@ -219,25 +219,33 @@ impl Switcher {
             published: Instant::now(),
             shared: shared.clone(),
             mark,
-            watchdog: Some(watchdog::start(watched)),
+            watchdog: None,
         };
+        desk.watchdog = Some(watchdog::start(desk.watched()));
         desk.publish();
         let thread = std::thread::Builder::new().name("switcher".into()).spawn(move || desk.run()).map_err(|e| e.to_string())?;
-        Ok(Switcher { handle, mes: infos, senders, shared, alive, thread: Some(thread) })
+        Ok(Switcher { handle, shared, alive, thread: Some(thread) })
     }
 
     pub fn handle(&self) -> Handle {
         self.handle.clone()
     }
 
-    /// The MEs, in the show's order (they do not change while it runs).
-    pub fn mes(&self) -> &[MeInfo] {
-        &self.mes
+    /// The MEs, in the show's order (their number does not change while it runs; one may be started again with new
+    /// settings: `rebuilt`).
+    pub fn mes(&self) -> Vec<MeInfo> {
+        self.shared.mes.lock().clone()
+    }
+
+    /// The MEs started again with new settings (name, size, keys, frame rate) since the last call: their frames are
+    /// new, an output window has to be handed to them again.
+    pub fn rebuilt(&self) -> Vec<usize> {
+        std::mem::take(&mut *self.shared.rebuilt.lock())
     }
 
     /// ME `me` presents to this window from now on (None: the window is hidden).
     pub fn present_window(&self, me: usize, surface: Option<Arc<me::OutSurface>>) {
-        if let Some(tx) = self.senders.get(me) {
+        if let Some(tx) = self.shared.senders.lock().get(me) {
             let _ = tx.send(Cmd::Window(surface));
         }
     }
@@ -292,6 +300,10 @@ struct Desk {
     clock: Arc<Clock>,
     clock_thread: Option<ClockThread>,
     routing: Arc<Routing>,
+    /// the ME that advances the show clock (None: the internal clock)
+    master: Option<usize>,
+    /// counts the window side's frames, for the watchdog
+    alive: Arc<AtomicU64>,
     /// per ME: its output window
     windows: Vec<OutputWindow>,
     /// the displays connected now
@@ -536,15 +548,117 @@ impl Desk {
                 self.reload_on_air = on;
                 log::info!("{}", if on { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
             }
-            ShowCommand::Mes(mes, reply) => {
-                let r = routing::save_mes(&self.routing, &show.state, &mes);
-                if r.is_ok() {
-                    *self.shared.ending.lock() = Some(Ending::Restart);
-                }
-                reply.send(r);
-            }
+            ShowCommand::Mes(mes, reply) => reply.send(self.set_mes(&mes)),
             ShowCommand::Controller(c) => self.controller = c,
         }
+    }
+
+    /// What the watchdog looks at: the MEs, this loop, the window side.
+    fn watched(&self) -> Vec<Watched> {
+        let mut w: Vec<Watched> = self.mes.iter().map(|h| Watched { name: h.name.clone(), mark: h.frames.mark.clone(), view: Some(h.view.clone()) }).collect();
+        w.push(Watched { name: "commands".into(), mark: self.mark.clone(), view: None });
+        if self.config.multiview {
+            w.push(Watched { name: "multiview".into(), mark: self.alive.clone(), view: None });
+        }
+        w
+    }
+
+    /// The show's MEs from now on, saved first. Another number of MEs starts the switcher again (`Ending::Restart`);
+    /// otherwise each ME whose name, size, keys, frame rate or window changed is started again in place, with its
+    /// routes, and the others go on. If one does not start, the MEs and show.json are as before.
+    fn set_mes(&mut self, mes: &Value) -> Result<(), String> {
+        let renamed = routing::save_mes(&self.routing, &self.show.state, mes)?;
+        let config = self.routing.config.clone().ok_or("no config")?;
+        let new = match config.read() {
+            Ok(c) => c.mes,
+            Err(e) => {
+                let _ = config.take_back();
+                self.show.state.rename_mes(&back(&renamed));
+                return Err(e);
+            }
+        };
+        if new.len() != self.mes.len() {
+            *self.shared.ending.lock() = Some(Ending::Restart);
+            return Ok(());
+        }
+        let old = self.config.mes.clone();
+        let changed: Vec<usize> = (0..new.len()).filter(|&i| (&old[i].name, &old[i].config, &old[i].window) != (&new[i].name, &new[i].config, &new[i].window)).collect();
+        self.rename_routes(&renamed);
+        for (k, &i) in changed.iter().enumerate() {
+            if let Err(e) = self.rebuild(i, new[i].clone()) {
+                log::warn!("ME {}: {}; the MEs go back to how they were", new[i].name, e);
+                let _ = config.take_back();
+                self.show.state.rename_mes(&back(&renamed));
+                self.rename_routes(&back(&renamed));
+                // ME i is stopped, the ones before it run with their new settings
+                let again = self.start_me(i, old[i].clone()).and_then(|_| changed[..k].iter().try_for_each(|&j| self.rebuild(j, old[j].clone())));
+                if let Err(e) = again {
+                    log::warn!("the MEs as before: {}; starting again", e);
+                    *self.shared.ending.lock() = Some(Ending::Restart);
+                }
+                self.show_mes = config.mes();
+                return Err(format!("ME {}: {} (the MEs are as before)", new[i].name, e));
+            }
+        }
+        self.show_mes = config.mes();
+        Ok(())
+    }
+
+    /// The routes in effect follow renamed MEs (old name, new name).
+    fn rename_routes(&self, renamed: &[(String, String)]) {
+        for r in self.routing.routes.lock().iter_mut() {
+            if let Some((_, new)) = renamed.iter().find(|(old, _)| *old == r.me) {
+                r.me = new.clone();
+            }
+        }
+    }
+
+    /// ME `i` stops and starts again as `spec`: its outputs closed first (a DeckLink card is free then). Err: it is
+    /// stopped (and out of `mes`).
+    fn rebuild(&mut self, i: usize, spec: MeSpec) -> Result<(), String> {
+        self.mes[i].send(Cmd::Window(None));
+        drop(self.mes.remove(i));
+        self.watchdog = None;
+        let r = self.start_me(i, spec);
+        self.watchdog = Some(watchdog::start(self.watched()));
+        r
+    }
+
+    /// ME `i` (stopped) starts as `spec`, with the routes in effect: its program and preview as they were, keys off.
+    /// The window side is told (`Switcher::rebuilt`).
+    fn start_me(&mut self, i: usize, mut spec: MeSpec) -> Result<(), String> {
+        spec.routes = self.routing.routes.lock().iter().filter(|r| r.me == spec.name).cloned().collect();
+        let settings = MeSettings {
+            rate: self.config.rate,
+            automix: false,
+            fps: spec.config.fps.unwrap_or(self.config.fps),
+            vsync: self.config.vsync,
+            show: self.show.for_me(),
+            clock: self.clock.clone(),
+            master: self.master == Some(i),
+            reader: i,
+        };
+        let (fps, own_fps, name) = (settings.fps, spec.config.fps.is_some(), spec.name.clone());
+        let h = me::start(spec.clone(), self.ports.gl, settings, self.ports.outputs.clone())?;
+        h.send(Cmd::Me(MeCommand::Brightness(self.show.state.brightness(&h.name) as f32)));
+        let w = &mut self.windows[i];
+        w.has |= h.window.is_some();
+        w.display = w.display.or(h.window.and_then(|w| w.0));
+        let info = MeInfo { name: h.name.clone(), frames: h.frames.clone(), window: h.window, window_open: w.open, fps };
+        self.fps[i] = fps;
+        self.own_fps[i] = own_fps;
+        self.config.mes[i] = spec;
+        let mut mes = self.routing.mes.clone();
+        mes[i] = (name.clone(), h.sender());
+        let o = self.routing.clone();
+        let routes = Mutex::new(o.routes.lock().clone());
+        self.routing = Arc::new(Routing { mes, routes, config: o.config.clone(), wizard: o.wizard, setup: Default::default() });
+        self.shared.mes.lock()[i] = info;
+        self.shared.senders.lock()[i] = h.sender();
+        self.shared.rebuilt.lock().push(i);
+        self.mes.insert(i, h);
+        log::info!("ME {}: started again with its new settings", name);
+        Ok(())
     }
 
     /// A saved scene (its id) goes to every ME.
@@ -628,6 +742,11 @@ impl Desk {
 }
 
 
+/// Renamed MEs (old, new) the other way round.
+fn back(renamed: &[(String, String)]) -> Vec<(String, String)> {
+    renamed.iter().map(|(old, new)| (new.clone(), old.clone())).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -636,6 +755,7 @@ mod tests {
     use crate::output::NoWindows;
     use crate::show_config::ShowConfig;
     use crate::store::testing::MemoryConfig;
+    use crate::store::ConfigStore;
     use crate::testing::{recording_outputs, test_show};
     use laterna_base_gl::{self as gl, OffscreenGlContext};
     use serde_json::json;
@@ -724,9 +844,10 @@ mod tests {
         until(&h, "recalled", |s| level(s) == Some(json!(0.5)));
     }
 
-    /// New MEs are saved, and the switcher asks to start again with them; the show's frame rate is the snapshot's.
+    /// Another number of MEs is saved, and the switcher asks to start again with them; the show's frame rate is the
+    /// snapshot's.
     #[test]
-    fn new_mes_restart_it() {
+    fn another_number_of_mes_restarts_it() {
         let _gl = gl::TEST_LOCK.lock();
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let (sw, saved) = start(&gl);
@@ -736,10 +857,52 @@ mod tests {
         until(&h, "fps", |s| s.outputs.fps == 25.0);
         assert_eq!(sw.ending(), None);
         let (tx, rx) = std::sync::mpsc::channel();
-        let mes = json!({"mes": [{"name": "A"}, {"name": "B"}]});
+        let mes = json!([{"was": "A", "name": "A", "width": 32, "height": 18}, {"was": null, "name": "B", "width": 32, "height": 18}]);
         h.send(Command::Show(ShowCommand::Mes(mes.clone(), Reply(tx))));
         assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Ok(()));
         assert_eq!(saved.saved().mes, Some(mes));
         assert_eq!(sw.ending(), Some(Ending::Restart));
+        assert!(sw.rebuilt().is_empty());
+    }
+
+    /// The same number of MEs with other settings: the ME is started again in place (a new name, size and keys), what
+    /// was on it comes back, its routes and brightness follow it; no restart.
+    #[test]
+    fn changed_mes_are_rebuilt_in_place() {
+        let _gl = gl::TEST_LOCK.lock();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
+        let (sw, saved) = start(&gl);
+        let h = sw.handle();
+        let route = Route::parse(&json!({"png": "rebuilt-a", "me": "A", "frames": []}), None).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        h.send(Command::Outputs(OutputCommand::Route(RouteRequest { routes: vec![route], windows: vec![], fps: None, trim: false }, Reply(tx))));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap().error, None);
+        h.send(Command::Me(MeId(0), MeCommand::Brightness(0.5)));
+        h.send(Command::Me(MeId(0), MeCommand::Cue(id("01-red"))));
+        until(&h, "cued", |s| rows(s).1 == Some("video/01-red".into()));
+        let frames = sw.mes()[0].frames.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mes = json!([{"was": "A", "name": "WALL", "width": 48, "height": 16, "keys": 1}]);
+        h.send(Command::Show(ShowCommand::Mes(mes, Reply(tx))));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(10)).unwrap(), Ok(()));
+        assert_eq!(sw.ending(), None, "no restart");
+        assert_eq!(sw.rebuilt(), [0]);
+        assert!(sw.rebuilt().is_empty(), "said once");
+        let me = &sw.mes()[0];
+        assert_eq!((me.name.as_str(), me.frames.width, me.frames.height), ("WALL", 48, 16));
+        assert!(!Arc::ptr_eq(&frames, &me.frames), "new frames");
+        until(&h, "rebuilt", |s| s.mes[0].name == "WALL" && s.mes[0].size == (48, 16) && s.mes[0].view.keys.len() == 1 && rows(s).1 == Some("video/01-red".into()));
+        let s = h.snapshot();
+        assert_eq!(s.outputs.routes[0].me, "WALL", "the route follows the name");
+        assert_eq!((s.state.brightness("WALL"), s.state.brightness("A")), (0.5, 1.0));
+        assert_eq!(saved.read().unwrap().mes[0].name, "WALL");
+        // it runs: cut what came back on preview
+        h.send(Command::Me(MeId(0), MeCommand::Cut));
+        until(&h, "cut", |s| rows(s).0 == Some("video/01-red".into()));
+        // the same settings again: nothing is started again
+        let (tx, rx) = std::sync::mpsc::channel();
+        h.send(Command::Show(ShowCommand::Mes(json!([{"was": "WALL", "name": "WALL", "width": 48, "height": 16, "keys": 1}]), Reply(tx))));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Ok(()));
+        assert!(sw.rebuilt().is_empty());
     }
 }

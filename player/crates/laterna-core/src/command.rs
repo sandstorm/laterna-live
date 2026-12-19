@@ -219,7 +219,8 @@ pub enum ShowCommand {
     Layer(MeId, usize),
     /// a scene saved in the editor reloads on air too, or only on preview
     ReloadOnAir(bool),
-    /// the show's MEs from now on (show.json's "mes"); the MEs start again
+    /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
+    /// starts the switcher again (`Ending::Restart`)
     Mes(Value, Reply<Result<(), String>>),
     /// what a hardware controller shows (the multiview shows it too)
     Controller(ControllerView),

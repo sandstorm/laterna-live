@@ -69,7 +69,8 @@ let s = show.snapshot();
 s.mes[0].view.pgm; s.mes[0].view.pvw;  // Option<(scene id, ..)>: on air and next
 s.mes[0].view.down;                    // outputs that failed and why; tried again as their OutputError says
 s.state.params;                        // the scenes' values, presets, buttons: what Store keeps
-switcher.ending();                     // Some(Restart) once new MEs are saved, Some(Measured) after a measuring run
+switcher.ending();                     // Some(Restart) once another number of MEs is saved, Some(Measured) after a measuring run
+switcher.rebuilt();                    // MEs started again in place with new settings (name, size, keys, fps): new frames
 ```
 
 ## Example: one ME plays a scene into an output

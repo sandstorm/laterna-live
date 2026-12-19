@@ -55,6 +55,8 @@ struct State {
     read: Vec<[Fence; RING]>,
     /// per frame: a flag the producer passes along (an ME: the frame has a preview)
     flag: [bool; RING],
+    /// the producer is going: no frame is handed out any more
+    closed: bool,
 }
 
 pub struct FrameRing {
@@ -63,7 +65,7 @@ pub struct FrameRing {
 
 impl Default for FrameRing {
     fn default() -> FrameRing {
-        FrameRing { state: Mutex::new(State { latest: None, reading: vec![], written: [Fence::NONE; RING], read: vec![], flag: [false; RING] }) }
+        FrameRing { state: Mutex::new(State { latest: None, reading: vec![], written: [Fence::NONE; RING], read: vec![], flag: [false; RING], closed: false }) }
     }
 }
 
@@ -93,6 +95,9 @@ impl FrameRing {
     /// it is written. None before the first frame.
     pub fn acquire(&self, g: &Gl, reader: usize) -> Option<(usize, bool)> {
         let mut s = self.state.lock();
+        if s.closed {
+            return None;
+        }
         let i = s.latest?;
         if s.reading.len() <= reader {
             s.reading.resize(reader + 1, None);
@@ -113,6 +118,21 @@ impl FrameRing {
         } else {
             let mut f = f;
             f.delete(g);
+        }
+    }
+
+    /// The producer is going (its textures go next): waits until no consumer reads a frame (a second at most), then
+    /// hands out none any more. Without a GL turn held: a consumer releases with one.
+    pub fn close(&self) {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        loop {
+            let mut s = self.state.lock();
+            if s.reading.iter().all(|r| r.is_none()) || std::time::Instant::now() >= until {
+                s.closed = true;
+                return;
+            }
+            drop(s);
+            std::thread::sleep(std::time::Duration::from_millis(2));
         }
     }
 

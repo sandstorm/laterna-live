@@ -103,16 +103,15 @@ pub fn save_fps(o: &Routing, fps: f64) -> Result<(), String> {
     o.config.as_ref().map_or(Ok(()), |c| c.save_fps(fps))
 }
 
-/// The show's MEs from now on (`mes`: as `ConfigStore::mes` has them): saved; the renamed keep their state. The switcher then
-/// starts again.
-pub fn save_mes(o: &Routing, state: &crate::state::State, mes: &Value) -> Result<(), String> {
+/// The show's MEs from now on (`mes`: as `ConfigStore::mes` has them): saved; the renamed (old, new) keep their state.
+pub fn save_mes(o: &Routing, state: &crate::state::State, mes: &Value) -> Result<Vec<(String, String)>, String> {
     if o.setup.running() {
         return Err("the DeckLink setup is running".into());
     }
     let config = o.config.as_ref().ok_or("the show's config is not saved: changes to the MEs need one")?;
     let renamed = config.save_mes(mes)?;
     state.rename_mes(&renamed);
-    Ok(())
+    Ok(renamed)
 }
 
 #[cfg(test)]

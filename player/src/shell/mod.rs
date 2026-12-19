@@ -275,6 +275,10 @@ impl Shell {
             Some(Ending::Restart) => self.restart = true,
             None => {}
         }
+        let rebuilt = r.switcher.rebuilt();
+        if !rebuilt.is_empty() {
+            self.mes_rebuilt(&rebuilt);
+        }
         if self.restart {
             crate::restart::again();
             self.quit = true;

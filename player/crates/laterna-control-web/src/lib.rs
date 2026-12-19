@@ -417,11 +417,14 @@ fn handle(mut req: Request, web: &Web) {
             let v = body(&mut req);
             json_response(req, &web.message(parse::identify(&v).map(|a| Command::Outputs(OutputCommand::Identify(a)))));
         }
-        // the show's MEs from now on (show.json); the show starts again
+        // the show's MEs from now on (show.json): changed ones start again in place, another number restarts the show
         "/api/mes" if post => {
             let v = body(&mut req);
             let r = match web.ask(|r| Command::Show(ShowCommand::Mes(v["mes"].clone(), r))).and_then(|r| r) {
-                Ok(()) => json!({"ok": true}),
+                Ok(()) => {
+                    MES_SAVED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    json!({"ok": true})
+                }
                 Err(e) => json!({"ok": false, "error": e}),
             };
             json_response(req, &r);
@@ -456,10 +459,15 @@ fn handle(mut req: Request, web: &Web) {
     }
 }
 
-/// This run of the process (Setup, waiting for the next one, sees it change).
+/// MEs saved from Setup in this run (those that changed were started again in place).
+static MES_SAVED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// This run of the process and its MEs: Setup, waiting for new MEs (the next process, or MEs started again in
+/// place) sees it change.
 fn run_id() -> u64 {
     static ID: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-    *ID.get_or_init(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64))
+    let start = *ID.get_or_init(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64));
+    start + MES_SAVED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Which UI this program serves: an open Operate loads itself again when it meets another.

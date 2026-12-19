@@ -610,6 +610,8 @@ impl Me {
         for d in self.keys.iter_mut() {
             drop(d.src.take());
         }
+        // the multiview lets go of this ME's frames before their textures go
+        self.frames.ring.close();
         self.program.loading.clear();
         crate::source::join_orphans();
         let _turn = self.gl.turn();
