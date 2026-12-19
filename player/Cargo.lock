@@ -1202,6 +1202,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "laterna-algo-spectrum"
+version = "0.1.0"
+dependencies = [
+ "rustfft",
+]
+
+[[package]]
 name = "laterna-base-gl"
 version = "0.1.0"
 
@@ -1211,6 +1218,7 @@ version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "gltf",
+ "laterna-algo-spectrum",
  "laterna-base-gl",
  "laterna-content",
  "laterna-core-tmp",
@@ -1236,7 +1244,6 @@ dependencies = [
  "image-webp",
  "laterna-base-gl",
  "moxcms",
- "rustfft",
  "zune-core",
  "zune-jpeg",
  "zune-png",
@@ -1246,6 +1253,7 @@ dependencies = [
 name = "laterna-isf"
 version = "0.1.0"
 dependencies = [
+ "laterna-algo-spectrum",
  "laterna-base-gl",
  "laterna-content",
  "laterna-core-tmp",

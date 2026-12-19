@@ -10,6 +10,7 @@ default = ["video"]
 video = ["laterna-core-tmp/video"]
 
 [dependencies]
+laterna-algo-spectrum = { path = "../laterna-algo-spectrum" }
 laterna-base-gl = { path = "../laterna-base-gl" }
 laterna-content = { path = "../laterna-content" }
 laterna-core-tmp = { path = "../laterna-core-tmp", default-features = false }

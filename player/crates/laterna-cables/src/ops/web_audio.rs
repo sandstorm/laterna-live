@@ -2,7 +2,8 @@
 //! AudioAnalyzer_v2 (FFT / waveform arrays). Audio node ports carry `audio::AudioNode`; see audio.rs
 //! for the device choice and the analyser maths.
 
-use crate::audio::{Analyser, AudioNode};
+use crate::audio::AudioNode;
+use laterna_algo_spectrum::Analyser;
 use crate::audio;
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;

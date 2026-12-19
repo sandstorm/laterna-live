@@ -3,9 +3,9 @@
 # outputs, editor backend), and dev/laterna-render (renders for conformance, thumbnails, stills; content crates only).
 # The binary and target/ stay here.
 [workspace]
-members = ["crates/laterna-base-gl", "crates/laterna-content", "crates/laterna-core-tmp", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
+members = ["crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-content", "crates/laterna-core-tmp", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 # cargo build / test in player/ cover them all
-default-members = [".", "crates/laterna-base-gl", "crates/laterna-content", "crates/laterna-core-tmp", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
+default-members = [".", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-content", "crates/laterna-core-tmp", "crates/laterna-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 
 [package]
 name = "laterna"
