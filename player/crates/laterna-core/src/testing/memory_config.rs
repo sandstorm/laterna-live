@@ -84,7 +84,7 @@ impl ConfigStore for MemoryConfig {
     }
 }
 
-/// An ME as the setup page sends it (`{"was", "name", "width", "height", "keys", "fps"}`): the old one's routes (on
+/// An ME as `save_mes` takes it (`{"was", "name", "width", "height", "keys", "fps"}`): the old one's routes (on
 /// the new name) and window, the new settings.
 fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
     let name = me["name"].as_str().ok_or("an ME without a name")?.to_string();

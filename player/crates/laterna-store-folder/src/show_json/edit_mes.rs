@@ -1,4 +1,4 @@
-//! `edit_mes`: show.json with the MEs the setup page sends. What else an ME has stays; its outputs and the clock
+//! `edit_mes`: show.json with the MEs asked for. What else an ME has stays; its outputs and the clock
 //! follow a new name; those of a removed ME go.
 
 use serde_json::{json, Map, Value};
