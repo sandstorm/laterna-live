@@ -11,7 +11,7 @@ use std::ffi::c_void;
 use std::time::{Duration, Instant};
 
 use clap::Parser;
-use laterna_cables::Patch;
+use laterna_content_cables::Patch;
 use laterna_base_gl::{self as gl, GLenum, GLint, GLuint, Gl, Context};
 
 /// The frame protocol's clock base (docs/protocol.md).

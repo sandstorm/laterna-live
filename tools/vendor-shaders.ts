@@ -1,4 +1,4 @@
-// Copies shader sources from the pinned cables checkout into player/crates/laterna-cables/shaders: the CGL default
+// Copies shader sources from the pinned cables checkout into player/crates/laterna-content-cables/shaders: the CGL default
 // vertex shader, op attachments into ops/<op>/, generated CGL shader libs into lib/*.glsl,
 // and writes README.md with the source commit. Run after bumping .deps/cables or porting a new op.
 //   node tools/vendor-shaders.ts
@@ -34,7 +34,7 @@ export const VENDORED_OPS = [
 ];
 
 const ops = new OpSource(paths.cablesSrc);
-const out = join(paths.root, "player", "crates", "laterna-cables", "shaders");
+const out = join(paths.root, "player", "crates", "laterna-content-cables", "shaders");
 copyFileSync(join(paths.cablesSrc, "corelibs", "cgl", "cgl_shader_default_glsl.vert"), join(out, "default.vert"));
 rmSync(join(out, "ops"), { recursive: true, force: true });
 for (const name of VENDORED_OPS) {

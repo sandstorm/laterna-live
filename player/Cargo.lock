@@ -1179,8 +1179,8 @@ dependencies = [
  "gltf",
  "laterna-base-gl",
  "laterna-base-media",
- "laterna-cables",
  "laterna-content",
+ "laterna-content-cables",
  "laterna-core",
  "laterna-isf",
  "laterna-shadertoy",
@@ -1228,7 +1228,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "laterna-cables"
+name = "laterna-content"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "laterna-content-cables"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
@@ -1241,13 +1248,6 @@ dependencies = [
  "serde_json",
  "ttf-parser",
  "zune-inflate",
-]
-
-[[package]]
-name = "laterna-content"
-version = "0.1.0"
-dependencies = [
- "serde_json",
 ]
 
 [[package]]
@@ -1275,8 +1275,8 @@ dependencies = [
  "clap",
  "laterna-base-gl",
  "laterna-base-media",
- "laterna-cables",
  "laterna-content",
+ "laterna-content-cables",
  "laterna-isf",
  "laterna-shadertoy",
  "serde_json",

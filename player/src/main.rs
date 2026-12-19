@@ -28,7 +28,7 @@ mod paths;
 #[cfg(feature = "live")]
 mod gpu_timer;
 
-use laterna_cables::{engine, ops};
+use laterna_content_cables::{engine, ops};
 use laterna_base_gl::{self as gl, pack};
 use laterna_base_media::{audio, image, png};
 use laterna_core::mixer;

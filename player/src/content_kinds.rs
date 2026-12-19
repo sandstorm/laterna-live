@@ -2,7 +2,7 @@
 //! (`<name>.fs`) or Shadertoy code (`image.glsl`). Used by the switcher's scene threads and by laterna-render (which
 //! includes this file).
 
-use laterna_cables::Patch;
+use laterna_content_cables::Patch;
 use laterna_content::Content;
 use laterna_base_gl::Context;
 

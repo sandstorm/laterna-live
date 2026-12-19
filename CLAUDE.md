@@ -45,7 +45,7 @@ mise run bench                # JS vs native frame times (needs a GPU machine to
 node conformance/reference.ts --suite ops --only <case-id>   # one case, reference side
 node conformance/native.ts    --suite ops --only <case-id>   # one case, native side
 node conformance/report.ts    # → out/report/index.html + results.json
-node tools/vendor-shaders.ts  # copy op shader attachments from .deps/cables into player/crates/laterna-cables/shaders (add op names in the list)
+node tools/vendor-shaders.ts  # copy op shader attachments from .deps/cables into player/crates/laterna-content-cables/shaders (add op names in the list)
 cd player && cargo test --release
 CONF_DEBUG_EVAL='<js expr>' node conformance/reference.ts --only <id>   # print a JS value from the reference page after the last frame
 CONF_TRACE_RANDOM=1 node conformance/reference.ts --only <id> --force   # Math.random draws by caller (reference); the player prints its counts per frame with the same variable
@@ -62,10 +62,10 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 ## Porting an op (the loop)
 
 1. Read the JS source: `.deps/cables/src/ops/base/<ObjName>/<ObjName>.js` (+ `att_*` shader attachments).
-2. Port 1:1 into the module of the op's namespace (`Ops.Gl.ImageCompose.Blur` → `player/crates/laterna-cables/src/ops/gl/image_compose/`): create ports in the **same order and names** as the JS
+2. Port 1:1 into the module of the op's namespace (`Ops.Gl.ImageCompose.Blur` → `player/crates/laterna-content-cables/src/ops/gl/image_compose/`): create ports in the **same order and names** as the JS
    (`b.in_float("name", default)` …), defaults identical, `b.random()` where JS calls Math.random at construction.
    Logic in `changed` (onChange), `triggered` (onTriggered), `anim_frame` (onAnimFrame), `patch_loaded`.
-3. Shaders: add the op to `tools/vendor-shaders.ts`, run it, `shader!("ops/<Op>/<file>")` (files under `player/crates/laterna-cables/shaders/`).
+3. Shaders: add the op to `tools/vendor-shaders.ts`, run it, `shader!("ops/<Op>/<file>")` (files under `player/crates/laterna-content-cables/shaders/`).
    `Shader::add_uniform` skips declarations already in the source; `toggle_define` for `#define`s.
 4. Register in the `register` fn of the same module (a new module: add it to its folder's `mod.rs`).
 5. Add a case in `conformance/cases/index.ts` (PatchBuilder: `p.op`, `p.link`, `p.animate` for keyframes;
@@ -93,10 +93,10 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - `player/Cargo.lock` is committed. `mise run deps` also pins Chrome for Testing (reference browser) and, on macOS,
   ANGLE (`.deps/angle`); `player:build` copies ANGLE next to the binary, where `gl.rs` looks first.
 - `out/` holds generated references/reports (not needed; regenerate).
-- The original shaders in `player/crates/laterna-cables/shaders/` are copied unchanged from cables (MIT).
+- The original shaders in `player/crates/laterna-content-cables/shaders/` are copied unchanged from cables (MIT).
 - `player/` is a Cargo workspace: `crates/laterna-core` (GL, the `Content` trait, images, audio, video, mixer, output
-  packing), the content crates `crates/laterna-cables` (cables.gl in Rust: engine, ops, shaders), `crates/laterna-isf` and
+  packing), the content crates `crates/laterna-content-cables` (cables.gl in Rust: engine, ops, shaders), `crates/laterna-isf` and
   `crates/laterna-shadertoy`, the `laterna` binary (switcher, outputs, editor backend) and `dev/laterna-render` (render, bench, list-ops; content
   crates only). Diagnostics are cargo examples (`examples/gpu-probe.rs`, `examples/syphon-grab.rs`). Content crates depend
-  only on `laterna-core`; laterna-cables imports its modules under the old paths (`crate::gl`, `crate::image`, …).
+  only on `laterna-core`; laterna-content-cables imports its modules under the old paths (`crate::gl`, `crate::image`, …).
   `cargo test` in `player/` runs them all.

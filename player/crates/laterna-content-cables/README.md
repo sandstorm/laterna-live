@@ -1,4 +1,4 @@
-# laterna-cables
+# laterna-content-cables
 
 cables.gl rebuilt in Rust, without a JavaScript engine. It loads a cables patch (`patch.json`) and runs it as
 Laterna Live content. Every op is a 1:1 port of cables' JS op; the conformance suite compares the frames with the
@@ -30,7 +30,7 @@ real cables runtime in Chrome.
 - **`shader!("ops/<Op>/att_x.frag")`** (crate-internal macro): `include_str!` of a file under `shaders/`, from any module.
 
 ```rust
-use laterna_cables::engine::{Builder, Engine, Op, PortId};
+use laterna_content_cables::engine::{Builder, Engine, Op, PortId};
 
 struct Double { input: PortId, out: PortId }
 
@@ -51,7 +51,7 @@ Loading and drawing a patch:
 
 ```rust
 let ctx = laterna_core::gl::Headless::new(640, 360)?;
-let (mut patch, report) = laterna_cables::Patch::load(&ctx, "patch.json", None, 10.0)?;
+let (mut patch, report) = laterna_content_cables::Patch::load(&ctx, "patch.json", None, 10.0)?;
 patch.frame(1.0, ctx.fbo); // via Content
 ```
 

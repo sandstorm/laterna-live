@@ -4,7 +4,7 @@
 //! stills, ProRes renders, the corpus op table. It links only the content crates, not the switcher.
 
 use clap::{Args, Parser, Subcommand};
-use laterna_cables::{engine, ops, Patch};
+use laterna_content_cables::{engine, ops, Patch};
 use laterna_base_gl::{self as gl, Context};
 use laterna_base_media::png;
 use std::time::Instant;
