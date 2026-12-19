@@ -1,4 +1,4 @@
-//! Ops.Array.ParseArray_v2 (legacy) and Ops.Array.StringToArray_v2
+//! Ops.Array.StringToArray_v2 / _v3; its `StringToArray` also runs Ops.Array.ParseArray_v2 (legacy)
 
 use std::rc::Rc;
 use crate::engine::{Builder, Engine, Op, PortId, Value};

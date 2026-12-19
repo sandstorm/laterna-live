@@ -1,4 +1,4 @@
-//! Ops.Trigger.TriggerOnChangeString / Ops.Value.TriggerOnChangeNumber (legacy)
+//! Ops.Trigger.TriggerOnChangeString; its `TriggerOnChange` also runs Ops.Value.TriggerOnChangeNumber (legacy)
 
 use crate::engine::{Builder, Engine, Op, PortId};
 

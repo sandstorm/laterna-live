@@ -1,4 +1,4 @@
-//! Ops.Math.Modulo / Abs, Ops.Math.Compare.Equals, Ops.Number.Integer, Ops.Boolean.Not
+//! Ops.Math.Modulo
 
 use crate::engine::{Builder, Engine, Op, PortId};
 
