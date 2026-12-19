@@ -40,7 +40,7 @@ const CONTROL_HTML: &str = include_str!("control.html");
 const OUTPUTS_HTML: &str = include_str!("outputs.html");
 
 /// GET /api/outputs: the MEs, the routing, the DeckLink devices there are.
-fn outputs_state(shared: &Shared) -> Value {
+fn outputs_state(shared: &WebContext) -> Value {
     let routes = shared.routing.routes.lock().unwrap().iter().map(|r| r.to_json()).collect::<Vec<_>>();
     let devices = (shared.routing.devices)().into_iter().map(|(i, name, modes)| json!({"id": i, "name": name, "modes": modes})).collect::<Vec<_>>();
     json!({
@@ -63,7 +63,7 @@ fn outputs_state(shared: &Shared) -> Value {
 /// POST /api/outputs {"routes": [...]}: applies the routing to the running MEs, then saves it in show.json.
 /// With "fps": the show's frame rate from now on, too.
 /// {"retry": true} instead: the outputs that failed are tried again now (the routing stays).
-fn set_outputs(shared: &Shared, v: &Value) -> Value {
+fn set_outputs(shared: &WebContext, v: &Value) -> Value {
     if shared.setup.running() {
         return json!({"ok": false, "error": "the DeckLink setup is running"});
     }
@@ -144,7 +144,7 @@ fn set_outputs(shared: &Shared, v: &Value) -> Value {
 
 /// POST /api/identify {"outputs": [{"output": a route, "lines": [name, connection], "flash": bool}]}: these show the test image for the
 /// next moment, all others their feeds (identify.rs); the page repeats it as long as it wants it.
-fn identify(shared: &Shared, v: &Value) -> Value {
+fn identify(shared: &WebContext, v: &Value) -> Value {
     let line = |v: &Value| v.as_str().unwrap_or_default().chars().take(60).collect::<String>();
     let asked: Result<Vec<_>, String> = v["outputs"].as_array().into_iter().flatten().map(|o| Ok(super::identify::Ask { route: Route::parse(&o["output"], None)?, lines: [line(&o["lines"][0]), line(&o["lines"][1])], flash: o["flash"] == true })).collect();
     match asked {
@@ -159,7 +159,7 @@ fn identify(shared: &Shared, v: &Value) -> Value {
 }
 
 /// POST /api/mes {"mes": [...]}: the show's MEs from now on (me_config.rs); the switcher starts again.
-fn set_mes(shared: &Shared, v: &Value) -> Value {
+fn set_mes(shared: &WebContext, v: &Value) -> Value {
     if shared.setup.running() {
         return json!({"ok": false, "error": "the DeckLink setup is running"});
     }
@@ -177,7 +177,7 @@ fn set_mes(shared: &Shared, v: &Value) -> Value {
 }
 
 /// The MEs as show.json has them (for their settings).
-fn show_mes(shared: &Shared) -> Option<Value> {
+fn show_mes(shared: &WebContext) -> Option<Value> {
     let v: Value = serde_json::from_str(&std::fs::read_to_string(shared.routing.show_file.as_ref()?).ok()?).ok()?;
     let mes = v["mes"].as_array().or(v["buses"].as_array())?;
     Some(json!({"fps": v["fps"], "mes": mes.iter().map(|m| json!({"name": m["name"].as_str().or(m["folder"].as_str()), "keys": m["keys"], "fps": m["fps"]})).collect::<Vec<_>>()}))
@@ -191,7 +191,7 @@ fn run_id() -> u64 {
 
 /// Applies a routing and saves it: {"ok", "saved" | "error", "partly": the outputs that opened run}.
 /// `windows`: the MEs whose output window changes, as show.json has it (null: none any more).
-pub fn put_routes(shared: &Shared, routes: &[Route], windows: &Map<String, Value>) -> Value {
+pub fn put_routes(shared: &WebContext, routes: &[Route], windows: &Map<String, Value>) -> Value {
     let applied = super::me::apply_routes(&shared.routing.mes, routes);
     if let Err(e) = &applied {
         // nothing applied when the routing itself is wrong; else the outputs that opened run
@@ -211,7 +211,7 @@ pub fn put_routes(shared: &Shared, routes: &[Route], windows: &Map<String, Value
 }
 
 /// POST /api/setup {"start": true, "simulate": bool} | {"n": question, "answer": {..}} | {"cancel": true}: what to show now.
-pub fn setup_request(shared: &Arc<Shared>, v: &Value) -> Value {
+pub fn setup_request(shared: &Arc<WebContext>, v: &Value) -> Value {
     if v["start"] == true {
         if let Err(e) = super::decklink_wizard::start(shared, v["simulate"] == true) {
             return json!({"error": e});
@@ -296,7 +296,8 @@ pub struct Routing {
     pub wizard: Option<super::decklink_wizard::Wizard>,
 }
 
-pub struct Shared {
+/// What the web server works with: the MEs, the pool, the log and the switches it reads and sets.
+pub struct WebContext {
     pub routing: Routing,
     /// the DeckLink wizard's run
     pub setup: super::decklink_wizard::Setup,
@@ -337,7 +338,7 @@ pub fn port_free(addr: &str, wait: std::time::Duration) -> Result<(), String> {
 }
 
 /// Starts the server; returns the address to print (with the PIN) and the port.
-pub fn start(addr: &str, pin: String, editor: Option<Backend>, shared: Arc<Shared>, acts: Sender<WebAct>) -> Result<(String, u16), String> {
+pub fn start(addr: &str, pin: String, editor: Option<Backend>, shared: Arc<WebContext>, acts: Sender<WebAct>) -> Result<(String, u16), String> {
     let server = Server::http(addr).map_err(|e| format!("web: {}: {}", addr, e))?;
     let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(8600);
     let host = if addr.starts_with("127.") || addr.starts_with("localhost") { "127.0.0.1".to_string() } else { lan_ip().unwrap_or_else(|| "127.0.0.1".into()) };
@@ -424,7 +425,7 @@ fn cookie_pin(req: &Request) -> Option<String> {
 }
 
 /// One page's WebSocket: the PIN in the address, then the state whenever it changed, and its messages.
-fn socket(stream: std::net::TcpStream, pin: &str, shared: &Shared, acts: &Sender<WebAct>, editor: bool) {
+fn socket(stream: std::net::TcpStream, pin: &str, shared: &WebContext, acts: &Sender<WebAct>, editor: bool) {
     use tungstenite::handshake::server::{ErrorResponse, Request as WsRequest, Response as WsResponse};
     let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
     let _ = stream.set_nodelay(true);
@@ -472,7 +473,7 @@ fn socket(stream: std::net::TcpStream, pin: &str, shared: &Shared, acts: &Sender
 
 /// A message from the page's socket: {"act": {"me", "action", "index", "key"}} or {"layout": {…}}; an answer
 /// only for an error.
-fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
+fn message(shared: &WebContext, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
     if let Some(a) = v.get("act") {
         let r = act(a, acts);
         return (r["ok"] != true).then_some(r);
@@ -552,7 +553,7 @@ fn act(v: &Value, acts: &Sender<WebAct>) -> Value {
 /// The largest image the page may upload.
 const MAX_UPLOAD: u64 = 32 << 20;
 
-fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<Shared>, acts: &Sender<WebAct>, page: &str) {
+fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<WebContext>, acts: &Sender<WebAct>, page: &str) {
     let url = req.url().to_string();
     let path = url.split(['?', '#']).next().unwrap_or("").to_string();
     let query_pin = editor::query(&url, "pin");
@@ -763,7 +764,7 @@ const SHARE_STATE: std::time::Duration = std::time::Duration::from_millis(30);
 
 /// The state as JSON text, built at most every SHARE_STATE however many pages are open; `fresh`: built now (the page
 /// changed something and shall see it).
-fn state_text(shared: &Shared, editor: bool, fresh: bool) -> Arc<str> {
+fn state_text(shared: &WebContext, editor: bool, fresh: bool) -> Arc<str> {
     // held during the build: another page waits for this one instead of building its own
     let mut built = shared.built.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((_, text)) = built.as_ref().filter(|(t, _)| !fresh && t.elapsed() < SHARE_STATE) {
@@ -774,7 +775,7 @@ fn state_text(shared: &Shared, editor: bool, fresh: bool) -> Arc<str> {
     text
 }
 
-fn state(shared: &Shared, editor: bool) -> Value {
+fn state(shared: &WebContext, editor: bool) -> Value {
     let pool = &shared.pool;
     let entries: Vec<Value> = pool
         .entries()
@@ -877,13 +878,13 @@ pub mod tests {
     use super::*;
 
     /// A switcher with one ME and an empty patch.
-    pub fn shared_with(me: &str, tx: std::sync::mpsc::Sender<super::super::me::Cmd>) -> Shared {
+    pub fn shared_with(me: &str, tx: std::sync::mpsc::Sender<super::super::me::Cmd>) -> WebContext {
         static N: AtomicUsize = AtomicUsize::new(0);
         let root = std::env::temp_dir().join(format!("cn-shared-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
         std::fs::create_dir_all(root.join("one")).unwrap();
         std::fs::write(root.join("one").join("patch.json"), "{}").unwrap();
         let groups = vec![super::super::pool::Group { name: "G".into(), folder: root.clone(), restart: None }];
-        Shared {
+        WebContext {
             routing: Routing { mes: vec![(me.into(), tx)], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
             setup: Default::default(),
             mes: vec![],
@@ -971,7 +972,7 @@ pub mod tests {
         let groups = vec![super::super::pool::Group { name: "LED".into(), folder: root.join("led"), restart: None }];
         let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
         let view = Arc::new(Mutex::new(MeView { pgm: Some(("led/a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
-        let shared = Shared {
+        let shared = WebContext {
             routing: Routing { mes: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
             setup: Default::default(),
             mes: vec![MeInfo { name: "LED".into(), size: (768, 256), view }],
@@ -1043,7 +1044,7 @@ pub mod tests {
     fn state_cost() {
         let root = PathBuf::from(std::env::var("LATERNA_SHOW").unwrap());
         let groups = std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()).map(|e| super::super::pool::Group { name: e.file_name().to_string_lossy().into(), folder: e.path(), restart: None }).collect();
-        let shared = Shared {
+        let shared = WebContext {
             routing: Routing { mes: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
             setup: Default::default(),
             mes: vec![],

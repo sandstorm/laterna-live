@@ -561,7 +561,7 @@ impl App {
             } else {
                 (None, None)
             };
-            let shared = Arc::new(web::Shared {
+            let shared = Arc::new(web::WebContext {
                 routing: web::Routing {
                     mes: mes.iter().map(|b| (b.h.name.clone(), b.h.sender())).collect(),
                     routes: Mutex::new(routes),

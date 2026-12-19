@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use super::me;
 use super::route::{describe, Feed, Route, Sink};
-use super::web::{put_routes, Shared};
+use super::web::{put_routes, WebContext};
 
 /// Runs the wizard (with a simulated card): asks the page question by question; what the page chose at the end.
 pub type Wizard = fn(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String>;
@@ -107,7 +107,7 @@ impl Setup {
 }
 
 /// Starts the wizard in a thread of its own. `simulate`: a made-up card; nothing of the show changes.
-pub fn start(shared: &Arc<Shared>, simulate: bool) -> Result<(), String> {
+pub fn start(shared: &Arc<WebContext>, simulate: bool) -> Result<(), String> {
     let wizard = shared.routing.wizard.ok_or("built without DeckLink")?;
     {
         let mut s = shared.setup.lock();
@@ -138,7 +138,7 @@ fn is_card(r: &Route) -> bool {
     matches!(r.sink, Sink::DeckLink(_))
 }
 
-fn run(shared: &Shared, wizard: Wizard, simulate: bool) -> Result<String, String> {
+fn run(shared: &WebContext, wizard: Wizard, simulate: bool) -> Result<String, String> {
     let mes = &shared.routing.mes;
     let old = shared.routing.routes.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let closes = !simulate && old.iter().any(is_card);
@@ -210,7 +210,7 @@ mod tests {
     use crate::live::web::tests::shared_with;
 
     /// An ME "A" that writes down each routing it gets, and a show with two DeckLink outputs and a Syphon one.
-    fn show(wizard: Wizard) -> (Arc<Shared>, Arc<Mutex<Vec<String>>>) {
+    fn show(wizard: Wizard) -> (Arc<WebContext>, Arc<Mutex<Vec<String>>>) {
         let (tx, rx) = std::sync::mpsc::channel();
         let got: Arc<Mutex<Vec<String>>> = Default::default();
         let g = got.clone();
@@ -233,7 +233,7 @@ mod tests {
         (Arc::new(s), got)
     }
 
-    fn until(shared: &Shared, what: &str, f: impl Fn(&Value) -> bool) -> Value {
+    fn until(shared: &WebContext, what: &str, f: impl Fn(&Value) -> bool) -> Value {
         let end = Instant::now() + Duration::from_secs(10);
         loop {
             let p = shared.setup.page();
