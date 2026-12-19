@@ -21,13 +21,13 @@ type LoadSecond = [number, number, number, number, number];
 /** the load of each ME, a value a second for the last minute (this page's own record), by ME name */
 const loads = new Map<string, LoadSecond[]>();
 
-const secondsAgo = (s: number) => (s ? `${s} s ago` : "now");
+const secondsAgo = (seconds: number) => (seconds ? `${seconds} s ago` : "now");
 const thisSecond = () => Math.floor(Date.now() / 1000);
 
 /** the last minute of the ME's load */
 function lastMinute(me: Me): LoadSecond[] {
   const now = thisSecond();
-  return (loads.get(me.name) ?? []).filter(([s]) => now - s < 60);
+  return (loads.get(me.name) ?? []).filter(([second]) => now - second < 60);
 }
 
 /** Records this second's load of the ME, for the sparkline. */
@@ -82,31 +82,31 @@ function loadLine(me: Me, health: Health): HTMLElement {
   const now = thisSecond();
   const used = health.headroom != null ? 1 - health.headroom : null;
   const past = lastMinute(me);
-  const x = (s: number) => 238 - (now - s) * 4;
-  const y = (u: number) => 28 - Math.min(1, u) * 26;
+  const x = (second: number) => 238 - (now - second) * 4;
+  const y = (used: number) => 28 - Math.min(1, used) * 26;
   const marks: SVGElement[] = [svg`<line x1="0" x2="240" y1="2" y2="2" stroke="#5a5a5a" stroke-dasharray="2 3" />`];
-  for (const [s, , ...parts] of past) {
+  for (const [second, , ...parts] of past) {
     let top = 28;
-    parts.forEach((u, k) => {
-      const height = Math.min(u * 26, top - 2);
+    parts.forEach((part, k) => {
+      const height = Math.min(part * 26, top - 2);
       if (height <= 0) return;
       top -= height;
-      const bar = svg`<rect x=${x(s) - 2} width="4" y=${top.toFixed(1)} height=${height.toFixed(1)} fill=${GPU_PARTS[k].color} />`;
-      marks.push(withTip(bar, `${secondsAgo(now - s)}: ${GPU_PARTS[k].name} ${percent(u)}`));
+      const bar = svg`<rect x=${x(second) - 2} width="4" y=${top.toFixed(1)} height=${height.toFixed(1)} fill=${GPU_PARTS[k].color} />`;
+      marks.push(withTip(bar, `${secondsAgo(now - second)}: ${GPU_PARTS[k].name} ${percent(part)}`));
     });
   }
   // the fullest part, where that is not the GPU
   let path = "";
-  past.forEach(([s, u, ...parts], i) => {
-    const gpu = parts.reduce((a, c) => a + c, 0);
-    if (u <= gpu + 0.02) return;
-    const continues = path && s - past[i - 1][0] < 4;
-    path += `${continues ? "L" : "M"}${x(s)} ${y(u).toFixed(1)}`;
+  past.forEach(([second, total, ...parts], i) => {
+    const gpu = parts.reduce((sum, part) => sum + part, 0);
+    if (total <= gpu + 0.02) return;
+    const continues = path && second - past[i - 1][0] < 4;
+    path += `${continues ? "L" : "M"}${x(second)} ${y(total).toFixed(1)}`;
   });
   if (path) marks.push(svg`<path d=${path} fill="none" stroke="#e6e6e6" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />`);
 
   const lastFive = past.slice(-5);
-  const meanOf = (k: number) => lastFive.reduce((a, v) => a + v[k], 0) / (lastFive.length || 1);
+  const meanOf = (k: number) => lastFive.reduce((sum, second) => sum + second[k], 0) / (lastFive.length || 1);
   const mean = meanOf(1);
   const value = used == null ? "–" : (mean >= 0.9 ? "⚠ " : "") + percent(mean);
   let note: string | Node[];
@@ -116,14 +116,15 @@ function loadLine(me: Me, health: Health): HTMLElement {
   return sparkline("Load · last minute", loadHint(health), marks, value, note);
 }
 
+/** The load's tooltip: what it shows, and its parts now. */
 function loadHint(health: Health): string {
   const hint =
     "how much of a frame's time is used; at the dashed line (100 %) frames drop. Red: the patches on air, green: preview, grey: the mixer and the rest (all GPU); a white line: the CPU, where it is the limit. With little to do the Mac slows its GPU down, so a light patch can show 30 % too";
-  const l = health.load;
-  if (!l) return hint;
-  const gpu = l.gpu != null ? percent(l.gpu) + " (all patches and MEs)" : "not measured";
-  const waiting = percent(Math.max(0, l.patch - l.patchWork));
-  return hint + `\n\nGPU ${gpu}\npatch ${percent(l.patch)} (computing ${percent(l.patchWork)}, waiting ${waiting})\nmixer CPU ${percent(l.mixer)}`;
+  const load = health.load;
+  if (!load) return hint;
+  const gpu = load.gpu != null ? percent(load.gpu) + " (all patches and MEs)" : "not measured";
+  const waiting = percent(Math.max(0, load.patch - load.patchWork));
+  return hint + `\n\nGPU ${gpu}\npatch ${percent(load.patch)} (computing ${percent(load.patchWork)}, waiting ${waiting})\nmixer CPU ${percent(load.mixer)}`;
 }
 
 /** Why it does not play well, in words. */
@@ -147,8 +148,8 @@ function healthLine(me: Me, health: Health): HTMLElement {
 }
 
 /** The health of every ME (behind ⋯). */
-export function renderHealth(s: UiState): void {
-  const lines = s.mes.flatMap((me) => {
+export function renderHealth(state: UiState): void {
+  const lines = state.mes.flatMap((me) => {
     if (!me.health) return [];
     return [html`<h4>${me.name} · ${me.size[0]}×${me.size[1]} · ${me.fps.toFixed(0)} fps</h4>`, healthLine(me, me.health)];
   });
@@ -156,31 +157,31 @@ export function renderHealth(s: UiState): void {
 }
 
 /** the cost shown: the larger of CPU and GPU time, whichever the frame waits for */
-const frameMs = (c: Cost) => Math.max(c.ms, c.gpuMs ?? 0);
-const gpuText = (c: Cost) => (c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured");
+const frameMs = (cost: Cost) => Math.max(cost.ms, cost.gpuMs ?? 0);
+const gpuText = (cost: Cost) => (cost.gpuMs != null ? cost.gpuMs.toFixed(2) + " ms" : "not measured");
 
 /** A scene's cost on its button: the bar against the active ME's frame period, only while it runs. */
-export function showCost(button: HTMLElement, e: Scene | undefined, periodMs: number, cap: FrameRateCap | undefined): void {
-  const c = e?.cost?.live ? e.cost : null;
+export function showCost(button: HTMLElement, scene: Scene | undefined, periodMs: number, cap: FrameRateCap | undefined): void {
+  const cost = scene?.cost?.live ? scene.cost : null;
   const bar = button.querySelector<HTMLElement>(".cost > span");
   const text = button.querySelector<HTMLElement>(".ms");
   if (!bar || !text) return;
-  const share = c ? frameMs(c) / periodMs : 0;
+  const share = cost ? frameMs(cost) / periodMs : 0;
   bar.style.width = `${Math.min(100, share * 100)}%`;
   bar.parentElement!.className = "cost" + (share > 0.75 ? " hot" : share > 0.4 ? " warm" : "");
-  if (!c) {
+  if (!cost) {
     text.textContent = "";
     text.title = "";
     return;
   }
-  const slower = cap || c.fps < 0.9 * (1000 / periodMs);
-  text.textContent = `${frameMs(c).toFixed(1)}${slower ? ` · ${c.fps.toFixed(0)}/s` : ""}`;
-  text.title = `per frame ${c.ms.toFixed(2)} ms (max ${c.maxMs.toFixed(1)}; ${c.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(c)}, ${c.fps.toFixed(1)} frames/s, waited for the GPU turn ${c.turnMs.toFixed(1)} ms`;
+  const slower = cap || cost.fps < 0.9 * (1000 / periodMs);
+  text.textContent = `${frameMs(cost).toFixed(1)}${slower ? ` · ${cost.fps.toFixed(0)}/s` : ""}`;
+  text.title = `per frame ${cost.ms.toFixed(2)} ms (max ${cost.maxMs.toFixed(1)}; ${cost.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(cost)}, ${cost.fps.toFixed(1)} frames/s, waited for the GPU turn ${cost.turnMs.toFixed(1)} ms`;
 }
 
 /** A scene's cost in words. */
-export function costText(e: Scene): string {
-  const c = e.cost?.live ? e.cost : null;
-  if (!c) return "Not running: the cost shows while it runs.";
-  return `${c.ms.toFixed(2)} ms per frame (max ${c.maxMs.toFixed(1)}; ${c.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(c)}, ${c.fps.toFixed(1)} frames a second`;
+export function costText(scene: Scene): string {
+  const cost = scene.cost?.live ? scene.cost : null;
+  if (!cost) return "Not running: the cost shows while it runs.";
+  return `${cost.ms.toFixed(2)} ms per frame (max ${cost.maxMs.toFixed(1)}; ${cost.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(cost)}, ${cost.fps.toFixed(1)} frames a second`;
 }

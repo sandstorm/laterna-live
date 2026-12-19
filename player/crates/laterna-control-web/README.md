@@ -135,10 +135,12 @@ src/ui/operate.html            Operate: the page, its build and socket port
   operate/layout.ts    the show's layout (order, visibility per row, names, caps), saved and pending
   operate/banks.ts     the 8 banks of an ME, the one shown, a scene's rows
   operate/grid.ts      the grid (banks, SEL, KEY, PGM, PVW) and its tally
-  operate/arrange.ts   the arrange mode: every bank of the ME, scenes dragged into place
+  operate/arrange.ts   the arrange mode: every bank of the ME; arrange-drag.ts: scenes dragged into place
   operate/slots.ts     what arrange changes: a scene put in a place, the column count, a bank's name, RESET
   operate/strip.ts     the SEL strip: the selected scene, presets, its controls kept up to date
   operate/controls.ts  one control per kind (fader, hue fader, switch, choice, pad, images, text, event)
+  operate/faders.ts    the ranged number's fader and the colour's hue fader
+  operate/editing.ts   the control in hand (state updates leave it alone), values sent once a frame
   operate/pad.ts, images.ts   the point and image controls
   operate/settings.ts  a scene's restart on take, frame rate, resolution, name, rows
   operate/follow.ts    what a value follows (beat or sound), its flyout
@@ -152,10 +154,13 @@ src/ui/operate.html            Operate: the page, its build and socket port
 src/ui/setup.html              Setup
   setup/main.ts        loads the routing, polls which outputs are down
   setup/state.ts       the routing applied and as edited, sent to the show, undo
+  setup/words.ts       an output's name, a display's, what the draft changes, in words
   setup/board.ts       render: MEs and feeds, outputs, the wires between
-  setup/cards.ts       an output's card, an ME's feeds, the add buttons, an output's brightness
+  setup/cards.ts       an output's card, an ME's feeds
+  setup/decklink.ts    a DeckLink output's menus, connectors and what may be wrong
+  setup/add.ts         the buttons for a new output
   setup/trim.ts        an output's brightness, live while dragged
-  setup/model.ts       feeds, DeckLink specs, an output's key
+  setup/model.ts       feeds, DeckLink specs, an output's key, frame rates
   setup/identify.ts    the test image on the outputs
   setup/me.ts          an ME's settings (the show starts again)
   setup/wizard.ts      the DeckLink wizard

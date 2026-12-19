@@ -10,15 +10,15 @@ import { openFlyout } from "./flyout.ts";
 const AUTOMIX_BEATS = [0, 8, 16, 32, 64];
 
 /** A key layer: its source, armed / on air, the level, the rate (switching happens in the grid's KEY rows). */
-function keyLayer(key: KeyLayer, k: number): HTMLElement {
+function keyLayer(key: KeyLayer, index: number): HTMLElement {
   const status = key.level > 0 ? html`<span class="state air">ON AIR</span>` : key.tie ? html`<span class="state armed">ARMED</span>` : null;
   return html`<div class="keylayer">
-    <div class="title">KEY ${k + 1} · <b>${key.src ? nameOf(key.src) : "no source"}</b>${status}</div>
+    <div class="title">KEY ${index + 1} · <b>${key.src ? nameOf(key.src) : "no source"}</b>${status}</div>
     <div class="bar"><div style=${{ width: `${key.level * 100}%` }}></div></div>
     <div class="rate">
-      <button onclick=${() => act("keyrate-", { key: k })}>−</button>
+      <button onclick=${() => act("keyrate-", { key: index })}>−</button>
       <div class="val">${key.rate.toFixed(2)} s</div>
-      <button onclick=${() => act("keyrate+", { key: k })}>+</button>
+      <button onclick=${() => act("keyrate+", { key: index })}>+</button>
     </div>
   </div>`;
 }
@@ -29,16 +29,16 @@ export function renderKeys(me: Me): void {
 }
 
 /** AUTO's rate, automix, the switches, the log (kept at its end when it was there). */
-export function renderMore(s: UiState, me: Me): void {
+export function renderMore(state: UiState, me: Me): void {
   byId("rate").textContent = byId("autorate").textContent = `${me.rate.toFixed(2)} s`;
   for (const button of byId("automix").querySelectorAll<HTMLElement>("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
-  byId("reloadpgm").classList.toggle("on", s.reloadPgm);
-  byId("reloadpgm").hidden = !s.editor && !s.entries.some((e) => e.kind !== "cables");
-  byId("ontop").classList.toggle("on", s.onTop);
-  byId("ontop").hidden = !s.multiview;
+  byId("reloadpgm").classList.toggle("on", state.reloadPgm);
+  byId("reloadpgm").hidden = !state.editor && !state.entries.some((scene) => scene.kind !== "cables");
+  byId("ontop").classList.toggle("on", state.onTop);
+  byId("ontop").hidden = !state.multiview;
   const log = byId("log");
   const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
-  const text = s.log.join("\n");
+  const text = state.log.join("\n");
   if (log.textContent === text) return;
   log.textContent = text;
   if (atEnd) log.scrollTop = log.scrollHeight;
@@ -54,7 +54,9 @@ byId("automix").append(
 byId("output").onclick = () => act("output");
 byId("fullscreen").onclick = () => act("fullscreen");
 byId("rescan").onclick = () => act("rescan");
-byId("more").onclick = () => {
+/** Opens what is behind ⋯, with the health as it is now. */
+function openMore(): void {
   if (state) renderHealth(state);
   openFlyout(byId("flymore"), byId("more"));
-};
+}
+byId("more").onclick = openMore;

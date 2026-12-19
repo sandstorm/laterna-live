@@ -10,55 +10,58 @@ import { selected, select } from "./strip.ts";
 import { showCost } from "./health.ts";
 
 /** A press on a scene's button (PVW, PGM, key) selects it: the SEL strip shows its controls, opening if closed. */
-function follow(id: string): void {
+function selectPressed(id: string): void {
   if (selected !== id) select(id);
 }
 
 /** The top line of a scene's button: its number (keys 1-9), a note, its frame rate cap and resolution. */
-function buttonTop(e: Scene, row: Row, number: number | undefined): HTMLElement {
-  const cap = layout().cap[e.id];
-  const scale = layout().scale[e.id];
+function buttonTop(scene: Scene, row: Row, number: number | undefined): HTMLElement {
+  const cap = layout().cap[scene.id];
+  const scale = layout().scale[scene.id];
   const shownNumber = number === undefined ? null : row === "pgm" ? `⌃${number}` : `${number}`;
   return html`<span class="num">
     ${shownNumber}
-    ${e.note ? html`<span class="note" title=${e.note}></span>` : null}
+    ${scene.note ? html`<span class="note" title=${scene.note}></span>` : null}
     ${cap ? html`<span class="capb">${cap.fps}/s${cap.blend ? " ⇢" : ""}</span>` : null}
     ${scale ? html`<span class="capb">${scale.div === 2 ? "½" : "¼"}</span>` : null}
   </span>`;
 }
 
 /** A key row's two halves: [secondary | primary] (their texts come with the tally). */
-function keyHalves(e: Scene, row: Row): HTMLElement {
+function keyHalves(scene: Scene, row: Row): HTMLElement {
   const key = keyIndex(row);
+  /** The left half: arms the key with this scene, or disarms it. */
   const arm = (ev: Event) => {
     ev.stopPropagation();
-    act("keyarm", { key, id: e.id });
-    follow(e.id);
+    act("keyarm", { key, id: scene.id });
+    selectPressed(scene.id);
   };
+  /** The right half: fades the key in or out now. */
   const go = (ev: Event) => {
     ev.stopPropagation();
     act("keyauto", { key });
-    follow(e.id);
+    selectPressed(scene.id);
   };
   return html`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
 }
 
 /** A scene's button on a row: PVW cues it, PGM takes it, a key row arms it. Its picture and name are on PVW, the name
  *  on the keys too; PGM, right above PVW, is plain. */
-function sceneButton(e: Scene, row: Row, number: number | undefined): HTMLElement {
-  const thumb = e.thumb && row === "pvw";
+function sceneButton(scene: Scene, row: Row, number: number | undefined): HTMLElement {
+  const thumb = scene.thumb && row === "pvw";
+  /** Cues it (PVW), takes it (PGM) or arms it (a key row). */
   const press = () => {
-    if (isKeyRow(row)) act("keyarm", { key: keyIndex(row), id: e.id });
-    else act(row === "pgm" ? "program" : "cue", { id: e.id });
-    follow(e.id);
+    if (isKeyRow(row)) act("keyarm", { key: keyIndex(row), id: scene.id });
+    else act(row === "pgm" ? "program" : "cue", { id: scene.id });
+    selectPressed(scene.id);
   };
-  return html`<button class=${classes("src", isKeyRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${e.thumb}");` : null}
-      title=${nameOf(e.id)} data-id=${e.id} data-row=${row} onclick=${press}>
-    ${buttonTop(e, row, number)}
-    ${row !== "pgm" ? html`<span class="label">${nameOf(e.id)}</span>` : null}
+  return html`<button class=${classes("src", isKeyRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumb}");` : null}
+      title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
+    ${buttonTop(scene, row, number)}
+    ${row !== "pgm" ? html`<span class="label">${nameOf(scene.id)}</span>` : null}
     <span class="ms"></span>
     <div class="cost"><span></span></div>
-    ${isKeyRow(row) && !arranging ? keyHalves(e, row) : null}
+    ${isKeyRow(row) && !arranging ? keyHalves(scene, row) : null}
   </button>`;
 }
 
@@ -89,7 +92,7 @@ export let sceneOrder: number[] = [];
 
 /** Builds the grid of ME `me`'s shown bank: the banks, SEL, KEY 1..n, PGM, PVW (the rows of the APC). */
 export function buildGrid(me: Me): void {
-  const l = layout();
+  const shown = layout();
   const entries = currentState().entries;
   const rows = rowsOf(me);
   const banks = banksOf(me);
@@ -101,7 +104,7 @@ export function buildGrid(me: Me): void {
   const tracks = ["34px", "5px", "42px"];
   const labels = [html`<div class="rl">BANK</div>`, html`<div class="rule"></div>`, html`<div class="rl sel">SEL</div>`];
   const cells = [...bankButtons(me, banks, cols), html`<div class="rule all"></div>`, ...selButtons(bank)];
-  sceneOrder = bank.filter((i): i is number => i !== null && visible(l, me, "pvw", entries[i]));
+  sceneOrder = bank.filter((i): i is number => i !== null && visible(shown, me, "pvw", entries[i]));
   for (const row of rows) {
     // a gap between the key rows and PGM
     if (row === "pgm" && rows[0] !== "pgm") {
@@ -112,7 +115,7 @@ export function buildGrid(me: Me): void {
     labels.push(html`<div class="rl">${rowLabel(row)}</div>`);
     tracks.push(isKeyRow(row) ? "48px" : "76px");
     for (const i of bank) {
-      if (i === null || !visible(l, me, row, entries[i])) {
+      if (i === null || !visible(shown, me, row, entries[i])) {
         cells.push(html`<div class="cell"><div class="empty"></div></div>`);
         continue;
       }
@@ -139,22 +142,22 @@ function swipeBetweenBanks(wrap: HTMLElement): void {
   wrap.addEventListener(
     "touchstart",
     (ev) => {
-      const t = ev.touches[0];
+      const touch = ev.touches[0];
       const allFit = wrap.scrollWidth <= wrap.clientWidth + 2;
-      from = ev.touches.length === 1 && allFit ? { x: t.clientX, y: t.clientY } : null;
+      from = ev.touches.length === 1 && allFit ? { x: touch.clientX, y: touch.clientY } : null;
     },
     { passive: true },
   );
   wrap.addEventListener("touchend", (ev) => {
     if (!from) return;
-    const t = ev.changedTouches[0];
-    const dx = t.clientX - from.x;
-    const dy = t.clientY - from.y;
+    const touch = ev.changedTouches[0];
+    const dx = touch.clientX - from.x;
+    const dy = touch.clientY - from.y;
     from = null;
     if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
     ev.preventDefault(); // no press of the button it began on
-    const s = currentState();
-    showBank(bankOf(s.mes[s.active]) + (dx < 0 ? 1 : -1));
+    const state = currentState();
+    showBank(bankOf(state.mes[state.active]) + (dx < 0 ? 1 : -1));
   });
 }
 
@@ -178,15 +181,15 @@ function keyTally(button: HTMLElement, me: Me, row: Row, id: string): void {
 }
 
 /** What is on air and next: the buttons' colours, and each scene's cost. */
-export function tally(s: UiState, me: Me): void {
+export function tally(state: UiState, me: Me): void {
   const mixing = me.mix !== null && me.mix !== undefined;
-  const byIdOf = new Map(s.entries.map((e) => [e.id, e]));
+  const sceneOf = new Map(state.entries.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1000 / 50;
   const caps = layout().cap;
   for (const button of byId("grid").querySelectorAll<HTMLElement>(".src")) {
     const row = button.dataset.row!;
     const id = button.dataset.id!;
-    showCost(button, byIdOf.get(id), periodMs, caps[id]);
+    showCost(button, sceneOf.get(id), periodMs, caps[id]);
     if (row === "pgm") button.classList.toggle("on", id === me.pgm?.name);
     else if (row === "pvw") {
       button.classList.toggle("on", id === me.pvw?.name);

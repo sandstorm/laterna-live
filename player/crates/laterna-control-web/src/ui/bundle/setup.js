@@ -9,15 +9,15 @@ function renderSvg(string) {
   g.innerHTML = string;
   return g;
 }
-var html = Object.assign(hypertext(renderHtml, (fragment) => {
-  if (fragment.firstChild === null)
+var html = Object.assign(hypertext(renderHtml, (fragment2) => {
+  if (fragment2.firstChild === null)
     return null;
-  if (fragment.firstChild === fragment.lastChild)
-    return fragment.removeChild(fragment.firstChild);
+  if (fragment2.firstChild === fragment2.lastChild)
+    return fragment2.removeChild(fragment2.firstChild);
   const span = document.createElement("span");
-  span.appendChild(fragment);
+  span.appendChild(fragment2);
   return span;
-}), { fragment: hypertext(renderHtml, (fragment) => fragment) });
+}), { fragment: hypertext(renderHtml, (fragment2) => fragment2) });
 var svg = Object.assign(hypertext(renderSvg, (g) => {
   if (g.firstChild === null)
     return null;
@@ -25,10 +25,10 @@ var svg = Object.assign(hypertext(renderSvg, (g) => {
     return g.removeChild(g.firstChild);
   return g;
 }), { fragment: hypertext(renderSvg, (g) => {
-  const fragment = document.createDocumentFragment();
+  const fragment2 = document.createDocumentFragment();
   while (g.firstChild)
-    fragment.appendChild(g.firstChild);
-  return fragment;
+    fragment2.appendChild(g.firstChild);
+  return fragment2;
 }) });
 var CODE_TAB = 9;
 var CODE_LF = 10;
@@ -1590,6 +1590,9 @@ function compact(strings) {
 function html2(strings, ...values) {
   return html(compact(strings), ...values);
 }
+function fragment(strings, ...values) {
+  return html.fragment(compact(strings), ...values);
+}
 function svg2(strings, ...values) {
   return svg(compact(strings), ...values);
 }
@@ -1708,6 +1711,58 @@ function framesPerSecond(rate) {
   return Math.round(frames / (seconds || 1) * 100) / 100;
 }
 
+// src/ui/setup/words.ts
+function deviceName(id) {
+  return info().devices.find((d) => d.id === id)?.name ?? `device ${id} (not found now)`;
+}
+function displayName(display) {
+  if (display === null || display === void 0) return "a window on the main display";
+  return info().displays?.[display] ?? `display ${display} (not connected now)`;
+}
+function title(r) {
+  if (r.window) return ["HDMI", `HDMI ${r.me}`, displayName(r.display)];
+  if (r.decklink !== void 0) {
+    const dev = parseDeckLink(r.decklink).dev;
+    return ["SDI", `DeckLink ${dev}`, deviceName(dev)];
+  }
+  if (r.syphon !== void 0) return ["SY", `Syphon “${r.syphon}”`, "for other apps on this Mac"];
+  return ["PNG", "PNG frames", r.png ?? ""];
+}
+function changes() {
+  const { applied, draft } = setup;
+  const out = [];
+  if (setup.fps.draft !== setup.fps.applied) out.push({ text: `show: ${setup.fps.applied} → ${setup.fps.draft} fps`, warn: false });
+  const name = (r) => title(r)[1];
+  const shows = (r) => {
+    const where = r.window ? ` on ${displayName(r.display)}` : "";
+    return `${r.me} ${feedLabel(r.feed)}${where}${r.ftb ? "" : " (no FTB)"}`;
+  };
+  const signal = (spec) => {
+    const d = parseDeckLink(spec ?? "");
+    return d.signal ? `${d.signal} ${d.mode}` : "";
+  };
+  for (const r of draft) {
+    const was = applied.find((a) => outputKey(a) === outputKey(r));
+    if (!was) out.push({ text: `${name(r)}: new, shows ${shows(r)}`, warn: false });
+    else if (was.on !== r.on) out.push({ text: `${name(r)}: ${r.on ? `on, shows ${shows(r)}` : "off"}`, warn: !r.on });
+    else if (!sameRoute(was, r)) {
+      const signalChange = r.decklink !== void 0 && was.decklink !== r.decklink ? ` (${signal(was.decklink)} → ${signal(r.decklink)})` : "";
+      out.push({ text: `${name(r)}: ${shows(was)} → ${shows(r)}${signalChange}`, warn: false });
+    }
+  }
+  for (const a of applied) {
+    if (!draft.some((r) => outputKey(r) === outputKey(a))) out.push({ text: `${name(a)}: removed (stops sending)`, warn: false });
+  }
+  const deckLinksOf = (routes, me) => routes.filter((r) => r.me === me && r.on && r.decklink !== void 0).map((r) => r.decklink).sort().join("|");
+  for (const m of info().mes) {
+    const before = deckLinksOf(applied, m.name);
+    if (before !== deckLinksOf(draft, m.name) && before !== "") {
+      out.push({ text: `the DeckLink outputs of ${m.name} restart: black for about a second`, warn: true });
+    }
+  }
+  return out;
+}
+
 // src/ui/setup/identify.ts
 var allOutputs = false;
 var held = null;
@@ -1748,17 +1803,17 @@ var SIZES = [
   [1080, 1920]
 ];
 function currentMes() {
-  return info().mes.map((m) => {
-    const configured = info().show?.mes.find((c) => c.name === m.name);
-    return { was: m.name, name: m.name, width: m.size[0], height: m.size[1], keys: configured?.keys ?? null, fps: configured?.fps ?? null };
+  return info().mes.map((me) => {
+    const configured = info().show?.mes.find((c) => c.name === me.name);
+    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], keys: configured?.keys ?? null, fps: configured?.fps ?? null };
   });
 }
-function inputOf(form, name) {
-  return form.elements.namedItem(name);
+function numberOf(input) {
+  return input.value === "" ? null : Number(input.value);
 }
-function numberIn(form, name) {
-  const typed = inputOf(form, name).value;
-  return typed === "" ? null : Number(typed);
+function typedFps(input, before) {
+  const typed = numberOf(input);
+  return before !== null && typed === framesPerSecond(before) ? before : typed;
 }
 function openMeSettings(me) {
   if (setup.sending) return;
@@ -1767,45 +1822,46 @@ function openMeSettings(me) {
   const index = me ? info().mes.indexOf(me) : -1;
   const now = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, fps: null };
   const removable = me !== null && mes.length > 1;
-  const form = html2`<form>
+  function setSize(width, height) {
+    inputs.width.value = String(width);
+    inputs.height.value = String(height);
+  }
+  function save(ev) {
+    ev.preventDefault();
+    const edited = {
+      was: now.was,
+      name: inputs.name.value.trim(),
+      width: numberOf(inputs.width),
+      height: numberOf(inputs.height),
+      keys: numberOf(inputs.keys),
+      fps: typedFps(inputs.fps, now.fps)
+    };
+    sendMes(dialog2, error, me ? mes.map((m, k) => k === index ? edited : m) : [...mes, edited]);
+  }
+  function remove(ev) {
+    const button = ev.currentTarget;
+    if (button.textContent === "remove ME") button.textContent = `really remove ${me.name} and its outputs?`;
+    else sendMes(dialog2, error, mes.filter((_, k) => k !== index));
+  }
+  const error = html2`<div class="err"></div>`;
+  const form = html2`<form onsubmit=${save}>
     <h3>${me ? `Settings of ${me.name}` : "New ME"}</h3>
     <label>Name<input name="name" maxlength="24" value=${now.name}></label>
     <label>Width<input name="width" type="number" inputmode="decimal" value=${now.width ?? ""}></label>
     <label>Height<input name="height" type="number" inputmode="decimal" value=${now.height ?? ""}></label>
-    <div class="sizes">${SIZES.map(([w, h]) => html2`<button type="button" onclick=${() => setSize(w, h)}>${w}×${h}</button>`)}</div>
+    <div class="sizes">${SIZES.map(([width, height]) => html2`<button type="button" onclick=${() => setSize(width, height)}>${width}×${height}</button>`)}</div>
     <label>Keys<input name="keys" type="number" inputmode="decimal" value=${now.keys ?? 2}></label>
-    <label>Frames per second<input name="fps" type="number" inputmode="decimal" placeholder=${`show: ${setup.fps.applied}`} value=${now.fps ?? ""}></label>
+    <label>Frames per second<input name="fps" type="number" inputmode="decimal" placeholder=${`show: ${setup.fps.applied}`} value=${now.fps === null ? "" : framesPerSecond(now.fps)}></label>
     <p>An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
       the switcher: every output is black for some seconds. Program and preview come back, keys start off.</p>
-    <div class="err"></div>
+    ${error}
     <div class="btns">
       ${removable ? html2`<button type="button" class="rmme" onclick=${remove}>remove ME</button>` : null}
       <button type="button" onclick=${() => dialog2.close()}>cancel</button>
       <button type="submit" class="go">save</button>
     </div>
   </form>`;
-  const error = form.querySelector(".err");
-  function setSize(width, height) {
-    inputOf(form, "width").value = String(width);
-    inputOf(form, "height").value = String(height);
-  }
-  form.onsubmit = (ev) => {
-    ev.preventDefault();
-    const edited = {
-      was: now.was,
-      name: inputOf(form, "name").value.trim(),
-      width: numberIn(form, "width"),
-      height: numberIn(form, "height"),
-      keys: numberIn(form, "keys"),
-      fps: numberIn(form, "fps")
-    };
-    sendMes(dialog2, error, me ? mes.map((m, k) => k === index ? edited : m) : [...mes, edited]);
-  };
-  function remove(ev) {
-    const button = ev.currentTarget;
-    if (button.textContent === "remove ME") button.textContent = `really remove ${me.name} and its outputs?`;
-    else sendMes(dialog2, error, mes.filter((_, k) => k !== index));
-  }
+  const inputs = form.elements;
   dialog2.replaceChildren(form);
   dialog2.showModal();
 }
@@ -1813,13 +1869,13 @@ async function sendMes(dialog2, error, mes) {
   const buttons = dialog2.querySelectorAll("button");
   const failed = (text) => {
     error.textContent = text;
-    for (const b of buttons) b.disabled = false;
+    for (const button of buttons) button.disabled = false;
   };
   error.textContent = "";
-  for (const b of buttons) b.disabled = true;
+  for (const button of buttons) button.disabled = true;
   try {
-    const answer = await postJson("/api/mes", { mes });
-    if (!answer.ok) return failed(answer.error ?? "");
+    const reply = await postJson("/api/mes", { mes });
+    if (!reply.ok) return failed(reply.error ?? "");
     dialog2.close();
     waitForStart();
   } catch {
@@ -1845,217 +1901,7 @@ function waitForStart() {
   look();
 }
 
-// src/ui/setup/wizard.ts
-var simulate = new URLSearchParams(location.search).has("simulate");
-var lookAgain;
-var shown = "";
-var dialog = () => byId("setup");
-async function askWizard(request) {
-  try {
-    const state = request ? await postJson("/api/setup", request) : await getJson("/api/setup");
-    renderWizard(state);
-    return state;
-  } catch {
-    byId("msg").textContent = "switcher not reachable";
-    return void 0;
-  }
-}
-function openWizard() {
-  const cards = setup.applied.filter((r) => r.decklink !== void 0);
-  const offAir = cards.length > 0 && !simulate;
-  shown = "";
-  const start = async () => {
-    const state = await askWizard({ start: true, simulate });
-    if (state && !state.error) showWizard();
-  };
-  const offAirList = cards.map((r) => `${title(r)[1]} (${r.me})`).join(", ");
-  dialog().replaceChildren(
-    html2`<h3>DeckLink setup</h3>`,
-    html2`<p>Every connector of the card shows a test picture with its name. You say what each monitor shows, then choose the format and what should come out.</p>`,
-    ...simulate ? [html2`<p class="warn">A simulated card: nothing of the show changes.</p>`] : [],
-    ...offAir ? [html2`<p class="warn">Off air until it ends: ${offAirList}. If you cancel, they come back as they are now.</p>`] : [],
-    html2`<div class="btns">
-      <button onclick=${() => dialog().close()}>cancel</button>
-      <button class="go" onclick=${start}>${offAir ? "take them off air and start" : "start"}</button>
-    </div>`
-  );
-  dialog().showModal();
-}
-function showWizard() {
-  if (!dialog().open) dialog().showModal();
-  if (!lookAgain) lookAgain = setInterval(() => askWizard(), 500);
-  askWizard();
-}
-function closeWizard() {
-  clearInterval(lookAgain);
-  lookAgain = void 0;
-  shown = "";
-  dialog().close();
-  load();
-}
-dialog().addEventListener("cancel", (ev) => {
-  if (lookAgain) ev.preventDefault();
-});
-function cardPicture(picture) {
-  const plug = (label, below, cls) => html2`<div class=${cls || null}><i class="plug" style="display: block;"></i><b>${label}</b><span>${below}</span></div>`;
-  return html2`<div class="card">
-    ${picture.labels.map((label, k) => plug(label, picture.below[k] || "", picture.current === k ? "now" : ""))}
-    ${picture.clock ? plug("clock", "", "clock") : null}
-  </div>`;
-}
-function renderWizard(state) {
-  if (!dialog().open) return;
-  if (state.error) {
-    dialog().append(html2`<p class="warn">${state.error}</p>`);
-    return;
-  }
-  const key = JSON.stringify([state.running, state.question ? state.n : null, state.ended]);
-  if (key === shown) return;
-  shown = key;
-  const cancel = html2`<button>cancel</button>`;
-  cancel.onclick = () => {
-    cancel.disabled = true;
-    askWizard({ cancel: true });
-  };
-  if (!state.running) {
-    const ok = !!state.ended?.ok;
-    dialog().replaceChildren(
-      html2`<h3>${ok ? "Done" : "DeckLink setup ended"}</h3>`,
-      html2`<p class=${ok ? null : "warn"}>${state.ended?.text ?? ""}</p>`,
-      html2`<div class="btns"><button onclick=${closeWizard}>close</button></div>`
-    );
-    return;
-  }
-  const question = state.question;
-  if (!question) {
-    dialog().replaceChildren(html2`<h3>One moment…</h3>`, html2`<div class="btns">${cancel}</div>`);
-    return;
-  }
-  const answer = (a) => {
-    for (const b of dialog().querySelectorAll("button")) b.disabled = true;
-    askWizard({ n: state.n, answer: a });
-  };
-  if ("result" in question) renderResult(question.result, answer, cancel);
-  else renderQuestion(question, answer, cancel);
-}
-function renderQuestion(q, answer, cancel) {
-  const choices = html2`<div class="choices">
-    ${q.items.map((item, k) => {
-    const why = item.disabled ?? (item.hint || null);
-    return html2`<button class=${k === q.initial ? "likely" : null} disabled=${!!item.disabled} onclick=${() => answer({ pick: k })}>
-        ${item.label}${why ? html2`<small>${why}</small>` : null}
-      </button>`;
-  })}
-  </div>`;
-  const arrows = q.arrows ? [html2`<button onclick=${() => answer({ go: "left" })}>← connector</button>`, html2`<button onclick=${() => answer({ go: "right" })}>connector →</button>`] : [];
-  dialog().replaceChildren(
-    html2`<div class="step">${q.step}</div>`,
-    ...q.text.filter(Boolean).map((t) => html2`<p>${t}</p>`),
-    ...q.notes.map((t) => html2`<p class="warn">${t}</p>`),
-    ...q.pic ? [cardPicture(q.pic)] : [],
-    html2`<h3>${q.prompt}</h3>`,
-    choices,
-    html2`<div class="btns">${arrows}${cancel}</div>`
-  );
-  const likely = choices.children[q.initial];
-  if (likely) choices.scrollTop = likely.offsetTop - choices.offsetTop - 60;
-}
-function renderResult(r, answer, cancel) {
-  const meMenu = html2`<select>${info().mes.map((m) => html2`<option value=${m.name}>${m.name}</option>`)}</select>`;
-  const feedMenu = html2`<select></select>`;
-  const fit = html2`<p class="warn"></p>`;
-  const followMe = () => {
-    const me = info().mes.find((m) => m.name === meMenu.value);
-    const before = feedMenu.value || (r.goal === "fill" ? "program" : "keys");
-    feedMenu.replaceChildren(...feedsOf(me.keys ?? 2).map((f) => html2`<option value=${f.id} selected=${f.id === before}>${f.label}: ${f.desc}</option>`));
-    fit.textContent = new RegExp(`^${me.size[1]}[pi]`).test(r.mode) ? "" : `${me.name} is ${me.size[0]}×${me.size[1]}: ${r.mode} may not fit`;
-  };
-  meMenu.onchange = followMe;
-  followMe();
-  dialog().replaceChildren(
-    html2`<div class="step">Your cables</div>`,
-    html2`<h3>${r.mode}</h3>`,
-    cardPicture(r.cables),
-    ...r.lines.map((line) => html2`<p>${line}</p>`),
-    ...r.checked ? [] : [html2`<p class="warn">The connectors are the expected ones, not checked with the test picture.</p>`],
-    ...r.goal !== "fill" ? [html2`<p>Set the keyer or mixer to premultiplied (“shaped”) fill.</p>`] : [],
-    html2`<div class="where">The new outputs show${meMenu}${feedMenu}</div>`,
-    fit,
-    ...r.replaces.length && !r.simulated ? [html2`<p class="warn">Goes from the show: ${r.replaces.join(", ")}</p>`] : [],
-    html2`<div class="btns">
-      ${cancel}
-      <button class="go" onclick=${() => answer({ me: meMenu.value, feed: feedMenu.value })}>${r.simulated ? "finish" : "put on air"}</button>
-    </div>`
-  );
-}
-
-// src/ui/setup/trim.ts
-var trimDragged = null;
-var trimSentAt = 0;
-var trimTimer;
-async function sendTrim() {
-  trimSentAt = Date.now();
-  try {
-    const answer = await postJson("/api/outputs", { routes: setup.applied.map((a) => ({ ...a })), trim: true });
-    byId("msg").textContent = answer.ok ? "" : "brightness not applied: " + answer.error;
-  } catch {
-    byId("msg").textContent = "switcher not reachable";
-  }
-}
-function setTrim(r, i, trim) {
-  if (trimDragged !== outputKey(r)) {
-    trimDragged = outputKey(r);
-    setup.undo.push({ routes: copyRoutes(setup.applied), what: `${title(r)[1]}: brightness` });
-    byId("undo").disabled = false;
-  }
-  setup.draft[i].trim = trim;
-  const applied = setup.applied.find((x) => outputKey(x) === outputKey(r));
-  if (applied) applied.trim = trim;
-  clearTimeout(trimTimer);
-  const wait = 150 - (Date.now() - trimSentAt);
-  if (wait <= 0) sendTrim();
-  else trimTimer = setTimeout(sendTrim, wait);
-}
-function brightnessControl(r, i) {
-  const trim = r.trim ?? 1;
-  const shown2 = (t) => `${Math.round(t * 100)}%`;
-  const drag = (ev) => {
-    const range = ev.currentTarget;
-    const t = Number(range.value);
-    range.nextElementSibling.textContent = shown2(t);
-    range.parentElement.classList.toggle("low", t < 0.995);
-    setTrim(r, i, t);
-  };
-  const release = () => {
-    clearTimeout(trimTimer);
-    trimDragged = null;
-    sendTrim();
-  };
-  return html2`<label class=${classes("trim", trim < 0.995 && "low")}>brightness<input type="range" min="0" max="1" step="0.01"
-    value=${trim} oninput=${drag} onchange=${release}><b>${shown2(trim)}</b></label>`;
-}
-
-// src/ui/setup/cards.ts
-var notOnTheCard = (ev) => ev.stopPropagation();
-function edit(change) {
-  change();
-  render();
-}
-async function retryNow(button) {
-  button.disabled = true;
-  byId("msg").textContent = "trying…";
-  try {
-    const answer = await postJson("/api/outputs", { retry: true });
-    if (!answer.ok) byId("msg").textContent = "not tried: " + answer.error;
-    setTimeout(() => {
-      button.disabled = false;
-      refreshDown();
-    }, 1500);
-  } catch {
-    button.disabled = false;
-    byId("msg").textContent = "switcher not reachable";
-  }
-}
+// src/ui/setup/decklink.ts
 function connectors(spec) {
   switch (spec.signal) {
     case "fillkey":
@@ -2098,6 +1944,74 @@ function deckLinkMenus(i, spec) {
     </select>`
   ];
 }
+
+// src/ui/setup/trim.ts
+var trimDragged = null;
+var trimSentAt = 0;
+var trimTimer;
+async function sendTrim() {
+  trimSentAt = Date.now();
+  try {
+    const answer = await postJson("/api/outputs", { routes: setup.applied.map((a) => ({ ...a })), trim: true });
+    byId("msg").textContent = answer.ok ? "" : "brightness not applied: " + answer.error;
+  } catch {
+    byId("msg").textContent = "switcher not reachable";
+  }
+}
+function setTrim(output, i, trim) {
+  if (trimDragged !== outputKey(output)) {
+    trimDragged = outputKey(output);
+    setup.undo.push({ routes: copyRoutes(setup.applied), what: `${title(output)[1]}: brightness` });
+    byId("undo").disabled = false;
+  }
+  setup.draft[i].trim = trim;
+  const applied = setup.applied.find((x) => outputKey(x) === outputKey(output));
+  if (applied) applied.trim = trim;
+  clearTimeout(trimTimer);
+  const wait = 150 - (Date.now() - trimSentAt);
+  if (wait <= 0) sendTrim();
+  else trimTimer = setTimeout(sendTrim, wait);
+}
+function brightnessControl(output, i) {
+  const trim = output.trim ?? 1;
+  const shown2 = (brightness) => `${Math.round(brightness * 100)}%`;
+  const drag = (ev) => {
+    const slider = ev.currentTarget;
+    const brightness = Number(slider.value);
+    slider.nextElementSibling.textContent = shown2(brightness);
+    slider.parentElement.classList.toggle("low", brightness < 0.995);
+    setTrim(output, i, brightness);
+  };
+  const release = () => {
+    clearTimeout(trimTimer);
+    trimDragged = null;
+    sendTrim();
+  };
+  return html2`<label class=${classes("trim", trim < 0.995 && "low")}>brightness<input type="range" min="0" max="1" step="0.01"
+    value=${trim} oninput=${drag} onchange=${release}><b>${shown2(trim)}</b></label>`;
+}
+
+// src/ui/setup/cards.ts
+var notOnTheCard = (ev) => ev.stopPropagation();
+function edit(change) {
+  change();
+  render();
+}
+async function retryNow(button) {
+  button.disabled = true;
+  byId("msg").textContent = "trying…";
+  try {
+    const answer = await postJson("/api/outputs", { retry: true });
+    if (!answer.ok) byId("msg").textContent = "not tried: " + answer.error;
+    setTimeout(() => {
+      button.disabled = false;
+      refreshDown();
+    }, 1500);
+  } catch {
+    button.disabled = false;
+    byId("msg").textContent = "switcher not reachable";
+  }
+}
 function displayMenu(r, i) {
   const displays = info().displays ?? [];
   const free = (k) => !setup.draft.some((x) => x !== r && x.window && x.on && x.display === k);
@@ -2113,53 +2027,58 @@ function displayMenu(r, i) {
     ${displays.map((name, k) => free(k) ? html2`<option value=${k} selected=${r.display === k}>${name}</option>` : null)}
   </select>`;
 }
-function outputCard(r, i) {
-  const [icon, name, sub] = title(r);
+function outputCard(output, i) {
+  const [icon, name, sub] = title(output);
   const selected = setup.selected === i;
-  const was = setup.applied.find((a) => outputKey(a) === outputKey(r));
-  const changed = !was || !sameRoute(was, r);
-  const down = downOf(r);
-  const spec = r.decklink !== void 0 ? parseDeckLink(r.decklink) : null;
-  const switchable = !r.window || info().windows;
-  const settings = [...spec ? deckLinkMenus(i, spec) : [], ...r.window && info().displays?.length ? [displayMenu(r, i)] : []];
-  const toggleRouting = (ev) => {
-    ev.stopPropagation();
+  const was = setup.applied.find((a) => outputKey(a) === outputKey(output));
+  const changed = !was || !sameRoute(was, output);
+  const down = downOf(output);
+  const spec = output.decklink !== void 0 ? parseDeckLink(output.decklink) : null;
+  const switchable = !output.window || info().windows;
+  const settings = [...spec ? deckLinkMenus(i, spec) : [], ...output.window && info().displays?.length ? [displayMenu(output, i)] : []];
+  function toggleRouting() {
     edit(() => selectOutput(selected ? null : i));
-  };
-  const remove = (ev) => {
+  }
+  function routeButton(ev) {
+    ev.stopPropagation();
+    toggleRouting();
+  }
+  function remove(ev) {
     ev.stopPropagation();
     edit(() => {
       setup.draft.splice(i, 1);
       selectOutput(null);
     });
-  };
-  const switchOnOff = (ev) => {
+  }
+  function switchOnOff(ev) {
     ev.stopPropagation();
     edit(() => {
-      setup.draft[i].on = !r.on;
+      setup.draft[i].on = !output.on;
       selectOutput(null);
     });
-  };
-  const holdIdentify = (ev) => {
+  }
+  function holdIdentify(ev) {
     ev.preventDefault();
-    identify(testingAll(), outputKey(r));
-  };
-  const setFtb = (ev) => edit(() => setup.draft[i].ftb = ev.target.checked);
-  const retry = (ev) => {
+    identify(testingAll(), outputKey(output));
+  }
+  function setFtb(ev) {
+    edit(() => setup.draft[i].ftb = ev.target.checked);
+  }
+  function retry(ev) {
     ev.stopPropagation();
     retryNow(ev.currentTarget);
-  };
-  const card = html2`<div class=${classes("out", selected && "sel", !r.on && "off", changed && "changed", down && "down")}
-      style=${{ "--mec": meColor(r.me) }} data-i=${i} onclick=${() => edit(() => selectOutput(selected ? null : i))}>
+  }
+  return html2`<div class=${classes("out", selected && "sel", !output.on && "off", changed && "changed", down && "down")}
+      style=${{ "--mec": meColor(output.me) }} data-i=${i} onclick=${toggleRouting}>
     <div class="row">
       <div class="icon">${icon}</div>
       <div class="title">${name}<small>${sub}</small></div>
-      <span class="src"><span class="dot"></span>${r.me} · ${feedLabel(r.feed)}${r.ftb ? "" : " · no FTB"}</span>
-      <button class="route" onclick=${toggleRouting}>${selected ? "tap a feed…" : "route"}</button>
+      <span class="src"><span class="dot"></span>${output.me} · ${feedLabel(output.feed)}${output.ftb ? "" : " · no FTB"}</span>
+      <button class="route" onclick=${routeButton}>${selected ? "tap a feed…" : "route"}</button>
       <button class="id" title="hold: this output flashes a test image with its name, connection, size and frame rate"
-        disabled=${!r.on || !!down} onpointerdown=${holdIdentify} onclick=${notOnTheCard} oncontextmenu=${(ev) => ev.preventDefault()}>IDENTIFY</button>
+        disabled=${!output.on || !!down} onpointerdown=${holdIdentify} onclick=${notOnTheCard} oncontextmenu=${(ev) => ev.preventDefault()}>IDENTIFY</button>
       <button class="rm" onclick=${remove}>✕ remove</button>
-      ${switchable ? html2`<button class=${classes("sw", r.on && "on")} title=${r.on ? "switch it off; its settings stay" : "switch it on"} onclick=${switchOnOff}>${r.on ? "ON" : "OFF"}</button>` : null}
+      ${switchable ? html2`<button class=${classes("sw", output.on && "on")} title=${output.on ? "switch it off; its settings stay" : "switch it on"} onclick=${switchOnOff}>${output.on ? "ON" : "OFF"}</button>` : null}
     </div>
     ${down ? html2`<div class="downbox">
           <span>OUTPUT DOWN: ${down} · tried again every few seconds</span>
@@ -2167,13 +2086,12 @@ function outputCard(r, i) {
         </div>` : null}
     ${settings.length ? html2`<div class="ctl" onclick=${notOnTheCard}>${settings}</div>` : null}
     <div class="ctl both" onclick=${notOnTheCard}>
-      <label><input type="checkbox" checked=${r.ftb} onchange=${setFtb}>fades with FTB</label>
-      ${brightnessControl(r, i)}
+      <label><input type="checkbox" checked=${output.ftb} onchange=${setFtb}>fades with FTB</label>
+      ${brightnessControl(output, i)}
     </div>
     ${spec ? connectors(spec) : null}
-    ${spec ? deckLinkNotes(r, spec) : null}
+    ${spec ? deckLinkNotes(output, spec) : null}
   </div>`;
-  return card;
 }
 function feedButton(me, feed) {
   const used = setup.draft.some((r) => r.on && r.me === me.name && r.feed === feed.id);
@@ -2208,6 +2126,156 @@ function meCard(me) {
     <div class="feeds">${feedsOf(me.keys ?? 2).map((feed) => feedButton(me, feed))}</div>
   </div>`;
 }
+
+// src/ui/setup/wizard.ts
+var simulate = new URLSearchParams(location.search).has("simulate");
+var lookAgain;
+var shown = "";
+var dialog = () => byId("setup");
+async function askWizard(request) {
+  try {
+    const state = request ? await postJson("/api/setup", request) : await getJson("/api/setup");
+    renderWizard(state);
+    return state;
+  } catch {
+    byId("msg").textContent = "switcher not reachable";
+    return void 0;
+  }
+}
+function openWizard() {
+  const cards = setup.applied.filter((r) => r.decklink !== void 0);
+  const offAir = cards.length > 0 && !simulate;
+  const offAirList = cards.map((r) => `${title(r)[1]} (${r.me})`).join(", ");
+  shown = "";
+  async function start() {
+    const state = await askWizard({ start: true, simulate });
+    if (state && !state.error) showWizard();
+  }
+  dialog().replaceChildren(fragment`
+    <h3>DeckLink setup</h3>
+    <p>Every connector of the card shows a test picture with its name. You say what each monitor shows, then choose the format and what should come out.</p>
+    ${simulate ? html2`<p class="warn">A simulated card: nothing of the show changes.</p>` : null}
+    ${offAir ? html2`<p class="warn">Off air until it ends: ${offAirList}. If you cancel, they come back as they are now.</p>` : null}
+    <div class="btns">
+      <button onclick=${() => dialog().close()}>cancel</button>
+      <button class="go" onclick=${start}>${offAir ? "take them off air and start" : "start"}</button>
+    </div>`);
+  dialog().showModal();
+}
+function showWizard() {
+  if (!dialog().open) dialog().showModal();
+  if (!lookAgain) lookAgain = setInterval(() => askWizard(), 500);
+  askWizard();
+}
+function closeWizard() {
+  clearInterval(lookAgain);
+  lookAgain = void 0;
+  shown = "";
+  dialog().close();
+  load();
+}
+dialog().addEventListener("cancel", (ev) => {
+  if (lookAgain) ev.preventDefault();
+});
+function cancelWizard(ev) {
+  ev.currentTarget.disabled = true;
+  askWizard({ cancel: true });
+}
+function cardPicture(picture) {
+  const plug = (label, below, cls) => html2`<div class=${cls}><i class="plug" style="display: block;"></i><b>${label}</b><span>${below}</span></div>`;
+  return html2`<div class="card">
+    ${picture.labels.map((label, k) => plug(label, picture.below[k] || "", picture.current === k ? "now" : null))}
+    ${picture.clock ? plug("clock", "", "clock") : null}
+  </div>`;
+}
+function renderWizard(state) {
+  if (!dialog().open) return;
+  if (state.error) {
+    dialog().append(html2`<p class="warn">${state.error}</p>`);
+    return;
+  }
+  const key = JSON.stringify([state.running, state.question ? state.n : null, state.ended]);
+  if (key === shown) return;
+  shown = key;
+  const question = state.question;
+  const answer = (given) => {
+    for (const button of dialog().querySelectorAll("button")) button.disabled = true;
+    askWizard({ n: state.n, answer: given });
+  };
+  if (!state.running) renderEnd(!!state.ended?.ok, state.ended?.text ?? "");
+  else if (!question)
+    dialog().replaceChildren(fragment`<h3>One moment…</h3><div class="btns"><button onclick=${cancelWizard}>cancel</button></div>`);
+  else if ("result" in question) renderResult(question.result, answer);
+  else renderQuestion(question, answer);
+}
+function renderEnd(ok, text) {
+  dialog().replaceChildren(fragment`
+    <h3>${ok ? "Done" : "DeckLink setup ended"}</h3>
+    <p class=${ok ? null : "warn"}>${text}</p>
+    <div class="btns"><button onclick=${closeWizard}>close</button></div>`);
+}
+function renderQuestion(question, answer) {
+  const choice = (item, k) => {
+    const why = item.disabled ?? (item.hint || null);
+    return html2`<button class=${k === question.initial ? "likely" : null} disabled=${!!item.disabled} onclick=${() => answer({ pick: k })}>
+      ${item.label}${why ? html2`<small>${why}</small>` : null}
+    </button>`;
+  };
+  dialog().replaceChildren(fragment`
+    <div class="step">${question.step}</div>
+    ${question.text.filter(Boolean).map((text) => html2`<p>${text}</p>`)}
+    ${question.notes.map((text) => html2`<p class="warn">${text}</p>`)}
+    ${question.pic ? cardPicture(question.pic) : null}
+    <h3>${question.prompt}</h3>
+    <div class="choices">${question.items.map(choice)}</div>
+    <div class="btns">
+      ${question.arrows ? html2`<button onclick=${() => answer({ go: "left" })}>← connector</button>` : null}
+      ${question.arrows ? html2`<button onclick=${() => answer({ go: "right" })}>connector →</button>` : null}
+      <button onclick=${cancelWizard}>cancel</button>
+    </div>`);
+  const choices = dialog().querySelector(".choices");
+  const likely = choices.children[question.initial];
+  if (likely) choices.scrollTop = likely.offsetTop - choices.offsetTop - 60;
+}
+function renderResult(result, answer) {
+  let me = info().mes[0];
+  let feed = result.goal === "fill" ? "program" : "keys";
+  function chooseMe(ev) {
+    me = info().mes.find((m) => m.name === ev.target.value);
+    draw();
+  }
+  function chooseFeed(ev) {
+    feed = ev.target.value;
+  }
+  function finish() {
+    answer({ me: me.name, feed });
+  }
+  function draw() {
+    const feeds = feedsOf(me.keys ?? 2);
+    if (!feeds.some((f) => f.id === feed)) feed = feeds[0].id;
+    const fits = new RegExp(`^${me.size[1]}[pi]`).test(result.mode);
+    morphChildren(dialog(), fragment`
+      <div class="step">Your cables</div>
+      <h3>${result.mode}</h3>
+      ${cardPicture(result.cables)}
+      ${result.lines.map((line) => html2`<p>${line}</p>`)}
+      ${result.checked ? null : html2`<p class="warn">The connectors are the expected ones, not checked with the test picture.</p>`}
+      ${result.goal !== "fill" ? html2`<p>Set the keyer or mixer to premultiplied (“shaped”) fill.</p>` : null}
+      <div class="where">The new outputs show
+        <select onchange=${chooseMe}>${info().mes.map((m) => html2`<option value=${m.name} selected=${m === me}>${m.name}</option>`)}</select>
+        <select onchange=${chooseFeed}>${feeds.map((f) => html2`<option value=${f.id} selected=${f.id === feed}>${f.label}: ${f.desc}</option>`)}</select>
+      </div>
+      <p class="warn">${fits ? "" : `${me.name} is ${me.size[0]}×${me.size[1]}: ${result.mode} may not fit`}</p>
+      ${result.replaces.length && !result.simulated ? html2`<p class="warn">Goes from the show: ${result.replaces.join(", ")}</p>` : null}
+      <div class="btns">
+        <button onclick=${cancelWizard}>cancel</button>
+        <button class="go" onclick=${finish}>${result.simulated ? "finish" : "put on air"}</button>
+      </div>`);
+  }
+  draw();
+}
+
+// src/ui/setup/add.ts
 function newOutput(sink, me) {
   edit(() => {
     setup.draft.push({ ...sink, me, feed: "program", ftb: true, on: true });
@@ -2351,13 +2419,6 @@ function meColor(name) {
   const index = Math.max(0, info().mes.findIndex((m) => m.name === name));
   return `var(--me${index % 4})`;
 }
-function deviceName(id) {
-  return info().devices.find((d) => d.id === id)?.name ?? `device ${id} (not found now)`;
-}
-function displayName(display) {
-  if (display === null || display === void 0) return "a window on the main display";
-  return info().displays?.[display] ?? `display ${display} (not connected now)`;
-}
 function windowRoute(me) {
   const window2 = info().windows?.[me];
   return { window: true, me, feed: "program", ftb: true, on: window2?.open ?? false, display: window2?.display ?? null };
@@ -2376,15 +2437,6 @@ function withWindows(routes) {
 }
 function downOf(r) {
   return (info().down ?? []).find((d) => outputKey(d.output) === outputKey(r))?.error;
-}
-function title(r) {
-  if (r.window) return ["HDMI", `HDMI ${r.me}`, displayName(r.display)];
-  if (r.decklink !== void 0) {
-    const dev = parseDeckLink(r.decklink).dev;
-    return ["SDI", `DeckLink ${dev}`, deviceName(dev)];
-  }
-  if (r.syphon !== void 0) return ["SY", `Syphon “${r.syphon}”`, "for other apps on this Mac"];
-  return ["PNG", "PNG frames", r.png ?? ""];
 }
 async function refreshDown(force = false) {
   if (!setup.info || setup.sending) return;
@@ -2457,40 +2509,6 @@ function setFps(fps2) {
 function ownFps(me) {
   const fps2 = info().show?.mes.find((m) => m.name === me)?.fps;
   return fps2 === null || fps2 === void 0 ? null : framesPerSecond(fps2);
-}
-function changes() {
-  const { applied, draft } = setup;
-  const out = [];
-  if (setup.fps.draft !== setup.fps.applied) out.push({ text: `show: ${setup.fps.applied} → ${setup.fps.draft} fps`, warn: false });
-  const name = (r) => title(r)[1];
-  const shows = (r) => {
-    const where = r.window ? ` on ${displayName(r.display)}` : "";
-    return `${r.me} ${feedLabel(r.feed)}${where}${r.ftb ? "" : " (no FTB)"}`;
-  };
-  const signal = (spec) => {
-    const d = parseDeckLink(spec ?? "");
-    return d.signal ? `${d.signal} ${d.mode}` : "";
-  };
-  for (const r of draft) {
-    const was = applied.find((a) => outputKey(a) === outputKey(r));
-    if (!was) out.push({ text: `${name(r)}: new, shows ${shows(r)}`, warn: false });
-    else if (was.on !== r.on) out.push({ text: `${name(r)}: ${r.on ? `on, shows ${shows(r)}` : "off"}`, warn: !r.on });
-    else if (!sameRoute(was, r)) {
-      const signalChange = r.decklink !== void 0 && was.decklink !== r.decklink ? ` (${signal(was.decklink)} → ${signal(r.decklink)})` : "";
-      out.push({ text: `${name(r)}: ${shows(was)} → ${shows(r)}${signalChange}`, warn: false });
-    }
-  }
-  for (const a of applied) {
-    if (!draft.some((r) => outputKey(r) === outputKey(a))) out.push({ text: `${name(a)}: removed (stops sending)`, warn: false });
-  }
-  const deckLinksOf = (routes, me) => routes.filter((r) => r.me === me && r.on && r.decklink !== void 0).map((r) => r.decklink).sort().join("|");
-  for (const m of info().mes) {
-    const before = deckLinksOf(applied, m.name);
-    if (before !== deckLinksOf(draft, m.name) && before !== "") {
-      out.push({ text: `the DeckLink outputs of ${m.name} restart: black for about a second`, warn: true });
-    }
-  }
-  return out;
 }
 function oldWire(r) {
   const was = setup.undo.at(-1)?.routes.find((a) => outputKey(a) === outputKey(r));

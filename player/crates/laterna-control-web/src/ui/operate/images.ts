@@ -1,7 +1,7 @@
 // An image control in the SEL strip: the scene's and the show's images as thumbnails, and an upload.
 import { byId, html } from "../common.ts";
 import type { Scene, UploadReply } from "../generated/index.ts";
-import type { Parts } from "./controls.ts";
+import { asControl, type Control, type ParamOf, type Send } from "./controls.ts";
 
 /** Uploads an image into the show's images/; its choice, or the error in the hint. */
 async function upload(file: File): Promise<string | null> {
@@ -16,36 +16,42 @@ async function upload(file: File): Promise<string | null> {
   return null;
 }
 
+/** an image's name without the show's folder */
+const shortName = (choice: string) => choice.replace(/^show:images\//, "");
+
 /** Images: the scene folder's images and the show's (images/), as thumbnails; an upload goes to the show's
  *  images/. */
-export function imageControl(e: Scene, { box, value, send }: Parts): void {
-  box.classList.add("wide");
-  const shortName = (choice: string) => choice.replace(/^show:images\//, "");
-  const thumbnail = (choice: string) => `/api/image?id=${encodeURIComponent(e.id)}&f=${encodeURIComponent(choice)}`;
-  const buttons = (e.images ?? []).map((choice) => {
-    const choose = () => {
-      box.sync(choice);
-      send(choice);
-    };
-    return html`<button title=${choice} data-choice=${choice} onclick=${choose}><img loading="lazy" src=${thumbnail(choice)}><span>${shortName(choice)}</span></button>`;
-  });
-  const picker = html<HTMLLabelElement>`<label>＋ upload<input type="file" accept="image/png,image/jpeg,image/webp"></label>`;
-  const file = picker.querySelector("input")!;
-  file.onchange = async () => {
+export function imageControl(scene: Scene, param: ParamOf<"image">, send: Send): Control {
+  const thumbnail = (choice: string) => `/api/image?id=${encodeURIComponent(scene.id)}&f=${encodeURIComponent(choice)}`;
+  /** an image chosen: shown and sent */
+  const choose = (choice: string) => {
+    control.sync(choice);
+    send(choice);
+  };
+  const buttons = (scene.images ?? []).map(
+    (choice) =>
+      html`<button title=${choice} data-choice=${choice} onclick=${() => choose(choice)}><img loading="lazy" src=${thumbnail(choice)}><span>${shortName(choice)}</span></button>`,
+  );
+  /** a file picked: uploaded, then chosen */
+  const picked = async (ev: Event) => {
+    const file = ev.target as HTMLInputElement;
     const chosen = file.files?.[0];
     if (!chosen) return;
     picker.firstChild!.textContent = "uploading…";
     const uploaded = await upload(chosen);
-    if (uploaded !== null) {
-      box.sync(uploaded);
-      send(uploaded);
-    }
+    if (uploaded !== null) choose(uploaded);
     picker.firstChild!.textContent = "＋ upload";
     file.value = "";
   };
-  box.append(html`<div class="imgs">${buttons}${picker}</div>`);
-  box.sync = (v) => {
-    value.textContent = shortName(String(v ?? ""));
-    for (const b of buttons) b.classList.toggle("on", b.dataset.choice === v);
-  };
+  const picker = html`<label>＋ upload<input type="file" accept="image/png,image/jpeg,image/webp" onchange=${picked}></label>`;
+  const valueText = html`<span></span>`;
+  const box = html`<div class="ctrl wide other image" data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b>${valueText}</div>
+    <div class="imgs">${buttons}${picker}</div>
+  </div>`;
+  const control = asControl(box, (value) => {
+    valueText.textContent = shortName(String(value ?? ""));
+    for (const b of buttons) b.classList.toggle("on", b.dataset.choice === value);
+  });
+  return control;
 }

@@ -9,15 +9,15 @@ function renderSvg(string) {
   g.innerHTML = string;
   return g;
 }
-var html = Object.assign(hypertext(renderHtml, (fragment) => {
-  if (fragment.firstChild === null)
+var html = Object.assign(hypertext(renderHtml, (fragment2) => {
+  if (fragment2.firstChild === null)
     return null;
-  if (fragment.firstChild === fragment.lastChild)
-    return fragment.removeChild(fragment.firstChild);
+  if (fragment2.firstChild === fragment2.lastChild)
+    return fragment2.removeChild(fragment2.firstChild);
   const span = document.createElement("span");
-  span.appendChild(fragment);
+  span.appendChild(fragment2);
   return span;
-}), { fragment: hypertext(renderHtml, (fragment) => fragment) });
+}), { fragment: hypertext(renderHtml, (fragment2) => fragment2) });
 var svg = Object.assign(hypertext(renderSvg, (g) => {
   if (g.firstChild === null)
     return null;
@@ -25,10 +25,10 @@ var svg = Object.assign(hypertext(renderSvg, (g) => {
     return g.removeChild(g.firstChild);
   return g;
 }), { fragment: hypertext(renderSvg, (g) => {
-  const fragment = document.createDocumentFragment();
+  const fragment2 = document.createDocumentFragment();
   while (g.firstChild)
-    fragment.appendChild(g.firstChild);
-  return fragment;
+    fragment2.appendChild(g.firstChild);
+  return fragment2;
 }) });
 var CODE_TAB = 9;
 var CODE_LF = 10;
@@ -1590,6 +1590,9 @@ function compact(strings) {
 function html2(strings, ...values) {
   return html(compact(strings), ...values);
 }
+function fragment(strings, ...values) {
+  return html.fragment(compact(strings), ...values);
+}
 function svg2(strings, ...values) {
   return svg(compact(strings), ...values);
 }
@@ -1661,13 +1664,13 @@ function start(render2) {
 function redraw() {
   if (state) draw(state);
 }
-function take(s) {
-  if (s.build && s.build !== BUILD) {
+function take(received) {
+  if (received.build && received.build !== BUILD) {
     location.reload();
     return;
   }
-  state = s;
-  draw(s);
+  state = received;
+  draw(received);
 }
 function showOffline(offline) {
   byId("offline").style.display = offline ? "block" : "none";
@@ -1690,16 +1693,16 @@ function connect() {
     socketFailures = 0;
     showOffline(false);
   };
-  opening.onmessage = (m) => {
-    const received = JSON.parse(m.data);
+  opening.onmessage = (ev) => {
+    const received = JSON.parse(ev.data);
     if ("mes" in received) take(received);
     else if (received.error) byId("hint").textContent = received.error;
   };
   opening.onclose = () => {
     if (socket === opening) socket = null;
     if (++socketFailures >= 3) {
-      fetch("/", { cache: "no-store" }).then((r) => {
-        if (r.ok) location.reload();
+      fetch("/", { cache: "no-store" }).then((response) => {
+        if (response.ok) location.reload();
       }).catch(() => {
       });
     }
@@ -1715,8 +1718,8 @@ function send(message2, url, body) {
     post(url, body).then(() => poll()).catch(() => {
     });
 }
-function message(m) {
-  send(m, "/api/message", m);
+function message(sent) {
+  send(sent, "/api/message", sent);
 }
 function act(action, extra = {}) {
   const body = { action, me: state?.active ?? 0, ...extra };
@@ -1732,9 +1735,9 @@ async function poll() {
   try {
     const response = await fetch("/api/state", { cache: "no-store" });
     if (response.status === 403) location.reload();
-    const s = await response.json();
+    const received = await response.json();
     showOffline(false);
-    take(s);
+    take(received);
   } catch {
     showOffline(true);
   }
@@ -1761,20 +1764,20 @@ function rebuild() {
 var pendingLayout = null;
 var pendingSince = 0;
 function layout() {
-  const l = pendingLayout ?? currentState().layout ?? {};
+  const shown = pendingLayout ?? currentState().layout ?? {};
   return {
-    order: l.order ?? [],
-    restart: l.restart ?? {},
-    cap: l.cap ?? {},
-    scale: l.scale ?? {},
-    vis: l.vis ?? {},
-    banks: l.banks ?? {},
-    names: l.names ?? {}
+    order: shown.order ?? [],
+    restart: shown.restart ?? {},
+    cap: shown.cap ?? {},
+    scale: shown.scale ?? {},
+    vis: shown.vis ?? {},
+    banks: shown.banks ?? {},
+    names: shown.names ?? {}
   };
 }
 function nameOf(id) {
   if (!state) return id;
-  return layout().names[id] || (state.entries.find((e) => e.id === id)?.name ?? id);
+  return layout().names[id] || (state.entries.find((scene) => scene.id === id)?.name ?? id);
 }
 var isKeyRow = (row) => row.startsWith("key");
 var keyIndex = (row) => Number(row.slice(3)) - 1;
@@ -1784,45 +1787,45 @@ function rowsOf(me) {
 function rowLabel(row) {
   return isKeyRow(row) ? "KEY " + row.slice(3) : row.toUpperCase();
 }
-function visible(l, me, row, e) {
+function visible(shown, me, row, scene) {
   const settingRow = row === "pgm" ? "pvw" : row;
-  const own = l.vis[me.name]?.[settingRow]?.[e.id];
-  const forAll = l.vis["*"]?.[settingRow]?.[e.id];
-  return own ?? forAll ?? isKeyRow(settingRow) === (e.role === "key");
+  const own = shown.vis[me.name]?.[settingRow]?.[scene.id];
+  const forAll = shown.vis["*"]?.[settingRow]?.[scene.id];
+  return own ?? forAll ?? isKeyRow(settingRow) === (scene.role === "key");
 }
-function restartOf(l, e) {
-  return e.id in l.restart ? l.restart[e.id] : e.restart;
+function restartOf(shown, scene) {
+  return scene.id in shown.restart ? shown.restart[scene.id] : scene.restart;
 }
 function columns(group) {
   const entries = currentState().entries;
-  const indexOf = new Map(entries.map((e, i) => [e.id, i]));
+  const indexOf = new Map(entries.map((scene, i) => [scene.id, i]));
   const ordered = layout().order.filter((id) => indexOf.has(id)).map((id) => indexOf.get(id));
   entries.forEach((_, i) => {
     if (!ordered.includes(i)) ordered.push(i);
   });
   return ordered.filter((i) => group === void 0 || entries[i].group === group);
 }
-function layoutText(l) {
+function layoutText(fields) {
   const sorted = (v) => {
     if (!v || typeof v !== "object" || Array.isArray(v)) return v;
     const keys = Object.keys(v).sort();
     return Object.fromEntries(keys.map((k) => [k, sorted(v[k])]));
   };
-  const fields = ["order", "restart", "cap", "scale", "vis", "banks", "names"];
-  return JSON.stringify(fields.map((k) => sorted(l?.[k] ?? {})));
+  const names = ["order", "restart", "cap", "scale", "vis", "banks", "names"];
+  return JSON.stringify(names.map((name) => sorted(fields?.[name] ?? {})));
 }
-function saveLayout(l) {
-  const order = l.order.length ? l.order : columns().map((i) => currentState().entries[i].id);
-  const saved = { order, restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, banks: l.banks, names: l.names };
+function saveLayout(next) {
+  const order = next.order.length ? next.order : columns().map((i) => currentState().entries[i].id);
+  const saved = { order, restart: next.restart, cap: next.cap, scale: next.scale, vis: next.vis, banks: next.banks, names: next.names };
   pendingLayout = saved;
   pendingSince = Date.now();
   rebuild();
   redraw();
   sendLayout(saved);
 }
-function settleLayout(s) {
+function settleLayout(state2) {
   if (!pendingLayout) return;
-  const confirmed = layoutText(s.layout) === layoutText(pendingLayout);
+  const confirmed = layoutText(state2.layout) === layoutText(pendingLayout);
   if (confirmed || Date.now() - pendingSince > 3e3) pendingLayout = null;
 }
 
@@ -1832,19 +1835,19 @@ function columnsOf(me) {
   return layout().banks[me.name]?.cols ?? 8;
 }
 function banksOf(me) {
-  const l = layout();
+  const shown = layout();
   const entries = currentState().entries;
   const cols = columnsOf(me);
-  const own = l.banks[me.name]?.slots;
+  const own = shown.banks[me.name]?.slots;
   let filled;
   if (own) {
-    const indexOf = new Map(entries.map((e, i) => [e.id, i]));
+    const indexOf = new Map(entries.map((scene, i) => [scene.id, i]));
     filled = own.map((bank) => bank.map((id) => id === null ? null : indexOf.get(id) ?? null));
   } else {
     const rows = rowsOf(me);
     const groups = currentState().groups ?? [];
-    const shown = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(l, me, row, entries[i])));
-    filled = Array.from({ length: BANKS }, (_, k) => shown.slice(k * cols, (k + 1) * cols));
+    const placed2 = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown, me, row, entries[i])));
+    filled = Array.from({ length: BANKS }, (_, k) => placed2.slice(k * cols, (k + 1) * cols));
   }
   return Array.from({ length: BANKS }, (_, k) => Array.from({ length: cols }, (_2, c) => filled[k]?.[c] ?? null));
 }
@@ -1873,21 +1876,21 @@ function groupsOf(bank) {
 function bankName(me, n, bank) {
   return layout().banks[me.name]?.names?.[n] || groupsOf(bank);
 }
-function rowButtons(me, e) {
+function rowButtons(me, scene) {
   const rows = ["pvw", ...rowsOf(me).filter(isKeyRow)];
   return rows.map((row) => {
-    const on = visible(layout(), me, row, e);
+    const on = visible(layout(), me, row, scene);
     const label = row === "pvw" ? "PGM / PVW" : rowLabel(row);
-    return html2`<button class=${classes("rowb", on && "on")} onclick=${() => setVisible(me, row, e, !on)}>${label}</button>`;
+    return html2`<button class=${classes("rowb", on && "on")} onclick=${() => setVisible(me, row, scene, !on)}>${label}</button>`;
   });
 }
-function setVisible(me, row, e, on) {
-  const l = layout();
-  const own = l.banks[me.name];
-  const banks = own?.slots ? l.banks : { ...l.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
-  const meVisibility = { ...l.vis[me.name] ?? {} };
-  for (const r of isKeyRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...meVisibility[r] ?? {}, [e.id]: on };
-  saveLayout({ ...l, banks, vis: { ...l.vis, [me.name]: meVisibility } });
+function setVisible(me, row, scene, on) {
+  const shown = layout();
+  const own = shown.banks[me.name];
+  const banks = own?.slots ? shown.banks : { ...shown.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
+  const meVisibility = { ...shown.vis[me.name] ?? {} };
+  for (const r of isKeyRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...meVisibility[r] ?? {}, [scene.id]: on };
+  saveLayout({ ...shown, banks, vis: { ...shown.vis, [me.name]: meVisibility } });
 }
 
 // src/ui/operate/widgets.ts
@@ -1917,62 +1920,63 @@ function fillTrack(input) {
 }
 document.addEventListener("input", (ev) => fillTrack(ev.target), true);
 function numberInput(min, max, value, onValue) {
-  const slides = min !== null && max !== null && max > min;
-  const input = slides ? html2`<input type="range" min=${min} max=${max} step=${(max - min) / 1e3}>` : html2`<input type="number" step="any">`;
-  input.value = String(value);
-  fillTrack(input);
-  input.oninput = () => {
-    const v = parseFloat(input.value);
-    if (Number.isFinite(v)) onValue(v);
+  const changed = (ev) => {
+    const typed = parseFloat(ev.target.value);
+    if (Number.isFinite(typed)) onValue(typed);
   };
-  return input;
+  if (min === null || max === null || max <= min) return html2`<input type="number" step="any" value=${value} oninput=${changed}>`;
+  const filled = String(clamp01((value - min) / (max - min)) || 0);
+  return html2`<input type="range" min=${min} max=${max} step=${(max - min) / 1e3} value=${value} style=${{ "--p": filled }} oninput=${changed}>`;
 }
 function fader(min, max, value, onValue, onHold = () => {
-}) {
-  const f = html2`<div class="vf" tabindex="0" role="slider"><i class="fill"></i><i class="hw" hidden></i><i class="cap"></i></div>`;
+}, more = false) {
   let position = 0;
   let dragFrom = null;
-  const disabled = () => f.classList.contains("off");
-  f.show = (v) => {
+  const disabled = () => element.classList.contains("off");
+  const show = (v) => {
     position = clamp01((v - min) / (max - min)) || 0;
-    f.style.setProperty("--p", String(position));
+    element.style.setProperty("--p", String(position));
   };
   const moveTo = (to) => {
-    f.show(min + clamp01(to) * (max - min));
+    show(min + clamp01(to) * (max - min));
     onValue(min + position * (max - min));
   };
-  f.onpointerdown = (ev) => {
+  const grab = (ev) => {
     if (disabled()) return;
-    f.setPointerCapture(ev.pointerId);
+    element.setPointerCapture(ev.pointerId);
     dragFrom = { y: ev.clientY, position };
     onHold(true);
   };
-  f.onpointermove = (ev) => {
-    if (dragFrom && ev.clientY !== dragFrom.y) moveTo(dragFrom.position + (dragFrom.y - ev.clientY) / (f.clientHeight - 24));
+  const drag2 = (ev) => {
+    if (dragFrom && ev.clientY !== dragFrom.y) moveTo(dragFrom.position + (dragFrom.y - ev.clientY) / (element.clientHeight - 24));
   };
-  f.onpointerup = f.onpointercancel = () => {
+  const letGo = () => {
     if (!dragFrom) return;
     dragFrom = null;
     onHold(false);
   };
-  f.onkeydown = (ev) => {
+  const nudge = (ev) => {
     const step = ev.key === "ArrowUp" ? 0.01 : ev.key === "ArrowDown" ? -0.01 : 0;
     if (!step || disabled()) return;
     ev.preventDefault();
     moveTo(position + step);
   };
-  f.show(value);
-  return f;
+  const element = html2`<div class=${classes("vf", more)} tabindex="0" role="slider" onpointerdown=${grab} onpointermove=${drag2} onpointerup=${letGo} onpointercancel=${letGo} onkeydown=${nudge}>
+    <i class="fill"></i><i class="hw" hidden></i><i class="cap"></i>
+  </div>`;
+  show(value);
+  return Object.assign(element, { show });
 }
 function nameField(cls, value, usual, save) {
-  const input = html2`<input class=${"nm " + cls} type="text" maxlength="60" placeholder=${usual} enterkeyhint="done">`;
-  input.value = value;
-  input.onkeydown = (ev) => {
+  const typed = (ev) => {
     ev.stopPropagation();
-    if (ev.key === "Enter") input.blur();
+    if (ev.key === "Enter") ev.target.blur();
   };
-  input.onchange = () => setTimeout(() => save(input.value.trim()), 250);
-  return input;
+  const changed = (ev) => {
+    const input = ev.target;
+    setTimeout(() => save(input.value.trim()), 250);
+  };
+  return html2`<input class=${"nm " + cls} type="text" maxlength="60" placeholder=${usual} value=${value} enterkeyhint="done" onkeydown=${typed} onchange=${changed}>`;
 }
 
 // src/ui/operate/health.ts
@@ -1987,11 +1991,11 @@ var GPU_PARTS = [
   { color: REST, name: "mixer and the rest", short: "rest" }
 ];
 var loads = /* @__PURE__ */ new Map();
-var secondsAgo = (s) => s ? `${s} s ago` : "now";
+var secondsAgo = (seconds) => seconds ? `${seconds} s ago` : "now";
 var thisSecond = () => Math.floor(Date.now() / 1e3);
 function lastMinute(me) {
   const now = thisSecond();
-  return (loads.get(me.name) ?? []).filter(([s]) => now - s < 60);
+  return (loads.get(me.name) ?? []).filter(([second]) => now - second < 60);
 }
 function recordLoad(me) {
   const now = thisSecond();
@@ -2039,29 +2043,29 @@ function loadLine(me, health) {
   const now = thisSecond();
   const used = health.headroom != null ? 1 - health.headroom : null;
   const past = lastMinute(me);
-  const x = (s) => 238 - (now - s) * 4;
-  const y = (u) => 28 - Math.min(1, u) * 26;
+  const x = (second) => 238 - (now - second) * 4;
+  const y = (used2) => 28 - Math.min(1, used2) * 26;
   const marks = [svg2`<line x1="0" x2="240" y1="2" y2="2" stroke="#5a5a5a" stroke-dasharray="2 3" />`];
-  for (const [s, , ...parts] of past) {
+  for (const [second, , ...parts] of past) {
     let top = 28;
-    parts.forEach((u, k) => {
-      const height = Math.min(u * 26, top - 2);
+    parts.forEach((part, k) => {
+      const height = Math.min(part * 26, top - 2);
       if (height <= 0) return;
       top -= height;
-      const bar = svg2`<rect x=${x(s) - 2} width="4" y=${top.toFixed(1)} height=${height.toFixed(1)} fill=${GPU_PARTS[k].color} />`;
-      marks.push(withTip(bar, `${secondsAgo(now - s)}: ${GPU_PARTS[k].name} ${percent(u)}`));
+      const bar = svg2`<rect x=${x(second) - 2} width="4" y=${top.toFixed(1)} height=${height.toFixed(1)} fill=${GPU_PARTS[k].color} />`;
+      marks.push(withTip(bar, `${secondsAgo(now - second)}: ${GPU_PARTS[k].name} ${percent(part)}`));
     });
   }
   let path = "";
-  past.forEach(([s, u, ...parts], i) => {
-    const gpu = parts.reduce((a, c) => a + c, 0);
-    if (u <= gpu + 0.02) return;
-    const continues = path && s - past[i - 1][0] < 4;
-    path += `${continues ? "L" : "M"}${x(s)} ${y(u).toFixed(1)}`;
+  past.forEach(([second, total, ...parts], i) => {
+    const gpu = parts.reduce((sum, part) => sum + part, 0);
+    if (total <= gpu + 0.02) return;
+    const continues = path && second - past[i - 1][0] < 4;
+    path += `${continues ? "L" : "M"}${x(second)} ${y(total).toFixed(1)}`;
   });
   if (path) marks.push(svg2`<path d=${path} fill="none" stroke="#e6e6e6" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />`);
   const lastFive = past.slice(-5);
-  const meanOf = (k) => lastFive.reduce((a, v) => a + v[k], 0) / (lastFive.length || 1);
+  const meanOf = (k) => lastFive.reduce((sum, second) => sum + second[k], 0) / (lastFive.length || 1);
   const mean = meanOf(1);
   const value = used == null ? "–" : (mean >= 0.9 ? "⚠ " : "") + percent(mean);
   let note;
@@ -2072,15 +2076,15 @@ function loadLine(me, health) {
 }
 function loadHint(health) {
   const hint = "how much of a frame's time is used; at the dashed line (100 %) frames drop. Red: the patches on air, green: preview, grey: the mixer and the rest (all GPU); a white line: the CPU, where it is the limit. With little to do the Mac slows its GPU down, so a light patch can show 30 % too";
-  const l = health.load;
-  if (!l) return hint;
-  const gpu = l.gpu != null ? percent(l.gpu) + " (all patches and MEs)" : "not measured";
-  const waiting = percent(Math.max(0, l.patch - l.patchWork));
+  const load = health.load;
+  if (!load) return hint;
+  const gpu = load.gpu != null ? percent(load.gpu) + " (all patches and MEs)" : "not measured";
+  const waiting = percent(Math.max(0, load.patch - load.patchWork));
   return hint + `
 
 GPU ${gpu}
-patch ${percent(l.patch)} (computing ${percent(l.patchWork)}, waiting ${waiting})
-mixer CPU ${percent(l.mixer)}`;
+patch ${percent(load.patch)} (computing ${percent(load.patchWork)}, waiting ${waiting})
+mixer CPU ${percent(load.mixer)}`;
 }
 function reasons(me, health) {
   const why = [];
@@ -2098,36 +2102,36 @@ function healthLine(me, health) {
     <span class="why" title=${why.join("\n")}>${why.join(" · ") || " "}</span>
   </div>`;
 }
-function renderHealth(s) {
-  const lines = s.mes.flatMap((me) => {
+function renderHealth(state2) {
+  const lines = state2.mes.flatMap((me) => {
     if (!me.health) return [];
     return [html2`<h4>${me.name} · ${me.size[0]}×${me.size[1]} · ${me.fps.toFixed(0)} fps</h4>`, healthLine(me, me.health)];
   });
   byId("health").replaceChildren(...lines);
 }
-var frameMs = (c) => Math.max(c.ms, c.gpuMs ?? 0);
-var gpuText = (c) => c.gpuMs != null ? c.gpuMs.toFixed(2) + " ms" : "not measured";
-function showCost(button, e, periodMs, cap) {
-  const c = e?.cost?.live ? e.cost : null;
+var frameMs = (cost) => Math.max(cost.ms, cost.gpuMs ?? 0);
+var gpuText = (cost) => cost.gpuMs != null ? cost.gpuMs.toFixed(2) + " ms" : "not measured";
+function showCost(button, scene, periodMs, cap) {
+  const cost = scene?.cost?.live ? scene.cost : null;
   const bar = button.querySelector(".cost > span");
   const text = button.querySelector(".ms");
   if (!bar || !text) return;
-  const share = c ? frameMs(c) / periodMs : 0;
+  const share = cost ? frameMs(cost) / periodMs : 0;
   bar.style.width = `${Math.min(100, share * 100)}%`;
   bar.parentElement.className = "cost" + (share > 0.75 ? " hot" : share > 0.4 ? " warm" : "");
-  if (!c) {
+  if (!cost) {
     text.textContent = "";
     text.title = "";
     return;
   }
-  const slower = cap || c.fps < 0.9 * (1e3 / periodMs);
-  text.textContent = `${frameMs(c).toFixed(1)}${slower ? ` · ${c.fps.toFixed(0)}/s` : ""}`;
-  text.title = `per frame ${c.ms.toFixed(2)} ms (max ${c.maxMs.toFixed(1)}; ${c.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(c)}, ${c.fps.toFixed(1)} frames/s, waited for the GPU turn ${c.turnMs.toFixed(1)} ms`;
+  const slower = cap || cost.fps < 0.9 * (1e3 / periodMs);
+  text.textContent = `${frameMs(cost).toFixed(1)}${slower ? ` · ${cost.fps.toFixed(0)}/s` : ""}`;
+  text.title = `per frame ${cost.ms.toFixed(2)} ms (max ${cost.maxMs.toFixed(1)}; ${cost.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(cost)}, ${cost.fps.toFixed(1)} frames/s, waited for the GPU turn ${cost.turnMs.toFixed(1)} ms`;
 }
-function costText(e) {
-  const c = e.cost?.live ? e.cost : null;
-  if (!c) return "Not running: the cost shows while it runs.";
-  return `${c.ms.toFixed(2)} ms per frame (max ${c.maxMs.toFixed(1)}; ${c.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(c)}, ${c.fps.toFixed(1)} frames a second`;
+function costText(scene) {
+  const cost = scene.cost?.live ? scene.cost : null;
+  if (!cost) return "Not running: the cost shows while it runs.";
+  return `${cost.ms.toFixed(2)} ms per frame (max ${cost.maxMs.toFixed(1)}; ${cost.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(cost)}, ${cost.fps.toFixed(1)} frames a second`;
 }
 
 // src/ui/operate/mes.ts
@@ -2142,23 +2146,23 @@ async function retryNow() {
   }
   retrying = false;
 }
-function alarmLines(s) {
-  const lines = s.mes.flatMap((me) => {
+function alarmLines(state2) {
+  const lines = state2.mes.flatMap((me) => {
     const problems = [...me.error ? ["stopped: " + me.error] : [], ...me.warnings ?? []];
-    return problems.map((w) => `${me.name}: ${w}`);
+    return problems.map((problem) => `${me.name}: ${problem}`);
   });
-  if (s.setupOffAir) lines.unshift("the DeckLink wizard is running (Setup): the DeckLink outputs are off air until it ends");
-  const black = s.mes.find((me) => me.ftbOn || me.ftb > 0);
+  if (state2.setupOffAir) lines.unshift("the DeckLink wizard is running (Setup): the DeckLink outputs are off air until it ends");
+  const black = state2.mes.find((me) => me.ftbOn || me.ftb > 0);
   if (black) lines.unshift(`${black.name} is faded to black (FTB)`);
   return lines;
 }
-function alarmButtons(s) {
+function alarmButtons(state2) {
   const buttons = [];
-  const black = s.mes.findIndex((me) => me.ftbOn || me.ftb > 0);
+  const black = state2.mes.findIndex((me) => me.ftbOn || me.ftb > 0);
   if (black >= 0) buttons.push(html2`<button onclick=${() => act("ftb", { me: black })}>fade up</button>`);
-  const wrongRate = s.mes.findIndex((me) => me.wrongHz);
+  const wrongRate = state2.mes.findIndex((me) => me.wrongHz);
   if (wrongRate >= 0) {
-    const me = s.mes[wrongRate];
+    const me = state2.mes[wrongRate];
     const fps = Number(me.targetFps.toFixed(2));
     const hz = Math.round(me.wrongHz);
     buttons.push(
@@ -2166,7 +2170,7 @@ function alarmButtons(s) {
       html2`<button title=${'until the switcher ends; for good: "fps" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`
     );
   }
-  const retryIn = s.mes.filter((me) => me.down?.length).map((me) => me.retryIn ?? 0);
+  const retryIn = state2.mes.filter((me) => me.down?.length).map((me) => me.retryIn ?? 0);
   if (retryIn.length) {
     const soonest = Math.min(...retryIn);
     buttons.push(
@@ -2176,11 +2180,11 @@ function alarmButtons(s) {
   }
   return buttons;
 }
-function renderAlarm(s) {
-  const lines = alarmLines(s);
+function renderAlarm(state2) {
+  const lines = alarmLines(state2);
   const box = byId("alarm");
   box.hidden = lines.length === 0;
-  morphChildren(box, [html2`<div class="what">${lines.map((line) => html2`<div>${line}</div>`)}</div>`, ...alarmButtons(s)]);
+  morphChildren(box, [html2`<div class="what">${lines.map((line) => html2`<div>${line}</div>`)}</div>`, ...alarmButtons(state2)]);
 }
 function onBus(tagClass, tag, bus) {
   return html2`<span class="on"><span class=${"tag " + tagClass}>${tag}</span>${" " + (bus ? nameOf(bus.name) : "black")}</span>`;
@@ -2190,7 +2194,7 @@ function meSummary(me, index, active) {
   const health = me.health;
   const dropped = health?.dropped ?? 0;
   const load = health?.headroom != null ? percent(1 - health.headroom) : "–";
-  const keysOnAir = (me.keys ?? []).map((k, n) => k.level > 0 ? html2`<span class="tag pgm">KEY ${n + 1}</span>` : null);
+  const keysOnAir = (me.keys ?? []).map((key, n) => key.level > 0 ? html2`<span class="tag pgm">KEY ${n + 1}</span>` : null);
   return html2`<div class=${classes("me", active && "active")}>
     <button class="mename" onclick=${() => act("me", { me: index })}>
       <span class="name">${me.name}</span>
@@ -2206,12 +2210,12 @@ function meSummary(me, index, active) {
     </button>
   </div>`;
 }
-function renderMes(s) {
-  renderAlarm(s);
-  s.mes.forEach(recordLoad);
-  morphChildren(byId("mebar"), s.mes.map((me, i) => meSummary(me, i, i === s.active)));
-  morphChildren(byId("mes"), s.mes.map((me, i) => html2`<button class=${i === s.active ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
-  if (!byId("flymore").hidden) renderHealth(s);
+function renderMes(state2) {
+  renderAlarm(state2);
+  state2.mes.forEach(recordLoad);
+  morphChildren(byId("mebar"), state2.mes.map((me, i) => meSummary(me, i, i === state2.active)));
+  morphChildren(byId("mes"), state2.mes.map((me, i) => html2`<button class=${i === state2.active ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
+  if (!byId("flymore").hidden) renderHealth(state2);
 }
 
 // src/ui/operate/flyout.ts
@@ -2284,50 +2288,57 @@ function sendFollow(id, name, anim) {
   if (sendFrame) return;
   sendFrame = requestAnimationFrame(() => {
     sendFrame = 0;
-    for (const follow2 of pendingFollows.values()) message({ anim: follow2 });
+    for (const follow of pendingFollows.values()) message({ anim: follow });
     pendingFollows.clear();
   });
 }
 function labelOf(choices, value) {
   return choices.find(([v]) => v === value)?.[1] ?? String(value);
 }
-function followText(follow2) {
-  if (!follow2) return "♩";
-  if (follow2.mode === "beat") {
-    const curve = follow2.curve === "randomColor" ? "any colour" : labelOf(CURVES, follow2.curve);
-    return `♩ ${curve} · ${labelOf(BEATS, follow2.beats)}`;
+function followText(follow) {
+  if (!follow) return "♩";
+  if (follow.mode === "beat") {
+    const curve = follow.curve === "randomColor" ? "any colour" : labelOf(CURVES, follow.curve);
+    return `♩ ${curve} · ${labelOf(BEATS, follow.beats)}`;
   }
-  const hits = !follow2.each || follow2.each === "level" ? "" : follow2.each === "switch" ? " · switch" : " · random";
-  return `≋ ${follow2.band}${hits}`;
+  const hits = follow.each === "level" ? "" : follow.each === "switch" ? " · switch" : " · random";
+  return `≋ ${follow.band}${hits}`;
 }
-function followButton(e, p) {
-  const button = html2`<button class="fb" title="fixed, or follow the beat or the sound">${followText(e.anims?.[p.name])}</button>`;
-  button.onclick = () => {
-    if (openFlyout(byId("flyfollow"), button)) followEditor(e.id, p, button.getBoundingClientRect());
-  };
-  return button;
+var FOLLOW_TITLE = "fixed, or follow the beat or the sound";
+function openFollow(scene, param, button) {
+  if (openFlyout(byId("flyfollow"), button)) followEditor(scene.id, param, button.getBoundingClientRect());
 }
-function startingEnds(id, p) {
+function followButton(scene, param) {
+  const open = (ev) => openFollow(scene, param, ev.currentTarget);
+  return html2`<button class="fb" title=${FOLLOW_TITLE} onclick=${open}>${followText(scene.anims?.[param.name])}</button>`;
+}
+function beatButton(scene, param) {
+  const follow = scene.anims?.[param.name];
+  const open = (ev) => openFollow(scene, param, ev.currentTarget);
+  return html2`<button class=${classes("fb beatb", follow && "on")} title=${FOLLOW_TITLE} onclick=${open}>${follow ? followText(follow) : "♩ beat"}</button>`;
+}
+function startingEnds(id, param) {
   const scene = currentState().entries.find((x) => x.id === id);
-  const now = scene?.values?.[p.name] ?? p.default;
-  if (p.kind === "color") {
+  const now = scene?.values?.[param.name] ?? param.default;
+  if (param.kind === "color") {
     const color = Array.isArray(now) ? now : [];
     const rgb = [0, 1, 2].map((k) => Number(color[k] ?? 0));
     const alpha = color[3] ?? 1;
     return { from: [rgb[0], rgb[1], rgb[2], alpha], to: [1 - rgb[0], 1 - rgb[1], 1 - rgb[2], alpha] };
   }
   const value = Number(now) || 0;
-  const ranged2 = p.kind === "float" ? p : { min: null, max: null };
-  const min = ranged2.min ?? Math.min(0, value);
-  const max = ranged2.max ?? (Math.max(value * 2, 0) || 1);
+  const range = param.kind === "float" ? param : { min: null, max: null };
+  const min = range.min ?? Math.min(0, value);
+  const max = range.max ?? (Math.max(value * 2, 0) || 1);
   return { from: value, to: max - value >= value - min ? max : min };
 }
-function followEditor(id, p, at) {
+function followEditor(id, param, at) {
   const panel = byId("flyfollow");
-  const isColor = p.kind === "color";
-  const before = currentState().entries.find((x) => x.id === id)?.anims?.[p.name];
-  let follow2 = before ? { ...before } : null;
-  const save = () => sendFollow(id, p.name, follow2 ? { ...follow2 } : null);
+  const isColor = param.kind === "color";
+  const range = param.kind === "float" ? param : { min: null, max: null };
+  const before = currentState().entries.find((x) => x.id === id)?.anims?.[param.name];
+  let follow = before ? { ...before } : null;
+  const save = () => sendFollow(id, param.name, follow ? { ...follow } : null);
   const segment = (choices, value, pick) => html2`<div class="mseg">${choices.map(([v, text]) => {
     const choose = () => {
       pick(v);
@@ -2336,169 +2347,62 @@ function followEditor(id, p, at) {
     };
     return html2`<button class=${v === value ? "on" : null} onclick=${choose}>${text}</button>`;
   })}</div>`;
-  const title = (text) => html2`<h4>${text}</h4>`;
   const setMode = (mode) => {
-    const kept = follow2 ? { from: follow2.from, to: follow2.to, soft: !!follow2.soft } : { ...startingEnds(id, p), soft: false };
-    if (mode === "fixed") follow2 = null;
-    else if (mode === "beat") follow2 = { mode, curve: isColor ? "randomColor" : "sine", beats: isColor ? 1 : 4, ...kept };
-    else follow2 = { mode: "audio", band: "bass", each: isColor ? "randomColor" : "level", ...kept };
+    const kept = follow ? { from: follow.from, to: follow.to, soft: !!follow.soft } : { ...startingEnds(id, param), soft: false };
+    if (mode === "fixed") follow = null;
+    else if (mode === "beat") follow = { mode, curve: isColor ? "randomColor" : "sine", beats: isColor ? 1 : 4, ...kept };
+    else follow = { mode: "audio", band: "bass", each: isColor ? "randomColor" : "level", ...kept };
   };
-  const ends = (f) => {
-    const fields = ["from", "to"].flatMap((end) => {
-      if (isColor) {
-        const color = f[end];
-        const setColor = (ev) => {
-          f[end] = fromHex(ev.target.value, color[3]);
-          save();
-        };
-        return [html2`<span>${end}</span>`, html2`<input type="color" value=${toHex(color)} oninput=${setColor}>`];
-      }
-      const label = html2`<span>${end} ${formatValue(f[end])}</span>`;
-      const range = p.kind === "float" ? p : { min: null, max: null };
-      const slider = numberInput(range.min, range.max, f[end], (v) => {
-        label.textContent = `${end} ${formatValue(v)}`;
-        f[end] = v;
-        save();
-      });
-      return [label, slider];
-    });
-    return html2`<div class="ends">${fields}</div>`;
+  const beatChoices = (f) => {
+    const curves = CURVES.map(([v, t]) => [v, v === "random" && isColor ? "random between" : t]);
+    const anyColour = isColor ? [["randomColor", "any colour"]] : [];
+    return fragment`<h4>curve</h4>${segment([...curves, ...anyColour], f.curve, (v) => f.curve = v)}
+      <h4>beats</h4>${segment(BEATS, f.beats, (v) => f.beats = v)}`;
   };
-  const draw2 = () => {
-    const parts = [
-      title(p.label),
-      segment([["fixed", "fixed"], ["beat", "♩ beat"], ["audio", "≋ audio"]], follow2?.mode ?? "fixed", setMode)
+  const soundChoices = (f) => {
+    const hits = [
+      ["level", "with the level"],
+      ["switch", "hit: switch"],
+      ["random", isColor ? "hit: random between" : "hit: random"],
+      ...isColor ? [["randomColor", "hit: any colour"]] : []
     ];
-    if (follow2) {
-      const f = follow2;
-      const anyColour = isColor ? [["randomColor", "any colour"]] : [];
-      let steps;
-      if (f.mode === "beat") {
-        steps = f.curve === "random" || f.curve === "randomColor";
-        const curves = CURVES.map(([v, t]) => [v, v === "random" && isColor ? "random between" : t]);
-        parts.push(title("curve"), segment([...curves, ...anyColour], f.curve, (v) => f.curve = v), title("beats"), segment(BEATS, f.beats, (v) => f.beats = v));
-      } else {
-        steps = !!f.each && f.each !== "level";
-        const hits = [
-          ["level", "with the level"],
-          ["switch", "hit: switch"],
-          ["random", isColor ? "hit: random between" : "hit: random"],
-          ...isColor ? [["randomColor", "hit: any colour"]] : []
-        ];
-        parts.push(title("sound"), segment(BANDS, f.band, (v) => f.band = v), title("it moves"), segment(hits, f.each ?? "level", (v) => f.each = v));
-      }
-      if (steps) parts.push(title("change"), segment([[false, "hard"], [true, "soft"]], !!f.soft, (v) => f.soft = v));
-      const anyColourChosen = (f.mode === "beat" ? f.curve : f.each) === "randomColor";
-      if (!anyColourChosen || !steps) parts.push(title("between"), ends(f));
-    }
-    panel.replaceChildren(...parts);
+    return fragment`<h4>sound</h4>${segment(BANDS, f.band, (v) => f.band = v)}
+      <h4>it moves</h4>${segment(hits, f.each, (v) => f.each = v)}`;
+  };
+  const colourEnd = (f, end) => {
+    const color = f[end];
+    const pick = (ev) => {
+      f[end] = fromHex(ev.target.value, color[3]);
+      save();
+    };
+    return fragment`<span>${end}</span><input type="color" value=${toHex(color)} oninput=${pick}>`;
+  };
+  const numberEnd = (f, end) => {
+    const label = html2`<span>${end} ${formatValue(f[end])}</span>`;
+    const slid = (v) => {
+      label.textContent = `${end} ${formatValue(v)}`;
+      f[end] = v;
+      save();
+    };
+    return fragment`${label}${numberInput(range.min, range.max, f[end], slid)}`;
+  };
+  const followChoices = (f) => {
+    const steps = f.mode === "beat" ? f.curve === "random" || f.curve === "randomColor" : f.each !== "level";
+    const anyColourChosen = (f.mode === "beat" ? f.curve : f.each) === "randomColor";
+    const ends = ["from", "to"].map((end) => isColor ? colourEnd(f, end) : numberEnd(f, end));
+    return fragment`${f.mode === "beat" ? beatChoices(f) : soundChoices(f)}
+      ${steps ? fragment`<h4>change</h4>${segment([[false, "hard"], [true, "soft"]], !!f.soft, (v) => f.soft = v)}` : null}
+      ${!anyColourChosen || !steps ? fragment`<h4>between</h4><div class="ends">${ends}</div>` : null}`;
+  };
+  const MODES = [["fixed", "fixed"], ["beat", "♩ beat"], ["audio", "≋ audio"]];
+  const draw2 = () => {
+    panel.replaceChildren(fragment`<h4>${param.label}</h4>${segment(MODES, follow?.mode ?? "fixed", setMode)}${follow ? followChoices(follow) : null}`);
     placeFlyout(panel, at);
   };
   draw2();
 }
 
-// src/ui/operate/pad.ts
-function meSize(fallback) {
-  return state?.mes?.[state.active]?.size ?? fallback;
-}
-function pointRange(p) {
-  if (Array.isArray(p.min) && Array.isArray(p.max) && p.max[0] > p.min[0] && p.max[1] > p.min[1]) return { min: p.min, max: p.max };
-  const defaults = Array.isArray(p.default) ? p.default : [];
-  const inPixels = defaults.some((v) => Math.abs(v) > 1);
-  return { min: [0, 0], max: inPixels ? meSize([1920, 1080]) : [1, 1] };
-}
-function pointControl(p, { box, value, send: send2 }) {
-  const range = pointRange(p);
-  const size = meSize([16, 9]);
-  const pad = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}><div class="hx"></div><div class="hy"></div><div class="dot"></div></div>`;
-  const [horizontal, vertical, dot] = pad.children;
-  let point = [0, 0];
-  const fraction = (v, k) => (v - range.min[k]) / (range.max[k] - range.min[k]);
-  const clamp = (x) => Math.max(0, Math.min(1, x));
-  const show = () => {
-    const left = clamp(fraction(point[0], 0)) * 100 + "%";
-    const top = (1 - clamp(fraction(point[1], 1))) * 100 + "%";
-    dot.style.left = vertical.style.left = left;
-    dot.style.top = horizontal.style.top = top;
-    value.textContent = point.map(formatValue).join(", ");
-  };
-  const moveTo = (ev) => {
-    const r = pad.getBoundingClientRect();
-    const fx = clamp((ev.clientX - r.left) / r.width);
-    const fy = clamp(1 - (ev.clientY - r.top) / r.height);
-    point = [range.min[0] + fx * (range.max[0] - range.min[0]), range.min[1] + fy * (range.max[1] - range.min[1])];
-    show();
-    send2(point);
-  };
-  const done = () => doneEditing(p.name);
-  pad.addEventListener("pointerdown", (ev) => {
-    startEditing(p.name);
-    pad.setPointerCapture(ev.pointerId);
-    moveTo(ev);
-  });
-  pad.addEventListener("pointermove", (ev) => {
-    if (pad.hasPointerCapture(ev.pointerId)) moveTo(ev);
-  });
-  pad.addEventListener("pointerup", done);
-  pad.addEventListener("pointercancel", done);
-  pad.addEventListener("dblclick", () => {
-    point = [...p.default];
-    show();
-    send2(point);
-  });
-  box.append(pad);
-  box.sync = (v) => {
-    if (!Array.isArray(v)) return;
-    point = [Number(v[0]) || 0, Number(v[1]) || 0];
-    show();
-  };
-}
-
-// src/ui/operate/images.ts
-async function upload(file) {
-  try {
-    const response = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
-    const answer = await response.json();
-    if (answer.ok) return answer.value ?? null;
-    byId("hint").textContent = answer.error ?? "";
-  } catch (error) {
-    byId("hint").textContent = "upload: " + error;
-  }
-  return null;
-}
-function imageControl(e, { box, value, send: send2 }) {
-  box.classList.add("wide");
-  const shortName = (choice2) => choice2.replace(/^show:images\//, "");
-  const thumbnail = (choice2) => `/api/image?id=${encodeURIComponent(e.id)}&f=${encodeURIComponent(choice2)}`;
-  const buttons = (e.images ?? []).map((choice2) => {
-    const choose = () => {
-      box.sync(choice2);
-      send2(choice2);
-    };
-    return html2`<button title=${choice2} data-choice=${choice2} onclick=${choose}><img loading="lazy" src=${thumbnail(choice2)}><span>${shortName(choice2)}</span></button>`;
-  });
-  const picker = html2`<label>＋ upload<input type="file" accept="image/png,image/jpeg,image/webp"></label>`;
-  const file = picker.querySelector("input");
-  file.onchange = async () => {
-    const chosen = file.files?.[0];
-    if (!chosen) return;
-    picker.firstChild.textContent = "uploading…";
-    const uploaded = await upload(chosen);
-    if (uploaded !== null) {
-      box.sync(uploaded);
-      send2(uploaded);
-    }
-    picker.firstChild.textContent = "＋ upload";
-    file.value = "";
-  };
-  box.append(html2`<div class="imgs">${buttons}${picker}</div>`);
-  box.sync = (v) => {
-    value.textContent = shortName(String(v ?? ""));
-    for (const b of buttons) b.classList.toggle("on", b.dataset.choice === v);
-  };
-}
-
-// src/ui/operate/controls.ts
+// src/ui/operate/editing.ts
 var editing = null;
 function stopEditing() {
   editing = null;
@@ -2509,12 +2413,10 @@ function startEditing(name) {
 function doneEditing(name) {
   if (editing === name) editing = null;
 }
-var AUDIO = "@audio";
-function ranged(p) {
-  return p.kind === "float" && p.min !== null && p.max !== null && p.max > p.min;
-}
-function hasFader(p) {
-  return ranged(p) || p.kind === "color";
+function whileEditing(name) {
+  const done = () => doneEditing(name);
+  const start2 = () => startEditing(name);
+  return { onpointerdown: start2, onfocus: start2, onpointerup: done, onpointercancel: done, onblur: done };
 }
 var pendingValues = /* @__PURE__ */ new Map();
 var sendFrame2 = 0;
@@ -2530,161 +2432,274 @@ function sendSoon(key, m) {
 function setParam(id, name, value) {
   sendSoon(id + "\n" + name, { param: { id, name, value } });
 }
+
+// src/ui/operate/faders.ts
+function faderControl(scene, param, send2) {
+  const follows = !!scene.anims?.[param.name];
+  const isIntensity = param.name === AUDIO;
+  const valueText = html2`<span class="v"></span>`;
+  const show = (value) => valueText.textContent = isIntensity ? percent(value) : formatValue(value);
+  const moved = (value) => {
+    show(value);
+    send2(value);
+  };
+  const held = (holding) => holding ? startEditing(param.name) : stopEditing();
+  const slider = fader(param.min, param.max, param.default, moved, held, follows && "off");
+  const over = isIntensity ? html2`<span class="nobeat">intensity</span>` : beatButton(scene, param);
+  const box = html2`<div class=${classes("ctrl vert", follows && "follows")} data-name=${param.name}>
+    <b title=${param.label}>${param.label}</b>${valueText}${over}${slider}<span class="fn"></span>
+  </div>`;
+  return asControl(box, (value) => {
+    if (typeof value !== "number") return;
+    slider.show(value);
+    show(value);
+  });
+}
+function colorControl(scene, param, send2) {
+  const follows = !!scene.anims?.[param.name];
+  let alpha = 1;
+  let dragging2 = false;
+  const valueText = html2`<span class="v"></span>`;
+  const picked = () => {
+    valueText.textContent = field.value;
+    send2(fromHex(field.value, alpha));
+  };
+  const turned = (pos) => sendSoon(scene.id + "\n" + param.name, { hue: { id: scene.id, name: param.name, pos } });
+  const hue = fader(0, 1, 0, turned, (holding) => dragging2 = holding, classes("hue", follows && "off"));
+  const field = html2`<input type="color" title="any colour" disabled=${follows} oninput=${picked} ${whileEditing(param.name)}>`;
+  const box = html2`<div class=${classes("ctrl vert", follows && "follows")} data-name=${param.name}>
+    <b title=${param.label}>${param.label}</b>${valueText}${beatButton(scene, param)}${hue}<span class="fn"></span>${field}
+  </div>`;
+  return asControl(box, (value, huePos) => {
+    if (!Array.isArray(value)) return;
+    alpha = value[3] ?? 1;
+    field.value = toHex(value);
+    valueText.textContent = field.value;
+    if (!dragging2 && huePos != null) hue.show(huePos);
+  });
+}
+
+// src/ui/operate/pad.ts
+function meSize(fallback) {
+  return state?.mes?.[state.active]?.size ?? fallback;
+}
+function pointRange(param) {
+  const { min, max } = param;
+  if (Array.isArray(min) && Array.isArray(max) && max[0] > min[0] && max[1] > min[1]) return { min, max };
+  const defaults = Array.isArray(param.default) ? param.default : [];
+  const inPixels = defaults.some((v) => Math.abs(v) > 1);
+  return { min: [0, 0], max: inPixels ? meSize([1920, 1080]) : [1, 1] };
+}
+function pointControl(param, send2) {
+  const range = pointRange(param);
+  const size = meSize([16, 9]);
+  let point = [0, 0];
+  const fraction = (v, k) => (v - range.min[k]) / (range.max[k] - range.min[k]);
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const show = () => {
+    const left = clamp(fraction(point[0], 0)) * 100 + "%";
+    const top = (1 - clamp(fraction(point[1], 1))) * 100 + "%";
+    dot.style.left = vertical.style.left = left;
+    dot.style.top = horizontal.style.top = top;
+    valueText.textContent = point.map(formatValue).join(", ");
+  };
+  const moveTo = (ev) => {
+    const r = pad.getBoundingClientRect();
+    const fx = clamp((ev.clientX - r.left) / r.width);
+    const fy = clamp(1 - (ev.clientY - r.top) / r.height);
+    point = [range.min[0] + fx * (range.max[0] - range.min[0]), range.min[1] + fy * (range.max[1] - range.min[1])];
+    show();
+    send2(point);
+  };
+  const grab = (ev) => {
+    startEditing(param.name);
+    pad.setPointerCapture(ev.pointerId);
+    moveTo(ev);
+  };
+  const drag2 = (ev) => {
+    if (pad.hasPointerCapture(ev.pointerId)) moveTo(ev);
+  };
+  const letGo = () => doneEditing(param.name);
+  const reset = () => {
+    point = [...param.default];
+    show();
+    send2(point);
+  };
+  const horizontal = html2`<div class="hx"></div>`;
+  const vertical = html2`<div class="hy"></div>`;
+  const dot = html2`<div class="dot"></div>`;
+  const pad = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }} onpointerdown=${grab} onpointermove=${drag2} onpointerup=${letGo} onpointercancel=${letGo} ondblclick=${reset}>
+    ${horizontal}${vertical}${dot}
+  </div>`;
+  const valueText = html2`<span></span>`;
+  const box = html2`<div class="ctrl other point" data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b>${valueText}</div>
+    ${pad}
+  </div>`;
+  return asControl(box, (value) => {
+    if (!Array.isArray(value)) return;
+    point = [Number(value[0]) || 0, Number(value[1]) || 0];
+    show();
+  });
+}
+
+// src/ui/operate/images.ts
+async function upload(file) {
+  try {
+    const response = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+    const answer = await response.json();
+    if (answer.ok) return answer.value ?? null;
+    byId("hint").textContent = answer.error ?? "";
+  } catch (error) {
+    byId("hint").textContent = "upload: " + error;
+  }
+  return null;
+}
+var shortName = (choice2) => choice2.replace(/^show:images\//, "");
+function imageControl(scene, param, send2) {
+  const thumbnail = (choice2) => `/api/image?id=${encodeURIComponent(scene.id)}&f=${encodeURIComponent(choice2)}`;
+  const choose = (choice2) => {
+    control2.sync(choice2);
+    send2(choice2);
+  };
+  const buttons = (scene.images ?? []).map(
+    (choice2) => html2`<button title=${choice2} data-choice=${choice2} onclick=${() => choose(choice2)}><img loading="lazy" src=${thumbnail(choice2)}><span>${shortName(choice2)}</span></button>`
+  );
+  const picked = async (ev) => {
+    const file = ev.target;
+    const chosen = file.files?.[0];
+    if (!chosen) return;
+    picker.firstChild.textContent = "uploading…";
+    const uploaded = await upload(chosen);
+    if (uploaded !== null) choose(uploaded);
+    picker.firstChild.textContent = "＋ upload";
+    file.value = "";
+  };
+  const picker = html2`<label>＋ upload<input type="file" accept="image/png,image/jpeg,image/webp" onchange=${picked}></label>`;
+  const valueText = html2`<span></span>`;
+  const box = html2`<div class="ctrl wide other image" data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b>${valueText}</div>
+    <div class="imgs">${buttons}${picker}</div>
+  </div>`;
+  const control2 = asControl(box, (value) => {
+    valueText.textContent = shortName(String(value ?? ""));
+    for (const b of buttons) b.classList.toggle("on", b.dataset.choice === value);
+  });
+  return control2;
+}
+
+// src/ui/operate/controls.ts
+var AUDIO = "@audio";
+function ranged(p) {
+  return p.kind === "float" && p.min !== null && p.max !== null && p.max > p.min;
+}
+function hasFader(p) {
+  return ranged(p) || p.kind === "color";
+}
+function asControl(box, sync) {
+  return Object.assign(box, { sync });
+}
 function onAir(id) {
   return (state?.mes ?? []).some((me) => {
     const mixingIn = me.mix != null && me.pvw?.name === id;
     return me.pgm?.name === id || mixingIn || (me.keys ?? []).some((k) => k.src === id && k.level > 0);
   });
 }
-function holdWhileEditing(input, name) {
-  const done = () => doneEditing(name);
-  input.addEventListener("pointerdown", () => startEditing(name));
-  input.addEventListener("focus", () => startEditing(name));
-  input.addEventListener("pointerup", done);
-  input.addEventListener("pointercancel", done);
-  input.addEventListener("blur", done);
-}
-function beatButton(e, p, follows) {
-  const button = followButton(e, p);
-  button.className = classes("fb beatb", follows && "on");
-  if (!follows) button.textContent = "♩ beat";
-  return button;
-}
-function faderControl(e, p, { box, value, send: send2 }) {
-  const follows = !!e.anims?.[p.name];
-  const isIntensity = p.name === AUDIO;
-  const show = (v) => value.textContent = isIntensity ? percent(v) : formatValue(v);
-  const f = fader(p.min, p.max, p.default, (v) => {
-    show(v);
-    send2(v);
-  }, (held) => editing = held ? p.name : null);
-  f.classList.toggle("off", follows);
-  box.className = classes("ctrl vert", follows && "follows");
-  const over = isIntensity ? html2`<span class="nobeat">intensity</span>` : beatButton(e, p, follows);
-  box.replaceChildren(html2`<b title=${p.label}>${p.label}</b>`, value, over, f, html2`<span class="fn"></span>`);
-  box.sync = (v) => {
-    if (typeof v !== "number") return;
-    f.show(v);
-    show(v);
+function numberControl(scene, param, send2) {
+  const follows = !!scene.anims?.[param.name];
+  const valueText = html2`<span class="v"></span>`;
+  const typed = (ev) => {
+    const value = parseFloat(ev.target.value);
+    if (!Number.isFinite(value)) return;
+    valueText.textContent = formatValue(value);
+    send2(value);
   };
-}
-function numberControl(e, p, { box, value, send: send2 }) {
-  const follows = !!e.anims?.[p.name];
-  box.querySelector(".cl").append(followButton(e, p));
-  box.classList.toggle("follows", follows);
-  const input = numberInput(p.min, p.max, p.default, (v) => {
-    value.textContent = formatValue(v);
-    send2(v);
+  const input = html2`<input type="number" step="any" value=${param.default} disabled=${follows} oninput=${typed} ${whileEditing(param.name)}>`;
+  const box = html2`<div class=${classes("ctrl", follows && "follows", "other float")} data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b>${valueText}${followButton(scene, param)}</div>
+    ${input}
+  </div>`;
+  return asControl(box, (value) => {
+    if (typeof value !== "number") return;
+    input.value = String(value);
+    valueText.textContent = formatValue(value);
   });
-  holdWhileEditing(input, p.name);
-  input.disabled = follows;
-  box.append(input);
-  box.sync = (v) => {
-    if (typeof v !== "number") return;
-    input.value = String(v);
-    value.textContent = formatValue(v);
-  };
 }
-function switchControl({ box, send: send2 }) {
-  const button = html2`<button class="toggle"></button>`;
-  button.onclick = () => {
+function switchControl(param, send2) {
+  const flip = () => {
     const on = !button.classList.contains("on");
-    box.sync(on);
+    control2.sync(on);
     send2(on);
   };
-  box.append(button);
-  box.sync = (v) => {
-    button.classList.toggle("on", !!v);
-    button.textContent = v ? "on" : "off";
-  };
-}
-function choiceControl(p, { box, send: send2 }) {
-  const buttons = p.values.map((v, k) => {
-    const choose = () => {
-      box.sync(v);
-      send2(v);
-    };
-    return html2`<button onclick=${choose}>${p.labels[k] ?? String(v)}</button>`;
+  const button = html2`<button class="toggle" onclick=${flip}></button>`;
+  const box = html2`<div class="ctrl other bool" data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b><span></span></div>
+    ${button}
+  </div>`;
+  const control2 = asControl(box, (value) => {
+    button.classList.toggle("on", !!value);
+    button.textContent = value ? "on" : "off";
   });
-  box.append(html2`<div class="mseg">${buttons}</div>`);
-  box.sync = (v) => buttons.forEach((b, k) => b.classList.toggle("on", p.values[k] === v));
+  return control2;
 }
-function colorControl(e, p, { box, value, send: send2 }) {
-  const follows = !!e.anims?.[p.name];
-  let alpha = 1;
-  let dragging2 = false;
-  const field = html2`<input type="color" title="any colour">`;
-  field.disabled = follows;
-  field.oninput = () => {
-    value.textContent = field.value;
-    send2(fromHex(field.value, alpha));
-  };
-  holdWhileEditing(field, p.name);
-  const sendHue = (pos) => sendSoon(e.id + "\n" + p.name, { hue: { id: e.id, name: p.name, pos } });
-  const f = fader(0, 1, 0, sendHue, (held) => dragging2 = held);
-  f.classList.add("hue");
-  f.classList.toggle("off", follows);
-  box.className = classes("ctrl vert", follows && "follows");
-  box.replaceChildren(html2`<b title=${p.label}>${p.label}</b>`, value, beatButton(e, p, follows), f, html2`<span class="fn"></span>`, field);
-  box.sync = (v, hue) => {
-    if (!Array.isArray(v)) return;
-    alpha = v[3] ?? 1;
-    field.value = toHex(v);
-    value.textContent = field.value;
-    if (!dragging2 && hue != null) f.show(hue);
-  };
+function choiceControl(param, send2) {
+  const buttons = param.values.map((value, k) => {
+    const choose = () => {
+      control2.sync(value);
+      send2(value);
+    };
+    return html2`<button onclick=${choose}>${param.labels[k] ?? String(value)}</button>`;
+  });
+  const box = html2`<div class="ctrl other choice" data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b><span></span></div>
+    <div class="mseg">${buttons}</div>
+  </div>`;
+  const control2 = asControl(box, (chosen) => buttons.forEach((b, k) => b.classList.toggle("on", param.values[k] === chosen)));
+  return control2;
 }
-function textControl(e, p, { box, send: send2 }) {
-  const input = html2`<input type="text">`;
-  input.oninput = () => {
-    if (!onAir(e.id)) send2(input.value);
+function textControl(scene, param, send2) {
+  const typed = () => {
+    if (!onAir(scene.id)) send2(input.value);
   };
-  input.onchange = () => send2(input.value);
-  holdWhileEditing(input, p.name);
-  box.append(input);
-  box.sync = (v) => {
-    input.value = String(v ?? "");
-  };
+  const entered = () => send2(input.value);
+  const input = html2`<input type="text" oninput=${typed} onchange=${entered} ${whileEditing(param.name)}>`;
+  const box = html2`<div class="ctrl other text" data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b><span></span></div>
+    ${input}
+  </div>`;
+  return asControl(box, (value) => {
+    input.value = String(value ?? "");
+  });
 }
-function eventControl({ box, send: send2 }) {
-  box.append(html2`<button class="fire" onclick=${() => send2(true)}>fire</button>`);
+function eventControl(param, send2) {
+  const fire = () => send2(true);
+  const box = html2`<div class="ctrl other event" data-name=${param.name}>
+    <div class="cl"><b>${param.label}</b><span></span></div>
+    <button class="fire" onclick=${fire}>fire</button>
+  </div>`;
+  return asControl(box, () => {
+  });
 }
-function control(e, p) {
-  const value = html2`<span></span>`;
-  const box = html2`<div class="ctrl"><div class="cl"><b>${p.label}</b>${value}</div></div>`;
-  box.sync = () => {
-  };
-  const parts = { box, value, send: (v) => setParam(e.id, p.name, v) };
-  switch (p.kind) {
+function control(scene, param) {
+  const send2 = (value) => setParam(scene.id, param.name, value);
+  switch (param.kind) {
     case "float":
-      value.className = "v";
-      if (ranged(p)) faderControl(e, p, parts);
-      else numberControl(e, p, parts);
-      break;
+      return ranged(param) ? faderControl(scene, param, send2) : numberControl(scene, param, send2);
     case "bool":
-      switchControl(parts);
-      break;
+      return switchControl(param, send2);
     case "choice":
-      choiceControl(p, parts);
-      break;
+      return choiceControl(param, send2);
     case "color":
-      value.className = "v";
-      colorControl(e, p, parts);
-      break;
+      return colorControl(scene, param, send2);
     case "point":
-      pointControl(p, parts);
-      break;
+      return pointControl(param, send2);
     case "image":
-      imageControl(e, parts);
-      break;
+      return imageControl(scene, param, send2);
     case "text":
-      textControl(e, p, parts);
-      break;
+      return textControl(scene, param, send2);
     case "event":
-      eventControl(parts);
-      break;
+      return eventControl(param, send2);
   }
-  return box;
 }
 
 // src/ui/operate/settings.ts
@@ -2697,11 +2712,11 @@ function setField(field, id, value) {
   else values[id] = value;
   saveLayout({ ...now, [field]: values });
 }
-function rename(e, name) {
+function rename(scene, name) {
   const now = layout();
   const names = { ...now.names };
-  if (name && name !== e.name) names[e.id] = name;
-  else delete names[e.id];
+  if (name && name !== scene.name) names[scene.id] = name;
+  else delete names[scene.id];
   saveLayout({ ...now, names });
 }
 function choice(edit, title, options, current, pick, hint) {
@@ -2710,42 +2725,37 @@ function choice(edit, title, options, current, pick, hint) {
     return html2`<span title=${hint ?? null}>${title}<b>${label}</b></span>`;
   }
   const chosen = options.findIndex(([v]) => v === current);
-  const menu = html2`<select>${options.map(([, label], k) => html2`<option selected=${k === chosen}>${label}</option>`)}</select>`;
-  menu.onchange = () => pick(options[menu.selectedIndex][0]);
-  return html2`<label title=${hint ?? null}>${title}${menu}</label>`;
+  const changed = (ev) => pick(options[ev.target.selectedIndex][0]);
+  return html2`<label title=${hint ?? null}>${title}<select onchange=${changed}>${options.map(([, label], k) => html2`<option selected=${k === chosen}>${label}</option>`)}</select></label>`;
 }
-function settings(e, edit) {
-  const l = layout();
-  const restarts = restartOf(l, e);
-  const cap = l.cap[e.id];
-  const scale = l.scale[e.id];
-  const items = [];
-  if (!edit) {
-    const toggle = () => {
-      settingsOpen = !settingsOpen;
-      redraw();
-    };
-    items.push(html2`<button class=${classes("gearb", settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`);
-  }
-  if (edit) {
-    const me = currentState().mes[currentState().active];
-    items.push(html2`<label>name${nameField("pname", l.names[e.id] ?? "", e.name, (name) => rename(e, name))}</label>`);
-    items.push(html2`<span>on ${me.name} as${rowButtons(me, e)}</span>`);
-  }
+function settings(scene, edit) {
+  const now = layout();
+  const restarts = restartOf(now, scene);
+  const cap = now.cap[scene.id];
+  const scale = now.scale[scene.id];
+  const toggle = () => {
+    settingsOpen = !settingsOpen;
+    redraw();
+  };
+  const me = currentState().mes[currentState().active];
   const restartHint = restarts ? "runs on preview; at the take a fresh copy starts from its first frame" : "goes on air as it runs on preview";
-  items.push(choice(edit, "on take", [[true, "restart"], [false, "keep running"]], restarts, (v) => setField("restart", e.id, v), restartHint));
   const rates = CAPS.includes(cap?.fps ?? 0) ? CAPS : [...CAPS, cap.fps];
-  const rateOptions = rates.map((f) => [f, f ? `${f}/s` : "every frame"]);
-  items.push(choice(edit, "frame rate", rateOptions, cap?.fps ?? 0, (fps) => setField("cap", e.id, fps ? { fps, blend: cap?.blend ?? true } : void 0)));
-  if (cap) items.push(choice(edit, "between renders", [[true, "crossfade"], [false, "hold"]], cap.blend, (blend) => setField("cap", e.id, { ...cap, blend })));
+  const rateOptions = rates.map((fps) => [fps, fps ? `${fps}/s` : "every frame"]);
   const resolutions = [[1, "full"], [2, "half"], [4, "quarter"]];
-  const setResolution = (div) => setField("scale", e.id, div > 1 ? { div, dither: scale?.dither ?? false } : void 0);
-  items.push(choice(edit, "resolution", resolutions, scale?.div ?? 1, setResolution, "a change reloads the patch"));
-  if (scale) {
-    const hint = "a fine noise, so soft gradients show no steps";
-    items.push(choice(edit, "dither", [[false, "off"], [true, "noise"]], scale.dither, (dither) => setField("scale", e.id, { ...scale, dither }), hint));
-  }
-  return html2`<div class=${edit ? "sets panel" : "sets"}>${items}</div>`;
+  const setRestart = (restart) => setField("restart", scene.id, restart);
+  const setRate = (fps) => setField("cap", scene.id, fps ? { fps, blend: cap?.blend ?? true } : void 0);
+  const setResolution = (div) => setField("scale", scene.id, div > 1 ? { div, dither: scale?.dither ?? false } : void 0);
+  const ditherHint = "a fine noise, so soft gradients show no steps";
+  return html2`<div class=${edit ? "sets panel" : "sets"}>
+    ${edit ? null : html2`<button class=${classes("gearb", settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`}
+    ${edit ? html2`<label>name${nameField("pname", now.names[scene.id] ?? "", scene.name, (name) => rename(scene, name))}</label>` : null}
+    ${edit ? html2`<span>on ${me.name} as${rowButtons(me, scene)}</span>` : null}
+    ${choice(edit, "on take", [[true, "restart"], [false, "keep running"]], restarts, setRestart, restartHint)}
+    ${choice(edit, "frame rate", rateOptions, cap?.fps ?? 0, setRate)}
+    ${cap ? choice(edit, "between renders", [[true, "crossfade"], [false, "hold"]], cap.blend, (blend) => setField("cap", scene.id, { ...cap, blend })) : null}
+    ${choice(edit, "resolution", resolutions, scale?.div ?? 1, setResolution, "a change reloads the patch")}
+    ${scale ? choice(edit, "dither", [[false, "off"], [true, "noise"]], scale.dither, (dither) => setField("scale", scene.id, { ...scale, dither }), ditherHint) : null}
+  </div>`;
 }
 
 // src/ui/operate/strip.ts
@@ -2792,8 +2802,7 @@ function keepSelected(id) {
   }
   builtFrom2 = "";
 }
-function presetSlot(e, slot) {
-  const button = html2`<button class="slot" title="tap: recall · hold: store">${slot}</button>`;
+function presetSlot(scene, slot) {
   let holdTimer = null;
   let stored = false;
   const stopHolding = () => {
@@ -2804,140 +2813,135 @@ function presetSlot(e, slot) {
   const store = () => {
     stopHolding();
     stored = true;
-    message({ preset: { id: e.id, slot, op: "store" } });
+    message({ preset: { id: scene.id, slot, op: "store" } });
     button.classList.add("flash");
     setTimeout(() => button.classList.remove("flash"), 300);
   };
-  button.onpointerdown = (ev) => {
+  const press = (ev) => {
     ev.preventDefault();
     stored = false;
     button.classList.add("holding");
     holdTimer = setTimeout(store, HOLD_MS);
   };
-  button.onpointerup = () => {
+  const release = () => {
     const wasHeld = holdTimer !== null;
     stopHolding();
-    if (wasHeld && !stored) message({ preset: { id: e.id, slot, op: "recall" } });
+    if (wasHeld && !stored) message({ preset: { id: scene.id, slot, op: "recall" } });
   };
-  button.onpointerleave = button.onpointercancel = stopHolding;
-  button.oncontextmenu = (ev) => ev.preventDefault();
+  const noMenu = (ev) => ev.preventDefault();
+  const button = html2`<button class="slot" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${stopHolding} onpointercancel=${stopHolding} oncontextmenu=${noMenu}>${slot}</button>`;
   return button;
 }
-function stripHead(e) {
+function stripHead(scene) {
+  const randomize = () => message({ randomize: scene.id });
+  const reset = () => message({ reset: scene.id });
+  const close = () => select(null);
   const slots = [];
   for (let k = 1; k <= PRESET_SLOTS; k++) {
-    slots.push(presetSlot(e, k));
-    if (k === 7) slots.push(html2`<button class="rnd" title="new floats, colours and points within their ranges" onclick=${() => message({ randomize: e.id })}>🎲</button>`);
+    slots.push(presetSlot(scene, k));
+    if (k === 7) slots.push(html2`<button class="rnd" title="new floats, colours and points within their ranges" onclick=${randomize}>🎲</button>`);
   }
-  slots.push(html2`<button class="reset" title="the patch's own values, nothing follows the beat" onclick=${() => message({ reset: e.id })}>reset</button>`);
   return html2`<div class="shead">
     <div class="sname">
-      <div class="sline"><b>${nameOf(e.id)}</b><span class="skind">${e.kind}</span><span class="scost"></span></div>
-      ${settings(e, false)}
+      <div class="sline"><b>${nameOf(scene.id)}</b><span class="skind">${scene.kind}</span><span class="scost"></span></div>
+      ${settings(scene, false)}
     </div>
-    <div class="slots">${slots}</div>
-    ${e.edit ? html2`<a class="sbtn" href=${e.edit} target="_blank">edit ↗</a>` : null}
-    <button class="sbtn" onclick=${() => select(null)}>✕</button>
-    ${settingsOpen ? settings(e, true) : null}
+    <div class="slots">${slots}<button class="reset" title="the patch's own values, nothing follows the beat" onclick=${reset}>reset</button></div>
+    ${scene.edit ? html2`<a class="sbtn" href=${scene.edit} target="_blank">edit ↗</a>` : null}
+    <button class="sbtn" onclick=${close}>✕</button>
+    ${settingsOpen ? settings(scene, true) : null}
   </div>`;
 }
-function noControls(e) {
-  if (e.kind !== "cables") return "No controls.";
-  if (!e.paramsKnown) return "Its variables show here once it has loaded (cue it).";
+function noControls(scene) {
+  if (scene.kind !== "cables") return "No controls.";
+  if (!scene.paramsKnown) return "Its variables show here once it has loaded (cue it).";
   return "No controls: this patch has no variables. Add them in the editor (Ops.Vars.VarSetNumber / Bool / String) and read them where needed.";
 }
-function buildStrip(box, e) {
+function buildStrip(box, scene) {
   stopEditing();
-  const faders = [];
-  const others = [];
-  for (const p of e.params ?? []) {
-    const c = control(e, p);
-    c.dataset.name = p.name;
-    if (hasFader(p)) faders.push(c);
-    else {
-      c.classList.add("other", p.kind);
-      others.push(c);
-    }
-  }
-  box.replaceChildren(stripHead(e), html2`<div class="faders">${faders}${others}</div>`);
-  if (!(e.params ?? []).some((p) => p.name !== AUDIO)) box.append(html2`<p class="dim">${noControls(e)}</p>`);
+  const params = scene.params ?? [];
+  const faders = params.filter(hasFader).map((param) => control(scene, param));
+  const others = params.filter((param) => !hasFader(param)).map((param) => control(scene, param));
+  const empty = !params.some((param) => param.name !== AUDIO);
+  box.replaceChildren(stripHead(scene), html2`<div class="faders">${faders}${others}</div>`);
+  if (empty) box.append(html2`<p class="dim">${noControls(scene)}</p>`);
 }
-function builtFromOf(s, e) {
-  const l = layout();
-  const follows = (e.params ?? []).map((p) => followText(e.anims?.[p.name]));
-  const scene = [e.id, l.names[e.id], settingsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id], l.vis, s.active];
-  const controls = [e.params, e.paramsKnown, e.images ?? null, s.mes[s.active]?.size ?? ""];
-  return JSON.stringify([follows, scene, controls]);
+function builtFromOf(s, scene) {
+  const now = layout();
+  const follows = (scene.params ?? []).map((param) => followText(scene.anims?.[param.name]));
+  const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.active];
+  const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.active]?.size ?? ""];
+  return JSON.stringify([follows, own, controls]);
 }
 function renderStrip(s) {
   const box = byId("strip");
-  const e = s.entries.find((x) => x.id === selected);
+  const scene = s.entries.find((x) => x.id === selected);
   for (const b of byId("grid").querySelectorAll(".selb")) b.classList.toggle("on", b.dataset.sel === selected);
-  if (!e) {
+  if (!scene) {
     box.hidden = true;
     builtFrom2 = "";
     if (!byId("flyfollow").hidden) closeFlyout();
     return;
   }
   box.hidden = false;
-  const from = builtFromOf(s, e);
+  const from = builtFromOf(s, scene);
   if (from !== builtFrom2) {
     builtFrom2 = from;
-    buildStrip(box, e);
+    buildStrip(box, scene);
   }
   const cost = box.querySelector(".scost");
-  cost.textContent = cost.title = costText(e);
+  cost.textContent = cost.title = costText(scene);
   for (const c of box.querySelectorAll(".ctrl")) {
-    const p = (e.params ?? []).find((q) => q.name === c.dataset.name);
-    if (!p || c.dataset.name === editing) continue;
-    c.sync(e.animValues?.[p.name] ?? e.values?.[p.name] ?? p.default, e.hues?.[p.name]);
+    const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
+    if (!param || c.dataset.name === editing) continue;
+    c.sync(scene.animValues?.[param.name] ?? scene.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
   }
-  box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!e.presets?.[k]));
+  box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.presets?.[k]));
 }
 
 // src/ui/operate/grid.ts
-function follow(id) {
+function selectPressed(id) {
   if (selected !== id) select(id);
 }
-function buttonTop(e, row, number) {
-  const cap = layout().cap[e.id];
-  const scale = layout().scale[e.id];
+function buttonTop(scene, row, number) {
+  const cap = layout().cap[scene.id];
+  const scale = layout().scale[scene.id];
   const shownNumber = number === void 0 ? null : row === "pgm" ? `⌃${number}` : `${number}`;
   return html2`<span class="num">
     ${shownNumber}
-    ${e.note ? html2`<span class="note" title=${e.note}></span>` : null}
+    ${scene.note ? html2`<span class="note" title=${scene.note}></span>` : null}
     ${cap ? html2`<span class="capb">${cap.fps}/s${cap.blend ? " ⇢" : ""}</span>` : null}
     ${scale ? html2`<span class="capb">${scale.div === 2 ? "½" : "¼"}</span>` : null}
   </span>`;
 }
-function keyHalves(e, row) {
+function keyHalves(scene, row) {
   const key = keyIndex(row);
   const arm = (ev) => {
     ev.stopPropagation();
-    act("keyarm", { key, id: e.id });
-    follow(e.id);
+    act("keyarm", { key, id: scene.id });
+    selectPressed(scene.id);
   };
   const go = (ev) => {
     ev.stopPropagation();
     act("keyauto", { key });
-    follow(e.id);
+    selectPressed(scene.id);
   };
   return html2`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
 }
-function sceneButton(e, row, number) {
-  const thumb = e.thumb && row === "pvw";
+function sceneButton(scene, row, number) {
+  const thumb = scene.thumb && row === "pvw";
   const press = () => {
-    if (isKeyRow(row)) act("keyarm", { key: keyIndex(row), id: e.id });
-    else act(row === "pgm" ? "program" : "cue", { id: e.id });
-    follow(e.id);
+    if (isKeyRow(row)) act("keyarm", { key: keyIndex(row), id: scene.id });
+    else act(row === "pgm" ? "program" : "cue", { id: scene.id });
+    selectPressed(scene.id);
   };
-  return html2`<button class=${classes("src", isKeyRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${e.thumb}");` : null}
-      title=${nameOf(e.id)} data-id=${e.id} data-row=${row} onclick=${press}>
-    ${buttonTop(e, row, number)}
-    ${row !== "pgm" ? html2`<span class="label">${nameOf(e.id)}</span>` : null}
+  return html2`<button class=${classes("src", isKeyRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumb}");` : null}
+      title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
+    ${buttonTop(scene, row, number)}
+    ${row !== "pgm" ? html2`<span class="label">${nameOf(scene.id)}</span>` : null}
     <span class="ms"></span>
     <div class="cost"><span></span></div>
-    ${isKeyRow(row) && !arranging ? keyHalves(e, row) : null}
+    ${isKeyRow(row) && !arranging ? keyHalves(scene, row) : null}
   </button>`;
 }
 function bankButtons(me, banks, cols) {
@@ -2960,7 +2964,7 @@ function selButtons(bank) {
 }
 var sceneOrder = [];
 function buildGrid(me) {
-  const l = layout();
+  const shown = layout();
   const entries = currentState().entries;
   const rows = rowsOf(me);
   const banks = banksOf(me);
@@ -2971,7 +2975,7 @@ function buildGrid(me) {
   const tracks = ["34px", "5px", "42px"];
   const labels = [html2`<div class="rl">BANK</div>`, html2`<div class="rule"></div>`, html2`<div class="rl sel">SEL</div>`];
   const cells = [...bankButtons(me, banks, cols), html2`<div class="rule all"></div>`, ...selButtons(bank)];
-  sceneOrder = bank.filter((i) => i !== null && visible(l, me, "pvw", entries[i]));
+  sceneOrder = bank.filter((i) => i !== null && visible(shown, me, "pvw", entries[i]));
   for (const row of rows) {
     if (row === "pgm" && rows[0] !== "pgm") {
       for (let k = 0; k < cols; k++) cells.push(html2`<div class="rowgap"></div>`);
@@ -2981,7 +2985,7 @@ function buildGrid(me) {
     labels.push(html2`<div class="rl">${rowLabel(row)}</div>`);
     tracks.push(isKeyRow(row) ? "48px" : "76px");
     for (const i of bank) {
-      if (i === null || !visible(l, me, row, entries[i])) {
+      if (i === null || !visible(shown, me, row, entries[i])) {
         cells.push(html2`<div class="cell"><div class="empty"></div></div>`);
         continue;
       }
@@ -3005,22 +3009,22 @@ function swipeBetweenBanks(wrap) {
   wrap.addEventListener(
     "touchstart",
     (ev) => {
-      const t = ev.touches[0];
+      const touch = ev.touches[0];
       const allFit = wrap.scrollWidth <= wrap.clientWidth + 2;
-      from = ev.touches.length === 1 && allFit ? { x: t.clientX, y: t.clientY } : null;
+      from = ev.touches.length === 1 && allFit ? { x: touch.clientX, y: touch.clientY } : null;
     },
     { passive: true }
   );
   wrap.addEventListener("touchend", (ev) => {
     if (!from) return;
-    const t = ev.changedTouches[0];
-    const dx = t.clientX - from.x;
-    const dy = t.clientY - from.y;
+    const touch = ev.changedTouches[0];
+    const dx = touch.clientX - from.x;
+    const dy = touch.clientY - from.y;
     from = null;
     if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
     ev.preventDefault();
-    const s = currentState();
-    showBank(bankOf(s.mes[s.active]) + (dx < 0 ? 1 : -1));
+    const state2 = currentState();
+    showBank(bankOf(state2.mes[state2.active]) + (dx < 0 ? 1 : -1));
   });
 }
 function keyTally(button, me, row, id) {
@@ -3038,15 +3042,15 @@ function keyTally(button, me, row, id) {
   secondary.dataset.short = key.tie ? "✕" : "take";
   primary.dataset.short = onAir2 ? "OFF" : "PGM";
 }
-function tally(s, me) {
+function tally(state2, me) {
   const mixing = me.mix !== null && me.mix !== void 0;
-  const byIdOf = new Map(s.entries.map((e) => [e.id, e]));
+  const sceneOf = new Map(state2.entries.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1e3 / 50;
   const caps = layout().cap;
   for (const button of byId("grid").querySelectorAll(".src")) {
     const row = button.dataset.row;
     const id = button.dataset.id;
-    showCost(button, byIdOf.get(id), periodMs, caps[id]);
+    showCost(button, sceneOf.get(id), periodMs, caps[id]);
     if (row === "pgm") button.classList.toggle("on", id === me.pgm?.name);
     else if (row === "pvw") {
       button.classList.toggle("on", id === me.pvw?.name);
@@ -3059,10 +3063,10 @@ function tally(s, me) {
 var COLUMN_COUNTS = [8, 10, 12, 16];
 var resetAsked = false;
 function saveSlots(me, slots, cols = columnsOf(me)) {
-  const l = layout();
-  const own = l.banks[me.name];
+  const now = layout();
+  const own = now.banks[me.name];
   const all = slots.map((bank, k) => [...bank, ...(own?.slots?.[k] ?? []).slice(bank.length)]);
-  saveLayout({ ...l, banks: { ...l.banks, [me.name]: { cols, slots: all, ...own?.names && { names: own.names } } } });
+  saveLayout({ ...now, banks: { ...now.banks, [me.name]: { cols, slots: all, ...own?.names && { names: own.names } } } });
 }
 function setColumns(me, cols) {
   saveSlots(me, slotIds(me), cols);
@@ -3070,13 +3074,13 @@ function setColumns(me, cols) {
 function scenesBeyond(me) {
   const entries = currentState().entries;
   const own = layout().banks[me.name]?.slots ?? [];
-  return own.flatMap((bank) => bank.slice(columnsOf(me))).filter((id) => id !== null && entries.some((e) => e.id === id)).length;
+  return own.flatMap((bank) => bank.slice(columnsOf(me))).filter((id) => id !== null && entries.some((scene) => scene.id === id)).length;
 }
 function nameBank(me, n, name) {
-  const l = layout();
-  const own = l.banks[me.name] ?? { cols: 8 };
+  const now = layout();
+  const own = now.banks[me.name] ?? { cols: 8 };
   const names = Array.from({ length: BANKS }, (_, k) => k === n ? name : own.names?.[k] ?? "");
-  saveLayout({ ...l, banks: { ...l.banks, [me.name]: { ...own, names } } });
+  saveLayout({ ...now, banks: { ...now.banks, [me.name]: { ...own, names } } });
 }
 function placed(old, id, from, to) {
   const slots = old.map((bank2) => [...bank2]);
@@ -3104,18 +3108,18 @@ function putScene(me, id, from, to) {
   else redraw();
 }
 function resetBanks(me) {
-  const l = layout();
+  const now = layout();
   const entries = currentState().entries;
   const own = {};
-  for (const [row, ids] of Object.entries(l.vis[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
-  const vis = { ...l.vis, [me.name]: own };
-  for (const e of entries) {
-    if (rowsOf(me).some((row) => visible({ ...l, vis }, me, row, e))) continue;
-    for (const row of ["pvw", "pgm"]) (own[row] ??= {})[e.id] = true;
+  for (const [row, ids] of Object.entries(now.vis[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
+  const vis = { ...now.vis, [me.name]: own };
+  for (const scene of entries) {
+    if (rowsOf(me).some((row) => visible({ ...now, vis }, me, row, scene))) continue;
+    for (const row of ["pvw", "pgm"]) (own[row] ??= {})[scene.id] = true;
   }
-  const { slots: _dropped, ...rest } = l.banks[me.name] ?? {};
+  const { slots: _dropped, ...rest } = now.banks[me.name] ?? {};
   rest.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= entries.length) ?? 16;
-  saveLayout({ ...l, vis, banks: { ...l.banks, [me.name]: rest } });
+  saveLayout({ ...now, vis, banks: { ...now.banks, [me.name]: rest } });
 }
 function pressReset(me) {
   if (resetAsked) {
@@ -3130,76 +3134,9 @@ function pressReset(me) {
   }, 4e3);
 }
 
-// src/ui/operate/arrange.ts
+// src/ui/operate/arrange-drag.ts
 var drag = null;
-function tools(me) {
-  const cols = columnsOf(me);
-  const beyond = scenesBeyond(me);
-  let note = "";
-  if (beyond) note = `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
-  else if (cols > 8) note = "the APC has the first 8 (blue line)";
-  const picked = currentState().entries.find((e) => e.id === selected);
-  return html2`<div class="tools">
-    <span>banks of <b>${me.name}</b></span>
-    <span>columns</span>
-    <div class="mseg">${COLUMN_COUNTS.map((n) => html2`<button class=${n === cols ? "on" : null} onclick=${() => setColumns(me, n)}>${n}</button>`)}</div>
-    <span>${note}</span>
-    ${picked ? html2`<div class="rowsof"><b>${nameOf(picked.id)}</b>${rowButtons(me, picked)}</div>` : null}
-  </div>`;
-}
-function rowsBadge(me, e) {
-  const l = layout();
-  const on = ["pvw", ...rowsOf(me).filter(isKeyRow)].filter((row) => visible(l, me, row, e));
-  if (on.length === 1 && on[0] === "pvw") return "";
-  if (!on.length) return "off";
-  return on.map((row) => row === "pvw" ? "PGM" : "K" + row.slice(3)).join(" ");
-}
-function tile(me, e, at, extra = false) {
-  const badge = rowsBadge(me, e);
-  const picture = e.thumb ? `background-image: url("${e.thumb}");` : null;
-  return html2`<div class=${classes("tile", e.id === selected && "sel", extra)} style=${picture} data-id=${e.id} title=${nameOf(e.id)}
-      data-l=${at?.bank ?? null} data-k=${at?.column ?? null} onpointerdown=${(ev) => dragTile(ev, me, e, at)}>
-    <span>${nameOf(e.id)}</span>
-    ${badge ? html2`<i class=${badge === "off" ? "off" : null}>${badge}</i>` : null}
-  </div>`;
-}
-function freePlace(me, at, extra) {
-  const put = () => {
-    if (selected) putScene(me, selected, null, at);
-  };
-  return html2`<div class=${classes("tile free", extra)} data-l=${at.bank} data-k=${at.column} onclick=${put}></div>`;
-}
-function bankRow(me, bank, n) {
-  const entries = currentState().entries;
-  const cols = columnsOf(me);
-  const name = nameField("bname", layout().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
-  const places = bank.map((i, column) => {
-    const at = { bank: n, column };
-    const apcEnd = column === 7 && cols > 8 && "apcend";
-    return i !== null ? tile(me, entries[i], at, apcEnd) : freePlace(me, at, apcEnd);
-  });
-  return html2`<div class="lrow" style=${{ gridTemplateColumns: `34px minmax(90px, 1.4fr) repeat(${cols}, minmax(0, 1fr))` }}>
-    <button class=${n === bankOf(me) ? "on" : null} title="show this bank" onclick=${() => showBank(n)}>${n + 1}</button>
-    ${name}
-    ${places}
-  </div>`;
-}
-function gallery(me, inBanks) {
-  const { entries, groups } = currentState();
-  const stock = (groups ?? []).flatMap((group, g) => {
-    const of = columns(g);
-    if (!of.length) return [];
-    return [html2`<h5>${group.name}</h5>`, ...of.map((i) => tile(me, entries[i], null, inBanks.has(i) && "placed"))];
-  });
-  const reset = resetAsked ? html2`<button class="resetall sure" onclick=${() => pressReset(me)}>REALLY RESET?<small>the banks of ${me.name} are arranged anew, group by group</small></button>` : html2`<button class="resetall" onclick=${() => pressReset(me)}>RESET<small>put ALL patches into the banks</small></button>`;
-  return html2`<div class="gallery"><div class="stock">${stock}</div>${reset}</div>`;
-}
-function buildArrange(me) {
-  const banks = banksOf(me);
-  const rows = banks.map((bank, n) => bankRow(me, bank, n));
-  morphChildren(byId("arrange"), [tools(me), ...rows, gallery(me, new Set(banks.flat()))]);
-}
-function dragTile(ev, me, e, from) {
+function dragTile(ev, me, scene, from) {
   ev.preventDefault();
   const dragged = ev.currentTarget;
   const start2 = { x: ev.clientX, y: ev.clientY };
@@ -3207,34 +3144,34 @@ function dragTile(ev, me, e, from) {
   const box = byId("arrange");
   const stock = box.querySelector(".stock");
   const old = slotIds(me);
-  const places = [...box.querySelectorAll(".lrow .tile")].map((t) => ({
-    tile: t,
-    bank: Number(t.dataset.l),
-    column: Number(t.dataset.k),
-    rect: t.getBoundingClientRect()
+  const places = [...box.querySelectorAll(".lrow .tile")].map((placeTile) => ({
+    tile: placeTile,
+    bank: Number(placeTile.dataset.l),
+    column: Number(placeTile.dataset.k),
+    rect: placeTile.getBoundingClientRect()
   }));
-  const placeAt = (p) => places.find((c) => c.bank === p.bank && c.column === p.column);
+  const placeAt = (p) => places.find((place) => place.bank === p.bank && place.column === p.column);
   const scrollTop = box.scrollTop;
   const scrolled = () => box.scrollTop - scrollTop;
   let ghost = null;
   let hole = null;
   let to;
-  drag = { id: e.id };
-  const target = (m) => {
-    const y = m.clientY + scrolled();
+  drag = { id: scene.id };
+  const target = (pointer) => {
+    const y = pointer.clientY + scrolled();
     const first = places[0].rect;
     const last = places.at(-1).rect;
-    if (y >= first.top - 8 && y <= last.bottom + 4 && m.clientX >= first.left - 8 && m.clientX <= last.right + 8) {
-      const distance = (c) => Math.hypot(m.clientX - (c.rect.left + c.rect.right) / 2, 3 * (y - (c.rect.top + c.rect.bottom) / 2));
-      const nearest = places.reduce((a, c) => distance(c) < distance(a) ? c : a);
+    if (y >= first.top - 8 && y <= last.bottom + 4 && pointer.clientX >= first.left - 8 && pointer.clientX <= last.right + 8) {
+      const distance = (place) => Math.hypot(pointer.clientX - (place.rect.left + place.rect.right) / 2, 3 * (y - (place.rect.top + place.rect.bottom) / 2));
+      const nearest = places.reduce((best, place) => distance(place) < distance(best) ? place : best);
       return { bank: nearest.bank, column: nearest.column };
     }
-    const s = stock.getBoundingClientRect();
-    const overStock = m.clientX >= s.left && m.clientX <= s.right && m.clientY >= s.top && m.clientY <= s.bottom;
+    const below = stock.getBoundingClientRect();
+    const overStock = pointer.clientX >= below.left && pointer.clientX <= below.right && pointer.clientY >= below.top && pointer.clientY <= below.bottom;
     return from && overStock ? null : void 0;
   };
   const preview = () => {
-    const now = to === void 0 ? old : placed(old, e.id, from, to);
+    const now = to === void 0 ? old : placed(old, scene.id, from, to);
     stock.classList.toggle("over", to === null);
     hole.hidden = !to || !now;
     if (to) {
@@ -3267,9 +3204,9 @@ function dragTile(ev, me, e, from) {
       p.tile.style.transform = r ? `translate(${r.left - p.rect.left}px, ${r.top - p.rect.top}px)` : "";
     }
   };
-  const move = (m) => {
+  const move = (pointer) => {
     if (!ghost) {
-      if (Math.hypot(m.clientX - start2.x, m.clientY - start2.y) < 8) return;
+      if (Math.hypot(pointer.clientX - start2.x, pointer.clientY - start2.y) < 8) return;
       ghost = dragged.cloneNode(true);
       ghost.classList.add("ghost");
       ghost.style.width = startRect.width + "px";
@@ -3277,14 +3214,14 @@ function dragTile(ev, me, e, from) {
       document.body.append(hole, ghost);
       document.body.classList.add("dragging");
     }
-    ghost.style.left = m.clientX - (start2.x - startRect.left) + "px";
-    ghost.style.top = m.clientY - (start2.y - startRect.top) + "px";
-    const now = target(m);
+    ghost.style.left = pointer.clientX - (start2.x - startRect.left) + "px";
+    ghost.style.top = pointer.clientY - (start2.y - startRect.top) + "px";
+    const now = target(pointer);
     if (JSON.stringify(now) === JSON.stringify(to)) return;
     to = now;
     preview();
   };
-  const end = (m) => {
+  const end = (pointer) => {
     document.removeEventListener("pointermove", move);
     document.removeEventListener("pointerup", end);
     document.removeEventListener("pointercancel", end);
@@ -3293,13 +3230,13 @@ function dragTile(ev, me, e, from) {
     drag = null;
     rebuild();
     if (!ghost) {
-      if (m.type === "pointerup") select(e.id);
+      if (pointer.type === "pointerup") select(scene.id);
       else redraw();
       return;
     }
     ghost.remove();
     hole.remove();
-    if (m.type === "pointerup" && to !== void 0) putScene(me, e.id, from, to);
+    if (pointer.type === "pointerup" && to !== void 0) putScene(me, scene.id, from, to);
     else redraw();
   };
   document.addEventListener("pointermove", move);
@@ -3307,12 +3244,81 @@ function dragTile(ev, me, e, from) {
   document.addEventListener("pointercancel", end);
 }
 
+// src/ui/operate/arrange.ts
+function tools(me) {
+  const cols = columnsOf(me);
+  const beyond = scenesBeyond(me);
+  let note = "";
+  if (beyond) note = `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
+  else if (cols > 8) note = "the APC has the first 8 (blue line)";
+  const picked = currentState().entries.find((scene) => scene.id === selected);
+  return html2`<div class="tools">
+    <span>banks of <b>${me.name}</b></span>
+    <span>columns</span>
+    <div class="mseg">${COLUMN_COUNTS.map((n) => html2`<button class=${n === cols ? "on" : null} onclick=${() => setColumns(me, n)}>${n}</button>`)}</div>
+    <span>${note}</span>
+    ${picked ? html2`<div class="rowsof"><b>${nameOf(picked.id)}</b>${rowButtons(me, picked)}</div>` : null}
+  </div>`;
+}
+function rowsBadge(me, scene) {
+  const shown = layout();
+  const on = ["pvw", ...rowsOf(me).filter(isKeyRow)].filter((row) => visible(shown, me, row, scene));
+  if (on.length === 1 && on[0] === "pvw") return "";
+  if (!on.length) return "off";
+  return on.map((row) => row === "pvw" ? "PGM" : "K" + row.slice(3)).join(" ");
+}
+function tile(me, scene, at, extra = false) {
+  const badge = rowsBadge(me, scene);
+  const picture = scene.thumb ? `background-image: url("${scene.thumb}");` : null;
+  return html2`<div class=${classes("tile", scene.id === selected && "sel", extra)} style=${picture} data-id=${scene.id} title=${nameOf(scene.id)}
+      data-l=${at?.bank ?? null} data-k=${at?.column ?? null} onpointerdown=${(ev) => dragTile(ev, me, scene, at)}>
+    <span>${nameOf(scene.id)}</span>
+    ${badge ? html2`<i class=${badge === "off" ? "off" : null}>${badge}</i>` : null}
+  </div>`;
+}
+function freePlace(me, at, extra) {
+  const put = () => {
+    if (selected) putScene(me, selected, null, at);
+  };
+  return html2`<div class=${classes("tile free", extra)} data-l=${at.bank} data-k=${at.column} onclick=${put}></div>`;
+}
+function bankRow(me, bank, n) {
+  const entries = currentState().entries;
+  const cols = columnsOf(me);
+  const name = nameField("bname", layout().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
+  const places = bank.map((i, column) => {
+    const at = { bank: n, column };
+    const apcEnd = column === 7 && cols > 8 && "apcend";
+    return i !== null ? tile(me, entries[i], at, apcEnd) : freePlace(me, at, apcEnd);
+  });
+  return html2`<div class="lrow" style=${{ gridTemplateColumns: `34px minmax(90px, 1.4fr) repeat(${cols}, minmax(0, 1fr))` }}>
+    <button class=${n === bankOf(me) ? "on" : null} title="show this bank" onclick=${() => showBank(n)}>${n + 1}</button>
+    ${name}
+    ${places}
+  </div>`;
+}
+function gallery(me, inBanks) {
+  const { entries, groups } = currentState();
+  const stock = (groups ?? []).flatMap((group, g) => {
+    const inGroup = columns(g);
+    if (!inGroup.length) return [];
+    return [html2`<h5>${group.name}</h5>`, ...inGroup.map((i) => tile(me, entries[i], null, inBanks.has(i) && "placed"))];
+  });
+  const reset = resetAsked ? html2`<button class="resetall sure" onclick=${() => pressReset(me)}>REALLY RESET?<small>the banks of ${me.name} are arranged anew, group by group</small></button>` : html2`<button class="resetall" onclick=${() => pressReset(me)}>RESET<small>put ALL patches into the banks</small></button>`;
+  return html2`<div class="gallery"><div class="stock">${stock}</div>${reset}</div>`;
+}
+function buildArrange(me) {
+  const banks = banksOf(me);
+  const rows = banks.map((bank, n) => bankRow(me, bank, n));
+  morphChildren(byId("arrange"), [tools(me), ...rows, gallery(me, new Set(banks.flat()))]);
+}
+
 // src/ui/operate/beat.ts
 var BANDS2 = ["bass", "mid", "high", "all"];
 var beatAt = null;
 var updateBeat = null;
-function say(m) {
-  message({ beat: m });
+function say(beat) {
+  message({ beat });
 }
 function setOptions(menu, options, value) {
   menu.replaceChildren(...options.map(([v, label]) => html2`<option value=${v}>${label}</option>`));
@@ -3331,23 +3337,26 @@ function beatDots() {
   tick();
   return dots;
 }
-function timeSlider(box, name, title, max) {
-  const range = html2`<input type="range" min="0" max="1" step="0.005" title=${title}>`;
-  const value = html2`<b></b>`;
+function sayButton(text, title, beat) {
+  return html2`<button title=${title} onclick=${() => say(beat())}>${text}</button>`;
+}
+function timeSlider(name, title, max) {
   const seconds = () => Math.max(1e-3, max * Number(range.value) ** 3);
   const milliseconds = (s) => `${Math.round(s * 1e3)} ms`;
-  range.oninput = () => {
+  const slide = () => {
     value.textContent = milliseconds(seconds());
     say(name === "attack" ? { attack: seconds() } : { release: seconds() });
   };
-  box.append(name, range, value);
-  return (s) => {
+  const range = html2`<input type="range" min="0" max="1" step="0.005" title=${title} oninput=${slide}>`;
+  const value = html2`<b></b>`;
+  const show = (s) => {
     if (document.activeElement !== range) {
       range.value = String(Math.cbrt(s / max));
       fillTrack(range);
     }
     value.textContent = milliseconds(s);
   };
+  return { parts: fragment`${name}${range}${value}`, show };
 }
 function tempoSays(b) {
   if (!b.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
@@ -3366,41 +3375,50 @@ function channelOptions(n, current) {
 }
 function buildBeat() {
   const panel = byId("flybeat");
-  const button = (text, title, m) => html2`<button title=${title} onclick=${() => say(m())}>${text}</button>`;
-  const tempo = html2`<button class="bpm" title="tempo, sound input, attack and release">–</button>`;
-  tempo.onclick = () => {
+  const openPanel = () => {
     if (openFlyout(panel, tempo)) say({ look: true });
   };
-  const tap = html2`<button title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
-  tap.onpointerdown = (ev) => {
+  const tapAlong = (ev) => {
     ev.preventDefault();
     say({ tap: true });
   };
-  byId("beat").replaceChildren(beatDots(), tempo, tap);
-  const bpm = html2`<input type="number" min="20" max="400" step="any" inputmode="decimal" title="the tempo, beats a minute (a typed one turns auto off)">`;
-  bpm.onchange = () => {
+  const tempo = html2`<button class="bpm" title="tempo, sound input, attack and release" onclick=${openPanel}>–</button>`;
+  byId("beat").replaceChildren(
+    beatDots(),
+    tempo,
+    html2`<button title="tap along: sets the tempo (from 4 taps on it turns auto off)" onpointerdown=${tapAlong}>TAP</button>`
+  );
+  const typeTempo = () => {
     if (Number(bpm.value) >= 20) say({ bpm: Number(bpm.value) });
     bpm.blur();
   };
-  const auto = button("auto", "the tempo follows the sound", () => ({ auto: !auto.classList.contains("on") }));
-  const tempoRow = html2`<div class="tempo">
-    ${bpm}
-    ${button("÷2", "half the tempo", () => ({ scale: 0.5 }))}
-    ${button("×2", "twice the tempo", () => ({ scale: 2 }))}
-    ${button("1 = now", "now is the one (beat 1)", () => ({ resync: true }))}
-    ${auto}
-  </div>`;
+  const chooseInput = () => say({ input: input.value, channels: "" });
+  const chooseChannels = () => say({ channels: channels.value });
+  const bpm = html2`<input type="number" min="20" max="400" step="any" inputmode="decimal"
+    title="the tempo, beats a minute (a typed one turns auto off)" onchange=${typeTempo}>`;
+  const auto = sayButton("auto", "the tempo follows the sound", () => ({ auto: !auto.classList.contains("on") }));
   const levels = html2`<div class="levels">${BANDS2.map((band) => html2`<span><i></i><b>${band}</b></span>`)}</div>`;
-  const input = html2`<select></select>`;
-  const channels = html2`<select></select>`;
-  input.onchange = () => say({ input: input.value, channels: "" });
-  channels.onchange = () => say({ channels: channels.value });
-  const listen = html2`<div class="listen">input${input}channels${channels}</div>`;
-  const showAttack = timeSlider(listen, "attack", "how fast animated values go up", 1);
-  const showRelease = timeSlider(listen, "release", "how fast they go down again", 3);
+  const input = html2`<select onchange=${chooseInput}></select>`;
+  const channels = html2`<select onchange=${chooseChannels}></select>`;
+  const attack = timeSlider("attack", "how fast animated values go up", 1);
+  const release = timeSlider("release", "how fast they go down again", 3);
   const error = html2`<div class="err"></div>`;
   const says = html2`<div class="says"></div>`;
-  panel.replaceChildren(html2`<h4>Tempo</h4>`, tempoRow, says, html2`<h4>Sound</h4>`, levels, listen, error);
+  panel.replaceChildren(fragment`
+    <h4>Tempo</h4>
+    <div class="tempo">
+      ${bpm}
+      ${sayButton("÷2", "half the tempo", () => ({ scale: 0.5 }))}
+      ${sayButton("×2", "twice the tempo", () => ({ scale: 2 }))}
+      ${sayButton("1 = now", "now is the one (beat 1)", () => ({ resync: true }))}
+      ${auto}
+    </div>
+    ${says}
+    <h4>Sound</h4>
+    ${levels}
+    <div class="listen">input${input}channels${channels}${attack.parts}${release.parts}</div>
+    ${error}
+  `);
   let offered = "";
   return (b) => {
     tempo.textContent = b.bpm == null ? "– bpm" : b.bpm.toFixed(1);
@@ -3412,8 +3430,8 @@ function buildBeat() {
     [...levels.children].forEach((level, k) => {
       level.children[0].style.height = `${Math.round(b.levels[k] * 100)}%`;
     });
-    showAttack(b.attack);
-    showRelease(b.release);
+    attack.show(b.attack);
+    release.show(b.release);
     const silentText = `“${b.input}” is silent: is something playing into it? macOS must also allow the terminal the microphone (System Settings › Privacy & Security › Microphone).`;
     error.textContent = b.error ?? (b.silent ? silentText : "");
     says.textContent = tempoSays(b);
@@ -3445,9 +3463,9 @@ function sendBrightness() {
   sentAt = Date.now();
   act("brightness", { value: draggedTo });
 }
-function dragBrightness(v) {
-  draggedTo = v;
-  renderBrightness(v);
+function dragBrightness(value) {
+  draggedTo = value;
+  renderBrightness(value);
   clearTimeout(sendTimer);
   const wait = SEND_EVERY_MS - (Date.now() - sentAt);
   if (wait <= 0) sendBrightness();
@@ -3455,57 +3473,57 @@ function dragBrightness(v) {
 }
 var brightness = fader(0, 1, 1, dragBrightness, (held) => dragging = held);
 byId("master").append(brightness, html2`<span class="fn"></span>`);
-function renderBrightness(v) {
-  const shown = dragging ? draggedTo : v;
-  if (!dragging) brightness.show(v);
+function renderBrightness(value) {
+  const shown = dragging ? draggedTo : value;
+  if (!dragging) brightness.show(value);
   byId("brightval").textContent = `${Math.round(shown * 100)}%`;
   byId("master").classList.toggle("low", shown < 0.995);
 }
-function renderController(c) {
-  byId("apc").hidden = !c?.device;
-  if (c?.device) byId("apcinfo").textContent = `· ${c.me} · bank ${c.bank}`;
+function renderController(controller) {
+  byId("apc").hidden = !controller?.device;
+  if (controller?.device) byId("apcinfo").textContent = `· ${controller.me} · bank ${controller.bank}`;
 }
-function markFader(box, f, n) {
+function markFader(box, apcFader, n) {
   const hardware = box.querySelector(".hw");
   const number = box.querySelector(".fn");
-  hardware.hidden = f?.hw == null || f.caught;
-  hardware.style.setProperty("--hw", String(f?.hw ?? 0));
-  number.textContent = f ? `fader ${n}` : "";
-  number.classList.toggle("caught", !!f?.caught);
+  hardware.hidden = apcFader?.hw == null || apcFader.caught;
+  hardware.style.setProperty("--hw", String(apcFader?.hw ?? 0));
+  number.textContent = apcFader ? `fader ${n}` : "";
+  number.classList.toggle("caught", !!apcFader?.caught);
 }
-function renderFaders(c) {
-  const playsThisScene = c?.device && c.sel === selected;
-  byId("strip").querySelectorAll(".vert").forEach((box, k) => markFader(box, playsThisScene && k < 8 ? c.faders[k] : null, k + 1));
-  markFader(byId("master"), c?.device ? c.faders[8] : null, 9);
+function renderFaders(controller) {
+  const playsThisScene = controller?.device && controller.sel === selected;
+  byId("strip").querySelectorAll(".vert").forEach((box, k) => markFader(box, playsThisScene && k < 8 ? controller.faders[k] : null, k + 1));
+  markFader(byId("master"), controller?.device ? controller.faders[8] : null, 9);
 }
 
 // src/ui/operate/more.ts
 var AUTOMIX_BEATS = [0, 8, 16, 32, 64];
-function keyLayer(key, k) {
+function keyLayer(key, index) {
   const status = key.level > 0 ? html2`<span class="state air">ON AIR</span>` : key.tie ? html2`<span class="state armed">ARMED</span>` : null;
   return html2`<div class="keylayer">
-    <div class="title">KEY ${k + 1} · <b>${key.src ? nameOf(key.src) : "no source"}</b>${status}</div>
+    <div class="title">KEY ${index + 1} · <b>${key.src ? nameOf(key.src) : "no source"}</b>${status}</div>
     <div class="bar"><div style=${{ width: `${key.level * 100}%` }}></div></div>
     <div class="rate">
-      <button onclick=${() => act("keyrate-", { key: k })}>−</button>
+      <button onclick=${() => act("keyrate-", { key: index })}>−</button>
       <div class="val">${key.rate.toFixed(2)} s</div>
-      <button onclick=${() => act("keyrate+", { key: k })}>+</button>
+      <button onclick=${() => act("keyrate+", { key: index })}>+</button>
     </div>
   </div>`;
 }
 function renderKeys(me) {
   morphChildren(byId("keylayers"), (me.keys ?? []).map(keyLayer));
 }
-function renderMore(s, me) {
+function renderMore(state2, me) {
   byId("rate").textContent = byId("autorate").textContent = `${me.rate.toFixed(2)} s`;
   for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
-  byId("reloadpgm").classList.toggle("on", s.reloadPgm);
-  byId("reloadpgm").hidden = !s.editor && !s.entries.some((e) => e.kind !== "cables");
-  byId("ontop").classList.toggle("on", s.onTop);
-  byId("ontop").hidden = !s.multiview;
+  byId("reloadpgm").classList.toggle("on", state2.reloadPgm);
+  byId("reloadpgm").hidden = !state2.editor && !state2.entries.some((scene) => scene.kind !== "cables");
+  byId("ontop").classList.toggle("on", state2.onTop);
+  byId("ontop").hidden = !state2.multiview;
   const log = byId("log");
   const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
-  const text = s.log.join("\n");
+  const text = state2.log.join("\n");
   if (log.textContent === text) return;
   log.textContent = text;
   if (atEnd) log.scrollTop = log.scrollHeight;
@@ -3520,24 +3538,21 @@ byId("automix").append(
 byId("output").onclick = () => act("output");
 byId("fullscreen").onclick = () => act("fullscreen");
 byId("rescan").onclick = () => act("rescan");
-byId("more").onclick = () => {
+function openMore() {
   if (state) renderHealth(state);
   openFlyout(byId("flymore"), byId("more"));
-};
+}
+byId("more").onclick = openMore;
 
 // src/ui/operate/awake.ts
 var SILENT_VIDEO = "data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAjBbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAfQAACcQAAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAtN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAACcQAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAEAAAABAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAnEAAAAAAAABAAAAAAJLbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAFAABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAAB9m1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAbZzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAEAAQABIAAAASAAAAAAAAAABFExhdmM2My4xLjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAF2dCwArZBCbARAAAAwAEAAADAAg8SJkgAQAGaMuAZSyAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAAVIAAAAAAAAAGHN0dHMAAAAAAAAAAQAAABQAAEAAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAoc3RzYwAAAAAAAAACAAAAAQAAAAoAAAABAAAAAgAAAAEAAAABAAAAZHN0c3oAAAAAAAAAAAAAABQAAAKPAAAACgAAAAsAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAADxzdGNvAAAAAAAAAAsAAAo8AAANKgAADVAAAA16AAANpAAADc4AAA34AAAOHgAADkgAAA5yAAAOnAAABRl0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAACAAAAAAACcQAAAAAAAAAAAAAAAAEBAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAnEAAAAEAAABAAAAAASRbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAfQAACdQBVxAAAAAAALWhkbHIAAAAAAAAAAHNvdW4AAAAAAAAAAAAAAABTb3VuZEhhbmRsZXIAAAAEPG1pbmYAAAAQc21oZAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAEAHN0YmwAAAB+c3RzZAAAAAAAAAABAAAAbm1wNGEAAAAAAAAAAQAAAAAAAAAAAAEAEAAAAAAfQAAAAAAANmVzZHMAAAAAA4CAgCUAAgAEgICAF0AVAAAAAAAfQAAAAQEFgICABRWIVuUABoCAgAECAAAAFGJ0cnQAAAAAAAAfQAAAAQEAAAAgc3R0cwAAAAAAAAACAAAAnQAABAAAAAABAAABAAAAAFhzdHNjAAAAAAAAAAYAAAABAAAATwAAAAEAAAACAAAAAQAAAAEAAAADAAAABwAAAAEAAAAEAAAACAAAAAEAAAAIAAAABwAAAAEAAAAJAAAACAAAAAEAAAKMc3RzegAAAAAAAAAAAAAAngAAABMAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAAQHN0Y28AAAAAAAAADAAACPEAAA0mAAANNAAADVoAAA2EAAANrgAADdgAAA4CAAAOKAAADlIAAA58AAAOpgAAABpzZ3BkAQAAAHJvbGwAAAACAAAAAf//AAAAHHNiZ3AAAAAAcm9sbAAAAAEAAACeAAAAAQAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjMuMS4xMDEAAAAIZnJlZQAABd1tZGF03ABMYXZjNjMuMS4xMDEAAjBADgEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwAAAnAGBf//bNxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjUgcjMyMjIgYjM1NjA1YSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjUgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDE6MHgxMTEgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0yIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTUxLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAXZYiEBfyYoAAhfycnJ1111111111114AAAAAGQZo4C/hGAAAAB0GaVAL+EYAAAAAGQZpgF/CMAAAABkGagBfwjAAAAAZBmqAX8IwAAAAGQZrAF/CMAAAABkGa4BfwjAAAAAZBmwAX8IwAAAAGQZsgF/CMARggBwAAAAZBm0AX8IwBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGbYBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGbgBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGboBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGbwBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGb4BfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZoAF/CMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZogF/CMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZpAFvCMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZpgFfCMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAc=";
 var wakeLock = null;
 var video = null;
 function silentVideo() {
-  const v = document.createElement("video");
-  v.setAttribute("playsinline", "");
-  v.loop = true;
-  v.disableRemotePlayback = true;
-  v.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none";
-  v.src = SILENT_VIDEO;
-  document.body.append(v);
-  return v;
+  const silent = html2`<video playsinline loop disableremoteplayback src=${SILENT_VIDEO}
+    style="position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none"></video>`;
+  document.body.append(silent);
+  return silent;
 }
 async function stayAwake() {
   if (document.visibilityState === "hidden") return;
@@ -3558,13 +3573,13 @@ document.addEventListener("pointerup", stayAwake);
 document.addEventListener("visibilitychange", stayAwake);
 
 // src/ui/operate/main.ts
-function gridBuiltFrom(s, me) {
-  const scenes = s.entries.map((e) => e.id + (e.thumb ?? "") + (e.note ?? "") + e.restart).join("|");
-  const parts = [s.active, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.keys ?? []).length, JSON.stringify(s.groups), scenes];
+function gridBuiltFrom(state2, me) {
+  const scenes = state2.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.restart).join("|");
+  const parts = [state2.active, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.keys ?? []).length, JSON.stringify(state2.groups), scenes];
   return parts.join("#");
 }
-function buildView(s, me) {
-  const from = gridBuiltFrom(s, me);
+function buildView(state2, me) {
+  const from = gridBuiltFrom(state2, me);
   const renaming = document.activeElement?.classList.contains("bname");
   if (!needsBuild(from) || drag || renaming) return;
   built(from);
@@ -3574,55 +3589,56 @@ function buildView(s, me) {
     byId("hint").textContent = "";
   }
 }
-function render(s) {
-  syncSelected(s);
-  settleLayout(s);
-  renderMes(s);
-  const me = s.mes[s.active];
+function render(state2) {
+  syncSelected(state2);
+  settleLayout(state2);
+  renderMes(state2);
+  const me = state2.mes[state2.active];
   if (!me) return;
-  byId("editall").hidden = !s.editor;
+  byId("editall").hidden = !state2.editor;
   byId("arrange").hidden = !arranging;
   byId("deck").hidden = byId("desk").hidden = arranging;
-  buildView(s, me);
+  buildView(state2, me);
   const mixing = me.mix !== null && me.mix !== void 0;
-  tally(s, me);
+  tally(state2, me);
   renderKeys(me);
-  renderBeat(s.beat);
-  renderStrip(s);
+  renderBeat(state2.beat);
+  renderStrip(state2);
   byId("arrangebtn").classList.toggle("on", arranging);
   byId("auto").classList.toggle("lit", mixing);
   byId("autobar").style.width = mixing ? `${me.mix * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
-  renderController(s.controller);
-  renderFaders(s.controller);
-  renderMore(s, me);
+  renderController(state2.controller);
+  renderFaders(state2.controller);
+  renderMore(state2, me);
 }
 byId("cut").onclick = () => act("cut");
 byId("auto").onclick = () => act("auto");
 document.addEventListener("focusout", () => scrollTo(0, 0));
-byId("arrangebtn").onclick = () => {
+function switchArrange() {
   toggleArrange();
   closeFlyout();
   if (state) render(state);
-};
+}
+byId("arrangebtn").onclick = switchArrange;
 var KEY_ACTIONS = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
-function onKey(ev, s) {
+function onKey(ev, state2) {
   const key = ev.key;
   if (key === "Escape" && flyoutButton) return closeFlyout();
   if (key === "Escape" && selected) return select(null);
   if (key === "PageDown" || key === "PageUp") {
     ev.preventDefault();
-    showBank(bankOf(s.mes[s.active]) + (key === "PageDown" ? 1 : -1));
+    showBank(bankOf(state2.mes[state2.active]) + (key === "PageDown" ? 1 : -1));
     return;
   }
   if (key === "Tab") {
     ev.preventDefault();
-    act("me", { me: (s.active + 1) % s.mes.length });
+    act("me", { me: (state2.active + 1) % state2.mes.length });
     return;
   }
   if (/^[1-9]$/.test(key)) {
     const i = sceneOrder[Number(key) - 1];
-    if (i !== void 0) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: s.entries[i].id });
+    if (i !== void 0) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state2.entries[i].id });
     ev.preventDefault();
     return;
   }

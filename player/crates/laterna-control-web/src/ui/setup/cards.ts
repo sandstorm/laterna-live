@@ -1,19 +1,20 @@
 // The cards: an output (what it shows, its settings, IDENTIFY, ON / OFF, its brightness) and an ME with its feeds to tap.
 import { byId, html, classes, postJson } from "../common.ts";
-import type { Device, RouteAsked, RoutingReply, SetupMe } from "../generated/index.ts";
-import { SIGNALS, feedsOf, feedLabel, parseDeckLink, deckLinkSpec, outputKey, sameRoute, modeFps, type DeckLinkSpec, type Feed } from "./model.ts";
-import { setup, info, selectOutput, title, meColor, displayName, downOf, ownFps, refreshDown } from "./state.ts";
+import type { RouteAsked, RoutingReply, SetupMe } from "../generated/index.ts";
+import { feedsOf, feedLabel, parseDeckLink, outputKey, sameRoute, type Feed } from "./model.ts";
+import { setup, info, selectOutput, meColor, downOf, refreshDown } from "./state.ts";
+import { title, displayName } from "./words.ts";
 import { render } from "./board.ts";
 import { identify, testingAll } from "./identify.ts";
 import { openMeSettings } from "./me.ts";
-import { openWizard } from "./wizard.ts";
+import { connectors, deckLinkMenus, deckLinkNotes } from "./decklink.ts";
 import { brightnessControl } from "./trim.ts";
 
 /** a tap inside the card that is not one on the card (a menu, a slider: tapping the card draws the cards again) */
 const notOnTheCard = (ev: Event) => ev.stopPropagation();
 
 /** Draws again after `change` changed the draft. */
-function edit(change: () => void): void {
+export function edit(change: () => void): void {
   change();
   render();
 }
@@ -35,55 +36,6 @@ async function retryNow(button: HTMLButtonElement): Promise<void> {
   }
 }
 
-/** The connectors of a DeckLink output and what each carries. */
-function connectors(spec: DeckLinkSpec): HTMLElement {
-  switch (spec.signal) {
-    case "fillkey":
-      return html`<div class="conn"><span class="fill">SDI A: FILL</span><span class="key">SDI B: KEY</span></div>`;
-    case "key":
-      return html`<div class="conn"><span class="key">SDI: KEY (alpha)</span></div>`;
-    case "internal":
-      return html`<div class="conn"><span class="fill">SDI: KEYED OVER INPUT</span></div>`;
-    default:
-      return html`<div class="conn"><span class="fill">SDI: FILL</span></div>`;
-  }
-}
-
-/** What may be wrong with a DeckLink output's settings: the key signal of a feed without alpha, a mode that is not
- *  the ME's frame rate or size. */
-function deckLinkNotes(r: RouteAsked, spec: DeckLinkSpec): HTMLElement[] {
-  const notes: HTMLElement[] = [];
-  const keySignal = spec.signal === "fillkey" || spec.signal === "key" || spec.signal === "internal";
-  if (keySignal && (r.feed === "program" || r.feed === "clean")) {
-    notes.push(html`<div class="note">a key signal carries the feed's alpha: with program / clean that is solid where the background is</div>`);
-  }
-  if (spec.signal === "fill" && (/^key\d+$/.test(r.feed) || r.feed === "keys")) {
-    notes.push(html`<div class="note">a key feed as fill only: the keys show on black (use Fill + Key for a keyer)</div>`);
-  }
-  const rate = modeFps(spec.mode);
-  const showRate = ownFps(r.me) ?? setup.fps.draft;
-  if (rate !== null && rate !== showRate) notes.push(html`<div class="note">runs at ${rate} fps, and ${r.me} with it; the show is at ${showRate}</div>`);
-  const me = info().mes.find((m) => m.name === r.me);
-  if (me && !spec.mode.startsWith(String(me.size[1]))) {
-    notes.push(html`<div class="err">the mode may not fit: ${r.me} is ${me.size[0]}×${me.size[1]}</div>`);
-  }
-  return notes;
-}
-
-/** A DeckLink output's mode and signal menus. */
-function deckLinkMenus(i: number, spec: DeckLinkSpec): HTMLElement[] {
-  const device = info().devices.find((d) => d.id === spec.dev);
-  const modes = device?.modes?.length ? device.modes : [spec.mode];
-  const setMode = (ev: Event) => edit(() => (setup.draft[i].decklink = deckLinkSpec({ ...spec, mode: (ev.target as HTMLSelectElement).value })));
-  const setSignal = (ev: Event) => edit(() => (setup.draft[i].decklink = deckLinkSpec({ ...spec, signal: (ev.target as HTMLSelectElement).value })));
-  return [
-    html`<select onchange=${setMode}>${modes.map((m) => html`<option value=${m} selected=${m === spec.mode}>${m}</option>`)}</select>`,
-    html`<select onchange=${setSignal}>
-      ${Object.entries(SIGNALS).map(([signal, label]) => html`<option value=${signal} selected=${signal === spec.signal}>${label}</option>`)}
-    </select>`,
-  ];
-}
-
 /** An HDMI output's display menu: the displays no other HDMI output uses. */
 function displayMenu(r: RouteAsked, i: number): HTMLElement {
   const displays = info().displays ?? [];
@@ -103,57 +55,69 @@ function displayMenu(r: RouteAsked, i: number): HTMLElement {
 
 /** An output's card: what it shows, IDENTIFY, remove, ON / OFF, whether it is down, its settings and brightness.
  *  A tap on it selects it for routing (the next feed tapped). Reads the draft and what is applied. */
-export function outputCard(r: RouteAsked, i: number): HTMLElement {
-  const [icon, name, sub] = title(r);
+export function outputCard(output: RouteAsked, i: number): HTMLElement {
+  const [icon, name, sub] = title(output);
   const selected = setup.selected === i;
-  const was = setup.applied.find((a) => outputKey(a) === outputKey(r));
-  const changed = !was || !sameRoute(was, r);
-  const down = downOf(r);
-  const spec = r.decklink !== undefined ? parseDeckLink(r.decklink) : null;
+  const was = setup.applied.find((a) => outputKey(a) === outputKey(output));
+  const changed = !was || !sameRoute(was, output);
+  const down = downOf(output);
+  const spec = output.decklink !== undefined ? parseDeckLink(output.decklink) : null;
   // (without windows there is nothing to open)
-  const switchable = !r.window || info().windows;
-  const settings = [...(spec ? deckLinkMenus(i, spec) : []), ...(r.window && info().displays?.length ? [displayMenu(r, i)] : [])];
+  const switchable = !output.window || info().windows;
+  const settings = [...(spec ? deckLinkMenus(i, spec) : []), ...(output.window && info().displays?.length ? [displayMenu(output, i)] : [])];
 
-  const toggleRouting = (ev: Event) => {
-    ev.stopPropagation();
+  /** A tap on the card: selected for routing (the next feed tapped), or not any more. */
+  function toggleRouting(): void {
     edit(() => selectOutput(selected ? null : i));
-  };
-  const remove = (ev: Event) => {
+  }
+  /** Its "route" button: as a tap on the card. */
+  function routeButton(ev: Event): void {
+    ev.stopPropagation();
+    toggleRouting();
+  }
+  /** ✕ remove: out of the routing. */
+  function remove(ev: Event): void {
     ev.stopPropagation();
     edit(() => {
       setup.draft.splice(i, 1);
       selectOutput(null);
     });
-  };
-  const switchOnOff = (ev: Event) => {
+  }
+  /** ON / OFF: its settings stay. */
+  function switchOnOff(ev: Event): void {
     ev.stopPropagation();
     edit(() => {
-      setup.draft[i].on = !r.on;
+      setup.draft[i].on = !output.on;
       selectOutput(null);
     });
-  };
-  const holdIdentify = (ev: PointerEvent) => {
+  }
+  /** IDENTIFY held: the output flashes its test image until it is let go. */
+  function holdIdentify(ev: PointerEvent): void {
     ev.preventDefault();
-    identify(testingAll(), outputKey(r));
-  };
-  const setFtb = (ev: Event) => edit(() => (setup.draft[i].ftb = (ev.target as HTMLInputElement).checked));
-  const retry = (ev: Event) => {
+    identify(testingAll(), outputKey(output));
+  }
+  /** "fades with FTB" ticked or not. */
+  function setFtb(ev: Event): void {
+    edit(() => (setup.draft[i].ftb = (ev.target as HTMLInputElement).checked));
+  }
+  /** "try now" on an output that is down. */
+  function retry(ev: Event): void {
     ev.stopPropagation();
     retryNow(ev.currentTarget as HTMLButtonElement);
-  };
+  }
 
-  const card = html`<div class=${classes("out", selected && "sel", !r.on && "off", changed && "changed", down && "down")}
-      style=${{ "--mec": meColor(r.me) }} data-i=${i} onclick=${() => edit(() => selectOutput(selected ? null : i))}>
+  return html`<div class=${classes("out", selected && "sel", !output.on && "off", changed && "changed", down && "down")}
+      style=${{ "--mec": meColor(output.me) }} data-i=${i} onclick=${toggleRouting}>
     <div class="row">
       <div class="icon">${icon}</div>
       <div class="title">${name}<small>${sub}</small></div>
-      <span class="src"><span class="dot"></span>${r.me} · ${feedLabel(r.feed)}${r.ftb ? "" : " · no FTB"}</span>
-      <button class="route" onclick=${toggleRouting}>${selected ? "tap a feed…" : "route"}</button>
+      <span class="src"><span class="dot"></span>${output.me} · ${feedLabel(output.feed)}${output.ftb ? "" : " · no FTB"}</span>
+      <button class="route" onclick=${routeButton}>${selected ? "tap a feed…" : "route"}</button>
       <button class="id" title="hold: this output flashes a test image with its name, connection, size and frame rate"
-        disabled=${!r.on || !!down} onpointerdown=${holdIdentify} onclick=${notOnTheCard} oncontextmenu=${(ev: Event) => ev.preventDefault()}>IDENTIFY</button>
+        disabled=${!output.on || !!down} onpointerdown=${holdIdentify} onclick=${notOnTheCard} oncontextmenu=${(ev: Event) => ev.preventDefault()}>IDENTIFY</button>
       <button class="rm" onclick=${remove}>✕ remove</button>
       ${switchable
-        ? html`<button class=${classes("sw", r.on && "on")} title=${r.on ? "switch it off; its settings stay" : "switch it on"} onclick=${switchOnOff}>${r.on ? "ON" : "OFF"}</button>`
+        ? html`<button class=${classes("sw", output.on && "on")} title=${output.on ? "switch it off; its settings stay" : "switch it on"} onclick=${switchOnOff}>${output.on ? "ON" : "OFF"}</button>`
         : null}
     </div>
     ${down
@@ -164,13 +128,12 @@ export function outputCard(r: RouteAsked, i: number): HTMLElement {
       : null}
     ${settings.length ? html`<div class="ctl" onclick=${notOnTheCard}>${settings}</div>` : null}
     <div class="ctl both" onclick=${notOnTheCard}>
-      <label><input type="checkbox" checked=${r.ftb} onchange=${setFtb}>fades with FTB</label>
-      ${brightnessControl(r, i)}
+      <label><input type="checkbox" checked=${output.ftb} onchange=${setFtb}>fades with FTB</label>
+      ${brightnessControl(output, i)}
     </div>
     ${spec ? connectors(spec) : null}
-    ${spec ? deckLinkNotes(r, spec) : null}
+    ${spec ? deckLinkNotes(output, spec) : null}
   </div>`;
-  return card;
 }
 
 /** A feed's button on an ME's card: tapped, the selected output shows it. */
@@ -208,47 +171,4 @@ export function meCard(me: SetupMe): HTMLElement {
     </div>
     <div class="feeds">${feedsOf(me.keys ?? 2).map((feed) => feedButton(me, feed))}</div>
   </div>`;
-}
-
-/** A new output's routing: on, the program of `me`, fading with FTB. */
-function newOutput(sink: Partial<RouteAsked>, me: string): void {
-  edit(() => {
-    setup.draft.push({ ...sink, me, feed: "program", ftb: true, on: true } as RouteAsked);
-    selectOutput(setup.draft.length - 1);
-  });
-}
-
-/** A Syphon name no other output has. */
-function freeSyphonName(): string {
-  let name = "Laterna";
-  for (let k = 2; setup.draft.some((r) => r.syphon === name); k++) name = `Laterna ${k}`;
-  return name;
-}
-
-/** The buttons for a new output: each DeckLink device not used yet, an HDMI output per free display (for an ME
- *  without one), Syphon, the DeckLink wizard. */
-export function addButtons(): HTMLElement[] {
-  const firstMe = info().mes[0]?.name;
-  const usedDevices = new Set(setup.draft.filter((r) => r.decklink !== undefined).map((r) => parseDeckLink(r.decklink!).dev));
-  const addDeckLink = (d: Device) => {
-    const mode = d.modes.find((m) => m === "1080p50") ?? d.modes[0] ?? "1080p50";
-    newOutput({ decklink: `${d.id}:${mode}:fill` }, firstMe);
-  };
-  const buttons = info()
-    .devices.filter((d) => !usedDevices.has(d.id))
-    .map((d) => html`<button onclick=${() => addDeckLink(d)}>+ DeckLink ${d.id}: ${d.name}</button>`);
-  // one HDMI output per ME, on a display no other one uses
-  const meWithoutWindow = info().mes.find((m) => !setup.draft.some((r) => r.window && r.me === m.name))?.name;
-  if (info().windows && meWithoutWindow !== undefined) {
-    (info().displays ?? []).forEach((name, k) => {
-      if (setup.draft.some((r) => r.window && r.on && r.display === k)) return;
-      buttons.push(html`<button onclick=${() => newOutput({ window: true, display: k }, meWithoutWindow)}>+ HDMI: ${name}</button>`);
-    });
-  }
-  if (info().syphon) buttons.push(html`<button onclick=${() => newOutput({ syphon: freeSyphonName() }, firstMe)}>+ Syphon</button>`);
-  if (info().setup) {
-    buttons.push(html`<button title="step by step: which connector is which, format, fill + key" onclick=${openWizard}>DeckLink setup…</button>`);
-  }
-  if (!info().devices.length) buttons.push(html`<span class="note">no DeckLink devices found (driver installed? card connected?)</span>`);
-  return buttons;
 }

@@ -16,19 +16,19 @@ export function columnsOf(me: Me): number {
 
 /** The ME's banks: its own, else its visible scenes group by group, one bank after the other. */
 export function banksOf(me: Me): Bank[] {
-  const l = layout();
+  const shown = layout();
   const entries = currentState().entries;
   const cols = columnsOf(me);
-  const own = l.banks[me.name]?.slots;
+  const own = shown.banks[me.name]?.slots;
   let filled: Bank[];
   if (own) {
-    const indexOf = new Map(entries.map((e, i) => [e.id, i]));
+    const indexOf = new Map(entries.map((scene, i) => [scene.id, i]));
     filled = own.map((bank) => bank.map((id) => (id === null ? null : (indexOf.get(id) ?? null))));
   } else {
     const rows = rowsOf(me);
     const groups = currentState().groups ?? [];
-    const shown = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(l, me, row, entries[i])));
-    filled = Array.from({ length: BANKS }, (_, k) => shown.slice(k * cols, (k + 1) * cols));
+    const placed = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown, me, row, entries[i])));
+    filled = Array.from({ length: BANKS }, (_, k) => placed.slice(k * cols, (k + 1) * cols));
   }
   return Array.from({ length: BANKS }, (_, k) => Array.from({ length: cols }, (_, c) => filled[k]?.[c] ?? null));
 }
@@ -71,22 +71,22 @@ export function bankName(me: Me, n: number, bank: Bank): string {
 }
 
 /** Buttons for the rows of the ME a scene has a button on (PGM / PVW, each key), to switch them. */
-export function rowButtons(me: Me, e: Scene): HTMLElement[] {
+export function rowButtons(me: Me, scene: Scene): HTMLElement[] {
   const rows = ["pvw", ...rowsOf(me).filter(isKeyRow)];
   return rows.map((row) => {
-    const on = visible(layout(), me, row, e);
+    const on = visible(layout(), me, row, scene);
     const label = row === "pvw" ? "PGM / PVW" : rowLabel(row);
-    return html`<button class=${classes("rowb", on && "on")} onclick=${() => setVisible(me, row, e, !on)}>${label}</button>`;
+    return html`<button class=${classes("rowb", on && "on")} onclick=${() => setVisible(me, row, scene, !on)}>${label}</button>`;
   });
 }
 
-/** Scene `e` gets a button on `row` of the ME, or loses it. */
-function setVisible(me: Me, row: Row, e: Scene, on: boolean): void {
-  const l = layout();
-  const own = l.banks[me.name];
+/** `scene` gets a button on `row` of the ME, or loses it. */
+function setVisible(me: Me, row: Row, scene: Scene, on: boolean): void {
+  const shown = layout();
+  const own = shown.banks[me.name];
   // every scene stays in its place, also one that has no button any more
-  const banks = own?.slots ? l.banks : { ...l.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
-  const meVisibility = { ...(l.vis[me.name] ?? {}) };
-  for (const r of isKeyRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...(meVisibility[r] ?? {}), [e.id]: on };
-  saveLayout({ ...l, banks, vis: { ...l.vis, [me.name]: meVisibility } });
+  const banks = own?.slots ? shown.banks : { ...shown.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
+  const meVisibility = { ...(shown.vis[me.name] ?? {}) };
+  for (const r of isKeyRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...(meVisibility[r] ?? {}), [scene.id]: on };
+  saveLayout({ ...shown, banks, vis: { ...shown.vis, [me.name]: meVisibility } });
 }

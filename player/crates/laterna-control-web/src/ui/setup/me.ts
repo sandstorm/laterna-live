@@ -1,6 +1,7 @@
 // An ME's settings (name, size, keys, frame rate), a new ME, removing one: the show starts again with them.
 import { byId, html, getJson, postJson } from "../common.ts";
-import type { Reply, MeEdit, Outputs, SetupMe } from "../generated/index.ts";
+import type { FrameRate, MeEdit, Outputs, Reply, SetupMe } from "../generated/index.ts";
+import { framesPerSecond } from "./model.ts";
 import { setup, info, load, setStatus } from "./state.ts";
 
 const SIZES: [number, number][] = [
@@ -10,23 +11,32 @@ const SIZES: [number, number][] = [
   [1080, 1920],
 ];
 
+/** the dialog's inputs, by their names */
+interface MeInputs extends HTMLFormControlsCollection {
+  name: HTMLInputElement;
+  width: HTMLInputElement;
+  height: HTMLInputElement;
+  keys: HTMLInputElement;
+  fps: HTMLInputElement;
+}
+
 /** The MEs as they are, to send back with one changed. */
 function currentMes(): MeEdit[] {
-  return info().mes.map((m) => {
-    const configured = info().show?.mes.find((c) => c.name === m.name);
-    return { was: m.name, name: m.name, width: m.size[0], height: m.size[1], keys: configured?.keys ?? null, fps: configured?.fps ?? null };
+  return info().mes.map((me) => {
+    const configured = info().show?.mes.find((c) => c.name === me.name);
+    return { was: me.name, name: me.name, width: me.size[0], height: me.size[1], keys: configured?.keys ?? null, fps: configured?.fps ?? null };
   });
 }
 
-/** The form's input `name`. */
-function inputOf(form: HTMLFormElement, name: string): HTMLInputElement {
-  return form.elements.namedItem(name) as HTMLInputElement;
+/** A number field's number; null when it is empty. */
+function numberOf(input: HTMLInputElement): number | null {
+  return input.value === "" ? null : Number(input.value);
 }
 
-/** The number typed into the form's input `name`; null when it is empty. */
-function numberIn(form: HTMLFormElement, name: string): number | null {
-  const typed = inputOf(form, name).value;
-  return typed === "" ? null : Number(typed);
+/** The frame rate typed; the one from before when it is that one still (show.json may have it as "60000/1001"). */
+function typedFps(input: HTMLInputElement, before: FrameRate | null): FrameRate | null {
+  const typed = numberOf(input);
+  return before !== null && typed === framesPerSecond(before) ? before : typed;
 }
 
 /** Opens the settings of ME `me`, or (null) those of a new ME. Saving sends all MEs; the show starts again. */
@@ -38,49 +48,50 @@ export function openMeSettings(me: SetupMe | null): void {
   const now: MeEdit = me ? mes[index] : { was: null, name: `ME ${mes.length + 1}`, width: 1920, height: 1080, keys: null, fps: null };
   const removable = me !== null && mes.length > 1;
 
-  const form: HTMLFormElement = html`<form>
-    <h3>${me ? `Settings of ${me.name}` : "New ME"}</h3>
-    <label>Name<input name="name" maxlength="24" value=${now.name}></label>
-    <label>Width<input name="width" type="number" inputmode="decimal" value=${now.width ?? ""}></label>
-    <label>Height<input name="height" type="number" inputmode="decimal" value=${now.height ?? ""}></label>
-    <div class="sizes">${SIZES.map(([w, h]) => html`<button type="button" onclick=${() => setSize(w, h)}>${w}×${h}</button>`)}</div>
-    <label>Keys<input name="keys" type="number" inputmode="decimal" value=${now.keys ?? 2}></label>
-    <label>Frames per second<input name="fps" type="number" inputmode="decimal" placeholder=${`show: ${setup.fps.applied}`} value=${now.fps ?? ""}></label>
-    <p>An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
-      the switcher: every output is black for some seconds. Program and preview come back, keys start off.</p>
-    <div class="err"></div>
-    <div class="btns">
-      ${removable ? html`<button type="button" class="rmme" onclick=${remove}>remove ME</button>` : null}
-      <button type="button" onclick=${() => dialog.close()}>cancel</button>
-      <button type="submit" class="go">save</button>
-    </div>
-  </form>`;
-  const error = form.querySelector<HTMLElement>(".err")!;
-
   /** A size button: fills width and height. */
   function setSize(width: number, height: number): void {
-    inputOf(form, "width").value = String(width);
-    inputOf(form, "height").value = String(height);
+    inputs.width.value = String(width);
+    inputs.height.value = String(height);
   }
   /** Save (the button or Enter in a field): this ME as typed, with the others unchanged. */
-  form.onsubmit = (ev) => {
+  function save(ev: SubmitEvent): void {
     ev.preventDefault();
     const edited: MeEdit = {
       was: now.was,
-      name: inputOf(form, "name").value.trim(),
-      width: numberIn(form, "width"),
-      height: numberIn(form, "height"),
-      keys: numberIn(form, "keys"),
-      fps: numberIn(form, "fps"),
+      name: inputs.name.value.trim(),
+      width: numberOf(inputs.width),
+      height: numberOf(inputs.height),
+      keys: numberOf(inputs.keys),
+      fps: typedFps(inputs.fps, now.fps),
     };
     sendMes(dialog, error, me ? mes.map((m, k) => (k === index ? edited : m)) : [...mes, edited]);
-  };
+  }
   /** Remove ME: asks once more, then sends the MEs without this one. */
   function remove(ev: Event): void {
     const button = ev.currentTarget as HTMLButtonElement;
     if (button.textContent === "remove ME") button.textContent = `really remove ${me!.name} and its outputs?`;
     else sendMes(dialog, error, mes.filter((_, k) => k !== index));
   }
+
+  const error = html`<div class="err"></div>`;
+  const form = html<HTMLFormElement>`<form onsubmit=${save}>
+    <h3>${me ? `Settings of ${me.name}` : "New ME"}</h3>
+    <label>Name<input name="name" maxlength="24" value=${now.name}></label>
+    <label>Width<input name="width" type="number" inputmode="decimal" value=${now.width ?? ""}></label>
+    <label>Height<input name="height" type="number" inputmode="decimal" value=${now.height ?? ""}></label>
+    <div class="sizes">${SIZES.map(([width, height]) => html`<button type="button" onclick=${() => setSize(width, height)}>${width}×${height}</button>`)}</div>
+    <label>Keys<input name="keys" type="number" inputmode="decimal" value=${now.keys ?? 2}></label>
+    <label>Frames per second<input name="fps" type="number" inputmode="decimal" placeholder=${`show: ${setup.fps.applied}`} value=${now.fps === null ? "" : framesPerSecond(now.fps)}></label>
+    <p>An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
+      the switcher: every output is black for some seconds. Program and preview come back, keys start off.</p>
+    ${error}
+    <div class="btns">
+      ${removable ? html`<button type="button" class="rmme" onclick=${remove}>remove ME</button>` : null}
+      <button type="button" onclick=${() => dialog.close()}>cancel</button>
+      <button type="submit" class="go">save</button>
+    </div>
+  </form>`;
+  const inputs = form.elements as MeInputs;
 
   dialog.replaceChildren(form);
   dialog.showModal();
@@ -91,13 +102,13 @@ async function sendMes(dialog: HTMLDialogElement, error: HTMLElement, mes: MeEdi
   const buttons = dialog.querySelectorAll("button");
   const failed = (text: string) => {
     error.textContent = text;
-    for (const b of buttons) b.disabled = false;
+    for (const button of buttons) button.disabled = false;
   };
   error.textContent = "";
-  for (const b of buttons) b.disabled = true;
+  for (const button of buttons) button.disabled = true;
   try {
-    const answer = await postJson<Reply>("/api/mes", { mes });
-    if (!answer.ok) return failed(answer.error ?? "");
+    const reply = await postJson<Reply>("/api/mes", { mes });
+    if (!reply.ok) return failed(reply.error ?? "");
     dialog.close();
     waitForStart();
   } catch {

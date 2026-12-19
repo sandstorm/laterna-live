@@ -29,6 +29,7 @@ export function placeFlyout(panel: HTMLElement, at: DOMRect): void {
   panel.style.top = top + "px";
 }
 
+/** Closes the open flyout. */
 export function closeFlyout(): void {
   for (const panel of document.querySelectorAll<HTMLElement>(".fly")) panel.hidden = true;
   flyoutButton = null;

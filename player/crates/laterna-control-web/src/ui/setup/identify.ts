@@ -3,7 +3,8 @@
 import { byId, post } from "../common.ts";
 import type { IdentifyRequest } from "../generated/index.ts";
 import { outputKey } from "./model.ts";
-import { setup, title } from "./state.ts";
+import { setup } from "./state.ts";
+import { title } from "./words.ts";
 
 /** all outputs show it */
 let allOutputs = false;

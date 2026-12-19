@@ -1,5 +1,5 @@
 // Inputs Operate builds its panels from (slider, fader, name field) and how values are written.
-import { html } from "../common.ts";
+import { html, classes } from "../common.ts";
 
 export function percent(x: number): string {
   return `${Math.round(x * 100)} %`;
@@ -40,75 +40,80 @@ export function fillTrack(input: EventTarget | null): void {
 // (dragged: whichever it is)
 document.addEventListener("input", (ev) => fillTrack(ev.target), true);
 
-/** A slider (when the range is known) or a number field. */
+/** A slider (when the range is known) or a number field; `onValue` with each value dragged or typed that is a number. */
 export function numberInput(min: number | null, max: number | null, value: number, onValue: (v: number) => void): HTMLInputElement {
-  const slides = min !== null && max !== null && max > min;
-  const input = slides
-    ? html<HTMLInputElement>`<input type="range" min=${min} max=${max} step=${(max - min) / 1000}>`
-    : html<HTMLInputElement>`<input type="number" step="any">`;
-  input.value = String(value);
-  fillTrack(input);
-  input.oninput = () => {
-    const v = parseFloat(input.value);
-    if (Number.isFinite(v)) onValue(v);
+  /** a value dragged or typed */
+  const changed = (ev: Event) => {
+    const typed = parseFloat((ev.target as HTMLInputElement).value);
+    if (Number.isFinite(typed)) onValue(typed);
   };
-  return input;
+  if (min === null || max === null || max <= min) return html`<input type="number" step="any" value=${value} oninput=${changed}>`;
+  const filled = String(clamp01((value - min) / (max - min)) || 0);
+  return html`<input type="range" min=${min} max=${max} step=${(max - min) / 1000} value=${value} style=${{ "--p": filled }} oninput=${changed}>`;
 }
 
 /** a vertical fader; `show(value)` puts it where a value from the show is */
 export type Fader = HTMLDivElement & { show(value: number): void };
 
 /** A vertical fader from `min` to `max`, up is more. `onValue` while it is dragged; `onHold(true)` when it is
- *  touched, `onHold(false)` when let go. */
-export function fader(min: number, max: number, value: number, onValue: (v: number) => void, onHold: (held: boolean) => void = () => {}): Fader {
-  const f = html<HTMLDivElement>`<div class="vf" tabindex="0" role="slider"><i class="fill"></i><i class="hw" hidden></i><i class="cap"></i></div>` as Fader;
+ *  touched, `onHold(false)` when let go. `more`: classes besides "vf" ("off": it does not move; "hue"). */
+export function fader(min: number, max: number, value: number, onValue: (v: number) => void, onHold: (held: boolean) => void = () => {}, more: string | false = false): Fader {
   /** where it is, 0..1 */
   let position = 0;
   /** where the drag began */
   let dragFrom: { y: number; position: number } | null = null;
-  const disabled = () => f.classList.contains("off");
-  f.show = (v) => {
+  const disabled = () => element.classList.contains("off");
+  const show = (v: number) => {
     position = clamp01((v - min) / (max - min)) || 0;
-    f.style.setProperty("--p", String(position));
+    element.style.setProperty("--p", String(position));
   };
   const moveTo = (to: number) => {
-    f.show(min + clamp01(to) * (max - min));
+    show(min + clamp01(to) * (max - min));
     onValue(min + position * (max - min));
   };
-  f.onpointerdown = (ev) => {
+  /** touched: the drag begins */
+  const grab = (ev: PointerEvent) => {
     if (disabled()) return;
-    f.setPointerCapture(ev.pointerId);
+    element.setPointerCapture(ev.pointerId);
     dragFrom = { y: ev.clientY, position };
     onHold(true);
   };
-  f.onpointermove = (ev) => {
-    // (the cap is 24 px high: it goes the fader's height less that)
-    if (dragFrom && ev.clientY !== dragFrom.y) moveTo(dragFrom.position + (dragFrom.y - ev.clientY) / (f.clientHeight - 24));
+  /** dragged: up is more (the cap is 24 px high: it goes the fader's height less that) */
+  const drag = (ev: PointerEvent) => {
+    if (dragFrom && ev.clientY !== dragFrom.y) moveTo(dragFrom.position + (dragFrom.y - ev.clientY) / (element.clientHeight - 24));
   };
-  f.onpointerup = f.onpointercancel = () => {
+  /** let go */
+  const letGo = () => {
     if (!dragFrom) return;
     dragFrom = null;
     onHold(false);
   };
-  f.onkeydown = (ev) => {
+  /** the arrow keys move it by a hundredth */
+  const nudge = (ev: KeyboardEvent) => {
     const step = ev.key === "ArrowUp" ? 0.01 : ev.key === "ArrowDown" ? -0.01 : 0;
     if (!step || disabled()) return;
     ev.preventDefault();
     moveTo(position + step);
   };
-  f.show(value);
-  return f;
+  const element = html<HTMLDivElement>`<div class=${classes("vf", more)} tabindex="0" role="slider" onpointerdown=${grab} onpointermove=${drag} onpointerup=${letGo} onpointercancel=${letGo} onkeydown=${nudge}>
+    <i class="fill"></i><i class="hw" hidden></i><i class="cap"></i>
+  </div>`;
+  show(value);
+  return Object.assign(element, { show });
 }
 
 /** A field for a name; `usual`: what it is called without one. Saved a moment after it was left, so that the tap that
  *  left it still meets its button. */
 export function nameField(cls: string, value: string, usual: string, save: (name: string) => void): HTMLInputElement {
-  const input = html<HTMLInputElement>`<input class=${"nm " + cls} type="text" maxlength="60" placeholder=${usual} enterkeyhint="done">`;
-  input.value = value;
-  input.onkeydown = (ev) => {
+  /** keys stay in the field (they are no shortcuts here); Enter leaves it */
+  const typed = (ev: KeyboardEvent) => {
     ev.stopPropagation();
-    if (ev.key === "Enter") input.blur();
+    if (ev.key === "Enter") (ev.target as HTMLInputElement).blur();
   };
-  input.onchange = () => setTimeout(() => save(input.value.trim()), 250);
-  return input;
+  /** the field left changed: saved a moment later */
+  const changed = (ev: Event) => {
+    const input = ev.target as HTMLInputElement;
+    setTimeout(() => save(input.value.trim()), 250);
+  };
+  return html`<input class=${"nm " + cls} type="text" maxlength="60" placeholder=${usual} value=${value} enterkeyhint="done" onkeydown=${typed} onchange=${changed}>`;
 }

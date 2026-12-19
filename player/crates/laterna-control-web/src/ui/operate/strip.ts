@@ -5,7 +5,8 @@ import { byId, html } from "../common.ts";
 import type { Scene, UiState } from "../generated/index.ts";
 import { message, redraw } from "./link.ts";
 import { layout, nameOf, restartOf } from "./layout.ts";
-import { control, editing, stopEditing, hasFader, AUDIO, type Control } from "./controls.ts";
+import { control, hasFader, AUDIO, type Control } from "./controls.ts";
+import { editing, stopEditing } from "./editing.ts";
 import { settings, settingsOpen } from "./settings.ts";
 import { followText } from "./follow.ts";
 import { costText } from "./health.ts";
@@ -67,8 +68,7 @@ function keepSelected(id: string | null): void {
 }
 
 /** A preset slot: tap recalls, holding 0.6 s stores the current values. */
-function presetSlot(e: Scene, slot: number): HTMLButtonElement {
-  const button = html<HTMLButtonElement>`<button class="slot" title="tap: recall · hold: store">${slot}</button>`;
+function presetSlot(scene: Scene, slot: number): HTMLButtonElement {
   let holdTimer: ReturnType<typeof setTimeout> | null = null;
   let stored = false;
   const stopHolding = () => {
@@ -76,109 +76,111 @@ function presetSlot(e: Scene, slot: number): HTMLButtonElement {
     holdTimer = null;
     button.classList.remove("holding");
   };
+  /** held long enough: the values stored into the slot */
   const store = () => {
     stopHolding();
     stored = true;
-    message({ preset: { id: e.id, slot, op: "store" } });
+    message({ preset: { id: scene.id, slot, op: "store" } });
     button.classList.add("flash");
     setTimeout(() => button.classList.remove("flash"), 300);
   };
-  button.onpointerdown = (ev) => {
+  /** touched: held until it stores */
+  const press = (ev: PointerEvent) => {
     ev.preventDefault();
     stored = false;
     button.classList.add("holding");
     holdTimer = setTimeout(store, HOLD_MS);
   };
-  button.onpointerup = () => {
+  /** let go before it stored: recalls */
+  const release = () => {
     const wasHeld = holdTimer !== null;
     stopHolding();
-    if (wasHeld && !stored) message({ preset: { id: e.id, slot, op: "recall" } });
+    if (wasHeld && !stored) message({ preset: { id: scene.id, slot, op: "recall" } });
   };
-  button.onpointerleave = button.onpointercancel = stopHolding;
-  button.oncontextmenu = (ev) => ev.preventDefault();
+  /** no menu on a long press */
+  const noMenu = (ev: Event) => ev.preventDefault();
+  const button = html<HTMLButtonElement>`<button class="slot" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${stopHolding} onpointercancel=${stopHolding} oncontextmenu=${noMenu}>${slot}</button>`;
   return button;
 }
 
 /** The strip's head: the name with the kind and cost, the settings; the presets, 🎲 and reset; edit ↗ and ✕. */
-function stripHead(e: Scene): HTMLElement {
+function stripHead(scene: Scene): HTMLElement {
+  /** new values for the floats, colours and points */
+  const randomize = () => message({ randomize: scene.id });
+  /** the patch's own values */
+  const reset = () => message({ reset: scene.id });
+  /** nothing selected */
+  const close = () => select(null);
   const slots: HTMLElement[] = [];
   for (let k = 1; k <= PRESET_SLOTS; k++) {
-    slots.push(presetSlot(e, k));
-    if (k === 7) slots.push(html`<button class="rnd" title="new floats, colours and points within their ranges" onclick=${() => message({ randomize: e.id })}>🎲</button>`);
+    slots.push(presetSlot(scene, k));
+    if (k === 7) slots.push(html`<button class="rnd" title="new floats, colours and points within their ranges" onclick=${randomize}>🎲</button>`);
   }
-  slots.push(html`<button class="reset" title="the patch's own values, nothing follows the beat" onclick=${() => message({ reset: e.id })}>reset</button>`);
   return html`<div class="shead">
     <div class="sname">
-      <div class="sline"><b>${nameOf(e.id)}</b><span class="skind">${e.kind}</span><span class="scost"></span></div>
-      ${settings(e, false)}
+      <div class="sline"><b>${nameOf(scene.id)}</b><span class="skind">${scene.kind}</span><span class="scost"></span></div>
+      ${settings(scene, false)}
     </div>
-    <div class="slots">${slots}</div>
-    ${e.edit ? html`<a class="sbtn" href=${e.edit} target="_blank">edit ↗</a>` : null}
-    <button class="sbtn" onclick=${() => select(null)}>✕</button>
-    ${settingsOpen ? settings(e, true) : null}
+    <div class="slots">${slots}<button class="reset" title="the patch's own values, nothing follows the beat" onclick=${reset}>reset</button></div>
+    ${scene.edit ? html`<a class="sbtn" href=${scene.edit} target="_blank">edit ↗</a>` : null}
+    <button class="sbtn" onclick=${close}>✕</button>
+    ${settingsOpen ? settings(scene, true) : null}
   </div>`;
 }
 
 /** What the strip says when the scene has no controls. */
-function noControls(e: Scene): string {
-  if (e.kind !== "cables") return "No controls.";
-  if (!e.paramsKnown) return "Its variables show here once it has loaded (cue it).";
+function noControls(scene: Scene): string {
+  if (scene.kind !== "cables") return "No controls.";
+  if (!scene.paramsKnown) return "Its variables show here once it has loaded (cue it).";
   return "No controls: this patch has no variables. Add them in the editor (Ops.Vars.VarSetNumber / Bool / String) and read them where needed.";
 }
 
-/** Builds the strip of scene `e`: the head, then all controls side by side: the faders in the scene's order, as on
+/** Builds the strip of `scene`: the head, then all controls side by side: the faders in the scene's order, as on
  *  the APC, then the others. */
-function buildStrip(box: HTMLElement, e: Scene): void {
+function buildStrip(box: HTMLElement, scene: Scene): void {
   stopEditing();
-  const faders: Control[] = [];
-  const others: Control[] = [];
-  for (const p of e.params ?? []) {
-    const c = control(e, p);
-    c.dataset.name = p.name;
-    if (hasFader(p)) faders.push(c);
-    else {
-      c.classList.add("other", p.kind);
-      others.push(c);
-    }
-  }
-  box.replaceChildren(stripHead(e), html`<div class="faders">${faders}${others}</div>`);
-  if (!(e.params ?? []).some((p) => p.name !== AUDIO)) box.append(html`<p class="dim">${noControls(e)}</p>`);
+  const params = scene.params ?? [];
+  const faders = params.filter(hasFader).map((param) => control(scene, param));
+  const others = params.filter((param) => !hasFader(param)).map((param) => control(scene, param));
+  const empty = !params.some((param) => param.name !== AUDIO);
+  box.replaceChildren(stripHead(scene), html`<div class="faders">${faders}${others}</div>`);
+  if (empty) box.append(html`<p class="dim">${noControls(scene)}</p>`);
 }
 
 /** What the strip is built from: the scene, its controls and what they follow, its settings. (Of what a value
  *  follows only its button shows something: not built again while the ends are dragged.) */
-function builtFromOf(s: UiState, e: Scene): string {
-  const l = layout();
-  const follows = (e.params ?? []).map((p) => followText(e.anims?.[p.name]));
-  const scene = [e.id, l.names[e.id], settingsOpen, restartOf(l, e), l.cap[e.id], l.scale[e.id], l.vis, s.active];
-  const controls = [e.params, e.paramsKnown, e.images ?? null, s.mes[s.active]?.size ?? ""];
-  return JSON.stringify([follows, scene, controls]);
+function builtFromOf(s: UiState, scene: Scene): string {
+  const now = layout();
+  const follows = (scene.params ?? []).map((param) => followText(scene.anims?.[param.name]));
+  const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.active];
+  const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.active]?.size ?? ""];
+  return JSON.stringify([follows, own, controls]);
 }
 
 /** The SEL strip for the selected scene: built when it changed, its values and presets synced with every state. */
 export function renderStrip(s: UiState): void {
   const box = byId("strip");
-  const e = s.entries.find((x) => x.id === selected);
+  const scene = s.entries.find((x) => x.id === selected);
   for (const b of byId("grid").querySelectorAll<HTMLElement>(".selb")) b.classList.toggle("on", b.dataset.sel === selected);
-  if (!e) {
+  if (!scene) {
     box.hidden = true;
     builtFrom = "";
     if (!byId("flyfollow").hidden) closeFlyout();
     return;
   }
   box.hidden = false;
-  const from = builtFromOf(s, e);
+  const from = builtFromOf(s, scene);
   if (from !== builtFrom) {
     builtFrom = from;
-    buildStrip(box, e);
+    buildStrip(box, scene);
   }
   const cost = box.querySelector<HTMLElement>(".scost")!;
-  cost.textContent = cost.title = costText(e);
+  cost.textContent = cost.title = costText(scene);
   // the values as the show has them; the control in hand stays as it is
   for (const c of box.querySelectorAll<Control>(".ctrl")) {
-    const p = (e.params ?? []).find((q) => q.name === c.dataset.name);
-    if (!p || c.dataset.name === editing) continue;
-    c.sync(e.animValues?.[p.name] ?? e.values?.[p.name] ?? p.default, e.hues?.[p.name]);
+    const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
+    if (!param || c.dataset.name === editing) continue;
+    c.sync(scene.animValues?.[param.name] ?? scene.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
   }
-  box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!e.presets?.[k]));
+  box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.presets?.[k]));
 }

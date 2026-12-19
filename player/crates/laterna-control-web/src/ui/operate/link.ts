@@ -9,7 +9,7 @@ const WS_PORT = page.wsPort;
 
 /** the show's state as last received (null before the first) */
 export let state: UiState | null = null;
-let draw: (s: UiState) => void = () => {};
+let draw: (state: UiState) => void = () => {};
 
 /** The state as last received; the views run only once there is one. */
 export function currentState(): UiState {
@@ -18,7 +18,7 @@ export function currentState(): UiState {
 }
 
 /** Draws every state that comes in with `render`, from now on. */
-export function start(render: (s: UiState) => void): void {
+export function start(render: (state: UiState) => void): void {
   draw = render;
   poll();
   connect();
@@ -30,16 +30,17 @@ export function redraw(): void {
   if (state) draw(state);
 }
 
-function take(s: UiState): void {
-  // a show with a newer page (it was built and started again meanwhile)
-  if (s.build && s.build !== BUILD) {
+/** A state from the show: drawn; one from a show with a newer page (built and started again meanwhile) loads it. */
+function take(received: UiState): void {
+  if (received.build && received.build !== BUILD) {
     location.reload();
     return;
   }
-  state = s;
-  draw(s);
+  state = received;
+  draw(received);
 }
 
+/** Shows or hides "switcher not reachable". */
 function showOffline(offline: boolean): void {
   byId("offline").style.display = offline ? "block" : "none";
 }
@@ -47,10 +48,12 @@ function showOffline(offline: boolean): void {
 let socket: WebSocket | null = null;
 let socketFailures = 0;
 
+/** The PIN the page was opened with (kept in a cookie). */
 function cookiePin(): string {
   return document.cookie.match(/(?:^|; )cnpin=([^;]*)/)?.[1] ?? "";
 }
 
+/** Opens the socket, and again whenever it closes. */
 function connect(): void {
   let opening: WebSocket;
   try {
@@ -64,8 +67,8 @@ function connect(): void {
     socketFailures = 0;
     showOffline(false);
   };
-  opening.onmessage = (m) => {
-    const received = JSON.parse(m.data) as UiState | Reply;
+  opening.onmessage = (ev) => {
+    const received = JSON.parse(ev.data) as UiState | Reply;
     if ("mes" in received) take(received);
     else if (received.error) byId("hint").textContent = received.error;
   };
@@ -74,8 +77,8 @@ function connect(): void {
     // the show restarted (a new socket port): the page again
     if (++socketFailures >= 3) {
       fetch("/", { cache: "no-store" })
-        .then((r) => {
-          if (r.ok) location.reload();
+        .then((response) => {
+          if (response.ok) location.reload();
         })
         .catch(() => {});
     }
@@ -83,6 +86,7 @@ function connect(): void {
   };
 }
 
+/** Whether messages can go on the socket. */
 function socketOpen(): boolean {
   return socket !== null && socket.readyState === WebSocket.OPEN;
 }
@@ -97,8 +101,8 @@ function send(message: Message, url: string, body: unknown): void {
 }
 
 /** A message for the show (over HTTP while the socket is down). */
-export function message(m: Message): void {
-  send(m, "/api/message", m);
+export function message(sent: Message): void {
+  send(sent, "/api/message", sent);
 }
 
 /** An action on the active ME (or `extra.me`); a scene's by its id (`extra.id`). */
@@ -120,9 +124,9 @@ async function poll(): Promise<void> {
   try {
     const response = await fetch("/api/state", { cache: "no-store" });
     if (response.status === 403) location.reload();
-    const s = (await response.json()) as UiState;
+    const received = (await response.json()) as UiState;
     showOffline(false);
-    take(s);
+    take(received);
   } catch {
     showOffline(true);
   }

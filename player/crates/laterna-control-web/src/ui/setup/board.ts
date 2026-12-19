@@ -1,8 +1,10 @@
 // The board: MEs with their feeds at the left, outputs at the right, wires between; the show's frame rate above.
 import { byId, html, svg, morphChildren } from "../common.ts";
 import type { RouteAsked } from "../generated/index.ts";
-import { setup, info, changes, send, oldWire, takeStatus, title } from "./state.ts";
-import { meCard, outputCard, addButtons } from "./cards.ts";
+import { setup, info, send, oldWire, takeStatus } from "./state.ts";
+import { changes, title } from "./words.ts";
+import { meCard, outputCard } from "./cards.ts";
+import { addButtons } from "./add.ts";
 import { openMeSettings } from "./me.ts";
 
 const FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];

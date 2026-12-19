@@ -25,11 +25,11 @@ function setField<K extends "restart" | "cap" | "scale">(field: K, id: string, v
 }
 
 /** The scene's own name (empty, or the catalog's: none). */
-function rename(e: Scene, name: string): void {
+function rename(scene: Scene, name: string): void {
   const now = layout();
   const names = { ...now.names };
-  if (name && name !== e.name) names[e.id] = name;
-  else delete names[e.id];
+  if (name && name !== scene.name) names[scene.id] = name;
+  else delete names[scene.id];
   saveLayout({ ...now, names });
 }
 
@@ -40,45 +40,40 @@ function choice<T>(edit: boolean, title: string, options: Options<T>, current: T
     return html`<span title=${hint ?? null}>${title}<b>${label}</b></span>`;
   }
   const chosen = options.findIndex(([v]) => v === current);
-  const menu = html<HTMLSelectElement>`<select>${options.map(([, label], k) => html`<option selected=${k === chosen}>${label}</option>`)}</select>`;
-  menu.onchange = () => pick(options[menu.selectedIndex][0]);
-  return html`<label title=${hint ?? null}>${title}${menu}</label>`;
+  /** another option chosen in the menu */
+  const changed = (ev: Event) => pick(options[(ev.target as HTMLSelectElement).selectedIndex][0]);
+  return html`<label title=${hint ?? null}>${title}<select onchange=${changed}>${options.map(([, label], k) => html`<option selected=${k === chosen}>${label}</option>`)}</select></label>`;
 }
 
 /** Restart on take, frame rate, resolution: one line of text with the ⚙; `edit`: menus to choose, with the name and
  *  the rows. Reads the layout. */
-export function settings(e: Scene, edit: boolean): HTMLElement {
-  const l = layout();
-  const restarts = restartOf(l, e);
-  const cap = l.cap[e.id];
-  const scale = l.scale[e.id];
-  const items: HTMLElement[] = [];
-  if (!edit) {
-    const toggle = () => {
-      settingsOpen = !settingsOpen;
-      redraw();
-    };
-    items.push(html`<button class=${classes("gearb", settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`);
-  }
-  if (edit) {
-    const me = currentState().mes[currentState().active];
-    items.push(html`<label>name${nameField("pname", l.names[e.id] ?? "", e.name, (name) => rename(e, name))}</label>`);
-    items.push(html`<span>on ${me.name} as${rowButtons(me, e)}</span>`);
-  }
+export function settings(scene: Scene, edit: boolean): HTMLElement {
+  const now = layout();
+  const restarts = restartOf(now, scene);
+  const cap = now.cap[scene.id];
+  const scale = now.scale[scene.id];
+  /** the ⚙: the settings open or closed */
+  const toggle = () => {
+    settingsOpen = !settingsOpen;
+    redraw();
+  };
+  const me = currentState().mes[currentState().active];
   const restartHint = restarts ? "runs on preview; at the take a fresh copy starts from its first frame" : "goes on air as it runs on preview";
-  items.push(choice(edit, "on take", [[true, "restart"], [false, "keep running"]], restarts, (v) => setField("restart", e.id, v), restartHint));
-
   const rates = CAPS.includes(cap?.fps ?? 0) ? CAPS : [...CAPS, cap.fps];
-  const rateOptions: Options<number> = rates.map((f) => [f, f ? `${f}/s` : "every frame"]);
-  items.push(choice(edit, "frame rate", rateOptions, cap?.fps ?? 0, (fps) => setField("cap", e.id, fps ? { fps, blend: cap?.blend ?? true } : undefined)));
-  if (cap) items.push(choice(edit, "between renders", [[true, "crossfade"], [false, "hold"]], cap.blend, (blend) => setField("cap", e.id, { ...cap, blend })));
-
+  const rateOptions: Options<number> = rates.map((fps) => [fps, fps ? `${fps}/s` : "every frame"]);
   const resolutions: Options<number> = [[1, "full"], [2, "half"], [4, "quarter"]];
-  const setResolution = (div: number) => setField("scale", e.id, div > 1 ? { div, dither: scale?.dither ?? false } : undefined);
-  items.push(choice(edit, "resolution", resolutions, scale?.div ?? 1, setResolution, "a change reloads the patch"));
-  if (scale) {
-    const hint = "a fine noise, so soft gradients show no steps";
-    items.push(choice(edit, "dither", [[false, "off"], [true, "noise"]], scale.dither, (dither) => setField("scale", e.id, { ...scale, dither }), hint));
-  }
-  return html`<div class=${edit ? "sets panel" : "sets"}>${items}</div>`;
+  const setRestart = (restart: boolean) => setField("restart", scene.id, restart);
+  const setRate = (fps: number) => setField("cap", scene.id, fps ? { fps, blend: cap?.blend ?? true } : undefined);
+  const setResolution = (div: number) => setField("scale", scene.id, div > 1 ? { div, dither: scale?.dither ?? false } : undefined);
+  const ditherHint = "a fine noise, so soft gradients show no steps";
+  return html`<div class=${edit ? "sets panel" : "sets"}>
+    ${edit ? null : html`<button class=${classes("gearb", settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`}
+    ${edit ? html`<label>name${nameField("pname", now.names[scene.id] ?? "", scene.name, (name) => rename(scene, name))}</label>` : null}
+    ${edit ? html`<span>on ${me.name} as${rowButtons(me, scene)}</span>` : null}
+    ${choice(edit, "on take", [[true, "restart"], [false, "keep running"]], restarts, setRestart, restartHint)}
+    ${choice(edit, "frame rate", rateOptions, cap?.fps ?? 0, setRate)}
+    ${cap ? choice(edit, "between renders", [[true, "crossfade"], [false, "hold"]], cap.blend, (blend) => setField("cap", scene.id, { ...cap, blend })) : null}
+    ${choice(edit, "resolution", resolutions, scale?.div ?? 1, setResolution, "a change reloads the patch")}
+    ${scale ? choice(edit, "dither", [[false, "off"], [true, "noise"]], scale.dither, (dither) => setField("scale", scene.id, { ...scale, dither }), ditherHint) : null}
+  </div>`;
 }

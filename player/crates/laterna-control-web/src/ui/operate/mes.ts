@@ -23,25 +23,25 @@ async function retryNow(): Promise<void> {
 }
 
 /** What is wrong now in any ME, in lines; FTB and the DeckLink wizard first. */
-function alarmLines(s: UiState): string[] {
-  const lines = s.mes.flatMap((me) => {
+function alarmLines(state: UiState): string[] {
+  const lines = state.mes.flatMap((me) => {
     const problems = [...(me.error ? ["stopped: " + me.error] : []), ...(me.warnings ?? [])];
-    return problems.map((w) => `${me.name}: ${w}`);
+    return problems.map((problem) => `${me.name}: ${problem}`);
   });
-  if (s.setupOffAir) lines.unshift("the DeckLink wizard is running (Setup): the DeckLink outputs are off air until it ends");
-  const black = s.mes.find((me) => me.ftbOn || me.ftb > 0);
+  if (state.setupOffAir) lines.unshift("the DeckLink wizard is running (Setup): the DeckLink outputs are off air until it ends");
+  const black = state.mes.find((me) => me.ftbOn || me.ftb > 0);
   if (black) lines.unshift(`${black.name} is faded to black (FTB)`);
   return lines;
 }
 
 /** The buttons of the red bar: fade up, fix the frame rate, try failed outputs now (with the countdown). */
-function alarmButtons(s: UiState): HTMLElement[] {
+function alarmButtons(state: UiState): HTMLElement[] {
   const buttons: HTMLElement[] = [];
-  const black = s.mes.findIndex((me) => me.ftbOn || me.ftb > 0);
+  const black = state.mes.findIndex((me) => me.ftbOn || me.ftb > 0);
   if (black >= 0) buttons.push(html`<button onclick=${() => act("ftb", { me: black })}>fade up</button>`);
-  const wrongRate = s.mes.findIndex((me) => me.wrongHz);
+  const wrongRate = state.mes.findIndex((me) => me.wrongHz);
   if (wrongRate >= 0) {
-    const me = s.mes[wrongRate];
+    const me = state.mes[wrongRate];
     const fps = Number(me.targetFps.toFixed(2));
     const hz = Math.round(me.wrongHz!);
     buttons.push(
@@ -49,7 +49,7 @@ function alarmButtons(s: UiState): HTMLElement[] {
       html`<button title=${'until the switcher ends; for good: "fps" in show.json'} onclick=${() => act("showrate", { me: wrongRate })}>show → ${hz} fps</button>`,
     );
   }
-  const retryIn = s.mes.filter((me) => me.down?.length).map((me) => me.retryIn ?? 0);
+  const retryIn = state.mes.filter((me) => me.down?.length).map((me) => me.retryIn ?? 0);
   if (retryIn.length) {
     const soonest = Math.min(...retryIn);
     buttons.push(
@@ -61,11 +61,11 @@ function alarmButtons(s: UiState): HTMLElement[] {
 }
 
 /** The red bar: what is wrong now in any ME; failed outputs come back by themselves, a button tries them at once. */
-function renderAlarm(s: UiState): void {
-  const lines = alarmLines(s);
+function renderAlarm(state: UiState): void {
+  const lines = alarmLines(state);
   const box = byId("alarm");
   box.hidden = lines.length === 0;
-  morphChildren(box, [html`<div class="what">${lines.map((line) => html`<div>${line}</div>`)}</div>`, ...alarmButtons(s)]);
+  morphChildren(box, [html`<div class="what">${lines.map((line) => html`<div>${line}</div>`)}</div>`, ...alarmButtons(state)]);
 }
 
 /** "PGM <scene>" (or another tag): what is on a bus. */
@@ -80,7 +80,7 @@ function meSummary(me: Me, index: number, active: boolean): HTMLElement {
   const health = me.health;
   const dropped = health?.dropped ?? 0;
   const load = health?.headroom != null ? percent(1 - health.headroom) : "–";
-  const keysOnAir = (me.keys ?? []).map((k, n) => (k.level > 0 ? html`<span class="tag pgm">KEY ${n + 1}</span>` : null));
+  const keysOnAir = (me.keys ?? []).map((key, n) => (key.level > 0 ? html`<span class="tag pgm">KEY ${n + 1}</span>` : null));
   return html`<div class=${classes("me", active && "active")}>
     <button class="mename" onclick=${() => act("me", { me: index })}>
       <span class="name">${me.name}</span>
@@ -98,10 +98,10 @@ function meSummary(me: Me, index: number, active: boolean): HTMLElement {
 }
 
 /** Per ME: what is on air and next, how it plays; the ME buttons beside CUT / AUTO; the red bar. */
-export function renderMes(s: UiState): void {
-  renderAlarm(s);
-  s.mes.forEach(recordLoad);
-  morphChildren(byId("mebar"), s.mes.map((me, i) => meSummary(me, i, i === s.active)));
-  morphChildren(byId("mes"), s.mes.map((me, i) => html`<button class=${i === s.active ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
-  if (!byId("flymore").hidden) renderHealth(s);
+export function renderMes(state: UiState): void {
+  renderAlarm(state);
+  state.mes.forEach(recordLoad);
+  morphChildren(byId("mebar"), state.mes.map((me, i) => meSummary(me, i, i === state.active)));
+  morphChildren(byId("mes"), state.mes.map((me, i) => html`<button class=${i === state.active ? "on" : null} title=${me.name} onclick=${() => act("me", { me: i })}>${me.name}</button>`));
+  if (!byId("flymore").hidden) renderHealth(state);
 }
