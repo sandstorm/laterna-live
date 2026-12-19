@@ -104,17 +104,23 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `content`: `laterna-content` (the `Content` trait, `Param`), `-content-cables` (cables.gl in Rust: engine, ops,
     shaders), `-content-isf`, `-content-shadertoy` (on -content-isf);
   - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
-    JSON, `layers`, `route`), the ports `Output` and `Store` (`store::testing::MemoryStore` for tests), the mixer. The
-    switcher in `src/live` moves there later. No files, sockets or devices in it;
+    JSON, `layers`, `route`), the ports `Output` and `Store` (`store::testing::MemoryStore` for tests), the mixer, and
+    how the switcher is operated: `Command` (scenes by `SceneId`), `Snapshot`, `Handle` (send never blocks; the
+    snapshot is swapped whole). The switcher in `src/live` moves there later. No files, sockets or devices in it;
   - `store` (adapter, implements `Store`, depends only on core): `-store-folder` (show.json read and written, the scene
     scan, `<show>/state.json` written atomically on its own thread; reads the older `layout.json` versions, never
     writes them);
   - `io` (adapters, implement `Output`, depend only on core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (shim, vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
+  - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on core + base / algo, never on each
+    other): `-control-web` (the control page and the Outputs page: `control.html`, `outputs.html`, page JSON to
+    `Command`, `Snapshot` to page JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
+    `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
   In `player/src/live` the show's parts (show.rs bundles them): `state.rs` (the one owner of `ShowState`; MEs read a
   lock-free `PerFrame`), `sources.rs` (running sources shared between MEs), `controls.rs` (values, presets, follows),
-  `costs.rs`, `images.rs` (image choices, uploads, thumbnails).
-  The `laterna` binary (switcher, outputs, editor backend, wiring) is `player/src`; `dev/laterna-render` (render,
+  `costs.rs`. The shell (`live/mod.rs`) is the one owner of the switcher: it carries out the `Command`s (keys and
+  `--demo` scripts are its `KeyAction`s) and publishes the `Snapshot`; `outputs.rs` applies the Outputs page's routing.
+  The `laterna` binary (switcher, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only content + base. Diagnostics are cargo examples in the crate they test
   (`laterna-content-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
   runs them all.

@@ -3,7 +3,7 @@
 **The show's data (config, scenes, state), the ports for outputs and storage, and the mixer.**
 
 The centre, in the sense of ports and adapters: no files, sockets, devices or windows; adapters (`laterna-io-*`,
-`laterna-store-folder`, later `laterna-control-*`) implement or use its ports. Content crates never depend on it.
+`laterna-store-folder`, `laterna-control-*`) implement or use its ports. Content crates never depend on it.
 
 ## Core Idea
 
@@ -22,6 +22,9 @@ The centre, in the sense of ports and adapters: no files, sockets, devices or wi
                      └─ layers::layers(&state, me, &scenes, keys) ──► Slots   per layer, per column: a scene index
 
  rendered textures ──► Mixer (weighted_sum, over, dim, upscale) ──► fbo ──► Output::present   (laterna-io-*)
+
+ laterna-control-* ──► Handle::send(Command) ──► the switcher (Owner::commands, one thread carries them out)
+                   ◄── Handle::snapshot() ◄──── Owner::publish(Snapshot)   the MEs, scenes, state, beat, outputs
 ```
 
 ## Input
@@ -33,6 +36,8 @@ The centre, in the sense of ports and adapters: no files, sockets, devices or wi
   `set_value`, `store_preset`, `set_follows`, `set_brightness`, `set_last_on`, `rename_mes`). Hand it back with
   `save(&state)`; `flush()` when quitting.
 - **Pictures**: premultiplied RGBA textures and a framebuffer on the caller's current GL context, for the `Mixer`.
+- **Commands** (`command.rs`): what operates the switcher, `Me`, `Values`, `Outputs`, `Show`; scenes always by id
+  (`SceneId`). One that needs an answer carries a `Reply`.
 
 ## Output
 
@@ -43,6 +48,8 @@ The centre, in the sense of ports and adapters: no files, sockets, devices or wi
 - **`Slots`** from `layers::layers`: per layer (`LAYERS` = 8), per column, the catalog index of its scene or a gap.
 - **The `Mixer`** draws into `fbo`: `weighted_sum` (cross-dissolve: `[(a, 1.0 - t), (b, t)]`), `over` (keys), `dim`
   (brightness, FTB), `upscale` (a smaller render, optionally dithered). An `Output` sends a framebuffer somewhere.
+- **`Snapshot`** (`snapshot.rs`): the switcher as the adapters see it, swapped whole (`handle.rs`: `pair()` makes the
+  `Handle` the adapters clone and the `Owner` the switcher keeps).
 
 ## Example: the page changes the state, an ME reads it
 
@@ -85,4 +92,5 @@ let slots = layers(&state, "LED", &scenes, 2);
 assert_eq!(slots[0], [Some(1), Some(0)]);
 ```
 
-Depends on `laterna-base-gl`, serde, arc-swap and parking_lot.
+Depends on `laterna-base-gl`, `laterna-content` (`Param`), `laterna-algo-frametime` (timing in the snapshot), serde,
+arc-swap and parking_lot.

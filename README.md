@@ -176,9 +176,11 @@ mise run conformance          # → out/report/index.html
   `algo-*` (pure algorithms: beat, frame time, cables keyframes, the Web Audio spectrum), `base-gl` (GLES3 through
   EGL) and `base-media` (images, audio input, video), `laterna-content` (the `Content` trait) with one crate per kind
   (`content-cables`: cables rebuilt in Rust, engine, ops, shaders; `content-isf`; `content-shadertoy`), `laterna-core`
-  (the show's data: config, scenes, state; the mixer; the `Output` and `Store` ports; the switcher moves there
-  later), `store-folder` (show.json, the scenes in the folder, `state.json`) and the outputs `io-decklink` and `io-syphon`.
-  The `laterna` binary holds the switcher, outputs and editor backend; `dev/laterna-render` is the development
+  (the show's data: config, scenes, state; the mixer; the `Output` and `Store` ports; the `Command`s and `Snapshot`
+  the switcher is operated by; the switcher moves there later), `store-folder` (show.json, the scenes in the folder,
+  `state.json`), the outputs `io-decklink` and `io-syphon`, and what operates the switcher: `control-web` (the control
+  and Outputs pages), `control-apc` (the APC Mini MK2), `control-editor` (the cables editor's backend).
+  The `laterna` binary holds the switcher and the outputs and wires them together; `dev/laterna-render` is the development
   binary that renders frames for conformance, thumbnails and stills (content crates only).
 - `conformance/`: the test harness, TypeScript on Node 22, no npm packages.
 - `tutorial/`: the tutorial. `tools/`: generators for the shows and assets.

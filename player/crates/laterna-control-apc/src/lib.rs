@@ -1,7 +1,7 @@
 //! Akai APC Mini MK2 as the switcher's hardware surface (one device; it follows the active ME and switches it).
 //!
 //! The 8 × 8 pads, top to bottom (fixed: rows never move up when an ME has fewer keys), the columns the ME's
-//! patches as the control page shows them (the first 8 of the layer):
+//! scenes as the control page shows them (the first 8 of the layer):
 //!   row 0   the layer (laterna_core::layers): which patches the columns are
 //!   row 1   SEL (blue): the patch whose controls the faders move; a press on a pad of rows 2 to 5 selects it too
 //!   row 2-3 KEY 1, KEY 2: arm / disarm the patch as that key (armed blinks); CUT or AUTO takes it
@@ -13,7 +13,7 @@
 //! page), (free), tap tempo (away from AUTO). Bottom, over the faders: that fader's value is fixed (dark), follows the beat (red) or the sound (blinks; the bass, unless set
 //! otherwise), one after the other; with Shift the first two
 //! are KEY 1 AUTO and KEY 2 AUTO. No FTB here: a stray press must not black out the show.
-//! Faders 1..8: the SEL patch's first eight sliders (numbers with a range and colours, whose hue they turn: hue.rs); the ninth: the ME's brightness.
+//! Faders 1..8: the SEL patch's first eight sliders (numbers with a range, and colours: their hue); the ninth: the ME's brightness.
 //! A fader takes over only once it reaches the current value (pickup); the control page shows both.
 //!
 //! MIDI (as the old openrndr show used it): pads are notes 0..63 from the bottom left; a pad's LED is a note-on with

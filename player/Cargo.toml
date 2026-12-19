@@ -8,7 +8,7 @@
 #   io       outputs through devices, implementing core's Output: decklink, syphon
 #   control  what operates the switcher, sending core's Commands and reading its Snapshot: web (the pages), apc (the
 #            controller), editor (the cables editor's backend)
-# This package is the laterna binary (switcher, outputs, editor backend, wiring); dev/laterna-render renders for
+# This package is the laterna binary (switcher, outputs, wiring); dev/laterna-render renders for
 # conformance, thumbnails and stills (content crates only). The binary and target/ stay here.
 [workspace]
 members = [

@@ -1,4 +1,4 @@
-// Fetches and builds the cables editor into .deps/editor; the live switcher serves it (player/src/editor).
+// Fetches and builds the cables editor into .deps/editor; the live switcher serves it (player/crates/laterna-control-editor).
 //   node tools/editor/setup.ts [--force]      (mise run editor:setup)
 //
 // .deps/editor is a cables_dev checkout (the root folder that cables' own build scripts expect) with
@@ -59,7 +59,7 @@ function main() {
   const npm = (cwd: string, ...args: string[]) => run("mise", ["exec", `node@${node}`, "--", "npm", ...args], { cwd: join(editorDir, cwd), env });
 
   // the order of cables_dev's build_standalone.sh: shared, cables, cables_ui. cables_electron is only read (its
-  // file-based backend is the model for player/src/editor); its build would install Electron.
+  // file-based backend is the model for laterna-control-editor); its build would install Electron.
   npm(".", "ci");
   npm("shared", "ci");
   npm("shared", "run", "build");
