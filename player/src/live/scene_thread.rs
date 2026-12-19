@@ -42,7 +42,7 @@ use super::slots::{Slots, SLOTS};
 
 /// How often a patch renders.
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
-pub struct Cap {
+pub struct FrameRateCap {
     /// at most this many frames a second (0: every tick)
     pub fps: f32,
     /// crossfade between renders (else hold the last one)
@@ -121,7 +121,7 @@ struct SceneState {
     /// the patch's time starts again at the next frame (a take, a hot cut)
     restart_clock: bool,
     textures: [GLuint; SLOTS],
-    cap: Cap,
+    cap: FrameRateCap,
     /// the last frame's render time
     ms: f64,
     /// the last second's
@@ -155,7 +155,7 @@ impl SceneState {
         held,
         restart_clock: false,
         textures: [0; SLOTS],
-        cap: Cap::default(),
+        cap: FrameRateCap::default(),
         ms: 0.0,
         cost: None,
         load_ms: 0.0,
@@ -234,7 +234,7 @@ impl SceneThread {
     }
 
     /// Asks for the next frame (`cap`: how often the patch renders).
-    pub fn tick(&self, tick: Tick, cap: Cap) {
+    pub fn tick(&self, tick: Tick, cap: FrameRateCap) {
         let mut s = self.shared.state.lock().unwrap();
         if tick.n != s.tick.n {
             let runs = s.status == Status::Ready && !s.held && cap.fps <= 0.0;
@@ -391,7 +391,7 @@ fn run(sh: &ThreadLink, name: &str, patch: &str, group: ShareGroup, (w, h): (i32
     let mut restart = true;
     let mut first = true;
     let mut tick = Tick::default();
-    let mut cap = Cap::default();
+    let mut cap = FrameRateCap::default();
     let mut meter = CostMeter::default();
     // with a capped blend: the previous and the newest render (at the render size); scaled: their blend before it
     // is scaled up
@@ -740,7 +740,7 @@ mod tests {
     fn counts_missed_frames() {
         let shared = Arc::new(ThreadLink { state: Mutex::new(SceneState::new(false)), wake: Condvar::new(), frames: Slots::default() });
         let s = SceneThread { name: "x".into(), scale: Scale::default(), shared: shared.clone(), thread: None };
-        let tick = |n, cap| s.tick(Tick::frame(n, 50.0), Cap { fps: cap, ..Default::default() });
+        let tick = |n, cap| s.tick(Tick::frame(n, 50.0), FrameRateCap { fps: cap, ..Default::default() });
         let began = || shared.state.lock().unwrap().fresh = false;
         tick(1, 0.0);
         tick(2, 0.0);
@@ -770,7 +770,7 @@ mod tests {
         let mut tick = 0;
         while !s.failed() && t.elapsed() < Duration::from_secs(10) {
             tick += 1;
-            s.tick(Tick::frame(tick, 50.0), Cap::default());
+            s.tick(Tick::frame(tick, 50.0), FrameRateCap::default());
             std::thread::sleep(Duration::from_millis(10));
         }
         assert_eq!(s.error().as_deref(), Some("crashed: third frame"));
@@ -810,7 +810,7 @@ mod tests {
             let t = Instant::now();
             while !done(s) && t.elapsed() < Duration::from_secs(10) {
                 n += 1;
-                s.tick(Tick::frame(n, 50.0), Cap::default());
+                s.tick(Tick::frame(n, 50.0), FrameRateCap::default());
                 std::thread::sleep(Duration::from_millis(10));
             }
             t.elapsed()
@@ -867,7 +867,7 @@ mod tests {
             };
             let s = SceneThread::spawn("leak".into(), patch.into(), gl.share_group(), (64, 36), scale, false, Default::default(), String::new()).unwrap();
             for t in 1..6 {
-                s.tick(Tick::frame(t, 50.0), Cap::default());
+                s.tick(Tick::frame(t, 50.0), FrameRateCap::default());
                 std::thread::sleep(Duration::from_millis(20));
             }
             let t = Instant::now();
@@ -897,14 +897,14 @@ mod tests {
         while s.status() == Status::Loading && t0.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(5));
         }
-        s.tick(Tick::frame(1000, 50.0), Cap::default());
+        s.tick(Tick::frame(1000, 50.0), FrameRateCap::default());
         std::thread::sleep(Duration::from_millis(30));
         s.start();
         std::thread::sleep(Duration::from_millis(30));
         for (k, ms) in [12, 31, 18, 25, 14].into_iter().enumerate() {
             // two MEs ask for the same frame
-            s.tick(Tick::frame(1004 + k as u64, 50.0), Cap::default());
-            s.tick(Tick::frame(1004 + k as u64, 50.0), Cap::default());
+            s.tick(Tick::frame(1004 + k as u64, 50.0), FrameRateCap::default());
+            s.tick(Tick::frame(1004 + k as u64, 50.0), FrameRateCap::default());
             std::thread::sleep(Duration::from_millis(ms));
         }
         drop(s);
@@ -1008,7 +1008,7 @@ mod tests {
         let patch = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video/01-bg-gradient/patch.json");
         let gl = Headless::new(16, 16).unwrap();
         let s = SceneThread::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 18), Scale::default(), false, Default::default(), String::new()).unwrap();
-        let cap = Cap { fps: 2.0, blend: true };
+        let cap = FrameRateCap { fps: 2.0, blend: true };
         let t = Instant::now();
         let mut tick = 0;
         while s.cost().is_none_or(|_| t.elapsed() < Duration::from_millis(2300)) && t.elapsed() < Duration::from_secs(10) {

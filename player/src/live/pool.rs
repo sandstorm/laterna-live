@@ -40,7 +40,7 @@ use serde_json::{json, Map, Value};
 use super::beat::{Follow, Beat, Ends};
 use super::scene_thread::AUDIO;
 use super::me::Log;
-use super::scene_thread::{Cap, Kind, Scale, SceneThread};
+use super::scene_thread::{FrameRateCap, Kind, Scale, SceneThread};
 use laterna_core::content::{Param, ParamKind};
 use crate::timing::Cost;
 use crate::gl::ShareGroup;
@@ -170,7 +170,7 @@ pub struct Pool {
     /// layout's own lock, which the MEs take every frame
     writing: Mutex<()>,
     /// the layout's caps, by id
-    caps: RwLock<HashMap<String, Cap>>,
+    caps: RwLock<HashMap<String, FrameRateCap>>,
     /// the layout's render scales, by id
     scales: RwLock<HashMap<String, Scale>>,
     /// per id: the last second's cost while it ran
@@ -820,7 +820,7 @@ impl Pool {
         self.scales.read().unwrap().get(id).copied().unwrap_or_default()
     }
 
-    pub fn cap(&self, id: &str) -> Cap {
+    pub fn cap(&self, id: &str) -> FrameRateCap {
         self.caps.read().unwrap().get(id).copied().unwrap_or_default()
     }
 
@@ -911,12 +911,12 @@ fn scales_of(l: &Value) -> HashMap<String, Scale> {
     m
 }
 
-fn caps_of(l: &Value) -> HashMap<String, Cap> {
+fn caps_of(l: &Value) -> HashMap<String, FrameRateCap> {
     let mut m = HashMap::new();
     for (id, c) in l["cap"].as_object().into_iter().flatten() {
         let fps = c["fps"].as_f64().unwrap_or(0.0) as f32;
         if fps > 0.0 {
-            m.insert(id.clone(), Cap { fps, blend: c["blend"].as_bool().unwrap_or(true) });
+            m.insert(id.clone(), FrameRateCap { fps, blend: c["blend"].as_bool().unwrap_or(true) });
         }
     }
     m
@@ -1142,8 +1142,8 @@ mod tests {
         l2["cap"] = json!({"bg/02-b": {"fps": 2, "blend": true}, "bg/01-a": {"fps": 0}});
         pool.set_layout(&l2).unwrap();
         assert!(pool.restart(&e[0]));
-        assert_eq!(pool.cap("bg/02-b"), Cap { fps: 2.0, blend: true });
-        assert_eq!(pool.cap("bg/01-a"), Cap::default(), "fps 0: not capped");
+        assert_eq!(pool.cap("bg/02-b"), FrameRateCap { fps: 2.0, blend: true });
+        assert_eq!(pool.cap("bg/01-a"), FrameRateCap::default(), "fps 0: not capped");
         let saved: Value = serde_json::from_str(&std::fs::read_to_string(root.join(LAYOUT)).unwrap()).unwrap();
         assert_eq!(saved["version"], 3);
         assert_eq!(saved["restart"]["bg/01-a"], true);
