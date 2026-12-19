@@ -129,7 +129,7 @@ struct SceneState {
     /// load time
     load_ms: f64,
     /// "unsupported: ..." from the load report
-    note: Option<String>,
+    load_note: Option<String>,
     /// parameter values to set (the switcher's `onAir`, the SEL strip's controls), before the next frame
     vars: Vec<(String, serde_json::Value)>,
     /// the values that follow the beat or the sound, worked out at each frame
@@ -159,7 +159,7 @@ impl SceneState {
         ms: 0.0,
         cost: None,
         load_ms: 0.0,
-        note: None,
+        load_note: None,
         vars: vec![],
         follows: Default::default(),
         beat: None,
@@ -212,8 +212,8 @@ impl SceneThread {
     pub fn status(&self) -> Status {
         self.shared.state.lock().unwrap().status.clone()
     }
-    pub fn note(&self) -> Option<String> {
-        self.shared.state.lock().unwrap().note.clone()
+    pub fn load_note(&self) -> Option<String> {
+        self.shared.state.lock().unwrap().load_note.clone()
     }
     pub fn load_ms(&self) -> f64 {
         self.shared.state.lock().unwrap().load_ms
@@ -591,7 +591,7 @@ fn run(sh: &ThreadLink, name: &str, patch: &str, group: ShareGroup, (w, h): (i32
         if first {
             first = false;
             s.load_ms = load_ms;
-            s.note = note.clone();
+            s.load_note = note.clone();
             s.status = Status::Ready;
         }
     }
@@ -946,7 +946,7 @@ mod tests {
         while s.status() != Status::Ready && t.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(20));
         }
-        assert_eq!(s.status(), Status::Ready, "{:?}", s.note());
+        assert_eq!(s.status(), Status::Ready, "{:?}", s.load_note());
         assert_eq!(s.params().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["amount"]);
         let g = &gl.gl;
         let tex = s.acquire(g, 0).expect("a frame");

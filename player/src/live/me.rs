@@ -1244,7 +1244,7 @@ impl Me {
                 self.pool.set_note(&s.name, Some(err));
                 continue;
             }
-            self.pool.set_note(&s.name, s.note());
+            self.pool.set_note(&s.name, s.load_note());
             match dest {
                 Dest::Pvw { reloaded } => {
                     if runs(&self.pgm, &s.name) {
