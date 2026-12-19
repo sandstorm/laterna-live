@@ -106,7 +106,7 @@ impl Desk {
     pub(super) fn show_rate(&mut self, i: usize) {
         let Some(hz) = Rate::from_fps(self.ports.windows.refresh_hz(i)).filter(|r| r.fps() >= 1.0) else { return };
         if self.clock_thread.is_some() {
-            return log::info!("the show has an internal clock: its frame rate is set on the Outputs page");
+            return log::info!("the show has an internal clock: its frame rate is set in Setup");
         }
         self.show_fps = hz;
         // an ME with a DeckLink card keeps the card's rate

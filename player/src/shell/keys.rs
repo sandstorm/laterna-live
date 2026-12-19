@@ -35,7 +35,7 @@ pub(super) enum KeyAction {
     /// P: the multiview into --snap <dir>
     Capture,
     Quit,
-    /// quit and start again (as after new MEs from the Outputs page)
+    /// quit and start again (as after new MEs from Setup)
     Restart,
 }
 

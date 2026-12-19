@@ -59,7 +59,7 @@ pub struct Start {
 
 pub struct Options {
     pub outputs: Arc<dyn OutputFactory>,
-    /// where the Outputs page saves (None with --folder: changes last until quit)
+    /// where Setup saves (None with --folder: changes last until quit)
     pub config: Option<Arc<dyn ConfigStore>>,
     pub wizard: Option<Wizard>,
     /// show.json "keepDisplayMode": an output's display is not switched to the show's mode

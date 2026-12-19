@@ -423,14 +423,14 @@ fn me_outputs(routes: &[laterna_core::show::route::Route]) -> Result<Vec<Box<dyn
     Ok(out.into_iter().map(|o| o.expect("every route opened")).collect())
 }
 
-/// The DeckLink wizard of the Outputs page (laterna-switcher's switcher::setup), remembering the connectors in
+/// The DeckLink wizard in Setup (laterna-switcher's switcher::setup), remembering the connectors in
 /// ~/.config/laterna/decklink-connectors.json.
 #[cfg(all(feature = "live", any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 fn decklink_wizard(simulate: bool, ask: &mut dyn FnMut(serde_json::Value) -> Result<serde_json::Value, String>) -> Result<serde_json::Value, String> {
     laterna_io_decklink::wizard::page(simulate, paths::config_file("decklink-connectors.json").as_deref(), ask)
 }
 
-/// The DeckLink devices (index, name, output modes) for live's Outputs page; none without the driver.
+/// The DeckLink devices (index, name, output modes) for Setup; none without the driver.
 #[cfg(feature = "live")]
 fn decklink_devices() -> Vec<(String, String, Vec<String>)> {
     #[allow(unused_mut)]

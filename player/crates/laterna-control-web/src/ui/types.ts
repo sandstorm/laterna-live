@@ -161,7 +161,7 @@ export interface Scale {
   dither: boolean;
 }
 
-/** laterna_core::banks: an ME's 8 banks of columns */
+/** laterna_core::show::banks: an ME's 8 banks of columns */
 export interface MeBanks {
   cols?: number;
   /** per bank, per column: a scene id or null; missing: the scenes one after the other */

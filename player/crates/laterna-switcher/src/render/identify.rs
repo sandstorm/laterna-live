@@ -1,4 +1,4 @@
-//! The test image an output shows instead of its feed while the Outputs page asks for it (IDENTIFY held, or the test image
+//! The test image an output shows instead of its feed while Setup asks for it (IDENTIFY held, or the test image
 //! on all outputs): which output it is, its connection, what it shows, size and frame rate, over colour bars, a grey ramp
 //! and a frame at the very edge (what of it is missing, the screen cuts off). A line runs across once in 2 seconds, with
 //! a flash and a counter (seconds:frame) at the bottom, all from the show clock: outputs in step show the same at the

@@ -317,7 +317,7 @@ pub fn print_card() {
         let labels = bracket_labels(true, 4);
         let seen = expected(&devs, &labels);
         let below = seen.iter().map(|s| s.as_ref().map_or("-".to_string(), |s| s.text.clone())).collect();
-        println!("\nExpected connectors (Desktop Video Setup can route differently; the switcher's Outputs page checks it):\n");
+        println!("\nExpected connectors (Desktop Video Setup can route differently; Setup in the Web UI checks it):\n");
         println!("{}", Pic { labels, duo2: true, below, current: None }.plain());
     }
 }

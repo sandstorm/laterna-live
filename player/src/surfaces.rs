@@ -44,9 +44,9 @@ pub struct Settings {
     pub edit: bool,
     /// thumbnails are made (not in a measuring run)
     pub thumbnails: bool,
-    /// the Outputs page's changes are saved (there is a show.json)
+    /// Setup's changes are saved (there is a show.json)
     pub saves: bool,
-    /// the DeckLink devices there are: (index, name, output modes), for the Outputs page
+    /// the DeckLink devices there are: (index, name, output modes), for Setup
     pub devices: fn() -> Vec<(String, String, Vec<String>)>,
 }
 
