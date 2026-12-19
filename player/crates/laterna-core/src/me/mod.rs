@@ -27,7 +27,8 @@ use std::collections::VecDeque;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
-use parking_lot::Mutex;
+use arc_swap::ArcSwap;
+
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
@@ -105,13 +106,19 @@ pub struct Frames {
 pub struct MeHandle {
     pub name: String,
     pub frames: Arc<Frames>,
-    pub view: Arc<Mutex<MeView>>,
+    /// what the ME does, swapped whole once a frame (`view`)
+    pub(crate) views: Arc<ArcSwap<MeView>>,
     pub window: Option<(Option<usize>, bool)>,
     tx: Sender<Cmd>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl MeHandle {
+    /// What the ME does, as of its last frame.
+    pub fn view(&self) -> Arc<MeView> {
+        self.views.load_full()
+    }
+
     pub fn send(&self, c: Cmd) {
         let _ = self.tx.send(c);
     }
@@ -134,14 +141,14 @@ impl Drop for MeHandle {
 pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>) -> Result<MeHandle, String> {
     let (tx, rx) = channel();
     let (ready_tx, ready_rx) = channel::<Result<Arc<Frames>, String>>();
-    let view = Arc::new(Mutex::new(MeView::default()));
+    let views = Arc::new(ArcSwap::from_pointee(MeView::default()));
     let (name, window) = (spec.name.clone(), spec.window);
-    let view2 = view.clone();
+    let views2 = views.clone();
     let thread = std::thread::Builder::new()
         .name(format!("ME {}", spec.name))
         .spawn(move || {
             let guard = gl::serial();
-            let me = Me::new(spec, group, settings, make_outputs, view2);
+            let me = Me::new(spec, group, settings, make_outputs, views2);
             if guard.is_some() {
                 if let Ok(b) = &me {
                     b.gl.release_current();
@@ -160,7 +167,7 @@ pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs
         })
         .map_err(|e| e.to_string())?;
     let frames = ready_rx.recv().map_err(|_| format!("ME {}: thread ended", name))??;
-    Ok(MeHandle { name, frames, view, window, tx, thread: Some(thread) })
+    Ok(MeHandle { name, frames, views, window, tx, thread: Some(thread) })
 }
 
 /// The width of a multiview tile at most.
@@ -231,12 +238,14 @@ struct Me {
     width: i32,
     height: i32,
     started: Instant,
-    view: Arc<Mutex<MeView>>,
+    /// the last second's frame timing and drops, for the view
+    last_second: (Option<timing::TimeWindowStats>, timing::Drops),
+    views: Arc<ArcSwap<MeView>>,
     frame: u64,
 }
 
 impl Me {
-    fn new(spec: MeSpec, group: ShareGroup, s: MeSettings, make_outputs: Arc<dyn OutputFactory>, view: Arc<Mutex<MeView>>) -> Result<Me, String> {
+    fn new(spec: MeSpec, group: ShareGroup, s: MeSettings, make_outputs: Arc<dyn OutputFactory>, views: Arc<ArcSwap<MeView>>) -> Result<Me, String> {
         // the outputs first: a DeckLink mode decides the frame size
         let outputs = MeOutputs::open(&spec.name, &spec.routes, make_outputs);
         let feeds = Feeds::new(&spec.routes);
@@ -288,7 +297,8 @@ impl Me {
             width,
             height,
             started: Instant::now(),
-            view,
+            last_second: Default::default(),
+            views,
             frame: 0,
         };
         log::info!("{}: {}x{} on {}", b.name, width, height, b.gl.gl.string(gl::RENDERER));
@@ -355,7 +365,7 @@ impl Me {
             drop(guard);
             if let Err(e) = res {
                 log::warn!("{}: stopped: {}", self.name, e);
-                self.view.lock().error = Some(e);
+                self.views.store(Arc::new(MeView { error: Some(e), ..(*self.views.load_full()).clone() }));
                 // keep the thread (and its frames) until its handle is dropped
                 for c in rx.iter() {
                     if matches!(c, Cmd::Quit) {
@@ -561,10 +571,7 @@ impl Me {
         let cause = self.drop_cause(&w);
         self.health.end_second(cause);
         self.pacing.swap_worst = 0.0;
-        let mut v = self.view.lock();
-        v.timing = Some(w);
-        v.drops = self.health.drops.clone();
-        drop(v);
+        self.last_second = (Some(w), self.health.drops.clone());
         for s in self.sources() {
             if let Some(c) = s.cost() {
                 self.show.costs.set(&s.name, c);
@@ -577,30 +584,32 @@ impl Me {
         let now = Instant::now();
         let window = self.outputs.window.as_deref();
         let t = &self.program.transition;
-        let mut v = self.view.lock();
-        v.pgm = self.program.pgm.as_ref().map(|s| (s.name.clone(), s.ms()));
-        v.pvw = self.program.pvw.as_ref().map(|s| (s.name.clone(), s.ms(), s.held()));
-        v.loading = self.program.loading.iter().map(|(s, _)| s.name.clone()).collect();
-        v.mix = t.mix(now);
-        v.rate = t.rate;
-        v.ftb = t.ftb;
-        v.ftb_on = t.ftb_on;
-        v.brightness = self.brightness;
-        v.automix = self.automix.as_ref().map_or(0, |m| m.every);
-        v.fps = self.pacing.fps;
-        v.target_fps = self.pacing.fps_cfg;
-        v.wrong_hz = self.pacing.wrong_hz(window);
-        v.reloaded = self.program.reloaded_at;
-        v.pace_ms = self.pacing.pace(window) * 1000.0;
-        v.clocked = self.pacing.clocked;
-        v.uneven_hz = self.pacing.uneven_hz(window);
-        v.warnings = warnings;
-        let down: Vec<(crate::route::Route, String)> = self.outputs.down.iter().map(|(r, e)| (r.clone(), e.to_string())).collect();
-        if v.down != down {
-            v.down = down;
-        }
-        v.retry_in = self.outputs.reopen.seconds();
-        v.keys = self.keys.iter().map(|d| KeyLayerView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.state.on, level: d.state.level, tie: d.state.tie, rate: d.state.rate }).collect();
+        let (timing, drops) = self.last_second.clone();
+        self.views.store(Arc::new(MeView {
+            pgm: self.program.pgm.as_ref().map(|s| (s.name.clone(), s.ms())),
+            pvw: self.program.pvw.as_ref().map(|s| (s.name.clone(), s.ms(), s.held())),
+            loading: self.program.loading.iter().map(|(s, _)| s.name.clone()).collect(),
+            mix: t.mix(now),
+            rate: t.rate,
+            ftb: t.ftb,
+            ftb_on: t.ftb_on,
+            brightness: self.brightness,
+            automix: self.automix.as_ref().map_or(0, |m| m.every),
+            timing,
+            fps: self.pacing.fps,
+            target_fps: self.pacing.fps_cfg,
+            wrong_hz: self.pacing.wrong_hz(window),
+            reloaded: self.program.reloaded_at,
+            drops,
+            pace_ms: self.pacing.pace(window) * 1000.0,
+            clocked: self.pacing.clocked,
+            uneven_hz: self.pacing.uneven_hz(window),
+            error: None,
+            warnings,
+            down: self.outputs.down.iter().map(|(r, e)| (r.clone(), e.to_string())).collect(),
+            retry_in: self.outputs.reopen.seconds(),
+            keys: self.keys.iter().map(|d| KeyLayerView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.state.on, level: d.state.level, tie: d.state.tie, rate: d.state.rate }).collect(),
+        }));
     }
 
     /// The end: the sources first (their threads need GL turns to free their objects), then this context's.
@@ -707,8 +716,8 @@ pub(crate) mod tests {
             let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
             let a = start(spec, gl.share_group(), settings, recording()).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
-            while a.view.lock().on() != Some(want.clone()) {
-                assert!(Instant::now() < until, "{:?} is not {:?}", a.view.lock().on(), want);
+            while a.view().on() != Some(want.clone()) {
+                assert!(Instant::now() < until, "{:?} is not {:?}", a.view().on(), want);
                 std::thread::sleep(Duration::from_millis(20));
             }
         }
@@ -736,7 +745,7 @@ pub(crate) mod tests {
             h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Source(scene(key)))));
         }
         std::thread::sleep(Duration::from_millis(600));
-        let view = |h: &MeHandle| h.view.lock().keys.clone();
+        let view = |h: &MeHandle| h.view().keys.clone();
         assert_eq!(view(&a).len(), 3, "three key layers");
         assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
         assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
@@ -759,7 +768,7 @@ pub(crate) mod tests {
         std::thread::sleep(Duration::from_millis(1200));
         a.send(Cmd::Me(MeCommand::Cut));
         std::thread::sleep(Duration::from_millis(200));
-        assert_eq!(a.view.lock().pgm.as_ref().map(|p| p.0.clone()).as_deref(), Some(id.as_str()));
+        assert_eq!(a.view().pgm.as_ref().map(|p| p.0.clone()).as_deref(), Some(id.as_str()));
         let log_text = log_lines();
         assert!(!log_text.contains("not loaded yet"), "{}", log_text);
         let t0 = clock.now();
@@ -769,7 +778,7 @@ pub(crate) mod tests {
         let bg = show.catalog.scenes().iter().position(|e| !e.name.contains("-lt-")).unwrap();
         let bg_id = show.catalog.scenes()[bg].id.clone();
         let rows = |h: &MeHandle| {
-            let v = h.view.lock();
+            let v = h.view();
             (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
         };
         a.send(Cmd::Me(MeCommand::Cue(scene(bg))));

@@ -161,7 +161,7 @@ mod tests {
         let x = Extra { editor: true, images: &images, build: "b" };
         let view = MeView { pgm: Some(("led/a b".into(), 1.0)), rate: 1.0, ..Default::default() };
         let mut s = Snapshot {
-            mes: vec![MeSnapshot { name: "LED".into(), size: (768, 256), view, ..Default::default() }],
+            mes: vec![MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(view), ..Default::default() }],
             scenes: Arc::new(vec![scene("led/a b"), scene("led/lt-x")]),
             info: vec![SceneInfo { kind: "cables", ..Default::default() }, SceneInfo { kind: "isf", restart: true, ..Default::default() }],
             groups: vec![Group { name: "LED".into(), folder: "led".into(), restart: None }],

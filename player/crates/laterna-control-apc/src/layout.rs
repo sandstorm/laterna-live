@@ -359,7 +359,7 @@ mod tests {
         let info = SceneInfo { params, hues: json!({"tint": 0.33}).as_object().unwrap().clone(), ..Default::default() };
         let view = MeView { brightness: 1.0, keys: vec![KeyLayerView::default(), KeyLayerView::default()], ..Default::default() };
         Snapshot {
-            mes: vec![MeSnapshot { name: "LED".into(), view, ..Default::default() }],
+            mes: vec![MeSnapshot { name: "LED".into(), view: Arc::new(view), ..Default::default() }],
             scenes: Arc::new(vec![scene("sh/a"), scene("sh/b")]),
             info: vec![info.clone(), info],
             state: Arc::new(state),
@@ -499,7 +499,7 @@ mod tests {
     #[test]
     fn leds_show_the_me() {
         let mut s = sel(Some("sh/b"));
-        s.mes[0].view.pgm = Some(("sh/a".into(), Default::default()));
+        s.mes[0].view = Arc::new(MeView { pgm: Some(("sh/a".into(), Default::default())), ..(*s.mes[0].view).clone() });
         let leds = Layout::default().leds(&s, Instant::now());
         let pad = |row, col| leds.iter().find_map(|l| match l {
             Led::Pad { row: r, col: c, light } if (*r, *c) == (row, col) => Some(*light),

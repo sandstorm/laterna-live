@@ -340,7 +340,7 @@ impl Desk {
             self.measure_step();
             // what is on air is kept, also when it changed without a command (automix, a script)
             for h in &self.mes {
-                let on = h.view.lock().on();
+                let on = h.view().on();
                 if let Some(on) = on {
                     self.show.state.set_last_on(&h.name, on);
                 }
@@ -555,7 +555,7 @@ impl Desk {
 
     /// What the watchdog looks at: the MEs, this loop, the window side.
     fn watched(&self) -> Vec<Watched> {
-        let mut w: Vec<Watched> = self.mes.iter().map(|h| Watched { name: h.name.clone(), mark: h.frames.mark.clone(), view: Some(h.view.clone()) }).collect();
+        let mut w: Vec<Watched> = self.mes.iter().map(|h| Watched { name: h.name.clone(), mark: h.frames.mark.clone(), view: Some(h.views.clone()) }).collect();
         w.push(Watched { name: "commands".into(), mark: self.mark.clone(), view: None });
         if self.config.multiview {
             w.push(Watched { name: "multiview".into(), mark: self.alive.clone(), view: None });
@@ -710,7 +710,7 @@ impl Desk {
             .map(|(i, h)| MeSnapshot {
                 name: h.name.clone(),
                 size: (h.frames.width, h.frames.height),
-                view: h.view.lock().clone(),
+                view: h.view(),
                 layer: show.state.layer(&h.name),
                 window: self.windows.get(i).copied(),
             })

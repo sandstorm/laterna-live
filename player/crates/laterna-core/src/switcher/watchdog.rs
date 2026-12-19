@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
-use parking_lot::Mutex;
+use arc_swap::ArcSwap;
 use std::time::{Duration, Instant};
 
 use crate::me::MeView;
@@ -21,7 +21,7 @@ pub struct Watched {
     /// changes whenever it does; its lowest 8 bits: the stage an ME finished last (laterna-core's `timing::Lap`)
     pub mark: Arc<AtomicU64>,
     /// the ME's view, for the patches it loads
-    pub view: Option<Arc<Mutex<MeView>>>,
+    pub view: Option<Arc<ArcSwap<MeView>>>,
 }
 
 struct Seen {
@@ -85,8 +85,7 @@ pub fn start(watched: Vec<Watched>) -> Watchdog {
         while !st.load(Ordering::Relaxed) {
             std::thread::park_timeout(Duration::from_secs(1));
             for (w, s) in watched.iter().zip(&mut seen) {
-                // (not waited for: what hangs may hold it)
-                let loading = w.view.as_ref().and_then(|v| v.try_lock().map(|v| v.loading.clone()));
+                let loading = w.view.as_ref().map(|v| v.load().loading.clone());
                 for l in s.look(w, w.mark.load(Ordering::Relaxed), loading, Instant::now()) {
                     log::warn!("{}", l);
                 }

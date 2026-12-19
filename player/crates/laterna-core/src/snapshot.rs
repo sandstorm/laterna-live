@@ -60,7 +60,7 @@ pub struct MeSnapshot {
     pub name: String,
     /// its frame size
     pub size: (i32, i32),
-    pub view: MeView,
+    pub view: Arc<MeView>,
     /// the layer control surfaces show
     pub layer: usize,
     /// its output window (None: started without windows)
@@ -97,7 +97,7 @@ impl KeyLayerView {
     }
 }
 
-/// What an ME does (its thread writes it every frame).
+/// What an ME does: its thread builds it whole every frame and swaps it in (`MeHandle::view`).
 #[derive(Clone, Default, Debug)]
 pub struct MeView {
     /// on program: the scene and its frame time, ms

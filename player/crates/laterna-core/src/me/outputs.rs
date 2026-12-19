@@ -498,7 +498,7 @@ pub(crate) mod tests {
             let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
             let a = start(spec, gl.share_group(), settings, Arc::new(outputs)).unwrap();
             std::thread::sleep(Duration::from_millis(1000));
-            let v = a.view.lock().clone();
+            let v = a.view();
             assert_eq!(v.error, None, "{}: it goes on", name);
             assert_eq!(v.target_fps, 40.0, "{}: at the same frame rate", name);
             assert_eq!(v.warnings.len(), 1, "{}: {:?}", name, v.warnings);
@@ -514,21 +514,21 @@ pub(crate) mod tests {
             let trimmed = vec![Route { trim: 0.5, ..routes[0].clone() }, routes[1].clone()];
             apply_routes(&mes, &trimmed).unwrap();
             std::thread::sleep(Duration::from_millis(100));
-            assert_eq!(a.view.lock().down[0].0, trimmed[0], "still down, with its new trim");
+            assert_eq!(a.view().down[0].0, trimmed[0], "still down, with its new trim");
             // opened again: it works (its bad frames are over); the other output is not touched
             retry_outputs(&mes).unwrap();
             std::thread::sleep(Duration::from_millis(100));
-            assert!(a.view.lock().warnings.is_empty(), "back");
+            assert!(a.view().warnings.is_empty(), "back");
             // one that does not open is down too, and keeps no other from opening
             let more = format!("{}-more", dir);
             let unopened = vec![routes[0].clone(), route(Sink::Syphon("missing".into())), route(Sink::Png(more.clone(), frames.clone()))];
             assert!(apply_routes(&mes, &unopened).unwrap_err().contains("no such output"));
             std::thread::sleep(Duration::from_millis(200));
-            assert_eq!(a.view.lock().down, [(unopened[1].clone(), "no such output".to_string())]);
+            assert_eq!(a.view().down, [(unopened[1].clone(), "no such output".to_string())]);
             assert!(!recorded(&more).is_empty());
             apply_routes(&mes, &routes[1..]).unwrap();
             std::thread::sleep(Duration::from_millis(100));
-            assert!(a.view.lock().warnings.is_empty(), "no longer routed: no longer missed");
+            assert!(a.view().warnings.is_empty(), "no longer routed: no longer missed");
         }
     }
 
@@ -571,7 +571,7 @@ pub(crate) mod tests {
         let a = start(spec, gl.share_group(), settings, Arc::new(cards)).unwrap();
         let mes = vec![("A".to_string(), a.sender())];
         let opened = || std::mem::take(&mut *OPENED.lock());
-        let view = || a.view.lock().clone();
+        let view = || a.view();
         let wait = |what: &str, ok: &dyn Fn() -> bool| {
             let t = Instant::now();
             while !ok() {
