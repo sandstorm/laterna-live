@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
+use laterna_core::show::automix::Automix;
 use laterna_core::show::config::{MeName, MeSpec, OutputWindow, Reference};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 
@@ -23,8 +24,8 @@ pub struct Config {
     pub vsync: bool,
     /// how long an AUTO, an FTB or a DSK's fade takes at the start
     pub transition_rate: TransitionRate,
-    /// every ME starts with automix on
-    pub automix: bool,
+    /// every ME starts running itself (None: automix off)
+    pub automix: Option<Automix>,
     /// program, preview and SEL as they were when the show last ran, or black, the first scene on preview
     pub startup: Startup,
     /// a scene saved in the editor reloads on preview only, or on program too

@@ -7,6 +7,7 @@ use laterna_algo_frametime::{Cost, Drops, FrameRate, Load, Stage, TimeWindowStat
 use serde::{Serialize, Serializer};
 
 use crate::api::command::{DskCommand, DskId, SceneId};
+use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::route::Route;
 use crate::show::settings::TransitionRate;
@@ -22,8 +23,8 @@ pub struct MeView {
     pub transition_rate: TransitionRate,
     pub fade_to_black: FadeToBlack,
     pub brightness: Brightness,
-    /// automix takes another background every so many beats (0: off)
-    pub automix: u16,
+    /// the ME runs itself (None: off)
+    pub automix: Option<Automix>,
     /// the last second's frame timing
     pub timing: Option<TimeWindowStats>,
     /// the frame rate the ME aims at

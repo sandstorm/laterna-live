@@ -5,6 +5,6 @@ import type { MeId } from "./MeId.ts";
 
 /**
  * What Operate's buttons and keys do: an action on ME `me` (null: the active one), for scene `id`, DSK `dsk`
- * (0..), with a number `value` (brightness 0..1, automix beats).
+ * (0..), with a number `value` (brightness 0..1).
  */
 export type Act = { action: Action, me?: MeId, id?: string, dsk?: DskId, value?: number, };

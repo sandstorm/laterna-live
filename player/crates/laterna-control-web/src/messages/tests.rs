@@ -5,6 +5,7 @@ use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
 use laterna_core::show::state::Role;
 use laterna_core::FrameRate;
 use laterna_core::api::me_view::{DskView, MeView};
+use laterna_core::show::automix::{Automix, Take};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::config::DisplayId;
 use serde_json::{Value, json};
@@ -48,8 +49,11 @@ fn actions_from_operate() {
     assert!(act(json!({"action": "dskauto"}), &s).is_err(), "a DSK action needs its DSK");
     assert_eq!(act(json!({"action": "brightness", "value": 1.5}), &s), me(1, MeCommand::Brightness(Brightness::FULL)));
     assert!(act(json!({"action": "brightness"}), &s).is_err(), "brightness needs a value");
-    assert_eq!(act(json!({"action": "automix", "value": 8}), &s), me(1, MeCommand::Automix(Some(8))));
-    assert_eq!(act(json!({"action": "automix"}), &s), me(1, MeCommand::Automix(None)));
+    let automix = Automix { gap: "2-16".parse().unwrap(), take: Take::Random };
+    assert_eq!(message(json!({"automix": {"automix": {"gap": {"random": {"min": 2, "max": 16}}, "take": "random"}}}), &s), me(1, MeCommand::Automix(Some(automix))));
+    assert_eq!(message(json!({"automix": {"me": 0, "automix": null}}), &s), me(0, MeCommand::Automix(None)));
+    assert!(message(json!({"automix": {"automix": {"gap": {"every": 6}}}}), &s).is_err(), "1, 2 or a multiple of 4 beats");
+    assert!(act(json!({"action": "automix", "value": 8}), &s).is_err(), "no older form");
 }
 
 #[test]

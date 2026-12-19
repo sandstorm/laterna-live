@@ -19,7 +19,7 @@ use crate::render::mixer::Mixer;
 use crate::show::MeParts;
 use crate::source::SourceThread;
 use crate::source::frame_ring::{FrameRing, RING};
-use super::automix::{self, Automix};
+use super::automix::Automixer;
 use super::feeds::Feeds;
 use super::frames::{Frames, tile_size};
 use super::handle::MeSettings;
@@ -85,7 +85,7 @@ pub(super) struct Me {
     pub(super) feeds: Feeds,
     pub(super) health: Health,
     pub(super) pacing: Pacing,
-    pub(super) automix: Option<Automix>,
+    pub(super) automix: Option<Automixer>,
     /// the backgrounds automix had last
     pub(super) recent: VecDeque<String>,
     /// the ME's brightness 0..1 (everything it sends out; the show's state keeps it)
@@ -139,7 +139,7 @@ impl Me {
             feeds,
             health,
             pacing,
-            automix: settings.automix.then(|| Automix::new(automix::BEATS, false)),
+            automix: None,
             recent: Default::default(),
             brightness: Brightness::FULL,
             tile: 0,
@@ -153,6 +153,9 @@ impl Me {
             frame: 0,
         };
         log::info!("{}: {}x{} on {}", me.name, width, height, me.gl.gl.string(gl::RENDERER));
+        if settings.automix.is_some() {
+            me.set_automix(settings.automix);
+        }
         me.power_up();
         Ok(me)
     }

@@ -11,6 +11,7 @@ use laterna_core::show::config::{DisplayId, Group, MeConfig, MeName, MeSpec, Out
 use laterna_core::show::route;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, Startup, WindowMode};
 use laterna_core::FrameRate;
+use laterna_core::show::automix::Automix;
 use laterna_source::Env;
 use laterna_switcher::switcher::measure;
 
@@ -56,7 +57,7 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
             frame_rate,
             vsync: !f.no_vsync,
             transition_rate: f.transition_rate,
-            automix: f.demo,
+            automix: f.automix.map(|gap| Automix { gap, take: f.automix_take }),
             startup: if f.fresh { Startup::Fresh } else { Startup::LastOnAir },
             editor_reload: f.editor_reload,
             always_on_top: if f.no_always_on_top { AlwaysOnTop(false) } else { show_config.always_on_top.unwrap_or_default() },

@@ -1,13 +1,37 @@
 // Behind ⋯: the links, AUTO's rate, the DSKs, the APC, automix, the switches for the computer's windows, health and the log.
 import { byId, html, morphChildren } from "../common.ts";
-import type { Dsk, Me, UiState } from "../generated/index.ts";
+import type { Automix, Dsk, Gap, Me, Take, UiState } from "../generated/index.ts";
 import { state, act, currentState, message } from "./link.ts";
 import { nameOf } from "./arrangement.ts";
 import { renderHealth } from "./health.ts";
 import { openFlyout } from "./flyout.ts";
 
-/** automix's choices: beats between takes (0: off) */
-const AUTOMIX_BEATS = [0, 8, 16, 32, 64];
+/** automix's gaps between takes, in beats (null: off) */
+const GAPS: [string, Gap | null][] = [
+  ["off", null],
+  ["4", { every: 4 }],
+  ["8", { every: 8 }],
+  ["16", { every: 16 }],
+  ["32", { every: 32 }],
+  ["4–16 random", { random: { min: 4, max: 16 } }],
+];
+/** how automix takes */
+const TAKES: [Take, string][] = [
+  ["cut", "CUT"],
+  ["auto", "AUTO"],
+  ["random", "CUT or AUTO"],
+];
+
+/** The active ME runs itself this way from now on (null: off). */
+function setAutomix(automix: Automix | null): void {
+  message({ automix: { me: null, automix } });
+}
+
+/** The active ME's automix as it is now. */
+function automixNow(): Automix | null {
+  const state = currentState();
+  return state.mes[state.activeMe]?.automix ?? null;
+}
 
 /** A DSK: its source, armed / on air, the level, the rate (switching happens in the grid's DSK rows). */
 function dskLayer(dsk: Dsk, index: number): HTMLElement {
@@ -31,7 +55,12 @@ export function renderKeys(me: Me): void {
 /** AUTO's rate, automix, the switches, the log (kept at its end when it was there). */
 export function renderMore(state: UiState, me: Me): void {
   byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
-  for (const button of byId("automix").querySelectorAll<HTMLElement>("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
+  const gap = JSON.stringify(me.automix?.gap ?? null);
+  for (const button of byId("automix").querySelectorAll<HTMLElement>("button")) button.classList.toggle("on", button.dataset.gap === gap);
+  for (const button of byId("automixtake").querySelectorAll<HTMLButtonElement>("button")) {
+    button.classList.toggle("on", button.dataset.take === me.automix?.take);
+    button.disabled = !me.automix;
+  }
   byId("editorreload").classList.toggle("on", state.editorReload === "program");
   byId("editorreload").hidden = !state.editor && !state.scenes.some((scene) => scene.kind !== "cables");
   byId("alwaysontop").classList.toggle("on", state.alwaysOnTop);
@@ -51,7 +80,21 @@ byId("editorreload").onclick = () => message({ editorReload: currentState().edit
 /** Multiview on top: on or off, the other way than the state says now. */
 byId("alwaysontop").onclick = () => message({ alwaysOnTop: !currentState().alwaysOnTop });
 byId("automix").append(
-  ...AUTOMIX_BEATS.map((n) => html`<button data-beats=${n} onclick=${() => act("automix", { value: n })}>${n ? `${n} beats` : "off"}</button>`),
+  ...GAPS.map(([label, gap]) => {
+    /** this gap from now on (the take as it was), or off */
+    const choose = () => setAutomix(gap && { gap, take: automixNow()?.take ?? "auto" });
+    return html`<button data-gap=${JSON.stringify(gap)} onclick=${choose}>${label}</button>`;
+  }),
+);
+byId("automixtake").append(
+  ...TAKES.map(([take, label]) => {
+    /** this take from now on (automix on) */
+    const choose = () => {
+      const now = automixNow();
+      if (now) setAutomix({ ...now, take });
+    };
+    return html`<button data-take=${take} onclick=${choose}>${label}</button>`;
+  }),
 );
 byId("output").onclick = () => act("output");
 byId("fullscreen").onclick = () => act("fullscreen");

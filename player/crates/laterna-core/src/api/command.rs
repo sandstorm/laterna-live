@@ -11,6 +11,7 @@ use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
 use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
+use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::config::{DisplayId, MeName};
 use crate::show::state::{Animation, Arrangement, Role};
@@ -133,8 +134,8 @@ pub enum MeCommand {
     Dsk(DskId, DskCommand),
     /// all the ME sends out, 0..1 (kept in the show's state)
     Brightness(Brightness),
-    /// another background by itself every so many beats (0: off; None: on or off)
-    Automix(Option<u16>),
+    /// the ME runs itself from now on, this way (None: off)
+    Automix(Option<Automix>),
 }
 
 #[derive(Clone, PartialEq, Debug)]

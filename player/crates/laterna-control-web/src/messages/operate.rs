@@ -3,6 +3,7 @@
 use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, SceneId, ShowCommand, ValueCommand, WindowCommand};
 use laterna_core::api::me_view::{DskView, MeView};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
+use laterna_core::show::automix::Automix;
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
 use laterna_core::show::state::{Animation, Arrangement, Role};
@@ -42,10 +43,20 @@ pub enum Message {
     AlwaysOnTop(AlwaysOnTop),
     /// a scene saved in the editor reloads on preview only, or on program too
     EditorReload(EditorReload),
+    /// an ME runs itself from now on, or not
+    Automix(AutomixMessage),
+}
+
+/// ME `me` (null: the active one) runs itself this way from now on (`automix` null: off).
+#[derive(Deserialize, TS)]
+pub struct AutomixMessage {
+    #[serde(default)]
+    pub me: Option<MeId>,
+    pub automix: Option<Automix>,
 }
 
 /// What Operate's buttons and keys do: an action on ME `me` (null: the active one), for scene `id`, DSK `dsk`
-/// (0..), with a number `value` (brightness 0..1, automix beats).
+/// (0..), with a number `value` (brightness 0..1).
 #[derive(Deserialize, TS)]
 pub struct Act {
     pub action: Action,
@@ -72,7 +83,6 @@ pub enum Action {
     #[serde(rename = "rate-")]
     RateDown,
     Brightness,
-    Automix,
     /// the active ME
     Me,
     Rescan,
@@ -179,6 +189,7 @@ impl Message {
             Message::Role(role) => show(ShowCommand::Role(SceneId(role.id), role.role)),
             Message::AlwaysOnTop(on_top) => Ok(Command::Outputs(OutputCommand::SetAlwaysOnTop(on_top))),
             Message::EditorReload(reload) => show(ShowCommand::SetEditorReload(reload)),
+            Message::Automix(automix) => Ok(Command::Me(automix.me.unwrap_or(snapshot.active_me), MeCommand::Automix(automix.automix))),
         }
     }
 }
@@ -203,7 +214,6 @@ impl Act {
             RateUp => on(MeCommand::RateUp),
             RateDown => on(MeCommand::RateDown),
             Brightness => on(MeCommand::Brightness(laterna_core::show::brightness::Brightness::new(self.value.ok_or("brightness needs a value")? as f32))),
-            Automix => on(MeCommand::Automix(self.value.map(|v| v.clamp(0.0, 256.0) as u16))),
             Me => Ok(Command::Show(ShowCommand::ActiveMe(me))),
             Rescan => Ok(Command::Show(ShowCommand::Rescan)),
             Output => {

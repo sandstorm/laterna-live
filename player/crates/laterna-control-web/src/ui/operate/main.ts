@@ -1,7 +1,7 @@
 // Operate: draws every state the show sends; the keys for a keyboard.
 import { byId } from "../common.ts";
 import type { Action, Me, UiState } from "../generated/index.ts";
-import { state, act, start } from "./link.ts";
+import { state, act, start, message } from "./link.ts";
 import { arrangement, arrangementText, settleArrangement } from "./arrangement.ts";
 import { bankOf, showBank } from "./banks.ts";
 import { arranging, toggleArrange, needsBuild, built } from "./view.ts";
@@ -74,7 +74,7 @@ function switchArrange(): void {
 byId("arrangebtn").onclick = switchArrange;
 
 /** keys to actions on the active ME */
-const KEY_ACTIONS: Record<string, Action> = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
+const KEY_ACTIONS: Record<string, Action> = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", s: "rescan", o: "output", f: "fullscreen" };
 
 /** Keys, for a keyboard (or an iPad keyboard). */
 function onKey(ev: KeyboardEvent, state: UiState): void {
@@ -96,6 +96,12 @@ function onKey(ev: KeyboardEvent, state: UiState): void {
     const i = sceneOrder[Number(key) - 1];
     if (i !== undefined) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state.scenes[i].id });
     ev.preventDefault();
+    return;
+  }
+  if (key.toLowerCase() === "d" && !ev.ctrlKey && !ev.metaKey) {
+    // automix on (every 16 beats, AUTO) or off
+    const on = state.mes[state.activeMe]?.automix;
+    message({ automix: { me: null, automix: on ? null : { gap: { every: 16 }, take: "auto" } } });
     return;
   }
   const action = KEY_ACTIONS[key.toLowerCase()];

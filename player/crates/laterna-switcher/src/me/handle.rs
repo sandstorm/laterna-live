@@ -8,6 +8,7 @@ use laterna_base_gl::{self as gl, ShareGroup};
 use laterna_core::api::command::{IdentifyRequest, MeCommand};
 use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
+use laterna_core::show::automix::Automix;
 use laterna_core::show::config::{MeName, MeSpec, OutputWindow};
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 
@@ -20,8 +21,8 @@ use super::outputs::{OutSurface, RoutePhase};
 /// How an ME runs, besides its `MeSpec`.
 pub struct MeSettings {
     pub transition_rate: TransitionRate,
-    /// starts with automix on
-    pub automix: bool,
+    /// starts running itself (None: automix off)
+    pub automix: Option<Automix>,
     pub frame_rate: FrameRate,
     /// swaps of the output window wait for the display (and pace the ME)
     pub vsync: bool,

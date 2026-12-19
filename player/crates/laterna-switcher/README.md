@@ -75,6 +75,7 @@ use laterna_core::ports::NoWindows;
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::{Group, MeConfig, MeSpec};
 use laterna_core::show::route::{Feed, Route, Sink};
+use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::MemoryStore;
 use laterna_core::FrameRate;
 use laterna_switcher::show::Show;
@@ -83,7 +84,7 @@ use laterna_switcher::testing::{recorded, recording_outputs, TestLoader, RED};
 
 fn main() -> Result<(), String> {
     // One group with one scene; its file names the test source that fills red.
-    let groups = vec![Group { name: "led".into(), folder: "show/led".into(), restart: None }];
+    let groups = vec![Group { name: "led".into(), folder: "show/led".into(), auto_restart: None }];
     let scenes = vec![Scene { id: "led/01-red".into(), name: "01-red".into(), group: 0, file: format!("show/led/01-red/{}", RED).into() }];
     let catalog = Catalog::fixed("show".into(), groups, scenes);
     // The show: its state kept in memory, scenes loaded by TestLoader (a real one loads patches and shaders).
@@ -93,7 +94,19 @@ fn main() -> Result<(), String> {
     // (a recording output takes the place of a Syphon server here).
     let route = Route { sink: Sink::Syphon("led-out".into()), me: "LED".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
     let led = MeSpec { name: "LED".into(), config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route], window: None };
-    let config = Config { mes: vec![led], clock: None, frame_rate: FrameRate::per_second(25), vsync: false, rate: 1.0, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
+    let config = Config {
+        mes: vec![led],
+        reference: None,
+        frame_rate: FrameRate::per_second(25),
+        vsync: false,
+        transition_rate: TransitionRate::default(),
+        automix: None,
+        startup: Startup::Fresh,
+        editor_reload: EditorReload::PreviewOnly,
+        always_on_top: AlwaysOnTop(false),
+        window_mode: WindowMode::Headless,
+        measure: None,
+    };
     // The MEs share their frames with this context (a multiview would draw in it).
     let gl = OffscreenGlContext::new(16, 16)?;
     let ports = Ports { outputs: Arc::new(recording_outputs), config: None, windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };

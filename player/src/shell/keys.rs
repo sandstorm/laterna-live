@@ -9,6 +9,7 @@ use std::time::Instant;
 use winit::keyboard::{Key, NamedKey};
 
 use laterna_core::api::command::{Command, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, WindowCommand};
+use laterna_core::show::automix::Automix;
 use laterna_core::show::settings::AlwaysOnTop;
 
 use super::Shell;
@@ -32,6 +33,8 @@ pub(super) enum KeyAction {
     Fullscreen(Option<usize>),
     /// B: fade to black, or back
     FadeToBlack,
+    /// D: automix on (every 16 beats, AUTO), or off
+    Automix,
     AlwaysOnTop,
     /// the scene under the cursor in the editor
     Edit,
@@ -81,6 +84,7 @@ impl Shell {
             }
             KeyAction::Fullscreen(at) => Some(Command::Outputs(OutputCommand::Window(MeId(at.unwrap_or(me)), WindowCommand::Fullscreen))),
             KeyAction::FadeToBlack => Some(Command::Me(MeId(me), MeCommand::FadeToBlack(!s.mes[me].view.fade_to_black.on))),
+            KeyAction::Automix => Some(Command::Me(MeId(me), MeCommand::Automix(s.mes[me].view.automix.is_none().then(Automix::default)))),
             KeyAction::AlwaysOnTop => Some(Command::Outputs(OutputCommand::SetAlwaysOnTop(AlwaysOnTop(!s.always_on_top.0)))),
             KeyAction::Edit => {
                 self.edit(s.scenes.get(at).map(|e| e.id.as_str()));
@@ -146,7 +150,7 @@ pub(super) fn char_key(c: char) -> Option<KeyAction> {
         'b' => Some(KeyAction::FadeToBlack),
         '+' | '=' => me(MeCommand::RateUp),
         '-' | '_' => me(MeCommand::RateDown),
-        'd' => me(MeCommand::Automix(None)),
+        'd' => Some(KeyAction::Automix),
         's' => Some(KeyAction::Rescan),
         'f' => Some(KeyAction::Fullscreen(None)),
         'o' => Some(KeyAction::OutputWindow(None)),

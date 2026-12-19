@@ -23,7 +23,7 @@ impl Me {
             transition_rate: t.rate(),
             fade_to_black: FadeToBlack { level: t.ftb(), on: t.ftb_on(), rate: t.rate() },
             brightness: self.brightness,
-            automix: self.automix.as_ref().map_or(0, |m| m.every()),
+            automix: self.automix.as_ref().map(|automix| automix.settings()),
             timing,
             measured_fps: self.pacing.measured_fps(),
             frame_rate: self.pacing.frame_rate(),

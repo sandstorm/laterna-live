@@ -1,6 +1,11 @@
-//! Automix: an ME that runs itself, on the beat. It cues another background, takes it on the one of every n-th beat
-//! (a CUT, every other time an AUTO that ends there), and at once when the bass comes back after a break. Without a
-//! tempo it counts as if at 120 BPM. `Automix` is only when to do what; the ME picks the background and does it.
+//! Automix: an ME that runs itself, on the beat. It cues another background and takes it on the beat once its gap
+//! (`laterna_core::show::automix::Gap`) is over, with a CUT or an AUTO that starts there (`Take`); and at once when
+//! the bass comes back after a break. Without a tempo it counts as if at 120 BPM. `Automixer` is only when to do
+//! what; the ME picks the background and does it.
+
+use laterna_core::show::automix::{Automix, Take};
+
+use crate::show::beat::chance;
 
 /// What the mixer sees now.
 #[derive(Clone, Copy)]
@@ -17,8 +22,6 @@ pub struct Sees {
     pub empty: bool,
     /// an AUTO is running
     pub busy: bool,
-    /// the AUTO's seconds
-    pub rate: f64,
 }
 
 /// What automix does next.
@@ -34,13 +37,15 @@ pub enum Move {
 const BREAK: f64 = 4.0;
 
 /// When automix cues and takes.
-pub struct Automix {
-    /// beats between two takes
-    every: u16,
+pub struct Automixer {
+    settings: Automix,
+    /// its random draws (gaps, CUT or AUTO): the same for the same seed
+    seed: String,
+    draws: i64,
     /// the last beat seen
     beat: f64,
-    /// the stretch of `every` beats up to which there is a background
-    stretch: i64,
+    /// the beat of the next take
+    next: f64,
     /// the beat of the last take
     taken: f64,
     /// preview has the next background
@@ -51,23 +56,45 @@ pub struct Automix {
     takes: usize,
 }
 
-impl Automix {
-    pub fn new(every: u16, cued: bool) -> Automix {
-        Automix { every: every.max(1), beat: f64::NAN, stretch: 0, taken: f64::NEG_INFINITY, cued, hits: 0, hit: None, takes: 0 }
+impl Automixer {
+    pub fn new(settings: Automix, seed: String, cued: bool) -> Automixer {
+        Automixer { settings, seed, draws: 0, beat: f64::NAN, next: f64::INFINITY, taken: f64::NEG_INFINITY, cued, hits: 0, hit: None, takes: 0 }
     }
 
-    /// Beats between two takes.
-    pub fn every(&self) -> u16 {
-        self.every
+    pub fn settings(&self) -> Automix {
+        self.settings
     }
 
-    /// Another background every `every` beats from now on (at least 1).
-    pub fn set_every(&mut self, every: u16) {
-        self.every = every.max(1);
+    /// Other settings from now on (the gap after the next take is drawn from them).
+    pub fn set(&mut self, settings: Automix) {
+        self.settings = settings;
     }
 
-    fn stretch_of(&self, beat: f64) -> i64 {
-        (beat / self.every as f64).floor() as i64
+    /// Takes so far.
+    pub fn takes(&self) -> usize {
+        self.takes
+    }
+
+    /// The next random number, 0..1.
+    fn draw(&mut self) -> f64 {
+        self.draws += 1;
+        chance(&self.seed, self.draws)
+    }
+
+    /// Beats until the take after this one.
+    fn gap(&mut self) -> f64 {
+        let chance = self.draw();
+        self.settings.gap.length(chance).beats() as f64
+    }
+
+    /// A CUT or an AUTO, as the settings say.
+    fn take(&mut self) -> Move {
+        let cut = match self.settings.take {
+            Take::Cut => true,
+            Take::Auto => false,
+            Take::Random => self.draw() < 0.5,
+        };
+        if cut { Move::Cut } else { Move::Auto }
     }
 
     /// The operator put something on preview: that is next.
@@ -77,25 +104,24 @@ impl Automix {
 
     /// The operator took something: it stays its time.
     pub fn operator_took(&mut self) {
-        self.took(self.stretch_of(self.beat));
+        self.took(self.beat.round());
     }
 
-    fn took(&mut self, stretch: i64) {
-        // shortly before a one: it stays over that one
-        let left = (stretch + 1) as f64 * self.every as f64 - self.beat;
-        self.stretch = if left < self.every as f64 / 2.0 { stretch + 1 } else { stretch };
-        self.taken = self.beat;
+    fn took(&mut self, at: f64) {
+        self.next = at + self.gap();
+        self.taken = at;
         self.cued = false;
         self.takes += 1;
     }
 
     /// What to do at this frame, given what the mixer sees.
     pub fn step(&mut self, sees: Sees) -> Option<Move> {
-        let (beat, bpm) = sees.beat.unwrap_or((sees.secs * 2.0, 120.0));
+        let beat = sees.beat.map_or(sees.secs * 2.0, |(beat, _)| beat);
         let last = std::mem::replace(&mut self.beat, beat);
         if !((-0.5..2.0).contains(&(beat - last))) {
-            // the first time, or the count jumped (a tempo came or went, "1 = now"): from here on
-            self.stretch = self.stretch_of(beat);
+            // the first time, or the count jumped (a tempo came or went, "1 = now"): on the gap's grid from here on
+            let gap = self.gap();
+            self.next = ((beat / gap).floor() + 1.0) * gap;
             self.taken = if self.takes == 0 { f64::NEG_INFINITY } else { beat };
             self.hit = None;
             self.hits = sees.hits;
@@ -111,46 +137,41 @@ impl Automix {
         if sees.busy {
             return None;
         }
-        // (the background that went off stays on preview for a moment: an operator may want it back)
-        if !self.cued && beat - self.taken >= 2.0 {
+        // (the background that went off stays on preview for a moment, up to two beats: an operator may want it back)
+        if !self.cued && beat - self.taken >= (self.next - self.taken).min(4.0) / 2.0 {
             self.cued = true;
             return Some(Move::Cue);
         }
-        if !self.cued || !sees.ready {
+        if !self.cued || !sees.ready || !on_beat {
             return None;
         }
-        // an AUTO starts this many beats before the one it ends on
-        let lead = sees.rate * bpm / 60.0;
-        let fades = self.takes % 2 == 1 && sees.rate > 0.0 && lead < self.every as f64 / 2.0;
-        let (now, ahead) = (self.stretch_of(beat), self.stretch_of(beat + lead));
-        let fill_black = sees.empty && on_beat;
-        let after_break = bass_back && beat - self.taken >= BREAK;
-        let cut_on_the_one = !fades && now > self.stretch && on_beat;
-        if fill_black || after_break || cut_on_the_one {
-            self.took(now);
-            Some(Move::Cut)
-        } else if fades && ahead > self.stretch {
-            self.took(ahead);
-            Some(Move::Auto)
-        } else {
-            None
+        let at = beat.floor();
+        if sees.empty {
+            self.took(at);
+            return Some(Move::Cut);
         }
+        let after_break = bass_back && beat - self.taken >= BREAK;
+        if after_break || at >= self.next {
+            let take = self.take();
+            self.took(at);
+            return Some(take);
+        }
+        None
     }
 }
 
-/// Beats between two takes, unless chosen.
-pub const BEATS: u16 = 16;
-
 impl super::me::Me {
-    /// Automix on (every so many beats), off (0), or toggled (None).
-    pub(super) fn set_automix(&mut self, every: Option<u16>) {
-        let every = every.unwrap_or(if self.automix.is_some() { 0 } else { BEATS });
-        match &mut self.automix {
-            _ if every == 0 => self.automix = None,
-            Some(automix) => automix.set_every(every),
-            None => self.automix = Some(Automix::new(every, self.program.pvw.is_some())),
+    /// Automix on with these settings, or off (None).
+    pub(super) fn set_automix(&mut self, settings: Option<Automix>) {
+        match (&mut self.automix, settings) {
+            (_, None) => self.automix = None,
+            (Some(automix), Some(settings)) => automix.set(settings),
+            (None, Some(settings)) => self.automix = Some(Automixer::new(settings, format!("{} automix {:?}", self.name, self.started), self.program.pvw.is_some())),
         }
-        log::info!("{}: {}", self.name, if every == 0 { "automix off".to_string() } else { format!("automix: another background every {} beats", every) });
+        match settings {
+            Some(settings) => log::info!("{}: automix {}", self.name, serde_json::to_string(&settings).unwrap_or_default()),
+            None => log::info!("{}: automix off", self.name),
+        }
     }
 
     /// What automix does now, if it is on and it is time.
@@ -167,10 +188,9 @@ impl super::me::Me {
             ready: other_on_preview && !program.cueing(),
             empty: program.pgm.is_none(),
             busy: program.transition.running(),
-            rate: program.transition.rate().secs(),
         };
         let command = match automix.step(sees) {
-            Some(Move::Cue) => self.another_background(automix.takes).map(|index| MeCommand::Cue(SceneId(self.scenes[index].id.clone()))),
+            Some(Move::Cue) => self.another_background(automix.takes()).map(|index| MeCommand::Cue(SceneId(self.scenes[index].id.clone()))),
             Some(Move::Cut) => Some(MeCommand::Cut),
             Some(Move::Auto) => Some(MeCommand::Auto),
             None => None,
@@ -198,9 +218,14 @@ impl super::me::Me {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laterna_core::show::automix::Gap;
+
+    fn automix(gap: &str, take: Take) -> Automix {
+        Automix { gap: gap.parse().unwrap(), take }
+    }
 
     /// 50 frames a second at `bpm`, a kick on each beat but for those in `quiet`: (beat, move) of what it does.
-    fn run(a: &mut Automix, beats: std::ops::Range<f64>, bpm: f64, quiet: std::ops::Range<f64>) -> Vec<(f64, Move)> {
+    fn run(a: &mut Automixer, beats: std::ops::Range<f64>, bpm: f64, quiet: std::ops::Range<f64>) -> Vec<(f64, Move)> {
         let mut out = vec![];
         let (mut t, mut hits, mut last) = (beats.start * 60.0 / bpm, 0, beats.start.floor());
         loop {
@@ -212,53 +237,67 @@ mod tests {
                 hits += 1;
             }
             last = b.floor();
-            if let Some(m) = a.step(Sees { beat: Some((b, bpm)), secs: t, hits, ready: true, empty: false, busy: false, rate: 1.0 }) {
+            if let Some(m) = a.step(Sees { beat: Some((b, bpm)), secs: t, hits, ready: true, empty: false, busy: false }) {
                 out.push((b, m));
             }
             t += 0.02;
         }
     }
 
-    #[test]
-    fn every_is_at_least_one_beat() {
-        let mut a = Automix::new(0, false);
-        assert_eq!(a.every(), 1);
-        a.set_every(8);
-        assert_eq!(a.every(), 8);
-        a.set_every(0);
-        assert_eq!(a.every(), 1, "as new has it");
+    fn takes(moves: Vec<(f64, Move)>) -> Vec<(f64, Move)> {
+        moves.into_iter().filter(|m| m.1 != Move::Cue).collect()
     }
 
     #[test]
-    fn takes_on_the_one() {
-        let mut a = Automix::new(16, true);
-        let takes: Vec<_> = run(&mut a, 3.0..66.0, 120.0, 0.0..0.0).into_iter().filter(|m| m.1 != Move::Cue).collect();
-        assert_eq!(takes.iter().map(|t| t.1).collect::<Vec<_>>(), [Move::Cut, Move::Auto, Move::Cut, Move::Auto]);
-        // the AUTOs (1 s: two beats) end there
-        for ((b, _), at) in takes.iter().zip([16.0, 30.0, 48.0, 62.0]) {
-            assert!((b - at).abs() < 0.06, "{} instead of {}", b, at);
+    fn takes_on_the_beat_after_each_gap() {
+        for (take, kind) in [(Take::Cut, Move::Cut), (Take::Auto, Move::Auto)] {
+            let mut a = Automixer::new(automix("16", take), "a".into(), true);
+            let taken = takes(run(&mut a, 3.0..66.0, 120.0, 0.0..0.0));
+            assert!(taken.iter().all(|t| t.1 == kind), "{:?}", taken);
+            for ((b, _), at) in taken.iter().zip([16.0, 32.0, 48.0, 64.0]) {
+                assert!((b - at).abs() < 0.06, "{} instead of {} (an AUTO starts on the beat)", b, at);
+            }
+            assert_eq!(taken.len(), 4);
         }
     }
 
     #[test]
+    fn random_gaps_and_takes_are_drawn_for_each_take() {
+        let mixed = |seed: &str| {
+            let mut a = Automixer::new(automix("2-16", Take::Random), seed.into(), true);
+            takes(run(&mut a, 1.0..600.0, 120.0, 0.0..0.0))
+        };
+        let taken = mixed("seed");
+        let gaps: Vec<f64> = taken.windows(2).map(|w| (w[1].0 - w[0].0).round()).collect();
+        assert!(gaps.iter().all(|g| [2.0, 4.0, 8.0, 12.0, 16.0].contains(g)), "{:?}", gaps);
+        for length in [2.0, 4.0, 8.0, 12.0, 16.0] {
+            assert!(gaps.contains(&length), "{} beats drawn too: {:?}", length, gaps);
+        }
+        assert!(taken.iter().any(|t| t.1 == Move::Cut) && taken.iter().any(|t| t.1 == Move::Auto), "CUT and AUTO");
+        assert_eq!(mixed("seed"), taken, "the same seed, the same show");
+        assert_ne!(mixed("other"), taken);
+        assert_eq!(Gap::Every("8".parse().unwrap()).lengths().len(), 1);
+    }
+
+    #[test]
     fn takes_at_once_after_a_break() {
-        let mut a = Automix::new(32, true);
-        let takes: Vec<_> = run(&mut a, 1.0..20.0, 128.0, 5.0..12.9).into_iter().filter(|m| m.1 == Move::Cut).collect();
-        assert_eq!(takes.len(), 1);
-        assert!((takes[0].0 - 13.0).abs() < 0.06, "{:?}", takes);
+        let mut a = Automixer::new(automix("32", Take::Cut), "a".into(), true);
+        let taken = takes(run(&mut a, 1.0..20.0, 128.0, 5.0..12.9));
+        assert_eq!(taken.len(), 1);
+        assert!((taken[0].0 - 13.0).abs() < 0.06, "{:?}", taken);
     }
 
     #[test]
     fn the_operator_is_first() {
-        let mut a = Automix::new(16, true);
+        let mut a = Automixer::new(automix("16", Take::Cut), "a".into(), true);
         run(&mut a, 1.0..15.0, 120.0, 0.0..0.0);
         a.operator_took();
         a.operator_cued();
-        assert!(run(&mut a, 15.0..29.0, 120.0, 0.0..0.0).is_empty(), "theirs stays over the next one, and what they cued on preview");
+        assert!(run(&mut a, 15.0..29.0, 120.0, 0.0..0.0).is_empty(), "theirs stays its gap, and what they cued on preview");
         // waits for what loads, then goes on the next beat
-        let mut b = Automix::new(4, true);
-        let mut s = Sees { beat: Some((3.9, 120.0)), secs: 0.0, hits: 0, ready: false, empty: false, busy: false, rate: 0.0 };
-        let mut at = |b: &mut Automix, beat: f64, ready: bool| {
+        let mut b = Automixer::new(automix("4", Take::Cut), "b".into(), true);
+        let mut s = Sees { beat: Some((3.9, 120.0)), secs: 0.0, hits: 0, ready: false, empty: false, busy: false };
+        let mut at = |b: &mut Automixer, beat: f64, ready: bool| {
             (s.beat, s.ready) = (Some((beat, 120.0)), ready);
             b.step(s)
         };

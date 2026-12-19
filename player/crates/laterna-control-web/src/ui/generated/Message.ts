@@ -2,6 +2,7 @@
 import type { Act } from "./Act.ts";
 import type { AlwaysOnTop } from "./AlwaysOnTop.ts";
 import type { Arrangement } from "./Arrangement.ts";
+import type { AutomixMessage } from "./AutomixMessage.ts";
 import type { BankMessage } from "./BankMessage.ts";
 import type { BeatMessage } from "./BeatMessage.ts";
 import type { ControlName } from "./ControlName.ts";
@@ -16,4 +17,4 @@ import type { SetAnimationMessage } from "./SetAnimationMessage.ts";
 /**
  * One message: `{"act": …}`, `{"arrangement": …}`, `{"param": …}`, … (one key, its name in camelCase).
  */
-export type Message = { "act": Act } | { "arrangement": Arrangement } | { "param": ParamMessage } | { "hue": HueMessage } | { "setAnimation": SetAnimationMessage } | { "cycleAnimation": ControlName } | { "preset": PresetMessage } | { "reset": string } | { "randomize": string } | { "beat": BeatMessage } | { "selected": SceneId | null } | { "bank": BankMessage } | { "role": RoleMessage } | { "alwaysOnTop": AlwaysOnTop } | { "editorReload": EditorReload };
+export type Message = { "act": Act } | { "arrangement": Arrangement } | { "param": ParamMessage } | { "hue": HueMessage } | { "setAnimation": SetAnimationMessage } | { "cycleAnimation": ControlName } | { "preset": PresetMessage } | { "reset": string } | { "randomize": string } | { "beat": BeatMessage } | { "selected": SceneId | null } | { "bank": BankMessage } | { "role": RoleMessage } | { "alwaysOnTop": AlwaysOnTop } | { "editorReload": EditorReload } | { "automix": AutomixMessage };

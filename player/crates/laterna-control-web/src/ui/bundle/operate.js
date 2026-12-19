@@ -3498,7 +3498,26 @@ function renderFaders(surface) {
 }
 
 // src/ui/operate/more.ts
-var AUTOMIX_BEATS = [0, 8, 16, 32, 64];
+var GAPS = [
+  ["off", null],
+  ["4", { every: 4 }],
+  ["8", { every: 8 }],
+  ["16", { every: 16 }],
+  ["32", { every: 32 }],
+  ["4–16 random", { random: { min: 4, max: 16 } }]
+];
+var TAKES = [
+  ["cut", "CUT"],
+  ["auto", "AUTO"],
+  ["random", "CUT or AUTO"]
+];
+function setAutomix(automix) {
+  message({ automix: { me: null, automix } });
+}
+function automixNow() {
+  const state2 = currentState();
+  return state2.mes[state2.activeMe]?.automix ?? null;
+}
 function dskLayer(dsk, index) {
   const status = dsk.level > 0 ? html2`<span class="state air">ON AIR</span>` : dsk.tie ? html2`<span class="state armed">ARMED</span>` : null;
   return html2`<div class="keylayer">
@@ -3516,7 +3535,12 @@ function renderKeys(me) {
 }
 function renderMore(state2, me) {
   byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
-  for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
+  const gap = JSON.stringify(me.automix?.gap ?? null);
+  for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", button.dataset.gap === gap);
+  for (const button of byId("automixtake").querySelectorAll("button")) {
+    button.classList.toggle("on", button.dataset.take === me.automix?.take);
+    button.disabled = !me.automix;
+  }
   byId("editorreload").classList.toggle("on", state2.editorReload === "program");
   byId("editorreload").hidden = !state2.editor && !state2.scenes.some((scene) => scene.kind !== "cables");
   byId("alwaysontop").classList.toggle("on", state2.alwaysOnTop);
@@ -3533,7 +3557,19 @@ byId("rateup").onclick = () => act("rate+");
 byId("editorreload").onclick = () => message({ editorReload: currentState().editorReload === "program" ? "preview" : "program" });
 byId("alwaysontop").onclick = () => message({ alwaysOnTop: !currentState().alwaysOnTop });
 byId("automix").append(
-  ...AUTOMIX_BEATS.map((n) => html2`<button data-beats=${n} onclick=${() => act("automix", { value: n })}>${n ? `${n} beats` : "off"}</button>`)
+  ...GAPS.map(([label, gap]) => {
+    const choose = () => setAutomix(gap && { gap, take: automixNow()?.take ?? "auto" });
+    return html2`<button data-gap=${JSON.stringify(gap)} onclick=${choose}>${label}</button>`;
+  })
+);
+byId("automixtake").append(
+  ...TAKES.map(([take2, label]) => {
+    const choose = () => {
+      const now = automixNow();
+      if (now) setAutomix({ ...now, take: take2 });
+    };
+    return html2`<button data-take=${take2} onclick=${choose}>${label}</button>`;
+  })
 );
 byId("output").onclick = () => act("output");
 byId("fullscreen").onclick = () => act("fullscreen");
@@ -3621,7 +3657,7 @@ function switchArrange() {
   if (state) render(state);
 }
 byId("arrangebtn").onclick = switchArrange;
-var KEY_ACTIONS = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
+var KEY_ACTIONS = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", s: "rescan", o: "output", f: "fullscreen" };
 function onKey(ev, state2) {
   const key = ev.key;
   if (key === "Escape" && flyoutButton) return closeFlyout();
@@ -3640,6 +3676,11 @@ function onKey(ev, state2) {
     const i = sceneOrder[Number(key) - 1];
     if (i !== void 0) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state2.scenes[i].id });
     ev.preventDefault();
+    return;
+  }
+  if (key.toLowerCase() === "d" && !ev.ctrlKey && !ev.metaKey) {
+    const on = state2.mes[state2.activeMe]?.automix;
+    message({ automix: { me: null, automix: on ? null : { gap: { every: 16 }, take: "auto" } } });
     return;
   }
   const action = KEY_ACTIONS[key.toLowerCase()];

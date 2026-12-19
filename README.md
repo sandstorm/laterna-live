@@ -76,7 +76,7 @@ A show is a folder: one subfolder per patch (`patch.json` plus its assets), grou
 ```sh
 laterna shows/neoscon-live          # all MEs and outputs from show.json
 laterna shows/x                     # a folder without show.json: one ME, a window
-laterna shows/neoscon --demo        # runs itself (automix), to try it out
+laterna shows/neoscon --automix 8  # runs itself (automix: a take every 8 beats; 2-16: random; --automix-take cut|auto|random)
 laterna --help                      # all flags (put the show folder first)
 ```
 
@@ -104,9 +104,10 @@ laterna --help                      # all flags (put the show folder first)
   with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 14 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (under ⋯) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
-- **automix** (under ⋯, key D) lets the active ME run itself: every 8 to 64 beats another random background (not a key) of those visible on
-  it, on the one (a CUT or an AUTO that ends there), and at once when the bass comes back after a break. Without a tempo it
-  counts at 120 BPM. You can cue and take as usual meanwhile.
+- **automix** (under ⋯, key D) lets the active ME run itself: another random background (not a key) of those visible on
+  it, taken on the beat after a gap of 1, 2 or a multiple of 4 beats (always the same, or drawn anew for each take
+  from a range), with a CUT, an AUTO that starts on the beat, or either (picked for each take); and at once when the
+  bass comes back after a break. Without a tempo it counts at 120 BPM. You can cue and take as usual meanwhile.
 - **bright** (the fader at the bottom right) dims everything the active ME sends out, e.g. the LED wall during a talk. The multiview stays
   undimmed and shows the value as a bar to the right of the program. It is
   kept across restarts.

@@ -6,6 +6,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use laterna_core::show::config::Reference;
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 use laterna_core::FrameRate;
+use laterna_core::show::automix::{Gap, Take};
 
 #[derive(Parser)]
 #[command(name = "laterna", version, args_conflicts_with_subcommands = true)]
@@ -97,9 +98,13 @@ pub struct SwitcherArgs {
     /// <device>:<mode>[:fill|key|fillkey|internal][:psf], repeatable or separated by commas (laterna devices decklink)
     #[arg(long, value_name = "SPEC")]
     pub decklink: Vec<String>,
-    /// automix on every ME: the show runs by itself
-    #[arg(long)]
-    pub demo: bool,
+    /// automix on every ME, the show runs by itself: a take every so many beats (1, 2 or a multiple of 4), or a
+    /// random count of them for each take ("2-16")
+    #[arg(long, value_name = "BEATS")]
+    pub automix: Option<Gap>,
+    /// how automix takes: cut, auto (starts on the beat) or random (picked for each take)
+    #[arg(long, value_name = "TAKE", default_value = "auto", requires = "automix")]
+    pub automix_take: Take,
     /// where P saves a screenshot of the multiview (screenshot_1.png, …)
     #[arg(long, hide = true)]
     pub screenshot_dir: Option<PathBuf>,
@@ -177,11 +182,16 @@ mod tests {
 
     #[test]
     fn the_show_and_its_flags() {
-        let c = parse("shows/x --web 8600 --pin 1234 --decklink 0:1080p50:fill,1:1080p50:key --decklink 2:1080p50 --syphon --demo").unwrap();
+        let c = parse("shows/x --web 8600 --pin 1234 --decklink 0:1080p50:fill,1:1080p50:key --decklink 2:1080p50 --syphon --automix 2-16 --automix-take random").unwrap();
         assert!(c.command.is_none());
         assert_eq!(c.show, Some(PathBuf::from("shows/x")));
         let f = &c.switcher;
-        assert_eq!((f.web.as_deref(), f.pin.as_deref(), f.syphon.as_deref(), f.demo), (Some("8600"), Some("1234"), Some(""), true));
+        assert_eq!((f.web.as_deref(), f.pin.as_deref(), f.syphon.as_deref()), (Some("8600"), Some("1234"), Some("")));
+        assert_eq!((f.automix, f.automix_take), (Some("2-16".parse().unwrap()), Take::Random));
+        assert_eq!(parse("shows/x --automix 8").unwrap().switcher.automix_take, Take::Auto);
+        for wrong in ["shows/x --automix 6", "shows/x --automix 16-2", "shows/x --automix-take cut", "shows/x --demo"] {
+            assert!(parse(wrong).is_err(), "{}", wrong);
+        }
         assert_eq!(decklink_specs(&f.decklink), vec!["0:1080p50:fill", "1:1080p50:key", "2:1080p50"]);
         assert!(parse("live --show s").is_err(), "live is gone");
         let Some(Command::Measure(m)) = parse("measure tutorial/show --each 5 --only 16i2,16c2 --headless").unwrap().command else { panic!() };

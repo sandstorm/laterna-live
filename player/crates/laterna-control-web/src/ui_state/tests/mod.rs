@@ -7,6 +7,7 @@ use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, 
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindowState, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep, WizardView};
 use laterna_core::ports::SourceKind;
+use laterna_core::show::automix::{Automix, Take};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{DisplayId, Group};
@@ -45,7 +46,7 @@ fn busy_show() -> Snapshot {
         transition_rate: TransitionRate::from_secs(1.0),
         fade_to_black: FadeToBlack { level: 0.5, on: true, rate: TransitionRate::from_secs(1.0) },
         brightness: Brightness::new(0.8),
-        automix: 8,
+        automix: Some(Automix { gap: "8".parse().unwrap(), take: Take::Auto }),
         timing: Some(window),
         frame_rate: FrameRate::per_second(50),
         display_fit: Some(DisplayFit { hz: 59.94, fit: Fit::Uneven }),
