@@ -114,7 +114,7 @@ mise r ui:build     # the bundles (laterna:build runs it first)
 ```
 
 `cargo test` fails when src/ui/generated/ is not that of the Rust types, type-checks, and fails when a bundle is not that of the sources, where the tools are installed (else it
-says it skipped). A new CSS file goes into `UI_FILES` in `lib.rs` (a test fails otherwise).
+says it skipped). A new CSS file goes into `UI_FILES` in `ui_files.rs` (a test fails otherwise).
 
 How a view is written: `html` from common.ts (Observable's Hypertext Literal: values are escaped, an attribute that
 is null or false is left out, `onclick=${f}` sets the handler, line breaks in a template are only formatting). A view
