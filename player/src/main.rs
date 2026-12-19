@@ -11,9 +11,7 @@
 //! DeckLink: laterna decklink-list (the setup wizard is on the switcher's Outputs page)
 //! (--decklink may also hold several specs separated by commas)
 //!
-//! Syphon (macOS) diagnostics:
-//!   laterna syphon-list
-//!   laterna syphon-grab [--server <name | app/name>] --out <file.png> [--timeout <s>]
+//! Syphon (macOS): laterna syphon-list
 //!
 //! Live switcher (ATEM-style: PVW / PGM, CUT, AUTO, FTB; web control page + multiview window, see live/):
 //!   laterna live --folder <dir with one subfolder per patch> | --show <dir with show.json>
@@ -23,8 +21,7 @@
 //!                      [--output-window | --fullscreen [--display n]]  (--folder; else the output window opens with O)
 //!                      [--width --height --no-vsync --syphon --decklink as for play]  (--folder; show.json per bus)
 //!
-//! GPU timing probe (can this GPU measure its own time? timer queries vs a fence vs glFinish; see gpu_probe.rs):
-//!   laterna gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
+//! Diagnostics are cargo examples: examples/gpu-probe.rs, examples/syphon-grab.rs.
 
 mod control;
 #[cfg(feature = "live")]
@@ -48,7 +45,6 @@ mod steady;
 mod stop;
 mod window;
 mod display;
-mod gpu_probe;
 mod paths;
 #[cfg(feature = "live")]
 mod gpu_timer;
@@ -68,7 +64,6 @@ fn main() {
         Some("audio-list") => audio::list(),
         Some("play") => flags_of("play", &args[2..]).and_then(|f| play(&f)),
         Some("live") => flags_of("live", &args[2..]).and_then(|f| live(&f)),
-        Some("gpu-probe") => flags_of("gpu-probe", &args[2..]).and_then(|f| gpu_probe::run(&f)),
         Some("syphon-list") => syphon_list(),
         Some("decklink-list") => decklink_list(),
         // shell completion (mise tasks): one "<device>:<mode>" per line, nothing without driver/devices
@@ -81,8 +76,7 @@ fn main() {
             }
             Ok(())
         }
-        Some("syphon-grab") => flags_of("syphon-grab", &args[2..]).and_then(|f| syphon_grab(&f)),
-        _ => Err("usage: laterna play ... | live ... | gpu-probe ... (renders: laterna-render)".into()),
+        _ => Err("usage: laterna play ... | live ... (renders: laterna-render)".into()),
     };
     if let Err(e) = result {
         eprintln!("error: {}", e);
@@ -91,7 +85,7 @@ fn main() {
 }
 
 /// The flags each command reads; any other is an error (a typo like --fullscren would otherwise be ignored).
-const KNOWN_FLAGS: [(&str, &[&str]); 4] = [
+const KNOWN_FLAGS: [(&str, &[&str]); 2] = [
     ("play", &[
         "patch", "assets", "width", "height", "fullscreen", "display", "no-vsync", "syphon", "decklink", "no-window", "fps", "seconds",
         "watch", "control", "audio-in", "seed",
@@ -101,8 +95,6 @@ const KNOWN_FLAGS: [(&str, &[&str]); 4] = [
         "no-edit", "no-edit-pgm", "no-on-top", "no-restore", "measure", "measure-only", "measure-out", "output-window", "fullscreen", "display", "width", "height", "keys", "no-vsync", "syphon",
         "decklink", "audio-in", "seed",
     ]),
-    ("gpu-probe", &["width", "height", "patch", "frames", "assets"]),
-    ("syphon-grab", &["server", "out", "timeout"]),
 ];
 
 /// `flags`, checked against the command's known flags.
@@ -151,13 +143,6 @@ fn flag<T: std::str::FromStr>(f: &HashMap<String, String>, k: &str, default: Opt
         Some(v) => v.parse().map_err(|_| format!("bad value for --{}: {}", k, v)),
         None => default.ok_or(format!("missing --{}", k)),
     }
-}
-
-/// One patch engine on an existing GL context.
-fn load_patch(headless: &gl::Headless, path: &str, assets: Option<&String>) -> Result<(engine::Engine, engine::LoadReport), String> {
-    // assets resolve against --assets, or the patch file's folder
-    let (p, report) = Patch::load(headless, path, assets.map(std::path::Path::new), CLOCK_BASE)?;
-    Ok((p.engine, report))
 }
 
 /// Plays one patch in real time in a window or fullscreen (window.rs).
@@ -478,34 +463,6 @@ fn syphon_list() -> Result<(), String> {
     Ok(())
 }
 
-/// Connects to a Syphon server and writes its next frame as PNG (checks --syphon from another process).
-#[cfg(all(target_os = "macos", feature = "syphon"))]
-fn syphon_grab(f: &HashMap<String, String>) -> Result<(), String> {
-    let out: String = flag(f, "out", None)?;
-    let server = f.get("server").cloned().unwrap_or_default();
-    let timeout: f64 = flag(f, "timeout", Some(5.0))?;
-    let start = Instant::now();
-    let client = loop {
-        syphon::pump(0.1);
-        if let Some(c) = syphon::SyphonClient::connect(&server) {
-            break c;
-        }
-        if start.elapsed().as_secs_f64() > timeout {
-            return Err(format!("no Syphon server matching \"{}\"", server));
-        }
-    };
-    while !client.has_new_frame() {
-        syphon::pump(0.02);
-        if start.elapsed().as_secs_f64() > timeout {
-            return Err("Syphon server sent no frame".into());
-        }
-    }
-    let (w, h, rgba) = client.read_rgba().ok_or("Syphon server has no surface")?;
-    std::fs::write(&out, png::encode_rgba(w, h, &rgba)).map_err(|e| format!("{}: {}", out, e))?;
-    eprintln!("{}x{} -> {}", w, h, out);
-    Ok(())
-}
-
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 fn decklink_list() -> Result<(), String> {
     match decklink::driver_version() {
@@ -527,11 +484,6 @@ fn decklink_list() -> Result<(), String> {
 #[cfg(not(all(target_os = "macos", feature = "syphon")))]
 fn syphon_list() -> Result<(), String> {
     Err("Syphon needs macOS and the \"syphon\" feature".into())
-}
-
-#[cfg(not(all(target_os = "macos", feature = "syphon")))]
-fn syphon_grab(_f: &HashMap<String, String>) -> Result<(), String> {
-    syphon_list()
 }
 
 #[cfg(test)]

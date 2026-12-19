@@ -1,16 +1,46 @@
-//! `gpu-probe`: can this machine measure GPU time, and how? Prints the GL renderer, whether timer queries
+//! gpu-probe: can this machine measure GPU time, and how? Prints the GL renderer, whether timer queries
 //! (EXT_disjoint_timer_query) exist and how many bits their counter has, then times a test shader at three loads
 //! three ways: a timer query (GPU time), a fence polled from the CPU (when the GPU was done), glFinish (CPU wall
 //! time). Usable timer queries grow with the load and stay at or below the other two. `--patch` times frames of a
 //! real patch the same way, and what a timer query costs: the same frames with and without one around them.
 //!
-//!   laterna gpu-probe [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
+//!   cargo run --release --example gpu-probe -- [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
+//!   (mise r gpu:probe builds and runs it)
 
-use std::collections::HashMap;
 use std::ffi::c_void;
 use std::time::{Duration, Instant};
 
-use crate::gl::{self, GLenum, GLint, GLuint, Gl, Headless};
+use clap::Parser;
+use laterna_cables::Patch;
+use laterna_core::gl::{self, GLenum, GLint, GLuint, Gl, Headless};
+
+/// The frame protocol's clock base (docs/protocol.md).
+const CLOCK_BASE: f64 = 10.0;
+
+/// Can this GPU time itself? Timer queries vs a fence vs glFinish on a test shader; --patch times a patch's frames.
+#[derive(Parser)]
+struct Args {
+    #[arg(long, default_value_t = 1920)]
+    width: i32,
+    #[arg(long, default_value_t = 1080)]
+    height: i32,
+    /// also time this patch's frames (GPU, fence, glFinish, CPU)
+    #[arg(long)]
+    patch: Option<String>,
+    /// frames of the patch
+    #[arg(long, default_value_t = 120)]
+    frames: i32,
+    /// folder the patch's files resolve against (default: the patch file's folder)
+    #[arg(long)]
+    assets: Option<String>,
+}
+
+fn main() {
+    if let Err(e) = run(&Args::parse()) {
+        eprintln!("error: {}", e);
+        std::process::exit(1);
+    }
+}
 
 const TIME_ELAPSED: GLenum = 0x88BF;
 const QUERY_COUNTER_BITS: GLenum = 0x8864;
@@ -141,9 +171,8 @@ fn ms(v: Option<f64>) -> String {
     v.map_or("     -".into(), |v| format!("{:6.2}", v))
 }
 
-pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
-    let num = |k: &str, d: i32| f.get(k).map(|v| v.parse::<i32>().map_err(|_| format!("bad --{}: {}", k, v))).transpose().map(|v| v.unwrap_or(d));
-    let (w, h) = (num("width", 1920)?, num("height", 1080)?);
+fn run(a: &Args) -> Result<(), String> {
+    let (w, h) = (a.width, a.height);
     let h_ = Headless::new(w, h)?;
     let g = &h_.gl;
     println!("renderer   {}", g.string(gl::RENDERER));
@@ -212,9 +241,10 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
     };
     println!("\n{}", verdict);
 
-    if let Some(path) = f.get("patch") {
-        let frames = num("frames", 120)?.max(1);
-        let (mut e, report) = crate::load_patch(&h_, path, f.get("assets"))?;
+    if let Some(path) = &a.patch {
+        let frames = a.frames.max(1);
+        let (p, report) = Patch::load(&h_, path, a.assets.as_deref().map(std::path::Path::new), CLOCK_BASE)?;
+        let mut e = p.engine;
         if !report.unsupported.is_empty() {
             println!("unsupported ops: {}", report.unsupported.join(", "));
         }
@@ -228,7 +258,7 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
         for _ in 0..frames {
             let mut work = || {
                 let t = Instant::now();
-                e.frame(crate::CLOCK_BASE + t0.elapsed().as_secs_f64());
+                e.frame(CLOCK_BASE + t0.elapsed().as_secs_f64());
                 cpu.push(t.elapsed().as_secs_f64() * 1000.0);
             };
             all.push(unsafe { measure(g, &q, timer, &mut work) });
@@ -267,7 +297,7 @@ pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
                     if timed {
                         (q.begin)(TIME_ELAPSED, id);
                     }
-                    e.frame(crate::CLOCK_BASE + t0.elapsed().as_secs_f64());
+                    e.frame(CLOCK_BASE + t0.elapsed().as_secs_f64());
                     if timed {
                         (q.end)(TIME_ELAPSED);
                     }

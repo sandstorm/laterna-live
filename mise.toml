@@ -155,7 +155,7 @@ usage = '''
 flag "--server <name>" help="server name or app/name (default: the first)"
 flag "--out <file>" required=#true help="PNG to write"
 '''
-run = 'player/target/release/laterna syphon-grab --server "${usage_server:-}" --out "$usage_out"'
+run = 'cargo run --quiet --release --manifest-path player/Cargo.toml --example syphon-grab -- --server "${usage_server:-}" --out "$usage_out"'
 
 [tasks."syphon:vendor"]
 description = "Update the vendored Syphon core (player/vendor/syphon) to a commit: mise r syphon:vendor -- <commit>"
@@ -291,5 +291,5 @@ flag "--height <px>" default="1080"
 run = '''
 args="--width ${usage_width} --height ${usage_height}"
 [ -n "${usage_patch:-}" ] && args="$args --patch ${usage_patch} --frames ${usage_frames}"
-player/target/release/laterna gpu-probe $args
+cargo run --quiet --release --manifest-path player/Cargo.toml --example gpu-probe -- $args
 '''
