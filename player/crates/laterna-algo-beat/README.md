@@ -1,24 +1,10 @@
 # laterna-algo-beat
 
-Tempo, bar and band levels from sound: samples in, numbers out. The switcher's beat (`src/live/beat.rs` in the
-binary) feeds it the audio input and keeps what it finds; the values that follow the beat (`Follow`) are worked
-out there.
+**Tempo, bar and band levels from sound.**
 
-Rule of the `algo` group: no files, sockets, devices, GL, global state or clock of its own; no crate of ours. Every
-time is an argument. One exception to "no threads": the network's inference runs on a pool of two threads that
-`rten` owns (`Net::new`), compute only, no lifecycle to manage.
+This is a pure (side-effect-free) algorithm.
 
-## What it hides
-
-- The level detector: a 1024-sample Hann window every 10 ms, the bands bass / mid / high / all, each 0..1 of the
-  loudest of the last seconds, smoothed by attack and release; hits (a band getting louder fast: the kicks).
-- The "Beat This!" network (small model, `models/`, MIT; see models/README.md): the sound resampled to 22050 Hz
-  (`rubato`), a mel spectrogram and the beat / downbeat network run with `rten`, an even grid laid over the result.
-  About 0.1 to 0.2 s of work for 12 s of sound (`MEMORY`).
-- Following a tempo: when a new estimate is trusted (`CLEAR`, `SURE`), how fast tempo and phase move, when the one
-  of the bar changes; TAP (stray taps don't turn the detection off), ×2 / ÷2, RESYNC.
-
-## The idea
+## Core Idea
 
 ```
  audio input (mono f32, e.g. 48 kHz)
@@ -31,25 +17,30 @@ time is an argument. One exception to "no threads": the network's inference runs
                                  network)              │
                                                        ▼
                          TAP, ×2, ÷2, RESYNC ──► Tempo ──► Grid { bpm, at, beat }
-                         (the operator)          trusts an estimate        │
+                         (from the user)         trusts an estimate        │
                                                  only when it is clear     ▼
                                                                   grid.beat(t): beat position at t
                                                                   (0, 4, 8 … = the one; 3.5 = between beats 4 and 1)
 ```
 
-Only `Grid::beat(t)` is needed per frame: it is arithmetic on three numbers, so any thread can ask it at any
-time. The network only moves the grid when it hears the same thing for a while.
+## Input
 
-## Public interface
+- **Sound**: mono `f32` samples and their sample rate (`Detector::new(rate)`), in blocks as the sound card
+  delivers them: `detector.push(&block, attack_s, release_s)`.
+- **The last seconds of sound** for the network, about once a second: `net.estimate(&last_12_s, rate, tempo.known())`.
+  `MEMORY` (12 s) is how much it looks at.
+- **Time** as seconds on the caller's clock (`now`, `t`); the crate has no clock of its own.
+- **The user**, optional: `tempo.tap(now)`, `set(now, bpm)`, `scale(now, 2.0 | 0.5)`, `resync(now)` (now is the one).
 
-- **`Detector::new(sample_rate)`**, `push(&samples, attack_s, release_s)`; `levels: [f32; 4]` (bass, mid, high,
-  all), `hits: [i64; 4]` (counts so far), `rate`.
-- **`Net::new()`**, `estimate(&sound, rate, known_bpm) -> Option<Estimate>` over the last `MEMORY` seconds;
-  `Estimate { bpm, ago, confidence, in_bar }` (`ago`: seconds from the last beat to the newest sample).
-- **`Tempo::default()`**: `heard(estimate, now)`, `tap(now)`, `set(now, bpm)`, `scale(now, 2.0 | 0.5)`, `resync(now)`
-  (now is the one), `known()` (the detected tempo without ×2 / ÷2); fields `grid`, `auto`, `factor`, `confidence`.
-- **`Grid { bpm, at, beat }`**: `beat(t)` is the beat position at time `t` (whole numbers are beats, multiples of 4
-  the one); `tempo(t, bpm)` changes the tempo at the same position.
+## Output
+
+- **`detector.levels`**: `[bass, mid, high, all]`, each 0..1 of the loudest of the last seconds.
+  **`detector.hits`**: how many hits (kicks) each band had so far; count the difference to react to one.
+- **`Estimate { bpm, ago, confidence, in_bar }`** from the network: tempo, seconds since the last beat it heard,
+  how sure it is, which beat of the bar that was.
+- **`tempo.grid`**: `Some(Grid { bpm, at, beat })` once a tempo is trusted. `grid.beat(t)` is the beat position at
+  any time `t`: whole numbers are beats, multiples of 4 the one. `tempo.confidence` says how sure the last
+  estimate was.
 
 ## Example: beat and levels from an audio input
 
