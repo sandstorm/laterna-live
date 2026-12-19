@@ -1,4 +1,4 @@
-# laterna-isf
+# laterna-content-isf
 
 ISF (Interactive Shader Format, Vidvox; used by VDMX, HeavyM) shaders as Laterna Live content. Also the runtime
 for `laterna-shadertoy`.
@@ -26,7 +26,7 @@ for `laterna-shadertoy`.
 use laterna_core::{content::Content, gl::Headless};
 
 let ctx = Headless::new(640, 360)?;
-let mut s = laterna_isf::Isf::load(&ctx, std::path::Path::new("shaders/plasma/plasma.fs"))?;
+let mut s = laterna_content_isf::Isf::load(&ctx, std::path::Path::new("shaders/plasma/plasma.fs"))?;
 s.set_param("speed", &serde_json::json!(0.5));
 s.frame(1.0, ctx.fbo);
 ```

@@ -15,7 +15,7 @@ laterna-base-gl = { path = "../../crates/laterna-base-gl" }
 laterna-content = { path = "../../crates/laterna-content" }
 laterna-base-media = { path = "../../crates/laterna-base-media", default-features = false }
 laterna-content-cables = { path = "../../crates/laterna-content-cables", default-features = false }
-laterna-isf = { path = "../../crates/laterna-isf" }
+laterna-content-isf = { path = "../../crates/laterna-content-isf" }
 laterna-shadertoy = { path = "../../crates/laterna-shadertoy" }
 serde_json = "1"
 clap = { version = "4.6", features = ["derive"] }

@@ -503,7 +503,7 @@ impl Pool {
         let running = self.running(id).into_iter().find(|s| s.status() == super::scene_thread::Status::Ready).map(|s| s.params());
         let d = match running {
             Some(p) => p,
-            None if Kind::of(&e.file) == Kind::Isf => laterna_isf::file_params(&e.file).unwrap_or_default(),
+            None if Kind::of(&e.file) == Kind::Isf => laterna_content_isf::file_params(&e.file).unwrap_or_default(),
             None => return vec![],
         };
         self.defs.lock().unwrap().insert(id.to_string(), (mtime, d.clone()));

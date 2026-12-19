@@ -195,7 +195,7 @@ mod tests {
         assert!(entries.iter().any(|e| e.id == "lowerthirds/03-lt-neoscon-bar"));
         for e in entries.iter().filter(|e| e.group == 1) {
             let src = std::fs::read_to_string(&e.file).unwrap();
-            laterna_isf::doc::parse(&src).unwrap_or_else(|err| panic!("{}: {}", e.id, err));
+            laterna_content_isf::doc::parse(&src).unwrap_or_else(|err| panic!("{}: {}", e.id, err));
         }
     }
 

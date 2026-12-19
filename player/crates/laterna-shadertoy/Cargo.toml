@@ -2,11 +2,11 @@
 name = "laterna-shadertoy"
 version = "0.1.0"
 edition = "2021"
-description = "Shadertoy single-pass shaders (mainImage) as live content, run by laterna-isf"
+description = "Shadertoy single-pass shaders (mainImage) as live content, run by laterna-content-isf"
 
 [dependencies]
 laterna-base-gl = { path = "../laterna-base-gl" }
-laterna-isf = { path = "../laterna-isf" }
+laterna-content-isf = { path = "../laterna-content-isf" }
 serde_json = "1"
 
 [dev-dependencies]

@@ -1,13 +1,13 @@
 //! Shadertoy shaders as live content. A shader folder holds `image.glsl` (the code of the Image tab, pasted as it
 //! is: `void mainImage(out vec4 fragColor, in vec2 fragCoord)`) and the pictures for its channels, `iChannel0.png`
 //! … `iChannel3.png` (or .jpg / .webp). The code becomes an ISF document (the channels image inputs) and runs on
-//! laterna-isf. Uniforms: iResolution, iTime, iTimeDelta, iFrame, iFrameRate, iDate, iMouse (always 0),
+//! laterna-content-isf. Uniforms: iResolution, iTime, iTimeDelta, iFrame, iFrameRate, iDate, iMouse (always 0),
 //! iChannel0-3, iChannelResolution, iChannelTime. One pass (no Buffer A-D, no Common tab yet).
 
 use std::path::Path;
 
 use laterna_base_gl::Context;
-use laterna_isf::Isf;
+use laterna_content_isf::Isf;
 
 /// The ISF document for Shadertoy code.
 pub fn to_isf(code: &str) -> String {

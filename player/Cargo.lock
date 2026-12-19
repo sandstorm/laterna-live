@@ -1181,8 +1181,8 @@ dependencies = [
  "laterna-base-media",
  "laterna-content",
  "laterna-content-cables",
+ "laterna-content-isf",
  "laterna-core",
- "laterna-isf",
  "laterna-shadertoy",
  "libc",
  "midir",
@@ -1251,14 +1251,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "laterna-core"
-version = "0.1.0"
-dependencies = [
- "laterna-base-gl",
-]
-
-[[package]]
-name = "laterna-isf"
+name = "laterna-content-isf"
 version = "0.1.0"
 dependencies = [
  "laterna-algo-spectrum",
@@ -1266,6 +1259,13 @@ dependencies = [
  "laterna-base-media",
  "laterna-content",
  "serde_json",
+]
+
+[[package]]
+name = "laterna-core"
+version = "0.1.0"
+dependencies = [
+ "laterna-base-gl",
 ]
 
 [[package]]
@@ -1277,7 +1277,7 @@ dependencies = [
  "laterna-base-media",
  "laterna-content",
  "laterna-content-cables",
- "laterna-isf",
+ "laterna-content-isf",
  "laterna-shadertoy",
  "serde_json",
 ]
@@ -1288,7 +1288,7 @@ version = "0.1.0"
 dependencies = [
  "laterna-base-gl",
  "laterna-content",
- "laterna-isf",
+ "laterna-content-isf",
  "serde_json",
 ]
 

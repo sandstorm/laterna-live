@@ -1,11 +1,11 @@
 # The workspace: laterna-core (GL, the Content trait, images, audio, video, mixing), the content crates laterna-content-cables
-# (cables.gl in Rust), laterna-isf and laterna-shadertoy, and this package, the laterna binary (players, live switcher,
+# (cables.gl in Rust), laterna-content-isf and laterna-shadertoy, and this package, the laterna binary (players, live switcher,
 # outputs, editor backend), and dev/laterna-render (renders for conformance, thumbnails, stills; content crates only).
 # The binary and target/ stay here.
 [workspace]
-members = ["crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
+members = ["crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 # cargo build / test in player/ cover them all
-default-members = [".", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
+default-members = [".", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-shadertoy", "dev/laterna-render"]
 
 [package]
 name = "laterna"
@@ -30,7 +30,7 @@ laterna-content = { path = "crates/laterna-content" }
 laterna-base-media = { path = "crates/laterna-base-media", default-features = false }
 laterna-core = { path = "crates/laterna-core" }
 laterna-content-cables = { path = "crates/laterna-content-cables", default-features = false }
-laterna-isf = { path = "crates/laterna-isf" }
+laterna-content-isf = { path = "crates/laterna-content-isf" }
 laterna-shadertoy = { path = "crates/laterna-shadertoy" }
 serde_json = "1"
 zune-core = "0.5"

@@ -170,7 +170,7 @@ mise run conformance          # → out/report/index.html
 
 - `player/`: Rust. `crates/laterna-core` is the base (GL, the `Content` trait, images, audio, video, mixer).
   Content crates build on it: `crates/laterna-content-cables` (cables rebuilt in Rust: engine, ops, shaders),
-  `crates/laterna-isf` and `crates/laterna-shadertoy`. The `laterna` binary holds the switcher, outputs and editor backend; `dev/laterna-render` is the development
+  `crates/laterna-content-isf` and `crates/laterna-shadertoy`. The `laterna` binary holds the switcher, outputs and editor backend; `dev/laterna-render` is the development
   binary that renders frames for conformance, thumbnails and stills (content crates only).
 - `conformance/`: the test harness, TypeScript on Node 22, no npm packages.
 - `tutorial/`: the tutorial. `tools/`: generators for the shows and assets.

@@ -6,14 +6,14 @@ Shadertoy shaders as Laterna Live content. A folder holds `image.glsl` (the Imag
 ## What it hides
 
 The code is wrapped into an ISF document: the Shadertoy uniforms become `#define`s over ISF's (`iTime` -> `TIME`,
-`iResolution` -> `RENDERSIZE`, …), the channels become image inputs, and a `main()` calls `mainImage`. `laterna-isf`
+`iResolution` -> `RENDERSIZE`, …), the channels become image inputs, and a `main()` calls `mainImage`. `laterna-content-isf`
 runs it. Supported: iResolution, iTime, iTimeDelta, iFrame, iFrameRate, iDate, iChannel0-3, iChannelResolution,
 iChannelTime; iMouse is always 0. One pass only (no Buffer A-D, no Common tab).
 
 ## Public interface
 
 - **`load(&ctx, file) -> Isf`**: loads `image.glsl` for the current context of a `Headless`; channel images
-  resolve against its folder. The result is a `laterna_isf::Isf`, so a `Content`.
+  resolve against its folder. The result is a `laterna_content_isf::Isf`, so a `Content`.
 - **`to_isf(code) -> String`**: the ISF document for Shadertoy code (no GL).
 
 ```rust
