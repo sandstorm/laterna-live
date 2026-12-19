@@ -5,7 +5,7 @@ registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise
 
 ## Switcher UX: what is next (2026-12-16)
 
-The owner's notes up to today are built (UI.md). Suggested order; details in 3b and 3d.
+The owner's notes up to today are built (docs/agent-notes/ui-2026-12-16.md). Suggested order; details in 3b and 3d.
 
 To build:
 
@@ -197,13 +197,13 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 
 - [x] Model: one source pool in groups, scene / key per patch, restart on take per patch / group, any number of key
       layers per ME, sources shared between MEs (render once), one show clock (Dec 2026). The Operate page shows it.
-- [x] Failure containment (REVIEW-2026-12-16.md S1, S2, S5, S8, S10, P2): see HANDOFF "What fails takes only itself down".
+- [x] Failure containment (docs/agent-notes/review-2026-12-16.md S1, S2, S5, S8, S10, P2): see docs/agent-notes/handoff-2026-12.md "What fails takes only itself down".
       Not checked on hardware: pull a DeckLink cable / the reference while on air, unplug the LED display; does the second
       output of a synchronized pair go on when the first one is closed?
 - [x] Failed outputs are opened again by themselves (reopen.rs), countdown on the control page. Not checked on hardware.
 - [x] A dropped source frees its programs, meshes and mixer (S3); tick-based animation time (P1); the editor's file
       routes stay inside their folders (S9).
-- [x] A patch that hangs or asks for huge arrays no longer takes the show down (S12, S14): see HANDOFF "A patch that hangs".
+- [x] A patch that hangs or asks for huge arrays no longer takes the show down (S12, S14): see docs/agent-notes/handoff-2026-12.md "A patch that hangs".
       Left: the trigger limit starts with the first frame, not while a patch loads.
 - [x] Fonts and audio inputs shared by the process (P7, S11), the web state built once for all pages (P8, P4), live images
       decoded in the background (P10), serialized GL gives way while loading (P3). Not checked: unplug an audio interface
@@ -211,7 +211,7 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
       program binary cache).
 - [ ] Check on a Mac with an HDMI display: the mode switch (and back), the warnings on the control page, and whether single
       missed refreshes ("window 33 ms") stay with the output fullscreen and opaque on its own display.
-- [ ] Open from REVIEW-2026-12-16.md: S6 (PIN length, lockout), then P9 (video decoder threads, measure).
+- [ ] Open from docs/agent-notes/review-2026-12-16.md: S6 (PIN length, lockout), then P9 (video decoder threads, measure).
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
 - [x] Setup: DeckLink wizard on the web page (live/setup.rs).

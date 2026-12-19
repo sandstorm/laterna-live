@@ -1,5 +1,5 @@
 // The frame protocol shared by the reference renderer and every native player.
-// PROTOCOL.md describes it in prose; keep the two in sync.
+// docs/protocol.md describes it in prose; keep the two in sync.
 
 export const DEFAULT_WIDTH = 640;
 export const DEFAULT_HEIGHT = 360;
@@ -17,7 +17,7 @@ export const LOAD_REAL_TIMER_MS = 100;
 /**
  * Installed in the page before any cables code runs:
  *  - a virtual clock (performance.now, Date.now, requestAnimationFrame) advanced only by __conf.step()
- *  - setTimeout / setInterval on that clock (PROTOCOL.md "Timers"; the native player: Engine::timeout_due)
+ *  - setTimeout / setInterval on that clock (docs/protocol.md "Timers"; the native player: Engine::timeout_due)
  *  - seeded Math.random
  *  - preserveDrawingBuffer on WebGL contexts, so the canvas can be read after a frame
  */

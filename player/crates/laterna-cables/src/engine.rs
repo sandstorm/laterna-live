@@ -287,11 +287,11 @@ pub struct TimelineState {
 pub struct AnimRef(pub PortId);
 
 /// performance.now() readings the reference page takes before the patch constructor starts
-/// its timer (11 x 0.1 µs, see PROTOCOL.md); keeps key boundaries on the same side.
+/// its timer (11 x 0.1 µs, see docs/protocol.md); keeps key boundaries on the same side.
 pub const TIMER_START_EPS: f64 = 11.0 * 1e-7 / 1000.0;
 
 /// Math.random: the LCG of the conformance protocol. Only op code draws from it (the reference page
-/// gives cables' internal uuids a generator of their own, see PROTOCOL.md).
+/// gives cables' internal uuids a generator of their own, see docs/protocol.md).
 pub struct Lcg(u32);
 impl Lcg {
     pub fn new(seed: u32) -> Lcg {
@@ -926,7 +926,7 @@ impl Engine {
 
     /// patch.exec() for one frame at `now` seconds on the patch clock.
     /// Due time (patch clock, s) of setTimeout(cb, delay_s * 1000), scheduled like the conformance reference
-    /// does (PROTOCOL.md "Timers"): on the virtual clock, from the running timer's due time inside a timer
+    /// does (docs/protocol.md "Timers"): on the virtual clock, from the running timer's due time inside a timer
     /// callback, at least 4 ms; except short timers started while loading, which run in real time there and
     /// so fire before the first frame (cables' own loading timeouts are 100 ms). One started from such a timer's
     /// callback while loading counts from that callback (the reference repeats it in real time while loading).

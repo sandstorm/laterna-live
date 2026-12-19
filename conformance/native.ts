@@ -5,7 +5,7 @@
 // frames, assets folder listing); --force renders everything. Cases run --jobs at a time
 // (default: half the CPU cores).
 //
-// Any player works as long as it follows the CLI contract in PROTOCOL.md:
+// Any player works as long as it follows the CLI contract in docs/protocol.md:
 //   <player> list-ops
 //   <player> render --patch <file> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>] [--load-frames <n>]
 //   (suite "shaders": --patch is the case's .fs / image.glsl, --params '{name: value}' from its case.json)

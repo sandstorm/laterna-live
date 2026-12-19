@@ -3,7 +3,7 @@
 Laterna Live (binary `laterna`): native (Rust, no JS engine) live video and shader tool. It plays
 cables.gl patches, ISF and Shadertoy shaders, and ships a conformance suite that compares it frame by frame
 against the real cables runtime in headless Chrome. Read README.md (what exists), TODO.md (what's next),
-HANDOFF.md (decisions, history, gotchas), PROTOCOL.md (frame protocol + player CLI contract).
+docs/protocol.md (frame protocol + player CLI contract). `docs/` is curated by a person; `docs/agent-notes/` holds dated notes written by agents, never updated (handoff-2026-12.md: decisions, history, gotchas; restructure-2026-12-19.md: the restructuring in progress). New agent write-ups go to `docs/agent-notes/`.
 
 ## Owner preferences (keep these)
 
@@ -79,7 +79,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   a link pushes the out value. Hidden ports (`hidePort`) can't be linked.
 - animFrame ops run in creation order and receive the **timeline time** (patch.timer), not wall clock.
 - Timers (setTimeout/setInterval in op code): schedule with `e.timeout_due(delay_s)`, fire in `before_frame` once
-  due, with `e.timer_now = Some(due)` around the callback (PROTOCOL.md "Timers").
+  due, with `e.timer_now = Some(due)` around the callback (docs/protocol.md "Timers").
 - Random: Math.random is an LCG seeded 1234567 in conformance renders; only op code draws from it (the reference page
   gives cables' uuids and random textures separate generators), so port `Math.random` calls 1:1 and model nothing internal. `play` seeds
   from the clock (`--seed n` fixes it).

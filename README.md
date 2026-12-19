@@ -174,4 +174,4 @@ mise run conformance          # → out/report/index.html
 - `tutorial/`: the tutorial. `tools/`: generators for the shows and assets.
 
 How to port an op, and the semantics that matter: [CLAUDE.md](CLAUDE.md). Decisions and history:
-[HANDOFF.md](HANDOFF.md). Next steps: [TODO.md](TODO.md). Frame protocol and CLI: [PROTOCOL.md](PROTOCOL.md).
+[docs/agent-notes/handoff-2026-12.md](docs/agent-notes/handoff-2026-12.md). Next steps: [TODO.md](TODO.md). Frame protocol and CLI: [docs/protocol.md](docs/protocol.md).

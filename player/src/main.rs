@@ -1,7 +1,7 @@
 #![allow(dead_code)] // parts of the CGL port are not used by the current op set yet
 //! laterna (Laterna Live): live video and shader player; runs cables patches, ISF and Shadertoy shaders without a browser or JavaScript engine.
 //!
-//! Conformance CLI (see PROTOCOL.md):
+//! Conformance CLI (see docs/protocol.md):
 //!   laterna list-ops
 //!   laterna render --patch <file> --out <dir> --width <w> --height <h> --frames <k,k,...> [--assets <dir>]
 //!   laterna bench  --patch <file> --out <file.json> --width <w> --height <h> --frames <n> [--warmup <n>] [--no-draw]
@@ -101,7 +101,7 @@ fn main() {
             let img = image::decode(&std::fs::read(src).map_err(|e| e.to_string())?)?;
             std::fs::write(dst, png::encode_rgba(img.width, img.height, &img.data)).map_err(|e| e.to_string())
         })(),
-        _ => Err("usage: laterna list-ops | render ... | bench ... | play ... | live ... | mix ... | gpu-probe (see PROTOCOL.md)".into()),
+        _ => Err("usage: laterna list-ops | render ... | bench ... | play ... | live ... | mix ... | gpu-probe (see docs/protocol.md)".into()),
     };
     if let Err(e) = result {
         eprintln!("error: {}", e);
