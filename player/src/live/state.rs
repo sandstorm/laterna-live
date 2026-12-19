@@ -20,6 +20,8 @@ pub struct State {
     store: Box<dyn Store>,
     /// --restart-at-take: backgrounds restart on take too
     restart_backgrounds: bool,
+    /// the state as last handed out (`shared`); None after a change
+    shared: Mutex<Option<Arc<ShowState>>>,
     /// a measuring run (measure.rs): what was on air last is neither used nor changed
     pub measuring: AtomicBool,
     /// the layer shown, per ME (not kept)
@@ -36,6 +38,7 @@ impl State {
         Ok(State {
             per_frame: ArcSwap::from_pointee(s.per_frame(restart_backgrounds)),
             state: Mutex::new(s),
+            shared: Default::default(),
             store,
             restart_backgrounds,
             measuring: AtomicBool::new(false),
@@ -57,6 +60,7 @@ impl State {
     pub fn change<R>(&self, f: impl FnOnce(&mut ShowState) -> R) -> R {
         let mut s = self.state.lock();
         let r = f(&mut s);
+        *self.shared.lock() = None;
         let pf = s.per_frame(self.restart_backgrounds);
         if *self.per_frame.load().as_ref() != pf {
             self.per_frame.store(Arc::new(pf));
@@ -76,10 +80,13 @@ impl State {
     }
 
     /// A layout from the page, in effect at once; the control values, presets and the rest stay.
-    pub fn set_layout(&self, v: &Value) -> Result<(), String> {
-        let l = Layout::parse(v)?;
+    pub fn set_layout(&self, l: Layout) {
         self.change(|s| s.set_layout(l));
-        Ok(())
+    }
+
+    /// The whole state, for the snapshot (the same `Arc` until it changes).
+    pub fn shared(&self) -> Arc<ShowState> {
+        self.shared.lock().get_or_insert_with(|| Arc::new(self.state.lock().clone())).clone()
     }
 
     /// The layer (laterna_core::layers) an ME shows, on the control page and the controller alike.
@@ -171,10 +178,8 @@ pub mod tests {
         st.set_sel(Some("x".into()));
         assert!(Arc::ptr_eq(&before, &st.per_frame()), "nothing the MEs read: the same");
         assert_eq!(store.saved().sel.as_deref(), Some("x"));
-        st.set_layout(&serde_json::json!({"order": [], "cap": {"g/a": {"fps": 5}}})).unwrap();
+        st.set_layout(Layout::parse(&serde_json::json!({"order": [], "cap": {"g/a": {"fps": 5}}})).unwrap());
         assert_eq!(st.per_frame().cap("g/a").fps, 5.0);
-        assert!(st.set_layout(&serde_json::json!({"order": [1]})).is_err());
-        assert_eq!(st.per_frame().cap("g/a").fps, 5.0, "refused: as before");
         let n = store.saves();
         st.set_last_on("A", (None, None));
         st.set_last_on("A", (None, None));

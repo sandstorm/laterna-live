@@ -15,6 +15,8 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_beat::{Detector, Net, Tempo, MEMORY};
 use laterna_base_media::audio;
+use laterna_core::command::BeatCommand;
+use laterna_core::snapshot::BeatView;
 use serde_json::{json, Value};
 
 /// seconds between two looks for it
@@ -80,41 +82,39 @@ impl Beat {
         Now { beat: s.tempo.grid.map(|g| g.beat(t)), bpm: s.tempo.grid.map_or(0.0, |g| g.bpm), levels: s.levels, hits: s.hits.map(|(n, at)| (n, (t - at).max(0.0))), attack: s.settings.attack, release: s.settings.release }
     }
 
-    pub fn tap(&self) {
-        let t = self.time();
-        self.state.lock().unwrap().tempo.tap(t);
-    }
-
     /// There is something to show.
     pub fn on(&self) -> bool {
         let s = self.state.lock().unwrap();
         s.tempo.grid.is_some() || !s.settings.input.is_empty()
     }
 
-    /// {"tap": true} | {"resync": true} | {"scale": 2 | 0.5} | {"bpm": 128} | {"auto": bool} | {"look": true} (for
-    /// devices), or settings {input, channels, attack, release}: these are returned, to be kept.
-    pub fn message(&self, v: &Value) -> Option<Settings> {
+    /// A command from the page or the controller; new settings are returned, to be kept.
+    pub fn command(&self, c: BeatCommand) -> Option<Settings> {
         let now = self.time();
         let mut s = self.state.lock().unwrap();
-        let yes = |k: &str| v[k] == true;
-        if yes("tap") {
-            s.tempo.tap(now);
-        } else if yes("resync") {
-            s.tempo.resync(now);
-        } else if let Some(by) = v["scale"].as_f64().filter(|by| *by == 2.0 || *by == 0.5) {
-            s.tempo.scale(now, by);
-        } else if let Some(bpm) = v["bpm"].as_f64().filter(|b| *b > 0.0) {
-            s.tempo.set(now, bpm);
-        } else if let Some(on) = v["auto"].as_bool() {
-            s.tempo.auto = on;
-            s.tempo.factor = 1.0;
-        } else if yes("look") {
-            s.look = true;
-        } else {
-            s.settings = s.settings.with(v);
-            return Some(s.settings.clone());
+        match c {
+            BeatCommand::Tap => s.tempo.tap(now),
+            BeatCommand::Resync => s.tempo.resync(now),
+            BeatCommand::Scale(by) if by == 2.0 || by == 0.5 => s.tempo.scale(now, by),
+            BeatCommand::Bpm(bpm) if bpm > 0.0 => s.tempo.set(now, bpm),
+            BeatCommand::Auto(on) => {
+                s.tempo.auto = on;
+                s.tempo.factor = 1.0;
+            }
+            BeatCommand::Look => s.look = true,
+            BeatCommand::Settings(v) => {
+                s.settings = s.settings.with(&v);
+                return Some(s.settings.clone());
+            }
+            BeatCommand::Scale(_) | BeatCommand::Bpm(_) => {}
         }
         None
+    }
+
+    /// For the snapshot.
+    pub fn view(&self) -> BeatView {
+        let now = self.now(self.time());
+        BeatView { on: self.on(), bpm: now.bpm, beat: now.beat, levels: now.levels, at: Instant::now(), page: self.to_json() }
     }
 
     pub fn to_json(&self) -> Value {

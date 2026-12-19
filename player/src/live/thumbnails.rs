@@ -8,13 +8,14 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use super::me::{say, MeView, Log};
+use super::me::{say, Log};
 use laterna_core::catalog::{Catalog, Scene};
-use super::images::ImageLibrary;
+use laterna_core::handle::Handle;
+use laterna_core::snapshot::MeView;
 
 /// the show starts first
 const AFTER: Duration = Duration::from_secs(20);
@@ -47,11 +48,11 @@ impl Drop for Thumbnails {
     }
 }
 
-/// `mes`: the MEs' names and sizes; `views`: what they are doing.
-pub fn start(catalog: Arc<Catalog>, images: Arc<ImageLibrary>, root: PathBuf, mes: Vec<(String, (i32, i32))>, views: Vec<Arc<Mutex<MeView>>>, log: Log) -> Thumbnails {
+/// `mes`: the MEs' names and sizes; `show`: what they are doing.
+pub fn start(catalog: Arc<Catalog>, root: PathBuf, mes: Vec<(String, (i32, i32))>, show: Handle, log: Log) -> Thumbnails {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
-    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&catalog, &images, &root, &mes, &views, &log, &st)).ok();
+    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&catalog, &root, &mes, &show, &log, &st)).ok();
     Thumbnails { stop, thread }
 }
 
@@ -69,17 +70,22 @@ fn busy(v: &MeView) -> bool {
 }
 
 /// Until no ME was busy for QUIET; false: stopped meanwhile.
-fn wait_quiet(views: &[Arc<Mutex<MeView>>], stop: &AtomicBool) -> bool {
+fn wait_quiet(show: &Handle, stop: &AtomicBool) -> bool {
     let mut since = Instant::now();
     while since.elapsed() < QUIET {
         if !wait(Duration::from_millis(250), stop) {
             return false;
         }
-        if views.iter().any(|v| busy(&v.lock().unwrap())) {
+        if show.snapshot().mes.iter().any(|m| busy(&m.view)) {
             since = Instant::now();
         }
     }
     true
+}
+
+/// The scene folder has a thumbnail (`screenshot.*`).
+fn has_screenshot(dir: &Path) -> bool {
+    ["png", "jpg", "webp"].iter().any(|x| dir.join(format!("screenshot.{}", x)).is_file())
 }
 
 /// It gave no picture, and has not changed since.
@@ -88,27 +94,27 @@ fn gave_none(patch: &Path) -> bool {
     matches!((time(&patch.with_file_name(NONE)), time(patch)), (Some(none), Some(patch)) if none >= patch)
 }
 
-fn run(catalog: &Catalog, images: &ImageLibrary, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mutex<MeView>>], log: &Log, stop: &AtomicBool) {
+fn run(catalog: &Catalog, root: &Path, mes: &[(String, (i32, i32))], show: &Handle, log: &Log, stop: &AtomicBool) {
     // laterna-render, next to this executable (laterna:build puts both into target/release)
     let Some(exe) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("laterna-render"))) else { return };
     if !wait(AFTER, stop) {
         return;
     }
-    let todo: Vec<Scene> = catalog.scenes().iter().filter(|e| images.screenshot(root, &e.id).is_none() && !gave_none(&e.file)).cloned().collect();
+    let todo: Vec<Scene> = catalog.scenes().iter().filter(|e| !has_screenshot(&root.join(&e.id)) && !gave_none(&e.file)).cloned().collect();
     if todo.is_empty() {
         return;
     }
     say(log, format!("screenshots: {} patches have none; making them in the background while the show is quiet", todo.len()));
     let (mut made, mut without) = (0, vec![]);
     for e in &todo {
-        if !wait_quiet(views, stop) {
+        if !wait_quiet(show, stop) {
             return;
         }
         let size = size_for(&catalog.groups()[e.group].folder, mes);
         match shot(&exe, &e.file, size, stop).and_then(|png| {
             let dir = root.join(&e.id);
             // (the editor may have saved one meanwhile)
-            if images.screenshot(root, &e.id).is_some() {
+            if has_screenshot(&root.join(&e.id)) {
                 return Ok(());
             }
             // in place at once: the pages load it as soon as it is there

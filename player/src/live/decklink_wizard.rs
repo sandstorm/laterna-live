@@ -10,7 +10,8 @@ use serde_json::{json, Value};
 
 use super::me;
 use super::route::{describe, Feed, Route, Sink};
-use super::web::{put_routes, WebContext};
+use super::outputs::{put_routes, Outputs};
+use laterna_core::command::SetupRequest;
 
 /// Runs the wizard (with a simulated card): asks the page question by question; what the page chose at the end.
 pub type Wizard = fn(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String>;
@@ -107,8 +108,8 @@ impl Setup {
 }
 
 /// Starts the wizard in a thread of its own. `simulate`: a made-up card; nothing of the show changes.
-pub fn start(shared: &Arc<WebContext>, simulate: bool) -> Result<(), String> {
-    let wizard = shared.routing.wizard.ok_or("built without DeckLink")?;
+pub fn start(shared: &Arc<Outputs>, simulate: bool) -> Result<(), String> {
+    let wizard = shared.wizard.ok_or("built without DeckLink")?;
     {
         let mut s = shared.setup.lock();
         if s.running {
@@ -134,13 +135,28 @@ pub fn start(shared: &Arc<WebContext>, simulate: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// What the Outputs page asks of the wizard; the answer is what it shows now (or {"error"}).
+pub fn request(o: &Arc<Outputs>, req: SetupRequest) -> Value {
+    match req {
+        SetupRequest::Look => {}
+        SetupRequest::Start { simulate } => {
+            if let Err(e) = start(o, simulate) {
+                return json!({"error": e});
+            }
+        }
+        SetupRequest::Answer(n, a) => o.setup.answer(n, a),
+        SetupRequest::Cancel => o.setup.cancel(),
+    }
+    o.setup.page()
+}
+
 fn is_card(r: &Route) -> bool {
     matches!(r.sink, Sink::DeckLink(_))
 }
 
-fn run(shared: &WebContext, wizard: Wizard, simulate: bool) -> Result<String, String> {
-    let mes = &shared.routing.mes;
-    let old = shared.routing.routes.lock().unwrap_or_else(|e| e.into_inner()).clone();
+fn run(shared: &Outputs, wizard: Wizard, simulate: bool) -> Result<String, String> {
+    let mes = &shared.mes;
+    let old = shared.routes.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let closes = !simulate && old.iter().any(is_card);
     if closes {
         shared.setup.lock().off_air = true;
@@ -164,9 +180,9 @@ fn run(shared: &WebContext, wizard: Wizard, simulate: bool) -> Result<String, St
     }
     let applied = chosen.and_then(|v| new_routes(&old, &v)).and_then(|routes| {
         let r = put_routes(shared, &routes, &Default::default());
-        let error = r["error"].as_str().unwrap_or("").to_string();
-        match (r["ok"] == true, r["partly"] == true) {
-            (true, _) => Ok(if r["saved"] == true { "outputs on air, saved in show.json".to_string() } else { "outputs on air".to_string() }),
+        let error = r.error.clone().unwrap_or_default();
+        match (r.error.is_none(), r.partly) {
+            (true, _) => Ok(if r.saved { "outputs on air, saved in show.json".to_string() } else { "outputs on air".to_string() }),
             (_, true) => Ok(format!("applied in part: {}", error)),
             _ => Err(error),
         }
@@ -207,10 +223,10 @@ fn new_routes(old: &[Route], result: &Value) -> Result<Vec<Route>, String> {
 mod tests {
     use super::*;
     use crate::live::me::{Cmd, RoutePhase};
-    use crate::live::web::tests::shared_with;
+    use crate::live::outputs::tests::outputs_with;
 
     /// An ME "A" that writes down each routing it gets, and a show with two DeckLink outputs and a Syphon one.
-    fn show(wizard: Wizard) -> (Arc<WebContext>, Arc<Mutex<Vec<String>>>) {
+    fn show(wizard: Wizard) -> (Arc<Outputs>, Arc<Mutex<Vec<String>>>) {
         let (tx, rx) = std::sync::mpsc::channel();
         let got: Arc<Mutex<Vec<String>>> = Default::default();
         let g = got.clone();
@@ -224,16 +240,16 @@ mod tests {
                 }
             }
         });
-        let mut s = shared_with("A", tx);
-        s.routing.wizard = Some(wizard);
-        *s.routing.routes.lock().unwrap() = [json!({"decklink": "0:1080p50:fill"}), json!({"decklink": "Duo (4):1080p50:fill"}), json!({"syphon": "x"})]
+        let mut s = outputs_with("A", tx);
+        s.wizard = Some(wizard);
+        *s.routes.lock().unwrap() = [json!({"decklink": "0:1080p50:fill"}), json!({"decklink": "Duo (4):1080p50:fill"}), json!({"syphon": "x"})]
             .iter()
             .map(|v| Route::parse(v, Some("A")).unwrap())
             .collect();
         (Arc::new(s), got)
     }
 
-    fn until(shared: &WebContext, what: &str, f: impl Fn(&Value) -> bool) -> Value {
+    fn until(shared: &Outputs, what: &str, f: impl Fn(&Value) -> bool) -> Value {
         let end = Instant::now() + Duration::from_secs(10);
         loop {
             let p = shared.setup.page();
@@ -265,7 +281,7 @@ mod tests {
         let (shared, got) = show(crate::decklink_wizard);
         for line in std::io::stdin().lines().map_while(Result::ok) {
             let v: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
-            println!("\n@{}", crate::live::web::setup_request(&shared, &v));
+            println!("\n@{}", request(&shared, crate::live::web::parse::setup_request(&v)));
         }
         println!("\n#{:?}", got.lock().unwrap());
     }
@@ -286,7 +302,7 @@ mod tests {
         let p = until(&shared, "end", |p| p["running"] == false);
         assert_eq!(p["ended"]["ok"], true, "{}", p);
         assert_eq!(got.lock().unwrap().last().unwrap(), "DeckLink Duo (4):1080p50:fill, Syphon \"x\", DeckLink 0:1080p25:fillkey");
-        assert_eq!(shared.routing.routes.lock().unwrap().len(), 3);
+        assert_eq!(shared.routes.lock().unwrap().len(), 3);
         assert!(!shared.setup.off_air());
     }
 

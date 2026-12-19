@@ -5,6 +5,8 @@ edition = "2021"
 description = "Laterna Live's centre: the show's data (config, scenes, state), the Output and Store ports, the mixer. No files, sockets or devices"
 
 [dependencies]
+laterna-algo-frametime = { path = "../laterna-algo-frametime" }
+laterna-content = { path = "../laterna-content" }
 laterna-base-gl = { path = "../laterna-base-gl" }
 arc-swap = "1"
 parking_lot = "0.12"

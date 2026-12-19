@@ -389,13 +389,9 @@ function send(msg, url, body) {
 function message(msg) {
   send(msg, "/api/message", msg);
 }
-function act(action, index, extra) {
+/** an action on the active ME (or `extra.me`); a scene's by its id (`extra.id`) */
+function act(action, extra) {
   const body = { action, me: state?.active ?? 0, ...extra };
-  if (index !== undefined) {
-    body.index = index;
-    // the patch by its id too: the switcher resolves it (indexes change when the folders are rescanned)
-    if (extra?.me === undefined && state?.entries[index]) body.id = state.entries[index].id;
-  }
   send({ act: body }, "/api/act", body);
 }
 
@@ -431,7 +427,7 @@ function renderAlarm(s) {
   box.replaceChildren(what);
   if (black >= 0) {
     const up = el("button", "", "fade up");
-    up.onclick = () => act("ftb", undefined, { me: black });
+    up.onclick = () => act("ftb", { me: black });
     box.append(up);
   }
   if (rate >= 0) {
@@ -439,8 +435,8 @@ function renderAlarm(s) {
     const display = el("button", "", `display → ${fps} Hz`), show = el("button", "", `show → ${hz} fps`);
     display.title = "the output display goes black for a moment";
     show.title = "until the switcher ends; for good: \"fps\" in show.json";
-    display.onclick = () => act("displayrate", undefined, { me: rate });
-    show.onclick = () => act("showrate", undefined, { me: rate });
+    display.onclick = () => act("displayrate", { me: rate });
+    show.onclick = () => act("showrate", { me: rate });
     box.append(display, show);
   }
   if (!down) return;
@@ -524,7 +520,7 @@ function renderMes(s) {
   while (box.children.length > s.mes.length) box.children[box.children.length - 1].remove();
   while (box.children.length < s.mes.length) {
     const i = box.children.length, d = el("div", "me"), b = el("button", "mename");
-    b.onclick = () => act("me", i, { me: i });
+    b.onclick = () => act("me", { me: i });
     const h = el("button", "hb");
     h.title = "dropped frames in the last minute (red: it stutters now) · load. Tap: the last minute";
     h.onclick = () => $("more").onclick();
@@ -546,7 +542,7 @@ function renderMes(s) {
     hb.replaceChildren(el("b", "", `${lost} dropped`), " · " + (h?.headroom != null ? percent(1 - h.headroom) : "–"));
   });
   const mes = $("mes");
-  if (mes.children.length !== s.mes.length) mes.replaceChildren(...s.mes.map((b, i) => { const x = el("button", "", b.name); x.title = b.name; x.onclick = () => act("me", i, { me: i }); return x; }));
+  if (mes.children.length !== s.mes.length) mes.replaceChildren(...s.mes.map((b, i) => { const x = el("button", "", b.name); x.title = b.name; x.onclick = () => act("me", { me: i }); return x; }));
   [...mes.children].forEach((x, i) => x.classList.toggle("on", i === s.active));
   if (!$("flymore").hidden) renderHealth(s);
 }
@@ -796,16 +792,16 @@ function sourceButton(e, i, row, num) {
     const k = +row.slice(3) - 1;
     const h = el("div", "halves");
     const left = el("span", "arm"), right = el("span", "go");
-    left.onclick = (ev) => { ev.stopPropagation(); act("keyarm", i, { key: k }); follow(e.id); };
-    right.onclick = (ev) => { ev.stopPropagation(); act("keyauto", undefined, { key: k }); follow(e.id); };
+    left.onclick = (ev) => { ev.stopPropagation(); act("keyarm", { key: k, id: e.id }); follow(e.id); };
+    right.onclick = (ev) => { ev.stopPropagation(); act("keyauto", { key: k }); follow(e.id); };
     h.append(left, right);
     d.append(h);
   }
   d.dataset.id = e.id;
   d.dataset.row = row;
   d.onclick = () => {
-    if (keyRow(row)) act("keyarm", i, { key: +row.slice(3) - 1 });
-    else act(row === "pgm" ? "program" : "cue", i);
+    if (keyRow(row)) act("keyarm", { key: +row.slice(3) - 1, id: e.id });
+    else act(row === "pgm" ? "program" : "cue", { id: e.id });
     follow(e.id);
   };
   return d;
@@ -1193,8 +1189,8 @@ function renderKeys(b) {
       const bar = el("div", "bar"); bar.append(el("div"));
       const rate = el("div", "rate");
       const dn = el("button", "", "−"), up = el("button", "", "+");
-      dn.onclick = () => act("keyrate-", undefined, { key: k });
-      up.onclick = () => act("keyrate+", undefined, { key: k });
+      dn.onclick = () => act("keyrate-", { key: k });
+      up.onclick = () => act("keyrate+", { key: k });
       rate.append(dn, el("div", "val"), up);
       d.append(el("div", "title"), bar, rate);
       return d;
@@ -1919,7 +1915,7 @@ const bright = fader(0, 1, 1, (v) => {
   brightNow = v;
   renderBrightness(v);
   clearTimeout(brightTimer);
-  const push = () => { brightSent = Date.now(); act("brightness", undefined, { value: brightNow }); };
+  const push = () => { brightSent = Date.now(); act("brightness", { value: brightNow }); };
   const wait = 50 - (Date.now() - brightSent);
   if (wait <= 0) push();
   else brightTimer = setTimeout(push, wait);
@@ -1938,7 +1934,7 @@ $("ontop").onclick = () => act("ontop");
 for (const n of [0, 8, 16, 32, 64]) {
   const x = el("button", "", n ? `${n} beats` : "off");
   x.dataset.beats = n;
-  x.onclick = () => act("automix", undefined, { value: n });
+  x.onclick = () => act("automix", { value: n });
   $("automix").append(x);
 }
 $("output").onclick = () => act("output");
@@ -1957,11 +1953,11 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "PageDown" || ev.key === "PageUp") { ev.preventDefault(); return showLayer(layerOf(state.mes[state.active]) + (ev.key === "PageDown" ? 1 : -1)); }
   const k = ev.key;
   const map = { " ": "auto", c: "cut", "+": "rate+", "=": "rate+", "-": "rate-", d: "automix", s: "rescan", o: "output", f: "fullscreen" };
-  if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.mes.length; act("me", n, { me: n }); return; }
+  if (k === "Tab") { ev.preventDefault(); const n = (state.active + 1) % state.mes.length; act("me", { me: n }); return; }
   // 1-9: the visible PVW buttons as numbered on the page
   if (/^[1-9]$/.test(k)) {
     const i = sceneOrder[+k - 1];
-    if (i !== undefined) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", i);
+    if (i !== undefined) act(ev.ctrlKey || ev.metaKey ? "program" : "cue", { id: state.entries[i].id });
     ev.preventDefault();
     return;
   }

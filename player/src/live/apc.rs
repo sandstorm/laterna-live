@@ -20,24 +20,22 @@
 //! the colour as velocity (palette below) and the brightness / blink as the channel. The round buttons are notes
 //! 0x64.. (bottom) and 0x70.. (right), LED velocity 0 off, 1 on, 2 blink; Shift is 0x7A. Faders are CC 0x30..0x38.
 
+
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use laterna_content::ParamKind;
-use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
-use serde_json::{json, Value};
-
-use super::me::MeView;
 use laterna_core::catalog::Scene;
+use laterna_core::command::{BeatCommand, Command, ControllerView, FaderView, KeyCommand, MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
+use laterna_core::handle::Handle;
 use laterna_core::layers::{layers, Slots};
-use laterna_core::show_state::{ShowState, PRESETS};
-use super::show::Show;
-use super::web::WebAct;
-use super::Action;
+use laterna_core::show_state::PRESETS;
+use laterna_core::snapshot::{ParamKind, Snapshot};
+use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
+use serde_json::json;
 
 /// the device's MIDI port names contain this (lower case)
 const PORT: &str = "apc mini mk2";
@@ -83,52 +81,14 @@ const HOLD: Duration = Duration::from_millis(600);
 /// a fader closer than this to the value takes over
 const CATCH: f64 = 0.02;
 
-/// What the page shows of the controller.
-#[derive(Clone, Default)]
-pub struct View {
-    /// the connected device's port, None when none is
-    pub device: Option<String>,
-    pub me: String,
-    pub layer: usize,
-    /// the SEL patch
-    pub sel: Option<String>,
-    pub faders: Vec<FaderView>,
-}
-
-#[derive(Clone)]
-pub struct FaderView {
-    pub label: String,
-    /// the current value, 0..1 of its range
-    pub value: f64,
-    /// where the fader is, 0..1 (None: not moved since it connected)
-    pub hw: Option<f64>,
-    /// it moves the value
-    pub caught: bool,
-}
-
-impl View {
-    pub fn to_json(&self) -> Value {
-        json!({
-            "device": self.device, "me": self.me, "layer": self.layer + 1, "sel": self.sel,
-            "faders": self.faders.iter().map(|f| json!({"label": f.label, "value": f.value, "hw": f.hw, "caught": f.caught})).collect::<Vec<_>>(),
-        })
-    }
-}
-
-/// An ME as the controller sees it.
-pub struct Me {
-    pub name: String,
-    pub view: Arc<Mutex<MeView>>,
-}
 
 /// The running controller: stops (and darkens the device) when dropped.
-pub struct Handle {
+pub struct Running {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
-    pub view: Arc<Mutex<View>>,
 }
 
-impl Drop for Handle {
+impl Drop for Running {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(t) = self.thread.take() {
@@ -138,10 +98,9 @@ impl Drop for Handle {
 }
 
 /// Looks for the device (now and every two seconds) and runs it.
-pub fn start(mes: Vec<Me>, active: Arc<AtomicUsize>, show: Show, acts: Sender<WebAct>, say: impl Fn(String) + Send + 'static) -> Handle {
+pub fn start(show: Handle, say: impl Fn(String) + Send + 'static) -> Running {
     let stop = Arc::new(AtomicBool::new(false));
-    let view = Arc::new(Mutex::new(View::default()));
-    let mut s = Surface { mes, active, show, acts, view: view.clone(), shift: false, held: None, stored: None, faders: Default::default(), bound: None, leds: HashMap::new() };
+    let mut s = Surface::new(show);
     let st = stop.clone();
     let thread = std::thread::Builder::new()
         .name("apc".into())
@@ -182,7 +141,7 @@ pub fn start(mes: Vec<Me>, active: Arc<AtomicUsize>, show: Show, acts: Sender<We
             }
         })
         .expect("apc thread");
-    Handle { stop, thread: Some(thread), view }
+    Running { stop, thread: Some(thread) }
 }
 
 /// The MIDI input ports now (a fresh client: one made earlier may not see a device plugged in later).
@@ -232,7 +191,7 @@ struct Fader {
     set: Option<(f64, Instant)>,
 }
 
-/// What the faders move: a number or a colour's hue of the SEL patch, or the ME's brightness.
+/// What the faders move: a number or a colour's hue of the SEL scene, or the ME's brightness.
 #[derive(Clone)]
 enum Target {
     Param { id: String, name: String, label: String, min: f64, max: f64, value: f64 },
@@ -257,34 +216,38 @@ impl Target {
     }
 }
 
-/// One look at the active ME.
+/// The active ME as the controller shows it, from one snapshot.
 struct ApcView {
+    s: Arc<Snapshot>,
     me: usize,
-    me_name: String,
-    view: MeView,
-    scenes: Arc<Vec<Scene>>,
     layers: Slots,
-    /// the one shown
+    /// the layer shown
     layer: usize,
-    state: ShowState,
-    /// the SEL scene (shared with the page)
-    sel: Option<String>,
 }
 
 impl ApcView {
-    /// the patch in a column of the layer shown
-    fn at(&self, col: usize) -> Option<usize> {
-        *self.layers[self.layer].get(col)?
+    fn of(s: Arc<Snapshot>) -> Option<ApcView> {
+        let me = s.active.min(s.mes.len().checked_sub(1)?);
+        let m = &s.mes[me];
+        let layers = layers(&s.state, &m.name, &s.scenes, m.view.keys.len());
+        Some(ApcView { me, layers, layer: m.layer, s })
+    }
+    fn me_name(&self) -> &str {
+        &self.s.mes[self.me].name
+    }
+    /// the scene in a column of the layer shown
+    fn at(&self, col: usize) -> Option<&Scene> {
+        self.layers[self.layer].get(col).copied().flatten().map(|i| &self.s.scenes[i])
     }
     fn keys(&self) -> usize {
-        self.view.keys.len()
+        self.s.mes[self.me].view.keys.len()
     }
-    /// a patch's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (as the page decides it)
+    /// a scene's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (as the page decides it)
     fn visible(&self, row: &str, e: &Scene) -> bool {
-        self.state.visible(&self.me_name, row, e)
+        self.s.state.visible(self.me_name(), row, e)
     }
-    fn sel_id(&self) -> Option<String> {
-        self.sel.clone()
+    fn sel(&self) -> Option<String> {
+        self.s.sel().map(String::from)
     }
 }
 
@@ -299,75 +262,76 @@ fn preset_note(slot: usize) -> u8 {
 }
 
 struct Surface {
-    mes: Vec<Me>,
-    active: Arc<AtomicUsize>,
-    show: Show,
-    acts: Sender<WebAct>,
-    view: Arc<Mutex<View>>,
+    show: Handle,
     shift: bool,
-    /// the preset pad held now: its slot (0..), the SEL patch and since when
+    /// the preset pad held now: its slot (0..), the SEL scene and since when
     held: Option<(usize, String, Instant)>,
     /// the preset just stored (its slot): its pad lights up green
     stored: Option<(usize, Instant)>,
     faders: [Fader; FADERS],
-    /// (ME, SEL patch) the faders were bound to: another lets go of them
+    /// (ME, SEL scene) the faders were bound to: another lets go of them
     bound: Option<(usize, Option<String>)>,
     /// LED state sent, by note: (channel, velocity)
     leds: HashMap<u8, (u8, u8)>,
+    /// what the page and the multiview show of it, as last sent
+    shown: ControllerView,
+    device: Option<String>,
 }
 
 impl Surface {
+    fn new(show: Handle) -> Surface {
+        Surface { show, shift: false, held: None, stored: None, faders: Default::default(), bound: None, leds: HashMap::new(), shown: Default::default(), device: None }
+    }
+
     fn connected(&mut self, name: &str) {
         self.leds.clear();
         self.faders = Default::default();
-        self.view.lock().unwrap().device = Some(name.to_string());
+        self.device = Some(name.to_string());
     }
 
     fn disconnected(&mut self) {
         self.leds.clear();
         self.shift = false;
         self.held = None;
-        self.view.lock().unwrap().device = None;
+        self.device = None;
+        self.publish(ControllerView::default());
     }
 
-    fn snapshot(&self) -> Option<ApcView> {
-        if self.mes.is_empty() {
-            return None;
-        }
-        let me = self.active.load(Ordering::Relaxed).min(self.mes.len() - 1);
-        let view = self.mes[me].view.lock().unwrap().clone();
-        let scenes = self.show.catalog.scenes();
-        let state = self.show.state.read(|s| s.clone());
-        let me_name = self.mes[me].name.clone();
-        let layers = layers(&state, &me_name, &scenes, view.keys.len());
-        let layer = self.show.state.layer(&me_name);
-        let sel = state.sel.clone().filter(|id| scenes.iter().any(|e| &e.id == id));
-        Some(ApcView { me, me_name, view, scenes, layers, layer, state, sel })
+    fn view(&self) -> Option<ApcView> {
+        ApcView::of(self.show.snapshot())
     }
 
-    /// the fader targets of the SEL patch (up to 8) and the brightness
-    fn targets(&self, s: &ApcView) -> Vec<Option<Target>> {
+    fn send(&self, c: Command) {
+        self.show.send(c);
+    }
+
+    fn act(&self, v: &ApcView, c: MeCommand) {
+        self.send(Command::Me(MeId(v.me), c));
+    }
+
+    fn values(&self, id: &str, c: ValueCommand) {
+        self.send(Command::Values(id.into(), c));
+    }
+
+    /// the fader targets of the SEL scene (up to 8) and the brightness
+    fn targets(&self, v: &ApcView) -> Vec<Option<Target>> {
         let mut t: Vec<Option<Target>> = vec![None; FADERS];
-        if let Some(id) = s.sel_id() {
-            let (values, hues) = (self.show.state.values(&id), self.show.controls.hues(&id));
-            let ranged = self.show.controls.param_defs(&id).into_iter().filter_map(|p| match p.kind {
+        if let Some((id, info)) = v.sel().and_then(|id| Some((id.clone(), v.s.scene(&id)?.1))) {
+            let values = v.s.state.values(&id);
+            let ranged = info.params.iter().filter_map(|p| match p.kind {
                 ParamKind::Float { min: Some(min), max: Some(max) } if max > min => {
                     let value = values.get(&p.name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
-                    Some(Target::Param { id: id.clone(), name: p.name, label: p.label, min, max, value })
+                    Some(Target::Param { id: id.clone(), name: p.name.clone(), label: p.label.clone(), min, max, value })
                 }
-                ParamKind::Color => hues.get(&p.name).and_then(|h| h.as_f64()).map(|pos| Target::Hue { id: id.clone(), name: p.name, label: p.label, pos }),
+                ParamKind::Color => info.hues.get(&p.name).and_then(|h| h.as_f64()).map(|pos| Target::Hue { id: id.clone(), name: p.name.clone(), label: p.label.clone(), pos }),
                 _ => None,
             });
             for (k, x) in ranged.take(FADERS - 1).enumerate() {
                 t[k] = Some(x);
             }
         }
-        t[FADERS - 1] = Some(Target::Brightness(s.view.brightness));
+        t[FADERS - 1] = Some(Target::Brightness(v.s.mes[v.me].view.brightness));
         t
-    }
-
-    fn act(&self, me: usize, a: Action, id: Option<String>) {
-        let _ = self.acts.send((Some(me), a, id));
     }
 
     fn midi(&mut self, m: &[u8]) {
@@ -386,35 +350,34 @@ impl Surface {
         }
         // let go before it stored: recall
         if let Some((slot, id, _)) = self.held.take_if(|h| preset_note(h.0) == note) {
-            if self.show.state.presets(&id)[slot] {
-                self.show.controls.recall_preset(&id, slot + 1);
+            if self.show.snapshot().state.presets(&id)[slot] {
+                self.values(&id, ValueCommand::RecallPreset(slot + 1));
             }
         }
     }
 
     fn press(&mut self, note: u8) {
-        let Some(s) = self.snapshot() else { return };
-        let me = s.me;
+        let Some(v) = self.view() else { return };
         match note {
             SHIFT => self.shift = true,
-            0..=63 => self.pad(&s, 7 - note as usize / 8, note as usize % 8),
-            n if n == CUT => self.act(me, Action::Cut, None),
-            n if n == AUTO => self.act(me, Action::Auto, None),
-            n if n == TAP => self.show.beat.tap(),
+            0..=63 => self.pad(&v, 7 - note as usize / 8, note as usize % 8),
+            n if n == CUT => self.act(&v, MeCommand::Cut),
+            n if n == AUTO => self.act(&v, MeCommand::Auto),
+            n if n == TAP => self.send(Command::Show(ShowCommand::Beat(BeatCommand::Tap))),
             n if (SCENE..SCENE + MES).contains(&n) => {
                 let k = (n - SCENE) as usize;
-                if k < self.mes.len() {
-                    let _ = self.acts.send((None, Action::SelectMe(k), None));
+                if k < v.s.mes.len() {
+                    self.send(Command::Show(ShowCommand::ActiveMe(MeId(k))));
                 }
             }
             n if (TRACK..TRACK + 8).contains(&n) => {
                 let k = (n - TRACK) as usize;
                 if self.shift {
-                    if k < s.keys() {
-                        self.act(me, Action::KeyAuto(k), None);
+                    if k < v.keys() {
+                        self.act(&v, MeCommand::Key(k, KeyCommand::Auto));
                     }
-                } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &self.targets(&s)[k] {
-                    self.show.controls.next_anim(id, name);
+                } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &self.targets(&v)[k] {
+                    self.values(id, ValueCommand::NextFollow { name: name.clone() });
                 }
             }
             _ => {}
@@ -422,7 +385,7 @@ impl Surface {
     }
 
     fn store(&mut self, id: &str, slot: usize) {
-        self.show.controls.store_preset(id, slot + 1);
+        self.values(id, ValueCommand::StorePreset(slot + 1));
         self.stored = Some((slot, Instant::now()));
     }
 
@@ -433,12 +396,12 @@ impl Surface {
         }
     }
 
-    fn pad(&mut self, s: &ApcView, row: usize, col: usize) {
+    fn pad(&mut self, v: &ApcView, row: usize, col: usize) {
         if row >= ROW_PRESETS {
-            if let Some(id) = s.sel_id() {
+            if let Some(id) = v.sel() {
                 let slot = (row - ROW_PRESETS) * PRESET_COLS + col;
                 if col == PRESET_COLS {
-                    if row == ROW_PRESETS { self.show.controls.randomize(&id) } else { self.show.controls.reset(&id) }
+                    self.values(&id, if row == ROW_PRESETS { ValueCommand::Randomize } else { ValueCommand::Reset });
                 } else if self.shift {
                     self.store(&id, slot);
                 } else {
@@ -448,52 +411,51 @@ impl Surface {
             return;
         }
         if row == ROW_LAYER {
-            return self.show.state.set_layer(&s.me_name, col);
+            return self.send(Command::Show(ShowCommand::Layer(MeId(v.me), col)));
         }
-        let Some(i) = s.at(col) else { return };
-        let e = &s.scenes[i];
-        let id = Some(e.id.clone());
+        let Some(e) = v.at(col) else { return };
+        let id = SceneId(e.id.clone());
         // switching selects, as on the page
-        let select = || self.show.state.set_sel(id.clone());
+        let select = || self.send(Command::Show(ShowCommand::Select(Some(id.clone()))));
         match row {
             // SEL: the shared one (the page's strip follows); again: none
-            ROW_SEL => self.show.state.set_sel(if s.sel == id { None } else { id }),
+            ROW_SEL => self.send(Command::Show(ShowCommand::Select((v.sel().as_deref() != Some(id.as_str())).then_some(id.clone())))),
             r if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                 let k = r - ROW_KEY;
-                if k < s.keys() && s.visible(&format!("dsk{}", k + 1), e) {
+                if k < v.keys() && v.visible(&format!("dsk{}", k + 1), e) {
                     select();
-                    self.act(s.me, Action::KeyArm(k, i), id);
+                    self.act(v, MeCommand::Key(k, KeyCommand::Arm(id.clone())));
                 }
             }
-            ROW_PGM if s.visible("pgm", e) => {
+            ROW_PGM if v.visible("pgm", e) => {
                 select();
-                self.act(s.me, Action::Program(i), id)
+                self.act(v, MeCommand::Program(id.clone()))
             }
-            ROW_PVW if s.visible("pvw", e) => {
+            ROW_PVW if v.visible("pvw", e) => {
                 select();
-                self.act(s.me, Action::CueIndex(i), id)
+                self.act(v, MeCommand::Cue(id.clone()))
             }
             _ => {}
         }
     }
 
     fn fader(&mut self, k: usize, hw: f64) {
-        let Some(s) = self.snapshot() else { return };
-        self.rebind(&s);
-        let targets = self.targets(&s);
+        let Some(v) = self.view() else { return };
+        self.rebind(&v);
+        let targets = self.targets(&v);
         let f = &mut self.faders[k];
         let Some(t) = &targets[k] else {
             f.hw = Some(hw);
             return;
         };
-        let v = t.norm();
-        // set from elsewhere since (the page, a preset): pick it up again (the ME's brightness arrives a frame late)
-        if f.caught && f.set.is_some_and(|(x, t)| (x - v).abs() > CATCH && t.elapsed() > Duration::from_millis(300)) {
+        let now = t.norm();
+        // set from elsewhere since (the page, a preset): pick it up again (what it set arrives a frame late)
+        if f.caught && f.set.is_some_and(|(x, t)| (x - now).abs() > CATCH && t.elapsed() > Duration::from_millis(300)) {
             f.caught = false;
         }
         if !f.caught {
-            let crossed = f.hw.is_some_and(|p| (p - v).signum() != (hw - v).signum());
-            f.caught = crossed || (hw - v).abs() <= CATCH;
+            let crossed = f.hw.is_some_and(|p| (p - now).signum() != (hw - now).signum());
+            f.caught = crossed || (hw - now).abs() <= CATCH;
         }
         f.hw = Some(hw);
         if !f.caught {
@@ -501,17 +463,17 @@ impl Surface {
         }
         f.set = Some((hw, Instant::now()));
         match t {
-            Target::Param { id, name, min, max, .. } => self.show.controls.set_param(id, name, json!(min + hw * (max - min))),
-            Target::Hue { id, name, .. } => self.show.controls.set_hue(id, name, hw),
-            Target::Brightness(_) => self.act(s.me, Action::Brightness(hw as f32), None),
+            Target::Param { id, name, min, max, .. } => self.values(id, ValueCommand::Set { name: name.clone(), value: json!(min + hw * (max - min)) }),
+            Target::Hue { id, name, .. } => self.values(id, ValueCommand::Hue { name: name.clone(), pos: hw }),
+            Target::Brightness(_) => self.act(&v, MeCommand::Brightness(hw as f32)),
         }
     }
 
-    /// Another ME or SEL patch: the faders let go (they are somewhere else than the new values).
-    fn rebind(&mut self, s: &ApcView) {
-        let now = Some((s.me, s.sel_id()));
+    /// Another ME or SEL scene: the faders let go (they are somewhere else than the new values).
+    fn rebind(&mut self, v: &ApcView) {
+        let now = Some((v.me, v.sel()));
         if self.bound != now {
-            let me_changed = self.bound.as_ref().map(|b| b.0) != Some(s.me);
+            let me_changed = self.bound.as_ref().map(|b| b.0) != Some(v.me);
             for (k, f) in self.faders.iter_mut().enumerate() {
                 if k < FADERS - 1 || me_changed {
                     f.caught = false;
@@ -522,26 +484,29 @@ impl Surface {
         }
     }
 
+    /// What the page and the multiview show of the controller, when it changed.
+    fn publish(&mut self, c: ControllerView) {
+        if c != self.shown {
+            self.shown = c.clone();
+            self.send(Command::Show(ShowCommand::Controller(c)));
+        }
+    }
+
     fn tick(&mut self, c: &mut Conn) {
         self.held();
-        let Some(s) = self.snapshot() else { return };
-        self.rebind(&s);
-        let targets = self.targets(&s);
-        {
-            let mut v = self.view.lock().unwrap();
-            v.me = s.me_name.clone();
-            v.layer = s.layer;
-            v.sel = s.sel_id();
-            v.faders = targets
-                .iter()
-                .zip(&self.faders)
-                .map(|(t, f)| match t {
-                    Some(t) => FaderView { label: t.label(), value: t.norm(), hw: f.hw, caught: f.caught },
-                    None => FaderView { label: String::new(), value: 0.0, hw: f.hw, caught: false },
-                })
-                .collect();
-        }
-        for (note, (ch, vel)) in self.leds_of(&s) {
+        let Some(v) = self.view() else { return };
+        self.rebind(&v);
+        let faders = self
+            .targets(&v)
+            .iter()
+            .zip(&self.faders)
+            .map(|(t, f)| match t {
+                Some(t) => FaderView { label: t.label(), value: t.norm(), hw: f.hw, caught: f.caught },
+                None => FaderView { label: String::new(), value: 0.0, hw: f.hw, caught: false },
+            })
+            .collect();
+        self.publish(ControllerView { device: self.device.clone(), me: v.me_name().to_string(), layer: v.layer, sel: v.sel(), faders });
+        for (note, (ch, vel)) in self.leds_of(&v) {
             if self.leds.get(&note) != Some(&(ch, vel)) {
                 c.send(&[0x90 | ch, note, vel]);
                 self.leds.insert(note, (ch, vel));
@@ -552,14 +517,14 @@ impl Surface {
     /// Every LED: (note, (channel, velocity)).
     fn leds_of(&self, s: &ApcView) -> Vec<(u8, (u8, u8))> {
         let mut out = vec![];
-        let v = &s.view;
-        let presets = s.sel_id().map(|id| self.show.state.presets(&id)).unwrap_or([false; PRESETS]);
+        let v = &s.s.mes[s.me].view;
+        let sel = s.sel();
+        let presets = sel.as_ref().map(|id| s.s.state.presets(id)).unwrap_or([false; PRESETS]);
         for row in 0..8 {
             for col in 0..8 {
                 let note = pad_note(row, col);
-                let e = s.at(col).map(|i| (i, &s.scenes[i]));
-                let led = match (row, e) {
-                    (ROW_PRESETS.., _) if col == PRESET_COLS => match s.sel_id() {
+                let led = match (row, s.at(col)) {
+                    (ROW_PRESETS.., _) if col == PRESET_COLS => match sel {
                         Some(_) => (FULL, if row == ROW_PRESETS { PURPLE } else { ORANGE }),
                         None => (0, 0),
                     },
@@ -569,22 +534,22 @@ impl Surface {
                             (FULL, GREEN)
                         } else if self.held.as_ref().is_some_and(|h| h.0 == slot) {
                             (FULL, YELLOW)
-                        } else if s.sel_id().is_some() && presets[slot] {
+                        } else if sel.is_some() && presets[slot] {
                             (FULL, BLUE)
                         } else {
                             (0, 0)
                         }
                     }
                     (ROW_LAYER, _) if s.layer == col => (FULL, YELLOW),
-                    (ROW_LAYER, _) => (if s.layers[col].iter().any(|c| c.is_some()) { FULL } else { 0 }, if s.layers[col].iter().any(|c| c.is_some()) { GREY } else { 0 }),
-                    (_, None) => (0, 0),
-                    (ROW_SEL, Some((_, e))) => (FULL, if s.sel.as_deref() == Some(e.id.as_str()) { BLUE } else { GREY }),
-                    (r, Some((_, e))) if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
+                    (ROW_LAYER, _) if s.layers[col].iter().any(|c| c.is_some()) => (FULL, GREY),
+                    (ROW_LAYER, _) | (_, None) => (0, 0),
+                    (ROW_SEL, Some(e)) => (FULL, if sel.as_deref() == Some(e.id.as_str()) { BLUE } else { GREY }),
+                    (r, Some(e)) if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                         let k = r - ROW_KEY;
                         match v.keys.get(k) {
                             Some(d) if s.visible(&format!("dsk{}", k + 1), e) => {
                                 let mine = d.src.as_deref() == Some(e.id.as_str());
-                                let air = mine && (d.on || d.level > 0.0);
+                                let air = mine && d.shows();
                                 match (mine, air, d.tie) {
                                     (true, _, true) => (BLINK, if air { RED } else { YELLOW }),
                                     (true, true, false) => (FULL, RED),
@@ -595,24 +560,24 @@ impl Surface {
                             _ => (0, 0),
                         }
                     }
-                    (ROW_PGM, Some((_, e))) if s.visible("pgm", e) => (FULL, if v.pgm.as_ref().is_some_and(|p| p.0 == e.id) { RED } else { GREY }),
-                    (ROW_PVW, Some((_, e))) if s.visible("pvw", e) => (FULL, if v.pvw.as_ref().is_some_and(|p| p.0 == e.id) { GREEN } else { GREY }),
+                    (ROW_PGM, Some(e)) if s.visible("pgm", e) => (FULL, if v.pgm.as_ref().is_some_and(|p| p.0 == e.id) { RED } else { GREY }),
+                    (ROW_PVW, Some(e)) if s.visible("pvw", e) => (FULL, if v.pvw.as_ref().is_some_and(|p| p.0 == e.id) { GREEN } else { GREY }),
                     _ => (0, 0),
                 };
                 out.push((note, led));
             }
         }
         let btn = |on: bool, blink: bool| (0, if blink { 2 } else if on { 1 } else { 0 });
-        let key = |k: usize| v.keys.get(k).map(|d| btn(d.on || d.level > 0.0, d.tie)).unwrap_or((0, 0));
+        let key = |k: usize| v.keys.get(k).map(|d| btn(d.shows(), d.tie)).unwrap_or((0, 0));
         out.extend([
             (CUT, btn(v.pvw.is_some(), false)),
             (AUTO, btn(v.pvw.is_some(), v.mix.is_some())),
             // lit on the beat
-            (TAP, btn(self.show.beat.now(self.show.beat.time()).beat.is_some_and(|b| b.rem_euclid(1.0) < 0.3), false)),
+            (TAP, btn(s.s.beat.beat_at(Instant::now()).is_some_and(|b| b.rem_euclid(1.0) < 0.3), false)),
         ]);
         out.extend((0..MES).map(|k| (SCENE + k, btn(k as usize == s.me, false))));
         out.extend((SCENE + MES..SCENE + 8).filter(|n| ![CUT, AUTO, TAP].contains(n)).map(|n| (n, (0, 0))));
-        let follows = s.sel_id().map(|id| self.show.state.follows(&id)).unwrap_or_default();
+        let follows = sel.map(|id| s.s.state.follows(&id)).unwrap_or_default();
         for (k, t) in self.targets(s).iter().take(8).enumerate() {
             let led = match t {
                 _ if self.shift => key(k),
@@ -633,162 +598,186 @@ impl Surface {
 }
 
 #[cfg(test)]
-pub mod tests {
+mod tests {
     use super::*;
-    use std::path::PathBuf;
-
-    pub fn entry(id: &str) -> Scene {
-        Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, file: PathBuf::new() }
-    }
-
-    /// A surface on a show of two shaders (each with a "level" slider), one ME with two key layers.
-    fn surface(tag: &str) -> (Surface, std::sync::mpsc::Receiver<WebAct>, Arc<Mutex<MeView>>, PathBuf) {
-        let root = std::env::temp_dir().join(format!("cn-apc-{}-{}", tag, std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        for n in ["a", "b"] {
-            std::fs::create_dir_all(root.join("sh").join(n)).unwrap();
-            std::fs::write(root.join("sh").join(n).join("x.fs"), r#"/*{"ISFVSN": "2", "INPUTS": [{"NAME": "level", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 2.0}, {"NAME": "tint", "TYPE": "color", "DEFAULT": [0, 1, 0, 1]}]}*/
-void main() { gl_FragColor = vec4(level); }"#).unwrap();
-        }
-        let groups = vec![laterna_core::show_config::Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
-        let show = super::super::show::tests::show_in_memory(&root, groups).0;
-        let view = Arc::new(Mutex::new(MeView { brightness: 1.0, keys: vec![Default::default(), Default::default()], ..Default::default() }));
-        let (tx, rx) = channel();
-        let s = Surface {
-            mes: vec![Me { name: "LED".into(), view: view.clone() }],
-            active: Arc::new(AtomicUsize::new(0)),
-            show,
-            acts: tx,
-            view: Default::default(),
-            shift: false,
-            held: None,
-            stored: None,
-            faders: Default::default(),
-            bound: None,
-            leds: HashMap::new(),
-        };
-        (s, rx, view, root)
-    }
+    use laterna_core::handle::{pair, Owner};
+    use laterna_core::show_state::ShowState;
+    use laterna_core::snapshot::{KeyLayerView, MeSnapshot, MeView, Param, SceneInfo};
 
     use super::pad_note as pad;
 
+    fn scene(id: &str) -> Scene {
+        Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, file: Default::default() }
+    }
+
+    /// Two shaders (each with the sound's intensity, a "level" slider 0..2 and a colour), one ME with two key layers.
+    fn show(state: ShowState) -> Snapshot {
+        let params = vec![
+            Param { name: "@audio".into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: json!(1.0) },
+            Param { name: "level".into(), label: "level".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: json!(0.0) },
+            Param { name: "tint".into(), label: "tint".into(), kind: ParamKind::Color, default: json!([0, 1, 0, 1]) },
+        ];
+        let info = SceneInfo { params, hues: json!({"tint": 0.33}).as_object().unwrap().clone(), ..Default::default() };
+        let view = MeView { brightness: 1.0, keys: vec![KeyLayerView::default(), KeyLayerView::default()], ..Default::default() };
+        Snapshot {
+            mes: vec![MeSnapshot { name: "LED".into(), view, ..Default::default() }],
+            scenes: Arc::new(vec![scene("sh/a"), scene("sh/b")]),
+            info: vec![info.clone(), info],
+            state: Arc::new(state),
+            ..Default::default()
+        }
+    }
+
+    fn surface() -> (Surface, Owner) {
+        let (h, owner) = pair();
+        owner.publish(show(ShowState::default()));
+        (Surface::new(h), owner)
+    }
+
+    fn sel(owner: &Owner, id: Option<&str>) {
+        owner.publish(show(ShowState { sel: id.map(String::from), ..Default::default() }));
+    }
+
+    fn sent(owner: &Owner) -> Vec<Command> {
+        owner.commands().collect()
+    }
+
     #[test]
     fn pads_and_buttons_act() {
-        let (mut s, rx, _, root) = surface("pads");
-        let ids: Vec<String> = s.show.catalog.scenes().iter().map(|e| e.id.clone()).collect();
+        let (mut s, owner) = surface();
+        let me = |c| Command::Me(MeId(0), c);
+        let select = |id: &str| Command::Show(ShowCommand::Select(Some(id.into())));
         s.midi(&[0x90, pad(ROW_PGM, 1), 127]);
-        assert_eq!(rx.try_recv().unwrap(), (Some(0), Action::Program(1), Some(ids[1].clone())));
-        assert_eq!(s.show.state.sel().as_deref(), Some(ids[1].as_str()), "switching selects");
+        assert_eq!(sent(&owner), [select("sh/b"), me(MeCommand::Program("sh/b".into()))], "switching selects");
         s.midi(&[0x90, pad(ROW_PVW, 0), 127]);
-        assert_eq!(rx.try_recv().unwrap().1, Action::CueIndex(0));
+        assert_eq!(sent(&owner)[1], me(MeCommand::Cue("sh/a".into())));
         s.midi(&[0x90, pad(ROW_SEL, 1), 127]);
-        assert_eq!(s.show.state.sel().as_deref(), Some(ids[1].as_str()), "SEL is the shared one");
+        assert_eq!(sent(&owner), [select("sh/b")], "SEL is the shared one");
+        sel(&owner, Some("sh/b"));
         s.midi(&[0x90, pad(ROW_SEL, 1), 127]);
-        assert_eq!(s.show.state.sel(), None, "again: none");
-        s.show.state.set_sel(Some(ids[0].clone()));
+        assert_eq!(sent(&owner), [Command::Show(ShowCommand::Select(None))], "again: none");
         s.midi(&[0x90, pad(ROW_PGM, 5), 127]);
-        assert!(rx.try_recv().is_err(), "an empty column does nothing");
+        assert!(sent(&owner).is_empty(), "an empty column does nothing");
         s.midi(&[0x90, pad(ROW_KEY, 0), 127]);
-        assert!(rx.try_recv().is_err(), "a background has no button on the key rows");
+        assert!(sent(&owner).is_empty(), "a background has no button on the key rows");
         s.midi(&[0x90, CUT, 127]);
-        assert_eq!(rx.try_recv().unwrap().1, Action::Cut);
+        assert_eq!(sent(&owner), [me(MeCommand::Cut)]);
+        s.midi(&[0x90, TAP, 127]);
+        assert_eq!(sent(&owner), [Command::Show(ShowCommand::Beat(BeatCommand::Tap))]);
         s.midi(&[0x90, SCENE, 127]);
-        assert_eq!(rx.try_recv().unwrap(), (None, Action::SelectMe(0), None));
+        assert_eq!(sent(&owner), [Command::Show(ShowCommand::ActiveMe(MeId(0)))]);
         s.midi(&[0x90, SCENE + 1, 127]);
-        assert!(rx.try_recv().is_err(), "there is one ME");
-        // the buttons over the faders: the beat for that value, with Shift the keys
-        s.midi(&[0x90, TRACK, 127]);
-        assert!(s.show.state.follows(&ids[0]).is_empty(), "the intensity itself follows nothing");
+        assert!(sent(&owner).is_empty(), "there is one ME");
+        // the buttons over the faders: what the value follows, with Shift the keys
         s.midi(&[0x90, TRACK + 1, 127]);
-        assert!(rx.try_recv().is_err());
-        assert_eq!(s.show.state.follows(&ids[0])["level"]["mode"], "beat");
-        s.midi(&[0x90, TRACK + 1, 127]);
-        assert_eq!(s.show.state.follows(&ids[0])["level"]["band"], "bass");
-        s.midi(&[0x90, TRACK + 1, 127]);
-        assert!(s.show.state.follows(&ids[0]).is_empty());
+        assert_eq!(sent(&owner), [Command::Values("sh/b".into(), ValueCommand::NextFollow { name: "level".into() })]);
         s.midi(&[0x90, SHIFT, 127]);
         s.midi(&[0x90, TRACK + 1, 127]);
         s.midi(&[0x80, SHIFT, 0]);
-        assert_eq!(rx.try_recv().unwrap().1, Action::KeyAuto(1));
-        // another layer: empty until the second patch is put there
+        assert_eq!(sent(&owner), [me(MeCommand::Key(1, KeyCommand::Auto))]);
+        // another layer: empty until a scene is put there
         s.midi(&[0x90, pad(ROW_LAYER, 1), 127]);
-        assert_eq!(s.show.state.layer("LED"), 1);
+        assert_eq!(sent(&owner), [Command::Show(ShowCommand::Layer(MeId(0), 1))]);
+        let mut snap = show(ShowState::default());
+        snap.mes[0].layer = 1;
+        owner.publish(snap.clone());
         s.midi(&[0x90, pad(ROW_PVW, 2), 127]);
-        assert!(rx.try_recv().is_err());
-        s.show.state.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}, "layers": {"LED": {"cols": 8, "slots": [[], [null, null, ids[1]]]}}})).unwrap();
+        assert!(sent(&owner).is_empty());
+        let mut state = ShowState::default();
+        state.set_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "layers": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
+        snap.state = Arc::new(state);
+        owner.publish(snap);
         s.midi(&[0x90, pad(ROW_PVW, 2), 127]);
-        assert_eq!(rx.try_recv().unwrap().1, Action::CueIndex(1));
-        s.show.state.set_sel(Some(ids[0].clone()));
-        // presets of the SEL patch (scene 0): Shift + pad stores, pad recalls
+        assert_eq!(sent(&owner)[1], me(MeCommand::Cue("sh/b".into())));
+    }
+
+    #[test]
+    fn presets_of_the_sel_scene() {
+        let (mut s, owner) = surface();
+        let values = |c| Command::Values("sh/a".into(), c);
+        s.midi(&[0x90, pad(ROW_PRESETS, 2), 127]);
+        assert!(sent(&owner).is_empty(), "no SEL scene: nothing");
+        sel(&owner, Some("sh/a"));
+        // Shift + pad stores
         s.midi(&[0x90, SHIFT, 127]);
         s.midi(&[0x90, pad(ROW_PRESETS, 2), 127]);
         s.midi(&[0x80, SHIFT, 0]);
-        assert!(s.show.state.presets(&ids[0])[2]);
-        // held: stores too; let go early: recalls
+        assert_eq!(sent(&owner), [values(ValueCommand::StorePreset(3))]);
+        // held: stores too
         s.midi(&[0x90, pad(ROW_PRESETS, 4), 127]);
         s.held();
-        assert!(!s.show.state.presets(&ids[0])[4], "not yet");
+        assert!(sent(&owner).is_empty(), "not yet");
         s.held.as_mut().unwrap().2 -= HOLD;
         s.held();
         s.midi(&[0x80, pad(ROW_PRESETS, 4), 0]);
-        assert!(s.show.state.presets(&ids[0])[4]);
-        s.show.controls.set_param(&ids[0], "level", json!(1.5));
-        s.midi(&[0x90, pad(ROW_PRESETS, 4), 127]);
-        assert_eq!(s.show.state.values(&ids[0])["level"], json!(1.5), "on letting go");
-        s.midi(&[0x90, pad(ROW_PRESETS, 4), 0]);
-        assert_ne!(s.show.state.values(&ids[0]).get("level"), Some(&json!(1.5)), "recalled");
-        // the second row: 8 to 14; at the right the randomizer, below it reset
-        s.midi(&[0x90, SHIFT, 127]);
+        assert_eq!(sent(&owner), [values(ValueCommand::StorePreset(5))]);
+        // let go early: recalls, if it holds something
         s.midi(&[0x90, pad(ROW_PRESETS + 1, 0), 127]);
-        s.midi(&[0x90, pad(ROW_PRESETS + 1, 6), 127]);
-        s.midi(&[0x80, SHIFT, 0]);
-        assert_eq!(s.show.state.presets(&ids[0]), std::array::from_fn(|k| [2, 4, 7, 13].contains(&k)));
+        s.midi(&[0x80, pad(ROW_PRESETS + 1, 0), 0]);
+        assert!(sent(&owner).is_empty(), "an empty slot");
+        let mut state = ShowState { sel: Some("sh/a".into()), ..Default::default() };
+        state.store_preset("sh/a", 8, Default::default());
+        owner.publish(show(state));
+        s.midi(&[0x90, pad(ROW_PRESETS + 1, 0), 127]);
+        assert!(sent(&owner).is_empty(), "on letting go");
+        s.midi(&[0x90, pad(ROW_PRESETS + 1, 0), 0]);
+        assert_eq!(sent(&owner), [values(ValueCommand::RecallPreset(8))]);
+        // at the right the randomizer, below it reset
         s.midi(&[0x90, pad(ROW_PRESETS, 7), 127]);
-        assert!(s.show.state.values(&ids[0]).contains_key("level"));
         s.midi(&[0x90, pad(ROW_PRESETS + 1, 7), 127]);
-        assert!(s.show.state.values(&ids[0]).is_empty(), "the defaults");
-        assert_eq!(s.show.state.presets(&ids[0]).iter().filter(|p| **p).count(), 4, "the presets stay");
-        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(sent(&owner), [values(ValueCommand::Randomize), values(ValueCommand::Reset)]);
     }
 
-    /// A fader takes over once it reaches the value; then it sets it. Another SEL patch lets go of it.
+    /// A fader takes over once it reaches the value; then it sets it. Another SEL scene lets go of it.
     #[test]
     fn faders_pick_up() {
-        let (mut s, rx, _view, root) = surface("faders");
-        let id = s.show.catalog.scenes()[0].id.clone();
-        s.show.state.set_sel(Some(id.clone()));
-        let level = |s: &Surface| s.show.state.values(&id).get("level").and_then(|v| v.as_f64());
+        let (mut s, owner) = surface();
+        sel(&owner, Some("sh/a"));
+        let set = |name: &str, v: f64| Command::Values("sh/a".into(), ValueCommand::Set { name: name.into(), value: json!(v) });
         // level is 0 (of 0..2): the fader at the top does nothing
         s.midi(&[0xB0, FADER + 1, 127]);
-        assert_eq!(level(&s), None);
         s.midi(&[0xB0, FADER + 1, 64]);
-        assert_eq!(level(&s), None, "not there yet");
+        assert!(sent(&owner).is_empty(), "not there yet");
         s.midi(&[0xB0, FADER + 1, 0]);
-        assert_eq!(level(&s), Some(0.0), "crossed the value: caught");
+        assert_eq!(sent(&owner), [set("level", 0.0)], "crossed the value: caught");
         s.midi(&[0xB0, FADER + 1, 127]);
-        assert_eq!(level(&s), Some(2.0), "the range");
-        // the first one: how strongly the sound moves the patch, for every patch
+        assert_eq!(sent(&owner), [set("level", 2.0)], "the range");
+        // the first one: how strongly the sound moves the scene
         s.midi(&[0xB0, FADER, 0]);
         s.midi(&[0xB0, FADER, 127]);
-        assert_eq!(s.show.state.values(&id)[super::super::source_thread::AUDIO], json!(2.0));
-        // a colour: its hue; caught at green, up to blue
+        assert_eq!(sent(&owner), [set("@audio", 2.0)]);
+        // a colour: its hue, caught where it is
         s.midi(&[0xB0, FADER + 2, 0]);
-        s.midi(&[0xB0, FADER + 2, 80]);
-        let c = s.show.state.values(&id)["tint"].clone();
-        assert!(c[2].as_f64().unwrap() > 0.95 && c[0].as_f64().unwrap() < 0.1, "{}", c);
-        s.midi(&[0xB0, FADER + 2, 127]);
-        assert_eq!(s.show.state.values(&id)["tint"], json!([1.0, 1.0, 1.0, 1.0]), "still caught, white at the top");
+        s.midi(&[0xB0, FADER + 2, 64]);
+        assert_eq!(sent(&owner), [Command::Values("sh/a".into(), ValueCommand::Hue { name: "tint".into(), pos: 64.0 / 127.0 })]);
         // the master fader: the ME's brightness (1.0), caught at the top
         s.midi(&[0xB0, FADER + 8, 30]);
-        assert!(rx.try_recv().is_err());
+        assert!(sent(&owner).is_empty());
         s.midi(&[0xB0, FADER + 8, 127]);
-        assert_eq!(rx.try_recv().unwrap().1, Action::Brightness(1.0));
-        // another SEL patch: its faders let go, the master stays
-        s.show.state.set_sel(Some(s.show.catalog.scenes()[1].id.clone()));
+        assert_eq!(sent(&owner), [Command::Me(MeId(0), MeCommand::Brightness(1.0))]);
+        // another SEL scene: its faders let go, the master stays
+        sel(&owner, Some("sh/b"));
         s.midi(&[0xB0, FADER + 1, 100]);
-        assert!(s.show.state.values(&s.show.catalog.scenes()[1].id).is_empty(), "let go");
+        assert!(sent(&owner).is_empty(), "let go");
         s.midi(&[0xB0, FADER + 8, 100]);
-        assert!(rx.try_recv().is_ok(), "the brightness fader still holds");
-        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(sent(&owner).len(), 1, "the brightness fader still holds");
+    }
+
+    /// What the page shows of it goes out once, when it changes.
+    #[test]
+    fn the_page_sees_the_faders() {
+        let (mut s, owner) = surface();
+        sel(&owner, Some("sh/a"));
+        s.connected("APC mini mk2 Control");
+        let v = s.view().unwrap();
+        let faders: Vec<FaderView> = s.targets(&v).iter().map(|t| FaderView { label: t.as_ref().map_or(String::new(), |t| t.label()), value: t.as_ref().map_or(0.0, |t| t.norm()), hw: None, caught: false }).collect();
+        s.publish(ControllerView { device: s.device.clone(), me: "LED".into(), layer: 0, sel: Some("sh/a".into()), faders: faders.clone() });
+        s.publish(ControllerView { device: s.device.clone(), me: "LED".into(), layer: 0, sel: Some("sh/a".into()), faders });
+        let c = sent(&owner);
+        assert_eq!(c.len(), 1);
+        let Command::Show(ShowCommand::Controller(view)) = &c[0] else { panic!() };
+        assert_eq!((view.faders[1].label.as_str(), view.faders[8].label.as_str()), ("level", "brightness"));
+        s.disconnected();
+        assert_eq!(sent(&owner), [Command::Show(ShowCommand::Controller(ControllerView::default()))]);
     }
 }

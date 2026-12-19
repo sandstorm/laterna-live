@@ -10,9 +10,9 @@ use std::fmt::Write;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use super::me::MeView;
-use super::show::Show;
-use super::{web, Action};
+use laterna_core::catalog::Scene;
+use laterna_core::command::{MeCommand, SceneId};
+use laterna_core::snapshot::Snapshot;
 use laterna_algo_frametime::{Cost, Load};
 
 const SETTLE: Duration = Duration::from_millis(1500);
@@ -66,14 +66,14 @@ pub struct Measure {
 
 pub enum Next {
     Wait,
-    Act(Action, String),
+    Command(MeCommand),
     Say(String),
     Done,
 }
 
 impl Measure {
-    pub fn new(me: usize, settings: Settings, show: &Show) -> Result<Measure, String> {
-        let ids: Vec<String> = show.catalog.scenes().iter().map(|e| e.id.clone()).filter(|id| settings.only.is_empty() || settings.only.iter().any(|o| id.contains(o.as_str()))).collect();
+    pub fn new(me: usize, settings: Settings, scenes: &[Scene]) -> Result<Measure, String> {
+        let ids: Vec<String> = scenes.iter().map(|e| e.id.clone()).filter(|id| settings.only.is_empty() || settings.only.iter().any(|o| id.contains(o.as_str()))).collect();
         if ids.is_empty() {
             return Err(format!("measure: no patch matches {}", settings.only.join(", ")));
         }
@@ -97,9 +97,11 @@ impl Measure {
         Next::Say(text)
     }
 
-    /// Called every UI frame with the ME's state.
-    pub fn step(&mut self, v: &MeView, show: &Show) -> Next {
+    /// Called every UI frame with the show as last published.
+    pub fn step(&mut self, s: &Snapshot) -> Next {
         let Some(id) = self.ids.get(self.at).cloned() else { return Next::Done };
+        let Some(v) = s.mes.get(self.me).map(|m| &m.view) else { return Next::Wait };
+        let info = s.scene(&id).map(|(_, i)| i);
         if let Some(e) = &v.error {
             self.ids.truncate(self.at + 1);
             return self.finish(Err(format!("the ME stopped: {}", e)), String::new());
@@ -109,19 +111,19 @@ impl Measure {
         match &mut self.phase {
             None => {
                 self.phase = Some(Phase::Loading(now, false));
-                Next::Act(Action::Program(0), id)
+                Next::Command(MeCommand::Program(SceneId(id)))
             }
             Some(Phase::Loading(since, cued)) => {
                 // (measured again right after itself: it is still on, and settles again)
                 let on_air = here(v.pgm.as_ref().map(|p| &p.0));
                 if on_air && !*cued {
                     *cued = true;
-                    return Next::Act(Action::CueIndex(0), id);
+                    return Next::Command(MeCommand::Cue(SceneId(id)));
                 }
                 if on_air && v.loading.is_empty() && here(v.pvw.as_ref().map(|p| &p.0)) {
                     self.phase = Some(Phase::Settling(now));
                 } else if now - *since > LOAD_LIMIT || (!on_air && now - *since > Duration::from_secs(1) && v.loading.is_empty()) {
-                    let why = show.sources.note(&id).unwrap_or("did not go on air".into());
+                    let why = info.and_then(|i| i.note.clone()).unwrap_or("did not go on air".into());
                     return self.finish(Err(why), String::new());
                 }
                 Next::Wait
@@ -134,10 +136,10 @@ impl Measure {
             }
             Some(Phase::Measuring(since, seconds, drops, samples)) => {
                 if v.drops.seconds_seen != *seconds {
-                    if let (Some(w), Some((cost, true))) = (&v.timing, show.costs.get(&id)) {
+                    if let (Some(w), Some((cost, true))) = (&v.timing, info.and_then(|i| i.cost)) {
                         let mixer = w.gpu.iter().flatten().sum::<f32>() * w.fps;
                         let gpu = (cost.gpu_ms.unwrap_or(0.0) * cost.fps + mixer) / 1000.0;
-                        if let Some(load) = web::load(v, &cost, show.state.per_frame().cap(&id).fps, gpu) {
+                        if let Some(load) = v.load(&cost, s.per_frame.cap(&id).fps, gpu) {
                             samples.push(Sample { fps: cost.fps, dropped: v.drops.total - *drops, cost, load });
                         }
                     }

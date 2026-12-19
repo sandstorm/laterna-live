@@ -10,12 +10,13 @@ use std::time::SystemTime;
 
 use laterna_content::{Param, ParamKind};
 use laterna_core::catalog::Catalog;
+use laterna_core::command::BeatCommand;
 use laterna_core::show_state::{Values, PRESETS};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 
 use super::beat::{Beat, Ends, Follow};
-use super::images::{for_content, Cached};
+use laterna_core::show_state::for_content;
 use super::source_thread::{Kind, SourceThread, Status, AUDIO};
 use super::sources::SourceRegistry;
 use super::state::State;
@@ -184,9 +185,9 @@ impl Controls {
         }
     }
 
-    /// A message to the beat; its settings are kept.
-    pub fn beat_message(&self, v: &Value) {
-        if let Some(b) = self.beat.message(v) {
+    /// A command to the beat; its settings are kept.
+    pub fn beat(&self, c: BeatCommand) {
+        if let Some(b) = self.beat.command(c) {
             self.state.change(|s| s.beat = Some(b));
         }
     }
@@ -295,6 +296,30 @@ impl Controls {
     }
 }
 
+/// How old an answer about a file may be.
+const LOOK: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// What was found in the file system, by key, looked at again after LOOK (the page asks many times a second).
+struct Cached<T>(Mutex<HashMap<String, (std::time::Instant, T)>>);
+
+impl<T> Default for Cached<T> {
+    fn default() -> Self {
+        Cached(Default::default())
+    }
+}
+
+impl<T: Clone> Cached<T> {
+    fn get(&self, key: &str, look: impl FnOnce() -> T) -> T {
+        if let Some((_, v)) = self.0.lock().get(key).filter(|(t, _)| t.elapsed() < LOOK) {
+            return v.clone();
+        }
+        // (not under the lock: a slow disk holds up this caller only)
+        let v = look();
+        self.0.lock().insert(key.to_string(), (std::time::Instant::now(), v.clone()));
+        v
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,8 +401,8 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert!(show.state.follows("sh/glow").is_empty(), "stored before it was animated");
         controls.recall_preset("sh/glow", 4);
         assert_eq!(show.state.follows("sh/glow")["level"], up);
-        controls.beat_message(&json!({"attack": 0.5}));
-        show.state.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
+        controls.beat(BeatCommand::Settings(json!({"attack": 0.5})));
+        show.state.set_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
         assert_eq!(show.state.to_json()["beat"]["attack"], json!(0.5));
         assert_eq!(show.state.follows("sh/glow")["level"], up, "a layout from the page keeps it");
         controls.set_follow("sh/glow", "level", &Value::Null).unwrap();
@@ -420,7 +445,7 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(v["on"], json!(true), "bools stay");
 
         // kept in the state (the store writes it); a layout from the page keeps them
-        show.state.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
+        show.state.set_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
         controls.set_param("sh/glow", "level", json!(0.25));
         assert_eq!(store.saved().params["sh/glow"]["level"], json!(0.25));
         assert!(store.saved().presets["sh/glow"].contains_key("3"));

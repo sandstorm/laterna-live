@@ -8,7 +8,8 @@
 
 use std::time::{Duration, Instant};
 
-use super::route::{Route, Sink};
+use super::route::Sink;
+use laterna_core::command::IdentifyAsk;
 use laterna_base_gl::{self as gl, Gl, GLuint};
 use laterna_base_gl::RenderTarget;
 use laterna_base_media::pixelfont::{glyph, text};
@@ -26,15 +27,6 @@ fn dark(time: f64) -> bool {
     time.rem_euclid(FLASH) >= FLASH - DARK
 }
 
-/// An output that shows it: its route, and the page's words for it (name, connection).
-#[derive(Clone, PartialEq, Debug)]
-pub struct Ask {
-    pub route: Route,
-    pub lines: [String; 2],
-    /// it flashes (IDENTIFY: which one of these screens is it?)
-    pub flash: bool,
-}
-
 struct Shown {
     sink: Sink,
     flash: bool,
@@ -45,7 +37,7 @@ struct Shown {
 
 #[derive(Default)]
 pub struct Identify {
-    asked: Vec<Ask>,
+    asked: Vec<IdentifyAsk>,
     /// the frame rate in the pictures (a card in another mode has it only once it is open again)
     fps: f64,
     shown: Vec<Shown>,
@@ -54,10 +46,10 @@ pub struct Identify {
 
 impl Identify {
     /// These outputs of the ME show it now (none: all show their feeds again).
-    pub fn set(&mut self, g: &Gl, asked: Vec<Ask>, (w, h): (i32, i32), fps: f64) -> Result<(), String> {
+    pub fn set(&mut self, g: &Gl, asked: Vec<IdentifyAsk>, (w, h): (i32, i32), fps: f64) -> Result<(), String> {
         self.until = Some(Instant::now() + LASTS);
         // (the same pictures: only which of them flash)
-        let same = |a: &Ask, b: &Ask| (&a.route, &a.lines) == (&b.route, &b.lines);
+        let same = |a: &IdentifyAsk, b: &IdentifyAsk| (&a.route, &a.lines) == (&b.route, &b.lines);
         if asked.len() == self.asked.len() && asked.iter().zip(&self.asked).all(|(a, b)| same(a, b)) && fps == self.fps {
             for (s, a) in self.shown.iter_mut().zip(&asked) {
                 s.flash = a.flash;

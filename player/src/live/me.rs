@@ -40,7 +40,8 @@ use super::source_thread::{catch, SourceThread, Status};
 use super::reopen::{Cards, Reopen};
 use super::route::{Feed, Route, Sink};
 pub use laterna_core::show_config::{MeConfig, MeSpec};
-use super::Action;
+use laterna_core::command::{IdentifyAsk, KeyCommand, MeCommand, SceneId};
+pub use laterna_core::snapshot::{KeyLayerView, MeView};
 
 /// Opens the outputs of these routes (none of them a window), in their order (main.rs; the DeckLink devices of
 /// one call start on the same frame).
@@ -173,9 +174,7 @@ impl OutSurface {
 }
 
 pub enum Cmd {
-    Act(Action),
-    /// an action naming the patch with this id (resolved here: catalog indexes change with a rescan)
-    ActOn(String, Action),
+    Me(MeCommand),
     /// a patch was saved in the editor: its id ("pgm:" first: reload it on air too)
     Saved(String),
     /// a value edited in the editor (a content param, e.g. "port/<op>/<port>") for the copies of `patch` here;
@@ -188,79 +187,12 @@ pub enum Cmd {
     /// a new routing (all MEs' routes; the ME takes its own), one step of apply_routes; answers when done
     Route(Vec<Route>, RoutePhase, Sender<Result<(), String>>),
     /// these outputs (the ME takes its own) show the test image instead of their feeds; asked again all the time
-    Identify(Vec<super::identify::Ask>),
+    Identify(Vec<IdentifyAsk>),
     Quit,
 }
 
 /// the stages whose GPU time an ME measures
 const GPU_STAGES: [Stage; 3] = [Stage::Compose, Stage::Outputs, Stage::Multiview];
-
-
-/// What the UI shows of a downstream key.
-#[derive(Clone, Default)]
-pub struct KeyLayerView {
-    /// its patch
-    pub src: Option<String>,
-    /// on air (or fading on)
-    pub on: bool,
-    /// 0..1 now
-    pub level: f64,
-    pub tie: bool,
-    pub rate: f64,
-}
-
-/// What the UI shows of an ME (the ME thread writes it every frame).
-#[derive(Clone, Default)]
-pub struct MeView {
-    /// the selected scene (catalog index)
-    pub sel: usize,
-    pub pgm: Option<(String, f64)>,
-    pub pvw: Option<(String, f64, bool)>,
-    pub mix: Option<f64>,
-    pub rate: f64,
-    pub ftb: f64,
-    pub ftb_on: bool,
-    /// the ME's brightness 0..1
-    pub brightness: f64,
-    /// automix takes another background every so many beats (0: off)
-    pub automix: u16,
-    /// the last second's frame timing
-    pub timing: Option<timing::TimeWindowStats>,
-    /// the frame rate the ME aims at
-    pub target_fps: f64,
-    /// the output window's display refreshes at this rate, which does not fit the frame rate
-    pub wrong_hz: Option<f64>,
-    pub fps: f64,
-    /// when a save in the editor last reloaded the patch on PVW (the multiview shows RELOADED for a while)
-    pub reloaded: Option<Instant>,
-    /// patches loading (in the background)
-    pub loading: Vec<String>,
-    /// pictures that did not come, over the last minute
-    pub drops: timing::Drops,
-    /// the time between two frames, ms: the show's, or the display's if the output window sets the pace
-    pub pace_ms: f64,
-    /// a DeckLink card sets the pace: the outputs stage mostly waits for it
-    pub clocked: bool,
-    /// the window's display refreshes at this rate, which the ME's frames do not divide evenly
-    pub uneven_hz: Option<f64>,
-    /// the ME stopped: why
-    pub error: Option<String>,
-    /// what is wrong now while the ME goes on: crashed patches it shows, failed outputs, a crash of its own
-    pub warnings: Vec<String>,
-    /// its failed outputs and why
-    pub down: Vec<(Route, String)>,
-    /// seconds until they are tried again (0: trying)
-    pub retry_in: u64,
-    pub keys: Vec<KeyLayerView>,
-}
-
-impl MeView {
-    /// What is on program and preview, once nothing is loading (None: not settled, or both black).
-    pub fn on(&self) -> Option<laterna_core::show_state::LastOn> {
-        let on = (self.pgm.as_ref().map(|p| p.0.clone()), self.pvw.as_ref().map(|p| p.0.clone()));
-        (self.loading.is_empty() && on != (None, None)).then_some(on)
-    }
-}
 
 /// The ME's frames for the UI: triple-buffered (slots.rs; the slot's flag: it has a preview).
 pub struct Frames {
@@ -620,7 +552,6 @@ struct Me {
     gl: OffscreenGlContext,
     width: i32,
     height: i32,
-    sel: usize,
     auto: Option<Instant>,
     ftb_on: bool,
     ftb: f64,
@@ -756,7 +687,6 @@ impl Me {
             gl,
             width,
             height,
-            sel: 0,
             auto: None,
             ftb_on: false,
             ftb: 0.0,
@@ -950,29 +880,17 @@ impl Me {
     /// The commands waiting, and automix's next move; true: quit.
     fn commands(&mut self, rx: &Receiver<Cmd>) -> bool {
         for c in rx.try_iter() {
-            let c = match c {
-                Cmd::ActOn(id, a) => match self.index_of(&id) {
-                    Some(i) => Cmd::Act(a.with_index(i)),
-                    None => {
-                        self.say(format!("{}: no such patch (rescanned?)", id));
-                        continue;
-                    }
-                },
-                c => c,
-            };
             match c {
-                Cmd::Act(a) => {
+                Cmd::Me(c) => {
                     if let Some(m) = &mut self.automix {
-                        match a {
-                            Action::Cut | Action::Auto | Action::Program(_) => m.operator_took(),
-                            Action::Cue | Action::CueIndex(_) => m.operator_cued(),
+                        match c {
+                            MeCommand::Cut | MeCommand::Auto | MeCommand::Program(_) => m.operator_took(),
+                            MeCommand::Cue(_) => m.operator_cued(),
                             _ => {}
                         }
                     }
-                    self.act(a)
+                    self.act(c)
                 }
-                // resolved above
-                Cmd::ActOn(..) => {}
                 Cmd::Saved(name) => self.reload_saved(&name),
                 Cmd::Edit { patch, param, value, on_air } => self.edit_value(&patch, &param, value, on_air),
                 Cmd::Fps(fps) => {
@@ -1129,7 +1047,6 @@ impl Me {
         let warnings = self.warnings();
         let mix = self.auto.map(|t| (t.elapsed().as_secs_f64() / self.rate.max(1e-6)).min(1.0));
         let mut v = self.view.lock().unwrap();
-        v.sel = self.sel;
         v.pgm = self.pgm.as_ref().map(|s| (s.name.clone(), s.ms()));
         v.pvw = self.pvw.as_ref().map(|s| (s.name.clone(), s.ms(), s.held()));
         v.loading = self.loading.iter().map(|(s, _)| s.name.clone()).collect();
@@ -1438,26 +1355,27 @@ impl Me {
         }
     }
 
-    fn act(&mut self, a: Action) {
-        let n = self.scenes.len();
-        match a {
-            Action::Up => self.sel = (self.sel + n - 1) % n.max(1),
-            Action::Down => self.sel = (self.sel + 1) % n.max(1),
-            Action::Select(i) => self.sel = i.min(n.saturating_sub(1)),
-            Action::Cue => self.cue(self.sel),
-            Action::CueIndex(i) => {
-                if i < n {
-                    self.sel = i;
+    /// An operator's command. A scene that is not in the catalog (gone with a rescan) is said and left out.
+    fn act(&mut self, c: MeCommand) {
+        let scene = |b: &Me, id: &SceneId| {
+            let i = b.index_of(id.as_str());
+            if i.is_none() {
+                b.say(format!("{}: no such scene (rescanned?)", id.as_str()));
+            }
+            i
+        };
+        match c {
+            MeCommand::Cue(id) => {
+                if let Some(i) = scene(self, &id) {
                     self.cue(i);
                 }
             }
-            Action::Program(i) => {
-                if i < n {
-                    self.sel = i;
+            MeCommand::Program(id) => {
+                if let Some(i) = scene(self, &id) {
                     self.program(i);
                 }
             }
-            Action::Cut => {
+            MeCommand::Cut => {
                 if self.auto.is_some() {
                     // the running AUTO ends at once (its tied keys too)
                     self.say("CUT");
@@ -1474,7 +1392,7 @@ impl Me {
                     }
                 }
             }
-            Action::Auto => {
+            MeCommand::Auto => {
                 if self.auto.is_none() && (self.pvw.is_some() || self.tied()) {
                     if self.rate <= 0.0 {
                         self.cut_tied();
@@ -1498,7 +1416,32 @@ impl Me {
                     }
                 }
             }
-            Action::KeyArm(k, i) if k < self.keys.len() && i < n => {
+            MeCommand::Key(k, _) if k >= self.keys.len() => {}
+            MeCommand::Key(k, c) => self.key(k, c, scene),
+            MeCommand::Brightness(b) => self.brightness = (b as f64).clamp(0.0, 1.0),
+            MeCommand::Ftb => {
+                self.ftb_on = !self.ftb_on;
+                self.say(if self.ftb_on { "FTB: to black" } else { "FTB: back" });
+            }
+            MeCommand::RateUp => self.rate = (self.rate + 0.25).min(10.0),
+            MeCommand::RateDown => self.rate = (self.rate - 0.25).max(0.0),
+            MeCommand::Automix(every) => {
+                let every = every.unwrap_or(if self.automix.is_some() { 0 } else { AUTOMIX_BEATS });
+                match &mut self.automix {
+                    _ if every == 0 => self.automix = None,
+                    Some(m) => m.every = every,
+                    None => self.automix = Some(Automix::new(every, self.pvw.is_some())),
+                }
+                self.say(if every == 0 { "automix off".to_string() } else { format!("automix: another background every {} beats", every) });
+            }
+        }
+    }
+
+    /// A command to key layer `k` (there is one).
+    fn key(&mut self, k: usize, c: KeyCommand, scene: impl Fn(&Me, &SceneId) -> Option<usize>) {
+        match c {
+            KeyCommand::Arm(id) => {
+                let Some(i) = scene(self, &id) else { return };
                 // the key's source: armed for the next take (tapped again: disarmed)
                 let name = self.scenes[i].id.clone();
                 let loading = self.loading.iter().any(|(s, d)| *d == Dest::KeyLayer(k) && s.name == name);
@@ -1511,20 +1454,21 @@ impl Me {
                     self.keys[k].tie |= !again;
                 }
             }
-            Action::KeySource(k, i) if k < self.keys.len() && i < n => {
+            KeyCommand::Source(id) => {
+                let Some(i) = scene(self, &id) else { return };
                 let name = &self.scenes[i].id;
                 let same = runs(&self.keys[k].src, name);
                 if !same && !self.loading.iter().any(|(s, d)| *d == Dest::KeyLayer(k) && &s.name == name) {
                     self.load(i, Dest::KeyLayer(k), false);
                 }
             }
-            Action::KeyCut(k) if k < self.keys.len() => {
+            KeyCommand::Cut => {
                 self.keys[k].cut();
                 self.keys[k].tie = false;
                 self.start_keys();
                 self.say(format!("KEY {} {}", k + 1, if self.keys[k].on { "on air" } else { "off" }));
             }
-            Action::KeyAuto(k) if k < self.keys.len() => {
+            KeyCommand::Auto => {
                 let d = &mut self.keys[k];
                 if d.fade.is_none() {
                     d.auto(d.rate);
@@ -1533,40 +1477,9 @@ impl Me {
                     self.say(format!("KEY {} AUTO {:.2} s ({})", k + 1, self.keys[k].rate, if self.keys[k].on { "on" } else { "off" }));
                 }
             }
-            Action::KeyTie(k) if k < self.keys.len() => self.keys[k].tie = !self.keys[k].tie,
-            Action::KeyRate(k, up) if k < self.keys.len() => {
-                let d = &mut self.keys[k];
-                d.rate = if up { (d.rate + 0.25).min(10.0) } else { (d.rate - 0.25).max(0.0) };
-            }
-            Action::Brightness(b) => self.brightness = (b as f64).clamp(0.0, 1.0),
-            Action::Ftb => {
-                self.ftb_on = !self.ftb_on;
-                self.say(if self.ftb_on { "FTB: to black" } else { "FTB: back" });
-            }
-            Action::RateUp => self.rate = (self.rate + 0.25).min(10.0),
-            Action::RateDown => self.rate = (self.rate - 0.25).max(0.0),
-            Action::Rescan => {
-                let cur = self.scenes.get(self.sel).map(|e| e.id.clone());
-                match self.show.catalog.rescan() {
-                    Ok(n) => {
-                        self.scenes = self.show.catalog.scenes();
-                        self.sel = cur.and_then(|c| self.index_of(&c)).unwrap_or(0);
-                        self.say(format!("{} patches", n));
-                    }
-                    Err(e) => self.say(e),
-                }
-            }
-            Action::Automix(every) => {
-                let every = every.unwrap_or(if self.automix.is_some() { 0 } else { AUTOMIX_BEATS });
-                match &mut self.automix {
-                    _ if every == 0 => self.automix = None,
-                    Some(m) => m.every = every,
-                    None => self.automix = Some(Automix::new(every, self.pvw.is_some())),
-                }
-                self.say(if every == 0 { "automix off".to_string() } else { format!("automix: another background every {} beats", every) });
-            }
-            // UI actions
-            _ => {}
+            KeyCommand::Tie => self.keys[k].tie = !self.keys[k].tie,
+            KeyCommand::RateUp => self.keys[k].rate = (self.keys[k].rate + 0.25).min(10.0),
+            KeyCommand::RateDown => self.keys[k].rate = (self.keys[k].rate - 0.25).max(0.0),
         }
     }
 
@@ -1608,7 +1521,7 @@ impl Me {
     }
 
     /// What automix does now, if it is on and it is time.
-    fn automix_step(&mut self) -> Option<Action> {
+    fn automix_step(&mut self) -> Option<MeCommand> {
         let mut m = self.automix.take()?;
         let now = self.show.beat.now(self.show.beat.time());
         let loading = self.loading.iter().any(|(_, d)| matches!(d, Dest::Pvw { .. }));
@@ -1623,9 +1536,9 @@ impl Me {
             rate: self.rate,
         };
         let act = match m.step(sees) {
-            Some(Move::Cue) => self.another_background(m.takes).map(Action::CueIndex),
-            Some(Move::Cut) => Some(Action::Cut),
-            Some(Move::Auto) => Some(Action::Auto),
+            Some(Move::Cue) => self.another_background(m.takes).map(|i| MeCommand::Cue(SceneId(self.scenes[i].id.clone()))),
+            Some(Move::Cut) => Some(MeCommand::Cut),
+            Some(Move::Auto) => Some(MeCommand::Auto),
             None => None,
         };
         self.automix = Some(m);
@@ -2422,7 +2335,7 @@ mod tests {
             std::fs::read(&files[files.len() - 2]).unwrap()
         };
         let empty = last("two");
-        let ask = super::super::identify::Ask { route: png("two", "A", Feed::Keys), lines: ["PNG".into(), "two".into()], flash: false };
+        let ask = IdentifyAsk { route: png("two", "A", Feed::Keys), lines: ["PNG".into(), "two".into()], flash: false };
         for (_, tx) in &mes {
             tx.send(Cmd::Identify(vec![ask.clone()])).unwrap();
         }
@@ -2477,6 +2390,7 @@ mod tests {
         let show = test_show();
         let key = show.catalog.scenes().iter().position(|e| e.name.contains("-lt-")).unwrap();
         let id = show.catalog.scenes()[key].id.clone();
+        let scene = |i: usize| SceneId(show.catalog.scenes()[i].id.clone());
         assert!(show.state.per_frame().restart(&show.catalog.scenes()[key], show.catalog.groups()));
         let clock = Arc::new(Clock::default());
         let gl = OffscreenGlContext::new(16, 16).unwrap();
@@ -2487,7 +2401,7 @@ mod tests {
         let a = start(spec("A"), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B"), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
         for h in [&a, &b] {
-            h.send(Cmd::Act(Action::KeySource(2, key)));
+            h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Source(scene(key)))));
         }
         std::thread::sleep(Duration::from_millis(600));
         let view = |h: &MeHandle| h.view.lock().unwrap().keys.clone();
@@ -2496,22 +2410,22 @@ mod tests {
         assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
         assert_eq!(show.sources.live_sources(&show.catalog.find(&id).unwrap().file), 1, "one source for both MEs (the fresh copies are their own)");
         for h in [&a, &b] {
-            h.send(Cmd::Act(Action::KeyCut(2)));
+            h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Cut)));
         }
         std::thread::sleep(Duration::from_millis(400));
         assert!(view(&a)[2].on && view(&b)[2].on);
         assert!(!view(&a)[2].tie);
         // armed from the grid: the source again (tapped: armed), tapped once more: disarmed
-        a.send(Cmd::Act(Action::KeyArm(1, key)));
+        a.send(Cmd::Me(MeCommand::Key(1, KeyCommand::Arm(scene(key)))));
         std::thread::sleep(Duration::from_millis(100));
         assert!(view(&a)[1].tie);
-        a.send(Cmd::Act(Action::KeyArm(1, key)));
+        a.send(Cmd::Me(MeCommand::Key(1, KeyCommand::Arm(scene(key)))));
         std::thread::sleep(Duration::from_millis(100));
         assert!(!view(&a)[1].tie);
         // restart on take on preview: cued, it runs there; its fresh copy loads meanwhile and goes on air at the CUT
-        a.send(Cmd::Act(Action::CueIndex(key)));
+        a.send(Cmd::Me(MeCommand::Cue(scene(key))));
         std::thread::sleep(Duration::from_millis(1200));
-        a.send(Cmd::Act(Action::Cut));
+        a.send(Cmd::Me(MeCommand::Cut));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(a.view.lock().unwrap().pgm.as_ref().map(|p| p.0.clone()).as_deref(), Some(id.as_str()));
         let log_text = log.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n");
@@ -2526,25 +2440,25 @@ mod tests {
             let v = h.view.lock().unwrap();
             (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
         };
-        a.send(Cmd::Act(Action::CueIndex(bg)));
+        a.send(Cmd::Me(MeCommand::Cue(scene(bg))));
         std::thread::sleep(Duration::from_millis(800));
-        a.send(Cmd::Act(Action::Program(bg)));
+        a.send(Cmd::Me(MeCommand::Program(scene(bg))));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(rows(&a), (Some(bg_id.clone()), Some(bg_id.clone())));
-        a.send(Cmd::Act(Action::Program(key)));
+        a.send(Cmd::Me(MeCommand::Program(scene(key))));
         std::thread::sleep(Duration::from_millis(1200));
         assert_eq!(rows(&a), (Some(id.clone()), Some(bg_id.clone())), "preview untouched");
-        // the page names the patch by id: a stale index does not matter
+        // by id: what a rescan changes does not matter
         let third = show.catalog.scenes().iter().find(|e| e.id != id && e.id != bg_id).unwrap().id.clone();
-        a.send(Cmd::ActOn(third.clone(), Action::CueIndex(usize::MAX)));
+        a.send(Cmd::Me(MeCommand::Cue(SceneId(third.clone()))));
         std::thread::sleep(Duration::from_millis(800));
         assert_eq!(rows(&a).1, Some(third.clone()));
-        a.send(Cmd::ActOn("no/such".into(), Action::CueIndex(bg)));
+        a.send(Cmd::Me(MeCommand::Cue("no/such".into())));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(rows(&a).1, Some(third.clone()), "an unknown id does nothing");
-        assert!(log.lock().unwrap().iter().any(|l| l.contains("no/such: no such patch")));
+        assert!(log.lock().unwrap().iter().any(|l| l.contains("no/such: no such scene")));
         // the patch on air can be cued too (as on an ATEM): on both rows
-        a.send(Cmd::Act(Action::CueIndex(key)));
+        a.send(Cmd::Me(MeCommand::Cue(scene(key))));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(rows(&a), (Some(id.clone()), Some(id.clone())), "on air and on preview");
         drop((a, b));

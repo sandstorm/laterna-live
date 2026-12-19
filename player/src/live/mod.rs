@@ -8,7 +8,9 @@
 //! CUT swaps PGM and PVW at once, AUTO dissolves PVW over PGM at the transition rate and then swaps them (the old
 //! program sits in PVW afterwards, as on an ATEM), FTB fades the program to black (and its key to transparent).
 //!
-//! The operator's screen is a web page (web.rs, control.html): the switcher prints its address with the PIN
+//! Everything that operates the switcher (the web page, the APC controller, the editor, a measuring run) sends
+//! `Command`s and reads the `Snapshot` the shell here publishes (laterna-core's command.rs, snapshot.rs); the shell
+//! alone carries them out. The operator's screen is a web page (web/): the switcher prints its address with the PIN
 //! (`http://<lan address>:8600/?pin=1234`), for a browser or an iPad. It also serves the cables editor. On the
 //! show machine there is the multiview window (one row per ME: PVW left with a green tally, PGM right with a
 //! red one, the active ME marked yellow on the left) and, per ME, an output window (O opens / hides it, F
@@ -46,19 +48,18 @@ mod sources;
 mod state;
 mod controls;
 mod costs;
-mod images;
+mod outputs;
 mod reopen;
 pub use laterna_core::route;
 pub mod decklink_wizard;
 mod slots;
 mod source_thread;
 mod watchdog;
-mod web;
+pub mod web;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -72,7 +73,11 @@ use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, WindowSurface};
 use laterna_base_gl::RenderTarget;
+use laterna_core::command::{Command, ControllerView, FaderView, KeyCommand, MeCommand, MeId, OutputCommand, RouteAnswer, RouteRequest, SceneId, ShowCommand, ValueCommand, WindowCommand};
+use laterna_core::handle::{self, Owner};
+use laterna_core::snapshot::{MeSnapshot, OutputWindow, OutputsView, SceneInfo, SetupView, Snapshot};
 use me::{MeHandle, MeSettings, MeSpec, Cmd, MakeOutputs};
+use serde_json::Value;
 
 pub struct Options {
     pub mes: Vec<MeSpec>,
@@ -142,102 +147,34 @@ pub fn parse_script(s: &str) -> Result<Vec<(f64, String)>, String> {
     Ok(v)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Action {
+/// What a key in the windows or a --demo script does: a command, or something of the shell's own.
+#[derive(Clone, Debug, PartialEq)]
+enum KeyAction {
+    /// for the active ME
+    Me(MeCommand),
+    /// the n-th scene (0..) to PVW, straight to PGM
+    CueNth(usize),
+    ProgramNth(usize),
+    /// key k: the n-th scene as its source
+    KeySourceNth(usize, usize),
+    /// the scene under the cursor to PVW, the cursor up or down
+    Cue,
     Up,
     Down,
-    /// select patch i (no cue)
-    Select(usize),
-    Cue,
-    CueIndex(usize),
-    /// open the patch in the editor (browser); None = the selected one
-    Edit(Option<usize>),
-    /// PGM row: this patch straight on air
-    Program(usize),
-    Auto,
-    Cut,
-    Ftb,
-    RateUp,
-    RateDown,
-    Rescan,
-    Fullscreen,
-    OutputWindow,
-    /// another background by itself every so many beats (0: off; None: on or off)
-    Automix(Option<u16>),
-    MultiviewCapture,
-    Quit,
     NextMe,
-    SelectMe(usize),
-    /// the multiview window above other windows, or not
+    Rescan,
+    /// O / F: the output window of this ME (the one whose window the key was pressed in), else the active one's
+    Window(Option<usize>, WindowCommand),
     OnTop,
-    /// saving in the editor reloads the patch on air too, or not
-    ReloadPgm,
-    /// downstream key k: patch i as its source
-    KeySource(usize, usize),
-    /// downstream key k on / off air at once
-    KeyCut(usize),
-    /// downstream key k fades on / off (its own rate)
-    KeyAuto(usize),
-    /// downstream key k goes on / off with the next CUT or AUTO
-    KeyTie(usize),
-    /// downstream key k: patch i as its source, armed for the next CUT or AUTO (its source already: armed or not)
-    KeyArm(usize, usize),
-    /// downstream key k's rate: +0.25 s (true) or -0.25 s
-    KeyRate(usize, bool),
-    /// the ME's brightness 0..1 (all it sends out; kept in the layout)
-    Brightness(f32),
-    /// the ME's output display gets a refresh rate that fits the show
-    DisplayRate,
-    /// the show runs at the refresh rate of the ME's output display (until it ends)
-    ShowRate,
+    /// the scene under the cursor in the editor
+    Edit,
+    /// P: the multiview into --snap <dir>
+    Capture,
+    Quit,
+    /// quit and start again (as after new MEs from the Outputs page)
+    Restart,
 }
 
-impl Action {
-    /// The same action for the scene `i` (catalog index) (an action that names no patch stays as it is).
-    pub fn with_index(self, i: usize) -> Action {
-        match self {
-            Action::Select(_) => Action::Select(i),
-            Action::CueIndex(_) => Action::CueIndex(i),
-            Action::Program(_) => Action::Program(i),
-            Action::Edit(_) => Action::Edit(Some(i)),
-            Action::KeySource(k, _) => Action::KeySource(k, i),
-            Action::KeyArm(k, _) => Action::KeyArm(k, i),
-            a => a,
-        }
-    }
-}
-
-/// Switcher-wide switches, also shown and toggled in the web page.
-#[derive(Default)]
-pub struct Switches {
-    /// a patch saved in the editor reloads on air too (else only on PVW)
-    pub reload_pgm: AtomicBool,
-    /// the multiview window floats above other windows
-    pub on_top: AtomicBool,
-    /// there is a multiview window (not --no-window)
-    pub multiview: AtomicBool,
-    /// per ME: its output window
-    pub windows: Mutex<Vec<OutputWindow>>,
-    /// the Outputs page opens or closes these (ME, open, on this display from now on)
-    pub want_windows: Mutex<Vec<(usize, bool, Option<usize>)>>,
-    /// the displays connected now, as show.json counts them
-    pub displays: Mutex<Vec<String>>,
-    /// the show's frame rate, and the one the Outputs page wants from now on
-    pub fps: Mutex<f64>,
-    pub want_fps: Mutex<Option<f64>>,
-    /// quit and start again (me_config.rs)
-    pub restart: AtomicBool,
-}
-
-/// An ME's output window (HDMI) as the Outputs page sees it.
-#[derive(Clone, Copy, Default, PartialEq, Debug)]
-pub struct OutputWindow {
-    pub open: bool,
-    /// the ME has one (perhaps closed)
-    pub has: bool,
-    /// the display it goes to (None: a window on the main one)
-    pub display: Option<usize>,
-}
 
 /// The multiview: per ME a row of two tiles (PVW | PGM) this wide each, after the active-ME stripe.
 pub(crate) const TILE_W: i32 = 640;
@@ -283,25 +220,44 @@ struct Running {
 }
 
 /// The switcher on the UI thread: starts the MEs, the clock, the web page and the APC, runs the multiview and the
-/// output windows (winit's application), and carries out the operator's actions.
+/// output windows (winit's application), carries out the commands and publishes the snapshot.
 struct Shell {
     opts: Options,
     show: Option<show::Show>,
-    /// the internal show clock's thread and its stop flag
-    /// the internal show clock, if that is what drives the show
+    /// the internal show clock, if that is what drives the show, its thread and its stop flag
     clock: Option<Arc<clock::Clock>>,
     clock_thread: Option<(std::thread::JoinHandle<()>, Arc<AtomicBool>)>,
-    switches: Arc<Switches>,
     specs: Vec<MeSpec>,
     log: me::Log,
-    active: Arc<AtomicUsize>,
+    /// the commands in, the snapshot out
+    owner: Owner,
+    /// the ME the keys and the page act on
+    active: usize,
+    /// per ME: the scene under the keys' cursor (catalog index)
+    cursor: Vec<usize>,
+    /// a patch saved in the editor reloads on air too (else only on PVW)
+    reload_on_air: bool,
+    /// the multiview window floats above other windows
+    on_top: bool,
+    /// per ME: its output window
+    windows: Vec<OutputWindow>,
+    /// the displays connected now, as show.json counts them
+    displays: Vec<String>,
+    /// the controller as it shows itself
+    controller: ControllerView,
+    /// the routing and the DeckLink wizard (the Outputs page)
+    outputs: Option<Arc<outputs::Outputs>>,
+    /// the MEs as show.json has them (for the Outputs page)
+    show_mes: Option<Value>,
+    /// quit and start again (me_config.rs)
+    restart: bool,
+    /// when the snapshot was last published
+    published: Instant,
     running: Option<Running>,
     script: Vec<(f64, String)>,
-    pending: Vec<(Option<usize>, Action)>,
-    web_acts: Option<Receiver<web::WebAct>>,
+    pending: Vec<KeyAction>,
     /// the APC Mini MK2 (looked for while the switcher runs)
-    apc: Option<apc::Handle>,
-    saved: Option<Receiver<crate::editor::Event>>,
+    apc: Option<apc::Running>,
     /// http://127.0.0.1:<port> and the PIN, for E
     local_web: Option<(String, String)>,
     ctrl: bool,
@@ -310,6 +266,8 @@ struct Shell {
     closed: bool,
     /// (ME, open, fullscreen) at the next chance (needs the event loop)
     want_output: Vec<(usize, bool, bool)>,
+    /// (ME, open, on this display from now on), from the Outputs page
+    want_windows: Vec<(usize, bool, Option<usize>)>,
     started: Instant,
     /// the multiview's next frame (it is drawn at MULTIVIEW_FPS, without waiting for the display: a swap that
     /// waits holds ANGLE's lock and would stall the MEs)
@@ -323,7 +281,7 @@ struct Shell {
     #[cfg(target_os = "macos")]
     next_check: Instant,
     snaps: usize,
-    /// P / a web snap: taken in the next frame (with the GL lock)
+    /// P: taken in the next frame (with the GL lock)
     snap_pending: bool,
     error: Option<String>,
     /// the multiview window failed: when it is tried again
@@ -334,6 +292,9 @@ struct Shell {
     /// makes the missing pictures of the patches
     thumbnails: Option<thumbnails::Thumbnails>,
 }
+
+/// How often the snapshot is published at most while nothing is asked (the pages' and the controller's pace).
+const PUBLISH: Duration = Duration::from_millis(30);
 
 pub fn run(mut opts: Options) -> Result<(), String> {
     if opts.mes.is_empty() {
@@ -358,32 +319,37 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         }
     }
     let no_window = opts.no_window;
-    let switches = Arc::new(Switches::default());
-    *switches.fps.lock().unwrap() = opts.fps;
-    switches.reload_pgm.store(opts.edit_pgm, Ordering::Relaxed);
-    switches.on_top.store(opts.on_top, Ordering::Relaxed);
-    switches.multiview.store(!no_window, Ordering::Relaxed);
+    let (_, owner) = handle::pair();
     let mut app = Shell {
+        reload_on_air: opts.edit_pgm,
+        on_top: opts.on_top,
         opts,
         show: None,
         clock: None,
         clock_thread: None,
-        switches,
         specs,
         log: Arc::new(Mutex::new(VecDeque::new())),
-        active: Arc::new(AtomicUsize::new(0)),
+        owner,
+        active: 0,
+        cursor: vec![],
+        windows: vec![],
+        displays: vec![],
+        controller: Default::default(),
+        outputs: None,
+        show_mes: None,
+        restart: false,
+        published: Instant::now(),
         running: None,
         script,
         pending: vec![],
-        web_acts: None,
         apc: None,
-        saved: None,
         local_web: None,
         ctrl: false,
         quit_armed: None,
         quit: false,
         closed: false,
         want_output: vec![],
+        want_windows: vec![],
         started: Instant::now(),
         next_mv: Instant::now(),
         next_displays: Instant::now(),
@@ -512,9 +478,9 @@ impl Shell {
             for r in routes.iter_mut().filter(|r| r.sink == route::Sink::Window && r.me == h.name) {
                 r.on = open;
             }
-            self.switches.windows.lock().unwrap().push(OutputWindow { open: open && el.is_some(), has: h.window.is_some(), display: h.window.and_then(|w| w.0) });
+            self.windows.push(OutputWindow { open: open && el.is_some(), has: h.window.is_some(), display: h.window.and_then(|w| w.0) });
             // the brightness it had
-            h.send(Cmd::Act(Action::Brightness(show.state.brightness(&h.name) as f32)));
+            h.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&h.name) as f32)));
             mes.push(UiMe { h, read, cur: None, out: None, monitor, fps, own_fps, full });
         }
         let mv_h: i32 = mes.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
@@ -533,78 +499,70 @@ impl Shell {
             if el.is_some() && mes[me].h.window.is_none() {
                 self.want_output.push((me, true, false));
             }
-            self.measure = Some(measure::Measure::new(me, s, &show)?);
+            self.measure = Some(measure::Measure::new(me, s, &show.catalog.scenes())?);
         }
-        // operator actions from the web page and the controller
         self.listener = Some(beat::listen(show.beat.clone()));
-        let (tx, rx) = channel();
-        self.web_acts = Some(rx);
-        let apc = apc::start(
-            mes.iter().map(|b| apc::Me { name: b.h.name.clone(), view: b.h.view.clone() }).collect(),
-            self.active.clone(),
-            show.clone(),
-            tx.clone(),
-            {
-                let log = self.log.clone();
-                move |s| me::say(&log, s)
-            },
-        );
-        let controller = apc.view.clone();
-        self.apc = Some(apc);
+        self.cursor = vec![0; mes.len()];
+        self.show_mes = self.opts.show_file.as_deref().and_then(laterna_store_folder::show_file::mes_summary);
+        let outputs = Arc::new(outputs::Outputs {
+            mes: mes.iter().map(|b| (b.h.name.clone(), b.h.sender())).collect(),
+            routes: Mutex::new(routes),
+            show_file: self.opts.show_file.clone(),
+            wizard: self.opts.wizard,
+            setup: Default::default(),
+            log: self.log.clone(),
+        });
+        self.outputs = Some(outputs);
+        self.running = Some(Running { mes, multiview, mv_size, gl, mv_window });
+        // the first snapshot before anyone reads one
+        self.publish();
+        let log = self.log.clone();
+        self.apc = Some(apc::start(self.owner.handle(), move |s| me::say(&log, s)));
 
         // the web page: control surface + editor
         if let Some(addr) = self.opts.web.clone() {
-            let (editor, saved) = if self.opts.edit {
+            let editor: Option<web::Fallback> = if self.opts.edit {
                 let native = crate::ops::registry().keys().map(|k| k.to_string()).collect();
-                match crate::editor::Backend::new(&self.opts.root, native) {
-                    Ok((b, rx)) => (Some(b), Some(rx)),
+                match crate::editor::Backend::new(&self.opts.root, native, self.owner.handle()) {
+                    Ok(b) => Some(Box::new(move |req| b.handle(req))),
                     Err(e) => {
                         self.say(format!("editor off: {}", e));
-                        (None, None)
+                        None
                     }
                 }
             } else {
-                (None, None)
+                None
             };
-            let shared = Arc::new(web::WebContext {
-                routing: web::Routing {
-                    mes: mes.iter().map(|b| (b.h.name.clone(), b.h.sender())).collect(),
-                    routes: Mutex::new(routes),
-                    show_file: self.opts.show_file.clone(),
-                    devices: self.opts.devices,
-                    wizard: self.opts.wizard,
-                },
-                setup: Default::default(),
-                mes: mes.iter().map(|b| web::MeInfo { name: b.h.name.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone() }).collect(),
-                show: show.clone(),
-                active: self.active.clone(),
-                log: self.log.clone(),
-                edit_root: editor.is_some().then(|| self.opts.root.clone()),
-                switches: self.switches.clone(),
-                built: Default::default(),
-                controller,
-            });
             // (a measuring run measures, and tests have no player to render with)
             if self.opts.edit && !show.state.measuring.load(Ordering::Relaxed) && !cfg!(test) {
-                let sizes = mes.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
-                self.thumbnails = Some(thumbnails::start(show.catalog.clone(), show.images.clone(), self.opts.root.clone(), sizes, mes.iter().map(|b| b.h.view.clone()).collect(), self.log.clone()));
+                let r = self.running.as_ref().unwrap();
+                let sizes = r.mes.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
+                self.thumbnails = Some(thumbnails::start(show.catalog.clone(), self.opts.root.clone(), sizes, self.owner.handle(), self.log.clone()));
             }
             let pin = web::persistent_pin(self.opts.pin.clone());
-            match web::start(&addr, pin.clone(), editor, shared, tx) {
+            let config = web::Config {
+                addr,
+                pin: pin.clone(),
+                root: self.opts.root.clone(),
+                editor,
+                devices: self.opts.devices,
+                syphon: cfg!(all(target_os = "macos", feature = "syphon")),
+                saves: self.opts.show_file.is_some(),
+            };
+            match web::start(config, self.owner.handle()) {
                 Ok((url, port)) => {
                     self.say(format!("control: {}   (browser / iPad; the PIN is in the address)", url));
                     self.local_web = Some((format!("http://127.0.0.1:{}", port), pin));
-                    self.saved = saved;
                 }
                 Err(e) => self.say(format!("web page off: {}", e)),
             }
         }
         self.started = Instant::now();
-        let mut watched: Vec<watchdog::Watched> = mes.iter().map(|b| watchdog::Watched { name: b.h.name.clone(), mark: b.h.frames.mark.clone(), view: Some(b.h.view.clone()) }).collect();
+        let r = self.running.as_ref().unwrap();
+        let mut watched: Vec<watchdog::Watched> = r.mes.iter().map(|b| watchdog::Watched { name: b.h.name.clone(), mark: b.h.frames.mark.clone(), view: Some(b.h.view.clone()) }).collect();
         watched.push(watchdog::Watched { name: "multiview and control".into(), mark: self.mark.clone(), view: None });
         self.watchdog = Some(watchdog::start(watched, self.log.clone()));
         me_config::started();
-        self.running = Some(Running { mes, multiview, mv_size, gl, mv_window });
         Ok(())
     }
 
@@ -633,7 +591,7 @@ impl Shell {
         let attrs = Window::default_attributes()
             .with_title("Laterna Live — multiview")
             .with_inner_size(LogicalSize::new(960.0, 540.0))
-            .with_window_level(if self.switches.on_top.load(Ordering::Relaxed) { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
+            .with_window_level(if self.on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
         // no title bar: the picture fills the window, which still moves (drag anywhere) and resizes (edges)
         #[cfg(target_os = "macos")]
         let attrs = {
@@ -773,7 +731,6 @@ impl Shell {
     /// DeckLink card keeps the card's), and the displays their outputs are full screen on.
     fn set_show_fps(&mut self, fps: f64) {
         self.opts.fps = fps;
-        *self.switches.fps.lock().unwrap() = fps;
         if let Some((t, stop)) = self.clock_thread.take() {
             stop.store(true, Ordering::Relaxed);
             let _ = t.join();
@@ -818,7 +775,6 @@ impl Shell {
             return self.say("the show has an internal clock: its frame rate is set on the Outputs page");
         }
         self.opts.fps = hz;
-        *self.switches.fps.lock().unwrap() = hz;
         // an ME with a DeckLink card keeps the card's rate
         for b in &mut r.mes {
             b.fps = hz;
@@ -828,14 +784,12 @@ impl Shell {
     }
 
     /// A measuring run's next move; it alone switches.
-    fn measure_step(&mut self, acts: &mut Vec<(Option<usize>, Action, Option<String>)>) {
-        let (Some(m), Some(show), Some(r)) = (self.measure.as_mut(), &self.show, &self.running) else { return };
-        acts.retain(|(_, a, _)| *a == Action::Quit);
-        let b = &r.mes[m.me];
-        let v = b.h.view.lock().unwrap().clone();
-        match m.step(&v, show) {
+    fn measure_step(&mut self) {
+        let Some(m) = self.measure.as_mut() else { return };
+        let me = m.me;
+        match m.step(&self.owner.handle().snapshot()) {
             measure::Next::Wait => {}
-            measure::Next::Act(a, id) => acts.push((Some(m.me), a, Some(id))),
+            measure::Next::Command(c) => self.me_command(me, c),
             measure::Next::Say(s) => self.say(s),
             measure::Next::Done => self.quit = true,
         }
@@ -859,96 +813,260 @@ impl Shell {
         self.running.as_ref().map_or(0, |r| r.mes.len())
     }
 
-    /// An operator action; `me` None = the active ME.
-    fn act(&mut self, me: Option<usize>, a: Action) {
-        self.act_on(me, a, None)
+    fn scenes(&self) -> Arc<Vec<laterna_core::catalog::Scene>> {
+        self.show.as_ref().map(|s| s.catalog.scenes()).unwrap_or_default()
     }
 
-    /// An operator action; `patch`: the id of the patch it names (the page's), which the ME resolves itself, so
-    /// a rescan in between cannot make its catalog index name another scene.
-    fn act_on(&mut self, me: Option<usize>, a: Action, patch: Option<String>) {
+    /// A command from the page, the controller, the editor or the keys.
+    fn command(&mut self, c: Command) {
+        match c {
+            Command::Me(MeId(me), c) => self.me_command(me, c),
+            Command::Values(id, c) => self.values(id, c),
+            Command::Outputs(c) => self.outputs_command(c),
+            Command::Show(c) => self.show_command(c),
+        }
+    }
+
+    fn me_command(&mut self, me: usize, c: MeCommand) {
+        let Some(r) = &self.running else { return };
+        let Some(b) = r.mes.get(me) else { return self.say(format!("no ME {}", me)) };
+        match &c {
+            MeCommand::Brightness(v) => {
+                if let Some(show) = &self.show {
+                    show.state.set_brightness(&b.h.name, *v as f64);
+                }
+            }
+            // the keys' cursor follows what is switched
+            MeCommand::Cue(id) | MeCommand::Program(id) => {
+                if let Some(i) = self.scenes().iter().position(|s| s.id == id.as_str()) {
+                    self.cursor[me] = i;
+                }
+            }
+            _ => {}
+        }
+        b.h.send(Cmd::Me(c));
+    }
+
+    /// A scene's control values: kept in the state, sent to its running sources.
+    fn values(&mut self, id: SceneId, c: ValueCommand) {
+        let Some(show) = &self.show else { return };
+        let (controls, id) = (&show.controls, id.as_str());
+        match c {
+            ValueCommand::Set { name, value } => controls.set_param(id, &name, value),
+            ValueCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
+            ValueCommand::Follow { name, follow } => {
+                if let Err(e) = controls.set_follow(id, &name, &follow) {
+                    self.say(format!("{}: {}", id, e));
+                }
+            }
+            ValueCommand::NextFollow { name } => controls.next_anim(id, &name),
+            ValueCommand::StorePreset(k) => controls.store_preset(id, k),
+            ValueCommand::RecallPreset(k) => controls.recall_preset(id, k),
+            ValueCommand::Reset => controls.reset(id),
+            ValueCommand::Randomize => controls.randomize(id),
+            ValueCommand::Live { param, value } => {
+                // live in the scene's copies on every ME (on air only when saves reload on air too)
+                for b in self.running.iter().flat_map(|r| &r.mes) {
+                    b.h.send(Cmd::Edit { patch: id.to_string(), param: param.clone(), value: value.clone(), on_air: self.reload_on_air });
+                }
+            }
+        }
+    }
+
+    fn outputs_command(&mut self, c: OutputCommand) {
+        let n = self.me_count();
+        let Some(o) = self.outputs.clone() else { return };
+        match c {
+            OutputCommand::Route(req, reply) => {
+                let answer = |e: String| RouteAnswer { error: Some(e), ..Default::default() };
+                if o.setup.running() {
+                    return reply.send(answer("the DeckLink setup is running".into()));
+                }
+                let names: Vec<String> = o.mes.iter().map(|m| m.0.clone()).collect();
+                let plan = match outputs::plan(&req, &names, &self.windows, self.displays.len()) {
+                    Ok(p) => p,
+                    Err(e) => return reply.send(answer(e)),
+                };
+                self.route(o, req, plan, reply);
+            }
+            OutputCommand::Identify(asks) => {
+                for b in self.running.iter().flat_map(|r| &r.mes) {
+                    b.h.send(Cmd::Identify(asks.clone()));
+                }
+            }
+            OutputCommand::Retry(reply) => {
+                if o.setup.running() {
+                    return reply.send(Err("the DeckLink setup is running".into()));
+                }
+                // (waits for every ME)
+                std::thread::spawn(move || reply.send(me::retry_outputs(&o.mes)));
+            }
+            OutputCommand::ShowFps(fps) => self.set_show_fps(fps),
+            OutputCommand::Window(MeId(i), _) if i >= n => {}
+            OutputCommand::Window(MeId(i), w) => match w {
+                WindowCommand::Toggle => {
+                    let open = self.running.as_ref().and_then(|r| r.mes[i].out.as_ref()).is_some_and(|o| o.visible);
+                    self.want_output.push((i, !open, false));
+                }
+                WindowCommand::Fullscreen => self.want_output.push((i, true, true)),
+                WindowCommand::Show { open, display } => self.want_windows.push((i, open, display)),
+            },
+            OutputCommand::OnTop(on) => {
+                self.on_top = on;
+                if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
+                    w.set_window_level(if on { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
+                }
+                self.say(if on { "multiview: always on top" } else { "multiview: normal window" });
+            }
+            OutputCommand::DisplayRate(MeId(i)) if i < n => self.display_rate(i),
+            OutputCommand::ShowRate(MeId(i)) if i < n => self.show_rate(i),
+            OutputCommand::DisplayRate(_) | OutputCommand::ShowRate(_) => {}
+            OutputCommand::Setup(req, reply) => {
+                // (an answer to the wizard waits for its next question)
+                std::thread::spawn(move || reply.send(decklink_wizard::request(&o, req)));
+            }
+        }
+    }
+
+    /// A routing from the Outputs page: the windows as planned at once (what the page asks for next), applied on a
+    /// thread of its own (it waits for every ME), then the windows opened or closed and the frame rate set.
+    fn route(&mut self, o: Arc<outputs::Outputs>, req: RouteRequest, plan: outputs::Plan, reply: laterna_core::command::Reply<RouteAnswer>) {
+        let before = self.windows.clone();
+        if let Some(w) = &plan.windows {
+            self.windows = w.clone();
+        }
+        let show = self.owner.handle();
+        std::thread::spawn(move || {
+            let mut answer = outputs::put_routes(&o, &plan.routes, &plan.configs);
+            if answer.error.is_none() || answer.partly {
+                for (i, w) in plan.windows.iter().flatten().enumerate() {
+                    if (w.open, w.display) != (before[i].open, before[i].display) {
+                        show.send(Command::Outputs(OutputCommand::Window(MeId(i), WindowCommand::Show { open: w.open, display: w.display.filter(|_| w.has) })));
+                    }
+                }
+                if let Some(fps) = req.fps {
+                    show.send(Command::Outputs(OutputCommand::ShowFps(fps)));
+                    if let Err(e) = outputs::save_fps(&o, fps) {
+                        answer = RouteAnswer { error: Some(e), partly: true, saved: false };
+                    }
+                }
+            }
+            reply.send(answer);
+        });
+    }
+
+    fn show_command(&mut self, c: ShowCommand) {
+        let Some(show) = self.show.clone() else { return };
+        match c {
+            ShowCommand::Rescan => {
+                let scenes = show.catalog.scenes();
+                let at: Vec<Option<String>> = self.cursor.iter().map(|&i| scenes.get(i).map(|s| s.id.clone())).collect();
+                match show.catalog.rescan() {
+                    Ok(n) => {
+                        let now = show.catalog.scenes();
+                        // the cursors stay on their scenes
+                        for (c, id) in self.cursor.iter_mut().zip(at) {
+                            *c = id.and_then(|id| now.iter().position(|s| s.id == id)).unwrap_or(0);
+                        }
+                        self.say(format!("rescan: {} scenes", n));
+                    }
+                    Err(e) => self.say(format!("rescan: {}", e)),
+                }
+            }
+            ShowCommand::SceneSaved(id) => self.route_saved(id.as_str()),
+            ShowCommand::Layout(l) => show.state.set_layout(l),
+            ShowCommand::Beat(b) => show.controls.beat(b),
+            ShowCommand::Select(id) => show.state.set_sel(id.map(|i| i.0)),
+            ShowCommand::ActiveMe(MeId(i)) => {
+                if let Some(b) = self.running.as_ref().and_then(|r| r.mes.get(i)) {
+                    self.active = i;
+                    self.say(format!("active ME: {}", b.h.name));
+                }
+            }
+            ShowCommand::Layer(MeId(i), n) => {
+                if let Some(b) = self.running.as_ref().and_then(|r| r.mes.get(i)) {
+                    show.state.set_layer(&b.h.name, n);
+                }
+            }
+            ShowCommand::ReloadOnAir(on) => {
+                self.reload_on_air = on;
+                self.say(if on { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
+            }
+            ShowCommand::Mes(mes, reply) => {
+                let r = self.outputs.as_ref().map_or(Err("starting".into()), |o| outputs::save_mes(o, &show.state, &mes));
+                self.restart |= r.is_ok();
+                reply.send(r);
+            }
+            ShowCommand::Controller(c) => self.controller = c,
+        }
+    }
+
+    /// A key in the windows or a --demo script.
+    fn key(&mut self, k: KeyAction) {
         let n = self.me_count();
         if n == 0 {
             return;
         }
-        let active = self.active.load(Ordering::Relaxed).min(n - 1);
-        let i = me.filter(|&b| b < n).unwrap_or(active);
-        if a != Action::Quit {
+        if k != KeyAction::Quit {
             self.quit_armed = None;
         }
-        match a {
-            Action::NextMe => self.set_active((active + 1) % n),
-            Action::SelectMe(b) if b < n => self.set_active(b),
-            Action::SelectMe(_) => {}
-            Action::Quit => {
+        let me = self.active.min(n - 1);
+        let scenes = self.scenes();
+        let nth = |i: usize| scenes.get(i).map(|s| SceneId(s.id.clone()));
+        let c = match k {
+            KeyAction::Me(c) => Command::Me(MeId(me), c),
+            KeyAction::CueNth(i) => match nth(i) {
+                Some(id) => Command::Me(MeId(me), MeCommand::Cue(id)),
+                None => return,
+            },
+            KeyAction::ProgramNth(i) => match nth(i) {
+                Some(id) => Command::Me(MeId(me), MeCommand::Program(id)),
+                None => return,
+            },
+            KeyAction::KeySourceNth(k, i) => match nth(i) {
+                Some(id) => Command::Me(MeId(me), MeCommand::Key(k, KeyCommand::Source(id))),
+                None => return,
+            },
+            KeyAction::Cue => match nth(self.cursor[me]) {
+                Some(id) => Command::Me(MeId(me), MeCommand::Cue(id)),
+                None => return,
+            },
+            KeyAction::Up | KeyAction::Down => {
+                let len = scenes.len().max(1);
+                let c = &mut self.cursor[me];
+                *c = if k == KeyAction::Up { (*c + len - 1) % len } else { (*c + 1) % len };
+                return;
+            }
+            KeyAction::NextMe => Command::Show(ShowCommand::ActiveMe(MeId((me + 1) % n))),
+            KeyAction::Rescan => Command::Show(ShowCommand::Rescan),
+            KeyAction::Window(at, w) => Command::Outputs(OutputCommand::Window(MeId(at.unwrap_or(me)), w)),
+            KeyAction::OnTop => Command::Outputs(OutputCommand::OnTop(!self.on_top)),
+            KeyAction::Edit => return self.edit(me),
+            KeyAction::Capture => {
+                self.snap_pending = true;
+                return;
+            }
+            KeyAction::Restart => {
+                self.restart = true;
+                return;
+            }
+            KeyAction::Quit => {
                 if self.quit_armed.is_some_and(|t| t.elapsed().as_secs_f64() < 2.0) {
                     self.quit = true;
                 } else {
                     self.quit_armed = Some(Instant::now());
                     self.say("press Q again to quit");
                 }
+                return;
             }
-            Action::DisplayRate => self.display_rate(i),
-            Action::ShowRate => self.show_rate(i),
-            Action::MultiviewCapture => self.snap_pending = true,
-            Action::OnTop => {
-                let on = !self.switches.on_top.fetch_xor(true, Ordering::Relaxed);
-                if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
-                    w.set_window_level(if on { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
-                }
-                self.say(if on { "multiview: always on top" } else { "multiview: normal window" });
-            }
-            Action::ReloadPgm => {
-                let on = !self.switches.reload_pgm.fetch_xor(true, Ordering::Relaxed);
-                self.say(if on { "saving in the editor reloads the patch on air too" } else { "saving in the editor reloads the patch on preview only" });
-            }
-            Action::OutputWindow => {
-                let open = self.running.as_ref().and_then(|r| r.mes[i].out.as_ref()).is_some_and(|o| o.visible);
-                self.want_output.push((i, !open, false));
-            }
-            Action::Fullscreen => self.want_output.push((i, true, true)),
-            Action::Edit(e) => {
-                let e = match &patch {
-                    Some(id) => match self.show.as_ref().and_then(|show| show.catalog.scenes().iter().position(|x| &x.id == id)) {
-                        Some(k) => Some(k),
-                        None => return self.say(format!("{}: no such patch (rescanned?)", id)),
-                    },
-                    None => e,
-                };
-                self.edit(i, e)
-            }
-            Action::Brightness(b) => {
-                if let Some(r) = &self.running {
-                    if let Some(show) = &self.show {
-                        show.state.set_brightness(&r.mes[i].h.name, b as f64);
-                    }
-                    r.mes[i].h.send(Cmd::Act(Action::Brightness(b)));
-                }
-            }
-            a => {
-                if let Some(r) = &self.running {
-                    r.mes[i].h.send(match patch {
-                        Some(id) => Cmd::ActOn(id, a),
-                        None => Cmd::Act(a),
-                    });
-                }
-            }
-        }
+        };
+        self.command(c);
     }
 
-    fn set_active(&mut self, b: usize) {
-        self.active.store(b, Ordering::Relaxed);
-        if let Some(r) = &self.running {
-            self.say(format!("active ME: {}", r.mes[b].h.name));
-        }
-    }
-
-    /// Opens the editor for a patch of ME `i` in the browser on this machine.
-    fn edit(&self, i: usize, entry: Option<usize>) {
+    /// Opens the editor for the scene under ME `i`'s cursor in the browser on this machine.
+    fn edit(&self, i: usize) {
         let Some((base, pin)) = &self.local_web else { return self.say("editor: the web page is off") };
-        let (Some(r), Some(show)) = (&self.running, &self.show) else { return };
-        let sel = r.mes[i].h.view.lock().unwrap().sel;
-        let Some(e) = show.catalog.scenes().get(entry.unwrap_or(sel)).cloned() else { return };
+        let Some(e) = self.scenes().get(self.cursor[i]).cloned() else { return };
         let url = format!("{}/edit/{}?pin={}", base, e.id.replace(' ', "%20"), pin);
         let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
         match std::process::Command::new(opener).arg(&url).spawn() {
@@ -961,17 +1079,7 @@ impl Shell {
     fn route_saved(&self, id: &str) {
         let Some(r) = &self.running else { return };
         for b in &r.mes {
-            b.h.send(Cmd::Saved(if self.switches.reload_pgm.load(Ordering::Relaxed) { format!("pgm:{}", id) } else { id.to_string() }));
-        }
-    }
-
-    /// A value edited in the editor goes to every ME: live in the patch's copies there (on air only when saves
-    /// reload on air too).
-    fn route_value(&self, id: &str, op: &str, port: &str, value: serde_json::Value) {
-        let Some(r) = &self.running else { return };
-        let on_air = self.switches.reload_pgm.load(Ordering::Relaxed);
-        for b in &r.mes {
-            b.h.send(Cmd::Edit { patch: id.to_string(), param: format!("port/{}/{}", op, port), value: value.clone(), on_air });
+            b.h.send(Cmd::Saved(if self.reload_on_air { format!("pgm:{}", id) } else { id.to_string() }));
         }
     }
 
@@ -997,31 +1105,94 @@ impl Shell {
         }
     }
 
-    /// One UI frame: input, the MEs' newest frames into the multiview and the output windows.
+    /// The snapshot of everything as it is now, for the page, the controller, the editor and a measuring run.
+    fn publish(&mut self) {
+        self.published = Instant::now();
+        let (Some(show), Some(r)) = (&self.show, &self.running) else { return };
+        let scenes = show.catalog.scenes();
+        let per_frame = show.state.per_frame();
+        let groups = show.catalog.groups();
+        let info = scenes
+            .iter()
+            .map(|e| SceneInfo {
+                kind: source_thread::Kind::of(&e.file).name(),
+                params: show.controls.param_defs(&e.id),
+                params_known: show.controls.params_known(&e.id),
+                follow_values: show.controls.follow_values(&e.id),
+                hues: show.controls.hues(&e.id),
+                restart: per_frame.restart(e, groups),
+                note: show.sources.note(&e.id),
+                cost: show.costs.get(&e.id),
+            })
+            .collect();
+        let state = show.state.shared();
+        let mes = r
+            .mes
+            .iter()
+            .enumerate()
+            .map(|(i, b)| MeSnapshot {
+                name: b.h.name.clone(),
+                size: (b.h.frames.width, b.h.frames.height),
+                view: b.h.view.lock().unwrap().clone(),
+                layer: show.state.layer(&b.h.name),
+                window: self.windows.get(i).copied(),
+            })
+            .collect();
+        let log = self.log.lock().unwrap();
+        let o = self.outputs.as_ref();
+        self.owner.publish(Snapshot {
+            mes,
+            active: self.active,
+            groups: groups.to_vec(),
+            info,
+            per_frame,
+            beat: show.beat.view(),
+            log: log.iter().skip(log.len().saturating_sub(40)).cloned().collect(),
+            reload_on_air: self.reload_on_air,
+            on_top: self.on_top,
+            multiview: !self.opts.no_window,
+            outputs: OutputsView {
+                routes: o.map(|o| o.routes.lock().unwrap().clone()).unwrap_or_default(),
+                displays: self.displays.clone(),
+                fps: self.opts.fps,
+                show_mes: self.show_mes.clone(),
+                setup: o.filter(|o| o.wizard.is_some()).map(|o| SetupView { running: o.setup.running(), off_air: o.setup.off_air() }),
+            },
+            controller: self.controller.clone(),
+            scenes,
+            state,
+        });
+    }
+
+    /// One UI frame: commands, keys, the MEs' newest frames into the multiview and the output windows.
     fn step(&mut self) {
         if self.running.is_none() {
             return;
         }
         self.mark.fetch_add(0x100, Ordering::Relaxed);
-        if self.switches.restart.load(Ordering::Relaxed) {
+        if self.restart {
             me_config::again();
             self.quit = true;
             return;
-        }
-        let fps = self.switches.want_fps.lock().unwrap().take();
-        if let Some(fps) = fps {
-            self.set_show_fps(fps);
         }
         let now = self.started.elapsed().as_secs_f64();
         if self.opts.seconds.is_some_and(|s| now >= s) || crate::stop::asked() {
             self.quit = true;
             return;
         }
-        let mut acts: Vec<(Option<usize>, Action, Option<String>)> = std::mem::take(&mut self.pending).into_iter().map(|(b, a)| (b, a, None)).collect();
-        if let Some(rx) = &self.web_acts {
-            acts.extend(rx.try_iter());
+        let commands: Vec<Command> = self.owner.commands().collect();
+        let asked = !commands.is_empty();
+        for c in commands {
+            // a measuring run alone switches
+            if self.measure.is_some() && matches!(c, Command::Me(..)) {
+                continue;
+            }
+            self.command(c);
         }
-        self.measure_step(&mut acts);
+        for k in std::mem::take(&mut self.pending) {
+            self.key(k);
+        }
+        self.measure_step();
         // values changed without the page (a brightness from the script or a controller) are kept too
         if let Some(show) = &self.show {
             for b in self.running.iter().flat_map(|r| &r.mes) {
@@ -1031,53 +1202,30 @@ impl Shell {
                 }
             }
         }
-        let mut saved: Vec<String> = vec![];
-        for ev in self.saved.as_ref().map(|rx| rx.try_iter().collect::<Vec<_>>()).unwrap_or_default() {
-            match ev {
-                crate::editor::Event::Saved(name) => saved.push(name),
-                crate::editor::Event::Value { patch, op, port, value } => self.route_value(&patch, &op, &port, value),
-            }
-        }
         // shader folders reload like a save in the editor
-        saved.extend(self.show.as_ref().map(|show| show.changed_shaders()).unwrap_or_default());
-        for name in saved {
-            self.route_saved(&name);
+        for id in self.show.as_ref().map(|show| show.changed_shaders()).unwrap_or_default() {
+            self.route_saved(&id);
         }
         let mut snap = std::mem::take(&mut self.snap_pending);
         while self.script.first().is_some_and(|(t, _)| *t <= now) {
             let (_, k) = self.script.remove(0);
-            let a = match k.as_str() {
-                "snap" => {
-                    snap = true; // after this frame's multiview
-                    None
+            match k.as_str() {
+                "snap" => snap = true, // after this frame's multiview
+                k => {
+                    if let Some(a) = script_key(k) {
+                        self.key(a);
+                    }
                 }
-                // (as after new MEs from the Outputs page)
-                "restart" => {
-                    self.switches.restart.store(true, Ordering::Relaxed);
-                    None
-                }
-                "space" => Some(Action::Auto),
-                "enter" => Some(Action::Cue),
-                "up" => Some(Action::Up),
-                "down" => Some(Action::Down),
-                "tab" => Some(Action::NextMe),
-                k if k.starts_with("ctrl+") => k[5..].parse::<usize>().ok().filter(|d| (1..=9).contains(d)).map(|d| Action::Program(d - 1)),
-                k if k.starts_with("key") || k.starts_with("dsk") => key_word(k),
-                k if k.starts_with("bright-") => k[7..].parse::<f32>().ok().filter(|p| (0.0..=100.0).contains(p)).map(|p| Action::Brightness(p / 100.0)),
-                k => k.chars().next().and_then(char_action),
-            };
-            if let Some(a) = a {
-                acts.push((None, a, None));
             }
         }
-        for (b, a, patch) in acts {
-            self.act_on(b, a, patch);
+        if asked || self.published.elapsed() >= PUBLISH {
+            self.publish();
         }
         let mut stopped = None;
         let mut down = None;
         let guard = self.running.as_ref().unwrap().gl.turn();
-        let active = self.active.load(Ordering::Relaxed);
-        let faders = self.apc.as_ref().map(|a| a.view.lock().unwrap().clone()).filter(|v| v.device.is_some()).map_or(vec![], |v| v.faders);
+        let active = self.active;
+        let faders = Some(&self.controller).filter(|c| c.device.is_some()).map_or(vec![], |c| c.faders.clone());
         let r = self.running.as_mut().unwrap();
         let g = &r.gl.gl;
 
@@ -1126,7 +1274,7 @@ impl Shell {
                     let v = b.h.view.lock().unwrap();
                     (v.mix.is_some(), v.pvw.is_some(), v.reloaded.is_some_and(|t| t.elapsed().as_secs_f64() < RELOADED_SECS), v.brightness)
                 };
-                bright_bar(&rect, brightness, faders.get(8).filter(|_| i == active).and_then(waits), STRIPE + 2 * TILE_W, y, th);
+                bright_bar(&rect, brightness, faders.get(8).filter(|_| i == active).and_then(FaderView::waits), STRIPE + 2 * TILE_W, y, th);
                 if reloaded && has_pvw {
                     labels.push((STRIPE + 3 + 6, y + th - 3 - 6));
                 }
@@ -1235,6 +1383,8 @@ impl Shell {
             return;
         }
         self.watchdog = None;
+        // (the controller goes dark)
+        self.apc = None;
         self.measure_report();
         // a stuck patch can hold the GL turn all of this waits for
         let _ = std::thread::Builder::new().name("quit".into()).spawn(|| {
@@ -1267,6 +1417,7 @@ impl Shell {
         }
     }
 }
+
 
 /// How long quitting may take before the process ends anyway (longer than the sources' own wait).
 const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
@@ -1345,7 +1496,7 @@ fn bright_bar(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), brightness: f64, fade
 
 /// The controller's faders 1 to 8 under the preview, where they move something: the value, and a yellow mark where the fader
 /// is until it has the value.
-fn fader_panel(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), faders: &[apc::FaderView]) {
+fn fader_panel(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), faders: &[FaderView]) {
     let (w, y) = (TILE_W / 8, 16);
     for (k, f) in faders.iter().take(8).enumerate().filter(|(_, f)| !f.label.is_empty()) {
         let (x, long) = (STRIPE + k as i32 * w + 4, w - 12);
@@ -1354,15 +1505,10 @@ fn fader_panel(rect: &dyn Fn(i32, i32, i32, i32, [f32; 3]), faders: &[apc::Fader
         if v > 0 {
             rect(x, y, v, 4, if f.caught { [0.3, 0.5, 0.85] } else { [0.35, 0.35, 0.35] });
         }
-        if let Some(hw) = waits(f) {
+        if let Some(hw) = f.waits() {
             rect(x + (hw * (long - 2) as f64) as i32, y - 6, 2, 16, [0.95, 0.8, 0.1]);
         }
     }
-}
-
-/// Where a fader is that does not have its value yet.
-fn waits(f: &apc::FaderView) -> Option<f64> {
-    f.hw.filter(|_| !f.caught)
 }
 
 /// The tempo, the beat of the bar and the levels, in the line under the multiview's pictures (once there is any).
@@ -1427,7 +1573,7 @@ impl ApplicationHandler for Shell {
         match event {
             // closing an output window hides it; closing the multiview is a quit request like Q
             WindowEvent::CloseRequested if out_me.is_some() => self.want_output.push((out_me.unwrap(), false, false)),
-            WindowEvent::CloseRequested => self.pending.push((None, Action::Quit)),
+            WindowEvent::CloseRequested => self.pending.push(KeyAction::Quit),
             WindowEvent::ScaleFactorChanged { .. } => {
                 if let Some(o) = out_me.and_then(|i| r.mes[i].out.as_ref()) {
                     crate::window::plain_output(&o.window);
@@ -1437,8 +1583,10 @@ impl ApplicationHandler for Shell {
             WindowEvent::KeyboardInput { event: KeyEvent { logical_key, state: ElementState::Pressed, .. }, .. } => {
                 if let Some(a) = window_key(&logical_key, self.ctrl) {
                     // O / F in an output window act on that window's ME
-                    let me = out_me.filter(|_| matches!(a, Action::OutputWindow | Action::Fullscreen));
-                    self.pending.push((me, a));
+                    self.pending.push(match a {
+                        KeyAction::Window(None, w) => KeyAction::Window(out_me, w),
+                        a => a,
+                    });
                 }
             }
             WindowEvent::RedrawRequested if Some(id) == mv_id => {
@@ -1452,7 +1600,7 @@ impl ApplicationHandler for Shell {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        let wanted = std::mem::take(&mut *self.switches.want_windows.lock().unwrap());
+        let wanted = std::mem::take(&mut self.want_windows);
         for (i, open, display) in wanted {
             let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { continue };
             if let Some(m) = display.and_then(|d| el.available_monitors().nth(d)) {
@@ -1467,7 +1615,7 @@ impl ApplicationHandler for Shell {
         if Instant::now() >= self.next_displays {
             self.next_displays = Instant::now() + std::time::Duration::from_secs(1);
             let main = el.primary_monitor();
-            *self.switches.displays.lock().unwrap() = el
+            self.displays = el
                 .available_monitors()
                 .enumerate()
                 .map(|(k, m)| {
@@ -1483,7 +1631,7 @@ impl ApplicationHandler for Shell {
                 Err(e) => self.say(format!("{}: output window: {}", name, e)),
             }
             let is = self.running.as_ref().and_then(|r| r.mes.get(i)).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
-            if let Some(w) = self.switches.windows.lock().unwrap().get_mut(i) {
+            if let Some(w) = self.windows.get_mut(i) {
                 w.open = is;
                 w.has |= is;
             }
@@ -1514,78 +1662,102 @@ impl ApplicationHandler for Shell {
 }
 
 /// `ctrl`: Ctrl (or Cmd) held, Ctrl+digit is the PGM row
-fn window_key(k: &Key, ctrl: bool) -> Option<Action> {
+fn window_key(k: &Key, ctrl: bool) -> Option<KeyAction> {
     Some(match k.as_ref() {
-        Key::Named(NamedKey::ArrowUp) => Action::Up,
-        Key::Named(NamedKey::ArrowDown) => Action::Down,
-        Key::Named(NamedKey::Enter) => Action::Cue,
-        Key::Named(NamedKey::Space) => Action::Auto,
-        Key::Named(NamedKey::Tab) => Action::NextMe,
+        Key::Named(NamedKey::ArrowUp) => KeyAction::Up,
+        Key::Named(NamedKey::ArrowDown) => KeyAction::Down,
+        Key::Named(NamedKey::Enter) => KeyAction::Cue,
+        Key::Named(NamedKey::Space) => KeyAction::Me(MeCommand::Auto),
+        Key::Named(NamedKey::Tab) => KeyAction::NextMe,
         Key::Character(c) => {
             let c = c.chars().next()?;
             return match (ctrl, c) {
-                (true, d @ '1'..='9') => Some(Action::Program(d as usize - '1' as usize)),
+                (true, d @ '1'..='9') => Some(KeyAction::ProgramNth(d as usize - '1' as usize)),
                 (true, _) => None,
-                (false, c) => char_action(c),
+                (false, c) => char_key(c),
             };
         }
         _ => return None,
     })
 }
 
-/// A downstream key in a --demo script: key1-src-4 (patch 4 as key 1's source), key1-cut, key1-auto, key2-tie ("dsk1-…" also).
-fn key_word(w: &str) -> Option<Action> {
-    let mut p = w.strip_prefix("key").or(w.strip_prefix("dsk"))?.split('-');
-    let k = p.next()?.parse::<usize>().ok().filter(|k| *k >= 1)? - 1;
-    Some(match (p.next()?, p.next()) {
-        ("src", Some(i)) => Action::KeySource(k, i.parse::<usize>().ok().filter(|i| *i >= 1)? - 1),
-        ("cut", None) => Action::KeyCut(k),
-        ("auto", None) => Action::KeyAuto(k),
-        ("tie", None) => Action::KeyTie(k),
-        _ => return None,
-    })
+/// A key in a --demo script: space, enter, up, down, tab, ctrl+1..9, key1-src-4 …, bright-50, restart, or the key's
+/// character.
+fn script_key(k: &str) -> Option<KeyAction> {
+    match k {
+        "space" => Some(KeyAction::Me(MeCommand::Auto)),
+        "enter" => Some(KeyAction::Cue),
+        "up" => Some(KeyAction::Up),
+        "down" => Some(KeyAction::Down),
+        "tab" => Some(KeyAction::NextMe),
+        "restart" => Some(KeyAction::Restart),
+        k if k.starts_with("ctrl+") => k[5..].parse::<usize>().ok().filter(|d| (1..=9).contains(d)).map(|d| KeyAction::ProgramNth(d - 1)),
+        k if k.starts_with("key") || k.starts_with("dsk") => key_word(k),
+        k if k.starts_with("bright-") => k[7..].parse::<f32>().ok().filter(|p| (0.0..=100.0).contains(p)).map(|p| KeyAction::Me(MeCommand::Brightness(p / 100.0))),
+        k => k.chars().next().and_then(char_key),
+    }
 }
 
-fn char_action(c: char) -> Option<Action> {
-    Some(match c.to_ascii_lowercase() {
-        ' ' => Action::Auto,
-        'c' => Action::Cut,
-        'b' => Action::Ftb,
-        '+' | '=' => Action::RateUp,
-        '-' | '_' => Action::RateDown,
-        's' => Action::Rescan,
-        'f' => Action::Fullscreen,
-        'o' => Action::OutputWindow,
-        'd' => Action::Automix(None),
-        'p' => Action::MultiviewCapture,
-        't' => Action::OnTop,
-        'q' => Action::Quit,
-        'e' => Action::Edit(None),
-        'k' => Action::Up,
-        'j' => Action::Down,
-        d @ '1'..='9' => Action::CueIndex(d as usize - '1' as usize),
+/// A downstream key in a --demo script: key1-src-4 (patch 4 as key 1's source), key1-cut, key1-auto, key2-tie ("dsk1-…" also).
+fn key_word(w: &str) -> Option<KeyAction> {
+    let mut p = w.strip_prefix("key").or(w.strip_prefix("dsk"))?.split('-');
+    let k = p.next()?.parse::<usize>().ok().filter(|k| *k >= 1)? - 1;
+    let c = match (p.next()?, p.next()) {
+        ("src", Some(i)) => return Some(KeyAction::KeySourceNth(k, i.parse::<usize>().ok().filter(|i| *i >= 1)? - 1)),
+        ("cut", None) => KeyCommand::Cut,
+        ("auto", None) => KeyCommand::Auto,
+        ("tie", None) => KeyCommand::Tie,
         _ => return None,
-    })
+    };
+    Some(KeyAction::Me(MeCommand::Key(k, c)))
+}
+
+fn char_key(c: char) -> Option<KeyAction> {
+    let me = |c| Some(KeyAction::Me(c));
+    match c.to_ascii_lowercase() {
+        ' ' => me(MeCommand::Auto),
+        'c' => me(MeCommand::Cut),
+        'b' => me(MeCommand::Ftb),
+        '+' | '=' => me(MeCommand::RateUp),
+        '-' | '_' => me(MeCommand::RateDown),
+        'd' => me(MeCommand::Automix(None)),
+        's' => Some(KeyAction::Rescan),
+        'f' => Some(KeyAction::Window(None, WindowCommand::Fullscreen)),
+        'o' => Some(KeyAction::Window(None, WindowCommand::Toggle)),
+        'p' => Some(KeyAction::Capture),
+        't' => Some(KeyAction::OnTop),
+        'q' => Some(KeyAction::Quit),
+        'e' => Some(KeyAction::Edit),
+        'k' => Some(KeyAction::Up),
+        'j' => Some(KeyAction::Down),
+        d @ '1'..='9' => Some(KeyAction::CueNth(d as usize - '1' as usize)),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn script_is_parsed_and_sorted() {
-        let s = super::parse_script("2:snap 0.5:2  1:space").unwrap();
+        let s = parse_script("2:snap 0.5:2  1:space").unwrap();
         assert_eq!(s, vec![(0.5, "2".to_string()), (1.0, "space".to_string()), (2.0, "snap".to_string())]);
-        assert!(super::parse_script("1-space").is_err());
-        assert!(super::parse_script("x:space").is_err());
+        assert!(parse_script("1-space").is_err());
+        assert!(parse_script("x:space").is_err());
     }
 
     #[test]
-    fn dsk_words() {
-        use super::{key_word, Action};
-        assert_eq!(key_word("key1-src-4"), Some(Action::KeySource(0, 3)));
-        assert_eq!(key_word("key2-auto"), Some(Action::KeyAuto(1)));
-        assert_eq!(key_word("key1-tie"), Some(Action::KeyTie(0)));
+    fn script_keys() {
+        assert_eq!(key_word("key1-src-4"), Some(KeyAction::KeySourceNth(0, 3)));
+        assert_eq!(key_word("key2-auto"), Some(KeyAction::Me(MeCommand::Key(1, KeyCommand::Auto))));
+        assert_eq!(key_word("key1-tie"), Some(KeyAction::Me(MeCommand::Key(0, KeyCommand::Tie))));
         assert_eq!(key_word("key0-cut"), None);
         assert_eq!(key_word("key1-src-0"), None);
         assert_eq!(key_word("dsk1-cut-2"), None);
+        assert_eq!(script_key("ctrl+3"), Some(KeyAction::ProgramNth(2)));
+        assert_eq!(script_key("bright-50"), Some(KeyAction::Me(MeCommand::Brightness(0.5))));
+        assert_eq!(script_key("2"), Some(KeyAction::CueNth(1)));
+        assert_eq!(script_key("o"), Some(KeyAction::Window(None, WindowCommand::Toggle)));
     }
 }

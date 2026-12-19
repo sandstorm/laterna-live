@@ -1,6 +1,6 @@
 //! The show's parts while the switcher runs, each with one job: `Catalog` (the scenes, laterna-core), `State` (what
 //! is kept between runs, state.rs), `SourceRegistry` (running sources, shared between the MEs), `Costs`, `Controls`
-//! (control values, presets, follows), `ImageLibrary` (images and thumbnails for the page), the beat. The MEs get
+//! (control values, presets, follows), the beat. The MEs get
 //! the catalog, the state's `PerFrame`, the registry, the costs and the beat; the page and the controller the rest.
 
 use std::collections::HashMap;
@@ -17,7 +17,6 @@ use parking_lot::Mutex;
 use super::beat::Beat;
 use super::controls::Controls;
 use super::costs::Costs;
-use super::images::ImageLibrary;
 use super::source_thread::{content_file, stamp, Kind};
 use super::sources::SourceRegistry;
 use super::state::State;
@@ -29,7 +28,6 @@ pub struct Show {
     pub sources: Arc<SourceRegistry>,
     pub costs: Arc<Costs>,
     pub controls: Arc<Controls>,
-    pub images: Arc<ImageLibrary>,
     pub beat: Arc<Beat>,
     shaders: Arc<ShaderWatch>,
 }
@@ -54,7 +52,7 @@ impl Show {
         let beat = Arc::new(Beat::new(state.read(|s| s.beat.clone()).unwrap_or_default()));
         let sources = Arc::new(SourceRegistry::default());
         let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
-        Ok(Show { images: Arc::new(ImageLibrary::new(catalog.clone())), catalog, state, sources, costs: Default::default(), controls, beat, shaders: Default::default() })
+        Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, shaders: Default::default() })
     }
 
     /// What an ME gets of the show.
@@ -149,7 +147,7 @@ pub mod tests {
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
         assert!(!show.state.per_frame().restart(&e[0], show.catalog.groups()));
         assert!(show.state.per_frame().restart(&e[1], show.catalog.groups()), "its group restarts");
-        show.state.set_layout(&serde_json::json!({"order": ["lt/03-lt-x"], "restart": {"bg/01-a": true}})).unwrap();
+        show.state.set_layout(laterna_core::show_state::Layout::parse(&serde_json::json!({"order": ["lt/03-lt-x"], "restart": {"bg/01-a": true}})).unwrap());
         show.state.set_brightness("LED", 0.42);
         show.state.set_sel(Some("bg/01-a".into()));
         assert!(show.state.per_frame().restart(&e[0], show.catalog.groups()));
