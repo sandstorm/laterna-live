@@ -68,7 +68,7 @@ use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
 
-use crate::gl::{self, GLuint, Headless, WindowSurface};
+use crate::gl::{self, GLuint, Context, WindowSurface};
 use laterna_base_gl::RenderTarget;
 use me::{MeHandle, MeSettings, MeSpec, Cmd, MakeOutputs};
 
@@ -276,7 +276,7 @@ struct Running {
     mes: Vec<UiMe>,
     multiview: RenderTarget,
     mv_size: (i32, i32),
-    gl: Headless,
+    gl: Context,
     mv_window: Option<(WindowSurface, Window)>,
 }
 
@@ -416,7 +416,7 @@ impl Shell {
     }
 
     /// Starts the MEs (sharing textures with `gl`), the multiview and the web page.
-    fn init(&mut self, gl: Headless, mv_window: Option<(WindowSurface, Window)>, el: Option<&ActiveEventLoop>) -> Result<(), String> {
+    fn init(&mut self, gl: Context, mv_window: Option<(WindowSurface, Window)>, el: Option<&ActiveEventLoop>) -> Result<(), String> {
         crate::display::stay_awake();
         if let Some(n) = me_config::note() {
             self.say(n);
@@ -606,7 +606,7 @@ impl Shell {
     }
 
     fn run_headless(&mut self) -> Result<(), String> {
-        let gl = Headless::new(16, 16)?;
+        let gl = Context::new(16, 16)?;
         self.init(gl, None, None)?;
         let fps = self.opts.fps;
         let start = Instant::now();
@@ -643,7 +643,7 @@ impl Shell {
                 .with_movable_by_window_background(true)
         };
         let mv_window = el.create_window(attrs).map_err(|e| e.to_string())?;
-        let gl = Headless::for_windows(16, 16, crate::window::native_display(&mv_window)?)?;
+        let gl = Context::for_windows(16, 16, crate::window::native_display(&mv_window)?)?;
         let mv_surface = gl.create_window_surface(crate::window::native_window(&mv_window)?, false)?;
         self.init(gl, Some((mv_surface, mv_window)), Some(el))
     }

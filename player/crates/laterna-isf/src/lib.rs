@@ -12,7 +12,7 @@ use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
 use laterna_core_tmp::content::{Content, Param, ParamKind};
-use laterna_base_gl::{self as gl, GLint, GLuint, Gl, Headless};
+use laterna_base_gl::{self as gl, GLint, GLuint, Gl, Context};
 use serde_json::{json, Value as Json};
 
 use doc::{Doc, Kind};
@@ -107,7 +107,7 @@ fn find_image(dir: &Path, name: &str) -> Option<PathBuf> {
 
 impl Isf {
     /// Loads `<dir>/<name>.fs` (and `<name>.vs` next to it) for the current context of `ctx`, rendering at its size.
-    pub fn load(ctx: &Headless, fs_path: &Path) -> Result<Isf, String> {
+    pub fn load(ctx: &Context, fs_path: &Path) -> Result<Isf, String> {
         let src = std::fs::read_to_string(fs_path).map_err(|e| format!("{}: {}", fs_path.display(), e))?;
         let vs = std::fs::read_to_string(fs_path.with_extension("vs")).ok();
         let dir = fs_path.parent().unwrap_or(Path::new("."));
@@ -115,7 +115,7 @@ impl Isf {
     }
 
     /// From the shader's text; images resolve against `dir`.
-    pub fn from_source(ctx: &Headless, src: &str, vs: Option<&str>, dir: &Path) -> Result<Isf, String> {
+    pub fn from_source(ctx: &Context, src: &str, vs: Option<&str>, dir: &Path) -> Result<Isf, String> {
         let g = ctx.gl;
         let doc = doc::parse(src)?;
         let mut log = vec![];
@@ -499,7 +499,7 @@ impl Content for Isf {
 mod tests {
     use super::*;
 
-    fn read(ctx: &Headless, fbo: GLuint, x: i32, y: i32) -> [u8; 4] {
+    fn read(ctx: &Context, fbo: GLuint, x: i32, y: i32) -> [u8; 4] {
         let mut px = [0u8; 4];
         unsafe {
             (ctx.gl.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
@@ -512,7 +512,7 @@ mod tests {
     #[test]
     fn passes_inputs_and_a_persistent_buffer() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(8, 8).unwrap();
+        let ctx = Context::new(8, 8).unwrap();
         let src = r#"/*{
   "ISFVSN": "2",
   "INPUTS": [{"NAME": "level", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0, "MAX": 1},
@@ -543,7 +543,7 @@ void main() {
     #[test]
     fn compile_errors_are_reported() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(8, 8).unwrap();
+        let ctx = Context::new(8, 8).unwrap();
         let err = Isf::from_source(&ctx, "/*{\"ISFVSN\": \"2\"}*/\nvoid main() { gl_FragColor = nope; }", None, Path::new(".")).err().unwrap();
         assert!(err.contains("fragment shader") && err.contains("nope"), "{}", err);
     }

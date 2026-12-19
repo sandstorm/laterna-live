@@ -6,7 +6,7 @@ use std::path::Path;
 use serde_json::{json, Value as Json};
 
 use crate::engine::{Engine, Value};
-use crate::gl::{GLuint, Headless};
+use crate::gl::{GLuint, Context};
 use laterna_core_tmp::content::{Content, Param, ParamKind};
 
 /// Variables the switcher itself sets or reads (not controls).
@@ -30,7 +30,7 @@ pub struct Patch {
 impl Patch {
     /// Loads `path` (patch.json) for the current context of `ctx`; its assets resolve against `assets`, else the
     /// patch's folder. The engine's clock starts at `base`.
-    pub fn load(ctx: &Headless, path: &str, assets: Option<&Path>, base: f64) -> Result<(Patch, crate::engine::LoadReport), String> {
+    pub fn load(ctx: &Context, path: &str, assets: Option<&Path>, base: f64) -> Result<(Patch, crate::engine::LoadReport), String> {
         let src = std::fs::read_to_string(path).map_err(|e| format!("{}: {}", path, e))?;
         let patch: Json = serde_json::from_str(&src).map_err(|e| format!("{}: {}", path, e))?;
         // The GL function table is plain function pointers (Copy): every engine gets its own copy.
@@ -387,8 +387,8 @@ impl Content for Patch {
 mod tests {
     use super::*;
 
-    fn load(name: &str, patch: Json) -> (Headless, Patch) {
-        let ctx = Headless::new(16, 16).unwrap();
+    fn load(name: &str, patch: Json) -> (Context, Patch) {
+        let ctx = Context::new(16, 16).unwrap();
         let path = std::env::temp_dir().join(format!("cn-{}-{}.json", name, std::process::id()));
         std::fs::write(&path, patch.to_string()).unwrap();
         let p = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap().0;
@@ -438,7 +438,7 @@ mod tests {
     #[test]
     fn patch_variables_are_params() {
         let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(16, 16).unwrap();
+        let ctx = Context::new(16, 16).unwrap();
         let dir = std::env::temp_dir().join(format!("cn-vars-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let set = |id: &str, var: &str, v: Json| json!({"id": id, "objName": "Ops.Vars.VarSetNumber_v2", "portsIn": [{"name": "Variable", "value": var}, {"name": "Value", "value": v}]});
@@ -461,7 +461,7 @@ mod tests {
     #[test]
     fn variable_marks_and_colours() {
         let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(16, 16).unwrap();
+        let ctx = Context::new(16, 16).unwrap();
         let dir = std::env::temp_dir().join(format!("cn-marks-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let set = |id: &str, var: &str, v: f64, title: &str| json!({"id": id, "objName": "Ops.Vars.VarSetNumber_v2", "uiAttribs": {"title": title},
@@ -487,7 +487,7 @@ mod tests {
     #[test]
     fn tutorial_op_version_controls() {
         let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(32, 18).unwrap();
+        let ctx = Context::new(32, 18).unwrap();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tutorial/show/9-ducky/16d2-ring-tunnel-ops/patch.json");
         let (p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
         let got: Vec<(String, Json)> = p.params().iter().map(|q| (q.label.clone(), q.to_json()["kind"].clone())).collect();
@@ -503,7 +503,7 @@ mod tests {
     #[test]
     fn lower_third_texts_are_params() {
         let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(64, 36).unwrap();
+        let ctx = Context::new(64, 36).unwrap();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/bauchbinde/video/03-lt-neoscon-bar/patch.json");
         let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
         let params = p.params();
@@ -524,7 +524,7 @@ mod tests {
     #[test]
     fn xy_pairs_texts_and_images() {
         let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(64, 36).unwrap();
+        let ctx = Context::new(64, 36).unwrap();
         let show = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/neoscon");
         let (mut p, _) = Patch::load(&ctx, &show.join("29-key-text/patch.json").to_string_lossy(), None, 10.0).unwrap();
         let params = p.params();
@@ -572,7 +572,7 @@ mod tests {
             std::fs::write(dir.join(format!("{}.png", w)), crate::png::encode_rgba(w, 300, &vec![9u8; (w * 300 * 4) as usize])).unwrap();
         }
         std::fs::write(dir.join("bad.png"), "no").unwrap();
-        let ctx = Headless::new(16, 16).unwrap();
+        let ctx = Context::new(16, 16).unwrap();
         let path = dir.join("patch.json");
         std::fs::write(&path, json!({"ops": [{"id": "t", "objName": "Ops.Gl.Texture_v2", "portsIn": [{"name": "File", "value": "2.png"}]}]}).to_string()).unwrap();
         let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
@@ -610,11 +610,11 @@ mod tests {
     fn others_render_without_the_turn() {
         use crate::gl::{self, SERIALIZE};
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(4, 4).unwrap();
+        let ctx = Context::new(4, 4).unwrap();
         let group = ctx.share_group();
         ctx.release_current();
         SERIALIZE.store(true, std::sync::atomic::Ordering::Relaxed);
-        let clear = |c: &Headless, v: f32| unsafe {
+        let clear = |c: &Context, v: f32| unsafe {
             (c.gl.BindFramebuffer)(gl::FRAMEBUFFER, c.fbo);
             (c.gl.ClearColor)(v, v, v, 1.0);
             (c.gl.Clear)(gl::COLOR_BUFFER_BIT);
@@ -627,7 +627,7 @@ mod tests {
                 s.spawn(move || {
                     let group = group;
                     let guard = gl::serial();
-                    let other = Headless::new_shared(&group, 4, 4).unwrap();
+                    let other = Context::new_shared(&group, 4, 4).unwrap();
                     clear(&other, 0.0);
                     let px = other.read_rgba()[0];
                     other.destroy();
@@ -653,7 +653,7 @@ mod tests {
     #[test]
     fn text_textures_do_not_leak() {
         let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(64, 64).unwrap();
+        let ctx = Context::new(64, 64).unwrap();
         let dir = std::env::temp_dir().join(format!("cn-leak-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let patch = json!({"ops": [
@@ -696,7 +696,7 @@ mod tests {
     #[test]
     fn shader_uniforms_are_params() {
         let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(16, 16).unwrap();
+        let ctx = Context::new(16, 16).unwrap();
         let dir = std::env::temp_dir().join(format!("cn-uni-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let frag = "IN vec2 texCoord;\nUNI float time;\nUNI float amount; // range 0 4\nUNI vec3 color1;\nUNI vec2 center;\nUNI bool mirror;\nUNI float secret; // hidden\n{{MODULES_HEAD}}\nvoid main() { outColor = vec4(color1 * amount, 1.0); }";

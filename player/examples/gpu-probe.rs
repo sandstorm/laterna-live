@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use clap::Parser;
 use laterna_cables::Patch;
-use laterna_base_gl::{self as gl, GLenum, GLint, GLuint, Gl, Headless};
+use laterna_base_gl::{self as gl, GLenum, GLint, GLuint, Gl, Context};
 
 /// The frame protocol's clock base (docs/protocol.md).
 const CLOCK_BASE: f64 = 10.0;
@@ -65,7 +65,7 @@ struct Queries {
 }
 
 impl Queries {
-    unsafe fn load(h: &Headless) -> Result<Queries, String> {
+    unsafe fn load(h: &Context) -> Result<Queries, String> {
         let p = |n: &str| h.proc_address(n);
         let req = |n: &str| {
             let f = p(n);
@@ -173,7 +173,7 @@ fn ms(v: Option<f64>) -> String {
 
 fn run(a: &Args) -> Result<(), String> {
     let (w, h) = (a.width, a.height);
-    let h_ = Headless::new(w, h)?;
+    let h_ = Context::new(w, h)?;
     let g = &h_.gl;
     println!("renderer   {}", g.string(gl::RENDERER));
     println!("version    {}", g.string(0x1F02));

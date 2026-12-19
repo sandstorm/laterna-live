@@ -1179,7 +1179,7 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(pool.param_defs("sh/glow").iter().map(|p| p.name.as_str()).collect::<Vec<_>>()[..1], [AUDIO], "first, for every patch");
         assert_eq!(pool.own_params("sh/glow").len(), 3, "read from the file before it runs");
 
-        let gl = crate::gl::Headless::new(8, 8).unwrap();
+        let gl = crate::gl::Context::new(8, 8).unwrap();
         let red = |s: &SceneThread| {
             let t = std::time::Instant::now();
             loop {

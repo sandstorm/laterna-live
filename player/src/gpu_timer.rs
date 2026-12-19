@@ -9,7 +9,7 @@
 
 use std::ffi::c_void;
 
-use crate::gl::{GLenum, GLint, GLuint, Gl, Headless};
+use crate::gl::{GLenum, GLint, GLuint, Gl, Context};
 
 const TIME_ELAPSED: GLenum = 0x88BF;
 const QUERY_COUNTER_BITS: GLenum = 0x8864;
@@ -35,7 +35,7 @@ struct Fns {
 
 impl Fns {
     /// None when this context cannot time itself (or LATERNA_GPU_TIMING=0).
-    fn load(h: &Headless) -> Option<Fns> {
+    fn load(h: &Context) -> Option<Fns> {
         if std::env::var("LATERNA_GPU_TIMING").is_ok_and(|v| v == "0") {
             return None;
         }
@@ -78,7 +78,7 @@ pub struct GpuTimers {
 
 impl GpuTimers {
     /// None when the context has no usable timer queries.
-    pub fn new(h: &Headless, n: usize) -> Option<GpuTimers> {
+    pub fn new(h: &Context, n: usize) -> Option<GpuTimers> {
         let f = Fns::load(h)?;
         let mut ids = vec![[0; RING]; n];
         for r in ids.iter_mut() {
@@ -157,7 +157,7 @@ mod tests {
     #[test]
     fn sampled_ranges_report_without_waiting() {
         let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let h = Headless::new(64, 64).unwrap();
+        let h = Context::new(64, 64).unwrap();
         let Some(mut t) = GpuTimers::new(&h, 2) else { return eprintln!("no timer queries here: skipped") };
         let g = &h.gl;
         let mut out = [None; 2];

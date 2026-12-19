@@ -1,4 +1,4 @@
-//! Where finished frames go. Every output gets a framebuffer of the context after each frame (`Headless::fbo`, or
+//! Where finished frames go. Every output gets a framebuffer of the context after each frame (`Context::fbo`, or
 //! in the switcher the feed it is routed to; GL rows bottom-up): GPU outputs (Syphon) copy it on the GPU, the rest
 //! read pixels back.
 //!
@@ -6,14 +6,14 @@
 //! Planned (see README "Live outputs"): fill + key on two windows/displays (colour on one, alpha as grey on the
 //! other).
 
-use crate::gl::{GLuint, Headless};
+use crate::gl::{GLuint, Context};
 use crate::png;
 
 pub trait Output {
     /// Sends the frame in framebuffer `src` (of `gl`'s context, `gl`'s size); `index` counts frames from 1.
-    fn present(&mut self, gl: &Headless, src: GLuint, index: u64) -> Result<(), String>;
+    fn present(&mut self, gl: &Context, src: GLuint, index: u64) -> Result<(), String>;
     /// Releases GL resources; called once while the context is still current.
-    fn close(&mut self, _gl: &Headless) {}
+    fn close(&mut self, _gl: &Context) {}
     /// Lets go of an output that failed, after `close`, without making the caller wait (a card can take seconds to
     /// stop: see `retire_on_thread`).
     fn retire(self: Box<Self>) {}
@@ -60,7 +60,7 @@ pub struct PngSequence {
 }
 
 impl Output for PngSequence {
-    fn present(&mut self, gl: &Headless, src: GLuint, index: u64) -> Result<(), String> {
+    fn present(&mut self, gl: &Context, src: GLuint, index: u64) -> Result<(), String> {
         if !self.frames.contains(&index) {
             return Ok(());
         }

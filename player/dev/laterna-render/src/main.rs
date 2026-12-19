@@ -5,7 +5,7 @@
 
 use clap::{Args, Parser, Subcommand};
 use laterna_cables::{engine, ops, Patch};
-use laterna_base_gl::{self as gl, Headless};
+use laterna_base_gl::{self as gl, Context};
 use laterna_core_tmp::png;
 use std::time::Instant;
 
@@ -112,8 +112,8 @@ fn list_ops() -> Result<(), String> {
 }
 
 /// A cables patch on a new context of this size, drawing into its framebuffer.
-fn load(patch: &str, assets: Option<&str>, width: i32, height: i32, no_draw: bool) -> Result<(engine::Engine, Headless, engine::LoadReport), String> {
-    let headless = Headless::new(width, height)?;
+fn load(patch: &str, assets: Option<&str>, width: i32, height: i32, no_draw: bool) -> Result<(engine::Engine, Context, engine::LoadReport), String> {
+    let headless = Context::new(width, height)?;
     let (p, report) = Patch::load(&headless, patch, assets.map(std::path::Path::new), CLOCK_BASE)?;
     let mut e = p.engine;
     e.cgl.target_fbo = headless.fbo;
@@ -137,7 +137,7 @@ fn frame_list(spec: &str) -> Result<Vec<u64>, String> {
 }
 
 /// Writes the context's framebuffer as `<out>/frame_NNNN.png` when frame `k` is one of `frames`.
-fn save(gl: &Headless, out: &str, frames: &[u64], k: u64) -> Result<(), String> {
+fn save(gl: &Context, out: &str, frames: &[u64], k: u64) -> Result<(), String> {
     if !frames.contains(&k) {
         return Ok(());
     }
@@ -148,7 +148,7 @@ fn save(gl: &Headless, out: &str, frames: &[u64], k: u64) -> Result<(), String> 
 
 /// `--pace <ms>`: a pause after each frame, at least that long and five times what the frame took, so that the GPU
 /// is free for a show most of the time (its scheduler knows no priority of ours).
-fn pause(gl: &Headless, began: Instant, pace: u64) {
+fn pause(gl: &Context, began: Instant, pace: u64) {
     if pace > 0 {
         unsafe { (gl.gl.Finish)() };
         std::thread::sleep(std::time::Duration::from_millis(pace).max(began.elapsed() * 5));
@@ -202,7 +202,7 @@ fn render(a: &RenderArgs) -> Result<(), String> {
 fn render_shader(a: &RenderArgs) -> Result<(), String> {
     let frames = frame_list(&a.frames)?;
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
-    let headless = Headless::new(a.width, a.height)?;
+    let headless = Context::new(a.width, a.height)?;
     let mut c = content_kinds::open(&headless, &a.patch)?;
     if let Some(p) = &a.params {
         let v: serde_json::Value = serde_json::from_str(p).map_err(|e| format!("--params: {}", e))?;

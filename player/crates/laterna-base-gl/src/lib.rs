@@ -325,7 +325,7 @@ impl Gl {
 
 /// A GL ES 3 context with an offscreen RGBA8 + depth framebuffer of a fixed size.
 /// Patches always render into `fbo`; a window (see `WindowSurface`) shows it scaled.
-pub struct Headless {
+pub struct Context {
     pub gl: Gl,
     pub width: i32,
     pub height: i32,
@@ -369,7 +369,7 @@ pub struct NativeDisplay {
 
 /// GL from several threads (live MEs): some drivers break when contexts of one share group are used at the
 /// same time, or even just interleaved without eglMakeCurrent in between (ANGLE on its OpenGL backend: clears
-/// land, draws do not). There each thread takes a turn (`Headless::turn`): the lock, its context made current,
+/// land, draws do not). There each thread takes a turn (`Context::turn`): the lock, its context made current,
 /// and released again at the end of the turn.
 pub static SERIALIZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -471,7 +471,7 @@ pub fn serial() -> Option<SerialGuard> {
     Some(SerialGuard(()))
 }
 
-/// A context to share textures with, for contexts on other threads (`Headless::new_shared`).
+/// A context to share textures with, for contexts on other threads (`Context::new_shared`).
 #[derive(Clone, Copy)]
 pub struct ShareGroup {
     egl: Egl,
@@ -489,17 +489,17 @@ pub struct WindowSurface {
 unsafe impl Send for WindowSurface {}
 unsafe impl Sync for WindowSurface {}
 
-impl Headless {
-    pub fn new(width: i32, height: i32) -> Result<Headless, String> {
+impl Context {
+    pub fn new(width: i32, height: i32) -> Result<Context, String> {
         Self::create(width, height, None, false)
     }
 
     /// A context whose config can also draw into windows.
-    pub fn for_windows(width: i32, height: i32, native: Option<NativeDisplay>) -> Result<Headless, String> {
+    pub fn for_windows(width: i32, height: i32, native: Option<NativeDisplay>) -> Result<Context, String> {
         Self::create(width, height, native, true)
     }
 
-    fn create(width: i32, height: i32, native: Option<NativeDisplay>, windows: bool) -> Result<Headless, String> {
+    fn create(width: i32, height: i32, native: Option<NativeDisplay>, windows: bool) -> Result<Context, String> {
         unsafe {
             let egl = open_lib("LATERNA_EGL", &["libEGL.so.1", "libEGL.so", "libEGL.dylib"])?;
             let gles = open_lib("LATERNA_GLES", &["libGLESv2.so.2", "libGLESv2.so", "libGLESv2.dylib"])?;
@@ -525,7 +525,7 @@ impl Headless {
             let egl_error: GetError = std::mem::transmute(egl_fn("eglGetError"));
 
             // Windows: the window system's display if given (X11), else the default display (ANGLE on macOS).
-            // Headless: prefer a surfaceless display (no window system needed); fall back to the default display.
+            // Context: prefer a surfaceless display (no window system needed); fall back to the default display.
             let mut dpy = std::ptr::null_mut();
             let gpd = egl_fn("eglGetPlatformDisplayEXT");
             if !gpd.is_null() {
@@ -598,7 +598,7 @@ impl Headless {
                 swap_interval: std::mem::transmute(egl_fn("eglSwapInterval")),
                 error: egl_error,
             };
-            Ok(Headless { gl, width, height, fbo, renderbuffers, egl })
+            Ok(Context { gl, width, height, fbo, renderbuffers, egl })
         }
     }
 
@@ -615,7 +615,7 @@ impl Headless {
     /// A new context in `group` (same display and config), current on the calling thread, with its own
     /// offscreen framebuffer. Textures are shared with every context of the group; framebuffers, VAOs and
     /// the like are not.
-    pub fn new_shared(group: &ShareGroup, width: i32, height: i32) -> Result<Headless, String> {
+    pub fn new_shared(group: &ShareGroup, width: i32, height: i32) -> Result<Context, String> {
         unsafe {
             let e = group.egl;
             let gles = e.gles;
@@ -637,7 +637,7 @@ impl Headless {
                 if p.is_null() { (e.get_proc)(cstr(name).as_ptr()) } else { p }
             })?;
             let (fbo, renderbuffers) = offscreen_fbo(&gl, width, height)?;
-            Ok(Headless { gl, width, height, fbo, renderbuffers, egl: Egl { ctx, ..e } })
+            Ok(Context { gl, width, height, fbo, renderbuffers, egl: Egl { ctx, ..e } })
         }
     }
 
@@ -720,7 +720,7 @@ impl Headless {
     }
 }
 
-impl Headless {
+impl Context {
     /// An EGL function by name (core or extension), null when missing.
     pub fn egl_proc(&self, name: &str) -> *mut c_void {
         unsafe {
@@ -794,7 +794,7 @@ fn offscreen_fbo(gl: &Gl, width: i32, height: i32) -> Result<(GLuint, [GLuint; 2
     }
 }
 
-/// See `Headless::turn`.
+/// See `Context::turn`.
 pub struct GlTurn {
     egl: Egl,
     _lock: SerialGuard,

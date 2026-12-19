@@ -253,7 +253,7 @@ impl Readback {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Headless;
+    use crate::Context;
 
     /// native/decklink_shim.cpp's bgra_row_to_2vuy, for comparison
     fn row_2vuy(s: &[u8], key: bool, rec601: bool) -> Vec<u8> {
@@ -283,7 +283,7 @@ mod tests {
     fn packs_like_the_cpu_conversion() {
         let _gl = crate::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let (w, h) = (64, 8);
-        let hl = Headless::new(w, h).expect("GL");
+        let hl = Context::new(w, h).expect("GL");
         let g = &hl.gl;
         // a frame with every kind of value: premultiplied colours, ramps, extremes; rows top first
         let mut rgba = vec![0u8; (w * h * 4) as usize];

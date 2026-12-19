@@ -22,7 +22,7 @@ use std::ffi::{c_char, c_int, c_long, c_void, CStr, CString};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Arc, Mutex};
 
-use crate::gl::{GLuint, Headless};
+use crate::gl::{GLuint, Context};
 use crate::output::Output;
 use crate::pack::{Format, Packer};
 
@@ -298,7 +298,7 @@ impl DeckLinkOutput {
 }
 
 impl Output for DeckLinkOutput {
-    fn present(&mut self, h: &Headless, src: GLuint, _index: u64) -> Result<(), String> {
+    fn present(&mut self, h: &Context, src: GLuint, _index: u64) -> Result<(), String> {
         if h.width != self.width || h.height != self.height {
             return Err(format!(
                 "--decklink {}: the patch renders {}x{}, the mode is {}x{} (leave out --width/--height)",
@@ -327,7 +327,7 @@ impl Output for DeckLinkOutput {
         Ok(())
     }
 
-    fn close(&mut self, h: &Headless) {
+    fn close(&mut self, h: &Context) {
         if let Some(p) = self.packer.take() {
             p.delete(&h.gl);
         }

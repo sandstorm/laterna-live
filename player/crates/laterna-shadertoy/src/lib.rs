@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use laterna_base_gl::Headless;
+use laterna_base_gl::Context;
 use laterna_isf::Isf;
 
 /// The ISF document for Shadertoy code.
@@ -27,7 +27,7 @@ pub fn to_isf(code: &str) -> String {
 }
 
 /// Loads `<dir>/image.glsl` for the current context of `ctx`.
-pub fn load(ctx: &Headless, file: &Path) -> Result<Isf, String> {
+pub fn load(ctx: &Context, file: &Path) -> Result<Isf, String> {
     let code = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
     Isf::from_source(ctx, &to_isf(&code), None, file.parent().unwrap_or(Path::new(".")))
 }
@@ -42,7 +42,7 @@ mod tests {
     #[test]
     fn main_image_runs() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let ctx = Headless::new(8, 4).unwrap();
+        let ctx = Context::new(8, 4).unwrap();
         let code = "void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  vec2 uv = fragCoord / iResolution.xy;\n  fragColor = vec4(uv.x, iTime, float(iFrame) / 255.0, 0.0);\n}";
         let mut s = Isf::from_source(&ctx, &to_isf(code), None, Path::new(".")).unwrap();
         assert!(s.params().is_empty(), "channels are not controls");
