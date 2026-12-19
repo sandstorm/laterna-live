@@ -17,10 +17,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender, SyncSender};
 use std::time::{Duration, Instant};
 
-use laterna_core::catalog::Scene;
-use laterna_core::show_config::Group;
-use laterna_core::show_state::ShowState;
-use laterna_core::store::Store;
+use laterna_core::show::catalog::Scene;
+use laterna_core::show::config::Group;
+use laterna_core::show::state::ShowState;
+use laterna_core::ports::Store;
 use serde_json::Value;
 
 /// The show's state.
@@ -213,7 +213,7 @@ fn load(root: &Path) -> ShowState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::show_state::Role;
+    use laterna_core::show::state::Role;
     use serde_json::json;
 
     fn patch_json(p: &Path) -> Option<PathBuf> {
@@ -284,7 +284,7 @@ mod tests {
         let r = root.path().to_path_buf();
         let file = r.join(STATE);
         let store = FolderStore::open(r.clone());
-        let state = |o: String| ShowState::default().with_layout(laterna_core::show_state::Layout { order: vec![o], ..Default::default() });
+        let state = |o: String| ShowState::default().with_layout(laterna_core::show::state::Layout { order: vec![o], ..Default::default() });
         store.save(&state("first".into()));
         assert!(!file.exists(), "not at once");
         std::thread::sleep(QUIET + Duration::from_millis(300));

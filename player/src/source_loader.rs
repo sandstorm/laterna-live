@@ -5,7 +5,7 @@ use std::time::SystemTime;
 
 use laterna_base_gl::OffscreenGlContext;
 use laterna_source::{Env, Param, Source};
-use laterna_core::source_loader::SourceLoader;
+use laterna_core::ports::SourceLoader;
 
 use crate::source_kinds::{source_file, open, stamp, Kind};
 
@@ -45,9 +45,9 @@ impl SourceLoader for SourceKinds {
 mod tests {
     use super::*;
     const KINDS: SourceKinds = SourceKinds { env: Env::render(Env::PROTOCOL_SEED) };
-    use laterna_core::clock::Tick;
-    use laterna_core::source::{join_orphans, FrameRateCap, RenderScale, SourceSpec, SourceThread, Status};
-    use laterna_core::testing::{read_pixel, wait_ready};
+    use laterna_switcher::clock::Tick;
+    use laterna_switcher::source::{join_orphans, FrameRateCap, RenderScale, SourceSpec, SourceThread, Status};
+    use laterna_switcher::testing::{read_pixel, wait_ready};
     use laterna_base_gl as gl;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -122,7 +122,7 @@ mod tests {
             };
             let s = spawn(&patch, (64, 36), scale, &gl);
             for t in 1..6 {
-                s.tick(Tick::frame(t, laterna_core::clock::Rate::per_second(50)), FrameRateCap::default());
+                s.tick(Tick::frame(t, laterna_core::Rate::per_second(50)), FrameRateCap::default());
                 std::thread::sleep(Duration::from_millis(20));
             }
             let t = Instant::now();

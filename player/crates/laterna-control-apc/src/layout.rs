@@ -3,7 +3,7 @@
 //!
 //! The 8 × 8 pads, top to bottom (fixed: rows never move up when an ME has fewer keys), the columns the ME's
 //! scenes (the first 8 of the bank):
-//!   row 0   the bank (laterna_core::banks): which patches the columns are
+//!   row 0   the bank (laterna_core::show::banks): which patches the columns are
 //!   row 1   SEL (blue): the patch whose controls the faders move; a press on a pad of rows 2 to 5 selects it too
 //!   row 2-3 KEY 1, KEY 2: arm / disarm the patch as that key (armed blinks); CUT or AUTO takes it
 //!   row 4   PGM: straight on air
@@ -20,11 +20,11 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_core::catalog::Scene;
-use laterna_core::command::{BeatCommand, Command, ControllerView, KeyCommand, MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
-use laterna_core::banks::{banks, Slots};
-use laterna_core::show_state::PRESETS;
-use laterna_core::snapshot::{ParamKind, Snapshot};
+use laterna_core::show::catalog::Scene;
+use laterna_core::api::command::{BeatCommand, Command, ControllerView, KeyCommand, MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
+use laterna_core::show::banks::{banks, Slots};
+use laterna_core::show::state::PRESETS;
+use laterna_core::api::snapshot::{ParamKind, Snapshot};
 use serde_json::json;
 
 use crate::device::{Button, ButtonLight, Colour, Input, Led, Light, FADERS};
@@ -342,8 +342,8 @@ mod tests {
     use super::*;
     use std::sync::Arc;
 
-    use laterna_core::show_state::ShowState;
-    use laterna_core::snapshot::{KeyLayerView, MeSnapshot, MeView, Param, SceneInfo};
+    use laterna_core::show::state::ShowState;
+    use laterna_core::api::snapshot::{KeyLayerView, MeSnapshot, MeView, Param, SceneInfo};
 
     fn scene(id: &str) -> Scene {
         Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, file: Default::default() }
@@ -426,7 +426,7 @@ mod tests {
         snap.mes[0].bank = 1;
         a.s = snap.clone();
         assert!(a.press(ROW_PVW, 2).is_empty());
-        let state = ShowState::default().with_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "banks": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
+        let state = ShowState::default().with_layout(laterna_core::show::state::Layout::parse(&json!({"order": [], "banks": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
         snap.state = Arc::new(state);
         a.s = snap;
         assert_eq!(a.press(ROW_PVW, 2)[1], me(MeCommand::Cue("sh/b".into())));

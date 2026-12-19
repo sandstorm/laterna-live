@@ -2,7 +2,7 @@
 
 use laterna_base_gl::{OffscreenGlContext, GLuint};
 use laterna_base_media::png;
-use laterna_core::output::{Output, OutputError};
+use laterna_core::ports::{Output, OutputError};
 
 /// Writes frame_NNNN.png files for selected frame numbers.
 pub struct PngSequence {

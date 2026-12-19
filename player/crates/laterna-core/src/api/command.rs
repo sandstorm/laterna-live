@@ -1,0 +1,274 @@
+//! What a control surface asks of the running show: one `Command` type for every surface (a page, a
+//! controller, an editor, a keyboard, a script). A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
+//! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
+
+use std::sync::mpsc::Sender;
+use laterna_algo_frametime::Rate;
+
+use serde_json::Value;
+
+use crate::show::route::Route;
+use crate::show::state::{Layout, Role};
+
+/// A scene by its id: its folder below the show root (`Scene::id`).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SceneId(pub String);
+
+impl SceneId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for SceneId {
+    fn from(s: &str) -> SceneId {
+        SceneId(s.to_string())
+    }
+}
+
+/// An ME by its place in the show (show.json's order; the MEs do not change while the show runs).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct MeId(pub usize);
+
+/// Where the answer to a command goes (the asker waits for it on its own thread). Replies are not compared: two
+/// commands that differ only in where they answer are equal.
+#[derive(Debug)]
+pub struct Reply<T>(pub Sender<T>);
+
+impl<T> Reply<T> {
+    pub fn send(self, t: T) {
+        let _ = self.0.send(t);
+    }
+}
+
+impl<T> PartialEq for Reply<T> {
+    fn eq(&self, _: &Reply<T>) -> bool {
+        true
+    }
+}
+
+#[derive(PartialEq, Debug)]
+pub enum Command {
+    Me(MeId, MeCommand),
+    Values(SceneId, ValueCommand),
+    Outputs(OutputCommand),
+    Show(ShowCommand),
+}
+
+/// What an ME does, as on an ATEM.
+#[derive(Clone, PartialEq, Debug)]
+pub enum MeCommand {
+    /// the scene on preview (once it is loaded)
+    Cue(SceneId),
+    /// the scene straight on air (a hot cut; preview stays)
+    Program(SceneId),
+    /// preview and program swap at once (with the tied keys)
+    Cut,
+    /// preview dissolves over program at the ME's rate, then they swap
+    Auto,
+    /// fade to black, or back
+    Ftb,
+    /// the transition rate, ±0.25 s
+    RateUp,
+    RateDown,
+    /// key layer k (0..)
+    Key(usize, KeyCommand),
+    /// all the ME sends out, 0..1 (kept in the show's state)
+    Brightness(f32),
+    /// another background by itself every so many beats (0: off; None: on or off)
+    Automix(Option<u16>),
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum KeyCommand {
+    /// the scene as the key's source
+    Source(SceneId),
+    /// the scene as the key's source, armed for the next CUT or AUTO (its source already: armed or not)
+    Arm(SceneId),
+    /// on or off air at once
+    Cut,
+    /// fades on or off at its own rate
+    Auto,
+    /// goes on or off with the next CUT or AUTO, or not
+    Tie,
+    /// its own rate, ±0.25 s
+    RateUp,
+    RateDown,
+}
+
+/// The controls of a scene (a SEL strip, faders).
+#[derive(Clone, PartialEq, Debug)]
+pub enum ValueCommand {
+    /// a control's value (kept; an event fires once)
+    Set { name: String, value: Value },
+    /// a colour's fader: its hue, 0..1
+    Hue { name: String, pos: f64 },
+    /// what the value follows from now on: the beat or the sound (a follow as JSON; null: fixed again)
+    Follow { name: String, follow: Value },
+    /// the button over a fader: fixed, the beat, the sound, fixed again
+    NextFollow { name: String },
+    /// preset slot 1..14
+    StorePreset(usize),
+    RecallPreset(usize),
+    /// every value back to its default
+    Reset,
+    Randomize,
+    /// a source parameter set live in the running copies, not kept (the editor: "port/<op>/<port>")
+    Live { param: String, value: Value },
+}
+
+/// The show's outputs: routing, output windows, devices.
+#[derive(PartialEq, Debug)]
+pub enum OutputCommand {
+    /// a new routing, applied to the running MEs and saved in show.json
+    Route(RouteRequest, Reply<RouteAnswer>),
+    /// these outputs show the test image for the next moment (asked again as long as it is wanted)
+    Identify(Vec<IdentifyAsk>),
+    /// the outputs that failed are tried again now
+    Retry(Reply<Result<(), String>>),
+    /// the show's frame rate from now on
+    ShowFps(Rate),
+    /// an ME's output window
+    Window(MeId, WindowCommand),
+    /// the multiview window floats above other windows, or not
+    OnTop(bool),
+    /// the display of the ME's output window gets a refresh rate that fits the show
+    DisplayRate(MeId),
+    /// the show runs at the refresh rate of the ME's output display (until it ends)
+    ShowRate(MeId),
+    /// the DeckLink wizard: what it shows now (the wizard's questions are JSON)
+    Setup(SetupRequest, Reply<Value>),
+    /// the ME's output window is open, or hidden, now (the `Windows` port's answer)
+    WindowShown(MeId, bool),
+    /// the displays connected now, in the order `WindowCommand::Show` counts them
+    Displays(Vec<String>),
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum WindowCommand {
+    /// open if hidden, hide if open
+    Toggle,
+    /// open, fullscreen on its display
+    Fullscreen,
+    /// open (on this display from now on, fullscreen) or hide
+    Show { open: bool, display: Option<usize> },
+}
+
+/// What a routing request asks for.
+#[derive(Clone, PartialEq, Debug)]
+pub struct RouteRequest {
+    pub routes: Vec<Route>,
+    /// per output window in `routes` (by index): open or not, and on which display (None: as it is)
+    pub windows: Vec<WindowAsk>,
+    /// the show's frame rate from now on, saved too
+    pub fps: Option<Rate>,
+    /// only trims changed (sent while a slider moves): the windows stay as they are
+    pub trim: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct WindowAsk {
+    /// the route's index
+    pub route: usize,
+    pub open: Option<bool>,
+    pub display: Option<usize>,
+}
+
+/// How a routing went: applied (and saved), refused, or applied in part (the outputs that opened run).
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct RouteAnswer {
+    pub error: Option<String>,
+    pub partly: bool,
+    pub saved: bool,
+}
+
+/// An output that shows the test image: its route, the words for it (name, connection), flashing or not.
+#[derive(Clone, PartialEq, Debug)]
+pub struct IdentifyAsk {
+    pub route: Route,
+    pub lines: [String; 2],
+    pub flash: bool,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum SetupRequest {
+    /// what to show now (a surface that asks counts as one that is there)
+    Look,
+    Start { simulate: bool },
+    /// the answer to question n
+    Answer(u64, Value),
+    Cancel,
+}
+
+/// The show as a whole.
+#[derive(PartialEq, Debug)]
+pub enum ShowCommand {
+    /// the show's folders looked at again
+    Rescan,
+    /// a scene was saved (the editor): reloaded where it runs
+    SceneSaved(SceneId),
+    /// the layout (order, buttons, caps, scales, banks), in effect at once
+    Layout(Layout),
+    /// a scene is a background or a key from now on
+    Role(SceneId, Role),
+    Beat(BeatCommand),
+    /// the SEL scene, whose controls a SEL strip and faders show
+    Select(Option<SceneId>),
+    /// the ME control surfaces act on
+    ActiveMe(MeId),
+    /// the bank (`banks`) an ME shows on control surfaces
+    Bank(MeId, usize),
+    /// a scene saved in the editor reloads on air too, or only on preview
+    ReloadOnAir(bool),
+    /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
+    /// starts the switcher again (`Ending::Restart`)
+    Mes(Value, Reply<Result<(), String>>),
+    /// what a hardware controller shows (the multiview shows it too)
+    Controller(ControllerView),
+}
+
+/// The tempo and the sound.
+#[derive(Clone, PartialEq, Debug)]
+pub enum BeatCommand {
+    Tap,
+    /// the beat starts now
+    Resync,
+    /// twice or half as fast (2 or 0.5)
+    Scale(f64),
+    Bpm(f64),
+    /// the tempo from the sound, or only from taps
+    Auto(bool),
+    /// the sound inputs looked for again
+    Look,
+    /// settings {input, channels, attack, release} (some of them), kept in the show's state
+    Settings(Value),
+}
+
+/// What the controller shows: its device, the ME and bank it is on, the SEL scene, its faders.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct ControllerView {
+    /// the connected device's port (None: none is connected)
+    pub device: Option<String>,
+    pub me: String,
+    pub bank: usize,
+    pub sel: Option<String>,
+    pub faders: Vec<FaderView>,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct FaderView {
+    pub label: String,
+    /// the value it moves, 0..1 of its range
+    pub value: f64,
+    /// where the fader is, 0..1 (None: not moved since it connected)
+    pub hw: Option<f64>,
+    /// it moves the value (it reached it once)
+    pub caught: bool,
+}
+
+impl FaderView {
+    /// Where the fader is while it does not have its value yet.
+    pub fn waits(&self) -> Option<f64> {
+        self.hw.filter(|_| !self.caught)
+    }
+}

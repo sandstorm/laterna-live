@@ -12,9 +12,9 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use laterna_core::catalog::Scene;
-use laterna_core::handle::Handle;
-use laterna_core::snapshot::MeView;
+use laterna_core::show::catalog::Scene;
+use laterna_core::api::handle::Handle;
+use laterna_core::api::snapshot::MeView;
 
 /// the show starts first
 const AFTER: Duration = Duration::from_secs(20);

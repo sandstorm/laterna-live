@@ -33,14 +33,14 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::window::{Window, WindowId, WindowLevel};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext, WindowSurface};
-use laterna_core::clock::{FrameTime, Rate};
-use laterna_core::command::Command;
-use laterna_core::handle::Handle;
-use laterna_core::multiview::Multiview;
-use laterna_core::output::{NoWindows, OutputFactory, Windows};
-use laterna_core::show::Show;
-use laterna_core::store::ConfigStore;
-use laterna_core::switcher::{self, Ending, Switcher, Wizard};
+use laterna_switcher::clock::{FrameTime, Rate};
+use laterna_core::api::command::Command;
+use laterna_core::api::handle::Handle;
+use laterna_switcher::render::multiview::Multiview;
+use laterna_core::ports::{NoWindows, OutputFactory, Windows};
+use laterna_switcher::show::Show;
+use laterna_core::ports::ConfigStore;
+use laterna_switcher::switcher::{self, Ending, Switcher, Wizard};
 
 pub use keys::parse_script;
 use keys::{script_key, window_key, KeyAction};

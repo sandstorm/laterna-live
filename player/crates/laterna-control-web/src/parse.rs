@@ -1,10 +1,10 @@
 //! The UI's messages as commands. An error is the text the UI shows.
 
-use laterna_core::command::{BeatCommand, Command, IdentifyAsk, KeyCommand, MeCommand, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
-use laterna_core::clock::Rate;
-use laterna_core::route::Route;
-use laterna_core::show_state::{Layout, Role};
-use laterna_core::snapshot::Snapshot;
+use laterna_core::api::command::{BeatCommand, Command, IdentifyAsk, KeyCommand, MeCommand, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
+use laterna_core::Rate;
+use laterna_core::show::route::Route;
+use laterna_core::show::state::{Layout, Role};
+use laterna_core::api::snapshot::Snapshot;
 use serde_json::Value;
 
 fn str_of(v: &Value, k: &str) -> Option<String> {
@@ -182,7 +182,7 @@ pub fn setup_request(v: &Value) -> SetupRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::snapshot::MeSnapshot;
+    use laterna_core::api::snapshot::MeSnapshot;
     use serde_json::json;
 
     fn show() -> Snapshot {

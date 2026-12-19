@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use laterna_control_apc as apc;
 use laterna_control_web as web;
-use laterna_core::show::Show;
-use laterna_core::switcher::Switcher;
+use laterna_switcher::show::Show;
+use laterna_switcher::switcher::Switcher;
 
 /// Guards of what runs, dropped in reverse order.
 #[derive(Default)]

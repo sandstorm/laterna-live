@@ -29,8 +29,8 @@ use parking_lot::Mutex;
 
 use laterna_base_gl::pack::{Format, Packer};
 use laterna_base_gl::{OffscreenGlContext, GLuint};
-use laterna_core::clock::Rate;
-use laterna_core::output::{Output, OutputError};
+use laterna_core::Rate;
+use laterna_core::ports::{Output, OutputError};
 
 pub mod wizard;
 
@@ -205,7 +205,7 @@ impl DeckLinkOutput {
     /// of one card; others start one after another).
     pub fn open_all(specs: &[&str]) -> Result<Vec<DeckLinkOutput>, String> {
         // a card that failed may still be closing: that would switch off the output opened here
-        laterna_core::output::join_retired();
+        laterna_core::ports::join_retired();
         let group = if specs.len() > 1 { 1 } else { 0 };
         let sender = Arc::new(Sender::new(specs.len()));
         let mut outs = vec![];
@@ -342,7 +342,7 @@ impl Output for DeckLinkOutput {
     }
 
     fn retire(self: Box<Self>) {
-        laterna_core::output::retire_on_thread(self);
+        laterna_core::ports::retire_on_thread(self);
     }
 
     fn frame_rate(&self) -> Option<Rate> {

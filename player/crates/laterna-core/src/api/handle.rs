@@ -1,0 +1,81 @@
+//! One way in, one way out: a control surface holds a `Handle`, sends `Command`s with it (never blocks) and reads
+//! the last published `Snapshot` (no lock). The switcher holds the `Owner`: it takes the commands and publishes.
+
+use std::sync::mpsc::{channel, Receiver, Sender, TryIter};
+use std::sync::Arc;
+
+use arc_swap::ArcSwap;
+
+use crate::api::command::Command;
+use crate::api::snapshot::Snapshot;
+
+#[derive(Clone)]
+pub struct Handle {
+    commands: Sender<Command>,
+    published: Arc<ArcSwap<Snapshot>>,
+}
+
+impl Handle {
+    pub fn send(&self, c: Command) {
+        // (the owner is gone: nobody listens any more)
+        let _ = self.commands.send(c);
+    }
+
+    pub fn snapshot(&self) -> Arc<Snapshot> {
+        self.published.load_full()
+    }
+}
+
+/// The switcher's side.
+pub struct Owner {
+    commands: Receiver<Command>,
+    handle: Handle,
+}
+
+/// A new pair; the snapshot is empty until the first `publish`.
+pub fn pair() -> (Handle, Owner) {
+    let (tx, rx) = channel();
+    let handle = Handle { commands: tx, published: Default::default() };
+    (handle.clone(), Owner { commands: rx, handle })
+}
+
+impl Owner {
+    /// The next command, waiting for it at most `d`.
+    pub fn wait(&self, d: std::time::Duration) -> Option<Command> {
+        self.commands.recv_timeout(d).ok()
+    }
+
+    /// The commands sent since the last call.
+    pub fn commands(&self) -> TryIter<'_, Command> {
+        self.commands.try_iter()
+    }
+
+    pub fn publish(&self, s: Snapshot) {
+        self.handle.published.store(Arc::new(s));
+    }
+
+    /// Another handle.
+    pub fn handle(&self) -> Handle {
+        self.handle.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::command::{MeCommand, MeId};
+
+    #[test]
+    fn commands_in_snapshots_out() {
+        let (h, owner) = pair();
+        assert!(h.snapshot().mes.is_empty());
+        let other = h.clone();
+        std::thread::spawn(move || other.send(Command::Me(MeId(0), MeCommand::Cut))).join().unwrap();
+        h.send(Command::Me(MeId(0), MeCommand::Auto));
+        assert_eq!(owner.commands().collect::<Vec<_>>(), [Command::Me(MeId(0), MeCommand::Cut), Command::Me(MeId(0), MeCommand::Auto)]);
+        owner.publish(Snapshot { active: 1, ..Default::default() });
+        assert_eq!(h.snapshot().active, 1);
+        drop(owner);
+        h.send(Command::Me(MeId(0), MeCommand::Cut));
+    }
+}

@@ -2,18 +2,14 @@
 name = "laterna-core"
 version = "0.1.0"
 edition = "2021"
-description = "A live show of scenes: its data, and the MEs that load, mix, key and send its scenes to outputs. Ports for sources, outputs, storage; no files, sockets or devices"
+description = "A live show of scenes as data (configuration, scenes, state, routes), the Command / Snapshot / Handle to operate it, and the ports it is played through (sources, outputs, storage, windows); no threads, files, sockets or devices"
 
 [dependencies]
-laterna-algo-audio-beat = { path = "../laterna-algo-audio-beat" }
 laterna-algo-frametime = { path = "../laterna-algo-frametime" }
 laterna-source = { path = "../laterna-source" }
+# only the types of the ports' signatures (a GL context, a framebuffer); no GL calls
 laterna-base-gl = { path = "../laterna-base-gl" }
-# the pixel font of the outputs' test picture
-laterna-base-media = { path = "../laterna-base-media", default-features = false }
 arc-swap = "1"
-# a source thread's CPU time
-libc = "0.2"
 log = "0.4"
 parking_lot = "0.12"
 serde = { version = "1", features = ["derive"] }

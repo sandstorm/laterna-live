@@ -13,8 +13,8 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use laterna_core::command::{Command, ControllerView, ShowCommand};
-use laterna_core::handle::Handle;
+use laterna_core::api::command::{Command, ControllerView, ShowCommand};
+use laterna_core::api::handle::Handle;
 
 use device::Device;
 use layout::Layout;
@@ -105,7 +105,7 @@ impl Shown {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::handle::pair;
+    use laterna_core::api::handle::pair;
 
     /// The view of the faders goes out once, when it changes.
     #[test]

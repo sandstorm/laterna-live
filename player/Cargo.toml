@@ -15,7 +15,7 @@ members = [
     "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
     "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
-    "crates/laterna-core",
+    "crates/laterna-core", "crates/laterna-switcher",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
     "crates/laterna-control-web", "crates/laterna-control-apc", "crates/laterna-control-editor",
@@ -27,7 +27,7 @@ default-members = [
     "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
     "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
-    "crates/laterna-core",
+    "crates/laterna-core", "crates/laterna-switcher",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
     "crates/laterna-control-web", "crates/laterna-control-apc", "crates/laterna-control-editor",
@@ -61,6 +61,7 @@ laterna-source-cables = { path = "crates/laterna-source-cables", default-feature
 laterna-source-isf = { path = "crates/laterna-source-isf" }
 laterna-source-shadertoy = { path = "crates/laterna-source-shadertoy" }
 laterna-core = { path = "crates/laterna-core" }
+laterna-switcher = { path = "crates/laterna-switcher" }
 laterna-store-folder = { path = "crates/laterna-store-folder" }
 laterna-control-web = { path = "crates/laterna-control-web", optional = true }
 laterna-control-apc = { path = "crates/laterna-control-apc", optional = true }

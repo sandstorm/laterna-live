@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use laterna_core::catalog::Scene;
-use laterna_core::show_state::SHOW_FILE;
+use laterna_core::show::catalog::Scene;
+use laterna_core::show::state::SHOW_FILE;
 use parking_lot::Mutex;
 
 /// The show's shared images (uploads from Operate land here).

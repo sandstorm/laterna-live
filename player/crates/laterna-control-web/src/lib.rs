@@ -25,9 +25,9 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 use std::time::Duration;
 
-use laterna_core::command::{Command, OutputCommand, Reply, RouteAnswer, ShowCommand};
-use laterna_core::handle::Handle;
-use laterna_core::snapshot::Snapshot;
+use laterna_core::api::command::{Command, OutputCommand, Reply, RouteAnswer, ShowCommand};
+use laterna_core::api::handle::Handle;
+use laterna_core::api::snapshot::Snapshot;
 use serde_json::{json, Value};
 use tiny_http::{Header, Method, Request, Response, Server};
 
@@ -406,7 +406,7 @@ fn handle(mut req: Request, web: &Web) {
         }
         // the DeckLink wizard: what to show
         "/api/setup" => {
-            let ask = if post { parse::setup_request(&body(&mut req)) } else { laterna_core::command::SetupRequest::Look };
+            let ask = if post { parse::setup_request(&body(&mut req)) } else { laterna_core::api::command::SetupRequest::Look };
             let r = web.ask(|r| Command::Outputs(OutputCommand::Setup(ask, r))).unwrap_or_else(|e| json!({"error": e}));
             json_response(req, &r);
         }

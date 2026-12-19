@@ -47,7 +47,7 @@ pub fn start_again_if_asked() {
 
 /// After `run`: starts again if it was asked to. If this start was with new MEs and they did not come up: the old
 /// show.json again, and a start with that.
-pub fn after(r: Result<(), String>, config: Option<&dyn laterna_core::store::ConfigStore>) -> Result<(), String> {
+pub fn after(r: Result<(), String>, config: Option<&dyn laterna_core::ports::ConfigStore>) -> Result<(), String> {
     match r {
         Ok(()) if AGAIN.load(Ordering::Relaxed) => Err(start((TRIAL, "1"), NOTE)),
         Err(e) if !STARTED.load(Ordering::Relaxed) && std::env::var_os(TRIAL).is_some() => {

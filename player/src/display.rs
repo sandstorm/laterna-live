@@ -32,8 +32,8 @@ fn rate(hz: f64) -> String {
     format!("{}", r)
 }
 
-use laterna_core::clock::Rate;
-use laterna_core::me::refreshes;
+use laterna_core::Rate;
+use laterna_switcher::me::refreshes;
 
 /// The size an output's display should have: full HD, or the ME's if that is larger.
 pub fn wanted_size((w, h): (i32, i32)) -> (u64, u64) {
@@ -278,15 +278,15 @@ mod mac {
         }
     }
 
-    impl laterna_core::output::DisplayRefreshes for Link {
+    impl laterna_core::ports::DisplayRefreshes for Link {
         fn wait(&mut self, n: u64) -> Option<u64> {
             Link::wait(self, n)
         }
     }
 
     /// laterna-core's `OpenRefreshes`: a display link.
-    pub fn open_refreshes(id: u32) -> Option<Box<dyn laterna_core::output::DisplayRefreshes>> {
-        Link::new(id).map(|l| Box::new(l) as Box<dyn laterna_core::output::DisplayRefreshes>)
+    pub fn open_refreshes(id: u32) -> Option<Box<dyn laterna_core::ports::DisplayRefreshes>> {
+        Link::new(id).map(|l| Box::new(l) as Box<dyn laterna_core::ports::DisplayRefreshes>)
     }
 
     impl Drop for Link {
@@ -320,7 +320,7 @@ mod mac {
 pub fn stay_awake() {}
 
 /// How to wait for a display's refreshes, where that is possible (macOS: a display link).
-pub fn refresh_waiter() -> Option<laterna_core::output::OpenRefreshes> {
+pub fn refresh_waiter() -> Option<laterna_core::ports::OpenRefreshes> {
     #[cfg(target_os = "macos")]
     return Some(open_refreshes);
     #[cfg(not(target_os = "macos"))]

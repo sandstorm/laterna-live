@@ -1,0 +1,178 @@
+//! Routing commands carried out: a new routing applied to the running MEs and saved (`ConfigStore`), the output
+//! windows it opens or closes, the show's MEs from now on. Applying waits for every ME, so it runs on a thread of
+//! its own, never on the switcher's.
+
+use std::sync::Arc;
+use crate::clock::Rate;
+use std::sync::mpsc::Sender;
+use parking_lot::Mutex;
+
+use laterna_core::api::command::{RouteAnswer, RouteRequest};
+use laterna_core::api::snapshot::OutputWindow;
+use laterna_core::ports::ConfigStore;
+use serde_json::{json, Map, Value};
+
+use super::setup::{Setup, Wizard};
+use crate::me::{self, Cmd};
+use laterna_core::show::route::{Route, Sink};
+
+/// What applying a routing works with.
+pub struct Routing {
+    /// (ME name, its command channel)
+    pub mes: Vec<(String, Sender<Cmd>)>,
+    /// the routing in effect (as last asked for)
+    pub routes: Mutex<Vec<Route>>,
+    /// where it is saved, if anywhere
+    pub config: Option<Arc<dyn ConfigStore>>,
+    /// the DeckLink wizard (None: built without DeckLink) and its run
+    pub wizard: Option<Wizard>,
+    pub setup: Setup,
+}
+
+/// A routing as the switcher carries it out: the routes (output windows on or off as asked), the output windows
+/// as they will be, and those whose entry in the saved config changes (null: none any more).
+#[derive(Debug, PartialEq)]
+pub struct Plan {
+    pub routes: Vec<Route>,
+    /// per ME (None: the page changed only trims, the windows stay)
+    pub windows: Option<Vec<OutputWindow>>,
+    pub configs: Map<String, Value>,
+}
+
+/// Checks a routing against the MEs (`names`), their output windows now and the displays connected.
+pub fn plan(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays: usize) -> Result<Plan, String> {
+    if req.fps.is_some_and(|f| !(1.0..=240.0).contains(&f.fps())) {
+        return Err("the show's frame rate is 1 to 240".into());
+    }
+    let mut routes = req.routes.clone();
+    if req.trim {
+        return Ok(Plan { routes, windows: None, configs: Map::new() });
+    }
+    let mut windows = vec![];
+    let mut taken: Vec<(usize, &str)> = vec![];
+    for (name, is) in names.iter().zip(now) {
+        let Some(k) = routes.iter().position(|r| r.sink == Sink::Window && &r.me == name) else {
+            windows.push(OutputWindow::default());
+            continue;
+        };
+        let asked = req.windows.iter().find(|w| w.route == k);
+        // (a page that does not say: as it is)
+        routes[k] = routes[k].clone().with_on(asked.and_then(|w| w.open).unwrap_or(is.open));
+        let display = asked.and_then(|w| w.display).or(is.display);
+        if let Some(d) = display.filter(|_| routes[k].on) {
+            if let Some((_, me)) = taken.iter().find(|(t, _)| *t == d) {
+                return Err(format!("{} and {} both go to the HDMI display {}", me, name, d));
+            }
+            if d >= displays && !is.open {
+                return Err(format!("{}: the HDMI display {} is not connected", name, d));
+            }
+            taken.push((d, name));
+        }
+        windows.push(OutputWindow { open: routes[k].on, has: true, display });
+    }
+    let configs = names
+        .iter()
+        .zip(windows.iter().zip(now))
+        .filter(|(_, (w, is))| (w.has, w.display) != (is.has, is.display))
+        .map(|(name, (w, _))| (name.clone(), if !w.has { Value::Null } else { w.display.map_or(json!(true), |d| json!({"display": d, "fullscreen": true})) }))
+        .collect();
+    Ok(Plan { routes, windows: Some(windows), configs })
+}
+
+/// Applies a routing to the running MEs and saves it. `windows`: the MEs whose output window changes in the saved config.
+pub fn put_routes(o: &Routing, routes: &[Route], windows: &Map<String, Value>) -> RouteAnswer {
+    let applied = me::apply_routes(&o.mes, routes);
+    if let Err(e) = &applied {
+        // nothing applied when the routing itself is wrong; else the outputs that opened run
+        if laterna_core::show::route::check(routes, &o.mes.iter().map(|b| b.0.clone()).collect::<Vec<_>>()).is_err() {
+            return RouteAnswer { error: Some(e.clone()), ..Default::default() };
+        }
+    }
+    *o.routes.lock() = routes.to_vec();
+    let saved = match &o.config {
+        Some(c) => c.save_routes(routes, windows).map(|_| true),
+        None => Ok(false),
+    };
+    match (applied, saved) {
+        (Ok(()), Ok(saved)) => RouteAnswer { saved, ..Default::default() },
+        (Err(e), _) | (_, Err(e)) => RouteAnswer { error: Some(e), partly: true, saved: false },
+    }
+}
+
+/// Saves the show's frame rate (if there is a `ConfigStore`).
+pub fn save_fps(o: &Routing, fps: Rate) -> Result<(), String> {
+    o.config.as_ref().map_or(Ok(()), |c| c.save_fps(fps))
+}
+
+/// The show's MEs from now on (`mes`: as `ConfigStore::mes` has them): saved; the renamed (old, new) keep their state.
+pub fn save_mes(o: &Routing, state: &laterna_core::show::state::State, mes: &Value) -> Result<Vec<(String, String)>, String> {
+    if o.setup.running() {
+        return Err("the DeckLink setup is running".into());
+    }
+    let config = o.config.as_ref().ok_or("the show's config is not saved: changes to the MEs need one")?;
+    let renamed = config.save_mes(mes)?;
+    state.rename_mes(&renamed);
+    Ok(renamed)
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use laterna_core::show::config::ShowConfig;
+    use laterna_core::testing::MemoryConfig;
+    use laterna_core::api::command::WindowAsk;
+
+    /// The routing of one ME "A" whose command channel is `tx`.
+    pub fn routing_with(me: &str, tx: Sender<Cmd>) -> Routing {
+        Routing { mes: vec![(me.into(), tx)], routes: Default::default(), config: None, wizard: None, setup: Default::default() }
+    }
+
+    fn window(me: &str) -> Route {
+        Route::parse(&json!({"window": true, "me": me}), None).unwrap()
+    }
+
+    #[test]
+    fn windows_of_a_routing() {
+        let names = ["A".to_string(), "B".to_string()];
+        let closed = [OutputWindow { open: false, has: true, display: None }, OutputWindow::default()];
+        let req = |windows: Vec<WindowAsk>| RouteRequest { routes: vec![window("A"), window("B")], windows, fps: None, trim: false };
+        // A opens on display 1, B gets a window it did not have (closed: the page did not say)
+        let p = plan(&req(vec![WindowAsk { route: 0, open: Some(true), display: Some(1) }]), &names, &closed, 2).unwrap();
+        assert_eq!(p.windows.unwrap(), [OutputWindow { open: true, has: true, display: Some(1) }, OutputWindow { open: false, has: true, display: None }]);
+        assert_eq!(p.configs, json!({"A": {"display": 1, "fullscreen": true}, "B": true}).as_object().unwrap().clone());
+        let both = vec![WindowAsk { route: 0, open: Some(true), display: Some(0) }, WindowAsk { route: 1, open: Some(true), display: Some(0) }];
+        assert!(plan(&req(both), &names, &closed, 2).unwrap_err().contains("both go to the HDMI display 0"));
+        assert!(plan(&req(vec![WindowAsk { route: 0, open: Some(true), display: Some(3) }]), &names, &closed, 2).unwrap_err().contains("not connected"));
+        // no window route for B any more: its entry goes
+        let p = plan(&RouteRequest { routes: vec![], windows: vec![], fps: None, trim: false }, &names, &[OutputWindow::default(), OutputWindow { open: true, has: true, display: None }], 2).unwrap();
+        assert_eq!(p.configs.get("B"), Some(&Value::Null));
+        assert_eq!(plan(&RouteRequest { routes: vec![], windows: vec![], fps: None, trim: true }, &names, &closed, 2).unwrap().windows, None, "trims only");
+        assert!(plan(&RouteRequest { routes: vec![], windows: vec![], fps: Some(Rate::per_second(500)), trim: false }, &names, &closed, 2).is_err());
+    }
+
+    #[test]
+    fn routing_is_applied_and_saved() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        // the ME: takes every routing
+        std::thread::spawn(move || {
+            for c in rx {
+                if let Cmd::Route(_, _, ack) = c {
+                    let _ = ack.send(Ok(()));
+                }
+            }
+        });
+        let mut o = routing_with("A", tx);
+        let config = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![], groups: vec![], fps: Some(Rate::per_second(50)), clock: None, on_top: None, keep_display_mode: false }));
+        o.config = Some(config.clone());
+        let syphon = Route::parse(&json!({"syphon": "x", "me": "A"}), None).unwrap();
+        assert_eq!(put_routes(&o, std::slice::from_ref(&syphon), &Map::new()), RouteAnswer { saved: true, ..Default::default() });
+        assert_eq!(*o.routes.lock(), [syphon]);
+        assert_eq!(config.saved().routes.unwrap()[0].sink, Sink::Syphon("x".into()));
+        save_fps(&o, Rate::per_second(25)).unwrap();
+        assert_eq!(config.saved().fps, Some(Rate::per_second(25)));
+        // a routing for an ME that does not exist: refused before anything is applied
+        let wrong = Route::parse(&json!({"syphon": "x", "me": "NOPE"}), None).unwrap();
+        let a = put_routes(&o, &[wrong], &Map::new());
+        assert!(!a.partly && a.error.unwrap().contains("NOPE"));
+    }
+}

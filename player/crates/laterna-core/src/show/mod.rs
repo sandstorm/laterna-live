@@ -1,0 +1,10 @@
+//! What a show is: its configuration (`config`), its scenes (`catalog`), what it keeps between runs (`state`), the
+//! banks of the grid, the routes to outputs, colours a value moves along (`hue`), what each scene cost (`costs`).
+
+pub mod banks;
+pub mod catalog;
+pub mod config;
+pub mod costs;
+pub mod hue;
+pub mod route;
+pub mod state;

@@ -27,8 +27,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
-use laterna_core::command::{Command, SceneId, ShowCommand, ValueCommand};
-use laterna_core::handle::Handle;
+use laterna_core::api::command::{Command, SceneId, ShowCommand, ValueCommand};
+use laterna_core::api::handle::Handle;
 use tiny_http::{Header, Method, Request, Response};
 
 use ops::OpCatalog;
@@ -722,10 +722,10 @@ mod tests {
     }
 
     /// Needs the built editor (.deps/editor): skipped without it.
-    fn ctx(root: &Path) -> Option<(Ctx, laterna_core::handle::Owner)> {
+    fn ctx(root: &Path) -> Option<(Ctx, laterna_core::api::handle::Owner)> {
         let deps = EditorDeps::find().ok()?;
         let ops = OpCatalog::load(&deps.cables_src, HashSet::from(["Ops.Math.Sum".to_string()])).unwrap();
-        let (show, owner) = laterna_core::handle::pair();
+        let (show, owner) = laterna_core::api::handle::pair();
         Some((Ctx { root: root.to_path_buf(), deps, ops, core_bundle: String::new(), show, settings: parking_lot::Mutex::new(json!({})), settings_file: None }, owner))
     }
 

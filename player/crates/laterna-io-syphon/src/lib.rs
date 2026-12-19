@@ -14,7 +14,7 @@
 use std::ffi::{c_char, c_int, c_void, CString};
 
 use laterna_base_gl::{self as gl, GLenum, GLuint, OffscreenGlContext};
-use laterna_core::output::{Output, OutputError};
+use laterna_core::ports::{Output, OutputError};
 
 extern "C" {
     fn cn_syphon_server_new(name: *const c_char) -> *mut c_void;

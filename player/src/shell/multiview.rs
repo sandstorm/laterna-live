@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 use winit::window::Window;
 
 use laterna_base_gl::{OffscreenGlContext, WindowSurface};
-use laterna_core::multiview::Multiview;
-use laterna_core::route;
-use laterna_core::switcher::Switcher;
+use laterna_switcher::render::multiview::Multiview;
+use laterna_core::show::route;
+use laterna_switcher::switcher::Switcher;
 
 use super::windows::MeWindow;
 use super::Shell;

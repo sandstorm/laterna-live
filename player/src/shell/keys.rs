@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use winit::keyboard::{Key, NamedKey};
 
-use laterna_core::command::{Command, KeyCommand, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, WindowCommand};
+use laterna_core::api::command::{Command, KeyCommand, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, WindowCommand};
 
 use super::Shell;
 

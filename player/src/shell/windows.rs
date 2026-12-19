@@ -11,11 +11,11 @@ use winit::event_loop::ActiveEventLoop;
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowLevel};
 
-use laterna_core::clock::Rate;
-use laterna_core::command::{Command, MeId, OutputCommand, WindowCommand};
-use laterna_core::me::OutSurface;
-use laterna_core::multiview::Multiview;
-use laterna_core::output::Windows;
+use laterna_core::Rate;
+use laterna_core::api::command::{Command, MeId, OutputCommand, WindowCommand};
+use laterna_switcher::me::OutSurface;
+use laterna_switcher::render::multiview::Multiview;
+use laterna_core::ports::Windows;
 
 use super::Shell;
 

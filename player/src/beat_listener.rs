@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use laterna_algo_audio_beat::{Net, MEMORY};
 use laterna_algo_audio_levels::Levels;
 use laterna_base_media::audio;
-use laterna_core::beat::{Beat, Settings};
+use laterna_switcher::show::beat::{Beat, Settings};
 
 /// Seconds between two looks for the tempo.
 const LOOK: f64 = 1.0;

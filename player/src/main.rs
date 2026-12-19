@@ -22,12 +22,12 @@ mod source_loader;
 #[cfg(feature = "live")]
 mod show_folder;
 
-use laterna_core::clock::Rate;
+use laterna_core::Rate;
 #[cfg(feature = "live")]
 use laterna_source::Env;
-use laterna_core::output::{Output, OutputError};
+use laterna_core::ports::{Output, OutputError};
 #[cfg(feature = "live")]
-use laterna_core::store::ConfigStore;
+use laterna_core::ports::ConfigStore;
 mod stop;
 mod window;
 mod display;
@@ -208,10 +208,10 @@ fn main() {
 }
 
 /// A measuring run: its settings, and the file its table goes to.
-type Measure = (laterna_core::switcher::measure::Settings, Option<PathBuf>);
+type Measure = (laterna_switcher::switcher::measure::Settings, Option<PathBuf>);
 
 fn measure_settings(each: u64, only: Vec<String>, out: Option<PathBuf>) -> Measure {
-    (laterna_core::switcher::measure::Settings { each, only: only.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() }, out)
+    (laterna_switcher::switcher::measure::Settings { each, only: only.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() }, out)
 }
 
 /// How the show's sources run: live, Math.random seeded by --seed, else from the clock (a browser's Math.random differs
@@ -253,10 +253,10 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<
                 let window = (f.fullscreen || f.output_window).then_some((f.display, f.fullscreen));
                 let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
                 let flags = me_flags(f);
-                let routes = laterna_core::route::from_flags(&name, &flags);
-                let group = laterna_core::show_config::Group { name: name.clone(), folder: folder.clone(), restart: None };
-                let me = laterna_core::me::MeSpec { name, config: laterna_core::me::MeConfig::from_flags(&flags)?, routes, window };
-                (folder, laterna_core::show_config::ShowConfig { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None, keep_display_mode: false })
+                let routes = laterna_core::show::route::from_flags(&name, &flags);
+                let group = laterna_core::show::config::Group { name: name.clone(), folder: folder.clone(), restart: None };
+                let me = laterna_core::show::config::MeSpec { name, config: laterna_core::show::config::MeConfig::from_flags(&flags)?, routes, window };
+                (folder, laterna_core::show::config::ShowConfig { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None, keep_display_mode: false })
             }
         };
         // the web page listens on the LAN: --web <port or host:port>, --no-web; `measure` only with --web
@@ -291,7 +291,7 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<
             Some(script) => (false, shell::parse_script(script)?),
         };
         let start = shell::Start {
-            switcher: laterna_core::switcher::Config {
+            switcher: laterna_switcher::switcher::Config {
                 mes: sh.mes,
                 clock: f.clock.clone().or(sh.clock),
                 fps,
@@ -385,8 +385,8 @@ fn devices(a: &DevicesArgs) -> Result<(), String> {
 /// The outputs of a live ME's routes (no windows), in their order; the DeckLink ones open together (one playback
 /// group: they start on the same frame).
 #[cfg(feature = "live")]
-fn me_outputs(routes: &[laterna_core::route::Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
-    use laterna_core::route::Sink;
+fn me_outputs(routes: &[laterna_core::show::route::Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
+    use laterna_core::show::route::Sink;
     let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();
     #[allow(unused_variables)]
     let specs: Vec<(usize, &str)> = routes.iter().enumerate().filter_map(|(i, r)| if let Sink::DeckLink(d) = &r.sink { Some((i, d.as_str())) } else { None }).collect();

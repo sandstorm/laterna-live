@@ -4,9 +4,9 @@
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, Stage, TimeWindowStats};
-use laterna_core::clock::Rate;
-use laterna_core::command::ControllerView;
-use laterna_core::snapshot::{MeView, ParamKind, Snapshot};
+use laterna_core::Rate;
+use laterna_core::api::command::ControllerView;
+use laterna_core::api::snapshot::{MeView, ParamKind, Snapshot};
 use serde_json::{json, Map, Value};
 
 use super::images::ImageLibrary;
@@ -151,10 +151,10 @@ fn timing(w: &TimeWindowStats, target: Rate) -> Value {
 mod tests {
     use super::*;
     use laterna_algo_frametime::{Times, STAGES};
-    use laterna_core::catalog::Scene;
-    use laterna_core::show_config::Group;
-    use laterna_core::show_state::ShowState;
-    use laterna_core::snapshot::{MeSnapshot, SceneInfo};
+    use laterna_core::show::catalog::Scene;
+    use laterna_core::show::config::Group;
+    use laterna_core::show::state::ShowState;
+    use laterna_core::api::snapshot::{MeSnapshot, SceneInfo};
     use std::sync::Arc;
 
     fn scene(id: &str) -> Scene {
@@ -171,7 +171,7 @@ mod tests {
             scenes: Arc::new(vec![scene("led/a b"), scene("led/lt-x")]),
             info: vec![SceneInfo { kind: "cables", ..Default::default() }, SceneInfo { kind: "isf", restart: true, ..Default::default() }],
             groups: vec![Group { name: "LED".into(), folder: "led".into(), restart: None }],
-            state: Arc::new(ShowState::default().with_role("led/lt-x", laterna_core::show_state::Role::Key)),
+            state: Arc::new(ShowState::default().with_role("led/lt-x", laterna_core::show::state::Role::Key)),
             ..Default::default()
         };
         let v = state(&s, &x);

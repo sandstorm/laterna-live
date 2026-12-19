@@ -4,10 +4,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use laterna_core::clock::Rate;
-use laterna_core::route::{self, Route, Sink};
-use laterna_core::show_config::{Group, MeConfig, MeSpec, ShowConfig};
-use laterna_core::store::ConfigStore;
+use laterna_core::Rate;
+use laterna_core::show::route::{self, Route, Sink};
+use laterna_core::show::config::{Group, MeConfig, MeSpec, ShowConfig};
+use laterna_core::ports::ConfigStore;
 use serde_json::{json, Map, Value};
 
 use crate::write_json;

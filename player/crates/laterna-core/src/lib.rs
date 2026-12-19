@@ -1,42 +1,16 @@
-//! The centre of Laterna Live (ports and adapters): the show's data and the switcher that plays it. No file access, no
-//! sockets, no devices: those come in through the ports.
+//! A live show of scenes as data, the way to operate it, and the ports it is played through (ports and adapters):
+//! no threads of its own, no GL calls, no files, sockets or devices.
 //!
-//! - the show's data: `show_config` (what show.json says, checked), `catalog` (the scenes), `show_state` (what is
-//!   kept between runs), `banks`, `route` (which output shows what);
-//! - the ports: `source_loader::SourceLoader` (scenes to `Source`), `output::Output` and `output::OutputFactory`
-//!   (where frames go), `output::DisplayRefreshes` (an output window's display), `store::Store` (the show's state kept);
-//! - the switcher: `show::Show` (the show while it runs: `state`, `sources`, `controls`, `costs`, `beat`), `clock`
-//!   (the show clock), `source` (a scene rendering on its own thread, `frame_ring`), `me` (an ME's thread: program,
-//!   keys, feeds, outputs), `mixer`;
-//! - the way in and out for control surfaces: `command::Command` in, `snapshot::Snapshot` out, through a `handle::Handle`.
+//! - `show`: what a show is (`config::ShowConfig`, `catalog::Catalog` of `Scene`s, `state::ShowState` and its owner
+//!   `state::State`, `banks`, `route`, `hue`, `costs`);
+//! - `api`: `command::Command` in, `snapshot::Snapshot` out, through a `handle::Handle`;
+//! - `ports`: what the show needs from outside (`SourceLoader`, `Output` and `OutputFactory`, `Store`, `ConfigStore`,
+//!   `Windows`, `DisplayRefreshes`);
+//! - `testing`: a `Store` and a `ConfigStore` in memory, the log kept for a test.
 
-pub mod banks;
-pub mod beat;
-pub mod catalog;
-pub mod clock;
-pub mod command;
-pub mod controls;
-pub mod costs;
-pub mod frame_ring;
-pub mod gpu_timer;
-pub mod handle;
-pub mod hue;
-pub mod identify;
-pub mod me;
-pub mod mixer;
-pub mod multiview;
-pub mod output;
-pub mod reopen;
-pub mod route;
+pub mod api;
+pub mod ports;
 pub mod show;
-pub mod show_config;
-pub mod show_state;
-pub mod snapshot;
-pub mod source;
-pub mod source_loader;
-pub mod sources;
-pub mod state;
-pub mod store;
-pub mod switcher;
 pub mod testing;
-pub mod timing;
+
+pub use laterna_algo_frametime::Rate;

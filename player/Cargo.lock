@@ -1179,6 +1179,7 @@ dependencies = [
  "laterna-source-isf",
  "laterna-source-shadertoy",
  "laterna-store-folder",
+ "laterna-switcher",
  "libc",
  "log",
  "objc2 0.6.5",
@@ -1292,12 +1293,9 @@ name = "laterna-core"
 version = "0.1.0"
 dependencies = [
  "arc-swap",
- "laterna-algo-audio-beat",
  "laterna-algo-frametime",
  "laterna-base-gl",
- "laterna-base-media",
  "laterna-source",
- "libc",
  "log",
  "parking_lot",
  "serde",
@@ -1398,6 +1396,23 @@ dependencies = [
  "log",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "laterna-switcher"
+version = "0.1.0"
+dependencies = [
+ "arc-swap",
+ "laterna-algo-audio-beat",
+ "laterna-algo-frametime",
+ "laterna-base-gl",
+ "laterna-base-media",
+ "laterna-core",
+ "laterna-source",
+ "libc",
+ "log",
+ "parking_lot",
+ "serde_json",
 ]
 
 [[package]]

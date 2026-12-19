@@ -4,9 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use laterna_core::catalog::Catalog;
-use laterna_core::show::Show;
-use laterna_core::show_config::Group;
+use laterna_core::show::catalog::Catalog;
+use laterna_switcher::show::Show;
+use laterna_core::show::config::Group;
 use laterna_source::Env;
 use laterna_store_folder::FolderStore;
 
@@ -69,7 +69,7 @@ mod tests {
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
         assert!(!show.state.per_frame().restart(&e[0], show.catalog.groups()));
         assert!(show.state.per_frame().restart(&e[1], show.catalog.groups()), "its group restarts");
-        show.state.set_layout(laterna_core::show_state::Layout::parse(&serde_json::json!({"order": ["lt/03-lt-x"], "restart": {"bg/01-a": true}})).unwrap());
+        show.state.set_layout(laterna_core::show::state::Layout::parse(&serde_json::json!({"order": ["lt/03-lt-x"], "restart": {"bg/01-a": true}})).unwrap());
         show.state.set_brightness("LED", 0.42);
         show.state.set_sel(Some("bg/01-a".into()));
         assert!(show.state.per_frame().restart(&e[0], show.catalog.groups()));
@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn neoscon_live() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/neoscon-live");
-        let show = laterna_core::store::ConfigStore::read(&laterna_store_folder::ShowJson::new(&dir)).unwrap();
+        let show = laterna_core::ports::ConfigStore::read(&laterna_store_folder::ShowJson::new(&dir)).unwrap();
         assert_eq!(show.mes.iter().map(|m| (m.name.as_str(), m.config.width, m.config.height)).collect::<Vec<_>>(), [("LED", Some(768), Some(256)), ("STAGE", Some(1920), Some(1080))]);
         let entries = laterna_store_folder::scan(&dir, &show.groups, source_file).unwrap();
         let count = |g: usize| entries.iter().filter(|e| e.group == g).count();

@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_core::command::FaderView;
+use laterna_core::api::command::FaderView;
 
 use crate::device::FADERS;
 
