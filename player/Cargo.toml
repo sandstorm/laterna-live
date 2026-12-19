@@ -13,7 +13,7 @@
 [workspace]
 members = [
     "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
-    "crates/laterna-base-gl", "crates/laterna-base-log", "crates/laterna-base-media",
+    "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
     "crates/laterna-core",
     "crates/laterna-store-folder",
@@ -25,7 +25,7 @@ members = [
 default-members = [
     ".",
     "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
-    "crates/laterna-base-gl", "crates/laterna-base-log", "crates/laterna-base-media",
+    "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
     "crates/laterna-core",
     "crates/laterna-store-folder",
@@ -55,7 +55,6 @@ laterna-algo-audio-beat = { path = "crates/laterna-algo-audio-beat", optional = 
 laterna-algo-audio-levels = { path = "crates/laterna-algo-audio-levels", optional = true } # live: the levels of the sound
 laterna-algo-frametime = { path = "crates/laterna-algo-frametime" }
 laterna-base-gl = { path = "crates/laterna-base-gl" }
-laterna-base-log = { path = "crates/laterna-base-log" }
 laterna-base-media = { path = "crates/laterna-base-media", default-features = false }
 laterna-source = { path = "crates/laterna-source" }
 laterna-source-cables = { path = "crates/laterna-source-cables", default-features = false }
@@ -79,6 +78,7 @@ gltf = { version = "1.4.1", default-features = false, features = ["names"] } # m
 clap = { version = "4.6", features = ["derive"] } # the command line
 libc = { version = "0.2", optional = true } # live: stderr into the terminal UI's log
 log = "0.4"
+fern = "0.7" # the log to stderr, a file and the last lines
 
 [profile.release]
 opt-level = 3

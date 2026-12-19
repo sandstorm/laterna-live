@@ -768,6 +768,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "fern"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4316185f709b23713e41e3195f90edef7fb00c3ed4adc79769cf09cc762a3b29"
+dependencies = [
+ "log",
+]
+
+[[package]]
 name = "ffmpeg-next"
 version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1189,13 +1198,13 @@ dependencies = [
  "arc-swap",
  "clap",
  "core-graphics",
+ "fern",
  "foreign-types",
  "gltf",
  "laterna-algo-audio-beat",
  "laterna-algo-audio-levels",
  "laterna-algo-frametime",
  "laterna-base-gl",
- "laterna-base-log",
  "laterna-base-media",
  "laterna-control-apc",
  "laterna-control-editor",
@@ -1257,14 +1266,6 @@ dependencies = [
 name = "laterna-base-gl"
 version = "0.1.0"
 dependencies = [
- "parking_lot",
-]
-
-[[package]]
-name = "laterna-base-log"
-version = "0.1.0"
-dependencies = [
- "log",
  "parking_lot",
 ]
 
@@ -1331,7 +1332,6 @@ dependencies = [
  "laterna-algo-audio-beat",
  "laterna-algo-frametime",
  "laterna-base-gl",
- "laterna-base-log",
  "laterna-base-media",
  "laterna-source",
  "libc",

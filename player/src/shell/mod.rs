@@ -1,4 +1,4 @@
-//! The window shell: the main thread of a running show. It opens the multiview window and the GL context the MEs share
+//! The window shel: the main thread of a running show. It opens the multiview window and the GL context the MEs share
 //! their frames with, starts laterna-core's `Switcher` and the control surfaces, and then runs winit's event loop:
 //! keys become `Command`s (keys.rs), the switcher's window asks are carried out (windows.rs), and the multiview is
 //! drawn and shown (multiview.rs). Everything the show does is the switcher's; this is what must happen on the main
@@ -199,7 +199,7 @@ impl Shell {
             Some(p) => p.clone(),
             None => Arc::new(NoWindows),
         };
-        let ports = switcher::Ports { outputs: self.opts.outputs.clone(), config: self.opts.config.clone(), windows, wizard: self.opts.wizard, log: log_lines, gl: gl.share_group() };
+        let ports = switcher::Ports { outputs: self.opts.outputs.clone(), config: self.opts.config.clone(), windows, wizard: self.opts.wizard, log: crate::logger::last, gl: gl.share_group() };
         let switcher = Switcher::start(config, show, ports)?;
         let mut mes = vec![];
         for (i, m) in switcher.mes().iter().enumerate() {
@@ -362,11 +362,6 @@ impl Shell {
         let mv_surface = gl.create_window_surface(crate::window::native_window(&mv_window)?, false)?;
         self.start(gl, Some((mv_surface, mv_window)), Some(el))
     }
-}
-
-/// The log's newest lines as a person reads them (the snapshot's).
-fn log_lines(n: usize) -> Vec<String> {
-    laterna_base_log::last(n).iter().map(|l| l.to_string()).collect()
 }
 
 /// How long quitting may take before the process ends anyway (longer than the sources' own wait).

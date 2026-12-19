@@ -345,7 +345,7 @@ needs a profile on the show machine first (no GPU here).
 - [x] `Switcher::start(config, show, ports)` in laterna-core: the command loop, routing, DeckLink setup, measuring,
       watchdog and multiview drawing out of the binary (which keeps `shell/`: winit, keys, windows, presenting).
 - [x] show.json through laterna-core's `ConfigStore` port (laterna-store-folder's `ShowJson`).
-- [x] `parking_lot` everywhere; one logger (`log` crate, laterna-base-log keeps the last lines).
+- [x] `parking_lot` everywhere; one logger (`log` crate; the binary sets up `fern`, which also keeps the last lines).
 - [x] `shows/*/state.json` in .gitignore (runtime state); the tracked shows force-add theirs (their starting state).
 - [x] A scene's role (background | key) is stored in state.json `"roles"`; no name rule. Old formats are not read
       (layout.json, per-ME `folder` / `decklink` / `syphon`, `buses`, `laterna live`, `--edit`).

@@ -101,8 +101,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     AnalyserNode maths), `-algo-frametime` (Steady, frame statistics, SwapDelay), `-algo-keyframes` (cables' Anim,
     easings, Timer);
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
-    `-base-media` (image, png, pixelfont, audio input, video with feature `video`), `-base-log` (the `log` crate's
-    logger: the last lines in a ring, stderr, a file);
+    `-base-media` (image, png, pixelfont, audio input, video with feature `video`);
   - `source`: `laterna-source` (the `Source` trait, `Param`), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
@@ -128,7 +127,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (CLI, the output
   factory, the switcher's `Config` and ports), `source_loader.rs` (`SourceKinds`: the three source crates as
   `SourceLoader`), `show_folder.rs` (a show folder as `Show`), `surfaces.rs` (the Web UI, editor, APC, sound
-  input and thumbnails started beside the switcher, `Workers` dropped in reverse order), `logger.rs` (the log file),
+  input and thumbnails started beside the switcher, `Workers` dropped in reverse order), `logger.rs` (`fern`: stderr, the log file, the last lines for the Web UI),
   `restart.rs` (another number of MEs: start the process again), `thumbnails.rs`, `beat_listener.rs` (the sound input for `Beat`),
   `display.rs` (display modes, the display link as `DisplayRefreshes`), `window.rs`. In `player/src/shell`: `mod.rs`
   (winit's event loop, starts the `Switcher`, quits), `keys.rs` (keys and `--demo` scripts as `KeyAction`s →
