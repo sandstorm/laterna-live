@@ -258,11 +258,11 @@ impl Target {
 }
 
 /// One look at the active ME.
-struct Snapshot {
+struct ApcView {
     me: usize,
     me_name: String,
     view: MeView,
-    entries: Arc<Vec<Scene>>,
+    scenes: Arc<Vec<Scene>>,
     layers: Slots,
     /// the one shown
     layer: usize,
@@ -271,7 +271,7 @@ struct Snapshot {
     sel: Option<String>,
 }
 
-impl Snapshot {
+impl ApcView {
     /// the patch in a column of the layer shown
     fn at(&self, col: usize) -> Option<usize> {
         *self.layers[self.layer].get(col)?
@@ -330,23 +330,23 @@ impl Surface {
         self.view.lock().unwrap().device = None;
     }
 
-    fn snapshot(&self) -> Option<Snapshot> {
+    fn snapshot(&self) -> Option<ApcView> {
         if self.mes.is_empty() {
             return None;
         }
         let me = self.active.load(Ordering::Relaxed).min(self.mes.len() - 1);
         let view = self.mes[me].view.lock().unwrap().clone();
-        let entries = self.show.catalog.scenes();
+        let scenes = self.show.catalog.scenes();
         let state = self.show.state.read(|s| s.clone());
         let me_name = self.mes[me].name.clone();
-        let layers = layers(&state, &me_name, &entries, view.keys.len());
+        let layers = layers(&state, &me_name, &scenes, view.keys.len());
         let layer = self.show.state.layer(&me_name);
-        let sel = state.sel.clone().filter(|id| entries.iter().any(|e| &e.id == id));
-        Some(Snapshot { me, me_name, view, entries, layers, layer, state, sel })
+        let sel = state.sel.clone().filter(|id| scenes.iter().any(|e| &e.id == id));
+        Some(ApcView { me, me_name, view, scenes, layers, layer, state, sel })
     }
 
     /// the fader targets of the SEL patch (up to 8) and the brightness
-    fn targets(&self, s: &Snapshot) -> Vec<Option<Target>> {
+    fn targets(&self, s: &ApcView) -> Vec<Option<Target>> {
         let mut t: Vec<Option<Target>> = vec![None; FADERS];
         if let Some(id) = s.sel_id() {
             let (values, hues) = (self.show.state.values(&id), self.show.controls.hues(&id));
@@ -433,7 +433,7 @@ impl Surface {
         }
     }
 
-    fn pad(&mut self, s: &Snapshot, row: usize, col: usize) {
+    fn pad(&mut self, s: &ApcView, row: usize, col: usize) {
         if row >= ROW_PRESETS {
             if let Some(id) = s.sel_id() {
                 let slot = (row - ROW_PRESETS) * PRESET_COLS + col;
@@ -451,7 +451,7 @@ impl Surface {
             return self.show.state.set_layer(&s.me_name, col);
         }
         let Some(i) = s.at(col) else { return };
-        let e = &s.entries[i];
+        let e = &s.scenes[i];
         let id = Some(e.id.clone());
         // switching selects, as on the page
         let select = || self.show.state.set_sel(id.clone());
@@ -508,7 +508,7 @@ impl Surface {
     }
 
     /// Another ME or SEL patch: the faders let go (they are somewhere else than the new values).
-    fn rebind(&mut self, s: &Snapshot) {
+    fn rebind(&mut self, s: &ApcView) {
         let now = Some((s.me, s.sel_id()));
         if self.bound != now {
             let me_changed = self.bound.as_ref().map(|b| b.0) != Some(s.me);
@@ -550,14 +550,14 @@ impl Surface {
     }
 
     /// Every LED: (note, (channel, velocity)).
-    fn leds_of(&self, s: &Snapshot) -> Vec<(u8, (u8, u8))> {
+    fn leds_of(&self, s: &ApcView) -> Vec<(u8, (u8, u8))> {
         let mut out = vec![];
         let v = &s.view;
         let presets = s.sel_id().map(|id| self.show.state.presets(&id)).unwrap_or([false; PRESETS]);
         for row in 0..8 {
             for col in 0..8 {
                 let note = pad_note(row, col);
-                let e = s.at(col).map(|i| (i, &s.entries[i]));
+                let e = s.at(col).map(|i| (i, &s.scenes[i]));
                 let led = match (row, e) {
                     (ROW_PRESETS.., _) if col == PRESET_COLS => match s.sel_id() {
                         Some(_) => (FULL, if row == ROW_PRESETS { PURPLE } else { ORANGE }),

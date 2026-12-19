@@ -171,13 +171,14 @@ pub struct ShowState {
     /// by id, by slot "1".."14": every control value
     pub presets: BTreeMap<String, BTreeMap<String, Values>>,
     /// what values follow, by id: {name: follow}
-    pub anims: BTreeMap<String, Values>,
+    #[serde(rename = "anims")]
+    pub follows: BTreeMap<String, Values>,
     /// what a value followed last, by id and name: {mode: follow} (layouts from before: the last follow itself)
     #[serde(rename = "animsOff")]
-    pub anims_off: BTreeMap<String, BTreeMap<String, Value>>,
+    pub follows_off: BTreeMap<String, BTreeMap<String, Value>>,
     /// what the values followed when a preset was stored, by id and slot
     #[serde(rename = "presetAnims")]
-    pub preset_anims: BTreeMap<String, BTreeMap<String, Option<Values>>>,
+    pub preset_follows: BTreeMap<String, BTreeMap<String, Option<Values>>>,
     /// per ME, 0..1
     pub brightness: BTreeMap<String, f64>,
     /// per ME: what was on program and preview
@@ -203,9 +204,9 @@ impl Default for ShowState {
             names: Default::default(),
             params: Default::default(),
             presets: Default::default(),
-            anims: Default::default(),
-            anims_off: Default::default(),
-            preset_anims: Default::default(),
+            follows: Default::default(),
+            follows_off: Default::default(),
+            preset_follows: Default::default(),
             brightness: Default::default(),
             on: Default::default(),
             beat: None,
@@ -250,7 +251,7 @@ impl ShowState {
         for l in self.layers.values_mut() {
             crate::layers::clean(l);
         }
-        self.names = std::mem::take(&mut self.names).into_iter().filter_map(|(id, n)| Some((id, Value::String(crate::layers::name(&n)?)))).collect();
+        self.names = std::mem::take(&mut self.names).into_iter().filter_map(|(id, n)| Some((id, Value::String(crate::layers::clean_name(&n)?)))).collect();
         if let Some(b) = &self.beat {
             self.beat = Some(BeatSettings::default().with(&serde_json::to_value(b).unwrap_or_default()));
         }
@@ -345,33 +346,33 @@ impl ShowState {
             return;
         }
         self.presets.entry(id.to_string()).or_default().insert(k.to_string(), values);
-        let follows = self.anims.get(id).cloned();
-        self.preset_anims.entry(id.to_string()).or_default().insert(k.to_string(), follows);
+        let follows = self.follows.get(id).cloned();
+        self.preset_follows.entry(id.to_string()).or_default().insert(k.to_string(), follows);
     }
 
     /// Slot `k` of `id`: the values and what they followed (None: empty).
     pub fn preset(&self, id: &str, k: usize) -> Option<(Values, Values)> {
         let values = self.presets.get(id)?.get(&k.to_string())?.clone();
-        let follows = self.preset_anims.get(id).and_then(|p| p.get(&k.to_string())).cloned().flatten().unwrap_or_default();
+        let follows = self.preset_follows.get(id).and_then(|p| p.get(&k.to_string())).cloned().flatten().unwrap_or_default();
         Some((values, follows))
     }
 
     /// What the values of `id` follow: {name: follow} (the others are fixed).
     pub fn follows(&self, id: &str) -> Values {
-        self.anims.get(id).cloned().unwrap_or_default()
+        self.follows.get(id).cloned().unwrap_or_default()
     }
 
     pub fn set_follows(&mut self, id: &str, follows: Values) {
         if follows.is_empty() {
-            self.anims.remove(id);
+            self.follows.remove(id);
         } else {
-            self.anims.insert(id.to_string(), follows);
+            self.follows.insert(id.to_string(), follows);
         }
     }
 
     /// What `name` of `id` followed last, per mode ({"beat": …, "audio": …}).
     pub fn kept_follows(&self, id: &str, name: &str) -> Values {
-        let Some(kept) = self.anims_off.get(id).and_then(|m| m.get(name)) else { return Values::new() };
+        let Some(kept) = self.follows_off.get(id).and_then(|m| m.get(name)) else { return Values::new() };
         // (layouts from before: the last one only)
         match kept["mode"].as_str() {
             Some(m) => Values::from_iter([(m.to_string(), kept.clone())]),
@@ -383,7 +384,7 @@ impl ShowState {
     pub fn keep_follow(&mut self, id: &str, name: &str, old: Value) {
         let mut kept = self.kept_follows(id, name);
         kept.insert(old["mode"].as_str().unwrap_or_default().to_string(), old);
-        self.anims_off.entry(id.to_string()).or_default().insert(name.to_string(), Value::Object(kept));
+        self.follows_off.entry(id.to_string()).or_default().insert(name.to_string(), Value::Object(kept));
     }
 
     /// The button rule (the page's `visible`): the ME's setting, else "*", else by name (key- / lt- on the key rows,
@@ -503,7 +504,7 @@ mod tests {
         s.keep_follow("x", "level", up.clone());
         s.keep_follow("x", "level", json!({"mode": "beat", "curve": "sine"}));
         assert_eq!(s.kept_follows("x", "level").keys().collect::<Vec<_>>(), ["audio", "beat"]);
-        s.anims_off.insert("y".into(), BTreeMap::from([("level".to_string(), up.clone())]));
+        s.follows_off.insert("y".into(), BTreeMap::from([("level".to_string(), up.clone())]));
         assert_eq!(s.kept_follows("y", "level")["audio"], up, "kept by an earlier version: the last one");
     }
 

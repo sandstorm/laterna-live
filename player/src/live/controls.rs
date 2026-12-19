@@ -399,7 +399,7 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         let a = next("tint");
         assert_eq!((&a["mode"], &a["band"], &a["each"]), (&json!("audio"), &json!("bass"), &json!("randomColor")));
         assert_eq!(next("tint"), Value::Null);
-        show.state.change(|s| s.anims_off = std::collections::BTreeMap::from([("sh/glow".to_string(), std::collections::BTreeMap::from([("level".to_string(), up.clone())]))]));
+        show.state.change(|s| s.follows_off = std::collections::BTreeMap::from([("sh/glow".to_string(), std::collections::BTreeMap::from([("level".to_string(), up.clone())]))]));
         assert_eq!(next("level")["mode"], "beat");
         assert_eq!(next("level"), up, "kept by an earlier version");
         next("level");

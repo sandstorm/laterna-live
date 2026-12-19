@@ -49,11 +49,11 @@ pub fn clean(l: &mut MeLayers) {
             l.truncate(*COLS.end() as usize);
         }
     }
-    l.names = l.names.take().filter(|ns| ns.iter().any(|n| name(n).is_some())).map(|ns| ns.iter().take(LAYERS).map(|n| Value::String(name(n).unwrap_or_default())).collect());
+    l.names = l.names.take().filter(|ns| ns.iter().any(|n| clean_name(n).is_some())).map(|ns| ns.iter().take(LAYERS).map(|n| Value::String(clean_name(n).unwrap_or_default())).collect());
 }
 
 /// A name from the page: one short line (None: empty, so the usual one).
-pub fn name(v: &Value) -> Option<String> {
+pub fn clean_name(v: &Value) -> Option<String> {
     let s: String = v.as_str()?.trim().chars().filter(|c| !c.is_control()).take(60).collect();
     (!s.is_empty()).then_some(s)
 }

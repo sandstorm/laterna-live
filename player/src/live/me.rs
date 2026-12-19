@@ -574,7 +574,7 @@ struct Me {
     pgm_stale: bool,
     show: MeParts,
     /// the scenes as of this frame
-    entries: Arc<Vec<Scene>>,
+    scenes: Arc<Vec<Scene>>,
     /// what this frame reads of the show's state (caps, scales, restart)
     per_frame: Arc<PerFrame>,
     clock: Arc<Clock>,
@@ -715,7 +715,7 @@ impl Me {
         let clocked = outputs.iter().any(|(_, o)| o.frame_rate().is_some());
         let fps = outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(s.fps);
         let keys = spec.config.keys.unwrap_or(2);
-        let entries = s.show.catalog.scenes();
+        let scenes = s.show.catalog.scenes();
         let per_frame = s.show.state.per_frame();
         let mut b = Me {
             pgm: None,
@@ -726,7 +726,7 @@ impl Me {
             loading: vec![],
             pgm_stale: false,
             show: s.show,
-            entries,
+            scenes,
             per_frame,
             clock: s.clock,
             master: s.master,
@@ -811,7 +811,7 @@ impl Me {
             }
         }
         if self.loading.is_empty() {
-            self.cue(self.entries.iter().position(|e| !key_by_name(&e.name)).unwrap_or(0));
+            self.cue(self.scenes.iter().position(|e| !key_by_name(&e.name)).unwrap_or(0));
         }
     }
 
@@ -832,7 +832,7 @@ impl Me {
                 self.clock.wait_after(self.tick.n, Duration::from_secs_f64(period))
             };
             self.lap.mark(&mut self.times, Stage::Clock);
-            self.entries = self.show.catalog.scenes();
+            self.scenes = self.show.catalog.scenes();
             self.per_frame = self.show.state.per_frame();
             let guard = self.gl.turn();
             self.lap.mark(&mut self.times, Stage::Turn);
@@ -1158,7 +1158,7 @@ impl Me {
     /// Gets patch `i` for `dest` (replacing a load for the same place): the source another ME of this size runs,
     /// or a new one loading on its own thread (`fresh`: always a new one, to wait at its first frame again).
     fn load(&mut self, i: usize, dest: Dest, fresh: bool) {
-        let e = self.entries[i].clone();
+        let e = self.scenes[i].clone();
         // restart on take: the fresh copy waits at its first frame until the take
         let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyKey(_));
         self.loading.retain(|(_, d)| !d.same_place(dest));
@@ -1170,7 +1170,7 @@ impl Me {
     }
 
     fn index_of(&self, id: &str) -> Option<usize> {
-        self.entries.iter().position(|e| e.id == id)
+        self.scenes.iter().position(|e| e.id == id)
     }
 
     /// Loads that finished: to their place (a PVW one waits while AUTO takes the preview on air).
@@ -1235,13 +1235,13 @@ impl Me {
 
     /// The PVW row: the patch replaces what is cued once it is loaded (not during AUTO, the cued patch is going on air).
     fn cue(&mut self, i: usize) {
-        if i >= self.entries.len() {
+        if i >= self.scenes.len() {
             return;
         }
         if self.auto.is_some() {
             return self.say("AUTO in progress: cue after the transition");
         }
-        let name = self.entries[i].id.clone();
+        let name = self.scenes[i].id.clone();
         if runs(&self.pvw, &name) || self.loading.iter().any(|(s, d)| s.name == name && matches!(d, Dest::Pvw { .. })) {
             return;
         }
@@ -1257,7 +1257,7 @@ impl Me {
 
     /// The PGM row: patch `i` straight on air (a hot cut, once loaded). PVW stays, unless `i` is the cued patch: then it is a CUT.
     fn program(&mut self, i: usize) {
-        let name = self.entries[i].id.clone();
+        let name = self.scenes[i].id.clone();
         if self.auto.is_some() {
             return self.say("AUTO in progress");
         }
@@ -1293,11 +1293,11 @@ impl Me {
     /// while the key is off air, loads in the background and waits at its first frame; the take puts it on air
     /// (`take_fresh`, `start_keys`). Preview shows the patch running meanwhile. Once a frame.
     fn arm(&mut self) {
-        let restarts = |b: &Me, s: &Option<Arc<SourceThread>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.per_frame.restart(&b.entries[i], b.show.catalog.groups()));
+        let restarts = |b: &Me, s: &Option<Arc<SourceThread>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.per_frame.restart(&b.scenes[i], b.show.catalog.groups()));
         if self.auto.is_none() {
             match restarts(self, &self.pvw) {
                 Some(i) => {
-                    if self.restart_copy.want(&self.entries[i].id) {
+                    if self.restart_copy.want(&self.scenes[i].id) {
                         self.load(i, Dest::RestartCopy, true);
                     }
                 }
@@ -1312,7 +1312,7 @@ impl Me {
             let want = if d.on || d.fade.is_some() { None } else { restarts(self, &d.src) };
             match want {
                 Some(i) => {
-                    let name = self.entries[i].id.clone();
+                    let name = self.scenes[i].id.clone();
                     if self.keys[k].restart_copy.want(&name) {
                         self.load(i, Dest::RestartCopyKey(k), true);
                     }
@@ -1412,7 +1412,7 @@ impl Me {
             None => (name, false),
         };
         if self.index_of(name).is_none() && self.show.catalog.rescan().is_ok() {
-            self.entries = self.show.catalog.scenes();
+            self.scenes = self.show.catalog.scenes();
         }
         let Some(i) = self.index_of(name) else { return };
         for k in 0..self.keys.len() {
@@ -1439,7 +1439,7 @@ impl Me {
     }
 
     fn act(&mut self, a: Action) {
-        let n = self.entries.len();
+        let n = self.scenes.len();
         match a {
             Action::Up => self.sel = (self.sel + n - 1) % n.max(1),
             Action::Down => self.sel = (self.sel + 1) % n.max(1),
@@ -1500,7 +1500,7 @@ impl Me {
             }
             Action::KeyArm(k, i) if k < self.keys.len() && i < n => {
                 // the key's source: armed for the next take (tapped again: disarmed)
-                let name = self.entries[i].id.clone();
+                let name = self.scenes[i].id.clone();
                 let loading = self.loading.iter().any(|(s, d)| *d == Dest::KeyLayer(k) && s.name == name);
                 if loading || runs(&self.keys[k].src, &name) {
                     self.keys[k].tie = !self.keys[k].tie;
@@ -1512,7 +1512,7 @@ impl Me {
                 }
             }
             Action::KeySource(k, i) if k < self.keys.len() && i < n => {
-                let name = &self.entries[i].id;
+                let name = &self.scenes[i].id;
                 let same = runs(&self.keys[k].src, name);
                 if !same && !self.loading.iter().any(|(s, d)| *d == Dest::KeyLayer(k) && &s.name == name) {
                     self.load(i, Dest::KeyLayer(k), false);
@@ -1546,10 +1546,10 @@ impl Me {
             Action::RateUp => self.rate = (self.rate + 0.25).min(10.0),
             Action::RateDown => self.rate = (self.rate - 0.25).max(0.0),
             Action::Rescan => {
-                let cur = self.entries.get(self.sel).map(|e| e.id.clone());
+                let cur = self.scenes.get(self.sel).map(|e| e.id.clone());
                 match self.show.catalog.rescan() {
                     Ok(n) => {
-                        self.entries = self.show.catalog.scenes();
+                        self.scenes = self.show.catalog.scenes();
                         self.sel = cur.and_then(|c| self.index_of(&c)).unwrap_or(0);
                         self.say(format!("{} patches", n));
                     }
@@ -1637,11 +1637,11 @@ impl Me {
         if let Some(p) = &self.pgm {
             self.recent.push_back(p.name.clone());
         }
-        let mut of: Vec<usize> = self.show.state.read(|s| (0..self.entries.len()).filter(|&i| s.visible(&self.name, "pvw", &self.entries[i])).collect());
+        let mut of: Vec<usize> = self.show.state.read(|s| (0..self.scenes.len()).filter(|&i| s.visible(&self.name, "pvw", &self.scenes[i])).collect());
         while self.recent.len() > 4.min(of.len().saturating_sub(1)) {
             self.recent.pop_front();
         }
-        of.retain(|&i| !self.recent.contains(&self.entries[i].id));
+        of.retain(|&i| !self.recent.contains(&self.scenes[i].id));
         let seed = format!("{}{:?}", self.name, self.started);
         (!of.is_empty()).then(|| of[(super::beat::chance(&seed, n as i64) * of.len() as f64) as usize])
     }
