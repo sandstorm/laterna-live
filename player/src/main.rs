@@ -10,8 +10,6 @@ mod live;
 mod png_sequence;
 mod pixelfont;
 mod content_kinds;
-#[cfg(all(target_os = "macos", feature = "syphon"))]
-mod syphon;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 mod decklink;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
@@ -422,7 +420,7 @@ fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, Str
             Sink::Syphon(name) => {
                 #[cfg(all(target_os = "macos", feature = "syphon"))]
                 {
-                    out[i] = Some(Box::new(syphon::SyphonServer::new(name)?));
+                    out[i] = Some(Box::new(laterna_io_syphon::SyphonServer::new(name)?));
                 }
                 #[cfg(not(all(target_os = "macos", feature = "syphon")))]
                 return Err(format!("syphon {}: Syphon needs macOS and the \"syphon\" feature", name));
@@ -461,8 +459,8 @@ fn decklink_devices() -> Vec<(String, String, Vec<String>)> {
 
 #[cfg(all(target_os = "macos", feature = "syphon"))]
 fn syphon_list() -> Result<(), String> {
-    syphon::pump(1.0); // discovery answers arrive as notifications
-    for (app, name, uuid) in syphon::list() {
+    laterna_io_syphon::pump(1.0); // discovery answers arrive as notifications
+    for (app, name, uuid) in laterna_io_syphon::list() {
         println!("{}\t{}\t{}", app, name, uuid);
     }
     Ok(())

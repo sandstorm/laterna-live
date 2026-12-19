@@ -114,10 +114,10 @@ usage = '''
 flag "--server <name>" help="server name or app/name (default: the first)"
 flag "--out <file>" required=#true help="PNG to write"
 '''
-run = 'cargo run --quiet --release --manifest-path player/Cargo.toml --example syphon-grab -- --server "${usage_server:-}" --out "$usage_out"'
+run = 'cargo run --quiet --release --manifest-path player/Cargo.toml -p laterna-io-syphon --example syphon-grab -- --server "${usage_server:-}" --out "$usage_out"'
 
 [tasks."syphon:vendor"]
-description = "Update the vendored Syphon core (player/vendor/syphon) to a commit: mise r syphon:vendor -- <commit>"
+description = "Update the vendored Syphon core (player/crates/laterna-io-syphon/vendor/syphon) to a commit: mise r syphon:vendor -- <commit>"
 run = "node tools/syphon-vendor.ts"
 
 [tasks."decklink:list"]

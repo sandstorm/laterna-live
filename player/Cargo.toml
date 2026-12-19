@@ -3,9 +3,9 @@
 # outputs, editor backend), and dev/laterna-render (renders for conformance, thumbnails, stills; content crates only).
 # The binary and target/ stay here.
 [workspace]
-members = ["crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
+members = ["crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-io-syphon", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
 # cargo build / test in player/ cover them all
-default-members = [".", "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
+default-members = [".", "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum", "crates/laterna-base-gl", "crates/laterna-base-media", "crates/laterna-content", "crates/laterna-core", "crates/laterna-io-syphon", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy", "dev/laterna-render"]
 
 [package]
 name = "laterna"
@@ -15,8 +15,8 @@ build = "build.rs"
 
 [features]
 default = ["syphon", "decklink", "live", "video"]
-# macOS: Syphon server (output) and client (input), from the vendored core in vendor/syphon
-syphon = []
+# macOS: Syphon server (output) and client (input): crates/laterna-io-syphon
+syphon = ["dep:laterna-io-syphon"]
 # macOS + Linux: Blackmagic DeckLink output; headers vendored in vendor/decklink, driver (Desktop Video) loaded at run time
 decklink = []
 # live: the switcher (terminal UI + multiview window)
@@ -31,6 +31,7 @@ laterna-base-gl = { path = "crates/laterna-base-gl" }
 laterna-content = { path = "crates/laterna-content" }
 laterna-base-media = { path = "crates/laterna-base-media", default-features = false }
 laterna-core = { path = "crates/laterna-core" }
+laterna-io-syphon = { path = "crates/laterna-io-syphon", optional = true }
 laterna-content-cables = { path = "crates/laterna-content-cables", default-features = false }
 laterna-content-isf = { path = "crates/laterna-content-isf" }
 laterna-content-shadertoy = { path = "crates/laterna-content-shadertoy" }
@@ -52,10 +53,6 @@ percent-encoding = { version = "2.3.2", optional = true } # live: URLs
 # diagnostics: cargo run --release --example <name> (mise tasks gpu:probe, syphon:grab)
 [[example]]
 name = "gpu-probe"
-
-[[example]]
-name = "syphon-grab"
-required-features = ["syphon"]
 
 [build-dependencies]
 cc = "1"   # compiles the vendored Syphon core (macOS) and, later, the DeckLink shim

@@ -1,0 +1,18 @@
+[package]
+name = "laterna-io-syphon"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+description = "Syphon (macOS): a Syphon server as an Output of the switcher, and a client; the vendored Syphon core and its shim"
+
+[dependencies]
+laterna-base-gl = { path = "../laterna-base-gl" }
+laterna-core = { path = "../laterna-core" }
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+# examples/syphon-grab.rs
+clap = { version = "4.6", features = ["derive"] }
+laterna-base-media = { path = "../laterna-base-media", default-features = false }

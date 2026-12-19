@@ -4,18 +4,11 @@
 //!   cargo run --release --example syphon-grab -- [--server <name | app/name>] --out <file.png> [--timeout <s>]
 //!   (mise r syphon:grab builds and runs it)
 
-#![allow(dead_code)] // syphon.rs is the switcher's; the grab uses its client side
-
 use clap::Parser;
 #[cfg(target_os = "macos")]
 use laterna_base_media::png;
 #[cfg(target_os = "macos")]
 use std::time::Instant;
-
-// the laterna binary's Syphon adapter, until it is a crate of its own
-#[cfg(target_os = "macos")]
-#[path = "../src/syphon.rs"]
-mod syphon;
 
 /// Grabs one frame from a Syphon server as PNG.
 #[derive(Parser)]
@@ -47,8 +40,8 @@ fn main() {
 fn grab(a: &Args) -> Result<(), String> {
     let start = Instant::now();
     let client = loop {
-        syphon::pump(0.1);
-        if let Some(c) = syphon::SyphonClient::connect(&a.server) {
+        laterna_io_syphon::pump(0.1);
+        if let Some(c) = laterna_io_syphon::SyphonClient::connect(&a.server) {
             break c;
         }
         if start.elapsed().as_secs_f64() > a.timeout {
@@ -56,7 +49,7 @@ fn grab(a: &Args) -> Result<(), String> {
         }
     };
     while !client.has_new_frame() {
-        syphon::pump(0.02);
+        laterna_io_syphon::pump(0.02);
         if start.elapsed().as_secs_f64() > a.timeout {
             return Err("Syphon server sent no frame".into());
         }

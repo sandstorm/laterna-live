@@ -3,10 +3,13 @@
 //! Output: a Syphon server hands out its BGRA8 IOSurface; ANGLE wraps it as a pbuffer
 //! (EGL_ANGLE_iosurface_client_buffer) bound to a GL texture, so each frame is one GPU blit from the
 //! offscreen framebuffer (flipped: IOSurface rows are top-down) followed by `publish`. No pixel readback.
-//! The vendored Syphon core and its C shim are compiled by build.rs (player/vendor/syphon, native/syphon_shim.m).
+//! The vendored Syphon core and its C shim are compiled by build.rs (vendor/syphon, native/syphon_shim.m). Other
+//! systems than macOS get an empty crate.
 //!
 //! Syphon announces servers and answers discovery with distributed notifications, which need a running
 //! run loop on the main thread: the window loop has one; headless loops call `pump`.
+
+#![cfg(target_os = "macos")]
 
 use std::ffi::{c_char, c_int, c_void, CString};
 
@@ -65,7 +68,6 @@ struct BoundSurface {
     pbuffer: *mut c_void,
     tex: GLuint,
     fbo: GLuint,
-    target: GLenum,
     width: i32,
     height: i32,
 }
@@ -108,7 +110,7 @@ impl BoundSurface {
             let (mut tex, mut fbo) = (0, 0);
             (g.GenTextures)(1, &mut tex);
             (g.BindTexture)(target, tex);
-            let mut s = BoundSurface { surface, pbuffer, tex, fbo: 0, target, width, height };
+            let mut s = BoundSurface { surface, pbuffer, tex, fbo: 0, width, height };
             if bind(dpy, pbuffer, EGL_BACK_BUFFER) == 0 {
                 let err = h.egl_error();
                 s.release(h);

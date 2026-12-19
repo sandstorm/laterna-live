@@ -1,7 +1,7 @@
 // Vendors the Syphon core: `mise run syphon:vendor [-- <commit>]`.
 //
 // Fetches Syphon-Framework at COMMIT (or the commit given as argument) into .deps/syphon and copies the parts the
-// player compiles (no OpenGL/Metal renderers; see player/vendor/syphon/README.md) into player/vendor/syphon,
+// player compiles (no OpenGL/Metal renderers; see player/crates/laterna-io-syphon/vendor/syphon/README.md) into player/crates/laterna-io-syphon/vendor/syphon,
 // unchanged. To update: run with the new commit, build (`mise run player:build`), check Syphon output
 // (`laterna <show folder> --syphon t` + `mise r syphon:grab --server t --out f.png`), then put the
 // new commit into COMMIT below and commit both.
@@ -23,7 +23,7 @@ const FILES = ["SyphonDispatch.c", "SyphonDispatch.h", "Syphon_Prefix.pch", "Lic
 
 const root = join(import.meta.dirname, "..");
 const src = join(root, ".deps", "syphon");
-const dest = join(root, "player", "vendor", "syphon");
+const dest = join(root, "player", "crates", "laterna-io-syphon", "vendor", "syphon");
 const commit = process.argv[2] ?? COMMIT;
 
 function git(args: string[]) {
@@ -57,12 +57,12 @@ The server/client core of [Syphon-Framework](${REPO}) at commit
 
 Only the parts that don't need OpenGL or Metal: discovery (SyphonServerDirectory), the IOSurface
 server/client base classes and the messaging between them. The player renders with ANGLE and shares
-frames through the server's IOSurface itself (\`player/native/syphon_shim.m\`, \`player/src/syphon.rs\`),
-so the framework's OpenGL/Metal renderers aren't needed. \`player/build.rs\` compiles these files with
-the \`cc\` crate on macOS (feature \`syphon\`, on by default); no Xcode project or Syphon.framework.
+frames through the server's IOSurface itself (\`native/syphon_shim.m\`, \`src/lib.rs\` of laterna-io-syphon),
+so the framework's OpenGL/Metal renderers aren't needed. The crate's \`build.rs\` compiles these files with
+the \`cc\` crate on macOS (the laterna binary's feature \`syphon\`, on by default); no Xcode project or Syphon.framework.
 
 To update: see tools/syphon-vendor.ts.
 `,
 );
-console.log(`syphon:vendor: ${files.length} files of ${commit.slice(0, 12)} -> player/vendor/syphon`);
+console.log(`syphon:vendor: ${files.length} files of ${commit.slice(0, 12)} -> player/crates/laterna-io-syphon/vendor/syphon`);
 if (commit !== COMMIT) console.log(`now set COMMIT in tools/syphon-vendor.ts to ${commit} once Syphon output is checked`);

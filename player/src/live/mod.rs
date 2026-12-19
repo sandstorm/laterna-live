@@ -615,7 +615,7 @@ impl Shell {
                 break;
             }
             #[cfg(all(target_os = "macos", feature = "syphon"))]
-            crate::syphon::pump(0.0);
+            laterna_io_syphon::pump(0.0);
             let next = k as f64 / fps;
             let now = start.elapsed().as_secs_f64();
             if next > now {

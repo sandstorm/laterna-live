@@ -1186,6 +1186,7 @@ dependencies = [
  "laterna-content-isf",
  "laterna-content-shadertoy",
  "laterna-core",
+ "laterna-io-syphon",
  "libc",
  "midir",
  "objc2 0.6.5",
@@ -1296,6 +1297,17 @@ name = "laterna-core"
 version = "0.1.0"
 dependencies = [
  "laterna-base-gl",
+]
+
+[[package]]
+name = "laterna-io-syphon"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "clap",
+ "laterna-base-gl",
+ "laterna-base-media",
+ "laterna-core",
 ]
 
 [[package]]
