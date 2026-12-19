@@ -628,7 +628,7 @@ struct Me {
     /// restart on take: a fresh copy of the patch on preview, waiting at its first frame (`arm`)
     restart_copy: RestartCopy,
     /// render scales already asked for, per patch (a load that fails is not tried again every frame)
-    rescaled: std::collections::HashSet<(String, super::scene_thread::Scale)>,
+    rescaled: std::collections::HashSet<(String, super::scene_thread::RenderScale)>,
     keys: Vec<KeyLayer>,
     /// patches loading on their threads, and where they go
     loading: Vec<(Arc<SceneThread>, Dest)>,
@@ -1389,7 +1389,7 @@ impl Me {
         // only what is wanted now counts as asked for (half, full, half again: loaded again)
         let pool = self.pool.clone();
         self.rescaled.retain(|(n, sc)| pool.scale(n) == *sc);
-        let mut todo: Vec<(String, super::scene_thread::Scale, Dest)> = vec![];
+        let mut todo: Vec<(String, super::scene_thread::RenderScale, Dest)> = vec![];
         if let Some((n, sc)) = stale(self, &self.pgm) {
             todo.push((n, sc, Dest::Pgm));
         }

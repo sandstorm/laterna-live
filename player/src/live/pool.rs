@@ -40,7 +40,7 @@ use serde_json::{json, Map, Value};
 use super::beat::{Follow, Beat, Ends};
 use super::scene_thread::AUDIO;
 use super::me::Log;
-use super::scene_thread::{FrameRateCap, Kind, Scale, SceneThread};
+use super::scene_thread::{FrameRateCap, Kind, RenderScale, SceneThread};
 use laterna_core::content::{Param, ParamKind};
 use crate::timing::Cost;
 use crate::gl::ShareGroup;
@@ -129,7 +129,7 @@ pub fn key_by_name(name: &str) -> bool {
 }
 
 /// A running source is shared by the patch file, its save time, the output size and the render scale.
-type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), Scale);
+type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), RenderScale);
 
 /// What was found in the file system, by key, looked at again after LOOK: the pages and the controller ask for it many
 /// times a second.
@@ -172,7 +172,7 @@ pub struct Pool {
     /// the layout's caps, by id
     caps: RwLock<HashMap<String, FrameRateCap>>,
     /// the layout's render scales, by id
-    scales: RwLock<HashMap<String, Scale>>,
+    scales: RwLock<HashMap<String, RenderScale>>,
     /// per id: the last second's cost while it ran
     /// per patch: its last second's cost and when it was measured
     costs: Mutex<HashMap<String, (Cost, std::time::Instant)>>,
@@ -816,7 +816,7 @@ impl Pool {
 
     /// How often the patch `id` renders.
     /// The size the patch renders at (a change: the MEs load it again at that size).
-    pub fn scale(&self, id: &str) -> Scale {
+    pub fn scale(&self, id: &str) -> RenderScale {
         self.scales.read().unwrap().get(id).copied().unwrap_or_default()
     }
 
@@ -901,11 +901,11 @@ impl Pool {
     }
 }
 
-fn scales_of(l: &Value) -> HashMap<String, Scale> {
+fn scales_of(l: &Value) -> HashMap<String, RenderScale> {
     let mut m = HashMap::new();
     for (id, c) in l["scale"].as_object().into_iter().flatten() {
         if let Some(div @ (2 | 4)) = c["div"].as_u64() {
-            m.insert(id.clone(), Scale { div: div as u8, dither: c["dither"].as_bool().unwrap_or(false) });
+            m.insert(id.clone(), RenderScale { div: div as u8, dither: c["dither"].as_bool().unwrap_or(false) });
         }
     }
     m
@@ -1153,7 +1153,7 @@ mod tests {
         assert_eq!(v["cap"]["x"]["blend"], true, "crossfade by default");
         let v = clean_layout(&json!({"order": [], "scale": {"x": {"div": 4, "dither": true}, "y": {"div": 3}}})).unwrap();
         assert_eq!(v["scale"], json!({"x": {"div": 4, "dither": true}}), "half or quarter only");
-        assert_eq!(scales_of(&v)["x"], Scale { div: 4, dither: true });
+        assert_eq!(scales_of(&v)["x"], RenderScale { div: 4, dither: true });
         // read again: version 3 as saved
         let pool2 = Pool::new(root.clone(), vec![Group { name: "Backgrounds".into(), folder: root.join("bg"), restart: None }], false, &[]).unwrap();
         assert_eq!(pool2.layout()["vis"]["VIDEO"]["dsk2"]["lt/04-y"], true);
