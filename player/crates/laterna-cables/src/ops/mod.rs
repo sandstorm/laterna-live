@@ -376,29 +376,29 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Gl.ImageCompose.Math.RgbMath", |b| imagecompose::effect(b, &fxcolor::RGB_MATH));
     r.insert("Ops.Gl.ImageCompose.Math.Normalize", |b| imagecompose::effect(b, &fxcolor::NORMALIZE));
     // --- fxfilter ---
-    r.insert("Ops.Gl.ImageCompose.Sharpen", fxfilter::sharpen);
-    r.insert("Ops.Gl.ImageCompose.Denoise", fxfilter::denoise);
-    r.insert("Ops.Gl.ImageCompose.Emboss", fxfilter::emboss);
-    r.insert("Ops.Gl.ImageCompose.ToNormalMap_v2", fxfilter::to_normal_map_v2);
-    r.insert("Ops.Gl.ImageCompose.FXAA", fxfilter::fxaa);
-    r.insert("Ops.Gl.ImageCompose.Vignette_v3", fxfilter::vignette_v3);
-    r.insert("Ops.Gl.ImageCompose.Dither_v2", fxfilter::dither_v2);
-    r.insert("Ops.Gl.ImageCompose.RoundCorners", fxfilter::round_corners);
-    r.insert("Ops.Gl.ImageCompose.Border_v2", fxfilter::border_v2);
-    r.insert("Ops.Gl.ImageCompose.PseudoLensFlares", fxfilter::pseudo_lens_flares);
-    r.insert("Ops.Gl.ImageCompose.LensScratches_v2", fxfilter::lens_scratches_v2);
-    r.insert("Ops.Gl.ImageCompose.LensDirt_v2", fxfilter::lens_dirt_v2);
+    r.insert("Ops.Gl.ImageCompose.Sharpen", |b| imagecompose::effect(b, &fxfilter::SHARPEN));
+    r.insert("Ops.Gl.ImageCompose.Denoise", |b| imagecompose::effect(b, &fxfilter::DENOISE));
+    r.insert("Ops.Gl.ImageCompose.Emboss", |b| imagecompose::effect(b, &fxfilter::EMBOSS));
+    r.insert("Ops.Gl.ImageCompose.ToNormalMap_v2", |b| imagecompose::effect(b, &fxfilter::TO_NORMAL_MAP_V2));
+    r.insert("Ops.Gl.ImageCompose.FXAA", |b| imagecompose::effect(b, &fxfilter::FXAA));
+    r.insert("Ops.Gl.ImageCompose.Vignette_v3", |b| imagecompose::effect(b, &fxfilter::VIGNETTE_V3));
+    r.insert("Ops.Gl.ImageCompose.Dither_v2", |b| imagecompose::effect(b, &fxfilter::DITHER_V2));
+    r.insert("Ops.Gl.ImageCompose.RoundCorners", |b| imagecompose::effect(b, &fxfilter::ROUND_CORNERS));
+    r.insert("Ops.Gl.ImageCompose.Border_v2", |b| imagecompose::effect(b, &fxfilter::BORDER_V2));
+    r.insert("Ops.Gl.ImageCompose.PseudoLensFlares", |b| imagecompose::effect(b, &fxfilter::PSEUDO_LENS_FLARES));
+    r.insert("Ops.Gl.ImageCompose.LensScratches_v2", |b| imagecompose::effect(b, &fxfilter::LENS_SCRATCHES_V2));
+    r.insert("Ops.Gl.ImageCompose.LensDirt_v2", |b| imagecompose::effect(b, &fxfilter::LENS_DIRT_V2));
     r.insert("Ops.Gl.ImageCompose.OnePassBlur", fxfilter::one_pass_blur);
     // --- fxgen ---
-    r.insert("Ops.Gl.ImageCompose.CheckerBoard_v2", fxgen::checker_board_v2);
-    r.insert("Ops.Gl.ImageCompose.Stripes_v4", fxgen::stripes_v4);
-    r.insert("Ops.Gl.ImageCompose.GridTexture_v2", fxgen::grid_texture_v2);
-    r.insert("Ops.Gl.ImageCompose.CircleTexture_v4", fxgen::circle_texture_v4);
-    r.insert("Ops.Gl.ImageCompose.RectangleTexture_v5", fxgen::rectangle_texture_v5);
-    r.insert("Ops.Gl.ImageCompose.Shapes2d_v2", fxgen::shapes2d_v2);
-    r.insert("Ops.Gl.ImageCompose.Gradient_v2", fxgen::gradient_v2);
-    r.insert("Ops.Gl.ImageCompose.Waveform_v3", fxgen::waveform_v3);
-    r.insert("Ops.Gl.ImageCompose.Plasma_v2", fxgen::plasma_v2);
+    r.insert("Ops.Gl.ImageCompose.CheckerBoard_v2", |b| imagecompose::effect(b, &fxgen::CHECKER_BOARD_V2));
+    r.insert("Ops.Gl.ImageCompose.Stripes_v4", |b| imagecompose::effect(b, &fxgen::STRIPES_V4));
+    r.insert("Ops.Gl.ImageCompose.GridTexture_v2", |b| imagecompose::effect(b, &fxgen::GRID_TEXTURE_V2));
+    r.insert("Ops.Gl.ImageCompose.CircleTexture_v4", |b| imagecompose::effect(b, &fxgen::CIRCLE_TEXTURE_V4));
+    r.insert("Ops.Gl.ImageCompose.RectangleTexture_v5", |b| imagecompose::effect(b, &fxgen::RECTANGLE_TEXTURE_V5));
+    r.insert("Ops.Gl.ImageCompose.Shapes2d_v2", |b| imagecompose::effect(b, &fxgen::SHAPES2D_V2));
+    r.insert("Ops.Gl.ImageCompose.Gradient_v2", |b| imagecompose::effect(b, &fxgen::GRADIENT_V2));
+    r.insert("Ops.Gl.ImageCompose.Waveform_v3", |b| imagecompose::effect(b, &fxgen::WAVEFORM_V3));
+    r.insert("Ops.Gl.ImageCompose.Plasma_v2", |b| imagecompose::effect(b, &fxgen::PLASMA_V2));
     // --- fxkey ---
     macro_rules! fxkey {
         ($( $name:literal => $spec:ident ),* $(,)?) => {

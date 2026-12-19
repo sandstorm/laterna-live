@@ -1,14 +1,7 @@
 //! Generator-style ImageCompose effects (checkerboard, stripes, grid, shapes, waveform, plasma): shader-only ops described as `imagecompose::Spec`, ports in JS order.
 
-use super::imagecompose::{effect, Ctx, Spec, P, U};
+use super::imagecompose::{Ctx, Spec, P, U};
 use crate::cgl::{Shader, UniformValue};
-use crate::engine::{Builder, Op};
-
-macro_rules! frag {
-    ($op:literal, $file:literal) => {
-        shader!("ops/Ops.Gl.ImageCompose.", $op, "/", $file)
-    };
-}
 
 fn no_defines(_: &Ctx, _: &mut Shader) {}
 fn no_pre(_: &Ctx, _: &mut Shader) -> bool {
@@ -24,7 +17,7 @@ fn f2(c: &Ctx, s: &mut Shader, name: &str, a: &str, b: &str) {
 
 pub static CHECKER_BOARD_V2: Spec = Spec {
     name: "checkerboard",
-    frag: frag!("CheckerBoard_v2", "att_checkerboard.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.CheckerBoard_v2/att_checkerboard.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Bool("Square", true),
         P::Float("Num X", 10.0), P::Float("Num Y", 10.0), P::Float("Rotate", 0.0), P::Bool("Centered", true), P::OutTrigger("trigger"),
@@ -43,7 +36,7 @@ pub static CHECKER_BOARD_V2: Spec = Spec {
 
 pub static STRIPES_V4: Spec = Spec {
     name: "textureeffect stripes",
-    frag: frag!("Stripes_v4", "att_stripes_v3.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Stripes_v4/att_stripes_v3.frag"),
     ports: &[
         P::Trigger("Render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Float("Num", 5.0), P::Float("Width", 0.5),
         P::Float("Rotate", 0.0), P::Float("Offset", 0.0), P::Bool("Gradients", false), P::Bool("Circular", false), P::Bool("Invert", false),
@@ -65,7 +58,7 @@ pub static STRIPES_V4: Spec = Spec {
 
 pub static GRID_TEXTURE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.GridTexture_v2",
-    frag: frag!("GridTexture_v2", "att_grid.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.GridTexture_v2/att_grid.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Float("Line thickness X", 0.4),
         P::Float("Line thickness Y", 0.4), P::Float("Cells X", 10.0), P::Float("Cells Y", 10.0), P::Float("Rotate", 0.0), P::Float("Offset X", 0.0),
@@ -85,7 +78,7 @@ pub static GRID_TEXTURE_V2: Spec = Spec {
 
 pub static CIRCLE_TEXTURE_V4: Spec = Spec {
     name: "textureeffect stripes",
-    frag: frag!("CircleTexture_v4", "att_circle.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.CircleTexture_v4/att_circle.frag"),
     ports: &[
         P::Trigger("Render"), P::Float("Amount", 1.0), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Size", 0.25), P::Float("Inner", 0.0),
         P::Float("Stretch X", 0.0), P::Float("Stretch Y", 0.0), P::Float("Pos X", 0.0), P::Float("Pos Y", 0.0), P::Str("fallOff", "Linear"),
@@ -112,7 +105,7 @@ pub static CIRCLE_TEXTURE_V4: Spec = Spec {
 
 pub static RECTANGLE_TEXTURE_V5: Spec = Spec {
     name: "textureeffect rectangle",
-    frag: frag!("RectangleTexture_v5", "att_rectangle.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.RectangleTexture_v5/att_rectangle.frag"),
     ports: &[
         P::Trigger("render"), P::Float("Amount", 1.0), P::Blend("Blend Mode"), P::AlphaMask, P::Str("Coordinates", "0-1"), P::Bool("Center", false),
         P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Inner", 0.0), P::Float("Width", 0.25), P::Float("Height", 0.25), P::Float("Rotate", 0.0),
@@ -164,7 +157,7 @@ pub static RECTANGLE_TEXTURE_V5: Spec = Spec {
 
 pub static SHAPES2D_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Shapes2d_v2",
-    frag: frag!("Shapes2d_v2", "att_shapes.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Shapes2d_v2/att_shapes.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Str("Shape", "circle"), P::Bool("Mirror X", false),
         P::Bool("Mirror Y", false), P::Float("Offset X", 0.0), P::Float("Offset Y", 0.0), P::Bool("fillShape", true), P::Float("Line thickness", 1.0),
@@ -195,7 +188,7 @@ pub static SHAPES2D_V2: Spec = Spec {
 
 pub static WAVEFORM_V3: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Waveform_v3",
-    frag: frag!("Waveform_v3", "att_wave_v2.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Waveform_v3/att_wave_v2.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Str("Waveform", "Sine"), P::Float("Amplitude", 0.5),
         P::Float("Frequency", 2.0), P::Float("Line Width", 0.1), P::Float("Line Glow", 0.1), P::Bool("invert color", false),
@@ -225,7 +218,7 @@ pub static WAVEFORM_V3: Spec = Spec {
 
 pub static PLASMA_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Plasma_v2",
-    frag: frag!("Plasma_v2", "att_plasma.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Plasma_v2/att_plasma.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Float("Width", 20.0), P::Float("Height", 20.0),
         P::Bool("Aspect", true), P::Float("Mul", 1.0), P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Time", 1.0), P::Bool("Greyscale", true),
@@ -259,15 +252,9 @@ pub static PLASMA_V2: Spec = Spec {
     },
 };
 
-macro_rules! ctors {
-    ($( $f:ident => $spec:ident ),* $(,)?) => {
-        $( pub fn $f(b: &mut Builder) -> Box<dyn Op> { effect(b, &$spec) } )*
-    };
-}
-
 pub static GRADIENT_V2: Spec = Spec {
     name: "gradient",
-    frag: frag!("Gradient_v2", "att_gradient.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Gradient_v2/att_gradient.frag"),
     ports: &[
         P::Trigger("Render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Float("Width", 1.0), P::Str("Type", "X"), P::Float("Pos", 0.5), P::Bool("Smoothstep", true),
         P::Bool("sRGB", false), P::Str("color space", "RGB"), P::Random("r"), P::Random("g"), P::Random("b"), P::Random("r2"), P::Random("g2"), P::Random("b2"), P::Random("r3"),
@@ -294,14 +281,3 @@ pub static GRADIENT_V2: Spec = Spec {
     pre: no_pre,
 };
 
-ctors!(
-    gradient_v2 => GRADIENT_V2,
-    checker_board_v2 => CHECKER_BOARD_V2,
-    stripes_v4 => STRIPES_V4,
-    grid_texture_v2 => GRID_TEXTURE_V2,
-    circle_texture_v4 => CIRCLE_TEXTURE_V4,
-    rectangle_texture_v5 => RECTANGLE_TEXTURE_V5,
-    shapes2d_v2 => SHAPES2D_V2,
-    waveform_v3 => WAVEFORM_V3,
-    plasma_v2 => PLASMA_V2,
-);

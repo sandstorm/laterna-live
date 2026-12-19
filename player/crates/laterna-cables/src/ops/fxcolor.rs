@@ -5,12 +5,6 @@ use super::imagecompose::{new_effect, Ctx, Effect, Spec, P, U};
 use crate::cgl::{Shader, UniformValue};
 use crate::engine::{Builder, Engine, Op, PortId};
 
-macro_rules! frag {
-    ($op:literal, $file:literal) => {
-        shader!("ops/", $op, "/", $file)
-    };
-}
-
 fn no_defines(_: &Ctx, _: &mut Shader) {}
 fn no_pre(_: &Ctx, _: &mut Shader) -> bool {
     true
@@ -18,7 +12,7 @@ fn no_pre(_: &Ctx, _: &mut Shader) -> bool {
 
 pub static VIBRANCE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Vibrance",
-    frag: frag!("Ops.Gl.ImageCompose.Vibrance", "att_vibrance.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Vibrance/att_vibrance.frag"),
     ports: &[P::Trigger("Render"), P::OutTrigger("Trigger"), P::Float("amount", 2.0)],
     uniforms: &[U::Tex("tex", 0), U::F("amount", "amount")],
     textures: &[],
@@ -29,7 +23,7 @@ pub static VIBRANCE: Spec = Spec {
 
 static LUT_MAP: Spec = Spec {
     name: "Ops.Gl.ImageCompose.LUTMap",
-    frag: frag!("Ops.Gl.ImageCompose.LUTMap", "att_lut.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.LUTMap/att_lut.frag"),
     ports: &[P::Trigger("render"), P::OutTrigger("trigger"), P::Texture("LUT Image"), P::Float("Amount", 1.0)],
     uniforms: &[U::Tex("tex", 0), U::Tex("texLut", 1), U::F("amount", "Amount")],
     textures: &[(1, "LUT Image")],
@@ -61,7 +55,7 @@ pub fn lut_map(b: &mut Builder) -> Box<dyn Op> {
 
 pub static GAMMA_CORRECTION_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.GammaCorrection_v2",
-    frag: frag!("Ops.Gl.ImageCompose.GammaCorrection_v2", "att_gamma.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.GammaCorrection_v2/att_gamma.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Multiply texture", 1.0), P::Float("Gamma correction", 2.2), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("amount", "Amount"), U::F("multiplyAmount", "Multiply texture"), U::F("gammaAmount", "Gamma correction")],
     textures: &[],
@@ -72,7 +66,7 @@ pub static GAMMA_CORRECTION_V2: Spec = Spec {
 
 pub static COLOR_BALANCE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.ColorBalance_v2",
-    frag: frag!("Ops.Gl.ImageCompose.ColorBalance_v2", "att_colorbalance.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.ColorBalance_v2/att_colorbalance.frag"),
     ports: &[P::Trigger("render"), P::OutTrigger("trigger"), P::Str("Tone", "Highlights"), P::Float("r", 0.0), P::Float("g", 0.0), P::Float("b", 0.0)],
     uniforms: &[U::Tex("tex", 0), U::F("r", "r"), U::F("g", "g"), U::F("b", "b")],
     textures: &[],
@@ -89,7 +83,7 @@ pub static COLOR_BALANCE_V2: Spec = Spec {
 
 pub static DESATURATE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Desaturate",
-    frag: frag!("Ops.Gl.ImageCompose.Desaturate", "att_desaturate.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Desaturate/att_desaturate.frag"),
     ports: &[P::Trigger("render"), P::OutTrigger("trigger"), P::Float("amount", 1.0), P::Texture("Mask"), P::Bool("Invert Mask", false)],
     uniforms: &[U::Tex("tex", 0), U::Tex("mask", 1), U::F("amount", "amount")],
     textures: &[(1, "Mask")],
@@ -103,7 +97,7 @@ pub static DESATURATE: Spec = Spec {
 
 pub static ALPHA: Spec = Spec {
     name: "Alpha",
-    frag: frag!("Ops.Gl.ImageCompose.Alpha", "att_clearAlpha.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Alpha/att_clearAlpha.frag"),
     ports: &[P::Trigger("Render"), P::Float("Amount", 1.0), P::Str("Method", "Set"), P::Bool("Clamp", true), P::OutTrigger("Next")],
     uniforms: &[U::F("amount", "Amount"), U::Tex("tex", 0)],
     textures: &[],
@@ -121,7 +115,7 @@ pub static ALPHA: Spec = Spec {
 
 pub static PIXEL_COLOR: Spec = Spec {
     name: "Ops.Gl.ImageCompose.PixelColor",
-    frag: frag!("Ops.Gl.ImageCompose.PixelColor", "att_pixelate.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.PixelColor/att_pixelate.frag"),
     ports: &[P::Trigger("render"), P::Texture("Source Texture"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Pos X", 0.0), P::Float("Pos Y", 0.0), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("srcTex", 1), U::Computed("pixelPos"), U::F("amount", "Amount"), U::Tex("tex", 0)],
     textures: &[(1, "Source Texture")],
@@ -135,7 +129,7 @@ pub static PIXEL_COLOR: Spec = Spec {
 
 pub static RGB_TO_HSV_TEXTURE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.RgbToHsvTexture",
-    frag: frag!("Ops.Gl.ImageCompose.RgbToHsvTexture", "att_tonormal.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.RgbToHsvTexture/att_tonormal.frag"),
     ports: &[P::Trigger("render"), P::Str("Output RGB", "HSB"), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0)],
     textures: &[],
@@ -153,7 +147,7 @@ pub static RGB_TO_HSV_TEXTURE: Spec = Spec {
 
 pub static COLOR_CHANNEL_V3: Spec = Spec {
     name: "Ops.Gl.ImageCompose.ColorChannel_v3",
-    frag: frag!("Ops.Gl.ImageCompose.ColorChannel_v3", "att_colorchannel.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.ColorChannel_v3/att_colorchannel.frag"),
     ports: &[P::Trigger("render"), P::Str("ChannelR", "R"), P::Str("ChannelG", "G"), P::Str("ChannelB", "B"), P::Str("ChannelA", "A"), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0)],
     textures: &[],
@@ -171,7 +165,7 @@ pub static COLOR_CHANNEL_V3: Spec = Spec {
 
 pub static COLOR_MAP_RANGE: Spec = Spec {
     name: "colorMaprange",
-    frag: frag!("Ops.Gl.ImageCompose.Math.ColorMapRange", "att_maprange.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Math.ColorMapRange/att_maprange.frag"),
     ports: &[P::Trigger("render"), P::Float("Old Min", 0.0), P::Float("Old Max", 1.0), P::Float("New Min", 0.0), P::Float("New Max", 1.0), P::Bool("Clamp", true), P::Bool("R", true), P::Bool("G", true), P::Bool("B", true), P::Bool("A", false), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("min1", "Old Min"), U::F("min2", "New Min"), U::F("max1", "Old Max"), U::F("max2", "New Max")],
     textures: &[],
@@ -188,7 +182,7 @@ pub static COLOR_MAP_RANGE: Spec = Spec {
 
 pub static RGB_TRANSFORM_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Math.RgbTransform_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Math.RgbTransform_v2", "att_rgbmul.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Math.RgbTransform_v2/att_rgbmul.frag"),
     ports: &[
         P::Trigger("Render"),
         P::Bool("Translate", true), P::Float("Pos X", 0.0), P::Float("Pos Y", 0.0), P::Float("Pos Z", 0.0),
@@ -213,7 +207,7 @@ pub static RGB_TRANSFORM_V2: Spec = Spec {
 
 pub static RGB_MATH: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Math.RgbMath",
-    frag: frag!("Ops.Gl.ImageCompose.Math.RgbMath", "att_rgbmul.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Math.RgbMath/att_rgbmul.frag"),
     ports: &[
         P::Trigger("Render"), P::Str("Operation", "c*x"),
         P::Bool("R Active", true), P::Bool("G Active", true), P::Bool("B Active", true), P::Bool("A Active", false),
@@ -246,7 +240,7 @@ pub static RGB_MATH: Spec = Spec {
 
 pub static NORMALIZE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Math.Normalize",
-    frag: frag!("Ops.Gl.ImageCompose.Math.Normalize", "att_rgbmul.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Math.Normalize/att_rgbmul.frag"),
     ports: &[P::Trigger("Render"), P::Float("Fade", 1.0), P::Float("Size", 1.0), P::Bool("Safe", false), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("fade", "Fade"), U::F("mul", "Size")],
     textures: &[],

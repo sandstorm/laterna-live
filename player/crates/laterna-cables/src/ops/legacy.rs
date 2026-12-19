@@ -18,12 +18,6 @@ use std::rc::Rc;
 
 const DEFAULT_VERT: &str = shader!("default.vert");
 
-macro_rules! legacy_shader {
-    ($op:literal, $file:literal) => {
-        shader!("legacy/", $op, "/", $file)
-    };
-}
-
 fn filter_of(s: &str, current: Filter) -> Filter {
     match s {
         "nearest" => Filter::Nearest,
@@ -330,7 +324,7 @@ fn no_pre(_: &super::imagecompose::Ctx, _: &mut Shader) -> bool {
 
 pub static COLOR_V1: Spec = Spec {
     name: "textureeffect color",
-    frag: legacy_shader!("Ops.Gl.TextureEffects.Color", "color.frag"),
+    frag: shader!("legacy/Ops.Gl.TextureEffects.Color/color.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Texture("Mask"), P::Bool("Mask Invert", false), P::Random("r"), P::Random("g"), P::Random("b"), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::Tex("mask", 1), U::F("r", "r"), U::F("g", "g"), U::F("b", "b"), U::F("amount", "Amount")],
     textures: &[(1, "Mask")],
@@ -344,7 +338,7 @@ pub static COLOR_V1: Spec = Spec {
 
 pub static PIXELATE_V1: Spec = Spec {
     name: "Ops.Gl.TextureEffects.Pixelate",
-    frag: legacy_shader!("Ops.Gl.TextureEffects.Pixelate", "pixelate.frag"),
+    frag: shader!("legacy/Ops.Gl.TextureEffects.Pixelate/pixelate.frag"),
     ports: &[P::Trigger("render"), P::Texture("Multiplier"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("width", 320.0), P::Float("height", 180.0), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::Tex("multiplierTex", 1), U::F("amount", "Amount"), U::F("amountX", "width"), U::F("amountY", "height")],
     textures: &[(1, "Multiplier")],
@@ -367,7 +361,7 @@ pub fn fast_blur_v1(b: &mut Builder) -> Box<dyn Op> {
     b.in_trigger("render");
     let next = b.out_trigger("trigger");
     let amount = b.in_float("amount", 5.0);
-    let mut s = Shader::new("", legacy_shader!("Ops.Gl.TextureEffects.FastBlur", "fastblur.vert"), legacy_shader!("Ops.Gl.TextureEffects.FastBlur", "fastblur.frag"));
+    let mut s = Shader::new("", shader!("legacy/Ops.Gl.TextureEffects.FastBlur/fastblur.vert"), shader!("legacy/Ops.Gl.TextureEffects.FastBlur/fastblur.frag"));
     for (name, v) in [("tex", UniformValue::Tex(0)), ("dirX", UniformValue::F1(0.0)), ("dirY", UniformValue::F1(0.0)), ("width", UniformValue::F1(0.0)), ("height", UniformValue::F1(0.0)), ("pass", UniformValue::F1(0.0)), ("amount", UniformValue::F1(5.0))] {
         s.add_uniform(Stage::Undeclared, name, v);
     }
@@ -447,7 +441,7 @@ pub fn draw_image_v1(b: &mut Builder) -> Box<dyn Op> {
     let remove_alpha = b.in_bool("removeAlphaSrc", true);
     let invert_alpha = b.in_bool("invert alpha channel", false);
     let next = b.out_trigger("trigger");
-    let mut s = Shader::new("drawimage", legacy_shader!("Ops.Gl.TextureEffects.DrawImage", "drawimage.vert"), legacy_shader!("Ops.Gl.TextureEffects.DrawImage", "drawimage.frag"));
+    let mut s = Shader::new("drawimage", shader!("legacy/Ops.Gl.TextureEffects.DrawImage/drawimage.vert"), shader!("legacy/Ops.Gl.TextureEffects.DrawImage/drawimage.frag"));
     for (name, v) in [("tex", UniformValue::Tex(0)), ("image", UniformValue::Tex(1)), ("imageAlpha", UniformValue::Tex(2))] {
         s.add_uniform(Stage::Undeclared, name, v);
     }
@@ -551,7 +545,7 @@ pub fn draw_image_v2(b: &mut Builder) -> Box<dyn Op> {
     let position = b.in_float("Position", 0.0);
     let crop = b.in_bool("Crop", false);
     let next = b.out_trigger("trigger");
-    let mut s = Shader::new("drawimage", legacy_shader!("Ops.Gl.TextureEffects.DrawImage_v2", "drawimage.vert"), legacy_shader!("Ops.Gl.TextureEffects.DrawImage_v2", "drawimage.frag"));
+    let mut s = Shader::new("drawimage", shader!("legacy/Ops.Gl.TextureEffects.DrawImage_v2/drawimage.vert"), shader!("legacy/Ops.Gl.TextureEffects.DrawImage_v2/drawimage.frag"));
     for (name, v) in [("tex", UniformValue::Tex(0)), ("image", UniformValue::Tex(1)), ("imageAlpha", UniformValue::Tex(2)), ("aspectTex", UniformValue::F1(1.0)), ("aspectPos", UniformValue::F1(0.0))] {
         s.add_uniform(Stage::Undeclared, name, v);
     }
@@ -1467,7 +1461,7 @@ pub fn draw_image_v3_texfx(b: &mut Builder) -> Box<dyn Op> {
 // Ops.Gl.TextureEffects.Levels (v1): Levels_v2 ports and uniforms, inline shader writing alpha 1
 pub static LEVELS_V1: Spec = Spec {
     name: "",
-    frag: legacy_shader!("Ops.Gl.TextureEffects.Levels", "levels.frag"),
+    frag: shader!("legacy/Ops.Gl.TextureEffects.Levels/levels.frag"),
     ports: &[P::Trigger("Render"), P::Float("In Min", 0.0), P::Float("Midpoint", 0.5), P::Float("In Max", 1.0), P::Float("Out Min", 0.0), P::Float("Out Max", 1.0), P::OutTrigger("Next")],
     uniforms: &[U::F("inMin", "In Min"), U::F("midPoint", "Midpoint"), U::F("inMax", "In Max"), U::F("outMin", "Out Min"), U::F("outMax", "Out Max"), U::Tex("tex", 0)],
     textures: &[],
@@ -1479,7 +1473,7 @@ pub static LEVELS_V1: Spec = Spec {
 // Ops.Gl.TextureEffects.Kaleidoscope (v1): Kaleidoscope_v2 without "Aspect Ratio"; inline shader
 pub static KALEIDOSCOPE_V1: Spec = Spec {
     name: "",
-    frag: legacy_shader!("Ops.Gl.TextureEffects.Kaleidoscope", "kaleidoscope.frag"),
+    frag: shader!("legacy/Ops.Gl.TextureEffects.Kaleidoscope/kaleidoscope.frag"),
     ports: &[P::Trigger("Render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Sides", 10.0), P::Float("Angle", 0.0), P::Float("Slide X", 0.0), P::Float("Slide Y", 0.0), P::Float("Center X", 0.5), P::Float("Center Y", 0.5), P::OutTrigger("Next")],
     uniforms: &[U::F("sides", "Sides"), U::F("angle", "Angle"), U::F("slidex", "Slide X"), U::F("slidey", "Slide Y"), U::F("centerX", "Center X"), U::F("centerY", "Center Y"), U::F("amount", "Amount"), U::Tex("tex", 0)],
     textures: &[],
@@ -1575,7 +1569,7 @@ impl Op for AspectRatio {
 // Ops.Gl.TextureEffects.PolarCoords (old op, exports only): no blending; "amount" is declared but never set
 pub static POLAR_COORDS: Spec = Spec {
     name: "",
-    frag: legacy_shader!("Ops.Gl.TextureEffects.PolarCoords", "polarcoords.frag"),
+    frag: shader!("legacy/Ops.Gl.TextureEffects.PolarCoords/polarcoords.frag"),
     ports: &[P::Trigger("render"), P::Float("Radius Inner", 0.0), P::Float("Radius Outer", 1.0), P::Bool("Crop", false), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("inner", "Radius Inner"), U::F("outer", "Radius Outer")],
     textures: &[],
@@ -1587,7 +1581,7 @@ pub static POLAR_COORDS: Spec = Spec {
 // Ops.Gl.TextureEffects.CircleTexture_v2 (old op, exports only): size is set to 0.25 in the constructor
 pub static CIRCLE_TEXTURE_V2: Spec = Spec {
     name: "textureeffect stripes",
-    frag: legacy_shader!("Ops.Gl.TextureEffects.CircleTexture_v2", "circle.frag"),
+    frag: shader!("legacy/Ops.Gl.TextureEffects.CircleTexture_v2/circle.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("size", 0.25), P::Float("Inner", 0.0), P::Float("Stretch", 0.0),
         P::Float("Pos X", 0.0), P::Float("Pos Y", 0.0), P::Str("fallOff", "Linear"), P::Float("fade Out", 0.0), P::Bool("warn overflow", true),
@@ -1615,7 +1609,7 @@ pub static CIRCLE_TEXTURE_V2: Spec = Spec {
 // Ops.Gl.TextureEffects.Noise.FBMNoise (old op, exports only): FBMNoise_v2 without the alpha mask
 pub static FBM_NOISE_V1: Spec = Spec {
     name: "",
-    frag: legacy_shader!("Ops.Gl.TextureEffects.Noise.FBMNoise", "fbmnoise.frag"),
+    frag: shader!("legacy/Ops.Gl.TextureEffects.Noise.FBMNoise/fbmnoise.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("r", 1.0), P::Float("g", 1.0), P::Float("b", 1.0), P::OutTrigger("trigger"),
         P::Float("scale", 2.0), P::Float("anim", 0.0), P::Float("scrollX", 9.0), P::Float("scrollY", 0.0), P::Float("repeat", 1.0), P::Float("aspect", 1.0),

@@ -4,12 +4,6 @@
 use super::imagecompose::{Ctx, Spec, P, SRC, U};
 use crate::cgl::{Shader, UniformValue};
 
-macro_rules! frag {
-    ($op:literal, $file:literal) => {
-        shader!("ops/", $op, "/", $file)
-    };
-}
-
 fn no_defines(_: &Ctx, _: &mut Shader) {}
 fn no_pre(_: &Ctx, _: &mut Shader) -> bool {
     true
@@ -17,7 +11,7 @@ fn no_pre(_: &Ctx, _: &mut Shader) -> bool {
 
 pub static CHROMA_KEY_ALPHA: Spec = Spec {
     name: "Ops.Gl.ImageCompose.ChromaKeyAlpha",
-    frag: frag!("Ops.Gl.ImageCompose.ChromaKeyAlpha", "att_chromakey.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.ChromaKeyAlpha/att_chromakey.frag"),
     ports: &[P::Trigger("Render"), P::Float("WeightMul", 0.6), P::Random("R"), P::Random("G"), P::Random("B"), P::OutTrigger("Next")],
     uniforms: &[U::Tex("tex", 0), U::F3("color", ["R", "G", "B"]), U::F("weightMul", "WeightMul")],
     textures: &[],
@@ -28,7 +22,7 @@ pub static CHROMA_KEY_ALPHA: Spec = Spec {
 
 pub static LUMA_KEY_V3: Spec = Spec {
     name: "lumakey",
-    frag: frag!("Ops.Gl.ImageCompose.LumaKey_v3", "att_lumakeyV2.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.LumaKey_v3/att_lumakeyV2.frag"),
     ports: &[P::Trigger("render"), P::OutTrigger("trigger"), P::Bool("Invert", false), P::Bool("Black White", false), P::Bool("Remove Alpha", true), P::Bool("Remap", true), P::Float("Threshold low ", 0.5), P::Float("Threshold high", 1.0)],
     uniforms: &[U::Tex("tex", 0), U::F("threshholdLow", "Threshold low "), U::F("threshholdHigh", "Threshold high")],
     textures: &[],
@@ -44,7 +38,7 @@ pub static LUMA_KEY_V3: Spec = Spec {
 
 pub static ALPHA_MASK_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.AlphaMask_v2",
-    frag: frag!("Ops.Gl.ImageCompose.AlphaMask_v2", "att_alphamask.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.AlphaMask_v2/att_alphamask.frag"),
     ports: &[P::Trigger("render"), P::Float("Amount", 1.0), P::Str("Method", "Override"), P::Bool("Invert", false), P::Texture("image"), P::OutTrigger("trigger"), P::Str("method", "luminance")],
     uniforms: &[U::Tex("tex", 0), U::Tex("image", 1), U::F("amount", "Amount")],
     textures: &[(1, "image")],
@@ -69,7 +63,7 @@ pub static ALPHA_MASK_V2: Spec = Spec {
 
 pub static MIX: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Mix",
-    frag: frag!("Ops.Gl.ImageCompose.Mix", "att_mix.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Mix/att_mix.frag"),
     // the JS names its variables crosswise: "Texture 2" goes to tex1, "Texture 1" to tex2
     ports: &[P::Trigger("Render"), P::Texture("Texture 1"), P::Float("Fade", 0.0), P::Texture("Texture 2"), P::OutTrigger("trigger")],
     // JS creates "tex1" twice (units 0 then 1): the last one wins
@@ -82,7 +76,7 @@ pub static MIX: Spec = Spec {
 
 pub static TEXTURE_DIFFERENCE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.TextureDifference_v2",
-    frag: frag!("Ops.Gl.ImageCompose.TextureDifference_v2", "att_tex_difference.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.TextureDifference_v2/att_tex_difference.frag"),
     ports: &[P::Trigger("render"), P::Texture("Texture 1"), P::Texture("Texture 2"), P::Float("Threshold", 0.0), P::OutTrigger("Next")],
     uniforms: &[U::Tex("tex", 0), U::Tex("tex1", 1), U::Tex("tex2", 2), U::F("threshold", "Threshold")],
     textures: &[(1, "Texture 1"), (2, "Texture 2")],
@@ -93,7 +87,7 @@ pub static TEXTURE_DIFFERENCE_V2: Spec = Spec {
 
 pub static PIXEL_DIFFERENCE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.PixelDifference",
-    frag: frag!("Ops.Gl.ImageCompose.PixelDifference", "att_slope.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.PixelDifference/att_slope.frag"),
     ports: &[P::Trigger("render"), P::Float("Strength", 4.0), P::Float("Step", 1.0), P::Str("Red", "Horizontal Difference Red"), P::Bool("Red Flip", false), P::Str("Green", "Vertical Difference Green"), P::Bool("Green Flip", false), P::Str("Blue", "Midpoint"), P::Bool("Blue Flip", false), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("strength", "Strength"), U::F("sstep", "Step"), U::Computed("pixel")],
     textures: &[],
@@ -118,7 +112,7 @@ pub static PIXEL_DIFFERENCE: Spec = Spec {
 
 pub static MATH_ROUND: Spec = Spec {
     name: "texmodulo",
-    frag: frag!("Ops.Gl.ImageCompose.Math.Round", "att_snap.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Math.Round/att_snap.frag"),
     ports: &[P::Trigger("render"), P::Float("Amount", 1.0), P::Float("Multiplier", 1.0), P::Str("name", "RGB"), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("amount", "Amount"), U::F("mul", "Multiplier")],
     textures: &[],
@@ -135,7 +129,7 @@ pub static MATH_ROUND: Spec = Spec {
 
 pub static TEX_MATH_MODULO: Spec = Spec {
     name: "texmodulo",
-    frag: frag!("Ops.Gl.ImageCompose.TexMathModulo", "att_invert.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.TexMathModulo/att_invert.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Bool("Mask Invert", false), P::Texture("Mask"), P::Float("Amount", 1.0), P::Float("modulo", 1.0), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("amount", "Amount"), U::F("modulo", "modulo"), U::Tex("texMask", 1)],
     textures: &[(1, "Mask")],
@@ -149,7 +143,7 @@ pub static TEX_MATH_MODULO: Spec = Spec {
 
 pub static TEX_MATH_COMPARE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Math.TexMathCompare",
-    frag: frag!("Ops.Gl.ImageCompose.Math.TexMathCompare", "att_logic.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Math.TexMathCompare/att_logic.frag"),
     ports: &[P::Trigger("Render"), P::Str("Comparison", ">"), P::Str("Result", "0,1"), P::Float("Number", 1.0), P::Bool("R Active", true), P::Bool("G Active", true), P::Bool("B Active", true), P::Bool("A Active", false), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("val", "Number")],
     textures: &[],
@@ -170,7 +164,7 @@ pub static TEX_MATH_COMPARE: Spec = Spec {
 
 pub static FLOAT32_TO_RGBE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Float32ToRgbeTexture",
-    frag: frag!("Ops.Gl.ImageCompose.Float32ToRgbeTexture", "att_rgbe2fp.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Float32ToRgbeTexture/att_rgbe2fp.frag"),
     ports: &[P::Trigger("render"), P::OutTrigger("trigger")],
     uniforms: &[],
     textures: &[],
@@ -181,7 +175,7 @@ pub static FLOAT32_TO_RGBE: Spec = Spec {
 
 pub static RGBE_TO_FLOAT32: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Math.RgbeToFloat32Texture",
-    frag: frag!("Ops.Gl.ImageCompose.Math.RgbeToFloat32Texture", "att_rgbe2fp.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Math.RgbeToFloat32Texture/att_rgbe2fp.frag"),
     ports: &[P::Trigger("render"), P::OutTrigger("trigger")],
     uniforms: &[],
     textures: &[],
@@ -192,7 +186,7 @@ pub static RGBE_TO_FLOAT32: Spec = Spec {
 
 pub static DEPTH_TEXTURE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.DepthTexture_v2",
-    frag: frag!("Ops.Gl.ImageCompose.DepthTexture_v2", "att_depthtexture.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.DepthTexture_v2/att_depthtexture.frag"),
     ports: &[P::Trigger("render"), P::Texture("image"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("farplane", 50.0), P::Float("nearplane", 0.1), P::Bool("Invert", false), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("texDepth", 0), U::Tex("texBase", 1), U::F("amount", "Amount"), U::F("f", "farplane"), U::F("n", "nearplane")],
     textures: &[(0, "image"), (1, SRC)],
@@ -203,7 +197,7 @@ pub static DEPTH_TEXTURE_V2: Spec = Spec {
 
 pub static DEPTH_TEXTURE_FOCUS_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.DepthTextureFocus_v2",
-    frag: frag!("Ops.Gl.ImageCompose.DepthTextureFocus_v2", "att_depth_focus.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.DepthTextureFocus_v2/att_depth_focus.frag"),
     ports: &[P::Trigger("render"), P::Texture("Depth Texture"), P::Float("Focus", 0.5), P::Float("Width", 0.2), P::Bool("Invert", false), P::Float("nearplane", 0.1), P::Float("farplane", 100.0), P::OutTrigger("trigger")],
     // the fragment shader samples `image` (unit 0) and has no aspectRatio uniform
     uniforms: &[U::Tex("depthTexture", 0), U::F("farPlane", "farplane"), U::F("nearPlane", "nearplane"), U::F("focus", "Focus"), U::F("width", "Width"), U::Computed("aspectRatio")],

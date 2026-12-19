@@ -4,12 +4,6 @@
 use super::imagecompose::{Ctx, Spec, P, U};
 use crate::cgl::{Shader, UniformValue};
 
-macro_rules! frag {
-    ($op:literal, $file:literal) => {
-        shader!("ops/", $op, "/", $file)
-    };
-}
-
 fn no_defines(_: &Ctx, _: &mut Shader) {}
 
 fn set_f(s: &mut Shader, name: &str, v: f64) {
@@ -39,7 +33,7 @@ fn offset_defines(c: &Ctx, s: &mut Shader) {
 
 pub static TRIANGLE_NOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.TriangleNoise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.TriangleNoise_v2", "att_trianglenoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.TriangleNoise_v2/att_trianglenoise.frag"),
     ports: &[P::Trigger("Render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Float("scale", 10.0), P::Float("angle", 0.0), P::Float("Add", 0.0), P::OutTrigger("Next")],
     uniforms: &[U::Tex("tex", 0), U::F("amount", "Amount"), U::F("add", "Add"), U::F("scale", "scale"), U::F("angle", "angle"), U::Computed("ratio")],
     textures: &[],
@@ -53,7 +47,7 @@ pub static TRIANGLE_NOISE_V2: Spec = Spec {
 
 pub static VALUE_NOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.ValueNoise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.ValueNoise_v2", "att_valuenoise3d.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.ValueNoise_v2/att_valuenoise3d.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Scale", 25.0), P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Z", 0.0), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("z", "Z"), U::F("x", "X"), U::F("y", "Y"), U::F("scale", "Scale"), U::Computed("aspect"), U::F("amount", "Amount")],
     textures: &[],
@@ -64,7 +58,7 @@ pub static VALUE_NOISE_V2: Spec = Spec {
 
 pub static GRAIN: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.Grain",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.Grain", "att_noise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.Grain/att_noise.frag"),
     ports: &[
         P::Trigger("Render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 0.24), P::Bool("Animated", true), P::Bool("Normalize", false), P::Texture("Multiply"), P::OutTrigger("Next"),
         P::Float("Mean", 0.0), P::Float("Variance", 0.5), P::Float("Speed", 5.0),
@@ -84,7 +78,7 @@ pub static GRAIN: Spec = Spec {
 
 pub static POLKA_DOT_NOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.PolkaDotNoise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.PolkaDotNoise_v2", "att_polkadotnoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.PolkaDotNoise_v2/att_polkadotnoise.frag"),
     ports: &[
         P::Trigger("Render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Bool("Square Look", false), P::Float("Threshold", 0.25), P::Float("Radius Low", 0.0), P::Float("Radius High", 1.0),
         P::Float("Scale", 14.0), P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Z", 0.0), P::OutTrigger("Next"),
@@ -104,7 +98,7 @@ pub static POLKA_DOT_NOISE_V2: Spec = Spec {
 
 pub static GABOR_NOISE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.GaborNoise",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.GaborNoise", "att_noise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.GaborNoise/att_noise.frag"),
     ports: &[
         P::Trigger("Render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Str("Channels", "R"), P::Float("Phase", 0.0), P::Float("Scale", 10.0), P::Float("X", 0.0), P::Float("Y", 0.0),
         P::OutTrigger("Next"),
@@ -127,7 +121,7 @@ pub static GABOR_NOISE: Spec = Spec {
 
 pub static HEXAGON_NOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.HexagonNoise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.HexagonNoise_v2", "att_hexnoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.HexagonNoise_v2/att_hexnoise.frag"),
     ports: &[
         P::Trigger("Render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Bool("Loop", false), P::Bool("RGB", false), P::Float("Minimum value", 0.0), P::Float("Maximum value", 1.0),
         P::Float("Scale", 3.0), P::Bool("Orientation", false), P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Z", 0.0), P::Float("Seed", 0.0), P::OutTrigger("Next"),
@@ -159,7 +153,7 @@ pub static HEXAGON_NOISE_V2: Spec = Spec {
 
 pub static SHARDNOISE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.Shardnoise",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.Shardnoise", "att_noise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.Shardnoise/att_noise.frag"),
     ports: &[
         P::Trigger("Render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Float("sharpness", 0.22), P::Float("Scale", 10.0), P::Bool("Round", false), P::Str("Harmonics", "1"),
         P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Z", 0.0), P::OutTrigger("Next"),
@@ -180,7 +174,7 @@ pub static SHARDNOISE: Spec = Spec {
 
 pub static VORONOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.Voronoise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.Voronoise_v2", "att_voronoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.Voronoise_v2/att_voronoise.frag"),
     ports: &[
         P::Trigger("Render"), P::OutTrigger("Trigger"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Float("Time", 0.0), P::Float("Movement", 0.0), P::Float("Num", 20.0),
         P::Float("seed", 0.0), P::Str("Fill", "Random"), P::Bool("Draw Isolines", false), P::Bool("Draw Distance", false), P::Float("Draw Center", 0.0),
@@ -208,7 +202,7 @@ pub static VORONOISE_V2: Spec = Spec {
 
 pub static PIXEL_NOISE_V3: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.PixelNoise_v3",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.PixelNoise_v3", "att_pixelnoise2.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.PixelNoise_v3/att_pixelnoise2.frag"),
     ports: &[
         P::Trigger("Render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Bool("Loop", false), P::Bool("RGB", false), P::Float("Minimum value", 0.0), P::Float("Maximum value", 1.0),
         P::Float("Num X", 10.0), P::Float("Num Y", 10.0), P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Z", 0.0), P::Float("Seed", 0.0), P::Bool("Centered", false), P::OutTrigger("Next"),
@@ -232,7 +226,7 @@ pub static PIXEL_NOISE_V3: Spec = Spec {
 
 pub static SIMPLEX_NOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.SimplexNoise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.SimplexNoise_v2", "att_simplexnoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.SimplexNoise_v2/att_simplexnoise.frag"),
     ports: &[
         P::Trigger("render"), P::Texture("Mask"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Float("smoothness", 1.0), P::Str("Harmonics", "1"), P::Float("scale", 7.0),
         P::OutTrigger("trigger"), P::Float("x", 0.0), P::Float("y", 0.0), P::Float("time", 0.0), P::Texture("Offset"), P::Float("Offset Multiply", 1.0), P::Str("Offset X", "None"),
@@ -259,7 +253,7 @@ pub static SIMPLEX_NOISE_V2: Spec = Spec {
 
 pub static LAYER_NOISE_V3: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.LayerNoise_v3",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.LayerNoise_v3", "att_layernoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.LayerNoise_v3/att_layernoise.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Str("mode", "exponential"), P::Bool("RGBA", false), P::Float("scale", 7.0), P::Float("layers", 3.0),
         P::Float("factor", 1.0), P::Float("exponent", 2.0), P::Float("scrollX", 0.0), P::Float("scrollY", 0.0), P::Float("scrollZ", 0.0), P::Bool("Tileable", false), P::OutTrigger("trigger"),
@@ -282,7 +276,7 @@ pub static LAYER_NOISE_V3: Spec = Spec {
 
 pub static WORLEY_NOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.WorleyNoise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.WorleyNoise_v2", "att_worleynoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.WorleyNoise_v2/att_worleynoise.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Z", 0.0), P::Float("Scale", 6.0),
         P::Str("Harmonics", "1"), P::Bool("Invert", true), P::Float("RangeA", 0.4), P::Float("RangeB", 0.5), P::Bool("Tileable", false), P::OutTrigger("trigger"),
@@ -317,7 +311,7 @@ pub static WORLEY_NOISE_V2: Spec = Spec {
 
 pub static NOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.Noise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.Noise_v2", "att_noise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.Noise_v2/att_noise.frag"),
     ports: &[
         P::Trigger("Render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Float("Threshold", 0.0), P::Bool("Animated", true), P::Bool("RGB", false),
         P::Bool("Normalize", false), P::Texture("Multiply"), P::OutTrigger("Next"),

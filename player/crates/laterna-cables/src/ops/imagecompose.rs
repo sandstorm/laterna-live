@@ -16,12 +16,6 @@ use std::rc::Rc;
 
 const DEFAULT_VERT: &str = shader!("default.vert");
 
-macro_rules! frag {
-    ($op:literal, $file:literal) => {
-        shader!("ops/", $op, "/", $file)
-    };
-}
-
 // ---------------------------------------------------------------------------------------------
 // Ops.Gl.ImageCompose.ImageCompose_v4
 
@@ -169,7 +163,7 @@ impl Op for ImageComposeV4 {
 
         // copyTexture()
         if self.copy_shader.is_none() {
-            let mut s = Shader::new("copytextureshader", DEFAULT_VERT, frag!("Ops.Gl.ImageCompose.ImageCompose_v4", "att_imgcomp.frag"));
+            let mut s = Shader::new("copytextureshader", DEFAULT_VERT, shader!("ops/Ops.Gl.ImageCompose.ImageCompose_v4/att_imgcomp.frag"));
             s.add_uniform(Stage::Frag, "tex", UniformValue::Tex(0));
             s.add_uniform(Stage::Frag, "UVTex", UniformValue::Tex(1));
             s.add_uniform(Stage::Frag, "bgColor", UniformValue::F4([0.0; 4]));
@@ -420,7 +414,7 @@ impl Op for Effect {
 
 pub static INVERT_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Invert_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Invert_v2", "att_invert.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Invert_v2/att_invert.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Bool("Mask Invert", false), P::Texture("Mask"), P::Bool("Invert R", true), P::Bool("Invert G", true), P::Bool("Invert B", true), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("amount", "Amount"), U::Tex("texMask", 1)],
     textures: &[(1, "Mask")],
@@ -437,7 +431,7 @@ pub static INVERT_V2: Spec = Spec {
 
 pub static COLOR_V2: Spec = Spec {
     name: "textureeffect color",
-    frag: frag!("Ops.Gl.ImageCompose.Color_v2", "att_color.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Color_v2/att_color.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Texture("Mask"), P::Bool("Mask Invert", false), P::Random("r"), P::Random("g"), P::Random("b"), P::Float("A", 1.0), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::Tex("mask", 1), U::F("r", "r"), U::F("g", "g"), U::F("b", "b"), U::F("a", "A"), U::F("amount", "Amount")],
     textures: &[(1, "Mask")],
@@ -451,7 +445,7 @@ pub static COLOR_V2: Spec = Spec {
 
 pub static BRIGHTNESS_CONTRAST: Spec = Spec {
     name: "brightnesscontrast",
-    frag: frag!("Ops.Gl.ImageCompose.BrightnessContrast", "att_brightness_contrast.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.BrightnessContrast/att_brightness_contrast.frag"),
     ports: &[P::Trigger("render"), P::Float("contrast", 0.5), P::Float("brightness", 0.5), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("amount", "contrast"), U::F("amountbright", "brightness")],
     textures: &[],
@@ -462,7 +456,7 @@ pub static BRIGHTNESS_CONTRAST: Spec = Spec {
 
 pub static LEVELS_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Levels_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Levels_v2", "att_levels.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Levels_v2/att_levels.frag"),
     ports: &[P::Trigger("Render"), P::Float("In Min", 0.0), P::Float("Midpoint", 0.5), P::Float("In Max", 1.0), P::Float("Out Min", 0.0), P::Float("Out Max", 1.0), P::OutTrigger("Next")],
     uniforms: &[U::F("inMin", "In Min"), U::F("midPoint", "Midpoint"), U::F("inMax", "In Max"), U::F("outMin", "Out Min"), U::F("outMax", "Out Max"), U::Tex("tex", 0)],
     textures: &[],
@@ -473,7 +467,7 @@ pub static LEVELS_V2: Spec = Spec {
 
 pub static PIXELATE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Pixelate_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Pixelate_v2", "att_pixelate.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Pixelate_v2/att_pixelate.frag"),
     ports: &[P::Trigger("render"), P::Texture("Multiplier"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("width", 100.0), P::Float("height", 100.0), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::Tex("multiplierTex", 1), U::F("amount", "Amount"), U::F("amountX", "width"), U::F("amountY", "height")],
     textures: &[(1, "Multiplier")],
@@ -484,7 +478,7 @@ pub static PIXELATE_V2: Spec = Spec {
 
 pub static BARREL_DISTORTION_V3: Spec = Spec {
     name: "Ops.Gl.ImageCompose.BarrelDistortion_v3",
-    frag: frag!("Ops.Gl.ImageCompose.BarrelDistortion_v3", "att_barreldistort.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.BarrelDistortion_v3/att_barreldistort.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Intensity", 10.0), P::OutTrigger("Trigger")],
     uniforms: &[U::Tex("tex", 0), U::Computed("intensity"), U::F("amount", "Amount")],
     textures: &[],
@@ -498,7 +492,7 @@ pub static BARREL_DISTORTION_V3: Spec = Spec {
 
 pub static RGB_MULTIPLY: Spec = Spec {
     name: "Ops.Gl.ImageCompose.RgbMultiply",
-    frag: frag!("Ops.Gl.ImageCompose.RgbMultiply", "att_rgbmul.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.RgbMultiply/att_rgbmul.frag"),
     ports: &[P::Trigger("render"), P::Float("r", 1.0), P::Float("g", 1.0), P::Float("b", 1.0), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("r", "r"), U::F("g", "g"), U::F("b", "b")],
     textures: &[],
@@ -509,7 +503,7 @@ pub static RGB_MULTIPLY: Spec = Spec {
 
 pub static TWIRL_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Twirl_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Twirl_v2", "att_twirl.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Twirl_v2/att_twirl.frag"),
     ports: &[P::Trigger("Render"), P::Float("Amount", 0.0), P::Float("Radius", 0.0), P::Float("Center X", 0.5), P::Float("Center Y", 0.5), P::OutTrigger("Next")],
     uniforms: &[U::Tex("tex", 0), U::Computed("amount"), U::F("radius", "Radius"), U::F("centerX", "Center X"), U::F("centerY", "Center Y")],
     textures: &[],
@@ -523,7 +517,7 @@ pub static TWIRL_V2: Spec = Spec {
 
 pub static POSTERIZE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Posterize_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Posterize_v2", "att_posterize.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Posterize_v2/att_posterize.frag"),
     ports: &[P::Trigger("Render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("levels", 2.0), P::OutTrigger("Trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("levels", "levels"), U::Computed("texWidth"), U::Computed("texHeight"), U::F("amount", "Amount")],
     textures: &[],
@@ -538,7 +532,7 @@ pub static POSTERIZE_V2: Spec = Spec {
 
 pub static KALEIDOSCOPE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Kaleidoscope_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Kaleidoscope_v2", "att_kaleidoscope.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Kaleidoscope_v2/att_kaleidoscope.frag"),
     ports: &[P::Trigger("Render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Sides", 10.0), P::Float("Angle", 0.0), P::Float("Slide X", 0.0), P::Float("Slide Y", 0.0), P::Float("Center X", 0.5), P::Float("Center Y", 0.5), P::Bool("Aspect Ratio", true), P::OutTrigger("Next")],
     uniforms: &[U::F("sides", "Sides"), U::F("angle", "Angle"), U::F("slidex", "Slide X"), U::F("slidey", "Slide Y"), U::F("centerX", "Center X"), U::F("centerY", "Center Y"), U::F("amount", "Amount"), U::Computed("aspect"), U::Tex("tex", 0)],
     textures: &[],
@@ -552,7 +546,7 @@ pub static KALEIDOSCOPE_V2: Spec = Spec {
 
 pub static WAVEFORM_GRADIENT_V4: Spec = Spec {
     name: "Ops.Gl.ImageCompose.WaveformGradient_v4",
-    frag: frag!("Ops.Gl.ImageCompose.WaveformGradient_v4", "att_waveform_v2.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.WaveformGradient_v4/att_waveform_v2.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Str("Mode", "Sine"), P::Float("Frequency", 4.0), P::Float("Pow factor", 6.0), P::Float("Offset", 0.0), P::Float("Rotate", 0.0), P::Float("r", 1.0), P::Float("g", 1.0), P::Float("b", 1.0), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("uFreq", "Frequency"), U::F("uOffset", "Offset"), U::F("uPow", "Pow factor"), U::F("uRotate", "Rotate"), U::F("amount", "Amount"), U::F("r", "r"), U::F("g", "g"), U::F("b", "b")],
     textures: &[],
@@ -569,7 +563,7 @@ pub static WAVEFORM_GRADIENT_V4: Spec = Spec {
 
 pub static FBM_NOISE_V2: Spec = Spec {
     name: "fbmnoise",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.FBMNoise_v2", "att_fbmnoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.FBMNoise_v2/att_fbmnoise.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::AlphaMask, P::Float("r", 1.0), P::Float("g", 1.0), P::Float("b", 1.0), P::OutTrigger("trigger"),
         P::Float("scale", 2.0), P::Float("anim", 0.0), P::Float("scrollX", 9.0), P::Float("scrollY", 0.0), P::Float("repeat", 1.0), P::Float("aspect", 1.0),
@@ -590,7 +584,7 @@ pub static FBM_NOISE_V2: Spec = Spec {
 
 pub static EDGE_DETECTION_V4: Spec = Spec {
     name: "Ops.Gl.ImageCompose.EdgeDetection_v4",
-    frag: frag!("Ops.Gl.ImageCompose.EdgeDetection_v4", "att_edgedetect.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.EdgeDetection_v4/att_edgedetect.frag"),
     ports: &[P::Trigger("Render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Strength", 4.0), P::Float("Width", 0.1), P::Float("Mul Color", 0.0), P::OutTrigger("Trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("amount", "Amount"), U::F("strength", "Strength"), U::F("width", "Width"), U::Computed("texWidth"), U::Computed("texHeight"), U::F("mulColor", "Mul Color")],
     textures: &[],
@@ -614,7 +608,7 @@ fn mask_source_defines(c: &Ctx, s: &mut Shader, tex: &str, source: &str, inv: &s
 
 pub static WOBBLE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Wobble_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Wobble_v2", "att_wobble.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Wobble_v2/att_wobble.frag"),
     ports: &[P::Trigger("Render"), P::Float("time", 0.0), P::Float("SpeedX", 4.0), P::Float("SpeedY", 8.0), P::Float("RepeatX", 11.0), P::Float("RepeatY", 11.0), P::Float("Multiply", 0.01), P::Texture("Amount Map"), P::Str("Source Amount Map", "R"), P::Bool("Invert Amount Map", false), P::OutTrigger("Trigger")],
     uniforms: &[U::Tex("tex", 0), U::F("time", "time"), U::F("speedX", "SpeedX"), U::F("speedY", "SpeedY"), U::F("repeatX", "RepeatX"), U::F("repeatY", "RepeatY"), U::F("mul", "Multiply"), U::Tex("texMask", 1)],
     textures: &[(1, "Amount Map")],
@@ -625,7 +619,7 @@ pub static WOBBLE_V2: Spec = Spec {
 
 pub static ZOOM_BLUR_V2: Spec = Spec {
     name: "zoomblur",
-    frag: frag!("Ops.Gl.ImageCompose.ZoomBlur_v2", "att_zoomblur.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.ZoomBlur_v2/att_zoomblur.frag"),
     ports: &[P::Trigger("render"), P::Float("Strength", 0.5), P::Float("Samples", 40.0), P::Float("X", 0.0), P::Float("Y", 0.0), P::Texture("Strength Map"), P::Str("Source Strength Map", "R"), P::Bool("Invert Strength Map", false), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::Tex("texMask", 1), U::F("x", "X"), U::F("y", "Y"), U::F("strength", "Strength")],
     textures: &[(1, "Strength Map")],
@@ -768,7 +762,7 @@ impl Op for FullscreenRectangleV2 {
 
 pub static HUE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Hue",
-    frag: frag!("Ops.Gl.ImageCompose.Hue", "att_hue.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Hue/att_hue.frag"),
     ports: &[P::Trigger("render"), P::Float("hue", 1.0), P::Texture("Mask"), P::Texture("Offset"), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::Tex("texMask", 1), U::Tex("texOffset", 2), U::F("hue", "hue")],
     textures: &[(1, "Mask"), (2, "Offset")],
@@ -784,7 +778,7 @@ pub static HUE: Spec = Spec {
 
 pub static CLAMP_TEXTURE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.ClampTexture_v2",
-    frag: frag!("Ops.Gl.ImageCompose.ClampTexture_v2", "att_clampShader.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.ClampTexture_v2/att_clampShader.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Str("Mode", "Clamp"),
         P::Bool("R", true), P::Float("R Min", 0.0), P::Float("R Max", 1.0),
@@ -809,7 +803,7 @@ pub static CLAMP_TEXTURE_V2: Spec = Spec {
 
 pub static COLOR_MAP_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.ColorMap_v2",
-    frag: frag!("Ops.Gl.ImageCompose.ColorMap_v2", "att_colormap.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.ColorMap_v2/att_colormap.frag"),
     ports: &[P::Trigger("render"), P::OutTrigger("trigger"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Texture("Gradient"), P::Str("Method", "Luminance"), P::Float("Min", 0.0), P::Float("Max", 1.0), P::Float("Position", 0.5)],
     uniforms: &[U::Tex("tex", 0), U::Tex("gradient", 1), U::F("pos", "Position"), U::F("vmin", "Min"), U::F("vmax", "Max"), U::F("amount", "Amount")],
     textures: &[(1, "Gradient")],
@@ -856,7 +850,7 @@ fn harmonics(c: &Ctx) -> f32 {
 
 pub static PERLIN_NOISE_V2: Spec = Spec {
     name: "perlinnoise",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.PerlinNoise_v2", "att_perlinnoise3d.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.PerlinNoise_v2/att_perlinnoise3d.frag"),
     ports: &[
         P::Trigger("render"), P::Texture("Mask"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0), P::Str("Color", "Mono"),
         P::Float("Scale", 8.0), P::Float("Multiply", 1.0), P::Str("Value", "0-1"), P::Str("Harmonics", "1"),
@@ -888,7 +882,7 @@ pub static PERLIN_NOISE_V2: Spec = Spec {
 
 pub static CELLULAR_NOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.CellularNoise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.CellularNoise_v2", "att_cellularnoise3d.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.CellularNoise_v2/att_cellularnoise3d.frag"),
     ports: &[
         P::Trigger("render"), P::Texture("Mask"), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Amount", 1.0),
         P::Float("X", 0.0), P::Float("Y", 0.0), P::Float("Z", 0.0), P::Float("Scale", 5.0), P::Str("Harmonics", "1"), P::Bool("Tileable", false),
@@ -938,7 +932,7 @@ pub fn blur(b: &mut Builder) -> Box<dyn Op> {
     let amount = b.in_float("amount", 10.0); // inFloat("amount") followed by amount.set(10)
     let direction = b.in_string("direction", "both");
     let fast = b.in_bool("Fast", true);
-    let mut s = Shader::new("blur", DEFAULT_VERT, frag!("Ops.Gl.ImageCompose.Blur", "att_blur.frag"));
+    let mut s = Shader::new("blur", DEFAULT_VERT, shader!("ops/Ops.Gl.ImageCompose.Blur/att_blur.frag"));
     for (name, v) in [("tex", UniformValue::Tex(0)), ("dirX", UniformValue::F1(0.0)), ("dirY", UniformValue::F1(0.0)), ("width", UniformValue::F1(0.0)), ("height", UniformValue::F1(0.0)), ("amount", UniformValue::F1(10.0)), ("imageMask", UniformValue::Tex(1))] {
         s.add_uniform(Stage::Undeclared, name, v);
     }
@@ -1006,7 +1000,7 @@ pub fn fast_blur_v2(b: &mut Builder) -> Box<dyn Op> {
     let direction = b.in_string("direction", "both");
     let mask = b.in_texture("Mask");
     let mask_invert = b.in_bool("Mask Invert", false);
-    let mut s = Shader::new("fastblur", frag!("Ops.Gl.ImageCompose.FastBlur_v2", "att_blur.vert"), frag!("Ops.Gl.ImageCompose.FastBlur_v2", "att_blur.frag"));
+    let mut s = Shader::new("fastblur", shader!("ops/Ops.Gl.ImageCompose.FastBlur_v2/att_blur.vert"), shader!("ops/Ops.Gl.ImageCompose.FastBlur_v2/att_blur.frag"));
     for (name, v) in [("tex", UniformValue::Tex(0)), ("dirX", UniformValue::F1(0.0)), ("dirY", UniformValue::F1(0.0)), ("width", UniformValue::F1(0.0)), ("height", UniformValue::F1(0.0)), ("pass", UniformValue::F1(0.0)), ("amount", UniformValue::F1(3.0)), ("texMask", UniformValue::Tex(1))] {
         s.add_uniform(Stage::Undeclared, name, v);
     }
@@ -1074,7 +1068,7 @@ fn new_effect_with_vert(b: &mut Builder, spec: &'static Spec, vert: &str) -> Eff
 
 pub static DRAW_IMAGE_V3: Spec = Spec {
     name: "drawimage",
-    frag: frag!("Ops.Gl.ImageCompose.DrawImage_v3", "att_drawimage.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.DrawImage_v3/att_drawimage.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("blendMode"), P::Float("amount", 1.0), P::Texture("Image"), P::Bool("Premultiplied", false),
         P::Bool("Alpha Mask", false), P::Bool("removeAlphaSrc", false), P::Texture("Mask"), P::Str("Mask Src", "luminance"),
@@ -1129,7 +1123,7 @@ pub static DRAW_IMAGE_V3: Spec = Spec {
 struct DrawImageV3(Effect);
 
 pub fn draw_image_v3(b: &mut Builder) -> Box<dyn Op> {
-    Box::new(DrawImageV3(new_effect_with_vert(b, &DRAW_IMAGE_V3, frag!("Ops.Gl.ImageCompose.DrawImage_v3", "att_drawimage.vert"))))
+    Box::new(DrawImageV3(new_effect_with_vert(b, &DRAW_IMAGE_V3, shader!("ops/Ops.Gl.ImageCompose.DrawImage_v3/att_drawimage.vert"))))
 }
 
 impl Op for DrawImageV3 {
@@ -1142,7 +1136,7 @@ impl Op for DrawImageV3 {
 
 pub static CLARITY: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Clarity",
-    frag: frag!("Ops.Gl.ImageCompose.Clarity", "att_clarity.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Clarity/att_clarity.frag"),
     ports: &[P::Trigger("Render"), P::OutTrigger("Trigger"), P::Float("amount", 0.5)],
     uniforms: &[U::Tex("tex", 0), U::F("amount", "amount")],
     textures: &[],
@@ -1153,7 +1147,7 @@ pub static CLARITY: Spec = Spec {
 
 pub static FOG_V4: Spec = Spec {
     name: "Fog",
-    frag: frag!("Ops.Gl.ImageCompose.Fog_v4", "att_fog.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Fog_v4/att_fog.frag"),
     ports: &[
         P::Trigger("render"), P::Blend("blendMode"), P::Float("Amount", 1.0), P::Texture("Depth Texture"), P::Texture("Gradient Texture"),
         P::Texture("Background Texture"), P::Float("Fog Start", 1.0), P::Float("Fog End", 8.0), P::Float("Fog Density", 1.0),
@@ -1186,7 +1180,7 @@ struct FogV4 {
 }
 
 pub fn fog_v4(b: &mut Builder) -> Box<dyn Op> {
-    let fx = new_effect_with_vert(b, &FOG_V4, frag!("Ops.Gl.ImageCompose.Fog_v4", "att_fog.vert"));
+    let fx = new_effect_with_vert(b, &FOG_V4, shader!("ops/Ops.Gl.ImageCompose.Fog_v4/att_fog.vert"));
     Box::new(FogV4 { fx, textures_changed: false })
 }
 
@@ -1216,7 +1210,7 @@ impl Op for FogV4 {
 
 pub static CHROMATIC_ABERRATION_V2: Spec = Spec {
     name: "chromatic",
-    frag: frag!("Ops.Gl.ImageCompose.ChromaticAberration_v2", "att_chromatic.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.ChromaticAberration_v2/att_chromatic.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Pixel", 5.0), P::Float("Lens Distort", 0.0), P::Bool("Smooth", false), P::Texture("Mask"), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::Computed("pixel"), U::Computed("onePixel"), U::Tex("texMask", 1), U::F("amount", "Amount"), U::F("lensDistort", "Lens Distort")],
     textures: &[(1, "Mask")],
@@ -1235,7 +1229,7 @@ pub static CHROMATIC_ABERRATION_V2: Spec = Spec {
 
 pub static GLITCH_NOISE_V2: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.GlitchNoise_v2",
-    frag: frag!("Ops.Gl.ImageCompose.Noise.GlitchNoise_v2", "att_glitchnoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.GlitchNoise_v2/att_glitchnoise.frag"),
     ports: &[
         P::Trigger("render"), P::Float("Amount", 1.0), P::Blend("Blend Mode"), P::AlphaMask, P::Float("Seed", 0.0), P::Float("frequency", 1.0),
         P::Float("strength", 8.0), P::Float("Block size small x", 24.0), P::Float("Block size small y", 9.0), P::Float("Block size large x", 8.0),
@@ -1254,7 +1248,7 @@ pub static GLITCH_NOISE_V2: Spec = Spec {
 
 pub static PIXEL_DISPLACEMENT_V3: Spec = Spec {
     name: "Ops.Gl.ImageCompose.PixelDisplacement_v3",
-    frag: frag!("Ops.Gl.ImageCompose.PixelDisplacement_v3", "att_pixeldisplace3.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.PixelDisplacement_v3/att_pixeldisplace3.frag"),
     ports: &[
         P::Trigger("render"), P::Texture("displaceTex"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("amount X", 0.2),
         P::Float("amount Y", 0.2), P::Str("Wrap", "Mirror"), P::Str("Input", "Luminance"), P::Str("Zero Displace", "Grey"), P::OutTrigger("trigger"),
@@ -1284,7 +1278,7 @@ pub static PIXEL_DISPLACEMENT_V3: Spec = Spec {
 
 pub static SCROLL_TEXTURE: Spec = Spec {
     name: "Ops.Gl.ImageCompose.ScrollTexture",
-    frag: frag!("Ops.Gl.ImageCompose.ScrollTexture", "att_scroll.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.ScrollTexture/att_scroll.frag"),
     ports: &[P::Trigger("render"), P::OutTrigger("trigger"), P::Float("amountX", 0.0), P::Float("amountY", 0.0), P::Texture("Mask"), P::Bool("Repeat", true)],
     uniforms: &[U::Tex("tex", 0), U::F("amountX", "amountX"), U::F("amountY", "amountY"), U::Tex("texMask", 1)],
     textures: &[(1, "Mask")],
@@ -1479,7 +1473,7 @@ impl MultiDrawImage {
                 code += &multi_blend_code(i + 1, &e.get(self.blends[i]).as_str(), &e.get(self.alphas[i]).as_str(), mask, &e.get(self.mask_modes[i]).as_str());
             }
         }
-        let src = format!("{defines}\n{}", frag!("Ops.Gl.ImageCompose.MultiDrawImage", "att_invert.frag")).replace("{{BLENDCODE}}", &code);
+        let src = format!("{defines}\n{}", shader!("ops/Ops.Gl.ImageCompose.MultiDrawImage/att_invert.frag")).replace("{{BLENDCODE}}", &code);
         e.cgl.shaders[self.shader].set_source(DEFAULT_VERT, &src);
         self.built = Some(key);
     }
