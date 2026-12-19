@@ -4,7 +4,13 @@
 
 Deterministic, with no effects outside itself: it reads no files and has no clock. You hand it keys and times; it hands
 back the animated value at each time. It is a 1:1 port of cables' `Anim` / `AnimKey` and `CABLES.Timer`.
-It keeps state between calls (`&mut self`): the same calls in the same order give the same results.
+State between calls:
+
+- **`Anim`**: none that changes a result. `value_at(t)` depends only on the keys and `t`; `&mut self` is for two
+  caches: the key found last time (`cached_index`, the next lookup starts there) and a cubic spline key's sampled
+  curve, built on first use.
+- **`Timer`**: real state, as a timeline has: playing or paused, where it started, the offset after a pause. `time()`
+  depends on the calls before (`play_at`, `pause`, `set_time`, `update(now)`).
 
 ## Keyframes, briefly
 
