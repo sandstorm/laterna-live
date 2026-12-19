@@ -51,8 +51,8 @@ fn messages_from_operate() {
     let s = show();
     let values = |c| Ok(Command::Values("sh/a".into(), c));
     assert_eq!(message(json!({"act": {"action": "cut", "me": 0}}), &s), Ok(Command::Me(MeId(0), MeCommand::Cut)));
-    assert!(message(json!({"layout": {"order": [1]}}), &s).is_err());
-    assert!(matches!(message(json!({"layout": {"order": ["sh/a"]}}), &s), Ok(Command::Show(ShowCommand::Layout(l))) if l.order == ["sh/a"]));
+    assert!(message(json!({"arrangement": {"order": [1]}}), &s).is_err());
+    assert!(matches!(message(json!({"arrangement": {"order": ["sh/a"]}}), &s), Ok(Command::Show(ShowCommand::SetArrangement(l))) if l.order == ["sh/a"]));
     assert_eq!(message(json!({"param": {"id": "sh/a", "name": "level", "value": 0.5}}), &s), values(ValueCommand::Set { name: "level".into(), value: ParamValue::Float(0.5) }));
     assert!(message(json!({"param": {"id": "sh/a"}}), &s).is_err());
     let wrong = message(json!({"param": {"id": "sh/a", "name": "level", "value": {"x": 1}}}), &s).unwrap_err();

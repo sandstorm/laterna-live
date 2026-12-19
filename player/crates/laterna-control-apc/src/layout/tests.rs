@@ -94,7 +94,7 @@ fn pads_and_buttons_act() {
     snap.mes[0].bank = BankId(1);
     a.s = snap.clone();
     assert!(a.press(ROW_PVW, 2).is_empty());
-    let state = ShowState::default().with_layout(laterna_core::show::state::Layout::parse(&json!({"order": [], "banks": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
+    let state = ShowState::default().with_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "banks": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
     snap.state = Arc::new(state);
     a.s = snap;
     assert_eq!(a.press(ROW_PVW, 2)[1], me(MeCommand::Cue("sh/b".into())));

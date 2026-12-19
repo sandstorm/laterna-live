@@ -2,7 +2,7 @@
 import { byId } from "../common.ts";
 import type { Action, Me, UiState } from "../generated/index.ts";
 import { state, act, start } from "./link.ts";
-import { layout, layoutText, settleLayout } from "./layout.ts";
+import { arrangement, arrangementText, settleArrangement } from "./arrangement.ts";
 import { bankOf, showBank } from "./banks.ts";
 import { arranging, toggleArrange, needsBuild, built } from "./view.ts";
 import { renderMes } from "./mes.ts";
@@ -19,7 +19,7 @@ import "./awake.ts";
 /** What the grid (or arrange) is built from: what is on air only colours its buttons, so a take never builds it. */
 function gridBuiltFrom(state: UiState, me: Me): string {
   const scenes = state.scenes.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
-  const parts = [state.activeMe, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
+  const parts = [state.activeMe, arranging, arranging ? selected : "", bankOf(me), arrangementText(arrangement()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
   return parts.join("#");
 }
 
@@ -39,7 +39,7 @@ function buildView(state: UiState, me: Me): void {
 /** Draws a state from the show. */
 function render(state: UiState): void {
   syncSelected(state);
-  settleLayout(state);
+  settleArrangement(state);
   renderMes(state);
   const me = state.mes[state.activeMe];
   if (!me) return;

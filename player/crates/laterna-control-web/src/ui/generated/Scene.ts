@@ -17,7 +17,7 @@ export type Scene = { id: SceneId, name: string,
  */
 group: number, role: Role, 
 /**
- * restart on take, as the scene's folder says (the layout may say otherwise)
+ * restart on take, as the scene's folder says (the arrangement may say otherwise)
  */
 autoRestart: AutoRestart, 
 /**

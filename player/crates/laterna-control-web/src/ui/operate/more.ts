@@ -2,7 +2,7 @@
 import { byId, html, morphChildren } from "../common.ts";
 import type { Dsk, Me, UiState } from "../generated/index.ts";
 import { state, act, currentState, message } from "./link.ts";
-import { nameOf } from "./layout.ts";
+import { nameOf } from "./arrangement.ts";
 import { renderHealth } from "./health.ts";
 import { openFlyout } from "./flyout.ts";
 

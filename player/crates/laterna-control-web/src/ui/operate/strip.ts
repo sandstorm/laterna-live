@@ -4,7 +4,7 @@
 import { byId, html } from "../common.ts";
 import type { Scene, UiState } from "../generated/index.ts";
 import { message, redraw } from "./link.ts";
-import { layout, nameOf, restartOf } from "./layout.ts";
+import { arrangement, nameOf, restartOf } from "./arrangement.ts";
 import { control, hasFader, AUDIO, type Control } from "./controls.ts";
 import { editing, stopEditing } from "./editing.ts";
 import { settings, settingsOpen } from "./settings.ts";
@@ -150,7 +150,7 @@ function buildStrip(box: HTMLElement, scene: Scene): void {
 /** What the strip is built from: the scene, its controls and what they follow, its settings. (Of what a value
  *  follows only its button shows something: not built again while the ends are dragged.) */
 function builtFromOf(s: UiState, scene: Scene): string {
-  const now = layout();
+  const now = arrangement();
   const animations = (scene.params ?? []).map((param) => animationText(scene.animations?.[param.name]));
   const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.activeMe];
   const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.activeMe]?.size ?? ""];

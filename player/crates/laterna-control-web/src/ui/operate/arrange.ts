@@ -5,7 +5,7 @@
 import { byId, html, classes, morphChildren } from "../common.ts";
 import type { Me, Scene } from "../generated/index.ts";
 import { currentState } from "./link.ts";
-import { layout, nameOf, isDskRow, rowsOf, visible, columns } from "./layout.ts";
+import { arrangement, nameOf, isDskRow, rowsOf, visible, columns } from "./arrangement.ts";
 import { columnsOf, banksOf, bankOf, showBank, groupsOf, rowButtons } from "./banks.ts";
 import { selected } from "./strip.ts";
 import { nameField } from "./widgets.ts";
@@ -31,7 +31,7 @@ function tools(me: Me): HTMLElement {
 
 /** Where a scene has buttons, if not just on PGM / PVW: "PGM K1", "K2", "off". */
 function rowsBadge(me: Me, scene: Scene): string {
-  const shown = layout();
+  const shown = arrangement();
   const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => visible(shown, me, row, scene));
   if (on.length === 1 && on[0] === "pvw") return "";
   if (!on.length) return "off";
@@ -61,7 +61,7 @@ function freePlace(me: Me, at: Place, extra: string | false): HTMLElement {
 function bankRow(me: Me, bank: (number | null)[], n: number): HTMLElement {
   const scenes = currentState().scenes;
   const cols = columnsOf(me);
-  const name = nameField("bname", layout().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
+  const name = nameField("bname", arrangement().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
   const places = bank.map((i, column) => {
     const at = { bank: n, column };
     const apcEnd = column === 7 && cols > 8 && "apcend";

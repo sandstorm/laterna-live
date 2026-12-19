@@ -11,7 +11,7 @@ import type { RenderScale } from "./RenderScale.ts";
 import type { Role } from "./Role.ts";
 
 /**
- * What a show keeps between two runs. Its JSON, field by field (the page reads it as "layout"):
+ * What a show keeps between two runs. Its JSON, field by field (the page reads it as "showState"):
  *
  * ```json
  * {"version": 3, "order": [id], "roles": {id: "key"}, "autoRestart": {id: bool}, "cap": {id: {"fps", "blend"}},

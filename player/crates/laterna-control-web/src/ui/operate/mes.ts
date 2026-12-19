@@ -3,7 +3,7 @@
 import { byId, html, classes, morphChildren, postJson } from "../common.ts";
 import type { Me, OnPreview, OnProgram, RoutingReply, UiState } from "../generated/index.ts";
 import { act } from "./link.ts";
-import { nameOf } from "./layout.ts";
+import { nameOf } from "./arrangement.ts";
 import { recordLoad, renderHealth } from "./health.ts";
 import { percent } from "./widgets.ts";
 

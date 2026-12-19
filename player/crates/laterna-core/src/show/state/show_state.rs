@@ -12,7 +12,7 @@ use crate::show::brightness::Brightness;
 use crate::show::config::MeName;
 use crate::show::settings::AutoRestart;
 use super::beat::BeatSettings;
-use super::layout::{row_name, Layout, MeBanks};
+use super::arrangement::{row_name, Arrangement, MeBanks};
 use super::scene::{FrameRateCap, RenderScale, Role};
 use super::lenient;
 use super::values::{Animations, Values};
@@ -29,7 +29,7 @@ pub struct OnAir {
     pub preview: Option<SceneId>,
 }
 
-/// What a show keeps between two runs. Its JSON, field by field (the page reads it as "layout"):
+/// What a show keeps between two runs. Its JSON, field by field (the page reads it as "showState"):
 ///
 /// ```json
 /// {"version": 3, "order": [id], "roles": {id: "key"}, "autoRestart": {id: bool}, "cap": {id: {"fps", "blend"}},
@@ -138,10 +138,10 @@ impl ShowState {
         self
     }
 
-    /// With the page's layout; the rest (values, presets, brightness, …) stays.
-    pub fn with_layout(self, layout: Layout) -> ShowState {
-        let names = layout.names.iter().filter_map(|(id, name)| Some((id.clone(), name.as_str().and_then(banks::clean_name)?))).collect();
-        let Layout { order, auto_restart, cap, scale, vis, banks, .. } = layout;
+    /// With the page's arrangement; the rest (values, presets, brightness, …) stays.
+    pub fn with_arrangement(self, arrangement: Arrangement) -> ShowState {
+        let names = arrangement.names.iter().filter_map(|(id, name)| Some((id.clone(), name.as_str().and_then(banks::clean_name)?))).collect();
+        let Arrangement { order, auto_restart, cap, scale, vis, banks, .. } = arrangement;
         ShowState { order, auto_restart, cap, scale, vis, banks, names, ..self }.cleaned()
     }
 
@@ -281,9 +281,9 @@ mod tests {
     #[test]
     fn the_pages_layout() {
         let s = ShowState::default().with_value("x", "level", ParamValue::Float(1.0)).with_brightness("LED", Brightness::new(0.4217));
-        assert!(Layout::parse(&json!({"order": [1]})).is_err());
-        assert!(Layout::parse(&json!({"autoRestart": {}})).is_err(), "order is needed");
-        let s = s.with_layout(Layout::parse(&json!({"order": ["x"], "cap": {"x": {"fps": 0}}, "autoRestart": {"x": true}})).unwrap());
+        assert!(Arrangement::parse(&json!({"order": [1]})).is_err());
+        assert!(Arrangement::parse(&json!({"autoRestart": {}})).is_err(), "order is needed");
+        let s = s.with_arrangement(Arrangement::parse(&json!({"order": ["x"], "cap": {"x": {"fps": 0}}, "autoRestart": {"x": true}})).unwrap());
         assert_eq!((s.order.clone(), s.cap.len(), s.auto_restart["x"]), (vec!["x".to_string()], 0, AutoRestart(true)));
         assert_eq!((s.values("x")["level"].clone(), s.brightness("LED")), (ParamValue::Float(1.0), Brightness::new(0.422)), "the rest stays");
     }
@@ -310,7 +310,7 @@ mod tests {
         assert!(f.auto_restart(&scene("bg/k", 0), &groups).0, "a key");
         assert!(f.auto_restart(&scene("lt/y", 1), &groups).0, "its group restarts");
         assert!(s.per_frame(AutoRestart(true)).auto_restart(&scene("bg/b", 0), &groups).0, "--auto-restart");
-        let s = s.with_layout(Layout::parse(&json!({"order": [], "autoRestart": {"bg/a": true}, "vis": {"*": {"pvw": {"bg/a": false}}}})).unwrap());
+        let s = s.with_arrangement(Arrangement::parse(&json!({"order": [], "autoRestart": {"bg/a": true}, "vis": {"*": {"pvw": {"bg/a": false}}}})).unwrap());
         assert!(!s.visible("LED", "pgm", &scene("bg/a", 0)), "PGM follows PVW, \"*\" for all");
         assert!(s.visible("LED", "pvw", &scene("bg/b", 0)) && !s.visible("LED", "dsk1", &scene("bg/b", 0)), "a background");
         assert!(!s.visible("LED", "pvw", &scene("bg/k", 0)) && s.visible("LED", "dsk8", &scene("bg/k", 0)), "a key");

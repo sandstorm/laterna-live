@@ -1,4 +1,4 @@
-//! The part of the state the page edits as a whole (setup, ⚙, banks): `Layout`, an ME's banks (`MeBanks`), the
+//! The part of the state the page edits as a whole (setup, ⚙, banks): `Arrangement`, an ME's banks (`MeBanks`), the
 //! names of the button rows.
 
 use std::collections::BTreeMap;
@@ -27,11 +27,11 @@ fn first_cols() -> u64 {
     *crate::show::banks::COLS.start()
 }
 
-/// The part the page edits as a whole (setup, ⚙, banks): what it sends as `{"layout": …}`. "order" is required.
+/// The part the page edits as a whole (setup, ⚙, banks): what it sends as `{"arrangement": …}`. "order" is required.
 #[derive(Clone, Default, PartialEq, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct Layout {
+pub struct Arrangement {
     pub order: Vec<String>,
     #[serde(default)]
     pub auto_restart: BTreeMap<String, AutoRestart>,
@@ -48,10 +48,10 @@ pub struct Layout {
     pub names: BTreeMap<String, Value>,
 }
 
-impl Layout {
+impl Arrangement {
     /// The page's JSON; an error names what is wrong.
-    pub fn parse(v: &Value) -> Result<Layout, String> {
-        Layout::deserialize(v).map_err(|e| format!("layout {{order, autoRestart, cap, vis}} needed: {}", e))
+    pub fn parse(v: &Value) -> Result<Arrangement, String> {
+        Arrangement::deserialize(v).map_err(|e| format!("arrangement {{order, autoRestart, cap, vis}} needed: {}", e))
     }
 }
 

@@ -13,7 +13,7 @@ use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::brightness::Brightness;
 use crate::show::config::MeName;
-use crate::show::state::{Animation, Layout, Role};
+use crate::show::state::{Animation, Arrangement, Role};
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
@@ -261,8 +261,8 @@ pub enum ShowCommand {
     Rescan,
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
-    /// the layout (order, buttons, caps, scales, banks), in effect at once
-    Layout(Layout),
+    /// the arrangement (order, buttons, caps, scales, banks), in effect at once
+    SetArrangement(Arrangement),
     /// a scene is a background or a key from now on
     Role(SceneId, Role),
     Beat(BeatCommand),

@@ -4,20 +4,20 @@ use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, 
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
-use laterna_core::show::state::{Animation, Layout, Role};
+use laterna_core::show::state::{Animation, Arrangement, Role};
 use serde::Deserialize;
 use serde_json::Value;
 use ts_rs::TS;
 
 use super::beat::BeatMessage;
 
-/// One message: `{"act": …}`, `{"layout": …}`, `{"param": …}`, … (one key, its name in camelCase).
+/// One message: `{"act": …}`, `{"arrangement": …}`, `{"param": …}`, … (one key, its name in camelCase).
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Message {
     Act(Act),
-    /// the layout from now on (order, rows, caps, scales, banks, names)
-    Layout(Layout),
+    /// the arrangement from now on (order, rows, caps, scales, banks, names)
+    Arrangement(Arrangement),
     /// a control's value
     Param(ParamMessage),
     /// a colour's hue fader
@@ -155,7 +155,7 @@ impl Message {
         let show = |command| Ok(Command::Show(command));
         match self {
             Message::Act(act) => act.command(snapshot),
-            Message::Layout(layout) => show(ShowCommand::Layout(layout)),
+            Message::Arrangement(arrangement) => show(ShowCommand::SetArrangement(arrangement)),
             Message::Param(param) => {
                 let value = ParamValue::from_json(&param.value).map_err(|e| format!("{}: {}", param.name, e))?;
                 values(param.id, ValueCommand::Set { name: param.name, value })

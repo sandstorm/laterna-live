@@ -1,4 +1,4 @@
-//! Operate's state: the scenes (groups, controls, cost), the layout, the MEs, the controller, the beat, the log.
+//! Operate's state: the scenes (groups, controls, cost), the arrangement, the MEs, the controller, the beat, the log.
 
 use std::collections::BTreeMap;
 
@@ -72,7 +72,7 @@ pub struct Scene {
     /// index into `UiState.groups`
     pub group: usize,
     pub role: Role,
-    /// restart on take, as the scene's folder says (the layout may say otherwise)
+    /// restart on take, as the scene's folder says (the arrangement may say otherwise)
     pub auto_restart: AutoRestart,
     /// what a frame takes (null: it has not run)
     pub cost: Option<Cost>,

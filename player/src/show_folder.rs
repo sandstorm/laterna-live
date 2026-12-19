@@ -71,7 +71,7 @@ mod tests {
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
         assert!(!show.state.per_frame().auto_restart(&e[0], show.catalog.groups()).0);
         assert!(show.state.per_frame().auto_restart(&e[1], show.catalog.groups()).0, "its group restarts");
-        show.state.set_layout(laterna_core::show::state::Layout::parse(&serde_json::json!({"order": ["lt/03-lt-x"], "autoRestart": {"bg/01-a": true}})).unwrap());
+        show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&serde_json::json!({"order": ["lt/03-lt-x"], "autoRestart": {"bg/01-a": true}})).unwrap());
         show.state.set_brightness("LED", Brightness::new(0.42));
         show.state.set_selected(Some("bg/01-a".into()));
         assert!(show.state.per_frame().auto_restart(&e[0], show.catalog.groups()).0);

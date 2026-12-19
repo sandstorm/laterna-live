@@ -15,7 +15,7 @@ use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
 use crate::show::config::MeName;
-use crate::show::state::{Animations, Layout, OnAir, PRESETS, PerFrame, ShowState, Values};
+use crate::show::state::{Animations, Arrangement, OnAir, PRESETS, PerFrame, ShowState, Values};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
@@ -75,14 +75,14 @@ impl State {
         self.store.flush();
     }
 
-    /// The whole state as JSON ("layout").
+    /// The whole state as JSON (the page's "showState").
     pub fn to_json(&self) -> Value {
         self.read(|s| s.to_json())
     }
 
-    /// A new layout, in effect at once; the control values, presets and the rest stay.
-    pub fn set_layout(&self, layout: Layout) {
-        self.change(|s| s.clone().with_layout(layout));
+    /// A new arrangement, in effect at once; the control values, presets and the rest stay.
+    pub fn set_arrangement(&self, arrangement: Arrangement) {
+        self.change(|s| s.clone().with_arrangement(arrangement));
     }
 
     /// The whole state, for the snapshot (the same `Arc` until it changes).
@@ -185,7 +185,7 @@ pub mod tests {
         st.set_selected(Some("x".into()));
         assert!(Arc::ptr_eq(&before, &st.per_frame()), "nothing the MEs read: the same");
         assert_eq!(store.saved().selected(), Some("x"));
-        st.set_layout(Layout::parse(&serde_json::json!({"order": [], "cap": {"g/a": {"fps": 5}}})).unwrap());
+        st.set_arrangement(Arrangement::parse(&serde_json::json!({"order": [], "cap": {"g/a": {"fps": 5}}})).unwrap());
         assert_eq!(st.per_frame().cap("g/a").fps, 5.0);
         let n = store.saves();
         st.set_on_air("A", OnAir::default());

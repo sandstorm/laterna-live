@@ -68,9 +68,9 @@ fn controls_values_presets() {
     controls.recall_preset("video/02-glow", 4);
     assert_eq!(show.state.animations("video/02-glow")["level"], up);
     controls.beat(BeatCommand::Settings(json!({"attack": 0.5})));
-    show.state.set_layout(laterna_core::show::state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
+    show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
     assert_eq!(show.state.to_json()["beat"]["attack"], json!(0.5));
-    assert_eq!(show.state.animations("video/02-glow")["level"], up, "a layout from the page keeps it");
+    assert_eq!(show.state.animations("video/02-glow")["level"], up, "an arrangement from the page keeps it");
     controls.set_animation("video/02-glow", "level", None);
     assert!(show.state.animations("video/02-glow").is_empty());
     // the button over the fader: fixed, beat, sound, fixed; each as it was last
@@ -106,8 +106,8 @@ fn controls_values_presets() {
     assert_eq!(v["tint"].as_color().unwrap()[3], 0.5, "alpha kept");
     assert_eq!(v["on"], ParamValue::Bool(true), "bools stay");
 
-    // kept in the state (the store writes it); a new layout keeps them
-    show.state.set_layout(laterna_core::show::state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
+    // kept in the state (the store writes it); a new arrangement keeps them
+    show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
     controls.set_param("video/02-glow", "level", ParamValue::Float(0.25));
     controls.set_param("video/02-glow", "level", ParamValue::Bool(true));
     assert_eq!(store.saved().values("video/02-glow")["level"], ParamValue::Float(0.25), "a bool for a number: refused");

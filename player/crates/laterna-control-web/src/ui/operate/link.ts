@@ -1,6 +1,6 @@
 // The connection: a WebSocket (state pushed on change, actions sent on it); polling over HTTP while it is down.
 import { byId, post } from "../common.ts";
-import type { Act, Action, Layout, Message, Reply, UiState } from "../generated/index.ts";
+import type { Act, Action, Arrangement, Message, Reply, UiState } from "../generated/index.ts";
 
 const page = document.documentElement.dataset;
 /** which UI the show serves: a state from another one loads the page again */
@@ -111,9 +111,9 @@ export function act(action: Action, extra: Partial<Act> = {}): void {
   send({ act: body }, "/api/act", body);
 }
 
-/** The show's layout from now on. */
-export function sendLayout(layout: Layout): void {
-  send({ layout }, "/api/layout", { layout });
+/** The show's arrangement from now on. */
+export function sendArrangement(arrangement: Arrangement): void {
+  send({ arrangement }, "/api/arrangement", { arrangement });
 }
 
 let polling = false;

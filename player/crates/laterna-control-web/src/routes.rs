@@ -4,7 +4,7 @@
 //!   /                 Operate (ui/operate.html)
 //!   ws://<host>:<socket port>/?pin=…   Operate's connection (`socket`, its port given in the page)
 //!   GET  /api/state   the state (Operate polls it while the socket is down)
-//!   POST /api/message a socket message (Operate while its socket is down); POST /api/act, /api/layout: one of them
+//!   POST /api/message a socket message (Operate while its socket is down); POST /api/act, /api/arrangement: one of them
 //!   /setup            Setup (ui/setup.html): GET|POST /api/outputs, POST /api/identify, POST /api/mes,
 //!                     GET|POST /api/setup (the DeckLink setup); each POST waits for its answer in the snapshot (ask.rs)
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
@@ -58,9 +58,9 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
             let message = read::<Message>(&json_body(&mut request), "message");
             json_response(request, &web.operate(message));
         }
-        "/api/layout" if post => {
-            let layout = read(&json_body(&mut request)["layout"], "layout");
-            json_response(request, &web.operate(layout.map(Message::Layout)));
+        "/api/arrangement" if post => {
+            let arrangement = read(&json_body(&mut request)["arrangement"], "arrangement");
+            json_response(request, &web.operate(arrangement.map(Message::Arrangement)));
         }
         "/api/image" if !post => image(request, &url, web),
         "/api/upload" if post => upload(request, &url, web),

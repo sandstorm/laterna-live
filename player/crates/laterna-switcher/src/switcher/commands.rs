@@ -44,7 +44,7 @@ impl Desk {
                 Err(e) => log::warn!("rescan: {}", e),
             },
             ShowCommand::SceneSaved(id) => self.route_saved(id.as_str()),
-            ShowCommand::Layout(layout) => show.state.set_layout(layout),
+            ShowCommand::SetArrangement(arrangement) => show.state.set_arrangement(arrangement),
             ShowCommand::Role(id, role) => show.state.change(|state| state.clone().with_role(id.as_str(), role)),
             ShowCommand::Beat(beat) => show.controls.beat(beat),
             ShowCommand::Select(id) => show.state.set_selected(id.map(|id| id.0)),

@@ -1,9 +1,9 @@
 // The grid: the bank's columns with the rows of the APC (the banks, SEL, DSK 1..n, PGM, PVW); what is on air colours it.
-// Built again only when the layout changes (main.ts); the tally (many times a second) only sets classes and texts.
+// Built again only when the arrangement changes (main.ts); the tally (many times a second) only sets classes and texts.
 import { byId, html, classes } from "../common.ts";
 import type { Me, Scene, UiState } from "../generated/index.ts";
 import { currentState, act } from "./link.ts";
-import { layout, nameOf, isDskRow, dskIndex, rowsOf, rowLabel, visible, type Row } from "./layout.ts";
+import { arrangement, nameOf, isDskRow, dskIndex, rowsOf, rowLabel, visible, type Row } from "./arrangement.ts";
 import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from "./banks.ts";
 import { arranging } from "./view.ts";
 import { selected, select } from "./strip.ts";
@@ -16,8 +16,8 @@ function selectPressed(id: string): void {
 
 /** The top line of a scene's button: its number (keys 1-9), a note, its frame rate cap and resolution. */
 function buttonTop(scene: Scene, row: Row, number: number | undefined): HTMLElement {
-  const cap = layout().cap[scene.id];
-  const scale = layout().scale[scene.id];
+  const cap = arrangement().cap[scene.id];
+  const scale = arrangement().scale[scene.id];
   const shownNumber = number === undefined ? null : row === "pgm" ? `⌃${number}` : `${number}`;
   return html`<span class="num">
     ${shownNumber}
@@ -92,7 +92,7 @@ export let sceneOrder: number[] = [];
 
 /** Builds the grid of ME `me`'s shown bank: the banks, SEL, DSK 1..n, PGM, PVW (the rows of the APC). */
 export function buildGrid(me: Me): void {
-  const shown = layout();
+  const shown = arrangement();
   const scenes = currentState().scenes;
   const rows = rowsOf(me);
   const banks = banksOf(me);
@@ -185,7 +185,7 @@ export function tally(state: UiState, me: Me): void {
   const mixing = me.transitionPosition != null;
   const sceneOf = new Map(state.scenes.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1000 / 50;
-  const caps = layout().cap;
+  const caps = arrangement().cap;
   for (const button of byId("grid").querySelectorAll<HTMLElement>(".src")) {
     const row = button.dataset.row!;
     const id = button.dataset.id!;

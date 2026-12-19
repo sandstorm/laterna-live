@@ -1,8 +1,8 @@
 // The settings of one scene (in the SEL strip): restart on take, frame rate, resolution; with the ⚙ its name and rows too.
 import { html, classes } from "../common.ts";
-import type { Layout, Scene } from "../generated/index.ts";
+import type { Arrangement, Scene } from "../generated/index.ts";
 import { currentState, redraw } from "./link.ts";
-import { layout, saveLayout, restartOf } from "./layout.ts";
+import { arrangement, saveArrangement, restartOf } from "./arrangement.ts";
 import { rowButtons } from "./banks.ts";
 import { nameField } from "./widgets.ts";
 
@@ -15,22 +15,22 @@ export let settingsOpen = false;
 /** one setting's choices: [value, label] */
 type Options<T> = [T, string][];
 
-/** A field of the layout ("autoRestart", "cap", "scale") for scene `id`; undefined: back to the default. */
-function setField<K extends "autoRestart" | "cap" | "scale">(field: K, id: string, value: Layout[K][string] | undefined): void {
-  const now = layout();
+/** A field of the arrangement ("autoRestart", "cap", "scale") for scene `id`; undefined: back to the default. */
+function setField<K extends "autoRestart" | "cap" | "scale">(field: K, id: string, value: Arrangement[K][string] | undefined): void {
+  const now = arrangement();
   const values = { ...now[field] };
   if (value === undefined) delete values[id];
   else values[id] = value;
-  saveLayout({ ...now, [field]: values });
+  saveArrangement({ ...now, [field]: values });
 }
 
 /** The scene's own name (empty, or the catalog's: none). */
 function rename(scene: Scene, name: string): void {
-  const now = layout();
+  const now = arrangement();
   const names = { ...now.names };
   if (name && name !== scene.name) names[scene.id] = name;
   else delete names[scene.id];
-  saveLayout({ ...now, names });
+  saveArrangement({ ...now, names });
 }
 
 /** One setting: as text (`edit` false: "title <b>choice</b>"), or a menu to choose. */
@@ -46,9 +46,9 @@ function choice<T>(edit: boolean, title: string, options: Options<T>, current: T
 }
 
 /** Restart on take, frame rate, resolution: one line of text with the ⚙; `edit`: menus to choose, with the name and
- *  the rows. Reads the layout. */
+ *  the rows. Reads the arrangement. */
 export function settings(scene: Scene, edit: boolean): HTMLElement {
-  const now = layout();
+  const now = arrangement();
   const restarts = restartOf(now, scene);
   const cap = now.cap[scene.id];
   const scale = now.scale[scene.id];

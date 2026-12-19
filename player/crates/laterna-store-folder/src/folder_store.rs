@@ -135,7 +135,7 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::show::state::Layout;
+    use laterna_core::show::state::Arrangement;
     use serde_json::{json, Value};
     use std::path::Path;
 
@@ -151,7 +151,7 @@ mod tests {
         let r = root.path().to_path_buf();
         let file = r.join(STATE);
         let store = FolderStore::open(r.clone());
-        let state = |o: String| ShowState::default().with_layout(Layout { order: vec![o], ..Default::default() });
+        let state = |o: String| ShowState::default().with_arrangement(Arrangement { order: vec![o], ..Default::default() });
         store.save(&state("first".into()));
         assert!(!file.exists(), "not at once");
         std::thread::sleep(QUIET + Duration::from_millis(300));

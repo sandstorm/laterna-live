@@ -1725,8 +1725,8 @@ function act(action, extra = {}) {
   const body = { action, me: state?.activeMe ?? 0, ...extra };
   send({ act: body }, "/api/act", body);
 }
-function sendLayout(layout2) {
-  send({ layout: layout2 }, "/api/layout", { layout: layout2 });
+function sendArrangement(arrangement2) {
+  send({ arrangement: arrangement2 }, "/api/arrangement", { arrangement: arrangement2 });
 }
 var polling = false;
 async function poll() {
@@ -1760,11 +1760,11 @@ function rebuild() {
   builtFrom = "";
 }
 
-// src/ui/operate/layout.ts
-var pendingLayout = null;
+// src/ui/operate/arrangement.ts
+var pendingArrangement = null;
 var pendingSince = 0;
-function layout() {
-  const shown = pendingLayout ?? currentState().showState ?? {};
+function arrangement() {
+  const shown = pendingArrangement ?? currentState().showState ?? {};
   return {
     order: shown.order ?? [],
     autoRestart: shown.autoRestart ?? {},
@@ -1777,7 +1777,7 @@ function layout() {
 }
 function nameOf(id) {
   if (!state) return id;
-  return layout().names[id] || (state.scenes.find((scene) => scene.id === id)?.name ?? id);
+  return arrangement().names[id] || (state.scenes.find((scene) => scene.id === id)?.name ?? id);
 }
 var isDskRow = (row) => row.startsWith("dsk");
 var dskIndex = (row) => Number(row.slice(3)) - 1;
@@ -1799,13 +1799,13 @@ function restartOf(shown, scene) {
 function columns(group) {
   const scenes = currentState().scenes;
   const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
-  const ordered = layout().order.filter((id) => indexOf.has(id)).map((id) => indexOf.get(id));
+  const ordered = arrangement().order.filter((id) => indexOf.has(id)).map((id) => indexOf.get(id));
   scenes.forEach((_, i) => {
     if (!ordered.includes(i)) ordered.push(i);
   });
   return ordered.filter((i) => group === void 0 || scenes[i].group === group);
 }
-function layoutText(fields) {
+function arrangementText(fields) {
   const sorted = (v) => {
     if (!v || typeof v !== "object" || Array.isArray(v)) return v;
     const keys = Object.keys(v).sort();
@@ -1814,28 +1814,28 @@ function layoutText(fields) {
   const names = ["order", "autoRestart", "cap", "scale", "vis", "banks", "names"];
   return JSON.stringify(names.map((name) => sorted(fields?.[name] ?? {})));
 }
-function saveLayout(next) {
+function saveArrangement(next) {
   const order = next.order.length ? next.order : columns().map((i) => currentState().scenes[i].id);
   const saved = { order, autoRestart: next.autoRestart, cap: next.cap, scale: next.scale, vis: next.vis, banks: next.banks, names: next.names };
-  pendingLayout = saved;
+  pendingArrangement = saved;
   pendingSince = Date.now();
   rebuild();
   redraw();
-  sendLayout(saved);
+  sendArrangement(saved);
 }
-function settleLayout(state2) {
-  if (!pendingLayout) return;
-  const confirmed = layoutText(state2.showState) === layoutText(pendingLayout);
-  if (confirmed || Date.now() - pendingSince > 3e3) pendingLayout = null;
+function settleArrangement(state2) {
+  if (!pendingArrangement) return;
+  const confirmed = arrangementText(state2.showState) === arrangementText(pendingArrangement);
+  if (confirmed || Date.now() - pendingSince > 3e3) pendingArrangement = null;
 }
 
 // src/ui/operate/banks.ts
 var BANKS = 8;
 function columnsOf(me) {
-  return layout().banks[me.name]?.cols ?? 8;
+  return arrangement().banks[me.name]?.cols ?? 8;
 }
 function banksOf(me) {
-  const shown = layout();
+  const shown = arrangement();
   const scenes = currentState().scenes;
   const cols = columnsOf(me);
   const own = shown.banks[me.name]?.slots;
@@ -1874,23 +1874,23 @@ function groupsOf(bank) {
   return [...new Set(names)].join(", ");
 }
 function bankName(me, n, bank) {
-  return layout().banks[me.name]?.names?.[n] || groupsOf(bank);
+  return arrangement().banks[me.name]?.names?.[n] || groupsOf(bank);
 }
 function rowButtons(me, scene) {
   const rows = ["pvw", ...rowsOf(me).filter(isDskRow)];
   return rows.map((row) => {
-    const on = visible(layout(), me, row, scene);
+    const on = visible(arrangement(), me, row, scene);
     const label = row === "pvw" ? "PGM / PVW" : rowLabel(row);
     return html2`<button class=${classes("rowb", on && "on")} onclick=${() => setVisible(me, row, scene, !on)}>${label}</button>`;
   });
 }
 function setVisible(me, row, scene, on) {
-  const shown = layout();
+  const shown = arrangement();
   const own = shown.banks[me.name];
   const banks = own?.slots ? shown.banks : { ...shown.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
   const meVisibility = { ...shown.vis[me.name] ?? {} };
   for (const r of isDskRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...meVisibility[r] ?? {}, [scene.id]: on };
-  saveLayout({ ...shown, banks, vis: { ...shown.vis, [me.name]: meVisibility } });
+  saveArrangement({ ...shown, banks, vis: { ...shown.vis, [me.name]: meVisibility } });
 }
 
 // src/ui/operate/widgets.ts
@@ -2089,7 +2089,7 @@ mixer CPU ${percent(load.mixer)}`;
 function reasons(me, health) {
   const why = [];
   if (me.displayFit?.fit === "uneven") why.push(`uneven motion: the display refreshes at ${Math.round(me.displayFit.hz)} Hz, this ME sends ${Math.round(1e3 / health.paceMs)} frames a second`);
-  const cap = me.program && layout().cap[me.program.scene];
+  const cap = me.program && arrangement().cap[me.program.scene];
   if (me.program && cap) why.push(`${nameOf(me.program.scene)} is set to ${cap.fps} renders a second`);
   if (health.cause) why.push(`last drop: ${health.cause}`);
   return why;
@@ -2706,18 +2706,18 @@ function control(scene, param) {
 var CAPS = [0, 30, 15, 10, 5, 2, 1];
 var settingsOpen = false;
 function setField(field, id, value) {
-  const now = layout();
+  const now = arrangement();
   const values = { ...now[field] };
   if (value === void 0) delete values[id];
   else values[id] = value;
-  saveLayout({ ...now, [field]: values });
+  saveArrangement({ ...now, [field]: values });
 }
 function rename(scene, name) {
-  const now = layout();
+  const now = arrangement();
   const names = { ...now.names };
   if (name && name !== scene.name) names[scene.id] = name;
   else delete names[scene.id];
-  saveLayout({ ...now, names });
+  saveArrangement({ ...now, names });
 }
 function choice(edit, title, options, current, pick, hint) {
   if (!edit) {
@@ -2729,7 +2729,7 @@ function choice(edit, title, options, current, pick, hint) {
   return html2`<label title=${hint ?? null}>${title}<select onchange=${changed}>${options.map(([, label], k) => html2`<option selected=${k === chosen}>${label}</option>`)}</select></label>`;
 }
 function settings(scene, edit) {
-  const now = layout();
+  const now = arrangement();
   const restarts = restartOf(now, scene);
   const cap = now.cap[scene.id];
   const scale = now.scale[scene.id];
@@ -2867,7 +2867,7 @@ function buildStrip(box, scene) {
   if (empty) box.append(html2`<p class="dim">${noControls(scene)}</p>`);
 }
 function builtFromOf(s, scene) {
-  const now = layout();
+  const now = arrangement();
   const animations = (scene.params ?? []).map((param) => animationText(scene.animations?.[param.name]));
   const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.activeMe];
   const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.activeMe]?.size ?? ""];
@@ -2904,8 +2904,8 @@ function selectPressed(id) {
   if (selected !== id) select(id);
 }
 function buttonTop(scene, row, number) {
-  const cap = layout().cap[scene.id];
-  const scale = layout().scale[scene.id];
+  const cap = arrangement().cap[scene.id];
+  const scale = arrangement().scale[scene.id];
   const shownNumber = number === void 0 ? null : row === "pgm" ? `⌃${number}` : `${number}`;
   return html2`<span class="num">
     ${shownNumber}
@@ -2964,7 +2964,7 @@ function selButtons(bank) {
 }
 var sceneOrder = [];
 function buildGrid(me) {
-  const shown = layout();
+  const shown = arrangement();
   const scenes = currentState().scenes;
   const rows = rowsOf(me);
   const banks = banksOf(me);
@@ -3046,7 +3046,7 @@ function tally(state2, me) {
   const mixing = me.transitionPosition != null;
   const sceneOf = new Map(state2.scenes.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1e3 / 50;
-  const caps = layout().cap;
+  const caps = arrangement().cap;
   for (const button of byId("grid").querySelectorAll(".src")) {
     const row = button.dataset.row;
     const id = button.dataset.id;
@@ -3063,24 +3063,24 @@ function tally(state2, me) {
 var COLUMN_COUNTS = [8, 10, 12, 16];
 var resetAsked = false;
 function saveSlots(me, slots, cols = columnsOf(me)) {
-  const now = layout();
+  const now = arrangement();
   const own = now.banks[me.name];
   const all = slots.map((bank, k) => [...bank, ...(own?.slots?.[k] ?? []).slice(bank.length)]);
-  saveLayout({ ...now, banks: { ...now.banks, [me.name]: { cols, slots: all, ...own?.names && { names: own.names } } } });
+  saveArrangement({ ...now, banks: { ...now.banks, [me.name]: { cols, slots: all, ...own?.names && { names: own.names } } } });
 }
 function setColumns(me, cols) {
   saveSlots(me, slotIds(me), cols);
 }
 function scenesBeyond(me) {
   const scenes = currentState().scenes;
-  const own = layout().banks[me.name]?.slots ?? [];
+  const own = arrangement().banks[me.name]?.slots ?? [];
   return own.flatMap((bank) => bank.slice(columnsOf(me))).filter((id) => id !== null && scenes.some((scene) => scene.id === id)).length;
 }
 function nameBank(me, n, name) {
-  const now = layout();
+  const now = arrangement();
   const own = now.banks[me.name] ?? { cols: 8 };
   const names = Array.from({ length: BANKS }, (_, k) => k === n ? name : own.names?.[k] ?? "");
-  saveLayout({ ...now, banks: { ...now.banks, [me.name]: { ...own, names } } });
+  saveArrangement({ ...now, banks: { ...now.banks, [me.name]: { ...own, names } } });
 }
 function placed(old, id, from, to) {
   const slots = old.map((bank2) => [...bank2]);
@@ -3108,7 +3108,7 @@ function putScene(me, id, from, to) {
   else redraw();
 }
 function resetBanks(me) {
-  const now = layout();
+  const now = arrangement();
   const scenes = currentState().scenes;
   const own = {};
   for (const [row, ids] of Object.entries(now.vis[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
@@ -3119,7 +3119,7 @@ function resetBanks(me) {
   }
   const { slots: _dropped, ...rest } = now.banks[me.name] ?? {};
   rest.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= scenes.length) ?? 16;
-  saveLayout({ ...now, vis, banks: { ...now.banks, [me.name]: rest } });
+  saveArrangement({ ...now, vis, banks: { ...now.banks, [me.name]: rest } });
 }
 function pressReset(me) {
   if (resetAsked) {
@@ -3261,7 +3261,7 @@ function tools(me) {
   </div>`;
 }
 function rowsBadge(me, scene) {
-  const shown = layout();
+  const shown = arrangement();
   const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => visible(shown, me, row, scene));
   if (on.length === 1 && on[0] === "pvw") return "";
   if (!on.length) return "off";
@@ -3285,7 +3285,7 @@ function freePlace(me, at, extra) {
 function bankRow(me, bank, n) {
   const scenes = currentState().scenes;
   const cols = columnsOf(me);
-  const name = nameField("bname", layout().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
+  const name = nameField("bname", arrangement().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
   const places = bank.map((i, column) => {
     const at = { bank: n, column };
     const apcEnd = column === 7 && cols > 8 && "apcend";
@@ -3575,7 +3575,7 @@ document.addEventListener("visibilitychange", stayAwake);
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
   const scenes = state2.scenes.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
-  const parts = [state2.activeMe, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
+  const parts = [state2.activeMe, arranging, arranging ? selected : "", bankOf(me), arrangementText(arrangement()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
   return parts.join("#");
 }
 function buildView(state2, me) {
@@ -3591,7 +3591,7 @@ function buildView(state2, me) {
 }
 function render(state2) {
   syncSelected(state2);
-  settleLayout(state2);
+  settleArrangement(state2);
   renderMes(state2);
   const me = state2.mes[state2.activeMe];
   if (!me) return;
