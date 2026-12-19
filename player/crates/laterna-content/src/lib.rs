@@ -1,7 +1,6 @@
-//! What a live source shows, whatever made it: a cables patch (laterna-content-cables), an ISF or a Shadertoy shader
-//! (laterna-content-isf, laterna-content-shadertoy). The switcher's source thread drives one `Content`: it renders a frame at a time
-//! into a framebuffer, offers its controls (`params`, the switcher's SEL strip) and takes their values, and publishes
-//! numbers (a cables patch's variables, e.g. `outSeconds` for a key's out animation).
+//! What a live source shows, whatever made it: a cables patch, an ISF or a Shadertoy shader. One thread drives a
+//! `Content`: it renders a frame at a time into a framebuffer, offers its controls (`params`) and takes their values,
+//! and publishes numbers (a cables patch's number variables).
 
 use serde_json::{json, Value as Json};
 
@@ -20,7 +19,7 @@ pub enum ParamKind {
     Text,
     /// a trigger: true for one frame (ISF "event")
     Event,
-    /// an image file: its name in the patch's folder (as the patch has it), or "show:<path>" in the show's folder
+    /// an image file: its name in the content's folder (as the content names it), or "show:<path>" in the show's folder
     Image,
 }
 
@@ -34,7 +33,7 @@ pub struct Param {
 }
 
 impl Param {
-    /// For the web page: {name, label, kind, default, min?, max?, values?, labels?}.
+    /// As JSON: {name, label, kind, default, min?, max?, values?, labels?}.
     pub fn to_json(&self) -> Json {
         let mut v = json!({"name": self.name, "label": self.label, "default": self.default});
         let kind = match &self.kind {
@@ -70,7 +69,7 @@ pub trait Content {
     /// the size it was loaded for).
     fn frame(&mut self, time: f64, fbo: u32);
     /// It runs live (called once it has loaded): a frame that never ends (a Repeat with a huge count) panics instead of
-    /// holding up the show, and images it is given from now on are read in the background.
+    /// blocking the thread that drives it, and images it is given from now on are read in the background.
     fn set_live(&mut self) {}
     /// Its controls.
     fn params(&self) -> Vec<Param> {

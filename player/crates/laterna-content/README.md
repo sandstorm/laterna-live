@@ -1,10 +1,9 @@
 # laterna-content
 
-**What every kind of content (cables patch, ISF shader, Shadertoy) looks like to the switcher: the `Content` trait.**
+**One interface for anything that draws frames (a cables patch, an ISF shader, Shadertoy): the `Content` trait.**
 
-Content: this crate is only the interface. Each kind implements it in its own crate (`laterna-content-cables`,
-`laterna-content-isf`, `laterna-content-shadertoy`); the switcher and `laterna-render` hold a `Box<dyn Content>` and
-know nothing else about it. It has no GL dependency.
+Content: this crate is only the interface. Each kind of content implements it; whoever plays one holds a
+`Box<dyn Content>` and needs nothing else. It has no GL dependency.
 
 ## Content, briefly
 
@@ -30,12 +29,11 @@ let speed = Param {
     kind: ParamKind::Float { min: Some(0.0), max: Some(4.0) }, // a slider from 0 to 4
     default: json!(1.0),
 };
-let value = json!(2.5); // what the operator set
+let value = json!(2.5); // a value for it
 ```
 
-In the switcher, each source runs on a thread of its own (`player/src/live/source_thread.rs`): it opens the file as
-a `Box<dyn Content>`, calls `set_live()`, then `frame(time, fbo)` once per frame. The SEL strip and the web page show
-`params()` and send values back through `set_param`.
+A driver runs each content on a thread of its own: it opens the file as a `Box<dyn Content>`, calls `set_live()`, then
+`frame(time, fbo)` once per frame. It shows `params()` as controls and sends their values back through `set_param`.
 
 ## Core Idea
 
@@ -43,9 +41,9 @@ a `Box<dyn Content>`, calls `set_live()`, then `frame(time, fbo)` once per frame
             ┌─────────────────────── Box<dyn Content> ───────────────────────┐
  time, fbo ─┼─► frame(time, fbo) ──────────────────────────► a picture in fbo │
  name, JSON ┼─► set_param(name, &value)   (from the next frame on)            │
-            │   params() ──────────────────────────────────► Vec<Param> ──────┼─► SEL strip, web page (Param::to_json)
-            │   number("outSeconds") ──────────────────────► Option<f64> ─────┼─► how long a key's out animation runs
-            │   take_log(), note() ────────────────────────► lines for the log┼─► the switcher's log
+            │   params() ──────────────────────────────────► Vec<Param> ──────┼─► controls to show (Param::to_json)
+            │   number("outSeconds") ──────────────────────► Option<f64> ─────┼─► a number the content publishes
+            │   take_log(), note() ────────────────────────► lines for the log┼─► your log
             └────────────────────────────────────────────────────────────────┘
 ```
 
@@ -57,8 +55,8 @@ With the content's GL context current on the calling thread:
 
 ```rust
 fn drive(content: &mut dyn laterna_content::Content, fbo: u32) {
-    content.set_live();                                  // once, after loading: never hold up the show
-    content.set_param("speed", &serde_json::json!(2.5)); // whenever the operator moves a control
+    content.set_live();                                  // once, after loading: a stuck frame panics, not blocks
+    content.set_param("speed", &serde_json::json!(2.5)); // whenever a control's value changes
     for k in 0..3 {
         content.frame(k as f64 / 50.0, fbo);             // 50 frames per second, into fbo
     }
@@ -113,7 +111,7 @@ impl Content for Pulse {
     }
 }
 
-let mut pulse: Box<dyn Content> = Box::new(Pulse { speed: 1.0 }); // what the switcher holds
+let mut pulse: Box<dyn Content> = Box::new(Pulse { speed: 1.0 }); // what a driver holds
 drive(pulse.as_mut(), 0);
 report(pulse.as_mut());
 ```
