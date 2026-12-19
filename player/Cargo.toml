@@ -12,7 +12,7 @@
 # conformance, thumbnails and stills (source crates only). The binary and target/ stay here.
 [workspace]
 members = [
-    "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum",
+    "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-audio-spectrum",
     "crates/laterna-base-gl", "crates/laterna-base-log", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
     "crates/laterna-core",
@@ -24,7 +24,7 @@ members = [
 # cargo build / test in player/ cover them all
 default-members = [
     ".",
-    "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-spectrum",
+    "crates/laterna-algo-beat", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes", "crates/laterna-algo-audio-spectrum",
     "crates/laterna-base-gl", "crates/laterna-base-log", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
     "crates/laterna-core",

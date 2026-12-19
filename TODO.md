@@ -320,7 +320,7 @@ needs a profile on the show machine first (no GPU here).
 
 - [ ] laterna-algo-frametime holds three unrelated things (`Steady`, `SwapDelay`, the statistics); `SwapDelay.s`.
 - [ ] laterna-algo-keyframes: loop modes and easings as `u32` constants (enums?); `Timer::default()` starts paused.
-- [ ] laterna-algo-spectrum: `analyse` panics unless it gets exactly `fft_size` samples; settings are public next to
+- [ ] laterna-algo-audio-spectrum: `analyse` panics unless it gets exactly `fft_size` samples; settings are public next to
       private fields, so a struct literal with `..Default` does not compile.
 - [ ] laterna-base-gl: row order differs (`read_rgba` / `Packer::push` top first, `pack::Readback` bottom first);
       `proc_address` vs `egl_proc`; `destroy()` must run inside a GL turn (easy to get wrong).

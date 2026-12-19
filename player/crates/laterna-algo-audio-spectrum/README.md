@@ -1,4 +1,4 @@
-# laterna-algo-spectrum
+# laterna-algo-audio-spectrum
 
 **How loud each pitch is, as bytes, the way Chrome's Web Audio `AnalyserNode` computes them.**
 
@@ -46,7 +46,7 @@ The `Analyser` keeps the last call's magnitudes, so call it once per frame, as t
 The settings are public fields (cables' and the Web Audio names in brackets). The defaults are the browser's.
 
 ```rust
-use laterna_algo_spectrum::Analyser;
+use laterna_algo_audio_spectrum::Analyser;
 
 let mut analyser = Analyser::default();
 analyser.fft_size = 2048; // (fftSize) how many samples go in: a power of two; more = finer pitches, slower to react
@@ -71,7 +71,7 @@ been running).
 ## Example: a bass level for a visual, once per frame
 
 ```rust
-use laterna_algo_spectrum::Analyser;
+use laterna_algo_audio_spectrum::Analyser;
 
 let mut analyser = Analyser::default();
 analyser.fft_size = 1024;

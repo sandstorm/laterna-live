@@ -1,5 +1,5 @@
 [package]
-name = "laterna-algo-spectrum"
+name = "laterna-algo-audio-spectrum"
 version = "0.1.0"
 edition = "2021"
 description = "The Web Audio AnalyserNode's maths as Chrome does them: Blackman window, FFT, smoothing, decibels to bytes"

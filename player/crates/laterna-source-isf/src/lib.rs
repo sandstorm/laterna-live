@@ -53,7 +53,7 @@ pub struct Isf {
     frame_index: i32,
     last_time: Option<f64>,
     audio: Option<std::sync::Arc<laterna_base_media::audio::AudioIn>>,
-    analyser: laterna_algo_spectrum::Analyser,
+    analyser: laterna_algo_audio_spectrum::Analyser,
     log: Vec<String>,
     note: Option<String>,
 }

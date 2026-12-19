@@ -1,9 +1,9 @@
 //! Ops.WebAudio.*: live input (AudioInput), Gain, AudioOutput (a sink: nothing is played) and
 //! AudioAnalyzer_v2 (FFT / waveform arrays). Audio node ports carry `audio::AudioNode`; see
-//! laterna-base-media's audio.rs for the device choice, laterna-algo-spectrum for the analyser maths.
+//! laterna-base-media's audio.rs for the device choice, laterna-algo-audio-spectrum for the analyser maths.
 
 use laterna_base_media::audio::AudioNode;
-use laterna_algo_spectrum::Analyser;
+use laterna_algo_audio_spectrum::Analyser;
 use laterna_base_media::audio;
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;

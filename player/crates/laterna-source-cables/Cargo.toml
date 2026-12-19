@@ -12,7 +12,7 @@ video = ["laterna-base-media/video"]
 [dependencies]
 parking_lot = "0.12"
 laterna-algo-keyframes = { path = "../laterna-algo-keyframes" }
-laterna-algo-spectrum = { path = "../laterna-algo-spectrum" }
+laterna-algo-audio-spectrum = { path = "../laterna-algo-audio-spectrum" }
 laterna-base-gl = { path = "../laterna-base-gl" }
 laterna-source = { path = "../laterna-source" }
 laterna-base-media = { path = "../laterna-base-media", default-features = false }

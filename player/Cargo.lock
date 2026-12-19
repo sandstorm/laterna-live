@@ -1219,6 +1219,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "laterna-algo-audio-spectrum"
+version = "0.1.0"
+dependencies = [
+ "rustfft",
+]
+
+[[package]]
 name = "laterna-algo-beat"
 version = "0.1.0"
 dependencies = [
@@ -1237,13 +1244,6 @@ name = "laterna-algo-keyframes"
 version = "0.1.0"
 dependencies = [
  "serde_json",
-]
-
-[[package]]
-name = "laterna-algo-spectrum"
-version = "0.1.0"
-dependencies = [
- "rustfft",
 ]
 
 [[package]]
@@ -1386,8 +1386,8 @@ dependencies = [
  "ab_glyph",
  "clap",
  "gltf",
+ "laterna-algo-audio-spectrum",
  "laterna-algo-keyframes",
- "laterna-algo-spectrum",
  "laterna-base-gl",
  "laterna-base-media",
  "laterna-source",
@@ -1402,7 +1402,7 @@ dependencies = [
 name = "laterna-source-isf"
 version = "0.1.0"
 dependencies = [
- "laterna-algo-spectrum",
+ "laterna-algo-audio-spectrum",
  "laterna-base-gl",
  "laterna-base-media",
  "laterna-source",
