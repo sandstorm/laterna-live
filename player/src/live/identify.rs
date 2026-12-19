@@ -9,7 +9,7 @@
 use std::time::{Duration, Instant};
 
 use super::route::{Route, Sink};
-use crate::gl::{self, Gl, GLuint};
+use laterna_base_gl::{self as gl, Gl, GLuint};
 use laterna_base_gl::RenderTarget;
 use crate::pixelfont::{glyph, text};
 
@@ -249,6 +249,6 @@ mod tests {
             }
         }
         let down: Vec<u8> = px.chunks(w * 4).rev().flatten().copied().collect();
-        std::fs::write(std::env::var("LATERNA_PICTURE").unwrap(), crate::png::encode_rgba(w as u32, h as u32, &down)).unwrap();
+        std::fs::write(std::env::var("LATERNA_PICTURE").unwrap(), laterna_base_media::png::encode_rgba(w as u32, h as u32, &down)).unwrap();
     }
 }

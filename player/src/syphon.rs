@@ -10,7 +10,7 @@
 
 use std::ffi::{c_char, c_int, c_void, CString};
 
-use crate::gl::{self, GLenum, GLuint, Context};
+use laterna_base_gl::{self as gl, GLenum, GLuint, Context};
 use laterna_core::output::Output;
 
 extern "C" {

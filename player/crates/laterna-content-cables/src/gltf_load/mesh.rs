@@ -47,10 +47,10 @@ impl Prim {
         let mut mesh = Mesh::new(&cgl.gl, g);
         cgl.state.vao = 0;
         mesh.prim = match self.primitive {
-            4 => Some(crate::gl::TRIANGLES),
+            4 => Some(laterna_base_gl::TRIANGLES),
             1 => Some(LINES),
-            3 => Some(crate::gl::LINE_STRIP),
-            0 => Some(crate::gl::POINTS),
+            3 => Some(laterna_base_gl::LINE_STRIP),
+            0 => Some(laterna_base_gl::POINTS),
             _ => None,
         };
         if let Some(c) = colors {

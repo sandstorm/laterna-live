@@ -23,8 +23,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::gl::{self, GLuint, Context, ShareGroup, WindowSurface};
-use crate::mixer::Mixer;
+use laterna_base_gl::{self as gl, GLuint, Context, ShareGroup, WindowSurface};
+use laterna_core::mixer::Mixer;
 use laterna_base_gl::RenderTarget;
 use laterna_core::output::Output;
 

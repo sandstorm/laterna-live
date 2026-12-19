@@ -273,7 +273,7 @@ fn icon(n: u32) -> Vec<u8> {
             px.extend([c[0], c[1], c[2], 255]);
         }
     }
-    crate::png::encode_rgba(n, n, &px)
+    laterna_base_media::png::encode_rgba(n, n, &px)
 }
 
 /// What the page shows of an ME.

@@ -11,7 +11,7 @@
 use std::ffi::c_void;
 use std::sync::Mutex;
 
-use crate::gl::{self, Gl};
+use laterna_base_gl::{self as gl, Gl};
 
 pub const SLOTS: usize = 4;
 

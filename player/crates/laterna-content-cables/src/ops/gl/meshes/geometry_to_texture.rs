@@ -276,7 +276,7 @@ impl Op for GeometryToTextureV3 {
             drop_mesh(e, &mut self.mesh);
             let mut mesh = if first { Mesh::new(&e.cgl.gl, &geo) } else { Mesh::with_geom(&e.cgl.gl, &geo) };
             e.cgl.state.vao = 0;
-            mesh.prim = Some(crate::gl::POINTS);
+            mesh.prim = Some(laterna_base_gl::POINTS);
             self.mesh = Some(mesh);
             self.mesh_geom = Some(geo.clone());
         }

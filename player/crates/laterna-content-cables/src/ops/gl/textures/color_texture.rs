@@ -5,7 +5,7 @@ use crate::ops::Registry;
 use crate::ops::gl::framebuffer::Framebuffer2;
 use crate::ops::gl::textures::texture::{flip_rows, to_u8};
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
-use crate::gl;
+use laterna_base_gl as gl;
 use std::ffi::c_void;
 
 // =============================================================================================

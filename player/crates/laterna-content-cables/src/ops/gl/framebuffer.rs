@@ -1,9 +1,9 @@
 //! CGL.Framebuffer2: a render target with colour texture(s) and depth, used by render-to-texture ops.
 
 use crate::engine::Engine;
-use crate::gl::{Gl, GLuint};
+use laterna_base_gl::{Gl, GLuint};
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
-use crate::gl;
+use laterna_base_gl as gl;
 use std::rc::Rc;
 
 // ---------------------------------------------------------------------------------------------

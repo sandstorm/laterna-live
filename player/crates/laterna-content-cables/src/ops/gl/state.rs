@@ -4,7 +4,7 @@ use crate::engine::{Builder, Engine, Op, PortId};
 use crate::ops::Registry;
 use crate::ops::func::P::*;
 use crate::ops::func::{Ev, func};
-use crate::gl;
+use laterna_base_gl as gl;
 
 // --- GL state -------------------------------------------------------------------------------------
 
@@ -14,9 +14,9 @@ pub fn face_culling_v2(b: &mut Builder) -> Box<dyn Op> {
             return;
         }
         let face = match c.s(2).as_str() {
-            "Front Sides" => crate::gl::FRONT,
-            "All" => crate::gl::FRONT_AND_BACK,
-            _ => crate::gl::BACK,
+            "Front Sides" => laterna_base_gl::FRONT,
+            "All" => laterna_base_gl::FRONT_AND_BACK,
+            _ => laterna_base_gl::BACK,
         };
         let on = c.b(3);
         c.e.cgl.push_cull_face(on);
@@ -48,15 +48,15 @@ pub fn blend_mode(b: &mut Builder) -> Box<dyn Op> {
         c.e.cgl.pop_blend_mode();
         let gl = &c.e.cgl.gl;
         unsafe {
-            (gl.BlendEquationSeparate)(crate::gl::FUNC_ADD, crate::gl::FUNC_ADD);
-            (gl.BlendFuncSeparate)(crate::gl::SRC_ALPHA, crate::gl::ONE_MINUS_SRC_ALPHA, crate::gl::ONE, crate::gl::ONE_MINUS_SRC_ALPHA);
+            (gl.BlendEquationSeparate)(laterna_base_gl::FUNC_ADD, laterna_base_gl::FUNC_ADD);
+            (gl.BlendFuncSeparate)(laterna_base_gl::SRC_ALPHA, laterna_base_gl::ONE_MINUS_SRC_ALPHA, laterna_base_gl::ONE, laterna_base_gl::ONE_MINUS_SRC_ALPHA);
         }
     })
 }
 
 /// gl[name] for GlBlendFunc's dropdowns (an unknown name is undefined, which WebGL takes as 0: ZERO)
-fn blend_factor(name: &str) -> crate::gl::GLenum {
-    use crate::gl::*;
+fn blend_factor(name: &str) -> laterna_base_gl::GLenum {
+    use laterna_base_gl::*;
     match name {
         "ONE" => ONE,
         "SRC_COLOR" => SRC_COLOR,
@@ -82,7 +82,7 @@ pub fn gl_blend_func(b: &mut Builder) -> Box<dyn Op> {
         if ev != Ev::Trigger(0) {
             return;
         }
-        use crate::gl::*;
+        use laterna_base_gl::*;
         c.e.cgl.push_blend(true);
         c.e.cgl.push_blend_mode(crate::cgl::BLEND_NORMAL, false);
         let eq = match c.s(5).as_str() {

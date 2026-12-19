@@ -7,7 +7,7 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, Raw
 use winit::event_loop::EventLoop;
 use winit::window::Window;
 
-use crate::gl::NativeDisplay;
+use laterna_base_gl::NativeDisplay;
 
 #[cfg(target_os = "linux")]
 pub(crate) fn event_loop() -> Result<EventLoop<()>, String> {
@@ -24,7 +24,7 @@ pub(crate) fn native_display(window: &Window) -> Result<Option<NativeDisplay>, S
     let handle = window.display_handle().map_err(|e| e.to_string())?;
     Ok(match handle.as_raw() {
         RawDisplayHandle::Xlib(d) => Some(NativeDisplay {
-            platform: crate::gl::EGL_PLATFORM_X11_KHR,
+            platform: laterna_base_gl::EGL_PLATFORM_X11_KHR,
             display: d.display.map_or(std::ptr::null_mut(), |p| p.as_ptr()),
         }),
         _ => None,

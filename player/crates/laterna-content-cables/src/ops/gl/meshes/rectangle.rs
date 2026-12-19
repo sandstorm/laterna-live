@@ -4,7 +4,8 @@ use crate::cgl::{Geometry, Mesh, Shader, ShaderId, Stage, UniformValue};
 use crate::engine::{Builder, Engine, MAX_CELLS, Op, PortId, Value};
 use crate::ops::Registry;
 use crate::ops::gl::meshes::common::{rebuild_mesh, rebuild_mesh_allow_empty};
-use crate::{gl, glm};
+use crate::glm;
+use laterna_base_gl as gl;
 use std::rc::Rc;
 
 // Ops.Graphics.Meshes.Rectangle_v4 ---------------------------------------------------------------
@@ -593,7 +594,7 @@ impl Op for FullscreenRectangleV2 {
             e.cgl.draw(&mesh);
         }
         self.mesh = Some(mesh);
-        unsafe { (e.cgl.gl.Clear)(crate::gl::DEPTH_BUFFER_BIT) };
+        unsafe { (e.cgl.gl.Clear)(laterna_base_gl::DEPTH_BUFFER_BIT) };
         e.cgl.pop_p_matrix();
         e.cgl.pop_model_matrix();
         e.cgl.pop_view_matrix();

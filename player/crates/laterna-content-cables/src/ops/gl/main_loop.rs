@@ -2,7 +2,7 @@
 
 use crate::engine::{Builder, Engine, Op, PortId};
 use crate::ops::Registry;
-use crate::gl;
+use laterna_base_gl as gl;
 
 // Ops.Gl.MainLoop_v2 -----------------------------------------------------------------------------
 

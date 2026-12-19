@@ -3,7 +3,7 @@
 use crate::cgl::{Shader, ShaderId, Stage, UniformValue};
 use crate::engine::{Builder, Engine, Op, PortId};
 use crate::ops::Registry;
-use crate::gl;
+use laterna_base_gl as gl;
 use std::rc::Rc;
 
 // Point materials ---------------------------------------------------------------------------------

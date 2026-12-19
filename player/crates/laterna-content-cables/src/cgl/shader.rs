@@ -2,7 +2,7 @@
 //! pair and shared between contexts (`ProgramCache`); the context's shader stack.
 
 use super::*;
-use crate::gl::{self, Gl, GLint, GLuint};
+use laterna_base_gl::{self as gl, Gl, GLint, GLuint};
 use crate::glm::{self, Mat4};
 use std::ffi::CString;
 

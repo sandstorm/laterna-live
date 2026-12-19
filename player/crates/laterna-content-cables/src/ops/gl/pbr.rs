@@ -8,11 +8,12 @@
 
 use crate::cgl::{Geometry, Mesh, PbrEnv, Shader, ShaderId, Stage, UniformValue};
 use crate::engine::{Builder, Engine, Op, PortId};
-use crate::gl::{Gl, GLuint};
+use laterna_base_gl::{Gl, GLuint};
 use crate::ops::Registry;
 use crate::ops::gl::framebuffer::Framebuffer2;
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
-use crate::{gl, glm};
+use crate::glm;
+use laterna_base_gl as gl;
 use std::rc::Rc;
 
 const IRRADIANCE_VERT: &str = shader!("ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_irradiance.vert");

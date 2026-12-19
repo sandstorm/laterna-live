@@ -31,8 +31,8 @@ use laterna_content::{Content, Param};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::gl::{self, GLuint, Context, ShareGroup};
-use crate::mixer::Mixer;
+use laterna_base_gl::{self as gl, GLuint, Context, ShareGroup};
+use laterna_core::mixer::Mixer;
 use laterna_base_gl::RenderTarget;
 use crate::timing::{Cost, CostMeter};
 
@@ -649,7 +649,7 @@ fn run(sh: &ThreadLink, name: &str, patch: &str, group: ShareGroup, (w, h): (i32
 pub const CRASH_TEST: &str = "crash-test";
 
 #[cfg(test)]
-struct CrashTest(crate::gl::Gl, u32);
+struct CrashTest(laterna_base_gl::Gl, u32);
 
 #[cfg(test)]
 impl Content for CrashTest {

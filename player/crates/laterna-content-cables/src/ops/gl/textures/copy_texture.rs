@@ -505,15 +505,15 @@ impl Op for TextureColorPick {
                     if self.fb == 0 {
                         (g.GenFramebuffers)(1, &mut self.fb);
                     }
-                    (g.BindFramebuffer)(crate::gl::FRAMEBUFFER, self.fb);
-                    (g.FramebufferTexture2D)(crate::gl::FRAMEBUFFER, crate::gl::COLOR_ATTACHMENT0, crate::gl::TEXTURE_2D, t.tex, 0);
+                    (g.BindFramebuffer)(laterna_base_gl::FRAMEBUFFER, self.fb);
+                    (g.FramebufferTexture2D)(laterna_base_gl::FRAMEBUFFER, laterna_base_gl::COLOR_ATTACHMENT0, laterna_base_gl::TEXTURE_2D, t.tex, 0);
                     if float {
                         let mut f = [0f32; 4];
-                        (g.ReadPixels)(x, y, 1, 1, crate::gl::RGBA, crate::gl::FLOAT, f.as_mut_ptr() as *mut _);
+                        (g.ReadPixels)(x, y, 1, 1, laterna_base_gl::RGBA, laterna_base_gl::FLOAT, f.as_mut_ptr() as *mut _);
                         px = f.map(|v| v as f64);
                     } else {
                         let mut u = [0u8; 4];
-                        (g.ReadPixels)(x, y, 1, 1, crate::gl::RGBA, crate::gl::UNSIGNED_BYTE, u.as_mut_ptr() as *mut _);
+                        (g.ReadPixels)(x, y, 1, 1, laterna_base_gl::RGBA, laterna_base_gl::UNSIGNED_BYTE, u.as_mut_ptr() as *mut _);
                         px = u.map(|v| v as f64 / 255.0);
                     }
                 }

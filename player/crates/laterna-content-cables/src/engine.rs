@@ -772,7 +772,7 @@ impl Engine {
         self.free_start = self.now + TIMER_START_EPS;
 
         for o in ops {
-            crate::gl::let_others();
+            laterna_base_gl::let_others();
             let name = o.get("objName").and_then(|v| v.as_str()).unwrap_or("?").to_string();
             let id = o.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
             let op = self.ops.len();
@@ -898,7 +898,7 @@ impl Engine {
         // Patch.deSerialize order: op.onLoaded() for all ops, then op.init(), then op.initVarPorts()
         // (each op's ports in creation order)
         for op in 0..self.ops.len() {
-            crate::gl::let_others();
+            laterna_base_gl::let_others();
             self.with_op(op, |o, e| o.patch_loaded(e));
         }
         for op in 0..self.ops.len() {

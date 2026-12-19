@@ -6,7 +6,7 @@ use std::path::Path;
 use serde_json::{json, Value as Json};
 
 use crate::engine::{Engine, Value};
-use crate::gl::{GLuint, Context};
+use laterna_base_gl::{GLuint, Context};
 use laterna_content::{Content, Param, ParamKind};
 
 /// Variables the switcher itself sets or reads (not controls).
@@ -399,7 +399,7 @@ mod tests {
     /// Repeats in repeats: the live frame ends with a panic (the source catches it) instead of never.
     #[test]
     fn endless_triggers_end_a_live_frame() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let link = |a: &str, p: &str, b: &str, q: &str| json!({"objOut": a, "portOut": p, "objIn": b, "portIn": q});
         let repeat = |id: &str, n: f64, out: Json| json!({"id": id, "objName": "Ops.Trigger.Repeat_v2", "portsIn": [{"name": "Repeats", "value": n}], "portsOut": [{"name": "Next", "links": out}]});
         let patch = |n: f64| json!({"ops": [
@@ -422,7 +422,7 @@ mod tests {
     /// Absurd counts and sizes: each is limited and logged once, and the patch goes on.
     #[test]
     fn counts_from_ports_are_limited() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let op = |id: &str, name: &str, port: &str, v: f64| json!({"id": id, "objName": name, "portsIn": [{"name": port, "value": v}]});
         let (_ctx, p) = load("limits", json!({"ops": [
             op("a", "Ops.Array.Array_v2", "Array length", 1e15),
@@ -437,7 +437,7 @@ mod tests {
     /// A patch's variables are its controls (not the switcher's own); a value set shows in the next frame.
     #[test]
     fn patch_variables_are_params() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = Context::new(16, 16).unwrap();
         let dir = std::env::temp_dir().join(format!("cn-vars-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -460,7 +460,7 @@ mod tests {
     /// A variable's op title sets its range or hides it; three variables <p>R, <p>G, <p>B are one colour control.
     #[test]
     fn variable_marks_and_colours() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = Context::new(16, 16).unwrap();
         let dir = std::env::temp_dir().join(format!("cn-marks-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -486,7 +486,7 @@ mod tests {
     /// Tutorial 16d2 (the ring tunnel from ops) has the controls of its shader twin 16d: sliders and colour pickers.
     #[test]
     fn tutorial_op_version_controls() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = Context::new(32, 18).unwrap();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tutorial/show/9-ducky/16d2-ring-tunnel-ops/patch.json");
         let (p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
@@ -502,7 +502,7 @@ mod tests {
     /// fields in the SEL strip, and setting one changes what its TextTexture draws.
     #[test]
     fn lower_third_texts_are_params() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = Context::new(64, 36).unwrap();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/bauchbinde/video/03-lt-neoscon-bar/patch.json");
         let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
@@ -523,7 +523,7 @@ mod tests {
     /// logo key's image file a control that takes another file (an absolute path: the show's images).
     #[test]
     fn xy_pairs_texts_and_images() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = Context::new(64, 36).unwrap();
         let show = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/neoscon");
         let (mut p, _) = Patch::load(&ctx, &show.join("29-key-text/patch.json").to_string_lossy(), None, 10.0).unwrap();
@@ -554,7 +554,7 @@ mod tests {
         let width = |e: &Engine| match e.get(e.find_port(tex, "Width").unwrap()) { Value::Num(v) => *v, _ => f64::NAN };
         let before = width(e);
         let other = show.join("27-key-logo-sandstorm/sandstorm.png").canonicalize().unwrap();
-        let want = crate::image::decode(&std::fs::read(&other).unwrap()).unwrap().width as f64;
+        let want = laterna_base_media::image::decode(&std::fs::read(&other).unwrap()).unwrap().width as f64;
         assert_ne!(before, want, "the two logos differ in width");
         p.set_param(&img[0].name, &json!(other.to_string_lossy()));
         p.frame(0.0, 0);
@@ -565,11 +565,11 @@ mod tests {
     /// changes in a row the last one is shown in the end, and a file that is no image changes nothing.
     #[test]
     fn live_images_load_in_the_background() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("cn-bg-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         for w in [2u32, 300, 5, 7] {
-            std::fs::write(dir.join(format!("{}.png", w)), crate::png::encode_rgba(w, 300, &vec![9u8; (w * 300 * 4) as usize])).unwrap();
+            std::fs::write(dir.join(format!("{}.png", w)), laterna_base_media::png::encode_rgba(w, 300, &vec![9u8; (w * 300 * 4) as usize])).unwrap();
         }
         std::fs::write(dir.join("bad.png"), "no").unwrap();
         let ctx = Context::new(16, 16).unwrap();
@@ -608,7 +608,7 @@ mod tests {
     /// one's context is current again afterwards (also when what it did panicked).
     #[test]
     fn others_render_without_the_turn() {
-        use crate::gl::{self, SERIALIZE};
+        use laterna_base_gl::{self as gl, SERIALIZE};
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = Context::new(4, 4).unwrap();
         let group = ctx.share_group();
@@ -652,7 +652,7 @@ mod tests {
     /// textures stays put over 60 changes), and the texture size limit is the context's own.
     #[test]
     fn text_textures_do_not_leak() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = Context::new(64, 64).unwrap();
         let dir = std::env::temp_dir().join(format!("cn-leak-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -695,7 +695,7 @@ mod tests {
     /// A CustomShader's unlinked uniforms are controls (a linked one is not); setting one reaches its ports.
     #[test]
     fn shader_uniforms_are_params() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = Context::new(16, 16).unwrap();
         let dir = std::env::temp_dir().join(format!("cn-uni-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

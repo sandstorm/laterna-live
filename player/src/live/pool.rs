@@ -43,7 +43,7 @@ use super::me::Log;
 use super::scene_thread::{FrameRateCap, Kind, RenderScale, SceneThread};
 use laterna_content::{Param, ParamKind};
 use crate::timing::Cost;
-use crate::gl::ShareGroup;
+use laterna_base_gl::ShareGroup;
 
 pub const LAYOUT: &str = "layout.json";
 
@@ -1164,7 +1164,7 @@ mod tests {
     /// randomize within the ranges.
     #[test]
     fn controls_values_presets() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let root = std::env::temp_dir().join(format!("cn-params-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("sh/glow")).unwrap();
@@ -1179,7 +1179,7 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         assert_eq!(pool.param_defs("sh/glow").iter().map(|p| p.name.as_str()).collect::<Vec<_>>()[..1], [AUDIO], "first, for every patch");
         assert_eq!(pool.own_params("sh/glow").len(), 3, "read from the file before it runs");
 
-        let gl = crate::gl::Context::new(8, 8).unwrap();
+        let gl = laterna_base_gl::Context::new(8, 8).unwrap();
         let red = |s: &SceneThread| {
             let t = std::time::Instant::now();
             loop {
@@ -1190,10 +1190,10 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
                     unsafe {
                         let mut fbo = 0;
                         (g.GenFramebuffers)(1, &mut fbo);
-                        (g.BindFramebuffer)(crate::gl::FRAMEBUFFER, fbo);
-                        (g.FramebufferTexture2D)(crate::gl::FRAMEBUFFER, crate::gl::COLOR_ATTACHMENT0, crate::gl::TEXTURE_2D, tex, 0);
-                        (g.ReadPixels)(4, 4, 1, 1, crate::gl::RGBA, crate::gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut _);
-                        (g.BindFramebuffer)(crate::gl::FRAMEBUFFER, 0);
+                        (g.BindFramebuffer)(laterna_base_gl::FRAMEBUFFER, fbo);
+                        (g.FramebufferTexture2D)(laterna_base_gl::FRAMEBUFFER, laterna_base_gl::COLOR_ATTACHMENT0, laterna_base_gl::TEXTURE_2D, tex, 0);
+                        (g.ReadPixels)(4, 4, 1, 1, laterna_base_gl::RGBA, laterna_base_gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut _);
+                        (g.BindFramebuffer)(laterna_base_gl::FRAMEBUFFER, 0);
                         (g.DeleteFramebuffers)(1, &fbo);
                     }
                     s.release(&gl.gl, 0);

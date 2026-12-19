@@ -1,7 +1,7 @@
 //! CGL.Mesh: a geometry uploaded to buffers and a VAO, attribute slots fixed by name.
 
 use super::*;
-use crate::gl::{self, Gl, GLuint};
+use laterna_base_gl::{self as gl, Gl, GLuint};
 use std::ffi::c_void;
 
 /// Fixed attribute slots, bound by name before linking each program.

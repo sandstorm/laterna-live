@@ -9,7 +9,7 @@ use crate::ops::Registry;
 use crate::ops::gl::image_compose::effect::{blend_defines, DEFAULT_VERT, effect, no_pre, P, Spec, U};
 use crate::ops::gl::textures::texture::{filter_of, hdr_format, wrap_of};
 use crate::texture::{Filter, Texture, TextureEffect, Wrap};
-use crate::gl;
+use laterna_base_gl as gl;
 use std::cell::RefCell;
 use std::rc::Rc;
 

@@ -2,9 +2,9 @@
 //! AudioAnalyzer_v2 (FFT / waveform arrays). Audio node ports carry `audio::AudioNode`; see audio.rs
 //! for the device choice and the analyser maths.
 
-use crate::audio::AudioNode;
+use laterna_base_media::audio::AudioNode;
 use laterna_algo_spectrum::Analyser;
-use crate::audio;
+use laterna_base_media::audio;
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
 use crate::ops::func::P::*;
@@ -33,7 +33,7 @@ fn audio_input(b: &mut Builder, v3: bool) -> Box<dyn Op> {
         match ev {
             Ev::Loaded | Ev::Trigger(4) => {
                 let label = c.s(0);
-                input = crate::gl::without_turn(|| audio::input(&label));
+                input = laterna_base_gl::without_turn(|| audio::input(&label));
                 let g = gain(c);
                 c.setv(3, node_value(input.clone(), g));
                 c.set_bool(5, input.is_some());

@@ -68,7 +68,7 @@ use winit::keyboard::{Key, NamedKey};
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
 
-use crate::gl::{self, GLuint, Context, WindowSurface};
+use laterna_base_gl::{self as gl, GLuint, Context, WindowSurface};
 use laterna_base_gl::RenderTarget;
 use me::{MeHandle, MeSettings, MeSpec, Cmd, MakeOutputs};
 
@@ -988,7 +988,7 @@ impl Shell {
         }
         let flipped: Vec<u8> = px.chunks((mw * 4) as usize).rev().flatten().copied().collect();
         let file = dir.join(format!("snap_{}.png", self.snaps));
-        match std::fs::write(&file, crate::png::encode_rgba(mw as u32, mh as u32, &flipped)) {
+        match std::fs::write(&file, laterna_base_media::png::encode_rgba(mw as u32, mh as u32, &flipped)) {
             Ok(()) => self.say(format!("snap: {}", file.display())),
             Err(e) => self.say(format!("{}: {}", file.display(), e)),
         }

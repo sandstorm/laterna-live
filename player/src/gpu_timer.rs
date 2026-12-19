@@ -9,7 +9,7 @@
 
 use std::ffi::c_void;
 
-use crate::gl::{GLenum, GLint, GLuint, Gl, Context};
+use laterna_base_gl::{GLenum, GLint, GLuint, Gl, Context};
 
 const TIME_ELAPSED: GLenum = 0x88BF;
 const QUERY_COUNTER_BITS: GLenum = 0x8864;
@@ -39,7 +39,7 @@ impl Fns {
         if std::env::var("LATERNA_GPU_TIMING").is_ok_and(|v| v == "0") {
             return None;
         }
-        if !h.gl.string(crate::gl::EXTENSIONS).split_whitespace().any(|e| e == "GL_EXT_disjoint_timer_query") {
+        if !h.gl.string(laterna_base_gl::EXTENSIONS).split_whitespace().any(|e| e == "GL_EXT_disjoint_timer_query") {
             return None;
         }
         let p = |n: &str| Some(h.proc_address(n)).filter(|f| !f.is_null());
@@ -156,7 +156,7 @@ mod tests {
     /// Sampled: of 16 frames two are measured, and their results come in without waiting.
     #[test]
     fn sampled_ranges_report_without_waiting() {
-        let _gl = crate::gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let h = Context::new(64, 64).unwrap();
         let Some(mut t) = GpuTimers::new(&h, 2) else { return eprintln!("no timer queries here: skipped") };
         let g = &h.gl;

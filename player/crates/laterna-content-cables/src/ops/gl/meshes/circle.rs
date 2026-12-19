@@ -5,7 +5,7 @@ use crate::engine::{Builder, Engine, MAX_CELLS, Op, PortId, Value};
 use crate::glm::DEG2RAD;
 use crate::ops::Registry;
 use crate::ops::gl::meshes::common::{rebuild_mesh, rebuild_mesh_allow_empty};
-use crate::gl;
+use laterna_base_gl as gl;
 use std::rc::Rc;
 
 // ---------------------------------------------------------------------------------------------

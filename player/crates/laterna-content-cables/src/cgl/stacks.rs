@@ -2,7 +2,7 @@
 //! matrix stacks, and the GL state it tracks to skip redundant calls.
 
 use super::*;
-use crate::gl::{self, GLuint};
+use laterna_base_gl::{self as gl, GLuint};
 use crate::glm::{self, Mat4, Vec3};
 
 /// GL state the context tracks to skip redundant calls.

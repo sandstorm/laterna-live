@@ -218,14 +218,14 @@ impl FontDb {
             return font;
         }
         // (reads files)
-        let faces = crate::gl::without_turn(system_faces);
+        let faces = laterna_base_gl::without_turn(system_faces);
         let face = candidates.iter().find_map(|c| {
             faces
                 .iter()
                 .filter(|f| &f.family == c)
                 .min_by_key(|f| (f.italic, (f.weight as i32 - weight as i32).abs()))
         });
-        let font = face.and_then(|f| crate::gl::without_turn(|| LoadedFont::load(&f.path)).ok());
+        let font = face.and_then(|f| laterna_base_gl::without_turn(|| LoadedFont::load(&f.path)).ok());
         self.loaded.insert(key, font.clone());
         font
     }
@@ -238,7 +238,7 @@ impl FontDb {
     /// document.fonts.add(new FontFace(family, url)): the file (.ttf/.otf/.woff) becomes
     /// available under `family`, whatever names the font itself carries.
     pub fn register(&mut self, family: &str, path: &Path) -> Result<(), String> {
-        let font = crate::gl::without_turn(|| LoadedFont::load(path))?;
+        let font = laterna_base_gl::without_turn(|| LoadedFont::load(path))?;
         let fam = family.trim().to_lowercase();
         self.registered.retain(|(n, _)| *n != fam);
         self.registered.push((fam, font));

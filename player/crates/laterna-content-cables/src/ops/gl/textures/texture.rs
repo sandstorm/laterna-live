@@ -37,7 +37,7 @@ struct Pending {
     name: String,
     filter: Filter,
     wrap: Wrap,
-    image: std::sync::mpsc::Receiver<Result<crate::image::Rgba, String>>,
+    image: std::sync::mpsc::Receiver<Result<laterna_base_media::image::Rgba, String>>,
 }
 
 pub fn texture_v3(b: &mut Builder) -> Box<dyn Op> {
@@ -121,8 +121,8 @@ pub fn resolve_asset(e: &Engine, name: &str) -> Option<PathBuf> {
 /// An encoded image (PNG, JPEG, WebP) as the rows and colours CGL.Texture.initTexture uploads: GL's first row is the
 /// bottom one, so images are flipped unless `flip` (UNPACK_FLIP_Y_WEBGL when !flip), colours premultiplied with
 /// `premultiply` (UNPACK_PREMULTIPLY_ALPHA_WEBGL).
-pub(crate) fn decode(bytes: &[u8], flip: bool, premultiply: bool) -> Result<crate::image::Rgba, String> {
-    let mut img = crate::image::decode(bytes)?;
+pub(crate) fn decode(bytes: &[u8], flip: bool, premultiply: bool) -> Result<laterna_base_media::image::Rgba, String> {
+    let mut img = laterna_base_media::image::decode(bytes)?;
     let (w, h) = (img.width as usize, img.height as usize);
     if !flip {
         let row = w * 4;
@@ -143,7 +143,7 @@ pub(crate) fn decode(bytes: &[u8], flip: bool, premultiply: bool) -> Result<crat
     Ok(img)
 }
 
-pub(crate) fn upload(e: &mut Engine, img: &crate::image::Rgba, filter: Filter, wrap: Wrap) -> std::rc::Rc<Texture> {
+pub(crate) fn upload(e: &mut Engine, img: &laterna_base_media::image::Rgba, filter: Filter, wrap: Wrap) -> std::rc::Rc<Texture> {
     let tex = Texture::new(&e.cgl.gl, img.width as i32, img.height as i32, filter, wrap, PixelFormat::Rgba8, Some(&img.data));
     e.cgl.state.vao = 0;
     tex
@@ -167,7 +167,7 @@ impl TextureFile {
         let flip = e.bool(self.flip);
         let read = move || std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| decode(&b, flip, premultiply));
         if !e.background_loading {
-            let img = crate::gl::without_turn(read);
+            let img = laterna_base_gl::without_turn(read);
             return self.show(e, name, filter, wrap, img);
         }
         if self.pending.is_some() {
@@ -185,7 +185,7 @@ impl TextureFile {
     }
 
     /// The decoded file `name` on the outputs.
-    fn show(&mut self, e: &mut Engine, name: String, filter: Filter, wrap: Wrap, img: Result<crate::image::Rgba, String>) {
+    fn show(&mut self, e: &mut Engine, name: String, filter: Filter, wrap: Wrap, img: Result<laterna_base_media::image::Rgba, String>) {
         let img = match img {
             Ok(i) => i,
             Err(err) => {

@@ -292,7 +292,7 @@ impl GltfMaterial {
         }
         if set_gl_states {
             // CULL_MODES[CULL_BACK] = gl.BACK; CULL_MODES[CULL_NONE] is no face
-            m.which_face = if m.double_sided { 0 } else { crate::gl::BACK };
+            m.which_face = if m.double_sided { 0 } else { laterna_base_gl::BACK };
         }
         m
     }

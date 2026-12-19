@@ -1,4 +1,4 @@
-//! Ops.Gl.Textures.VideoTexture_v4: a video file as a texture (decoding: crate::video, FFmpeg).
+//! Ops.Gl.Textures.VideoTexture_v4: a video file as a texture (decoding: laterna_base_media::video, FFmpeg).
 //!
 //! The browser plays the <video> element on the wall clock once it can; here the video runs on the patch clock
 //! (`Engine::now`, the same clock as the patch's timers and animations), from when `play` turned on, at `speed`,
@@ -9,7 +9,7 @@
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
-use crate::video::Video;
+use laterna_base_media::video::Video;
 use std::rc::Rc;
 
 pub struct VideoTexture {

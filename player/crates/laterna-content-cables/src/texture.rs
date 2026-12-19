@@ -1,7 +1,7 @@
 //! CGL.Texture and CGL.TextureEffect (image composition), following cgl_texture.js and
 //! cgl_textureeffect.js.
 
-use crate::gl::{self, Gl, GLuint};
+use laterna_base_gl::{self as gl, Gl, GLuint};
 use std::ffi::c_void;
 use std::rc::Rc;
 

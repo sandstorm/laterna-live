@@ -929,9 +929,9 @@ fn test_pattern(
             let rgba: Vec<u8> = bgra.chunks(4).flat_map(|p| [p[2], p[1], p[0], 255]).collect();
             let keyimg: Vec<u8> = bgra.chunks(4).flat_map(|p| [p[3], p[3], p[3], 255]).collect();
             let base = format!("{}/decklink-test-{}", dir, n);
-            std::fs::write(format!("{}-fill.png", base), crate::png::encode_rgba(w as u32, h as u32, &rgba)).map_err(|e| e.to_string())?;
+            std::fs::write(format!("{}-fill.png", base), laterna_base_media::png::encode_rgba(w as u32, h as u32, &rgba)).map_err(|e| e.to_string())?;
             if !key.is_empty() {
-                std::fs::write(format!("{}-key.png", base), crate::png::encode_rgba(w as u32, h as u32, &keyimg)).map_err(|e| e.to_string())?;
+                std::fs::write(format!("{}-key.png", base), laterna_base_media::png::encode_rgba(w as u32, h as u32, &keyimg)).map_err(|e| e.to_string())?;
             }
         }
         let note = format!("(simulated: pattern written to {}/decklink-test-*.png)", dir);

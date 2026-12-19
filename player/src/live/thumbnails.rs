@@ -166,12 +166,12 @@ fn shot(exe: &Path, patch: &Path, (w, h): (i32, i32), stop: &AtomicBool) -> Resu
             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
         }
     };
-    let pictures: Vec<Picture> = FRAMES.iter().filter_map(|f| std::fs::read(out.join(format!("frame_{:04}.png", f))).ok()).filter_map(|b| crate::image::decode(&b).ok()).map(|i| small(i.width, i.height, &i.data)).collect();
+    let pictures: Vec<Picture> = FRAMES.iter().filter_map(|f| std::fs::read(out.join(format!("frame_{:04}.png", f))).ok()).filter_map(|b| laterna_base_media::image::decode(&b).ok()).map(|i| small(i.width, i.height, &i.data)).collect();
     let _ = std::fs::remove_dir_all(&out);
     // (too slow for all of them: what there is)
     let best = pictures.into_iter().map(|p| (contrast(&p), p)).max_by(|a, b| a.0.total_cmp(&b.0));
     match (best, ended) {
-        (Some((c, p)), _) if c > 2.0 => Ok(crate::png::encode_rgba(p.0, p.1, &p.2)),
+        (Some((c, p)), _) if c > 2.0 => Ok(laterna_base_media::png::encode_rgba(p.0, p.1, &p.2)),
         (_, Err(why)) => Err(why.into()),
         _ => Err("black".into()),
     }

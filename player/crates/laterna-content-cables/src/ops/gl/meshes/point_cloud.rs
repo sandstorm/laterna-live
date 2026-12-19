@@ -5,7 +5,7 @@ use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
 use crate::ops::gl::geometry::{array, drop_mesh, new_mesh};
 use crate::shadermod::{ModuleDef, ShaderModifier};
-use crate::gl;
+use laterna_base_gl as gl;
 use std::rc::Rc;
 
 // Ops.Gl.Meshes.PointCloudFromArray (v1, v2) -----------------------------------------------------
@@ -294,7 +294,7 @@ impl PointCloudFromTexture {
         if self.num_verts > 0 {
             let mut mesh = Mesh::new(&e.cgl.gl, &geom);
             e.cgl.state.vao = 0;
-            mesh.prim = Some(crate::gl::POINTS);
+            mesh.prim = Some(laterna_base_gl::POINTS);
             self.mesh = Some(mesh);
         }
         if self.mesh.is_none() {

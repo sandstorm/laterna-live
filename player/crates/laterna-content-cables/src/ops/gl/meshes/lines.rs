@@ -5,7 +5,7 @@ use crate::engine::{Builder, Engine, MAX_CELLS, Op, PortId, Value};
 use crate::ops::Registry;
 use crate::ops::gl::geometry::{array, drop_mesh, new_mesh};
 use crate::ops::gl::meshes::common::{GL3_LINES, rebuild_mesh};
-use crate::gl;
+use laterna_base_gl as gl;
 use std::rc::Rc;
 
 // Ops.Gl.Meshes.SimpleSpline_v2 ----------------------------------------------------------------------

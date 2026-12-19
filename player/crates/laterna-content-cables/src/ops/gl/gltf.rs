@@ -260,7 +260,7 @@ impl GltfSceneV4 {
         };
         let parsed = match crate::ops::gl::textures::texture::resolve_asset(e, &name) {
             None => Err(format!("file not found: {}", name)),
-            Some(path) => crate::gl::without_turn(|| std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| Gltf::parse(&b, opts))),
+            Some(path) => laterna_base_gl::without_turn(|| std::fs::read(&path).map_err(|err| err.to_string()).and_then(|b| Gltf::parse(&b, opts))),
         };
         // v5: the materials' textures (GltfTexture: ImageBitmap, flipped, anisotropic 4), loaded before
         // finishLoading continues (gltf.loadingTextures)
@@ -926,7 +926,7 @@ impl Op for GltfTextureV2 {
 
 /// An encoded image as an RGBA8 texture (see `decode`). Returns (texture, w, h).
 pub fn image_texture(e: &mut Engine, bytes: &[u8], filter: Filter, wrap: Wrap, flip: bool, premultiply: bool) -> Result<(std::rc::Rc<Texture>, usize, usize), String> {
-    let img = crate::gl::without_turn(|| decode(bytes, flip, premultiply))?;
+    let img = laterna_base_gl::without_turn(|| decode(bytes, flip, premultiply))?;
     Ok((upload(e, &img, filter, wrap), img.width as usize, img.height as usize))
 }
 

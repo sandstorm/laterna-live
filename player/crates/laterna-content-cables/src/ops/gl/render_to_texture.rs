@@ -5,7 +5,8 @@ use crate::ops::Registry;
 use crate::ops::gl::framebuffer::Framebuffer2;
 use crate::ops::gl::textures::texture::hdr_format;
 use crate::texture::{Filter, PixelFormat, Wrap};
-use crate::{gl, glm};
+use crate::glm;
+use laterna_base_gl as gl;
 use std::cell::RefCell;
 use std::rc::Rc;
 

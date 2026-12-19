@@ -5,7 +5,7 @@
 //! shader stack), `stacks` (state and matrix stacks), this file (frame start/end, textures, texture effects,
 //! drawing).
 
-use crate::gl::{self, Gl, GLuint};
+use laterna_base_gl::{self as gl, Gl, GLuint};
 use crate::glm::{self, Mat4};
 
 mod geometry;
