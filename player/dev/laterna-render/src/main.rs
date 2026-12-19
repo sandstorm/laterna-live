@@ -1,6 +1,6 @@
 //! laterna-render: Laterna Live's development binary. Renders frames of a cables patch, an ISF or a Shadertoy shader
 //! to PNG on the protocol clock (docs/protocol.md), times frames, lists the ported ops. Callers: the conformance
-//! harness, the switcher's thumbnails (live/thumbnails.rs starts it from the folder of the running `laterna`), tutorial
+//! harness, the switcher's thumbnails (thumbnails.rs starts it from the folder of the running `laterna`), tutorial
 //! stills, ProRes renders, the corpus op table. It links only the content crates, not the switcher.
 
 use clap::{Args, Parser, Subcommand};

@@ -80,6 +80,58 @@ pub mod testing {
         }
     }
 
+    /// What a `MemoryConfig` was given to save.
+    #[derive(Clone, Debug, Default, PartialEq)]
+    pub struct Saved {
+        pub routes: Option<Vec<Route>>,
+        pub windows: Map<String, Value>,
+        pub fps: Option<f64>,
+        pub mes: Option<Value>,
+    }
+
+    /// Keeps a configuration in memory: `read` gives what it was made with, `saved` what was saved since.
+    pub struct MemoryConfig {
+        config: ShowConfig,
+        saved: Mutex<Saved>,
+    }
+
+    impl MemoryConfig {
+        pub fn new(config: ShowConfig) -> MemoryConfig {
+            MemoryConfig { config, saved: Default::default() }
+        }
+
+        pub fn saved(&self) -> Saved {
+            self.saved.lock().clone()
+        }
+    }
+
+    impl ConfigStore for MemoryConfig {
+        fn read(&self) -> Result<ShowConfig, String> {
+            Ok(self.config.clone())
+        }
+        fn mes(&self) -> Option<Value> {
+            let mes: Vec<Value> = self.config.mes.iter().map(|m| serde_json::json!({"name": m.name, "keys": m.config.keys, "fps": m.config.fps})).collect();
+            Some(serde_json::json!({"fps": self.config.fps, "mes": mes}))
+        }
+        fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
+            let mut s = self.saved.lock();
+            s.routes = Some(routes.to_vec());
+            s.windows.extend(windows.clone());
+            Ok(())
+        }
+        fn save_fps(&self, fps: f64) -> Result<(), String> {
+            self.saved.lock().fps = Some(fps);
+            Ok(())
+        }
+        fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String> {
+            self.saved.lock().mes = Some(mes.clone());
+            Ok(vec![])
+        }
+        fn take_back(&self) -> Result<bool, String> {
+            Ok(self.saved.lock().mes.take().is_some())
+        }
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;

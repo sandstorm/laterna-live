@@ -1,18 +1,17 @@
-//! `live --measure [seconds]`: every patch of the show goes on air for a moment, one after the other, and is measured
+//! A measuring run: every scene of the show goes on air for a moment, one after the other, and is measured
 //! under the show's real conditions (its ME, outputs and window); then a table, the worst first. The last program /
-//! preview / SEL are neither used nor changed, and operator actions are ignored meanwhile (Q twice ends it early).
+//! preview / SEL are neither used nor changed, and operator actions are ignored meanwhile (ending the switcher ends it early).
 //!
 //! The same patch goes on preview too (the same running copy), so nothing else renders. The first second and a half on
 //! air does not count (shaders compile, files load). A patch that dropped frames is measured again at the end: if it
 //! runs then, something else was in its way (the start, another program).
 
 use std::fmt::Write;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use laterna_core::catalog::Scene;
-use laterna_core::command::{MeCommand, SceneId};
-use laterna_core::snapshot::Snapshot;
+use crate::catalog::Scene;
+use crate::command::{MeCommand, SceneId};
+use crate::snapshot::Snapshot;
 use laterna_algo_frametime::{Cost, Load};
 
 const SETTLE: Duration = Duration::from_millis(1500);
@@ -23,8 +22,6 @@ pub struct Settings {
     pub each: u64,
     /// only patches whose id contains one of these
     pub only: Vec<String>,
-    /// the table goes here too
-    pub out: Option<PathBuf>,
 }
 
 /// A second of a patch on air.
@@ -156,7 +153,7 @@ impl Measure {
         }
     }
 
-    /// The table; also written to the file asked for. `about`: the conditions, for its first line.
+    /// The table. `about`: the conditions, for its first line.
     pub fn report(&mut self, about: &str) -> String {
         self.rows.sort_by(|a, b| b.badness().total_cmp(&a.badness()));
         let wide = self.rows.iter().map(|r| r.id.chars().count()).max().unwrap_or(0).max(5);
@@ -169,17 +166,6 @@ impl Measure {
             }
             if !r.cause.is_empty() {
                 let _ = writeln!(t, "{:wide$}    {}", "", r.cause.replace(&format!("{} ", r.id), ""));
-            }
-        }
-        if let Some(f) = &self.settings.out {
-            let dir = f.parent().filter(|d| !d.as_os_str().is_empty());
-            match dir.map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(f, &t)) {
-                Ok(()) => {
-                    let _ = writeln!(t, "\nwritten to {}", f.display());
-                }
-                Err(e) => {
-                    let _ = writeln!(t, "\n{}: {}", f.display(), e);
-                }
             }
         }
         t
@@ -234,34 +220,6 @@ impl Row {
     }
 }
 
-impl super::Shell {
-    /// A measuring run's next move; it alone switches.
-    pub(super) fn measure_step(&mut self) {
-        let Some(m) = self.measure.as_mut() else { return };
-        let me = m.me;
-        match m.step(&self.owner.handle().snapshot()) {
-            Next::Wait => {}
-            Next::Command(c) => self.me_command(me, c),
-            Next::Say(s) => log::info!("{}", s),
-            Next::Done => self.quit = true,
-        }
-    }
-
-    /// The end of a measuring run, also an early one: its table.
-    pub(super) fn measure_report(&mut self) {
-        let (Some(mut m), Some(r)) = (self.measure.take(), &self.running) else { return };
-        let b = &r.mes[m.me];
-        let v = b.h.view.lock().clone();
-        let _turn = r.gl.turn();
-        let window = match &b.out {
-            Some(o) if o.visible => format!("output window {}", if o.window.fullscreen().is_some() { "fullscreen" } else { "(not fullscreen)" }),
-            _ => "no output window".into(),
-        };
-        let about = format!("{} {}x{}, {:.1} ms a frame ({:.0}/s), {}, {}", b.h.name, b.h.frames.width, b.h.frames.height, v.pace_ms, 1000.0 / v.pace_ms.max(0.001), window, r.gl.gl.string(laterna_base_gl::RENDERER));
-        println!("\n{}", m.report(&about));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,10 +228,9 @@ mod tests {
     fn the_worst_comes_first() {
         let s = |dropped, ms, cpu| Sample { fps: 50.0, dropped, cost: Cost { mean_ms: ms, cpu_ms: cpu, ..Default::default() }, load: Load { patch: ms / 20.0, mixer: 0.1, gpu: None } };
         let row = |id: &str, result| Row { id: id.into(), result, cause: String::new(), first: None };
-        let out = std::env::temp_dir().join(format!("cn-measure-{}/a/t.txt", std::process::id()));
         let mut m = Measure {
             me: 0,
-            settings: Settings { each: 2, only: vec![], out: Some(out.clone()) },
+            settings: Settings { each: 2, only: vec![] },
             ids: vec![String::new(); 4],
             patches: 4,
             at: 4,
@@ -293,7 +250,5 @@ mod tests {
         assert_eq!(order, ["broken", "drops", "full", "light"], "{}", t);
         let drops = t.lines().find(|l| l.starts_with("drops")).unwrap();
         assert!(drops.contains("NO") && drops.contains("2.0") && drops.contains("waiting"), "{}", drops);
-        assert!(std::fs::read_to_string(&out).unwrap().starts_with("STAGE"));
-        let _ = std::fs::remove_dir_all(out.parent().unwrap().parent().unwrap());
     }
 }

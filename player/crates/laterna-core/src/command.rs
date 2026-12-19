@@ -137,6 +137,10 @@ pub enum OutputCommand {
     ShowRate(MeId),
     /// the DeckLink wizard: what it shows now (the wizard's questions are JSON)
     Setup(SetupRequest, Reply<Value>),
+    /// the ME's output window is open, or hidden, now (the `Windows` port's answer)
+    WindowShown(MeId, bool),
+    /// the displays connected now, in the order `WindowCommand::Show` counts them
+    Displays(Vec<String>),
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]

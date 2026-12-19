@@ -1,48 +1,19 @@
-//! What to look at when the show hangs: the log in a file (the last runs', with the time of each line), and a thread
-//! that says which ME or window no longer gets anywhere, and where it stopped.
-//!
-//! The files: ~/Library/Logs/laterna/live.log (macOS), ~/.local/state/laterna/live.log (Linux); the runs
-//! before it are live.1.log to live.5.log.
+//! A thread that says which ME or window no longer gets anywhere, and where it stopped; and which scene takes long to
+//! load.
 
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
-use super::me::MeView;
+use crate::me::MeView;
 use laterna_algo_frametime::Stage;
 
-const KEPT: usize = 5;
 /// No frame for this long: it hangs.
 const HANGS: Duration = Duration::from_secs(3);
 /// A patch that loads for this long is said to.
 const LOADS_LONG: Duration = Duration::from_secs(10);
-
-fn folder() -> Option<PathBuf> {
-    let home = PathBuf::from(std::env::var_os("HOME")?);
-    Some(if cfg!(target_os = "macos") { home.join("Library/Logs/laterna") } else { home.join(".local/state/laterna") })
-}
-
-/// The logger from now on: the lines of laterna's own crates to the terminal and, with `file`, to this run's file
-/// (its path, if it can be written).
-pub fn install(file: bool) -> Option<PathBuf> {
-    let (file, path) = file.then(open_log).flatten().unzip();
-    let _ = laterna_base_log::install(laterna_base_log::Settings { keep: 200, only: "laterna", stderr: true, file, ..Default::default() });
-    path
-}
-
-/// This run's file, the runs before renamed.
-fn open_log() -> Option<(std::fs::File, PathBuf)> {
-    let dir = folder()?;
-    std::fs::create_dir_all(&dir).ok()?;
-    let name = |k: usize| dir.join(if k == 0 { "live.log".into() } else { format!("live.{}.log", k) });
-    for k in (0..KEPT).rev() {
-        let _ = std::fs::rename(name(k), name(k + 1));
-    }
-    Some((std::fs::File::create(name(0)).ok()?, name(0)))
-}
 
 /// Something that should get somewhere all the time.
 pub struct Watched {

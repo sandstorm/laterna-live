@@ -1,4 +1,4 @@
-//! Window helpers of the switcher (live/): the event loop, the native handles ANGLE draws into, plain output windows.
+//! Window helpers of the window shell (shell/): the event loop, the native handles ANGLE draws into, plain output windows.
 //! macOS: ANGLE (Metal) draws into the view's CALayer. Linux: X11 (Wayland sessions run it through XWayland).
 
 use std::ffi::c_void;

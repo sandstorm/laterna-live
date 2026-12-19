@@ -1,7 +1,6 @@
 //! The MEs set up from the Outputs page: added, removed, renamed, another size, other keys. They go into show.json
-//! (laterna-core's `ConfigStore`) and the
-//! switcher starts again with them (frame buffers, threads and the controller all hang on the MEs). If it does not
-//! start with the new ones, it goes back to the old show.json.
+//! (laterna-core's `ConfigStore`) and the switcher starts again with them (frame buffers, threads and the controller
+//! all hang on the MEs). If it does not start with the new ones, it goes back to the old show.json.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

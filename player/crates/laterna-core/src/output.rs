@@ -1,10 +1,11 @@
 //! The ports where finished frames go. An `Output` gets a framebuffer of its context after each frame (an ME's feed it
 //! is routed to; GL rows bottom-up): GPU outputs copy it on the GPU, the rest read pixels back. An `OutputFactory`
 //! opens the outputs of routes; `OutputError` says what may be done about one that fails. `DisplayRefreshes` waits
-//! for an output window's display.
+//! for an output window's display; `Windows` opens and moves the output windows.
 
 use laterna_base_gl::{OffscreenGlContext, GLuint};
 
+use crate::command::WindowCommand;
 use crate::route::Route;
 
 /// What went wrong with an output, and so what the ME does about it.
@@ -80,6 +81,34 @@ pub trait DisplayRefreshes {
 /// the one that waits. None where that is not
 /// possible.
 pub type OpenRefreshes = fn(display: u32) -> Option<Box<dyn DisplayRefreshes>>;
+
+/// The MEs' output windows and the multiview window, which live on the window system's thread: asked from here, they
+/// answer with `OutputCommand::WindowShown` and `OutputCommand::Displays` once they are done.
+pub trait Windows: Send + Sync {
+    /// ME `me`'s output window opened, hidden or moved (`WindowCommand`).
+    fn window(&self, me: usize, w: WindowCommand);
+    /// The multiview window floats above the others, or not.
+    fn on_top(&self, on: bool);
+    /// The display of ME `me`'s output window to a refresh rate that fits `fps`.
+    fn display_rate(&self, me: usize, fps: f64);
+    /// ME `me` runs at `fps` from now on: the display its output window is fullscreen on follows.
+    fn fps(&self, me: usize, fps: f64);
+    /// How often the display of ME `me`'s output window refreshes, Hz (0: no window, or not known).
+    fn refresh_hz(&self, me: usize) -> f64;
+}
+
+/// No windows (a show that runs without a screen).
+pub struct NoWindows;
+
+impl Windows for NoWindows {
+    fn window(&self, _: usize, _: WindowCommand) {}
+    fn on_top(&self, _: bool) {}
+    fn display_rate(&self, _: usize, _: f64) {}
+    fn fps(&self, _: usize, _: f64) {}
+    fn refresh_hz(&self, _: usize) -> f64 {
+        0.0
+    }
+}
 
 /// Threads closing failed outputs.
 static RETIRING: parking_lot::Mutex<Vec<std::thread::JoinHandle<()>>> = parking_lot::Mutex::new(Vec::new());

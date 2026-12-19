@@ -1,0 +1,91 @@
+//! What runs beside the switcher once it does: the control page with the editor, the controller, the sound input,
+//! the thumbnails. Each is stopped (and joined) when its guard is dropped, in the reverse order of their start.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use laterna_control_apc as apc;
+use laterna_control_web as web;
+use laterna_core::show::Show;
+use laterna_core::switcher::Switcher;
+
+/// Guards of what runs, dropped in reverse order.
+#[derive(Default)]
+pub struct Workers(Vec<Box<dyn std::any::Any>>);
+
+impl Workers {
+    pub fn start<T: 'static>(&mut self, guard: T) {
+        self.0.push(Box::new(guard));
+    }
+}
+
+impl Drop for Workers {
+    fn drop(&mut self) {
+        while let Some(w) = self.0.pop() {
+            drop(w);
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Surfaces {
+    pub workers: Workers,
+    /// http://127.0.0.1:<port> and the PIN (the editor in a browser here)
+    pub local_web: Option<(String, String)>,
+}
+
+pub struct Settings {
+    /// the show's folder: the editor's root, images, thumbnails
+    pub root: PathBuf,
+    /// the web page on this address; None: off
+    pub web: Option<String>,
+    /// --pin (remembered); else the remembered one, or a random one the first time
+    pub pin: Option<String>,
+    /// the editor in the web page
+    pub edit: bool,
+    /// thumbnails are made (not in a measuring run)
+    pub thumbnails: bool,
+    /// the Outputs page's changes are saved (there is a show.json)
+    pub saves: bool,
+    /// the DeckLink devices there are: (index, name, output modes), for the Outputs page
+    pub devices: fn() -> Vec<(String, String, Vec<String>)>,
+}
+
+/// Fails if another show still has the web page's port.
+pub fn check(s: &Settings) -> Result<(), String> {
+    s.web.as_ref().map_or(Ok(()), |addr| web::port_free(addr, Duration::from_secs(8)))
+}
+
+/// Starts them for `switcher` (of `show`).
+pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
+    let mut out = Surfaces::default();
+    out.workers.start(crate::beat_listener::listen(show.beat.clone()));
+    out.workers.start(apc::start(switcher.handle()));
+    let Some(addr) = s.web else { return out };
+    let editor: Option<web::Fallback> = if s.edit {
+        let native = laterna_content_cables::ops::registry().keys().map(|k| k.to_string()).collect();
+        match laterna_control_editor::Backend::new(&s.root, native, crate::paths::config_file("editor-settings.json"), switcher.handle()) {
+            Ok(b) => Some(Box::new(move |req| b.handle(req))),
+            Err(e) => {
+                log::warn!("editor off: {}", e);
+                None
+            }
+        }
+    } else {
+        None
+    };
+    if s.edit && s.thumbnails {
+        let sizes = switcher.mes().iter().map(|m| (m.name.clone(), (m.frames.width, m.frames.height))).collect();
+        out.workers.start(crate::thumbnails::start(s.root.clone(), sizes, switcher.handle()));
+    }
+    let pin = web::persistent_pin(s.pin, crate::paths::config_file("switcher-pin"));
+    let config = web::Config { addr, pin: pin.clone(), root: s.root, editor, devices: s.devices, syphon: cfg!(all(target_os = "macos", feature = "syphon")), saves: s.saves };
+    match web::start(config, switcher.handle()) {
+        Ok((url, port)) => {
+            log::info!("control: {}   (browser / iPad; the PIN is in the address)", url);
+            out.local_web = Some((format!("http://127.0.0.1:{}", port), pin));
+        }
+        Err(e) => log::warn!("web page off: {}", e),
+    }
+    out
+}

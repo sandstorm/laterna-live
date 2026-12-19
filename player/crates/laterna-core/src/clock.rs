@@ -115,6 +115,28 @@ impl Clock {
     }
 }
 
+/// The internal show clock's thread, while no ME drives the clock: stopped and joined when dropped.
+pub struct ClockThread {
+    thread: Option<std::thread::JoinHandle<()>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl ClockThread {
+    pub fn start(clock: &Arc<Clock>, fps: f64) -> ClockThread {
+        let stop = Arc::new(AtomicBool::new(false));
+        ClockThread { thread: Some(clock.run_internal(fps, stop.clone())), stop }
+    }
+}
+
+impl Drop for ClockThread {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

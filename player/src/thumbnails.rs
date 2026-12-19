@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use laterna_core::catalog::{Catalog, Scene};
+use laterna_core::catalog::Scene;
 use laterna_core::handle::Handle;
 use laterna_core::snapshot::MeView;
 
@@ -48,10 +48,10 @@ impl Drop for Thumbnails {
 }
 
 /// `mes`: the MEs' names and sizes; `show`: what they are doing.
-pub fn start(catalog: Arc<Catalog>, root: PathBuf, mes: Vec<(String, (i32, i32))>, show: Handle) -> Thumbnails {
+pub fn start(root: PathBuf, mes: Vec<(String, (i32, i32))>, show: Handle) -> Thumbnails {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
-    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&catalog, &root, &mes, &show, &st)).ok();
+    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&root, &mes, &show, &st)).ok();
     Thumbnails { stop, thread }
 }
 
@@ -93,13 +93,14 @@ fn gave_none(patch: &Path) -> bool {
     matches!((time(&patch.with_file_name(NONE)), time(patch)), (Some(none), Some(patch)) if none >= patch)
 }
 
-fn run(catalog: &Catalog, root: &Path, mes: &[(String, (i32, i32))], show: &Handle, stop: &AtomicBool) {
+fn run(root: &Path, mes: &[(String, (i32, i32))], show: &Handle, stop: &AtomicBool) {
     // laterna-render, next to this executable (laterna:build puts both into target/release)
     let Some(exe) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("laterna-render"))) else { return };
     if !wait(AFTER, stop) {
         return;
     }
-    let todo: Vec<Scene> = catalog.scenes().iter().filter(|e| !has_screenshot(&root.join(&e.id)) && !gave_none(&e.file)).cloned().collect();
+    let snapshot = show.snapshot();
+    let todo: Vec<Scene> = snapshot.scenes.iter().filter(|e| !has_screenshot(&root.join(&e.id)) && !gave_none(&e.file)).cloned().collect();
     if todo.is_empty() {
         return;
     }
@@ -109,7 +110,7 @@ fn run(catalog: &Catalog, root: &Path, mes: &[(String, (i32, i32))], show: &Hand
         if !wait_quiet(show, stop) {
             return;
         }
-        let size = size_for(&catalog.groups()[e.group].folder, mes);
+        let size = size_for(&snapshot.groups[e.group].folder, mes);
         match shot(&exe, &e.file, size, stop).and_then(|png| {
             let dir = root.join(&e.id);
             // (the editor may have saved one meanwhile)

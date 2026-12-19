@@ -40,6 +40,11 @@ pub fn pair() -> (Handle, Owner) {
 }
 
 impl Owner {
+    /// The next command, waiting for it at most `d`.
+    pub fn wait(&self, d: std::time::Duration) -> Option<Command> {
+        self.commands.recv_timeout(d).ok()
+    }
+
     /// The commands sent since the last call.
     pub fn commands(&self) -> TryIter<'_, Command> {
         self.commands.try_iter()

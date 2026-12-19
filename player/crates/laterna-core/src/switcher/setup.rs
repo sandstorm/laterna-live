@@ -1,6 +1,7 @@
-//! The DeckLink wizard (laterna_io_decklink::wizard) on the Outputs page. While it runs the card is its own: every DeckLink
-//! output of the show is closed. At the end its outputs are applied, or the routing from before comes back: on cancel,
-//! on an error, and when no page has shown the wizard for a while (a closed tab must not keep the outputs off).
+//! A DeckLink setup wizard (the `Wizard` port) asking its questions through `SetupRequest`s. While it runs the card
+//! is its own: every DeckLink output of the show is closed. At the end its outputs are applied, or the routing from
+//! before comes back: on cancel, on an error, and when no page has shown the wizard for a while (a closed tab must
+//! not keep the outputs off).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
@@ -10,10 +11,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use super::me;
-use super::route::{describe, Feed, Route, Sink};
-use super::outputs::{put_routes, Outputs};
-use laterna_core::command::SetupRequest;
+use super::routing::{put_routes, Routing};
+use crate::command::SetupRequest;
+use crate::me;
+use crate::route::{describe, Feed, Route, Sink};
 
 /// Runs the wizard (with a simulated card): asks the page question by question; what the page chose at the end.
 pub type Wizard = fn(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String>;
@@ -110,7 +111,7 @@ impl Setup {
 }
 
 /// Starts the wizard in a thread of its own. `simulate`: a made-up card; nothing of the show changes.
-pub fn start(shared: &Arc<Outputs>, simulate: bool) -> Result<(), String> {
+pub fn start(shared: &Arc<Routing>, simulate: bool) -> Result<(), String> {
     let wizard = shared.wizard.ok_or("built without DeckLink")?;
     {
         let mut s = shared.setup.lock();
@@ -138,7 +139,7 @@ pub fn start(shared: &Arc<Outputs>, simulate: bool) -> Result<(), String> {
 }
 
 /// What the Outputs page asks of the wizard; the answer is what it shows now (or {"error"}).
-pub fn request(o: &Arc<Outputs>, req: SetupRequest) -> Value {
+pub fn request(o: &Arc<Routing>, req: SetupRequest) -> Value {
     match req {
         SetupRequest::Look => {}
         SetupRequest::Start { simulate } => {
@@ -156,7 +157,7 @@ fn is_card(r: &Route) -> bool {
     matches!(r.sink, Sink::DeckLink(_))
 }
 
-fn run(shared: &Outputs, wizard: Wizard, simulate: bool) -> Result<String, String> {
+fn run(shared: &Routing, wizard: Wizard, simulate: bool) -> Result<String, String> {
     let mes = &shared.mes;
     let old = shared.routes.lock().clone();
     let closes = !simulate && old.iter().any(is_card);
@@ -184,7 +185,7 @@ fn run(shared: &Outputs, wizard: Wizard, simulate: bool) -> Result<String, Strin
         let r = put_routes(shared, &routes, &Default::default());
         let error = r.error.clone().unwrap_or_default();
         match (r.error.is_none(), r.partly) {
-            (true, _) => Ok(if r.saved { "outputs on air, saved in show.json".to_string() } else { "outputs on air".to_string() }),
+            (true, _) => Ok(if r.saved { "outputs on air, saved".to_string() } else { "outputs on air".to_string() }),
             (_, true) => Ok(format!("applied in part: {}", error)),
             _ => Err(error),
         }
@@ -224,11 +225,11 @@ fn new_routes(old: &[Route], result: &Value) -> Result<Vec<Route>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::live::me::{Cmd, RoutePhase};
-    use crate::live::outputs::tests::outputs_with;
+    use crate::me::{Cmd, RoutePhase};
+    use crate::switcher::routing::tests::routing_with;
 
     /// An ME "A" that writes down each routing it gets, and a show with two DeckLink outputs and a Syphon one.
-    fn show(wizard: Wizard) -> (Arc<Outputs>, Arc<Mutex<Vec<String>>>) {
+    fn show(wizard: Wizard) -> (Arc<Routing>, Arc<Mutex<Vec<String>>>) {
         let (tx, rx) = std::sync::mpsc::channel();
         let got: Arc<Mutex<Vec<String>>> = Default::default();
         let g = got.clone();
@@ -242,7 +243,7 @@ mod tests {
                 }
             }
         });
-        let mut s = outputs_with("A", tx);
+        let mut s = routing_with("A", tx);
         s.wizard = Some(wizard);
         *s.routes.lock() = [json!({"decklink": "0:1080p50:fill"}), json!({"decklink": "Duo (4):1080p50:fill"}), json!({"syphon": "x"})]
             .iter()
@@ -251,7 +252,7 @@ mod tests {
         (Arc::new(s), got)
     }
 
-    fn until(shared: &Outputs, what: &str, f: impl Fn(&Value) -> bool) -> Value {
+    fn until(shared: &Routing, what: &str, f: impl Fn(&Value) -> bool) -> Value {
         let end = Instant::now() + Duration::from_secs(10);
         loop {
             let p = shared.setup.page();
@@ -272,20 +273,6 @@ mod tests {
         v["me"] = a["me"].clone();
         v["feed"] = a["feed"].clone();
         Ok(v)
-    }
-
-    /// The page's side for a test of outputs.html: LATERNA_SETUP_PIPE=1 cargo test page_pipe -- --ignored --nocapture; a request
-    /// per line in (as POST /api/setup), the answer per line out.
-    #[cfg(feature = "decklink")]
-    #[test]
-    #[ignore]
-    fn page_pipe() {
-        let (shared, got) = show(crate::decklink_wizard);
-        for line in std::io::stdin().lines().map_while(Result::ok) {
-            let v: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
-            println!("\n@{}", request(&shared, laterna_control_web::parse::setup_request(&v)));
-        }
-        println!("\n#{:?}", got.lock());
     }
 
     #[test]

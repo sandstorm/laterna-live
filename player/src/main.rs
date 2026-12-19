@@ -4,7 +4,15 @@
 //! are made by the laterna-render binary (player/dev/laterna-render), diagnostics are cargo examples (examples/).
 
 #[cfg(feature = "live")]
-mod live;
+mod shell;
+#[cfg(feature = "live")]
+mod surfaces;
+#[cfg(feature = "live")]
+mod logger;
+#[cfg(feature = "live")]
+mod restart;
+#[cfg(feature = "live")]
+mod thumbnails;
 mod png_sequence;
 mod content_kinds;
 #[cfg(feature = "live")]
@@ -22,7 +30,7 @@ mod window;
 mod display;
 mod paths;
 
-use laterna_content_cables::{engine, ops};
+use laterna_content_cables::engine;
 use laterna_base_media::audio;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -227,20 +235,11 @@ fn main() {
     }
 }
 
-fn measure_settings(each: u64, only: Vec<String>, out: Option<PathBuf>) -> live_measure::Settings {
-    live_measure::Settings { each, only: only.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(), out }
-}
+/// A measuring run: its settings, and the file its table goes to.
+type Measure = (laterna_core::switcher::measure::Settings, Option<PathBuf>);
 
-#[cfg(feature = "live")]
-use live::measure as live_measure;
-/// Without the switcher: what `laterna measure` would measure.
-#[cfg(not(feature = "live"))]
-mod live_measure {
-    pub struct Settings {
-        pub each: u64,
-        pub only: Vec<String>,
-        pub out: Option<std::path::PathBuf>,
-    }
+fn measure_settings(each: u64, only: Vec<String>, out: Option<PathBuf>) -> Measure {
+    (laterna_core::switcher::measure::Settings { each, only: only.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() }, out)
 }
 
 /// Math.random seed: --seed, else the clock (a browser's Math.random differs on every load).
@@ -254,9 +253,9 @@ fn decklink_specs(v: &[String]) -> Vec<&str> {
     v.iter().flat_map(|s| s.split(',')).map(|s| s.trim()).filter(|s| !s.is_empty()).collect()
 }
 
-/// The switcher (live/): the MEs of <dir>/show.json, or one ME over a folder; `measure`: `laterna measure`.
+/// The switcher: the MEs of <dir>/show.json, or one ME over a folder; `measure`: `laterna measure`.
 #[cfg_attr(not(feature = "live"), allow(unused_variables))]
-fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settings>) -> Result<(), String> {
+fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(), String> {
     #[cfg(feature = "live")]
     {
         seed_random(f.seed);
@@ -282,9 +281,9 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
                 let window = (f.fullscreen || f.output_window).then_some((f.display, f.fullscreen));
                 let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
                 let flags = me_flags(f);
-                let routes = live::route::from_flags(&name, &flags);
+                let routes = laterna_core::route::from_flags(&name, &flags);
                 let group = laterna_core::show_config::Group { name: name.clone(), folder: folder.clone(), restart: None };
-                let me = live::me::MeSpec { name, folder: Some(folder.clone()), config: live::me::MeConfig::from_flags(&flags)?, routes, window };
+                let me = laterna_core::me::MeSpec { name, folder: Some(folder.clone()), config: laterna_core::me::MeConfig::from_flags(&flags)?, routes, window };
                 (folder, laterna_core::show_config::ShowConfig { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None, keep_display_mode: false })
             }
         };
@@ -296,41 +295,64 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
             Some(a) if a.contains(':') => Some(a.to_string()),
             Some(p) => Some(format!("0.0.0.0:{}", p)),
         };
-        let opts = live::Options {
-            mes: sh.mes,
-            groups: sh.groups,
-            clock: f.clock.clone().or(sh.clock),
-            root,
-            make_outputs: std::sync::Arc::new(me_outputs),
-            vsync: !f.no_vsync,
-            rate: f.rate,
-            restart_at_take: f.restart_at_take,
-            // --demo: the built-in show; --demo "<script>": that script
-            demo: match f.demo.as_deref() {
-                None => live::Demo::Off,
-                Some("" | "true") => live::Demo::Show,
-                Some(script) => live::Demo::Script(live::parse_script(script)?),
-            },
-            snap_dir: f.snap.clone(),
-            seconds: f.seconds,
-            no_window: f.no_window,
-            fps: f.fps.or(sh.fps).unwrap_or(60.0),
+        let surfaces = surfaces::Settings {
+            root: root.clone(),
             web,
             pin: f.pin.clone().filter(|p| !p.is_empty()),
             edit: !f.no_edit,
-            edit_pgm: !f.no_edit_pgm,
-            on_top: !f.no_on_top && sh.on_top.unwrap_or(true),
-            keep_display_mode: sh.keep_display_mode,
-            restore: !f.no_restore,
-            measure,
-            config: config.clone(),
+            // (a measuring run measures, and tests have no player to render with)
+            thumbnails: measure.is_none() && !cfg!(test),
+            saves: config.is_some(),
             devices: decklink_devices,
+        };
+        surfaces::check(&surfaces)?;
+        if let Some(f) = logger::install(!cfg!(test)) {
+            log::info!("log: {}", f.display());
+        }
+        let legacy: Vec<(String, PathBuf)> = sh.mes.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
+        let show = show_folder::open(root, sh.groups, f.restart_at_take, &legacy)?;
+        let fps = f.fps.or(sh.fps).unwrap_or(60.0);
+        let (measure, measure_out) = measure.unzip();
+        let (automix, script) = match f.demo.as_deref() {
+            None => (false, vec![]),
+            // --demo: automix on every ME
+            Some("" | "true") => (true, vec![]),
+            Some(script) => (false, shell::parse_script(script)?),
+        };
+        let start = shell::Start {
+            switcher: laterna_core::switcher::Config {
+                mes: sh.mes,
+                clock: f.clock.clone().or(sh.clock),
+                fps,
+                vsync: !f.no_vsync,
+                rate: f.rate,
+                automix,
+                restore: !f.no_restore,
+                reload_on_air: !f.no_edit_pgm,
+                on_top: !f.no_on_top && sh.on_top.unwrap_or(true),
+                multiview: !f.no_window,
+                measure,
+            },
+            show: show.clone(),
+            surfaces: Box::new(move |switcher| surfaces::start(surfaces, &show, switcher)),
+        };
+        let opts = shell::Options {
+            outputs: std::sync::Arc::new(me_outputs),
+            config: config.clone(),
             #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
             wizard: Some(decklink_wizard),
             #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
             wizard: None,
+            keep_display_mode: sh.keep_display_mode,
+            vsync: !f.no_vsync,
+            script,
+            snap_dir: f.snap.clone(),
+            seconds: f.seconds,
+            no_window: f.no_window,
+            fps,
+            measure_out: measure_out.flatten(),
         };
-        live::me_config::after(live::run(opts), config.as_deref())
+        restart::after(shell::run(opts, start), config.as_deref())
     }
     #[cfg(not(feature = "live"))]
     {
@@ -392,8 +414,8 @@ fn devices(a: &DevicesArgs) -> Result<(), String> {
 /// The outputs of a live ME's routes (no windows), in their order; the DeckLink ones open together (one playback
 /// group: they start on the same frame).
 #[cfg(feature = "live")]
-fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
-    use live::route::Sink;
+fn me_outputs(routes: &[laterna_core::route::Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
+    use laterna_core::route::Sink;
     let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();
     #[allow(unused_variables)]
     let specs: Vec<(usize, &str)> = routes.iter().enumerate().filter_map(|(i, r)| if let Sink::DeckLink(d) = &r.sink { Some((i, d.as_str())) } else { None }).collect();
@@ -430,7 +452,7 @@ fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, Out
     Ok(out.into_iter().map(|o| o.expect("every route opened")).collect())
 }
 
-/// The DeckLink wizard on live's Outputs page (live/decklink_wizard.rs), remembering the connectors in
+/// The DeckLink wizard of the Outputs page (laterna-core's switcher::setup), remembering the connectors in
 /// ~/.config/laterna/decklink-connectors.json.
 #[cfg(all(feature = "live", any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 fn decklink_wizard(simulate: bool, ask: &mut dyn FnMut(serde_json::Value) -> Result<serde_json::Value, String>) -> Result<serde_json::Value, String> {

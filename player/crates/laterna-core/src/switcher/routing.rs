@@ -1,22 +1,22 @@
-//! The Outputs page's commands carried out: a new routing applied to the running MEs and saved in show.json, the
-//! output windows it opens or closes, the show's MEs from now on. Applying waits for every ME, so it runs on a thread
-//! of its own (`Shell::route`), never on the UI thread.
+//! Routing commands carried out: a new routing applied to the running MEs and saved (`ConfigStore`), the output
+//! windows it opens or closes, the show's MEs from now on. Applying waits for every ME, so it runs on a thread of
+//! its own, never on the switcher's.
 
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use parking_lot::Mutex;
 
-use laterna_core::command::{RouteAnswer, RouteRequest};
-use laterna_core::snapshot::OutputWindow;
-use laterna_core::store::ConfigStore;
+use crate::command::{RouteAnswer, RouteRequest};
+use crate::snapshot::OutputWindow;
+use crate::store::ConfigStore;
 use serde_json::{json, Map, Value};
 
-use super::decklink_wizard::{Setup, Wizard};
-use super::me::{self, Cmd};
-use super::route::{Route, Sink};
+use super::setup::{Setup, Wizard};
+use crate::me::{self, Cmd};
+use crate::route::{Route, Sink};
 
 /// What applying a routing works with.
-pub struct Outputs {
+pub struct Routing {
     /// (ME name, its command channel)
     pub mes: Vec<(String, Sender<Cmd>)>,
     /// the routing in effect (as last asked for)
@@ -29,7 +29,7 @@ pub struct Outputs {
 }
 
 /// A routing as the switcher carries it out: the routes (output windows on or off as asked), the output windows
-/// as they will be, and those whose entry in show.json changes (null: none any more).
+/// as they will be, and those whose entry in the saved config changes (null: none any more).
 #[derive(Debug, PartialEq)]
 pub struct Plan {
     pub routes: Vec<Route>,
@@ -78,12 +78,12 @@ pub fn plan(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays
     Ok(Plan { routes, windows: Some(windows), configs })
 }
 
-/// Applies a routing to the running MEs and saves it. `windows`: the MEs whose output window changes in show.json.
-pub fn put_routes(o: &Outputs, routes: &[Route], windows: &Map<String, Value>) -> RouteAnswer {
+/// Applies a routing to the running MEs and saves it. `windows`: the MEs whose output window changes in the saved config.
+pub fn put_routes(o: &Routing, routes: &[Route], windows: &Map<String, Value>) -> RouteAnswer {
     let applied = me::apply_routes(&o.mes, routes);
     if let Err(e) = &applied {
         // nothing applied when the routing itself is wrong; else the outputs that opened run
-        if super::route::check(routes, &o.mes.iter().map(|b| b.0.clone()).collect::<Vec<_>>()).is_err() {
+        if crate::route::check(routes, &o.mes.iter().map(|b| b.0.clone()).collect::<Vec<_>>()).is_err() {
             return RouteAnswer { error: Some(e.clone()), ..Default::default() };
         }
     }
@@ -98,18 +98,18 @@ pub fn put_routes(o: &Outputs, routes: &[Route], windows: &Map<String, Value>) -
     }
 }
 
-/// Saves the show's frame rate in show.json (if there is one).
-pub fn save_fps(o: &Outputs, fps: f64) -> Result<(), String> {
+/// Saves the show's frame rate (if there is a `ConfigStore`).
+pub fn save_fps(o: &Routing, fps: f64) -> Result<(), String> {
     o.config.as_ref().map_or(Ok(()), |c| c.save_fps(fps))
 }
 
-/// The show's MEs from now on (`mes`: show.json's "mes"): saved; the renamed keep their state. The switcher then
+/// The show's MEs from now on (`mes`: as `ConfigStore::mes` has them): saved; the renamed keep their state. The switcher then
 /// starts again.
-pub fn save_mes(o: &Outputs, state: &laterna_core::state::State, mes: &Value) -> Result<(), String> {
+pub fn save_mes(o: &Routing, state: &crate::state::State, mes: &Value) -> Result<(), String> {
     if o.setup.running() {
         return Err("the DeckLink setup is running".into());
     }
-    let config = o.config.as_ref().ok_or("no show.json: start the switcher with --show")?;
+    let config = o.config.as_ref().ok_or("the show's config is not saved: changes to the MEs need one")?;
     let renamed = config.save_mes(mes)?;
     state.rename_mes(&renamed);
     Ok(())
@@ -118,11 +118,13 @@ pub fn save_mes(o: &Outputs, state: &laterna_core::state::State, mes: &Value) ->
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use laterna_core::command::WindowAsk;
+    use crate::show_config::ShowConfig;
+    use crate::store::testing::MemoryConfig;
+    use crate::command::WindowAsk;
 
     /// The routing of one ME "A" whose command channel is `tx`.
-    pub fn outputs_with(me: &str, tx: Sender<Cmd>) -> Outputs {
-        Outputs { mes: vec![(me.into(), tx)], routes: Default::default(), config: None, wizard: None, setup: Default::default() }
+    pub fn routing_with(me: &str, tx: Sender<Cmd>) -> Routing {
+        Routing { mes: vec![(me.into(), tx)], routes: Default::default(), config: None, wizard: None, setup: Default::default() }
     }
 
     fn window(me: &str) -> Route {
@@ -159,23 +161,18 @@ pub mod tests {
                 }
             }
         });
-        let mut o = outputs_with("A", tx);
-        let dir = std::env::temp_dir().join(format!("cn-routes-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("show.json");
-        std::fs::write(&file, r#"{"fps": 50, "mes": [{"name": "A"}]}"#).unwrap();
-        o.config = Some(Arc::new(laterna_store_folder::ShowJson::new(&dir)));
+        let mut o = routing_with("A", tx);
+        let config = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![], groups: vec![], fps: Some(50.0), clock: None, on_top: None, keep_display_mode: false }));
+        o.config = Some(config.clone());
         let syphon = Route::parse(&json!({"syphon": "x", "me": "A"}), None).unwrap();
         assert_eq!(put_routes(&o, std::slice::from_ref(&syphon), &Map::new()), RouteAnswer { saved: true, ..Default::default() });
         assert_eq!(*o.routes.lock(), [syphon]);
-        let saved = serde_json::from_str::<Value>(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        assert_eq!(saved["outputs"][0]["syphon"], "x");
+        assert_eq!(config.saved().routes.unwrap()[0].sink, Sink::Syphon("x".into()));
         save_fps(&o, 25.0).unwrap();
-        assert_eq!(serde_json::from_str::<Value>(&std::fs::read_to_string(&file).unwrap()).unwrap()["fps"], 25.0);
+        assert_eq!(config.saved().fps, Some(25.0));
         // a routing for an ME that does not exist: refused before anything is applied
         let wrong = Route::parse(&json!({"syphon": "x", "me": "NOPE"}), None).unwrap();
         let a = put_routes(&o, &[wrong], &Map::new());
         assert!(!a.partly && a.error.unwrap().contains("NOPE"));
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
