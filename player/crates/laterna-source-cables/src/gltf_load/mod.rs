@@ -20,17 +20,20 @@ mod accessors;
 mod bounds;
 mod material;
 mod math;
-mod mesh;
+mod mesh_groups;
 mod morph;
 mod node;
+mod nodes;
 mod parse;
-mod render;
+mod primitive;
+mod skin;
+mod work;
 
 use accessors::*;
 pub use bounds::*;
 pub use math::*;
-use mesh::*;
 pub use morph::*;
+use primitive::*;
 
 // ---------------------------------------------------------------------------------------------
 // the scene
