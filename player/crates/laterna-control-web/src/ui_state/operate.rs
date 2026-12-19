@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use laterna_core::api::command::ControllerView;
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
-use laterna_core::show::settings::{AlwaysOnTop, EditorReload, WindowMode};
+use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
 use laterna_core::show::state::{Follows, Role, ShowState, Values, PRESETS};
 use serde::Serialize;
 use ts_rs::TS;
@@ -54,10 +54,11 @@ pub struct UiState {
 
 /// A folder of scenes.
 #[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct Group {
     pub name: String,
-    /// restart on take for its scenes (null: by role)
-    pub restart: Option<bool>,
+    /// its scenes restart on take, or not (null: by role)
+    pub auto_restart: Option<AutoRestart>,
 }
 
 /// A scene of the catalog with what its source says about it.
@@ -70,7 +71,7 @@ pub struct Scene {
     pub group: usize,
     pub role: Role,
     /// restart on take, as the scene's folder says (the layout may say otherwise)
-    pub restart: bool,
+    pub auto_restart: AutoRestart,
     /// what a frame takes (null: it has not run)
     pub cost: Option<Cost>,
     /// why it does not run
@@ -141,7 +142,7 @@ pub struct ControllerFader {
 pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
     UiState {
         build: extra.build.to_string(),
-        groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone(), restart: group.restart }).collect(),
+        groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone(), auto_restart: group.auto_restart }).collect(),
         entries: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
         layout: (*snapshot.state).clone(),
         mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
@@ -168,7 +169,7 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         name: scene.name.clone(),
         group: scene.group,
         role: snapshot.state.role(id),
-        restart: info.restart,
+        auto_restart: info.auto_restart,
         cost: info.cost.map(|(cost, live)| Cost { ms: ms(cost.mean), cpu_ms: ms(cost.cpu), max_ms: ms(cost.max), turn_ms: ms(cost.turn), fps: cost.fps, gpu_ms: cost.gpu.map(ms), live }),
         note: info.note.clone(),
         kind: info.kind.to_string(),

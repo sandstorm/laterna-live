@@ -21,7 +21,7 @@
     {
       "folder": "5-keys",
       "name": "5 Keys",
-      "restart": true
+      "autoRestart": true
     },
     {
       "folder": "6-gpu",
@@ -30,7 +30,7 @@
     {
       "folder": "7-logos",
       "name": "7 Playing with logos",
-      "restart": true
+      "autoRestart": true
     },
     {
       "folder": "8-brand",
@@ -63,7 +63,7 @@
     {
       "folder": "15-lowerthirds",
       "name": "15 Lower thirds",
-      "restart": true
+      "autoRestart": true
     },
     {
       "folder": "16-shaders",

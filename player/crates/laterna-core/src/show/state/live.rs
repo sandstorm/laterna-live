@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use crate::ports::Store;
 use crate::show::catalog::Scene;
+use crate::show::settings::AutoRestart;
 use crate::show::state::{Follows, LastOn, Layout, PRESETS, PerFrame, ShowState, Values};
 
 pub struct State {
@@ -19,8 +20,8 @@ pub struct State {
     state: Mutex<Arc<ShowState>>,
     per_frame: ArcSwap<PerFrame>,
     store: Box<dyn Store>,
-    /// --restart-at-take: backgrounds restart on take too
-    restart_backgrounds: bool,
+    /// --auto-restart: every scene restarts on take, not only keys
+    auto_restart_all: AutoRestart,
     /// a measuring run: what was on air last is neither used nor changed
     measuring: AtomicBool,
     /// the bank shown, per ME (not kept)
@@ -29,16 +30,16 @@ pub struct State {
 
 impl State {
     /// The state `store` kept; a SEL scene that is gone is none.
-    pub fn load(store: Box<dyn Store>, scenes: &[Scene], restart_backgrounds: bool) -> Result<State, String> {
+    pub fn load(store: Box<dyn Store>, scenes: &[Scene], auto_restart_all: AutoRestart) -> Result<State, String> {
         let mut state = store.load()?;
         if state.sel().is_some_and(|id| !scenes.iter().any(|scene| scene.id == id)) {
             state = state.with_sel(None);
         }
         Ok(State {
-            per_frame: ArcSwap::from_pointee(state.per_frame(restart_backgrounds)),
+            per_frame: ArcSwap::from_pointee(state.per_frame(auto_restart_all)),
             state: Mutex::new(Arc::new(state)),
             store,
-            restart_backgrounds,
+            auto_restart_all,
             measuring: AtomicBool::new(false),
             bank: Default::default(),
         })
@@ -59,7 +60,7 @@ impl State {
     pub fn change(&self, f: impl FnOnce(&ShowState) -> ShowState) {
         let mut state = self.state.lock();
         let changed = f(&state);
-        let per_frame = changed.per_frame(self.restart_backgrounds);
+        let per_frame = changed.per_frame(self.auto_restart_all);
         if *self.per_frame.load().as_ref() != per_frame {
             self.per_frame.store(Arc::new(per_frame));
         }
@@ -172,7 +173,7 @@ pub mod tests {
     /// A state in memory, and its store.
     pub fn in_memory(scenes: &[Scene]) -> (State, Arc<MemoryStore>) {
         let store = Arc::new(MemoryStore::default());
-        (State::load(Box::new(store.clone()), scenes, false).unwrap(), store)
+        (State::load(Box::new(store.clone()), scenes, AutoRestart(false)).unwrap(), store)
     }
 
     #[test]
@@ -198,6 +199,6 @@ pub mod tests {
     #[test]
     fn sel_that_is_gone_is_none() {
         let store = MemoryStore::new(ShowState::default().with_sel(Some("g/gone".into())));
-        assert_eq!(State::load(Box::new(store), &[], false).unwrap().sel(), None);
+        assert_eq!(State::load(Box::new(store), &[], AutoRestart(false)).unwrap().sel(), None);
     }
 }

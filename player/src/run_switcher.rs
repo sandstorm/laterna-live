@@ -9,7 +9,7 @@ use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{Group, MeConfig, MeSpec, ShowConfig};
 use laterna_core::show::route;
-use laterna_core::show::settings::{AlwaysOnTop, Startup, WindowMode};
+use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, Startup, WindowMode};
 use laterna_core::FrameRate;
 use laterna_source::Env;
 use laterna_switcher::switcher::measure;
@@ -46,7 +46,7 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
     if let Some(file) = logger::install(!cfg!(test)) {
         log::info!("log: {}", file.display());
     }
-    let show = show_folder::open(root, show_config.groups, f.restart_at_take, env)?;
+    let show = show_folder::open(root, show_config.groups, AutoRestart(f.auto_restart), env)?;
     let fps = f.fps.or(show_config.frame_rate).unwrap_or(FrameRate::per_second(60));
     let (measure, measure_out) = measure.unzip();
     let start = shell::Start {
@@ -117,7 +117,7 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
     let flags = me_flags(f);
     let routes = route::from_flags(&name, &flags);
-    let group = Group { name: name.clone(), folder: folder.to_path_buf(), restart: None };
+    let group = Group { name: name.clone(), folder: folder.to_path_buf(), auto_restart: None };
     let me = MeSpec { name, config: MeConfig::from_flags(&flags)?, routes, window };
     Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, clock: None, always_on_top: None, keep_display_mode: false })
 }

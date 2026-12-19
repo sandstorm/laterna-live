@@ -15,8 +15,8 @@ export let settingsOpen = false;
 /** one setting's choices: [value, label] */
 type Options<T> = [T, string][];
 
-/** A field of the layout ("restart", "cap", "scale") for scene `id`; undefined: back to the default. */
-function setField<K extends "restart" | "cap" | "scale">(field: K, id: string, value: Layout[K][string] | undefined): void {
+/** A field of the layout ("autoRestart", "cap", "scale") for scene `id`; undefined: back to the default. */
+function setField<K extends "autoRestart" | "cap" | "scale">(field: K, id: string, value: Layout[K][string] | undefined): void {
   const now = layout();
   const values = { ...now[field] };
   if (value === undefined) delete values[id];
@@ -62,7 +62,7 @@ export function settings(scene: Scene, edit: boolean): HTMLElement {
   const rates = CAPS.includes(cap?.fps ?? 0) ? CAPS : [...CAPS, cap.fps];
   const rateOptions: Options<number> = rates.map((fps) => [fps, fps ? `${fps}/s` : "every frame"]);
   const resolutions: Options<number> = [[1, "full"], [2, "half"], [4, "quarter"]];
-  const setRestart = (restart: boolean) => setField("restart", scene.id, restart);
+  const setRestart = (restart: boolean) => setField("autoRestart", scene.id, restart);
   const setRate = (fps: number) => setField("cap", scene.id, fps ? { fps, blend: cap?.blend ?? true } : undefined);
   const setResolution = (div: number) => setField("scale", scene.id, div > 1 ? { div, dither: scale?.dither ?? false } : undefined);
   const ditherHint = "a fine noise, so soft gradients show no steps";

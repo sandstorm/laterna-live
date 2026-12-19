@@ -25,7 +25,7 @@
   "params": {},
   "presetAnims": {},
   "presets": {},
-  "restart": {},
+  "autoRestart": {},
   "roles": {
     "video/01-bg-gradient": "key",
     "video/04-lt-neoscon-line": "key",

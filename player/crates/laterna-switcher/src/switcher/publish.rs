@@ -43,7 +43,7 @@ impl Desk {
             params_known: show.controls.params_known(&scene.id),
             follow_values: show.controls.follow_values(&scene.id),
             hues: show.controls.hues(&scene.id),
-            restart: per_frame.restart(scene, groups),
+            auto_restart: per_frame.auto_restart(scene, groups),
             note: show.sources.note(&scene.id),
             cost: show.costs.get(&scene.id),
         };

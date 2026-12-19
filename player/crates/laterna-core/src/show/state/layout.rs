@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::show::config::MAX_KEYS;
+use crate::show::settings::AutoRestart;
 use super::scene::{FrameRateCap, RenderScale};
 
 /// An ME's banks (`banks`): columns per bank, the scenes in them (None: one after the other), their names.
@@ -28,11 +29,12 @@ fn first_cols() -> u64 {
 
 /// The part the page edits as a whole (setup, ⚙, banks): what it sends as `{"layout": …}`. "order" is required.
 #[derive(Clone, Default, PartialEq, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Layout {
     pub order: Vec<String>,
     #[serde(default)]
-    pub restart: BTreeMap<String, bool>,
+    pub auto_restart: BTreeMap<String, AutoRestart>,
     #[serde(default)]
     pub cap: BTreeMap<String, FrameRateCap>,
     #[serde(default)]
@@ -49,7 +51,7 @@ pub struct Layout {
 impl Layout {
     /// The page's JSON; an error names what is wrong.
     pub fn parse(v: &Value) -> Result<Layout, String> {
-        Layout::deserialize(v).map_err(|e| format!("layout {{order, restart, cap, vis}} needed: {}", e))
+        Layout::deserialize(v).map_err(|e| format!("layout {{order, autoRestart, cap, vis}} needed: {}", e))
     }
 }
 

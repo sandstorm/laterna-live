@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use laterna_algo_frametime::FrameRate;
 
 use crate::show::route::Route;
-use crate::show::settings::AlwaysOnTop;
+use crate::show::settings::{AlwaysOnTop, AutoRestart};
 
 /// Key layers an ME can have.
 pub const MAX_KEYS: usize = 8;
@@ -33,8 +33,8 @@ pub struct ShowConfig {
 pub struct Group {
     pub name: String,
     pub folder: PathBuf,
-    /// restart on take for its scenes (None: by role)
-    pub restart: Option<bool>,
+    /// its scenes restart on take, or not (None: by role)
+    pub auto_restart: Option<AutoRestart>,
 }
 
 /// An ME's settings; unset: from the outputs / the show.

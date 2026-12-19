@@ -18,7 +18,7 @@ import "./awake.ts";
 
 /** What the grid (or arrange) is built from: what is on air only colours its buttons, so a take never builds it. */
 function gridBuiltFrom(state: UiState, me: Me): string {
-  const scenes = state.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.restart).join("|");
+  const scenes = state.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
   const parts = [state.active, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.keys ?? []).length, JSON.stringify(state.groups), scenes];
   return parts.join("#");
 }

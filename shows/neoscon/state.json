@@ -115,7 +115,7 @@
       }
     }
   },
-  "restart": {
+  "autoRestart": {
     "25-key-smoke": false
   },
   "roles": {

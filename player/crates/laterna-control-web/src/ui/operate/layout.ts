@@ -15,7 +15,7 @@ export function layout(): Layout {
   const shown: Partial<Layout> = pendingLayout ?? currentState().layout ?? {};
   return {
     order: shown.order ?? [],
-    restart: shown.restart ?? {},
+    autoRestart: shown.autoRestart ?? {},
     cap: shown.cap ?? {},
     scale: shown.scale ?? {},
     vis: shown.vis ?? {},
@@ -54,7 +54,7 @@ export function visible(shown: Layout, me: Me, row: Row, scene: Scene): boolean 
 
 /** Whether `scene` starts again when taken: as set in the layout, else as its folder says. */
 export function restartOf(shown: Layout, scene: Scene): boolean {
-  return scene.id in shown.restart ? shown.restart[scene.id] : scene.restart;
+  return scene.id in shown.autoRestart ? shown.autoRestart[scene.id] : scene.autoRestart;
 }
 
 /** Entry indexes of a group (all scenes without one) in column order: the layout's order first, the rest as the
@@ -78,14 +78,14 @@ export function layoutText(fields: Layout | null | undefined): string {
     const keys = Object.keys(v).sort();
     return Object.fromEntries(keys.map((k) => [k, sorted((v as Record<string, unknown>)[k])]));
   };
-  const names = ["order", "restart", "cap", "scale", "vis", "banks", "names"] as const;
+  const names = ["order", "autoRestart", "cap", "scale", "vis", "banks", "names"] as const;
   return JSON.stringify(names.map((name) => sorted(fields?.[name] ?? {})));
 }
 
 /** The layout from now on: shown at once, sent to the show. */
 export function saveLayout(next: Layout): void {
   const order = next.order.length ? next.order : columns().map((i) => currentState().entries[i].id);
-  const saved: Layout = { order, restart: next.restart, cap: next.cap, scale: next.scale, vis: next.vis, banks: next.banks, names: next.names };
+  const saved: Layout = { order, autoRestart: next.autoRestart, cap: next.cap, scale: next.scale, vis: next.vis, banks: next.banks, names: next.names };
   pendingLayout = saved;
   pendingSince = Date.now();
   rebuild();

@@ -153,7 +153,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
 
 ```json
 {"frameRate": 50,
- "groups": [{"name": "Wall", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "restart": true}],
+ "groups": [{"name": "Wall", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "autoRestart": true}],
  "mes": [
    {"name": "LED",   "width": 768,  "height": 256,  "window": {"display": 1, "fullscreen": true}},
    {"name": "STAGE", "width": 1920, "height": 1080, "keys": 2}],
@@ -171,7 +171,7 @@ brightness). Use `laterna devices` to find devices.
 What the page changes, kept by the switcher (one file per show, `"version": 3`). Most of it is set on the page; one
 field is set by hand for now: a scene's **role**, `"roles": {"<group>/<scene>": "key"}`. A scene not named there is a
 background (PVW / PGM rows); a key shows on the KEY rows and restarts on take (unless the scene's or its group's
-`restart` says otherwise). The page message `{"role": {"id": "<group>/<scene>", "role": "key" | "background"}}` sets it
+`autoRestart` says otherwise). The page message `{"role": {"id": "<group>/<scene>", "role": "key" | "background"}}` sets it
 while the show runs.
 
 **The Outputs page** changes all of this while the show runs: what each output shows, on or off, HDMI displays added and

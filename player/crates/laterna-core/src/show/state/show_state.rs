@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::show::banks;
 use crate::show::catalog::Scene;
+use crate::show::settings::AutoRestart;
 use super::beat::BeatSettings;
 use super::layout::{row_name, Layout, MeBanks};
 use super::scene::{FrameRateCap, RenderScale, Role};
@@ -32,7 +33,7 @@ pub struct OnAir {
 /// What a show keeps between two runs. Its JSON, field by field (the page reads it as "layout"):
 ///
 /// ```json
-/// {"version": 3, "order": [id], "roles": {id: "key"}, "restart": {id: bool}, "cap": {id: {"fps", "blend"}},
+/// {"version": 3, "order": [id], "roles": {id: "key"}, "autoRestart": {id: bool}, "cap": {id: {"fps", "blend"}},
 ///  "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "banks": {ME: …},
 ///  "names": {id: name}, "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}},
 ///  "anims": {id: {name: follow}}, "animsOff": {id: {name: {mode: follow}}},
@@ -52,7 +53,8 @@ pub struct ShowState {
     /// background or key, by id (a scene not named: a background)
     pub(super) roles: BTreeMap<String, Role>,
     /// restart on take, by id (else the group's, else by role)
-    pub(super) restart: BTreeMap<String, bool>,
+    #[serde(rename = "autoRestart")]
+    pub(super) auto_restart: BTreeMap<String, AutoRestart>,
     pub(super) cap: BTreeMap<String, FrameRateCap>,
     pub(super) scale: BTreeMap<String, RenderScale>,
     /// visible buttons: ME or "*", row ("pvw", "pgm", "key1".."key8"), id
@@ -92,7 +94,7 @@ impl Default for ShowState {
             version: VERSION,
             order: vec![],
             roles: Default::default(),
-            restart: Default::default(),
+            auto_restart: Default::default(),
             cap: Default::default(),
             scale: Default::default(),
             vis: Default::default(),
@@ -147,8 +149,8 @@ impl ShowState {
     /// With the page's layout; the rest (values, presets, brightness, …) stays.
     pub fn with_layout(self, layout: Layout) -> ShowState {
         let names = layout.names.iter().filter_map(|(id, name)| Some((id.clone(), name.as_str().and_then(banks::clean_name)?))).collect();
-        let Layout { order, restart, cap, scale, vis, banks, .. } = layout;
-        ShowState { order, restart, cap, scale, vis, banks, names, ..self }.cleaned()
+        let Layout { order, auto_restart, cap, scale, vis, banks, .. } = layout;
+        ShowState { order, auto_restart, cap, scale, vis, banks, names, ..self }.cleaned()
     }
 
     /// The columns' order, by id (the scenes not named follow as the catalog lists them).
@@ -253,7 +255,7 @@ mod tests {
     fn round_trip_keeps_everything() {
         let beat = json!({"mode": "beat", "curve": "sine", "beats": 4.0, "from": 0.0, "to": 1.0, "soft": false});
         let audio = json!({"mode": "audio", "band": "bass", "each": "level", "from": 1.0, "to": 0.0, "soft": true});
-        let v = json!({"version": 3, "order": ["g/a"], "roles": {"g/a": "key"}, "restart": {"g/a": true}, "cap": {"g/a": {"fps": 2.0, "blend": false}},
+        let v = json!({"version": 3, "order": ["g/a"], "roles": {"g/a": "key"}, "autoRestart": {"g/a": true}, "cap": {"g/a": {"fps": 2.0, "blend": false}},
             "scale": {"g/a": {"div": 2, "dither": true}}, "vis": {"*": {"pvw": {"g/a": false}}}, "banks": {"LED": {"cols": 8, "slots": [["g/a", null]]}},
             "names": {"g/a": "Opener"}, "params": {"g/a": {"level": 0.5, "tint": [1.0, 0.5, 0.0, 1.0]}}, "presets": {"g/a": {"3": {"level": 1.0}}},
             "anims": {"g/a": {"level": beat}}, "animsOff": {"g/a": {"level": {"audio": audio}}},
@@ -281,16 +283,16 @@ mod tests {
         assert_eq!((s.brightness("A"), s.brightness("B")), (1.0, 1.0));
         assert_eq!(s.names, BTreeMap::from([("x".to_string(), "Opener".to_string())]));
         assert_eq!(s.beat.as_ref().unwrap().attack, 5.0);
-        assert!(ShowState::from_json(&json!({"restart": {"x": 1}})).is_err(), "a wrong type is an error");
+        assert!(ShowState::from_json(&json!({"autoRestart": {"x": 1}})).is_err(), "a wrong type is an error");
     }
 
     #[test]
     fn the_pages_layout() {
         let s = ShowState::default().with_value("x", "level", ParamValue::Float(1.0)).with_brightness("LED", 0.4217);
         assert!(Layout::parse(&json!({"order": [1]})).is_err());
-        assert!(Layout::parse(&json!({"restart": {}})).is_err(), "order is needed");
-        let s = s.with_layout(Layout::parse(&json!({"order": ["x"], "cap": {"x": {"fps": 0}}, "restart": {"x": true}})).unwrap());
-        assert_eq!((s.order.clone(), s.cap.len(), s.restart["x"]), (vec!["x".to_string()], 0, true));
+        assert!(Layout::parse(&json!({"autoRestart": {}})).is_err(), "order is needed");
+        let s = s.with_layout(Layout::parse(&json!({"order": ["x"], "cap": {"x": {"fps": 0}}, "autoRestart": {"x": true}})).unwrap());
+        assert_eq!((s.order.clone(), s.cap.len(), s.auto_restart["x"]), (vec!["x".to_string()], 0, AutoRestart(true)));
         assert_eq!((s.values("x")["level"].clone(), s.brightness("LED")), (ParamValue::Float(1.0), 0.422), "the rest stays");
     }
 
@@ -305,18 +307,18 @@ mod tests {
     #[test]
     fn restart_and_visibility() {
         let scene = |id: &str, group| Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group, file: Default::default() };
-        let groups = [Group { name: "bg".into(), folder: "bg".into(), restart: None }, Group { name: "lt".into(), folder: "lt".into(), restart: Some(true) }];
-        let s = ShowState::from_json(&json!({"restart": {"bg/a": true}})).unwrap();
-        let f = s.per_frame(false);
-        assert!(f.restart(&scene("bg/a", 0), &groups), "set for it");
-        assert!(!f.restart(&scene("bg/b", 0), &groups));
-        assert!(!f.restart(&scene("bg/lt-x", 0), &groups), "no name rule: a background");
+        let groups = [Group { name: "bg".into(), folder: "bg".into(), auto_restart: None }, Group { name: "lt".into(), folder: "lt".into(), auto_restart: Some(AutoRestart(true)) }];
+        let s = ShowState::from_json(&json!({"autoRestart": {"bg/a": true}})).unwrap();
+        let f = s.per_frame(AutoRestart(false));
+        assert!(f.auto_restart(&scene("bg/a", 0), &groups).0, "set for it");
+        assert!(!f.auto_restart(&scene("bg/b", 0), &groups).0);
+        assert!(!f.auto_restart(&scene("bg/lt-x", 0), &groups).0, "no name rule: a background");
         let s = s.with_role("bg/k", Role::Key);
-        let f = s.per_frame(false);
-        assert!(f.restart(&scene("bg/k", 0), &groups), "a key");
-        assert!(f.restart(&scene("lt/y", 1), &groups), "its group restarts");
-        assert!(s.per_frame(true).restart(&scene("bg/b", 0), &groups), "--restart-at-take");
-        let s = s.with_layout(Layout::parse(&json!({"order": [], "restart": {"bg/a": true}, "vis": {"*": {"pvw": {"bg/a": false}}}})).unwrap());
+        let f = s.per_frame(AutoRestart(false));
+        assert!(f.auto_restart(&scene("bg/k", 0), &groups).0, "a key");
+        assert!(f.auto_restart(&scene("lt/y", 1), &groups).0, "its group restarts");
+        assert!(s.per_frame(AutoRestart(true)).auto_restart(&scene("bg/b", 0), &groups).0, "--auto-restart");
+        let s = s.with_layout(Layout::parse(&json!({"order": [], "autoRestart": {"bg/a": true}, "vis": {"*": {"pvw": {"bg/a": false}}}})).unwrap());
         assert!(!s.visible("LED", "pgm", &scene("bg/a", 0)), "PGM follows PVW, \"*\" for all");
         assert!(s.visible("LED", "pvw", &scene("bg/b", 0)) && !s.visible("LED", "key1", &scene("bg/b", 0)), "a background");
         assert!(!s.visible("LED", "pvw", &scene("bg/k", 0)) && s.visible("LED", "key8", &scene("bg/k", 0)), "a key");

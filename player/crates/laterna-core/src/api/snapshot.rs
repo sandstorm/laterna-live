@@ -18,7 +18,7 @@ use crate::api::wizard::SetupView;
 use crate::show::catalog::Scene;
 use crate::show::route::Route;
 use crate::show::config::Group;
-use crate::show::settings::{AlwaysOnTop, EditorReload, TransitionRate, WindowMode};
+use crate::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, TransitionRate, WindowMode};
 use crate::show::state::{BeatSettings, LastOn, PerFrame, ShowState, Values};
 
 #[derive(Clone, Default)]
@@ -186,7 +186,7 @@ pub struct SceneInfo {
     /// where each colour's fader is, 0..1, by name
     pub hues: BTreeMap<String, f64>,
     /// restarts on take
-    pub restart: bool,
+    pub auto_restart: AutoRestart,
     /// why it does not run (it failed to load, crashed)
     pub note: Option<String>,
     /// its cost when it last ran, and whether it runs now

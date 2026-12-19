@@ -11,7 +11,7 @@
   "params": {},
   "presetAnims": {},
   "presets": {},
-  "restart": {},
+  "autoRestart": {},
   "roles": {
     "led/25-key-smoke": "key",
     "led/26-key-logo-neoscon": "key",

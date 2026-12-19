@@ -88,7 +88,7 @@ fn mes_share_a_source() {
     let key = show.catalog.scenes().iter().position(|e| e.name.contains("-lt-")).unwrap();
     let id = show.catalog.scenes()[key].id.clone();
     let scene = |i: usize| SceneId(show.catalog.scenes()[i].id.clone());
-    assert!(show.state.per_frame().restart(&show.catalog.scenes()[key], show.catalog.groups()));
+    assert!(show.state.per_frame().auto_restart(&show.catalog.scenes()[key], show.catalog.groups()).0);
     let clock = Arc::new(Clock::default());
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();

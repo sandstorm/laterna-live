@@ -1245,7 +1245,7 @@
       }
     }
   },
-  "restart": {},
+  "autoRestart": {},
   "roles": {
     "13-keys-logos/25-key-smoke": "key",
     "13-keys-logos/26-key-logo-neoscon": "key",

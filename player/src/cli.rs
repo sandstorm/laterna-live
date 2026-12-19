@@ -55,9 +55,9 @@ pub struct SwitcherArgs {
     /// how long an AUTO, an FTB or a DSK's fade takes, in seconds
     #[arg(long, value_name = "SECONDS", default_value = "1")]
     pub transition_rate: TransitionRate,
-    /// cued patches hold their first frame and start when taken
+    /// every scene holds its first frame on preview and starts from it when taken (default: keys only)
     #[arg(long)]
-    pub restart_at_take: bool,
+    pub auto_restart: bool,
     /// what drives the show clock: internal, or an ME's name
     #[arg(long, value_name = "internal|ME")]
     pub clock: Option<String>,

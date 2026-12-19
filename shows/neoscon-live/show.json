@@ -4,7 +4,7 @@
   "groups": [
     {"name": "LED effects", "folder": "led"},
     {"name": "Big screen", "folder": "bigscreen"},
-    {"name": "Lower thirds", "folder": "lowerthirds", "restart": true}
+    {"name": "Lower thirds", "folder": "lowerthirds", "autoRestart": true}
   ],
   "mes": [
     {"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},

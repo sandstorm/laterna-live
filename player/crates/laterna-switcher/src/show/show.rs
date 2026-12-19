@@ -10,6 +10,7 @@ use std::time::{Instant, SystemTime};
 use laterna_core::ports::{SourceLoader, Store};
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::costs::Costs;
+use laterna_core::show::settings::AutoRestart;
 use laterna_core::show::state::State;
 use parking_lot::Mutex;
 
@@ -30,9 +31,9 @@ pub struct Show {
 
 impl Show {
     /// The show of `catalog`, its state kept by `store`.
-    pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn SourceLoader>, restart_backgrounds: bool) -> Result<Show, String> {
+    pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn SourceLoader>, auto_restart_all: AutoRestart) -> Result<Show, String> {
         let catalog = Arc::new(catalog);
-        let state = Arc::new(State::load(store, &catalog.scenes(), restart_backgrounds)?);
+        let state = Arc::new(State::load(store, &catalog.scenes(), auto_restart_all)?);
         let beat = Arc::new(Beat::new(state.read(|state| state.beat().cloned()).unwrap_or_default()));
         let sources = Arc::new(SourceRegistry::new(loader));
         let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());

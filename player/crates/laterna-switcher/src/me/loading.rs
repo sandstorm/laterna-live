@@ -192,7 +192,7 @@ impl Me {
     /// The catalog index of the source's scene, if that restarts on take.
     fn restarts_on_take(&self, source: &Option<Arc<SourceThread>>) -> Option<usize> {
         let index = self.index_of(&source.as_ref()?.name)?;
-        self.per_frame.restart(&self.scenes[index], self.show.catalog.groups()).then_some(index)
+        self.per_frame.auto_restart(&self.scenes[index], self.show.catalog.groups()).0.then_some(index)
     }
 
     /// A scene whose render scale changed (setup, ⚙) is loaded again at that size where it is; a waiting fresh copy

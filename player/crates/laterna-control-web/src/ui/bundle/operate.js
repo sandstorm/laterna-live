@@ -1767,7 +1767,7 @@ function layout() {
   const shown = pendingLayout ?? currentState().layout ?? {};
   return {
     order: shown.order ?? [],
-    restart: shown.restart ?? {},
+    autoRestart: shown.autoRestart ?? {},
     cap: shown.cap ?? {},
     scale: shown.scale ?? {},
     vis: shown.vis ?? {},
@@ -1794,7 +1794,7 @@ function visible(shown, me, row, scene) {
   return own ?? forAll ?? isKeyRow(settingRow) === (scene.role === "key");
 }
 function restartOf(shown, scene) {
-  return scene.id in shown.restart ? shown.restart[scene.id] : scene.restart;
+  return scene.id in shown.autoRestart ? shown.autoRestart[scene.id] : scene.autoRestart;
 }
 function columns(group) {
   const entries = currentState().entries;
@@ -1811,12 +1811,12 @@ function layoutText(fields) {
     const keys = Object.keys(v).sort();
     return Object.fromEntries(keys.map((k) => [k, sorted(v[k])]));
   };
-  const names = ["order", "restart", "cap", "scale", "vis", "banks", "names"];
+  const names = ["order", "autoRestart", "cap", "scale", "vis", "banks", "names"];
   return JSON.stringify(names.map((name) => sorted(fields?.[name] ?? {})));
 }
 function saveLayout(next) {
   const order = next.order.length ? next.order : columns().map((i) => currentState().entries[i].id);
-  const saved = { order, restart: next.restart, cap: next.cap, scale: next.scale, vis: next.vis, banks: next.banks, names: next.names };
+  const saved = { order, autoRestart: next.autoRestart, cap: next.cap, scale: next.scale, vis: next.vis, banks: next.banks, names: next.names };
   pendingLayout = saved;
   pendingSince = Date.now();
   rebuild();
@@ -2742,7 +2742,7 @@ function settings(scene, edit) {
   const rates = CAPS.includes(cap?.fps ?? 0) ? CAPS : [...CAPS, cap.fps];
   const rateOptions = rates.map((fps) => [fps, fps ? `${fps}/s` : "every frame"]);
   const resolutions = [[1, "full"], [2, "half"], [4, "quarter"]];
-  const setRestart = (restart) => setField("restart", scene.id, restart);
+  const setRestart = (restart) => setField("autoRestart", scene.id, restart);
   const setRate = (fps) => setField("cap", scene.id, fps ? { fps, blend: cap?.blend ?? true } : void 0);
   const setResolution = (div) => setField("scale", scene.id, div > 1 ? { div, dither: scale?.dither ?? false } : void 0);
   const ditherHint = "a fine noise, so soft gradients show no steps";
@@ -3574,7 +3574,7 @@ document.addEventListener("visibilitychange", stayAwake);
 
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
-  const scenes = state2.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.restart).join("|");
+  const scenes = state2.entries.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
   const parts = [state2.active, arranging, arranging ? selected : "", bankOf(me), layoutText(layout()), (me.keys ?? []).length, JSON.stringify(state2.groups), scenes];
   return parts.join("#");
 }

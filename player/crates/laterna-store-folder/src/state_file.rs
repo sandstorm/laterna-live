@@ -88,7 +88,7 @@ mod tests {
         std::fs::write(r.join(STATE), r#"{"version": 3, "ord"#).unwrap();
         assert_eq!(load(&r), ShowState::default());
         assert_eq!(std::fs::read_to_string(r.join("state.json.broken")).unwrap(), r#"{"version": 3, "ord"#);
-        std::fs::write(r.join(STATE), r#"{"restart": {"g/a": 7}}"#).unwrap();
+        std::fs::write(r.join(STATE), r#"{"autoRestart": {"g/a": 7}}"#).unwrap();
         load(&r);
         assert!(std::fs::read_to_string(r.join("state.json.broken")).unwrap().contains("7"), "JSON, but not a state");
     }

@@ -3,6 +3,7 @@ export type { Act } from "./Act.ts";
 export type { Action } from "./Action.ts";
 export type { AlwaysOnTop } from "./AlwaysOnTop.ts";
 export type { AnimMessage } from "./AnimMessage.ts";
+export type { AutoRestart } from "./AutoRestart.ts";
 export type { Band } from "./Band.ts";
 export type { BankMessage } from "./BankMessage.ts";
 export type { BeatMessage } from "./BeatMessage.ts";

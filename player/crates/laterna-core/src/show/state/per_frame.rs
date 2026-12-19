@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::show::catalog::Scene;
 use crate::show::config::Group;
+use crate::show::settings::AutoRestart;
 use super::ShowState;
 use super::scene::{FrameRateCap, RenderScale, Role};
 
@@ -13,24 +14,24 @@ use super::scene::{FrameRateCap, RenderScale, Role};
 pub struct PerFrame {
     caps: HashMap<String, FrameRateCap>,
     scales: HashMap<String, RenderScale>,
-    restart: HashMap<String, bool>,
+    auto_restart: HashMap<String, AutoRestart>,
     brightness: HashMap<String, f64>,
     /// the scenes whose role is key
     keys: HashSet<String>,
-    /// backgrounds restart on take too (keys do by default)
-    restart_backgrounds: bool,
+    /// every scene restarts on take (--auto-restart), not only keys
+    auto_restart_all: AutoRestart,
 }
 
 impl ShowState {
     /// What an ME's frame loop reads from the state (`PerFrame`).
-    pub fn per_frame(&self, restart_backgrounds: bool) -> PerFrame {
+    pub fn per_frame(&self, auto_restart_all: AutoRestart) -> PerFrame {
         PerFrame {
             caps: copied(&self.cap),
             scales: copied(&self.scale),
-            restart: copied(&self.restart),
+            auto_restart: copied(&self.auto_restart),
             brightness: copied(&self.brightness),
             keys: self.roles.iter().filter(|(_, role)| **role == Role::Key).map(|(id, _)| id.clone()).collect(),
-            restart_backgrounds,
+            auto_restart_all,
         }
     }
 }
@@ -58,14 +59,14 @@ impl PerFrame {
     }
 
     /// The scene waits at its first frame until it goes on air: set per scene, else its group's, else for keys
-    /// (and for backgrounds with `restart_backgrounds`).
-    pub fn restart(&self, scene: &Scene, groups: &[Group]) -> bool {
-        if let Some(restart) = self.restart.get(&scene.id) {
+    /// (and for every scene with `auto_restart_all`).
+    pub fn auto_restart(&self, scene: &Scene, groups: &[Group]) -> AutoRestart {
+        if let Some(restart) = self.auto_restart.get(&scene.id) {
             return *restart;
         }
-        if let Some(restart) = groups.get(scene.group).and_then(|group| group.restart) {
+        if let Some(restart) = groups.get(scene.group).and_then(|group| group.auto_restart) {
             return restart;
         }
-        self.is_key(&scene.id) || self.restart_backgrounds
+        AutoRestart(self.is_key(&scene.id) || self.auto_restart_all.0)
     }
 }
