@@ -1,4 +1,4 @@
-//! A scene on its own thread (`SceneThread`; comments also say "source") with its own GL context (in the MEs'
+//! A source: what renders a scene (a column of the grid), on its own thread (`SourceThread`) with its own GL context (in the MEs'
 //! share group). Loading a patch (JSON, ops,
 //! shaders, images, fonts) and rendering a heavy one then stall only this thread: the ME keeps mixing and
 //! presenting the program at its pace, with the newest frame each source has.
@@ -109,7 +109,7 @@ const STUCK: Duration = Duration::from_secs(3);
 /// How long the end waits for the threads of dropped sources.
 const ORPHANS_WAIT: Duration = Duration::from_secs(10);
 
-struct SceneState {
+struct SourceState {
     status: Status,
     /// since when it renders its current frame (waiting for a GL turn does not count)
     busy: Option<Instant>,
@@ -146,9 +146,9 @@ struct SceneState {
     missed: u64,
 }
 
-impl SceneState {
-    fn new(held: bool) -> SceneState {
-        SceneState {
+impl SourceState {
+    fn new(held: bool) -> SourceState {
+        SourceState {
         status: Status::Loading,
         busy: None,
         tick: Tick::default(),
@@ -174,13 +174,13 @@ impl SceneState {
 
 /// What the handle and its thread share.
 struct ThreadLink {
-    state: Mutex<SceneState>,
+    state: Mutex<SourceState>,
     wake: Condvar,
     frames: Slots,
 }
 
-/// The handle of a scene thread (the MEs' side).
-pub struct SceneThread {
+/// The handle of a source thread (the MEs' side).
+pub struct SourceThread {
     pub name: String,
     /// the size it renders at (set at the start: another one is another source)
     pub scale: RenderScale,
@@ -188,11 +188,11 @@ pub struct SceneThread {
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-impl SceneThread {
+impl SourceThread {
     /// Starts loading `patch` on a new thread (returns at once; see `status`).
-    pub fn spawn(name: String, patch: String, group: ShareGroup, size: (i32, i32), scale: RenderScale, held: bool, log: Log, tag: String) -> Result<SceneThread, String> {
+    pub fn spawn(name: String, patch: String, group: ShareGroup, size: (i32, i32), scale: RenderScale, held: bool, log: Log, tag: String) -> Result<SourceThread, String> {
         let shared = Arc::new(ThreadLink {
-            state: Mutex::new(SceneState::new(held)),
+            state: Mutex::new(SourceState::new(held)),
             wake: Condvar::new(),
             frames: Slots::default(),
         });
@@ -208,7 +208,7 @@ impl SceneThread {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(SceneThread { name, scale, shared, thread: Some(thread) })
+        Ok(SourceThread { name, scale, shared, thread: Some(thread) })
     }
 
     pub fn status(&self) -> Status {
@@ -323,7 +323,7 @@ impl SceneThread {
     }
 }
 
-impl Drop for SceneThread {
+impl Drop for SourceThread {
     fn drop(&mut self) {
         self.shared.state.lock().unwrap().quit = true;
         self.shared.wake.notify_all();
@@ -740,8 +740,8 @@ mod tests {
     /// A frame counts as missed when the next one is due before the thread began it.
     #[test]
     fn counts_missed_frames() {
-        let shared = Arc::new(ThreadLink { state: Mutex::new(SceneState::new(false)), wake: Condvar::new(), frames: Slots::default() });
-        let s = SceneThread { name: "x".into(), scale: RenderScale::default(), shared: shared.clone(), thread: None };
+        let shared = Arc::new(ThreadLink { state: Mutex::new(SourceState::new(false)), wake: Condvar::new(), frames: Slots::default() });
+        let s = SourceThread { name: "x".into(), scale: RenderScale::default(), shared: shared.clone(), thread: None };
         let tick = |n, cap| s.tick(Tick::frame(n, 50.0), FrameRateCap { fps: cap, ..Default::default() });
         let began = || shared.state.lock().unwrap().fresh = false;
         tick(1, 0.0);
@@ -767,7 +767,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gl = Context::new(16, 16).unwrap();
         let log: Log = Default::default();
-        let s = SceneThread::spawn("boom".into(), CRASH_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), false, log.clone(), String::new()).unwrap();
+        let s = SourceThread::spawn("boom".into(), CRASH_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), false, log.clone(), String::new()).unwrap();
         let t = Instant::now();
         let mut tick = 0;
         while !s.failed() && t.elapsed() < Duration::from_secs(10) {
@@ -806,9 +806,9 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gl = Context::new(16, 16).unwrap();
         STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
-        let s = SceneThread::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), false, Default::default(), String::new()).unwrap();
+        let s = SourceThread::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), false, Default::default(), String::new()).unwrap();
         let mut n = 0;
-        let mut until = |s: &SceneThread, done: &dyn Fn(&SceneThread) -> bool| {
+        let mut until = |s: &SourceThread, done: &dyn Fn(&SourceThread) -> bool| {
             let t = Instant::now();
             while !done(s) && t.elapsed() < Duration::from_secs(10) {
                 n += 1;
@@ -829,7 +829,7 @@ mod tests {
 
         // one that is still stuck at the end
         STUCK_GO.store(false, std::sync::atomic::Ordering::Relaxed);
-        let s = SceneThread::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), false, Default::default(), String::new()).unwrap();
+        let s = SourceThread::spawn("stuck".into(), STUCK_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), false, Default::default(), String::new()).unwrap();
         until(&s, &|s| s.stuck());
         drop(s);
         let t = Instant::now();
@@ -867,7 +867,7 @@ mod tests {
                 _ if k < 8 => (CRASH_TEST, RenderScale::default()),
                 _ => ("/no/such/patch.json", RenderScale::default()),
             };
-            let s = SceneThread::spawn("leak".into(), patch.into(), gl.share_group(), (64, 36), scale, false, Default::default(), String::new()).unwrap();
+            let s = SourceThread::spawn("leak".into(), patch.into(), gl.share_group(), (64, 36), scale, false, Default::default(), String::new()).unwrap();
             for t in 1..6 {
                 s.tick(Tick::frame(t, 50.0), FrameRateCap::default());
                 std::thread::sleep(Duration::from_millis(20));
@@ -894,7 +894,7 @@ mod tests {
     fn its_time_is_the_show_clocks() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gl = Context::new(16, 16).unwrap();
-        let s = SceneThread::spawn("times".into(), TIMES_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), true, Default::default(), String::new()).unwrap();
+        let s = SourceThread::spawn("times".into(), TIMES_TEST.into(), gl.share_group(), (16, 16), RenderScale::default(), true, Default::default(), String::new()).unwrap();
         let t0 = Instant::now();
         while s.status() == Status::Loading && t0.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(5));
@@ -942,7 +942,7 @@ mod tests {
         let file = content_file(&dir).unwrap();
         assert_eq!(Kind::of(&file), Kind::Isf);
         let gl = Context::new(16, 16).unwrap();
-        let s = SceneThread::spawn("red".into(), file.to_string_lossy().into_owned(), gl.share_group(), (16, 16), RenderScale::default(), false, Default::default(), String::new()).unwrap();
+        let s = SourceThread::spawn("red".into(), file.to_string_lossy().into_owned(), gl.share_group(), (16, 16), RenderScale::default(), false, Default::default(), String::new()).unwrap();
         s.set_param("amount", serde_json::json!(1.0));
         let t = Instant::now();
         while s.status() != Status::Ready && t.elapsed() < Duration::from_secs(10) {
@@ -976,7 +976,7 @@ mod tests {
         let gl = Context::new(32, 16).unwrap();
         let scale = RenderScale { div: 4, dither: true };
         assert_eq!(scale.of(32, 16), (8, 4));
-        let s = SceneThread::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 16), scale, false, Default::default(), String::new()).unwrap();
+        let s = SourceThread::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 16), scale, false, Default::default(), String::new()).unwrap();
         let t = Instant::now();
         while s.status() != Status::Ready && t.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(20));
@@ -1009,7 +1009,7 @@ mod tests {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let patch = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video/01-bg-gradient/patch.json");
         let gl = Context::new(16, 16).unwrap();
-        let s = SceneThread::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 18), RenderScale::default(), false, Default::default(), String::new()).unwrap();
+        let s = SourceThread::spawn("bg".into(), patch.to_string_lossy().into_owned(), gl.share_group(), (32, 18), RenderScale::default(), false, Default::default(), String::new()).unwrap();
         let cap = FrameRateCap { fps: 2.0, blend: true };
         let t = Instant::now();
         let mut tick = 0;
