@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BankId, BeatCommand, Command, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, ValueCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::brightness::Brightness;
 
@@ -61,8 +61,8 @@ impl ApcMemory {
             Button::Track(k) => {
                 let k = k as usize;
                 if self.shift {
-                    if k < v.dsks() {
-                        return vec![v.act(MeCommand::Dsk(DskId(k as u8), DskCommand::Auto))];
+                    if let Some(dsk) = v.dsk(k) {
+                        return vec![v.act(MeCommand::Dsk(DskId(k as u8), dsk.auto()))];
                     }
                 } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &v.targets()[k] {
                     return vec![values(id, ValueCommand::CycleAnimation { name: name.clone() })];
@@ -97,10 +97,9 @@ impl ApcMemory {
             ROW_SEL => vec![Command::Show(ShowCommand::Select((v.selected().as_deref() != Some(id.as_str())).then_some(id)))],
             r if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&r) => {
                 let k = r - ROW_DSK;
-                if k < v.dsks() && v.visible(&DskId(k as u8).name(), e) {
-                    vec![select, v.act(MeCommand::Dsk(DskId(k as u8), DskCommand::Arm(id)))]
-                } else {
-                    vec![]
+                match v.dsk(k).filter(|_| v.visible(&DskId(k as u8).name(), e)) {
+                    Some(dsk) => vec![select, v.act(MeCommand::Dsk(DskId(k as u8), dsk.arm(id)))],
+                    None => vec![],
                 }
             }
             ROW_PGM if v.visible("pgm", e) => vec![select, v.act(MeCommand::Program(id))],

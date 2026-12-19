@@ -69,10 +69,6 @@ impl DskState {
         self.tie = on;
     }
 
-    pub fn toggle_tie(&mut self) {
-        self.tie = !self.tie;
-    }
-
     /// Another rate for its AUTO from now on.
     pub fn set_rate(&mut self, rate: TransitionRate) {
         self.rate = rate;

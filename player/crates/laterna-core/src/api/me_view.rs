@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::{Cost, Drops, FrameRate, Load, Stage, TimeWindowStats};
 use serde::{Serialize, Serializer};
 
-use crate::api::command::SceneId;
+use crate::api::command::{DskCommand, DskId, SceneId};
 use crate::show::brightness::Brightness;
 use crate::show::route::Route;
 use crate::show::settings::TransitionRate;
@@ -54,6 +54,11 @@ pub struct MeView {
 }
 
 impl MeView {
+    /// DSK `dsk` (None: the ME has fewer).
+    pub fn dsk(&self, dsk: DskId) -> Option<&DskView> {
+        self.dsks.get(dsk.index())
+    }
+
     /// What is on program and preview, once nothing is loading (None: not settled, or both black).
     pub fn on_air(&self) -> Option<OnAir> {
         let on_air = OnAir { program: self.program.as_ref().map(|p| p.scene.clone()), preview: self.preview.as_ref().map(|p| p.scene.clone()) };
@@ -150,6 +155,22 @@ pub struct DskView {
 }
 
 impl DskView {
+    /// Its button for `scene` pressed: armed with it, or disarmed when it is armed with it already.
+    pub fn arm(&self, scene: SceneId) -> DskCommand {
+        let armed = !(self.tie && self.source.as_ref() == Some(&scene));
+        DskCommand::Arm { scene, armed }
+    }
+
+    /// CUT pressed: off air when it is on, else on.
+    pub fn cut(&self) -> DskCommand {
+        DskCommand::Cut { on_air: !self.on_air }
+    }
+
+    /// AUTO pressed: fades off when it is on, else on.
+    pub fn auto(&self) -> DskCommand {
+        DskCommand::Auto { on_air: !self.on_air }
+    }
+
     /// It shows (on air, or fading).
     pub fn shows(&self) -> bool {
         self.on_air || self.level > 0.0

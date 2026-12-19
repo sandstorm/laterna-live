@@ -4,13 +4,16 @@ use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
 use laterna_core::show::state::Role;
 use laterna_core::FrameRate;
+use laterna_core::api::me_view::{DskView, MeView};
 use laterna_core::show::brightness::Brightness;
 use serde_json::{Value, json};
 
 use super::*;
 
 fn show() -> Snapshot {
-    Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }, MeSnapshot { name: "STAGE".into(), ..Default::default() }], active_me: MeId(1), ..Default::default() }
+    let dsks = MeView { dsks: vec![DskView::default(), DskView { source: Some("lt/a".into()), on_air: true, ..Default::default() }], ..Default::default() };
+    let stage = MeSnapshot { name: "STAGE".into(), view: std::sync::Arc::new(dsks), ..Default::default() };
+    Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }, stage], active_me: MeId(1), ..Default::default() }
 }
 
 fn act(v: Value, s: &Snapshot) -> Result<Command, String> {
@@ -33,9 +36,11 @@ fn actions_from_operate() {
     assert!(act(json!({"action": "ontop"}), &s).is_err(), "no toggles: the new value is sent");
     assert_eq!(message(json!({"alwaysOnTop": false}), &s), Ok(Command::Outputs(OutputCommand::SetAlwaysOnTop(AlwaysOnTop(false)))));
     assert_eq!(message(json!({"editorReload": "preview"}), &s), Ok(Command::Show(ShowCommand::SetEditorReload(EditorReload::PreviewOnly))));
-    assert_eq!(act(json!({"action": "output", "me": 0}), &s), Ok(Command::Outputs(OutputCommand::Window(MeId(0), WindowCommand::Toggle))));
+    assert_eq!(act(json!({"action": "output", "me": 0}), &s), Ok(Command::Outputs(OutputCommand::Window(MeId(0), WindowCommand::Show { open: true, display: None }))), "the new value");
     assert!(act(json!({"action": "quit"}), &s).is_err(), "Operate cannot quit the show");
-    assert_eq!(act(json!({"action": "dskarm", "dsk": 1, "id": "lt/a"}), &s), me(1, MeCommand::Dsk(DskId(1), DskCommand::Arm("lt/a".into()))));
+    assert_eq!(act(json!({"action": "dskarm", "dsk": 1, "id": "lt/a"}), &s), me(1, MeCommand::Dsk(DskId(1), DskCommand::Arm { scene: "lt/a".into(), armed: true })));
+    assert_eq!(act(json!({"action": "dskauto", "dsk": 1}), &s), me(1, MeCommand::Dsk(DskId(1), DskCommand::Auto { on_air: false })), "on air: off");
+    assert_eq!(act(json!({"action": "ftb"}), &s), me(1, MeCommand::FadeToBlack(true)));
     assert_eq!(act(json!({"action": "dskrate-", "dsk": 0}), &s), me(1, MeCommand::Dsk(DskId(0), DskCommand::RateDown)));
     assert!(act(json!({"action": "keyauto", "dsk": 0}), &s).is_err(), "no older names");
     assert!(act(json!({"action": "cut", "dsk": 0}), &s).is_err(), "a DSK action has its own name");

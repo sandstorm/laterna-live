@@ -94,7 +94,7 @@ fn keys_and_the_active_me() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let (sw, _) = start(&gl);
     let h = sw.handle();
-    h.send(Command::Me(MeId(0), MeCommand::Dsk(DskId(1), DskCommand::Arm(id("03-lt-key")))));
+    h.send(Command::Me(MeId(0), MeCommand::Dsk(DskId(1), DskCommand::Arm { scene: id("03-lt-key"), armed: true })));
     until(&h, "armed", |s| s.mes[0].view.dsks.get(1).is_some_and(|k| k.tie && k.source.as_ref().map(|s| s.as_str()) == Some("video/03-lt-key")));
     h.send(Command::Me(MeId(0), MeCommand::Cut));
     until(&h, "on air", |s| s.mes[0].view.dsks[1].on_air);

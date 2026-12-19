@@ -87,18 +87,17 @@ impl Me {
     /// A command to DSK `k` (there is one).
     pub(super) fn dsk(&mut self, k: usize, command: DskCommand) {
         match command {
-            DskCommand::Arm(id) => {
-                let Some(index) = self.scene(&id) else { return };
-                // the key's source: armed for the next take (tapped again: disarmed)
+            DskCommand::Arm { scene, armed } => {
+                let Some(index) = self.scene(&scene) else { return };
                 let name = self.scenes[index].id.clone();
                 if self.loading_for_dsk(k, &name) || runs(&self.dsks[k].src, &name) {
-                    self.dsks[k].state.toggle_tie();
+                    self.dsks[k].state.set_tie(armed);
                 } else {
                     // a new copy of the key's crashed scene comes where the old one is: armed or not as before
                     let again = self.dsks[k].src.as_ref().is_some_and(|source| source.name == name);
                     self.load(index, Dest::Dsk(k), false);
                     if !again {
-                        self.dsks[k].state.set_tie(true);
+                        self.dsks[k].state.set_tie(armed);
                     }
                 }
             }
@@ -109,13 +108,15 @@ impl Me {
                     self.load(index, Dest::Dsk(k), false);
                 }
             }
-            DskCommand::Cut => {
+            DskCommand::Cut { on_air } if on_air == self.dsks[k].state.on() => {}
+            DskCommand::Cut { .. } => {
                 self.dsks[k].state.cut();
                 self.dsks[k].state.set_tie(false);
                 self.start_keys();
                 log::info!("{}: KEY {} {}", self.name, k + 1, if self.dsks[k].state.on() { "on air" } else { "off" });
             }
-            DskCommand::Auto => {
+            DskCommand::Auto { on_air } if on_air == self.dsks[k].state.on() => {}
+            DskCommand::Auto { .. } => {
                 let key = &mut self.dsks[k];
                 if !key.state.fading() {
                     let rate = key.state.rate();

@@ -86,7 +86,7 @@ fn pads_and_buttons_act() {
     // the buttons over the faders: what the value follows, with Shift the DSKs
     assert_eq!(a.button(Button::Track(1), true), [Command::Values("sh/b".into(), ValueCommand::CycleAnimation { name: "level".into() })]);
     a.button(Button::Shift, true);
-    assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Dsk(DskId(1), DskCommand::Auto))]);
+    assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Dsk(DskId(1), DskCommand::Auto { on_air: true }))]);
     a.button(Button::Shift, false);
     // another bank: empty until a scene is put there
     assert_eq!(a.press(ROW_BANK, 1), [Command::Show(ShowCommand::Bank(MeId(0), BankId(1)))]);

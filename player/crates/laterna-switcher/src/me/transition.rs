@@ -53,9 +53,9 @@ impl Transition {
         self.auto = None;
     }
 
-    /// FTB on, or off again.
-    pub fn toggle_ftb(&mut self) {
-        self.ftb_on = !self.ftb_on;
+    /// FTB on (to black), or off again.
+    pub fn set_ftb(&mut self, on: bool) {
+        self.ftb_on = on;
     }
 
     /// Another rate from now on.

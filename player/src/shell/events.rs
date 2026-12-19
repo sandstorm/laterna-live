@@ -41,7 +41,8 @@ impl ApplicationHandler for Shell {
                 if let Some(a) = window_key(&logical_key, self.keys.ctrl) {
                     // O / F in an output window act on that window's ME
                     self.keys.pending.push(match a {
-                        KeyAction::Window(None, w) => KeyAction::Window(out_me, w),
+                        KeyAction::OutputWindow(None) => KeyAction::OutputWindow(out_me),
+                        KeyAction::Fullscreen(None) => KeyAction::Fullscreen(out_me),
                         a => a,
                     });
                 }

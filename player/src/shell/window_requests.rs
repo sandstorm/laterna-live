@@ -17,10 +17,6 @@ impl Shell {
         let requests: Vec<WindowsRequest> = self.output_windows.requests.try_iter().collect();
         for a in requests {
             match a {
-                WindowsRequest::Window(i, WindowCommand::Toggle) => {
-                    let open = self.me_window(i).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
-                    self.output_windows.changes.push(WindowChange { me: i, open: !open, fullscreen: false });
-                }
                 WindowsRequest::Window(i, WindowCommand::Fullscreen) => self.output_windows.changes.push(WindowChange { me: i, open: true, fullscreen: true }),
                 WindowsRequest::Window(i, WindowCommand::Show { open, display }) => {
                     let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { continue };

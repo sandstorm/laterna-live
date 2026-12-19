@@ -124,8 +124,8 @@ pub enum MeCommand {
     Cut,
     /// preview dissolves over program at the ME's rate, then they swap
     Auto,
-    /// fade to black, or back
-    Ftb,
+    /// fade to black (true), or back
+    FadeToBlack(bool),
     /// the transition rate, ±0.25 s
     RateUp,
     RateDown,
@@ -141,12 +141,12 @@ pub enum MeCommand {
 pub enum DskCommand {
     /// the scene as the DSK's source
     Source(SceneId),
-    /// the scene as the DSK's source, armed for the next CUT or AUTO (its source already: armed or not)
-    Arm(SceneId),
-    /// on or off air at once
-    Cut,
-    /// fades on or off at its own rate
-    Auto,
+    /// the scene as the DSK's source, armed for the next CUT or AUTO (true) or not
+    Arm { scene: SceneId, armed: bool },
+    /// on (true) or off air at once
+    Cut { on_air: bool },
+    /// fades on (true) or off at its own rate
+    Auto { on_air: bool },
     /// its own rate, ±0.25 s
     RateUp,
     RateDown,
@@ -200,8 +200,6 @@ pub enum OutputCommand {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum WindowCommand {
-    /// open if hidden, hide if open
-    Toggle,
     /// open, fullscreen on its display
     Fullscreen,
     /// open (on this display from now on, fullscreen) or hide

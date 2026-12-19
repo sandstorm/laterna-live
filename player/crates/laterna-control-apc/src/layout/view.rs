@@ -1,6 +1,7 @@
 //! `ApcView`: the active ME as the controller shows it, read from one snapshot, and the faders' targets.
 
 use laterna_core::api::command::{Command, MeCommand, MeId};
+use laterna_core::api::me_view::DskView;
 use laterna_core::api::snapshot::{ParamKind, Snapshot};
 use laterna_core::show::banks::{banks, Slots};
 use laterna_core::show::catalog::Scene;
@@ -32,8 +33,9 @@ impl<'a> ApcView<'a> {
     pub(super) fn at(&self, col: usize) -> Option<&'a Scene> {
         self.banks[self.bank].get(col).copied().flatten().map(|i| &self.show.scenes[i])
     }
-    pub(super) fn dsks(&self) -> usize {
-        self.show.mes[self.me].view.dsks.len()
+    /// the active ME's DSK `k` (None: it has fewer)
+    pub(super) fn dsk(&self, k: usize) -> Option<&'a DskView> {
+        self.show.mes[self.me].view.dsks.get(k)
     }
     /// a scene's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (the show state's `visible`)
     pub(super) fn visible(&self, row: &str, e: &Scene) -> bool {

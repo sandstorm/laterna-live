@@ -114,8 +114,8 @@ impl Me {
             MeCommand::Dsk(dsk, _) if dsk.index() >= self.dsks.len() => {}
             MeCommand::Dsk(dsk, command) => self.dsk(dsk.index(), command),
             MeCommand::Brightness(brightness) => self.brightness = brightness,
-            MeCommand::Ftb => {
-                self.program.transition.toggle_ftb();
+            MeCommand::FadeToBlack(on) => {
+                self.program.transition.set_ftb(on);
                 log::info!("{}: {}", self.name, if self.program.transition.ftb_on() { "FTB: to black" } else { "FTB: back" });
             }
             MeCommand::RateUp => self.program.transition.set_rate(self.program.transition.rate().longer()),

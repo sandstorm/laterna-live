@@ -1,6 +1,7 @@
 //! Operate's messages (its socket, or POST /api/message) and what each becomes.
 
 use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, SceneId, ShowCommand, ValueCommand, WindowCommand};
+use laterna_core::api::me_view::{DskView, MeView};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
@@ -188,7 +189,8 @@ impl Act {
         use Action::*;
         let me = self.me.unwrap_or(snapshot.active_me);
         if let Some(dsk) = self.dsk {
-            return Ok(Command::Me(me, MeCommand::Dsk(dsk, self.dsk_command()?)));
+            let view = me_view(snapshot, me)?.dsk(dsk).ok_or(format!("there is no DSK {}", dsk.index() + 1))?;
+            return Ok(Command::Me(me, MeCommand::Dsk(dsk, self.dsk_command(view)?)));
         }
         let on = |command| Ok(Command::Me(me, command));
         let output = |command| Ok(Command::Outputs(command));
@@ -197,14 +199,17 @@ impl Act {
             Program => on(MeCommand::Program(self.scene()?)),
             Cut => on(MeCommand::Cut),
             Auto => on(MeCommand::Auto),
-            Ftb => on(MeCommand::Ftb),
+            Ftb => on(MeCommand::FadeToBlack(!me_view(snapshot, me)?.fade_to_black.on)),
             RateUp => on(MeCommand::RateUp),
             RateDown => on(MeCommand::RateDown),
             Brightness => on(MeCommand::Brightness(laterna_core::show::brightness::Brightness::new(self.value.ok_or("brightness needs a value")? as f32))),
             Automix => on(MeCommand::Automix(self.value.map(|v| v.clamp(0.0, 256.0) as u16))),
             Me => Ok(Command::Show(ShowCommand::ActiveMe(me))),
             Rescan => Ok(Command::Show(ShowCommand::Rescan)),
-            Output => output(OutputCommand::Window(me, WindowCommand::Toggle)),
+            Output => {
+                let open = snapshot.mes.get(me.index()).and_then(|m| m.window).is_some_and(|w| w.open);
+                output(OutputCommand::Window(me, WindowCommand::Show { open: !open, display: None }))
+            }
             Fullscreen => output(OutputCommand::Window(me, WindowCommand::Fullscreen)),
             DisplayRate => output(OutputCommand::DisplayRate(me)),
             ShowRate => output(OutputCommand::ShowRate(me)),
@@ -212,12 +217,12 @@ impl Act {
         }
     }
 
-    /// The command for a DSK (the act names one: "dsk").
-    fn dsk_command(&self) -> Result<DskCommand, String> {
+    /// The command for a DSK (the act names one: "dsk"), as it is now (`view`).
+    fn dsk_command(&self, view: &DskView) -> Result<DskCommand, String> {
         use Action::*;
         Ok(match self.action {
-            DskArm => DskCommand::Arm(self.scene()?),
-            DskAuto => DskCommand::Auto,
+            DskArm => view.arm(self.scene()?),
+            DskAuto => view.auto(),
             DskRateUp => DskCommand::RateUp,
             DskRateDown => DskCommand::RateDown,
             action => return Err(format!("{:?} is no DSK action", action)),
@@ -228,4 +233,9 @@ impl Act {
     fn scene(&self) -> Result<SceneId, String> {
         self.id.clone().map(SceneId).ok_or(format!("{:?}: which scene (\"id\")?", self.action))
     }
+}
+
+/// ME `me` as Operate saw it.
+fn me_view(snapshot: &Snapshot, me: MeId) -> Result<&MeView, String> {
+    snapshot.mes.get(me.index()).map(|m| &*m.view).ok_or(format!("there is no ME {}", me.index() + 1))
 }

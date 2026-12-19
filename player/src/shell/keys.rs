@@ -26,8 +26,12 @@ pub(super) enum KeyAction {
     Down,
     NextMe,
     Rescan,
-    /// O / F: the output window of this ME (the one whose window the key was pressed in), else the active one's
-    Window(Option<usize>, WindowCommand),
+    /// O / F: the output window of this ME (the one whose window the key was pressed in), else the active one's:
+    /// opened or hidden, fullscreen
+    OutputWindow(Option<usize>),
+    Fullscreen(Option<usize>),
+    /// B: fade to black, or back
+    FadeToBlack,
     AlwaysOnTop,
     /// the scene under the cursor in the editor
     Edit,
@@ -70,7 +74,13 @@ impl Shell {
             }
             KeyAction::NextMe => Some(Command::Show(ShowCommand::ActiveMe(MeId((me + 1) % n)))),
             KeyAction::Rescan => Some(Command::Show(ShowCommand::Rescan)),
-            KeyAction::Window(at, w) => Some(Command::Outputs(OutputCommand::Window(MeId(at.unwrap_or(me)), w))),
+            KeyAction::OutputWindow(at) => {
+                let i = at.unwrap_or(me);
+                let open = s.mes.get(i).and_then(|m| m.window).is_some_and(|w| w.open);
+                Some(Command::Outputs(OutputCommand::Window(MeId(i), WindowCommand::Show { open: !open, display: None })))
+            }
+            KeyAction::Fullscreen(at) => Some(Command::Outputs(OutputCommand::Window(MeId(at.unwrap_or(me)), WindowCommand::Fullscreen))),
+            KeyAction::FadeToBlack => Some(Command::Me(MeId(me), MeCommand::FadeToBlack(!s.mes[me].view.fade_to_black.on))),
             KeyAction::AlwaysOnTop => Some(Command::Outputs(OutputCommand::SetAlwaysOnTop(AlwaysOnTop(!s.always_on_top.0)))),
             KeyAction::Edit => {
                 self.edit(s.scenes.get(at).map(|e| e.id.as_str()));
@@ -133,13 +143,13 @@ pub(super) fn char_key(c: char) -> Option<KeyAction> {
     match c.to_ascii_lowercase() {
         ' ' => me(MeCommand::Auto),
         'c' => me(MeCommand::Cut),
-        'b' => me(MeCommand::Ftb),
+        'b' => Some(KeyAction::FadeToBlack),
         '+' | '=' => me(MeCommand::RateUp),
         '-' | '_' => me(MeCommand::RateDown),
         'd' => me(MeCommand::Automix(None)),
         's' => Some(KeyAction::Rescan),
-        'f' => Some(KeyAction::Window(None, WindowCommand::Fullscreen)),
-        'o' => Some(KeyAction::Window(None, WindowCommand::Toggle)),
+        'f' => Some(KeyAction::Fullscreen(None)),
+        'o' => Some(KeyAction::OutputWindow(None)),
         'p' => Some(KeyAction::Screenshot),
         't' => Some(KeyAction::AlwaysOnTop),
         'q' => Some(KeyAction::Quit),

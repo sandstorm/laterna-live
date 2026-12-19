@@ -62,7 +62,7 @@ The three parts are independent: `show` is data, `api` carries it between thread
 Commands, from any thread; `send` never blocks:
 
 ```rust
-handle.send(Command::Me(MeId(0), MeCommand::Cue(SceneId("led/01-waves".into()))));  // then Cut, Auto, Ftb, Key(k, ..)
+handle.send(Command::Me(MeId(0), MeCommand::Cue(SceneId("led/01-waves".into()))));  // then Cut, Auto, FadeToBlack(true), Dsk(k, ..)
 handle.send(Command::Values(SceneId("led/01-waves".into()), ValueCommand::Set { name: "speed".into(), value: ParamValue::Float(0.5) }));
 // a command that has an answer names itself; the answer comes in the snapshot (below)
 let ask = RequestId::fresh();

@@ -108,16 +108,16 @@ fn mes_share_a_source() {
     assert_eq!(view(&b)[2].source.as_ref().map(|s| s.as_str()), Some(id.as_str()));
     assert_eq!(show.sources.live_sources(&show.catalog.find(&id).unwrap().file), 1, "one source for both MEs (the fresh copies are their own)");
     for h in [&a, &b] {
-        h.send(Cmd::Me(MeCommand::Dsk(DskId(2), DskCommand::Cut)));
+        h.send(Cmd::Me(MeCommand::Dsk(DskId(2), DskCommand::Cut { on_air: true })));
     }
     std::thread::sleep(Duration::from_millis(400));
     assert!(view(&a)[2].on_air && view(&b)[2].on_air);
     assert!(!view(&a)[2].tie);
-    // armed from the grid: the source again (tapped: armed), tapped once more: disarmed
-    a.send(Cmd::Me(MeCommand::Dsk(DskId(1), DskCommand::Arm(scene(key)))));
+    // armed from the grid: the source again, armed; then disarmed
+    a.send(Cmd::Me(MeCommand::Dsk(DskId(1), DskCommand::Arm { scene: scene(key), armed: true })));
     std::thread::sleep(Duration::from_millis(100));
     assert!(view(&a)[1].tie);
-    a.send(Cmd::Me(MeCommand::Dsk(DskId(1), DskCommand::Arm(scene(key)))));
+    a.send(Cmd::Me(MeCommand::Dsk(DskId(1), DskCommand::Arm { scene: scene(key), armed: false })));
     std::thread::sleep(Duration::from_millis(100));
     assert!(!view(&a)[1].tie);
     // restart on take on preview: cued, it runs there; its fresh copy loads meanwhile and goes on air at the CUT
