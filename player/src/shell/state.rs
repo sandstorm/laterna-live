@@ -1,159 +1,88 @@
-//! `Shell`: the main thread's state while a show runs, in groups by concern.
+//! `Shell`: the main thread from start to end, in phases: waiting for the window system, running, closed.
 
-use std::sync::mpsc::Receiver;
-use std::sync::Arc;
-use std::time::Instant;
-
-use laterna_core::api::command::Command;
-use laterna_core::api::handle::SwitcherHandle;
-use laterna_core::show::settings::WindowMode;
-use parking_lot::Mutex;
-
-use super::keys::KeyAction;
-use super::multiview::Running;
+use super::live::Live;
 use super::options::{Options, Start};
-use super::window_port::{WindowsRequest, WindowPort};
-use crate::surfaces::Workers;
+use super::quit::Quit;
 
-/// The main thread's part of a running show: the windows, the keys, the multiview, quitting. The switcher itself runs
-/// on its own threads; the shell reaches it through `switcher` and answers what it requests of the windows.
+/// The main thread of a show.
 pub(super) struct Shell {
     /// The command line, as the shell was started with it.
-    pub(super) opts: Options,
-    /// The switcher's config, the show and the control surfaces, kept here until the switcher is started.
-    /// The switcher can only start once the window system is ready (winit calls `resumed`), so they wait here;
-    /// `start` moves them out, and from then on this is `None`.
-    pub(super) start: Option<Start>,
-    /// Talks to the running switcher: sends it commands and reads its latest snapshot. `None` before it started.
-    pub(super) switcher: Option<SwitcherHandle>,
-    /// Everything that exists only while the show runs: the switcher, the multiview, the GL context and the ME
-    /// windows. `None` before the switcher started.
-    pub(super) running: Option<Running>,
-    /// The helpers that run beside the switcher: control surfaces, the sound input, thumbnails. `close` stops them
-    /// in reverse order.
-    pub(super) workers: Workers,
-    /// The Web UI's local address and PIN, `(http://127.0.0.1:<port>, PIN)`. The E key opens the editor there.
-    /// `None` when the Web UI is off.
-    pub(super) local_web: Option<(String, String)>,
-    /// When the show started. `--seconds` counts from here.
-    pub(super) started: Instant,
-    pub(super) keys: Keys,
-    pub(super) output_windows: OutputWindows,
-    pub(super) displays: Displays,
-    pub(super) multiview: MultiviewState,
-    pub(super) quitting: Quitting,
+    options: Options,
+    /// Where the show is: waiting to start, running, or closed.
+    phase: Phase,
+    /// When and how the run ends.
+    quit: Quit,
 }
 
-/// The keyboard.
-#[derive(Default)]
-pub(super) struct Keys {
-    /// Whether Ctrl (or Cmd) is held down right now.
-    pub(super) ctrl: bool,
-    /// For each ME, the scene the arrow keys have moved to. `None` means the first scene.
-    pub(super) cursor: Vec<Option<String>>,
-    /// Keys pressed in the windows that are not handled yet. `step` handles them at the start of the next frame.
-    pub(super) pending: Vec<KeyAction>,
-    /// When Q was pressed. Quitting needs Q twice within 2 seconds; any other key clears this.
-    pub(super) quit_armed: Option<Instant>,
-    /// P was pressed: the next multiview frame is saved as a screenshot. (It waits for `draw`, which has the GPU then.)
-    pub(super) screenshot: bool,
-}
-
-/// The ME output windows: what the switcher requests of them, and the refresh rates it reads back.
-pub(super) struct OutputWindows {
-    /// What the switcher requests of the windows (open, fullscreen, on top, refresh rates). It arrives through `port`
-    /// and is handled here on the main thread, because only the main thread may create windows.
-    pub(super) requests: Receiver<WindowsRequest>,
-    /// The switcher's way to reach the windows (its `Windows` port). `None` with `--no-window`.
-    pub(super) port: Option<Arc<WindowPort>>,
-    /// For each ME, the refresh rate in Hz of the display its output window is on (0: no window shown). `draw`
-    /// updates it every frame; the switcher reads it through `port`.
-    pub(super) hz: Arc<Mutex<Vec<f64>>>,
-    /// Output windows to open or hide. They wait here until `windows_requested` runs, because creating a window needs
-    /// the event loop, and only that function has it.
-    pub(super) changes: Vec<WindowChange>,
-}
-
-/// One output window to open or hide (`OutputWindows::changes`).
-pub(super) struct WindowChange {
-    pub(super) me: usize,
-    pub(super) open: bool,
-    pub(super) fullscreen: bool,
-}
-
-impl WindowChange {
-    /// The ME's output window hidden.
-    pub(super) fn hide(me: usize) -> WindowChange {
-        WindowChange { me, open: false, fullscreen: false }
-    }
-}
-
-/// The displays connected, told to the switcher when they change.
-pub(super) struct Displays {
-    /// The displays as last sent to the switcher (Setup lists them).
-    pub(super) told: Vec<String>,
-    /// When to look for connected displays again (once a second).
-    pub(super) next_listing: Instant,
-    /// When to check the output windows' displays again (mode and refresh rate, `check_displays`).
-    #[cfg(target_os = "macos")]
-    pub(super) next_check: Instant,
-}
-
-/// The multiview window's pace and health.
-pub(super) struct MultiviewState {
-    /// When to draw the next multiview frame. It is drawn at MULTIVIEW_FPS on its own timer, not in step with the
-    /// display: waiting for the display would hold ANGLE's lock and stall the MEs.
-    pub(super) next_frame: Instant,
-    /// The multiview window failed to show a frame; try again at this moment. The MEs keep running meanwhile.
-    pub(super) down_until: Option<Instant>,
-    /// How many screenshots were saved so far (P); numbers the next file.
-    pub(super) screenshots: usize,
-}
-
-/// Quitting, restarting, and how the run ends.
-#[derive(Default)]
-pub(super) struct Quitting {
-    /// Stop the main loop after this frame.
-    pub(super) quit: bool,
-    /// After quitting, start the process again (when the number of MEs changed, or on the R key).
-    pub(super) restart: bool,
-    /// `close` has already run, so a second call does nothing.
-    pub(super) closed: bool,
-    /// Why the run failed (in a test run: an ME stopped, or an output stayed down). The process exits with this error.
-    pub(super) error: Option<String>,
+/// Where the show is.
+pub(super) enum Phase {
+    /// The switcher waits to start: windows can only be made once winit calls `resumed`.
+    Waiting(Start),
+    /// The switcher runs.
+    Running(Live),
+    /// `close` has run (or starting failed): a second close does nothing.
+    Closed,
 }
 
 impl Shell {
-    /// Before the switcher starts (`start`); `--no-window`: no window port, the switcher gets none.
-    pub(super) fn new(opts: Options, start: Start) -> Shell {
-        let (asks_tx, requests) = std::sync::mpsc::channel();
-        let hz: Arc<Mutex<Vec<f64>>> = Default::default();
-        let port = (opts.window_mode == WindowMode::Windows).then(|| Arc::new(WindowPort { requests: Mutex::new(asks_tx), hz: hz.clone() }));
-        let now = Instant::now();
-        Shell {
-            opts,
-            start: Some(start),
-            switcher: None,
-            running: None,
-            workers: Workers::default(),
-            local_web: None,
-            started: now,
-            keys: Keys::default(),
-            output_windows: OutputWindows { requests, port, hz, changes: vec![] },
-            displays: Displays {
-                told: vec![],
-                next_listing: now,
-                #[cfg(target_os = "macos")]
-                next_check: now,
-            },
-            multiview: MultiviewState { next_frame: now, down_until: None, screenshots: 0 },
-            quitting: Quitting::default(),
+    pub(super) fn new(options: Options, start: Start) -> Shell {
+        let quit = Quit::new(options.seconds, options.window_mode);
+        Shell { options, phase: Phase::Waiting(start), quit }
+    }
+
+    /// Starts the show if it waits, with `start`; a failure ends the run.
+    pub(super) fn start(&mut self, start: impl FnOnce(Start, &Options) -> Result<Live, String>) {
+        if !matches!(self.phase, Phase::Waiting(_)) {
+            return;
+        }
+        let Phase::Waiting(s) = std::mem::replace(&mut self.phase, Phase::Closed) else { unreachable!() };
+        match start(s, &self.options) {
+            Ok(live) => self.phase = Phase::Running(live),
+            Err(e) => self.quit.fail(e),
         }
     }
 
-    pub(super) fn send(&self, command: Command) {
-        if let Some(switcher) = &self.switcher {
-            switcher.send(command);
+    /// The show, if it runs.
+    pub(super) fn live(&mut self) -> Option<&mut Live> {
+        match &mut self.phase {
+            Phase::Running(live) => Some(live),
+            _ => None,
+        }
+    }
+
+    /// One frame (headless; with windows the multiview's redraw is the frame).
+    pub(super) fn frame(&mut self) {
+        if let Phase::Running(live) = &mut self.phase {
+            live.frame(&mut self.quit);
+        }
+    }
+
+    /// An event of window `id`, for the running show.
+    pub(super) fn window_event(&mut self, id: winit::window::WindowId, event: winit::event::WindowEvent) {
+        if let Phase::Running(live) = &mut self.phase {
+            live.window_event(id, event, &mut self.quit);
+        }
+    }
+
+    /// The main loop stops now.
+    pub(super) fn quit_requested(&self) -> bool {
+        self.quit.requested()
+    }
+
+    /// The command line.
+    pub(super) fn options(&self) -> &Options {
+        &self.options
+    }
+
+    /// How the run ended (after `close`): `Err` with why it failed.
+    pub(super) fn result(self) -> Result<(), String> {
+        self.quit.result()
+    }
+
+    /// Lets go of everything, the outputs above all; a second call does nothing.
+    pub(super) fn close(&mut self) {
+        if let Phase::Running(live) = std::mem::replace(&mut self.phase, Phase::Closed) {
+            live.close(self.options.measure_out.as_deref());
         }
     }
 }

@@ -29,8 +29,16 @@ impl Drop for Workers {
 
 pub struct Surfaces {
     pub workers: Workers,
-    /// http://127.0.0.1:<port> and the PIN (the editor in a browser here)
-    pub local_web: Option<(String, String)>,
+    /// The Web UI on this machine (the E key opens the editor there). `None` when the Web UI is off.
+    pub web_ui: Option<WebUiAddress>,
+}
+
+/// The Web UI's address on this machine.
+pub struct WebUiAddress {
+    /// `http://127.0.0.1:<port>`
+    pub url: String,
+    /// the PIN every request carries
+    pub pin: String,
 }
 
 pub struct Settings {
@@ -60,7 +68,7 @@ pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
     let mut workers = Workers::default();
     workers.start(crate::beat_listener::listen(show.beat.clone()));
     workers.start(apc::start(switcher.handle()));
-    let Some(addr) = s.web else { return Surfaces { workers, local_web: None } };
+    let Some(addr) = s.web else { return Surfaces { workers, web_ui: None } };
     let editor: Option<web::Fallback> = if s.edit {
         let native = laterna_source_cables::ops::registry().keys().map(|k| k.to_string()).collect();
         match laterna_control_editor::Backend::new(&s.root, native, crate::paths::config_file("editor-settings.json"), switcher.handle()) {
@@ -79,15 +87,15 @@ pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
     }
     let pin = web::persistent_pin(s.pin, crate::paths::config_file("switcher-pin"));
     let config = web::Config { addr, pin: pin.clone(), root: s.root, editor, devices: s.devices, syphon: cfg!(all(target_os = "macos", feature = "syphon")), saves: s.saves };
-    let local_web = match web::start(config, switcher.handle()) {
+    let web_ui = match web::start(config, switcher.handle()) {
         Ok((url, port)) => {
             log::info!("control: {}   (browser / iPad; the PIN is in the address)", url);
-            Some((format!("http://127.0.0.1:{}", port), pin))
+            Some(WebUiAddress { url: format!("http://127.0.0.1:{}", port), pin })
         }
         Err(e) => {
             log::warn!("web page off: {}", e);
             None
         }
     };
-    Surfaces { workers, local_web }
+    Surfaces { workers, web_ui }
 }

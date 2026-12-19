@@ -158,12 +158,14 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   reverse order), `logger.rs` (`fern`: stderr, the log file, the last lines for the Web UI), `restart.rs` (another
   number of MEs: start the process again), `thumbnails/` (the worker; `shot`: laterna-render in a process; `picture`),
   `beat_listener.rs` (the sound input for `Beat`), `display/` (`mode`: modes and advice; macOS: `mac_modes` switching,
-  `link`: the display link as `DisplayRefreshes`, `awake`), `window.rs`. In `player/src/shell` (one `Shell` in
-  `state.rs`, its methods by concern): `run.rs` (winit's event loop or the headless loop, quitting), `start.rs`
-  (starts the `Switcher`, the multiview window), `events.rs`, `step.rs`, `keys.rs` (keys as
-  `KeyAction`s → `Command`s), `window_port.rs` (the `Windows` port), `window_requests.rs`, `output_window.rs`,
-  `me_windows.rs`, `display_fit.rs` (output windows and their displays), `multiview.rs` (presents
-  laterna-switcher's `Multiview`, `--screenshots`, a test run's verdict).
+  `link`: the display link as `DisplayRefreshes`, `awake`), `window.rs`. In `player/src/shell` (parts, each with
+  its own state): `state.rs` (`Shell`: `Phase::Waiting(Start)` → `Running(Live)` → `Closed`), `run.rs` (winit's event
+  loop or the headless loop), `events.rs`, `live/` (`Live`: the running show, its `frame`; `start`, `window_events`),
+  `keyboard.rs` + `keys.rs` (`Keyboard`: Ctrl, the keys' scene per ME, Q twice; `KeyAction`s → `Command`s),
+  `output_windows/` (`OutputWindows`: the ME output windows for HDMI; `port`: `OutputWindowsPort`, the switcher's
+  `Windows` port, `OutputWindowRequest`; `me_output_window`, `display_mode`, `displays`), `multiview_window.rs`
+  (`MultiviewWindow`: laterna-switcher's `Multiview` in its window, retry, `--screenshots`), `quit.rs` (`Quit`: quit,
+  relaunch, a test run's verdict).
   The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only source + base. Diagnostics are cargo examples in the crate they test
   (`laterna-source-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
