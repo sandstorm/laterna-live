@@ -697,7 +697,7 @@ pub fn page(simulate: bool, memory: Option<&Path>, ask: &mut dyn FnMut(Value) ->
 
 fn page_with(src: &mut Source, out_dir: Option<&str>, memory: Option<&Path>, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
     let before = src.profile();
-    let r = wizard(out_dir, src, || Ui { ask: &mut *ask, notes: vec![], memory }).and_then(|o| {
+    let r = wizard(out_dir, src, Ui { ask: &mut *ask, notes: vec![], memory }).and_then(|o| {
         let goal = ["synced", "separate", "fill"][o.goal];
         let pic = |below: Vec<String>| Pic { labels: o.map.labels.clone(), duo2: o.map.duo2, below, current: None }.to_json();
         let outputs: Vec<Value> = o
@@ -725,8 +725,8 @@ fn page_with(src: &mut Source, out_dir: Option<&str>, memory: Option<&Path>, ask
     })
 }
 
-/// Asks everything; `open`: where (only once there is a card); `out_dir`: where a simulated card's test pattern goes.
-fn wizard<'a>(out_dir: Option<&str>, src: &mut Source, open: impl FnOnce() -> Ui<'a>) -> Result<Outcome, String> {
+/// Asks everything through `ui`; `out_dir`: where a simulated card's test pattern goes.
+fn wizard(out_dir: Option<&str>, src: &mut Source, mut ui: Ui) -> Result<Outcome, String> {
     let simulated = matches!(src, Source::Sim { .. });
     let driver = if simulated {
         "Simulated card: nothing is sent to hardware.".to_string()
@@ -744,7 +744,6 @@ fn wizard<'a>(out_dir: Option<&str>, src: &mut Source, open: impl FnOnce() -> Ui
             .into());
     }
 
-    let mut ui = open();
     let mut intro = vec![driver];
     intro.extend(state_lines(&devs));
     intro.push(String::new());
@@ -754,36 +753,36 @@ fn wizard<'a>(out_dir: Option<&str>, src: &mut Source, open: impl FnOnce() -> Ui
     let first = devs.iter().find(|d| usable(d)).unwrap().clone();
     let modes = src.modes(&first);
     let mode = {
-            let text = vec![
-                "Every device on an SDI line has to run the same format: check what your mixer, recorder or monitor is set to. p = progressive (full frames), i = interlaced (half frames).".to_string(),
-                "Formats with the keyer can make fill + key on the card itself (frame-exact). Without it (1080p50/59.94/60 on the Duo 2), fill + key goes out as two separate outputs, which works too.".to_string(),
-            ];
-            let items =
-                modes.iter().map(|(m, k)| item(m.clone(), if *k { "keyer possible" } else { "no keyer: fill + key as two outputs" })).collect();
-            let initial = modes.iter().position(|(m, _)| m == "1080p50").unwrap_or(0);
-            let i = ui.pick(&Screen { step: "Step 2 of 3: Video format".into(), text, pic: None, prompt: "Format:".into(), items, initial, arrows: false })?;
-            modes[i].0.clone()
+        let text = vec![
+            "Every device on an SDI line has to run the same format: check what your mixer, recorder or monitor is set to. p = progressive (full frames), i = interlaced (half frames).".to_string(),
+            "Formats with the keyer can make fill + key on the card itself (frame-exact). Without it (1080p50/59.94/60 on the Duo 2), fill + key goes out as two separate outputs, which works too.".to_string(),
+        ];
+        let items =
+            modes.iter().map(|(m, k)| item(m.clone(), if *k { "keyer possible" } else { "no keyer: fill + key as two outputs" })).collect();
+        let initial = modes.iter().position(|(m, _)| m == "1080p50").unwrap_or(0);
+        let i = ui.pick(&Screen { step: "Step 2 of 3: Video format".into(), text, pic: None, prompt: "Format:".into(), items, initial, arrows: false })?;
+        modes[i].0.clone()
     };
     let keyer_mode = modes.iter().find(|(m, _)| m.eq_ignore_ascii_case(&mode)).map_or(true, |(_, k)| *k);
 
     // step 3: what should come out
     let goal = {
-            let text = vec![
-                format!("Format: {}", mode),
-                String::new(),
-                "Fill = the picture itself. Key = a black-and-white picture of the transparency: white where the graphic is visible, black where it is transparent. A keyer or vision mixer combines both over the camera picture. Fill + key always needs two SDI cables; the question is who makes the key signal.".to_string(),
-            ];
-            let mut synced = item("fill + key from the card's keyer", "2 SDI cables, always frame-exact");
-            if !keyer_mode {
-                synced.disabled = Some(format!("Not in {}: the card takes it only without alpha. Take the next option, or run again with a keyer format (e.g. 1080p25).", mode));
-            }
-            let items = vec![
-                synced,
-                item("fill + key as two separate outputs", "2 SDI cables, every format, both start on the same frame"),
-                item("only the picture, no transparency", "1 SDI cable"),
-            ];
-            let initial = if keyer_mode { 0 } else { 1 };
-            ui.pick(&Screen { step: "Step 3 of 3: What should come out".into(), text, pic: None, prompt: "Output:".into(), items, initial, arrows: false })?
+        let text = vec![
+            format!("Format: {}", mode),
+            String::new(),
+            "Fill = the picture itself. Key = a black-and-white picture of the transparency: white where the graphic is visible, black where it is transparent. A keyer or vision mixer combines both over the camera picture. Fill + key always needs two SDI cables; the question is who makes the key signal.".to_string(),
+        ];
+        let mut synced = item("fill + key from the card's keyer", "2 SDI cables, always frame-exact");
+        if !keyer_mode {
+            synced.disabled = Some(format!("Not in {}: the card takes it only without alpha. Take the next option, or run again with a keyer format (e.g. 1080p25).", mode));
+        }
+        let items = vec![
+            synced,
+            item("fill + key as two separate outputs", "2 SDI cables, every format, both start on the same frame"),
+            item("only the picture, no transparency", "1 SDI cable"),
+        ];
+        let initial = if keyer_mode { 0 } else { 1 };
+        ui.pick(&Screen { step: "Step 3 of 3: What should come out".into(), text, pic: None, prompt: "Output:".into(), items, initial, arrows: false })?
     };
     if goal == 0 && !keyer_mode {
         return Err(format!("fill + key by the card is not possible in {}; choose two separate outputs or another format", mode));
@@ -802,16 +801,14 @@ fn wizard<'a>(out_dir: Option<&str>, src: &mut Source, open: impl FnOnce() -> Ui
         let Some(want) = want else {
             return Err("the card offers no configuration for this; check Blackmagic Desktop Video Setup".into());
         };
-        {
-            let text = vec![
-                format!("For this the card has to be switched to \"{}\": {}.", want, profile_label(want)),
-                "That changes the card for every application; close other apps using it first.".to_string(),
-                "The connectors change with it, so the wizard asks once more what is where.".to_string(),
-            ];
-            let items = vec![item("Switch the card now", ""), item("Cancel", "switch it yourself in Desktop Video Setup")];
-            if ui.pick(&Screen { step: "Card configuration".into(), text, pic: None, prompt: "Switch?".into(), items, initial: 0, arrows: false })? != 0 {
-                return Err("not switched".into());
-            }
+        let text = vec![
+            format!("For this the card has to be switched to \"{}\": {}.", want, profile_label(want)),
+            "That changes the card for every application; close other apps using it first.".to_string(),
+            "The connectors change with it, so the wizard asks once more what is where.".to_string(),
+        ];
+        let items = vec![item("Switch the card now", ""), item("Cancel", "switch it yourself in Desktop Video Setup")];
+        if ui.pick(&Screen { step: "Card configuration".into(), text, pic: None, prompt: "Switch?".into(), items, initial: 0, arrows: false })? != 0 {
+            return Err("not switched".into());
         }
         src.set_profile(&devs[0], want)?;
         devs = src.devices();
@@ -827,7 +824,6 @@ fn wizard<'a>(out_dir: Option<&str>, src: &mut Source, open: impl FnOnce() -> Ui
         intro.push(String::new());
         map = identify(src, &devs, &mut ui, out_dir, simulated, "Connectors again (new configuration)", &intro)?;
     }
-    drop(ui);
 
     // the outputs: the devices in the order of their connectors, left to right; untested: by name
     let usable_devs: Vec<&Device> = devs.iter().filter(|d| usable(d)).collect();

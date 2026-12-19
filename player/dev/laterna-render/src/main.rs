@@ -113,12 +113,12 @@ fn list_ops() -> Result<(), String> {
 
 /// A cables patch on a new context of this size, drawing into its framebuffer.
 fn load(patch: &str, assets: Option<&str>, width: i32, height: i32, no_draw: bool) -> Result<(engine::Engine, Context, engine::LoadReport), String> {
-    let headless = Context::new(width, height)?;
-    let (p, report) = Patch::load(&headless, patch, assets.map(std::path::Path::new), CLOCK_BASE)?;
+    let ctx = Context::new(width, height)?;
+    let (p, report) = Patch::load(&ctx, patch, assets.map(std::path::Path::new), CLOCK_BASE)?;
     let mut e = p.engine;
-    e.cgl.target_fbo = headless.fbo;
+    e.cgl.target_fbo = ctx.fbo;
     e.cgl.skip_draws = no_draw;
-    Ok((e, headless, report))
+    Ok((e, ctx, report))
 }
 
 /// "1,30,60" or "1-180" (inclusive) or a mix of both.
@@ -137,20 +137,20 @@ fn frame_list(spec: &str) -> Result<Vec<u64>, String> {
 }
 
 /// Writes the context's framebuffer as `<out>/frame_NNNN.png` when frame `k` is one of `frames`.
-fn save(gl: &Context, out: &str, frames: &[u64], k: u64) -> Result<(), String> {
+fn save(ctx: &Context, out: &str, frames: &[u64], k: u64) -> Result<(), String> {
     if !frames.contains(&k) {
         return Ok(());
     }
     let file = format!("{}/frame_{:04}.png", out, k);
-    let rgba = gl.read_rgba_from(gl.fbo);
-    std::fs::write(&file, png::encode_rgba(gl.width as u32, gl.height as u32, &rgba)).map_err(|e| format!("{}: {}", file, e))
+    let rgba = ctx.read_rgba_from(ctx.fbo);
+    std::fs::write(&file, png::encode_rgba(ctx.width as u32, ctx.height as u32, &rgba)).map_err(|e| format!("{}: {}", file, e))
 }
 
 /// `--pace <ms>`: a pause after each frame, at least that long and five times what the frame took, so that the GPU
 /// is free for a show most of the time (its scheduler knows no priority of ours).
-fn pause(gl: &Context, began: Instant, pace: u64) {
+fn pause(ctx: &Context, began: Instant, pace: u64) {
     if pace > 0 {
-        unsafe { (gl.gl.Finish)() };
+        unsafe { (ctx.gl.Finish)() };
         std::thread::sleep(std::time::Duration::from_millis(pace).max(began.elapsed() * 5));
     }
 }
@@ -172,8 +172,8 @@ fn render(a: &RenderArgs) -> Result<(), String> {
     }
     let frames = frame_list(&a.frames)?;
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
-    let (mut e, headless, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw)?;
-    headless.bind_default();
+    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw)?;
+    ctx.bind_default();
     let trace = std::env::var_os("CONF_TRACE_RANDOM").is_some();
     if trace {
         eprintln!("random draws after load: {}", engine::random_draws());
@@ -188,13 +188,13 @@ fn render(a: &RenderArgs) -> Result<(), String> {
         if trace {
             eprintln!("random draws after frame {}: {}", k, engine::random_draws());
         }
-        save(&headless, &a.out, &frames, k)?;
-        pause(&headless, began, a.pace);
+        save(&ctx, &a.out, &frames, k)?;
+        pause(&ctx, began, a.pace);
     }
     let mut errors = e.log.clone();
     errors.extend(e.cgl.errors.iter().cloned());
     errors.extend(report.warnings.iter().cloned());
-    write_report(&a.out, &report.unsupported, &errors, &headless.gl.string(gl::RENDERER))
+    write_report(&a.out, &report.unsupported, &errors, &ctx.gl.string(gl::RENDERER))
 }
 
 /// `render` for a shader (an ISF .fs, Shadertoy image.glsl): frame k at k / FPS seconds, as for patches;
@@ -202,40 +202,40 @@ fn render(a: &RenderArgs) -> Result<(), String> {
 fn render_shader(a: &RenderArgs) -> Result<(), String> {
     let frames = frame_list(&a.frames)?;
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
-    let headless = Context::new(a.width, a.height)?;
-    let mut c = content_kinds::open(&headless, &a.patch)?;
+    let ctx = Context::new(a.width, a.height)?;
+    let mut c = content_kinds::open(&ctx, &a.patch)?;
     if let Some(p) = &a.params {
         let v: serde_json::Value = serde_json::from_str(p).map_err(|e| format!("--params: {}", e))?;
         for (name, value) in v.as_object().ok_or("--params: a JSON object {name: value}")? {
             c.set_param(name, value);
         }
     }
-    headless.bind_default();
+    ctx.bind_default();
     let mut errors = vec![];
     for k in 1..=*frames.iter().max().unwrap_or(&0) {
         let began = Instant::now();
-        c.frame(k as f64 / FPS, headless.fbo);
+        c.frame(k as f64 / FPS, ctx.fbo);
         errors.extend(c.take_log());
-        save(&headless, &a.out, &frames, k)?;
-        pause(&headless, began, a.pace);
+        save(&ctx, &a.out, &frames, k)?;
+        pause(&ctx, began, a.pace);
     }
     errors.extend(c.note());
-    write_report(&a.out, &[], &errors, &headless.gl.string(gl::RENDERER))
+    write_report(&a.out, &[], &errors, &ctx.gl.string(gl::RENDERER))
 }
 
 /// Renders `frames` frames as fast as possible and records per-frame timings.
 fn bench(a: &BenchArgs) -> Result<(), String> {
     let t_load = Instant::now();
-    let (mut e, headless, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw)?;
+    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw)?;
     let load_ms = t_load.elapsed().as_secs_f64() * 1000.0;
-    headless.bind_default();
+    ctx.bind_default();
     e.loading = false;
     let (mut cpu, mut total) = (vec![], vec![]);
     for k in 1..=(a.warmup + a.frames) {
         let t0 = Instant::now();
         e.frame(CLOCK_BASE + k as f64 / FPS);
         let t1 = Instant::now();
-        unsafe { (headless.gl.Finish)() };
+        unsafe { (ctx.gl.Finish)() };
         let t2 = Instant::now();
         if k > a.warmup {
             cpu.push((t1 - t0).as_secs_f64() * 1000.0);
@@ -247,7 +247,7 @@ fn bench(a: &BenchArgs) -> Result<(), String> {
         &a.out,
         format!(
             "{{\"runtime\":\"native\",\"renderer\":{},\"loadMs\":{:.3},\"ops\":{},\"unsupportedOps\":[{}],\"cpuMs\":[{}],\"totalMs\":[{}]}}\n",
-            json_string(&headless.gl.string(gl::RENDERER)),
+            json_string(&ctx.gl.string(gl::RENDERER)),
             load_ms,
             e.ops.len(),
             json_list(&report.unsupported),

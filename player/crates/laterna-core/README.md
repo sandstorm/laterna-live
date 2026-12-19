@@ -15,8 +15,8 @@ storage) depends on, and what depends on none of them.
 
 ## What it is (for now)
 
-Step 4 of the restructuring (docs/agent-notes/restructure-2026-12-19.md) left two things here; the switcher itself
-(today `src/live/` in the binary: show clock, source threads, MEs, keys, routing) moves in later.
+Two things; the switcher (today `src/live/` in the binary: show clock, source threads, MEs, keys, routing) moves
+in later (docs/agent-notes/restructure-2026-12-19.md).
 
 - **`mixer`**: blends rendered pictures on the GPU. All pictures are premultiplied RGBA textures.
 - **`output`**: the `Output` port the io crates implement (`laterna-io-decklink`, `laterna-io-syphon`; the binary's

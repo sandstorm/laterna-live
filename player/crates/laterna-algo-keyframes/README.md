@@ -2,8 +2,7 @@
 
 cables.gl's keyframe animation (its `Anim` / `AnimKey`) and the patch timeline clock (`CABLES.Timer`), ported 1:1
 so that animated patches evaluate to the same numbers as in the browser. Its only user is
-`laterna-content-cables` (animated ports, the Anim ops, glTF animations): the gain is a border around 500 lines of
-exact maths, not reuse.
+`laterna-content-cables` (animated ports, the Anim ops, glTF animations).
 
 Rule of the `algo` group: no threads, files, sockets, devices, GL, global state or clock of its own; no crate of
 ours. Times are arguments; the only dependency is `serde_json` (a port's animation as the patch stores it).

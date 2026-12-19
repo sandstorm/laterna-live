@@ -1,6 +1,6 @@
 # laterna-base-gl
 
-OpenGL ES 3 through EGL, loaded at run time with `dlopen`: no build-time GL dependency, no JavaScript engine. Every
+OpenGL ES 3 through EGL, loaded at run time with `dlopen`: no build-time GL dependency. Every
 other crate that draws (content, mixer, outputs) gets its GL from here. It is the only place with EGL `unsafe`.
 
 ## What it hides

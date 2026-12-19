@@ -1,6 +1,6 @@
 # laterna-content
 
-The port for what Laterna Live can show: the `Content` trait and its controls (`Param`). Tiny on purpose. Every
+The port for what Laterna Live can show: the `Content` trait and its controls (`Param`). Every
 kind of content implements it in its own crate (`laterna-content-cables`, `laterna-content-isf`,
 `laterna-content-shadertoy`); the switcher's source threads (`SourceThread`: what renders a scene) and
 `laterna-render` drive a `Box<dyn Content>` and know nothing else about it.

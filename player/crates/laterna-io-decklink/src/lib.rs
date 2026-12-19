@@ -25,9 +25,9 @@ use std::ffi::{c_char, c_int, c_long, c_void, CStr, CString};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Arc, Mutex};
 
-use laterna_base_gl::{GLuint, Context};
-use laterna_core::output::Output;
 use laterna_base_gl::pack::{Format, Packer};
+use laterna_base_gl::{Context, GLuint};
+use laterna_core::output::Output;
 
 pub mod wizard;
 

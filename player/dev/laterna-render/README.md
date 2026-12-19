@@ -3,8 +3,8 @@
 Laterna Live's development binary. It renders frames of a cables patch, an ISF shader or Shadertoy code to PNG on
 the frame protocol's clock (`docs/protocol.md`), measures frame times, and lists the ported ops. Callers: the
 conformance harness (`conformance/native.ts`), the switcher's thumbnails, tutorial stills, ProRes renders, the
-corpus op table. It links only the content crates and base (laterna-content, -base-gl, -base-media), not laterna-core, the switcher or
-the outputs.
+corpus op table. It links only laterna-content, the content crates and laterna-base-gl / -media: not laterna-core,
+the switcher or the outputs.
 
 ## What it hides
 
@@ -18,7 +18,7 @@ the outputs.
 ```sh
 laterna-render list-ops                     # JSON array of the ported op names
 laterna-render render --patch <file> --out <dir> [--width 640 --height 360] [--frames 1,30,60,120 | 1-180]
-                      [--assets <dir>] [--seed n] [--params '{"name": value}'] [--no-draw] [--pace ms]
+                      [--assets <dir>] [--load-frames n] [--seed n] [--params '{"name": value}'] [--no-draw] [--pace ms]
 laterna-render bench  --patch <file> --out <file.json> [--frames 600 --warmup 60] [--no-draw]
 ```
 

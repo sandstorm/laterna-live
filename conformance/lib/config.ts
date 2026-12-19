@@ -23,6 +23,4 @@ export const paths = {
   out: env("CONFORMANCE_OUT", "out"),
   /** laterna-render: render, bench, list-ops (docs/protocol.md) */
   player: env("PLAYER", "player/target/release/laterna-render"),
-  /** the laterna binary: the switcher, play */
-  laterna: env("LATERNA", "player/target/release/laterna"),
 };

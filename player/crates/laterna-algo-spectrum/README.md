@@ -35,4 +35,4 @@ assert_eq!((0..freq.len()).max_by_key(|i| freq[*i]), Some(16));
 assert_eq!(time[0], 128);
 ```
 
-The tests check against these properties; numbers taken from Chrome itself would be the next step.
+The tests check these properties, not numbers taken from Chrome.

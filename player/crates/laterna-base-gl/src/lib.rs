@@ -525,7 +525,7 @@ impl Context {
             let egl_error: GetError = std::mem::transmute(egl_fn("eglGetError"));
 
             // Windows: the window system's display if given (X11), else the default display (ANGLE on macOS).
-            // Context: prefer a surfaceless display (no window system needed); fall back to the default display.
+            // Offscreen only: prefer a surfaceless display (no window system needed); fall back to the default display.
             let mut dpy = std::ptr::null_mut();
             let gpd = egl_fn("eglGetPlatformDisplayEXT");
             if !gpd.is_null() {
