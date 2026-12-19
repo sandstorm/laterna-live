@@ -97,7 +97,7 @@ impl Pacing {
         self.swap_worst
     }
 
-    /// The last second had `fps` frames; the next one begins.
+    /// Frames a second, as the last second measured them.
     pub fn measured(&mut self, fps: f64) {
         self.fps = fps;
     }

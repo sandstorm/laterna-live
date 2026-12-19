@@ -302,11 +302,6 @@ impl ShowState {
         self.layers.get(me)
     }
 
-    /// What the page calls a scene instead of its folder's name.
-    pub fn name(&self, id: &str) -> Option<&str> {
-        self.names.get(id).and_then(|n| n.as_str())
-    }
-
     /// The beat's input and smoothing, as last chosen (None: never).
     pub fn beat(&self) -> Option<&BeatSettings> {
         self.beat.as_ref()
