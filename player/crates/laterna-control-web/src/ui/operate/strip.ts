@@ -5,6 +5,7 @@ import { byId, html } from "../common.ts";
 import type { Scene, UiState } from "../generated/index.ts";
 import { message, redraw } from "./link.ts";
 import { arrangement, nameOf, restartOf } from "./arrangement.ts";
+import { lookOf } from "./looks.ts";
 import { control, hasFader, AUDIO, type Control } from "./controls.ts";
 import { editing, stopEditing } from "./editing.ts";
 import { settings, settingsOpen } from "./settings.ts";
@@ -150,9 +151,8 @@ function buildStrip(box: HTMLElement, scene: Scene): void {
 /** What the strip is built from: the scene, its controls and what they follow, its settings. (Of what a value
  *  follows only its button shows something: not built again while the ends are dragged.) */
 function builtFromOf(s: UiState, scene: Scene): string {
-  const now = arrangement();
-  const animations = (scene.params ?? []).map((param) => animationText(scene.animations?.[param.name]));
-  const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.activeMe];
+  const animations = (scene.params ?? []).map((param) => animationText(scene.controls.animations?.[param.name]));
+  const own = [scene.id, lookOf(scene), settingsOpen, restartOf(scene), arrangement().buttons, s.activeMe];
   const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.activeMe]?.size ?? ""];
   return JSON.stringify([animations, own, controls]);
 }
@@ -180,7 +180,7 @@ export function renderStrip(s: UiState): void {
   for (const c of box.querySelectorAll<Control>(".ctrl")) {
     const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
     if (!param || c.dataset.name === editing) continue;
-    c.sync(scene.animationValues?.[param.name] ?? scene.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
+    c.sync(scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
   }
-  box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.presets?.[k]));
+  box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.controls.presets?.[k + 1]));
 }

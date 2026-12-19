@@ -1,33 +1,50 @@
 {
-  "animations": {},
-  "lastAnimations": {},
-  "beat": null,
-  "brightness": {},
-  "cap": {},
-  "banks": {},
-  "names": {},
-  "onAir": {},
-  "order": [],
-  "values": {},
-  "presetAnimations": {},
-  "presets": {},
-  "autoRestart": {},
-  "roles": {
-    "led/25-key-smoke": "key",
-    "led/26-key-logo-neoscon": "key",
-    "led/27-key-logo-sandstorm": "key",
-    "led/28-key-logo-passcreator": "key",
-    "led/29-key-text": "key",
-    "led/30-key-video-drop": "key",
-    "lowerthirds/03-lt-neoscon-bar": "key",
-    "lowerthirds/04-lt-neoscon-line": "key",
-    "lowerthirds/05-lt-neoscon-minimal": "key",
-    "lowerthirds/06-lt-neutral-classic": "key",
-    "lowerthirds/07-lt-neutral-block": "key",
-    "lowerthirds/08-lt-neutral-news": "key"
+  "version": 4,
+  "arrangement": {
+    "order": [],
+    "buttons": {},
+    "banks": {}
   },
-  "scale": {},
+  "scenes": {
+    "led/25-key-smoke": {
+      "role": "key"
+    },
+    "led/26-key-logo-neoscon": {
+      "role": "key"
+    },
+    "led/27-key-logo-sandstorm": {
+      "role": "key"
+    },
+    "led/28-key-logo-passcreator": {
+      "role": "key"
+    },
+    "led/29-key-text": {
+      "role": "key"
+    },
+    "led/30-key-video-drop": {
+      "role": "key"
+    },
+    "lowerthirds/03-lt-neoscon-bar": {
+      "role": "key"
+    },
+    "lowerthirds/04-lt-neoscon-line": {
+      "role": "key"
+    },
+    "lowerthirds/05-lt-neoscon-minimal": {
+      "role": "key"
+    },
+    "lowerthirds/06-lt-neutral-classic": {
+      "role": "key"
+    },
+    "lowerthirds/07-lt-neutral-block": {
+      "role": "key"
+    },
+    "lowerthirds/08-lt-neutral-news": {
+      "role": "key"
+    }
+  },
+  "controls": {},
+  "onAir": {},
   "selected": null,
-  "version": 3,
-  "vis": {}
+  "beat": null
 }

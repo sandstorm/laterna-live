@@ -14,7 +14,7 @@ use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::config::{DisplayId, MeName};
-use crate::show::state::{Animation, Arrangement, Role};
+use crate::show::state::{Animation, Arrangement, SceneLook};
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
@@ -24,6 +24,13 @@ pub struct SceneId(pub String);
 
 impl SceneId {
     pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Maps keyed by `SceneId` are looked up by `&str`.
+impl std::borrow::Borrow<str> for SceneId {
+    fn borrow(&self) -> &str {
         &self.0
     }
 }
@@ -77,7 +84,7 @@ impl BankId {
 }
 
 /// A preset slot of a scene, from 1 (as the pads and the page number them) to `PRESETS`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 #[serde(transparent)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PresetSlot(pub u8);
@@ -260,10 +267,10 @@ pub enum ShowCommand {
     Rescan,
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
-    /// the arrangement (order, buttons, caps, scales, banks), in effect at once
+    /// the grid's layout (order, buttons, banks), in effect at once
     SetArrangement(Arrangement),
-    /// a scene is a background or a key from now on
-    Role(SceneId, Role),
+    /// how a scene is set up (role, name, restart on take, frame rate cap, render scale), in effect at once
+    SetLook(SceneId, SceneLook),
     Beat(BeatCommand),
     /// the SEL scene, whose controls a SEL strip and faders show
     Select(Option<SceneId>),

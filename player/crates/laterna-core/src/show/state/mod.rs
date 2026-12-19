@@ -1,23 +1,29 @@
-//! What a show keeps between two runs, as one value (`ShowState`): the page's arrangement of the scenes (`Arrangement`,
-//! `MeBanks`, roles, caps, scales), the scenes' control values, presets and what moves them (`Animation`), the beat's
-//! input, the MEs' brightness, what was on air, the SEL scene. A `Store` keeps it; while the show runs a `State`
-//! owns it and hands the MEs what they read in every frame as a `PerFrame`. Its JSON: see `ShowState`.
+//! What a show keeps between two runs, as one value of parts (`ShowState`): the grid's layout (`Arrangement`: order,
+//! `Buttons`, `MeBanks`), how each scene is set up (`SceneLook`), each scene's controls (`SceneControls`: values,
+//! `Animation`s, `Preset`s), each ME as it was left (`MeOnAir`), the SEL scene, the beat's input. A `Store` keeps it;
+//! while the show runs a `State` owns it and hands the MEs what they read in every frame as a `PerFrame`.
 
 mod animation;
-mod beat;
 mod arrangement;
+mod beat;
+mod buttons;
 mod lenient;
 mod live;
+mod on_air;
 mod per_frame;
-mod scene;
+mod scene_controls;
+mod scene_look;
 mod show_state;
 mod values;
 
 pub use animation::{Animation, AnimationJson, Band, Curve, Each, EachJson, End, Ends, Signal, PICKED_CURVES};
+pub use arrangement::{Arrangement, MeBanks};
 pub use beat::BeatSettings;
-pub use arrangement::{row_name, Arrangement, MeBanks};
+pub use buttons::{ButtonScope, Buttons, Row};
 pub use live::State;
+pub use on_air::{MeOnAir, OnAir};
 pub use per_frame::PerFrame;
-pub use scene::{FrameRateCap, RenderScale, Role};
-pub use show_state::{OnAir, ShowState, VERSION};
+pub use scene_controls::{Preset, SceneControls};
+pub use scene_look::{FrameRateCap, RenderScale, Role, SceneLook};
+pub use show_state::{ShowState, VERSION};
 pub use values::{for_source, Animations, Values, PRESETS, SHOW_FILE};

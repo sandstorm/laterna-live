@@ -4,6 +4,7 @@
 //! what; the ME picks the background and does it.
 
 use laterna_core::show::automix::{Automix, Take};
+use laterna_core::show::state::Row;
 
 use crate::show::beat::chance;
 
@@ -205,7 +206,7 @@ impl super::me::Me {
         if let Some(pgm) = &self.program.pgm {
             self.recent.push_back(pgm.name.clone());
         }
-        let mut choices: Vec<usize> = self.show.state.read(|state| (0..self.scenes.len()).filter(|&index| state.visible(&self.name, "pvw", &self.scenes[index])).collect());
+        let mut choices: Vec<usize> = self.show.state.read(|state| (0..self.scenes.len()).filter(|&index| state.visible(&self.name, Row::Pvw, &self.scenes[index].id)).collect());
         while self.recent.len() > 4.min(choices.len().saturating_sub(1)) {
             self.recent.pop_front();
         }

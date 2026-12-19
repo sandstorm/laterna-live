@@ -86,18 +86,18 @@ export function putScene(me: Me, id: string, from: Place | null, to: Place | nul
 function resetBanks(me: Me): void {
   const now = arrangement();
   const scenes = currentState().scenes;
-  // the ME's own visibility, only what it shows
+  // the ME's own buttons, only those it shows
   const own: Record<string, Record<string, boolean>> = {};
-  for (const [row, ids] of Object.entries(now.vis[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
-  const vis = { ...now.vis, [me.name]: own };
+  for (const [row, ids] of Object.entries(now.buttons[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
+  const buttons = { ...now.buttons, [me.name]: own };
   for (const scene of scenes) {
-    if (rowsOf(me).some((row) => visible({ ...now, vis }, me, row, scene))) continue;
+    if (rowsOf(me).some((row) => visible({ ...now, buttons }, me, row, scene))) continue;
     for (const row of ["pvw", "pgm"]) (own[row] ??= {})[scene.id] = true;
   }
   const { slots: _dropped, ...rest } = now.banks[me.name] ?? {};
   // as many columns as they all need
   rest.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= scenes.length) ?? 16;
-  saveArrangement({ ...now, vis, banks: { ...now.banks, [me.name]: rest } });
+  saveArrangement({ ...now, buttons, banks: { ...now.banks, [me.name]: rest } });
 }
 
 /** RESET asks once more first (an arrangement made by hand is gone after it). */

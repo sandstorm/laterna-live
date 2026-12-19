@@ -119,3 +119,13 @@ export async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { cache: "no-store" });
   return (await response.json()) as T;
 }
+
+/** A value as JSON with every object's keys sorted: two values that differ only in the order of keys give the same text. */
+export function sortedJson(value: unknown): string {
+  const sorted = (v: unknown): unknown => {
+    if (!v || typeof v !== "object") return v;
+    if (Array.isArray(v)) return v.map(sorted);
+    return Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted((v as Record<string, unknown>)[k])]));
+  };
+  return JSON.stringify(sorted(value));
+}

@@ -45,7 +45,7 @@ function onAir(id: string): boolean {
 
 /** A number without a range: a number field, and what it follows. */
 function numberControl(scene: Scene, param: ParamOf<"float">, send: Send): Control {
-  const animated = !!scene.animations?.[param.name];
+  const animated = !!scene.controls.animations?.[param.name];
   const valueText = html`<span class="v"></span>`;
   /** a number typed: shown and sent */
   const typed = (ev: Event) => {

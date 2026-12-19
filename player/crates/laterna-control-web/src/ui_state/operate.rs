@@ -6,7 +6,7 @@ use laterna_core::api::command::{MeId, SceneId, SurfaceView};
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
 use laterna_core::ports::SourceKind;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
-use laterna_core::show::state::{Animations, PRESETS, Role, ShowState, Values};
+use laterna_core::show::state::{Arrangement, SceneControls, SceneLook, Values};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -31,8 +31,8 @@ pub struct UiState {
     pub groups: Vec<Group>,
     /// the scenes (one column each), in the catalog's order
     pub scenes: Vec<Scene>,
-    /// the show's state; Operate reads its arrangement from it
-    pub show_state: ShowState,
+    /// the grid's layout: columns' order, buttons, banks
+    pub arrangement: Arrangement,
     pub mes: Vec<Me>,
     /// the ME Operate works on (index into `mes`)
     pub active_me: MeId,
@@ -70,8 +70,9 @@ pub struct Scene {
     pub name: String,
     /// index into `UiState.groups`
     pub group: usize,
-    pub role: Role,
-    /// restart on take, as the scene's folder says (the arrangement may say otherwise)
+    /// how the operator set it up (role, name, restart on take, frame rate cap, render scale)
+    pub look: SceneLook,
+    /// restart on take, as the scene's folder says (its look may say otherwise)
     pub auto_restart: AutoRestart,
     /// what a frame takes (null: it has not run)
     pub cost: Option<Cost>,
@@ -81,16 +82,12 @@ pub struct Scene {
     pub params: Vec<Param>,
     /// an image control's choices (the files of the scene's folder and the show's images/); null without one
     pub images: Option<Vec<String>>,
-    /// the values set (the others are at their defaults)
-    pub values: Values,
-    /// what moves a value (the beat or the sound)
-    pub animations: Animations,
+    /// its values, animations and presets as set
+    pub controls: SceneControls,
     /// the values that follow something, as they are now
     pub animation_values: Values,
     /// where a colour's hue fader is, 0..1
     pub hues: BTreeMap<String, f64>,
-    /// which of the preset slots hold something
-    pub presets: [bool; PRESETS],
     /// the controls are those its running source offers (a cables patch's: once it ran)
     pub params_known: bool,
     /// the editor's address of a cables scene
@@ -120,7 +117,7 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
         build: extra.build.to_string(),
         groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone(), auto_restart: group.auto_restart }).collect(),
         scenes: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
-        show_state: (*snapshot.state).clone(),
+        arrangement: snapshot.state.arrangement().clone(),
         mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
         active_me: snapshot.active_me,
         log: snapshot.log.clone(),
@@ -144,18 +141,16 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         id: SceneId(id.clone()),
         name: scene.name.clone(),
         group: scene.group,
-        role: snapshot.state.role(id),
+        look: snapshot.state.look(id).clone(),
         auto_restart: info.auto_restart,
         cost: info.cost.map(|(cost, live)| Cost { ms: ms(cost.mean), cpu_ms: ms(cost.cpu), max_ms: ms(cost.max), turn_ms: ms(cost.turn), fps: cost.fps, gpu_ms: cost.gpu.map(ms), live }),
         note: info.note.clone(),
         kind: info.kind,
         params: info.params.clone(),
         images: has_images.then(|| extra.images.image_choices(&snapshot.scenes, id)),
-        values: snapshot.state.values(id),
-        animations: snapshot.state.animations(id),
+        controls: snapshot.state.controls(id).clone(),
         animation_values: info.animation_values.clone(),
         hues: info.hues.clone(),
-        presets: snapshot.state.presets(id),
         params_known: info.params_known,
         edit: (extra.editor && info.kind == SourceKind::Cables).then(|| format!("/edit/{}", url)),
         thumbnail: extra.editor.then(|| extra.images.thumbnail(&snapshot.scenes, id)).flatten().map(|(ext, saved)| format!("/patch/{}/thumbnail.{}?t={}", url, ext, saved)),

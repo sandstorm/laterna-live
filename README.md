@@ -87,7 +87,7 @@ laterna --help                      # all flags (put the show folder first)
 - **⋯** holds what is not needed all the time: outputs, editor, the AUTO and key times, windows, the log.
 - **FTB** is only key **B** in the switcher's windows; while faded, the page has a button to fade up.
 - **DSK rows** put a patch over the program, keyed by its alpha. Patches whose role is key show up there; a new patch is a
-  background (state.json `"roles"`, below).
+  background (state.json `"scenes"`, below).
 - **SEL** shows a patch's controls: its variables and shader uniforms, with 14 presets.
 - **arrange** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
@@ -169,11 +169,24 @@ brightness). Use `laterna devices` to find devices.
 
 ### state.json
 
-What the page changes, kept by the switcher (one file per show, `"version": 3`). Most of it is set on the page; one
-field is set by hand for now: a scene's **role**, `"roles": {"<group>/<scene>": "key"}`. A scene not named there is a
-background (PVW / PGM rows); a key shows on the DSK rows and restarts on take (unless the scene's or its group's
-`autoRestart` says otherwise). The page message `{"role": {"id": "<group>/<scene>", "role": "key" | "background"}}` sets it
-while the show runs.
+What the page changes, kept by the switcher (one file per show, `"version": 4`; a file of another version is kept
+aside as `state.json.broken` and the show starts empty):
+
+```json
+{"version": 4,
+ "arrangement": {"order": ["led/01-waves"], "buttons": {"*": {"pvw": {"led/02-x": false}}}, "banks": {"LED": {"cols": 8}}},
+ "scenes": {"lt/03-name": {"role": "key", "name": "Name", "autoRestart": true, "frameRateCap": {"fps": 10, "blend": true}, "renderScale": {"div": 2, "dither": false}}},
+ "controls": {"led/01-waves": {"values": {"speed": 0.5}, "animations": {}, "lastAnimations": {}, "presets": {"1": {"values": {"speed": 1}}}}},
+ "onAir": {"LED": {"program": "led/01-waves", "preview": null, "brightness": 1}},
+ "selected": "led/01-waves", "beat": null}
+```
+
+`arrangement` is the grid (columns' order, buttons shown or hidden per ME or `"*"`, banks), `scenes` how each scene is
+set up, `controls` its values, what moves them and its presets, `onAir` each ME as it was left. Most of it is set on
+the page; one field is set by hand for now: a scene's **role**. A scene not in `"scenes"` is a background (PVW / PGM
+rows); a key shows on the DSK rows and restarts on take (unless the scene's or its group's `autoRestart` says
+otherwise). The page message `{"look": {"scene": "<group>/<scene>", "look": {"role": "key"}}}` sets a scene's look while
+the show runs.
 
 **The Outputs page** changes all of this while the show runs: what each output shows, on or off, HDMI displays added and
 removed. At the top: the **show's frame rate**; DeckLink outputs (where the card has that mode) and HDMI displays follow it, an

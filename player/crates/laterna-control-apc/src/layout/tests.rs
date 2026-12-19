@@ -36,7 +36,7 @@ fn show(state: ShowState) -> Snapshot {
 }
 
 fn selected(id: Option<&str>) -> Snapshot {
-    show(ShowState::default().with_selected(id.map(String::from)))
+    show(ShowState::default().with_selected(id.map(SceneId::from)))
 }
 
 /// A layout and the show it reads; `press` etc. return what it asks the show to do.
@@ -118,7 +118,7 @@ fn presets_of_the_sel_scene() {
     // let go early: recalls, if it holds something
     a.press(ROW_PRESETS + 1, 0);
     assert!(a.release(ROW_PRESETS + 1, 0).is_empty(), "an empty slot");
-    let state = ShowState::default().with_selected(Some("sh/a".into())).with_preset("sh/a", 8, Default::default());
+    let state = ShowState::default().with_selected(Some("sh/a".into())).with_controls("sh/a", |c| c.with_preset(PresetSlot(8), Default::default()));
     a.s = show(state);
     assert!(a.press(ROW_PRESETS + 1, 0).is_empty(), "on letting go");
     assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(SceneCommand::RecallPreset(PresetSlot(8)))]);

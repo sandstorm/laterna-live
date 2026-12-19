@@ -53,6 +53,7 @@ fn keep_broken(file: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laterna_core::api::command::SceneId;
     use laterna_core::show::state::Role;
     use serde_json::json;
 
@@ -75,12 +76,12 @@ mod tests {
         let said = laterna_core::testing::log_lines();
         assert_eq!(said.matches(&format!("{}: not read", r.join(LAYOUT).display())).count(), 1, "{}", said);
         assert_eq!(std::fs::read_to_string(r.join(LAYOUT)).unwrap(), layout, "never touched");
-        std::fs::write(r.join(STATE), r#"{"version": 3, "order": ["g/lt-b"], "roles": {"g/lt-b": "key"}}"#).unwrap();
+        std::fs::write(r.join(STATE), r#"{"version": 4, "arrangement": {"order": ["g/lt-b"]}, "scenes": {"g/lt-b": {"role": "key"}}}"#).unwrap();
         let s = load(&r);
-        assert_eq!((s.order().to_vec(), s.role("g/lt-b"), s.role("g/a")), (vec!["g/lt-b".to_string()], Role::Key, Role::Background));
+        assert_eq!((s.arrangement().order.clone(), s.look("g/lt-b").role, s.look("g/a").role), (vec![SceneId::from("g/lt-b")], Role::Key, Role::Background));
     }
 
-    /// A state.json cut in half is kept aside; the show starts empty.
+    /// A state.json cut in half, or of another version, is kept aside; the show starts empty.
     #[test]
     fn broken_file_kept() {
         let root = tempfile::tempdir().unwrap();
@@ -88,19 +89,22 @@ mod tests {
         std::fs::write(r.join(STATE), r#"{"version": 3, "ord"#).unwrap();
         assert_eq!(load(&r), ShowState::default());
         assert_eq!(std::fs::read_to_string(r.join("state.json.broken")).unwrap(), r#"{"version": 3, "ord"#);
-        std::fs::write(r.join(STATE), r#"{"autoRestart": {"g/a": 7}}"#).unwrap();
+        std::fs::write(r.join(STATE), r#"{"version": 4, "scenes": {"g/a": {"autoRestart": 7}}}"#).unwrap();
         load(&r);
         assert!(std::fs::read_to_string(r.join("state.json.broken")).unwrap().contains("7"), "JSON, but not a state");
+        std::fs::write(r.join(STATE), r#"{"version": 3, "order": ["g/a"]}"#).unwrap();
+        assert_eq!(load(&r), ShowState::default());
+        assert!(std::fs::read_to_string(r.join("state.json.broken")).unwrap().contains("\"version\": 3"), "another version");
     }
 
     /// The shows in the repository load with every key of their state.json understood (a key the state does not
     /// know is dropped on the next save).
     #[test]
     fn tracked_states_load_whole() {
-        // (a number is written as a float: 1.0 for 1)
+        // (a number is written as a float: 1.0 for 1; the brightness is an f32)
         fn floats(v: &Value) -> Value {
             match v {
-                Value::Number(n) => json!(n.as_f64()),
+                Value::Number(n) => json!(n.as_f64().map(|n| n as f32)),
                 Value::Array(a) => a.iter().map(floats).collect(),
                 Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), floats(v))).collect(),
                 v => v.clone(),
@@ -113,8 +117,7 @@ mod tests {
             for k in v.as_object().unwrap().keys() {
                 assert!(back.get(k).is_some(), "{}: \"{}\" is not read", show, k);
             }
-            assert_eq!(back["banks"], v["banks"], "{}", show);
-            for k in ["values", "presets", "animations", "lastAnimations", "presetAnimations"] {
+            for k in ["arrangement", "scenes", "controls", "onAir"] {
                 assert_eq!(floats(&back[k]), floats(&v[k]), "{}: {} as read", show, k);
             }
         }

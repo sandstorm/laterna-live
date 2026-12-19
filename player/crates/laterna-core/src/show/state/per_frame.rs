@@ -1,13 +1,14 @@
 //! What an ME needs from the state in every frame.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
+use crate::api::command::SceneId;
 use crate::show::catalog::Scene;
 use crate::show::config::Group;
 use crate::show::brightness::Brightness;
 use crate::show::settings::AutoRestart;
 use super::ShowState;
-use super::scene::{FrameRateCap, RenderScale, Role};
+use super::scene_look::{FrameRateCap, RenderScale, Role, SceneLook};
 
 /// What an ME needs from the state in every frame, published as a new `Arc` when it changes (no lock in the frame
 /// loop).
@@ -26,19 +27,21 @@ pub struct PerFrame {
 impl ShowState {
     /// What an ME's frame loop reads from the state (`PerFrame`).
     pub fn per_frame(&self, auto_restart_all: AutoRestart) -> PerFrame {
+        let looks = self.looks();
         PerFrame {
-            caps: copied(&self.cap),
-            scales: copied(&self.scale),
-            auto_restart: copied(&self.auto_restart),
-            brightness: copied(&self.brightness),
-            keys: self.roles.iter().filter(|(_, role)| **role == Role::Key).map(|(id, _)| id.clone()).collect(),
+            caps: by_scene(looks, |look| look.frame_rate_cap),
+            scales: by_scene(looks, |look| look.render_scale),
+            auto_restart: by_scene(looks, |look| look.auto_restart),
+            brightness: self.on_air.iter().map(|(me, on_air)| (me.0.clone(), on_air.brightness)).collect(),
+            keys: looks.iter().filter(|(_, look)| look.role == Role::Key).map(|(id, _)| id.0.clone()).collect(),
             auto_restart_all,
         }
     }
 }
 
-fn copied<T: Copy>(by_id: &std::collections::BTreeMap<String, T>) -> HashMap<String, T> {
-    by_id.iter().map(|(id, value)| (id.clone(), *value)).collect()
+/// One setting of the looks that have it, by scene.
+fn by_scene<T>(looks: &BTreeMap<SceneId, SceneLook>, field: fn(&SceneLook) -> Option<T>) -> HashMap<String, T> {
+    looks.iter().filter_map(|(id, look)| Some((id.0.clone(), field(look)?))).collect()
 }
 
 impl PerFrame {

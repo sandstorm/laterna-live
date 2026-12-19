@@ -6,7 +6,7 @@ use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::automix::Automix;
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
-use laterna_core::show::state::{Animation, Arrangement, Role};
+use laterna_core::show::state::{Animation, Arrangement, SceneLook};
 use serde::Deserialize;
 use serde_json::Value;
 use ts_rs::TS;
@@ -18,8 +18,10 @@ use super::beat::BeatMessage;
 #[serde(rename_all = "camelCase")]
 pub enum Message {
     Act(Act),
-    /// the arrangement from now on (order, rows, caps, scales, banks, names)
+    /// the grid's layout from now on (order, buttons, banks)
     Arrangement(Arrangement),
+    /// how a scene is set up from now on (role, name, restart on take, frame rate cap, render scale)
+    Look(LookMessage),
     /// a control's value
     Param(ParamMessage),
     /// a colour's hue fader
@@ -38,7 +40,6 @@ pub enum Message {
     Selected(Option<SceneId>),
     /// the bank an ME shows
     Bank(BankMessage),
-    Role(RoleMessage),
     /// the multiview window above other windows, or not
     AlwaysOnTop(AlwaysOnTop),
     /// a scene saved in the editor reloads on preview only, or on program too
@@ -153,10 +154,11 @@ pub struct BankMessage {
     pub n: BankId,
 }
 
+/// Scene `scene` is set up as `look` from now on.
 #[derive(Deserialize, TS)]
-pub struct RoleMessage {
-    pub id: String,
-    pub role: Role,
+pub struct LookMessage {
+    pub scene: SceneId,
+    pub look: SceneLook,
 }
 
 impl Message {
@@ -167,6 +169,7 @@ impl Message {
         match self {
             Message::Act(act) => act.command(snapshot),
             Message::Arrangement(arrangement) => show(ShowCommand::SetArrangement(arrangement)),
+            Message::Look(look) => show(ShowCommand::SetLook(look.scene, look.look)),
             Message::Param(param) => {
                 let value = ParamValue::from_json(&param.value).map_err(|e| format!("{}: {}", param.name, e))?;
                 values(param.id, SceneCommand::SetValue { name: param.name, value })
@@ -186,7 +189,6 @@ impl Message {
                 let me = snapshot.mes.iter().position(|me| me.name == bank.me.as_str()).ok_or("bank {me, n}: no such ME")?;
                 show(ShowCommand::Bank(MeId(me), bank.n))
             }
-            Message::Role(role) => show(ShowCommand::Role(SceneId(role.id), role.role)),
             Message::AlwaysOnTop(on_top) => Ok(Command::Outputs(OutputCommand::SetAlwaysOnTop(on_top))),
             Message::EditorReload(reload) => show(ShowCommand::SetEditorReload(reload)),
             Message::Automix(automix) => Ok(Command::Me(automix.me.unwrap_or(snapshot.active_me), MeCommand::Automix(automix.automix))),

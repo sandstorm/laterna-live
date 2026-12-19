@@ -1,7 +1,8 @@
 // Does it play well? Per ME the dropped frames and the load over the last minute (sparklines), a scene's cost on its button.
 import { byId, html, svg } from "../common.ts";
 import type { Cost, FrameRateCap, Health, Me, Scene, UiState } from "../generated/index.ts";
-import { arrangement, nameOf } from "./arrangement.ts";
+import { nameOf } from "./arrangement.ts";
+import { lookById } from "./looks.ts";
 import { percent } from "./widgets.ts";
 
 const ON_AIR = "#d63a2e";
@@ -131,7 +132,7 @@ function loadHint(health: Health): string {
 function reasons(me: Me, health: Health): string[] {
   const why: string[] = [];
   if (me.displayFit?.fit === "uneven") why.push(`uneven motion: the display refreshes at ${Math.round(me.displayFit.hz)} Hz, this ME sends ${Math.round(1000 / health.paceMs)} frames a second`);
-  const cap = me.program && arrangement().cap[me.program.scene];
+  const cap = me.program && lookById(me.program.scene).frameRateCap;
   if (me.program && cap) why.push(`${nameOf(me.program.scene)} is set to ${cap.fps} renders a second`);
   if (health.cause) why.push(`last drop: ${health.cause}`);
   return why;

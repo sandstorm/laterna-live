@@ -32,7 +32,7 @@ pub struct Snapshot {
     pub groups: Vec<Group>,
     /// per scene, in the order of `scenes`
     pub info: Vec<SceneInfo>,
-    /// what is kept between runs: order, buttons, banks, values, presets, animations, the SEL scene
+    /// what is kept between runs: the arrangement, the scenes' looks and controls, the MEs as left, the SEL scene
     pub state: Arc<ShowState>,
     /// what the MEs read in every frame (frame rate caps, render scales, restart on take)
     pub per_frame: Arc<PerFrame>,

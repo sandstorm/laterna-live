@@ -32,7 +32,7 @@ impl Controls {
     }
 
     pub(super) fn set_animations(&self, id: &str, animations: Animations) {
-        self.state.change(|state| state.clone().with_animations(id, animations));
+        self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_animations(animations)));
         let fitting = self.animations_of(id);
         for source in self.sources.running(id) {
             source.set_animations(&self.beat, fitting.clone());
@@ -48,7 +48,7 @@ impl Controls {
         let mut all = self.state.animations(id);
         // what it followed is kept, one per mode, for `cycle_animation`
         if let Some(old) = all.remove(name).filter(|old| Some(old.mode()) != to.map(|animation| animation.mode())) {
-            self.state.change(|state| state.clone().with_kept_animation(id, name, old));
+            self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_last_animation(name, old)));
         }
         if let Some(animation) = to {
             all.insert(name.to_string(), animation);
@@ -77,7 +77,7 @@ impl Controls {
             Some("beat") => "audio",
             Some(_) => return self.set_animation(id, name, None),
         };
-        if let Some(last) = self.state.read(|state| state.kept_animations(id, name)).get(mode).copied() {
+        if let Some(last) = self.state.read(|state| state.controls(id).last_animations(name)).get(mode).copied() {
             return self.set_animation(id, name, Some(last));
         }
         let Some(param) = self.own_params(id).into_iter().find(|p| p.name == name) else { return };

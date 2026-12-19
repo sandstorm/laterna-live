@@ -45,9 +45,9 @@ impl Desk {
             },
             ShowCommand::SceneSaved(id) => self.route_saved(id.as_str()),
             ShowCommand::SetArrangement(arrangement) => show.state.set_arrangement(arrangement),
-            ShowCommand::Role(id, role) => show.state.change(|state| state.clone().with_role(id.as_str(), role)),
+            ShowCommand::SetLook(id, look) => show.state.set_look(id.as_str(), look),
             ShowCommand::Beat(beat) => show.controls.beat(beat),
-            ShowCommand::Select(id) => show.state.set_selected(id.map(|id| id.0)),
+            ShowCommand::Select(id) => show.state.set_selected(id),
             ShowCommand::ActiveMe(me) => self.set_active_me(me),
             ShowCommand::Bank(MeId(i), bank) => {
                 if let Some(me) = self.mes.get(i) {

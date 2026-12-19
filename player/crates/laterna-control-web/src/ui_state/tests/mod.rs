@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, STAGES, TimeWindowStats, Times};
-use laterna_core::api::command::{BankId, FaderView, MeId, SurfaceView};
+use laterna_core::api::command::{BankId, FaderView, MeId, PresetSlot, SurfaceView};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindowState, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep, WizardView};
@@ -13,7 +13,7 @@ use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{DisplayId, Group};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, TransitionRate, WindowMode};
-use laterna_core::show::state::{Animation, BeatSettings, Role, ShowState, Values};
+use laterna_core::show::state::{Animation, BeatSettings, Role, SceneControls, SceneLook, ShowState, Values};
 use serde_json::{Value, json};
 
 use super::health::{health, timing};
@@ -62,14 +62,17 @@ fn busy_show() -> Snapshot {
     };
     let stage = MeView { error: Some("stopped".into()), frame_rate: FrameRate::new(60000, 1001), ..Default::default() };
     let up = serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": [0, 0, 0, 1], "to": [1, 0.5, 0, 1]})).unwrap();
+    let controls = |c: SceneControls| {
+        c.with_value("speed", ParamValue::Float(0.5))
+            .with_value("tint", ParamValue::Color([1.0, 0.5, 0.0, 1.0]))
+            .with_animations([("tint".to_string(), up)].into())
+            .with_preset(PresetSlot(3), Values::from([("speed".to_string(), ParamValue::Float(1.0))]))
+    };
     let state = ShowState::default()
-        .with_role("lt/x", Role::Key)
-        .with_value("led/a b", "speed", ParamValue::Float(0.5))
-        .with_value("led/a b", "tint", ParamValue::Color([1.0, 0.5, 0.0, 1.0]))
-        .with_animations("led/a b", [("tint".to_string(), up)].into())
-        .with_preset("led/a b", 3, Values::from([("speed".to_string(), ParamValue::Float(1.0))]))
+        .with_look("lt/x", SceneLook::default().with_role(Role::Key))
+        .with_controls("led/a b", controls)
         .with_selected(Some("led/a b".into()))
-        .with_brightness("LED", Brightness::new(0.8));
+        .with_on_air("LED", |me| me.with_brightness(Brightness::new(0.8)));
     let params = vec![
         param("speed", ParamKind::Float { min: Some(0.0), max: Some(4.0) }, ParamValue::Float(1.0)),
         param("tint", ParamKind::Color, ParamValue::Color([1.0; 4])),
@@ -133,9 +136,9 @@ fn state_lists_mes_and_tally() {
     assert_eq!(v["mes"][0]["displayFit"], json!({"hz": 59.94, "fit": "uneven"}));
     assert_eq!(v["scenes"][0]["edit"], "/edit/led/a%20b");
     assert_eq!(v["scenes"][1]["edit"], Value::Null, "only cables has the editor");
-    assert_eq!((&v["scenes"][0]["role"], &v["scenes"][1]["role"]), (&json!("background"), &json!("key")), "as stored");
+    assert_eq!((&v["scenes"][0]["look"]["role"], &v["scenes"][1]["look"]["role"]), (&json!("background"), &json!("key")), "as stored");
     assert_eq!(v["scenes"][1]["autoRestart"], true);
-    assert_eq!(v["scenes"][0]["presets"][2], true);
+    assert_eq!(v["scenes"][0]["controls"]["presets"]["3"]["values"]["speed"], 1.0);
     assert_eq!(v["mes"][0]["size"], json!([768, 256]));
     assert_eq!(v["surface"]["bank"], 1, "counted from 0, as every bank");
     assert_eq!(serde_json::to_value(state(&Snapshot::default(), &x)).unwrap()["scenes"], json!([]));

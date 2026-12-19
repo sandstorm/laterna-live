@@ -86,7 +86,7 @@ function setVisible(me: Me, row: Row, scene: Scene, on: boolean): void {
   const own = shown.banks[me.name];
   // every scene stays in its place, also one that has no button any more
   const banks = own?.slots ? shown.banks : { ...shown.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
-  const meVisibility = { ...(shown.vis[me.name] ?? {}) };
-  for (const r of isDskRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...(meVisibility[r] ?? {}), [scene.id]: on };
-  saveArrangement({ ...shown, banks, vis: { ...shown.vis, [me.name]: meVisibility } });
+  const meButtons = { ...(shown.buttons[me.name] ?? {}) };
+  for (const r of isDskRow(row) ? [row] : ["pvw", "pgm"]) meButtons[r] = { ...(meButtons[r] ?? {}), [scene.id]: on };
+  saveArrangement({ ...shown, banks, buttons: { ...shown.buttons, [me.name]: meButtons } });
 }

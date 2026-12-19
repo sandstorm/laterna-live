@@ -1643,6 +1643,14 @@ async function postJson(url, body) {
   const response = await post(url, body);
   return await response.json();
 }
+function sortedJson(value) {
+  const sorted = (v) => {
+    if (!v || typeof v !== "object") return v;
+    if (Array.isArray(v)) return v.map(sorted);
+    return Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])]));
+  };
+  return JSON.stringify(sorted(value));
+}
 
 // src/ui/operate/link.ts
 var page = document.documentElement.dataset;
@@ -1760,24 +1768,38 @@ function rebuild() {
   builtFrom = "";
 }
 
+// src/ui/operate/looks.ts
+var pending = /* @__PURE__ */ new Map();
+function lookOf(scene) {
+  return pending.get(scene.id)?.look ?? scene.look;
+}
+function lookById(id) {
+  const scene = currentState().scenes.find((x) => x.id === id);
+  return scene ? lookOf(scene) : { role: "background" };
+}
+function saveLook(scene, look) {
+  pending.set(scene.id, { look, since: Date.now() });
+  rebuild();
+  redraw();
+  message({ look: { scene: scene.id, look } });
+}
+function settleLooks(state2) {
+  for (const [id, { look, since }] of pending) {
+    const shown = state2.scenes.find((scene) => scene.id === id)?.look;
+    if (sortedJson(shown) === sortedJson(look) || Date.now() - since > 3e3) pending.delete(id);
+  }
+}
+
 // src/ui/operate/arrangement.ts
 var pendingArrangement = null;
 var pendingSince = 0;
 function arrangement() {
-  const shown = pendingArrangement ?? currentState().showState ?? {};
-  return {
-    order: shown.order ?? [],
-    autoRestart: shown.autoRestart ?? {},
-    cap: shown.cap ?? {},
-    scale: shown.scale ?? {},
-    vis: shown.vis ?? {},
-    banks: shown.banks ?? {},
-    names: shown.names ?? {}
-  };
+  const shown = pendingArrangement ?? currentState().arrangement ?? {};
+  return { order: shown.order ?? [], buttons: shown.buttons ?? {}, banks: shown.banks ?? {} };
 }
 function nameOf(id) {
   if (!state) return id;
-  return arrangement().names[id] || (state.scenes.find((scene) => scene.id === id)?.name ?? id);
+  return lookById(id).name || (state.scenes.find((scene) => scene.id === id)?.name ?? id);
 }
 var isDskRow = (row) => row.startsWith("dsk");
 var dskIndex = (row) => Number(row.slice(3)) - 1;
@@ -1789,12 +1811,12 @@ function rowLabel(row) {
 }
 function visible(shown, me, row, scene) {
   const settingRow = row === "pgm" ? "pvw" : row;
-  const own = shown.vis[me.name]?.[settingRow]?.[scene.id];
-  const forAll = shown.vis["*"]?.[settingRow]?.[scene.id];
-  return own ?? forAll ?? isDskRow(settingRow) === (scene.role === "key");
+  const own = shown.buttons[me.name]?.[settingRow]?.[scene.id];
+  const forAll = shown.buttons["*"]?.[settingRow]?.[scene.id];
+  return own ?? forAll ?? isDskRow(settingRow) === (lookOf(scene).role === "key");
 }
-function restartOf(shown, scene) {
-  return scene.id in shown.autoRestart ? shown.autoRestart[scene.id] : scene.autoRestart;
+function restartOf(scene) {
+  return lookOf(scene).autoRestart ?? scene.autoRestart;
 }
 function columns(group) {
   const scenes = currentState().scenes;
@@ -1806,17 +1828,11 @@ function columns(group) {
   return ordered.filter((i) => group === void 0 || scenes[i].group === group);
 }
 function arrangementText(fields) {
-  const sorted = (v) => {
-    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
-    const keys = Object.keys(v).sort();
-    return Object.fromEntries(keys.map((k) => [k, sorted(v[k])]));
-  };
-  const names = ["order", "autoRestart", "cap", "scale", "vis", "banks", "names"];
-  return JSON.stringify(names.map((name) => sorted(fields?.[name] ?? {})));
+  return sortedJson([fields?.order ?? [], fields?.buttons ?? {}, fields?.banks ?? {}]);
 }
 function saveArrangement(next) {
   const order = next.order.length ? next.order : columns().map((i) => currentState().scenes[i].id);
-  const saved = { order, autoRestart: next.autoRestart, cap: next.cap, scale: next.scale, vis: next.vis, banks: next.banks, names: next.names };
+  const saved = { order, buttons: next.buttons, banks: next.banks };
   pendingArrangement = saved;
   pendingSince = Date.now();
   rebuild();
@@ -1825,7 +1841,7 @@ function saveArrangement(next) {
 }
 function settleArrangement(state2) {
   if (!pendingArrangement) return;
-  const confirmed = arrangementText(state2.showState) === arrangementText(pendingArrangement);
+  const confirmed = arrangementText(state2.arrangement) === arrangementText(pendingArrangement);
   if (confirmed || Date.now() - pendingSince > 3e3) pendingArrangement = null;
 }
 
@@ -1888,9 +1904,9 @@ function setVisible(me, row, scene, on) {
   const shown = arrangement();
   const own = shown.banks[me.name];
   const banks = own?.slots ? shown.banks : { ...shown.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
-  const meVisibility = { ...shown.vis[me.name] ?? {} };
-  for (const r of isDskRow(row) ? [row] : ["pvw", "pgm"]) meVisibility[r] = { ...meVisibility[r] ?? {}, [scene.id]: on };
-  saveArrangement({ ...shown, banks, vis: { ...shown.vis, [me.name]: meVisibility } });
+  const meButtons = { ...shown.buttons[me.name] ?? {} };
+  for (const r of isDskRow(row) ? [row] : ["pvw", "pgm"]) meButtons[r] = { ...meButtons[r] ?? {}, [scene.id]: on };
+  saveArrangement({ ...shown, banks, buttons: { ...shown.buttons, [me.name]: meButtons } });
 }
 
 // src/ui/operate/widgets.ts
@@ -2089,7 +2105,7 @@ mixer CPU ${percent(load.mixer)}`;
 function reasons(me, health) {
   const why = [];
   if (me.displayFit?.fit === "uneven") why.push(`uneven motion: the display refreshes at ${Math.round(me.displayFit.hz)} Hz, this ME sends ${Math.round(1e3 / health.paceMs)} frames a second`);
-  const cap = me.program && arrangement().cap[me.program.scene];
+  const cap = me.program && lookById(me.program.scene).frameRateCap;
   if (me.program && cap) why.push(`${nameOf(me.program.scene)} is set to ${cap.fps} renders a second`);
   if (health.cause) why.push(`last drop: ${health.cause}`);
   return why;
@@ -2310,16 +2326,16 @@ function openAnimation(scene, param, button) {
 }
 function animationButton(scene, param) {
   const open = (ev) => openAnimation(scene, param, ev.currentTarget);
-  return html2`<button class="fb" title=${ANIMATION_TITLE} onclick=${open}>${animationText(scene.animations?.[param.name])}</button>`;
+  return html2`<button class="fb" title=${ANIMATION_TITLE} onclick=${open}>${animationText(scene.controls.animations?.[param.name])}</button>`;
 }
 function beatButton(scene, param) {
-  const animation = scene.animations?.[param.name];
+  const animation = scene.controls.animations?.[param.name];
   const open = (ev) => openAnimation(scene, param, ev.currentTarget);
   return html2`<button class=${classes("fb beatb", animation && "on")} title=${ANIMATION_TITLE} onclick=${open}>${animation ? animationText(animation) : "♩ beat"}</button>`;
 }
 function startingEnds(id, param) {
   const scene = currentState().scenes.find((x) => x.id === id);
-  const now = scene?.values?.[param.name] ?? param.default;
+  const now = scene?.controls.values?.[param.name] ?? param.default;
   if (param.kind === "color") {
     const color = Array.isArray(now) ? now : [];
     const rgb = [0, 1, 2].map((k) => Number(color[k] ?? 0));
@@ -2336,7 +2352,7 @@ function animationEditor(id, param, at) {
   const panel = byId("flyanimation");
   const isColor = param.kind === "color";
   const range = param.kind === "float" ? param : { min: null, max: null };
-  const before = currentState().scenes.find((x) => x.id === id)?.animations?.[param.name];
+  const before = currentState().scenes.find((x) => x.id === id)?.controls.animations?.[param.name];
   let animation = before ? { ...before } : null;
   const save = () => sendAnimation(id, param.name, animation ? { ...animation } : null);
   const segment = (choices, value, pick) => html2`<div class="mseg">${choices.map(([v, text]) => {
@@ -2425,7 +2441,7 @@ function sendSoon(key, m) {
   if (sendFrame2) return;
   sendFrame2 = requestAnimationFrame(() => {
     sendFrame2 = 0;
-    for (const pending of pendingValues.values()) message(pending);
+    for (const pending2 of pendingValues.values()) message(pending2);
     pendingValues.clear();
   });
 }
@@ -2435,7 +2451,7 @@ function setParam(id, name, value) {
 
 // src/ui/operate/faders.ts
 function faderControl(scene, param, send2) {
-  const animated = !!scene.animations?.[param.name];
+  const animated = !!scene.controls.animations?.[param.name];
   const isIntensity = param.name === AUDIO;
   const valueText = html2`<span class="v"></span>`;
   const show = (value) => valueText.textContent = isIntensity ? percent(value) : formatValue(value);
@@ -2456,7 +2472,7 @@ function faderControl(scene, param, send2) {
   });
 }
 function colorControl(scene, param, send2) {
-  const animated = !!scene.animations?.[param.name];
+  const animated = !!scene.controls.animations?.[param.name];
   let alpha = 1;
   let dragging2 = false;
   const valueText = html2`<span class="v"></span>`;
@@ -2606,7 +2622,7 @@ function onAir(id) {
   });
 }
 function numberControl(scene, param, send2) {
-  const animated = !!scene.animations?.[param.name];
+  const animated = !!scene.controls.animations?.[param.name];
   const valueText = html2`<span class="v"></span>`;
   const typed = (ev) => {
     const value = parseFloat(ev.target.value);
@@ -2705,19 +2721,14 @@ function control(scene, param) {
 // src/ui/operate/settings.ts
 var CAPS = [0, 30, 15, 10, 5, 2, 1];
 var settingsOpen = false;
-function setField(field, id, value) {
-  const now = arrangement();
-  const values = { ...now[field] };
-  if (value === void 0) delete values[id];
-  else values[id] = value;
-  saveArrangement({ ...now, [field]: values });
+function setField(scene, field, value) {
+  const look = { ...lookOf(scene) };
+  if (value === void 0) delete look[field];
+  else look[field] = value;
+  saveLook(scene, look);
 }
 function rename(scene, name) {
-  const now = arrangement();
-  const names = { ...now.names };
-  if (name && name !== scene.name) names[scene.id] = name;
-  else delete names[scene.id];
-  saveArrangement({ ...now, names });
+  setField(scene, "name", name && name !== scene.name ? name : void 0);
 }
 function choice(edit, title, options, current, pick, hint) {
   if (!edit) {
@@ -2729,10 +2740,10 @@ function choice(edit, title, options, current, pick, hint) {
   return html2`<label title=${hint ?? null}>${title}<select onchange=${changed}>${options.map(([, label], k) => html2`<option selected=${k === chosen}>${label}</option>`)}</select></label>`;
 }
 function settings(scene, edit) {
-  const now = arrangement();
-  const restarts = restartOf(now, scene);
-  const cap = now.cap[scene.id];
-  const scale = now.scale[scene.id];
+  const look = lookOf(scene);
+  const restarts = restartOf(scene);
+  const cap = look.frameRateCap;
+  const scale = look.renderScale;
   const toggle = () => {
     settingsOpen = !settingsOpen;
     redraw();
@@ -2742,19 +2753,19 @@ function settings(scene, edit) {
   const rates = CAPS.includes(cap?.fps ?? 0) ? CAPS : [...CAPS, cap.fps];
   const rateOptions = rates.map((fps) => [fps, fps ? `${fps}/s` : "every frame"]);
   const resolutions = [[1, "full"], [2, "half"], [4, "quarter"]];
-  const setRestart = (restart) => setField("autoRestart", scene.id, restart);
-  const setRate = (fps) => setField("cap", scene.id, fps ? { fps, blend: cap?.blend ?? true } : void 0);
-  const setResolution = (div) => setField("scale", scene.id, div > 1 ? { div, dither: scale?.dither ?? false } : void 0);
+  const setRestart = (restart) => setField(scene, "autoRestart", restart);
+  const setRate = (fps) => setField(scene, "frameRateCap", fps ? { fps, blend: cap?.blend ?? true } : void 0);
+  const setResolution = (div) => setField(scene, "renderScale", div > 1 ? { div, dither: scale?.dither ?? false } : void 0);
   const ditherHint = "a fine noise, so soft gradients show no steps";
   return html2`<div class=${edit ? "sets panel" : "sets"}>
     ${edit ? null : html2`<button class=${classes("gearb", settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`}
-    ${edit ? html2`<label>name${nameField("pname", now.names[scene.id] ?? "", scene.name, (name) => rename(scene, name))}</label>` : null}
+    ${edit ? html2`<label>name${nameField("pname", look.name ?? "", scene.name, (name) => rename(scene, name))}</label>` : null}
     ${edit ? html2`<span>on ${me.name} as${rowButtons(me, scene)}</span>` : null}
     ${choice(edit, "on take", [[true, "restart"], [false, "keep running"]], restarts, setRestart, restartHint)}
     ${choice(edit, "frame rate", rateOptions, cap?.fps ?? 0, setRate)}
-    ${cap ? choice(edit, "between renders", [[true, "crossfade"], [false, "hold"]], cap.blend, (blend) => setField("cap", scene.id, { ...cap, blend })) : null}
+    ${cap ? choice(edit, "between renders", [[true, "crossfade"], [false, "hold"]], cap.blend, (blend) => setField(scene, "frameRateCap", { ...cap, blend })) : null}
     ${choice(edit, "resolution", resolutions, scale?.div ?? 1, setResolution, "a change reloads the patch")}
-    ${scale ? choice(edit, "dither", [[false, "off"], [true, "noise"]], scale.dither, (dither) => setField("scale", scene.id, { ...scale, dither }), ditherHint) : null}
+    ${scale ? choice(edit, "dither", [[false, "off"], [true, "noise"]], scale.dither, (dither) => setField(scene, "renderScale", { ...scale, dither }), ditherHint) : null}
   </div>`;
 }
 
@@ -2867,9 +2878,8 @@ function buildStrip(box, scene) {
   if (empty) box.append(html2`<p class="dim">${noControls(scene)}</p>`);
 }
 function builtFromOf(s, scene) {
-  const now = arrangement();
-  const animations = (scene.params ?? []).map((param) => animationText(scene.animations?.[param.name]));
-  const own = [scene.id, now.names[scene.id], settingsOpen, restartOf(now, scene), now.cap[scene.id], now.scale[scene.id], now.vis, s.activeMe];
+  const animations = (scene.params ?? []).map((param) => animationText(scene.controls.animations?.[param.name]));
+  const own = [scene.id, lookOf(scene), settingsOpen, restartOf(scene), arrangement().buttons, s.activeMe];
   const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.activeMe]?.size ?? ""];
   return JSON.stringify([animations, own, controls]);
 }
@@ -2894,9 +2904,9 @@ function renderStrip(s) {
   for (const c of box.querySelectorAll(".ctrl")) {
     const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
     if (!param || c.dataset.name === editing) continue;
-    c.sync(scene.animationValues?.[param.name] ?? scene.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
+    c.sync(scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
   }
-  box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.presets?.[k]));
+  box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.controls.presets?.[k + 1]));
 }
 
 // src/ui/operate/grid.ts
@@ -2904,8 +2914,7 @@ function selectPressed(id) {
   if (selected !== id) select(id);
 }
 function buttonTop(scene, row, number) {
-  const cap = arrangement().cap[scene.id];
-  const scale = arrangement().scale[scene.id];
+  const { frameRateCap: cap, renderScale: scale } = lookOf(scene);
   const shownNumber = number === void 0 ? null : row === "pgm" ? `⌃${number}` : `${number}`;
   return html2`<span class="num">
     ${shownNumber}
@@ -3046,11 +3055,10 @@ function tally(state2, me) {
   const mixing = me.transitionPosition != null;
   const sceneOf = new Map(state2.scenes.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1e3 / 50;
-  const caps = arrangement().cap;
   for (const button of byId("grid").querySelectorAll(".src")) {
     const row = button.dataset.row;
     const id = button.dataset.id;
-    showCost(button, sceneOf.get(id), periodMs, caps[id]);
+    showCost(button, sceneOf.get(id), periodMs, lookById(id).frameRateCap);
     if (row === "pgm") button.classList.toggle("on", id === me.program?.scene);
     else if (row === "pvw") {
       button.classList.toggle("on", id === me.preview?.scene);
@@ -3111,15 +3119,15 @@ function resetBanks(me) {
   const now = arrangement();
   const scenes = currentState().scenes;
   const own = {};
-  for (const [row, ids] of Object.entries(now.vis[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
-  const vis = { ...now.vis, [me.name]: own };
+  for (const [row, ids] of Object.entries(now.buttons[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
+  const buttons = { ...now.buttons, [me.name]: own };
   for (const scene of scenes) {
-    if (rowsOf(me).some((row) => visible({ ...now, vis }, me, row, scene))) continue;
+    if (rowsOf(me).some((row) => visible({ ...now, buttons }, me, row, scene))) continue;
     for (const row of ["pvw", "pgm"]) (own[row] ??= {})[scene.id] = true;
   }
   const { slots: _dropped, ...rest } = now.banks[me.name] ?? {};
   rest.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= scenes.length) ?? 16;
-  saveArrangement({ ...now, vis, banks: { ...now.banks, [me.name]: rest } });
+  saveArrangement({ ...now, buttons, banks: { ...now.banks, [me.name]: rest } });
 }
 function pressReset(me) {
   if (resetAsked) {
@@ -3613,7 +3621,7 @@ document.addEventListener("visibilitychange", stayAwake);
 
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
-  const scenes = state2.scenes.map((scene) => scene.id + (scene.thumbnail ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
+  const scenes = state2.scenes.map((scene) => scene.id + (scene.thumbnail ?? "") + (scene.note ?? "") + scene.autoRestart + JSON.stringify(lookOf(scene))).join("|");
   const parts = [state2.activeMe, arranging, arranging ? selected : "", bankOf(me), arrangementText(arrangement()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
   return parts.join("#");
 }
@@ -3631,6 +3639,7 @@ function buildView(state2, me) {
 function render(state2) {
   syncSelected(state2);
   settleArrangement(state2);
+  settleLooks(state2);
   renderMes(state2);
   const me = state2.mes[state2.activeMe];
   if (!me) return;

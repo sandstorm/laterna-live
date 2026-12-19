@@ -68,7 +68,7 @@ fn controls_values_presets() {
     controls.recall_preset("video/02-glow", 4);
     assert_eq!(show.state.animations("video/02-glow")["level"], up);
     controls.beat(BeatCommand::Settings(json!({"attack": 0.5})));
-    show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
+    show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap());
     assert_eq!(show.state.to_json()["beat"]["attack"], json!(0.5));
     assert_eq!(show.state.animations("video/02-glow")["level"], up, "an arrangement from the page keeps it");
     controls.set_animation("video/02-glow", "level", None);
@@ -107,9 +107,9 @@ fn controls_values_presets() {
     assert_eq!(v["on"], ParamValue::Bool(true), "bools stay");
 
     // kept in the state (the store writes it); a new arrangement keeps them
-    show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
+    show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap());
     controls.set_param("video/02-glow", "level", ParamValue::Float(0.25));
     controls.set_param("video/02-glow", "level", ParamValue::Bool(true));
-    assert_eq!(store.saved().values("video/02-glow")["level"], ParamValue::Float(0.25), "a bool for a number: refused");
-    assert!(store.saved().presets("video/02-glow")[2]);
+    assert_eq!(store.saved().controls("video/02-glow").values()["level"], ParamValue::Float(0.25), "a bool for a number: refused");
+    assert!(store.saved().controls("video/02-glow").filled_slots()[2]);
 }

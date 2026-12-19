@@ -111,7 +111,7 @@ fn values_and_presets() {
     let (sw, _) = start(&gl);
     let h = sw.handle();
     let glow = id("02-glow");
-    let level = |s: &Snapshot| s.state.values(glow.as_str()).get("level").cloned();
+    let level = |s: &Snapshot| s.state.controls(glow.as_str()).values().get("level").cloned();
     let set = |v: f64| h.send(Command::Scene(glow.clone(), SceneCommand::SetValue { name: "level".into(), value: ParamValue::Float(v) }));
     set(0.5);
     until(&h, "set", |s| level(s) == Some(ParamValue::Float(0.5)));
@@ -173,7 +173,7 @@ fn changed_mes_are_rebuilt_in_place() {
     until(&h, "rebuilt", |s| s.mes[0].name == "WALL" && s.mes[0].size == (48, 16) && s.mes[0].view.dsks.len() == 1 && rows(s).1 == Some("video/01-red".into()));
     let s = h.snapshot();
     assert_eq!(s.outputs.routes[0].me, "WALL", "the route follows the name");
-    assert_eq!((s.state.brightness("WALL").get(), s.state.brightness("A").get()), (0.5, 1.0));
+    assert_eq!((s.state.on_air("WALL").brightness.get(), s.state.on_air("A").brightness.get()), (0.5, 1.0));
     assert_eq!(saved.read().unwrap().mes[0].name, "WALL");
     // it runs: cut what came back on preview
     h.send(Command::Me(MeId(0), MeCommand::Cut));

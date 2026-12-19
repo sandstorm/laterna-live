@@ -7,7 +7,7 @@ use laterna_core::api::command::DskId;
 use laterna_core::api::me_view::{DskView, MeView};
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::state::PRESETS;
+use laterna_core::show::state::{Row, PRESETS};
 
 use super::grid::{preset_slot, AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, STORED_SHOWN, TAP};
 use super::state::ApcMemory;
@@ -60,10 +60,10 @@ impl ApcMemory {
             (ROW_BANK, _) | (_, None) => Light::Off,
             (ROW_SEL, Some(scene)) => on_or_grey(sel.as_deref() == Some(scene.id.as_str()), Colour::Blue),
             (row, Some(scene)) if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&row) => dsk_light(view, me, row - ROW_DSK, scene),
-            (ROW_PGM, Some(scene)) if view.visible("pgm", scene) => {
+            (ROW_PGM, Some(scene)) if view.visible(Row::Pgm, scene) => {
                 on_or_grey(me.program.as_ref().is_some_and(|program| program.scene.0 == scene.id), Colour::Red)
             }
-            (ROW_PVW, Some(scene)) if view.visible("pvw", scene) => {
+            (ROW_PVW, Some(scene)) if view.visible(Row::Pvw, scene) => {
                 on_or_grey(me.preview.as_ref().is_some_and(|preview| preview.scene.0 == scene.id), Colour::Green)
             }
             _ => Light::Off,
@@ -72,7 +72,7 @@ impl ApcMemory {
 
     /// Just stored: green for a moment; held: yellow; a stored preset: blue.
     fn preset_light(&self, view: &ApcView, slot: usize, now: Instant) -> Light {
-        let presets = view.selected().map(|id| view.show.state.presets(&id)).unwrap_or([false; PRESETS]);
+        let presets = view.selected().map(|id| view.show.state.controls(&id).filled_slots()).unwrap_or([false; PRESETS]);
         let just_stored = self.stored.is_some_and(|(stored, at)| stored == slot && now.saturating_duration_since(at) < STORED_SHOWN);
         if just_stored {
             Light::On(Colour::Green)
@@ -103,7 +103,7 @@ impl ApcMemory {
     /// Over each fader: its value follows the beat (on) or the sound (blinks); with Shift: the DSKs on air.
     fn fader_buttons(&self, view: &ApcView) -> Vec<Led> {
         let me = &view.show.mes[view.me].view;
-        let animations = view.selected().map(|id| view.show.state.animations(&id)).unwrap_or_default();
+        let animations = view.selected().map(|id| view.show.state.controls(&id).animations().clone()).unwrap_or_default();
         let key_on_air = |k: usize| me.dsks.get(k).map(|key| button_light(key.shows(), key.tie)).unwrap_or(ButtonLight::Off);
         let mut out = vec![];
         for (k, target) in view.targets().iter().take(8).enumerate() {
@@ -126,7 +126,7 @@ impl ApcMemory {
 fn dsk_light(view: &ApcView, me: &MeView, k: usize, scene: &Scene) -> Light {
     let key: Option<&DskView> = me.dsks.get(k);
     match key {
-        Some(key) if view.visible(&DskId(k as u8).name(), scene) => {
+        Some(key) if view.visible(Row::Dsk(DskId(k as u8)), scene) => {
             let mine = key.source.as_ref().map(|s| s.as_str()) == Some(scene.id.as_str());
             let on_air = mine && key.shows();
             match (mine, on_air, key.tie) {

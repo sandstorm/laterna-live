@@ -73,12 +73,12 @@ function openAnimation(scene: Scene, param: Param, button: HTMLElement): void {
 export function animationButton(scene: Scene, param: Param): HTMLButtonElement {
   /** opens the choice */
   const open = (ev: Event) => openAnimation(scene, param, ev.currentTarget as HTMLElement);
-  return html`<button class="fb" title=${ANIMATION_TITLE} onclick=${open}>${animationText(scene.animations?.[param.name])}</button>`;
+  return html`<button class="fb" title=${ANIMATION_TITLE} onclick=${open}>${animationText(scene.controls.animations?.[param.name])}</button>`;
 }
 
 /** The "♩ beat" button over a fader, red while the value follows something: what and how in the flyout. */
 export function beatButton(scene: Scene, param: Param): HTMLButtonElement {
-  const animation = scene.animations?.[param.name];
+  const animation = scene.controls.animations?.[param.name];
   /** opens the choice */
   const open = (ev: Event) => openAnimation(scene, param, ev.currentTarget as HTMLElement);
   return html`<button class=${classes("fb beatb", animation && "on")} title=${ANIMATION_TITLE} onclick=${open}>${animation ? animationText(animation) : "♩ beat"}</button>`;
@@ -87,7 +87,7 @@ export function beatButton(scene: Scene, param: Param): HTMLButtonElement {
 /** The ends a new animation starts with: from where the value stands to the farther end; for a colour to its opposite. */
 function startingEnds(id: string, param: Param): { from: AnimationEnd; to: AnimationEnd } {
   const scene = currentState().scenes.find((x) => x.id === id);
-  const now: ParamValue = scene?.values?.[param.name] ?? param.default;
+  const now: ParamValue = scene?.controls.values?.[param.name] ?? param.default;
   if (param.kind === "color") {
     const color = Array.isArray(now) ? now : [];
     const rgb = [0, 1, 2].map((k) => Number(color[k] ?? 0));
@@ -109,7 +109,7 @@ function animationEditor(id: string, param: Param, at: DOMRect): void {
   const panel = byId("flyanimation");
   const isColor = param.kind === "color";
   const range = param.kind === "float" ? param : { min: null, max: null };
-  const before = currentState().scenes.find((x) => x.id === id)?.animations?.[param.name];
+  const before = currentState().scenes.find((x) => x.id === id)?.controls.animations?.[param.name];
   let animation: Animation | null = before ? { ...before } : null;
   /** sends what the value follows now */
   const save = () => sendAnimation(id, param.name, animation ? { ...animation } : null);

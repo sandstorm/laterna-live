@@ -4,6 +4,7 @@ import { byId, html, classes } from "../common.ts";
 import type { Me, Scene, UiState } from "../generated/index.ts";
 import { currentState, act } from "./link.ts";
 import { arrangement, nameOf, isDskRow, dskIndex, rowsOf, rowLabel, visible, type Row } from "./arrangement.ts";
+import { lookById, lookOf } from "./looks.ts";
 import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from "./banks.ts";
 import { arranging } from "./view.ts";
 import { selected, select } from "./strip.ts";
@@ -16,8 +17,7 @@ function selectPressed(id: string): void {
 
 /** The top line of a scene's button: its number (keys 1-9), a note, its frame rate cap and resolution. */
 function buttonTop(scene: Scene, row: Row, number: number | undefined): HTMLElement {
-  const cap = arrangement().cap[scene.id];
-  const scale = arrangement().scale[scene.id];
+  const { frameRateCap: cap, renderScale: scale } = lookOf(scene);
   const shownNumber = number === undefined ? null : row === "pgm" ? `⌃${number}` : `${number}`;
   return html`<span class="num">
     ${shownNumber}
@@ -185,11 +185,11 @@ export function tally(state: UiState, me: Me): void {
   const mixing = me.transitionPosition != null;
   const sceneOf = new Map(state.scenes.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1000 / 50;
-  const caps = arrangement().cap;
+
   for (const button of byId("grid").querySelectorAll<HTMLElement>(".src")) {
     const row = button.dataset.row!;
     const id = button.dataset.id!;
-    showCost(button, sceneOf.get(id), periodMs, caps[id]);
+    showCost(button, sceneOf.get(id), periodMs, lookById(id).frameRateCap);
     if (row === "pgm") button.classList.toggle("on", id === me.program?.scene);
     else if (row === "pvw") {
       button.classList.toggle("on", id === me.preview?.scene);

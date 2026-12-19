@@ -38,7 +38,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 - **`ShowConfig`** from `ShowJson::new(dir).read()`: every mistake named, with the file.
 - **`Vec<Scene>`** from `scan`: id = the folder relative to `root`, '/'-separated.
 - **`ShowState`** from `load()`: state.json, else the defaults (every scene a background).
-- **Files**: `<show>/state.json` (pretty JSON, version 3); `show.json` when `save_mes` / `save_routes` /
+- **Files**: `<show>/state.json` (pretty JSON, version 4; a file of another version is kept as `state.json.broken`); `show.json` when `save_mes` / `save_routes` /
   `save_fps` write it, the one before kept as `show.json.before`. `write_json(file, &json)` writes any of the
   show's files the same atomic way; a symlink stays a link, the file keeps its permissions.
 
@@ -46,6 +46,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 
 ```rust
 use laterna_core::ports::{ConfigStore, Store};
+use laterna_core::show::brightness::Brightness;
 use laterna_store_folder::{scan, FolderStore, ShowJson};
 
 let root = std::path::PathBuf::from("my-show");
@@ -56,9 +57,8 @@ let scenes = scan(&root, &config.groups, |dir| Some(dir.join("patch.json")).filt
 println!("{} scenes", scenes.len());
 // The store of this show.
 let store = FolderStore::open(root);
-let mut state = store.load()?;
-// A change: kept, written to state.json on the store's thread half a second later.
-state.set_brightness("LED", 0.5);
+// A change makes a new state: kept, written to state.json on the store's thread half a second later.
+let state = store.load()?.with_on_air("LED", |me| me.with_brightness(Brightness::new(0.5)));
 store.save(&state);
 // Quitting: write what is left now.
 store.flush();

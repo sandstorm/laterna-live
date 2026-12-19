@@ -6,6 +6,7 @@ use laterna_core::api::snapshot::{ParamKind, Snapshot};
 use laterna_core::show::banks::{banks, Slots};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::MeName;
+use laterna_core::show::state::Row;
 
 use crate::device::FADERS;
 use crate::pickup::Target;
@@ -37,9 +38,9 @@ impl<'a> ApcView<'a> {
     pub(super) fn dsk(&self, k: usize) -> Option<&'a DskView> {
         self.show.mes[self.me].view.dsks.get(k)
     }
-    /// a scene's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (the show state's `visible`)
-    pub(super) fn visible(&self, row: &str, e: &Scene) -> bool {
-        self.show.state.visible(self.me_name(), row, e)
+    /// a scene's button on a row is shown on this ME (the show state's `visible`)
+    pub(super) fn visible(&self, row: Row, e: &Scene) -> bool {
+        self.show.state.visible(self.me_name(), row, &e.id)
     }
     pub(super) fn selected(&self) -> Option<String> {
         self.show.selected().map(String::from)
@@ -53,7 +54,7 @@ impl<'a> ApcView<'a> {
         let mut targets: Vec<Option<Target>> = vec![None; FADERS];
         let sel = self.selected().and_then(|id| Some((id.clone(), self.show.scene(&id)?.1)));
         if let Some((id, info)) = sel {
-            let values = self.show.state.values(&id);
+            let values = self.show.state.controls(&id).values().clone();
             let ranged = info.params.iter().filter_map(|p| match p.kind {
                 ParamKind::Float { min: Some(min), max: Some(max) } if max > min => {
                     let value = values.get(&p.name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);

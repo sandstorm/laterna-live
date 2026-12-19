@@ -58,6 +58,13 @@ impl MeName {
     }
 }
 
+/// Maps keyed by `MeName` are looked up by `&str`.
+impl std::borrow::Borrow<str> for MeName {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
 impl std::fmt::Display for MeName {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str(&self.0)

@@ -135,6 +135,7 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laterna_core::api::command::SceneId;
     use laterna_core::show::state::Arrangement;
     use serde_json::{json, Value};
     use std::path::Path;
@@ -151,11 +152,11 @@ mod tests {
         let r = root.path().to_path_buf();
         let file = r.join(STATE);
         let store = FolderStore::open(r.clone());
-        let state = |o: String| ShowState::default().with_arrangement(Arrangement { order: vec![o], ..Default::default() });
+        let state = |o: String| ShowState::default().with_arrangement(Arrangement { order: vec![SceneId(o)], ..Default::default() });
         store.save(&state("first".into()));
         assert!(!file.exists(), "not at once");
         std::thread::sleep(QUIET + Duration::from_millis(300));
-        assert_eq!(read(&file)["order"], json!(["first"]), "once quiet");
+        assert_eq!(read(&file)["arrangement"]["order"], json!(["first"]), "once quiet");
         std::thread::scope(|s| {
             for t in 0..4 {
                 let (store, file) = (&store, &file);
@@ -169,10 +170,10 @@ mod tests {
         });
         store.save(&state("last".into()));
         store.flush();
-        assert_eq!(read(&file)["order"], json!(["last"]));
+        assert_eq!(read(&file)["arrangement"]["order"], json!(["last"]));
         store.save(&state("at the end".into()));
         drop(store);
-        assert_eq!(read(&file)["order"], json!(["at the end"]));
+        assert_eq!(read(&file)["arrangement"]["order"], json!(["at the end"]));
         let left: Vec<_> = std::fs::read_dir(&r).unwrap().flatten().map(|d| d.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".tmp")).collect();
         assert!(left.is_empty(), "{:?}", left);
     }
@@ -185,7 +186,7 @@ mod tests {
         let store = FolderStore::open(root.path().to_path_buf());
         let t = Instant::now();
         while !file.exists() && t.elapsed() < AT_MOST * 2 {
-            store.save(&ShowState::default().with_selected(Some(format!("{:?}", t.elapsed()))));
+            store.save(&ShowState::default().with_selected(Some(SceneId(format!("{:?}", t.elapsed())))));
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(file.exists());

@@ -1,8 +1,8 @@
-use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, WizardRequest, ShowCommand, TempoScale, SceneCommand, WindowRequest, WindowCommand};
+use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, SceneId, WizardRequest, ShowCommand, TempoScale, SceneCommand, WindowRequest, WindowCommand};
 use laterna_core::api::snapshot::{MeSnapshot, ParamValue, Snapshot};
 use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
-use laterna_core::show::state::Role;
+use laterna_core::show::state::{Role, SceneLook};
 use laterna_core::FrameRate;
 use laterna_core::api::me_view::{DskView, MeView};
 use laterna_core::show::automix::{Automix, Take};
@@ -62,7 +62,7 @@ fn messages_from_operate() {
     let values = |c| Ok(Command::Scene("sh/a".into(), c));
     assert_eq!(message(json!({"act": {"action": "cut", "me": 0}}), &s), Ok(Command::Me(MeId(0), MeCommand::Cut)));
     assert!(message(json!({"arrangement": {"order": [1]}}), &s).is_err());
-    assert!(matches!(message(json!({"arrangement": {"order": ["sh/a"]}}), &s), Ok(Command::Show(ShowCommand::SetArrangement(l))) if l.order == ["sh/a"]));
+    assert!(matches!(message(json!({"arrangement": {"order": ["sh/a"]}}), &s), Ok(Command::Show(ShowCommand::SetArrangement(l))) if l.order == [SceneId::from("sh/a")]));
     assert_eq!(message(json!({"param": {"id": "sh/a", "name": "level", "value": 0.5}}), &s), values(SceneCommand::SetValue { name: "level".into(), value: ParamValue::Float(0.5) }));
     assert!(message(json!({"param": {"id": "sh/a"}}), &s).is_err());
     let wrong = message(json!({"param": {"id": "sh/a", "name": "level", "value": {"x": 1}}}), &s).unwrap_err();
@@ -82,8 +82,9 @@ fn messages_from_operate() {
     assert_eq!(message(json!({"selected": null}), &s), Ok(Command::Show(ShowCommand::Select(None))));
     assert_eq!(message(json!({"bank": {"me": "STAGE", "n": 2}}), &s), Ok(Command::Show(ShowCommand::Bank(MeId(1), BankId(2)))));
     assert!(message(json!({"bank": {"me": "NOPE", "n": 2}}), &s).is_err());
-    assert_eq!(message(json!({"role": {"id": "sh/a", "role": "key"}}), &s), Ok(Command::Show(ShowCommand::Role("sh/a".into(), Role::Key))));
-    assert!(message(json!({"role": {"id": "sh/a", "role": "lt"}}), &s).is_err());
+    let key = SceneLook::default().with_role(Role::Key);
+    assert_eq!(message(json!({"look": {"scene": "sh/a", "look": {"role": "key"}}}), &s), Ok(Command::Show(ShowCommand::SetLook("sh/a".into(), key))));
+    assert!(message(json!({"look": {"scene": "sh/a", "look": {"role": "lt"}}}), &s).is_err());
     assert!(message(json!({"nope": 1}), &s).is_err());
 }
 

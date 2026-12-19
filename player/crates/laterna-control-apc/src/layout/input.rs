@@ -5,6 +5,7 @@ use std::time::Instant;
 use laterna_core::api::command::{BankId, BeatCommand, Command, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, SceneCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::brightness::Brightness;
+use laterna_core::show::state::Row;
 
 use super::grid::{AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP, preset_pad, preset_slot};
 use super::state::ApcMemory;
@@ -42,7 +43,7 @@ impl ApcMemory {
     /// A preset pad let go before it stored: recall.
     fn release(&mut self, row: usize, col: usize, s: &Snapshot) -> Vec<Command> {
         match self.held.take_if(|h| preset_pad(h.0) == (row, col)) {
-            Some((slot, id, _)) if s.state.presets(&id)[slot] => vec![values(&id, SceneCommand::RecallPreset(PresetSlot(slot as u8 + 1)))],
+            Some((slot, id, _)) if s.state.controls(&id).filled_slots()[slot] => vec![values(&id, SceneCommand::RecallPreset(PresetSlot(slot as u8 + 1)))],
             _ => vec![],
         }
     }
@@ -97,13 +98,13 @@ impl ApcMemory {
             ROW_SEL => vec![Command::Show(ShowCommand::Select((v.selected().as_deref() != Some(id.as_str())).then_some(id)))],
             r if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&r) => {
                 let k = r - ROW_DSK;
-                match v.dsk(k).filter(|_| v.visible(&DskId(k as u8).name(), e)) {
+                match v.dsk(k).filter(|_| v.visible(Row::Dsk(DskId(k as u8)), e)) {
                     Some(dsk) => vec![select, v.act(MeCommand::Dsk(DskId(k as u8), dsk.arm(id)))],
                     None => vec![],
                 }
             }
-            ROW_PGM if v.visible("pgm", e) => vec![select, v.act(MeCommand::Program(id))],
-            ROW_PVW if v.visible("pvw", e) => vec![select, v.act(MeCommand::Cue(id))],
+            ROW_PGM if v.visible(Row::Pgm, e) => vec![select, v.act(MeCommand::Program(id))],
+            ROW_PVW if v.visible(Row::Pvw, e) => vec![select, v.act(MeCommand::Cue(id))],
             _ => vec![],
         }
     }

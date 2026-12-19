@@ -4,10 +4,9 @@
 //! `"banks": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after
 //! the other; scenes in columns past "cols" are kept but not shown; no name: named after the groups of its scenes).
 
-use serde_json::Value;
-
+use crate::api::command::DskId;
 use crate::show::catalog::Scene;
-use crate::show::state::{MeBanks, ShowState};
+use crate::show::state::{MeBanks, Row, ShowState};
 
 pub const BANKS: usize = 8;
 /// columns of a bank; the controller has the first 8
@@ -18,15 +17,15 @@ pub type Slots = Vec<Vec<Option<usize>>>;
 
 /// The scenes with a button on this ME, group by group: the state's order first, the rest as the catalog lists them.
 fn in_order(state: &ShowState, me: &str, scenes: &[Scene], dsks: usize) -> Vec<usize> {
-    let mut columns: Vec<usize> = state.order().iter().filter_map(|id| index_of(scenes, id)).collect();
+    let mut columns: Vec<usize> = state.arrangement().order.iter().filter_map(|id| index_of(scenes, id.as_str())).collect();
     for index in 0..scenes.len() {
         if !columns.contains(&index) {
             columns.push(index);
         }
     }
     columns.sort_by_key(|&index| scenes[index].group);
-    let rows: Vec<String> = std::iter::once("pvw".to_string()).chain((1..=dsks).map(|k| format!("dsk{}", k))).collect();
-    columns.into_iter().filter(|&index| rows.iter().any(|row| state.visible(me, row, &scenes[index]))).collect()
+    let rows: Vec<Row> = std::iter::once(Row::Pvw).chain((0..dsks).map(|k| Row::Dsk(DskId(k as u8)))).collect();
+    columns.into_iter().filter(|&index| rows.iter().any(|&row| state.visible(me, row, &scenes[index].id))).collect()
 }
 
 fn index_of(scenes: &[Scene], id: &str) -> Option<usize> {
@@ -35,9 +34,9 @@ fn index_of(scenes: &[Scene], id: &str) -> Option<usize> {
 
 /// The banks of an ME (the page has the same: operate/banks.js `banksOf`).
 pub fn banks(state: &ShowState, me: &str, scenes: &[Scene], dsks: usize) -> Slots {
-    let own = state.banks(me);
+    let own = state.arrangement().banks.get(me);
     let mut all: Slots = match own.and_then(|banks| banks.slots.as_ref()) {
-        Some(arranged) => arranged.iter().map(|bank| bank.iter().map(|id| id.as_deref().and_then(|id| index_of(scenes, id))).collect()).collect(),
+        Some(arranged) => arranged.iter().map(|bank| bank.iter().map(|id| id.as_ref().and_then(|id| index_of(scenes, id.as_str()))).collect()).collect(),
         None => {
             let columns = own.map_or(*COLS.start(), |banks| banks.cols) as usize;
             in_order(state, me, scenes, dsks).chunks(columns).map(|bank| bank.iter().copied().map(Some).collect()).collect()
@@ -50,9 +49,8 @@ pub fn banks(state: &ShowState, me: &str, scenes: &[Scene], dsks: usize) -> Slot
 /// An ME's banks with what is not understood left out.
 pub fn cleaned(banks: MeBanks) -> MeBanks {
     let slots = banks.slots.map(|arranged| arranged.into_iter().take(BANKS).map(|bank| bank.into_iter().take(*COLS.end() as usize).collect()).collect());
-    let clean = |name: &Value| name.as_str().and_then(clean_name);
-    let names = banks.names.filter(|names| names.iter().any(|name| clean(name).is_some()));
-    let names = names.map(|names| names.iter().take(BANKS).map(|name| Value::String(clean(name).unwrap_or_default())).collect());
+    let names: Vec<String> = banks.names.iter().take(BANKS).map(|name| clean_name(name).unwrap_or_default()).collect();
+    let names = if names.iter().all(String::is_empty) { vec![] } else { names };
     MeBanks { cols: banks.cols.clamp(*COLS.start(), *COLS.end()), slots, names }
 }
 
@@ -65,14 +63,14 @@ pub fn clean_name(name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{json, Value};
 
     fn entry(id: &str) -> Scene {
         Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, file: Default::default() }
     }
 
-    fn state(v: Value) -> ShowState {
-        ShowState::from_json(&v).unwrap()
+    fn state(arrangement: Value, scenes: Value) -> ShowState {
+        ShowState::from_json(&json!({"version": 4, "arrangement": arrangement, "scenes": scenes})).unwrap()
     }
 
     /// Columns as the page shows them: the state's order first, backgrounds on PVW / PGM, keys on the DSK rows,
@@ -80,32 +78,32 @@ mod tests {
     #[test]
     fn one_after_the_other() {
         let es = [entry("g/01-a"), entry("g/02-lt-x"), entry("g/03-b"), entry("g/04-c")];
-        let s = state(json!({"order": ["g/03-b"], "roles": {"g/02-lt-x": "key"}, "vis": {"LED": {"pvw": {"g/04-c": false}}, "*": {"pvw": {"g/01-a": false}}}}));
+        let s = state(json!({"order": ["g/03-b"], "buttons": {"LED": {"pvw": {"g/04-c": false}}, "*": {"pvw": {"g/01-a": false}}}}), json!({"g/02-lt-x": {"role": "key"}}));
         assert_eq!(in_order(&s, "LED", &es, 2), vec![2, 1], "03-b first; 01-a hidden on *, 04-c on LED; the key on its rows");
         assert_eq!(in_order(&s, "LED", &es, 0), vec![2], "no key rows: the key has no button");
         assert_eq!(in_order(&s, "STAGE", &es, 0), vec![2, 3]);
         let mut two = [entry("a/x"), entry("a/y"), entry("b/z")];
         (two[0].group, two[2].group) = (1, 1);
-        assert_eq!(in_order(&state(json!({"order": ["b/z"]})), "LED", &two, 0), vec![1, 2, 0], "group by group, as on the page");
+        assert_eq!(in_order(&state(json!({"order": ["b/z"]}), json!({})), "LED", &two, 0), vec![1, 2, 0], "group by group, as on the page");
 
         let many: Vec<Scene> = (0..20).map(|i| entry(&format!("g/{:02}", i))).collect();
         let l = banks(&ShowState::default(), "LED", &many, 0);
         assert_eq!((l.len(), l[0].len(), l[1][0], l[2].len(), l[3].len()), (BANKS, 8, Some(8), 4, 0));
-        assert_eq!(banks(&state(json!({"banks": {"LED": {"cols": 12}}})), "LED", &many, 0)[1].len(), 8);
+        assert_eq!(banks(&state(json!({"banks": {"LED": {"cols": 12}}}), json!({})), "LED", &many, 0)[1].len(), 8);
     }
 
     #[test]
     fn arranged() {
         let es = [entry("a"), entry("b")];
-        let banks_of = |v: Value| banks(&state(json!({"banks": v})), "LED", &es, 0);
+        let banks_of = |v: Value| banks(&state(json!({"banks": v}), json!({})), "LED", &es, 0);
         let l = banks_of(json!({"LED": {"cols": 99, "slots": [["b", null, "gone", "a"], ["b"]]}}));
         assert_eq!(l[0], [Some(1), None, None, Some(0)], "gaps stay, a scene that is gone leaves one");
         assert_eq!(l[1], [Some(1)], "on two banks");
-        let cleaned = |v: Value| state(json!({"banks": {"LED": v}})).to_json()["banks"]["LED"].clone();
+        let cleaned = |v: Value| state(json!({"banks": {"LED": v}}), json!({})).to_json()["arrangement"]["banks"]["LED"].clone();
         assert_eq!(cleaned(json!({"cols": 99})), json!({"cols": 16}));
         let far = json!({"cols": 8, "slots": [[null, null, null, null, null, null, null, null, null, "a"]]});
         assert_eq!(cleaned(far.clone()), far, "fewer columns: what is further right is kept");
-        assert_eq!(cleaned(json!({"names": [" Opener ", 3, ""]})), json!({"cols": 8, "names": ["Opener", "", ""]}));
+        assert_eq!(cleaned(json!({"names": [" Opener ", "", ""]})), json!({"cols": 8, "names": ["Opener", "", ""]}));
         assert_eq!(cleaned(json!({"names": ["", " "]})), json!({"cols": 8}));
     }
 }

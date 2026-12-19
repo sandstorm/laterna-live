@@ -18,24 +18,28 @@ the preview and then swaps, FTB fades to black. Frame rates are exact `FrameRate
  Group  { name: "led", folder: "show/led", restart: None }
  Scene  { id: "led/01-waves", name: "01-waves", group: 0, file: "show/led/01-waves/patch.json" }
  Route  { sink: DeckLink("0:1080p50:fill"), me: "LED", feed: Program, ftb: true, trim: 1.0, on: true }
- ShowState: order, roles (key / background), values, presets, animations, brightness, what was on air, SEL
- values:  { "led/01-waves": { "speed": Float(0.5), "tint": Color([1.0, 0.5, 0.0, 1.0]) } }   ParamValue by name
- animations: { "led/01-waves": { "speed": Animation { signal: Beat { curve: Sine, beats: 4.0 }, ends: Numbers(0.5, 2.0), soft: false } } }
+ ShowState: arrangement (order, buttons, banks), scenes (SceneLook by id), controls (SceneControls by id), onAir (MeOnAir by ME), selected, beat
+ SceneLook { role: Key, name: Some("Name"), auto_restart: None, frame_rate_cap: None, render_scale: None }
+ SceneControls: values { "speed": Float(0.5), "tint": Color([1.0, 0.5, 0.0, 1.0]) }   ParamValue by name
+                animations { "speed": Animation { signal: Beat { curve: Sine, beats: 4.0 }, ends: Numbers(0.5, 2.0), soft: false } }
+                presets { PresetSlot(1): Preset { values, animations } }
 ```
 
 ```rust
 use laterna_core::api::snapshot::ParamValue;
-use laterna_core::show::state::{Animation, Role, ShowState};
+use laterna_core::show::state::{Animation, Role, SceneLook, ShowState};
 use serde_json::json;
 
-// A value is changed by making a new one: the old state stays as it was.
-let state = ShowState::default().with_role("lt/03-name", Role::Key).with_value("led/01-waves", "speed", ParamValue::Float(0.5));
-assert_eq!(state.values("led/01-waves")["speed"], ParamValue::Float(0.5));
+// A value is changed by making a new one: the old state stays as it was. Each part changes on its own.
+let state = ShowState::default()
+    .with_look("lt/03-name", SceneLook::default().with_role(Role::Key))
+    .with_controls("led/01-waves", |controls| controls.with_value("speed", ParamValue::Float(0.5)));
+assert_eq!(state.controls("led/01-waves").values()["speed"], ParamValue::Float(0.5));
 
 // JSON (state.json, a page's message) is parsed once, where it comes in; what is wrong is an error there.
 let up: Animation = serde_json::from_value(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0.5, "to": 2})).unwrap();
-let state = state.with_animations("led/01-waves", [("speed".to_string(), up)].into());
-assert_eq!(state.animations("led/01-waves")["speed"].mode(), "beat");
+let state = state.with_controls("led/01-waves", |controls| controls.with_animations([("speed".to_string(), up)].into()));
+assert_eq!(state.controls("led/01-waves").animations()["speed"].mode(), "beat");
 assert!(serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "wobble"})).is_err());
 ```
 

@@ -9,13 +9,13 @@ use super::animation::Animation;
 
 type Check = fn(&Json) -> Result<(), String>;
 
-/// The fields that hold values or animations, how deep these lie ({id: {name: value}}: 2), and what they must be.
-const FIELDS: [(&str, usize, Check); 5] = [
-    ("values", 2, value),
-    ("presets", 3, value),
-    ("animations", 2, animation),
-    ("lastAnimations", 3, animation),
-    ("presetAnimations", 3, animation),
+/// The objects that hold values or animations ("*": every key), and what each of their entries must be.
+const FIELDS: [(&[&str], Check); 5] = [
+    (&["controls", "*", "values"], value),
+    (&["controls", "*", "animations"], animation),
+    (&["controls", "*", "lastAnimations", "*"], animation),
+    (&["controls", "*", "presets", "*", "values"], value),
+    (&["controls", "*", "presets", "*", "animations"], animation),
 ];
 
 fn value(v: &Json) -> Result<(), String> {
@@ -28,29 +28,33 @@ fn animation(v: &Json) -> Result<(), String> {
 
 /// `state` without the values and animations that do not parse.
 pub(super) fn without_wrong(mut state: Json) -> Json {
-    for (field, depth, check) in FIELDS {
-        if let Some(v) = state.get_mut(field) {
-            drop_wrong(v, depth, check, field);
-        }
+    for (path, check) in FIELDS {
+        drop_wrong(&mut state, path, check, "");
     }
     state
 }
 
-fn drop_wrong(v: &mut Json, depth: usize, check: Check, path: &str) {
+fn drop_wrong(v: &mut Json, path: &[&str], check: Check, at: &str) {
     let Some(m) = v.as_object_mut() else { return };
-    if depth > 1 {
-        for (k, inner) in m.iter_mut() {
-            drop_wrong(inner, depth - 1, check, &format!("{} {}", path, k));
+    match path.split_first() {
+        None => m.retain(|k, leaf| match check(leaf) {
+            Ok(()) => true,
+            Err(e) => {
+                log::warn!("state.json:{} {} left out: {}", at, k, e);
+                false
+            }
+        }),
+        Some((&"*", rest)) => {
+            for (k, inner) in m.iter_mut() {
+                drop_wrong(inner, rest, check, &format!("{} {}", at, k));
+            }
         }
-        return;
+        Some((key, rest)) => {
+            if let Some(inner) = m.get_mut(*key) {
+                drop_wrong(inner, rest, check, &format!("{} {}", at, key));
+            }
+        }
     }
-    m.retain(|k, leaf| match check(leaf) {
-        Ok(()) => true,
-        Err(e) => {
-            log::warn!("state.json: {} {} left out: {}", path, k, e);
-            false
-        }
-    });
 }
 
 #[cfg(test)]
@@ -62,10 +66,10 @@ mod tests {
     fn only_what_is_wrong_is_left_out() {
         crate::testing::capture_log();
         let beat = json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0, "to": 1});
-        let v = without_wrong(json!({"values": {"g/a": {"level": 0.5, "tint": null}}, "presets": {"g/a": {"1": {"x": {"r": 1}, "y": true}}},
-            "animations": {"g/a": {"level": beat, "x": {"mode": "beat"}}}, "presetAnimations": {"g/a": {"1": null}}, "selected": "g/a"}));
-        assert_eq!(v, json!({"values": {"g/a": {"level": 0.5}}, "presets": {"g/a": {"1": {"y": true}}}, "animations": {"g/a": {"level": beat}},
-            "presetAnimations": {"g/a": {"1": null}}, "selected": "g/a"}));
-        assert!(crate::testing::log_lines().contains("values g/a tint left out"), "{}", crate::testing::log_lines());
+        let v = without_wrong(json!({"controls": {"g/a": {"values": {"level": 0.5, "tint": null}, "presets": {"1": {"values": {"x": {"r": 1}, "y": true}}},
+            "animations": {"level": beat, "x": {"mode": "beat"}}}}, "selected": "g/a"}));
+        assert_eq!(v, json!({"controls": {"g/a": {"values": {"level": 0.5}, "presets": {"1": {"values": {"y": true}}}, "animations": {"level": beat}}},
+            "selected": "g/a"}));
+        assert!(crate::testing::log_lines().contains("controls g/a values tint left out"), "{}", crate::testing::log_lines());
     }
 }

@@ -9,7 +9,7 @@ import { AUDIO, asControl, type Control, type ParamOf, type Send } from "./contr
 /** A ranged number: a vertical fader with the name and the value over it, as on the APC. The intensity (@audio)
  *  shows percent and follows nothing. */
 export function faderControl(scene: Scene, param: ParamOf<"float"> & { min: number; max: number }, send: Send): Control {
-  const animated = !!scene.animations?.[param.name];
+  const animated = !!scene.controls.animations?.[param.name];
   const isIntensity = param.name === AUDIO;
   const valueText = html`<span class="v"></span>`;
   const show = (value: number) => (valueText.textContent = isIntensity ? percent(value) : formatValue(value));
@@ -35,7 +35,7 @@ export function faderControl(scene: Scene, param: ParamOf<"float"> & { min: numb
 /** A colour: the fader turns the hue, white at the top, black at the bottom; any other colour: a tap on the field
  *  below it. */
 export function colorControl(scene: Scene, param: ParamOf<"color">, send: Send): Control {
-  const animated = !!scene.animations?.[param.name];
+  const animated = !!scene.controls.animations?.[param.name];
   let alpha = 1;
   let dragging = false;
   const valueText = html`<span class="v"></span>`;

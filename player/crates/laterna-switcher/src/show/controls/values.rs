@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use laterna_core::api::command::PresetSlot;
 use laterna_core::show::hue;
 use laterna_core::show::state::{Animations, PRESETS, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
@@ -17,7 +18,7 @@ impl Controls {
             return log::warn!("{} {}: {} is no value for a control of kind {:?}", id, name, value.to_json(), kind);
         }
         if kind != Some(ParamKind::Event) {
-            self.state.change(|state| state.clone().with_value(id, name, value.clone()));
+            self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_value(name, value.clone())));
         }
         for source in self.sources.running(id) {
             source.set_param(name, self.for_source(value.clone()));
@@ -63,7 +64,7 @@ impl Controls {
                 source.set_param(&param.name, self.for_source(value.clone()));
             }
         }
-        self.state.change(|state| state.clone().with_values(id, values));
+        self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_values(values)));
     }
 
     /// Back to the defaults, nothing animated.
@@ -80,14 +81,14 @@ impl Controls {
         let values = self.state.values(id);
         let value_of = |param: &Param| values.get(&param.name).cloned().unwrap_or_else(|| param.default.clone());
         let stored: Values = self.param_defs(id).iter().filter(|p| p.kind != ParamKind::Event).map(|p| (p.name.clone(), value_of(p))).collect();
-        self.state.change(|state| state.clone().with_preset(id, slot, stored));
+        self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_preset(PresetSlot(slot as u8), stored)));
     }
 
     /// Recalls slot `slot` (an empty slot does nothing).
     pub fn recall_preset(&self, id: &str, slot: usize) {
-        if let Some((values, animations)) = self.state.read(|state| state.preset(id, slot)) {
-            self.set_animations(id, animations);
-            self.set_all(id, values);
+        if let Some(preset) = self.state.read(|state| state.controls(id).preset(PresetSlot(slot as u8)).cloned()) {
+            self.set_animations(id, preset.animations);
+            self.set_all(id, preset.values);
         }
     }
 

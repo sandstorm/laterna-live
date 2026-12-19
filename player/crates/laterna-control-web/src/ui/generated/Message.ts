@@ -8,13 +8,13 @@ import type { BeatMessage } from "./BeatMessage.ts";
 import type { ControlName } from "./ControlName.ts";
 import type { EditorReload } from "./EditorReload.ts";
 import type { HueMessage } from "./HueMessage.ts";
+import type { LookMessage } from "./LookMessage.ts";
 import type { ParamMessage } from "./ParamMessage.ts";
 import type { PresetMessage } from "./PresetMessage.ts";
-import type { RoleMessage } from "./RoleMessage.ts";
 import type { SceneId } from "./SceneId.ts";
 import type { SetAnimationMessage } from "./SetAnimationMessage.ts";
 
 /**
  * One message: `{"act": …}`, `{"arrangement": …}`, `{"param": …}`, … (one key, its name in camelCase).
  */
-export type Message = { "act": Act } | { "arrangement": Arrangement } | { "param": ParamMessage } | { "hue": HueMessage } | { "setAnimation": SetAnimationMessage } | { "cycleAnimation": ControlName } | { "preset": PresetMessage } | { "reset": string } | { "randomize": string } | { "beat": BeatMessage } | { "selected": SceneId | null } | { "bank": BankMessage } | { "role": RoleMessage } | { "alwaysOnTop": AlwaysOnTop } | { "editorReload": EditorReload } | { "automix": AutomixMessage };
+export type Message = { "act": Act } | { "arrangement": Arrangement } | { "look": LookMessage } | { "param": ParamMessage } | { "hue": HueMessage } | { "setAnimation": SetAnimationMessage } | { "cycleAnimation": ControlName } | { "preset": PresetMessage } | { "reset": string } | { "randomize": string } | { "beat": BeatMessage } | { "selected": SceneId | null } | { "bank": BankMessage } | { "alwaysOnTop": AlwaysOnTop } | { "editorReload": EditorReload } | { "automix": AutomixMessage };

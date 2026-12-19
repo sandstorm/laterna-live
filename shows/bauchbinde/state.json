@@ -1,84 +1,91 @@
 {
-  "animations": {},
-  "lastAnimations": {},
-  "beat": null,
-  "brightness": {},
-  "cap": {
-    "video/02-bg-studio": {
-      "blend": true,
-      "fps": 5.0
-    }
-  },
-  "banks": {},
-  "names": {},
-  "onAir": {},
-  "order": [
-    "video/03-lt-neoscon-bar",
-    "video/02-bg-studio",
-    "video/04-lt-neoscon-line",
-    "video/05-lt-neoscon-minimal",
-    "video/06-lt-neutral-classic",
-    "video/07-lt-neutral-block",
-    "video/08-lt-neutral-news",
-    "video/01-bg-gradient"
-  ],
-  "values": {},
-  "presetAnimations": {},
-  "presets": {},
-  "autoRestart": {},
-  "roles": {
-    "video/01-bg-gradient": "key",
-    "video/04-lt-neoscon-line": "key",
-    "video/05-lt-neoscon-minimal": "key",
-    "video/06-lt-neutral-classic": "key",
-    "video/07-lt-neutral-block": "key",
-    "video/08-lt-neutral-news": "key"
-  },
-  "scale": {},
-  "selected": null,
-  "version": 3,
-  "vis": {
-    "VIDEO": {
-      "dsk1": {
-        "video/01-bg-gradient": false,
-        "video/02-bg-studio": false,
-        "video/03-lt-neoscon-bar": true,
-        "video/04-lt-neoscon-line": false,
-        "video/05-lt-neoscon-minimal": false,
-        "video/06-lt-neutral-classic": false,
-        "video/07-lt-neutral-block": false,
-        "video/08-lt-neutral-news": false
-      },
-      "dsk2": {
-        "video/01-bg-gradient": false,
-        "video/02-bg-studio": false,
-        "video/03-lt-neoscon-bar": false,
-        "video/04-lt-neoscon-line": true,
-        "video/05-lt-neoscon-minimal": false,
-        "video/06-lt-neutral-classic": false,
-        "video/07-lt-neutral-block": false,
-        "video/08-lt-neutral-news": false
-      },
-      "pgm": {
-        "video/01-bg-gradient": true,
-        "video/02-bg-studio": true,
-        "video/03-lt-neoscon-bar": false,
-        "video/04-lt-neoscon-line": true,
-        "video/05-lt-neoscon-minimal": true,
-        "video/06-lt-neutral-classic": false,
-        "video/07-lt-neutral-block": false,
-        "video/08-lt-neutral-news": false
-      },
-      "pvw": {
-        "video/01-bg-gradient": true,
-        "video/02-bg-studio": true,
-        "video/03-lt-neoscon-bar": false,
-        "video/04-lt-neoscon-line": true,
-        "video/05-lt-neoscon-minimal": true,
-        "video/06-lt-neutral-classic": false,
-        "video/07-lt-neutral-block": false,
-        "video/08-lt-neutral-news": false
+  "version": 4,
+  "arrangement": {
+    "order": [
+      "video/03-lt-neoscon-bar",
+      "video/02-bg-studio",
+      "video/04-lt-neoscon-line",
+      "video/05-lt-neoscon-minimal",
+      "video/06-lt-neutral-classic",
+      "video/07-lt-neutral-block",
+      "video/08-lt-neutral-news",
+      "video/01-bg-gradient"
+    ],
+    "buttons": {
+      "VIDEO": {
+        "dsk1": {
+          "video/01-bg-gradient": false,
+          "video/02-bg-studio": false,
+          "video/03-lt-neoscon-bar": true,
+          "video/04-lt-neoscon-line": false,
+          "video/05-lt-neoscon-minimal": false,
+          "video/06-lt-neutral-classic": false,
+          "video/07-lt-neutral-block": false,
+          "video/08-lt-neutral-news": false
+        },
+        "dsk2": {
+          "video/01-bg-gradient": false,
+          "video/02-bg-studio": false,
+          "video/03-lt-neoscon-bar": false,
+          "video/04-lt-neoscon-line": true,
+          "video/05-lt-neoscon-minimal": false,
+          "video/06-lt-neutral-classic": false,
+          "video/07-lt-neutral-block": false,
+          "video/08-lt-neutral-news": false
+        },
+        "pgm": {
+          "video/01-bg-gradient": true,
+          "video/02-bg-studio": true,
+          "video/03-lt-neoscon-bar": false,
+          "video/04-lt-neoscon-line": true,
+          "video/05-lt-neoscon-minimal": true,
+          "video/06-lt-neutral-classic": false,
+          "video/07-lt-neutral-block": false,
+          "video/08-lt-neutral-news": false
+        },
+        "pvw": {
+          "video/01-bg-gradient": true,
+          "video/02-bg-studio": true,
+          "video/03-lt-neoscon-bar": false,
+          "video/04-lt-neoscon-line": true,
+          "video/05-lt-neoscon-minimal": true,
+          "video/06-lt-neutral-classic": false,
+          "video/07-lt-neutral-block": false,
+          "video/08-lt-neutral-news": false
+        }
       }
+    },
+    "banks": {}
+  },
+  "scenes": {
+    "video/01-bg-gradient": {
+      "role": "key"
+    },
+    "video/02-bg-studio": {
+      "role": "background",
+      "frameRateCap": {
+        "blend": true,
+        "fps": 5
+      }
+    },
+    "video/04-lt-neoscon-line": {
+      "role": "key"
+    },
+    "video/05-lt-neoscon-minimal": {
+      "role": "key"
+    },
+    "video/06-lt-neutral-classic": {
+      "role": "key"
+    },
+    "video/07-lt-neutral-block": {
+      "role": "key"
+    },
+    "video/08-lt-neutral-news": {
+      "role": "key"
     }
-  }
+  },
+  "controls": {},
+  "onAir": {},
+  "selected": null,
+  "beat": null
 }

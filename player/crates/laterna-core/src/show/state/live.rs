@@ -15,7 +15,8 @@ use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
 use crate::show::config::MeName;
-use crate::show::state::{Animations, Arrangement, OnAir, PRESETS, PerFrame, ShowState, Values};
+use crate::api::command::SceneId;
+use crate::show::state::{Animations, Arrangement, OnAir, PRESETS, PerFrame, SceneLook, ShowState, Values};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
@@ -75,7 +76,7 @@ impl State {
         self.store.flush();
     }
 
-    /// The whole state as JSON (the page's "showState").
+    /// The whole state as JSON (as state.json has it).
     pub fn to_json(&self) -> Value {
         self.read(|s| s.to_json())
     }
@@ -83,6 +84,11 @@ impl State {
     /// A new arrangement, in effect at once; the control values, presets and the rest stay.
     pub fn set_arrangement(&self, arrangement: Arrangement) {
         self.change(|s| s.clone().with_arrangement(arrangement));
+    }
+
+    /// How the scene `id` is set up from now on.
+    pub fn set_look(&self, id: &str, look: SceneLook) {
+        self.change(|s| s.clone().with_look(id, look));
     }
 
     /// The whole state, for the snapshot (the same `Arc` until it changes).
@@ -102,8 +108,8 @@ impl State {
     pub fn selected(&self) -> Option<String> {
         self.read(|s| s.selected().map(String::from))
     }
-    pub fn set_selected(&self, id: Option<String>) {
-        if self.selected() != id {
+    pub fn set_selected(&self, id: Option<SceneId>) {
+        if self.selected().as_deref() != id.as_ref().map(SceneId::as_str) {
             self.change(|s| s.clone().with_selected(id));
         }
     }
@@ -122,15 +128,16 @@ impl State {
         if self.measuring.load(Ordering::Relaxed) {
             return None;
         }
-        self.read(|s| s.on_air(me))
+        self.read(|s| s.on_air(me).on_air())
     }
 
     /// Keeps what an ME has on program and preview, for the next start.
     pub fn set_on_air(&self, me: &str, on_air: OnAir) {
-        if self.measuring.load(Ordering::Relaxed) || self.read(|s| s.on_air(me)).as_ref() == Some(&on_air) {
+        let kept = self.read(|s| s.on_air(me));
+        if self.measuring.load(Ordering::Relaxed) || (kept.program == on_air.program && kept.preview == on_air.preview) {
             return;
         }
-        self.change(|s| s.clone().with_on_air(me, on_air));
+        self.change(|s| s.clone().with_on_air(me, |kept| kept.with_on_air(on_air)));
     }
 
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
@@ -145,25 +152,25 @@ impl State {
 
     /// An ME's brightness as last set (full if never).
     pub fn brightness(&self, me: &str) -> Brightness {
-        self.read(|s| s.brightness(me))
+        self.read(|s| s.on_air(me).brightness)
     }
     pub fn set_brightness(&self, me: &str, brightness: Brightness) {
-        self.change(|s| s.clone().with_brightness(me, brightness));
+        self.change(|s| s.clone().with_on_air(me, |kept| kept.with_brightness(brightness)));
     }
 
     /// The values set for the scene `id` ({name: value}; the rest are at their defaults).
     pub fn values(&self, id: &str) -> Values {
-        self.read(|s| s.values(id))
+        self.read(|s| s.controls(id).values().clone())
     }
 
     /// Which preset slots of `id` hold something.
     pub fn presets(&self, id: &str) -> [bool; PRESETS] {
-        self.read(|s| s.presets(id))
+        self.read(|s| s.controls(id).filled_slots())
     }
 
     /// What the values of `id` follow, by name (the others are fixed).
     pub fn animations(&self, id: &str) -> Animations {
-        self.read(|s| s.animations(id))
+        self.read(|s| s.controls(id).animations().clone())
     }
 }
 
@@ -185,22 +192,23 @@ pub mod tests {
         st.set_selected(Some("x".into()));
         assert!(Arc::ptr_eq(&before, &st.per_frame()), "nothing the MEs read: the same");
         assert_eq!(store.saved().selected(), Some("x"));
-        st.set_arrangement(Arrangement::parse(&serde_json::json!({"order": [], "cap": {"g/a": {"fps": 5}}})).unwrap());
+        st.set_look("g/a", SceneLook { frame_rate_cap: Some(crate::show::state::FrameRateCap { fps: 5.0, blend: true }), ..Default::default() });
         assert_eq!(st.per_frame().cap("g/a").fps, 5.0);
         let n = store.saves();
-        st.set_on_air("A", OnAir::default());
-        st.set_on_air("A", OnAir::default());
+        let preview = OnAir { program: None, preview: Some("y".into()) };
+        st.set_on_air("A", preview.clone());
+        st.set_on_air("A", preview.clone());
         assert_eq!(store.saves(), n + 1, "the same again: not saved again");
         st.start_measuring();
         st.set_on_air("A", OnAir { program: Some("x".into()), preview: None });
         assert_eq!(st.on_air("A"), None, "measuring: neither used nor changed");
         st.stop_measuring();
-        assert_eq!(st.on_air("A"), Some(OnAir::default()));
+        assert_eq!(st.on_air("A"), Some(preview));
     }
 
     #[test]
     fn sel_that_is_gone_is_none() {
-        let store = MemoryStore::new(ShowState::default().with_selected(Some("g/gone".into())));
+        let store = MemoryStore::new(ShowState::default().with_selected(Some(SceneId::from("g/gone"))));
         assert_eq!(State::load(Box::new(store), &[], AutoRestart(false)).unwrap().selected(), None);
     }
 }

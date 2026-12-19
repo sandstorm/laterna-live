@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::Group;
-use laterna_core::show::state::{RenderScale, Role, ShowState};
+use laterna_core::show::state::{RenderScale, Role, SceneLook, ShowState};
 use laterna_core::testing::MemoryStore;
 
 use crate::show::Show;
@@ -21,7 +21,7 @@ pub fn test_show() -> (Show, Arc<MemoryStore>) {
     let groups = vec![Group { name: "video".into(), folder: root.join("video"), auto_restart: None }];
     let scene = |name: &str, file: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(file) };
     let scenes = vec![scene("01-red", RED), scene("02-glow", GLOW), scene("03-lt-key", RED), scene("04-red", RED)];
-    let state = ShowState::default().with_role("video/03-lt-key", Role::Key);
+    let state = ShowState::default().with_look("video/03-lt-key", SceneLook::default().with_role(Role::Key));
     let store = Arc::new(MemoryStore::new(state));
     let show = Show::with(Catalog::fixed(root.clone(), groups, scenes), Box::new(store.clone()), Arc::new(TestLoader), laterna_core::show::settings::AutoRestart(false)).expect("a test show");
     (show, store)
