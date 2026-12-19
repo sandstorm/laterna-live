@@ -245,5 +245,5 @@ flag "--height <px>" default="1080"
 run = '''
 args="--width ${usage_width} --height ${usage_height}"
 [ -n "${usage_patch:-}" ] && args="$args --patch ${usage_patch} --frames ${usage_frames}"
-cargo run --quiet --release --manifest-path player/Cargo.toml -p laterna-base-gl --example gpu-probe -- $args
+cargo run --quiet --release --manifest-path player/Cargo.toml -p laterna-content-cables --example gpu-probe -- $args
 '''

@@ -49,5 +49,5 @@ let rgba = ctx.read_rgba();
 GL objects are freed explicitly (`delete(&g)`, `destroy()`), not in `Drop`: a `Drop` cannot know whether its
 context is current.
 
-Diagnostics: `examples/gpu-probe.rs` (`mise r gpu:probe`): can this GPU time itself (timer queries vs a fence vs
+Diagnostics: `laterna-content-cables/examples/gpu-probe.rs` (`mise r gpu:probe`): can this GPU time itself (timer queries vs a fence vs
 `glFinish`), and with `--patch` the frame times of a cables patch.

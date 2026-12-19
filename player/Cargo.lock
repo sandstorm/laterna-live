@@ -1232,10 +1232,6 @@ dependencies = [
 [[package]]
 name = "laterna-base-gl"
 version = "0.1.0"
-dependencies = [
- "clap",
- "laterna-content-cables",
-]
 
 [[package]]
 name = "laterna-base-media"
@@ -1263,6 +1259,7 @@ name = "laterna-content-cables"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
+ "clap",
  "gltf",
  "laterna-algo-keyframes",
  "laterna-algo-spectrum",

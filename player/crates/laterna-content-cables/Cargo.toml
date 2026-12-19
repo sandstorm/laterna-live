@@ -24,3 +24,6 @@ ttf-parser = "0.25"   # font family names for font lookup
 # gltf
 gltf = { version = "1.4.1", default-features = false, features = ["names"] } # GltfScene: .glb container + typed glTF JSON
 zune-inflate = { version = "0.2", default-features = false, features = ["zlib", "std"] }   # WOFF 1 table decompression (Ops.Html.FontFile)
+
+[dev-dependencies]
+clap = { version = "4.6", features = ["derive"] } # examples/gpu-probe.rs

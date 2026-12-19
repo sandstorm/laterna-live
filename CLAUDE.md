@@ -109,5 +109,5 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     wizard's logic), `-io-syphon` (shim, vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   The `laterna` binary (switcher, outputs, editor backend, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only content + base. Diagnostics are cargo examples in the crate they test
-  (`laterna-base-gl/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
+  (`laterna-content-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
   runs them all.
