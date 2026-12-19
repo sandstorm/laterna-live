@@ -9,7 +9,7 @@ import { percent } from "./widgets.js";
 let alarmShown = "";
 function renderAlarm(s) {
   const lines = s.mes.flatMap((b) => [...(b.error ? ["stopped: " + b.error] : []), ...(b.warnings ?? [])].map((w) => `${b.name}: ${w}`));
-  if (s.setupOffAir) lines.unshift("DeckLink setup is running (outputs page): the DeckLink outputs are off air until it ends");
+  if (s.setupOffAir) lines.unshift("the DeckLink wizard is running (Setup): the DeckLink outputs are off air until it ends");
   const black = s.mes.findIndex((b) => b.ftbOn || b.ftb > 0);
   if (black >= 0) lines.unshift(`${s.mes[black].name} is faded to black (FTB)`);
   const down = s.mes.some((b) => b.down?.length);
