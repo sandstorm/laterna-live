@@ -1,0 +1,72 @@
+//! `ApcView`: the active ME as the controller shows it, read from one snapshot, and the faders' targets.
+
+use laterna_core::api::command::{Command, MeCommand, MeId};
+use laterna_core::api::snapshot::{ParamKind, Snapshot};
+use laterna_core::show::banks::{banks, Slots};
+use laterna_core::show::catalog::Scene;
+
+use crate::device::FADERS;
+use crate::pickup::Target;
+
+/// The active ME as the controller shows it, from one snapshot.
+pub(super) struct ApcView<'a> {
+    pub(super) show: &'a Snapshot,
+    pub(super) me: usize,
+    pub(super) banks: Slots,
+    /// the bank shown
+    pub(super) bank: usize,
+}
+
+impl<'a> ApcView<'a> {
+    pub(super) fn of(s: &'a Snapshot) -> Option<ApcView<'a>> {
+        let me = s.active.min(s.mes.len().checked_sub(1)?);
+        let m = &s.mes[me];
+        let banks = banks(&s.state, &m.name, &s.scenes, m.view.keys.len());
+        Some(ApcView { me, banks, bank: m.bank, show: s })
+    }
+    pub(super) fn me_name(&self) -> &str {
+        &self.show.mes[self.me].name
+    }
+    /// the scene in a column of the bank shown
+    pub(super) fn at(&self, col: usize) -> Option<&'a Scene> {
+        self.banks[self.bank].get(col).copied().flatten().map(|i| &self.show.scenes[i])
+    }
+    pub(super) fn keys(&self) -> usize {
+        self.show.mes[self.me].view.keys.len()
+    }
+    /// a scene's button on a row ("pvw", "pgm", "key1"…) is shown on this ME (the show state's `visible`)
+    pub(super) fn visible(&self, row: &str, e: &Scene) -> bool {
+        self.show.state.visible(self.me_name(), row, e)
+    }
+    pub(super) fn sel(&self) -> Option<String> {
+        self.show.sel().map(String::from)
+    }
+    pub(super) fn act(&self, c: MeCommand) -> Command {
+        Command::Me(MeId(self.me), c)
+    }
+
+    /// the fader targets of the SEL scene (up to 8) and the brightness
+    pub(super) fn targets(&self) -> Vec<Option<Target>> {
+        let mut targets: Vec<Option<Target>> = vec![None; FADERS];
+        let sel = self.sel().and_then(|id| Some((id.clone(), self.show.scene(&id)?.1)));
+        if let Some((id, info)) = sel {
+            let values = self.show.state.values(&id);
+            let ranged = info.params.iter().filter_map(|p| match p.kind {
+                ParamKind::Float { min: Some(min), max: Some(max) } if max > min => {
+                    let value = values.get(&p.name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
+                    Some(Target::Param { id: id.clone(), name: p.name.clone(), label: p.label.clone(), min, max, value })
+                }
+                ParamKind::Color => {
+                    let pos = info.hues.get(&p.name).copied()?;
+                    Some(Target::Hue { id: id.clone(), name: p.name.clone(), label: p.label.clone(), pos })
+                }
+                _ => None,
+            });
+            for (k, target) in ranged.take(FADERS - 1).enumerate() {
+                targets[k] = Some(target);
+            }
+        }
+        targets[FADERS - 1] = Some(Target::Brightness(self.show.mes[self.me].view.brightness));
+        targets
+    }
+}
