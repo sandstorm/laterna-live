@@ -27,7 +27,7 @@
 //! Dropping the last handle ends the thread without waiting for it (it frees its GL objects and needs GL turns
 //! for that); `join_orphans` waits for those at the end (not for a stuck one).
 
-use laterna_core_tmp::content::{Content, Param};
+use laterna_content::{Content, Param};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 

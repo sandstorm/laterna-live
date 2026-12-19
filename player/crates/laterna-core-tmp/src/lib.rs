@@ -4,7 +4,6 @@
 //! (`video`), blending pictures (`mixer`) and packing frames for output cards (`pack`).
 
 pub mod audio;
-pub mod content;
 pub mod image;
 pub mod mixer;
 pub mod png;

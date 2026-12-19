@@ -41,7 +41,7 @@ use super::beat::{Follow, Beat, Ends};
 use super::scene_thread::AUDIO;
 use super::me::Log;
 use super::scene_thread::{FrameRateCap, Kind, RenderScale, SceneThread};
-use laterna_core_tmp::content::{Param, ParamKind};
+use laterna_content::{Param, ParamKind};
 use crate::timing::Cost;
 use crate::gl::ShareGroup;
 

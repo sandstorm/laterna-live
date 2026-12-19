@@ -35,7 +35,7 @@ pub fn load(ctx: &Context, file: &Path) -> Result<Isf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core_tmp::content::Content;
+    use laterna_content::Content;
     use laterna_base_gl as gl;
 
     /// fragCoord, iResolution and iTime as in Shadertoy; the picture is opaque.

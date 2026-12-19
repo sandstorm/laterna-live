@@ -6,5 +6,6 @@ description = "ISF (Interactive Shader Format) shaders as live content: header, 
 
 [dependencies]
 laterna-base-gl = { path = "../laterna-base-gl" }
+laterna-content = { path = "../laterna-content" }
 laterna-core-tmp = { path = "../laterna-core-tmp", default-features = false }
 serde_json = "1"

@@ -9,3 +9,6 @@ laterna-base-gl = { path = "../laterna-base-gl" }
 laterna-core-tmp = { path = "../laterna-core-tmp", default-features = false }
 laterna-isf = { path = "../laterna-isf" }
 serde_json = "1"
+
+[dev-dependencies]
+laterna-content = { path = "../laterna-content" }

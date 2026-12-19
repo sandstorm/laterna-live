@@ -5,8 +5,6 @@
 
 use serde_json::{json, Value as Json};
 
-use laterna_base_gl::GLuint;
-
 /// What kind of control a parameter takes.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ParamKind {
@@ -68,8 +66,9 @@ impl Param {
 
 /// A source's picture maker, driven by one thread with its GL context current.
 pub trait Content {
-    /// Renders the frame `time` seconds after the start into `fbo` (at the size it was loaded for).
-    fn frame(&mut self, time: f64, fbo: GLuint);
+    /// Renders the frame `time` seconds after the start into `fbo` (a GL framebuffer name of the current context, at
+    /// the size it was loaded for).
+    fn frame(&mut self, time: f64, fbo: u32);
     /// It runs live (called once it has loaded): a frame that never ends (a Repeat with a huge count) panics instead of
     /// holding up the show, and images it is given from now on are read in the background.
     fn set_live(&mut self) {}
