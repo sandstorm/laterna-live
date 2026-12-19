@@ -912,7 +912,7 @@ pub struct Cgl {
     cull_facing_stack: Vec<gl::GLenum>,
     pub fonts: crate::fonts::FontDb,
     /// the character atlases of the TextMesh ops, by font
-    pub(crate) atlases: std::collections::HashMap<String, std::rc::Rc<std::cell::RefCell<crate::ops::text::Atlas>>>,
+    pub(crate) atlases: std::collections::HashMap<String, std::rc::Rc<std::cell::RefCell<crate::ops::gl::meshes::text_mesh::Atlas>>>,
     blend_stack: Vec<bool>,
     fb_stack: Vec<GLuint>,
     /// cgl.currentTextureEffect (set by ImageCompose ops while their children run)

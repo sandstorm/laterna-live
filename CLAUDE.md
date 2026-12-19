@@ -62,12 +62,12 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 ## Porting an op (the loop)
 
 1. Read the JS source: `.deps/cables/src/ops/base/<ObjName>/<ObjName>.js` (+ `att_*` shader attachments).
-2. Port 1:1 into `player/crates/laterna-cables/src/ops/<area>.rs`: create ports in the **same order and names** as the JS
+2. Port 1:1 into the module of the op's namespace (`Ops.Gl.ImageCompose.Blur` → `player/crates/laterna-cables/src/ops/gl/image_compose/`): create ports in the **same order and names** as the JS
    (`b.in_float("name", default)` …), defaults identical, `b.random()` where JS calls Math.random at construction.
    Logic in `changed` (onChange), `triggered` (onTriggered), `anim_frame` (onAnimFrame), `patch_loaded`.
-3. Shaders: add the op to `tools/vendor-shaders.ts`, run it, `include_str!` from `player/crates/laterna-cables/shaders/ops/<Op>/`.
+3. Shaders: add the op to `tools/vendor-shaders.ts`, run it, `shader!("ops/<Op>/<file>")` (files under `player/crates/laterna-cables/shaders/`).
    `Shader::add_uniform` skips declarations already in the source; `toggle_define` for `#define`s.
-4. Register in `player/crates/laterna-cables/src/ops/mod.rs`.
+4. Register in the `register` fn of the same module (a new module: add it to its folder's `mod.rs`).
 5. Add a case in `conformance/cases/index.ts` (PatchBuilder: `p.op`, `p.link`, `p.animate` for keyframes;
    optional `frames: [...]`). Ask the owner to run conformance for that id; look at the images when SSIM < 1.
 6. Update README status counts.

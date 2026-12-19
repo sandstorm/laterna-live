@@ -1,7 +1,7 @@
 # TODO
 
-Ordered by value for running real-world patches. Each op port = Rust op in `player/crates/laterna-cables/src/ops/`,
-registration in `ops/mod.rs`, a case in `conformance/cases/index.ts`, then `mise r conformance --suite ops`.
+Ordered by value for running real-world patches. Each op port = Rust op in `player/crates/laterna-cables/src/ops/` (module by namespace),
+registration in that module's `register`, a case in `conformance/cases/index.ts`, then `mise r conformance --suite ops`.
 
 ## Switcher UX: what is next (2026-12-16)
 
@@ -313,7 +313,7 @@ needs a profile on the show machine first (no GPU here).
       star cluster and the sphere. Suspect the old OrbitControls camera (initial radius 0.05, inside the sphere) —
       check in Chrome with CONF_DEBUG_EVAL (e.g. the view matrix) before changing anything.
 - [ ] Next corpus ops: Html/WebAudio/MQTT/Sidebar ops (headless defaults), Array ops used by ayb-* and cem-tracer.
-- [ ] CGL.RANDOM_TEX is wired for ImageCompose effects only (imagecompose.rs); materials using it would need the
+- [ ] CGL.RANDOM_TEX is wired for ImageCompose effects only (gl/image_compose/effect.rs); materials using it would need the
       same unit-7 bind.
 
 ## 6. Housekeeping
