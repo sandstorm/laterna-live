@@ -234,6 +234,34 @@ impl Row {
     }
 }
 
+impl super::Shell {
+    /// A measuring run's next move; it alone switches.
+    pub(super) fn measure_step(&mut self) {
+        let Some(m) = self.measure.as_mut() else { return };
+        let me = m.me;
+        match m.step(&self.owner.handle().snapshot()) {
+            Next::Wait => {}
+            Next::Command(c) => self.me_command(me, c),
+            Next::Say(s) => self.say(s),
+            Next::Done => self.quit = true,
+        }
+    }
+
+    /// The end of a measuring run, also an early one: its table.
+    pub(super) fn measure_report(&mut self) {
+        let (Some(mut m), Some(r)) = (self.measure.take(), &self.running) else { return };
+        let b = &r.mes[m.me];
+        let v = b.h.view.lock().unwrap().clone();
+        let _turn = r.gl.turn();
+        let window = match &b.out {
+            Some(o) if o.visible => format!("output window {}", if o.window.fullscreen().is_some() { "fullscreen" } else { "(not fullscreen)" }),
+            _ => "no output window".into(),
+        };
+        let about = format!("{} {}x{}, {:.1} ms a frame ({:.0}/s), {}, {}", b.h.name, b.h.frames.width, b.h.frames.height, v.pace_ms, 1000.0 / v.pace_ms.max(0.001), window, r.gl.gl.string(laterna_base_gl::RENDERER));
+        println!("\n{}", m.report(&about));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

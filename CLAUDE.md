@@ -120,10 +120,14 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     other): `-control-web` (the control page and the Outputs page: `control.html`, `outputs.html`, page JSON to
     `Command`, `Snapshot` to page JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
-  In `player/src`: `content_loader.rs` (`ContentKinds`, the three content crates as `ContentLoader`),
-  `show_folder.rs` (a show folder as `Show`), `beat_listener.rs` (the sound input for `Beat`). The shell (`live/mod.rs`) is the one owner of the switcher: it carries out the `Command`s (keys and
-  `--demo` scripts are its `KeyAction`s) and publishes the `Snapshot`; `outputs.rs` applies the Outputs page's routing.
-  The `laterna` binary (switcher, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
+  In `player/src`: `main.rs` (CLI, the output factory), `content_loader.rs` (`ContentKinds`: the three content crates
+  as `ContentLoader`), `show_folder.rs` (a show folder as `Show`), `beat_listener.rs` (the sound input for `Beat`),
+  `display.rs` (display modes, the display link as `DisplayRefreshes`). In `player/src/live`: `mod.rs` (`Options`,
+  the `Shell` struct, `run`, `Workers` dropped in reverse order of start), `shell.rs` (the one owner of the switcher:
+  carries out the `Command`s, keys and `--demo` scripts are its `KeyAction`s, publishes the `Snapshot`, closes),
+  `multiview.rs`, `displays.rs` (output windows and their displays), `measure.rs`, `outputs.rs` (applies the
+  Outputs page's routing), `watchdog.rs` (the log file, the logger, hangs).
+  The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only content + base. Diagnostics are cargo examples in the crate they test
   (`laterna-content-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
   runs them all.
