@@ -1,6 +1,6 @@
 //! Operate's messages (its socket, or POST /api/message) and what each becomes.
 
-use laterna_core::api::command::{Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, ValueCommand, WindowCommand};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, SceneId, ShowCommand, ValueCommand, WindowCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
@@ -125,7 +125,7 @@ pub struct AnimMessage {
 pub struct PresetMessage {
     pub id: String,
     /// 1..14
-    pub slot: usize,
+    pub slot: PresetSlot,
     pub op: PresetOp,
 }
 
@@ -140,7 +140,7 @@ pub enum PresetOp {
 pub struct BankMessage {
     pub me: MeName,
     #[serde(default)]
-    pub n: usize,
+    pub n: BankId,
 }
 
 #[derive(Deserialize, TS)]

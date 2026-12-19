@@ -23,8 +23,8 @@ impl Desk {
             ValueCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
             ValueCommand::Follow { name, follow } => controls.set_follow(id, &name, follow),
             ValueCommand::NextFollow { name } => controls.next_anim(id, &name),
-            ValueCommand::StorePreset(slot) => controls.store_preset(id, slot),
-            ValueCommand::RecallPreset(slot) => controls.recall_preset(id, slot),
+            ValueCommand::StorePreset(slot) => controls.store_preset(id, slot.number()),
+            ValueCommand::RecallPreset(slot) => controls.recall_preset(id, slot.number()),
             ValueCommand::Reset => controls.reset(id),
             ValueCommand::Randomize => controls.randomize(id),
             ValueCommand::Live { param, value } => {
@@ -51,7 +51,7 @@ impl Desk {
             ShowCommand::ActiveMe(me) => self.set_active_me(me),
             ShowCommand::Bank(MeId(i), bank) => {
                 if let Some(me) = self.mes.get(i) {
-                    show.state.set_bank(&me.name, bank);
+                    show.state.set_bank(&me.name, bank.index());
                 }
             }
             ShowCommand::SetEditorReload(reload) => self.set_editor_reload(reload),

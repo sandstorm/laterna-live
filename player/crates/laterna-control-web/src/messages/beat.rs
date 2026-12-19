@@ -1,7 +1,7 @@
 //! `{"beat": …}`: the tempo (TAP, resync, twice or half as fast, a number, from the sound or not), the sound inputs
 //! looked for again, or the sound's settings.
 
-use laterna_core::api::command::BeatCommand;
+use laterna_core::api::command::{BeatCommand, TempoScale};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -10,8 +10,7 @@ use ts_rs::TS;
 pub enum BeatMessage {
     Tap { tap: bool },
     Resync { resync: bool },
-    /// 2 or 0.5
-    Scale { scale: f64 },
+    Scale { scale: TempoScale },
     Bpm { bpm: f64 },
     /// the tempo from the sound, or only from taps
     Auto { auto: bool },

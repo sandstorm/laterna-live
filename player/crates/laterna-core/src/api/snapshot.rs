@@ -13,7 +13,7 @@ use serde_json::Value;
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
-use crate::api::command::{ControllerView, MeId};
+use crate::api::command::{BankId, ControllerView, MeId};
 use crate::api::me_view::MeView;
 use crate::api::wizard::SetupView;
 use crate::ports::SourceKind;
@@ -71,7 +71,7 @@ pub struct MeSnapshot {
     pub size: (i32, i32),
     pub view: Arc<MeView>,
     /// the bank control surfaces show
-    pub bank: usize,
+    pub bank: BankId,
     /// its output window (None: started without windows)
     pub window: Option<OutputWindow>,
 }

@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{Command, ControllerView, ValueCommand};
+use laterna_core::api::command::{BankId, Command, ControllerView, PresetSlot, ValueCommand};
 use laterna_core::api::snapshot::Snapshot;
 
 use super::grid::HOLD;
@@ -39,12 +39,12 @@ impl Layout {
     pub fn controller(&self, s: &Snapshot, device: &str) -> Option<ControllerView> {
         let v = ApcView::of(s)?;
         let faders = self.faders.view(&v.targets());
-        Some(ControllerView { device: Some(device.to_string()), me: v.me_name().clone(), bank: v.bank, sel: v.sel(), faders })
+        Some(ControllerView { device: Some(device.to_string()), me: v.me_name().clone(), bank: BankId(v.bank as u8), sel: v.sel(), faders })
     }
 
     /// Stores the SEL scene's values as preset `slot` (0..); its pad lights up green for a moment.
     pub(super) fn store(&mut self, id: &str, slot: usize, now: Instant) -> Command {
         self.stored = Some((slot, now));
-        values(id, ValueCommand::StorePreset(slot + 1))
+        values(id, ValueCommand::StorePreset(PresetSlot(slot as u8 + 1)))
     }
 }

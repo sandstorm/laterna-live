@@ -2,12 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::api::command::{ControllerView, MeId, SceneId};
+use laterna_core::api::command::{BankId, ControllerView, MeId, SceneId};
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
 use laterna_core::ports::SourceKind;
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
-use laterna_core::show::state::{Follows, Role, ShowState, Values, PRESETS};
+use laterna_core::show::state::{Follows, PRESETS, Role, ShowState, Values};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -121,8 +121,7 @@ pub struct Controller {
     /// the device's name; null: none connected
     pub device: Option<String>,
     pub me: MeName,
-    /// counted from 1
-    pub bank: usize,
+    pub bank: BankId,
     pub sel: Option<String>,
     /// faders 1..9 (the last one the ME's brightness)
     pub faders: Vec<ControllerFader>,
@@ -192,7 +191,7 @@ pub fn controller(view: &ControllerView) -> Controller {
     Controller {
         device: view.device.clone(),
         me: view.me.clone(),
-        bank: view.bank + 1,
+        bank: view.bank,
         sel: view.sel.clone(),
         faders: view.faders.iter().map(|fader| ControllerFader { label: fader.label.clone(), value: fader.value, hw: fader.hw, caught: fader.caught }).collect(),
     }

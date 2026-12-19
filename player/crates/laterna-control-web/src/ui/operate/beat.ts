@@ -128,8 +128,8 @@ function buildBeat(): (b: BeatPage) => void {
     <h4>Tempo</h4>
     <div class="tempo">
       ${bpm}
-      ${sayButton("÷2", "half the tempo", () => ({ scale: 0.5 }))}
-      ${sayButton("×2", "twice the tempo", () => ({ scale: 2 }))}
+      ${sayButton("÷2", "half the tempo", () => ({ scale: "half" }))}
+      ${sayButton("×2", "twice the tempo", () => ({ scale: "double" }))}
       ${sayButton("1 = now", "now is the one (beat 1)", () => ({ resync: true }))}
       ${auto}
     </div>

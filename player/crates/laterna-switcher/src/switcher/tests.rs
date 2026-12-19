@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::Snapshot;
@@ -98,9 +98,9 @@ fn keys_and_the_active_me() {
     until(&h, "armed", |s| s.mes[0].view.dsks.get(1).is_some_and(|k| k.tie && k.source.as_ref().map(|s| s.as_str()) == Some("video/03-lt-key")));
     h.send(Command::Me(MeId(0), MeCommand::Cut));
     until(&h, "on air", |s| s.mes[0].view.dsks[1].on_air);
-    h.send(Command::Show(ShowCommand::Bank(MeId(0), 2)));
+    h.send(Command::Show(ShowCommand::Bank(MeId(0), BankId(2))));
     h.send(Command::Show(ShowCommand::ActiveMe(MeId(5))));
-    until(&h, "bank", |s| s.mes[0].bank == 2 && s.active_me == MeId(0));
+    until(&h, "bank", |s| s.mes[0].bank == BankId(2) && s.active_me == MeId(0));
 }
 
 /// Values are kept per scene; a preset brings them back.
@@ -115,10 +115,10 @@ fn values_and_presets() {
     let set = |v: f64| h.send(Command::Values(glow.clone(), ValueCommand::Set { name: "level".into(), value: ParamValue::Float(v) }));
     set(0.5);
     until(&h, "set", |s| level(s) == Some(ParamValue::Float(0.5)));
-    h.send(Command::Values(glow.clone(), ValueCommand::StorePreset(1)));
+    h.send(Command::Values(glow.clone(), ValueCommand::StorePreset(PresetSlot(1))));
     set(0.9);
     until(&h, "set again", |s| level(s) == Some(ParamValue::Float(0.9)));
-    h.send(Command::Values(glow.clone(), ValueCommand::RecallPreset(1)));
+    h.send(Command::Values(glow.clone(), ValueCommand::RecallPreset(PresetSlot(1))));
     until(&h, "recalled", |s| level(s) == Some(ParamValue::Float(0.5)));
 }
 

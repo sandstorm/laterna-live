@@ -3408,8 +3408,8 @@ function buildBeat() {
     <h4>Tempo</h4>
     <div class="tempo">
       ${bpm}
-      ${sayButton("÷2", "half the tempo", () => ({ scale: 0.5 }))}
-      ${sayButton("×2", "twice the tempo", () => ({ scale: 2 }))}
+      ${sayButton("÷2", "half the tempo", () => ({ scale: "half" }))}
+      ${sayButton("×2", "twice the tempo", () => ({ scale: "double" }))}
       ${sayButton("1 = now", "now is the one (beat 1)", () => ({ resync: true }))}
       ${auto}
     </div>
@@ -3481,7 +3481,7 @@ function renderBrightness(value) {
 }
 function renderController(controller) {
   byId("apc").hidden = !controller?.device;
-  if (controller?.device) byId("apcinfo").textContent = `· ${controller.me} · bank ${controller.bank}`;
+  if (controller?.device) byId("apcinfo").textContent = `· ${controller.me} · bank ${controller.bank + 1}`;
 }
 function markFader(box, apcFader, n) {
   const hardware = box.querySelector(".hw");

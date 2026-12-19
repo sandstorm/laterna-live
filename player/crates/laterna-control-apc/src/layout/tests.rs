@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::api::command::{BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, PresetSlot, ShowCommand, ValueCommand};
 use laterna_core::api::me_view::{DskView, MeView, OnProgram};
 use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
 use laterna_core::show::brightness::Brightness;
@@ -89,9 +89,9 @@ fn pads_and_buttons_act() {
     assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Dsk(DskId(1), DskCommand::Auto))]);
     a.button(Button::Shift, false);
     // another bank: empty until a scene is put there
-    assert_eq!(a.press(ROW_BANK, 1), [Command::Show(ShowCommand::Bank(MeId(0), 1))]);
+    assert_eq!(a.press(ROW_BANK, 1), [Command::Show(ShowCommand::Bank(MeId(0), BankId(1)))]);
     let mut snap = show(ShowState::default());
-    snap.mes[0].bank = 1;
+    snap.mes[0].bank = BankId(1);
     a.s = snap.clone();
     assert!(a.press(ROW_PVW, 2).is_empty());
     let state = ShowState::default().with_layout(laterna_core::show::state::Layout::parse(&json!({"order": [], "banks": {"LED": {"cols": 8, "slots": [[], [null, null, "sh/b"]]}}})).unwrap());
@@ -108,12 +108,12 @@ fn presets_of_the_sel_scene() {
     a.s = sel(Some("sh/a"));
     // Shift + pad stores
     a.button(Button::Shift, true);
-    assert_eq!(a.press(ROW_PRESETS, 2), [values(ValueCommand::StorePreset(3))]);
+    assert_eq!(a.press(ROW_PRESETS, 2), [values(ValueCommand::StorePreset(PresetSlot(3)))]);
     a.button(Button::Shift, false);
     // held: stores too
     assert!(a.press(ROW_PRESETS, 4).is_empty());
     assert!(a.l.tick(&a.s, a.now).is_empty(), "not yet");
-    assert_eq!(a.l.tick(&a.s, a.now + HOLD), [values(ValueCommand::StorePreset(5))]);
+    assert_eq!(a.l.tick(&a.s, a.now + HOLD), [values(ValueCommand::StorePreset(PresetSlot(5)))]);
     assert!(a.release(ROW_PRESETS, 4).is_empty(), "stored already");
     // let go early: recalls, if it holds something
     a.press(ROW_PRESETS + 1, 0);
@@ -121,7 +121,7 @@ fn presets_of_the_sel_scene() {
     let state = ShowState::default().with_sel(Some("sh/a".into())).with_preset("sh/a", 8, Default::default());
     a.s = show(state);
     assert!(a.press(ROW_PRESETS + 1, 0).is_empty(), "on letting go");
-    assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(ValueCommand::RecallPreset(8))]);
+    assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(ValueCommand::RecallPreset(PresetSlot(8)))]);
     // at the right the randomizer, below it reset
     assert_eq!(a.press(ROW_PRESETS, 7), [values(ValueCommand::Randomize)]);
     assert_eq!(a.press(ROW_PRESETS + 1, 7), [values(ValueCommand::Reset)]);

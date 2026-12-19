@@ -2,6 +2,7 @@
 
 use std::time::Instant;
 
+use laterna_core::api::command::BankId;
 use laterna_core::api::snapshot::{MeSnapshot, OutputsView, SceneInfo, Snapshot};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::PerFrame;
@@ -55,7 +56,7 @@ impl Desk {
             name: me.name.clone(),
             size: (me.frames.width, me.frames.height),
             view: me.view(),
-            bank: self.show.state.bank(&me.name),
+            bank: BankId(self.show.state.bank(&me.name) as u8),
             window: self.windows.get(i).copied(),
         };
         self.mes.iter().enumerate().map(snapshot).collect()

@@ -86,7 +86,7 @@ impl Beat {
         match command {
             BeatCommand::Tap => state.tempo.tap(now),
             BeatCommand::Resync => state.tempo.resync(now),
-            BeatCommand::Scale(by) if by == 2.0 || by == 0.5 => state.tempo.scale(now, by),
+            BeatCommand::Scale(scale) => state.tempo.scale(now, scale.factor()),
             BeatCommand::Bpm(bpm) if bpm > 0.0 => state.tempo.set(now, bpm),
             BeatCommand::Auto(on) => state.tempo.set_auto(on),
             BeatCommand::Look => state.look = true,
@@ -94,7 +94,7 @@ impl Beat {
                 state.settings = state.settings.with(&changes);
                 return Some(state.settings.clone());
             }
-            BeatCommand::Scale(_) | BeatCommand::Bpm(_) => {}
+            BeatCommand::Bpm(_) => {}
         }
         None
     }

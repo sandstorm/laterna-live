@@ -44,7 +44,7 @@ export function renderBrightness(value: number): void {
 /** Which ME and bank the APC plays (behind ⋯). */
 export function renderController(controller: Controller): void {
   byId("apc").hidden = !controller?.device;
-  if (controller?.device) byId("apcinfo").textContent = `· ${controller.me} · bank ${controller.bank}`;
+  if (controller?.device) byId("apcinfo").textContent = `· ${controller.me} · bank ${controller.bank + 1}`;
 }
 
 /** Marks fader `n` of the APC on a fader of the page: where the hardware fader is (until it has picked up the value),

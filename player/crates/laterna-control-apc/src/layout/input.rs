@@ -2,11 +2,11 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, ValueCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::brightness::Brightness;
 
-use super::grid::{preset_pad, preset_slot, AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
+use super::grid::{AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP, preset_pad, preset_slot};
 use super::state::Layout;
 use super::view::ApcView;
 use crate::device::{Button, Input};
@@ -42,7 +42,7 @@ impl Layout {
     /// A preset pad let go before it stored: recall.
     fn release(&mut self, row: usize, col: usize, s: &Snapshot) -> Vec<Command> {
         match self.held.take_if(|h| preset_pad(h.0) == (row, col)) {
-            Some((slot, id, _)) if s.state.presets(&id)[slot] => vec![values(&id, ValueCommand::RecallPreset(slot + 1))],
+            Some((slot, id, _)) if s.state.presets(&id)[slot] => vec![values(&id, ValueCommand::RecallPreset(PresetSlot(slot as u8 + 1)))],
             _ => vec![],
         }
     }
@@ -86,7 +86,7 @@ impl Layout {
             return vec![];
         }
         if row == ROW_BANK {
-            return vec![Command::Show(ShowCommand::Bank(MeId(v.me), col))];
+            return vec![Command::Show(ShowCommand::Bank(MeId(v.me), BankId(col as u8)))];
         }
         let Some(e) = v.at(col) else { return vec![] };
         let id = SceneId(e.id.clone());

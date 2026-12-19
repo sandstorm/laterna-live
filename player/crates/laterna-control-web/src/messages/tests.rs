@@ -1,11 +1,11 @@
-use laterna_core::api::command::{BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
+use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, PresetSlot, SetupRequest, ShowCommand, TempoScale, ValueCommand, WindowAsk, WindowCommand};
 use laterna_core::api::snapshot::{MeSnapshot, ParamValue, Snapshot};
 use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
 use laterna_core::show::state::Role;
 use laterna_core::FrameRate;
 use laterna_core::show::brightness::Brightness;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -63,13 +63,13 @@ fn messages_from_operate() {
     assert!(matches!(message(json!({"anim": {"id": "sh/a", "name": "level", "anim": up}}), &s), Ok(Command::Values(_, ValueCommand::Follow { follow: Some(f), .. })) if f.to_json() == up));
     assert!(message(json!({"anim": {"id": "sh/a", "name": "level", "anim": {"mode": "beat"}}}), &s).unwrap_err().starts_with("level: no curve"));
     assert_eq!(message(json!({"follow": {"id": "sh/a", "name": "level"}}), &s), values(ValueCommand::NextFollow { name: "level".into() }));
-    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "store"}}), &s), values(ValueCommand::StorePreset(3)));
-    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "recall"}}), &s), values(ValueCommand::RecallPreset(3)));
+    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "store"}}), &s), values(ValueCommand::StorePreset(PresetSlot(3))));
+    assert_eq!(message(json!({"preset": {"id": "sh/a", "slot": 3, "op": "recall"}}), &s), values(ValueCommand::RecallPreset(PresetSlot(3))));
     assert_eq!(message(json!({"reset": "sh/a"}), &s), values(ValueCommand::Reset));
     assert_eq!(message(json!({"randomize": "sh/a"}), &s), values(ValueCommand::Randomize));
     assert_eq!(message(json!({"sel": "sh/a"}), &s), Ok(Command::Show(ShowCommand::Select(Some("sh/a".into())))));
     assert_eq!(message(json!({"sel": null}), &s), Ok(Command::Show(ShowCommand::Select(None))));
-    assert_eq!(message(json!({"bank": {"me": "STAGE", "n": 2}}), &s), Ok(Command::Show(ShowCommand::Bank(MeId(1), 2))));
+    assert_eq!(message(json!({"bank": {"me": "STAGE", "n": 2}}), &s), Ok(Command::Show(ShowCommand::Bank(MeId(1), BankId(2)))));
     assert!(message(json!({"bank": {"me": "NOPE", "n": 2}}), &s).is_err());
     assert_eq!(message(json!({"role": {"id": "sh/a", "role": "key"}}), &s), Ok(Command::Show(ShowCommand::Role("sh/a".into(), Role::Key))));
     assert!(message(json!({"role": {"id": "sh/a", "role": "lt"}}), &s).is_err());
@@ -81,7 +81,7 @@ fn beat_messages() {
     let beat = |v: Value| BeatCommand::from(read::<BeatMessage>(&v, "beat").unwrap());
     assert_eq!(beat(json!({"tap": true})), BeatCommand::Tap);
     assert_eq!(beat(json!({"bpm": 128})), BeatCommand::Bpm(128.0));
-    assert_eq!(beat(json!({"scale": 0.5})), BeatCommand::Scale(0.5));
+    assert_eq!(beat(json!({"scale": "half"})), BeatCommand::Scale(TempoScale::Half));
     assert_eq!(beat(json!({"auto": false})), BeatCommand::Auto(false));
     assert_eq!(beat(json!({"attack": 0.5})), BeatCommand::Settings(json!({"attack": 0.5})));
     assert_eq!(beat(json!({"input": "Mic", "channels": "1-2"})), BeatCommand::Settings(json!({"input": "Mic", "channels": "1-2"})));

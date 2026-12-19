@@ -23,7 +23,7 @@ impl<'a> ApcView<'a> {
         let me = s.active_me.index().min(s.mes.len().checked_sub(1)?);
         let m = &s.mes[me];
         let banks = banks(&s.state, m.name.as_str(), &s.scenes, m.view.dsks.len());
-        Some(ApcView { me, banks, bank: m.bank, show: s })
+        Some(ApcView { me, banks, bank: m.bank.index(), show: s })
     }
     pub(super) fn me_name(&self) -> &MeName {
         &self.show.mes[self.me].name

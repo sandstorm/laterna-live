@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use laterna_algo_frametime::{Cost, FrameRate};
-use laterna_core::api::command::SceneId;
+use laterna_core::api::command::{BankId, SceneId};
 use laterna_core::api::me_view::{DisplayFit, FadeToBlack, MeView, RetryIn};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 use laterna_core::show::brightness::Brightness;
@@ -14,7 +14,7 @@ use laterna_core::show::settings::TransitionRate;
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::health::{health, timing, Health, Timing};
+use super::health::{Health, Timing, health, timing};
 use super::ms;
 
 #[derive(Serialize, TS)]
@@ -34,7 +34,7 @@ pub struct Me {
     /// beats between automix takes; 0: off
     pub automix: u16,
     /// the bank control surfaces show
-    pub bank: usize,
+    pub bank: BankId,
     /// frames a second, measured
     pub measured_fps: f64,
     /// the ME stopped: why

@@ -63,6 +63,48 @@ impl DskId {
     }
 }
 
+/// A bank of an ME's grid by its place, from 0 (the control surfaces show one at a time).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct BankId(pub u8);
+
+impl BankId {
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// A preset slot of a scene, from 1 (as the pads and the page number them) to `PRESETS`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PresetSlot(pub u8);
+
+impl PresetSlot {
+    pub fn number(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// The tempo halved or doubled (the beat keeps its place in the bar).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
+pub enum TempoScale {
+    Half,
+    Double,
+}
+
+impl TempoScale {
+    pub fn factor(self) -> f64 {
+        match self {
+            TempoScale::Half => 0.5,
+            TempoScale::Double => 2.0,
+        }
+    }
+}
+
 #[derive(PartialEq, Debug)]
 pub enum Command {
     Me(MeId, MeCommand),
@@ -121,9 +163,8 @@ pub enum ValueCommand {
     Follow { name: String, follow: Option<Follow> },
     /// the button over a fader: fixed, the beat, the sound, fixed again
     NextFollow { name: String },
-    /// preset slot 1..14
-    StorePreset(usize),
-    RecallPreset(usize),
+    StorePreset(PresetSlot),
+    RecallPreset(PresetSlot),
     /// every value back to its default
     Reset,
     Randomize,
@@ -230,7 +271,7 @@ pub enum ShowCommand {
     /// the ME control surfaces act on
     ActiveMe(MeId),
     /// the bank (`banks`) an ME shows on control surfaces
-    Bank(MeId, usize),
+    Bank(MeId, BankId),
     /// a scene saved in the editor reloads on preview only, or on program too
     SetEditorReload(EditorReload),
     /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
@@ -261,8 +302,7 @@ pub enum BeatCommand {
     Tap,
     /// the beat starts now
     Resync,
-    /// twice or half as fast (2 or 0.5)
-    Scale(f64),
+    Scale(TempoScale),
     Bpm(f64),
     /// the tempo from the sound, or only from taps
     Auto(bool),
@@ -278,7 +318,7 @@ pub struct ControllerView {
     /// the connected device's port (None: none is connected)
     pub device: Option<String>,
     pub me: MeName,
-    pub bank: usize,
+    pub bank: BankId,
     pub sel: Option<String>,
     pub faders: Vec<FaderView>,
 }
