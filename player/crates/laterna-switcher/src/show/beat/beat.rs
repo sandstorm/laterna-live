@@ -24,7 +24,13 @@ struct State {
     silent: bool,
 }
 
-/// The show's beat and sound.
+/// The show's beat and sound: one input for the whole show (device and channels, chosen by command; patches that
+/// listen themselves get it too), one tempo, one attack and release. What listens to the input reports here
+/// (`wanted`, `opened`, `heard`, `found`); `Beat` itself opens no device.
+///
+/// The tempo is found in the last 12 s of sound, once a second (`found`), with the one of the bar, or set by TAP,
+/// which turns the detection off until "auto"; ×2 / ÷2 and RESYNC (now is the one) correct either. Without a clear
+/// beat the last tempo goes on. The levels (bass, mid, high, all) are 0..1 of the loudest of the last seconds.
 pub struct Beat {
     epoch: Instant,
     state: Mutex<State>,
@@ -53,31 +59,40 @@ impl Beat {
         self.epoch.elapsed().as_secs_f64()
     }
 
+    /// The beat and the sound at `t` (`time`).
     pub fn now(&self, t: f64) -> Now {
-        let s = self.state.lock();
-        Now { beat: s.tempo.grid().map(|g| g.beat(t)), bpm: s.tempo.grid().map_or(0.0, |g| g.bpm()), levels: s.levels, hits: s.hits.map(|(n, at)| (n, (t - at).max(0.0))), attack: s.settings.attack, release: s.settings.release }
+        let state = self.state.lock();
+        let grid = state.tempo.grid();
+        Now {
+            beat: grid.map(|grid| grid.beat(t)),
+            bpm: grid.map_or(0.0, |grid| grid.bpm()),
+            levels: state.levels,
+            hits: state.hits.map(|(count, at)| (count, (t - at).max(0.0))),
+            attack: state.settings.attack,
+            release: state.settings.release,
+        }
     }
 
     /// There is something to show.
     pub fn on(&self) -> bool {
-        let s = self.state.lock();
-        s.tempo.grid().is_some() || !s.settings.input.is_empty()
+        let state = self.state.lock();
+        state.tempo.grid().is_some() || !state.settings.input.is_empty()
     }
 
     /// A command; new settings are returned, to be kept.
-    pub fn command(&self, c: BeatCommand) -> Option<Settings> {
+    pub fn command(&self, command: BeatCommand) -> Option<Settings> {
         let now = self.time();
-        let mut s = self.state.lock();
-        match c {
-            BeatCommand::Tap => s.tempo.tap(now),
-            BeatCommand::Resync => s.tempo.resync(now),
-            BeatCommand::Scale(by) if by == 2.0 || by == 0.5 => s.tempo.scale(now, by),
-            BeatCommand::Bpm(bpm) if bpm > 0.0 => s.tempo.set(now, bpm),
-            BeatCommand::Auto(on) => s.tempo.set_auto(on),
-            BeatCommand::Look => s.look = true,
-            BeatCommand::Settings(v) => {
-                s.settings = s.settings.with(&v);
-                return Some(s.settings.clone());
+        let mut state = self.state.lock();
+        match command {
+            BeatCommand::Tap => state.tempo.tap(now),
+            BeatCommand::Resync => state.tempo.resync(now),
+            BeatCommand::Scale(by) if by == 2.0 || by == 0.5 => state.tempo.scale(now, by),
+            BeatCommand::Bpm(bpm) if bpm > 0.0 => state.tempo.set(now, bpm),
+            BeatCommand::Auto(on) => state.tempo.set_auto(on),
+            BeatCommand::Look => state.look = true,
+            BeatCommand::Settings(changes) => {
+                state.settings = state.settings.with(&changes);
+                return Some(state.settings.clone());
             }
             BeatCommand::Scale(_) | BeatCommand::Bpm(_) => {}
         }
@@ -93,17 +108,17 @@ impl Beat {
     /// Everything about the tempo and the sound, for control surfaces that show it all.
     pub fn page(&self) -> BeatPage {
         let t = self.time();
-        let s = self.state.lock();
+        let state = self.state.lock();
         BeatPage {
-            settings: s.settings.clone(),
-            bpm: s.tempo.grid().map(|g| g.bpm()),
-            beat: s.tempo.grid().map(|g| g.beat(t)),
-            auto: s.tempo.auto(),
-            confidence: s.tempo.confidence(),
-            levels: s.levels,
-            devices: s.devices.iter().map(|(name, channels)| SoundInput { name: name.clone(), channels: *channels }).collect(),
-            error: s.error.clone(),
-            silent: s.silent,
+            settings: state.settings.clone(),
+            bpm: state.tempo.grid().map(|grid| grid.bpm()),
+            beat: state.tempo.grid().map(|grid| grid.beat(t)),
+            auto: state.tempo.auto(),
+            confidence: state.tempo.confidence(),
+            levels: state.levels,
+            devices: state.devices.iter().map(|(name, channels)| SoundInput { name: name.clone(), channels: *channels }).collect(),
+            error: state.error.clone(),
+            silent: state.silent,
         }
     }
 
@@ -111,8 +126,8 @@ impl Beat {
 
     /// The settings, and whether the list of inputs was asked for since the last call.
     pub fn wanted(&self) -> (Settings, bool) {
-        let mut s = self.state.lock();
-        (s.settings.clone(), std::mem::take(&mut s.look))
+        let mut state = self.state.lock();
+        (state.settings.clone(), std::mem::take(&mut state.look))
     }
 
     /// The inputs there are: name, channels.
@@ -122,10 +137,10 @@ impl Beat {
 
     /// An input was opened (or did not open: why); the levels start again.
     pub fn opened(&self, error: Option<String>) {
-        let mut s = self.state.lock();
-        s.error = error;
-        s.levels = [0.0; 4];
-        s.silent = false;
+        let mut state = self.state.lock();
+        state.error = error;
+        state.levels = [0.0; 4];
+        state.silent = false;
     }
 
     /// What the tempo finder could not do.
@@ -137,11 +152,11 @@ impl Beat {
     /// hits came since the last call.
     pub fn heard(&self, levels: [f32; 4], silent: bool, new_hits: [i64; 4]) {
         let now = self.time();
-        let mut s = self.state.lock();
-        s.levels = levels;
-        s.silent = silent;
-        for (h, n) in s.hits.iter_mut().zip(new_hits).filter(|(_, n)| *n != 0) {
-            *h = (h.0 + n, now);
+        let mut state = self.state.lock();
+        state.levels = levels;
+        state.silent = silent;
+        for (hit, new) in state.hits.iter_mut().zip(new_hits).filter(|(_, new)| *new != 0) {
+            *hit = (hit.0 + new, now);
         }
     }
 
@@ -151,7 +166,7 @@ impl Beat {
     }
 
     /// What the finder found in the sound up to `at` (`time`).
-    pub fn found(&self, e: Option<Estimate>, at: f64) {
-        self.state.lock().tempo.heard(e, at);
+    pub fn found(&self, estimate: Option<Estimate>, at: f64) {
+        self.state.lock().tempo.heard(estimate, at);
     }
 }

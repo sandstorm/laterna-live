@@ -8,44 +8,61 @@ use super::beat::Now;
 /// What a value that follows `follow` is `now`. `name`: the value's own; two that are random do not go together.
 /// `level`: how far it goes from its first end (1: as set, 0: not at all; more: sooner at the other end).
 pub fn follow_value(follow: &Follow, name: &str, now: &Now, level: f64) -> ParamValue {
-    let k = match follow.signal {
-        Signal::Level(b) => now.levels[b] as f64,
-        Signal::Hits { band, each } => {
-            let (n, ago) = now.hits[band];
-            let p = (ago / if follow.soft { now.release.max(0.4) } else { now.attack }).min(1.0);
-            match each {
-                Each::Switch => {
-                    let at = |n: i64| n.rem_euclid(2) as f64;
-                    at(n - 1) + (at(n) - at(n - 1)) * p
-                }
-                Each::Random => step(name, n, p),
-                Each::RandomColor => return any_color(follow, name, n, p, level),
-            }
-        }
-        Signal::Beat { curve: curve @ (Curve::Random | Curve::RandomColor), beats } => {
-            // (no tempo yet: the first one)
-            let b = now.beat.unwrap_or(0.0) / beats;
-            let (n, secs) = (b.floor(), beats * 60.0 / now.bpm.max(1.0));
-            let p = if follow.soft { b - n } else { ((b - n) * secs / now.attack).min(1.0) };
-            match curve {
-                Curve::Random if now.beat.is_none() => 0.0,
-                Curve::Random => step(name, n as i64, p),
-                _ => return any_color(follow, name, n as i64, p, level),
-            }
-        }
-        Signal::Beat { curve, beats } => match now.beat {
-            Some(b) => {
-                let n = (b / beats).floor();
-                along(curve, b / beats - n, n as i64, beats * 60.0 / now.bpm.max(1.0), name, now)
-            }
-            None => 0.0,
-        },
+    let along_ends = match follow.signal {
+        Signal::Level(band) => Position::Along(now.levels[band] as f64),
+        Signal::Hits { band, each } => on_hits(follow, name, now, band, each),
+        Signal::Beat { curve: curve @ (Curve::Random | Curve::RandomColor), beats } => random_on_beat(follow, curve, beats, name, now),
+        Signal::Beat { curve, beats } => Position::Along(on_beat(curve, beats, name, now)),
     };
-    let k = (k * level).min(1.0);
+    let k = match along_ends {
+        Position::Along(k) => (k * level).min(1.0),
+        Position::RandomColor { n, p } => return any_color(follow, name, n, p, level),
+    };
     match follow.ends {
         Ends::Numbers(a, b) => ParamValue::Float(a + (b - a) * k),
         Ends::Colors(a, b) => ParamValue::Color(between(a, b, k)),
     }
+}
+
+/// Where a following value is: 0..1 of the way between its ends, or on the way (`p`: 0..1) to the `n`-th random
+/// colour.
+enum Position {
+    Along(f64),
+    RandomColor { n: i64, p: f64 },
+}
+
+/// A step at each of the band's hits: to the other end, to a random number or colour; at once, or gliding (`soft`).
+fn on_hits(follow: &Follow, name: &str, now: &Now, band: usize, each: Each) -> Position {
+    let (n, ago) = now.hits[band];
+    let p = (ago / if follow.soft { now.release.max(0.4) } else { now.attack }).min(1.0);
+    match each {
+        Each::Switch => {
+            let end = |n: i64| n.rem_euclid(2) as f64;
+            Position::Along(end(n - 1) + (end(n) - end(n - 1)) * p)
+        }
+        Each::Random => Position::Along(step(name, n, p)),
+        Each::RandomColor => Position::RandomColor { n, p },
+    }
+}
+
+/// A random number or colour every `beats` beats; quickly there (the attack), or on the way all the time (`soft`).
+fn random_on_beat(follow: &Follow, curve: Curve, beats: f64, name: &str, now: &Now) -> Position {
+    // (no tempo yet: the first one)
+    let b = now.beat.unwrap_or(0.0) / beats;
+    let (n, secs) = (b.floor(), beats * 60.0 / now.bpm.max(1.0));
+    let p = if follow.soft { b - n } else { ((b - n) * secs / now.attack).min(1.0) };
+    match curve {
+        Curve::Random if now.beat.is_none() => Position::Along(0.0),
+        Curve::Random => Position::Along(step(name, n as i64, p)),
+        _ => Position::RandomColor { n: n as i64, p },
+    }
+}
+
+/// `curve` once every `beats` beats (no tempo yet: 0).
+fn on_beat(curve: Curve, beats: f64, name: &str, now: &Now) -> f64 {
+    let Some(beat) = now.beat else { return 0.0 };
+    let n = (beat / beats).floor();
+    along(curve, beat / beats - n, n as i64, beats * 60.0 / now.bpm.max(1.0), name, now)
 }
 
 /// On the way (`p`: 0..1) from one random colour to the `n`-th; as opaque as the first end (a number: the first end).

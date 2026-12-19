@@ -33,26 +33,27 @@ impl Controls {
     /// Every new source of `sources` gets the values set and what they follow before its first frame.
     pub fn new(catalog: Arc<Catalog>, state: Arc<State>, sources: Arc<SourceRegistry>, beat: Arc<Beat>) -> Arc<Controls> {
         let rng = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1;
-        let c = Arc::new(Controls { catalog, state, sources, beat, defs: Default::default(), saved: Default::default(), rng: Mutex::new(rng), hues: Default::default() });
-        let w = Arc::downgrade(&c);
-        c.sources.on_new(Box::new(move |id, s| {
-            if let Some(c) = w.upgrade() {
-                c.prime(id, s);
+        let controls = Arc::new(Controls { catalog, state, sources, beat, defs: Default::default(), saved: Default::default(), rng: Mutex::new(rng), hues: Default::default() });
+        let weak = Arc::downgrade(&controls);
+        controls.sources.on_new(Box::new(move |id, source| {
+            if let Some(controls) = weak.upgrade() {
+                controls.prime(id, source);
             }
         }));
-        c
+        controls
     }
 
     /// The values set and what they follow, for a new source of `id`.
-    pub(super) fn prime(&self, id: &str, s: &SourceThread) {
-        for (n, v) in self.state.values(id) {
-            s.set_param(&n, self.for_source(v));
+    pub(super) fn prime(&self, id: &str, source: &SourceThread) {
+        for (name, value) in self.state.values(id) {
+            source.set_param(&name, self.for_source(value));
         }
-        s.set_follows(&self.beat, self.follows_of(id));
+        source.set_follows(&self.beat, self.follows_of(id));
     }
 
-    pub(super) fn for_source(&self, v: ParamValue) -> ParamValue {
-        for_source(self.catalog.root(), v)
+    /// `value` as a source takes it (laterna-core's `for_source`: a file of the show.s folder as its full path).
+    pub(super) fn for_source(&self, value: ParamValue) -> ParamValue {
+        for_source(self.catalog.root(), value)
     }
 
     /// The controls of the scene `id`: first, for every scene, how strongly the sound moves it; then its own.
@@ -64,24 +65,18 @@ impl Controls {
     /// The scene's own controls: what its running source offers, an ISF file's inputs, else none known yet (a cables
     /// patch's variables show once it ran).
     pub fn own_params(&self, id: &str) -> Vec<Param> {
-        let Some(e) = self.catalog.find(id) else { return vec![] };
-        let mtime = self.saved.get(id, || self.sources.loader().stamp(&e.file));
-        if let Some((t, d)) = self.defs.lock().get(id) {
-            if *t == mtime {
-                return d.clone();
+        let Some(scene) = self.catalog.find(id) else { return vec![] };
+        let saved = self.saved.get(id, || self.sources.loader().stamp(&scene.file));
+        if let Some((read_for, params)) = self.defs.lock().get(id) {
+            if *read_for == saved {
+                return params.clone();
             }
         }
         // a copy that has loaded knows (none is an answer too)
-        let running = self.sources.running(id).into_iter().find(|s| s.status() == Status::Ready).map(|s| s.params());
-        let d = match running {
-            Some(p) => p,
-            None => match self.sources.loader().params(&e.file) {
-                Some(p) => p,
-                None => return vec![],
-            },
-        };
-        self.defs.lock().insert(id.to_string(), (mtime, d.clone()));
-        d
+        let running = self.sources.running(id).into_iter().find(|source| source.status() == Status::Ready).map(|source| source.params());
+        let Some(params) = running.or_else(|| self.sources.loader().params(&scene.file)) else { return vec![] };
+        self.defs.lock().insert(id.to_string(), (saved, params.clone()));
+        params
     }
 
     /// Whether the controls of `id` are known (an ISF file's, or its source loaded once): none known means none.

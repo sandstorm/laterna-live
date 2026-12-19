@@ -1,0 +1,11 @@
+//! For tests without files or devices: test sources (`sources`: red, a control, a crash, a hang, their times), a show
+//! of them with its state in memory and helpers to start a source and read its frame (`show`), outputs that keep
+//! their frames in memory (`outputs`).
+
+mod outputs;
+mod show;
+mod sources;
+
+pub use outputs::{recorded, recording_outputs};
+pub use show::{read_pixel, spawn, test_show, wait_ready};
+pub use sources::{times, TestLoader, CRASH, GLOW, RED, STUCK_AT_3, STUCK_GO, TIMES};

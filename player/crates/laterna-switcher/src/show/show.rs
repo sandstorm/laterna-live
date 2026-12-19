@@ -33,7 +33,7 @@ impl Show {
     pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn SourceLoader>, restart_backgrounds: bool) -> Result<Show, String> {
         let catalog = Arc::new(catalog);
         let state = Arc::new(State::load(store, &catalog.scenes(), restart_backgrounds)?);
-        let beat = Arc::new(Beat::new(state.read(|s| s.beat().cloned()).unwrap_or_default()));
+        let beat = Arc::new(Beat::new(state.read(|state| state.beat().cloned()).unwrap_or_default()));
         let sources = Arc::new(SourceRegistry::new(loader));
         let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
         Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, shaders: Default::default() })
@@ -47,22 +47,22 @@ impl Show {
     /// Scenes the loader watches (`SourceLoader::watched`) whose stamp changed since the last call (looked at every
     /// half second at most); the first call only takes note.
     pub fn changed_shaders(&self) -> Vec<String> {
-        let mut st = self.shaders.0.lock();
-        if st.1.is_some_and(|t| t.elapsed().as_secs_f32() < 0.5) {
+        let mut watch = self.shaders.0.lock();
+        if watch.1.is_some_and(|looked| looked.elapsed().as_secs_f32() < 0.5) {
             return vec![];
         }
-        let first = st.1.is_none();
-        st.1 = Some(Instant::now());
-        let mut out = vec![];
+        let first = watch.1.is_none();
+        watch.1 = Some(Instant::now());
+        let mut changed = vec![];
         let loader = self.sources.loader();
-        for e in self.catalog.scenes().iter().filter(|e| loader.watched(&e.file)) {
-            let now = loader.stamp(&e.file);
-            let before = st.0.insert(e.id.clone(), now);
-            if !first && before.is_some_and(|b| b != now) {
-                out.push(e.id.clone());
+        for scene in self.catalog.scenes().iter().filter(|scene| loader.watched(&scene.file)) {
+            let stamp = loader.stamp(&scene.file);
+            let before = watch.0.insert(scene.id.clone(), stamp);
+            if !first && before.is_some_and(|before| before != stamp) {
+                changed.push(scene.id.clone());
             }
         }
-        out
+        changed
     }
 }
 

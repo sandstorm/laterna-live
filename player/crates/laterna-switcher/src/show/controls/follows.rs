@@ -4,107 +4,122 @@ use std::sync::Arc;
 
 use laterna_core::api::command::BeatCommand;
 use laterna_core::show::state::{Curve, Each, Ends, Follow, Follows, Signal, Values};
-use laterna_source::{Param, ParamKind};
+use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::show::beat::follow_value;
 use crate::source::AUDIO;
 use super::controls::Controls;
 
-/// Whether `name` (one of `defs`, else not known yet) can follow `a`: a number between numbers, a colour between colours.
-fn fits(defs: &[Param], name: &str, a: &Follow) -> bool {
-    defs.iter().find(|p| p.name == name).is_none_or(|p| matches!((&p.kind, a.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..))))
+/// Whether `name` (one of `defs`, else not known yet) can follow `follow`: a number between numbers, a colour between
+/// colours.
+fn fits(defs: &[Param], name: &str, follow: &Follow) -> bool {
+    let fits_kind = |param: &Param| matches!((&param.kind, follow.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..)));
+    defs.iter().find(|param| param.name == name).is_none_or(fits_kind)
 }
 
 impl Controls {
     /// What the values of a source follow; only of controls that are numbers or colours, with ends of their kind.
     pub(super) fn follows_of(&self, id: &str) -> crate::source::Follows {
         let defs = self.param_defs(id);
-        Arc::new(self.state.follows(id).into_iter().filter(|(n, a)| fits(&defs, n, a)).collect())
+        Arc::new(self.state.follows(id).into_iter().filter(|(name, follow)| fits(&defs, name, follow)).collect())
     }
 
     /// The values of `id` that follow something, as they are now.
     pub fn follow_values(&self, id: &str) -> Values {
         let now = self.beat.now(self.beat.time());
-        let level = self.state.values(id).get(AUDIO).and_then(|v| v.as_f64()).unwrap_or(1.0);
-        self.follows_of(id).iter().map(|(n, a)| (n.clone(), follow_value(a, n, &now, level))).collect()
+        let level = self.state.values(id).get(AUDIO).and_then(|value| value.as_f64()).unwrap_or(1.0);
+        self.follows_of(id).iter().map(|(name, follow)| (name.clone(), follow_value(follow, name, &now, level))).collect()
     }
 
     pub(super) fn set_follows(&self, id: &str, follows: Follows) {
-        self.state.change(|s| s.clone().with_follows(id, follows));
-        let a = self.follows_of(id);
-        for s in self.sources.running(id) {
-            s.set_follows(&self.beat, a.clone());
+        self.state.change(|state| state.clone().with_follows(id, follows));
+        let fitting = self.follows_of(id);
+        for source in self.sources.running(id) {
+            source.set_follows(&self.beat, fitting.clone());
         }
     }
 
     /// The value `name` follows `to` from now on (None: fixed again, at what it was set to). A follow whose ends do
     /// not fit the control is refused (logged).
     pub fn set_follow(&self, id: &str, name: &str, to: Option<Follow>) {
-        if let Some(a) = to.filter(|a| !fits(&self.param_defs(id), name, a)) {
-            return log::warn!("{} {}: cannot follow {} (its ends are not of the control's kind)", id, name, a.to_json());
+        if let Some(follow) = to.filter(|follow| !fits(&self.param_defs(id), name, follow)) {
+            return log::warn!("{} {}: cannot follow {} (its ends are not of the control's kind)", id, name, follow.to_json());
         }
         let mut all = self.state.follows(id);
         // what it followed is kept, one per mode, for `next_anim`
-        if let Some(old) = all.remove(name).filter(|old| Some(old.mode()) != to.map(|a| a.mode())) {
-            self.state.change(|s| s.clone().with_kept_follow(id, name, old));
+        if let Some(old) = all.remove(name).filter(|old| Some(old.mode()) != to.map(|follow| follow.mode())) {
+            self.state.change(|state| state.clone().with_kept_follow(id, name, old));
         }
-        if let Some(a) = to {
-            all.insert(name.to_string(), a);
+        if let Some(follow) = to {
+            all.insert(name.to_string(), follow);
         }
         self.set_follows(id, all);
         if to.is_none() {
-            let fixed = self.state.values(id).get(name).cloned().or_else(|| self.param_defs(id).into_iter().find(|p| p.name == name).map(|p| p.default));
-            if let Some(v) = fixed {
-                for s in self.sources.running(id) {
-                    s.set_param(name, self.for_source(v.clone()));
-                }
-            }
+            self.fix(id, name);
+        }
+    }
+
+    /// The running sources of `id` get the value `name` was set to (or its default) again.
+    fn fix(&self, id: &str, name: &str) {
+        let set = self.state.values(id).get(name).cloned();
+        let Some(value) = set.or_else(|| self.param_defs(id).into_iter().find(|p| p.name == name).map(|p| p.default)) else { return };
+        for source in self.sources.running(id) {
+            source.set_param(name, self.for_source(value.clone()));
         }
     }
 
     /// The button over a fader: fixed, then with the beat, then with the sound, then fixed again. Beat and sound as they
-    /// were last for this value, else: a number goes up and down over 4 beats, or with the level of the bass, between its
-    /// value and the farther end of its range; a colour is another one on each beat, or at each hit of the bass.
+    /// were last for this value, else as `first_follow` makes them.
     pub fn next_anim(&self, id: &str, name: &str) {
         let now = self.state.follows(id).get(name).copied();
-        let mode = match now.map(|a| a.mode()) {
+        let mode = match now.map(|follow| follow.mode()) {
             None => "beat",
             Some("beat") => "audio",
             Some(_) => return self.set_follow(id, name, None),
         };
-        if let Some(last) = self.state.read(|s| s.kept_follows(id, name)).get(mode).copied() {
+        if let Some(last) = self.state.read(|state| state.kept_follows(id, name)).get(mode).copied() {
             return self.set_follow(id, name, Some(last));
         }
-        let Some(p) = self.own_params(id).into_iter().find(|p| p.name == name) else { return };
-        let value = self.state.values(id).get(name).cloned().unwrap_or_else(|| p.default.clone());
-        let color = p.kind == ParamKind::Color;
-        let ends = match (now, &p.kind) {
-            // the ends it has
-            (Some(a), _) => a.ends,
-            (None, ParamKind::Color) => {
-                let Some(c) = value.as_color() else { return };
-                Ends::Colors(c, [1.0 - c[0], 1.0 - c[1], 1.0 - c[2], c[3]])
-            }
-            (None, ParamKind::Float { min: Some(min), max: Some(max) }) => {
-                let v = value.as_f64().unwrap_or(*min);
-                Ends::Numbers(v, if max - v >= v - min { *max } else { *min })
-            }
-            _ => return,
-        };
-        const BASS: usize = 0;
-        let signal = match (mode, color) {
-            ("beat", false) => Signal::Beat { curve: Curve::Sine, beats: 4.0 },
-            ("beat", true) => Signal::Beat { curve: Curve::RandomColor, beats: 1.0 },
-            (_, false) => Signal::Level(BASS),
-            (_, true) => Signal::Hits { band: BASS, each: Each::RandomColor },
-        };
+        let Some(param) = self.own_params(id).into_iter().find(|p| p.name == name) else { return };
+        let value = self.state.values(id).get(name).cloned().unwrap_or_else(|| param.default.clone());
+        // the ends it has, else from its value
+        let Some(ends) = now.map(|follow| follow.ends).or_else(|| first_ends(&param.kind, &value)) else { return };
+        let signal = first_signal(mode, param.kind == ParamKind::Color);
         self.set_follow(id, name, Some(Follow { signal, ends, soft: false }));
     }
 
     /// A command to the beat; its settings are kept.
-    pub fn beat(&self, c: BeatCommand) {
-        if let Some(b) = self.beat.command(c) {
-            self.state.change(|s| s.clone().with_beat(b));
+    pub fn beat(&self, command: BeatCommand) {
+        if let Some(settings) = self.beat.command(command) {
+            self.state.change(|state| state.clone().with_beat(settings));
         }
+    }
+}
+
+/// The ends of a value that follows something for the first time: a number goes between its value and the farther
+/// end of its range, a colour between itself and its opposite (None: neither, or a number without a range).
+fn first_ends(kind: &ParamKind, value: &ParamValue) -> Option<Ends> {
+    match kind {
+        ParamKind::Color => {
+            let c = value.as_color()?;
+            Some(Ends::Colors(c, [1.0 - c[0], 1.0 - c[1], 1.0 - c[2], c[3]]))
+        }
+        ParamKind::Float { min: Some(min), max: Some(max) } => {
+            let v = value.as_f64().unwrap_or(*min);
+            Some(Ends::Numbers(v, if max - v >= v - min { *max } else { *min }))
+        }
+        _ => None,
+    }
+}
+
+/// What a value follows the first time in `mode`: a number goes up and down over 4 beats, or with the level of the
+/// bass; a colour is another one on each beat, or at each hit of the bass.
+fn first_signal(mode: &str, color: bool) -> Signal {
+    const BASS: usize = 0;
+    match (mode, color) {
+        ("beat", false) => Signal::Beat { curve: Curve::Sine, beats: 4.0 },
+        ("beat", true) => Signal::Beat { curve: Curve::RandomColor, beats: 1.0 },
+        (_, false) => Signal::Level(BASS),
+        (_, true) => Signal::Hits { band: BASS, each: Each::RandomColor },
     }
 }

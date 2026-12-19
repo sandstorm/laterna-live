@@ -1,30 +1,10 @@
-//! Mixer: blends rendered pictures (cross-dissolve / Überblendung), scales them up and dims them; an ME
-//! mixes its program with it (AUTO: a cross-dissolve, `weighted_sum`).
-//!
-//! Each picture is a texture (a `RenderTarget`); the mixer stacks them on the output framebuffer, each with an opacity:
-//!   out = layer0 * (1 - o1) + layer1 * o1          (cross-dissolve from layer 0 to layer 1)
-//! More transition shaders (wipe, additive, luma key) can be added as compositor modes.
+//! `Mixer`: its programs and the passes it draws with them.
 
 use std::ffi::CString;
 
 use laterna_base_gl::{self as gl, GLuint, Gl};
 
-/// How the opacity of the incoming layer follows the fade progress.
-#[derive(Clone, Copy)]
-pub enum Curve {
-    Linear,
-    Smooth,
-}
-
-impl Curve {
-    pub fn apply(self, t: f64) -> f64 {
-        let t = t.clamp(0.0, 1.0);
-        match self {
-            Curve::Linear => t,
-            Curve::Smooth => t * t * (3.0 - 2.0 * t),
-        }
-    }
-}
+use super::shaders::{FRAG_UP, FRAG_WEIGHTED, VERT};
 
 pub struct Mixer {
     vao: GLuint,
@@ -38,64 +18,24 @@ pub struct Mixer {
     loc_seed: i32,
 }
 
-const VERT: &str = "#version 300 es
-out vec2 uv;
-void main() {
-    // one triangle that covers the screen, no vertex buffer needed
-    vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-    uv = p;
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}";
-
-const FRAG_WEIGHTED: &str = "#version 300 es
-precision highp float;
-uniform sampler2D tex;
-uniform float weight;
-in vec2 uv;
-out vec4 outColor;
-void main() {
-    outColor = texture(tex, uv) * weight;
-}";
-
-/// A smaller render scaled up (bilinear), optionally with a fine noise (triangular, about ±1.5 of 255) so that soft
-/// gradients show no steps; scaled by alpha, so premultiplied colour stays within its alpha (keys stay clean).
-const FRAG_UP: &str = "#version 300 es
-precision highp float;
-uniform sampler2D tex;
-uniform float dither;
-uniform float seed;
-in vec2 uv;
-out vec4 outColor;
-float hash(vec2 p) {
-    p = fract(p * vec2(443.897, 441.423) + seed);
-    p += dot(p, p.yx + 19.19);
-    return fract((p.x + p.y) * p.x);
-}
-void main() {
-    vec4 c = texture(tex, uv);
-    float n = hash(gl_FragCoord.xy) + hash(gl_FragCoord.yx + 7.13) - 1.0;
-    c.rgb = clamp(c.rgb + n * dither * 1.5 / 255.0 * c.a, 0.0, 1.0);
-    outColor = c;
-}";
-
 impl Mixer {
     pub fn new(g: &Gl) -> Result<Mixer, String> {
         unsafe {
             let link = |frag: &str| g.program(VERT, frag).map_err(|e| format!("mixer shader: {}", e));
-            let w = link(FRAG_WEIGHTED)?;
-            let u = link(FRAG_UP)?;
+            let weighted = link(FRAG_WEIGHTED)?;
+            let up = link(FRAG_UP)?;
             let mut vao = 0;
             (g.GenVertexArrays)(1, &mut vao);
-            let loc = |p: GLuint, n: &str| (g.GetUniformLocation)(p, CString::new(n).unwrap().as_ptr());
+            let loc = |program: GLuint, name: &str| (g.GetUniformLocation)(program, CString::new(name).unwrap().as_ptr());
             Ok(Mixer {
                 vao,
-                weighted: w,
-                loc_wtex: loc(w, "tex"),
-                loc_weight: loc(w, "weight"),
-                up: u,
-                loc_utex: loc(u, "tex"),
-                loc_dither: loc(u, "dither"),
-                loc_seed: loc(u, "seed"),
+                weighted,
+                loc_wtex: loc(weighted, "tex"),
+                loc_weight: loc(weighted, "weight"),
+                up,
+                loc_utex: loc(up, "tex"),
+                loc_dither: loc(up, "dither"),
+                loc_seed: loc(up, "seed"),
             })
         }
     }
@@ -113,13 +53,8 @@ impl Mixer {
     /// every frame (`seed`).
     pub fn upscale(&self, g: &Gl, fbo: GLuint, width: i32, height: i32, tex: GLuint, dither: bool, seed: f32) {
         unsafe {
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
-            (g.Viewport)(0, 0, width, height);
-            (g.Disable)(gl::DEPTH_TEST);
-            (g.Disable)(gl::CULL_FACE);
-            (g.Disable)(gl::SCISSOR_TEST);
+            begin_pass(g, fbo, width, height);
             (g.Disable)(gl::BLEND);
-            (g.ColorMask)(1, 1, 1, 1);
             (g.UseProgram)(self.up);
             (g.BindVertexArray)(self.vao);
             (g.ActiveTexture)(gl::TEXTURE0);
@@ -138,57 +73,38 @@ impl Mixer {
     /// dissolves too: a fill + key output keys the mix).
     pub fn weighted_sum(&self, g: &Gl, fbo: GLuint, width: i32, height: i32, layers: &[(GLuint, f32)]) {
         unsafe {
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
-            (g.Viewport)(0, 0, width, height);
-            (g.Disable)(gl::DEPTH_TEST);
-            (g.Disable)(gl::CULL_FACE);
-            (g.Disable)(gl::SCISSOR_TEST);
-            (g.ColorMask)(1, 1, 1, 1);
+            begin_pass(g, fbo, width, height);
             (g.ClearColor)(0.0, 0.0, 0.0, 0.0);
             (g.Clear)(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
             (g.Enable)(gl::BLEND);
             (g.BlendEquationSeparate)(gl::FUNC_ADD, gl::FUNC_ADD);
             (g.BlendFuncSeparate)(gl::ONE, gl::ONE, gl::ONE, gl::ONE);
-            (g.UseProgram)(self.weighted);
-            (g.BindVertexArray)(self.vao);
-            (g.ActiveTexture)(gl::TEXTURE0);
-            (g.Uniform1i)(self.loc_wtex, 0);
-            for &(tex, w) in layers {
-                if w <= 0.0 {
-                    continue;
-                }
-                (g.BindTexture)(gl::TEXTURE_2D, tex);
-                (g.Uniform1f)(self.loc_weight, w);
-                (g.DrawArrays)(gl::TRIANGLES, 0, 3);
-            }
-            (g.BindVertexArray)(0);
-            (g.Disable)(gl::BLEND);
+            self.draw_layers(g, layers);
         }
     }
 
     /// Lays each texture * weight over what `fbo` holds (premultiplied alpha: dst * (1 - alpha) + src), alpha
-    /// included, so a key over a fill + key output stays keyed. The switcher's downstream keys.
+    /// included, so a key over a fill + key output stays keyed.
     pub fn over(&self, g: &Gl, fbo: GLuint, width: i32, height: i32, layers: &[(GLuint, f32)]) {
         unsafe {
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
-            (g.Viewport)(0, 0, width, height);
-            (g.Disable)(gl::DEPTH_TEST);
-            (g.Disable)(gl::CULL_FACE);
-            (g.Disable)(gl::SCISSOR_TEST);
-            (g.ColorMask)(1, 1, 1, 1);
+            begin_pass(g, fbo, width, height);
             (g.Enable)(gl::BLEND);
             (g.BlendEquationSeparate)(gl::FUNC_ADD, gl::FUNC_ADD);
             (g.BlendFuncSeparate)(gl::ONE, gl::ONE_MINUS_SRC_ALPHA, gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
+            self.draw_layers(g, layers);
+        }
+    }
+
+    /// Each texture with a weight above 0, times its weight, in the blending set up; blending off after.
+    unsafe fn draw_layers(&self, g: &Gl, layers: &[(GLuint, f32)]) {
+        unsafe {
             (g.UseProgram)(self.weighted);
             (g.BindVertexArray)(self.vao);
             (g.ActiveTexture)(gl::TEXTURE0);
             (g.Uniform1i)(self.loc_wtex, 0);
-            for &(tex, w) in layers {
-                if w <= 0.0 {
-                    continue;
-                }
+            for &(tex, weight) in layers.iter().filter(|(_, weight)| *weight > 0.0) {
                 (g.BindTexture)(gl::TEXTURE_2D, tex);
-                (g.Uniform1f)(self.loc_weight, w);
+                (g.Uniform1f)(self.loc_weight, weight);
                 (g.DrawArrays)(gl::TRIANGLES, 0, 3);
             }
             (g.BindVertexArray)(0);
@@ -200,12 +116,7 @@ impl Mixer {
     /// darker, a key keeps its shape). One blend pass, no texture read.
     pub fn dim(&self, g: &Gl, fbo: GLuint, width: i32, height: i32, factor: f32) {
         unsafe {
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
-            (g.Viewport)(0, 0, width, height);
-            (g.Disable)(gl::DEPTH_TEST);
-            (g.Disable)(gl::CULL_FACE);
-            (g.Disable)(gl::SCISSOR_TEST);
-            (g.ColorMask)(1, 1, 1, 1);
+            begin_pass(g, fbo, width, height);
             (g.Enable)(gl::BLEND);
             (g.BlendEquationSeparate)(gl::FUNC_ADD, gl::FUNC_ADD);
             // dst = src * 0 + dst * (factor, factor, factor) for colour, dst * 1 for alpha
@@ -219,6 +130,18 @@ impl Mixer {
             (g.BlendColor)(0.0, 0.0, 0.0, 0.0);
             (g.Disable)(gl::BLEND);
         }
+    }
+}
+
+/// `fbo` bound for a full-screen pass: its whole size, no depth test, culling or scissor, every channel written.
+unsafe fn begin_pass(g: &Gl, fbo: GLuint, width: i32, height: i32) {
+    unsafe {
+        (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+        (g.Viewport)(0, 0, width, height);
+        (g.Disable)(gl::DEPTH_TEST);
+        (g.Disable)(gl::CULL_FACE);
+        (g.Disable)(gl::SCISSOR_TEST);
+        (g.ColorMask)(1, 1, 1, 1);
     }
 }
 
