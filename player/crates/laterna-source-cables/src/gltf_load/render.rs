@@ -33,24 +33,24 @@ impl Gltf {
             n.anim_mat = None;
         } else {
             let mut m = glm::identity();
-            if let Some(tr) = n.anim_trans.as_mut() {
-                let v = [0, 1, 2].map(|k| tr.anims.get_mut(k).map_or(f64::NAN, |a| a.value_at(time)) as f32);
+            if let Some(tr) = n.anim_trans.as_ref() {
+                let v = [0, 1, 2].map(|k| tr.anims.get(k).map_or(f64::NAN, |a| a.value_at(time)) as f32);
                 m = glm::translate(&m, v);
             } else if let Some(t) = n.translation {
                 m = glm::translate(&m, t);
             }
-            if let Some(rt) = n.anim_rot.as_mut() {
+            if let Some(rt) = n.anim_rot.as_ref() {
                 let q = if rt.easing == laterna_algo_keyframes::easing::ABSOLUTE {
-                    [0, 1, 2, 3].map(|k| rt.anims.get_mut(k).map_or(f64::NAN, |a| a.value_at(time)) as f32)
+                    [0, 1, 2, 3].map(|k| rt.anims.get(k).map_or(f64::NAN, |a| a.value_at(time)) as f32)
                 } else {
-                    slerp_quaternion(time, &mut rt.anims)
+                    slerp_quaternion(time, &rt.anims)
                 };
                 m = glm::multiply(&m, &from_quat(q));
             } else if let Some(r) = n.rotation {
                 m = glm::multiply(&m, &from_quat(r));
             }
-            if let Some(sc) = n.anim_scale.as_mut() {
-                let v = [0, 1, 2].map(|k| sc.anims.get_mut(k).map_or(f64::NAN, |a| a.value_at(time)) as f32);
+            if let Some(sc) = n.anim_scale.as_ref() {
+                let v = [0, 1, 2].map(|k| sc.anims.get(k).map_or(f64::NAN, |a| a.value_at(time)) as f32);
                 m = glm::scale(&m, v);
             } else if let Some(s) = n.scale {
                 m = glm::scale(&m, s);
@@ -58,9 +58,9 @@ impl Gltf {
             cgl.transform_model(&m);
             n.anim_mat = Some(m);
         }
-        if let Some(w) = n.anim_weights.as_mut() {
+        if let Some(w) = n.anim_weights.as_ref() {
             n.weights.resize(w.anims.len(), 0.0);
-            for (k, a) in w.anims.iter_mut().enumerate() {
+            for (k, a) in w.anims.iter().enumerate() {
                 n.weights[k] = a.value_at(time);
             }
         }

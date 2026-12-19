@@ -435,8 +435,7 @@ impl<'a> Builder<'a> {
     /// port.setAnimated(true) in an op constructor: keys the port's current value at t=0; a
     /// keyframe animation in the patch file replaces the keys (Anim.deserialize with clear)
     pub fn animated(&mut self, p: PortId) {
-        let mut anim = laterna_algo_keyframes::Anim::default();
-        anim.set_value(0.0, self.e.ports[p].value.num());
+        let anim = laterna_algo_keyframes::Anim::constant(self.e.ports[p].value.num());
         self.e.animated.push(AnimatedPort::new(p, anim));
         self.e.timeline.anim_index = None;
     }
@@ -809,19 +808,19 @@ impl Engine {
                 // keys replace the constructor's
                 if let Some(i) = self.animated.iter().position(|a| a.port == p) {
                     if let Some(j) = anim_json {
-                        let looping = self.animated[i].anim.looping;
-                        self.animated[i].anim = laterna_algo_keyframes::Anim::from_json(j);
+                        let anim = laterna_algo_keyframes::Anim::from_json(j);
                         // Anim.deserialize: "if (obj.loop) this.loop = obj.loop"
-                        if self.animated[i].anim.looping == 0 {
-                            self.animated[i].anim.looping = looping;
-                        }
+                        self.animated[i].anim = match anim.looping() {
+                            laterna_algo_keyframes::Loop::Off => anim.with_looping(self.animated[i].anim.looping()),
+                            _ => anim,
+                        };
                     }
                     continue;
                 }
                 let mut anim = anim_json.map(laterna_algo_keyframes::Anim::from_json).unwrap_or_default();
-                if anim.keys.is_empty() {
+                if anim.keys().is_empty() {
                     // setAnimated(true) on a port without keys keys its current value at t=0
-                    anim.set_value(0.0, self.ports[p].value.num());
+                    anim = laterna_algo_keyframes::Anim::constant(self.ports[p].value.num()).with_looping(anim.looping());
                 }
                 if animated {
                     self.animated.push(AnimatedPort::new(p, anim));
@@ -1017,7 +1016,7 @@ impl Engine {
             return self.animated[i].anim.value_at(t);
         }
         // taken out while it runs: a clip plays another animated port's anim
-        let mut anim = std::mem::take(&mut self.animated[i].anim);
+        let anim = std::mem::take(&mut self.animated[i].anim);
         let v = anim.value_at_with(t, &mut |id, perc| self.clip_value(id, perc));
         self.animated[i].anim = anim;
         v

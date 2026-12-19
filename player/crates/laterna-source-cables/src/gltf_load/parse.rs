@@ -150,21 +150,22 @@ impl Gltf {
                     json::validation::Checked::Valid(json::animation::Interpolation::CubicSpline) => laterna_algo_keyframes::easing::CUBICSPLINE,
                     _ => laterna_algo_keyframes::easing::LINEAR,
                 };
-                let mut anims: Vec<laterna_algo_keyframes::Anim> = (0..nc).map(|_| laterna_algo_keyframes::Anim::default()).collect();
                 let out = |i: usize| output.get(i).map_or(f64::NAN, |&v| v as f64);
-                // no key at time 0: the first value (index k, also for cubic splines) at 0
-                if input.first().is_some_and(|&t| t != 0.0) {
-                    for (k, a) in anims.iter_mut().enumerate() {
-                        a.push_key(0.0, out(k), ease);
-                    }
-                }
-                for (j, &t) in input.iter().enumerate() {
-                    for (k, a) in anims.iter_mut().enumerate() {
-                        // cubic spline: [inTangent, value, outTangent]; the tangents are not used by the easing
-                        let v = if ease == laterna_algo_keyframes::easing::CUBICSPLINE { out(j * nc * 3 + k + nc) } else { out(j * nc + k) };
-                        a.push_key(t as f64, v, ease);
-                    }
-                }
+                let anims: Vec<laterna_algo_keyframes::Anim> = (0..nc)
+                    .map(|k| {
+                        let mut keys = vec![];
+                        // no key at time 0: the first value (index k, also for cubic splines) at 0
+                        if input.first().is_some_and(|&t| t != 0.0) {
+                            keys.push(laterna_algo_keyframes::Key::new(0.0, out(k), ease));
+                        }
+                        for (j, &t) in input.iter().enumerate() {
+                            // cubic spline: [inTangent, value, outTangent]; the tangents are not used by the easing
+                            let v = if ease == laterna_algo_keyframes::easing::CUBICSPLINE { out(j * nc * 3 + k + nc) } else { out(j * nc + k) };
+                            keys.push(laterna_algo_keyframes::Key::new(t as f64, v, ease));
+                        }
+                        laterna_algo_keyframes::Anim::new(keys, laterna_algo_keyframes::Loop::Off)
+                    })
+                    .collect();
                 let path = match ch.target.path {
                     json::validation::Checked::Valid(json::animation::Property::Translation) => Some(AnimPath::Translation),
                     json::validation::Checked::Valid(json::animation::Property::Rotation) => Some(AnimPath::Rotation),

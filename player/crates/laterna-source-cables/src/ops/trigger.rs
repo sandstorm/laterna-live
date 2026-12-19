@@ -528,7 +528,7 @@ impl Op for TimedSequence {
         if let Some(a) = e.animated.iter().find(|a| a.port == self.current) {
             let time = e.timer.time();
             // anim.getKey(time): the last key at or before `time` (the first one before all keys)
-            let time_off = a.anim.keys.iter().take_while(|k| k.time <= time).last().or(a.anim.keys.first()).map(|k| k.time).unwrap_or(0.0);
+            let time_off = a.anim.keys().iter().take_while(|k| k.time <= time).last().or(a.anim.keys().first()).map(|k| k.time).unwrap_or(0.0);
             e.set_num(self.current_key_time, time - time_off);
             if e.bool(self.overwrite_time) {
                 // timer.overwriteTime: seen by ops that read the timer while the triggers run

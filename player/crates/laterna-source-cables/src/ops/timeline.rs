@@ -1,5 +1,6 @@
 //! Ops.TimeLine.*: read and control the patch timer (patch.timer) that drives animated ports.
 
+use laterna_algo_keyframes::Loop;
 use crate::engine::{AnimRef, Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
 use std::any::Any;
@@ -223,7 +224,7 @@ impl TimelineValue {
 impl Op for TimelineValue {
     fn patch_loaded(&mut self, e: &mut Engine) {
         if let Some(a) = e.animated.iter().find(|a| a.port == self.value) {
-            let arr: Vec<f64> = a.anim.keys.iter().flat_map(|k| [k.time, k.value]).collect();
+            let arr: Vec<f64> = a.anim.keys().iter().flat_map(|k| [k.time, k.value]).collect();
             e.set(self.arr, Value::Arr(Rc::new(arr)));
         }
     }
@@ -415,7 +416,7 @@ impl AnimOp {
             e.set_var_value(&name, Value::Obj(self.anim.clone()));
         }
         let (len_loop, len) = match e.anim_slot(self.value).map(|i| &e.animated[i].anim) {
-            Some(a) if !a.keys.is_empty() => (a.length_loop(), a.length()),
+            Some(a) if !a.keys().is_empty() => (a.length_loop(), a.length()),
             _ => (0.0, 0.0),
         };
         e.set_num(self.out_length_loop, len_loop);
@@ -425,9 +426,9 @@ impl AnimOp {
     /// animVal.anim.setLoop(loopstr.indexOf(inloop.get())); -1 (unknown name) loops like Repeat
     fn apply_loop(&self, e: &mut Engine) {
         let mode = e.get(self.looping).as_str();
-        let l = LOOP_NAMES.iter().position(|n| *n == mode).map(|i| i as u32).unwrap_or(laterna_algo_keyframes::LOOP_REPEAT);
+        let l = LOOP_NAMES.iter().position(|n| *n == mode).map_or(Loop::Repeat, |i| Loop::from_cables(i as u32));
         if let Some(i) = e.anim_slot(self.value) {
-            e.animated[i].anim.looping = l;
+            e.animated[i].anim = e.animated[i].anim.with_looping(l);
         }
     }
 }

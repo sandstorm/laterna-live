@@ -6,9 +6,9 @@ Deterministic, with no effects outside itself: it reads no files and has no cloc
 back the animated value at each time. It is a 1:1 port of cables' `Anim` / `AnimKey` and `CABLES.Timer`.
 State between calls:
 
-- **`Anim`**: none that changes a result. `value_at(t)` depends only on the keys and `t`; `&mut self` is for two
-  caches: the key found last time (`cached_index`, the next lookup starts there) and a cubic spline key's sampled
-  curve, built on first use.
+- **`Anim`**: none you can see. It is built whole (keys and loop mode) and never changed; a change builds a new one.
+  `value_at(t)` takes `&self` and depends only on the keys and `t`. Inside it keeps two caches: the key found last
+  time (the next lookup starts there) and a cubic spline key's sampled curve, built on first use.
 - **`Timer`**: real state, as a timeline has: playing or paused, where it started, the offset after a pause. `time()`
   depends on the calls before (`play_at`, `pause`, `set_time`, `update(now)`).
 
@@ -39,8 +39,8 @@ let port: serde_json::Value = serde_json::json!({
 ## Core Idea: two separate tools
 
 ```
- A  port["anim"] ──► Anim::from_json ──┐
-    or keys in code ──► Anim::push_key ─┴──► Anim ──► value_at(time) ──► f64
+ A  port["anim"] ──────► Anim::from_json ─┐
+    Vec<Key> + Loop ──► Anim::new ────────┴──► Anim ──► value_at(time) ──► f64
                                                           ▲
  B  clock reading (s) ──► Timer::update(now) ──► time() ──┘  the timeline time: where the patch's playhead is
          play / pause / set_time / set_delay
@@ -55,18 +55,23 @@ let port: serde_json::Value = serde_json::json!({
 Input: keys, from the patch file or in code; then a time in seconds.
 
 ```rust
-use laterna_algo_keyframes::{easing, Anim, LOOP_MIRROR};
+use laterna_algo_keyframes::{easing, Anim, Key, Loop};
 
-let mut from_file = Anim::from_json(&port["anim"]);
+let from_file = Anim::from_json(&port["anim"]);
 
-let mut anim = Anim::default();
-anim.push_key(0.0, 0.0, easing::LINEAR);      // time, value, easing of the stretch that starts here
-anim.push_key(2.0, 10.0, easing::CUBIC_INOUT);
-anim.push_key(3.0, 4.0, easing::LINEAR);
-anim.looping = LOOP_MIRROR;                   // LOOP_OFF (hold), LOOP_REPEAT, LOOP_MIRROR, LOOP_OFFSET
+let anim = Anim::new(
+    vec![
+        Key::new(0.0, 0.0, easing::LINEAR), // time, value, easing of the stretch that starts here
+        Key::new(2.0, 10.0, easing::CUBIC_INOUT),
+        Key::new(3.0, 4.0, easing::LINEAR),
+    ],
+    Loop::Mirror, // Off (hold), Repeat, Mirror, Offset
+);
+let held = Anim::constant(1.0);                   // one value at every time
+let repeating = anim.with_looping(Loop::Repeat); // a new Anim; `anim` stays as it was
 ```
 
-Output: `value_at(time)` (`&mut self`: it remembers the last key it found, and samples a spline on first use).
+Output: `value_at(time)`.
 
 ```rust
 let v: f64 = anim.value_at(1.0);   // 5.0: halfway between the first two keys
@@ -101,7 +106,7 @@ replaces it (cables' `timer.overwriteTime`).
 use laterna_algo_keyframes::{Anim, Timer};
 
 // once, when the patch loads: the port's keys and a playing timer
-let mut pos_x = Anim::from_json(&port["anim"]);
+let pos_x = Anim::from_json(&port["anim"]);
 let mut timer = Timer::default();
 let start = std::time::Instant::now();
 timer.play_at(0.0);
@@ -115,4 +120,5 @@ for _frame in 0..3 {
 ```
 
 Keys whose easing is `easing::CLIP` play another animation: `value_at_with(time, &mut |clip_id, perc| …)` asks you
-for its value. The only dependency is `serde_json`.
+for its value. To change keys, take `keys()`, edit a copy and build a new Anim: `Anim::new` sorts them,
+`with_keys` keeps their order (cables ops that edit keys in place). The only dependency is `serde_json`.

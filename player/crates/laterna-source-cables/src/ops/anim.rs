@@ -6,7 +6,7 @@
 //!  - `onAnimFrame(time)` receives the timeline time
 //! Bool inputs are number ports here: `op.inBool` stores 1/0, and Port.set compares with `!==`.
 
-use laterna_algo_keyframes::{Anim, easing, Key};
+use laterna_algo_keyframes::{Anim, easing, Key, Loop};
 use crate::engine::{Builder, Engine, Op, PortId};
 use crate::ops::Registry;
 
@@ -48,23 +48,16 @@ pub(crate) fn easing_from_string(s: &str) -> u32 {
     }
 }
 
-/// Anim.setValue(time, value) with the anim's defaultEasing for new keys.
-/// Returns the index of the key that was set.
-pub(crate) fn set_key(a: &mut Anim, time: f64, value: f64, ease: u32) -> usize {
-    if let Some(i) = a.keys.iter().position(|k| k.time == time) {
-        a.keys[i].value = value;
-        return i;
+/// Anim.setValue(time, value) on an Anim's keys, with its defaultEasing for new keys.
+pub(crate) fn set_key(keys: &mut Vec<Key>, time: f64, value: f64, ease: u32) {
+    if let Some(k) = keys.iter_mut().find(|k| k.time == time) {
+        k.value = value;
+        return;
     }
-    a.keys.push(Key::new(time, value, ease));
-    if a.keys.windows(2).any(|w| w[0].time > w[1].time) {
-        a.keys.sort_by(|x, y| x.time.partial_cmp(&y.time).unwrap_or(std::cmp::Ordering::Equal));
+    keys.push(Key::new(time, value, ease));
+    if keys.windows(2).any(|w| w[0].time > w[1].time) {
+        keys.sort_by(|x, y| x.time.partial_cmp(&y.time).unwrap_or(std::cmp::Ordering::Equal));
     }
-    a.keys.iter().position(|k| k.time == time).unwrap_or(0)
-}
-
-/// Anim.hasEnded(time)
-fn has_ended(a: &Anim, time: f64) -> bool {
-    a.keys.last().map(|k| k.time <= time).unwrap_or(true)
 }
 
 /// Port created by Anim.createPort(op, "easing"): a dropdown of easing names, "linear" by default.
@@ -480,15 +473,16 @@ impl RandomAnimV2 {
         self.needs_reinit = false;
     }
     fn init(&mut self, e: &mut Engine, v: f64) {
-        self.anim.keys.clear();
         let now = e.now;
         let pause = e.num(self.pause);
-        set_key(&mut self.anim, now, v, self.ease);
+        let mut keys = vec![];
+        set_key(&mut keys, now, v, self.ease);
         if self.seed.is_none() || pause != 0.0 {
-            set_key(&mut self.anim, now + pause, v, self.ease);
+            set_key(&mut keys, now + pause, v, self.ease);
         }
         let r = self.get_random(e);
-        set_key(&mut self.anim, e.num(self.duration) + now + pause, r, self.ease);
+        set_key(&mut keys, e.num(self.duration) + now + pause, r, self.ease);
+        self.anim = Anim::new(keys, Loop::Off);
     }
 }
 
@@ -510,9 +504,8 @@ impl Op for RandomAnimV2 {
         }
         let t = e.now;
         let v = self.anim.value_at(t);
-        if has_ended(&self.anim, t) {
+        if self.anim.has_ended(t) {
             self.counter += 1.0;
-            self.anim.keys.clear();
             self.init(e, v);
             e.trigger(self.looped);
         }
@@ -576,15 +569,15 @@ fn simple_anim_impl(b: &mut Builder, v1: bool) -> Box<dyn Op> {
 
 impl SimpleAnimV2 {
     fn init(&mut self, e: &mut Engine) {
-        if self.anim.keys.len() != 3 {
+        let mut k = self.anim.keys().to_vec();
+        if k.len() != 3 {
             for t in [0.0, 1.0, 2.0] {
-                set_key(&mut self.anim, t, 0.0, self.ease);
+                set_key(&mut k, t, 0.0, self.ease);
             }
         }
         // the keys are edited in place, without re-sorting (as in the JS)
         let now = e.now;
         let set_easing = self.ease as i64 != self.current_easing;
-        let k = &mut self.anim.keys;
         k[0].time = now;
         k[0].value = e.num(self.start);
         k[1].time = e.num(self.duration) + now;
@@ -599,7 +592,8 @@ impl SimpleAnimV2 {
                 key.easing = self.ease;
             }
         }
-        self.anim.looping = e.bool(self.looping) as u32;
+        let looping = if e.bool(self.looping) { Loop::Repeat } else { Loop::Off };
+        self.anim = self.anim.with_keys(k).with_looping(looping);
         e.set_num(self.finished, 0.0);
         self.current_easing = self.ease as i64;
     }
@@ -620,10 +614,12 @@ impl Op for SimpleAnimV2 {
             self.init(e);
         } else if p == self.rewind {
             let (now, start) = (e.now, e.num(self.start));
-            for k in self.anim.keys.iter_mut() {
+            let mut keys = self.anim.keys().to_vec();
+            for k in keys.iter_mut() {
                 k.time = now;
                 k.value = start;
             }
+            self.anim = self.anim.with_keys(keys);
             e.set_num(self.result, start);
         } else if p == self.exe {
             if e.bool(self.wait_for_reset) && !self.resetted {
@@ -635,7 +631,7 @@ impl Op for SimpleAnimV2 {
             let t = e.now;
             let v = self.anim.value_at(t);
             e.set_num(self.result, v);
-            if has_ended(&self.anim, t) && (self.v1 || !e.bool(self.looping)) {
+            if self.anim.has_ended(t) && (self.v1 || !e.bool(self.looping)) {
                 if !e.bool(self.finished) {
                     e.trigger(self.finished_trigger);
                 }
@@ -692,16 +688,17 @@ impl BoolAnim {
         e.set_num(self.finished, 0.0);
         let now = e.now - self.start_time;
         let old = self.anim.value_at(now);
-        self.anim.keys.clear();
-        set_key(&mut self.anim, now, old, self.ease);
+        let mut keys = vec![];
+        set_key(&mut keys, now, old, self.ease);
         let dur = e.num(self.duration);
         if !e.bool(self.bool_in) {
             let v = e.num(self.value_false);
-            set_key(&mut self.anim, if dir != "Only True" { now + dur } else { now }, v, self.ease);
+            set_key(&mut keys, if dir != "Only True" { now + dur } else { now }, v, self.ease);
         } else {
             let v = e.num(self.value_true);
-            set_key(&mut self.anim, if dir != "Only False" { now + dur } else { now }, v, self.ease);
+            set_key(&mut keys, if dir != "Only False" { now + dur } else { now }, v, self.ease);
         }
+        self.anim = Anim::new(keys, Loop::Off);
     }
 }
 
@@ -721,7 +718,7 @@ impl Op for BoolAnim {
         let t = e.now - self.start_time;
         let v = self.anim.value_at(t);
         e.set_num(self.value, v);
-        if has_ended(&self.anim, t) {
+        if self.anim.has_ended(t) {
             if !e.bool(self.finished) {
                 e.trigger(self.finished_trigger);
             }
@@ -767,7 +764,7 @@ pub fn anim_number(b: &mut Builder) -> Box<dyn Op> {
 impl AnimNumber {
     /// anim.getValue(t), including the key callback (fires once when the time reaches its key)
     fn value_at(&mut self, e: &mut Engine, t: f64) -> f64 {
-        if self.anim.keys.is_empty() {
+        if self.anim.keys().is_empty() {
             return 0.0;
         }
         if let Some((kt, done)) = self.cb_key.as_mut() {
@@ -782,14 +779,15 @@ impl AnimNumber {
         let now = e.now;
         // anim.clear(now): keep the current value as the first key
         let v = self.value_at(e, now);
-        self.anim.keys.clear();
         self.cb_key = None;
-        set_key(&mut self.anim, now, v, self.ease);
+        let mut keys = vec![];
+        set_key(&mut keys, now, v, self.ease);
         if self.first_time {
-            set_key(&mut self.anim, now, e.num(self.value), self.ease);
+            set_key(&mut keys, now, e.num(self.value), self.ease);
         }
         let t = e.num(self.duration) + now;
-        set_key(&mut self.anim, t, e.num(self.value), self.ease);
+        set_key(&mut keys, t, e.num(self.value), self.ease);
+        self.anim = Anim::new(keys, Loop::Off);
         self.cb_key = Some((t, false));
         self.first_time = false;
     }

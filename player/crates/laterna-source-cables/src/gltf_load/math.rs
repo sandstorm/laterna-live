@@ -52,20 +52,20 @@ pub fn from_quat(q: [f32; 4]) -> Mat4 {
 
 /// Anim.slerpQuaternion(time, q, x, y, z, w): slerp between the keys around `time` of the x anim
 /// (perc not clamped: before the first key it extrapolates)
-pub(super) fn slerp_quaternion(time: f64, anims: &mut [laterna_algo_keyframes::Anim]) -> [f32; 4] {
-    if anims.len() < 4 || anims[0].keys.is_empty() {
+pub(super) fn slerp_quaternion(time: f64, anims: &[laterna_algo_keyframes::Anim]) -> [f32; 4] {
+    if anims.len() < 4 || anims[0].keys().is_empty() {
         return [f32::NAN; 4];
     }
     let i1 = anims[0].key_index(time);
     let mut i2 = i1 + 1;
-    if i2 >= anims[0].keys.len() {
-        i2 = anims[0].keys.len() - 1;
+    if i2 >= anims[0].keys().len() {
+        i2 = anims[0].keys().len() - 1;
     }
-    let at = |anims: &[laterna_algo_keyframes::Anim], i: usize| [0, 1, 2, 3].map(|k| anims[k].keys.get(i).map_or(f64::NAN, |key| key.value) as f32);
+    let at = |anims: &[laterna_algo_keyframes::Anim], i: usize| [0, 1, 2, 3].map(|k| anims[k].keys().get(i).map_or(f64::NAN, |key| key.value) as f32);
     if i1 == i2 {
         return at(anims, i1);
     }
-    let (t1, t2) = (anims[0].keys[i1].time, anims[0].keys[i2].time);
+    let (t1, t2) = (anims[0].keys()[i1].time, anims[0].keys()[i2].time);
     let perc = (time - t1) / (t2 - t1);
     quat_slerp(at(anims, i1), at(anims, i2), perc)
 }

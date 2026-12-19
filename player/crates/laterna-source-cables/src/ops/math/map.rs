@@ -1,9 +1,9 @@
 //! Ops.Math.*: mapping, clamping, interpolation and easing.
 
-use laterna_algo_keyframes::{Anim, easing};
+use laterna_algo_keyframes::{Anim, easing, Loop};
 use crate::engine::{Builder, Engine, Op, PortId};
 use crate::ops::Registry;
-use crate::ops::anim::{easing_from_string, new_anim, set_key};
+use crate::ops::anim::{easing_from_string, set_key};
 use crate::ops::func::P::*;
 use crate::ops::func::func;
 use crate::ops::js::{js_max, js_min};
@@ -153,10 +153,11 @@ pub fn ease(b: &mut Builder) -> Box<dyn Op> {
     let min = b.in_float("Min", 0.0);
     let max = b.in_float("Max", 1.0);
     let result = b.out_number("Result");
-    let mut anim = new_anim(b);
     let easing = b.in_string("Easing", "linear"); // anim.createPort(op, "Easing", ..)
-    set_key(&mut anim, 0.0, 0.0, easing::LINEAR);
-    set_key(&mut anim, 1.0, 1.0, easing::LINEAR);
+    let mut keys = vec![];
+    set_key(&mut keys, 0.0, 0.0, easing::LINEAR);
+    set_key(&mut keys, 1.0, 1.0, easing::LINEAR);
+    let anim = Anim::new(keys, Loop::Off);
     Box::new(Ease { val, min, max, result, easing, anim })
 }
 
@@ -164,18 +165,21 @@ impl Ease {
     fn update_min_max(&mut self, e: &mut Engine) {
         let (a, b) = (e.num(self.min), e.num(self.max));
         let (lo, hi) = (a.min(b), a.max(b));
-        let k = &mut self.anim.keys;
+        let mut k = self.anim.keys().to_vec();
         k[0].time = lo;
         k[0].value = lo;
         k[1].time = hi;
         k[1].value = hi;
+        self.anim = self.anim.with_keys(k);
     }
 }
 
 impl Op for Ease {
     fn changed(&mut self, e: &mut Engine, p: PortId) {
         if p == self.easing {
-            self.anim.keys[0].easing = easing_from_string(&e.get(self.easing).as_str());
+            let mut k = self.anim.keys().to_vec();
+            k[0].easing = easing_from_string(&e.get(self.easing).as_str());
+            self.anim = self.anim.with_keys(k);
         } else if p == self.min || p == self.max {
             self.update_min_max(e);
         } else if p == self.val {
