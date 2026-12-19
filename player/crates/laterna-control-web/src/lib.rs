@@ -36,44 +36,19 @@ use images::ImageLibrary;
 const OPERATE_HTML: &str = include_str!("ui/operate.html");
 const SETUP_HTML: &str = include_str!("ui/setup.html");
 
-/// The pages' scripts and styles, compiled in, served at /ui/<path> (nothing else under /ui/).
+/// The pages' styles and scripts, compiled in, served at /ui/<path> (nothing else under /ui/). The scripts are the
+/// bundles of src/ui/**/*.ts (build.ts, committed: building needs no Node).
 macro_rules! ui_files {
     ($($path:literal),* $(,)?) => { &[$(($path, include_str!(concat!("ui/", $path)))),*] };
 }
 const UI_FILES: &[(&str, &str)] = ui_files![
-    "common.js",
     "common.css",
     "operate/base.css",
     "operate/grid.css",
     "operate/strip.css",
-    "operate/main.js",
-    "operate/link.js",
-    "operate/view.js",
-    "operate/layout.js",
-    "operate/banks.js",
-    "operate/widgets.js",
-    "operate/flyout.js",
-    "operate/health.js",
-    "operate/mes.js",
-    "operate/grid.js",
-    "operate/arrange.js",
-    "operate/settings.js",
-    "operate/follow.js",
-    "operate/controls.js",
-    "operate/strip.js",
-    "operate/beat.js",
-    "operate/master.js",
-    "operate/more.js",
-    "operate/awake.js",
     "setup/setup.css",
-    "setup/main.js",
-    "setup/model.js",
-    "setup/state.js",
-    "setup/board.js",
-    "setup/cards.js",
-    "setup/identify.js",
-    "setup/me.js",
-    "setup/wizard.js",
+    "bundle/operate.js",
+    "bundle/setup.js",
 ];
 
 /// Answers a request it knows, else hands it back.
@@ -547,31 +522,12 @@ mod tests {
         t.join().unwrap().unwrap();
     }
 
-    /// The files under /ui/ the pages and their modules name, resolved as the browser does.
-    fn named_files() -> Vec<(String, String)> {
+    /// The files under /ui/ the pages name.
+    fn named_files() -> Vec<(&'static str, String)> {
         let mut named = vec![];
-        let mut quoted = |from: &str, text: &str, prefix: &str| {
-            for part in text.split(prefix).skip(1) {
-                named.push((from.to_string(), part.split('"').next().unwrap_or_default().to_string()));
-            }
-        };
-        quoted("operate.html", OPERATE_HTML, "\"/ui/");
-        quoted("setup.html", SETUP_HTML, "\"/ui/");
-        for (file, text) in UI_FILES.iter().filter(|(f, _)| f.ends_with(".js")) {
-            let dir = file.rsplit_once('/').map_or("", |(d, _)| d);
-            for line in text.lines().filter(|l| l.starts_with("import ")) {
-                let target = line.rsplit('"').nth(1).unwrap_or_default();
-                let mut path: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
-                for step in target.split('/') {
-                    match step {
-                        "." => {}
-                        ".." => {
-                            path.pop();
-                        }
-                        s => path.push(s),
-                    }
-                }
-                named.push((file.to_string(), path.join("/")));
+        for (page, text) in [("operate.html", OPERATE_HTML), ("setup.html", SETUP_HTML)] {
+            for part in text.split("\"/ui/").skip(1) {
+                named.push((page, part.split('"').next().unwrap_or_default().to_string()));
             }
         }
         named
@@ -580,10 +536,10 @@ mod tests {
     #[test]
     fn every_ui_file_is_served() {
         let served: Vec<&str> = UI_FILES.iter().map(|(f, _)| *f).collect();
-        for (from, file) in named_files() {
-            assert!(served.contains(&file.as_str()), "{from} names /ui/{file}, which is not in UI_FILES");
+        for (page, file) in named_files() {
+            assert!(served.contains(&file.as_str()), "{page} names /ui/{file}, which is not in UI_FILES");
         }
-        // and none on disk is left out
+        // and no style or bundle on disk is left out (the TypeScript sources are bundled, not served)
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
         let mut dirs = vec![root.clone()];
         while let Some(d) = dirs.pop() {
@@ -591,26 +547,48 @@ mod tests {
                 let p = e.path();
                 if p.is_dir() {
                     dirs.push(p);
-                } else if !p.extension().is_some_and(|x| x == "html") {
+                } else {
                     let name = p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+                    if !(name.ends_with(".css") || name.starts_with("bundle/")) {
+                        continue;
+                    }
                     assert!(served.contains(&name.as_str()), "src/ui/{name} is not in UI_FILES");
                 }
             }
         }
-        assert_eq!(mime("/ui/operate/main.js"), "text/javascript; charset=utf-8");
+        assert_eq!(mime("/ui/bundle/operate.js"), "text/javascript; charset=utf-8");
         assert_eq!(mime("/ui/common.css"), "text/css; charset=utf-8");
     }
 
-    /// Syntax of every module, where Node is installed (`node --check` as an ES module).
-    #[test]
-    fn modules_parse() {
-        use std::io::Write;
-        use std::process::{Command, Stdio};
-        for (file, text) in UI_FILES.iter().filter(|(f, _)| f.ends_with(".js")) {
-            let Ok(mut node) = Command::new("node").args(["--input-type=module", "--check"]).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn() else { return };
-            node.stdin.take().unwrap().write_all(text.as_bytes()).unwrap();
-            let out = node.wait_with_output().unwrap();
-            assert!(out.status.success(), "ui/{file}: {}", String::from_utf8_lossy(&out.stderr));
+    /// Runs one of the UI's build tools in the crate's folder, where `npm ci` installed them (mise r ui:install);
+    /// None (and a note) without them.
+    fn ui_tool(program: &str, args: &[&str]) -> Option<std::process::Output> {
+        let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        if !crate_dir.join("node_modules/.package-lock.json").exists() {
+            eprintln!("skipped: the UI's build tools are not installed (mise r ui:install)");
+            return None;
         }
+        let out = std::process::Command::new(program).args(args).current_dir(crate_dir).output();
+        match out {
+            Ok(out) => Some(out),
+            Err(e) => {
+                eprintln!("skipped: {program}: {e}");
+                None
+            }
+        }
+    }
+
+    /// The UI's TypeScript type-checks (strict).
+    #[test]
+    fn ui_type_checks() {
+        let Some(out) = ui_tool("node", &["node_modules/typescript/bin/tsc", "-p", "."]) else { return };
+        assert!(out.status.success(), "tsc (mise r ui:check):\n{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    }
+
+    /// The committed bundles are those of the sources as they are.
+    #[test]
+    fn ui_bundles_are_current() {
+        let Some(out) = ui_tool("node", &["build.ts", "--check"]) else { return };
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     }
 }

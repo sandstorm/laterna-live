@@ -160,13 +160,36 @@ description = "Fetch the cables.gl monthly challenge patches pinned in corpus/ch
 run = "node conformance/fetch.ts challenges"
 
 [tasks."laterna:build"]
-description = "Build laterna and laterna-render (release) into player/target/release; copies ANGLE from .deps/angle next to them when present (macOS)"
+description = "Build laterna and laterna-render (release) into player/target/release; copies ANGLE from .deps/angle next to them when present (macOS); the Web UI's bundles first"
+depends = ["ui:build"]
 dir = "player"
 run = [
   "cargo build --release",
   # a new file, and only when it changed: a switcher that runs has the old one mapped
   "[ ! -d ../.deps/angle ] || for l in libEGL libGLESv2; do cmp -s ../.deps/angle/$l.dylib target/release/$l.dylib || { cp ../.deps/angle/$l.dylib target/release/$l.new && mv -f target/release/$l.new target/release/$l.dylib; }; done",
 ]
+
+# ---- the Web UI (player/crates/laterna-control-web/src/ui: TypeScript, bundled into src/ui/bundle/) --------------
+# npm packages for the build only: TypeScript, esbuild, and htl + idiomorph, which go into the bundles.
+
+[tasks."ui:install"]
+description = "The Web UI's build tools, pinned in player/crates/laterna-control-web/package-lock.json, into its node_modules"
+dir = "player/crates/laterna-control-web"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci --no-audit --no-fund"
+
+[tasks."ui:check"]
+description = "Type-check the Web UI (strict TypeScript); cargo test does it too where the tools are installed"
+depends = ["ui:install"]
+dir = "player/crates/laterna-control-web"
+run = "node node_modules/typescript/bin/tsc -p ."
+
+[tasks."ui:build"]
+description = "Bundle the Web UI into src/ui/bundle/ (committed; the binary serves it); cargo test checks they are up to date"
+depends = ["ui:install"]
+dir = "player/crates/laterna-control-web"
+run = "node build.ts"
 
 # Conformance: the same cases rendered by the original cables runtime (Chrome) and the native
 # player, then compared. Steps take --suite ops|corpus and --only <id>, e.g.
