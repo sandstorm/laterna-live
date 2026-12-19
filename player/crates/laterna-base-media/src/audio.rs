@@ -11,7 +11,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use parking_lot::Mutex;
 use std::time::{Duration, Instant};
@@ -215,16 +215,24 @@ fn parse_spec(spec: &str) -> Result<(String, Vec<usize>), String> {
     Ok((name.trim().to_string(), channels))
 }
 
+fn name_of(d: &cpal::Device) -> String {
+    d.description().map(|d| d.name().to_string()).unwrap_or_default()
+}
+
+fn is_default(name: &str) -> bool {
+    name.is_empty() || name.eq_ignore_ascii_case("default")
+}
+
 fn find_device(name: &str) -> Result<cpal::Device, String> {
     let host = cpal::default_host();
-    if name.is_empty() || name.eq_ignore_ascii_case("default") {
+    if is_default(name) {
         return host.default_input_device().ok_or("no default audio input device".to_string());
     }
     let wanted = name.to_lowercase();
     let devices = host.input_devices().map_err(|e| e.to_string())?;
     let mut names = vec![];
     for d in devices {
-        let n = d.name().unwrap_or_default();
+        let n = name_of(&d);
         if n.to_lowercase().contains(&wanted) {
             return Ok(d);
         }
@@ -233,9 +241,20 @@ fn find_device(name: &str) -> Result<cpal::Device, String> {
     Err(format!("no audio input matching \"{}\" (inputs: {})", name, names.join(", ")))
 }
 
-fn open(spec: &str, sink: &Arc<Sink>) -> Result<Opened<cpal::Stream>, String> {
+/// Opens the device `spec` names. A named one is remembered in `known` the first time and opened by its id from then
+/// on, so the same device comes back even when another one also matches the name; "default" is whichever is the
+/// system's input at the time.
+fn open(spec: &str, known: &OnceLock<cpal::DeviceId>, sink: &Arc<Sink>) -> Result<Opened<cpal::Stream>, String> {
     let (name, channels) = parse_spec(spec)?;
-    let device = find_device(&name)?;
+    let device = match known.get() {
+        Some(id) => cpal::default_host().device_by_id(id).ok_or("not there")?,
+        None => find_device(&name)?,
+    };
+    if !is_default(&name) {
+        if let Ok(id) = device.id() {
+            let _ = known.set(id);
+        }
+    }
     let config = device.default_input_config().map_err(|e| e.to_string())?;
     let n_ch = config.channels() as usize;
     if let Some(c) = channels.iter().find(|c| **c >= n_ch) {
@@ -244,9 +263,10 @@ fn open(spec: &str, sink: &Arc<Sink>) -> Result<Opened<cpal::Stream>, String> {
     let pick: Vec<usize> = if channels.is_empty() { (0..n_ch).collect() } else { channels };
     let push = sink.clone();
     let failing = sink.clone();
-    let err = move |e: cpal::StreamError| {
-        // (a lost buffer is no reason to open it again)
-        if matches!(e, cpal::StreamError::DeviceNotAvailable) {
+    let err = move |e: cpal::Error| {
+        // gone, or the system's input changed under a "default" stream (opened again: the new one may have another
+        // rate); a lost buffer is no reason to open it again
+        if matches!(e.kind(), cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::DeviceChanged | cpal::ErrorKind::StreamInvalidated) {
             failing.failed.store(true, Ordering::Relaxed);
         } else {
             eprintln!("audio input: {}", e);
@@ -256,19 +276,19 @@ fn open(spec: &str, sink: &Arc<Sink>) -> Result<Opened<cpal::Stream>, String> {
     let stream = match config.sample_format() {
         cpal::SampleFormat::F32 => {
             let pick = pick.clone();
-            device.build_input_stream(&stream_config, move |data: &[f32], _| {
+            device.build_input_stream(stream_config.clone(), move |data: &[f32], _| {
                 push.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c]).sum::<f32>() / pick.len() as f32));
             }, err, None)
         }
         cpal::SampleFormat::I16 => {
             let pick = pick.clone();
-            device.build_input_stream(&stream_config, move |data: &[i16], _| {
+            device.build_input_stream(stream_config.clone(), move |data: &[i16], _| {
                 push.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 32768.0).sum::<f32>() / pick.len() as f32));
             }, err, None)
         }
         cpal::SampleFormat::I32 => {
             let pick = pick.clone();
-            device.build_input_stream(&stream_config, move |data: &[i32], _| {
+            device.build_input_stream(stream_config.clone(), move |data: &[i32], _| {
                 push.push(data.chunks(n_ch).map(|f| pick.iter().map(|c| f[*c] as f32 / 2147483648.0).sum::<f32>() / pick.len() as f32));
             }, err, None)
         }
@@ -276,17 +296,17 @@ fn open(spec: &str, sink: &Arc<Sink>) -> Result<Opened<cpal::Stream>, String> {
     }
     .map_err(|e| e.to_string())?;
     stream.play().map_err(|e| e.to_string())?;
-    let name = device.name().unwrap_or_default();
-    let what = format!("{} ({} Hz, {} of {} channels)", name, config.sample_rate().0, pick.len(), n_ch);
-    Ok((stream, config.sample_rate().0 as f64, what))
+    let name = name_of(&device);
+    let what = format!("{} ({} Hz, {} of {} channels)", name, config.sample_rate(), pick.len(), n_ch);
+    Ok((stream, config.sample_rate() as f64, what))
 }
 
 pub fn list() -> Result<(), String> {
     let host = cpal::default_host();
-    let default = host.default_input_device().and_then(|d| d.name().ok());
+    let default = host.default_input_device().map(|d| name_of(&d));
     for d in host.input_devices().map_err(|e| e.to_string())? {
-        let name = d.name().unwrap_or_default();
-        let cfg = d.default_input_config().map(|c| format!("{} channels, {} Hz", c.channels(), c.sample_rate().0)).unwrap_or_else(|e| e.to_string());
+        let name = name_of(&d);
+        let cfg = d.default_input_config().map(|c| format!("{} channels, {} Hz", c.channels(), c.sample_rate())).unwrap_or_else(|e| e.to_string());
         println!("{}{}  ({})", name, if Some(&name) == default.as_ref() { "  [default]" } else { "" }, cfg);
     }
     Ok(())
@@ -295,7 +315,7 @@ pub fn list() -> Result<(), String> {
 /// The inputs of this computer: name, channels.
 pub fn devices() -> Vec<(String, u16)> {
     let Ok(all) = cpal::default_host().input_devices() else { return vec![] };
-    all.filter_map(|d| Some((d.name().ok()?, d.default_input_config().ok()?.channels()))).collect()
+    all.filter_map(|d| Some((d.description().ok()?.name().to_string(), d.default_input_config().ok()?.channels()))).collect()
 }
 
 /// Devices open only once this is set (a live program); until then `input` gives None and readers analyse silence,
@@ -315,7 +335,8 @@ static SELECTED: Mutex<Option<String>> = Mutex::new(None);
 fn opened<'a>(all: &'a mut HashMap<String, Arc<AudioIn>>, spec: &str) -> Result<&'a Arc<AudioIn>, String> {
     if !all.contains_key(spec) {
         let of = spec.to_string();
-        all.insert(spec.to_string(), AudioIn::start(of.clone(), WATCH, move |sink| open(&of, sink))?);
+        let known = OnceLock::new();
+        all.insert(spec.to_string(), AudioIn::start(of.clone(), WATCH, move |sink| open(&of, &known, sink))?);
     }
     Ok(&all[spec])
 }
