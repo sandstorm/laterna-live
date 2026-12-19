@@ -16,6 +16,7 @@ use super::frames::Frames;
 use super::me::Me;
 use super::outputs::{OutSurface, RoutePhase};
 
+/// How an ME runs, besides its `MeSpec`.
 pub struct MeSettings {
     pub rate: f64,
     /// starts with automix on
@@ -31,6 +32,7 @@ pub struct MeSettings {
     pub reader: usize,
 }
 
+/// What the switcher tells an ME.
 pub enum Cmd {
     Me(MeCommand),
     /// a scene was saved in the editor: its id ("pgm:" first: reload it on air too)
@@ -49,13 +51,14 @@ pub enum Cmd {
     Quit,
 }
 
+/// The switcher's side of an ME's thread; dropping it ends the thread.
 pub struct MeHandle {
     pub name: String,
     pub frames: Arc<Frames>,
     /// what the ME does, swapped whole once a frame (`view`)
     pub(crate) views: Arc<ArcSwap<MeView>>,
     pub window: Option<(Option<usize>, bool)>,
-    tx: Sender<Cmd>,
+    commands: Sender<Cmd>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -65,53 +68,55 @@ impl MeHandle {
         self.views.load_full()
     }
 
-    pub fn send(&self, c: Cmd) {
-        let _ = self.tx.send(c);
+    pub fn send(&self, command: Cmd) {
+        let _ = self.commands.send(command);
     }
-    /// for another thread (one that applies routings)
+    /// For another thread (one that applies routings).
     pub fn sender(&self) -> Sender<Cmd> {
-        self.tx.clone()
+        self.commands.clone()
     }
 }
 
 impl Drop for MeHandle {
     fn drop(&mut self) {
-        let _ = self.tx.send(Cmd::Quit);
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
+        let _ = self.commands.send(Cmd::Quit);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
         }
     }
 }
 
 /// Starts the ME thread; returns once its context, outputs and frame textures exist (or failed).
 pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>) -> Result<MeHandle, String> {
-    let (tx, rx) = channel();
-    let (ready_tx, ready_rx) = channel::<Result<Arc<Frames>, String>>();
+    let (commands, received) = channel();
+    let (ready, wait_ready) = channel::<Result<Arc<Frames>, String>>();
     let views = Arc::new(ArcSwap::from_pointee(MeView::default()));
     let (name, window) = (spec.name.clone(), spec.window);
-    let views2 = views.clone();
+    let thread_views = views.clone();
     let thread = std::thread::Builder::new()
         .name(format!("ME {}", spec.name))
         .spawn(move || {
-            let guard = gl::serial();
-            let me = Me::new(spec, group, settings, make_outputs, views2);
-            if guard.is_some() {
-                if let Ok(b) = &me {
-                    b.gl.release_current();
-                }
-            }
-            drop(guard);
-            let mut me = match me {
-                Ok(b) => b,
+            let mut me = match make_me(spec, group, settings, make_outputs, thread_views) {
+                Ok(me) => me,
                 Err(e) => {
-                    let _ = ready_tx.send(Err(e));
+                    let _ = ready.send(Err(e));
                     return;
                 }
             };
-            let _ = ready_tx.send(Ok(me.frames.clone()));
-            me.run(rx);
+            let _ = ready.send(Ok(me.frames.clone()));
+            me.run(received);
         })
         .map_err(|e| e.to_string())?;
-    let frames = ready_rx.recv().map_err(|_| format!("ME {}: thread ended", name))??;
-    Ok(MeHandle { name, frames, views, window, tx, thread: Some(thread) })
+    let frames = wait_ready.recv().map_err(|_| format!("ME {}: thread ended", name))??;
+    Ok(MeHandle { name, frames, views, window, commands, thread: Some(thread) })
+}
+
+/// The ME, made in a GL turn; with serialized GL its context is current only during a turn.
+fn make_me(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>, views: Arc<ArcSwap<MeView>>) -> Result<Me, String> {
+    let guard = gl::serial();
+    let me = Me::new(spec, group, settings, make_outputs, views)?;
+    if guard.is_some() {
+        me.gl.release_current();
+    }
+    Ok(me)
 }

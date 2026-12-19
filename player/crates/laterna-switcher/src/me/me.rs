@@ -29,9 +29,9 @@ use super::pacing::Pacing;
 use super::program::{Dest, Program};
 
 /// Bilinear filtering, for a texture that is drawn scaled.
-fn linear(g: &gl::Gl, tex: GLuint) {
+fn linear(g: &gl::Gl, texture: GLuint) {
     unsafe {
-        (g.BindTexture)(gl::TEXTURE_2D, tex);
+        (g.BindTexture)(gl::TEXTURE_2D, texture);
         (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::LINEAR);
         (g.TexParameteri)(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl::LINEAR);
         (g.BindTexture)(gl::TEXTURE_2D, 0);
@@ -39,13 +39,25 @@ fn linear(g: &gl::Gl, tex: GLuint) {
 }
 
 /// An ME's frame size: its "width" / "height", else the size its outputs need (a DeckLink mode), else 1920x1080.
-fn frame_size(c: &MeConfig, mut needed: impl Iterator<Item = (i32, i32)>) -> Result<(i32, i32), String> {
+fn frame_size(config: &MeConfig, mut needed: impl Iterator<Item = (i32, i32)>) -> Result<(i32, i32), String> {
     let first = needed.next();
-    if let Some(other) = needed.find(|s| Some(*s) != first) {
+    if let Some(other) = needed.find(|size| Some(*size) != first) {
         return Err(format!("outputs need different frame sizes: {:?} and {:?}", first.unwrap(), other));
     }
-    let (dw, dh) = first.unwrap_or((1920, 1080));
-    Ok((c.width.unwrap_or(dw), c.height.unwrap_or(dh)))
+    let (width, height) = first.unwrap_or((1920, 1080));
+    Ok((config.width.unwrap_or(width), config.height.unwrap_or(height)))
+}
+
+/// A program and a preview tile per frame of the ring, at the tile size, drawn scaled.
+fn make_tiles(g: &gl::Gl, (width, height): (i32, i32)) -> Result<Vec<(RenderTarget, RenderTarget)>, String> {
+    let mut tiles = vec![];
+    for _ in 0..RING {
+        let (program, preview) = (RenderTarget::new(g, width, height)?, RenderTarget::new(g, width, height)?);
+        linear(g, program.texture);
+        linear(g, preview.texture);
+        tiles.push((program, preview));
+    }
+    Ok(tiles)
 }
 
 /// Frames in a row an ME may crash in before it stops.
@@ -91,7 +103,7 @@ pub(super) struct Me {
 }
 
 impl Me {
-    pub(super) fn new(spec: MeSpec, group: ShareGroup, s: MeSettings, make_outputs: Arc<dyn OutputFactory>, views: Arc<ArcSwap<MeView>>) -> Result<Me, String> {
+    pub(super) fn new(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>, views: Arc<ArcSwap<MeView>>) -> Result<Me, String> {
         // the outputs first: a DeckLink mode decides the frame size
         let outputs = MeOutputs::open(&spec.name, &spec.routes, make_outputs);
         let feeds = Feeds::new(&spec.routes);
@@ -100,31 +112,23 @@ impl Me {
         let group = gl.share_group();
         let mixer = Mixer::new(&gl.gl)?;
         let (tex_w, tex_h) = tile_size(width, height);
-        let mut tiles = vec![];
-        for _ in 0..RING {
-            tiles.push((RenderTarget::new(&gl.gl, tex_w, tex_h)?, RenderTarget::new(&gl.gl, tex_w, tex_h)?));
-        }
-        for (a, b) in &tiles {
-            for t in [a, b] {
-                linear(&gl.gl, t.texture);
-            }
-        }
+        let tiles = make_tiles(&gl.gl, (tex_w, tex_h))?;
         let pvw_full = RenderTarget::new(&gl.gl, width, height)?;
         let textures = std::array::from_fn(|i| (tiles[i].0.texture, tiles[i].1.texture));
         unsafe { (gl.gl.Finish)() };
         let health = Health::new(&gl);
         let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, ring: FrameRing::default(), mark: health.progress() });
-        let pacing = Pacing::new(s.clock, s.master, s.fps, outputs.frame_rate(), s.vsync);
+        let pacing = Pacing::new(settings.clock, settings.master, settings.fps, outputs.frame_rate(), settings.vsync);
         let keys = spec.config.keys.unwrap_or(2);
-        let scenes = s.show.catalog.scenes();
-        let per_frame = s.show.state.per_frame();
-        let mut b = Me {
-            program: Program::new(s.rate),
+        let scenes = settings.show.catalog.scenes();
+        let per_frame = settings.show.state.per_frame();
+        let mut me = Me {
+            program: Program::new(settings.rate),
             keys: (0..keys).map(|_| KeyLayer::default()).collect(),
-            show: s.show,
+            show: settings.show,
             scenes,
             per_frame,
-            reader: s.reader,
+            reader: settings.reader,
             group,
             mixer,
             tiles,
@@ -134,7 +138,7 @@ impl Me {
             feeds,
             health,
             pacing,
-            automix: s.automix.then(|| Automix::new(automix::BEATS, false)),
+            automix: settings.automix.then(|| Automix::new(automix::BEATS, false)),
             recent: Default::default(),
             brightness: 1.0,
             tile: 0,
@@ -147,9 +151,9 @@ impl Me {
             views,
             frame: 0,
         };
-        log::info!("{}: {}x{} on {}", b.name, width, height, b.gl.gl.string(gl::RENDERER));
-        b.power_up();
-        Ok(b)
+        log::info!("{}: {}x{} on {}", me.name, width, height, me.gl.gl.string(gl::RENDERER));
+        me.power_up();
+        Ok(me)
     }
 
     /// Program and preview as they were when the show last ran. The first time (or if those scenes are gone): black
@@ -158,31 +162,31 @@ impl Me {
         if let Some((pgm, pvw)) = self.show.state.last_on(&self.name) {
             // the program first: it lands first, so a scene on both is one running copy
             for (id, dest) in [(pgm, Dest::Pgm), (pvw, Dest::Pvw { reloaded: false })] {
-                if let Some(i) = id.and_then(|id| self.index_of(&id)) {
-                    self.load(i, dest, false);
+                if let Some(index) = id.and_then(|id| self.index_of(&id)) {
+                    self.load(index, dest, false);
                 }
             }
         }
         if self.program.loading.is_empty() {
-            self.cue(self.scenes.iter().position(|e| !self.per_frame.is_key(&e.id)).unwrap_or(0));
+            self.cue(self.scenes.iter().position(|scene| !self.per_frame.is_key(&scene.id)).unwrap_or(0));
         }
     }
 
     pub(super) fn index_of(&self, id: &str) -> Option<usize> {
-        self.scenes.iter().position(|e| e.id == id)
+        self.scenes.iter().position(|scene| scene.id == id)
     }
 
     /// Every source this ME shows or has ready: program, preview, the keys'.
     pub(super) fn sources(&self) -> impl Iterator<Item = &Arc<SourceThread>> {
-        [&self.program.pgm, &self.program.pvw].into_iter().flatten().chain(self.keys.iter().filter_map(|d| d.src.as_ref()))
+        [&self.program.pgm, &self.program.pvw].into_iter().flatten().chain(self.keys.iter().filter_map(|key| key.src.as_ref()))
     }
 
     /// The end: the sources first (their threads need GL turns to free their objects), then this context's.
     pub(super) fn close(&mut self) {
         drop(self.program.pgm.take());
         drop(self.program.pvw.take());
-        for d in self.keys.iter_mut() {
-            drop(d.src.take());
+        for key in self.keys.iter_mut() {
+            drop(key.src.take());
         }
         // the multiview lets go of this ME's frames before their textures go
         self.frames.ring.close();
@@ -193,9 +197,9 @@ impl Me {
         self.outputs.close(&self.gl);
         self.feeds.delete(&self.gl.gl);
         self.frames.ring.delete(&self.gl.gl);
-        for (a, b) in self.tiles.drain(..) {
-            a.delete(&self.gl.gl);
-            b.delete(&self.gl.gl);
+        for (program, preview) in self.tiles.drain(..) {
+            program.delete(&self.gl.gl);
+            preview.delete(&self.gl.gl);
         }
         self.pvw_full.delete(&self.gl.gl);
         self.mixer.delete(&self.gl.gl);
@@ -204,7 +208,7 @@ impl Me {
 
 /// `src` is the scene `name`, and running: a crashed or stuck one is loaded again when it is asked for.
 pub(super) fn runs(src: &Option<Arc<SourceThread>>, name: &str) -> bool {
-    src.as_ref().is_some_and(|s| s.name == name && s.healthy())
+    src.as_ref().is_some_and(|source| source.name == name && source.healthy())
 }
 
 /// The sources' frames taken for this frame (released at its end).

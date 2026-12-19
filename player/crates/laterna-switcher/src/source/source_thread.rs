@@ -43,14 +43,13 @@ impl SourceThread {
     /// Starts loading on a new thread (returns at once; see `status`).
     pub fn spawn(spec: SourceSpec, group: ShareGroup) -> Result<SourceThread, String> {
         let shared = Arc::new(ThreadLink { state: Mutex::new(SourceState::new(spec.held)), wake: Condvar::new(), frames: FrameRing::default() });
-        let (sh, name, scale) = (shared.clone(), spec.name.clone(), spec.scale);
+        let (link, name, scale) = (shared.clone(), spec.name.clone(), spec.scale);
         let thread = std::thread::Builder::new()
             .name(format!("source {}", name))
             .stack_size(thread::STACK)
             .spawn(move || {
-                let r = catch(|| thread::run(&sh, &spec, group));
-                if let Err(e) = r.and_then(|r| r) {
-                    sh.state.lock().status = Status::Failed(e);
+                if let Err(e) = catch(|| thread::run(&link, &spec, group)).and_then(|ran| ran) {
+                    link.state.lock().status = Status::Failed(e);
                 }
             })
             .map_err(|e| e.to_string())?;
@@ -89,34 +88,35 @@ impl SourceThread {
 
     /// Asks for the next frame (`cap`: how often the scene renders).
     pub fn tick(&self, tick: Tick, cap: FrameRateCap) {
-        let mut s = self.state();
-        if tick.n != s.tick.n {
-            let runs = s.status == Status::Ready && !s.held && cap.fps <= 0.0;
-            s.missed += (s.fresh && runs) as u64;
-            s.fresh = true;
+        let mut state = self.state();
+        if tick.n != state.tick.n {
+            let renders_every_tick = state.status == Status::Ready && !state.held && cap.fps <= 0.0;
+            // the tick before was not begun yet
+            state.missed += (state.fresh && renders_every_tick) as u64;
+            state.fresh = true;
         }
-        s.tick = tick;
-        s.cap = cap;
+        state.tick = tick;
+        state.cap = cap;
         self.shared.wake.notify_all();
     }
 
     /// Sets the scene's number variable `name` before its next frame (a cables patch: patch.setVarValue).
-    pub fn set_var(&self, name: &str, v: f64) {
-        self.set_param(name, ParamValue::Float(v));
+    pub fn set_var(&self, name: &str, value: f64) {
+        self.set_param(name, ParamValue::Float(value));
     }
 
     /// Sets a control (or a cables patch's variable) before its next frame.
-    pub fn set_param(&self, name: &str, v: ParamValue) {
-        let mut s = self.state();
-        s.vars.retain(|(n, _)| n != name);
-        s.vars.push((name.to_string(), v));
+    pub fn set_param(&self, name: &str, value: ParamValue) {
+        let mut state = self.state();
+        state.vars.retain(|(set, _)| set != name);
+        state.vars.push((name.to_string(), value));
     }
 
     /// The values that follow the beat or the sound from its next frame on (all of them).
     pub fn set_follows(&self, beat: &Arc<Beat>, follows: Follows) {
-        let mut s = self.state();
-        s.follows = follows;
-        s.beat = Some(beat.clone());
+        let mut state = self.state();
+        state.follows = follows;
+        state.beat = Some(beat.clone());
     }
 
     /// Its controls (empty while loading).
@@ -131,30 +131,33 @@ impl SourceThread {
 
     /// Runs from now on with its time starting at 0 (a take of a held source, a hot cut, restart turned off).
     pub fn start(&self) {
-        let mut s = self.state();
-        s.held = false;
-        s.restart_clock = true;
+        let mut state = self.state();
+        state.held = false;
+        state.restart_clock = true;
         // its time starts with the next tick, not with one from before
-        s.tick = Tick::default();
-        s.fresh = false;
+        state.tick = Tick::default();
+        state.fresh = false;
         self.shared.wake.notify_all();
     }
 
     /// The newest frame's texture for ME `reader`, kept until `release` (the ME's frame); the ME's GPU waits for
     /// it to be complete (`g`: the ME's GL). None before the first one.
     pub fn acquire(&self, g: &Gl, reader: usize) -> Option<GLuint> {
-        let (i, _) = self.shared.frames.acquire(g, reader)?;
-        Some(self.state().textures[i])
+        let (ring_index, _) = self.shared.frames.acquire(g, reader)?;
+        Some(self.state().textures[ring_index])
     }
     /// ME `reader`'s reads of the acquired frame are issued.
     pub fn release(&self, g: &Gl, reader: usize) {
         self.shared.frames.release(g, reader);
     }
 
-    /// Its frame takes longer than STUCK (it may still end).
+    /// Its frame takes longer than STUCK (it may still end). A source loaded live (`laterna_source::Env`) ends
+    /// endless loops itself; a thread stuck anywhere else (a video, the GL driver) cannot be ended: its last frame
+    /// stays, and cueing the scene again loads a new copy. With serialized GL it can hold the GL turn, and then all
+    /// MEs wait for it.
     pub fn stuck(&self) -> bool {
-        let s = self.state();
-        s.status == Status::Ready && s.busy.is_some_and(|t| t.elapsed() > STUCK)
+        let state = self.state();
+        state.status == Status::Ready && state.busy.is_some_and(|since| since.elapsed() > STUCK)
     }
 
     /// Neither failed nor stuck: a use of the scene can share it (else it is loaded anew).
@@ -175,14 +178,15 @@ impl SourceThread {
     }
 }
 
+/// Ends the thread without waiting for it: it frees its GL objects and needs GL turns for that (`join_orphans`).
 impl Drop for SourceThread {
     fn drop(&mut self) {
         self.state().quit = true;
         self.shared.wake.notify_all();
-        if let Some(t) = self.thread.take() {
-            let mut o = ORPHANS.lock();
-            o.retain(|t| !t.is_finished());
-            o.push(t);
+        if let Some(thread) = self.thread.take() {
+            let mut orphans = ORPHANS.lock();
+            orphans.retain(|t| !t.is_finished());
+            orphans.push(thread);
         }
     }
 }

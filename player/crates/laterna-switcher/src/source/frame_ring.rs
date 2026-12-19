@@ -1,12 +1,7 @@
-//! A ring of four frames handed from one thread's GL context to others' (a source to the MEs that use it, an ME to the multiview),
-//! synchronized on the GPU only: the producer fences each frame it writes and the consumer's GPU waits for that
-//! fence before reading; the consumer fences its reads and the producer's GPU waits for that before writing the
-//! frame again. No glFinish: on ANGLE a thread blocked in GL holds the lock every context of the share group
-//! needs, so one waiting thread would stall all the others.
-//!
-//! The producer writes a frame that is neither the newest nor one being read; each consumer (a reader number: a
-//! source shared by two MEs has two) reads the newest. With every frame busy the producer skips that frame.
-//! Fences are waited on and deleted only under the mutex, so neither side deletes one the other is about to use.
+//! A ring of four frames handed from one thread's GL context to others' (a source to the MEs that use it, an ME to
+//! the multiview), synchronized on the GPU only: each side fences what it did and the other side's GPU waits for
+//! that fence. No glFinish: on ANGLE a thread blocked in GL holds the lock every context of the share group needs,
+//! so one waiting thread would stall all the others.
 
 use std::ffi::c_void;
 
@@ -45,6 +40,9 @@ impl Fence {
     }
 }
 
+/// The producer writes a frame that is neither the newest nor one being read; each consumer (a reader number: a
+/// source shared by two MEs has two) reads the newest. With every frame busy the producer skips that frame. Fences
+/// are waited on and deleted only under the mutex, so neither side deletes one the other is about to use.
 struct State {
     latest: Option<usize>,
     /// per reader: the frame it reads

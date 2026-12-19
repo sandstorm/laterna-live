@@ -1,5 +1,9 @@
 //! `Renderer`: a loaded source with its GL objects and where it is in time; renders a frame, blends between capped
 //! renders (`copy_out`), frees it all.
+//!
+//! A capped scene (`FrameRateCap`, per scene in the show's state) renders at most `fps` frames a second, e.g. a slow
+//! background at 2. Between its renders it holds the last frame or, with `blend`, crossfades from the render before
+//! to the newest over the interval (one interval behind): a cheap blend per tick instead of the whole scene.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -58,18 +62,18 @@ pub(super) struct Renderer {
 
 impl Renderer {
     /// The source of `spec` with its work target at the render size, the ring at the output size.
-    pub(super) fn load(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<Renderer, String> {
-        let (w, h) = spec.size;
-        let (rw, rh) = spec.scale.of(w, h);
-        let ctx = OffscreenGlContext::new_shared(&group, rw, rh)?;
+    pub(super) fn load(link: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<Renderer, String> {
+        let (width, height) = spec.size;
+        let (render_width, render_height) = spec.scale.of(width, height);
+        let ctx = OffscreenGlContext::new_shared(&group, render_width, render_height)?;
         let made = catch(|| -> Result<_, String> {
             let source = spec.loader.load(&ctx, &spec.file)?;
-            let work = RenderTarget::new(&ctx.gl, rw, rh)?;
-            let ring = (0..RING).map(|_| RenderTarget::new(&ctx.gl, w, h)).collect::<Result<Vec<_>, _>>()?;
+            let work = RenderTarget::new(&ctx.gl, render_width, render_height)?;
+            let ring = (0..RING).map(|_| RenderTarget::new(&ctx.gl, width, height)).collect::<Result<Vec<_>, _>>()?;
             Ok((source, work, ring))
         });
-        let (source, work, ring) = match made.and_then(|r| r) {
-            Ok(v) => v,
+        let (source, work, ring) = match made.and_then(|made| made) {
+            Ok(made) => made,
             Err(e) => {
                 ctx.destroy();
                 return Err(e);
@@ -78,16 +82,16 @@ impl Renderer {
         let gpu = GpuTimers::new(&ctx, 1);
         // values set before it loaded apply from its first frame
         let (vars, follows, beat) = {
-            let mut s = sh.state.lock();
-            (std::mem::take(&mut s.vars), s.follows.clone(), s.beat.clone())
+            let mut state = link.state.lock();
+            (std::mem::take(&mut state.vars), state.follows.clone(), state.beat.clone())
         };
         Ok(Renderer {
             ctx,
             source: Some(source),
             work,
             ring,
-            size: (w, h),
-            render: (rw, rh),
+            size: (width, height),
+            render: (render_width, render_height),
             dither: spec.scale.dither,
             blend: None,
             mid: None,
@@ -109,115 +113,143 @@ impl Renderer {
     }
 
     /// Waits for a tick it has not rendered (and that it is not held at); false: quit.
-    pub(super) fn next_tick(&mut self, sh: &ThreadLink) -> bool {
-        let mut s = sh.state.lock();
+    pub(super) fn next_tick(&mut self, link: &ThreadLink) -> bool {
+        let mut state = link.state.lock();
         loop {
-            if s.quit {
+            if state.quit {
                 return false;
             }
-            self.restart |= std::mem::take(&mut s.restart_clock);
-            if s.fresh && !s.held {
+            self.restart |= std::mem::take(&mut state.restart_clock);
+            if state.fresh && !state.held {
                 break;
             }
-            sh.wake.wait_for(&mut s, Duration::from_millis(200));
+            link.wake.wait_for(&mut state, Duration::from_millis(200));
         }
-        s.fresh = false;
-        self.tick = s.tick;
+        state.fresh = false;
+        self.tick = state.tick;
         if std::mem::take(&mut self.restart) {
             self.start = self.tick.at.plus(-1);
             // a capped scene shows its start at once
             self.rendered = None;
         }
-        self.cap = s.cap;
-        self.vars.append(&mut s.vars);
-        self.follows = s.follows.clone();
+        self.cap = state.cap;
+        self.vars.append(&mut state.vars);
+        self.follows = state.follows.clone();
         true
     }
 
     /// One tick: the source renders (unless capped and not due), its frame goes into the ring and is published.
-    pub(super) fn frame(&mut self, sh: &ThreadLink) -> Result<(), String> {
+    pub(super) fn frame(&mut self, link: &ThreadLink) -> Result<(), String> {
+        let interval = self.cap_interval();
         // capped: render once the interval is over (a little early rather than a tick late)
-        let interval = if self.cap.fps > 0.0 { 1.0 / self.cap.fps as f64 } else { 0.0 };
-        let since = self.rendered.map_or(f64::MAX, |r| self.tick.at.seconds_since(r));
-        let due = self.first || since >= interval * 0.95;
+        let due = self.first || self.since_rendered() >= interval * 0.95;
         if !due && !self.cap.blend {
             return Ok(());
         }
-        let t_turn = Instant::now();
+        let asked_for_turn = Instant::now();
         let turn = self.ctx.turn();
-        let turn_wait = t_turn.elapsed();
+        let turn_wait = asked_for_turn.elapsed();
         // every frame of the ring being read (MEs behind): skip this tick
-        let Some(i) = sh.frames.begin_write(&self.ctx.gl) else { return Ok(()) };
-        let t = Instant::now();
-        let cpu = thread_cpu();
-        sh.state.lock().busy = Some(t);
-        if let Some(gt) = self.gpu.as_mut() {
-            let mut out = [None];
-            gt.poll(&self.ctx.gl, &mut out);
-            if let Some(t) = out[0] {
-                self.meter.add_gpu(t);
-            }
-            if due {
-                gt.begin(0);
-            }
-        }
+        let Some(ring_index) = link.frames.begin_write(&self.ctx.gl) else { return Ok(()) };
+        let started = Instant::now();
+        let cpu_before = thread_cpu();
+        link.state.lock().busy = Some(started);
+        self.gpu_timer_begin(due);
         if due {
             self.draw()?;
             self.rendered = Some(self.tick.at);
         }
-        self.copy_out(i, due, interval)?;
-        if let Some(gt) = self.gpu.as_mut() {
-            gt.end(0);
+        self.copy_out(ring_index, due, interval)?;
+        if let Some(timers) = self.gpu.as_mut() {
+            timers.end(0);
         }
-        let g = &self.ctx.gl;
         if self.first {
             // before the ME can see the ring
-            sh.state.lock().textures = std::array::from_fn(|i| self.ring[i].texture);
+            link.state.lock().textures = std::array::from_fn(|i| self.ring[i].texture);
         }
-        sh.frames.publish(g, i, false);
+        link.frames.publish(&self.ctx.gl, ring_index, false);
         drop(turn);
-        let took = t.elapsed();
+        let took = started.elapsed();
         if due {
-            self.meter.add(took, thread_cpu().saturating_sub(cpu), turn_wait);
+            self.meter.add(took, thread_cpu().saturating_sub(cpu_before), turn_wait);
         }
-        let out = self.source.as_ref().and_then(|c| c.number("outSeconds")).filter(|n| *n > 0.0);
-        let mut s = sh.state.lock();
-        s.busy = None;
-        s.out_seconds = out;
-        if due {
-            s.took = took;
-        }
-        if let Some(c) = self.meter.window() {
-            s.cost = Some(c);
-        }
+        self.report(link, due.then_some(took));
         Ok(())
+    }
+
+    /// Seconds between two renders of a capped scene (0: every tick).
+    fn cap_interval(&self) -> f64 {
+        if self.cap.fps > 0.0 {
+            1.0 / self.cap.fps as f64
+        } else {
+            0.0
+        }
+    }
+
+    /// Seconds of the show clock since the last render (MAX: none yet).
+    fn since_rendered(&self) -> f64 {
+        self.rendered.map_or(f64::MAX, |rendered| self.tick.at.seconds_since(rendered))
+    }
+
+    /// Reads the GPU time of an earlier frame; times this one if it renders.
+    fn gpu_timer_begin(&mut self, due: bool) {
+        let Some(timers) = self.gpu.as_mut() else { return };
+        let mut finished = [None];
+        timers.poll(&self.ctx.gl, &mut finished);
+        if let Some(gpu_time) = finished[0] {
+            self.meter.add_gpu(gpu_time);
+        }
+        if due {
+            timers.begin(0);
+        }
+    }
+
+    /// What the handle reads after a frame: not busy, the out animation's length, the render time (`took`: it
+    /// rendered), the last second's cost.
+    fn report(&mut self, link: &ThreadLink, took: Option<Duration>) {
+        let out_seconds = self.source.as_ref().and_then(|source| source.number("outSeconds")).filter(|n| *n > 0.0);
+        let cost = self.meter.window();
+        let mut state = link.state.lock();
+        state.busy = None;
+        state.out_seconds = out_seconds;
+        if let Some(took) = took {
+            state.took = took;
+        }
+        if cost.is_some() {
+            state.cost = cost;
+        }
     }
 
     /// The source renders its frame into `work`, with the values set since and those that follow the beat.
     fn draw(&mut self) -> Result<(), String> {
         let time = if self.first { 0.0 } else { self.tick.at.seconds_since(self.start).max(0.0) };
-        let (level, source) = (&mut self.level, self.source.as_mut().expect("loaded"));
-        self.vars.retain(|(n, v)| {
-            if n == AUDIO {
-                *level = v.as_f64().unwrap_or(1.0);
-                source.set_audio_level(*level as f32);
-            }
-            n != AUDIO
-        });
-        if let Some(b) = self.beat.as_ref().filter(|_| !self.follows.is_empty()) {
-            let d = b.time() - self.tick.seconds();
-            let a = self.ahead.map_or(d, |a| if (d - a).abs() > 0.2 { d } else { a + 0.05 * (d - a) });
-            self.ahead = Some(a);
-            let now = b.now(self.tick.seconds() + a);
-            self.vars.extend(self.follows.iter().map(|(n, f)| (n.clone(), follow_value(f, n, &now, self.level))));
-        }
+        self.take_audio_level();
+        self.add_follow_values();
         let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
         catch(|| {
-            for (n, v) in vars.drain(..) {
-                source.set_param(&n, &v);
+            for (name, value) in vars.drain(..) {
+                source.set_param(&name, &value);
             }
             source.frame(time, fbo);
         })
+    }
+
+    /// `AUDIO` among the values set: how strongly the beat and the sound move the scene, kept and passed on.
+    fn take_audio_level(&mut self) {
+        let Some(at) = self.vars.iter().rposition(|(name, _)| name == AUDIO) else { return };
+        self.level = self.vars[at].1.as_f64().unwrap_or(1.0);
+        self.vars.retain(|(name, _)| name != AUDIO);
+        self.source.as_mut().expect("loaded").set_audio_level(self.level as f32);
+    }
+
+    /// The values that follow the beat or the sound, at this frame's beat position.
+    fn add_follow_values(&mut self) {
+        let Some(beat) = self.beat.as_ref().filter(|_| !self.follows.is_empty()) else { return };
+        let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds());
+        self.ahead = Some(ahead);
+        let now = beat.now(self.tick.seconds() + ahead);
+        let level = self.level;
+        self.vars.extend(self.follows.iter().map(|(name, follow)| (name.clone(), follow_value(follow, name, &now, level))));
     }
 
     /// Frees what the source holds (in a turn; a crash in it is left out).
@@ -228,29 +260,38 @@ impl Renderer {
     }
 
     /// Frees what this source made (textures are shared: they would outlive the context).
-    pub(super) fn free(mut self, sh: &ThreadLink) {
+    pub(super) fn free(mut self, link: &ThreadLink) {
         let turn = self.ctx.turn();
         if turn.is_none() {
             self.ctx.make_current_surfaceless();
         }
         drop(self.source.take());
         let g = &self.ctx.gl;
-        if let Some(gt) = self.gpu.as_mut() {
-            gt.delete();
+        if let Some(timers) = self.gpu.as_mut() {
+            timers.delete();
         }
-        sh.frames.delete(g);
+        link.frames.delete(g);
         self.work.delete(g);
-        if let Some((a, b)) = self.blend.take() {
-            a.delete(g);
-            b.delete(g);
+        if let Some((previous, newest)) = self.blend.take() {
+            previous.delete(g);
+            newest.delete(g);
         }
-        for t in self.mid.take().into_iter().chain(std::mem::take(&mut self.ring)) {
-            t.delete(g);
+        for target in self.mid.take().into_iter().chain(std::mem::take(&mut self.ring)) {
+            target.delete(g);
         }
-        if let Some(m) = self.mixer.take() {
-            m.delete(g);
+        if let Some(mixer) = self.mixer.take() {
+            mixer.delete(g);
         }
         self.ctx.destroy();
         drop(turn);
+    }
+}
+
+/// The beat's time minus the show clock's, smoothed: the show clock is even, the moment a frame gets to render is
+/// not. A jump of more than 0.2 s is taken at once.
+fn smoothed_ahead(before: Option<f64>, measured: f64) -> f64 {
+    match before {
+        Some(before) if (measured - before).abs() <= 0.2 => before + 0.05 * (measured - before),
+        _ => measured,
     }
 }

@@ -131,19 +131,19 @@ impl KeyState {
         if self.on || self.level > 0.0 {
             self.aired = true;
         }
-        if let Some((t, secs)) = self.out {
-            if now.duration_since(t).as_secs_f64() >= secs {
+        if let Some((started, secs)) = self.out {
+            if now.duration_since(started).as_secs_f64() >= secs {
                 self.out = None;
                 self.level = 0.0;
             }
         }
-        if let Some((t, from, to, secs)) = self.fade {
-            let p = now.duration_since(t).as_secs_f64() / secs;
-            if p >= 1.0 {
+        if let Some((started, from, to, secs)) = self.fade {
+            let progress = now.duration_since(started).as_secs_f64() / secs;
+            if progress >= 1.0 {
                 self.level = to;
                 self.fade = None;
             } else {
-                self.level = from + (to - from) * p;
+                self.level = from + (to - from) * progress;
             }
         }
         let gone = self.aired && !self.on && self.level <= 0.0 && self.fade.is_none() && self.out.is_none() && !self.tie;

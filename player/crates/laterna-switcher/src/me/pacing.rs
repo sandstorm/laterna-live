@@ -14,6 +14,7 @@ use laterna_core::ports::DisplayRefreshes;
 use crate::clock::{Clock, FrameTime, Rate, Tick};
 use super::outputs::OutSurface;
 
+/// When the ME's next frame is due, and what paced the last one.
 pub struct Pacing {
     clock: Arc<Clock>,
     /// this ME advances the show clock (else it waits for its ticks)
@@ -22,10 +23,10 @@ pub struct Pacing {
     tick: Tick,
     /// frames a second, measured
     fps: f64,
-    /// the frame rate it aims at: an output's clock, else `fps_default`
-    fps_cfg: Rate,
+    /// the frame rate it aims at: an output's clock, else `show_rate`
+    target_rate: Rate,
     /// the show's (or the ME's own) frame rate
-    fps_default: Rate,
+    show_rate: Rate,
     /// an output (DeckLink) clocks the ME
     clocked: bool,
     /// the output window's swaps wait for the display
@@ -50,14 +51,14 @@ pub struct Pacing {
 }
 
 impl Pacing {
-    pub fn new(clock: Arc<Clock>, master: bool, fps_default: Rate, output_rate: Option<Rate>, vsync: bool) -> Pacing {
+    pub fn new(clock: Arc<Clock>, master: bool, show_rate: Rate, output_rate: Option<Rate>, vsync: bool) -> Pacing {
         Pacing {
             clock,
             master,
             tick: Tick::default(),
             fps: 0.0,
-            fps_cfg: output_rate.unwrap_or(fps_default),
-            fps_default,
+            target_rate: output_rate.unwrap_or(show_rate),
+            show_rate,
             clocked: output_rate.is_some(),
             vsync,
             swap_took: Duration::ZERO,
@@ -68,7 +69,7 @@ impl Pacing {
             link: None,
             link_again: None,
             last: Instant::now(),
-            paced: (Instant::now(), FrameTime::new(0, fps_default)),
+            paced: (Instant::now(), FrameTime::new(0, show_rate)),
         }
     }
 
@@ -84,7 +85,7 @@ impl Pacing {
 
     /// The frame rate it aims at: an output's clock, else the show's.
     pub fn target_fps(&self) -> Rate {
-        self.fps_cfg
+        self.target_rate
     }
 
     /// An output (DeckLink) clocks the ME.
@@ -114,13 +115,13 @@ impl Pacing {
 
     /// From one frame to the next at the frame rate.
     pub fn period(&self) -> Duration {
-        self.fps_cfg.period()
+        self.target_rate.period()
     }
 
     /// The show clock's tick for this frame: the master advances it, a follower waits for its next one (in time with
     /// the master).
     pub fn next_tick(&mut self) {
-        self.tick = if self.master { self.clock.advance(self.fps_cfg) } else { self.clock.wait_after(self.tick.n, self.fps_cfg) };
+        self.tick = if self.master { self.clock.advance(self.target_rate) } else { self.clock.wait_after(self.tick.n, self.target_rate) };
     }
 
     /// The time since the last frame, and the frames missed since: the display's refreshes without a new picture where
@@ -129,8 +130,14 @@ impl Pacing {
         let dt = self.last.elapsed();
         self.last = Instant::now();
         let pace = self.pace(window);
-        let missed = std::mem::take(&mut self.refreshes_missed);
-        let missed = if self.linked { missed } else if dt > pace.mul_f64(1.5) { ((dt.as_secs_f64() / pace.as_secs_f64()).round() as u32).saturating_sub(1).max(1) } else { 0 };
+        let refreshes_missed = std::mem::take(&mut self.refreshes_missed);
+        let missed = if self.linked {
+            refreshes_missed
+        } else if dt > pace.mul_f64(1.5) {
+            ((dt.as_secs_f64() / pace.as_secs_f64()).round() as u32).saturating_sub(1).max(1)
+        } else {
+            0
+        };
         (dt, missed)
     }
 
@@ -142,54 +149,54 @@ impl Pacing {
     /// From one frame to the next: the display's refreshes if its window sets the pace, else the frame rate.
     pub fn pace(&self, window: Option<&OutSurface>) -> Duration {
         match window {
-            Some(w) if w.hz() > 0.0 && self.vsynced(window) => Duration::from_secs_f64(w.interval(self.fps_cfg) as f64 / w.hz()),
+            Some(window_surface) if window_surface.hz() > 0.0 && self.vsynced(window) => Duration::from_secs_f64(window_surface.interval(self.target_rate) as f64 / window_surface.hz()),
             _ => self.period(),
         }
     }
 
     /// The output window's display does not refresh a whole number of times per frame (None: it does, or none).
     pub fn wrong_hz(&self, window: Option<&OutSurface>) -> Option<f64> {
-        window.map(|w| w.hz()).filter(|hz| *hz > 0.0 && !self.clocked && refreshes(*hz, self.fps_cfg).is_none())
+        window.map(OutSurface::hz).filter(|hz| *hz > 0.0 && !self.clocked && refreshes(*hz, self.target_rate).is_none())
     }
 
     /// The same, where the window does not set the pace itself (a window that does is even at any rate).
     pub fn uneven_hz(&self, window: Option<&OutSurface>) -> Option<f64> {
-        window.map(|w| w.hz()).filter(|hz| *hz > 0.0 && !self.vsynced(window) && refreshes(*hz, self.fps_cfg).is_none())
+        window.map(OutSurface::hz).filter(|hz| *hz > 0.0 && !self.vsynced(window) && refreshes(*hz, self.target_rate).is_none())
     }
 
     /// After the frame: the master waits until its next one is due, unless an output or the display paced it
     /// already; a follower waits for the clock's next tick instead (at the start of its next frame).
     pub fn wait(&mut self, window: Option<&OutSurface>) {
         if !self.master || self.clocked || self.vsynced(window) {
-            self.paced = (Instant::now(), FrameTime::new(0, self.fps_cfg));
+            self.paced = (Instant::now(), FrameTime::new(0, self.target_rate));
             return;
         }
         let now = Instant::now();
         // (another rate: from now on)
-        let (start, frames) = if self.paced.1.rate == self.fps_cfg { self.paced } else { (now, FrameTime::new(0, self.fps_cfg)) };
+        let (start, frames) = if self.paced.1.rate == self.target_rate { self.paced } else { (now, FrameTime::new(0, self.target_rate)) };
         let frames = frames.plus(1);
         let next = start + frames.since_zero();
         self.paced = (start, frames);
         if next > now {
             std::thread::sleep(next - now);
-        } else if now - next > self.fps_cfg.period() {
+        } else if now - next > self.target_rate.period() {
             // too far behind: start over instead of rushing frames
-            self.paced = (now, FrameTime::new(0, self.fps_cfg));
+            self.paced = (now, FrameTime::new(0, self.target_rate));
         }
     }
 
     /// Another frame rate for the show (an output with a clock keeps its own).
     pub fn set_fps(&mut self, fps: Rate) {
-        self.fps_default = fps;
+        self.show_rate = fps;
         if !self.clocked {
-            self.fps_cfg = fps;
+            self.target_rate = fps;
         }
     }
 
     /// The outputs changed: `rate` is that of one with its own clock; `kept_card`: a failed card's rate stays.
     pub fn follow(&mut self, rate: Option<Rate>, kept_card: bool) {
         self.clocked = rate.is_some();
-        self.fps_cfg = rate.or(kept_card.then_some(self.fps_cfg)).unwrap_or(self.fps_default);
+        self.target_rate = rate.or(kept_card.then_some(self.target_rate)).unwrap_or(self.show_rate);
     }
 
     /// The output window was shown or hidden: what was known of its display is not.
@@ -203,57 +210,58 @@ impl Pacing {
     /// Presents framebuffer `fbo` (`size`) in the output window. The display's refresh is waited for first where
     /// that is possible; the swap (which would hold ANGLE's lock while it waits, and so every scene) then finds a free
     /// buffer.
-    pub fn swap(&mut self, gl: &OffscreenGlContext, win: &OutSurface, fbo: GLuint, (w, h): (i32, i32)) -> Result<(), String> {
-        let t = Instant::now();
-        self.linked = self.vsync && !self.clocked && self.wait_refresh(win);
+    pub fn swap(&mut self, gl: &OffscreenGlContext, window: &OutSurface, fbo: GLuint, (width, height): (i32, i32)) -> Result<(), String> {
+        let started = Instant::now();
+        self.linked = self.vsync && !self.clocked && self.wait_refresh(window);
         if self.linked && !self.swap_delay.delay().is_zero() {
             gl::without_turn(|| std::thread::sleep(self.swap_delay.delay()));
         }
-        let swap = Instant::now();
-        let interval = if !self.vsync || self.clocked { 0 } else if self.linked { 1 } else { win.interval(self.fps_cfg) };
-        let (ww, wh) = win.size();
-        let res = gl.present_from(&win.surface, ww, wh, fbo, w, h, Some(interval));
-        self.swap_took = t.elapsed();
+        let swap_started = Instant::now();
+        let interval = if !self.vsync || self.clocked { 0 } else if self.linked { 1 } else { window.interval(self.target_rate) };
+        let (window_width, window_height) = window.size();
+        let result = gl.present_from(&window.surface, window_width, window_height, fbo, width, height, Some(interval));
+        self.swap_took = started.elapsed();
         if self.linked {
-            let waited = swap.elapsed();
+            let waited = swap_started.elapsed();
             self.swap_worst = self.swap_worst.max(waited);
-            self.swap_delay.swapped(waited, Duration::from_secs_f64(1.0 / Some(win.hz()).filter(|hz| *hz > 0.0).unwrap_or(60.0)));
+            let refresh = Duration::from_secs_f64(1.0 / Some(window.hz()).filter(|hz| *hz > 0.0).unwrap_or(60.0));
+            self.swap_delay.swapped(waited, refresh);
         }
-        if res.is_err() {
+        if result.is_err() {
             // no swap paces the next frame
             self.swap_took = Duration::ZERO;
         }
-        res
+        result
     }
 
     /// Waits for the refresh the next frame is for; false: not possible here (the swap has to wait).
-    fn wait_refresh(&mut self, win: &OutSurface) -> bool {
-        let Some((id, open)) = win.refreshes() else { return false };
-        if self.link_again.is_some_and(|t| Instant::now() < t) {
+    fn wait_refresh(&mut self, window: &OutSurface) -> bool {
+        let Some((display, open)) = window.refreshes() else { return false };
+        if self.link_again.is_some_and(|again| Instant::now() < again) {
             return false;
         }
-        if self.link.as_ref().is_none_or(|l| l.0 != id) {
+        if self.link.as_ref().is_none_or(|(linked, _)| *linked != display) {
             self.link = None;
-            self.link = open(id).map(|l| (id, l));
+            self.link = open(display).map(|refreshes| (display, refreshes));
         }
-        let n = win.interval(self.fps_cfg) as u64;
-        let more = self.link.as_mut().and_then(|l| gl::without_turn(|| l.1.wait(n)));
+        let per_frame = window.interval(self.target_rate) as u64;
+        let extra = self.link.as_mut().and_then(|(_, refreshes)| gl::without_turn(|| refreshes.wait(per_frame)));
         self.link_again = None;
-        if let Some(more) = more {
-            self.refreshes_missed = more.div_ceil(n.max(1)) as u32;
+        if let Some(extra) = extra {
+            self.refreshes_missed = extra.div_ceil(per_frame.max(1)) as u32;
         } else {
             self.link = None;
             self.link_again = Some(Instant::now() + Duration::from_secs(2));
         }
-        more.is_some()
+        extra.is_some()
     }
 }
 
 /// How many refreshes a frame lasts, if it is a whole number (59.94 Hz counts as 60).
 pub fn refreshes(hz: f64, rate: Rate) -> Option<u32> {
     let fps = rate.fps();
-    let n = (hz / fps).round();
-    (n >= 1.0 && (hz - n * fps).abs() <= 0.1 * n).then_some(n as u32)
+    let per_frame = (hz / fps).round();
+    (per_frame >= 1.0 && (hz - per_frame * fps).abs() <= 0.1 * per_frame).then_some(per_frame as u32)
 }
 
 #[cfg(test)]
@@ -267,13 +275,13 @@ mod tests {
     #[test]
     fn a_card_sets_the_rate_and_keeps_it_while_down() {
         let mut p = Pacing::new(Default::default(), true, r(60), Some(r(50)), false);
-        assert_eq!((p.fps_cfg, p.clocked), (r(50), true));
+        assert_eq!((p.target_rate, p.clocked), (r(50), true));
         p.set_fps(r(30));
-        assert_eq!(p.fps_cfg, r(50), "the card's clock stays");
+        assert_eq!(p.target_rate, r(50), "the card's clock stays");
         p.follow(None, true);
-        assert_eq!((p.fps_cfg, p.clocked), (r(50), false), "a failed card's rate stays");
+        assert_eq!((p.target_rate, p.clocked), (r(50), false), "a failed card's rate stays");
         p.follow(None, false);
-        assert_eq!(p.fps_cfg, r(30));
+        assert_eq!(p.target_rate, r(30));
     }
 
     #[test]

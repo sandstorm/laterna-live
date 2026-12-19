@@ -1,6 +1,6 @@
-//! Automix: an ME that runs itself, on the beat. It cues another background, takes it on the one of every n-th beat (a CUT, every
-//! other time an AUTO that ends there), and at once when the bass comes back after a break. Without a tempo it counts as if
-//! at 120 BPM. This is only when to do what; the ME picks the background and does it.
+//! Automix: an ME that runs itself, on the beat. It cues another background, takes it on the one of every n-th beat
+//! (a CUT, every other time an AUTO that ends there), and at once when the bass comes back after a break. Without a
+//! tempo it counts as if at 120 BPM. `Automix` is only when to do what; the ME picks the background and does it.
 
 /// What the mixer sees now.
 #[derive(Clone, Copy)]
@@ -21,6 +21,7 @@ pub struct Sees {
     pub rate: f64,
 }
 
+/// What automix does next.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Move {
     /// another background to preview
@@ -32,6 +33,7 @@ pub enum Move {
 /// A break: no bass for this many beats. The background on air stays at least as long.
 const BREAK: f64 = 4.0;
 
+/// When automix cues and takes.
 pub struct Automix {
     /// beats between two takes
     every: u16,
@@ -87,25 +89,26 @@ impl Automix {
         self.takes += 1;
     }
 
-    pub fn step(&mut self, s: Sees) -> Option<Move> {
-        let (beat, bpm) = s.beat.unwrap_or((s.secs * 2.0, 120.0));
+    /// What to do at this frame, given what the mixer sees.
+    pub fn step(&mut self, sees: Sees) -> Option<Move> {
+        let (beat, bpm) = sees.beat.unwrap_or((sees.secs * 2.0, 120.0));
         let last = std::mem::replace(&mut self.beat, beat);
         if !((-0.5..2.0).contains(&(beat - last))) {
             // the first time, or the count jumped (a tempo came or went, "1 = now"): from here on
             self.stretch = self.stretch_of(beat);
             self.taken = if self.takes == 0 { f64::NEG_INFINITY } else { beat };
             self.hit = None;
-            self.hits = s.hits;
+            self.hits = sees.hits;
             return None;
         }
         let on_beat = beat.floor() > last.floor();
-        let mut drop = false;
-        if s.hits != self.hits {
-            drop = self.hit.is_some_and(|h| beat - h >= BREAK);
-            self.hits = s.hits;
+        let mut bass_back = false;
+        if sees.hits != self.hits {
+            bass_back = self.hit.is_some_and(|hit| beat - hit >= BREAK);
+            self.hits = sees.hits;
             self.hit = Some(beat);
         }
-        if s.busy {
+        if sees.busy {
             return None;
         }
         // (the background that went off stays on preview for a moment: an operator may want it back)
@@ -113,13 +116,17 @@ impl Automix {
             self.cued = true;
             return Some(Move::Cue);
         }
-        if !self.cued || !s.ready {
+        if !self.cued || !sees.ready {
             return None;
         }
-        let lead = s.rate * bpm / 60.0;
-        let fades = self.takes % 2 == 1 && s.rate > 0.0 && lead < self.every as f64 / 2.0;
+        // an AUTO starts this many beats before the one it ends on
+        let lead = sees.rate * bpm / 60.0;
+        let fades = self.takes % 2 == 1 && sees.rate > 0.0 && lead < self.every as f64 / 2.0;
         let (now, ahead) = (self.stretch_of(beat), self.stretch_of(beat + lead));
-        if s.empty && on_beat || drop && beat - self.taken >= BREAK || !fades && now > self.stretch && on_beat {
+        let fill_black = sees.empty && on_beat;
+        let after_break = bass_back && beat - self.taken >= BREAK;
+        let cut_on_the_one = !fades && now > self.stretch && on_beat;
+        if fill_black || after_break || cut_on_the_one {
             self.took(now);
             Some(Move::Cut)
         } else if fades && ahead > self.stretch {
@@ -140,7 +147,7 @@ impl super::me::Me {
         let every = every.unwrap_or(if self.automix.is_some() { 0 } else { BEATS });
         match &mut self.automix {
             _ if every == 0 => self.automix = None,
-            Some(m) => m.set_every(every),
+            Some(automix) => automix.set_every(every),
             None => self.automix = Some(Automix::new(every, self.program.pvw.is_some())),
         }
         log::info!("{}: {}", self.name, if every == 0 { "automix off".to_string() } else { format!("automix: another background every {} beats", every) });
@@ -149,41 +156,42 @@ impl super::me::Me {
     /// What automix does now, if it is on and it is time.
     pub(super) fn automix_step(&mut self) -> Option<laterna_core::api::command::MeCommand> {
         use laterna_core::api::command::{MeCommand, SceneId};
-        let mut m = self.automix.take()?;
+        let mut automix = self.automix.take()?;
         let now = self.show.beat.now(self.show.beat.time());
-        let p = &self.program;
-        let other = p.pvw.as_ref().is_some_and(|v| p.pgm.as_ref().is_none_or(|g| g.name != v.name));
+        let program = &self.program;
+        let other_on_preview = program.pvw.as_ref().is_some_and(|pvw| program.pgm.as_ref().is_none_or(|pgm| pgm.name != pvw.name));
         let sees = Sees {
-            beat: now.beat.map(|b| (b, now.bpm)),
+            beat: now.beat.map(|beat| (beat, now.bpm)),
             secs: self.started.elapsed().as_secs_f64(),
             hits: now.hits[0].0,
-            ready: other && !p.cueing(),
-            empty: p.pgm.is_none(),
-            busy: p.transition.running(),
-            rate: p.transition.rate(),
+            ready: other_on_preview && !program.cueing(),
+            empty: program.pgm.is_none(),
+            busy: program.transition.running(),
+            rate: program.transition.rate(),
         };
-        let act = match m.step(sees) {
-            Some(Move::Cue) => self.another_background(m.takes).map(|i| MeCommand::Cue(SceneId(self.scenes[i].id.clone()))),
+        let command = match automix.step(sees) {
+            Some(Move::Cue) => self.another_background(automix.takes).map(|index| MeCommand::Cue(SceneId(self.scenes[index].id.clone()))),
             Some(Move::Cut) => Some(MeCommand::Cut),
             Some(Move::Auto) => Some(MeCommand::Auto),
             None => None,
         };
-        self.automix = Some(m);
-        act
+        self.automix = Some(automix);
+        command
     }
 
     /// A random background for automix: one with a PVW button on this ME, none of the last few.
-    fn another_background(&mut self, n: usize) -> Option<usize> {
-        if let Some(p) = &self.program.pgm {
-            self.recent.push_back(p.name.clone());
+    /// `takes`: automix's takes so far, so that each pick is another draw.
+    fn another_background(&mut self, takes: usize) -> Option<usize> {
+        if let Some(pgm) = &self.program.pgm {
+            self.recent.push_back(pgm.name.clone());
         }
-        let mut of: Vec<usize> = self.show.state.read(|s| (0..self.scenes.len()).filter(|&i| s.visible(&self.name, "pvw", &self.scenes[i])).collect());
-        while self.recent.len() > 4.min(of.len().saturating_sub(1)) {
+        let mut choices: Vec<usize> = self.show.state.read(|state| (0..self.scenes.len()).filter(|&index| state.visible(&self.name, "pvw", &self.scenes[index])).collect());
+        while self.recent.len() > 4.min(choices.len().saturating_sub(1)) {
             self.recent.pop_front();
         }
-        of.retain(|&i| !self.recent.contains(&self.scenes[i].id));
+        choices.retain(|&index| !self.recent.contains(&self.scenes[index].id));
         let seed = format!("{}{:?}", self.name, self.started);
-        (!of.is_empty()).then(|| of[(crate::show::beat::chance(&seed, n as i64) * of.len() as f64) as usize])
+        (!choices.is_empty()).then(|| choices[(crate::show::beat::chance(&seed, takes as i64) * choices.len() as f64) as usize])
     }
 }
 

@@ -18,14 +18,14 @@ pub fn join_orphans() {
 pub(super) fn join_within(wait: Duration) {
     let all: Vec<_> = ORPHANS.lock().drain(..).collect();
     let until = Instant::now() + wait;
-    for t in all {
-        while !t.is_finished() && Instant::now() < until {
+    for thread in all {
+        while !thread.is_finished() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(2));
         }
-        if t.is_finished() {
-            let _ = t.join();
+        if thread.is_finished() {
+            let _ = thread.join();
         } else {
-            log::warn!("{}: does not end, left behind", t.thread().name().unwrap_or("source"));
+            log::warn!("{}: does not end, left behind", thread.thread().name().unwrap_or("source"));
         }
     }
 }

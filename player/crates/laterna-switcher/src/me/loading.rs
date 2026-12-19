@@ -13,17 +13,17 @@ use super::program::Dest;
 use super::restart_copy::Taken;
 
 impl Me {
-    /// Gets scene `i` for `dest` (replacing a load for the same place): the source another ME of this size runs,
+    /// Gets scene `index` for `dest` (replacing a load for the same place): the source another ME of this size runs,
     /// or a new one loading on its own thread (`fresh`: always a new one, to wait at its first frame again).
-    pub(super) fn load(&mut self, i: usize, dest: Dest, fresh: bool) {
-        let e = self.scenes[i].clone();
+    pub(super) fn load(&mut self, index: usize, dest: Dest, fresh: bool) {
+        let scene = self.scenes[index].clone();
         // restart on take: the fresh copy waits at its first frame until the take
         let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyKey(_));
-        self.program.loading.retain(|(_, d)| !d.same_place(dest));
-        let ask = Ask { scene: &e, size: (self.width, self.height), scale: self.per_frame.scale(&e.id), fresh, held };
+        self.program.loading.retain(|(_, loading_for)| !loading_for.same_place(dest));
+        let ask = Ask { scene: &scene, size: (self.width, self.height), scale: self.per_frame.scale(&scene.id), fresh, held };
         match self.show.sources.source(ask, self.group) {
-            Ok(s) => self.program.loading.push((s, dest)),
-            Err(err) => log::warn!("{}: {}: {}", self.name, e.id, err),
+            Ok(source) => self.program.loading.push((source, dest)),
+            Err(e) => log::warn!("{}: {}: {}", self.name, scene.id, e),
         }
     }
 
@@ -32,88 +32,95 @@ impl Me {
         let auto = self.program.transition.auto.is_some();
         let mut k = 0;
         while k < self.program.loading.len() {
-            let status = self.program.loading[k].0.status();
-            if status == Status::Loading || (status == Status::Ready && auto && matches!(self.program.loading[k].1, Dest::Pvw { .. } | Dest::Pgm)) {
+            let (source, dest) = &self.program.loading[k];
+            let status = source.status();
+            let waits_for_auto = auto && matches!(dest, Dest::Pvw { .. } | Dest::Pgm);
+            if status == Status::Loading || (status == Status::Ready && waits_for_auto) {
                 k += 1;
                 continue;
             }
-            let (s, dest) = self.program.loading.remove(k);
-            if let Status::Failed(err) = status {
-                log::warn!("{}: {}: {}", self.name, s.name, err);
-                self.show.sources.set_note(&s.name, Some(err));
+            let (source, dest) = self.program.loading.remove(k);
+            if let Status::Failed(e) = status {
+                log::warn!("{}: {}: {}", self.name, source.name, e);
+                self.show.sources.set_note(&source.name, Some(e));
                 continue;
             }
-            self.show.sources.set_note(&s.name, s.load_note());
-            let p = &mut self.program;
-            match dest {
-                Dest::Pvw { reloaded } => {
-                    if runs(&p.pgm, &s.name) {
-                        // went on air meanwhile; with nothing on preview it is on both
-                        if p.pvw.is_none() {
-                            p.pvw = p.pgm.clone();
-                        }
-                        continue;
+            self.show.sources.set_note(&source.name, source.load_note());
+            self.put(source, dest);
+        }
+    }
+
+    /// A loaded source to its place, unless that place no longer wants it.
+    fn put(&mut self, source: Arc<SourceThread>, dest: Dest) {
+        let program = &mut self.program;
+        match dest {
+            Dest::Pvw { reloaded } => {
+                if runs(&program.pgm, &source.name) {
+                    // went on air meanwhile; with nothing on preview it is on both
+                    if program.pvw.is_none() {
+                        program.pvw = program.pgm.clone();
                     }
-                    if reloaded {
-                        p.reloaded_at = Some(Instant::now());
-                    }
-                    p.pvw = Some(s);
+                    return;
                 }
-                Dest::Pgm => {
-                    if s.held() {
-                        s.start();
-                    }
-                    let name = s.name.clone();
-                    p.pgm = Some(s);
-                    p.pgm_stale = false;
-                    log::info!("{}: on air: {}", self.name, name);
+                if reloaded {
+                    program.reloaded_at = Some(Instant::now());
                 }
-                Dest::KeyLayer(k) => {
-                    let name = s.name.clone();
-                    self.keys[k].set_source(s);
-                    log::info!("{}: KEY {}: {}", self.name, k + 1, name);
+                program.pvw = Some(source);
+            }
+            Dest::Pgm => {
+                if source.held() {
+                    source.start();
                 }
-                Dest::RestartCopy => {
-                    if p.pvw.as_ref().is_some_and(|v| v.name == s.name) {
-                        p.restart_copy.arrive(s);
-                    }
+                log::info!("{}: on air: {}", self.name, source.name);
+                program.pgm = Some(source);
+                program.pgm_stale = false;
+            }
+            Dest::KeyLayer(k) => {
+                log::info!("{}: KEY {}: {}", self.name, k + 1, source.name);
+                self.keys[k].set_source(source);
+            }
+            Dest::RestartCopy => {
+                if program.pvw.as_ref().is_some_and(|pvw| pvw.name == source.name) {
+                    program.restart_copy.arrive(source);
                 }
-                Dest::RestartCopyKey(k) => {
-                    let d = &mut self.keys[k];
-                    if !d.state.on() && d.src.as_ref().is_some_and(|p| p.name == s.name) {
-                        d.restart_copy.arrive(s);
-                    }
+            }
+            Dest::RestartCopyKey(k) => {
+                let key = &mut self.keys[k];
+                if !key.state.on() && key.src.as_ref().is_some_and(|shown| shown.name == source.name) {
+                    key.restart_copy.arrive(source);
                 }
             }
         }
     }
 
     /// The PVW row: the scene replaces what is cued once it is loaded (not during AUTO, the cued scene is going on air).
-    pub(super) fn cue(&mut self, i: usize) {
-        if i >= self.scenes.len() {
+    pub(super) fn cue(&mut self, index: usize) {
+        if index >= self.scenes.len() {
             return;
         }
         if self.program.transition.auto.is_some() {
             return log::info!("{}: AUTO in progress: cue after the transition", self.name);
         }
-        let name = self.scenes[i].id.clone();
-        let p = &mut self.program;
-        if runs(&p.pvw, &name) || p.loading.iter().any(|(s, d)| s.name == name && matches!(d, Dest::Pvw { .. })) {
+        let name = self.scenes[index].id.clone();
+        let program = &mut self.program;
+        let loading_for_pvw = program.loading.iter().any(|(source, dest)| source.name == name && matches!(dest, Dest::Pvw { .. }));
+        if runs(&program.pvw, &name) || loading_for_pvw {
             return;
         }
         // as on an ATEM, the scene on air can be on preview too: the same running copy (restart on take arms a
         // fresh one for the next take)
-        if runs(&p.pgm, &name) {
-            p.loading.retain(|(_, d)| !matches!(d, Dest::Pvw { .. }));
-            p.pvw = p.pgm.clone();
+        if runs(&program.pgm, &name) {
+            program.loading.retain(|(_, dest)| !matches!(dest, Dest::Pvw { .. }));
+            program.pvw = program.pgm.clone();
             return log::info!("{}: cued: {} (also on air)", self.name, name);
         }
-        self.load(i, Dest::Pvw { reloaded: false }, false);
+        self.load(index, Dest::Pvw { reloaded: false }, false);
     }
 
-    /// The PGM row: scene `i` straight on air (a hot cut, once loaded). PVW stays, unless `i` is the cued scene: then it is a CUT.
-    pub(super) fn program(&mut self, i: usize) {
-        let name = self.scenes[i].id.clone();
+    /// The PGM row: scene `index` straight on air (a hot cut, once loaded). PVW stays, unless it is the cued scene:
+    /// then it is a CUT.
+    pub(super) fn program(&mut self, index: usize) {
+        let name = self.scenes[index].id.clone();
         if self.program.transition.auto.is_some() {
             return log::info!("{}: AUTO in progress", self.name);
         }
@@ -128,21 +135,21 @@ impl Me {
             self.program.pgm_stale = false;
             return log::info!("{}: on air: {}", self.name, name);
         }
-        self.load(i, Dest::Pgm, false);
+        self.load(index, Dest::Pgm, false);
     }
 
     /// Restart on take: the fresh copy of the scene on preview replaces it, starting now (its animation plays from
     /// the start). Before a take.
     pub(super) fn take_fresh(&mut self) {
-        let p = &mut self.program;
-        let Some(name) = p.pvw.as_ref().map(|v| v.name.clone()) else { return };
-        match p.restart_copy.take(&name) {
-            Taken::Ready(f) => p.pvw = Some(f),
+        let program = &mut self.program;
+        let Some(name) = program.pvw.as_ref().map(|pvw| pvw.name.clone()) else { return };
+        match program.restart_copy.take(&name) {
+            Taken::Ready(fresh) => program.pvw = Some(fresh),
             Taken::NotYet => log::info!("{}: {}: its fresh copy is not loaded yet, it goes on air as it runs", self.name, name),
             Taken::None => {}
         }
-        if let Some(s) = self.program.pvw.as_ref().filter(|s| s.held()) {
-            s.start();
+        if let Some(pvw) = self.program.pvw.as_ref().filter(|pvw| pvw.held()) {
+            pvw.start();
         }
     }
 
@@ -150,56 +157,66 @@ impl Me {
     /// while the key is off air, loads in the background and waits at its first frame; the take puts it on air
     /// (`take_fresh`, `start_keys`). Preview shows the scene running meanwhile. Once a frame.
     pub(super) fn arm(&mut self) {
-        let restarts = |b: &Me, s: &Option<Arc<SourceThread>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.per_frame.restart(&b.scenes[i], b.show.catalog.groups()));
         if self.program.transition.auto.is_none() {
-            match restarts(self, &self.program.pvw) {
-                Some(i) => {
-                    if self.program.restart_copy.want(&self.scenes[i].id) {
-                        self.load(i, Dest::RestartCopy, true);
+            match self.restarts_on_take(&self.program.pvw) {
+                Some(index) => {
+                    if self.program.restart_copy.want(&self.scenes[index].id) {
+                        self.load(index, Dest::RestartCopy, true);
                     }
                 }
                 None => {
                     self.program.restart_copy.clear();
-                    self.program.loading.retain(|(_, d)| *d != Dest::RestartCopy);
+                    self.program.loading.retain(|(_, dest)| *dest != Dest::RestartCopy);
                 }
             }
         }
         for k in 0..self.keys.len() {
-            let d = &self.keys[k];
-            let want = if d.state.on() || d.state.fading() { None } else { restarts(self, &d.src) };
+            let key = &self.keys[k];
+            let want = if key.state.on() || key.state.fading() { None } else { self.restarts_on_take(&key.src) };
             match want {
-                Some(i) => {
-                    let name = self.scenes[i].id.clone();
+                Some(index) => {
+                    let name = self.scenes[index].id.clone();
                     if self.keys[k].restart_copy.want(&name) {
-                        self.load(i, Dest::RestartCopyKey(k), true);
+                        self.load(index, Dest::RestartCopyKey(k), true);
                     }
                 }
                 None if !self.keys[k].state.on() => {
                     self.keys[k].restart_copy.clear();
-                    self.program.loading.retain(|(_, d)| *d != Dest::RestartCopyKey(k));
+                    self.program.loading.retain(|(_, dest)| *dest != Dest::RestartCopyKey(k));
                 }
                 None => {}
             }
         }
     }
 
+    /// The catalog index of the source's scene, if that restarts on take.
+    fn restarts_on_take(&self, source: &Option<Arc<SourceThread>>) -> Option<usize> {
+        let index = self.index_of(&source.as_ref()?.name)?;
+        self.per_frame.restart(&self.scenes[index], self.show.catalog.groups()).then_some(index)
+    }
+
     /// A scene whose render scale changed (setup, ⚙) is loaded again at that size where it is; a waiting fresh copy
     /// is made again. Once a frame.
     pub(super) fn rescale(&mut self) {
-        let pf = self.per_frame.clone();
-        let stale = |s: &Option<Arc<SourceThread>>| s.as_ref().filter(|s| s.scale != pf.scale(&s.name)).map(|s| (s.name.clone(), pf.scale(&s.name)));
+        let per_frame = self.per_frame.clone();
+        // the scene and the scale it should have, if it has another
+        let stale = |source: &Option<Arc<SourceThread>>| {
+            let source = source.as_ref()?;
+            let wanted = per_frame.scale(&source.name);
+            (source.scale != wanted).then(|| (source.name.clone(), wanted))
+        };
         // only what is wanted now counts as asked for (half, full, half again: loaded again)
-        self.program.rescaled.retain(|(n, sc)| pf.scale(n) == *sc);
+        self.program.rescaled.retain(|(scene, scale)| per_frame.scale(scene) == *scale);
         let mut todo: Vec<(String, RenderScale, Dest)> = vec![];
-        if let Some((n, sc)) = stale(&self.program.pgm) {
-            todo.push((n, sc, Dest::Pgm));
+        if let Some((scene, scale)) = stale(&self.program.pgm) {
+            todo.push((scene, scale, Dest::Pgm));
         }
-        if let Some((n, sc)) = stale(&self.program.pvw) {
-            todo.push((n, sc, Dest::Pvw { reloaded: false }));
+        if let Some((scene, scale)) = stale(&self.program.pvw) {
+            todo.push((scene, scale, Dest::Pvw { reloaded: false }));
         }
         for k in 0..self.keys.len() {
-            if let Some((n, sc)) = stale(&self.keys[k].src) {
-                todo.push((n, sc, Dest::KeyLayer(k)));
+            if let Some((scene, scale)) = stale(&self.keys[k].src) {
+                todo.push((scene, scale, Dest::KeyLayer(k)));
             }
             if stale(&self.keys[k].restart_copy.src).is_some() {
                 self.keys[k].restart_copy.clear();
@@ -208,14 +225,19 @@ impl Me {
         if stale(&self.program.restart_copy.src).is_some() {
             self.program.restart_copy.clear();
         }
-        for (name, sc, dest) in todo {
-            let busy = self.program.transition.auto.is_some() || self.program.loading.iter().any(|(_, d)| d.same_place(dest));
-            let Some(i) = self.index_of(&name) else { continue };
-            if busy || !self.program.rescaled.insert((name.clone(), sc)) {
+        for (name, scale, dest) in todo {
+            let busy = self.program.transition.auto.is_some() || self.program.loading.iter().any(|(_, loading_for)| loading_for.same_place(dest));
+            let Some(index) = self.index_of(&name) else { continue };
+            if busy || !self.program.rescaled.insert((name.clone(), scale)) {
                 continue;
             }
-            log::info!("{}: {}: rendering at {}", self.name, name, match sc.div { 1 => "full size", 2 => "half size", _ => "a quarter of the size" });
-            self.load(i, dest, false);
+            let size = match scale.div {
+                1 => "full size",
+                2 => "half size",
+                _ => "a quarter of the size",
+            };
+            log::info!("{}: {}: rendering at {}", self.name, name, size);
+            self.load(index, dest, false);
         }
     }
 }

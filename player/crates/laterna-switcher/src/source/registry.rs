@@ -33,6 +33,7 @@ pub struct SourceRegistry {
     prime: OnceLock<Prime>,
 }
 
+/// What an ME asks the registry for.
 pub struct Ask<'a> {
     pub scene: &'a Scene,
     pub size: (i32, i32),
@@ -58,44 +59,45 @@ impl SourceRegistry {
         let _ = self.prime.set(prime);
     }
 
-    /// The source for `a.scene` at `a.size`: the one an ME of this size already runs (unless fresh), else a new one.
-    pub fn source(&self, a: Ask, group: ShareGroup) -> Result<Arc<SourceThread>, String> {
-        let e = a.scene;
-        let key = (e.file.clone(), self.loader.stamp(&e.file), a.size, a.scale);
-        let mut map = self.shared.lock();
-        map.retain(|_, w| w.strong_count() > 0);
-        if !a.fresh {
-            if let Some(s) = map.get(&key).and_then(|w| w.upgrade()).filter(|s| s.healthy()) {
-                return Ok(s);
+    /// The source for `ask.scene` at `ask.size`: the one an ME of this size already runs (unless fresh), else a new
+    /// one.
+    pub fn source(&self, ask: Ask, group: ShareGroup) -> Result<Arc<SourceThread>, String> {
+        let scene = ask.scene;
+        let key = (scene.file.clone(), self.loader.stamp(&scene.file), ask.size, ask.scale);
+        let mut shared = self.shared.lock();
+        shared.retain(|_, source| source.strong_count() > 0);
+        if !ask.fresh {
+            if let Some(running) = shared.get(&key).and_then(|source| source.upgrade()).filter(|source| source.healthy()) {
+                return Ok(running);
             }
         }
-        let spec = SourceSpec { name: e.id.clone(), file: e.file.clone(), loader: self.loader.clone(), size: a.size, scale: a.scale, held: a.held };
-        let s = Arc::new(SourceThread::spawn(spec, group)?);
-        if let Some(p) = self.prime.get() {
-            p(&e.id, &s);
+        let spec = SourceSpec { name: scene.id.clone(), file: scene.file.clone(), loader: self.loader.clone(), size: ask.size, scale: ask.scale, held: ask.held };
+        let source = Arc::new(SourceThread::spawn(spec, group)?);
+        if let Some(prime) = self.prime.get() {
+            prime(&scene.id, &source);
         }
-        self.all.lock().push((e.id.clone(), Arc::downgrade(&s)));
-        if !a.held {
-            map.insert(key, Arc::downgrade(&s));
+        self.all.lock().push((scene.id.clone(), Arc::downgrade(&source)));
+        if !ask.held {
+            shared.insert(key, Arc::downgrade(&source));
         }
-        Ok(s)
+        Ok(source)
     }
 
     /// Every running copy of the scene `id`.
     pub fn running(&self, id: &str) -> Vec<Arc<SourceThread>> {
         let mut all = self.all.lock();
-        all.retain(|(_, w)| w.strong_count() > 0);
-        all.iter().filter(|(i, _)| i == id).filter_map(|(_, w)| w.upgrade()).collect()
+        all.retain(|(_, source)| source.strong_count() > 0);
+        all.iter().filter(|(scene, _)| scene == id).filter_map(|(_, source)| source.upgrade()).collect()
     }
 
     pub fn note(&self, id: &str) -> Option<String> {
         self.notes.lock().get(id).cloned()
     }
     pub fn set_note(&self, id: &str, note: Option<String>) {
-        let mut n = self.notes.lock();
+        let mut notes = self.notes.lock();
         match note {
-            Some(s) => n.insert(id.to_string(), s),
-            None => n.remove(id),
+            Some(note) => notes.insert(id.to_string(), note),
+            None => notes.remove(id),
         };
     }
 
