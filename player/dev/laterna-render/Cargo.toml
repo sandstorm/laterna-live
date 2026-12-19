@@ -7,13 +7,13 @@ description = "Laterna Live's development binary: frames of a patch or shader as
 [features]
 default = ["video"]
 # Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
-video = ["laterna-core-tmp/video", "laterna-cables/video"]
+video = ["laterna-base-media/video", "laterna-cables/video"]
 
 [dependencies]
 # content crates only: no switcher, no outputs
 laterna-base-gl = { path = "../../crates/laterna-base-gl" }
 laterna-content = { path = "../../crates/laterna-content" }
-laterna-core-tmp = { path = "../../crates/laterna-core-tmp", default-features = false }
+laterna-base-media = { path = "../../crates/laterna-base-media", default-features = false }
 laterna-cables = { path = "../../crates/laterna-cables", default-features = false }
 laterna-isf = { path = "../../crates/laterna-isf" }
 laterna-shadertoy = { path = "../../crates/laterna-shadertoy" }

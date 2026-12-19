@@ -2,20 +2,7 @@
 name = "laterna-core-tmp"
 version = "0.1.0"
 edition = "2021"
-description = "Laterna Live's base: GLES3 (EGL, loaded at run time), the Content trait for live sources, image decoding, audio input and analysis, video decoding, mixing and packing frames for output cards"
-
-[features]
-default = ["video"]
-# video files: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
-video = ["dep:ffmpeg-next"]
+description = "What is left of the old laterna-core while it is emptied: the mixer"
 
 [dependencies]
 laterna-base-gl = { path = "../laterna-base-gl" }
-ffmpeg-next = { version = "9.1", optional = true }
-# image decoding (PNG, JPEG)
-zune-core = "0.5"
-zune-jpeg = "0.5.15"
-zune-png = "0.5.2"
-image-webp = "0.2"   # WebP (exports ship WebP files named .jpg; the browser sniffs the content)
-moxcms = "0.8"        # ICC profiles: images with an embedded profile are converted to sRGB, as the browser does
-cpal = "0.15"         # audio input

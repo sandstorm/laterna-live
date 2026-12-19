@@ -5,11 +5,11 @@
 
 // laterna-core's modules under their old paths (`crate::gl`, …), for the port's own code
 use laterna_base_gl as gl;
-use laterna_core_tmp::{audio, image};
+use laterna_base_media::{audio, image};
 #[cfg(test)]
-use laterna_core_tmp::png;
+use laterna_base_media::png;
 #[cfg(feature = "video")]
-use laterna_core_tmp::video;
+use laterna_base_media::video;
 
 /// The text of a file under the crate's `shaders/` folder (`include_str!`), wherever the including module sits
 macro_rules! shader {

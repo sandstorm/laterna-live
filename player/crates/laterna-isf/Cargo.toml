@@ -8,5 +8,5 @@ description = "ISF (Interactive Shader Format) shaders as live content: header, 
 laterna-algo-spectrum = { path = "../laterna-algo-spectrum" }
 laterna-base-gl = { path = "../laterna-base-gl" }
 laterna-content = { path = "../laterna-content" }
-laterna-core-tmp = { path = "../laterna-core-tmp", default-features = false }
+laterna-base-media = { path = "../laterna-base-media", default-features = false }
 serde_json = "1"

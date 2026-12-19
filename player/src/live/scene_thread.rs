@@ -473,7 +473,7 @@ fn run(sh: &ThreadLink, name: &str, patch: &str, group: ShareGroup, (w, h): (i32
             vars.retain(|(n, v)| {
                 if n == AUDIO {
                     level = v.as_f64().unwrap_or(1.0);
-                    laterna_core_tmp::audio::set_level(level as f32);
+                    laterna_base_media::audio::set_level(level as f32);
                 }
                 n != AUDIO
             });

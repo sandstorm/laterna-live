@@ -1178,6 +1178,7 @@ dependencies = [
  "foreign-types",
  "gltf",
  "laterna-base-gl",
+ "laterna-base-media",
  "laterna-cables",
  "laterna-content",
  "laterna-core-tmp",
@@ -1213,6 +1214,20 @@ name = "laterna-base-gl"
 version = "0.1.0"
 
 [[package]]
+name = "laterna-base-media"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "ffmpeg-next",
+ "image-webp",
+ "laterna-base-gl",
+ "moxcms",
+ "zune-core",
+ "zune-jpeg",
+ "zune-png",
+]
+
+[[package]]
 name = "laterna-cables"
 version = "0.1.0"
 dependencies = [
@@ -1220,8 +1235,8 @@ dependencies = [
  "gltf",
  "laterna-algo-spectrum",
  "laterna-base-gl",
+ "laterna-base-media",
  "laterna-content",
- "laterna-core-tmp",
  "serde",
  "serde_json",
  "ttf-parser",
@@ -1239,14 +1254,7 @@ dependencies = [
 name = "laterna-core-tmp"
 version = "0.1.0"
 dependencies = [
- "cpal",
- "ffmpeg-next",
- "image-webp",
  "laterna-base-gl",
- "moxcms",
- "zune-core",
- "zune-jpeg",
- "zune-png",
 ]
 
 [[package]]
@@ -1255,8 +1263,8 @@ version = "0.1.0"
 dependencies = [
  "laterna-algo-spectrum",
  "laterna-base-gl",
+ "laterna-base-media",
  "laterna-content",
- "laterna-core-tmp",
  "serde_json",
 ]
 
@@ -1266,9 +1274,9 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "laterna-base-gl",
+ "laterna-base-media",
  "laterna-cables",
  "laterna-content",
- "laterna-core-tmp",
  "laterna-isf",
  "laterna-shadertoy",
  "serde_json",
@@ -1280,7 +1288,6 @@ version = "0.1.0"
 dependencies = [
  "laterna-base-gl",
  "laterna-content",
- "laterna-core-tmp",
  "laterna-isf",
  "serde_json",
 ]

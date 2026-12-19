@@ -450,7 +450,7 @@ impl Pool {
         if !IMAGE_EXTS.contains(&ext.as_str()) || stem.is_empty() {
             return Err(format!("{}: not a PNG, JPEG or WebP file", name));
         }
-        laterna_core_tmp::image::decode(bytes).map_err(|e| format!("{}: {}", name, e))?;
+        laterna_base_media::image::decode(bytes).map_err(|e| format!("{}: {}", name, e))?;
         let dir = self.root.join(IMAGES);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
         let mut file = format!("{}.{}", stem, ext);

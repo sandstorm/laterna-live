@@ -10,7 +10,7 @@ use clap::Parser;
 #[cfg(target_os = "macos")]
 use laterna_base_gl as gl;
 #[cfg(target_os = "macos")]
-use laterna_core_tmp::png;
+use laterna_base_media::png;
 #[cfg(target_os = "macos")]
 use std::time::Instant;
 

@@ -1,0 +1,22 @@
+[package]
+name = "laterna-base-media"
+version = "0.1.0"
+edition = "2021"
+description = "Pictures and sound: image decoding (PNG, JPEG, WebP, ICC to sRGB), PNG encoding, live audio input (cpal), video decoding (FFmpeg, feature video)"
+
+[features]
+default = ["video"]
+# video files: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
+video = ["dep:ffmpeg-next", "dep:laterna-base-gl"]
+
+[dependencies]
+ffmpeg-next = { version = "9.1", optional = true }
+# video: the decoder's waits give up the GL turn (laterna_base_gl::without_turn)
+laterna-base-gl = { path = "../laterna-base-gl", optional = true }
+# image decoding (PNG, JPEG)
+zune-core = "0.5"
+zune-jpeg = "0.5.15"
+zune-png = "0.5.2"
+image-webp = "0.2"   # WebP (exports ship WebP files named .jpg; the browser sniffs the content)
+moxcms = "0.8"        # ICC profiles: images with an embedded profile are converted to sRGB, as the browser does
+cpal = "0.15"         # audio input
