@@ -18,6 +18,7 @@
 //! Here: `handle` (the thread started, `MeHandle`, `Cmd`), `me` (its state, made and closed), `frame_loop`,
 //! `compose`, `view`, `frames` (the multiview's ring of tiles).
 
+mod act;
 mod automix;
 mod compose;
 mod feeds;
@@ -26,12 +27,15 @@ mod frames;
 mod handle;
 mod health;
 mod keys;
+mod loading;
 mod me;
 mod outputs;
 mod pacing;
 mod program;
+mod restart_copy;
 #[cfg(test)]
 pub(crate) mod tests;
+mod transition;
 mod view;
 
 pub use frames::{Frames, TILE_W};
