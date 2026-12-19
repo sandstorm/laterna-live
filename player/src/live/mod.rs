@@ -37,7 +37,7 @@ mod beat;
 mod beat_net;
 mod hue;
 pub mod identify;
-mod shots;
+mod thumbnails;
 mod layers;
 pub mod measure;
 pub mod me_config;
@@ -328,7 +328,7 @@ struct App {
     /// the beat's thread
     listener: Option<beat::Listener>,
     /// makes the missing pictures of the patches
-    shots: Option<shots::Shots>,
+    thumbnails: Option<thumbnails::Thumbnails>,
 }
 
 pub fn run(mut opts: Options) -> Result<(), String> {
@@ -393,7 +393,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         mv_down: None,
         measure: None,
         listener: None,
-        shots: None,
+        thumbnails: None,
     };
     if no_window {
         let r = app.run_headless();
@@ -582,7 +582,7 @@ impl App {
             // (a measuring run measures, and tests have no player to render with)
             if self.opts.edit && !pool.measuring.load(Ordering::Relaxed) && !cfg!(test) {
                 let sizes = mes.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
-                self.shots = Some(shots::start(pool.clone(), self.opts.root.clone(), sizes, mes.iter().map(|b| b.h.view.clone()).collect(), self.log.clone()));
+                self.thumbnails = Some(thumbnails::start(pool.clone(), self.opts.root.clone(), sizes, mes.iter().map(|b| b.h.view.clone()).collect(), self.log.clone()));
             }
             let pin = web::persistent_pin(self.opts.pin.clone());
             match web::start(&addr, pin.clone(), editor, shared, tx) {

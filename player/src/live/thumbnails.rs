@@ -32,12 +32,12 @@ const WIDTH: u32 = 320;
 const BACKDROP: [u32; 3] = [0x1c, 0x1f, 0x2b];
 
 /// Stops (and ends the render that runs) when dropped.
-pub struct Shots {
+pub struct Thumbnails {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
-impl Drop for Shots {
+impl Drop for Thumbnails {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(t) = self.thread.take() {
@@ -47,11 +47,11 @@ impl Drop for Shots {
 }
 
 /// `mes`: the MEs' names and sizes; `views`: what they are doing.
-pub fn start(pool: Arc<Pool>, root: PathBuf, mes: Vec<(String, (i32, i32))>, views: Vec<Arc<Mutex<MeView>>>, log: Log) -> Shots {
+pub fn start(pool: Arc<Pool>, root: PathBuf, mes: Vec<(String, (i32, i32))>, views: Vec<Arc<Mutex<MeView>>>, log: Log) -> Thumbnails {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
     let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&pool, &root, &mes, &views, &log, &st)).ok();
-    Shots { stop, thread }
+    Thumbnails { stop, thread }
 }
 
 /// false: stopped meanwhile
