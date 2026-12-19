@@ -133,8 +133,10 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog`), `show/`
     (`Show`: catalog, state, sources, costs, `controls/`, `beat/`), `clock` (the show clock), `source/` (a scene on
     its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`), `me/` (one thread per ME: `frame_loop`,
-    pacing, program, transition, loading, act, `dsks` + `dsk_state`, feeds, compose, `outputs/` (`me_outputs`, `present`, `reroute`: a new routing, `retry` + `reopen`:
-    failed outputs again, `routing`), health, drop_cause, warnings, automix), `render/` (`mixer/`, `multiview`: the
+    pacing, program, transition, loading, act, `dsks` + `dsk_state`, feeds, compose, `multiview_tiles` (the program and
+    preview tiles the multiview reads), `outputs/` (`me_outputs`, `present`, `reroute`: a new routing, `retry` + `reopen`:
+    failed outputs again, `routing`), health (with `LastSecond`), drop_cause, warnings, automix (`Automixer`: when) + `me_automix` (`MeAutomix`: on,
+    off, the backgrounds it had last)), `render/` (`mixer/`, `multiview`: the
     multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`
     (`sources`: a `TestLoader`: red, a control, a crash, a hang; `show`: a show of it; `outputs`: recording outputs);
   - `store` (adapter, implements `Store` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`show_json/`:

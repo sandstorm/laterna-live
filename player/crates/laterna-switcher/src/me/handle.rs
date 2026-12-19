@@ -105,7 +105,7 @@ pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs
                     return;
                 }
             };
-            let _ = ready.send(Ok(me.frames.clone()));
+            let _ = ready.send(Ok(me.multiview.frames().clone()));
             me.run(received);
         })
         .map_err(|e| e.to_string())?;

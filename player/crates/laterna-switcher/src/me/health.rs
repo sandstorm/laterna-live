@@ -41,6 +41,17 @@ pub struct Health {
     stats: Stats,
     /// GPU time of the mix, the outputs and the multiview copy (None: not measurable here)
     gpu: Option<GpuTimers>,
+    /// The last full second, for the view: set once a second by `end_second`; empty until the first second is over.
+    last_second: LastSecond,
+}
+
+/// The last full second of an ME, as its view shows it.
+#[derive(Clone, Default)]
+pub struct LastSecond {
+    /// its frame times (`None` until the first second is over)
+    pub timing: Option<TimeWindowStats>,
+    /// the pictures that did not come over the last minute, up to this second
+    pub drops: Drops,
 }
 
 impl Health {
@@ -59,6 +70,7 @@ impl Health {
             lap: Lap::default(),
             stats: Stats::default(),
             gpu: GpuTimers::new(gl, GPU_STAGES.len()),
+            last_second: LastSecond::default(),
         }
     }
 
@@ -77,9 +89,9 @@ impl Health {
         self.crashes += 1;
     }
 
-    /// Pictures that did not come, over the last minute.
-    pub fn drops(&self) -> &Drops {
-        &self.drops
+    /// The last full second.
+    pub fn last_second(&self) -> &LastSecond {
+        &self.last_second
     }
 
     /// How far the ME got (for a watchdog).
@@ -108,12 +120,13 @@ impl Health {
         self.stats.end_frame(&self.times, interval, late)
     }
 
-    /// The second is over: its drops with their cause.
-    pub fn end_second(&mut self, cause: impl FnOnce(&Health) -> String) {
+    /// The second is over: `second` its frame times (from `end_frame`), its drops with their cause.
+    pub fn end_second(&mut self, second: TimeWindowStats, cause: impl FnOnce(&Health) -> String) {
         let dropped = std::mem::take(&mut self.skipped) + std::mem::take(&mut self.missed);
         let cause = if dropped > 0 { cause(self) } else { String::new() };
         self.drops.add(Instant::now(), dropped, cause);
         self.missed_by = None;
+        self.last_second = LastSecond { timing: Some(second), drops: self.drops.clone() };
     }
 
     /// Counts the frames that sources on air did not get to since the ME's last frame.

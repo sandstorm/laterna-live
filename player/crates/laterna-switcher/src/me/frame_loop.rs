@@ -6,7 +6,6 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
-use laterna_core::api::command::MeCommand;
 use laterna_core::api::me_view::MeView;
 
 use crate::source::{catch, SourceThread};
@@ -20,8 +19,7 @@ impl Me {
             self.health.begin_frame();
             self.pacing.next_tick();
             self.health.mark(Stage::Clock);
-            self.scenes = self.show.catalog.scenes();
-            self.per_frame = self.show.state.per_frame();
+            self.show.refresh();
             let guard = self.gl.turn();
             self.health.mark(Stage::Turn);
             match catch(|| self.commands(&received)) {
@@ -30,7 +28,7 @@ impl Me {
                 Err(e) => self.crash(e),
             }
             let (dt, missed) = self.pacing.since_last(self.outputs.window.as_deref());
-            let late = self.frame > 0 && missed > 0 && self.started.elapsed().as_secs_f64() > 1.0;
+            let late = self.age.frames > 0 && missed > 0 && self.age.started_at.elapsed().as_secs_f64() > 1.0;
             self.health.late(late, missed);
             let result = self.frame_or_crash(dt);
             drop(guard);
@@ -103,7 +101,7 @@ impl Me {
         for command in received.try_iter() {
             match command {
                 Cmd::Me(command) => {
-                    self.tell_automix(&command);
+                    self.automix.operator(&command);
                     self.act(command)
                 }
                 Cmd::Saved { scene, reload } => self.reload_saved(&scene, reload),
@@ -136,16 +134,6 @@ impl Me {
         false
     }
 
-    /// Automix steps back while the operator takes or cues.
-    fn tell_automix(&mut self, command: &MeCommand) {
-        let Some(automix) = &mut self.automix else { return };
-        match command {
-            MeCommand::Cut | MeCommand::Auto | MeCommand::Program(_) => automix.operator_took(),
-            MeCommand::Cue(_) => automix.operator_cued(),
-            _ => {}
-        }
-    }
-
     /// The transitions one frame on: AUTO (its mix; the take once it ends), the keys' fades, FTB.
     pub(super) fn advance(&mut self, dt: Duration) -> f64 {
         let (mix, done) = self.program.transition.step(Instant::now(), dt.as_secs_f64());
@@ -162,7 +150,7 @@ impl Me {
         self.land();
         self.arm();
         self.rescale();
-        self.frame += 1;
+        self.age.frames += 1;
         self.tick_due_sources(dt);
         let auto = self.program.transition.running();
         let pvw = self.program.pvw.as_ref().filter(|_| auto);
@@ -179,8 +167,8 @@ impl Me {
     /// preview and the keys off air render only every 4th frame (not during AUTO: then the preview goes on air).
     fn tick_due_sources(&self, dt: Duration) {
         let auto = self.program.transition.running();
-        let pvw_due = auto || dt <= self.pacing.period().mul_f64(1.25) || self.frame % 4 == 0;
-        let tick = |source: &Arc<SourceThread>| source.tick(self.pacing.tick(), self.per_frame.cap(&source.name));
+        let pvw_due = auto || dt <= self.pacing.period().mul_f64(1.25) || self.age.frames % 4 == 0;
+        let tick = |source: &Arc<SourceThread>| source.tick(self.pacing.tick(), self.show.per_frame.cap(&source.name));
         if let Some(source) = &self.program.pgm {
             tick(source);
         }
@@ -210,12 +198,11 @@ impl Me {
             );
         }
         let cause = self.drop_cause(&second);
-        self.health.end_second(cause);
+        self.health.end_second(second, cause);
         self.pacing.new_second();
-        self.last_second = (Some(second), self.health.drops().clone());
         for source in self.sources() {
             if let Some(cost) = source.cost() {
-                self.show.costs.set(&source.name, cost);
+                self.show.parts.costs.set(&source.name, cost);
             }
         }
     }

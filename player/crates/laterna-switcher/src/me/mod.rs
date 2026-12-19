@@ -1,7 +1,7 @@
 //! One ME on its own thread with its own GL context: PGM and PVW from the show's scenes, AUTO / CUT / FTB, its DSKs
 //! (downstream keys), automix, its outputs. Every tick of the show clock (`pacing`) it takes the newest frame of each source it
 //! shows, mixes and keys them, composes each output's feed and presents it (`frame_loop`), then copies the program
-//! and the preview into the multiview's ring of tiles (`frames`) and publishes its `MeView` (`view`). What fails
+//! and the preview into the multiview's ring of tiles (`multiview_tiles`) and publishes its `MeView` (`view`). What fails
 //! takes only itself down: an output (`outputs`), a crash in a frame (`health`).
 
 mod act;
@@ -17,6 +17,8 @@ mod handle;
 mod health;
 mod loading;
 mod me;
+mod me_automix;
+mod multiview_tiles;
 mod outputs;
 mod pacing;
 mod program;

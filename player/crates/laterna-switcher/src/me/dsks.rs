@@ -89,7 +89,7 @@ impl Me {
         match command {
             DskCommand::Arm { scene, armed } => {
                 let Some(index) = self.scene(&scene) else { return };
-                let name = self.scenes[index].id.clone();
+                let name = self.show.scenes[index].id.clone();
                 if self.loading_for_dsk(k, &name) || runs(&self.dsks[k].src, &name) {
                     self.dsks[k].state.set_tie(armed);
                 } else {
@@ -103,7 +103,7 @@ impl Me {
             }
             DskCommand::Source(id) => {
                 let Some(index) = self.scene(&id) else { return };
-                let name = self.scenes[index].id.clone();
+                let name = self.show.scenes[index].id.clone();
                 if !runs(&self.dsks[k].src, &name) && !self.loading_for_dsk(k, &name) {
                     self.load(index, Dest::Dsk(k), false);
                 }

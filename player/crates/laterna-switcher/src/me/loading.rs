@@ -16,12 +16,12 @@ impl Me {
     /// Gets scene `index` for `dest` (replacing a load for the same place): the source another ME of this size runs,
     /// or a new one loading on its own thread (`fresh`: always a new one, to wait at its first frame again).
     pub(super) fn load(&mut self, index: usize, dest: Dest, fresh: bool) {
-        let scene = self.scenes[index].clone();
+        let scene = self.show.scenes[index].clone();
         // restart on take: the fresh copy waits at its first frame until the take
         let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyDsk(_));
         self.program.loading.retain(|(_, loading_for)| !loading_for.same_place(dest));
-        let request = SourceRequest { scene: &scene, size: (self.width, self.height), scale: self.per_frame.scale(&scene.id), fresh, held };
-        match self.show.sources.source(request, self.group) {
+        let request = SourceRequest { scene: &scene, size: (self.width, self.height), scale: self.show.per_frame.scale(&scene.id), fresh, held };
+        match self.show.parts.sources.source(request, self.gl.share_group()) {
             Ok(source) => self.program.loading.push((source, dest)),
             Err(e) => log::warn!("{}: {}: {}", self.name, scene.id, e),
         }
@@ -42,10 +42,10 @@ impl Me {
             let (source, dest) = self.program.loading.remove(k);
             if let Status::Failed(e) = status {
                 log::warn!("{}: {}: {}", self.name, source.name, e);
-                self.show.sources.set_note(&source.name, Some(e));
+                self.show.parts.sources.set_note(&source.name, Some(e));
                 continue;
             }
-            self.show.sources.set_note(&source.name, source.load_note());
+            self.show.parts.sources.set_note(&source.name, source.load_note());
             self.put(source, dest);
         }
     }
@@ -95,13 +95,13 @@ impl Me {
 
     /// The PVW row: the scene replaces what is cued once it is loaded (not during AUTO, the cued scene is going on air).
     pub(super) fn cue(&mut self, index: usize) {
-        if index >= self.scenes.len() {
+        if index >= self.show.scenes.len() {
             return;
         }
         if self.program.transition.auto.is_some() {
             return log::info!("{}: AUTO in progress: cue after the transition", self.name);
         }
-        let name = self.scenes[index].id.clone();
+        let name = self.show.scenes[index].id.clone();
         let program = &mut self.program;
         let loading_for_pvw = program.loading.iter().any(|(source, dest)| source.name == name && matches!(dest, Dest::Pvw { .. }));
         if runs(&program.pvw, &name) || loading_for_pvw {
@@ -120,7 +120,7 @@ impl Me {
     /// The PGM row: scene `index` straight on air (a hot cut, once loaded). PVW stays, unless it is the cued scene:
     /// then it is a CUT.
     pub(super) fn program(&mut self, index: usize) {
-        let name = self.scenes[index].id.clone();
+        let name = self.show.scenes[index].id.clone();
         if self.program.transition.auto.is_some() {
             return log::info!("{}: AUTO in progress", self.name);
         }
@@ -160,7 +160,7 @@ impl Me {
         if self.program.transition.auto.is_none() {
             match self.restarts_on_take(&self.program.pvw) {
                 Some(index) => {
-                    if self.program.restart_copy.want(&self.scenes[index].id) {
+                    if self.program.restart_copy.want(&self.show.scenes[index].id) {
                         self.load(index, Dest::RestartCopy, true);
                     }
                 }
@@ -175,7 +175,7 @@ impl Me {
             let want = if key.state.on() || key.state.fading() { None } else { self.restarts_on_take(&key.src) };
             match want {
                 Some(index) => {
-                    let name = self.scenes[index].id.clone();
+                    let name = self.show.scenes[index].id.clone();
                     if self.dsks[k].restart_copy.want(&name) {
                         self.load(index, Dest::RestartCopyDsk(k), true);
                     }
@@ -192,13 +192,13 @@ impl Me {
     /// The catalog index of the source's scene, if that restarts on take.
     fn restarts_on_take(&self, source: &Option<Arc<SourceThread>>) -> Option<usize> {
         let index = self.index_of(&source.as_ref()?.name)?;
-        self.per_frame.auto_restart(&self.scenes[index], self.show.catalog.groups()).0.then_some(index)
+        self.show.per_frame.auto_restart(&self.show.scenes[index], self.show.parts.catalog.groups()).0.then_some(index)
     }
 
     /// A scene whose render scale changed (setup, ⚙) is loaded again at that size where it is; a waiting fresh copy
     /// is made again. Once a frame.
     pub(super) fn rescale(&mut self) {
-        let per_frame = self.per_frame.clone();
+        let per_frame = self.show.per_frame.clone();
         // the scene and the scale it should have, if it has another
         let stale = |source: &Option<Arc<SourceThread>>| {
             let source = source.as_ref()?;

@@ -6,6 +6,7 @@ use std::time::Instant;
 use laterna_core::api::command::SceneId;
 use laterna_core::api::me_view::{DskView, FadeToBlack, MeView, OnPreview, OnProgram};
 
+use super::health::LastSecond;
 use super::me::Me;
 
 impl Me {
@@ -14,7 +15,7 @@ impl Me {
         let now = Instant::now();
         let window = self.outputs.window.as_deref();
         let t = &self.program.transition;
-        let (timing, drops) = self.last_second.clone();
+        let LastSecond { timing, drops } = self.health.last_second().clone();
         self.views.store(Arc::new(MeView {
             program: self.program.pgm.as_ref().map(|s| OnProgram { scene: SceneId(s.name.clone()), render_time: s.took() }),
             preview: self.program.pvw.as_ref().map(|s| OnPreview { scene: SceneId(s.name.clone()), render_time: s.took(), held: s.held() }),
@@ -23,7 +24,7 @@ impl Me {
             transition_rate: t.rate(),
             fade_to_black: FadeToBlack { level: t.ftb(), on: t.ftb_on(), rate: t.rate() },
             brightness: self.brightness,
-            automix: self.automix.as_ref().map(|automix| automix.settings()),
+            automix: self.automix.settings(),
             timing,
             measured_fps: self.pacing.measured_fps(),
             frame_rate: self.pacing.frame_rate(),

@@ -1,10 +1,9 @@
 //! Automix: an ME that runs itself, on the beat. It cues another background and takes it on the beat once its gap
 //! (`laterna_core::show::automix::Gap`) is over, with a CUT or an AUTO that starts there (`Take`); and at once when
 //! the bass comes back after a break. Without a tempo it counts as if at 120 BPM. `Automixer` is only when to do
-//! what; the ME picks the background and does it.
+//! what; the ME picks the background and does it (me_automix.rs).
 
 use laterna_core::show::automix::{Automix, Take};
-use laterna_core::show::state::Row;
 
 use crate::show::beat::chance;
 
@@ -158,61 +157,6 @@ impl Automixer {
             return Some(take);
         }
         None
-    }
-}
-
-impl super::me::Me {
-    /// Automix on with these settings, or off (None).
-    pub(super) fn set_automix(&mut self, settings: Option<Automix>) {
-        match (&mut self.automix, settings) {
-            (_, None) => self.automix = None,
-            (Some(automix), Some(settings)) => automix.set(settings),
-            (None, Some(settings)) => self.automix = Some(Automixer::new(settings, format!("{} automix {:?}", self.name, self.started), self.program.pvw.is_some())),
-        }
-        match settings {
-            Some(settings) => log::info!("{}: automix {}", self.name, serde_json::to_string(&settings).unwrap_or_default()),
-            None => log::info!("{}: automix off", self.name),
-        }
-    }
-
-    /// What automix does now, if it is on and it is time.
-    pub(super) fn automix_step(&mut self) -> Option<laterna_core::api::command::MeCommand> {
-        use laterna_core::api::command::{MeCommand, SceneId};
-        let mut automix = self.automix.take()?;
-        let now = self.show.beat.now(self.show.beat.time());
-        let program = &self.program;
-        let other_on_preview = program.pvw.as_ref().is_some_and(|pvw| program.pgm.as_ref().is_none_or(|pgm| pgm.name != pvw.name));
-        let sees = Sees {
-            beat: now.beat,
-            secs: self.started.elapsed().as_secs_f64(),
-            hits: now.hits[0].0,
-            ready: other_on_preview && !program.cueing(),
-            empty: program.pgm.is_none(),
-            busy: program.transition.running(),
-        };
-        let command = match automix.step(sees) {
-            Some(Move::Cue) => self.another_background(automix.takes()).map(|index| MeCommand::Cue(SceneId(self.scenes[index].id.clone()))),
-            Some(Move::Cut) => Some(MeCommand::Cut),
-            Some(Move::Auto) => Some(MeCommand::Auto),
-            None => None,
-        };
-        self.automix = Some(automix);
-        command
-    }
-
-    /// A random background for automix: one with a PVW button on this ME, none of the last few.
-    /// `takes`: automix's takes so far, so that each pick is another draw.
-    fn another_background(&mut self, takes: usize) -> Option<usize> {
-        if let Some(pgm) = &self.program.pgm {
-            self.recent.push_back(pgm.name.clone());
-        }
-        let mut choices: Vec<usize> = self.show.state.read(|state| (0..self.scenes.len()).filter(|&index| state.visible(&self.name, Row::Pvw, &self.scenes[index].id)).collect());
-        while self.recent.len() > 4.min(choices.len().saturating_sub(1)) {
-            self.recent.pop_front();
-        }
-        choices.retain(|&index| !self.recent.contains(&self.scenes[index].id));
-        let seed = format!("{}{:?}", self.name, self.started);
-        (!choices.is_empty()).then(|| choices[(crate::show::beat::chance(&seed, takes as i64) * choices.len() as f64) as usize])
     }
 }
 

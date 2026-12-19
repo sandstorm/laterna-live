@@ -16,7 +16,7 @@ impl Me {
         let fbos: Vec<_> = outputs.list.iter().map(|(r, _)| outputs.identify.of(&r.sink).unwrap_or_else(|| self.feeds.fbo(feed_key(r), self.gl.fbo))).collect();
         let mut failed = vec![];
         for (i, ((_, output), fbo)) in outputs.list.iter_mut().zip(fbos).enumerate() {
-            if let Err(e) = output.present(&self.gl, fbo, self.frame) {
+            if let Err(e) = output.present(&self.gl, fbo, self.age.frames) {
                 failed.push((i, e));
             }
         }
