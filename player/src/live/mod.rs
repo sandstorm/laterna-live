@@ -280,7 +280,9 @@ struct Running {
     mv_window: Option<(WindowSurface, Window)>,
 }
 
-struct App {
+/// The switcher on the UI thread: starts the MEs, the clock, the web page and the APC, runs the multiview and the
+/// output windows (winit's application), and carries out the operator's actions.
+struct Shell {
     opts: Options,
     pool: Option<Arc<pool::Pool>>,
     /// the internal show clock's thread and its stop flag
@@ -359,7 +361,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
     switches.reload_pgm.store(opts.edit_pgm, Ordering::Relaxed);
     switches.on_top.store(opts.on_top, Ordering::Relaxed);
     switches.multiview.store(!no_window, Ordering::Relaxed);
-    let mut app = App {
+    let mut app = Shell {
         opts,
         pool: None,
         clock: None,
@@ -408,7 +410,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
     app.error.map_or(Ok(()), Err)
 }
 
-impl App {
+impl Shell {
     fn say(&self, s: impl Into<String>) {
         me::say(&self.log, s.into());
     }
@@ -1405,7 +1407,7 @@ fn wrap_texture(g: &gl::Gl, tex: GLuint) -> Result<GLuint, String> {
     }
 }
 
-impl ApplicationHandler for App {
+impl ApplicationHandler for Shell {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.running.is_some() {
             return;
