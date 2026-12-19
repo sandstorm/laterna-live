@@ -6,17 +6,17 @@ real cables runtime in Chrome.
 
 ## What it hides
 
-- The patch format: op creation, port values, links, keyframe animation (`anim`), variables, timers, the timeline.
+- The patch format: op creation, port values, links, keyframe animation (laterna-algo-keyframes), variables, timers, the timeline.
 - cables' GL layer (CGL): render state and matrix stacks, shaders with defines and uniforms, meshes, texture
-  effects (`cgl`, `texture`, `shadermod`), on laterna-core's GLES3.
+  effects (`cgl`, `texture`, `shadermod`), on laterna-base-gl's GLES3.
 - Browser stand-ins the ops need: gl-matrix (`glm`), canvas text (`fonts`), glTF loading (`gltf_load`),
-  `Math.random` as a seeded LCG.
+  `Math.random` as a seeded LCG. Web Audio analysis is laterna-algo-spectrum's.
 
 ## Public interface
 
-- **`Patch::load(&ctx, path, assets, base)`** loads a patch for the current context of a `Headless`; returns the
+- **`Patch::load(&ctx, path, assets, base)`** loads a patch for a laterna-base-gl `Context` current on this thread; returns the
   `Patch` and a `LoadReport` (`unsupported` op names, `warnings`). `base` is the engine clock at time 0.
-- **`Patch` implements `laterna_core::content::Content`**: `frame(time, fbo)`, `params()` (patch variables and
+- **`Patch` implements `laterna_content::Content`**: `frame(time, fbo)`, `params()` (patch variables and
   unlinked shader uniforms as controls), `set_param`, `take_log`, `note`. The binary only uses this.
 - **`engine::Engine`**: ops, ports, links, clock. `load(&json, &registry)`, `frame(now)`, and for op code
   `get` / `num` / `set` / `set_num` / `trigger` / `texture` / `set_texture`, `timeout_due`. `RANDOM_SEED` sets the LCG seed.
@@ -50,7 +50,7 @@ pub fn double(b: &mut Builder) -> Box<dyn Op> {
 Loading and drawing a patch:
 
 ```rust
-let ctx = laterna_core::gl::Headless::new(640, 360)?;
+let ctx = laterna_base_gl::Context::new(640, 360)?;
 let (mut patch, report) = laterna_content_cables::Patch::load(&ctx, "patch.json", None, 10.0)?;
 patch.frame(1.0, ctx.fbo); // via Content
 ```

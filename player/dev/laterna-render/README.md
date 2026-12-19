@@ -3,7 +3,8 @@
 Laterna Live's development binary. It renders frames of a cables patch, an ISF shader or Shadertoy code to PNG on
 the frame protocol's clock (`docs/protocol.md`), measures frame times, and lists the ported ops. Callers: the
 conformance harness (`conformance/native.ts`), the switcher's thumbnails, tutorial stills, ProRes renders, the
-corpus op table. It links only the content crates, not the switcher or the outputs.
+corpus op table. It links only the content crates and base (laterna-content, -base-gl, -base-media), not laterna-core, the switcher or
+the outputs.
 
 ## What it hides
 

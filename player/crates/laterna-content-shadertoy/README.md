@@ -12,14 +12,15 @@ iChannelTime; iMouse is always 0. One pass only (no Buffer A-D, no Common tab).
 
 ## Public interface
 
-- **`load(&ctx, file) -> Isf`**: loads `image.glsl` for the current context of a `Headless`; channel images
+- **`load(&ctx, file) -> Isf`**: loads `image.glsl` for a laterna-base-gl `Context` current on this thread; channel images
   resolve against its folder. The result is a `laterna_content_isf::Isf`, so a `Content`.
 - **`to_isf(code) -> String`**: the ISF document for Shadertoy code (no GL).
 
 ```rust
-use laterna_core::{content::Content, gl::Headless};
+use laterna_base_gl::Context;
+use laterna_content::Content;
 
-let ctx = Headless::new(640, 360)?;
+let ctx = Context::new(640, 360)?;
 let mut s = laterna_content_shadertoy::load(&ctx, std::path::Path::new("shaders/tunnel/image.glsl"))?;
 s.frame(1.0, ctx.fbo);
 ```
