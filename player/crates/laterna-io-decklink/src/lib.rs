@@ -1,23 +1,23 @@
-//! Blackmagic DeckLink output (SDI/HDMI playout) through native/decklink_shim.cpp, as the switcher's `Output`; the
+//! Blackmagic DeckLink output (SDI/HDMI playout) through native/decklink_shim.cpp, as a laterna-core `Output`; the
 //! wizard that finds out how a card is cabled (`wizard`).
 //!
-//! `--decklink <device>[:<mode>][:fill|key|fillkey|internal][:psf]`, repeatable (psf: 1080p as segmented frames instead of true progressive):
-//!   device   index or part of the display name (see `laterna devices decklink`)
+//! A spec: `<device>[:<mode>][:fill|key|fillkey|internal][:psf]` (psf: 1080p as segmented frames instead of true progressive):
+//!   device   index or part of the display name (see `list`)
 //!   mode     DeckLink mode name ("1080p50", "2160p25", "1080i59.94") or four-character code ("Hp50"); default 1080p50
 //!   fill     colour only (default; alpha ignored by the card)
-//!   key      alpha as grey: with a second --decklink … :fill on another device/connector, fill + key on two outputs
+//!   key      alpha as grey: with a second spec … :fill on another device/connector, fill + key on two outputs
 //!   fillkey  the card's external keyer: fill and key on its two connectors from one BGRA frame (needs a device or
 //!            profile with external keying)
 //!   internal the card's internal keyer (keys over its input)
 //!
 //! Each frame is packed on the GPU into the card's pixel format (laterna_base_gl::pack: 8-bit YUV 4:2:2 without a keyer, BGRA
 //! for the keyers; a key output gets the alpha as grey), read back asynchronously (PBO ring, two frames of
-//! latency, no GPU stall) and handed to a sender thread, one per group of outputs opened together (an ME): it
+//! latency, no GPU stall) and handed to a sender thread, one per group of outputs opened together: it
 //! schedules the frames on the cards in the order they came, so the outputs of a group stay in step and a card
 //! waiting for room never holds up the rest of the render loop's frame. The sender takes one frame per output
 //! ahead; when the cards' queues are full it waits, and so does the next `present`: the cards' clock still paces
-//! the loop (the switcher's clocked MEs).
-//! The pixels go out as the patch rendered them (WebGL canvas semantics, premultiplied alpha).
+//! the loop.
+//! The pixels go out as they were rendered (WebGL canvas semantics, premultiplied alpha).
 
 #![cfg(any(target_os = "macos", target_os = "linux"))]
 

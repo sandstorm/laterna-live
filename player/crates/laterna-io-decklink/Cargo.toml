@@ -3,7 +3,7 @@ name = "laterna-io-decklink"
 version = "0.1.0"
 edition = "2021"
 build = "build.rs"
-description = "Blackmagic DeckLink playout as an Output of the switcher (fill, key, the card's keyers), and the wizard that finds out how a card is cabled; the shim and the vendored SDK headers"
+description = "Blackmagic DeckLink playout as a laterna-core Output (fill, key, the card's keyers), and the wizard that finds out how a card is cabled; the shim and the vendored SDK headers"
 
 [dependencies]
 laterna-base-gl = { path = "../laterna-base-gl" }

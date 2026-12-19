@@ -1,5 +1,4 @@
-//! The wizard for DeckLink playout, on the switcher's Outputs page (`page`; the page's side is the laterna
-//! binary's live/decklink_wizard.rs).
+//! The wizard for DeckLink playout (`page`): it asks its questions through a callback, as JSON.
 //!
 //! 1. Connectors: a test pattern naming each signal ("DUO (3)", "FILL - DUO (1)") goes to every output of the card;
 //!    the user says, connector by connector from left to right on a pictogram of the bracket, what each monitor
@@ -8,7 +7,7 @@
 //! 2. Video format (whether the card's keyer can be used: Duo 2 has no BGRA, so no keyer, in 1080p50/59.94/60).
 //! 3. What should come out: fill + key by the keyer, fill + key as two outputs, or fill only. Switches the card's
 //!    profile when needed, then asks for the connectors again.
-//! Then the page shows the cabling and the outputs go on air. Simulated (no card): a fake configuration, and the test
+//! Then the result shows the cabling and the outputs go on air. Simulated (no card): a fake configuration, and the test
 //! pattern is written as PNG files instead.
 
 use laterna_base_media::pixelfont::text;
@@ -226,8 +225,8 @@ fn memory_key(devs: &[Device]) -> String {
     format!("{}|{}|{}", devs[0].model, devs[0].profile, names.join(","))
 }
 
-/// The connectors the user identified, per card and configuration, so the next run offers them first: in `file`
-/// (the switcher: ~/.config/laterna/decklink-connectors.json), { "<model>|<profile>|<devices>": ["FILL - DUO (2)", "", …] }.
+/// The connectors the user identified, per card and configuration, so the next run offers them first: in `file` as
+/// { "<model>|<profile>|<devices>": ["FILL - DUO (2)", "", …] }.
 fn recall(file: &Path, key: &str) -> Option<Vec<String>> {
     let text = std::fs::read_to_string(file).ok()?;
     let all: serde_json::Value = serde_json::from_str(&text).ok()?;
@@ -439,7 +438,7 @@ enum Choice {
 
 type Ask<'a> = dyn FnMut(Value) -> Result<Value, String> + 'a;
 
-/// Where the questions go: the switcher's page, a question as JSON, its answer {"pick": n} | {"go": "left" | "right"}.
+/// Where the questions go: a question as JSON, its answer {"pick": n} | {"go": "left" | "right"}.
 struct Ui<'a> {
     ask: &'a mut Ask<'a>,
     notes: Vec<String>,
@@ -682,7 +681,7 @@ struct Outcome {
     lines: Vec<String>,
 }
 
-/// The wizard on the switcher's page. Its last question is {"result": {"mode", "goal", "checked", "found", "cables" (pictograms),
+/// The wizard, asking through `ask`. Its last question is {"result": {"mode", "goal", "checked", "found", "cables" (pictograms),
 /// "lines", "outputs": [{"decklink": spec, "names": [what a spec may call the device]}], "switched"}}; its answer
 /// (which ME and feed) comes back merged into the result. Not finished: a switched card is switched back. `memory`: the
 /// file the connectors identified are remembered in, per card and configuration (`recall`).
@@ -995,7 +994,7 @@ pub fn pattern(w: i32, h: i32, fill: &str, key: &str) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    /// Through all questions as the page answers them, with a simulated card that has to be switched for the keyer;
+    /// Through all questions as a UI answers them, with a simulated card that has to be switched for the keyer;
     /// cancelled at the end, it is switched back.
     #[test]
     fn asks_the_page() {

@@ -2,8 +2,7 @@
 
 **Frames out of a Blackmagic DeckLink card (SDI / HDMI), as fill, key or both.**
 
-An adapter: it implements the switcher's `laterna_core::output::Output` port for DeckLink cards. macOS and Linux;
-the laterna binary's feature `decklink` (on by default) turns it on.
+An adapter: it implements laterna-core's `laterna_core::output::Output` port for DeckLink cards. macOS and Linux.
 
 ## DeckLink, briefly
 
@@ -25,10 +24,9 @@ grey: white = opaque, black = transparent). The mixer cuts the fill into its pic
 ```
 
 A **spec** names an output: `<device>[:<mode>][:fill|key|fillkey|internal][:psf]`. `device` is an index or part
-of the card's name (`laterna devices decklink` lists them), `mode` defaults to `1080p50`. `fill` sends the colours,
+of the card's name (`list()` lists them), `mode` defaults to `1080p50`. `fill` sends the colours,
 `key` the alpha as grey; `fillkey` uses the card's keyer to send both on its two connectors from one frame; `internal`
-keys over the card's own input. In the switcher, the Outputs page routes an ME's feed to DeckLink specs; the ME opens
-them together and hands every frame it renders to each of them.
+keys over the card's own input. Outputs opened together (`open_all`) start on the same frame and stay in step.
 
 ## Core Idea: two separate tools
 
@@ -45,7 +43,7 @@ them together and hands every frame it renders to each of them.
  wizard::page(simulate, memory, ask) ──► question (JSON) ──► ask ──► answer {"pick": n} ──► … ──► result: specs to use
 ```
 
-**A** is all the switcher needs to play out. **B** is a separate helper on the Outputs page: the SDK does not say
+**A** is all it takes to play out. **B** is a separate helper: the SDK does not say
 which physical connector a device sends on, so the wizard shows a test pattern on each and asks what the monitors show.
 
 ## A: playout (`DeckLinkOutput`)
@@ -75,7 +73,7 @@ for index in 1..=250 {
 }
 ```
 
-Output: the frames on the cables, and what the switcher reads to pace itself.
+Output: the frames on the cables, and the card's frame rate, which paces the loop that presents.
 
 ```rust
 let fps: Option<f64> = outs[0].frame_rate(); // Some(50.0): present() returns at this rate
@@ -105,11 +103,10 @@ let result: Value = laterna_io_decklink::wizard::page(true, None, &mut |q: Value
 })?;
 ```
 
-`memory` (a file) remembers the connectors found, per card and configuration. The page side is the laterna binary's
-`src/live/decklink_wizard.rs`.
+`memory` (a file) remembers the connectors found, per card and configuration.
 
 ## Build
 
-`build.rs` compiles a C ABI shim (`native/decklink_shim.cpp`) over the SDK headers in `vendor/decklink` (SDK 16.6;
-`mise run decklink:sdk` updates them). The driver is loaded at run time: without Desktop Video, opening reports that
+`build.rs` compiles a C ABI shim (`native/decklink_shim.cpp`) over the SDK headers in `vendor/decklink` (SDK
+16.6). The driver is loaded at run time: without Desktop Video, opening reports that
 no driver is installed. `cargo test` only runs the simulated wizard; test real cards by hand after changes here.
