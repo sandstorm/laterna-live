@@ -12,6 +12,7 @@ use crate::api::wizard::WizardAnswer;
 use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::brightness::Brightness;
+use crate::show::config::MeName;
 use crate::show::state::{Follow, Layout, Role};
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
@@ -245,8 +246,8 @@ pub enum ShowCommand {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MeEdit {
-    pub was: Option<String>,
-    pub name: String,
+    pub was: Option<MeName>,
+    pub name: MeName,
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub dsks: Option<u32>,
@@ -276,7 +277,7 @@ pub enum BeatCommand {
 pub struct ControllerView {
     /// the connected device's port (None: none is connected)
     pub device: Option<String>,
-    pub me: String,
+    pub me: MeName,
     pub bank: usize,
     pub sel: Option<String>,
     pub faders: Vec<FaderView>,

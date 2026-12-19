@@ -5,7 +5,7 @@ use parking_lot::Mutex;
 use serde_json::{Map, Value};
 
 use crate::ports::ConfigStore;
-use crate::show::config::{MeConfig, MeSpec, ShowConfig};
+use crate::show::config::{MeConfig, MeName, MeSpec, ShowConfig};
 use crate::show::route::Route;
 
 /// What a `MemoryConfig` was given to save.
@@ -55,7 +55,7 @@ impl ConfigStore for MemoryConfig {
         self.saved.lock().frame_rate = Some(frame_rate);
         Ok(())
     }
-    fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String> {
+    fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String> {
         self.saved.lock().mes = Some(mes.clone());
         let mut config = self.config.lock();
         let old = config.clone();
@@ -63,8 +63,8 @@ impl ConfigStore for MemoryConfig {
         let mut renamed = vec![];
         for me in mes.as_array().ok_or("a list of MEs")? {
             let spec = edited_me(me, &old.mes)?;
-            if let Some(was) = me["was"].as_str().filter(|was| *was != spec.name) {
-                renamed.push((was.to_string(), spec.name.clone()));
+            if let Some(was) = me["was"].as_str().filter(|was| spec.name != *was) {
+                renamed.push((was.into(), spec.name.clone()));
             }
             edited.push(spec);
         }
@@ -87,7 +87,7 @@ impl ConfigStore for MemoryConfig {
 /// An ME as `save_mes` takes it (`{"was", "name", "width", "height", "dsks", "frameRate"}`): the old one's routes (on
 /// the new name) and window, the new settings.
 fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
-    let name = me["name"].as_str().ok_or("an ME without a name")?.to_string();
+    let name = MeName::from(me["name"].as_str().ok_or("an ME without a name")?);
     let old = me["was"].as_str().and_then(|was| old_mes.iter().find(|spec| spec.name == was));
     let mut spec = old.cloned().unwrap_or(MeSpec { name: name.clone(), config: Default::default(), routes: vec![], window: None });
     let number = |key: &str| me[key].as_u64();

@@ -8,6 +8,7 @@ use std::sync::mpsc::Sender;
 use laterna_core::api::command::{MeEdit, RouteAnswer, RouteRequest};
 use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::ports::ConfigStore;
+use laterna_core::show::config::MeName;
 use laterna_core::show::route::{Route, Sink};
 use parking_lot::Mutex;
 use serde_json::{json, Map, Value};
@@ -19,7 +20,7 @@ use super::setup::{Setup, Wizard};
 /// What applying a routing works with.
 pub struct Routing {
     /// (ME name, its command channel)
-    pub mes: Vec<(String, Sender<Cmd>)>,
+    pub mes: Vec<(MeName, Sender<Cmd>)>,
     /// the routing in effect (as last asked for)
     pub routes: Mutex<Vec<Route>>,
     /// where it is saved, if anywhere
@@ -40,7 +41,7 @@ pub struct Plan {
 }
 
 /// Checks a routing against the MEs (`names`), their output windows now and the displays connected.
-pub fn plan(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays: usize) -> Result<Plan, String> {
+pub fn plan(req: &RouteRequest, names: &[MeName], now: &[OutputWindow], displays: usize) -> Result<Plan, String> {
     if req.frame_rate.is_some_and(|f| !(1.0..=240.0).contains(&f.fps())) {
         return Err("the show's frame rate is 1 to 240".into());
     }
@@ -54,7 +55,7 @@ pub fn plan(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays
 }
 
 /// Each ME's output window as it will be; its window route is switched on or off to match.
-fn plan_windows(req: &RouteRequest, names: &[String], now: &[OutputWindow], displays: usize, routes: &mut [Route]) -> Result<Vec<OutputWindow>, String> {
+fn plan_windows(req: &RouteRequest, names: &[MeName], now: &[OutputWindow], displays: usize, routes: &mut [Route]) -> Result<Vec<OutputWindow>, String> {
     let mut windows = vec![];
     let mut taken: Vec<(usize, &str)> = vec![];
     for (name, is) in names.iter().zip(now) {
@@ -89,13 +90,13 @@ fn claim_display<'a>(taken: &mut Vec<(usize, &'a str)>, display: usize, name: &'
 }
 
 /// The saved config's window entry of each ME whose window comes, goes or moves (null: none any more).
-fn changed_configs(names: &[String], windows: &[OutputWindow], now: &[OutputWindow]) -> Map<String, Value> {
+fn changed_configs(names: &[MeName], windows: &[OutputWindow], now: &[OutputWindow]) -> Map<String, Value> {
     let entry = |w: &OutputWindow| if !w.has { Value::Null } else { w.display.map_or(json!(true), |d| json!({"display": d, "fullscreen": true})) };
     names
         .iter()
         .zip(windows.iter().zip(now))
         .filter(|(_, (w, is))| (w.has, w.display) != (is.has, is.display))
-        .map(|(name, (w, _))| (name.clone(), entry(w)))
+        .map(|(name, (w, _))| (name.0.clone(), entry(w)))
         .collect()
 }
 
@@ -125,7 +126,7 @@ pub fn save_frame_rate(routing: &Routing, fps: FrameRate) -> Result<(), String> 
 }
 
 /// The show's MEs from now on: saved (as show.json's "mes"); the renamed (old, new) keep their state.
-pub fn save_mes(routing: &Routing, state: &laterna_core::show::state::State, mes: &[MeEdit]) -> Result<Vec<(String, String)>, String> {
+pub fn save_mes(routing: &Routing, state: &laterna_core::show::state::State, mes: &[MeEdit]) -> Result<Vec<(MeName, MeName)>, String> {
     if routing.setup.running() {
         return Err("the DeckLink setup is running".into());
     }
@@ -153,7 +154,7 @@ pub mod tests {
 
     #[test]
     fn windows_of_a_routing() {
-        let names = ["A".to_string(), "B".to_string()];
+        let names = [MeName::from("A"), MeName::from("B")];
         let closed = [OutputWindow { open: false, has: true, display: None }, OutputWindow::default()];
         let req = |windows: Vec<WindowAsk>| RouteRequest { routes: vec![window("A"), window("B")], windows, frame_rate: None, trim: false };
         // A opens on display 1, B gets a window it did not have (closed: the page did not say)

@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::show::banks;
 use crate::show::catalog::Scene;
 use crate::show::brightness::Brightness;
+use crate::show::config::MeName;
 use crate::show::settings::AutoRestart;
 use super::beat::BeatSettings;
 use super::layout::{row_name, Layout, MeBanks};
@@ -220,9 +221,9 @@ impl ShowState {
     }
 
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
-    pub fn with_mes_renamed(mut self, renamed: &[(String, String)]) -> ShowState {
-        fn moved<T>(by_me: &mut BTreeMap<String, T>, renamed: &[(String, String)]) {
-            let under_new_names: Vec<(String, T)> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), by_me.remove(old)?))).collect();
+    pub fn with_mes_renamed(mut self, renamed: &[(MeName, MeName)]) -> ShowState {
+        fn moved<T>(by_me: &mut BTreeMap<String, T>, renamed: &[(MeName, MeName)]) {
+            let under_new_names: Vec<(String, T)> = renamed.iter().filter_map(|(old, new)| Some((new.0.clone(), by_me.remove(old.as_str())?))).collect();
             by_me.extend(under_new_names);
         }
         moved(&mut self.banks, renamed);

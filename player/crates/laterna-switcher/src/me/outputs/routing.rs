@@ -3,6 +3,7 @@
 use std::sync::mpsc::{channel, Sender};
 use std::time::Duration;
 
+use laterna_core::show::config::MeName;
 use laterna_core::show::route::Route;
 
 use crate::me::handle::Cmd;
@@ -19,7 +20,7 @@ pub enum RoutePhase {
 
 /// Applies a routing to running MEs: (name, command sender) per ME. Errors of single outputs are collected;
 /// the MEs keep running with what opened.
-pub fn apply_routes(mes: &[(String, Sender<Cmd>)], routes: &[Route]) -> Result<(), String> {
+pub fn apply_routes(mes: &[(MeName, Sender<Cmd>)], routes: &[Route]) -> Result<(), String> {
     laterna_core::show::route::check(routes, &mes.iter().map(|b| b.0.clone()).collect::<Vec<_>>())?;
     // (one that is switched off is closed as one that is gone)
     let on: Vec<Route> = routes.iter().filter(|r| r.on).cloned().collect();
@@ -27,11 +28,11 @@ pub fn apply_routes(mes: &[(String, Sender<Cmd>)], routes: &[Route]) -> Result<(
 }
 
 /// Every ME tries its failed outputs again now (it does so by itself every few seconds); returns at once.
-pub fn retry_outputs(mes: &[(String, Sender<Cmd>)]) -> Result<(), String> {
+pub fn retry_outputs(mes: &[(MeName, Sender<Cmd>)]) -> Result<(), String> {
     send_routes(mes, &[], &[RoutePhase::Retry])
 }
 
-fn send_routes(mes: &[(String, Sender<Cmd>)], routes: &[Route], phases: &[RoutePhase]) -> Result<(), String> {
+fn send_routes(mes: &[(MeName, Sender<Cmd>)], routes: &[Route], phases: &[RoutePhase]) -> Result<(), String> {
     let mut errors = vec![];
     for &phase in phases {
         let acks: Vec<_> = mes

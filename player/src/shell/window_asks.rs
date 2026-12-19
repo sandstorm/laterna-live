@@ -39,7 +39,7 @@ impl Shell {
                     }
                 }
                 Ask::DisplayRate(i, fps) => self.display_rate(i, fps),
-                Ask::Fps(i, fps) => self.me_fps(i, fps),
+                Ask::FrameRate(i, fps) => self.me_frame_rate(i, fps),
             }
         }
         for WindowWish { me: i, open, fullscreen: full } in std::mem::take(&mut self.output_windows.wishes) {

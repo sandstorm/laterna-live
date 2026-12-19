@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use laterna_core::show::catalog::Scene;
 use laterna_core::api::handle::Handle;
 use laterna_core::api::me_view::MeView;
+use laterna_core::show::config::MeName;
 
 mod picture;
 mod shot;
@@ -43,7 +44,7 @@ impl Drop for Thumbnails {
 }
 
 /// `mes`: the MEs' names and sizes; `show`: what they are doing.
-pub fn start(root: PathBuf, mes: Vec<(String, (i32, i32))>, show: Handle) -> Thumbnails {
+pub fn start(root: PathBuf, mes: Vec<(MeName, (i32, i32))>, show: Handle) -> Thumbnails {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
     let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&root, &mes, &show, &st)).ok();
@@ -88,7 +89,7 @@ fn gave_none(patch: &Path) -> bool {
     matches!((time(&patch.with_file_name(NONE)), time(patch)), (Some(none), Some(patch)) if none >= patch)
 }
 
-fn run(root: &Path, mes: &[(String, (i32, i32))], show: &Handle, stop: &AtomicBool) {
+fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &Handle, stop: &AtomicBool) {
     // laterna-render, next to this executable (laterna:build puts both into target/release)
     let Some(exe) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("laterna-render"))) else { return };
     if !wait(AFTER, stop) {
@@ -128,7 +129,7 @@ fn run(root: &Path, mes: &[(String, (i32, i32))], show: &Handle, stop: &AtomicBo
 }
 
 /// The picture size a group's patches are most likely made for: that of the ME called like its folder, else the largest.
-fn size_for(folder: &Path, mes: &[(String, (i32, i32))]) -> (i32, i32) {
+fn size_for(folder: &Path, mes: &[(MeName, (i32, i32))]) -> (i32, i32) {
     let name = folder.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
     let own = mes.iter().find(|m| m.0.to_lowercase() == name);
     own.or(mes.iter().max_by_key(|m| m.1 .0 as i64 * m.1 .1 as i64)).map_or((1920, 1080), |m| m.1)
@@ -155,7 +156,7 @@ mod tests {
 
     #[test]
     fn sizes() {
-        let mes = [("LED".to_string(), (768, 256)), ("STAGE".to_string(), (1920, 1080))];
+        let mes = [(MeName::from("LED"), (768, 256)), (MeName::from("STAGE"), (1920, 1080))];
         assert_eq!(size_for(Path::new("/show/led"), &mes), (768, 256));
         assert_eq!(size_for(Path::new("/show/1-basics"), &mes), (1920, 1080));
     }

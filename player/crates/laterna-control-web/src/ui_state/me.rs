@@ -8,6 +8,7 @@ use laterna_core::api::command::SceneId;
 use laterna_core::api::me_view::{DisplayFit, FadeToBlack, MeView, RetryIn};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 use laterna_core::show::brightness::Brightness;
+use laterna_core::show::config::MeName;
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::TransitionRate;
 use serde::Serialize;
@@ -19,7 +20,7 @@ use super::ms;
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Me {
-    pub name: String,
+    pub name: MeName,
     pub size: (i32, i32),
     pub program: Option<OnProgram>,
     pub preview: Option<OnPreview>,

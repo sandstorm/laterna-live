@@ -41,6 +41,7 @@ export type { Me } from "./Me.ts";
 export type { MeBanks } from "./MeBanks.ts";
 export type { MeEdit } from "./MeEdit.ts";
 export type { MeId } from "./MeId.ts";
+export type { MeName } from "./MeName.ts";
 export type { MesRequest } from "./MesRequest.ts";
 export type { Message } from "./Message.ts";
 export type { OnAir } from "./OnAir.ts";

@@ -18,7 +18,7 @@ use crate::api::me_view::MeView;
 use crate::api::wizard::SetupView;
 use crate::show::catalog::Scene;
 use crate::show::route::Route;
-use crate::show::config::Group;
+use crate::show::config::{Group, MeName};
 use crate::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
 use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
 
@@ -65,7 +65,7 @@ impl Snapshot {
 
 #[derive(Clone, Default)]
 pub struct MeSnapshot {
-    pub name: String,
+    pub name: MeName,
     /// its frame size
     pub size: (i32, i32),
     pub view: Arc<MeView>,

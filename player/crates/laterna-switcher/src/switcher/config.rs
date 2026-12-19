@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
-use laterna_core::show::config::{MeSpec, Reference};
+use laterna_core::show::config::{MeName, MeSpec, Reference};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 
 use crate::clock::FrameRate;
@@ -54,7 +54,7 @@ pub struct Ports {
 /// An ME as the window side needs it.
 #[derive(Clone)]
 pub struct MeInfo {
-    pub name: String,
+    pub name: MeName,
     pub frames: Arc<Frames>,
     /// its output window as configured: (display, fullscreen)
     pub window: Option<(Option<usize>, bool)>,

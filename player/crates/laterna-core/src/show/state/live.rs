@@ -14,6 +14,7 @@ use crate::ports::Store;
 use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
+use crate::show::config::MeName;
 use crate::show::state::{Follows, LastOn, Layout, PRESETS, PerFrame, ShowState, Values};
 
 pub struct State {
@@ -133,16 +134,16 @@ impl State {
     }
 
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
-    pub fn rename_mes(&self, renamed: &[(String, String)]) {
+    pub fn rename_mes(&self, renamed: &[(MeName, MeName)]) {
         self.change(|s| s.clone().with_mes_renamed(renamed));
     }
 
-    /// --no-restore: starts with black programs and nothing selected, as if the show never ran.
+    /// --fresh: starts with black programs and nothing selected, as if the show never ran.
     pub fn forget_last(&self) {
         self.change(|s| s.clone().without_on_air().with_sel(None));
     }
 
-    /// An ME's brightness 0..1 as last set (1 if never).
+    /// An ME's brightness as last set (full if never).
     pub fn brightness(&self, me: &str) -> Brightness {
         self.read(|s| s.brightness(me))
     }

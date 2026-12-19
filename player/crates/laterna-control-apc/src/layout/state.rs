@@ -39,7 +39,7 @@ impl Layout {
     pub fn controller(&self, s: &Snapshot, device: &str) -> Option<ControllerView> {
         let v = ApcView::of(s)?;
         let faders = self.faders.view(&v.targets());
-        Some(ControllerView { device: Some(device.to_string()), me: v.me_name().to_string(), bank: v.bank, sel: v.sel(), faders })
+        Some(ControllerView { device: Some(device.to_string()), me: v.me_name().clone(), bank: v.bank, sel: v.sel(), faders })
     }
 
     /// Stores the SEL scene's values as preset `slot` (0..); its pad lights up green for a moment.

@@ -14,7 +14,7 @@ pub(super) enum Ask {
     Window(usize, WindowCommand),
     AlwaysOnTop(AlwaysOnTop),
     DisplayRate(usize, FrameRate),
-    Fps(usize, FrameRate),
+    FrameRate(usize, FrameRate),
 }
 
 /// The `Windows` port: asks go to the main thread (`Shell::windows_asked`), which keeps the refresh rates up to date.
@@ -35,7 +35,7 @@ impl Windows for WindowPort {
         let _ = self.asks.lock().send(Ask::DisplayRate(me, fps));
     }
     fn frame_rate(&self, me: usize, fps: FrameRate) {
-        let _ = self.asks.lock().send(Ask::Fps(me, fps));
+        let _ = self.asks.lock().send(Ask::FrameRate(me, fps));
     }
     fn refresh_hz(&self, me: usize) -> f64 {
         self.hz.lock().get(me).copied().unwrap_or(0.0)

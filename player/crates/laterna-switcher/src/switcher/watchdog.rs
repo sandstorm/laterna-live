@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use arc_swap::ArcSwap;
 use laterna_algo_frametime::Stage;
 use laterna_core::api::me_view::MeView;
+use laterna_core::show::config::MeName;
 
 /// No frame for this long: it hangs.
 const HANGS: Duration = Duration::from_secs(3);
@@ -16,7 +17,7 @@ const LOADS_LONG: Duration = Duration::from_secs(10);
 
 /// Something that should get somewhere all the time.
 pub struct Watched {
-    pub name: String,
+    pub name: MeName,
     /// changes whenever it does; its lowest 8 bits: the stage an ME finished last (`crate::timing::Lap`)
     pub mark: Arc<AtomicU64>,
     /// the ME's view, for the patches it loads

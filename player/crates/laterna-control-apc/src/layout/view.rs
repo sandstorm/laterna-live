@@ -4,6 +4,7 @@ use laterna_core::api::command::{Command, MeCommand, MeId};
 use laterna_core::api::snapshot::{ParamKind, Snapshot};
 use laterna_core::show::banks::{banks, Slots};
 use laterna_core::show::catalog::Scene;
+use laterna_core::show::config::MeName;
 
 use crate::device::FADERS;
 use crate::pickup::Target;
@@ -21,10 +22,10 @@ impl<'a> ApcView<'a> {
     pub(super) fn of(s: &'a Snapshot) -> Option<ApcView<'a>> {
         let me = s.active_me.index().min(s.mes.len().checked_sub(1)?);
         let m = &s.mes[me];
-        let banks = banks(&s.state, &m.name, &s.scenes, m.view.dsks.len());
+        let banks = banks(&s.state, m.name.as_str(), &s.scenes, m.view.dsks.len());
         Some(ApcView { me, banks, bank: m.bank, show: s })
     }
-    pub(super) fn me_name(&self) -> &str {
+    pub(super) fn me_name(&self) -> &MeName {
         &self.show.mes[self.me].name
     }
     /// the scene in a column of the bank shown

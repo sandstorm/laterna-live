@@ -31,9 +31,9 @@ pub struct Options {
     pub screenshot_dir: Option<PathBuf>,
     /// --seconds: quit after this long
     pub seconds: Option<f64>,
-    /// --headless: outputs only, the main loop paced at `fps`
+    /// --headless: outputs only, the main loop paced at `frame_rate`
     pub window_mode: WindowMode,
-    pub fps: FrameRate,
+    pub frame_rate: FrameRate,
     /// the measuring run's table goes here too
     pub measure_out: Option<PathBuf>,
 }

@@ -56,7 +56,7 @@ impl Shell {
         #[cfg(target_os = "macos")]
         if let Some(m) = b.monitor.as_ref().filter(|_| fullscreen) {
             use winit::platform::macos::MonitorHandleExtMacOS;
-            let (id, size, fps) = (m.native_id(), crate::display::wanted_size(b.size), b.fps);
+            let (id, size, fps) = (m.native_id(), crate::display::wanted_size(b.size), b.frame_rate);
             if !self.opts.keep_display_mode && o.switched.is_none() {
                 match crate::display::switch(id, size, fps) {
                     Ok(s) => o.switched = s,

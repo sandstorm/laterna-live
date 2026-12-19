@@ -4,6 +4,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use laterna_core::api::wizard::{WizardAnswer, WizardQuestion, WizardResult};
+use laterna_core::show::config::MeName;
 use laterna_core::show::route::{describe, Feed, Route, Sink};
 use serde_json::Value;
 
@@ -18,7 +19,7 @@ fn is_card(r: &Route) -> bool {
 /// What the wizard chose: its result, and the ME and feed its outputs show.
 struct Chosen {
     result: WizardResult,
-    me: String,
+    me: MeName,
     feed: String,
 }
 

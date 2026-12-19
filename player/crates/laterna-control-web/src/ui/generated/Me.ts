@@ -6,13 +6,14 @@ import type { Dsk } from "./Dsk.ts";
 import type { FadeToBlack } from "./FadeToBlack.ts";
 import type { GpuParts } from "./GpuParts.ts";
 import type { Health } from "./Health.ts";
+import type { MeName } from "./MeName.ts";
 import type { OnPreview } from "./OnPreview.ts";
 import type { OnProgram } from "./OnProgram.ts";
 import type { RetryIn } from "./RetryIn.ts";
 import type { Timing } from "./Timing.ts";
 import type { TransitionRate } from "./TransitionRate.ts";
 
-export type Me = { name: string, size: [number, number], program: OnProgram | null, preview: OnPreview | null, 
+export type Me = { name: MeName, size: [number, number], program: OnProgram | null, preview: OnPreview | null, 
 /**
  * an AUTO running: how far (0..1); null: none
  */

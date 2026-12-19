@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use laterna_core::api::command::{MeCommand, MeEdit};
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::MeSpec;
+use laterna_core::show::config::{MeName, MeSpec};
 use parking_lot::Mutex;
 
 use crate::clock::ClockRole;
@@ -41,7 +41,7 @@ impl Desk {
 
     /// Starts again each ME whose settings `new` changes. When one does not start, show.json, the names and the MEs
     /// go back to how they were.
-    fn rebuild_changed(&mut self, new: &[MeSpec], renamed: &[(String, String)], config: &dyn ConfigStore) -> Result<(), String> {
+    fn rebuild_changed(&mut self, new: &[MeSpec], renamed: &[(MeName, MeName)], config: &dyn ConfigStore) -> Result<(), String> {
         let old = self.config.mes.clone();
         let settings = |spec: &MeSpec| (spec.name.clone(), spec.config.clone(), spec.window.clone());
         let changed: Vec<usize> = (0..new.len()).filter(|&i| settings(&old[i]) != settings(&new[i])).collect();
@@ -69,7 +69,7 @@ impl Desk {
     }
 
     /// The routes in effect follow renamed MEs (old name, new name).
-    pub(super) fn rename_routes(&self, renamed: &[(String, String)]) {
+    pub(super) fn rename_routes(&self, renamed: &[(MeName, MeName)]) {
         for route in self.routing.routes.lock().iter_mut() {
             if let Some((_, new)) = renamed.iter().find(|(old, _)| *old == route.me) {
                 route.me = new.clone();
@@ -127,7 +127,7 @@ impl Desk {
 }
 
 /// `routing` with ME `i`'s name and command channel replaced; the setup starts from nothing.
-fn with_sender(routing: &Routing, i: usize, name: String, sender: std::sync::mpsc::Sender<Cmd>) -> Routing {
+fn with_sender(routing: &Routing, i: usize, name: MeName, sender: std::sync::mpsc::Sender<Cmd>) -> Routing {
     let mut mes = routing.mes.clone();
     mes[i] = (name, sender);
     let routes = Mutex::new(routing.routes.lock().clone());
@@ -135,6 +135,6 @@ fn with_sender(routing: &Routing, i: usize, name: String, sender: std::sync::mps
 }
 
 /// Renamed MEs (old, new) the other way round.
-pub(super) fn back(renamed: &[(String, String)]) -> Vec<(String, String)> {
+pub(super) fn back(renamed: &[(MeName, MeName)]) -> Vec<(MeName, MeName)> {
     renamed.iter().map(|(old, new)| (new.clone(), old.clone())).collect()
 }

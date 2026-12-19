@@ -8,6 +8,7 @@ use laterna_core::api::wizard::{WizardEnd, WizardQuestion};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::WindowMode;
 use laterna_core::FrameRate;
+use laterna_core::show::config::MeName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -43,7 +44,7 @@ pub struct Outputs {
 
 #[derive(Serialize, TS)]
 pub struct SetupMe {
-    pub name: String,
+    pub name: MeName,
     pub size: (i32, i32),
     /// its DSKs
     pub dsks: usize,
@@ -98,7 +99,7 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
     Outputs {
         mes: snapshot.mes.iter().map(|me| SetupMe { name: me.name.clone(), size: me.size, dsks: me.view.dsks.len() }).collect(),
         routes: snapshot.outputs.routes.clone(),
-        windows: (snapshot.window_mode == WindowMode::Windows).then(|| snapshot.mes.iter().filter_map(|me| Some((me.name.clone(), me.window?))).collect()),
+        windows: (snapshot.window_mode == WindowMode::Windows).then(|| snapshot.mes.iter().filter_map(|me| Some((me.name.0.clone(), me.window?))).collect()),
         displays: snapshot.outputs.displays.clone(),
         frame_rate: snapshot.outputs.frame_rate,
         show: snapshot.outputs.show_mes.clone().and_then(|mes| serde_json::from_value(mes).ok()),

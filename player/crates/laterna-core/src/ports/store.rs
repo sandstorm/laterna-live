@@ -4,7 +4,7 @@
 use laterna_algo_frametime::FrameRate;
 use serde_json::{Map, Value};
 
-use crate::show::config::ShowConfig;
+use crate::show::config::{MeName, ShowConfig};
 use crate::show::route::Route;
 use crate::show::state::ShowState;
 
@@ -27,7 +27,7 @@ pub trait ConfigStore: Send + Sync {
     fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String>;
     fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String>;
     /// The MEs from now on (as `mes` gives them, with all their settings); the renamed ones, (old, new).
-    fn save_mes(&self, mes: &Value) -> Result<Vec<(String, String)>, String>;
+    fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String>;
     /// The configuration as it was before the last `save_mes`, back in place; false: there was none.
     fn take_back(&self) -> Result<bool, String>;
 }

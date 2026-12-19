@@ -2,6 +2,7 @@
 //! follow a new name; those of a removed ME go.
 
 use serde_json::{json, Map, Value};
+use laterna_core::show::config::MeName;
 
 const MAX_MES: usize = 8;
 const SIZES: std::ops::RangeInclusive<u64> = 16..=8192;
@@ -15,7 +16,7 @@ struct Renaming {
 
 /// show.json with these MEs (`[{"was": its name now or null, "name", "width", "height", "dsks", "frameRate"}]`; null: not
 /// set), and the renamed ones (old, new).
-pub(super) fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(String, String)>), String> {
+pub(super) fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(MeName, MeName)>), String> {
     let old_mes = show["mes"].as_array().cloned().unwrap_or_default();
     let asked = mes.as_array().filter(|m| !m.is_empty()).ok_or("at least one ME")?;
     if asked.len() > MAX_MES {
@@ -32,7 +33,7 @@ pub(super) fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(String,
     edited["mes"] = Value::Array(new_mes);
     follow_outputs(&mut edited, &old_mes, &renamings);
     follow_reference(&mut edited, &renamings);
-    let renamed = renamings.into_iter().filter_map(|r| r.was.filter(|was| *was != r.name).map(|was| (was, r.name))).collect();
+    let renamed = renamings.into_iter().filter_map(|r| r.was.filter(|was| *was != r.name).map(|was| (MeName(was), MeName(r.name)))).collect();
     Ok((edited, renamed))
 }
 
@@ -123,7 +124,7 @@ pub(super) mod tests {
         assert_eq!(v["mes"][0], json!({"name": "MAIN", "width": 1920, "height": 1080, "dsks": 4, "window": {"display": 1, "fullscreen": true}}), "what else it has stays");
         assert_eq!(v["mes"][1], json!({"name": "WALL", "width": 512, "height": 512, "dsks": 0, "frameRate": 25}));
         assert_eq!(v["outputs"], json!([{"window": true, "me": "MAIN"}, {"decklink": "2:1080p50:fill", "me": "MAIN"}]), "LED's went with it");
-        assert_eq!((v["reference"].as_str(), renamed), (Some("MAIN"), vec![("STAGE".to_string(), "MAIN".to_string())]));
+        assert_eq!((v["reference"].as_str(), renamed), (Some("MAIN"), vec![(MeName::from("STAGE"), MeName::from("MAIN"))]));
         startable(Path::new("/x"), &v).unwrap();
         let (v, _) = edit_mes(&me_show(), &json!([{"was": "LED", "name": "LED", "width": 768, "height": 256}])).unwrap();
         assert!(v.get("reference").is_none(), "its ME is gone");

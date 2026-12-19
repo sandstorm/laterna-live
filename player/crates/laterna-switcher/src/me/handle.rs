@@ -1,14 +1,14 @@
 //! Starting an ME's thread, and what the switcher holds of it: `MeHandle` (its view, its frames) and its commands (`Cmd`).
 
 use std::sync::Arc;
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{Sender, channel};
 
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, ShareGroup};
 use laterna_core::api::command::{IdentifyAsk, MeCommand};
 use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
-use laterna_core::show::config::MeSpec;
+use laterna_core::show::config::{MeName, MeSpec};
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 
 use crate::clock::{ClockRole, FrameRate};
@@ -54,7 +54,7 @@ pub enum Cmd {
 
 /// The switcher's side of an ME's thread; dropping it ends the thread.
 pub struct MeHandle {
-    pub name: String,
+    pub name: MeName,
     pub frames: Arc<Frames>,
     /// what the ME does, swapped whole once a frame (`view`)
     pub(crate) views: Arc<ArcSwap<MeView>>,

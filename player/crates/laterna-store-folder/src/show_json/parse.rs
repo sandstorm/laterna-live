@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use laterna_core::show::config::{Group, MeConfig, MeSpec, Reference, ShowConfig};
+use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, Reference, ShowConfig};
 use laterna_core::show::route::{self, Route};
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart};
 use laterna_core::FrameRate;
@@ -33,7 +33,7 @@ pub(super) fn parse(dir: &Path, json: &Value) -> Result<ShowConfig, String> {
     let in_file = |e: String| format!("{}: {}", dir.join("show.json").display(), e);
     let mut mes = parse_mes(json).map_err(in_file)?;
     let groups = parse_groups(dir, json).map_err(in_file)?;
-    let me_names: Vec<String> = mes.iter().map(|me| me.name.clone()).collect();
+    let me_names: Vec<MeName> = mes.iter().map(|me| me.name.clone()).collect();
     for route in parse_outputs(json, &me_names).map_err(in_file)? {
         if let Some(me) = mes.iter_mut().find(|me| me.name == route.me) {
             me.routes.push(route);
@@ -59,7 +59,7 @@ fn parse_mes(json: &Value) -> Result<Vec<MeSpec>, String> {
 /// The `number`th ME (from 1, for the error).
 fn parse_me(number: usize, json: &Value) -> Result<MeSpec, String> {
     let fields = json.as_object().ok_or(format!("ME {} is not an object", number))?;
-    let name = fields.get("name").and_then(|n| n.as_str()).ok_or(format!("ME {} has no \"name\"", number))?.to_string();
+    let name = fields.get("name").and_then(|n| n.as_str()).ok_or(format!("ME {} has no \"name\"", number)).map(MeName::from)?;
     let window = match fields.get("window") {
         None | Some(Value::Null) | Some(Value::Bool(false)) => None,
         Some(w) => Some((w.get("display").and_then(|d| d.as_u64()).map(|d| d as usize), w.get("fullscreen").and_then(|f| f.as_bool()).unwrap_or(false))),
@@ -104,7 +104,7 @@ fn parse_groups(dir: &Path, json: &Value) -> Result<Vec<Group>, String> {
 
 /// "outputs", checked before they go to their MEs: an output naming no ME is an error, not dropped. One without an
 /// "me" is the only ME's.
-fn parse_outputs(json: &Value, me_names: &[String]) -> Result<Vec<Route>, String> {
+fn parse_outputs(json: &Value, me_names: &[MeName]) -> Result<Vec<Route>, String> {
     let only_me = (me_names.len() == 1).then(|| me_names[0].as_str());
     let outputs = json.get("outputs").and_then(|o| o.as_array()).into_iter().flatten();
     let routes = outputs.map(|output| Route::parse(output, only_me)).collect::<Result<Vec<_>, _>>()?;
@@ -120,9 +120,9 @@ fn parse_frame_rate(json: &Value) -> Result<Option<FrameRate>, String> {
 }
 
 /// "reference": "internal" or an ME's name.
-fn parse_reference(json: &Value, me_names: &[String]) -> Result<Option<Reference>, String> {
+fn parse_reference(json: &Value, me_names: &[MeName]) -> Result<Option<Reference>, String> {
     let reference = json.get("reference").and_then(|c| c.as_str()).map(Reference::parse);
-    if let Some(Reference::Me(name)) = reference.as_ref().filter(|r| matches!(r, Reference::Me(name) if !me_names.contains(&name.0))) {
+    if let Some(Reference::Me(name)) = reference.as_ref().filter(|r| matches!(r, Reference::Me(name) if !me_names.contains(name))) {
         return Err(format!("reference {}: \"internal\" or an ME's name", name));
     }
     Ok(reference)

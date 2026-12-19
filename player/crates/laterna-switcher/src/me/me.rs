@@ -11,7 +11,7 @@ use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, Shar
 use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::config::{MeConfig, MeSpec};
+use laterna_core::show::config::{MeConfig, MeName, MeSpec};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::state::PerFrame;
 
@@ -21,7 +21,7 @@ use crate::source::SourceThread;
 use crate::source::frame_ring::{FrameRing, RING};
 use super::automix::{self, Automix};
 use super::feeds::Feeds;
-use super::frames::{tile_size, Frames};
+use super::frames::{Frames, tile_size};
 use super::handle::MeSettings;
 use super::health::Health;
 use super::dsks::Dsk;
@@ -92,7 +92,7 @@ pub(super) struct Me {
     pub(super) brightness: Brightness,
     /// the slot of `frames` this frame goes into
     pub(super) tile: usize,
-    pub(super) name: String,
+    pub(super) name: MeName,
     pub(super) gl: OffscreenGlContext,
     pub(super) width: i32,
     pub(super) height: i32,
@@ -106,7 +106,7 @@ pub(super) struct Me {
 impl Me {
     pub(super) fn new(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>, views: Arc<ArcSwap<MeView>>) -> Result<Me, String> {
         // the outputs first: a DeckLink mode decides the frame size
-        let outputs = MeOutputs::open(&spec.name, &spec.routes, make_outputs);
+        let outputs = MeOutputs::open(spec.name.as_str(), &spec.routes, make_outputs);
         let feeds = Feeds::new(&spec.routes);
         let (width, height) = frame_size(&spec.config, outputs.sizes())?;
         let gl = OffscreenGlContext::new_shared(&group, width, height)?;

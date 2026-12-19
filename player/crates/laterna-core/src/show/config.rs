@@ -29,7 +29,7 @@ pub struct ShowConfig {
 }
 
 /// An ME by its name, as files and the command line name it.
-#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MeName(pub String);
@@ -43,6 +43,32 @@ impl MeName {
 impl std::fmt::Display for MeName {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str(&self.0)
+    }
+}
+
+/// Reads as the name (the show's state keys its MEs by name).
+impl std::ops::Deref for MeName {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for MeName {
+    fn from(name: &str) -> MeName {
+        MeName(name.to_string())
+    }
+}
+
+impl PartialEq<str> for MeName {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for MeName {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
     }
 }
 
@@ -111,7 +137,7 @@ impl MeConfig {
 /// What an ME is: a name, its settings and the outputs routed to it (`route`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeSpec {
-    pub name: String,
+    pub name: MeName,
     pub config: MeConfig,
     pub routes: Vec<Route>,
     /// an output window (HDMI) for this ME at start: (display, fullscreen)

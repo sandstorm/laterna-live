@@ -83,7 +83,7 @@ pub struct SwitcherArgs {
     /// render height (default 1080, or the DeckLink mode)
     #[arg(long)]
     pub height: Option<i32>,
-    /// frame rate: 50, 59.94, 60000/1001 (default 60, or show.json "fps")
+    /// frame rate: 50, 59.94, 60000/1001 (default 60, or show.json "frameRate")
     #[arg(long)]
     pub fps: Option<FrameRate>,
     /// the ME's downstream keys (DSKs)

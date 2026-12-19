@@ -2,6 +2,7 @@
 
 use laterna_core::api::command::{Command, DskCommand, DskId, MeCommand, MeId, OutputCommand, SceneId, ShowCommand, ValueCommand, WindowCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
+use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload};
 use laterna_core::show::state::{Follow, Layout, Role};
 use serde::Deserialize;
@@ -137,8 +138,7 @@ pub enum PresetOp {
 
 #[derive(Deserialize, TS)]
 pub struct BankMessage {
-    /// the ME's name
-    pub me: String,
+    pub me: MeName,
     #[serde(default)]
     pub n: usize,
 }
@@ -176,7 +176,7 @@ impl Message {
             Message::Beat(beat) => show(ShowCommand::Beat(beat.into())),
             Message::Sel(id) => show(ShowCommand::Select(id.map(SceneId))),
             Message::Bank(bank) => {
-                let me = snapshot.mes.iter().position(|me| me.name == bank.me).ok_or("bank {me, n}: no such ME")?;
+                let me = snapshot.mes.iter().position(|me| me.name == bank.me.as_str()).ok_or("bank {me, n}: no such ME")?;
                 show(ShowCommand::Bank(MeId(me), bank.n))
             }
             Message::Role(role) => show(ShowCommand::Role(SceneId(role.id), role.role)),

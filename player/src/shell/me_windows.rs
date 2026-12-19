@@ -3,12 +3,13 @@
 //! On the show machine there is the multiview window (one row per ME: PVW left with a green tally, PGM right with a
 //! red one, the active ME marked yellow on the left) and, per ME, an output window (O opens / hides it, F makes it
 //! fullscreen on the display it is on; show.json `window` or `--fullscreen` / `--output-window` open it at start).
-//! The terminal shows the log; Ctrl+C quits. `--no-window` runs without windows (outputs: Syphon, DeckLink, --screenshot-dir),
-//! the main loop paced at --fps.
+//! The terminal shows the log; Ctrl+C quits. `--headless` runs without windows (outputs: Syphon, DeckLink, --screenshot-dir),
+//! the main loop paced at the frame rate (--fps).
 
 use std::sync::Arc;
 
 use laterna_core::FrameRate;
+use laterna_core::show::config::MeName;
 use laterna_switcher::me::OutSurface;
 use laterna_switcher::render::multiview::Multiview;
 use winit::monitor::MonitorHandle;
@@ -29,13 +30,13 @@ pub(super) struct OutWin {
 
 /// What the window side has of an ME.
 pub(super) struct MeWindow {
-    pub(super) name: String,
+    pub(super) name: MeName,
     /// its frame size
     pub(super) size: (i32, i32),
     pub(super) out: Option<OutWin>,
     pub(super) monitor: Option<MonitorHandle>,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(super) fps: FrameRate,
+    pub(super) frame_rate: FrameRate,
     /// its output window goes fullscreen (configured, and the display is there)
     pub(super) full: bool,
 }
@@ -52,7 +53,7 @@ impl Shell {
         let infos = r.switcher.mes();
         for &i in which {
             let (Some(m), Some(b)) = (infos.get(i), r.mes.get_mut(i)) else { continue };
-            (b.name, b.size, b.fps) = (m.name.clone(), (m.frames.width, m.frames.height), m.frame_rate);
+            (b.name, b.size, b.frame_rate) = (m.name.clone(), (m.frames.width, m.frames.height), m.frame_rate);
             if let Some(o) = &b.out {
                 o.window.set_title(&format!("Laterna Live — {} output", b.name));
                 if o.visible {

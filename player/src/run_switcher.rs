@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{Group, MeConfig, MeSpec, ShowConfig};
+use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, ShowConfig};
 use laterna_core::show::route;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, Startup, WindowMode};
 use laterna_core::FrameRate;
@@ -47,13 +47,13 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         log::info!("log: {}", file.display());
     }
     let show = show_folder::open(root, show_config.groups, AutoRestart(f.auto_restart), env)?;
-    let fps = f.fps.or(show_config.frame_rate).unwrap_or(FrameRate::per_second(60));
+    let frame_rate = f.fps.or(show_config.frame_rate).unwrap_or(FrameRate::per_second(60));
     let (measure, measure_out) = measure.unzip();
     let start = shell::Start {
         switcher: laterna_switcher::switcher::Config {
             mes: show_config.mes,
             reference: f.reference.clone().or(show_config.reference),
-            frame_rate: fps,
+            frame_rate,
             vsync: !f.no_vsync,
             transition_rate: f.transition_rate,
             automix: f.demo,
@@ -78,7 +78,7 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         screenshot_dir: f.screenshot_dir.clone(),
         seconds: f.seconds,
         window_mode: window_mode(f),
-        fps,
+        frame_rate,
         measure_out: measure_out.flatten(),
     };
     restart::after(shell::run(options, start), config.as_deref())
@@ -118,7 +118,7 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     let flags = me_flags(f);
     let routes = route::from_flags(&name, &flags);
     let group = Group { name: name.clone(), folder: folder.to_path_buf(), auto_restart: None };
-    let me = MeSpec { name, config: MeConfig::from_flags(&flags)?, routes, window };
+    let me = MeSpec { name: MeName(name), config: MeConfig::from_flags(&flags)?, routes, window };
     Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, always_on_top: None, keep_display_mode: false })
 }
 

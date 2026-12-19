@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use laterna_core::api::command::{ControllerView, MeId};
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
+use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
 use laterna_core::show::state::{Follows, Role, ShowState, Values, PRESETS};
 use serde::Serialize;
@@ -119,7 +120,7 @@ pub struct Cost {
 pub struct Controller {
     /// the device's name; null: none connected
     pub device: Option<String>,
-    pub me: String,
+    pub me: MeName,
     /// counted from 1
     pub bank: usize,
     pub sel: Option<String>,

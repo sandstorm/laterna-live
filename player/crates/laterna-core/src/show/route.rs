@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{json, Value};
 
 use crate::api::command::DskId;
+use crate::show::config::MeName;
 
 /// What an ME sends out.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -75,7 +76,7 @@ impl Sink {
 pub struct Route {
     pub sink: Sink,
     /// the ME by name
-    pub me: String,
+    pub me: MeName,
     pub feed: Feed,
     /// fades with FTB
     pub ftb: bool,
@@ -96,7 +97,7 @@ impl Route {
         let text = |key: &str| fields.get(key).and_then(|value| value.as_str());
         let flag = |key: &str| fields.get(key).and_then(|value| value.as_bool());
         let sink = Sink::parse(fields).ok_or_else(|| format!("output {}: needs \"decklink\", \"syphon\" or \"window\": true", json))?;
-        let me = text("me").or(default_me).ok_or(format!("output {}: which \"me\"?", json))?.to_string();
+        let me = MeName::from(text("me").or(default_me).ok_or(format!("output {}: which \"me\"?", json))?);
         let feed = Feed::parse(text("feed").unwrap_or(""))?;
         let trim = fields.get("trim").and_then(|t| t.as_f64()).unwrap_or(1.0).clamp(0.0, 1.0);
         Ok(Route { sink, me, feed, ftb: flag("ftb").unwrap_or(true), trim, on: flag("on").unwrap_or(true) })
@@ -104,7 +105,7 @@ impl Route {
 
     /// A program feed with FTB, on.
     fn program(sink: Sink, me: &str) -> Route {
-        Route { sink, me: me.to_string(), feed: Feed::Program, ftb: true, trim: 1.0, on: true }
+        Route { sink, me: me.into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true }
     }
 
     pub fn to_json(&self) -> Value {
@@ -178,12 +179,12 @@ pub fn from_flags(me: &str, flags: &HashMap<String, String>) -> Vec<Route> {
 
 /// Checks a routing against the MEs: every ME exists, no DeckLink device is used twice, no Syphon name twice,
 /// at most one window route per ME.
-pub fn check(routes: &[Route], mes: &[String]) -> Result<(), String> {
+pub fn check(routes: &[Route], mes: &[MeName]) -> Result<(), String> {
     let mut devices = HashSet::new();
     let mut windows = HashSet::new();
     for route in routes {
         if !mes.contains(&route.me) {
-            return Err(format!("output {}: there is no ME \"{}\" (there are: {})", describe(route), route.me, mes.join(", ")));
+            return Err(format!("output {}: there is no ME \"{}\" (there are: {})", describe(route), route.me, mes.iter().map(MeName::as_str).collect::<Vec<_>>().join(", ")));
         }
         let device = match &route.sink {
             Sink::DeckLink(_) => route.decklink_device().map(|d| format!("decklink {}", d)),
@@ -246,7 +247,7 @@ mod tests {
         assert_eq!(flags.len(), 3);
         assert_eq!(flags[1].sink, Sink::DeckLink("1:1080p50:key".into()));
         assert_eq!(flags[2].sink, Sink::Syphon("Laterna".into()));
-        let mes = vec!["VIDEO".to_string(), "LED".to_string()];
+        let mes = [MeName::from("VIDEO"), MeName::from("LED")];
         assert!(check(&[r.clone(), w.clone()], &mes).is_ok());
         let clash = Route { sink: Sink::DeckLink("1:1080p50:fill".into()), ..r.clone() };
         assert!(check(&[r.clone(), clash], &mes).unwrap_err().contains("twice"));

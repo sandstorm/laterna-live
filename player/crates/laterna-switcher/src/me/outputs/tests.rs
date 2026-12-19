@@ -8,13 +8,13 @@ use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
 use laterna_core::api::command::IdentifyAsk;
 use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError};
-use laterna_core::show::config::{MeConfig, MeSpec};
+use laterna_core::show::config::{MeConfig, MeName, MeSpec};
 use laterna_core::show::route::{Feed, Route, Sink};
 use laterna_core::testing::{capture_log, log_lines};
 use parking_lot::Mutex;
 
 use crate::clock::{Clock, FrameRate};
-use crate::me::handle::{start, Cmd, MeSettings};
+use crate::me::handle::{Cmd, MeSettings, start};
 use crate::me::tests::test_show;
 use crate::testing::{recorded, recording_outputs};
 use super::routing::{apply_routes, retry_outputs};
@@ -77,7 +77,7 @@ fn an_me_survives_failing_outputs() {
         }
         assert_eq!(v.down, [(routes[0].clone(), "cable out".to_string())]);
         assert!(has(&dir, 5), "the others get the frame that failed");
-        let mes = vec![("A".to_string(), a.sender())];
+        let mes = vec![(MeName::from("A"), a.sender())];
         let trimmed = vec![Route { trim: 0.5, ..routes[0].clone() }, routes[1].clone()];
         apply_routes(&mes, &trimmed).unwrap();
         std::thread::sleep(Duration::from_millis(100));
@@ -136,7 +136,7 @@ fn failed_cards_come_back_by_themselves() {
     let settings = MeSettings { transition_rate: Default::default(), automix: false, frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0 };
     let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
     let a = start(spec, gl.share_group(), settings, Arc::new(cards)).unwrap();
-    let mes = vec![("A".to_string(), a.sender())];
+    let mes = vec![(MeName::from("A"), a.sender())];
     let opened = || std::mem::take(&mut *OPENED.lock());
     let view = || a.view();
     let wait = |what: &str, ok: &dyn Fn() -> bool| {
@@ -193,7 +193,7 @@ fn reroute_moves_outputs_between_mes() {
     let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs)).unwrap();
     std::thread::sleep(Duration::from_millis(400));
     assert!(recorded("reroute-one").len() > 0, "A writes one");
-    let mes = vec![("A".to_string(), a.sender()), ("B".to_string(), b.sender())];
+    let mes = vec![(MeName::from("A"), a.sender()), (MeName::from("B"), b.sender())];
     // an ME that does not exist: refused, nothing changes
     assert!(apply_routes(&mes, &[route("one", "C", Feed::Program)]).is_err());
     apply_routes(&mes, &[route("one", "B", Feed::Clean), route("two", "A", Feed::Dsks)]).unwrap();

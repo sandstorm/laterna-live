@@ -69,7 +69,7 @@ impl Shell {
             if m.window_open && el.is_some() {
                 self.output_windows.wishes.push(WindowWish { me: i, open: true, fullscreen: full });
             }
-            mes.push(MeWindow { name: m.name.clone(), size: (m.frames.width, m.frames.height), out: None, monitor, fps: m.frame_rate, full });
+            mes.push(MeWindow { name: m.name.clone(), size: (m.frames.width, m.frames.height), out: None, monitor, frame_rate: m.frame_rate, full });
         }
         let multiview = Multiview::new(&gl, switcher.mes().iter().map(|m| m.frames.clone()).collect())?;
         if let Some((_, w)) = &mv_window {

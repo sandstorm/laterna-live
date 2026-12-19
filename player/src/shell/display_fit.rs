@@ -20,7 +20,7 @@ impl Shell {
         for b in self.running.iter().flat_map(|r| &r.mes) {
             let Some(o) = b.out.as_ref().filter(|o| o.visible) else { continue };
             let id = o.window.fullscreen().and(o.window.current_monitor()).map(|m| m.native_id());
-            let advice = id.and_then(|id| crate::display::check(id, crate::display::wanted_size(b.size), b.fps));
+            let advice = id.and_then(|id| crate::display::check(id, crate::display::wanted_size(b.size), b.frame_rate));
             if o.surface.set_advice(advice.clone()) {
                 log::info!("{}: output display: {}", b.name, advice.unwrap_or("fits the show".into()));
             }
@@ -50,10 +50,10 @@ impl Shell {
     }
 
     /// ME `i` runs at `fps` from now on: the display its window is fullscreen on is switched to fit.
-    pub(super) fn me_fps(&mut self, i: usize, fps: FrameRate) {
+    pub(super) fn me_frame_rate(&mut self, i: usize, fps: FrameRate) {
         let keep = self.opts.keep_display_mode;
         let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { return };
-        b.fps = fps;
+        b.frame_rate = fps;
         #[cfg(target_os = "macos")]
         if let Some(o) = b.out.as_mut().filter(|o| o.visible && !keep) {
             use winit::platform::macos::MonitorHandleExtMacOS;

@@ -187,7 +187,7 @@ fn leader_me(config: &Config) -> Result<Option<usize>, String> {
     let specs = &config.mes;
     Ok(match &config.reference {
         Some(Reference::Internal) => None,
-        Some(Reference::Me(name)) => Some(specs.iter().position(|spec| spec.name == name.0).ok_or(format!("reference: no ME {}", name))?),
+        Some(Reference::Me(name)) => Some(specs.iter().position(|spec| spec.name == *name).ok_or(format!("reference: no ME {}", name))?),
         None if specs.len() == 1 => Some(0),
         None => specs.iter().position(|spec| spec.routes.iter().any(|route| route.on && matches!(route.sink, Sink::DeckLink(_)))),
     })

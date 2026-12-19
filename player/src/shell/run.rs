@@ -1,4 +1,4 @@
-//! Running a show until it quits: winit's event loop (events.rs), or with `--no-window` a loop paced at --fps; then
+//! Running a show until it quits: winit's event loop (events.rs), or with `--headless` a loop paced at the frame rate; then
 //! closing, the outputs above all.
 
 use std::time::{Duration, Instant};
@@ -36,7 +36,7 @@ impl Shell {
     fn run_headless(&mut self) -> Result<(), String> {
         let gl = OffscreenGlContext::new(16, 16)?;
         self.start(gl, None, None)?;
-        let rate = self.opts.fps;
+        let rate = self.opts.frame_rate;
         let start = Instant::now();
         for k in 1.. {
             self.step();

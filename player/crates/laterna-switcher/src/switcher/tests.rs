@@ -10,7 +10,7 @@ use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::ports::{ConfigStore, NoWindows};
 use laterna_core::show::brightness::Brightness;
-use laterna_core::show::config::{MeConfig, MeSpec, ShowConfig};
+use laterna_core::show::config::{MeConfig, MeName, MeSpec, ShowConfig};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::MemoryConfig;
@@ -27,7 +27,7 @@ fn me(name: &str) -> MeSpec {
 
 /// An ME as Setup saves it.
 fn edit(was: Option<&str>, name: &str, width: u32, height: u32, dsks: Option<u32>) -> MeEdit {
-    MeEdit { was: was.map(String::from), name: name.into(), width: Some(width), height: Some(height), dsks, frame_rate: None }
+    MeEdit { was: was.map(MeName::from), name: name.into(), width: Some(width), height: Some(height), dsks, frame_rate: None }
 }
 
 /// A switcher of one ME "A" over the test show, its config kept in memory.

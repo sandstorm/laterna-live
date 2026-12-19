@@ -5,6 +5,7 @@ use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{Command, IdentifyAsk, MeId, OutputCommand, RouteAnswer, RouteRequest, SetupRequest, WindowCommand};
 use laterna_core::api::handle::Handle;
 use laterna_core::api::snapshot::OutputWindow;
+use laterna_core::show::config::MeName;
 use laterna_core::show::settings::AlwaysOnTop;
 
 use crate::clock::{ClockThread, FrameRate};
@@ -42,7 +43,7 @@ impl Desk {
         if self.routing.setup.running() {
             return record(&self.answers, |a| a.with_route(id, refused(SETUP_RUNS)));
         }
-        let names: Vec<String> = self.routing.mes.iter().map(|(name, _)| name.clone()).collect();
+        let names: Vec<MeName> = self.routing.mes.iter().map(|(name, _)| name.clone()).collect();
         match routing::plan(&req, &names, &self.windows, self.displays.len()) {
             Ok(plan) => self.route(id, req, plan),
             Err(e) => record(&self.answers, |a| a.with_route(id, refused(&e))),

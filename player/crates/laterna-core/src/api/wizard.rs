@@ -4,6 +4,7 @@
 //! `{"result": {..}}`, an answer `{"pick": n}`, `{"go": "left"}` or `{"me": .., "feed": ..}`.
 
 use serde::{Deserialize, Serialize};
+use crate::show::config::MeName;
 
 /// The setup: there (built with DeckLink), running or not, the question it asks now, how its last run ended.
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -119,7 +120,7 @@ pub struct WizardOutput {
 pub enum WizardAnswer {
     Pick { pick: usize },
     Go { go: Side },
-    OnAir { me: String, feed: String },
+    OnAir { me: MeName, feed: String },
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]

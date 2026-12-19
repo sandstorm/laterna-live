@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use laterna_core::show::route::Route;
 use laterna_core::FrameRate;
+use laterna_core::show::config::MeName;
 use serde_json::{json, Map, Value};
 
 use super::edit_mes::edit_mes;
@@ -23,7 +24,7 @@ fn read_json(file: &Path) -> Result<Value, String> {
 
 /// Writes these MEs into show.json (`edit_mes`), if the show would start; the one before is kept as
 /// show.json.before. Returns the renamed ones (old, new).
-pub(super) fn save_mes(file: &Path, mes: &Value) -> Result<Vec<(String, String)>, String> {
+pub(super) fn save_mes(file: &Path, mes: &Value) -> Result<Vec<(MeName, MeName)>, String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
     let show: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
     let (edited, renamed) = edit_mes(&show, mes)?;
@@ -93,7 +94,7 @@ mod tests {
         assert_eq!((v["frameRate"].clone(), v["outputs"].as_array().unwrap().len(), v["reference"].clone()), (json!(25), 1, json!("STAGE")));
         assert!(v["mes"][0].get("window").is_none());
         let renamed = save_mes(&file, &json!([{"was": "LED", "name": "WALL", "width": 768, "height": 256}])).unwrap();
-        assert_eq!(renamed, [("LED".to_string(), "WALL".to_string())]);
+        assert_eq!(renamed, [(MeName::from("LED"), MeName::from("WALL"))]);
         assert!(before(&file).is_file());
         assert_eq!(mes_summary(&file).unwrap()["mes"][0]["name"], "WALL");
         assert!(take_back(&file).unwrap());
