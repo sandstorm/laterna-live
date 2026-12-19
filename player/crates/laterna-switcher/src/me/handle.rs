@@ -37,7 +37,7 @@ pub enum Cmd {
     Saved(String),
     /// a value edited in the editor (a source param, e.g. "port/<op>/<port>") for the copies of `scene` here;
     /// those on air (PGM, a key on) only with `on_air`
-    Edit { scene: String, param: String, value: serde_json::Value, on_air: bool },
+    Edit { scene: String, param: String, value: laterna_source::ParamValue, on_air: bool },
     /// the output window shown (presented by the ME from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
     /// another frame rate (an output with a clock keeps its own)

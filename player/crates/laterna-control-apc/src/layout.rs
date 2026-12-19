@@ -24,8 +24,7 @@ use laterna_core::show::catalog::Scene;
 use laterna_core::api::command::{BeatCommand, Command, ControllerView, KeyCommand, MeCommand, MeId, SceneId, ShowCommand, ValueCommand};
 use laterna_core::show::banks::{banks, Slots};
 use laterna_core::show::state::PRESETS;
-use laterna_core::api::snapshot::{ParamKind, Snapshot};
-use serde_json::json;
+use laterna_core::api::snapshot::{ParamKind, ParamValue, Snapshot};
 
 use crate::device::{Button, ButtonLight, Colour, Input, Led, Light, FADERS};
 use crate::pickup::{Pickup, Target};
@@ -98,7 +97,7 @@ impl<'a> ApcView<'a> {
                     let value = values.get(&p.name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
                     Some(Target::Param { id: id.clone(), name: p.name.clone(), label: p.label.clone(), min, max, value })
                 }
-                ParamKind::Color => info.hues.get(&p.name).and_then(|h| h.as_f64()).map(|pos| Target::Hue { id: id.clone(), name: p.name.clone(), label: p.label.clone(), pos }),
+                ParamKind::Color => info.hues.get(&p.name).copied().map(|pos| Target::Hue { id: id.clone(), name: p.name.clone(), label: p.label.clone(), pos }),
                 _ => None,
             });
             for (k, x) in ranged.take(FADERS - 1).enumerate() {
@@ -249,7 +248,7 @@ impl Layout {
             return vec![];
         }
         match &targets[k] {
-            Some(Target::Param { id, name, min, max, .. }) => vec![values(id, ValueCommand::Set { name: name.clone(), value: json!(min + hw * (max - min)) })],
+            Some(Target::Param { id, name, min, max, .. }) => vec![values(id, ValueCommand::Set { name: name.clone(), value: ParamValue::Float(min + hw * (max - min)) })],
             Some(Target::Hue { id, name, .. }) => vec![values(id, ValueCommand::Hue { name: name.clone(), pos: hw })],
             Some(Target::Brightness(_)) => vec![v.act(MeCommand::Brightness(hw as f32))],
             None => vec![],
@@ -323,7 +322,7 @@ impl Layout {
         for (k, t) in s.targets().iter().take(8).enumerate() {
             let light = match t {
                 _ if self.shift => key(k),
-                Some(Target::Param { name, .. } | Target::Hue { name, .. }) => btn(follows.contains_key(name), follows.get(name).is_some_and(|a| a["mode"] == "audio")),
+                Some(Target::Param { name, .. } | Target::Hue { name, .. }) => btn(follows.contains_key(name), follows.get(name).is_some_and(|a| a.mode() == "audio")),
                 _ => ButtonLight::Off,
             };
             out.push(Led::Button(Button::Track(k as u8), light));
@@ -344,6 +343,7 @@ mod tests {
 
     use laterna_core::show::state::ShowState;
     use laterna_core::api::snapshot::{KeyLayerView, MeSnapshot, MeView, Param, SceneInfo};
+    use serde_json::json;
 
     fn scene(id: &str) -> Scene {
         Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, file: Default::default() }
@@ -352,11 +352,11 @@ mod tests {
     /// Two shaders (each with the sound's intensity, a "level" slider 0..2 and a colour), one ME with two key layers.
     fn show(state: ShowState) -> Snapshot {
         let params = vec![
-            Param { name: "@audio".into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: json!(1.0) },
-            Param { name: "level".into(), label: "level".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: json!(0.0) },
-            Param { name: "tint".into(), label: "tint".into(), kind: ParamKind::Color, default: json!([0, 1, 0, 1]) },
+            Param { name: "@audio".into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: ParamValue::Float(1.0) },
+            Param { name: "level".into(), label: "level".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: ParamValue::Float(0.0) },
+            Param { name: "tint".into(), label: "tint".into(), kind: ParamKind::Color, default: ParamValue::Color([0.0, 1.0, 0.0, 1.0]) },
         ];
-        let info = SceneInfo { params, hues: json!({"tint": 0.33}).as_object().unwrap().clone(), ..Default::default() };
+        let info = SceneInfo { params, hues: [("tint".to_string(), 0.33)].into(), ..Default::default() };
         let view = MeView { brightness: 1.0, keys: vec![KeyLayerView::default(), KeyLayerView::default()], ..Default::default() };
         Snapshot {
             mes: vec![MeSnapshot { name: "LED".into(), view: Arc::new(view), ..Default::default() }],
@@ -464,7 +464,7 @@ mod tests {
     fn faders_pick_up() {
         let mut a = Apc::new();
         a.s = sel(Some("sh/a"));
-        let set = |name: &str, v: f64| Command::Values("sh/a".into(), ValueCommand::Set { name: name.into(), value: json!(v) });
+        let set = |name: &str, v: f64| Command::Values("sh/a".into(), ValueCommand::Set { name: name.into(), value: ParamValue::Float(v) });
         // level is 0 (of 0..2): the fader at the top does nothing
         a.fader(1, 127);
         assert!(a.fader(1, 64).is_empty(), "not there yet");

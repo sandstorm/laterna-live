@@ -9,7 +9,8 @@ use crate::show::catalog::Scene;
 use super::beat::BeatSettings;
 use super::layout::{row_name, Layout, MeBanks};
 use super::scene::{FrameRateCap, RenderScale, Role};
-use super::values::Values;
+use super::lenient;
+use super::values::{Follows, Values};
 
 /// The format's version, written into every file.
 pub const VERSION: u32 = 3;
@@ -43,20 +44,20 @@ pub struct ShowState {
     pub(super) vis: BTreeMap<String, BTreeMap<String, BTreeMap<String, bool>>>,
     pub(super) banks: BTreeMap<String, MeBanks>,
     /// what the page calls a scene instead of its folder's name, by id (strings)
-    pub(super) names: BTreeMap<String, Value>,
+    pub(super) names: BTreeMap<String, String>,
     /// control values set, by id
     pub(super) params: BTreeMap<String, Values>,
     /// by id, by slot "1".."14": every control value
     pub(super) presets: BTreeMap<String, BTreeMap<String, Values>>,
     /// what values follow, by id: {name: follow}
     #[serde(rename = "anims")]
-    pub(super) follows: BTreeMap<String, Values>,
+    pub(super) follows: BTreeMap<String, Follows>,
     /// what a value followed last, by id and name: {mode: follow}
     #[serde(rename = "animsOff")]
-    pub(super) follows_off: BTreeMap<String, BTreeMap<String, Value>>,
+    pub(super) follows_off: BTreeMap<String, BTreeMap<String, Follows>>,
     /// what the values followed when a preset was stored, by id and slot
     #[serde(rename = "presetAnims")]
-    pub(super) preset_follows: BTreeMap<String, BTreeMap<String, Option<Values>>>,
+    pub(super) preset_follows: BTreeMap<String, BTreeMap<String, Option<Follows>>>,
     /// per ME, 0..1
     pub(super) brightness: BTreeMap<String, f64>,
     /// per ME: what was on program and preview
@@ -96,9 +97,9 @@ impl Default for ShowState {
 }
 
 impl ShowState {
-    /// From JSON (a file, a test); what is not understood is left out (`cleaned`).
+    /// From JSON (a file, a test); what is not understood is left out (`lenient`, `cleaned`).
     pub fn from_json(v: &Value) -> Result<ShowState, String> {
-        Ok(ShowState::deserialize(v).map_err(|e| e.to_string())?.cleaned())
+        Ok(ShowState::deserialize(lenient::without_wrong(v.clone())).map_err(|e| e.to_string())?.cleaned())
     }
 
     pub fn to_json(&self) -> Value {
@@ -121,14 +122,15 @@ impl ShowState {
             *b = if b.is_finite() { b.clamp(0.0, 1.0) } else { 1.0 };
         }
         self.banks = self.banks.into_iter().map(|(me, l)| (me, crate::show::banks::cleaned(l))).collect();
-        self.names = self.names.into_iter().filter_map(|(id, n)| Some((id, Value::String(crate::show::banks::clean_name(&n)?)))).collect();
+        self.names = self.names.into_iter().filter_map(|(id, n)| Some((id, crate::show::banks::clean_name(&n)?))).collect();
         self.beat = self.beat.map(|b| BeatSettings::default().with(&serde_json::to_value(b).unwrap_or_default()));
         self
     }
 
     /// With the page's layout; the rest (values, presets, brightness, …) stays.
     pub fn with_layout(self, l: Layout) -> ShowState {
-        ShowState { order: l.order, restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, banks: l.banks, names: l.names, ..self }.cleaned()
+        let names = l.names.iter().filter_map(|(id, n)| Some((id.clone(), n.as_str().and_then(crate::show::banks::clean_name)?))).collect();
+        ShowState { order: l.order, restart: l.restart, cap: l.cap, scale: l.scale, vis: l.vis, banks: l.banks, names, ..self }.cleaned()
     }
 
     /// The columns' order, by id (the scenes not named follow as the catalog lists them).
@@ -224,14 +226,17 @@ impl ShowState {
 mod tests {
     use super::*;
     use crate::show::config::Group;
+    use laterna_source::ParamValue;
     use serde_json::json;
 
     #[test]
     fn round_trip_keeps_everything() {
+        let beat = json!({"mode": "beat", "curve": "sine", "beats": 4.0, "from": 0.0, "to": 1.0, "soft": false});
+        let audio = json!({"mode": "audio", "band": "bass", "each": "level", "from": 1.0, "to": 0.0, "soft": true});
         let v = json!({"version": 3, "order": ["g/a"], "roles": {"g/a": "key"}, "restart": {"g/a": true}, "cap": {"g/a": {"fps": 2.0, "blend": false}},
             "scale": {"g/a": {"div": 2, "dither": true}}, "vis": {"*": {"pvw": {"g/a": false}}}, "banks": {"LED": {"cols": 8, "slots": [["g/a", null]]}},
-            "names": {"g/a": "Opener"}, "params": {"g/a": {"level": 0.5}}, "presets": {"g/a": {"3": {"level": 1.0}}},
-            "anims": {"g/a": {"level": {"mode": "beat"}}}, "animsOff": {"g/a": {"level": {"audio": {"mode": "audio"}}}},
+            "names": {"g/a": "Opener"}, "params": {"g/a": {"level": 0.5, "tint": [1.0, 0.5, 0.0, 1.0]}}, "presets": {"g/a": {"3": {"level": 1.0}}},
+            "anims": {"g/a": {"level": beat}}, "animsOff": {"g/a": {"level": {"audio": audio}}},
             "presetAnims": {"g/a": {"3": null}}, "brightness": {"LED": 0.5}, "on": {"LED": {"pgm": "g/a", "pvw": null}},
             "beat": {"input": "x", "channels": "1,2", "attack": 0.5, "release": 0.25}, "sel": "g/a", "future": {"keep": [1, 2]}});
         let s = ShowState::from_json(&v).unwrap();
@@ -239,7 +244,9 @@ mod tests {
         assert_eq!(s.to_json(), v, "written as read");
         assert_eq!(ShowState::from_json(&s.to_json()).unwrap(), s);
         assert_eq!(s.last_on("LED"), Some((Some("g/a".into()), None)));
-        assert_eq!(s.preset("g/a", 3), Some((Values::from_iter([("level".to_string(), json!(1.0))]), Values::new())));
+        assert_eq!(s.preset("g/a", 3), Some((Values::from([("level".to_string(), ParamValue::Float(1.0))]), Follows::new())));
+        assert_eq!(s.values("g/a")["tint"], ParamValue::Color([1.0, 0.5, 0.0, 1.0]));
+        assert_eq!(s.follows("g/a")["level"].mode(), "beat");
     }
 
     #[test]
@@ -252,19 +259,19 @@ mod tests {
         assert_eq!(s.scale.keys().collect::<Vec<_>>(), ["x"], "half or quarter only");
         assert_eq!(s.vis["A"].keys().collect::<Vec<_>>(), ["pvw"]);
         assert_eq!((s.brightness("A"), s.brightness("B")), (1.0, 1.0));
-        assert_eq!(s.names, BTreeMap::from([("x".to_string(), json!("Opener"))]));
+        assert_eq!(s.names, BTreeMap::from([("x".to_string(), "Opener".to_string())]));
         assert_eq!(s.beat.as_ref().unwrap().attack, 5.0);
         assert!(ShowState::from_json(&json!({"restart": {"x": 1}})).is_err(), "a wrong type is an error");
     }
 
     #[test]
     fn the_pages_layout() {
-        let s = ShowState::default().with_value("x", "level", json!(1)).with_brightness("LED", 0.4217);
+        let s = ShowState::default().with_value("x", "level", ParamValue::Float(1.0)).with_brightness("LED", 0.4217);
         assert!(Layout::parse(&json!({"order": [1]})).is_err());
         assert!(Layout::parse(&json!({"restart": {}})).is_err(), "order is needed");
         let s = s.with_layout(Layout::parse(&json!({"order": ["x"], "cap": {"x": {"fps": 0}}, "restart": {"x": true}})).unwrap());
         assert_eq!((s.order.clone(), s.cap.len(), s.restart["x"]), (vec!["x".to_string()], 0, true));
-        assert_eq!((s.values("x")["level"].clone(), s.brightness("LED")), (json!(1), 0.422), "the rest stays");
+        assert_eq!((s.values("x")["level"].clone(), s.brightness("LED")), (ParamValue::Float(1.0), 0.422), "the rest stays");
     }
 
     #[test]

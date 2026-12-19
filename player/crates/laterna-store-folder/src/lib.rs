@@ -345,6 +345,15 @@ mod tests {
     /// know is dropped on the next save).
     #[test]
     fn tracked_states_load_whole() {
+        // (a number is written as a float: 1.0 for 1)
+        fn floats(v: &Value) -> Value {
+            match v {
+                Value::Number(n) => json!(n.as_f64()),
+                Value::Array(a) => a.iter().map(floats).collect(),
+                Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), floats(v))).collect(),
+                v => v.clone(),
+            }
+        }
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         for show in ["shows/bauchbinde", "shows/neoscon", "shows/neoscon-live", "tutorial/show"] {
             let v = read(&repo.join(show).join(STATE));
@@ -353,6 +362,9 @@ mod tests {
                 assert!(back.get(k).is_some(), "{}: \"{}\" is not read", show, k);
             }
             assert_eq!(back["banks"], v["banks"], "{}", show);
+            for k in ["params", "presets", "anims", "animsOff", "presetAnims"] {
+                assert_eq!(floats(&back[k]), floats(&v[k]), "{}: {} as read", show, k);
+            }
         }
     }
 }

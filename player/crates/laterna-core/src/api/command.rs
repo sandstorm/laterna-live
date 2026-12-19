@@ -5,10 +5,11 @@
 use std::sync::mpsc::Sender;
 
 use laterna_algo_frametime::Rate;
+use laterna_source::ParamValue;
 use serde_json::Value;
 
 use crate::show::route::Route;
-use crate::show::state::{Layout, Role};
+use crate::show::state::{Follow, Layout, Role};
 
 /// A scene by its id: its folder below the show root (`Scene::id`).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -100,11 +101,11 @@ pub enum KeyCommand {
 #[derive(Clone, PartialEq, Debug)]
 pub enum ValueCommand {
     /// a control's value (kept; an event fires once)
-    Set { name: String, value: Value },
+    Set { name: String, value: ParamValue },
     /// a colour's fader: its hue, 0..1
     Hue { name: String, pos: f64 },
-    /// what the value follows from now on: the beat or the sound (a follow as JSON; null: fixed again)
-    Follow { name: String, follow: Value },
+    /// what the value follows from now on: the beat or the sound (None: fixed again)
+    Follow { name: String, follow: Option<Follow> },
     /// the button over a fader: fixed, the beat, the sound, fixed again
     NextFollow { name: String },
     /// preset slot 1..14
@@ -114,7 +115,7 @@ pub enum ValueCommand {
     Reset,
     Randomize,
     /// a source parameter set live in the running copies, not kept (the editor: "port/<op>/<port>")
-    Live { param: String, value: Value },
+    Live { param: String, value: ParamValue },
 }
 
 /// The show's outputs: routing, output windows, devices.

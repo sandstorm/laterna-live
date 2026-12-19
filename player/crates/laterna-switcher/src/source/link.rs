@@ -6,12 +6,12 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::GLuint;
-use laterna_core::show::state::FrameRateCap;
-use laterna_source::Param;
+use laterna_core::show::state::{Follow, FrameRateCap};
+use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
 
 use crate::clock::Tick;
-use crate::show::beat::{Beat, Follow};
+use crate::show::beat::Beat;
 use super::frame_ring::{FrameRing, RING};
 
 #[derive(Clone, PartialEq, Debug)]
@@ -57,7 +57,7 @@ pub(super) struct SourceState {
     /// "unsupported: ..." from the load report
     pub(super) load_note: Option<String>,
     /// parameter values to set (`onAir`, the scene's controls), before the next frame
-    pub(super) vars: Vec<(String, serde_json::Value)>,
+    pub(super) vars: Vec<(String, ParamValue)>,
     /// the values that follow the beat or the sound, worked out at each frame
     pub(super) follows: Follows,
     pub(super) beat: Option<Arc<Beat>>,

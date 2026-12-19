@@ -88,7 +88,7 @@ mod tests {
         assert_eq!(KINDS.params(&file).unwrap().len(), 1);
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let s = spawn(&file, (16, 16), RenderScale::default(), &gl);
-        s.set_param("amount", serde_json::json!(1.0));
+        s.set_param("amount", laterna_source::ParamValue::Float(1.0));
         wait_ready(&s);
         assert_eq!(s.params().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["amount"]);
         let px = read_pixel(&gl, &s, 0, (8, 8));

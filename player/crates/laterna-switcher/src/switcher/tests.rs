@@ -11,6 +11,7 @@ use laterna_core::ports::{ConfigStore, NoWindows};
 use laterna_core::show::config::{MeConfig, MeSpec, ShowConfig};
 use laterna_core::show::route::Route;
 use laterna_core::testing::MemoryConfig;
+use laterna_source::ParamValue;
 use serde_json::json;
 
 use crate::clock::Rate;
@@ -91,14 +92,14 @@ fn values_and_presets() {
     let h = sw.handle();
     let glow = id("02-glow");
     let level = |s: &Snapshot| s.state.values(glow.as_str()).get("level").cloned();
-    let set = |v: f64| h.send(Command::Values(glow.clone(), ValueCommand::Set { name: "level".into(), value: json!(v) }));
+    let set = |v: f64| h.send(Command::Values(glow.clone(), ValueCommand::Set { name: "level".into(), value: ParamValue::Float(v) }));
     set(0.5);
-    until(&h, "set", |s| level(s) == Some(json!(0.5)));
+    until(&h, "set", |s| level(s) == Some(ParamValue::Float(0.5)));
     h.send(Command::Values(glow.clone(), ValueCommand::StorePreset(1)));
     set(0.9);
-    until(&h, "set again", |s| level(s) == Some(json!(0.9)));
+    until(&h, "set again", |s| level(s) == Some(ParamValue::Float(0.9)));
     h.send(Command::Values(glow.clone(), ValueCommand::RecallPreset(1)));
-    until(&h, "recalled", |s| level(s) == Some(json!(0.5)));
+    until(&h, "recalled", |s| level(s) == Some(ParamValue::Float(0.5)));
 }
 
 /// Another number of MEs is saved, and the switcher asks to start again with them; the show's frame rate is the

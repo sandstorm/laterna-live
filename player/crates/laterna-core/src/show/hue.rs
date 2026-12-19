@@ -1,7 +1,7 @@
 //! A colour on one fader: black at the bottom end, the hue from there up, white at the top end. How strong and bright the colour is stays; one
 //! that is nearly grey or black gets enough of both to show a hue.
 
-use serde_json::{json, Value};
+use laterna_source::ParamValue;
 
 /// below this the colour fades to black
 const DARK: f64 = 0.1;
@@ -16,12 +16,6 @@ pub struct Set {
     pos: f64,
     strong: f64,
     bright: f64,
-}
-
-pub fn color_of(v: &Value) -> Option<[f64; 4]> {
-    let a = v.as_array().filter(|a| a.len() >= 3)?;
-    let c = |k: usize| a.get(k).and_then(|x| x.as_f64());
-    Some([c(0)?, c(1)?, c(2)?, c(3).unwrap_or(1.0)])
 }
 
 fn same(a: [f64; 4], b: [f64; 4]) -> bool {
@@ -61,8 +55,8 @@ pub fn moved(now: [f64; 4], set: Option<&Set>, pos: f64) -> Set {
 }
 
 impl Set {
-    pub fn value(&self) -> Value {
-        json!(self.color)
+    pub fn value(&self) -> ParamValue {
+        ParamValue::Color(self.color)
     }
 }
 

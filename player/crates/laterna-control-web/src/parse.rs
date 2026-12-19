@@ -3,8 +3,8 @@
 use laterna_core::api::command::{BeatCommand, Command, IdentifyAsk, KeyCommand, MeCommand, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
 use laterna_core::Rate;
 use laterna_core::show::route::Route;
-use laterna_core::show::state::{Layout, Role};
-use laterna_core::api::snapshot::Snapshot;
+use laterna_core::show::state::{Follow, Layout, Role};
+use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use serde_json::Value;
 
 fn str_of(v: &Value, k: &str) -> Option<String> {
@@ -74,7 +74,8 @@ pub fn message(v: &Value, s: &Snapshot) -> Result<Command, String> {
     let values = |(id, c)| Ok(Command::Values(id, c));
     if let Some(p) = v.get("param") {
         let (id, name) = named(p, "param")?;
-        return values((id, ValueCommand::Set { name, value: p.get("value").cloned().unwrap_or(Value::Null) }));
+        let value = ParamValue::from_json(&p["value"]).map_err(|e| format!("{}: {}", name, e))?;
+        return values((id, ValueCommand::Set { name, value }));
     }
     if let Some(p) = v.get("hue") {
         let (id, name) = named(p, "hue")?;
@@ -82,7 +83,8 @@ pub fn message(v: &Value, s: &Snapshot) -> Result<Command, String> {
     }
     if let Some(p) = v.get("anim") {
         let (id, name) = named(p, "anim")?;
-        return values((id, ValueCommand::Follow { name, follow: p["anim"].clone() }));
+        let follow = if p["anim"].is_null() { None } else { Some(Follow::from_json(&p["anim"]).map_err(|e| format!("{}: {}", name, e))?) };
+        return values((id, ValueCommand::Follow { name, follow }));
     }
     if let Some(p) = v.get("follow") {
         let (id, name) = named(p, "follow")?;
@@ -219,10 +221,15 @@ mod tests {
         assert_eq!(message(&json!({"act": {"action": "cut", "me": 0}}), &s), Ok(Command::Me(MeId(0), MeCommand::Cut)));
         assert!(message(&json!({"layout": {"order": [1]}}), &s).is_err());
         assert!(matches!(message(&json!({"layout": {"order": ["sh/a"]}}), &s), Ok(Command::Show(ShowCommand::Layout(l))) if l.order == ["sh/a"]));
-        assert_eq!(message(&json!({"param": {"id": "sh/a", "name": "level", "value": 0.5}}), &s), values(ValueCommand::Set { name: "level".into(), value: json!(0.5) }));
+        assert_eq!(message(&json!({"param": {"id": "sh/a", "name": "level", "value": 0.5}}), &s), values(ValueCommand::Set { name: "level".into(), value: ParamValue::Float(0.5) }));
         assert!(message(&json!({"param": {"id": "sh/a"}}), &s).is_err());
+        let wrong = message(&json!({"param": {"id": "sh/a", "name": "level", "value": {"x": 1}}}), &s).unwrap_err();
+        assert!(wrong.starts_with("level: not a control value"), "{}", wrong);
         assert_eq!(message(&json!({"hue": {"id": "sh/a", "name": "tint", "pos": 0.25}}), &s), values(ValueCommand::Hue { name: "tint".into(), pos: 0.25 }));
-        assert_eq!(message(&json!({"anim": {"id": "sh/a", "name": "level", "anim": null}}), &s), values(ValueCommand::Follow { name: "level".into(), follow: Value::Null }));
+        assert_eq!(message(&json!({"anim": {"id": "sh/a", "name": "level", "anim": null}}), &s), values(ValueCommand::Follow { name: "level".into(), follow: None }));
+        let up = json!({"mode": "audio", "band": "bass", "each": "level", "from": 0.0, "to": 1.0, "soft": false});
+        assert!(matches!(message(&json!({"anim": {"id": "sh/a", "name": "level", "anim": up}}), &s), Ok(Command::Values(_, ValueCommand::Follow { follow: Some(f), .. })) if f.to_json() == up));
+        assert!(message(&json!({"anim": {"id": "sh/a", "name": "level", "anim": {"mode": "beat"}}}), &s).unwrap_err().starts_with("level: no curve"));
         assert_eq!(message(&json!({"follow": {"id": "sh/a", "name": "level"}}), &s), values(ValueCommand::NextFollow { name: "level".into() }));
         assert_eq!(message(&json!({"preset": {"id": "sh/a", "slot": 3, "op": "store"}}), &s), values(ValueCommand::StorePreset(3)));
         assert_eq!(message(&json!({"preset": {"id": "sh/a", "slot": 3, "op": "recall"}}), &s), values(ValueCommand::RecallPreset(3)));

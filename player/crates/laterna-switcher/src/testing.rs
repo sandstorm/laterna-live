@@ -15,9 +15,8 @@ use laterna_core::show::config::Group;
 use laterna_core::show::route::{Route, Sink};
 use laterna_core::show::state::{RenderScale, Role, ShowState};
 use laterna_core::testing::MemoryStore;
-use laterna_source::{Param, ParamKind, Source};
+use laterna_source::{Param, ParamKind, ParamValue, Source};
 use parking_lot::Mutex;
-use serde_json::json;
 
 use crate::show::Show;
 use crate::source::{SourceSpec, SourceThread, Status};
@@ -72,9 +71,9 @@ impl SourceLoader for TestLoader {
 fn glow_params() -> Vec<Param> {
     let p = |name: &str, kind, default| Param { name: name.into(), label: name.into(), kind, default };
     vec![
-        p("level", ParamKind::Float { min: Some(0.0), max: Some(1.0) }, json!(0.0)),
-        p("tint", ParamKind::Color, json!([0.0, 0.0, 1.0, 0.5])),
-        p("on", ParamKind::Bool, json!(true)),
+        p("level", ParamKind::Float { min: Some(0.0), max: Some(1.0) }, ParamValue::Float(0.0)),
+        p("tint", ParamKind::Color, ParamValue::Color([0.0, 0.0, 1.0, 0.5])),
+        p("on", ParamKind::Bool, ParamValue::Bool(true)),
     ]
 }
 
@@ -100,7 +99,7 @@ impl Source for Fill {
     fn params(&self) -> Vec<Param> {
         self.params.clone()
     }
-    fn set_param(&mut self, name: &str, v: &serde_json::Value) {
+    fn set_param(&mut self, name: &str, v: &ParamValue) {
         match (name, v.as_f64()) {
             ("level", Some(a)) if !self.params.is_empty() => self.level = a as f32,
             (n, Some(x)) => {

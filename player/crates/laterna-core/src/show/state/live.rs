@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::ports::Store;
 use crate::show::catalog::Scene;
-use crate::show::state::{LastOn, Layout, PRESETS, PerFrame, ShowState, Values};
+use crate::show::state::{Follows, LastOn, Layout, PRESETS, PerFrame, ShowState, Values};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
@@ -159,8 +159,8 @@ impl State {
         self.read(|s| s.presets(id))
     }
 
-    /// What the values of `id` follow: {name: `Follow`'s JSON} (the others are fixed).
-    pub fn follows(&self, id: &str) -> Values {
+    /// What the values of `id` follow, by name (the others are fixed).
+    pub fn follows(&self, id: &str) -> Follows {
         self.read(|s| s.follows(id))
     }
 }

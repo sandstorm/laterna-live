@@ -8,7 +8,7 @@ use laterna_algo_frametime::Cost;
 use laterna_base_gl::{GLuint, Gl, ShareGroup};
 use laterna_core::ports::SourceLoader;
 use laterna_core::show::state::{FrameRateCap, RenderScale};
-use laterna_source::Param;
+use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
 
 use crate::clock::Tick;
@@ -102,11 +102,11 @@ impl SourceThread {
 
     /// Sets the scene's number variable `name` before its next frame (a cables patch: patch.setVarValue).
     pub fn set_var(&self, name: &str, v: f64) {
-        self.set_param(name, serde_json::json!(v));
+        self.set_param(name, ParamValue::Float(v));
     }
 
     /// Sets a control (or a cables patch's variable) before its next frame.
-    pub fn set_param(&self, name: &str, v: serde_json::Value) {
+    pub fn set_param(&self, name: &str, v: ParamValue) {
         let mut s = self.state();
         s.vars.retain(|(n, _)| n != name);
         s.vars.push((name.to_string(), v));

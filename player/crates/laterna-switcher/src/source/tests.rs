@@ -176,7 +176,7 @@ fn values_reach_the_source() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let s = spawn("glow", GLOW, (16, 16), RenderScale::default(), false, &gl);
-    s.set_param("level", serde_json::json!(1.0));
+    s.set_param("level", laterna_source::ParamValue::Float(1.0));
     wait_ready(&s);
     assert_eq!(s.params().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["level", "tint", "on"]);
     assert_eq!(read_pixel(&gl, &s, 0, (8, 8)), [255, 0, 0, 255]);

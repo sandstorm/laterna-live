@@ -11,9 +11,9 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
-use laterna_source::{Env, Param, ParamKind, Source};
+use laterna_source::{Env, Param, ParamKind, ParamValue, Source};
 use laterna_base_gl::{self as gl, GLint, GLuint, Gl, OffscreenGlContext};
-use serde_json::{json, Value as Json};
+use serde_json::Value as Json;
 
 use doc::{Doc, Kind};
 
@@ -44,8 +44,8 @@ pub struct Isf {
     locs: HashMap<String, GLint>,
     /// sampler name -> texture unit
     units: HashMap<String, i32>,
-    /// the inputs' values (JSON as in Param)
-    values: HashMap<String, Json>,
+    /// the inputs' values
+    values: HashMap<String, ParamValue>,
     /// events fired, true for the next frame
     fired: Vec<String>,
     images: HashMap<String, Tex>,
@@ -180,7 +180,7 @@ impl Isf {
         let var = |n: &str| match n {
             "WIDTH" => Some(self.w as f64),
             "HEIGHT" => Some(self.h as f64),
-            _ => self.values.get(n).and_then(|v| v.as_f64().or_else(|| v.as_bool().map(|b| b as i32 as f64))),
+            _ => self.values.get(n).and_then(|v| v.as_f64()),
         };
         let size = |e: &Option<String>, full: i32| match e {
             Some(e) => match doc::eval(e, &var) {
@@ -267,18 +267,18 @@ impl Isf {
             if l < 0 {
                 continue;
             }
-            let v = self.values.get(&name).cloned().unwrap_or(Json::Null);
-            let num = |v: &Json| v.as_f64().or_else(|| v.as_bool().map(|b| b as i32 as f64)).unwrap_or(0.0);
-            let arr = |v: &Json, k: usize| v.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+            let n = self.values.get(&name).map(|v| v.numbers()).unwrap_or_default();
+            let num = n.first().copied().unwrap_or(0.0);
+            let arr = |k: usize| n.get(k).copied().unwrap_or(0.0) as f32;
             let g = &self.g;
             unsafe {
                 match kind {
                     Kind::Event => (g.Uniform1i)(l, self.fired.contains(&name) as i32),
-                    Kind::Bool => (g.Uniform1i)(l, (num(&v) != 0.0) as i32),
-                    Kind::Long => (g.Uniform1i)(l, num(&v).round() as i32),
-                    Kind::Float => (g.Uniform1f)(l, num(&v) as f32),
-                    Kind::Point2D => (g.Uniform2f)(l, arr(&v, 0), arr(&v, 1)),
-                    Kind::Color => (g.Uniform4f)(l, arr(&v, 0), arr(&v, 1), arr(&v, 2), if v.get(3).is_some() { arr(&v, 3) } else { 1.0 }),
+                    Kind::Bool => (g.Uniform1i)(l, (num != 0.0) as i32),
+                    Kind::Long => (g.Uniform1i)(l, num.round() as i32),
+                    Kind::Float => (g.Uniform1f)(l, num as f32),
+                    Kind::Point2D => (g.Uniform2f)(l, arr(0), arr(1)),
+                    Kind::Color => (g.Uniform4f)(l, arr(0), arr(1), arr(2), if n.len() > 3 { arr(3) } else { 1.0 }),
                     _ => {}
                 }
             }
@@ -326,42 +326,39 @@ impl Drop for Isf {
     }
 }
 
-/// An input's value before any is set: DEFAULT (or IDENTITY), else what its type starts at.
-fn default_of(i: &doc::Input) -> Json {
-    if !i.default.is_null() {
-        return i.default.clone();
+/// An input's value before any is set: DEFAULT (or IDENTITY) if it fits, else what its type starts at.
+fn default_of(i: &doc::Input) -> ParamValue {
+    let given = ParamValue::from_json(&i.default).ok();
+    match (i.kind, given) {
+        (Kind::Event | Kind::Bool, Some(v)) if v.as_f64().is_some() => ParamValue::Bool(v.as_f64() != Some(0.0)),
+        (_, Some(v)) if v.fits(&kind_of(i)) => v,
+        (Kind::Event | Kind::Bool, _) => ParamValue::Bool(false),
+        (Kind::Long, _) => ParamValue::Float(i.values.first().copied().unwrap_or(0.0)),
+        (Kind::Float, _) => ParamValue::Float(i.min.as_f64().unwrap_or(0.0)),
+        (Kind::Point2D, _) => ParamValue::Point([0.0, 0.0]),
+        _ => ParamValue::Color([0.0, 0.0, 0.0, 1.0]),
     }
+}
+
+/// The control an input is (not an image or audio input).
+fn kind_of(i: &doc::Input) -> ParamKind {
+    let pt = |v: &Json| Some([v.get(0)?.as_f64()?, v.get(1)?.as_f64()?]);
     match i.kind {
-        Kind::Event | Kind::Bool => json!(false),
-        Kind::Long => json!(i.values.first().copied().unwrap_or(0.0)),
-        Kind::Float => json!(i.min.as_f64().unwrap_or(0.0)),
-        Kind::Point2D => json!([0.0, 0.0]),
-        Kind::Color => json!([0.0, 0.0, 0.0, 1.0]),
-        _ => Json::Null,
+        Kind::Event => ParamKind::Event,
+        Kind::Bool => ParamKind::Bool,
+        Kind::Long => ParamKind::Choice { values: i.values.clone(), labels: if i.labels.len() == i.values.len() { i.labels.clone() } else { i.values.iter().map(|v| v.to_string()).collect() } },
+        Kind::Float => ParamKind::Float { min: i.min.as_f64().or(Some(0.0)), max: i.max.as_f64().or(Some(1.0)) },
+        Kind::Point2D => ParamKind::Point { min: pt(&i.min), max: pt(&i.max) },
+        _ => ParamKind::Color,
     }
 }
 
 /// The controls of a document: its inputs but images and audio.
 pub fn params(doc: &Doc) -> Vec<Param> {
-    let num = |v: &Json| v.as_f64();
-    let pt = |v: &Json| Some([v.get(0)?.as_f64()?, v.get(1)?.as_f64()?]);
-    doc
-        .inputs
+    doc.inputs
         .iter()
         .filter(|i| !i.is_image())
-        .map(|i| Param {
-            name: i.name.clone(),
-            label: i.label.clone().unwrap_or_else(|| i.name.clone()),
-            kind: match i.kind {
-                Kind::Event => ParamKind::Event,
-                Kind::Bool => ParamKind::Bool,
-                Kind::Long => ParamKind::Choice { values: i.values.clone(), labels: if i.labels.len() == i.values.len() { i.labels.clone() } else { i.values.iter().map(|v| v.to_string()).collect() } },
-                Kind::Float => ParamKind::Float { min: num(&i.min).or(Some(0.0)), max: num(&i.max).or(Some(1.0)) },
-                Kind::Point2D => ParamKind::Point { min: pt(&i.min), max: pt(&i.max) },
-                _ => ParamKind::Color,
-            },
-            default: default_of(i),
-        })
+        .map(|i| Param { name: i.name.clone(), label: i.label.clone().unwrap_or_else(|| i.name.clone()), kind: kind_of(i), default: default_of(i) })
         .collect()
 }
 
@@ -487,10 +484,10 @@ impl Source for Isf {
         params(&self.doc)
     }
 
-    fn set_param(&mut self, name: &str, v: &Json) {
+    fn set_param(&mut self, name: &str, v: &ParamValue) {
         let Some(i) = self.doc.inputs.iter().find(|i| i.name == name) else { return };
         if i.kind == Kind::Event {
-            if v.as_bool() != Some(false) {
+            if *v != ParamValue::Bool(false) {
                 self.fired.push(name.to_string());
             }
         } else {
@@ -546,7 +543,7 @@ void main() {
         assert_eq!(read(&ctx, ctx.fbo, 3, 3), [64, 255, 4, 255], "one frame: 0.25 red, the tint's green, the buffer is 4 wide");
         s.frame(0.016, ctx.fbo);
         assert_eq!(read(&ctx, ctx.fbo, 3, 3)[0], 128, "the buffer kept the first frame");
-        s.set_param("tint", &json!([0, 0, 0, 1]));
+        s.set_param("tint", &ParamValue::Color([0.0, 0.0, 0.0, 1.0]));
         s.frame(0.033, ctx.fbo);
         assert_eq!(read(&ctx, ctx.fbo, 3, 3)[..2], [192, 0]);
     }

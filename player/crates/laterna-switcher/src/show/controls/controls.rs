@@ -6,9 +6,8 @@ use std::time::SystemTime;
 
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::state::{for_source, State};
-use laterna_source::{Param, ParamKind};
+use laterna_source::{Param, ParamKind, ParamValue};
 use parking_lot::Mutex;
-use serde_json::{json, Value};
 
 use crate::show::beat::Beat;
 use crate::source::registry::SourceRegistry;
@@ -52,13 +51,13 @@ impl Controls {
         s.set_follows(&self.beat, self.follows_of(id));
     }
 
-    pub(super) fn for_source(&self, v: Value) -> Value {
+    pub(super) fn for_source(&self, v: ParamValue) -> ParamValue {
         for_source(self.catalog.root(), v)
     }
 
     /// The controls of the scene `id`: first, for every scene, how strongly the sound moves it; then its own.
     pub fn param_defs(&self, id: &str) -> Vec<Param> {
-        let audio = Param { name: AUDIO.into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: json!(1.0) };
+        let audio = Param { name: AUDIO.into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: ParamValue::Float(1.0) };
         std::iter::once(audio).chain(self.own_params(id)).collect()
     }
 

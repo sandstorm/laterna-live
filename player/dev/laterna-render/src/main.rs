@@ -7,7 +7,7 @@ use clap::{Args, Parser, Subcommand};
 use laterna_source_cables::{engine, ops, Patch};
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_base_media::png;
-use laterna_source::Env;
+use laterna_source::{Env, ParamValue};
 use std::time::Instant;
 
 /// What a folder holds and how it becomes a source: shared with the switcher.
@@ -213,7 +213,7 @@ fn render_shader(a: &RenderArgs) -> Result<(), String> {
     if let Some(p) = &a.params {
         let v: serde_json::Value = serde_json::from_str(p).map_err(|e| format!("--params: {}", e))?;
         for (name, value) in v.as_object().ok_or("--params: a JSON object {name: value}")? {
-            c.set_param(name, value);
+            c.set_param(name, &ParamValue::from_json(value).map_err(|e| format!("--params {}: {}", name, e))?);
         }
     }
     ctx.bind_default();

@@ -1,12 +1,18 @@
-//! The scenes' control values, their presets and what the values follow (the beat, the sound). Values and follows
-//! stay JSON: a value's type is its control's (`laterna_source::Param`), and a follow is checked where it is used.
+//! The scenes' control values (`ParamValue`), their presets and what the values follow (`Follow`: the beat, the
+//! sound). Whether a value fits its control is checked where the controls are known (`ParamValue::fits`).
 
-use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 
+use laterna_source::ParamValue;
+
+use super::follow::Follow;
 use super::ShowState;
 
 /// Control values by name.
-pub type Values = Map<String, Value>;
+pub type Values = BTreeMap<String, ParamValue>;
+
+/// What values follow, by name.
+pub type Follows = BTreeMap<String, Follow>;
 
 /// Preset slots per scene.
 pub const PRESETS: usize = 14;
@@ -15,9 +21,9 @@ pub const PRESETS: usize = 14;
 pub const SHOW_FILE: &str = "show:";
 
 /// A value as the source takes it: a file of the show's folder ("show:images/x.png") as its full path.
-pub fn for_source(root: &std::path::Path, v: Value) -> Value {
+pub fn for_source(root: &std::path::Path, v: ParamValue) -> ParamValue {
     match v.as_str().and_then(|s| s.strip_prefix(SHOW_FILE)) {
-        Some(rest) => Value::String(root.join(rest).to_string_lossy().into_owned()),
+        Some(rest) => ParamValue::Text(root.join(rest).to_string_lossy().into_owned()),
         None => v,
     }
 }
@@ -28,7 +34,7 @@ impl ShowState {
         self.params.get(id).cloned().unwrap_or_default()
     }
 
-    pub fn with_value(mut self, id: &str, name: &str, v: Value) -> ShowState {
+    pub fn with_value(mut self, id: &str, name: &str, v: ParamValue) -> ShowState {
         self.params.entry(id.to_string()).or_default().insert(name.to_string(), v);
         self
     }
@@ -61,18 +67,18 @@ impl ShowState {
     }
 
     /// Slot `k` of `id`: the values and what they followed (None: empty).
-    pub fn preset(&self, id: &str, k: usize) -> Option<(Values, Values)> {
+    pub fn preset(&self, id: &str, k: usize) -> Option<(Values, Follows)> {
         let values = self.presets.get(id)?.get(&k.to_string())?.clone();
         let follows = self.preset_follows.get(id).and_then(|p| p.get(&k.to_string())).cloned().flatten().unwrap_or_default();
         Some((values, follows))
     }
 
-    /// What the values of `id` follow: {name: follow} (the others are fixed).
-    pub fn follows(&self, id: &str) -> Values {
+    /// What the values of `id` follow (the others are fixed).
+    pub fn follows(&self, id: &str) -> Follows {
         self.follows.get(id).cloned().unwrap_or_default()
     }
 
-    pub fn with_follows(mut self, id: &str, follows: Values) -> ShowState {
+    pub fn with_follows(mut self, id: &str, follows: Follows) -> ShowState {
         if follows.is_empty() {
             self.follows.remove(id);
         } else {
@@ -81,16 +87,14 @@ impl ShowState {
         self
     }
 
-    /// What `name` of `id` followed last, per mode ({"beat": …, "audio": …}).
-    pub fn kept_follows(&self, id: &str, name: &str) -> Values {
-        self.follows_off.get(id).and_then(|m| m.get(name)).and_then(|kept| kept.as_object()).cloned().unwrap_or_default()
+    /// What `name` of `id` followed last, by mode ("beat", "audio").
+    pub fn kept_follows(&self, id: &str, name: &str) -> Follows {
+        self.follows_off.get(id).and_then(|m| m.get(name)).cloned().unwrap_or_default()
     }
 
-    /// With `old` (a follow) kept as what `name` of `id` followed last in its mode.
-    pub fn with_kept_follow(mut self, id: &str, name: &str, old: Value) -> ShowState {
-        let mut kept = self.kept_follows(id, name);
-        kept.insert(old["mode"].as_str().unwrap_or_default().to_string(), old);
-        self.follows_off.entry(id.to_string()).or_default().insert(name.to_string(), Value::Object(kept));
+    /// With `old` kept as what `name` of `id` followed last in its mode.
+    pub fn with_kept_follow(mut self, id: &str, name: &str, old: Follow) -> ShowState {
+        self.follows_off.entry(id.to_string()).or_default().entry(name.to_string()).or_default().insert(old.mode().to_string(), old);
         self
     }
 }
@@ -100,24 +104,35 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn follow(v: serde_json::Value) -> Follow {
+        Follow::from_json(&v).unwrap()
+    }
+
     #[test]
     fn presets_and_follows() {
-        let up = json!({"mode": "audio", "band": "all"});
-        let s = ShowState::default().with_follows("x", Values::from_iter([("level".to_string(), up.clone())]));
-        let s = s.with_preset("x", 4, Values::from_iter([("level".to_string(), json!(0.5))])).with_preset("x", 15, Values::new());
+        let up = follow(json!({"mode": "audio", "band": "all", "from": 0, "to": 1}));
+        let s = ShowState::default().with_follows("x", Follows::from([("level".to_string(), up)]));
+        let s = s.with_preset("x", 4, Values::from([("level".to_string(), ParamValue::Float(0.5))])).with_preset("x", 15, Values::new());
         assert_eq!(s.presets("x"), std::array::from_fn(|k| k == 3));
         assert_eq!(s.preset("x", 4).unwrap().1["level"], up);
-        let s = s.with_kept_follow("x", "level", up.clone()).with_kept_follow("x", "level", json!({"mode": "beat", "curve": "sine"}));
+        let s = s.with_kept_follow("x", "level", up).with_kept_follow("x", "level", follow(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0, "to": 1})));
         assert_eq!(s.kept_follows("x", "level").keys().collect::<Vec<_>>(), ["audio", "beat"]);
     }
 
     #[test]
     fn a_change_is_a_new_value() {
-        let before = ShowState::default().with_value("x", "level", json!(1)).with_sel(Some("x".into()));
-        let after = before.clone().with_value("x", "level", json!(2)).with_sel(None).with_brightness("LED", 7.0);
-        assert_eq!((before.values("x")["level"].clone(), before.sel(), before.brightness("LED")), (json!(1), Some("x"), 1.0), "the old one is as it was");
-        assert_eq!((after.values("x")["level"].clone(), after.sel(), after.brightness("LED")), (json!(2), None, 1.0));
+        let before = ShowState::default().with_value("x", "level", ParamValue::Float(1.0)).with_sel(Some("x".into()));
+        let after = before.clone().with_value("x", "level", ParamValue::Float(2.0)).with_sel(None).with_brightness("LED", 7.0);
+        assert_eq!((before.values("x")["level"].clone(), before.sel(), before.brightness("LED")), (ParamValue::Float(1.0), Some("x"), 1.0), "the old one is as it was");
+        assert_eq!((after.values("x")["level"].clone(), after.sel(), after.brightness("LED")), (ParamValue::Float(2.0), None, 1.0));
         assert_eq!(after.clone().with_values("x", Values::new()).values("x"), Values::new(), "no values: the defaults");
         assert_eq!(after.with_last_on("A", (None, Some("x".into()))).without_on_air().last_on("A"), None);
+    }
+
+    #[test]
+    fn a_show_file_for_the_source() {
+        let root = std::path::Path::new("/show");
+        assert_eq!(for_source(root, ParamValue::Text("show:images/a.png".into())), ParamValue::Text("/show/images/a.png".into()));
+        assert_eq!(for_source(root, ParamValue::Text("a.png".into())), ParamValue::Text("a.png".into()));
     }
 }

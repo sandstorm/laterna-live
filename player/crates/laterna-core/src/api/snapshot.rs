@@ -2,13 +2,14 @@
 //! some 30 times a second), read by every control surface without a lock (`Handle::snapshot`). Each surface turns it into its
 //! own output (JSON, LEDs, a table).
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, Drops, Load, Rate, Stage, TimeWindowStats};
 use serde_json::Value;
 
-pub use laterna_source::{Param, ParamKind};
+pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::show::catalog::Scene;
 use crate::api::command::ControllerView;
@@ -174,8 +175,8 @@ pub struct SceneInfo {
     pub params_known: bool,
     /// the values that follow something, as they are now
     pub follow_values: Values,
-    /// where each colour's fader is, 0..1
-    pub hues: Values,
+    /// where each colour's fader is, 0..1, by name
+    pub hues: BTreeMap<String, f64>,
     /// restarts on take
     pub restart: bool,
     /// why it does not run (it failed to load, crashed)

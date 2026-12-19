@@ -42,13 +42,13 @@ pub fn banks(state: &ShowState, me: &str, scenes: &[Scene], keys: usize) -> Slot
 /// An ME's banks with what is not understood left out.
 pub fn cleaned(l: MeBanks) -> MeBanks {
     let slots = l.slots.map(|ls| ls.into_iter().take(BANKS).map(|l| l.into_iter().take(*COLS.end() as usize).collect()).collect());
-    let names = l.names.filter(|ns| ns.iter().any(|n| clean_name(n).is_some())).map(|ns| ns.iter().take(BANKS).map(|n| Value::String(clean_name(n).unwrap_or_default())).collect());
+    let names = l.names.filter(|ns| ns.iter().any(|n| n.as_str().and_then(clean_name).is_some())).map(|ns| ns.iter().take(BANKS).map(|n| Value::String(n.as_str().and_then(clean_name).unwrap_or_default())).collect());
     MeBanks { cols: l.cols.clamp(*COLS.start(), *COLS.end()), slots, names }
 }
 
 /// A name from the page: one short line (None: empty, so the usual one).
-pub fn clean_name(v: &Value) -> Option<String> {
-    let s: String = v.as_str()?.trim().chars().filter(|c| !c.is_control()).take(60).collect();
+pub fn clean_name(v: &str) -> Option<String> {
+    let s: String = v.trim().chars().filter(|c| !c.is_control()).take(60).collect();
     (!s.is_empty()).then_some(s)
 }
 

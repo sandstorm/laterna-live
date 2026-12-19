@@ -1,16 +1,22 @@
 //! A scene's values set: one, a colour by its hue, all at once; reset, presets, randomize.
 
-use laterna_core::show::state::{PRESETS, Values};
-use laterna_source::{Param, ParamKind};
-use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+use laterna_core::show::hue;
+use laterna_core::show::state::{Follows, PRESETS, Values};
+use laterna_source::{Param, ParamKind, ParamValue};
 
 use super::controls::Controls;
 
 impl Controls {
-    /// Sets a control of the scene `id` (live wherever it runs). An event fires once and is not kept.
-    pub fn set_param(&self, id: &str, name: &str, v: Value) {
-        let event = self.param_defs(id).iter().any(|p| p.name == name && p.kind == ParamKind::Event);
-        if !event {
+    /// Sets a control of the scene `id` (live wherever it runs). An event fires once and is not kept. A value that
+    /// does not fit its control is refused (logged).
+    pub fn set_param(&self, id: &str, name: &str, v: ParamValue) {
+        let kind = self.param_defs(id).into_iter().find(|p| p.name == name).map(|p| p.kind);
+        if let Some(k) = kind.as_ref().filter(|k| !v.fits(k)) {
+            return log::warn!("{} {}: {} is no value for a control of kind {:?}", id, name, v.to_json(), k);
+        }
+        if kind != Some(ParamKind::Event) {
             self.state.change(|s| s.clone().with_value(id, name, v.clone()));
         }
         for s in self.sources.running(id) {
@@ -19,16 +25,16 @@ impl Controls {
     }
 
     /// Where the fader of each colour of `id` is (laterna-core's `hue`), as it is now: {name: 0..1}.
-    pub fn hues(&self, id: &str) -> Values {
+    pub fn hues(&self, id: &str) -> BTreeMap<String, f64> {
         let defs = self.own_params(id);
         if !defs.iter().any(|p| p.kind == ParamKind::Color) {
-            return Values::new();
+            return BTreeMap::new();
         }
         let (values, follows) = (self.state.values(id), self.follow_values(id));
         let set = self.hues.lock();
         let pos = |p: &Param| {
-            let now = laterna_core::show::hue::color_of(follows.get(&p.name).or(values.get(&p.name)).unwrap_or(&p.default))?;
-            Some((p.name.clone(), json!(laterna_core::show::hue::pos(now, set.get(&(id.to_string(), p.name.clone()))))))
+            let now = follows.get(&p.name).or(values.get(&p.name)).unwrap_or(&p.default).as_color()?;
+            Some((p.name.clone(), hue::pos(now, set.get(&(id.to_string(), p.name.clone())))))
         };
         defs.iter().filter(|p| p.kind == ParamKind::Color).filter_map(pos).collect()
     }
@@ -36,11 +42,11 @@ impl Controls {
     /// Moves the fader of the colour `name` to `pos` (0..1).
     pub fn set_hue(&self, id: &str, name: &str, pos: f64) {
         let Some(p) = self.own_params(id).into_iter().find(|p| p.name == name && p.kind == ParamKind::Color) else { return };
-        let Some(now) = laterna_core::show::hue::color_of(self.state.values(id).get(name).unwrap_or(&p.default)) else { return };
+        let Some(now) = self.state.values(id).get(name).unwrap_or(&p.default).as_color() else { return };
         let key = (id.to_string(), name.to_string());
         let set = {
             let mut hues = self.hues.lock();
-            let set = laterna_core::show::hue::moved(now, hues.get(&key), pos);
+            let set = hue::moved(now, hues.get(&key), pos);
             hues.insert(key, set);
             set
         };
@@ -62,7 +68,7 @@ impl Controls {
 
     /// Back to the defaults, nothing animated.
     pub fn reset(&self, id: &str) {
-        self.set_follows(id, Values::new());
+        self.set_follows(id, Follows::new());
         self.set_all(id, Values::new());
     }
 
@@ -96,13 +102,12 @@ impl Controls {
         };
         for p in self.own_params(id) {
             let v = match &p.kind {
-                ParamKind::Float { min: Some(a), max: Some(b) } => json!(a + (b - a) * rnd()),
+                ParamKind::Float { min: Some(a), max: Some(b) } => ParamValue::Float(a + (b - a) * rnd()),
                 ParamKind::Color => {
-                    let cur = values.get(&p.name).unwrap_or(&p.default);
-                    let alpha = cur.get(3).and_then(|a| a.as_f64()).unwrap_or(1.0);
-                    json!([rnd(), rnd(), rnd(), alpha])
+                    let alpha = values.get(&p.name).unwrap_or(&p.default).as_color().map_or(1.0, |c| c[3]);
+                    ParamValue::Color([rnd(), rnd(), rnd(), alpha])
                 }
-                ParamKind::Point { min: Some(a), max: Some(b) } => json!([a[0] + (b[0] - a[0]) * rnd(), a[1] + (b[1] - a[1]) * rnd()]),
+                ParamKind::Point { min: Some(a), max: Some(b) } => ParamValue::Point([a[0] + (b[0] - a[0]) * rnd(), a[1] + (b[1] - a[1]) * rnd()]),
                 _ => continue,
             };
             values.insert(p.name.clone(), v);

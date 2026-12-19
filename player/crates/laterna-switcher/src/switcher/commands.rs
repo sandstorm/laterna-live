@@ -20,11 +20,7 @@ impl Desk {
         match c {
             ValueCommand::Set { name, value } => controls.set_param(id, &name, value),
             ValueCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
-            ValueCommand::Follow { name, follow } => {
-                if let Err(e) = controls.set_follow(id, &name, &follow) {
-                    log::warn!("{}: {}", id, e);
-                }
-            }
+            ValueCommand::Follow { name, follow } => controls.set_follow(id, &name, follow),
             ValueCommand::NextFollow { name } => controls.next_anim(id, &name),
             ValueCommand::StorePreset(k) => controls.store_preset(id, k),
             ValueCommand::RecallPreset(k) => controls.recall_preset(id, k),

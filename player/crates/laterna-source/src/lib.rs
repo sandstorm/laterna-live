@@ -3,7 +3,11 @@
 //! and publishes numbers (a cables patch's number variables). What it may use of the machine it runs on comes with it
 //! when it is loaded (`Env`).
 
-use serde_json::{json, Value as Json};
+mod param;
+mod value;
+
+pub use param::{Param, ParamKind};
+pub use value::ParamValue;
 
 /// How a source runs, handed to it when it is loaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,65 +35,6 @@ impl Env {
     }
 }
 
-/// What kind of control a parameter takes.
-#[derive(Clone, Debug, PartialEq)]
-pub enum ParamKind {
-    /// a number; with a range: a slider
-    Float { min: Option<f64>, max: Option<f64> },
-    Bool,
-    /// one of a few numbers, with labels (ISF "long")
-    Choice { values: Vec<f64>, labels: Vec<String> },
-    /// RGBA, 0..1 each
-    Color,
-    /// x, y
-    Point { min: Option<[f64; 2]>, max: Option<[f64; 2]> },
-    Text,
-    /// a trigger: true for one frame (ISF "event")
-    Event,
-    /// an image file: its name in the source's folder (as the source names it), or "show:<path>" in the show's folder
-    Image,
-}
-
-/// A control of a source: its value is JSON (a number, a bool, [r, g, b, a], [x, y], a string).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Param {
-    pub name: String,
-    pub label: String,
-    pub kind: ParamKind,
-    pub default: Json,
-}
-
-impl Param {
-    /// As JSON: {name, label, kind, default, min?, max?, values?, labels?}.
-    pub fn to_json(&self) -> Json {
-        let mut v = json!({"name": self.name, "label": self.label, "default": self.default});
-        let kind = match &self.kind {
-            ParamKind::Float { min, max } => {
-                v["min"] = json!(min);
-                v["max"] = json!(max);
-                "float"
-            }
-            ParamKind::Bool => "bool",
-            ParamKind::Choice { values, labels } => {
-                v["values"] = json!(values);
-                v["labels"] = json!(labels);
-                "choice"
-            }
-            ParamKind::Color => "color",
-            ParamKind::Point { min, max } => {
-                v["min"] = json!(min);
-                v["max"] = json!(max);
-                "point"
-            }
-            ParamKind::Text => "text",
-            ParamKind::Event => "event",
-            ParamKind::Image => "image",
-        };
-        v["kind"] = json!(kind);
-        v
-    }
-}
-
 /// What draws a scene's pictures, driven by one thread with its GL context current.
 pub trait Source {
     /// Renders the frame `time` seconds after the start into `fbo` (a GL framebuffer name of the current context, at
@@ -101,8 +46,8 @@ pub trait Source {
     fn params(&self) -> Vec<Param> {
         vec![]
     }
-    /// A control's value (JSON as in `Param`), from the next frame on.
-    fn set_param(&mut self, _name: &str, _v: &Json) {}
+    /// A control's value, from the next frame on.
+    fn set_param(&mut self, _name: &str, _v: &ParamValue) {}
     /// A number it publishes (a cables patch: its number variables).
     fn number(&self, _name: &str) -> Option<f64> {
         None
@@ -116,4 +61,3 @@ pub trait Source {
         None
     }
 }
-

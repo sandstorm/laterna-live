@@ -3,11 +3,11 @@
 
 use std::path::Path;
 
-use serde_json::{json, Value as Json};
+use serde_json::Value as Json;
 
 use crate::engine::{Engine, Value};
 use laterna_base_gl::{GLuint, OffscreenGlContext};
-use laterna_source::{Env, Param, ParamKind, Source};
+use laterna_source::{Env, Param, ParamKind, ParamValue, Source};
 
 /// Variables set or read from outside the patch: `onAir` (1 while it is on air), `outSeconds` (how long it takes to go);
 /// not controls.
@@ -76,9 +76,9 @@ fn variables(e: &Engine) -> Vec<Param> {
             continue;
         }
         let (kind, default) = match v {
-            Value::Num(n) => (ParamKind::Float { min: m.range.map(|r| r.0), max: m.range.map(|r| r.1) }, json!(n)),
-            Value::Bool(b) => (ParamKind::Bool, json!(b)),
-            Value::Str(s) => (ParamKind::Text, json!(&*s)),
+            Value::Num(n) => (ParamKind::Float { min: m.range.map(|r| r.0), max: m.range.map(|r| r.1) }, ParamValue::Float(n)),
+            Value::Bool(b) => (ParamKind::Bool, ParamValue::Bool(b)),
+            Value::Str(s) => (ParamKind::Text, ParamValue::Text(s.to_string())),
             _ => continue,
         };
         out.push(Param { label: name.clone(), name, kind, default });
@@ -178,15 +178,15 @@ fn shader_uniforms(e: &Engine) -> Vec<(Param, Vec<Vec<crate::engine::PortId>>)> 
             };
             let looks_color = u.color || u.name.to_lowercase().contains("col");
             let (kind, default) = match (u.ty.as_str(), comps.len()) {
-                ("float" | "int", _) => (ParamKind::Float { min: u.range.map(|r| r.0), max: u.range.map(|r| r.1) }, json!(num(ports[0]))),
-                ("bool", _) => (ParamKind::Bool, json!(num(ports[0]) != 0.0)),
+                ("float" | "int", _) => (ParamKind::Float { min: u.range.map(|r| r.0), max: u.range.map(|r| r.1) }, ParamValue::Float(num(ports[0]))),
+                ("bool", _) => (ParamKind::Bool, ParamValue::Bool(num(ports[0]) != 0.0)),
                 ("vec2", _) => {
                     let (min, max) = (u.range.map(|r| [r.0, r.0]), u.range.map(|r| [r.1, r.1]));
-                    (ParamKind::Point { min, max }, json!([num(ports[0]), num(ports[1])]))
+                    (ParamKind::Point { min, max }, ParamValue::Point([num(ports[0]), num(ports[1])]))
                 }
                 ("vec3" | "vec4", n) if looks_color => {
                     let a = if n == 4 { num(ports[3]) } else { 1.0 };
-                    (ParamKind::Color, json!([num(ports[0]), num(ports[1]), num(ports[2]), a]))
+                    (ParamKind::Color, ParamValue::Color([num(ports[0]), num(ports[1]), num(ports[2]), a]))
                 }
                 _ => continue,
             };
@@ -231,7 +231,7 @@ fn group_rgb(params: &mut Vec<Param>) -> std::collections::HashMap<String, Vec<S
             name: names.join("|"),
             label: if label.is_empty() { "color".into() } else { label.to_string() },
             kind: ParamKind::Color,
-            default: json!([num(i), num(g), num(b), 1.0]),
+            default: ParamValue::Color([num(i), num(g), num(b), 1.0]),
         };
         groups.insert(c.name.clone(), names.clone());
         params[i] = c;
@@ -265,7 +265,7 @@ fn pair_xy(params: &mut Vec<Param>) -> std::collections::HashMap<String, Vec<Str
             name: format!("{}|{}", x.name, y_name),
             label: if label.is_empty() { "xy".into() } else { label.to_string() },
             kind: ParamKind::Point { min: both(*xmin, ymin), max: both(*xmax, ymax) },
-            default: json!([x.default.as_f64().unwrap_or(0.0), params[j].default.as_f64().unwrap_or(0.0)]),
+            default: ParamValue::Point([x.default.as_f64().unwrap_or(0.0), params[j].default.as_f64().unwrap_or(0.0)]),
         };
         pairs.insert(xy.name.clone(), vec![x.name.clone(), y_name]);
         params[i] = xy;
@@ -284,13 +284,13 @@ const IMAGE_OPS: [&str; 2] = ["Ops.Gl.Texture_v3", "Ops.Gl.Texture_v2"];
 /// The image files of a patch's texture ops whose File port nothing links: controls "port/<op id>/File" (set
 /// through `set_param`), labelled "image" (numbered when there are several).
 fn images(e: &Engine) -> Vec<Param> {
-    let ports: Vec<(String, Json)> = e
+    let ports: Vec<(String, ParamValue)> = e
         .ops
         .iter()
         .filter(|o| IMAGE_OPS.contains(&o.name.as_str()))
         .filter_map(|o| {
             let p = o.ports.iter().copied().find(|&p| e.ports[p].name == "File")?;
-            e.ports[p].links.is_empty().then(|| (o.id.clone(), json!(e.ports[p].value.as_str())))
+            e.ports[p].links.is_empty().then(|| (o.id.clone(), ParamValue::Text(e.ports[p].value.as_str())))
         })
         .collect();
     let n = ports.len();
@@ -301,13 +301,14 @@ fn images(e: &Engine) -> Vec<Param> {
         .collect()
 }
 
-fn to_value(v: &Json) -> Option<Value> {
-    Some(match v {
-        Json::Number(n) => Value::Num(n.as_f64()?),
-        Json::Bool(b) => Value::Bool(*b),
-        Json::String(s) => Value::Str(s.as_str().into()),
-        _ => return None,
-    })
+/// A control's value as a port or variable takes it: a number, a bool, a string (a colour or point: its numbers).
+fn to_value(v: &ParamValue) -> Value {
+    match v {
+        ParamValue::Float(n) => Value::Num(*n),
+        ParamValue::Bool(b) => Value::Bool(*b),
+        ParamValue::Text(s) => Value::Str(s.as_str().into()),
+        ParamValue::Color(_) | ParamValue::Point(_) => Value::Arr(std::rc::Rc::new(v.numbers())),
+    }
 }
 
 /// How long a live frame may go on triggering once it has triggered very often (`Engine::trigger_limit`).
@@ -331,12 +332,13 @@ impl Source for Patch {
         self.params.clone()
     }
 
-    fn set_param(&mut self, name: &str, v: &Json) {
+    fn set_param(&mut self, name: &str, v: &ParamValue) {
         // an XY or colour control: [x, y] or [r, g, b, a] to its parts (a colour's alpha has none)
         if let Some(parts) = self.pairs.get(name).cloned() {
-            if let Some(a) = v.as_array().filter(|a| a.len() >= parts.len()) {
-                for (part, v) in parts.iter().zip(a.clone()) {
-                    self.set_param(part, &v);
+            let numbers = v.numbers();
+            if numbers.len() >= parts.len() {
+                for (part, n) in parts.iter().zip(numbers) {
+                    self.set_param(part, &ParamValue::Float(n));
                 }
             }
             return;
@@ -346,7 +348,7 @@ impl Source for Patch {
             let e = &mut self.engine;
             if let Some(p) = e.ops.iter().position(|o| o.id == op).and_then(|o| e.find_port(o, port)) {
                 if e.ports[p].links.is_empty() {
-                    e.set(p, Value::from_json(v));
+                    e.set(p, to_value(v));
                 }
             }
             return;
@@ -354,8 +356,8 @@ impl Source for Patch {
         if let Some(groups) = self.uniform_ports.get(name) {
             // a number or bool for one port, [x, y(, z, w)] for a vector's components; in every shader declaring it
             let vals: Vec<Value> = match v {
-                Json::Array(a) => a.iter().filter_map(to_value).collect(),
-                v => to_value(v).into_iter().collect(),
+                ParamValue::Color(_) | ParamValue::Point(_) => v.numbers().into_iter().map(Value::Num).collect(),
+                v => vec![to_value(v)],
             };
             for ports in groups {
                 for (&p, val) in ports.iter().zip(vals.iter()) {
@@ -364,8 +366,8 @@ impl Source for Patch {
             }
             return;
         }
-        if let Some(v) = to_value(v) {
-            self.engine.set_var_value(name, v);
+        if !matches!(v, ParamValue::Color(_) | ParamValue::Point(_)) {
+            self.engine.set_var_value(name, to_value(v));
         }
     }
 
@@ -390,6 +392,11 @@ impl Source for Patch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    fn value(v: Json) -> ParamValue {
+        ParamValue::from_json(&v).unwrap()
+    }
 
     const RENDER: Env = Env::render(Env::PROTOCOL_SEED);
     const LIVE: Env = Env::live(Env::PROTOCOL_SEED);
@@ -454,12 +461,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let params = p.params();
         assert_eq!(params.iter().map(|q| q.name.as_str()).collect::<Vec<_>>(), ["speed"], "not SWITCHER_VARS, not _");
-        assert_eq!(params[0].default, json!(0.5));
+        assert_eq!(params[0].default, value(json!(0.5)));
         assert_eq!(params[0].to_json()["kind"], "float");
-        p.set_param("speed", &json!(2.5));
+        p.set_param("speed", &value(json!(2.5)));
         p.frame(0.0, 0);
         assert_eq!(p.number("speed"), Some(2.5));
-        assert_eq!(p.params()[0].default, json!(0.5), "the default stays the loaded value");
+        assert_eq!(p.params()[0].default, value(json!(0.5)), "the default stays the loaded value");
     }
 
     /// A variable's op title sets its range or hides it; three variables <p>R, <p>G, <p>B are one colour control.
@@ -482,8 +489,8 @@ mod tests {
         assert_eq!(got, [("rings", "rings", json!("float")), ("speed", "speed", json!("float")), ("tint R|tint G|tint B", "tint", json!("color"))]);
         assert_eq!(params[0].kind, ParamKind::Float { min: Some(2.0), max: Some(30.0) });
         assert_eq!(params[1].kind, ParamKind::Float { min: None, max: None });
-        assert_eq!(params[2].default, json!([1.0, 0.5, 0.25, 1.0]));
-        p.set_param("tint R|tint G|tint B", &json!([0.1, 0.2, 0.3, 1.0]));
+        assert_eq!(params[2].default, value(json!([1.0, 0.5, 0.25, 1.0])));
+        p.set_param("tint R|tint G|tint B", &value(json!([0.1, 0.2, 0.3, 1.0])));
         p.frame(0.0, 0);
         assert_eq!((p.number("tint R"), p.number("tint G"), p.number("tint B")), (Some(0.1), Some(0.2), Some(0.3)));
     }
@@ -512,9 +519,9 @@ mod tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/bauchbinde/video/03-lt-neoscon-bar/patch.json");
         let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let params = p.params();
-        let text: Vec<(&str, Json)> = params.iter().filter(|q| q.to_json()["kind"] == "text").map(|q| (q.name.as_str(), q.default.clone())).collect();
+        let text: Vec<(&str, Json)> = params.iter().filter(|q| q.to_json()["kind"] == "text").map(|q| (q.name.as_str(), q.default.to_json())).collect();
         assert_eq!(text, [("name", json!("Alex Beispiel")), ("role", json!("Neos Core Team"))]);
-        p.set_param("name", &json!("Ada Lovelace"));
+        p.set_param("name", &value(json!("Ada Lovelace")));
         p.frame(0.0, 0);
         let e = &p.engine;
         let texts: Vec<String> = (0..e.ops.len())
@@ -538,10 +545,10 @@ mod tests {
         assert!(names.contains(&("shader/posX|shader/posY", "pos", json!("point"))), "{:?}", names);
         assert!(!names.iter().any(|n| n.0 == "shader/posX" || n.0 == "shader/posY"));
         let xy = params.iter().find(|q| q.label == "pos").unwrap();
-        assert_eq!(xy.default, json!([0.5, 0.55]));
+        assert_eq!(xy.default, value(json!([0.5, 0.55])));
         assert_eq!(xy.kind, ParamKind::Point { min: Some([0.0, 0.0]), max: Some([1.0, 1.0]) });
-        p.set_param("shader/posX|shader/posY", &json!([0.25, 0.75]));
-        p.set_param("text", &json!("HELLO"));
+        p.set_param("shader/posX|shader/posY", &value(json!([0.25, 0.75])));
+        p.set_param("text", &value(json!("HELLO")));
         p.frame(0.0, 0);
         let e = &p.engine;
         let shader = (0..e.ops.len()).find(|&o| SHADER_OPS.contains(&e.ops[o].name.as_str())).unwrap();
@@ -553,7 +560,7 @@ mod tests {
         let (mut p, _) = Patch::load(&ctx, &show.join("26-key-logo-neoscon/patch.json").to_string_lossy(), None, 10.0, RENDER).unwrap();
         let img: Vec<Param> = p.params().into_iter().filter(|q| q.kind == ParamKind::Image).collect();
         assert_eq!(img.len(), 1);
-        assert_eq!((img[0].label.as_str(), img[0].default.clone()), ("image", json!("neoscon.png")));
+        assert_eq!((img[0].label.as_str(), img[0].default.to_json()), ("image", json!("neoscon.png")));
         let e = &p.engine;
         let tex = (0..e.ops.len()).find(|&o| IMAGE_OPS.contains(&e.ops[o].name.as_str())).unwrap();
         let width = |e: &Engine| match e.get(e.find_port(tex, "Width").unwrap()) { Value::Num(v) => *v, _ => f64::NAN };
@@ -561,7 +568,7 @@ mod tests {
         let other = show.join("27-key-logo-sandstorm/sandstorm.png").canonicalize().unwrap();
         let want = laterna_base_media::image::decode(&std::fs::read(&other).unwrap()).unwrap().width as f64;
         assert_ne!(before, want, "the two logos differ in width");
-        p.set_param(&img[0].name, &json!(other.to_string_lossy()));
+        p.set_param(&img[0].name, &value(json!(other.to_string_lossy())));
         p.frame(0.0, 0);
         assert_eq!(width(&p.engine), want);
     }
@@ -716,24 +723,24 @@ mod tests {
         let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         let params = p.params();
-        let got: Vec<(&str, &str, Json)> = params.iter().map(|q| (q.name.as_str(), q.label.as_str(), q.default.clone())).collect();
+        let got: Vec<(&str, &str, ParamValue)> = params.iter().map(|q| (q.name.as_str(), q.label.as_str(), q.default.clone())).collect();
         assert_eq!(got, [
-            ("shader/amount", "amount", json!(1.5)),
-            ("shader/color1", "color1", json!([1.0, 0.5, 0.0, 1.0])),
-            ("shader/center", "center", json!([0.0, 0.0])),
-            ("shader/mirror", "mirror", json!(true)),
+            ("shader/amount", "amount", ParamValue::Float(1.5)),
+            ("shader/color1", "color1", ParamValue::Color([1.0, 0.5, 0.0, 1.0])),
+            ("shader/center", "center", ParamValue::Point([0.0, 0.0])),
+            ("shader/mirror", "mirror", ParamValue::Bool(true)),
         ], "time is linked, secret hidden");
         assert_eq!(params[0].kind, ParamKind::Float { min: Some(0.0), max: Some(4.0) });
         assert_eq!(params[1].kind, ParamKind::Color);
-        p.set_param("shader/color1", &json!([0.25, 0.75, 1.0, 1.0]));
-        p.set_param("shader/amount", &json!(3));
+        p.set_param("shader/color1", &value(json!([0.25, 0.75, 1.0, 1.0])));
+        p.set_param("shader/amount", &value(json!(3)));
         let port = |op: &str, n: &str| p.engine.find_port(p.engine.ops.iter().position(|o| o.id == op).unwrap(), n).unwrap();
         assert_eq!((p.engine.num(port("sh", "color1 Y")), p.engine.num(port("sh", "amount"))), (0.75, 3.0));
         assert_eq!(p.engine.num(port("pass2", "amount")), 3.0, "the second pass's amount too");
         // a port by op id and name (the editor's value edits); a linked one is the patch's own
         let (amount, time) = (port("sh", "amount"), port("sh", "time"));
-        p.set_param("port/sh/amount", &json!(0.5));
-        p.set_param("port/sh/time", &json!(99));
+        p.set_param("port/sh/amount", &value(json!(0.5)));
+        p.set_param("port/sh/time", &value(json!(99)));
         assert_eq!(p.engine.num(amount), 0.5);
         assert_ne!(p.engine.num(time), 99.0);
     }

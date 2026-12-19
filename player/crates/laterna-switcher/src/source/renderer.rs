@@ -7,12 +7,12 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::FrameTime;
 use laterna_base_gl::{OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_core::show::state::FrameRateCap;
-use laterna_source::Source;
+use laterna_source::{ParamValue, Source};
 
 use crate::clock::Tick;
 use crate::render::gpu_timer::GpuTimers;
 use crate::render::mixer::Mixer;
-use crate::show::beat::Beat;
+use crate::show::beat::{follow_value, Beat};
 use crate::timing::CostMeter;
 use super::catch::catch;
 use super::frame_ring::RING;
@@ -47,7 +47,7 @@ pub(super) struct Renderer {
     pub(super) cap: FrameRateCap,
     /// the tick it rendered last (a capped one does not render every tick)
     pub(super) rendered: Option<FrameTime>,
-    pub(super) vars: Vec<(String, serde_json::Value)>,
+    pub(super) vars: Vec<(String, ParamValue)>,
     pub(super) follows: Follows,
     pub(super) beat: Option<Arc<Beat>>,
     /// how strongly the beat and the sound move it (`AUDIO`)
@@ -209,7 +209,7 @@ impl Renderer {
             let a = self.ahead.map_or(d, |a| if (d - a).abs() > 0.2 { d } else { a + 0.05 * (d - a) });
             self.ahead = Some(a);
             let now = b.now(self.tick.seconds() + a);
-            self.vars.extend(self.follows.iter().map(|(n, f)| (n.clone(), f.value(n, &now, self.level))));
+            self.vars.extend(self.follows.iter().map(|(n, f)| (n.clone(), follow_value(f, n, &now, self.level))));
         }
         let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
         catch(|| {
