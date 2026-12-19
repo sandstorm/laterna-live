@@ -5,7 +5,6 @@
 //! real patch the same way, and what a timer query costs: the same frames with and without one around them.
 //!
 //!   cargo run --release --example gpu-probe -- [--width 1920 --height 1080] [--patch <patch.json> [--frames 120]]
-//!   (mise r gpu:probe builds and runs it)
 
 use std::ffi::c_void;
 use std::time::{Duration, Instant};
