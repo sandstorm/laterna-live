@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::{Cost, Drops, Stage, TimeWindowStats, Times};
 use laterna_base_gl::{Gl, OffscreenGlContext};
 
-use super::super::source_thread::SourceThread;
+use super::super::source::SourceThread;
 use super::Me;
 use crate::gpu_timer::GpuTimers;
 use crate::timing::{Lap, Stats};

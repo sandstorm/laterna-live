@@ -10,7 +10,7 @@ use std::time::Instant;
 use laterna_core::command::{MeCommand, SceneId};
 
 use super::super::sources::Ask;
-use super::super::source_thread::{RenderScale, SourceThread, Status};
+use super::super::source::{RenderScale, SourceThread, Status};
 use super::{runs, Me};
 
 /// Where a scene that is loading goes once it is ready.

@@ -7,6 +7,8 @@
 mod live;
 mod png_sequence;
 mod content_kinds;
+#[cfg(feature = "live")]
+mod content_loader;
 
 use laterna_core::output::Output;
 #[cfg(feature = "live")]

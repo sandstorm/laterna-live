@@ -36,8 +36,8 @@ use laterna_core::mixer::Mixer;
 use laterna_core::show_state::PerFrame;
 
 use super::show::MeParts;
-use super::slots::{Slots, SLOTS};
-use super::source_thread::{catch, SourceThread};
+use super::frame_ring::{FrameRing, RING};
+use super::source::{catch, SourceThread};
 use automix::Automix;
 use feeds::Feeds;
 use health::Health;
@@ -92,8 +92,8 @@ pub struct Frames {
     pub tex_w: i32,
     pub tex_h: i32,
     /// per slot: (program texture, preview texture), shared with the UI context
-    pub textures: [(GLuint, GLuint); SLOTS],
-    pub slots: Slots,
+    pub textures: [(GLuint, GLuint); RING],
+    pub ring: FrameRing,
     /// how far the ME got (timing.rs `Lap::last`)
     pub mark: Arc<std::sync::atomic::AtomicU64>,
 }
@@ -217,7 +217,7 @@ struct Me {
     group: ShareGroup,
     mixer: Mixer,
     /// (program target, preview target) per slot of `frames`, made in this context, at the tile size
-    slots: Vec<(RenderTarget, RenderTarget)>,
+    tiles: Vec<(RenderTarget, RenderTarget)>,
     /// the preview composed at the ME's size before it shrinks into its slot
     pvw_full: RenderTarget,
     frames: Arc<Frames>,
@@ -231,7 +231,7 @@ struct Me {
     /// the ME's brightness 0..1 (everything it sends out; the show's state keeps it)
     brightness: f64,
     /// the slot of `frames` this frame goes into
-    slot: usize,
+    tile: usize,
     name: String,
     gl: OffscreenGlContext,
     width: i32,
@@ -253,20 +253,20 @@ impl Me {
         let group = gl.share_group();
         let mixer = Mixer::new(&gl.gl)?;
         let (tex_w, tex_h) = tile_size(width, height);
-        let mut slots = vec![];
-        for _ in 0..SLOTS {
-            slots.push((RenderTarget::new(&gl.gl, tex_w, tex_h)?, RenderTarget::new(&gl.gl, tex_w, tex_h)?));
+        let mut tiles = vec![];
+        for _ in 0..RING {
+            tiles.push((RenderTarget::new(&gl.gl, tex_w, tex_h)?, RenderTarget::new(&gl.gl, tex_w, tex_h)?));
         }
-        for (a, b) in &slots {
+        for (a, b) in &tiles {
             for t in [a, b] {
                 linear(&gl.gl, t.texture);
             }
         }
         let pvw_full = RenderTarget::new(&gl.gl, width, height)?;
-        let textures = std::array::from_fn(|i| (slots[i].0.texture, slots[i].1.texture));
+        let textures = std::array::from_fn(|i| (tiles[i].0.texture, tiles[i].1.texture));
         unsafe { (gl.gl.Finish)() };
         let health = Health::new(&gl);
-        let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, slots: Slots::default(), mark: health.progress() });
+        let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, ring: FrameRing::default(), mark: health.progress() });
         let pacing = Pacing::new(s.clock, s.master, s.fps, outputs.frame_rate(), s.vsync);
         let keys = spec.config.keys.unwrap_or(2);
         let scenes = s.show.catalog.scenes();
@@ -280,7 +280,7 @@ impl Me {
             reader: s.reader,
             group,
             mixer,
-            slots,
+            tiles,
             pvw_full,
             frames,
             outputs,
@@ -290,7 +290,7 @@ impl Me {
             automix: s.automix.then(|| Automix::new(automix::BEATS, false)),
             recent: Default::default(),
             brightness: 1.0,
-            slot: 0,
+            tile: 0,
             name: spec.name.clone(),
             gl,
             width,
@@ -521,8 +521,8 @@ impl Me {
     /// The program for the UI, shrunk into a slot that is neither the newest nor being read: before the brightness, so
     /// that the multiview can be judged while the outputs are dark.
     fn multiview_program(&mut self) {
-        self.slot = self.frames.slots.begin_write(&self.gl.gl).unwrap_or(0);
-        self.shrink(self.gl.fbo, self.slots[self.slot].0.fbo);
+        self.tile = self.frames.ring.begin_write(&self.gl.gl).unwrap_or(0);
+        self.shrink(self.gl.fbo, self.tiles[self.tile].0.fbo);
     }
 
     /// A full frame into a texture of the multiview's tile size.
@@ -547,14 +547,14 @@ impl Me {
             // what the next take shows: the keys that stay on, and the tied ones switched
             let after: Vec<(GLuint, f32)> = self.keys.iter().zip(&tex.keys).filter(|(d, _)| d.state.on != d.state.tie).filter_map(|(_, t)| Some(((*t)?, 1.0))).collect();
             self.mixer.over(g, self.pvw_full.fbo, w, h, &after);
-            self.shrink(self.pvw_full.fbo, self.slots[self.slot].1.fbo);
+            self.shrink(self.pvw_full.fbo, self.tiles[self.tile].1.fbo);
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
         // fences, no glFinish: the UI's GPU waits for this frame, the sources' GPUs for these reads
         for src in self.sources() {
             src.release(g, self.reader);
         }
-        self.frames.slots.publish(g, self.slot, tex.pvw.is_some());
+        self.frames.ring.publish(g, self.tile, tex.pvw.is_some());
     }
 
     /// The frame's times into the second's statistics; once a second: what dropped and why, and the costs.
@@ -623,13 +623,13 @@ impl Me {
             drop(d.src.take());
         }
         self.program.loading.clear();
-        super::source_thread::join_orphans();
+        super::source::join_orphans();
         let _turn = self.gl.turn();
         self.health.delete();
         self.outputs.close(&self.gl);
         self.feeds.delete(&self.gl.gl);
-        self.frames.slots.delete(&self.gl.gl);
-        for (a, b) in self.slots.drain(..) {
+        self.frames.ring.delete(&self.gl.gl);
+        for (a, b) in self.tiles.drain(..) {
             a.delete(&self.gl.gl);
             b.delete(&self.gl.gl);
         }
@@ -684,7 +684,7 @@ pub(crate) mod tests {
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let src = show.sources.source(Ask { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
         let until = Instant::now() + Duration::from_secs(5);
-        while src.status() != super::super::source_thread::Status::Ready && Instant::now() < until {
+        while src.status() != super::super::source::Status::Ready && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert_eq!(src.out_seconds(), None, "no out animation: a fade");

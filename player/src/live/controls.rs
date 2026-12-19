@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 
 use super::beat::{Beat, Ends, Follow};
 use laterna_core::show_state::for_content;
-use super::source_thread::{Kind, SourceThread, Status, AUDIO};
+use super::source::{SourceThread, Status, AUDIO};
 use super::sources::SourceRegistry;
 use super::state::State;
 
@@ -72,7 +72,7 @@ impl Controls {
     /// patch's variables show once it ran).
     pub fn own_params(&self, id: &str) -> Vec<Param> {
         let Some(e) = self.catalog.find(id) else { return vec![] };
-        let mtime = self.saved.get(id, || super::source_thread::stamp(&e.file));
+        let mtime = self.saved.get(id, || self.sources.loader().stamp(&e.file));
         if let Some((t, d)) = self.defs.lock().get(id) {
             if *t == mtime {
                 return d.clone();
@@ -82,8 +82,10 @@ impl Controls {
         let running = self.sources.running(id).into_iter().find(|s| s.status() == Status::Ready).map(|s| s.params());
         let d = match running {
             Some(p) => p,
-            None if Kind::of(&e.file) == Kind::Isf => laterna_content_isf::file_params(&e.file).unwrap_or_default(),
-            None => return vec![],
+            None => match self.sources.loader().params(&e.file) {
+                Some(p) => p,
+                None => return vec![],
+            },
         };
         self.defs.lock().insert(id.to_string(), (mtime, d.clone()));
         d
@@ -95,7 +97,7 @@ impl Controls {
     }
 
     /// What the values of a source follow; only of controls that are numbers or colours, with ends of their kind.
-    fn follows_of(&self, id: &str) -> super::source_thread::Follows {
+    fn follows_of(&self, id: &str) -> super::source::Follows {
         let defs = self.param_defs(id);
         let fits = |n: &str, a: &Follow| defs.iter().find(|p| p.name == n).is_none_or(|p| matches!((&p.kind, a.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..))));
         Arc::new(self.state.follows(id).iter().filter_map(|(n, v)| Some((n.clone(), Follow::parse(v)?))).filter(|(n, a)| fits(n, a)).collect())

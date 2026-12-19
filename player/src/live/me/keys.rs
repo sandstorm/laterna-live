@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use laterna_core::command::KeyCommand;
 
-use super::super::source_thread::SourceThread;
+use super::super::source::SourceThread;
 use super::program::{Dest, RestartCopy, Taken};
 use super::{runs, Me};
 

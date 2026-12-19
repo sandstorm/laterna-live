@@ -51,8 +51,8 @@ mod outputs;
 mod reopen;
 pub use laterna_core::route;
 pub mod decklink_wizard;
-mod slots;
-mod source_thread;
+mod frame_ring;
+pub(crate) mod source;
 mod watchdog;
 
 use std::collections::VecDeque;
@@ -407,7 +407,7 @@ impl Shell {
         // the routing as show.json / the command line gave it (the Outputs page shows and changes it)
         let mut routes: Vec<route::Route> = self.specs.iter().flat_map(|s| s.routes.iter().cloned()).collect();
         let legacy: Vec<(String, std::path::PathBuf)> = self.specs.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
-        let show = show::Show::open(self.opts.root.clone(), self.opts.groups.clone(), self.opts.restart_at_take, &legacy)?;
+        let show = show::Show::open(self.opts.root.clone(), self.opts.groups.clone(), Arc::new(crate::content_loader::ContentKinds), self.opts.restart_at_take, &legacy)?;
         let groups = show.catalog.groups().len();
         self.say(format!("{} scenes in {} group{}", show.catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" }));
         show.state.measuring.store(self.opts.measure.is_some(), Ordering::Relaxed);
@@ -1106,7 +1106,7 @@ impl Shell {
         let info = scenes
             .iter()
             .map(|e| SceneInfo {
-                kind: source_thread::Kind::of(&e.file).name(),
+                kind: show.sources.loader().kind(&e.file),
                 params: show.controls.param_defs(&e.id),
                 params_known: show.controls.params_known(&e.id),
                 follow_values: show.controls.follow_values(&e.id),
@@ -1222,7 +1222,7 @@ impl Shell {
 
         // the newest frame of every ME (held until the end of this frame)
         for b in r.mes.iter_mut() {
-            b.cur = b.h.frames.slots.acquire(g, 0).map(|(slot, has_pvw)| {
+            b.cur = b.h.frames.ring.acquire(g, 0).map(|(slot, has_pvw)| {
                 // GL makes another context's writes to a shared texture visible once it is attached again here
                 let (pgm_t, pvw_t) = b.h.frames.textures[slot];
                 unsafe {
@@ -1338,7 +1338,7 @@ impl Shell {
         // the MEs may write these slots again once the reads are done (a fence their GPUs wait for)
         for b in r.mes.iter_mut() {
             if b.cur.take().is_some() {
-                b.h.frames.slots.release(&r.gl.gl, 0);
+                b.h.frames.ring.release(&r.gl.gl, 0);
             }
         }
         drop(guard);

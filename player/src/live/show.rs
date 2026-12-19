@@ -17,7 +17,8 @@ use parking_lot::Mutex;
 use super::beat::Beat;
 use super::controls::Controls;
 use super::costs::Costs;
-use super::source_thread::{content_file, stamp, Kind};
+use crate::content_kinds::{stamp, Kind};
+use laterna_core::content_loader::ContentLoader;
 use super::sources::SourceRegistry;
 use super::state::State;
 
@@ -35,22 +36,23 @@ pub struct Show {
 impl Show {
     /// The show in `root` with these groups; its state in the folder (laterna-store-folder). `legacy`: (ME name, its
     /// folder) of shows from before the groups, whose layout.json files are merged.
-    pub fn open(root: PathBuf, groups: Vec<Group>, restart_backgrounds: bool, legacy: &[(String, PathBuf)]) -> Result<Show, String> {
-        let catalog = Catalog::new(root.clone(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, content_file)))?;
+    pub fn open(root: PathBuf, groups: Vec<Group>, loader: Arc<dyn ContentLoader>, restart_backgrounds: bool, legacy: &[(String, PathBuf)]) -> Result<Show, String> {
+        let l = loader.clone();
+        let catalog = Catalog::new(root.clone(), groups, Box::new(move |root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, |d| l.find(d))))?;
         if catalog.scenes().is_empty() {
             let folders: Vec<String> = catalog.groups().iter().map(|g| g.folder.display().to_string()).collect();
             return Err(format!("{}: no subfolders with a patch.json, image.glsl or *.fs", folders.join(", ")));
         }
         let store = FolderStore::open(root, legacy.to_vec(), catalog.scenes().to_vec());
-        Show::with(catalog, Box::new(store), restart_backgrounds)
+        Show::with(catalog, Box::new(store), loader, restart_backgrounds)
     }
 
     /// The show of `catalog`, its state kept by `store`.
-    pub fn with(catalog: Catalog, store: Box<dyn Store>, restart_backgrounds: bool) -> Result<Show, String> {
+    pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn ContentLoader>, restart_backgrounds: bool) -> Result<Show, String> {
         let catalog = Arc::new(catalog);
         let state = Arc::new(State::load(store, &catalog.scenes(), restart_backgrounds)?);
         let beat = Arc::new(Beat::new(state.read(|s| s.beat.clone()).unwrap_or_default()));
-        let sources = Arc::new(SourceRegistry::default());
+        let sources = Arc::new(SourceRegistry::new(loader));
         let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
         Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, shaders: Default::default() })
     }
@@ -99,13 +101,14 @@ struct ShaderWatch(Mutex<(HashMap<String, Option<SystemTime>>, Option<Instant>)>
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::content_kinds::content_file;
     use laterna_core::store::testing::MemoryStore;
 
     /// A show of the group folders in `root` (scanned as the switcher does), its state in memory.
     pub fn show_in_memory(root: &Path, groups: Vec<Group>) -> (Show, Arc<MemoryStore>) {
         let catalog = Catalog::new(root.to_path_buf(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, content_file))).unwrap();
         let store = Arc::new(MemoryStore::default());
-        (Show::with(catalog, Box::new(store.clone()), false).unwrap(), store)
+        (Show::with(catalog, Box::new(store.clone()), Arc::new(crate::content_loader::ContentKinds), false).unwrap(), store)
     }
 
     /// A shader folder whose files change (the .fs, a picture) is reported once; cables patches are not watched.
@@ -142,7 +145,7 @@ pub mod tests {
             std::fs::write(root.join(p).join("patch.json"), "{}").unwrap();
         }
         let groups = || vec![Group { name: "bg".into(), folder: root.join("bg"), restart: None }, Group { name: "lt".into(), folder: root.join("lt"), restart: Some(true) }];
-        let show = Show::open(root.clone(), groups(), false, &[]).unwrap();
+        let show = Show::open(root.clone(), groups(), Arc::new(crate::content_loader::ContentKinds), false, &[]).unwrap();
         let e = show.catalog.scenes();
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
         assert!(!show.state.per_frame().restart(&e[0], show.catalog.groups()));
@@ -154,10 +157,10 @@ pub mod tests {
         show.state.flush();
         assert!(root.join("state.json").is_file() && !root.join("layout.json").exists());
         drop(show);
-        let again = Show::open(root.clone(), groups(), false, &[]).unwrap();
+        let again = Show::open(root.clone(), groups(), Arc::new(crate::content_loader::ContentKinds), false, &[]).unwrap();
         assert_eq!((again.state.brightness("LED"), again.state.sel().as_deref()), (0.42, Some("bg/01-a")));
         assert_eq!(again.state.read(|s| s.order.clone()), ["lt/03-lt-x"]);
-        assert!(Show::open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), restart: None }], false, &[]).is_err(), "no scenes");
+        assert!(Show::open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), restart: None }], Arc::new(crate::content_loader::ContentKinds), false, &[]).is_err(), "no scenes");
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -1,4 +1,4 @@
-//! The running sources (source_thread.rs), shared between the MEs: an ME asking for a scene that another ME of the
+//! The running sources (source/mod.rs), shared between the MEs: an ME asking for a scene that another ME of the
 //! same size runs gets that one, so it renders once per show tick. A saved scene file is a new source (the key holds
 //! its save time). Also what loading a scene said last (an error, unsupported ops).
 //!
@@ -15,7 +15,9 @@ use laterna_core::show_state::RenderScale;
 use parking_lot::Mutex;
 
 use super::me::Log;
-use super::source_thread::SourceThread;
+use laterna_core::content_loader::ContentLoader;
+
+use super::source::{SourceSpec, SourceThread};
 
 /// A running source is shared by the scene file, its save time, the output size and the render scale.
 type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), RenderScale);
@@ -23,8 +25,8 @@ type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), RenderScale);
 /// What a new source gets before its first frame (the scene's control values: controls.rs).
 pub type Prime = Box<dyn Fn(&str, &SourceThread) + Send + Sync>;
 
-#[derive(Default)]
 pub struct SourceRegistry {
+    loader: Arc<dyn ContentLoader>,
     shared: Mutex<HashMap<SourceKey, Weak<SourceThread>>>,
     /// every source made (shared or held), by id: control values reach them all
     all: Mutex<Vec<(String, Weak<SourceThread>)>>,
@@ -44,6 +46,15 @@ pub struct Ask<'a> {
 }
 
 impl SourceRegistry {
+    pub fn new(loader: Arc<dyn ContentLoader>) -> SourceRegistry {
+        SourceRegistry { loader, shared: Default::default(), all: Default::default(), notes: Default::default(), prime: OnceLock::new() }
+    }
+
+    /// What loads the scenes.
+    pub fn loader(&self) -> &Arc<dyn ContentLoader> {
+        &self.loader
+    }
+
     /// What every new source gets before its first frame (set once).
     pub fn on_new(&self, prime: Prime) {
         let _ = self.prime.set(prime);
@@ -52,7 +63,7 @@ impl SourceRegistry {
     /// The source for `a.scene` at `a.size`: the one an ME of this size already runs (unless fresh), else a new one.
     pub fn source(&self, a: Ask, group: ShareGroup, log: Log, tag: String) -> Result<Arc<SourceThread>, String> {
         let e = a.scene;
-        let key = (e.file.clone(), super::source_thread::stamp(&e.file), a.size, a.scale);
+        let key = (e.file.clone(), self.loader.stamp(&e.file), a.size, a.scale);
         let mut map = self.shared.lock();
         map.retain(|_, w| w.strong_count() > 0);
         if !a.fresh {
@@ -60,7 +71,8 @@ impl SourceRegistry {
                 return Ok(s);
             }
         }
-        let s = Arc::new(SourceThread::spawn(e.id.clone(), e.file.to_string_lossy().into_owned(), group, a.size, a.scale, a.held, log, tag)?);
+        let spec = SourceSpec { name: e.id.clone(), file: e.file.clone(), loader: self.loader.clone(), size: a.size, scale: a.scale, held: a.held };
+        let s = Arc::new(SourceThread::spawn(spec, group, log, tag)?);
         if let Some(p) = self.prime.get() {
             p(&e.id, &s);
         }

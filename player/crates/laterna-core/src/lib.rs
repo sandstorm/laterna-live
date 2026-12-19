@@ -10,6 +10,7 @@
 
 pub mod catalog;
 pub mod command;
+pub mod content_loader;
 pub mod handle;
 pub mod layers;
 pub mod mixer;
