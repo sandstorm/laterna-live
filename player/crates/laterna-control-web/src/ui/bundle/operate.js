@@ -2929,13 +2929,13 @@ function dskHalves(scene, row) {
   return html2`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
 }
 function sceneButton(scene, row, number) {
-  const thumb = scene.thumb && row === "pvw";
+  const thumb = scene.thumbnail && row === "pvw";
   const press = () => {
     if (isDskRow(row)) act("dskarm", { dsk: dskIndex(row), id: scene.id });
     else act(row === "pgm" ? "program" : "cue", { id: scene.id });
     selectPressed(scene.id);
   };
-  return html2`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumb}");` : null}
+  return html2`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumbnail}");` : null}
       title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
     ${buttonTop(scene, row, number)}
     ${row !== "pgm" ? html2`<span class="label">${nameOf(scene.id)}</span>` : null}
@@ -3269,7 +3269,7 @@ function rowsBadge(me, scene) {
 }
 function tile(me, scene, at, extra = false) {
   const badge = rowsBadge(me, scene);
-  const picture = scene.thumb ? `background-image: url("${scene.thumb}");` : null;
+  const picture = scene.thumbnail ? `background-image: url("${scene.thumbnail}");` : null;
   return html2`<div class=${classes("tile", scene.id === selected && "sel", extra)} style=${picture} data-id=${scene.id} title=${nameOf(scene.id)}
       data-l=${at?.bank ?? null} data-k=${at?.column ?? null} onpointerdown=${(ev) => dragTile(ev, me, scene, at)}>
     <span>${nameOf(scene.id)}</span>
@@ -3610,7 +3610,7 @@ document.addEventListener("visibilitychange", stayAwake);
 
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
-  const scenes = state2.scenes.map((scene) => scene.id + (scene.thumb ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
+  const scenes = state2.scenes.map((scene) => scene.id + (scene.thumbnail ?? "") + (scene.note ?? "") + scene.autoRestart).join("|");
   const parts = [state2.activeMe, arranging, arranging ? selected : "", bankOf(me), arrangementText(arrangement()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
   return parts.join("#");
 }

@@ -5,7 +5,7 @@ use laterna_core::api::command::{Command, SceneId, ValueCommand};
 use laterna_core::api::snapshot::ParamValue;
 use serde_json::{json, Value};
 
-use crate::assets::{file_list, save_screenshot};
+use crate::assets::{file_list, save_thumbnail};
 use crate::backend::Ctx;
 use crate::ops;
 use crate::pages::build_info;
@@ -86,7 +86,7 @@ pub(crate) fn talker(ctx: &Ctx, cmd: &str, patch: &str, data: Value) -> Value {
             }
             ok(json!({}))
         }
-        "saveScreenshot" => save_screenshot(ctx, patch, &data),
+        "saveScreenshot" => save_thumbnail(ctx, patch, &data),
         "getPatchSummary" => ok_wrapped(json!({"title": patch, "allowEdit": true})),
         "checkNumAssetPatches" => ok(json!({"countPatches": 0, "countOps": 0})),
         "errorReport" | "opSaveLayout" | "toggleFav" | "setProjectName" => ok(json!({})),

@@ -106,8 +106,8 @@ pub struct SwitcherArgs {
     #[arg(long, value_name = "TAKE", default_value = "auto", requires = "automix")]
     pub automix_take: Take,
     /// where P saves a screenshot of the multiview (screenshot_1.png, …)
-    #[arg(long, hide = true)]
-    pub screenshot_dir: Option<PathBuf>,
+    #[arg(long, value_name = "DIR", hide = true)]
+    pub screenshots: Option<PathBuf>,
     /// test: quit after this long
     #[arg(long, hide = true)]
     pub seconds: Option<f64>,

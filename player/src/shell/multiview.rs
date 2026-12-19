@@ -1,5 +1,5 @@
 //! The multiview on the main thread: laterna-core's `Multiview` drawn at MULTIVIEW_FPS and presented into its window
-//! (headless: only for `--screenshot-dir`), the output windows' sizes and displays handed to their MEs.
+//! (headless: only for `--screenshots`), the output windows' sizes and displays handed to their MEs.
 
 use std::time::{Duration, Instant};
 
@@ -104,7 +104,7 @@ impl Shell {
     }
 
     fn screenshot(&mut self, w: u32, h: u32, rgba: &[u8]) {
-        let Some(dir) = self.opts.screenshot_dir.clone() else { return log::info!("screenshot: no --screenshot-dir <dir>") };
+        let Some(dir) = self.opts.screenshots.clone() else { return log::info!("screenshot: no --screenshots <dir>") };
         let _ = std::fs::create_dir_all(&dir);
         self.multiview.screenshots += 1;
         let file = dir.join(format!("screenshot_{}.png", self.multiview.screenshots));

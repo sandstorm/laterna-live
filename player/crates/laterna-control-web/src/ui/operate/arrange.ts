@@ -41,7 +41,7 @@ function rowsBadge(me: Me, scene: Scene): string {
 /** A scene's tile: in a bank at `at`, or (null) among the scenes below. */
 function tile(me: Me, scene: Scene, at: Place | null, extra: string | false = false): HTMLElement {
   const badge = rowsBadge(me, scene);
-  const picture = scene.thumb ? `background-image: url("${scene.thumb}");` : null;
+  const picture = scene.thumbnail ? `background-image: url("${scene.thumbnail}");` : null;
   return html`<div class=${classes("tile", scene.id === selected && "sel", extra)} style=${picture} data-id=${scene.id} title=${nameOf(scene.id)}
       data-l=${at?.bank ?? null} data-k=${at?.column ?? null} onpointerdown=${(ev: PointerEvent) => dragTile(ev, me, scene, at)}>
     <span>${nameOf(scene.id)}</span>

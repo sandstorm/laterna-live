@@ -38,7 +38,7 @@ pub(super) enum KeyAction {
     AlwaysOnTop,
     /// the scene under the cursor in the editor
     Edit,
-    /// P: a screenshot of the multiview into --screenshot-dir <dir>
+    /// P: a screenshot of the multiview into --screenshots <dir>
     Screenshot,
     Quit,
 }

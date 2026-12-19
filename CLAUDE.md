@@ -163,7 +163,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   (starts the `Switcher`, the multiview window), `events.rs`, `step.rs`, `keys.rs` (keys as
   `KeyAction`s → `Command`s), `window_port.rs` (the `Windows` port), `window_requests.rs`, `output_window.rs`,
   `me_windows.rs`, `display_fit.rs` (output windows and their displays), `multiview.rs` (presents
-  laterna-switcher's `Multiview`, `--screenshot-dir`, a test run's verdict).
+  laterna-switcher's `Multiview`, `--screenshots`, a test run's verdict).
   The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only source + base. Diagnostics are cargo examples in the crate they test
   (`laterna-source-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`

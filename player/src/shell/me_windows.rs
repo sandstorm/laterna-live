@@ -3,7 +3,7 @@
 //! On the show machine there is the multiview window (one row per ME: PVW left with a green tally, PGM right with a
 //! red one, the active ME marked yellow on the left) and, per ME, an output window (O opens / hides it, F makes it
 //! fullscreen on the display it is on; show.json `window` or `--fullscreen` / `--output-window` open it at start).
-//! The terminal shows the log; Ctrl+C quits. `--headless` runs without windows (outputs: Syphon, DeckLink, --screenshot-dir),
+//! The terminal shows the log; Ctrl+C quits. `--headless` runs without windows (outputs: Syphon, DeckLink, --screenshots),
 //! the main loop paced at the frame rate (--fps).
 
 use std::sync::Arc;

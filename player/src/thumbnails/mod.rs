@@ -1,5 +1,5 @@
-//! The pictures on the PVW buttons: a patch without a `screenshot.*` in its folder gets one after the start
-//! (`screenshot.png`), one patch after the other. Each is rendered by laterna-render in a process of its own (at low
+//! The pictures on the PVW buttons: a patch without a `thumbnail.*` in its folder gets one after the start
+//! (`thumbnail.png`), one patch after the other. Each is rendered by laterna-render in a process of its own (at low
 //! priority; shot.rs): a patch that crashes or hangs cannot touch the show. One that stays black gets none.
 //!
 //! The show comes first: they wait until it has run without loading, mixing or late frames for a while, are small, and
@@ -26,7 +26,7 @@ const AFTER: Duration = Duration::from_secs(20);
 /// the show has run undisturbed for this long before each one
 const QUIET: Duration = Duration::from_secs(5);
 /// in a patch's folder: it gave no picture
-const NONE: &str = ".screenshot.none";
+const NONE: &str = ".thumbnail.none";
 
 /// Stops (and ends the render that runs) when dropped.
 pub struct Thumbnails {
@@ -47,7 +47,7 @@ impl Drop for Thumbnails {
 pub fn start(root: PathBuf, mes: Vec<(MeName, (i32, i32))>, show: SwitcherHandle) -> Thumbnails {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
-    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&root, &mes, &show, &st)).ok();
+    let thread = std::thread::Builder::new().name("thumbnails".into()).spawn(move || run(&root, &mes, &show, &st)).ok();
     Thumbnails { stop, thread }
 }
 
@@ -78,9 +78,9 @@ fn wait_quiet(show: &SwitcherHandle, stop: &AtomicBool) -> bool {
     true
 }
 
-/// The scene folder has a thumbnail (`screenshot.*`).
-fn has_screenshot(dir: &Path) -> bool {
-    ["png", "jpg", "webp"].iter().any(|x| dir.join(format!("screenshot.{}", x)).is_file())
+/// The scene folder has a thumbnail (`thumbnail.*`).
+fn has_thumbnail(dir: &Path) -> bool {
+    ["png", "jpg", "webp"].iter().any(|x| dir.join(format!("thumbnail.{}", x)).is_file())
 }
 
 /// It gave no picture, and has not changed since.
@@ -96,11 +96,11 @@ fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &SwitcherHandle, stop: &
         return;
     }
     let snapshot = show.snapshot();
-    let todo: Vec<Scene> = snapshot.scenes.iter().filter(|e| !has_screenshot(&root.join(&e.id)) && !gave_none(&e.file)).cloned().collect();
+    let todo: Vec<Scene> = snapshot.scenes.iter().filter(|e| !has_thumbnail(&root.join(&e.id)) && !gave_none(&e.file)).cloned().collect();
     if todo.is_empty() {
         return;
     }
-    log::info!("screenshots: {} patches have none; making them in the background while the show is quiet", todo.len());
+    log::info!("thumbnails: {} patches have none; making them in the background while the show is quiet", todo.len());
     let (mut made, mut without) = (0, vec![]);
     for e in &todo {
         if !wait_quiet(show, stop) {
@@ -110,12 +110,12 @@ fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &SwitcherHandle, stop: &
         match shot(&exe, &e.file, size, stop).and_then(|png| {
             let dir = root.join(&e.id);
             // (the editor may have saved one meanwhile)
-            if has_screenshot(&root.join(&e.id)) {
+            if has_thumbnail(&root.join(&e.id)) {
                 return Ok(());
             }
             // in place at once: the pages load it as soon as it is there
-            let part = dir.join(".screenshot.part");
-            std::fs::write(&part, png).and_then(|_| std::fs::rename(&part, dir.join("screenshot.png"))).map_err(|e| e.to_string())
+            let part = dir.join(".thumbnail.part");
+            std::fs::write(&part, png).and_then(|_| std::fs::rename(&part, dir.join("thumbnail.png"))).map_err(|e| e.to_string())
         }) {
             Ok(()) => made += 1,
             Err(_) if stop.load(Ordering::Relaxed) => return,
@@ -125,7 +125,7 @@ fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &SwitcherHandle, stop: &
             }
         }
     }
-    log::info!("screenshots: {} made{}", made, if without.is_empty() { String::new() } else { format!("; none for {}", without.join(", ")) });
+    log::info!("thumbnails: {} made{}", made, if without.is_empty() { String::new() } else { format!("; none for {}", without.join(", ")) });
 }
 
 /// The picture size a group's patches are most likely made for: that of the ME called like its folder, else the largest.

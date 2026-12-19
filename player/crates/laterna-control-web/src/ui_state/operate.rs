@@ -95,8 +95,8 @@ pub struct Scene {
     pub params_known: bool,
     /// the editor's address of a cables scene
     pub edit: Option<String>,
-    /// its screenshot's address
-    pub thumb: Option<String>,
+    /// its thumbnail's address
+    pub thumbnail: Option<String>,
 }
 
 /// What a frame of a scene takes, in ms.
@@ -135,7 +135,7 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
     }
 }
 
-/// A scene with what the show knows about it, its values and its links (editor, screenshot).
+/// A scene with what the show knows about it, its values and its links (editor, thumbnail).
 fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: &SceneInfo, extra: &Extra) -> Scene {
     let id = &scene.id;
     let url = id.replace(' ', "%20");
@@ -158,6 +158,6 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         presets: snapshot.state.presets(id),
         params_known: info.params_known,
         edit: (extra.editor && info.kind == SourceKind::Cables).then(|| format!("/edit/{}", url)),
-        thumb: extra.editor.then(|| extra.images.screenshot(&snapshot.scenes, id)).flatten().map(|(ext, saved)| format!("/patch/{}/screenshot.{}?t={}", url, ext, saved)),
+        thumbnail: extra.editor.then(|| extra.images.thumbnail(&snapshot.scenes, id)).flatten().map(|(ext, saved)| format!("/patch/{}/thumbnail.{}?t={}", url, ext, saved)),
     }
 }

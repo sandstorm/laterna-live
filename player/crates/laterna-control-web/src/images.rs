@@ -1,6 +1,6 @@
 //! What Operate shows of the files in the show's folder: the images an image control can choose (those in the
 //! scene's folder, and those in the show's `images/` folder: "show:images/x.png", where Operate's uploads go), and
-//! the scenes' thumbnails (`<id>/screenshot.*`). Operate and the controller ask many times a second, so what was
+//! the scenes' thumbnails (`<id>/thumbnail.*`). Operate and the controller ask many times a second, so what was
 //! found is kept for half a second (and forgotten at a rescan).
 
 use std::collections::HashMap;
@@ -43,14 +43,14 @@ impl<T: Clone> Cached<T> {
     }
 }
 
-/// The image files in `dir` (not the scenes' screenshots), sorted.
+/// The image files in `dir` (not the scenes' thumbnails), sorted.
 fn image_files(dir: &Path) -> Vec<String> {
     let mut out: Vec<String> = std::fs::read_dir(dir)
         .map(|rd| {
             rd.filter_map(|d| d.ok())
                 .filter(|d| d.path().is_file())
                 .filter_map(|d| d.file_name().into_string().ok())
-                .filter(|n| !n.starts_with('.') && !n.starts_with("screenshot."))
+                .filter(|n| !n.starts_with('.') && !n.starts_with("thumbnail."))
                 .filter(|n| n.rsplit_once('.').is_some_and(|(_, x)| IMAGE_EXTS.contains(&x.to_lowercase().as_str())))
                 .collect()
         })
@@ -63,13 +63,13 @@ pub struct ImageLibrary {
     root: PathBuf,
     /// the scenes the caches are of (a rescan makes another list)
     seen: Mutex<Arc<Vec<Scene>>>,
-    screenshots: Cached<Option<(&'static str, u64)>>,
+    thumbnails: Cached<Option<(&'static str, u64)>>,
     choices: Cached<Vec<String>>,
 }
 
 impl ImageLibrary {
     pub fn new(root: PathBuf) -> ImageLibrary {
-        ImageLibrary { root, seen: Default::default(), screenshots: Default::default(), choices: Default::default() }
+        ImageLibrary { root, seen: Default::default(), thumbnails: Default::default(), choices: Default::default() }
     }
 
     /// After a rescan: everything looked at again.
@@ -77,7 +77,7 @@ impl ImageLibrary {
         let mut seen = self.seen.lock();
         if !Arc::ptr_eq(&seen, scenes) {
             *seen = scenes.clone();
-            self.screenshots.forget();
+            self.thumbnails.forget();
             self.choices.forget();
         }
     }
@@ -134,13 +134,13 @@ impl ImageLibrary {
         Ok(format!("{}{}/{}", SHOW_FILE, IMAGES, file))
     }
 
-    /// The scene's thumbnail, <id>/screenshot.*: its extension and save time (s).
-    pub fn screenshot(&self, scenes: &Arc<Vec<Scene>>, id: &str) -> Option<(&'static str, u64)> {
+    /// The scene's thumbnail, <id>/thumbnail.*: its extension and save time (s).
+    pub fn thumbnail(&self, scenes: &Arc<Vec<Scene>>, id: &str) -> Option<(&'static str, u64)> {
         self.fresh(scenes);
         let root = &self.root;
-        self.screenshots.get(id, || {
+        self.thumbnails.get(id, || {
             ["png", "jpg", "webp"].into_iter().find_map(|x| {
-                let f = root.join(id).join(format!("screenshot.{}", x));
+                let f = root.join(id).join(format!("thumbnail.{}", x));
                 let t = f.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
                 Some((x, t))
             })
@@ -164,7 +164,7 @@ mod tests {
         let logos = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/neoscon");
         let png = |k: u32| std::fs::read(logos.join(["26-key-logo-neoscon/neoscon.png", "27-key-logo-sandstorm/sandstorm.png", "28-key-logo-passcreator/passcreator.png"][k as usize - 1])).unwrap();
         std::fs::write(root.join("g/logo/a.png"), png(1)).unwrap();
-        std::fs::write(root.join("g/logo/screenshot.png"), png(1)).unwrap();
+        std::fs::write(root.join("g/logo/thumbnail.png"), png(1)).unwrap();
         std::fs::write(root.join("g/logo/notes.txt"), "x").unwrap();
         let scenes = Arc::new(vec![Scene { id: "g/logo".into(), name: "logo".into(), group: 0, file: root.join("g/logo/patch.json") }]);
         let lib = ImageLibrary::new(root.clone());
@@ -179,7 +179,7 @@ mod tests {
         assert_eq!(lib.image_file(&scenes, "g/logo", "show:images/My-Logo.png"), Some(root.join("images/My-Logo.png")));
         assert_eq!(lib.image_file(&scenes, "g/logo", "../../etc/passwd"), None);
         assert_eq!(lib.image_file(&scenes, "g/logo", "notes.txt"), None);
-        assert_eq!(lib.screenshot(&scenes, "g/logo").map(|s| s.0), Some("png"));
+        assert_eq!(lib.thumbnail(&scenes, "g/logo").map(|s| s.0), Some("png"));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -76,7 +76,7 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         wizard: None,
         keep_display_mode: show_config.keep_display_mode,
         vsync: !f.no_vsync,
-        screenshot_dir: f.screenshot_dir.clone(),
+        screenshots: f.screenshots.clone(),
         seconds: f.seconds,
         window_mode: window_mode(f),
         frame_rate,

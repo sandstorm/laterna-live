@@ -1,4 +1,5 @@
-//! The patch folder's files as the editor sees them: its file list, and the screenshot it saves.
+//! The patch folder's files as the editor sees them: its file list, and the thumbnail it saves (the editor's
+//! "saveScreenshot").
 
 use serde_json::{json, Value};
 
@@ -7,9 +8,9 @@ use crate::base64;
 use crate::patches::patch_dir;
 use crate::talker::{err, ok};
 
-/// The editor's patch screenshot (a data URL) as screenshot.<ext> in the patch folder (cables standalone keeps it
+/// The editor's patch screenshot (a data URL, cables' "saveScreenshot") as thumbnail.<ext> in the patch folder (cables standalone keeps it
 /// inside the project file); the start page shows it.
-pub(crate) fn save_screenshot(ctx: &Ctx, name: &str, data: &Value) -> Value {
+pub(crate) fn save_thumbnail(ctx: &Ctx, name: &str, data: &Value) -> Value {
     let Some(dir) = patch_dir(ctx, name) else {
         return err("no such patch", "error");
     };
@@ -28,9 +29,9 @@ pub(crate) fn save_screenshot(ctx: &Ctx, name: &str, data: &Value) -> Value {
         return err("screenshot: bad base64", "warn");
     };
     for old in ["png", "jpg", "webp"] {
-        let _ = std::fs::remove_file(dir.join(format!("screenshot.{}", old)));
+        let _ = std::fs::remove_file(dir.join(format!("thumbnail.{}", old)));
     }
-    match std::fs::write(dir.join(format!("screenshot.{}", ext)), bytes) {
+    match std::fs::write(dir.join(format!("thumbnail.{}", ext)), bytes) {
         Ok(()) => ok(json!({"msg": "OK"})),
         Err(e) => err(&e.to_string(), "warn"),
     }

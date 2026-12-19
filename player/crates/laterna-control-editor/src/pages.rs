@@ -7,17 +7,17 @@ use serde_json::{json, Value};
 
 use crate::backend::Ctx;
 use crate::http::html_escape;
-use crate::patches::{patch_names, screenshot_of};
+use crate::patches::{patch_names, thumbnail_of};
 
 const HOST_HTML: &str = include_str!("host.html");
 
-/// The start page: every patch with its screenshot.
+/// The start page: every patch with its thumbnail.
 pub(crate) fn index_page(ctx: &Ctx) -> String {
     let items: String = patch_names(ctx)
         .iter()
         .map(|name| {
             let url_name = name.replace(' ', "%20");
-            let img = match screenshot_of(ctx, name) {
+            let img = match thumbnail_of(ctx, name) {
                 Some(file) => format!("<img src=\"/patch/{}/{}\" alt=\"\">", url_name, file),
                 None => "<span class=noimg></span>".into(),
             };

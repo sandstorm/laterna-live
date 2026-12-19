@@ -3102,7 +3102,7 @@ const show = {
 };
 
 // kept: the pictures on the control page's buttons (tutorial/img/<lesson>.png, 320 wide)
-const shots = CHAPTERS.flatMap(([, folder, lessons]) => lessons.map(([name]) => join(out, folder, name, "screenshot.jpg")))
+const shots = CHAPTERS.flatMap(([, folder, lessons]) => lessons.map(([name]) => join(out, folder, name, "thumbnail.jpg")))
   .filter((f) => existsSync(f)).map((f) => [f, readFileSync(f)] as const);
 for (const [, folder] of CHAPTERS) rmSync(join(out, folder), { recursive: true, force: true });
 mkdirSync(out, { recursive: true });

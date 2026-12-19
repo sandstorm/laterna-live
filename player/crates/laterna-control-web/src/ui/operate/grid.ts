@@ -48,14 +48,14 @@ function dskHalves(scene: Scene, row: Row): HTMLElement {
 /** A scene's button on a row: PVW cues it, PGM takes it, a DSK row arms it. Its picture and name are on PVW, the name
  *  on the keys too; PGM, right above PVW, is plain. */
 function sceneButton(scene: Scene, row: Row, number: number | undefined): HTMLElement {
-  const thumb = scene.thumb && row === "pvw";
+  const thumb = scene.thumbnail && row === "pvw";
   /** Cues it (PVW), takes it (PGM) or arms it (a DSK row). */
   const press = () => {
     if (isDskRow(row)) act("dskarm", { dsk: dskIndex(row), id: scene.id });
     else act(row === "pgm" ? "program" : "cue", { id: scene.id });
     selectPressed(scene.id);
   };
-  return html`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumb}");` : null}
+  return html`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumbnail}");` : null}
       title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
     ${buttonTop(scene, row, number)}
     ${row !== "pgm" ? html`<span class="label">${nameOf(scene.id)}</span>` : null}

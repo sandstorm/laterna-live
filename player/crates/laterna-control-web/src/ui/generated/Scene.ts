@@ -61,6 +61,6 @@ paramsKnown: boolean,
  */
 edit: string | null, 
 /**
- * its screenshot's address
+ * its thumbnail's address
  */
-thumb: string | null, };
+thumbnail: string | null, };

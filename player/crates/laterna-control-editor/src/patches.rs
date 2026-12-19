@@ -53,8 +53,8 @@ pub(crate) fn read_patch(ctx: &Ctx, name: &str) -> Result<(PathBuf, Value), Stri
     Ok((f, v))
 }
 
-/// "screenshot.png" (or .jpg, .webp) when the patch folder has one.
-pub(crate) fn screenshot_of(ctx: &Ctx, name: &str) -> Option<String> {
-    let file = |ext: &&str| format!("screenshot.{}", ext);
+/// "thumbnail.png" (or .jpg, .webp) when the patch folder has one.
+pub(crate) fn thumbnail_of(ctx: &Ctx, name: &str) -> Option<String> {
+    let file = |ext: &&str| format!("thumbnail.{}", ext);
     ["png", "jpg", "webp"].iter().find(|ext| ctx.root.join(name).join(file(ext)).is_file()).map(file)
 }
