@@ -1,0 +1,183 @@
+//! Ops.Gl.Meshes.Circle (v1)
+
+use crate::cgl::{Geometry, Mesh};
+use crate::engine::{Builder, Engine, MAX_CELLS, Op, PortId, Value};
+use crate::glm::DEG2RAD;
+use crate::ops::gl::meshes::common::rebuild_mesh_allow_empty;
+use laterna_base_gl as gl;
+use std::rc::Rc;
+
+struct CircleV1 {
+    radius: PortId,
+    inner: PortId,
+    segments: PortId,
+    percent: PortId,
+    steps: PortId,
+    invert_steps: PortId,
+    mapping: PortId,
+    spline: PortId,
+    draw: PortId,
+    trigger: PortId,
+    geom_out: PortId,
+    mesh: Option<Mesh>,
+    dirty: bool,
+}
+
+pub fn circle_v1(b: &mut Builder) -> Box<dyn Op> {
+    b.in_trigger("render");
+    Box::new(CircleV1 {
+        radius: b.in_float("radius", 0.5),
+        inner: b.in_float("innerRadius", 0.0),
+        segments: b.in_float("segments", 40.0),
+        percent: b.in_float("percent", 1.0),
+        steps: b.in_float("steps", 0.0),
+        invert_steps: b.in_bool("invertSteps", false),
+        mapping: b.in_string("mapping", "flat"),
+        spline: b.in_bool("Spline", false),
+        draw: b.in_bool("Draw", true),
+        trigger: b.out_trigger("trigger"),
+        geom_out: b.out_object("geometry"),
+        mesh: None,
+        dirty: true,
+    })
+}
+
+impl CircleV1 {
+    fn calc(&mut self, e: &mut Engine) {
+        let t = e.limit("Circle segments", e.num(self.segments).floor().max(3.0), MAX_CELLS);
+        let radius = e.num(self.radius);
+        let inner = e.num(self.inner);
+        let perc = e.num(self.percent).max(0.0);
+        let end = e.limit("Circle segments", t * perc, MAX_CELLS);
+        let mapping = e.get(self.mapping).as_str();
+        let mut faces: Vec<[f64; 3]> = vec![];
+        let (mut tc, mut normals, mut tangents, mut bitangents) = (vec![], vec![], vec![], vec![]);
+        let (mut u, mut f) = (0.0f64, 0.0f64); // old x, y
+        let (mut c, mut m) = (0.0f64, 0.0f64); // old tex
+        let (mut gx, mut dy) = (0.0f64, 0.0f64); // old inner x, y
+        let mut p = 0.0f64; // old tex inner x
+        let (mut v, mut h) = (0.0f64, 0.0f64);
+        let (mut o, mut tt) = (0.0f64, 0.0f64);
+        let to_f32 = |faces: &[[f64; 3]]| faces.iter().map(|v| v.map(|x| x as f32)).collect::<Vec<_>>();
+        let mut g;
+        if e.bool(self.spline) {
+            let mut verts = vec![];
+            let (mut px, mut py) = (0.0f64, 0.0f64);
+            let mut l = 0.0;
+            while l <= end {
+                let s = 360.0 / t * l * DEG2RAD;
+                let (cx, sy) = (s.cos() * radius, s.sin() * radius);
+                if l > 0.0 {
+                    verts.extend([px, py, 0.0]);
+                }
+                verts.extend([cx, sy, 0.0]);
+                (px, py) = (cx, sy);
+                l += 1.0;
+            }
+            g = Geometry::default();
+            let n = verts.len() / 3;
+            g.vertices = verts.iter().map(|&x| x as f32).collect();
+            g.tex_coords = vec![0.0; n * 2];
+            g.indices = (0..n as u32).collect();
+        } else if inner <= 0.0 {
+            let mut l = 0.0;
+            while l <= end {
+                let s = 360.0 / t * l * DEG2RAD;
+                let (cx, sy) = (s.cos() * radius, s.sin() * radius);
+                if mapping == "flat" {
+                    o = (s.cos() + 1.0) / 2.0;
+                    tt = 1.0 - (s.sin() + 1.0) / 2.0;
+                    v = 0.5;
+                    h = 0.5;
+                } else if mapping == "round" {
+                    o = 1.0 - l / t;
+                    tt = 0.0;
+                    v = o;
+                    h = 1.0;
+                }
+                faces.extend([[cx, sy, 0.0], [u, f, 0.0], [0.0, 0.0, 0.0]]);
+                tc.extend([o, tt, c, m, v, h]);
+                normals.extend([0.0, 0.0, 1.0].repeat(3));
+                tangents.extend([1.0, 0.0, 0.0].repeat(3));
+                bitangents.extend([0.0, 1.0, 0.0].repeat(3));
+                (c, m, u, f) = (o, tt, cx, sy);
+                l += 1.0;
+            }
+            g = Geometry::from_faces(&to_f32(&faces));
+            g.tex_coords = tc.iter().map(|&x| x as f32).collect();
+        } else {
+            let steps = e.num(self.steps);
+            let step = steps.trunc(); // parseInt(steps, 10)
+            let invert = e.bool(self.invert_steps);
+            let mut count = 0.0f64;
+            let mut l = 0.0;
+            while l <= end {
+                count += 1.0;
+                let s = 360.0 / t * l * DEG2RAD;
+                let (cx, sy) = (s.cos() * radius, s.sin() * radius);
+                let (ix, iy) = (s.cos() * inner * radius, s.sin() * inner * radius);
+                if mapping == "round" {
+                    o = 1.0 - l / t;
+                    tt = 0.0;
+                    v = o;
+                    h = 1.0;
+                }
+                // count % parseInt(steps): NaN when steps is 0 (and never === 0)
+                let rem = if step == 0.0 { f64::NAN } else { count % step };
+                if steps == 0.0 || (rem == 0.0 && !invert) || (rem != 0.0 && invert) {
+                    faces.extend([[cx, sy, 0.0], [u, f, 0.0], [ix, iy, 0.0]]);
+                    faces.extend([[ix, iy, 0.0], [u, f, 0.0], [gx, dy, 0.0]]);
+                    tc.extend([o, 0.0, c, 0.0, v, 1.0, o, 1.0, c, 0.0, p, 1.0]);
+                    normals.extend([0.0, 0.0, 1.0].repeat(6));
+                    tangents.extend([1.0, 0.0, 0.0].repeat(6));
+                    bitangents.extend([0.0, 1.0, 0.0].repeat(6));
+                }
+                (p, c, m, u, f, gx, dy) = (v, o, tt, cx, sy, ix, iy);
+                let _ = (h, m);
+                l += 1.0;
+            }
+            g = Geometry::from_faces(&to_f32(&faces));
+            if mapping == "flat" { g = g.map_tex_coords_2d() } else { g.tex_coords = tc.iter().map(|&x| x as f32).collect() }
+        }
+        if !e.bool(self.spline) {
+            g.normals = normals;
+            g.tangents = tangents;
+            g.bitangents = bitangents;
+        }
+        // geometry.set(null); geometry.set(geom): consumers see a new object on every rebuild
+        e.set(self.geom_out, Value::Obj(Rc::new(g.clone())));
+        if g.vertices.is_empty() {
+            return; // the mesh is not rebuilt and the op stays dirty
+        }
+        rebuild_mesh_allow_empty(e, &mut self.mesh, &g);
+        self.dirty = false;
+    }
+}
+
+impl Op for CircleV1 {
+    fn changed(&mut self, _e: &mut Engine, p: PortId) {
+        if p != self.draw {
+            self.dirty = true;
+        }
+    }
+
+    fn triggered(&mut self, e: &mut Engine, _p: PortId) {
+        // checkOpNotInTextureEffect
+        if e.cgl.current_effect.is_some() {
+            return;
+        }
+        if self.dirty {
+            self.calc(e);
+        }
+        let sid = e.cgl.current_shader();
+        let prim = e.cgl.shaders[sid].prim;
+        if e.bool(self.spline) {
+            e.cgl.shaders[sid].prim = Some(gl::LINE_STRIP);
+        }
+        if let (Some(mesh), true) = (&self.mesh, e.bool(self.draw)) {
+            e.cgl.draw(mesh);
+        }
+        e.trigger(self.trigger);
+        e.cgl.shaders[sid].prim = prim;
+    }
+}

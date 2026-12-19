@@ -1,0 +1,80 @@
+//! Model and view matrix ops: transform, translate, scale, read, reset or multiply the matrices around their trigger.
+
+mod billboard;
+mod camera_position;
+mod coordinates;
+mod get_matrix;
+mod get_matrix_scaling;
+mod get_matrix_translation;
+mod identity;
+mod identity_view_matrix;
+mod invert_matrix;
+mod matrix_values;
+mod multiply_model_matrix;
+mod multiply_projection_matrix;
+mod multiply_view_matrix;
+mod random_cluster;
+mod reset_transform;
+mod scale;
+mod scale_xyz_view_matrix;
+mod shear;
+mod transform;
+mod transform_mul;
+mod transform_view;
+mod translate;
+mod translate_view;
+
+pub(crate) use matrix_values::transform_mat4;
+
+use crate::ops::Registry;
+use billboard::billboard;
+use camera_position::camera_position;
+use coordinates::coordinates;
+use get_matrix::{get_model_matrix, get_projection_matrix, get_view_matrix};
+use get_matrix_scaling::get_matrix_scaling;
+use get_matrix_translation::get_matrix_translation;
+use identity::identity;
+use identity_view_matrix::identity_view_matrix;
+use invert_matrix::invert_matrix;
+use multiply_model_matrix::multiply_model_matrix;
+use multiply_projection_matrix::multiply_projection_matrix_v2;
+use multiply_view_matrix::multiply_view_matrix;
+use random_cluster::random_cluster;
+use reset_transform::reset_transform;
+use scale::scale;
+use scale_xyz_view_matrix::scale_xyz_view_matrix;
+use shear::shear;
+use transform::transform;
+use transform_mul::transform_mul;
+use transform_view::transform_view;
+use translate::translate;
+use translate_view::translate_view;
+
+pub(crate) fn register(r: &mut Registry) {
+    r.insert("Ops.Gl.Identity", identity);
+    r.insert("Ops.Gl.IdentityViewMatrix", identity_view_matrix);
+    r.insert("Ops.Gl.Matrix.Billboard", billboard);
+    r.insert("Ops.Gl.Matrix.CameraPosition", camera_position);
+    r.insert("Ops.Gl.Matrix.Coordinates", coordinates);
+    r.insert("Ops.Gl.Matrix.GetMatrixScaling", get_matrix_scaling);
+    r.insert("Ops.Gl.Matrix.GetMatrixTranslation", get_matrix_translation);
+    r.insert("Ops.Gl.Matrix.GetModelMatrix", get_model_matrix);
+    r.insert("Ops.Gl.Matrix.GetProjectionMatrix", get_projection_matrix);
+    r.insert("Ops.Gl.Matrix.GetViewMatrix", get_view_matrix);
+    r.insert("Ops.Gl.Matrix.InvertMatrix", invert_matrix);
+    r.insert("Ops.Gl.Matrix.MultiplyModelMatrix", multiply_model_matrix);
+    r.insert("Ops.Gl.Matrix.MultiplyProjectionMatrix_v2", multiply_projection_matrix_v2);
+    r.insert("Ops.Gl.Matrix.MultiplyViewMatrix", multiply_view_matrix);
+    r.insert("Ops.Gl.Matrix.Scale", scale);
+    r.insert("Ops.Gl.Matrix.ScaleXYZViewMatrix", scale_xyz_view_matrix);
+    r.insert("Ops.Gl.Matrix.Shear", shear);
+    r.insert("Ops.Gl.Matrix.Transform", transform);
+    r.insert("Ops.Gl.Matrix.TransformMul", transform_mul);
+    r.insert("Ops.Gl.Matrix.TransformView", transform_view);
+    r.insert("Ops.Gl.Matrix.Translate", translate);
+    r.insert("Ops.Gl.Matrix.TranslateView", translate_view);
+    r.insert("Ops.Gl.RandomCluster", random_cluster);
+    r.insert("Ops.Gl.ResetTransform", reset_transform);
+    r.insert("Ops.Graphics.Transform", transform);
+    r.insert("Ops.Graphics.TransformView", transform_view);
+}
