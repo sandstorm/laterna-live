@@ -1,7 +1,7 @@
 // The test image: the outputs show it as long as it is asked for again and again (all of them, or the one whose
 // IDENTIFY is held).
 import { byId, post } from "../common.ts";
-import type { IdentifyRequest } from "../generated/index.ts";
+import type { IdentifyRequestJson } from "../generated/index.ts";
 import { outputKey } from "./model.ts";
 import { setup } from "./state.ts";
 import { title } from "./words.ts";
@@ -19,12 +19,12 @@ export function testingAll(): boolean {
 /** Asks the outputs that show the test image (once; it fades unless asked again). */
 function ask(): void {
   const shown = setup.draft.filter((r) => r.on && (allOutputs || outputKey(r) === held));
-  const outputs: IdentifyRequest["outputs"] = shown.map((r) => {
+  const outputs: IdentifyRequestJson["outputs"] = shown.map((r) => {
     const [, name, sub] = title(r);
     const connection = r.decklink !== undefined ? `${sub} ${r.decklink.split(":").slice(1).join(" ")}` : sub;
     return { output: r, lines: [name, connection], flash: outputKey(r) === held };
   });
-  post("/api/identify", { outputs } satisfies IdentifyRequest).catch(() => {});
+  post("/api/identify", { outputs } satisfies IdentifyRequestJson).catch(() => {});
 }
 
 /** The test image on all outputs (`all`) and/or the one with key `hold`, from now on. */

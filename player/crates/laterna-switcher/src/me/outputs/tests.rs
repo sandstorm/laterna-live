@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
-use laterna_core::api::command::IdentifyAsk;
+use laterna_core::api::command::IdentifyRequest;
 use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::show::config::{MeConfig, MeName, MeSpec};
@@ -210,7 +210,7 @@ fn reroute_moves_outputs_between_mes() {
         f[f.len() - 1].1.clone()
     };
     let empty = last("two");
-    let ask = IdentifyAsk { route: route("two", "A", Feed::Dsks), lines: ["Syphon".into(), "two".into()], flash: false };
+    let ask = IdentifyRequest { route: route("two", "A", Feed::Dsks), lines: ["Syphon".into(), "two".into()], flash: false };
     for (_, tx) in &mes {
         tx.send(Cmd::Identify(vec![ask.clone()])).unwrap();
     }

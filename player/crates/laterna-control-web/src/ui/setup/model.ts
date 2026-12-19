@@ -1,5 +1,5 @@
 // Outputs and feeds as the routing names them: an ME's feeds, DeckLink specs, an output's key.
-import type { Route, RouteAsked } from "../generated/index.ts";
+import type { Route, SetupRoute } from "../generated/index.ts";
 
 /** a feed of an ME (laterna_core::route::Feed) */
 export interface Feed {
@@ -42,7 +42,7 @@ export const SIGNALS: Record<string, string> = {
   internal: "Card keys it over its input",
 };
 
-export function copyRoutes(routes: RouteAsked[]): RouteAsked[] {
+export function copyRoutes(routes: SetupRoute[]): SetupRoute[] {
   return routes.map((r) => ({ ...r }));
 }
 

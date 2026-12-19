@@ -9,7 +9,7 @@ use winit::window::WindowId;
 
 use super::keys::{window_key, KeyAction};
 use super::multiview::MULTIVIEW_FPS;
-use super::state::WindowWish;
+use super::state::WindowChange;
 use super::Shell;
 
 impl ApplicationHandler for Shell {
@@ -29,7 +29,7 @@ impl ApplicationHandler for Shell {
         let out_me = r.mes.iter().position(|b| b.out.as_ref().is_some_and(|o| o.window.id() == id));
         match event {
             // closing an output window hides it; closing the multiview is a quit request like Q
-            WindowEvent::CloseRequested if out_me.is_some() => self.output_windows.wishes.push(WindowWish::hide(out_me.unwrap())),
+            WindowEvent::CloseRequested if out_me.is_some() => self.output_windows.changes.push(WindowChange::hide(out_me.unwrap())),
             WindowEvent::CloseRequested => self.keys.pending.push(KeyAction::Quit),
             WindowEvent::ScaleFactorChanged { .. } => {
                 if let Some(o) = out_me.and_then(|i| r.mes[i].out.as_ref()) {
@@ -58,7 +58,7 @@ impl ApplicationHandler for Shell {
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         if self.running.is_some() {
-            self.windows_asked(el);
+            self.windows_requested(el);
         }
         if crate::stop::asked() {
             el.exit();

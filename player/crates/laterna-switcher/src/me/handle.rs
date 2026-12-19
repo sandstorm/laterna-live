@@ -5,7 +5,7 @@ use std::sync::mpsc::{Sender, channel};
 
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, ShareGroup};
-use laterna_core::api::command::{IdentifyAsk, MeCommand};
+use laterna_core::api::command::{IdentifyRequest, MeCommand};
 use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::{MeName, MeSpec};
@@ -48,7 +48,7 @@ pub enum Cmd {
     /// a new routing (all MEs' routes; the ME takes its own), one step of apply_routes; answers when done
     Route(Vec<laterna_core::show::route::Route>, RoutePhase, Sender<Result<(), String>>),
     /// these outputs (the ME takes its own) show the test image instead of their feeds; asked again all the time
-    Identify(Vec<IdentifyAsk>),
+    Identify(Vec<IdentifyRequest>),
     Quit,
 }
 

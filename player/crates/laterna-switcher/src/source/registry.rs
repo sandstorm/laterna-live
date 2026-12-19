@@ -34,7 +34,7 @@ pub struct SourceRegistry {
 }
 
 /// What an ME asks the registry for.
-pub struct Ask<'a> {
+pub struct SourceRequest<'a> {
     pub scene: &'a Scene,
     pub size: (i32, i32),
     pub scale: RenderScale,
@@ -59,25 +59,25 @@ impl SourceRegistry {
         let _ = self.prime.set(prime);
     }
 
-    /// The source for `ask.scene` at `ask.size`: the one an ME of this size already runs (unless fresh), else a new
+    /// The source for `request.scene` at `request.size`: the one an ME of this size already runs (unless fresh), else a new
     /// one.
-    pub fn source(&self, ask: Ask, group: ShareGroup) -> Result<Arc<SourceThread>, String> {
-        let scene = ask.scene;
-        let key = (scene.file.clone(), self.loader.stamp(&scene.file), ask.size, ask.scale);
+    pub fn source(&self, request: SourceRequest, group: ShareGroup) -> Result<Arc<SourceThread>, String> {
+        let scene = request.scene;
+        let key = (scene.file.clone(), self.loader.stamp(&scene.file), request.size, request.scale);
         let mut shared = self.shared.lock();
         shared.retain(|_, source| source.strong_count() > 0);
-        if !ask.fresh {
+        if !request.fresh {
             if let Some(running) = shared.get(&key).and_then(|source| source.upgrade()).filter(|source| source.healthy()) {
                 return Ok(running);
             }
         }
-        let spec = SourceSpec { name: scene.id.clone(), file: scene.file.clone(), loader: self.loader.clone(), size: ask.size, scale: ask.scale, held: ask.held };
+        let spec = SourceSpec { name: scene.id.clone(), file: scene.file.clone(), loader: self.loader.clone(), size: request.size, scale: request.scale, held: request.held };
         let source = Arc::new(SourceThread::spawn(spec, group)?);
         if let Some(prime) = self.prime.get() {
             prime(&scene.id, &source);
         }
         self.all.lock().push((scene.id.clone(), Arc::downgrade(&source)));
-        if !ask.held {
+        if !request.held {
             shared.insert(key, Arc::downgrade(&source));
         }
         Ok(source)

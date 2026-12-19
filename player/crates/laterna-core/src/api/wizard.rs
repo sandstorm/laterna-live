@@ -1,6 +1,6 @@
 //! The DeckLink setup as surfaces see it: one question at a time (`WizardStep`), then the cabling it found and what
 //! the new outputs show (`WizardResult`). It lives in the snapshot (`OutputsView::setup`), so a reload or a second
-//! device shows the same step; each answer is a `SetupRequest::Answer`. As JSON (serde): a question is a screen or
+//! device shows the same step; each answer is a `WizardRequest::Answer`. As JSON (serde): a question is a screen or
 //! `{"result": {..}}`, an answer `{"pick": n}`, `{"go": "left"}` or `{"me": .., "feed": ..}`.
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,7 @@ use crate::show::config::MeName;
 
 /// The setup: there (built with DeckLink), running or not, the question it asks now, how its last run ended.
 #[derive(Clone, Default, PartialEq, Debug)]
-pub struct SetupView {
+pub struct WizardView {
     pub running: bool,
     /// the show's DeckLink outputs are closed for it
     pub off_air: bool,

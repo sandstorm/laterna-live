@@ -5,7 +5,7 @@ use laterna_algo_frametime::{Cost, FrameRate, TimeWindowStats, Times, STAGES};
 use laterna_core::api::command::{BankId, SurfaceView, FaderView, MeId};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
-use laterna_core::api::wizard::{CardPicture, SetupView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
+use laterna_core::api::wizard::{CardPicture, WizardView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
 use laterna_core::ports::SourceKind;
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
@@ -93,7 +93,7 @@ fn busy_show() -> Snapshot {
         initial: 0,
         arrows: true,
     });
-    let setup = SetupView { running: true, off_air: true, step: Some(WizardStep { n: 7, question }), ended: Some(WizardEnd { ok: false, text: "cancelled".into() }) };
+    let setup = WizardView { running: true, off_air: true, step: Some(WizardStep { n: 7, question }), ended: Some(WizardEnd { ok: false, text: "cancelled".into() }) };
     let beat = BeatPage { settings: BeatSettings::default(), bpm: Some(128.0), beat: Some(3.5), auto: true, confidence: 0.75, levels: [0.1, 0.2, 0.3, 0.4], devices: vec![SoundInput { name: "Mic".into(), channels: 2 }], error: None, silent: false };
     Snapshot {
         mes: vec![

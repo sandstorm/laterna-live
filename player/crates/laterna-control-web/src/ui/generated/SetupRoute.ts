@@ -5,7 +5,7 @@ import type { MeName } from "./MeName.ts";
 /**
  * A route as Setup sends it: a `Route`'s JSON, for an output window with its display.
  */
-export type RouteAsked = { display?: number | null, decklink?: string, syphon?: string, window?: boolean, 
+export type SetupRoute = { display?: number | null, decklink?: string, syphon?: string, window?: boolean, 
 /**
  * empty: left out
  */

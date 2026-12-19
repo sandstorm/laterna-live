@@ -178,7 +178,7 @@ pub enum OutputCommand {
     /// a new routing, applied to the running MEs and saved in show.json (answer: `Answers::route`)
     Route(RequestId, RouteRequest),
     /// these outputs show the test image for the next moment (asked again as long as it is wanted)
-    Identify(Vec<IdentifyAsk>),
+    Identify(Vec<IdentifyRequest>),
     /// the outputs that failed are tried again now (answer: `Answers::retry`)
     Retry(RequestId),
     /// an ME's output window
@@ -191,7 +191,7 @@ pub enum OutputCommand {
     ShowRate(MeId),
     /// the DeckLink setup started, answered, cancelled or looked at (answer: `Answers::setup`; what it shows:
     /// `OutputsView::setup`)
-    Setup(RequestId, SetupRequest),
+    Setup(RequestId, WizardRequest),
     /// the ME's output window is open, or hidden, now (the `Windows` port's answer)
     WindowShown(MeId, bool),
     /// the displays connected now, in the order `WindowCommand::Show` counts them
@@ -213,7 +213,7 @@ pub enum WindowCommand {
 pub struct RouteRequest {
     pub routes: Vec<Route>,
     /// per output window in `routes` (by index): open or not, and on which display (None: as it is)
-    pub windows: Vec<WindowAsk>,
+    pub windows: Vec<WindowRequest>,
     /// the show's frame rate from now on, saved too
     pub frame_rate: Option<FrameRate>,
     /// only trims changed (sent while a slider moves): the windows stay as they are
@@ -221,7 +221,7 @@ pub struct RouteRequest {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct WindowAsk {
+pub struct WindowRequest {
     /// the route's index
     pub route: usize,
     pub open: Option<bool>,
@@ -238,14 +238,14 @@ pub struct RouteAnswer {
 
 /// An output that shows the test image: its route, the words for it (name, connection), flashing or not.
 #[derive(Clone, PartialEq, Debug)]
-pub struct IdentifyAsk {
+pub struct IdentifyRequest {
     pub route: Route,
     pub lines: [String; 2],
     pub flash: bool,
 }
 
 #[derive(Clone, PartialEq, Debug)]
-pub enum SetupRequest {
+pub enum WizardRequest {
     /// a surface shows it (the setup ends when none has for a while)
     Look,
     Start { simulate: bool },

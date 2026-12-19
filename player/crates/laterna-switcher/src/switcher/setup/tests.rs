@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use laterna_core::api::wizard::{SetupView, WizardAnswer, WizardQuestion};
+use laterna_core::api::wizard::{WizardView, WizardAnswer, WizardQuestion};
 use laterna_core::show::route::{describe, Route};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
@@ -37,7 +37,7 @@ fn show(wizard: Wizard) -> (Arc<Routing>, Arc<Mutex<Vec<String>>>) {
     (Arc::new(s), got)
 }
 
-fn until(shared: &Routing, what: &str, f: impl Fn(&SetupView) -> bool) -> SetupView {
+fn until(shared: &Routing, what: &str, f: impl Fn(&WizardView) -> bool) -> WizardView {
     let end = Instant::now() + Duration::from_secs(10);
     loop {
         shared.setup.look();

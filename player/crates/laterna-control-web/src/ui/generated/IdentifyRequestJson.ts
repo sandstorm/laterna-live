@@ -4,4 +4,4 @@ import type { IdentifyOutput } from "./IdentifyOutput.ts";
 /**
  * POST /api/identify: these outputs show the test image for the next moment.
  */
-export type IdentifyRequest = { outputs: Array<IdentifyOutput>, };
+export type IdentifyRequestJson = { outputs: Array<IdentifyOutput>, };

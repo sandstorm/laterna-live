@@ -19,7 +19,7 @@ use serde_json::Value;
 pub use beat::{BeatMessage, SoundSettings};
 pub use operate::{Act, Action, Message};
 pub use reply::{Reply, RoutingReply, UploadReply};
-pub use setup::{IdentifyRequest, MesRequest, OutputsRequest, RoutingRequest, WizardRequest};
+pub use setup::{IdentifyRequestJson, MesRequest, OutputsRequest, RoutingRequest, WizardRequestJson};
 
 /// `v` as a `T`; the error says what was expected (`what`).
 pub fn read<T: DeserializeOwned>(v: &Value, what: &str) -> Result<T, String> {

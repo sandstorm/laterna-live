@@ -141,7 +141,7 @@ pub mod tests {
     use super::*;
     use laterna_core::show::config::ShowConfig;
     use laterna_core::testing::MemoryConfig;
-    use laterna_core::api::command::WindowAsk;
+    use laterna_core::api::command::WindowRequest;
 
     /// The routing of one ME "A" whose command channel is `tx`.
     pub fn routing_with(me: &str, tx: Sender<Cmd>) -> Routing {
@@ -156,14 +156,14 @@ pub mod tests {
     fn windows_of_a_routing() {
         let names = [MeName::from("A"), MeName::from("B")];
         let closed = [OutputWindow { open: false, has: true, display: None }, OutputWindow::default()];
-        let req = |windows: Vec<WindowAsk>| RouteRequest { routes: vec![window("A"), window("B")], windows, frame_rate: None, trim: false };
+        let req = |windows: Vec<WindowRequest>| RouteRequest { routes: vec![window("A"), window("B")], windows, frame_rate: None, trim: false };
         // A opens on display 1, B gets a window it did not have (closed: the page did not say)
-        let p = plan(&req(vec![WindowAsk { route: 0, open: Some(true), display: Some(1) }]), &names, &closed, 2).unwrap();
+        let p = plan(&req(vec![WindowRequest { route: 0, open: Some(true), display: Some(1) }]), &names, &closed, 2).unwrap();
         assert_eq!(p.windows.unwrap(), [OutputWindow { open: true, has: true, display: Some(1) }, OutputWindow { open: false, has: true, display: None }]);
         assert_eq!(p.configs, json!({"A": {"display": 1, "fullscreen": true}, "B": true}).as_object().unwrap().clone());
-        let both = vec![WindowAsk { route: 0, open: Some(true), display: Some(0) }, WindowAsk { route: 1, open: Some(true), display: Some(0) }];
+        let both = vec![WindowRequest { route: 0, open: Some(true), display: Some(0) }, WindowRequest { route: 1, open: Some(true), display: Some(0) }];
         assert!(plan(&req(both), &names, &closed, 2).unwrap_err().contains("both go to the HDMI display 0"));
-        assert!(plan(&req(vec![WindowAsk { route: 0, open: Some(true), display: Some(3) }]), &names, &closed, 2).unwrap_err().contains("not connected"));
+        assert!(plan(&req(vec![WindowRequest { route: 0, open: Some(true), display: Some(3) }]), &names, &closed, 2).unwrap_err().contains("not connected"));
         // no window route for B any more: its entry goes
         let p = plan(&RouteRequest { routes: vec![], windows: vec![], frame_rate: None, trim: false }, &names, &[OutputWindow::default(), OutputWindow { open: true, has: true, display: None }], 2).unwrap();
         assert_eq!(p.configs.get("B"), Some(&Value::Null));

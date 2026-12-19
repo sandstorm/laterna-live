@@ -2,7 +2,7 @@
 //! answers of those that wait for the MEs are kept by their threads (`record`) for the next snapshot.
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, IdentifyAsk, MeId, OutputCommand, RouteAnswer, RouteRequest, SetupRequest, WindowCommand};
+use laterna_core::api::command::{Command, IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, WindowCommand};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::config::MeName;
@@ -71,7 +71,7 @@ impl Desk {
     }
 
     /// Every ME shows the test image on the outputs asked for.
-    fn identify(&self, asks: Vec<IdentifyAsk>) {
+    fn identify(&self, asks: Vec<IdentifyRequest>) {
         for me in &self.mes {
             me.send(Cmd::Identify(asks.clone()));
         }
@@ -104,7 +104,7 @@ impl Desk {
     }
 
     /// A step of the DeckLink setup, on a thread (an answer to the wizard waits for its next question).
-    fn setup(&self, id: RequestId, req: SetupRequest) {
+    fn setup(&self, id: RequestId, req: WizardRequest) {
         let (routing, answers) = (self.routing.clone(), self.answers.clone());
         std::thread::spawn(move || {
             let result = setup::request(&routing, req);

@@ -1,6 +1,6 @@
 // A DeckLink output's part of its card: the mode and signal menus, the connectors, what may be wrong.
 import { html } from "../common.ts";
-import type { RouteAsked } from "../generated/index.ts";
+import type { SetupRoute } from "../generated/index.ts";
 import { SIGNALS, deckLinkSpec, modeFps, type DeckLinkSpec } from "./model.ts";
 import { setup, info, ownFrameRate } from "./state.ts";
 import { edit } from "./cards.ts";
@@ -21,7 +21,7 @@ export function connectors(spec: DeckLinkSpec): HTMLElement {
 
 /** What may be wrong with a DeckLink output's settings: the key signal of a feed without alpha, a mode that is not
  *  the ME's frame rate or size. */
-export function deckLinkNotes(r: RouteAsked, spec: DeckLinkSpec): HTMLElement[] {
+export function deckLinkNotes(r: SetupRoute, spec: DeckLinkSpec): HTMLElement[] {
   const notes: HTMLElement[] = [];
   const keySignal = spec.signal === "fillkey" || spec.signal === "key" || spec.signal === "internal";
   if (keySignal && (r.feed === "program" || r.feed === "clean")) {

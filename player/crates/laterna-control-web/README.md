@@ -125,7 +125,7 @@ typed in Rust (`ui_state`, `messages`, and the laterna-core types in them); `src
 TypeScript, one file per type and `index.ts` for all, and the UI imports its types from there.
 
 ```
-src/ui/generated/              the JSON's types, generated (mise r ui:types): UiState, Message, Outputs, RouteAsked,
+src/ui/generated/              the JSON's types, generated (mise r ui:types): UiState, Message, Outputs, SetupRoute,
                                WizardState, … ; index.ts exports them all
 src/ui/common.ts, common.css   both pages: byId, html / svg templates, morphChildren, post / getJson; the colours
 src/ui/operate.html            Operate: the page, its build and socket port

@@ -15,7 +15,7 @@ pub use laterna_source::{Param, ParamKind, ParamValue};
 use crate::api::answer::Answers;
 use crate::api::command::{BankId, SurfaceView, MeId};
 use crate::api::me_view::MeView;
-use crate::api::wizard::SetupView;
+use crate::api::wizard::WizardView;
 use crate::ports::SourceKind;
 use crate::show::catalog::Scene;
 use crate::show::route::Route;
@@ -176,7 +176,7 @@ pub struct OutputsView {
     /// the MEs as show.json has them (for their settings; None: no show.json)
     pub show_mes: Option<Value>,
     /// the DeckLink setup (None: built without DeckLink)
-    pub setup: Option<SetupView>,
+    pub setup: Option<WizardView>,
 }
 
 #[cfg(test)]

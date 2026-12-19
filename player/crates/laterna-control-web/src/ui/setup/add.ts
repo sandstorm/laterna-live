@@ -1,15 +1,15 @@
 // The buttons for a new output: a DeckLink device, an HDMI display, Syphon, the DeckLink wizard.
 import { html } from "../common.ts";
-import type { Device, RouteAsked } from "../generated/index.ts";
+import type { Device, SetupRoute } from "../generated/index.ts";
 import { parseDeckLink } from "./model.ts";
 import { setup, info, selectOutput } from "./state.ts";
 import { edit } from "./cards.ts";
 import { openWizard } from "./wizard.ts";
 
 /** A new output's routing: on, the program of `me`, fading with FTB. */
-function newOutput(sink: Partial<RouteAsked>, me: string): void {
+function newOutput(sink: Partial<SetupRoute>, me: string): void {
   edit(() => {
-    setup.draft.push({ ...sink, me, feed: "program", ftb: true, on: true } as RouteAsked);
+    setup.draft.push({ ...sink, me, feed: "program", ftb: true, on: true } as SetupRoute);
     selectOutput(setup.draft.length - 1);
   });
 }

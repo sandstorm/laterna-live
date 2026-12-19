@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, SetupRequest};
+use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, WizardRequest};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use parking_lot::Mutex;
@@ -76,12 +76,12 @@ impl Web {
 
     /// GET /api/setup: the DeckLink setup as it is; Setup is open (the setup ends when no surface shows it).
     pub(crate) fn look_at_setup(&self) -> WizardState {
-        self.show.send(Command::Outputs(OutputCommand::Setup(RequestId::fresh(), SetupRequest::Look)));
+        self.show.send(Command::Outputs(OutputCommand::Setup(RequestId::fresh(), WizardRequest::Look)));
         ui_state::wizard(&self.show.snapshot(), None)
     }
 
     /// POST /api/setup: started, answered or cancelled; the setup as the snapshot with the answer shows it.
-    pub(crate) fn setup(&self, request: Result<SetupRequest, String>) -> WizardState {
+    pub(crate) fn setup(&self, request: Result<WizardRequest, String>) -> WizardState {
         let answered = request.and_then(|request| ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Setup(id, request)), |s| s.answers.setup.as_ref()));
         match answered {
             Ok((answer, snapshot)) => ui_state::wizard(&snapshot, answer.err()),

@@ -12,11 +12,11 @@ use parking_lot::Mutex;
 use super::keys::KeyAction;
 use super::multiview::Running;
 use super::options::{Options, Start};
-use super::window_port::{Ask, WindowPort};
+use super::window_port::{WindowsRequest, WindowPort};
 use crate::surfaces::Workers;
 
 /// The main thread's part of a running show: the windows, the keys, the multiview, quitting. The switcher itself runs
-/// on its own threads; the shell reaches it through `switcher` and answers what it asks of the windows.
+/// on its own threads; the shell reaches it through `switcher` and answers what it requests of the windows.
 pub(super) struct Shell {
     /// The command line, as the shell was started with it.
     pub(super) opts: Options,
@@ -59,32 +59,32 @@ pub(super) struct Keys {
     pub(super) screenshot: bool,
 }
 
-/// The ME output windows: what the switcher asks of them, and the refresh rates it reads back.
+/// The ME output windows: what the switcher requests of them, and the refresh rates it reads back.
 pub(super) struct OutputWindows {
-    /// What the switcher asks of the windows (open, fullscreen, on top, refresh rates). It arrives through `port`
+    /// What the switcher requests of the windows (open, fullscreen, on top, refresh rates). It arrives through `port`
     /// and is handled here on the main thread, because only the main thread may create windows.
-    pub(super) asks: Receiver<Ask>,
+    pub(super) requests: Receiver<WindowsRequest>,
     /// The switcher's way to reach the windows (its `Windows` port). `None` with `--no-window`.
     pub(super) port: Option<Arc<WindowPort>>,
     /// For each ME, the refresh rate in Hz of the display its output window is on (0: no window shown). `draw`
     /// updates it every frame; the switcher reads it through `port`.
     pub(super) hz: Arc<Mutex<Vec<f64>>>,
-    /// Output windows to open or hide. They wait here until `windows_asked` runs, because creating a window needs
+    /// Output windows to open or hide. They wait here until `windows_requested` runs, because creating a window needs
     /// the event loop, and only that function has it.
-    pub(super) wishes: Vec<WindowWish>,
+    pub(super) changes: Vec<WindowChange>,
 }
 
-/// One output window to open or hide (`OutputWindows::wishes`).
-pub(super) struct WindowWish {
+/// One output window to open or hide (`OutputWindows::changes`).
+pub(super) struct WindowChange {
     pub(super) me: usize,
     pub(super) open: bool,
     pub(super) fullscreen: bool,
 }
 
-impl WindowWish {
+impl WindowChange {
     /// The ME's output window hidden.
-    pub(super) fn hide(me: usize) -> WindowWish {
-        WindowWish { me, open: false, fullscreen: false }
+    pub(super) fn hide(me: usize) -> WindowChange {
+        WindowChange { me, open: false, fullscreen: false }
     }
 }
 
@@ -126,9 +126,9 @@ pub(super) struct Quitting {
 impl Shell {
     /// Before the switcher starts (`start`); `--no-window`: no window port, the switcher gets none.
     pub(super) fn new(opts: Options, start: Start) -> Shell {
-        let (asks_tx, asks) = std::sync::mpsc::channel();
+        let (asks_tx, requests) = std::sync::mpsc::channel();
         let hz: Arc<Mutex<Vec<f64>>> = Default::default();
-        let port = (opts.window_mode == WindowMode::Windows).then(|| Arc::new(WindowPort { asks: Mutex::new(asks_tx), hz: hz.clone() }));
+        let port = (opts.window_mode == WindowMode::Windows).then(|| Arc::new(WindowPort { requests: Mutex::new(asks_tx), hz: hz.clone() }));
         let now = Instant::now();
         Shell {
             opts,
@@ -139,7 +139,7 @@ impl Shell {
             local_web: None,
             started: now,
             keys: Keys::default(),
-            output_windows: OutputWindows { asks, port, hz, wishes: vec![] },
+            output_windows: OutputWindows { requests, port, hz, changes: vec![] },
             displays: Displays {
                 told: vec![],
                 next_listing: now,

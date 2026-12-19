@@ -5,8 +5,8 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use laterna_core::api::command::SetupRequest;
-use laterna_core::api::wizard::{SetupView, WizardAnswer, WizardEnd, WizardQuestion, WizardStep};
+use laterna_core::api::command::WizardRequest;
+use laterna_core::api::wizard::{WizardView, WizardAnswer, WizardEnd, WizardQuestion, WizardStep};
 use parking_lot::{Condvar, Mutex, MutexGuard};
 use serde_json::Value;
 
@@ -55,9 +55,9 @@ impl Setup {
     }
 
     /// What the surfaces show.
-    pub fn view(&self) -> SetupView {
+    pub fn view(&self) -> WizardView {
         let state = self.lock();
-        SetupView {
+        WizardView {
             running: state.running,
             off_air: state.off_air,
             step: state.question.clone().map(|question| WizardStep { n: state.question_number, question }),
@@ -141,13 +141,13 @@ pub fn start(routing: &Arc<Routing>, simulate: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// A `SetupRequest` carried out (an answer waits a moment for the next question). Each says a surface shows it.
-pub fn request(routing: &Arc<Routing>, req: SetupRequest) -> Result<(), String> {
+/// A `WizardRequest` carried out (an answer waits a moment for the next question). Each says a surface shows it.
+pub fn request(routing: &Arc<Routing>, req: WizardRequest) -> Result<(), String> {
     match req {
-        SetupRequest::Look => {}
-        SetupRequest::Start { simulate } => start(routing, simulate)?,
-        SetupRequest::Answer(question_number, answer) => routing.setup.answer(question_number, answer),
-        SetupRequest::Cancel => routing.setup.cancel(),
+        WizardRequest::Look => {}
+        WizardRequest::Start { simulate } => start(routing, simulate)?,
+        WizardRequest::Answer(question_number, answer) => routing.setup.answer(question_number, answer),
+        WizardRequest::Cancel => routing.setup.cancel(),
     }
     routing.setup.look();
     Ok(())

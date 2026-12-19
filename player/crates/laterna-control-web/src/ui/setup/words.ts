@@ -1,5 +1,5 @@
 // Outputs and changes of the routing in words: an output's name, a display's, what the draft changes.
-import type { RouteAsked } from "../generated/index.ts";
+import type { SetupRoute } from "../generated/index.ts";
 import { outputKey, sameRoute, parseDeckLink, feedLabel } from "./model.ts";
 import { setup, info } from "./state.ts";
 
@@ -22,7 +22,7 @@ export function displayName(display: number | null | undefined): string {
 }
 
 /** An output's [icon, name, what it is]. */
-export function title(r: RouteAsked): [string, string, string] {
+export function title(r: SetupRoute): [string, string, string] {
   if (r.window) return ["HDMI", `HDMI ${r.me}`, displayName(r.display)];
   if (r.decklink !== undefined) {
     const dev = parseDeckLink(r.decklink).dev;
@@ -36,8 +36,8 @@ export function changes(): Change[] {
   const { applied, draft } = setup;
   const out: Change[] = [];
   if (setup.frameRate.draft !== setup.frameRate.applied) out.push({ text: `show: ${setup.frameRate.applied} → ${setup.frameRate.draft} fps`, warn: false });
-  const name = (r: RouteAsked) => title(r)[1];
-  const shows = (r: RouteAsked) => {
+  const name = (r: SetupRoute) => title(r)[1];
+  const shows = (r: SetupRoute) => {
     const where = r.window ? ` on ${displayName(r.display)}` : "";
     return `${r.me} ${feedLabel(r.feed)}${where}${r.ftb ? "" : " (no FTB)"}`;
   };
@@ -58,7 +58,7 @@ export function changes(): Change[] {
     if (!draft.some((r) => outputKey(r) === outputKey(a))) out.push({ text: `${name(a)}: removed (stops sending)`, warn: false });
   }
   // an ME whose set of DeckLink outputs changes reopens all of them (they start together, in sync)
-  const deckLinksOf = (routes: RouteAsked[], me: string) =>
+  const deckLinksOf = (routes: SetupRoute[], me: string) =>
     routes
       .filter((r) => r.me === me && r.on && r.decklink !== undefined)
       .map((r) => r.decklink)

@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, GLuint, Gl, RenderTarget};
-use laterna_core::api::command::IdentifyAsk;
+use laterna_core::api::command::IdentifyRequest;
 use laterna_core::show::route::Sink;
 
 use crate::clock::FrameRate;
@@ -30,7 +30,7 @@ struct Shown {
 
 #[derive(Default)]
 pub struct Identify {
-    asked: Vec<IdentifyAsk>,
+    asked: Vec<IdentifyRequest>,
     /// the frame rate in the pictures (a card in another mode has it only once it is open again)
     rate: Option<FrameRate>,
     shown: Vec<Shown>,
@@ -39,7 +39,7 @@ pub struct Identify {
 
 impl Identify {
     /// These outputs of the ME show it now (none: all show their feeds again).
-    pub fn set(&mut self, g: &Gl, asked: Vec<IdentifyAsk>, size: (i32, i32), rate: FrameRate) -> Result<(), String> {
+    pub fn set(&mut self, g: &Gl, asked: Vec<IdentifyRequest>, size: (i32, i32), rate: FrameRate) -> Result<(), String> {
         self.until = Some(Instant::now() + LASTS);
         if self.same_pictures(&asked, rate) {
             for (shown, ask) in self.shown.iter_mut().zip(&asked) {
@@ -57,8 +57,8 @@ impl Identify {
     }
 
     /// The same pictures as now: at most which of them flash differs.
-    fn same_pictures(&self, asked: &[IdentifyAsk], rate: FrameRate) -> bool {
-        let same = |a: &IdentifyAsk, b: &IdentifyAsk| (&a.route, &a.lines) == (&b.route, &b.lines);
+    fn same_pictures(&self, asked: &[IdentifyRequest], rate: FrameRate) -> bool {
+        let same = |a: &IdentifyRequest, b: &IdentifyRequest| (&a.route, &a.lines) == (&b.route, &b.lines);
         asked.len() == self.asked.len() && asked.iter().zip(&self.asked).all(|(a, b)| same(a, b)) && Some(rate) == self.rate
     }
 
@@ -96,7 +96,7 @@ impl Identify {
 
 impl Shown {
     /// The picture of `ask`'s output, painted once.
-    fn new(g: &Gl, ask: &IdentifyAsk, (w, h): (i32, i32), rate: FrameRate) -> Result<Shown, String> {
+    fn new(g: &Gl, ask: &IdentifyRequest, (w, h): (i32, i32), rate: FrameRate) -> Result<Shown, String> {
         let still = RenderTarget::new(g, w, h)?;
         let card = matches!(ask.route.sink, Sink::DeckLink(_));
         let feed = format!("{} - {}", ask.route.me, ask.route.feed.name());

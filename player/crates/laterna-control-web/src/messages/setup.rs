@@ -1,7 +1,7 @@
 //! Setup's requests: a routing (POST /api/outputs), the test image (POST /api/identify), the MEs (POST /api/mes),
 //! a step of the DeckLink setup (POST /api/setup).
 
-use laterna_core::api::command::{IdentifyAsk, MeEdit, RouteRequest, SetupRequest, WindowAsk};
+use laterna_core::api::command::{IdentifyRequest, MeEdit, RouteRequest, WizardRequest, WindowRequest};
 use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::route::{Route, RouteJson};
 use laterna_core::FrameRate;
@@ -20,7 +20,7 @@ pub enum OutputsRequest {
 /// changed (sent while a slider moves).
 #[derive(Deserialize, TS)]
 pub struct RoutingRequest {
-    pub routes: Vec<RouteAsked>,
+    pub routes: Vec<SetupRoute>,
     #[serde(rename = "frameRate")]
     #[ts(optional, as = "Option<f64>")]
     pub frame_rate: Option<FrameRate>,
@@ -30,7 +30,7 @@ pub struct RoutingRequest {
 
 /// A route as Setup sends it: a `Route`'s JSON, for an output window with its display.
 #[derive(Deserialize, TS)]
-pub struct RouteAsked {
+pub struct SetupRoute {
     #[serde(flatten)]
     #[ts(flatten)]
     pub route: RouteJson,
@@ -41,7 +41,7 @@ pub struct RouteAsked {
 
 /// POST /api/identify: these outputs show the test image for the next moment.
 #[derive(Deserialize, TS)]
-pub struct IdentifyRequest {
+pub struct IdentifyRequestJson {
     pub outputs: Vec<IdentifyOutput>,
 }
 
@@ -63,7 +63,7 @@ pub struct MesRequest {
 /// POST /api/setup: the DeckLink setup started (`simulate`: with a made-up card), cancelled, or question `n` answered.
 #[derive(Deserialize, TS)]
 #[serde(untagged)]
-pub enum WizardRequest {
+pub enum WizardRequestJson {
     Start {
         start: bool,
         #[ts(optional)]
@@ -84,28 +84,28 @@ impl RoutingRequest {
         let routes = self.routes.iter().map(|asked| Route::try_from(asked.route.clone())).collect::<Result<Vec<_>, _>>()?;
         let windows = (self.routes.iter().enumerate())
             .filter(|(_, asked)| asked.route.window.is_some())
-            .map(|(route, asked)| WindowAsk { route, open: asked.route.on, display: asked.display })
+            .map(|(route, asked)| WindowRequest { route, open: asked.route.on, display: asked.display })
             .collect();
         Ok(RouteRequest { routes, windows, frame_rate: self.frame_rate, trim: self.trim.unwrap_or(false) })
     }
 }
 
-impl IdentifyRequest {
+impl IdentifyRequestJson {
     /// The outputs that show the test image, their lines cut to 60 characters.
-    pub fn asks(self) -> Result<Vec<IdentifyAsk>, String> {
+    pub fn requests(self) -> Result<Vec<IdentifyRequest>, String> {
         let line = |text: &str| text.chars().take(60).collect::<String>();
-        let ask = |output: IdentifyOutput| Ok(IdentifyAsk { route: output.output, lines: output.lines.each_ref().map(|text| line(text)), flash: output.flash });
+        let ask = |output: IdentifyOutput| Ok(IdentifyRequest { route: output.output, lines: output.lines.each_ref().map(|text| line(text)), flash: output.flash });
         self.outputs.into_iter().map(ask).collect()
     }
 }
 
-impl From<WizardRequest> for SetupRequest {
-    fn from(request: WizardRequest) -> SetupRequest {
+impl From<WizardRequestJson> for WizardRequest {
+    fn from(request: WizardRequestJson) -> WizardRequest {
         match request {
-            WizardRequest::Start { start: true, simulate } => SetupRequest::Start { simulate: simulate.unwrap_or(false) },
-            WizardRequest::Cancel { cancel: true } => SetupRequest::Cancel,
-            WizardRequest::Answer { n, answer } => SetupRequest::Answer(n, answer),
-            _ => SetupRequest::Look,
+            WizardRequestJson::Start { start: true, simulate } => WizardRequest::Start { simulate: simulate.unwrap_or(false) },
+            WizardRequestJson::Cancel { cancel: true } => WizardRequest::Cancel,
+            WizardRequestJson::Answer { n, answer } => WizardRequest::Answer(n, answer),
+            _ => WizardRequest::Look,
         }
     }
 }

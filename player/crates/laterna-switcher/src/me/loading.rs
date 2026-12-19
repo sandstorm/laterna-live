@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use laterna_core::show::state::RenderScale;
 
-use crate::source::registry::Ask;
+use crate::source::registry::SourceRequest;
 use crate::source::{SourceThread, Status};
 use super::me::{runs, Me};
 use super::program::Dest;
@@ -20,8 +20,8 @@ impl Me {
         // restart on take: the fresh copy waits at its first frame until the take
         let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyDsk(_));
         self.program.loading.retain(|(_, loading_for)| !loading_for.same_place(dest));
-        let ask = Ask { scene: &scene, size: (self.width, self.height), scale: self.per_frame.scale(&scene.id), fresh, held };
-        match self.show.sources.source(ask, self.group) {
+        let request = SourceRequest { scene: &scene, size: (self.width, self.height), scale: self.per_frame.scale(&scene.id), fresh, held };
+        match self.show.sources.source(request, self.group) {
             Ok(source) => self.program.loading.push((source, dest)),
             Err(e) => log::warn!("{}: {}: {}", self.name, scene.id, e),
         }

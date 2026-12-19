@@ -76,7 +76,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
    `Shader::add_uniform` skips declarations already in the source; `toggle_define` for `#define`s.
 4. Declare the file in its folder's `mod.rs` and register the op in that `register` fn.
 5. Add a case in `conformance/cases/index.ts` (PatchBuilder: `p.op`, `p.link`, `p.animate` for keyframes;
-   optional `frames: [...]`). Ask the owner to run conformance for that id; look at the images when SSIM < 1.
+   optional `frames: [...]`). WindowsRequest the owner to run conformance for that id; look at the images when SSIM < 1.
 6. Update README status counts.
 
 ## Semantics that matter (learned the hard way)
@@ -121,7 +121,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `state::ShowState` with its JSON (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
     `costs`), `api/` (`command::Command` in, scenes by `SceneId`; `snapshot::Snapshot` out with its plain views
     (`me_view::MeView`, `BeatView`, …); `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
-    `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `SetupView`;
+    `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `WizardView`;
     `handle::SwitcherHandle`: send never blocks, the snapshot is swapped whole; no reply channels), `ports/`
     (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;
     `retire_on_thread`; `DisplayRefreshes`; `Store`: the state; `ConfigStore`: show.json; `Windows`: output windows,
@@ -161,7 +161,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   `link`: the display link as `DisplayRefreshes`, `awake`), `window.rs`. In `player/src/shell` (one `Shell` in
   `state.rs`, its methods by concern): `run.rs` (winit's event loop or the headless loop, quitting), `start.rs`
   (starts the `Switcher`, the multiview window), `events.rs`, `step.rs`, `keys.rs` (keys as
-  `KeyAction`s → `Command`s), `window_port.rs` (the `Windows` port), `window_asks.rs`, `output_window.rs`,
+  `KeyAction`s → `Command`s), `window_port.rs` (the `Windows` port), `window_requests.rs`, `output_window.rs`,
   `me_windows.rs`, `display_fit.rs` (output windows and their displays), `multiview.rs` (presents
   laterna-switcher's `Multiview`, `--screenshot-dir`, a test run's verdict).
   The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,

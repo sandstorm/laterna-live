@@ -1,6 +1,6 @@
 // The routing: as the show has it (applied) and as it is being edited (draft); what goes to the show and back.
 import { byId, getJson, postJson } from "../common.ts";
-import type { Outputs, RouteAsked, RoutingReply } from "../generated/index.ts";
+import type { Outputs, SetupRoute, RoutingReply } from "../generated/index.ts";
 import { copyRoutes, outputKey, parseDeckLink, deckLinkSpec } from "./model.ts";
 import { changes } from "./words.ts";
 import { render } from "./board.ts";
@@ -8,7 +8,7 @@ import { showWizard } from "./wizard.ts";
 
 /** the routing before a change, to go back to */
 export interface UndoStep {
-  routes: RouteAsked[];
+  routes: SetupRoute[];
   frameRate?: number;
   /** what the change was, in words */
   what: string;
@@ -19,9 +19,9 @@ export const setup = {
   /** what the switcher said last (GET /api/outputs); null until it answered */
   info: null as Outputs | null,
   /** the routing in effect */
-  applied: [] as RouteAsked[],
+  applied: [] as SetupRoute[],
   /** the routing as edited (it goes to the show at once) */
-  draft: [] as RouteAsked[],
+  draft: [] as SetupRoute[],
   /** the show's frame rate, applied and edited */
   frameRate: { applied: 0, draft: 0 },
   /** the output being routed (an index into draft): the next feed tapped goes to it */
@@ -66,15 +66,15 @@ export function meColor(name: string): string {
 }
 
 /** The HDMI output of an ME that has one but no routing for it (opened at the computer). */
-function windowRoute(me: string): RouteAsked {
+function windowRoute(me: string): SetupRoute {
   const window = info().windows?.[me];
   return { window: true, me, feed: "program", ftb: true, on: window?.open ?? false, display: window?.display ?? null };
 }
 
 /** The routing with the HDMI outputs as they are now. */
-function withWindows(routes: RouteAsked[]): RouteAsked[] {
+function withWindows(routes: SetupRoute[]): SetupRoute[] {
   const windows = info().windows ?? {};
-  const routed = routes.map((r): RouteAsked => {
+  const routed = routes.map((r): SetupRoute => {
     if (!r.window) return { ...r, on: r.on !== false };
     return { ...r, on: !!windows[r.me]?.open, display: windows[r.me]?.display ?? null };
   });
@@ -86,7 +86,7 @@ function withWindows(routes: RouteAsked[]): RouteAsked[] {
 }
 
 /** the error of an output that is down, if it is */
-export function downOf(r: RouteAsked): string | undefined {
+export function downOf(r: SetupRoute): string | undefined {
   return (info().down ?? []).find((d) => outputKey(d.output) === outputKey(r))?.error;
 }
 
@@ -173,7 +173,7 @@ export function ownFrameRate(me: string): number | null {
 }
 
 /** What this output showed before the last change (where undo goes back to), if that is something else. */
-export function oldWire(r: RouteAsked): RouteAsked | null {
+export function oldWire(r: SetupRoute): SetupRoute | null {
   const was = setup.undo.at(-1)?.routes.find((a) => outputKey(a) === outputKey(r));
   const elsewhere = was && (!r.on || was.me !== r.me || was.feed !== r.feed);
   return was?.on && elsewhere ? was : null;

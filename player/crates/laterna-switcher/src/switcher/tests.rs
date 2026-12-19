@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, ValueCommand};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
@@ -202,6 +202,6 @@ fn every_handle_sees_the_answer() {
     assert_eq!(answer(&h, retry, |s| s.answers.retry.as_ref()), Ok(()));
     assert_eq!(h.snapshot().answers.route.as_ref().map(|a| a.id), Some(refused), "the routing's answer stays");
     let setup = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Setup(setup, SetupRequest::Start { simulate: true })));
+    h.send(Command::Outputs(OutputCommand::Setup(setup, WizardRequest::Start { simulate: true })));
     assert_eq!(answer(&other, setup, |s| s.answers.setup.as_ref()), Err("built without DeckLink".into()));
 }

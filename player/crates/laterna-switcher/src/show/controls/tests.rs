@@ -5,7 +5,7 @@ use laterna_core::show::state::Animation;
 use laterna_source::ParamValue;
 use serde_json::{json, Value};
 
-use crate::source::registry::Ask;
+use crate::source::registry::SourceRequest;
 use crate::source::{AUDIO, SourceThread, Status};
 use crate::testing::{read_pixel, test_show};
 
@@ -37,10 +37,10 @@ fn controls_values_presets() {
         }
         unreachable!()
     };
-    let a = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: false, held: false }, gl.share_group()).unwrap();
+    let a = show.sources.source(SourceRequest { scene: &e, size: (8, 8), scale: Default::default(), fresh: false, held: false }, gl.share_group()).unwrap();
     controls.set_param("video/02-glow", "level", ParamValue::Float(1.0));
     assert_eq!(red(&a), 255, "live on the running copy");
-    let b = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
+    let b = show.sources.source(SourceRequest { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
     assert_eq!(red(&b), 255, "a new copy starts with it");
     drop((a, b));
 
@@ -58,7 +58,7 @@ fn controls_values_presets() {
     controls.set_animation("video/02-glow", "level", Some(up));
     controls.set_animation("video/02-glow", "tint", Some(up));
     assert!(show.state.animations("video/02-glow").get("tint").is_none(), "a colour does not follow numbers");
-    let c = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
+    let c = show.sources.source(SourceRequest { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
     assert!((127..=128).contains(&red(&c)), "silence: where it starts");
     assert_eq!(controls.animation_values("video/02-glow")["level"], ParamValue::Float(0.5));
     drop(c);

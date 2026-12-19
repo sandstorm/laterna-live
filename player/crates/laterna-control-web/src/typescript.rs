@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use ts_rs::{Config, TS};
 
-use crate::messages::{IdentifyRequest, Message, MesRequest, OutputsRequest, Reply, RoutingReply, UploadReply, WizardRequest};
+use crate::messages::{IdentifyRequestJson, Message, MesRequest, OutputsRequest, Reply, RoutingReply, UploadReply, WizardRequestJson};
 use crate::ui_state::{Outputs, UiState, WizardState};
 
 /// Where the UI's sources import them from.
@@ -27,9 +27,9 @@ pub fn write(dir: &Path) -> Result<(), String> {
     WizardState::export_all(&cfg).map_err(wrong)?;
     Message::export_all(&cfg).map_err(wrong)?;
     OutputsRequest::export_all(&cfg).map_err(wrong)?;
-    IdentifyRequest::export_all(&cfg).map_err(wrong)?;
+    IdentifyRequestJson::export_all(&cfg).map_err(wrong)?;
     MesRequest::export_all(&cfg).map_err(wrong)?;
-    WizardRequest::export_all(&cfg).map_err(wrong)?;
+    WizardRequestJson::export_all(&cfg).map_err(wrong)?;
     Reply::export_all(&cfg).map_err(wrong)?;
     RoutingReply::export_all(&cfg).map_err(wrong)?;
     UploadReply::export_all(&cfg).map_err(wrong)?;

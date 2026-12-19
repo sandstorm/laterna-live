@@ -1,7 +1,7 @@
 // An output's brightness (trim, after the ME's): in effect at once, while dragging too (no apply needed), at most
 // every 150 ms.
 import { byId, html, classes, postJson } from "../common.ts";
-import type { RouteAsked, RoutingReply } from "../generated/index.ts";
+import type { SetupRoute, RoutingReply } from "../generated/index.ts";
 import { copyRoutes, outputKey } from "./model.ts";
 import { setup } from "./state.ts";
 import { title } from "./words.ts";
@@ -23,7 +23,7 @@ async function sendTrim(): Promise<void> {
 }
 
 /** A new brightness of output `i` while it is dragged. */
-function setTrim(output: RouteAsked, i: number, trim: number): void {
+function setTrim(output: SetupRoute, i: number, trim: number): void {
   if (trimDragged !== outputKey(output)) {
     trimDragged = outputKey(output);
     setup.undo.push({ routes: copyRoutes(setup.applied), what: `${title(output)[1]}: brightness` });
@@ -40,7 +40,7 @@ function setTrim(output: RouteAsked, i: number, trim: number): void {
 
 /** An output's brightness slider. (Its handlers find the label through the event: a morph keeps the element that is
  *  in the page, not this one.) */
-export function brightnessControl(output: RouteAsked, i: number): HTMLElement {
+export function brightnessControl(output: SetupRoute, i: number): HTMLElement {
   const trim = output.trim ?? 1;
   const shown = (brightness: number) => `${Math.round(brightness * 100)}%`;
   /** Dragged: the percentage beside it, and the brightness into effect. */

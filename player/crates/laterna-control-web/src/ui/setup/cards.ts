@@ -1,6 +1,6 @@
 // The cards: an output (what it shows, its settings, IDENTIFY, ON / OFF, its brightness) and an ME with its feeds to tap.
 import { byId, html, classes, postJson } from "../common.ts";
-import type { RouteAsked, RoutingReply, SetupMe } from "../generated/index.ts";
+import type { SetupRoute, RoutingReply, SetupMe } from "../generated/index.ts";
 import { feedsOf, feedLabel, parseDeckLink, outputKey, sameRoute, type Feed } from "./model.ts";
 import { setup, info, selectOutput, meColor, downOf, refreshDown } from "./state.ts";
 import { title, displayName } from "./words.ts";
@@ -37,7 +37,7 @@ async function retryNow(button: HTMLButtonElement): Promise<void> {
 }
 
 /** An HDMI output's display menu: the displays no other HDMI output uses. */
-function displayMenu(r: RouteAsked, i: number): HTMLElement {
+function displayMenu(r: SetupRoute, i: number): HTMLElement {
   const displays = info().displays ?? [];
   const free = (k: number) => !setup.draft.some((x) => x !== r && x.window && x.on && x.display === k);
   const unknown = r.display === null || r.display === undefined || !displays[r.display];
@@ -55,7 +55,7 @@ function displayMenu(r: RouteAsked, i: number): HTMLElement {
 
 /** An output's card: what it shows, IDENTIFY, remove, ON / OFF, whether it is down, its settings and brightness.
  *  A tap on it selects it for routing (the next feed tapped). Reads the draft and what is applied. */
-export function outputCard(output: RouteAsked, i: number): HTMLElement {
+export function outputCard(output: SetupRoute, i: number): HTMLElement {
   const [icon, name, sub] = title(output);
   const selected = setup.selected === i;
   const was = setup.applied.find((a) => outputKey(a) === outputKey(output));

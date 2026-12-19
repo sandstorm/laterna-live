@@ -1,4 +1,4 @@
-//! Carrying out the switcher's window asks on the main thread, and telling it which displays are connected.
+//! Carrying out the switcher's window requests on the main thread, and telling it which displays are connected.
 
 use std::time::{Duration, Instant};
 
@@ -7,42 +7,42 @@ use laterna_core::show::settings::AlwaysOnTop;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowLevel;
 
-use super::window_port::Ask;
-use super::state::WindowWish;
+use super::window_port::WindowsRequest;
+use super::state::WindowChange;
 use super::Shell;
 
 impl Shell {
     /// What the switcher asked meanwhile.
-    pub(super) fn windows_asked(&mut self, el: &ActiveEventLoop) {
-        let asks: Vec<Ask> = self.output_windows.asks.try_iter().collect();
-        for a in asks {
+    pub(super) fn windows_requested(&mut self, el: &ActiveEventLoop) {
+        let requests: Vec<WindowsRequest> = self.output_windows.requests.try_iter().collect();
+        for a in requests {
             match a {
-                Ask::Window(i, WindowCommand::Toggle) => {
+                WindowsRequest::Window(i, WindowCommand::Toggle) => {
                     let open = self.me_window(i).and_then(|b| b.out.as_ref()).is_some_and(|o| o.visible);
-                    self.output_windows.wishes.push(WindowWish { me: i, open: !open, fullscreen: false });
+                    self.output_windows.changes.push(WindowChange { me: i, open: !open, fullscreen: false });
                 }
-                Ask::Window(i, WindowCommand::Fullscreen) => self.output_windows.wishes.push(WindowWish { me: i, open: true, fullscreen: true }),
-                Ask::Window(i, WindowCommand::Show { open, display }) => {
+                WindowsRequest::Window(i, WindowCommand::Fullscreen) => self.output_windows.changes.push(WindowChange { me: i, open: true, fullscreen: true }),
+                WindowsRequest::Window(i, WindowCommand::Show { open, display }) => {
                     let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { continue };
                     if let Some(m) = display.and_then(|d| el.available_monitors().nth(d)) {
                         // to another display: closed first (that one gets its mode back)
                         if b.monitor.as_ref() != Some(&m) && b.out.as_ref().is_some_and(|o| o.visible) {
-                            self.output_windows.wishes.push(WindowWish::hide(i));
+                            self.output_windows.changes.push(WindowChange::hide(i));
                         }
                         (b.monitor, b.full) = (Some(m), true);
                     }
-                    self.output_windows.wishes.push(WindowWish { me: i, open, fullscreen: b.full });
+                    self.output_windows.changes.push(WindowChange { me: i, open, fullscreen: b.full });
                 }
-                Ask::AlwaysOnTop(AlwaysOnTop(on)) => {
+                WindowsRequest::AlwaysOnTop(AlwaysOnTop(on)) => {
                     if let Some((_, w)) = self.running.as_ref().and_then(|r| r.mv_window.as_ref()) {
                         w.set_window_level(if on { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
                     }
                 }
-                Ask::DisplayRate(i, fps) => self.display_rate(i, fps),
-                Ask::FrameRate(i, fps) => self.me_frame_rate(i, fps),
+                WindowsRequest::DisplayRate(i, fps) => self.display_rate(i, fps),
+                WindowsRequest::FrameRate(i, fps) => self.me_frame_rate(i, fps),
             }
         }
-        for WindowWish { me: i, open, fullscreen: full } in std::mem::take(&mut self.output_windows.wishes) {
+        for WindowChange { me: i, open, fullscreen: full } in std::mem::take(&mut self.output_windows.changes) {
             let name = self.me_window(i).map(|b| b.name.clone()).unwrap_or_default();
             match self.set_output(el, i, open, full) {
                 Ok(()) => log::info!("{}: output window {}", name, if open { "open" } else { "hidden" }),

@@ -1,7 +1,7 @@
 // The DeckLink wizard: one question at a time (which connector is which, format, fill + key), run by the show; any
 // device that has Setup open shows it.
 import { byId, html, fragment, getJson, postJson, morphChildren } from "../common.ts";
-import type { CardPicture, SetupMe, WizardAnswer, WizardRequest, WizardResult, WizardScreen, WizardState } from "../generated/index.ts";
+import type { CardPicture, SetupMe, WizardAnswer, WizardRequestJson, WizardResult, WizardScreen, WizardState } from "../generated/index.ts";
 import { feedsOf } from "./model.ts";
 import { setup, info, load } from "./state.ts";
 import { title } from "./words.ts";
@@ -17,7 +17,7 @@ let shown = "";
 const dialog = () => byId<HTMLDialogElement>("setup");
 
 /** Asks the show (or tells it an answer) and shows what it says. */
-async function askWizard(request?: WizardRequest): Promise<WizardState | undefined> {
+async function askWizard(request?: WizardRequestJson): Promise<WizardState | undefined> {
   try {
     const state = request ? await postJson<WizardState>("/api/setup", request) : await getJson<WizardState>("/api/setup");
     renderWizard(state);

@@ -4,4 +4,4 @@ import type { WizardAnswer } from "./WizardAnswer.ts";
 /**
  * POST /api/setup: the DeckLink setup started (`simulate`: with a made-up card), cancelled, or question `n` answered.
  */
-export type WizardRequest = { start: boolean, simulate?: boolean, } | { cancel: boolean, } | { n: number, answer: WizardAnswer, };
+export type WizardRequestJson = { start: boolean, simulate?: boolean, } | { cancel: boolean, } | { n: number, answer: WizardAnswer, };

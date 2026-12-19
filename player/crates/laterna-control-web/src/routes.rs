@@ -12,11 +12,11 @@
 //!   anything else     the editor (/edit, /patch/...), if there is one
 //! ```
 
-use laterna_core::api::command::{Command, OutputCommand, SetupRequest, ShowCommand};
+use laterna_core::api::command::{Command, OutputCommand, WizardRequest, ShowCommand};
 use tiny_http::{Method, Request, Response};
 
 use crate::http::{header, html_response, json_body, json_response, json_text_response, mime, not_found, query};
-use crate::messages::{self, read, Act, MesRequest, Message, OutputsRequest, Reply, UploadReply, WizardRequest};
+use crate::messages::{self, read, Act, MesRequest, Message, OutputsRequest, Reply, UploadReply, WizardRequestJson};
 use crate::pin;
 use crate::ui_files::{mes_saved, run_id, SETUP_HTML, UI_FILES};
 use crate::web::Web;
@@ -73,13 +73,13 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
             json_response(request, &ui_state::outputs(&web.show.snapshot(), devices, web.config.syphon, web.config.saves, run_id()));
         }
         "/api/identify" if post => {
-            let asks = read::<messages::IdentifyRequest>(&json_body(&mut request), "identify").and_then(|identify| identify.asks());
-            json_response(request, &Reply::of(asks.map(|asks| web.show.send(Command::Outputs(OutputCommand::Identify(asks))))));
+            let requests = read::<messages::IdentifyRequestJson>(&json_body(&mut request), "identify").and_then(|identify| identify.requests());
+            json_response(request, &Reply::of(requests.map(|requests| web.show.send(Command::Outputs(OutputCommand::Identify(requests))))));
         }
         "/api/mes" if post => save_mes(request, web),
         // the DeckLink wizard: what to show
         "/api/setup" if post => {
-            let setup = read::<Option<WizardRequest>>(&json_body(&mut request), "setup").map(|asked| asked.map_or(SetupRequest::Look, SetupRequest::from));
+            let setup = read::<Option<WizardRequestJson>>(&json_body(&mut request), "setup").map(|asked| asked.map_or(WizardRequest::Look, WizardRequest::from));
             json_response(request, &web.setup(setup));
         }
         "/api/setup" => json_response(request, &web.look_at_setup()),
