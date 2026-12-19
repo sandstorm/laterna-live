@@ -18,7 +18,6 @@ mod step;
 mod window_asks;
 mod window_port;
 
-pub use keys::parse_script;
 pub use options::{Options, Start};
 pub use run::run;
 

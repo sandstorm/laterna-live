@@ -36,8 +36,7 @@ flag "--pin <n>" help="the control page's PIN, remembered for later starts (defa
 flag "--no-web" help="no control page (and no editor)"
 flag "--no-on-top" help="the multiview window as a normal window (default: above other windows; T toggles)"
 flag "--demo" help="automix on (it runs itself); without --show on shows/neoscon"
-flag "--script <keys>" help="demo script instead of the show, e.g. '0.5:snap 1:space 3:3 3.5:c 4:b' (seconds:key, once)"
-flag "--snap <dir>" help="where snap (script) / P (key) writes the multiview PNG"
+flag "--snap <dir>" help="where P saves the multiview as PNG"
 flag "--rate <s>" help="AUTO / FTB duration in seconds (default 1)"
 flag "--restart-at-take" help="cued patches hold their first frame and start when taken"
 flag "--output-window" help="open the output window at start (else O opens it; --fullscreen opens it fullscreen)"
@@ -58,7 +57,7 @@ run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 show="${usage_show:-}"
-if [ -z "$show" ] && { [ "${usage_demo:-false}" = true ] || [ -n "${usage_script:-}" ]; }; then
+if [ -z "$show" ] && [ "${usage_demo:-false}" = true ]; then
   show=shows/neoscon
 fi
 [ -n "$show" ] || { echo "laterna:show: --show <dir> (a folder with show.json, or one subfolder per patch)" >&2; exit 2; }
@@ -69,8 +68,7 @@ done
 for f in fullscreen output_window no_vsync no_window restart_at_take no_web no_on_top; do
   v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
 done
-if [ -n "${usage_script:-}" ]; then args+=(--demo "$usage_script")
-elif [ "${usage_demo:-false}" = true ]; then args+=(--demo); fi
+[ "${usage_demo:-false}" = true ] && args+=(--demo)
 exec player/target/release/laterna "${args[@]}"
 '''
 

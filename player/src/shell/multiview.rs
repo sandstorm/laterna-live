@@ -34,7 +34,7 @@ impl Drop for Running {
 }
 
 impl Shell {
-    /// The multiview drawn and shown; `snap`: then into a PNG (P, a script's "snap").
+    /// The multiview drawn and shown; `snap`: then into a PNG (P).
     pub(super) fn draw(&mut self, snap: bool) {
         let Some(s) = self.handle.as_ref().map(|h| h.snapshot()) else { return };
         let r = self.running.as_mut().unwrap();

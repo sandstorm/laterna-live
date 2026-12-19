@@ -95,10 +95,10 @@ pub struct SwitcherArgs {
     /// <device>:<mode>[:fill|key|fillkey|internal][:psf], repeatable or separated by commas (laterna devices decklink)
     #[arg(long, value_name = "SPEC")]
     pub decklink: Vec<String>,
-    /// test: automix on (it runs itself); with a script ('0.5:snap 1:space 3:3', seconds:key) that script
-    #[arg(long, hide = true, value_name = "SCRIPT", num_args = 0..=1, default_missing_value = "")]
-    pub demo: Option<String>,
-    /// test: where snap (script) / P (key) writes the multiview PNG
+    /// automix on every ME: the show runs by itself
+    #[arg(long)]
+    pub demo: bool,
+    /// where P saves the multiview as PNG
     #[arg(long, hide = true)]
     pub snap: Option<PathBuf>,
     /// test: quit after this long
@@ -171,7 +171,7 @@ mod tests {
         assert!(c.command.is_none());
         assert_eq!(c.show, Some(PathBuf::from("shows/x")));
         let f = &c.switcher;
-        assert_eq!((f.web.as_deref(), f.pin.as_deref(), f.syphon.as_deref(), f.demo.as_deref()), (Some("8600"), Some("1234"), Some(""), Some("")));
+        assert_eq!((f.web.as_deref(), f.pin.as_deref(), f.syphon.as_deref(), f.demo), (Some("8600"), Some("1234"), Some(""), true));
         assert_eq!(decklink_specs(&f.decklink), vec!["0:1080p50:fill", "1:1080p50:key", "2:1080p50"]);
         assert!(parse("live --show s").is_err(), "live is gone");
         let Some(Command::Measure(m)) = parse("measure tutorial/show --each 5 --only 16i2,16c2 --no-window").unwrap().command else { panic!() };

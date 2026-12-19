@@ -160,7 +160,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   `beat_listener.rs` (the sound input for `Beat`), `display/` (`mode`: modes and advice; macOS: `mac_modes` switching,
   `link`: the display link as `DisplayRefreshes`, `awake`), `window.rs`. In `player/src/shell` (one `Shell` in
   `state.rs`, its methods by concern): `run.rs` (winit's event loop or the headless loop, quitting), `start.rs`
-  (starts the `Switcher`, the multiview window), `events.rs`, `step.rs`, `keys.rs` (keys and `--demo` scripts as
+  (starts the `Switcher`, the multiview window), `events.rs`, `step.rs`, `keys.rs` (keys as
   `KeyAction`s → `Command`s), `window_port.rs` (the `Windows` port), `window_asks.rs`, `output_window.rs`,
   `me_windows.rs`, `display_fit.rs` (output windows and their displays), `multiview.rs` (presents
   laterna-switcher's `Multiview`, `--snap`, a test run's verdict).

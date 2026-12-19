@@ -34,7 +34,7 @@ pub(super) struct Shell {
     /// The Web UI's local address and PIN, `(http://127.0.0.1:<port>, PIN)`. The E key opens the editor there.
     /// `None` when the Web UI is off.
     pub(super) local_web: Option<(String, String)>,
-    /// When the show started. The `--demo` script's times and `--seconds` are counted from here.
+    /// When the show started. `--seconds` counts from here.
     pub(super) started: Instant,
     pub(super) keys: Keys,
     pub(super) output_windows: OutputWindows,
@@ -43,7 +43,7 @@ pub(super) struct Shell {
     pub(super) quitting: Quitting,
 }
 
-/// The keyboard and `--demo` scripts.
+/// The keyboard.
 #[derive(Default)]
 pub(super) struct Keys {
     /// Whether Ctrl (or Cmd) is held down right now.
@@ -52,8 +52,6 @@ pub(super) struct Keys {
     pub(super) cursor: Vec<Option<String>>,
     /// Keys pressed in the windows that are not handled yet. `step` handles them at the start of the next frame.
     pub(super) pending: Vec<KeyAction>,
-    /// The rest of the `--demo` script: `(seconds after start, key)`, in time order. Each key is removed once pressed.
-    pub(super) script: Vec<(f64, String)>,
     /// When Q was pressed. Quitting needs Q twice within 2 seconds; any other key clears this.
     pub(super) quit_armed: Option<Instant>,
     /// P was pressed: the next multiview frame is saved as a PNG. (It waits for `draw`, which has the GPU then.)
@@ -107,7 +105,7 @@ pub(super) struct MultiviewState {
     pub(super) next_frame: Instant,
     /// The multiview window failed to show a frame; try again at this moment. The MEs keep running meanwhile.
     pub(super) down_until: Option<Instant>,
-    /// How many PNGs were saved so far (P, or "snap" in a script); numbers the next file.
+    /// How many PNGs were saved so far (P); numbers the next file.
     pub(super) snaps: usize,
 }
 
@@ -126,8 +124,7 @@ pub(super) struct Quitting {
 
 impl Shell {
     /// Before the switcher starts (`start`); `--no-window`: no window port, the switcher gets none.
-    pub(super) fn new(mut opts: Options, start: Start) -> Shell {
-        let script = std::mem::take(&mut opts.script);
+    pub(super) fn new(opts: Options, start: Start) -> Shell {
         let (asks_tx, asks) = std::sync::mpsc::channel();
         let hz: Arc<Mutex<Vec<f64>>> = Default::default();
         let port = (!opts.no_window).then(|| Arc::new(WindowPort { asks: Mutex::new(asks_tx), hz: hz.clone() }));
@@ -140,7 +137,7 @@ impl Shell {
             workers: Workers::default(),
             local_web: None,
             started: now,
-            keys: Keys { script, ..Keys::default() },
+            keys: Keys::default(),
             output_windows: OutputWindows { asks, port, hz, wishes: vec![] },
             displays: Displays {
                 told: vec![],

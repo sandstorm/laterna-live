@@ -54,7 +54,6 @@ pub fn run(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
     let show = show_folder::open(root, show_config.groups, f.restart_at_take, env)?;
     let fps = f.fps.or(show_config.fps).unwrap_or(Rate::per_second(60));
     let (measure, measure_out) = measure.unzip();
-    let (automix, script) = live::demo(f)?;
     let start = shell::Start {
         switcher: laterna_switcher::switcher::Config {
             mes: show_config.mes,
@@ -62,7 +61,7 @@ pub fn run(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
             fps,
             vsync: !f.no_vsync,
             rate: f.rate,
-            automix,
+            automix: f.demo,
             restore: !f.no_restore,
             reload_on_air: !f.no_edit_pgm,
             on_top: !f.no_on_top && show_config.on_top.unwrap_or(true),
@@ -81,7 +80,6 @@ pub fn run(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         wizard: None,
         keep_display_mode: show_config.keep_display_mode,
         vsync: !f.no_vsync,
-        script,
         snap_dir: f.snap.clone(),
         seconds: f.seconds,
         no_window: f.no_window,
@@ -109,7 +107,6 @@ mod live {
 
     use super::ShowDir;
     use crate::cli::{decklink_specs, SwitcherArgs};
-    use crate::shell;
 
     /// How the show's sources run: live, Math.random seeded by --seed, else from the clock (a browser's Math.random
     /// differs on every load).
@@ -175,14 +172,5 @@ mod live {
             Some(address) if address.contains(':') => Some(address.to_string()),
             Some(port) => Some(format!("0.0.0.0:{}", port)),
         }
-    }
-
-    /// --demo: automix on every ME, or with a script, the script's keys.
-    pub(super) fn demo(f: &SwitcherArgs) -> Result<(bool, Vec<(f64, String)>), String> {
-        Ok(match f.demo.as_deref() {
-            None => (false, vec![]),
-            Some("" | "true") => (true, vec![]),
-            Some(script) => (false, shell::parse_script(script)?),
-        })
     }
 }

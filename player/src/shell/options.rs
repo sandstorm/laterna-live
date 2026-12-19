@@ -27,8 +27,6 @@ pub struct Options {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub keep_display_mode: bool,
     pub vsync: bool,
-    /// --demo "<script>": (seconds, key) pressed at that time, once
-    pub script: Vec<(f64, String)>,
     pub snap_dir: Option<PathBuf>,
     /// --seconds: quit after this long
     pub seconds: Option<f64>,
