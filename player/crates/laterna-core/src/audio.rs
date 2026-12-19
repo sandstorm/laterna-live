@@ -2,7 +2,7 @@
 //! mono into a ring buffer, and the AnalyserNode maths of Chrome's RealtimeAnalyser (Blackman window,
 //! FFT magnitudes / N, time smoothing, decibels mapped to bytes).
 //!
-//! Device choice: `play --audio-in "<name>[:<channels>]"` (a case-insensitive part of the device name,
+//! Device choice: `laterna <show> --audio-in "<name>[:<channels>]"` (a case-insensitive part of the device name,
 //! or "default"; channels 1-based, "1" or "1,2" or "3-4"; default: all channels averaged). Without it,
 //! an AudioInput op's "Audio Input" device label is used when a device has that name, else the system
 //! default input. `laterna audio-list` lists the inputs.
@@ -298,7 +298,7 @@ pub fn devices() -> Vec<(String, u16)> {
     all.filter_map(|d| Some((d.name().ok()?, d.default_input_config().ok()?.channels()))).collect()
 }
 
-/// Only `play` opens devices; `render` (conformance, ProRes) analyses silence, like the reference
+/// Only the switcher opens devices; `laterna-render` (conformance, ProRes) analyses silence, like the reference
 /// page, where nobody clicks the microphone's Start.
 pub static LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

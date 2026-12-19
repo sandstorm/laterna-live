@@ -32,7 +32,7 @@ laterna-shadertoy = { path = "crates/laterna-shadertoy" }
 serde_json = "1"
 zune-core = "0.5"
 zune-png = "0.5.2"
-tungstenite = { version = "0.24", default-features = false, features = ["handshake"] } # live control: WebSocket server for the browser bridge (play --control)
+tungstenite = { version = "0.24", default-features = false, features = ["handshake"] } # live: WebSocket of the control page
 winit = "0.30"
 raw-window-handle = "0.6"
 zune-inflate = { version = "0.2", default-features = false, features = ["zlib", "std"] }   # editor: zlib in patch exports

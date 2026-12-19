@@ -15,7 +15,7 @@
 //! schedules the frames on the cards in the order they came, so the outputs of a group stay in step and a card
 //! waiting for room never holds up the rest of the render loop's frame. The sender takes one frame per output
 //! ahead; when the cards' queues are full it waits, and so does the next `present`: the cards' clock still paces
-//! the loop (`play --no-window`, the switcher's clocked MEs).
+//! the loop (the switcher's clocked MEs).
 //! The pixels go out as the patch rendered them (WebGL canvas semantics, premultiplied alpha).
 
 use std::ffi::{c_char, c_int, c_long, c_void, CStr, CString};

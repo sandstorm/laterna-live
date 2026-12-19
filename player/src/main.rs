@@ -3,7 +3,6 @@
 //! browser or JavaScript engine. `laterna --help` lists the commands; renders for conformance, thumbnails and stills
 //! are made by the laterna-render binary (player/dev/laterna-render), diagnostics are cargo examples (examples/).
 
-mod control;
 #[cfg(feature = "live")]
 mod editor;
 #[cfg(feature = "live")]
@@ -29,15 +28,12 @@ mod paths;
 #[cfg(feature = "live")]
 mod gpu_timer;
 
-use laterna_cables::{engine, ops, Patch};
-use laterna_core::content::Content;
+use laterna_cables::{engine, ops};
 use laterna_core::{audio, gl, image, mixer, pack, png};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
-use std::time::Instant;
 
-use sources::CLOCK_BASE;
 
 #[derive(Parser)]
 #[command(name = "laterna", version, args_conflicts_with_subcommands = true)]
@@ -58,8 +54,6 @@ enum Command {
     Measure(MeasureArgs),
     /// What is connected: DeckLink devices and their modes, Syphon servers, audio inputs
     Devices(DevicesArgs),
-    /// One patch in real time: a window (F fullscreen, Esc quit), or outputs only
-    Play(PlayArgs),
     /// The switcher with the older flags (--folder <dir> | --show <dir>, --measure): `laterna <show>` replaces it
     #[command(hide = true)]
     Live(LiveArgs),
@@ -204,57 +198,6 @@ enum DeviceKind {
     Audio,
 }
 
-#[derive(Args)]
-struct PlayArgs {
-    /// patch JSON (exported from cables)
-    #[arg(long)]
-    patch: String,
-    /// folder with the patch's files (default: next to the patch)
-    #[arg(long)]
-    assets: Option<String>,
-    /// render width (default 1920, or the DeckLink mode)
-    #[arg(long)]
-    width: Option<i32>,
-    /// render height (default 1080, or the DeckLink mode)
-    #[arg(long)]
-    height: Option<i32>,
-    /// borderless fullscreen (F toggles, Esc quits)
-    #[arg(long)]
-    fullscreen: bool,
-    /// display index for the window / fullscreen
-    #[arg(long)]
-    display: Option<usize>,
-    #[arg(long)]
-    no_vsync: bool,
-    /// reload the patch when the file changes
-    #[arg(long)]
-    watch: bool,
-    /// live control from a browser page (bridge:serve): WebSocket on [host:]port (default 127.0.0.1:9123)
-    #[arg(long, value_name = "[HOST:]PORT", num_args = 0..=1, default_missing_value = "")]
-    control: Option<String>,
-    /// live audio input for the WebAudio ops: <device name part>[:<channels>] or default
-    #[arg(long, value_name = "SPEC")]
-    audio_in: Option<String>,
-    /// Math.random seed (default: from the clock, as a browser)
-    #[arg(long)]
-    seed: Option<u32>,
-    /// publish as Syphon server (macOS; default name Laterna)
-    #[arg(long, value_name = "NAME", num_args = 0..=1, default_missing_value = "")]
-    syphon: Option<String>,
-    /// <device>:<mode>[:fill|key|fillkey|internal][:psf], repeatable or separated by commas
-    #[arg(long, value_name = "SPEC")]
-    decklink: Vec<String>,
-    /// outputs only (Syphon / DeckLink); DeckLink paces the patch
-    #[arg(long)]
-    no_window: bool,
-    /// frame rate with --no-window and no DeckLink
-    #[arg(long, default_value_t = 60.0)]
-    fps: f64,
-    /// stop after this long (with --no-window)
-    #[arg(long)]
-    seconds: Option<f64>,
-}
-
 /// Where the switcher's MEs come from.
 enum ShowDir {
     /// show.json in it, else one ME over its subfolders
@@ -271,7 +214,6 @@ fn main() {
             switcher(ShowDir::Show(m.show), &m.switcher, Some(settings))
         }
         Some(Command::Devices(d)) => devices(&d),
-        Some(Command::Play(p)) => play(&p),
         Some(Command::Live(l)) => match (l.show, l.folder) {
             (Some(d), _) => switcher(ShowDir::Show(d), &l.switcher, l.measure.map(|each| measure_settings(each, l.measure_only, l.measure_out))),
             (None, Some(d)) => switcher(ShowDir::Folder(d), &l.switcher, l.measure.map(|each| measure_settings(each, l.measure_only, l.measure_out))),
@@ -317,40 +259,6 @@ fn seed_random(seed: Option<u32>) {
 /// --decklink specs: repeated, or separated by commas.
 fn decklink_specs(v: &[String]) -> Vec<&str> {
     v.iter().flat_map(|s| s.split(',')).map(|s| s.trim()).filter(|s| !s.is_empty()).collect()
-}
-
-/// Plays one patch in real time in a window or fullscreen (window.rs), or on outputs only.
-fn play(a: &PlayArgs) -> Result<(), String> {
-    let path = a.patch.clone();
-    seed_random(a.seed);
-    audio::LIVE.store(true, std::sync::atomic::Ordering::Relaxed);
-    if let Some(spec) = &a.audio_in {
-        let _ = audio::SPEC.set(spec.clone());
-    }
-    let assets = a.assets.clone();
-    stop::install();
-    let outputs = play_outputs(a)?;
-    if a.no_window {
-        return play_headless(a, outputs);
-    }
-    let (width, height) = render_size(a, &outputs)?;
-    let opts = window::Options {
-        width,
-        height,
-        fullscreen: a.fullscreen,
-        display: a.display,
-        vsync: !a.no_vsync,
-        title: format!("Laterna Live — {}", path),
-        watch: a.watch.then(|| PathBuf::from(&path)),
-        control: control_addr(a),
-    };
-    window::run(opts, outputs, Box::new(move |headless| {
-        let (p, report) = Patch::load(headless, &path, assets.as_ref().map(std::path::Path::new), CLOCK_BASE)?;
-        if !report.unsupported.is_empty() {
-            eprintln!("warning: unsupported ops: {}", report.unsupported.join(", "));
-        }
-        Ok(p)
-    }))
 }
 
 /// The switcher (live/): the MEs of <dir>/show.json, or one ME over a folder; `measure`: `laterna measure`.
@@ -489,34 +397,6 @@ fn devices(a: &DevicesArgs) -> Result<(), String> {
     Ok(())
 }
 
-/// --control [host:port]: live control from a browser (bridge/native-bridge.js); a bare flag = 127.0.0.1:9123
-fn control_addr(a: &PlayArgs) -> Option<String> {
-    let c = a.control.as_deref()?;
-    Some(if c.is_empty() || c == "true" { "127.0.0.1:9123".to_string() } else if c.contains(':') { c.to_string() } else { format!("127.0.0.1:{}", c) })
-}
-
-/// The outputs `play` feeds besides its window: --syphon <name>, --decklink <spec> (repeatable).
-fn play_outputs(a: &PlayArgs) -> Result<Vec<Box<dyn Output>>, String> {
-    #[allow(unused_mut)] // only pushed to with the syphon / decklink features
-    let mut outputs: Vec<Box<dyn Output>> = vec![];
-    let specs = decklink_specs(&a.decklink);
-    #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-    for o in decklink::DeckLinkOutput::open_all(&specs)? {
-        outputs.push(Box::new(o));
-    }
-    #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
-    if let Some(spec) = specs.first() {
-        return Err(format!("--decklink {}: built without the \"decklink\" feature", spec));
-    }
-    if let Some(name) = &a.syphon {
-        #[cfg(all(target_os = "macos", feature = "syphon"))]
-        outputs.push(Box::new(syphon::SyphonServer::new(if name.is_empty() { "Laterna" } else { name })?));
-        #[cfg(not(all(target_os = "macos", feature = "syphon")))]
-        return Err(format!("--syphon {}: Syphon needs macOS and the \"syphon\" feature", name));
-    }
-    Ok(outputs)
-}
-
 /// The outputs of a live ME's routes (no windows), in their order; the DeckLink ones open together (one playback
 /// group: they start on the same frame).
 #[cfg(feature = "live")]
@@ -580,80 +460,6 @@ fn decklink_devices() -> Vec<(String, String, Vec<String>)> {
 }
 
 
-/// --width/--height, or the size an output needs (a DeckLink mode), or 1920x1080.
-fn render_size(a: &PlayArgs, outputs: &[Box<dyn Output>]) -> Result<(i32, i32), String> {
-    let mut sizes = outputs.iter().filter_map(|o| o.size());
-    let needed = sizes.next();
-    if let Some(other) = sizes.find(|s| Some(*s) != needed) {
-        return Err(format!("outputs need different frame sizes: {:?} and {:?}", needed.unwrap(), other));
-    }
-    let (dw, dh) = needed.unwrap_or((1920, 1080));
-    Ok((a.width.unwrap_or(dw), a.height.unwrap_or(dh)))
-}
-
-/// `play --no-window`: real time without a window, for outputs only (Syphon, DeckLink).
-/// A DeckLink output paces the loop with the card's clock (patch time = frame / mode rate); otherwise frames are
-/// paced by the system clock at --fps. --seconds stops after that long.
-fn play_headless(a: &PlayArgs, mut outputs: Vec<Box<dyn Output>>) -> Result<(), String> {
-    let (path, assets) = (a.patch.as_str(), a.assets.as_deref());
-    let (width, height) = render_size(a, &outputs)?;
-    let clocked = outputs.iter().find_map(|o| o.frame_rate());
-    let fps = clocked.unwrap_or(a.fps);
-    let seconds = a.seconds;
-    if outputs.is_empty() {
-        return Err("--no-window needs an output (--syphon <name>, --decklink <device>)".into());
-    }
-    let headless = gl::Headless::new(width, height)?;
-    eprintln!("renderer: {}", headless.gl.string(gl::RENDERER));
-    let load = || Patch::load(&headless, path, assets.map(std::path::Path::new), CLOCK_BASE);
-    let (mut p, report) = load()?;
-    if !report.unsupported.is_empty() {
-        eprintln!("warning: unsupported ops: {}", report.unsupported.join(", "));
-    }
-    let mut start = Instant::now();
-    let mut watch = a.watch.then(|| window::Watch::new(std::path::PathBuf::from(path)));
-    let control = control_addr(a).map(|a| control::Control::listen(&a, p.engine.ops.len())).transpose()?;
-    let mut first = 1u64;
-    let mut result = Ok(());
-    for k in 1u64.. {
-        if watch.as_mut().is_some_and(|w| w.changed()) {
-            match load() {
-                Ok((np, _)) => {
-                    p = np;
-                    start = Instant::now();
-                    first = k;
-                    eprintln!("patch reloaded");
-                }
-                Err(err) => eprintln!("reload failed, keeping the running patch: {}", err),
-            }
-        }
-        // the card's clock: frame k is shown at k / rate (scheduled back to back); else the system clock
-        let elapsed = if clocked.is_some() { (k - first) as f64 / fps } else { start.elapsed().as_secs_f64() };
-        if seconds.is_some_and(|s| elapsed >= s) || stop::asked() {
-            break;
-        }
-        if let Some(c) = &control {
-            c.apply(&mut p.engine);
-        }
-        p.frame(elapsed, headless.fbo);
-        if let Err(err) = output::present_all(&mut outputs, &headless, headless.fbo, k) {
-            result = Err(err);
-            break;
-        }
-        #[cfg(all(target_os = "macos", feature = "syphon"))]
-        syphon::pump(0.0);
-        let next = (k - first + 1) as f64 / fps;
-        let now = start.elapsed().as_secs_f64();
-        if clocked.is_none() && next > now {
-            std::thread::sleep(std::time::Duration::from_secs_f64(next - now));
-        }
-    }
-    for o in outputs.iter_mut() {
-        o.close(&headless);
-    }
-    result
-}
-
 #[cfg(all(target_os = "macos", feature = "syphon"))]
 fn syphon_list() -> Result<(), String> {
     syphon::pump(1.0); // discovery answers arrive as notifications
@@ -696,8 +502,8 @@ mod cli_tests {
 
     #[test]
     fn unknown_flags_are_errors() {
-        assert!(parse("play --patch p.json --fullscreen --display 1").is_ok());
-        assert!(parse("play --patch p.json --fullscren").is_err());
+        assert!(parse("shows/x --fullscreen --display 1").is_ok());
+        assert!(parse("play --patch p.json").is_err(), "play is gone");
         assert!(parse("shows/x --fullscren").is_err());
         assert!(parse("live --show s --web 8600 --pin 1234 --bogus").is_err());
     }

@@ -142,7 +142,7 @@ The live audio inputs and the AnalyserNode maths behind the WebAudio ops, ISF au
 
 - **Opening**: `audio::input(label) -> Option<Arc<AudioIn>>` opens a device whose name contains `label` (case
   insensitive; `"Default"` for the system input), or falls back to the default input. It opens a device only when
-  `audio::LIVE` is set. `laterna play` sets it, while renders (conformance, ProRes) analyse silence, like the reference
+  `audio::LIVE` is set. The switcher (`laterna <show>`) sets it, while renders (conformance, ProRes) analyse silence, like the reference
   page does.
 - **Device spec**: `audio::SPEC` (from `--audio-in "<name>[:<channels>]"`, e.g. `"Scarlett:1,2"`) overrides the device
   every patch names. `audio::select(Some(spec))` switches all patches to one input at run time, including the ones
