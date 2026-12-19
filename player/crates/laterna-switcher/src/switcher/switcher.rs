@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use laterna_core::api::command::{MeCommand, MeId, WindowCommand};
 use laterna_core::api::handle::{self, SwitcherHandle};
-use laterna_core::api::snapshot::OutputWindow;
+use laterna_core::api::snapshot::OutputWindowState;
 use laterna_core::show::config::Reference;
 use laterna_core::show::route::{Route, Sink};
 use laterna_core::show::settings::{Startup, WindowMode};
@@ -139,8 +139,8 @@ impl Switcher {
         let snapshot = self.handle.snapshot();
         let me = snapshot.mes.get(measure.me)?;
         let window = match me.window {
-            Some(OutputWindow { open: true, display: Some(display), .. }) => format!("output window fullscreen on display {}", display),
-            Some(OutputWindow { open: true, .. }) => "output window".into(),
+            Some(OutputWindowState { open: true, display: Some(display), .. }) => format!("output window fullscreen on display {}", display.0),
+            Some(OutputWindowState { open: true, .. }) => "output window".into(),
             _ => "no output window".into(),
         };
         let pace = me.view.pace.as_secs_f64();
@@ -197,7 +197,7 @@ fn leader_me(config: &Config) -> Result<Option<usize>, String> {
 struct StartedMes {
     handles: Vec<me::MeHandle>,
     infos: Vec<MeInfo>,
-    windows: Vec<OutputWindow>,
+    windows: Vec<OutputWindowState>,
     /// per ME: it has a frame rate of its own
     own_frame_rate: Vec<bool>,
     /// every ME's routes, the window routes on as the windows open
@@ -226,7 +226,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
         for route in started.routes.iter_mut().filter(|route| route.sink == Sink::Window && route.me == handle.name) {
             route.on = open;
         }
-        started.windows.push(OutputWindow { open: open && config.window_mode == WindowMode::Windows, has: handle.window.is_some(), display: handle.window.and_then(|w| w.0) });
+        started.windows.push(OutputWindowState { open: open && config.window_mode == WindowMode::Windows, has: handle.window.is_some(), display: handle.window.and_then(|w| w.display) });
         handle.send(Cmd::Me(MeCommand::Brightness(show.state.brightness(&handle.name))));
         started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: open, frame_rate: fps });
         started.handles.push(handle);

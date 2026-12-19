@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
-use laterna_core::show::config::{MeName, MeSpec, Reference};
+use laterna_core::show::config::{MeName, MeSpec, OutputWindow, Reference};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 
 use crate::clock::FrameRate;
@@ -56,8 +56,8 @@ pub struct Ports {
 pub struct MeInfo {
     pub name: MeName,
     pub frames: Arc<Frames>,
-    /// its output window as configured: (display, fullscreen)
-    pub window: Option<(Option<usize>, bool)>,
+    /// its output window as configured
+    pub window: Option<OutputWindow>,
     /// its output window opens at the start
     pub window_open: bool,
     /// its frame rate at the start

@@ -4,7 +4,7 @@
 use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{Command, IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, WindowCommand};
 use laterna_core::api::handle::SwitcherHandle;
-use laterna_core::api::snapshot::OutputWindow;
+use laterna_core::api::snapshot::OutputWindowState;
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::AlwaysOnTop;
 
@@ -144,7 +144,7 @@ impl Desk {
 }
 
 /// Opens or closes the output windows whose state or display a routing changed.
-fn show_windows(show: &SwitcherHandle, windows: &[OutputWindow], before: &[OutputWindow]) {
+fn show_windows(show: &SwitcherHandle, windows: &[OutputWindowState], before: &[OutputWindowState]) {
     for (i, window) in windows.iter().enumerate() {
         if (window.open, window.display) != (before[i].open, before[i].display) {
             let display = window.display.filter(|_| window.has);

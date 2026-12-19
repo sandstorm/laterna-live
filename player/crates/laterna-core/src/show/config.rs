@@ -13,6 +13,24 @@ use crate::show::settings::{AlwaysOnTop, AutoRestart};
 /// DSKs an ME can have.
 pub const MAX_DSKS: usize = 8;
 
+/// A display, as the window system counts them (0: the first).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DisplayId(pub usize);
+
+/// An ME's output window (HDMI) as show.json has it ("window" of an ME): fullscreen on a display, or a plain window
+/// (`{"display": 1, "fullscreen": true}`, `{"fullscreen": false}`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct OutputWindow {
+    /// None: the main display
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display: Option<DisplayId>,
+    #[serde(default)]
+    pub fullscreen: bool,
+}
+
 /// A show: its MEs, the groups of scenes, the frame rate and what drives the show clock (`Reference`).
 #[derive(Clone, Debug)]
 pub struct ShowConfig {
@@ -140,6 +158,6 @@ pub struct MeSpec {
     pub name: MeName,
     pub config: MeConfig,
     pub routes: Vec<Route>,
-    /// an output window (HDMI) for this ME at start: (display, fullscreen)
-    pub window: Option<(Option<usize>, bool)>,
+    /// an output window (HDMI) for this ME at start
+    pub window: Option<OutputWindow>,
 }

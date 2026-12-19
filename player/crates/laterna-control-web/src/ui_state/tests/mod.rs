@@ -1,19 +1,19 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use laterna_algo_frametime::{Cost, FrameRate, TimeWindowStats, Times, STAGES};
-use laterna_core::api::command::{BankId, SurfaceView, FaderView, MeId};
+use laterna_algo_frametime::{Cost, FrameRate, STAGES, TimeWindowStats, Times};
+use laterna_core::api::command::{BankId, FaderView, MeId, SurfaceView};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
-use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
-use laterna_core::api::wizard::{CardPicture, WizardView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
+use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindowState, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
+use laterna_core::api::wizard::{CardPicture, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep, WizardView};
 use laterna_core::ports::SourceKind;
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::config::Group;
+use laterna_core::show::config::{DisplayId, Group};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, TransitionRate, WindowMode};
-use laterna_core::show::state::{BeatSettings, Animation, Role, ShowState, Values};
-use serde_json::{json, Value};
+use laterna_core::show::state::{Animation, BeatSettings, Role, ShowState, Values};
+use serde_json::{Value, json};
 
 use super::health::{health, timing};
 use super::*;
@@ -97,7 +97,7 @@ fn busy_show() -> Snapshot {
     let beat = BeatPage { settings: BeatSettings::default(), bpm: Some(128.0), beat: Some(3.5), auto: true, confidence: 0.75, levels: [0.1, 0.2, 0.3, 0.4], devices: vec![SoundInput { name: "Mic".into(), channels: 2 }], error: None, silent: false };
     Snapshot {
         mes: vec![
-            MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(led), bank: BankId(2), window: Some(OutputWindow { open: true, has: true, display: Some(1) }) },
+            MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(led), bank: BankId(2), window: Some(OutputWindowState { open: true, has: true, display: Some(DisplayId(1)) }) },
             MeSnapshot { name: "STAGE".into(), size: (1920, 1080), view: Arc::new(stage), bank: BankId(0), window: None },
         ],
         active_me: MeId(1),

@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use laterna_base_gl::{self as gl, OffscreenGlContext, WindowSurface};
 use laterna_core::ports::{NoWindows, Windows};
+use laterna_core::show::config::OutputWindow;
 use laterna_switcher::render::multiview::Multiview;
 use laterna_switcher::switcher::{self, Switcher};
 use winit::dpi::LogicalSize;
@@ -54,10 +55,10 @@ impl Shell {
             // display instead, so the show still starts
             let mut missing = false;
             let monitor = match (m.window, el) {
-                (Some((Some(d), _)), Some(el)) => match el.available_monitors().nth(d) {
+                (Some(OutputWindow { display: Some(d), .. }), Some(el)) => match el.available_monitors().nth(d.0) {
                     Some(mon) => Some(mon),
                     None => {
-                        log::warn!("{}: display {} is not connected: output window on the main display, not fullscreen", m.name, d);
+                        log::warn!("{}: display {} is not connected: output window on the main display, not fullscreen", m.name, d.0);
                         missing = true;
                         el.primary_monitor().or_else(|| el.available_monitors().next())
                     }
@@ -65,7 +66,7 @@ impl Shell {
                 (_, Some(el)) => el.primary_monitor().or_else(|| el.available_monitors().next()),
                 _ => None,
             };
-            let full = m.window.is_some_and(|w| w.1) && !missing;
+            let full = m.window.is_some_and(|w| w.fullscreen) && !missing;
             if m.window_open && el.is_some() {
                 self.output_windows.changes.push(WindowChange { me: i, open: true, fullscreen: full });
             }

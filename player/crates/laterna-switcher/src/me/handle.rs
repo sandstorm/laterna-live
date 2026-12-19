@@ -8,7 +8,7 @@ use laterna_base_gl::{self as gl, ShareGroup};
 use laterna_core::api::command::{IdentifyRequest, MeCommand};
 use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
-use laterna_core::show::config::{MeName, MeSpec};
+use laterna_core::show::config::{MeName, MeSpec, OutputWindow};
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 
 use crate::clock::{ClockRole, FrameRate};
@@ -58,7 +58,7 @@ pub struct MeHandle {
     pub frames: Arc<Frames>,
     /// what the ME does, swapped whole once a frame (`view`)
     pub(crate) views: Arc<ArcSwap<MeView>>,
-    pub window: Option<(Option<usize>, bool)>,
+    pub window: Option<OutputWindow>,
     commands: Sender<Cmd>,
     thread: Option<std::thread::JoinHandle<()>>,
 }

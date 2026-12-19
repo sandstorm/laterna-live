@@ -2,7 +2,7 @@
 import type { DeckLinkSetup } from "./DeckLinkSetup.ts";
 import type { Device } from "./Device.ts";
 import type { DownOutput } from "./DownOutput.ts";
-import type { OutputWindow } from "./OutputWindow.ts";
+import type { OutputWindowState } from "./OutputWindowState.ts";
 import type { Route } from "./Route.ts";
 import type { SetupMe } from "./SetupMe.ts";
 import type { ShowMes } from "./ShowMes.ts";
@@ -15,7 +15,7 @@ routes: Array<Route>,
 /**
  * per ME: its output window; null: started without windows
  */
-windows: { [key in string]: OutputWindow } | null, 
+windows: { [key in string]: OutputWindowState } | null, 
 /**
  * the displays connected now
  */

@@ -13,13 +13,13 @@ use serde_json::Value;
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
-use crate::api::command::{BankId, SurfaceView, MeId};
+use crate::api::command::{BankId, MeId, SurfaceView};
 use crate::api::me_view::MeView;
 use crate::api::wizard::WizardView;
 use crate::ports::SourceKind;
 use crate::show::catalog::Scene;
+use crate::show::config::{DisplayId, Group, MeName};
 use crate::show::route::Route;
-use crate::show::config::{Group, MeName};
 use crate::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
 use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
 
@@ -73,18 +73,18 @@ pub struct MeSnapshot {
     /// the bank control surfaces show
     pub bank: BankId,
     /// its output window (None: started without windows)
-    pub window: Option<OutputWindow>,
+    pub window: Option<OutputWindowState>,
 }
 
 /// An ME's output window (HDMI) as control surfaces see it.
 #[derive(Clone, Copy, Default, PartialEq, Debug, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct OutputWindow {
+pub struct OutputWindowState {
     pub open: bool,
     /// the ME has one (perhaps closed)
     pub has: bool,
     /// the display it goes to (None: a window on the main one)
-    pub display: Option<usize>,
+    pub display: Option<DisplayId>,
 }
 
 /// What is known about a scene besides its folder.

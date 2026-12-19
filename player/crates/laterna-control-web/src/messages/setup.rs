@@ -5,6 +5,7 @@ use laterna_core::api::command::{IdentifyRequest, MeEdit, RouteRequest, WizardRe
 use laterna_core::api::wizard::WizardAnswer;
 use laterna_core::show::route::{Route, RouteJson};
 use laterna_core::FrameRate;
+use laterna_core::show::config::DisplayId;
 use serde::Deserialize;
 use ts_rs::TS;
 
@@ -36,7 +37,7 @@ pub struct SetupRoute {
     pub route: RouteJson,
     #[serde(default)]
     #[ts(optional = nullable)]
-    pub display: Option<usize>,
+    pub display: Option<DisplayId>,
 }
 
 /// POST /api/identify: these outputs show the test image for the next moment.

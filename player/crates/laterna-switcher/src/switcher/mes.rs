@@ -98,7 +98,7 @@ impl Desk {
         handle.send(Cmd::Me(MeCommand::Brightness(self.show.state.brightness(&handle.name))));
         let window = &mut self.windows[i];
         window.has |= handle.window.is_some();
-        window.display = window.display.or(handle.window.and_then(|w| w.0));
+        window.display = window.display.or(handle.window.and_then(|w| w.display));
         let info = MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: window.open, frame_rate: fps };
         self.frame_rates[i] = fps;
         self.own_frame_rate[i] = own_frame_rate;

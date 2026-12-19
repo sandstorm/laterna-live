@@ -20,7 +20,7 @@ impl Shell {
                 WindowsRequest::Window(i, WindowCommand::Fullscreen) => self.output_windows.changes.push(WindowChange { me: i, open: true, fullscreen: true }),
                 WindowsRequest::Window(i, WindowCommand::Show { open, display }) => {
                     let Some(b) = self.running.as_mut().and_then(|r| r.mes.get_mut(i)) else { continue };
-                    if let Some(m) = display.and_then(|d| el.available_monitors().nth(d)) {
+                    if let Some(m) = display.and_then(|d| el.available_monitors().nth(d.0)) {
                         // to another display: closed first (that one gets its mode back)
                         if b.monitor.as_ref() != Some(&m) && b.out.as_ref().is_some_and(|o| o.visible) {
                             self.output_windows.changes.push(WindowChange::hide(i));

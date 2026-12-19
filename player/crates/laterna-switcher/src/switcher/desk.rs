@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, SurfaceView, MeId};
 use laterna_core::api::handle::CommandInbox;
-use laterna_core::api::snapshot::OutputWindow;
+use laterna_core::api::snapshot::OutputWindowState;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, WindowMode};
 use parking_lot::Mutex;
 use serde_json::Value;
@@ -46,7 +46,7 @@ pub(super) struct Desk {
     /// counts the window side's frames, for the watchdog
     pub(super) alive: Arc<AtomicU64>,
     /// per ME: its output window
-    pub(super) windows: Vec<OutputWindow>,
+    pub(super) windows: Vec<OutputWindowState>,
     /// the displays connected now
     pub(super) displays: Vec<String>,
     pub(super) surface: SurfaceView,

@@ -6,6 +6,7 @@ use laterna_core::show::state::Role;
 use laterna_core::FrameRate;
 use laterna_core::api::me_view::{DskView, MeView};
 use laterna_core::show::brightness::Brightness;
+use laterna_core::show::config::DisplayId;
 use serde_json::{Value, json};
 
 use super::*;
@@ -102,7 +103,7 @@ fn setup_requests() {
     let r = routing(json!({"routes": [{"syphon": "x", "me": "LED"}, {"window": true, "me": "LED", "on": false, "display": 1}], "frameRate": 25})).unwrap().unwrap();
     assert_eq!(r.routes.len(), 2);
     assert!(!r.routes[1].on, "a window's on is its route's too");
-    assert_eq!(r.windows, [WindowRequest { route: 1, open: Some(false), display: Some(1) }]);
+    assert_eq!(r.windows, [WindowRequest { route: 1, open: Some(false), display: Some(DisplayId(1)) }]);
     assert_eq!((r.frame_rate, r.trim), (Some(FrameRate::per_second(25)), false));
     let w = routing(json!({"routes": [{"window": true, "me": "LED"}], "trim": true})).unwrap().unwrap();
     assert_eq!((w.windows[0].open, w.windows[0].display, w.trim), (None, None, true), "a window as it is");

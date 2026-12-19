@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::api::snapshot::{OutputWindow, Snapshot};
+use laterna_core::api::snapshot::{OutputWindowState, Snapshot};
 use laterna_core::api::wizard::{WizardEnd, WizardQuestion};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::WindowMode;
@@ -21,7 +21,7 @@ pub struct Outputs {
     /// the routing in effect
     pub routes: Vec<Route>,
     /// per ME: its output window; null: started without windows
-    pub windows: Option<BTreeMap<String, OutputWindow>>,
+    pub windows: Option<BTreeMap<String, OutputWindowState>>,
     /// the displays connected now
     pub displays: Vec<String>,
     /// the show's frame rate

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, ShowConfig};
+use laterna_core::show::config::{DisplayId, Group, MeConfig, MeName, MeSpec, OutputWindow, ShowConfig};
 use laterna_core::show::route;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, Startup, WindowMode};
 use laterna_core::FrameRate;
@@ -113,7 +113,7 @@ fn show_config(dir: PathBuf, f: &SwitcherArgs) -> Result<(PathBuf, Option<Arc<dy
 
 /// A folder of patches as a show of one ME, set up by the output flags.
 fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
-    let window = (f.fullscreen || f.output_window).then_some((f.display, f.fullscreen));
+    let window = (f.fullscreen || f.output_window).then_some(OutputWindow { display: f.display.map(DisplayId), fullscreen: f.fullscreen });
     let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
     let flags = me_flags(f);
     let routes = route::from_flags(&name, &flags);

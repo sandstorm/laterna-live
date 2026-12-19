@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, Reference, ShowConfig};
+use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, OutputWindow, Reference, ShowConfig};
 use laterna_core::show::route::{self, Route, RouteJson};
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart};
 use laterna_core::FrameRate;
@@ -61,8 +61,8 @@ fn parse_me(number: usize, json: &Value) -> Result<MeSpec, String> {
     let fields = json.as_object().ok_or(format!("ME {} is not an object", number))?;
     let name = fields.get("name").and_then(|n| n.as_str()).ok_or(format!("ME {} has no \"name\"", number)).map(MeName::from)?;
     let window = match fields.get("window") {
-        None | Some(Value::Null) | Some(Value::Bool(false)) => None,
-        Some(w) => Some((w.get("display").and_then(|d| d.as_u64()).map(|d| d as usize), w.get("fullscreen").and_then(|f| f.as_bool()).unwrap_or(false))),
+        None | Some(Value::Null) => None,
+        Some(w) => Some(serde_json::from_value::<OutputWindow>(w.clone()).map_err(|e| format!("ME {}: window {}: {}", name, w, e))?),
     };
     let settings = me_settings(fields).map_err(|e| format!("ME {}: {}", name, e))?;
     let config = MeConfig::from_flags(&settings).map_err(|e| format!("ME {}: {}", name, e))?;
@@ -132,6 +132,7 @@ fn parse_reference(json: &Value, me_names: &[MeName]) -> Result<Option<Reference
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laterna_core::show::config::DisplayId;
 
     fn show(json: &str) -> (std::path::PathBuf, Result<ShowConfig, String>) {
         let dir = tempfile::tempdir().unwrap();
@@ -160,7 +161,7 @@ mod tests {
         assert_eq!(s.groups[0].folder, dir.join("led"));
         let led = &s.mes[0];
         assert_eq!((led.config.width, led.config.height), (Some(768), Some(256)));
-        assert_eq!(led.window, Some((Some(1), true)));
+        assert_eq!(led.window, Some(OutputWindow { display: Some(DisplayId(1)), fullscreen: true }));
         assert_eq!(s.mes[1].config.dsks, Some(3));
         assert_eq!((led.config.frame_rate, s.mes[1].config.frame_rate), (None, Some(FrameRate::new(60000, 1001))));
         assert_eq!((s.mes[0].routes.len(), s.mes[1].routes.len()), (1, 1), "each output on its ME");

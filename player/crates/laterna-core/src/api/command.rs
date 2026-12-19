@@ -12,7 +12,7 @@ use crate::api::wizard::WizardAnswer;
 use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::brightness::Brightness;
-use crate::show::config::MeName;
+use crate::show::config::{DisplayId, MeName};
 use crate::show::state::{Animation, Arrangement, Role};
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
@@ -203,7 +203,7 @@ pub enum WindowCommand {
     /// open, fullscreen on its display
     Fullscreen,
     /// open (on this display from now on, fullscreen) or hide
-    Show { open: bool, display: Option<usize> },
+    Show { open: bool, display: Option<DisplayId> },
 }
 
 /// What a routing request asks for.
@@ -223,7 +223,7 @@ pub struct WindowRequest {
     /// the route's index
     pub route: usize,
     pub open: Option<bool>,
-    pub display: Option<usize>,
+    pub display: Option<DisplayId>,
 }
 
 /// How a routing went: applied (and saved), refused, or applied in part (the outputs that opened run).
