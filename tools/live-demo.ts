@@ -1,6 +1,6 @@
 // Writes out/live-demo/: a folder for the switcher (`laterna <folder>`) (one subfolder per patch, each with its patch.json
 // and the assets it names), made from a few conformance cases (glTF, PBR, textures): a switcher test with
-// heavier patches than shows/neoscon (`mise r laterna:show --show out/live-demo`).
+// heavier patches than shows/neoscon (`mise r laterna -- out/live-demo`).
 //   node tools/live-demo.ts [<out dir>]
 import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

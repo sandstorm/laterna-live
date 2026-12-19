@@ -250,7 +250,7 @@ export const cases: OpCase[] = [
     },
   },
   {
-    // The fill + key test patch (default of `mise r laterna:show`, printed by decklink:setup): transparent
+    // The fill + key test patch: transparent
     // background; a lower third with a 60 % bar, an opaque box and text; alpha steps 100 / 50 / 25 %; a circle moving
     // left and right (fill and key must move together).
     id: "decklink-alpha-test",

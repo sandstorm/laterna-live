@@ -17,60 +17,13 @@ run = "node tools/editor/setup.ts"
 
 # ---- the player -------------------------------------------------------------------------------------------
 # Tab completion: install mise's shell completion once (`mise completion zsh > …`, see mise docs), then
-# `mise r laterna:show --<Tab>`, `--show <Tab>` (folders), `--decklink <Tab>` (devices + modes of the card).
+# `mise r laterna:measure --<Tab>`, `--show <Tab>` (folders).
 
 [tasks."laterna"]
 description = "Run laterna with any arguments: mise r laterna -- <show dir> [flags] | measure | devices (laterna --help)"
 depends = ["laterna:build"]
 quiet = true
 run = "player/target/release/laterna"
-
-[tasks."laterna:show"]
-description = "The live switcher (ATEM-style PVW/PGM, CUT, AUTO, FTB; web control page + multiview window) over a show: mise r laterna:show --show <dir>"
-depends = ["laterna:build"]
-quiet = true
-usage = '''
-flag "--show <dir>" help="a folder with show.json (its MEs and outputs, e.g. LED over HDMI + overlays over DeckLink), or one subfolder per patch (one ME); operated from the printed web address"
-flag "--web <addr>" help="the control page on [host:]port (default 0.0.0.0:8600)"
-flag "--pin <n>" help="the control page's PIN, remembered for later starts (default: the remembered one, or a random one the first time; printed with the address)"
-flag "--no-web" help="no control page (and no editor)"
-flag "--no-on-top" help="the multiview window as a normal window (default: above other windows; T toggles)"
-flag "--demo" help="automix on (it runs itself); without --show on shows/neoscon"
-flag "--snap <dir>" help="where P saves the multiview as PNG"
-flag "--rate <s>" help="AUTO / FTB duration in seconds (default 1)"
-flag "--restart-at-take" help="cued patches hold their first frame and start when taken"
-flag "--output-window" help="open the output window at start (else O opens it; --fullscreen opens it fullscreen)"
-flag "--width <px>" help="render width (default 1920, or the DeckLink mode); a folder without show.json"
-flag "--height <px>" help="render height (default 1080, or the DeckLink mode); a folder without show.json"
-flag "--fullscreen" help="the output window fullscreen"
-flag "--display <n>" help="display index for the output window"
-flag "--no-vsync"
-flag "--audio-in <spec>" help="live audio input for the WebAudio ops: <device name part>[:<channels>] or default; see audio:list"
-flag "--no-window" help="no windows (outputs only)"
-flag "--fps <n>" help="frame rate (default 60, or show.json fps)"
-flag "--seconds <s>" help="stop after this long"
-flag "--syphon <name>" help="publish the program as Syphon server (macOS); a folder without show.json"
-flag "--decklink <spec>" help="<device>:<mode>[:fill|key|fillkey|internal][:psf], several separated by commas; a folder without show.json; see decklink:list, or the Outputs page's DeckLink setup"
-complete "spec" run="player/target/release/laterna devices --specs 2>/dev/null"
-'''
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-show="${usage_show:-}"
-if [ -z "$show" ] && [ "${usage_demo:-false}" = true ]; then
-  show=shows/neoscon
-fi
-[ -n "$show" ] || { echo "laterna:show: --show <dir> (a folder with show.json, or one subfolder per patch)" >&2; exit 2; }
-args=("$show")
-for f in snap rate width height display fps seconds syphon decklink audio_in web pin; do
-  v="usage_$f"; [ -n "${!v:-}" ] && args+=("--${f//_/-}" "${!v}")
-done
-for f in fullscreen output_window no_vsync no_window restart_at_take no_web no_on_top; do
-  v="usage_$f"; [ "${!v:-false}" = true ] && args+=("--${f//_/-}")
-done
-[ "${usage_demo:-false}" = true ] && args+=(--demo)
-exec player/target/release/laterna "${args[@]}"
-'''
 
 [tasks."laterna:measure"]
 description = "Measure every patch of a show: each goes on air for a few seconds (on the show's real outputs!), then a table, the worst first -> out/measure/<show>.txt"
@@ -127,7 +80,7 @@ run = "player/target/release/laterna devices decklink"
 [tasks."decklink:setup"]
 description = "The DeckLink wizard is on the switcher's Outputs page (DeckLink setup…): prints how to get there"
 quiet = true
-run = 'echo "The DeckLink wizard is on the Outputs page of the switcher: start the show (mise r laterna:show --show <dir>), open the printed web address, Outputs > DeckLink setup… (it also simulates a card without one)."'
+run = 'echo "The DeckLink wizard is on the Outputs page of the switcher: start the show (mise r laterna -- <dir>), open the printed web address, Outputs > DeckLink setup… (it also simulates a card without one)."'
 
 [tasks."decklink:sdk"]
 description = "Vendor the DeckLink SDK headers into player/crates/laterna-io-decklink/vendor/decklink (explains the manual download; checks + extracts the zip from .deps/decklink-sdk)"
