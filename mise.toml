@@ -56,7 +56,7 @@ flag "--no-window" help="outputs only (Syphon / DeckLink); DeckLink paces the pa
 flag "--fps <n>" help="frame rate with --no-window and no DeckLink (default 60)"
 flag "--seconds <s>" help="stop after this long"
 flag "--syphon <name>" help="publish as Syphon server (macOS)"
-flag "--decklink <spec>" help="<device>:<mode>[:fill|key|fillkey|internal][:psf], several separated by commas; see decklink:setup"
+flag "--decklink <spec>" help="<device>:<mode>[:fill|key|fillkey|internal][:psf], several separated by commas; see decklink:list, or the Outputs page's DeckLink setup"
 complete "spec" run="player/target/release/laterna decklink-specs 2>/dev/null"
 '''
 run = '''
@@ -168,30 +168,9 @@ quiet = true
 run = "player/target/release/laterna decklink-list"
 
 [tasks."decklink:setup"]
-description = "Wizard: reads the card's configuration, asks what to output, shows what to connect where, test pattern"
-depends = ["player:build"]
+description = "The DeckLink wizard is on the switcher's Outputs page (DeckLink setup…): prints how to get there"
 quiet = true
-usage = '''
-flag "--goal <goal>" help="skip the question" {
-  choices "synced" "separate" "fill"
-}
-flag "--mode <mode>" help="video mode, e.g. 1080p50"
-flag "--test <0|1>" help="0 = skip the test pattern (connectors expected, not checked)"
-flag "--yes" help="accept a profile switch"
-flag "--simulate <card>" help="no hardware: try the wizard with a simulated card" {
-  choices "duo2-4dhd" "duo2-2dfd" "none"
-}
-'''
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-args=(decklink-setup)
-for f in goal mode test simulate; do
-  v="usage_$f"; [ -n "${!v:-}" ] && args+=("--$f" "${!v}")
-done
-[ "${usage_yes:-false}" = true ] && args+=(--yes)
-exec player/target/release/laterna "${args[@]}"
-'''
+run = 'echo "The DeckLink wizard is on the Outputs page of the switcher: start the show (mise r player:play --show <dir>), open the printed web address, Outputs > DeckLink setup… (it also simulates a card without one)."'
 
 [tasks."decklink:sdk"]
 description = "Vendor the DeckLink SDK headers into player/vendor/decklink (explains the manual download; checks + extracts the zip from .deps/decklink-sdk)"

@@ -11,7 +11,7 @@
 //!                      [--syphon <server name>] [--decklink <device>[:<mode>][:fill|key|fillkey|internal]]...
 //!                      [--no-window [--fps 60] [--seconds <s>]]
 //!
-//! DeckLink: laterna decklink-list | decklink-setup [--simulate duo2-4dhd|duo2-2dfd|none] (wizard)
+//! DeckLink: laterna decklink-list (the setup wizard is on the switcher's Outputs page)
 //! (--decklink may also hold several specs separated by commas)
 //!
 //! Syphon (macOS) diagnostics:
@@ -79,7 +79,6 @@ fn main() {
         Some("gpu-probe") => flags_of("gpu-probe", &args[2..]).and_then(|f| gpu_probe::run(&f)),
         Some("syphon-list") => syphon_list(),
         Some("decklink-list") => decklink_list(),
-        Some("decklink-setup") => flags_of("decklink-setup", &args[2..]).and_then(|f| decklink_setup(&f)),
         // shell completion (mise tasks): one "<device>:<mode>" per line, nothing without driver/devices
         Some("decklink-specs") => {
             #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
@@ -100,7 +99,7 @@ fn main() {
 }
 
 /// The flags each command reads; any other is an error (a typo like --fullscren would otherwise be ignored).
-const KNOWN_FLAGS: [(&str, &[&str]); 7] = [
+const KNOWN_FLAGS: [(&str, &[&str]); 6] = [
     ("render", &["patch", "out", "width", "height", "frames", "assets", "load-frames", "no-draw", "seed", "params", "pace"]),
     ("bench", &["patch", "out", "width", "height", "frames", "warmup", "assets", "no-draw"]),
     ("play", &[
@@ -114,7 +113,6 @@ const KNOWN_FLAGS: [(&str, &[&str]); 7] = [
     ]),
     ("gpu-probe", &["width", "height", "patch", "frames", "assets"]),
     ("syphon-grab", &["server", "out", "timeout"]),
-    ("decklink-setup", &["simulate", "mode", "goal", "yes", "test", "out"]),
 ];
 
 /// `flags`, checked against the command's known flags.
@@ -552,16 +550,6 @@ fn decklink_list() -> Result<(), String> {
 #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
 fn decklink_list() -> Result<(), String> {
     Err("built without the \"decklink\" feature".into())
-}
-
-#[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-fn decklink_setup(f: &HashMap<String, String>) -> Result<(), String> {
-    decklink_setup::run(f)
-}
-
-#[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
-fn decklink_setup(_f: &HashMap<String, String>) -> Result<(), String> {
-    decklink_list()
 }
 
 #[cfg(not(all(target_os = "macos", feature = "syphon")))]

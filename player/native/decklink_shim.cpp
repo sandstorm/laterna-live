@@ -556,7 +556,7 @@ void cn_dl_output_close(void *handle) { close_output((DLOutput *)handle); }
 
 } // extern "C"
 
-// ---- configuration (decklink-setup) --------------------------------------------------------------------
+// ---- configuration (the DeckLink wizard) --------------------------------------------------------------------
 
 static int64_t attr_int(IDeckLink *d, BMDDeckLinkAttributeID id, int64_t fallback) {
     int64_t v = fallback;

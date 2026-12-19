@@ -17,7 +17,7 @@ default = ["syphon", "decklink", "live", "video"]
 # macOS: Syphon server (output) and client (input), from the vendored core in vendor/syphon
 syphon = []
 # macOS + Linux: Blackmagic DeckLink output; headers vendored in vendor/decklink, driver (Desktop Video) loaded at run time
-decklink = ["dep:ratatui"]
+decklink = []
 # live: the switcher (terminal UI + multiview window)
 live = ["dep:libc", "dep:tiny_http", "dep:midir", "dep:cap-std", "dep:percent-encoding", "dep:rustfft", "dep:rten", "dep:rten-tensor", "dep:rubato"]
 # Ops.Gl.Textures.VideoTexture_v4: decoding with the system's FFmpeg (macOS: brew install ffmpeg; Linux: libav*-dev)
@@ -36,7 +36,6 @@ winit = "0.30"
 raw-window-handle = "0.6"
 zune-inflate = { version = "0.2", default-features = false, features = ["zlib", "std"] }   # editor: zlib in patch exports
 gltf = { version = "1.4.1", default-features = false, features = ["names"] } # main.rs: GLB of a patch export
-ratatui = { version = "0.30.2", optional = true, default-features = false, features = ["crossterm"] } # decklink-setup wizard
 libc = { version = "0.2", optional = true } # live: stderr into the terminal UI's log
 tiny_http = { version = "0.12", optional = true } # live: the cables editor (browser page) served by the switcher
 midir = { version = "0.11", optional = true } # live: the APC Mini MK2 controller (Linux: libasound2-dev)

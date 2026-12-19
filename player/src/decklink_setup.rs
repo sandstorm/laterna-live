@@ -1,5 +1,4 @@
-//! The wizard for DeckLink playout: on the switcher's Outputs page (`page`, live/setup.rs), or as `decklink-setup` in a
-//! terminal (ratatui; numbered questions on plain lines otherwise).
+//! The wizard for DeckLink playout, on the switcher's Outputs page (`page`, live/setup.rs).
 //!
 //! 1. Connectors: a test pattern naming each signal ("DUO (3)", "FILL - DUO (1)") goes to every output of the card;
 //!    the user says, connector by connector from left to right on a pictogram of the bracket, what each monitor
@@ -8,16 +7,11 @@
 //! 2. Video format (whether the card's keyer can be used: Duo 2 has no BGRA, so no keyer, in 1080p50/59.94/60).
 //! 3. What should come out: fill + key by the keyer, fill + key as two outputs, or fill only. Switches the card's
 //!    profile when needed, then asks for the connectors again.
-//! Then it prints the cabling and the `play` command; on the page it shows the cabling and the outputs go on air.
-//!
-//! Flags (all optional): --goal synced|separate|fill, --mode 1080p50, --yes (accept the profile switch),
-//! --test 0 (skip the test pattern), --simulate duo2-4dhd|duo2-2dfd|none (no card: fake configuration; the test
-//! pattern is written as PNG files to --out <dir> instead).
+//! Then the page shows the cabling and the outputs go on air. Simulated (no card): a fake configuration, and the test
+//! pattern is written as PNG files instead.
 
 use crate::pixelfont::text;
-use std::collections::HashMap;
 use std::ffi::{c_char, c_int, CStr, CString};
-use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -328,7 +322,7 @@ pub fn print_card() {
         let labels = bracket_labels(true, 4);
         let seen = expected(&devs, &labels);
         let below = seen.iter().map(|s| s.as_ref().map_or("-".to_string(), |s| s.text.clone())).collect();
-        println!("\nExpected connectors (Desktop Video Setup can route differently; mise r decklink:setup checks it):\n");
+        println!("\nExpected connectors (Desktop Video Setup can route differently; the switcher's Outputs page checks it):\n");
         println!("{}", Pic { labels, duo2: true, below, current: None }.plain());
     }
 }
@@ -406,7 +400,7 @@ impl Pic {
     }
 }
 
-// ---- terminal UI -------------------------------------------------------------------------------------------------
+// ---- questions ---------------------------------------------------------------------------------------------------
 
 struct Item {
     label: String,
@@ -449,39 +443,16 @@ enum Choice {
 
 type Ask<'a> = dyn FnMut(Value) -> Result<Value, String> + 'a;
 
-/// Full-screen ratatui UI in a terminal; numbered questions on plain lines otherwise (pipes, scripted runs).
-enum Ui<'a> {
-    /// the switcher's page: a question as JSON, its answer {"pick": n} | {"go": "left" | "right"}
-    #[cfg_attr(not(feature = "live"), allow(dead_code))]
-    Page { ask: &'a mut Ask<'a>, notes: Vec<String> },
-    Tui { term: ratatui::DefaultTerminal, notes: Vec<String> },
-    Plain(std::io::Lines<std::io::StdinLock<'static>>),
-}
-
-impl Drop for Ui<'_> {
-    fn drop(&mut self) {
-        if let Ui::Tui { .. } = self {
-            ratatui::restore();
-        }
-    }
+/// Where the questions go: the switcher's page, a question as JSON, its answer {"pick": n} | {"go": "left" | "right"}.
+struct Ui<'a> {
+    ask: &'a mut Ask<'a>,
+    notes: Vec<String>,
 }
 
 impl Ui<'_> {
-    fn new() -> Ui<'static> {
-        use std::io::IsTerminal;
-        if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
-            Ui::Tui { term: ratatui::init(), notes: vec![] }
-        } else {
-            Ui::Plain(std::io::stdin().lock().lines())
-        }
-    }
-
     /// A message shown with the next question.
     fn note(&mut self, s: impl Into<String>) {
-        match self {
-            Ui::Tui { notes, .. } | Ui::Page { notes, .. } => notes.push(s.into()),
-            Ui::Plain(_) => println!("  {}", s.into()),
-        }
+        self.notes.push(s.into());
     }
 
     fn pick(&mut self, s: &Screen) -> Result<usize, String> {
@@ -493,150 +464,17 @@ impl Ui<'_> {
     }
 
     fn select(&mut self, s: &Screen) -> Result<Choice, String> {
-        match self {
-            Ui::Plain(lines) => plain_select(lines, s),
-            Ui::Page { ask, notes } => loop {
-                let a = ask(s.to_json(notes))?;
-                let choice = match (a["pick"].as_u64(), a["go"].as_str()) {
-                    (Some(i), _) if s.items.get(i as usize).is_some_and(|it| it.disabled.is_none()) => Choice::Pick(i as usize),
-                    (_, Some("left")) if s.arrows => Choice::Left,
-                    (_, Some("right")) if s.arrows => Choice::Right,
-                    _ => continue,
-                };
-                notes.clear();
-                return Ok(choice);
-            },
-            Ui::Tui { term, notes } => {
-                use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
-                let mut sel = s.initial.min(s.items.len().saturating_sub(1));
-                loop {
-                    term.draw(|f| draw_screen(f, s, sel, notes)).map_err(|e| e.to_string())?;
-                    let Event::Key(k) = event::read().map_err(|e| e.to_string())? else { continue };
-                    if k.kind != KeyEventKind::Press {
-                        continue;
-                    }
-                    let n = s.items.len();
-                    match k.code {
-                        KeyCode::Up | KeyCode::Char('k') => sel = (sel + n - 1) % n,
-                        KeyCode::Down | KeyCode::Char('j') => sel = (sel + 1) % n,
-                        KeyCode::Enter if s.items[sel].disabled.is_none() => {
-                            notes.clear();
-                            return Ok(Choice::Pick(sel));
-                        }
-                        KeyCode::Left if s.arrows => {
-                            notes.clear();
-                            return Ok(Choice::Left);
-                        }
-                        KeyCode::Right if s.arrows => {
-                            notes.clear();
-                            return Ok(Choice::Right);
-                        }
-                        KeyCode::Esc | KeyCode::Char('q') => return Err("cancelled".into()),
-                        KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => return Err("cancelled".into()),
-                        _ => {}
-                    }
-                }
-            }
+        loop {
+            let a = (self.ask)(s.to_json(&self.notes))?;
+            let choice = match (a["pick"].as_u64(), a["go"].as_str()) {
+                (Some(i), _) if s.items.get(i as usize).is_some_and(|it| it.disabled.is_none()) => Choice::Pick(i as usize),
+                (_, Some("left")) if s.arrows => Choice::Left,
+                (_, Some("right")) if s.arrows => Choice::Right,
+                _ => continue,
+            };
+            self.notes.clear();
+            return Ok(choice);
         }
-    }
-}
-
-fn draw_screen(f: &mut ratatui::Frame, s: &Screen, sel: usize, notes: &[String]) {
-    use ratatui::style::{Color, Modifier, Style};
-    use ratatui::text::{Line, Span};
-    use ratatui::widgets::{Block, Paragraph, Wrap};
-    let dim = Style::new().add_modifier(Modifier::DIM);
-    let hl = Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD);
-    let mut lines: Vec<Line> = vec![Line::from("")];
-    for t in &s.text {
-        lines.push(Line::from(format!(" {}", t)));
-    }
-    if let Some(p) = &s.pic {
-        lines.push(Line::from(""));
-        for segs in p.lines() {
-            lines.push(Line::from(segs.into_iter().map(|(t, h)| if h { Span::styled(t, hl) } else { Span::raw(t) }).collect::<Vec<_>>()));
-        }
-    }
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(format!(" {}", s.prompt), Style::new().add_modifier(Modifier::BOLD))));
-    let mut sel_line = 0;
-    for (i, it) in s.items.iter().enumerate() {
-        let focus = i == sel;
-        let mut st = if focus { hl } else { Style::new() };
-        if it.disabled.is_some() {
-            st = st.add_modifier(Modifier::DIM);
-        }
-        let mut spans = vec![Span::styled(format!(" {} {}", if focus { "▶" } else { " " }, it.label), st)];
-        if !it.hint.is_empty() {
-            spans.push(Span::styled(format!("   {}", it.hint), dim));
-        }
-        if focus {
-            sel_line = lines.len();
-        }
-        lines.push(Line::from(spans));
-        if focus {
-            if let Some(r) = &it.disabled {
-                lines.push(Line::from(Span::styled(format!("     {}", r), Style::new().fg(Color::Yellow))));
-            }
-        }
-    }
-    if !notes.is_empty() {
-        lines.push(Line::from(""));
-        for n in notes {
-            lines.push(Line::from(Span::styled(format!(" {}", n), Style::new().fg(Color::Yellow))));
-        }
-    }
-    let keys = if s.arrows { " ←/→ connector   ↑/↓ choose   Enter confirm   Esc quit " } else { " ↑/↓ choose   Enter confirm   Esc quit " };
-    let block = Block::bordered().title(format!(" DeckLink setup ─ {} ", s.step)).title_bottom(Line::from(keys));
-    let area = f.area();
-    let visible = area.height.saturating_sub(2) as usize;
-    let scroll = (sel_line + 3).saturating_sub(visible) as u16;
-    f.render_widget(Paragraph::new(lines).block(block).wrap(Wrap { trim: false }).scroll((scroll, 0)), area);
-}
-
-fn plain_select(lines: &mut std::io::Lines<std::io::StdinLock<'static>>, s: &Screen) -> Result<Choice, String> {
-    println!("\n── {} {}", s.step, "─".repeat(70usize.saturating_sub(s.step.chars().count())));
-    for t in &s.text {
-        println!("  {}", t);
-    }
-    if let Some(p) = &s.pic {
-        println!("\n{}", p.plain());
-    }
-    println!("\n  {}", s.prompt);
-    for (i, it) in s.items.iter().enumerate() {
-        let hint = if it.hint.is_empty() { String::new() } else { format!("   ({})", it.hint) };
-        let off = if it.disabled.is_some() { "   [not possible]" } else { "" };
-        println!("    {:>2}  {}{}{}", i + 1, it.label, hint, off);
-    }
-    loop {
-        print!("  [{}]: ", s.initial + 1);
-        std::io::stdout().flush().ok();
-        let a = match lines.next() {
-            Some(Ok(l)) => l.trim().to_string(),
-            _ => {
-                println!();
-                String::new()
-            }
-        };
-        let i = if a.is_empty() {
-            s.initial
-        } else {
-            match a.parse::<usize>() {
-                Ok(n) if (1..=s.items.len()).contains(&n) => n - 1,
-                _ => {
-                    println!("  1-{}", s.items.len());
-                    continue;
-                }
-            }
-        };
-        if let Some(r) = &s.items[i].disabled {
-            println!("  {}", r);
-            if a.is_empty() {
-                return Err(r.clone());
-            }
-            continue;
-        }
-        return Ok(Choice::Pick(i));
     }
 }
 
@@ -673,7 +511,7 @@ impl Map {
 /// Shows a test pattern with its name on every output of the card and asks, connector by connector from left to
 /// right, what the monitor there shows. Without the test: what the device names suggest (Duo 2), unchecked.
 fn identify(
-    src: &Source, devs: &[Device], ui: &mut Ui<'_>, f: &HashMap<String, String>, simulated: bool, step: &str, intro: &[String],
+    src: &Source, devs: &[Device], ui: &mut Ui<'_>, out_dir: Option<&str>, simulated: bool, step: &str, intro: &[String],
 ) -> Result<Map, String> {
     let active: Vec<&Device> = devs.iter().filter(|d| usable(d)).collect();
     if active.is_empty() {
@@ -695,9 +533,7 @@ fn identify(
     let n = labels.len();
     let mut map = Map { labels, duo2, seen: vec![None; n], tested: false };
 
-    let test = match f.get("test") {
-        Some(v) => v != "0",
-        None => {
+    let test = {
             let mut text = intro.to_vec();
             text.extend([
                 "Which connector a device sends on depends on Blackmagic Desktop Video Setup (Connectors tab), so the wizard doesn't guess: every output shows a test pattern with its name, and you say, connector by connector from left to right, what the monitor plugged into it shows.".to_string(),
@@ -705,7 +541,6 @@ fn identify(
             let items = vec![item("Yes, show it", "then say what each monitor shows"), item("No, skip", "use the expected mapping, not checked")];
             let prompt = format!("Show the test pattern ({}) on all outputs now?", mode);
             ui.pick(&Screen { step: step.into(), text, pic: None, prompt, items, initial: 0, arrows: false })? == 0
-        }
     };
     if !test {
         if duo2 {
@@ -722,7 +557,7 @@ fn identify(
             (format!("{}:{}:{}", short_name(d), mode, kind), signal_text(d, "FILL"), key)
         })
         .collect();
-    let (on_air, ok, notes) = test_pattern(&pattern_items, simulated, f.get("out"))?;
+    let (on_air, ok, notes) = test_pattern(&pattern_items, simulated, out_dir)?;
     for m in notes {
         ui.note(m);
     }
@@ -837,7 +672,6 @@ fn identify(
 
 /// What came out of the questions.
 struct Outcome {
-    devs: Vec<Device>,
     map: Map,
     mode: String,
     goal: usize,
@@ -848,30 +682,23 @@ struct Outcome {
     lines: Vec<String>,
 }
 
-pub fn run(f: &HashMap<String, String>) -> Result<(), String> {
-    let mut src = source(f);
-    let o = wizard(f, &mut src, Ui::new)?;
-    report(&o);
-    Ok(())
-}
-
 /// The wizard on the switcher's page. Its last question is {"result": {"mode", "goal", "checked", "found", "cables" (pictograms),
 /// "lines", "outputs": [{"decklink": spec, "names": [what a spec may call the device]}], "switched"}}; its answer
 /// (which ME and feed) comes back merged into the result. Not finished: a switched card is switched back.
 #[cfg(feature = "live")]
 pub fn page(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
-    let mut f = HashMap::new();
     if simulate {
-        f.insert("simulate".to_string(), "duo2-4dhd".to_string());
-        f.insert("out".to_string(), std::env::temp_dir().to_string_lossy().into_owned());
+        let dir = std::env::temp_dir().to_string_lossy().into_owned();
+        page_with(&mut Source::Sim { profile: "4dhd".into(), empty: false }, Some(&dir), ask)
+    } else {
+        page_with(&mut Source::Driver, None, ask)
     }
-    page_with(&mut source(&f), &f, ask)
 }
 
 #[cfg(feature = "live")]
-fn page_with(src: &mut Source, f: &HashMap<String, String>, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
+fn page_with(src: &mut Source, out_dir: Option<&str>, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
     let before = src.profile();
-    let r = wizard(f, src, || Ui::Page { ask: &mut *ask, notes: vec![] }).and_then(|o| {
+    let r = wizard(out_dir, src, || Ui { ask: &mut *ask, notes: vec![] }).and_then(|o| {
         let goal = ["synced", "separate", "fill"][o.goal];
         let pic = |below: Vec<String>| Pic { labels: o.map.labels.clone(), duo2: o.map.duo2, below, current: None }.to_json();
         let outputs: Vec<Value> = o
@@ -899,17 +726,8 @@ fn page_with(src: &mut Source, f: &HashMap<String, String>, ask: &mut dyn FnMut(
     })
 }
 
-fn source(f: &HashMap<String, String>) -> Source {
-    match f.get("simulate").map(|s| s.as_str()) {
-        Some("none") => Source::Sim { profile: String::new(), empty: true },
-        Some("duo2-2dfd") => Source::Sim { profile: "2dfd".into(), empty: false },
-        Some(_) => Source::Sim { profile: "4dhd".into(), empty: false },
-        None => Source::Driver,
-    }
-}
-
-/// Asks everything; `open`: where (only once there is a card).
-fn wizard<'a>(f: &HashMap<String, String>, src: &mut Source, open: impl FnOnce() -> Ui<'a>) -> Result<Outcome, String> {
+/// Asks everything; `open`: where (only once there is a card); `out_dir`: where a simulated card's test pattern goes.
+fn wizard<'a>(out_dir: Option<&str>, src: &mut Source, open: impl FnOnce() -> Ui<'a>) -> Result<Outcome, String> {
     let simulated = matches!(src, Source::Sim { .. });
     let driver = if simulated {
         "Simulated card: nothing is sent to hardware.".to_string()
@@ -931,14 +749,12 @@ fn wizard<'a>(f: &HashMap<String, String>, src: &mut Source, open: impl FnOnce()
     let mut intro = vec![driver];
     intro.extend(state_lines(&devs));
     intro.push(String::new());
-    let mut map = identify(src, &devs, &mut ui, f, simulated, "Step 1 of 3: Connectors", &intro)?;
+    let mut map = identify(src, &devs, &mut ui, out_dir, simulated, "Step 1 of 3: Connectors", &intro)?;
 
     // step 2: video format: it decides whether the card's keyer can be used
     let first = devs.iter().find(|d| usable(d)).unwrap().clone();
     let modes = src.modes(&first);
-    let mode = match f.get("mode") {
-        Some(m) => m.clone(),
-        None => {
+    let mode = {
             let text = vec![
                 "Every device on an SDI line has to run the same format: check what your mixer, recorder or monitor is set to. p = progressive (full frames), i = interlaced (half frames).".to_string(),
                 "Formats with the keyer can make fill + key on the card itself (frame-exact). Without it (1080p50/59.94/60 on the Duo 2), fill + key goes out as two separate outputs, which works too.".to_string(),
@@ -948,16 +764,11 @@ fn wizard<'a>(f: &HashMap<String, String>, src: &mut Source, open: impl FnOnce()
             let initial = modes.iter().position(|(m, _)| m == "1080p50").unwrap_or(0);
             let i = ui.pick(&Screen { step: "Step 2 of 3: Video format".into(), text, pic: None, prompt: "Format:".into(), items, initial, arrows: false })?;
             modes[i].0.clone()
-        }
     };
     let keyer_mode = modes.iter().find(|(m, _)| m.eq_ignore_ascii_case(&mode)).map_or(true, |(_, k)| *k);
 
     // step 3: what should come out
-    let goal = match f.get("goal").map(|s| s.as_str()) {
-        Some("synced") => 0,
-        Some("separate") => 1,
-        Some("fill") => 2,
-        _ => {
+    let goal = {
             let text = vec![
                 format!("Format: {}", mode),
                 String::new(),
@@ -974,7 +785,6 @@ fn wizard<'a>(f: &HashMap<String, String>, src: &mut Source, open: impl FnOnce()
             ];
             let initial = if keyer_mode { 0 } else { 1 };
             ui.pick(&Screen { step: "Step 3 of 3: What should come out".into(), text, pic: None, prompt: "Output:".into(), items, initial, arrows: false })?
-        }
     };
     if goal == 0 && !keyer_mode {
         return Err(format!("fill + key by the card is not possible in {}; choose two separate outputs or another format", mode));
@@ -993,7 +803,7 @@ fn wizard<'a>(f: &HashMap<String, String>, src: &mut Source, open: impl FnOnce()
         let Some(want) = want else {
             return Err("the card offers no configuration for this; check Blackmagic Desktop Video Setup".into());
         };
-        if !f.contains_key("yes") {
+        {
             let text = vec![
                 format!("For this the card has to be switched to \"{}\": {}.", want, profile_label(want)),
                 "That changes the card for every application; close other apps using it first.".to_string(),
@@ -1016,7 +826,7 @@ fn wizard<'a>(f: &HashMap<String, String>, src: &mut Source, open: impl FnOnce()
         let mut intro = vec![format!("Switched to \"{}\".", want)];
         intro.extend(state_lines(&devs));
         intro.push(String::new());
-        map = identify(src, &devs, &mut ui, f, simulated, "Connectors again (new configuration)", &intro)?;
+        map = identify(src, &devs, &mut ui, out_dir, simulated, "Connectors again (new configuration)", &intro)?;
     }
     drop(ui);
 
@@ -1068,7 +878,7 @@ fn wizard<'a>(f: &HashMap<String, String>, src: &mut Source, open: impl FnOnce()
             }
         }
     }
-    Ok(Outcome { devs, map, mode, goal, outs, below, lines })
+    Ok(Outcome { map, mode, goal, outs, below, lines })
 }
 
 impl Outcome {
@@ -1076,39 +886,6 @@ impl Outcome {
     fn found(&self) -> Vec<String> {
         self.map.seen.iter().map(|s| s.as_ref().map_or("-".to_string(), |s| s.text.clone())).collect()
     }
-}
-
-/// The result, printed so it stays in the terminal.
-fn report(o: &Outcome) {
-    let Outcome { devs, map, mode, goal, outs, below, lines } = o;
-    println!("DeckLink setup: {}\n", mode);
-    // everything found on the card, then the cabling for this setup
-    let name_of = |i: usize| devs.iter().find(|d| d.index == i).map_or(String::new(), |d| d.name.clone());
-    println!("  {}:\n", if map.tested { "What each connector sends (as you saw it on the monitors)" } else { "What each connector sends (expected, not checked)" });
-    println!("{}\n", Pic { labels: map.labels.clone(), duo2: map.duo2, below: o.found(), current: None }.plain());
-    for (p, s) in map.seen.iter().enumerate() {
-        let what = match s {
-            Some(s) if s.role == "KEY" => format!("{}: key of the keyer", name_of(s.device)),
-            Some(s) if devs.iter().any(|d| d.index == s.device && d.ext_key) => format!("{}: fill of the keyer", name_of(s.device)),
-            Some(s) => format!("{}", name_of(s.device)),
-            None if map.tested => "nothing seen (skipped)".to_string(),
-            None => "-".to_string(),
-        };
-        println!("    connector {} from the left (labelled \"{}\"):  {}", p + 1, map.labels[p], what);
-    }
-    println!("\n  Your cables for this setup:\n");
-    println!("{}\n", Pic { labels: map.labels.clone(), duo2: map.duo2, below: below.clone(), current: None }.plain());
-    for l in lines {
-        println!("{}", l);
-    }
-    if *goal != 2 {
-        println!("\n  For a useful key the patch needs a transparent background: MainLoop \"Transparent\" on, ClearColor alpha 0.");
-        println!("  The fill is premultiplied: set the keyer / mixer to \"premultiplied\" (\"shaped\") fill.");
-    }
-    let specs: Vec<String> = outs.iter().map(|o| format!("{}:{}:{}", short_name(&o.device), mode, o.kind)).collect();
-    println!("\n  Play the fill + key test patch (alpha steps 100 / 50 / 25 %, a lower third, a moving circle):\n");
-    println!("    mise r player:play --no-window --decklink \"{}\"\n", specs.join(","));
-    println!("  Your own patch: add --patch <patch.json>. Stop with Ctrl+C.\n");
 }
 
 /// The running test pattern: a thread sends it until stopped (also when dropped).
@@ -1140,12 +917,12 @@ impl Drop for Pattern {
 /// Starts the test pattern (spec, fill text, key text) on the outputs, each opened on its own (simulated: writes
 /// PNGs). Returns once it is on air, with the items that are and notes about the others.
 fn test_pattern(
-    items: &[(String, String, String)], simulated: bool, out_dir: Option<&String>,
+    items: &[(String, String, String)], simulated: bool, out_dir: Option<&str>,
 ) -> Result<(Pattern, Vec<usize>, Vec<String>), String> {
     let specs: Vec<String> = items.iter().map(|i| i.0.clone()).collect();
     let frames: Vec<(String, String)> = items.iter().map(|i| (i.1.clone(), i.2.clone())).collect();
     if simulated {
-        let dir = out_dir.cloned().unwrap_or_else(|| ".".into());
+        let dir = out_dir.unwrap_or(".");
         for (n, (fill, key)) in frames.iter().enumerate() {
             let (w, h) = (1920, 1080);
             let bgra = pattern(w, h, fill, key);
@@ -1230,11 +1007,11 @@ mod tests {
     fn asks_the_page() {
         let dir = std::env::temp_dir().join(format!("cn-setup-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let f = HashMap::from([("out".to_string(), dir.to_string_lossy().into_owned())]);
+        let out = dir.to_string_lossy().into_owned();
         for cancel in [false, true] {
             let mut src = Source::Sim { profile: "4dhd".into(), empty: false };
             let mut steps = vec![];
-            let r = page_with(&mut src, &f, &mut |q| {
+            let r = page_with(&mut src, Some(&out), &mut |q| {
                 if let Some(r) = q.get("result") {
                     assert_eq!((&r["switched"], &r["goal"], &r["checked"]), (&json!(true), &json!("synced"), &json!(true)), "{}", r);
                     assert_eq!(r["outputs"].as_array().unwrap().len(), 1);
@@ -1263,27 +1040,5 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The connector question as the terminal UI draws it.
-    #[test]
-    fn connector_screen_renders() {
-        let labels = bracket_labels(true, 4);
-        let pic = Pic { labels, duo2: true, below: vec!["DUO (3)".into(), "?".into(), String::new(), String::new()], current: Some(1) };
-        let s = Screen {
-            step: "Step 1 of 3: Connectors".into(),
-            text: vec!["The test pattern is on air. Connector 2 of 4 from the left (labelled \"2\"):".into()],
-            pic: Some(pic),
-            prompt: "Its monitor shows:".into(),
-            items: vec![item("DUO (1)", ""), item("DUO (2)", ""), item("nothing / no monitor here", "skip this connector")],
-            initial: 1,
-            arrows: true,
-        };
-        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(84, 24)).unwrap();
-        term.draw(|f| draw_screen(f, &s, 1, &[])).unwrap();
-        let buf = term.backend().buffer().clone();
-        let text: String = (0..buf.area.height)
-            .map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>() + "\n")
-            .collect();
-        println!("{}", text);
-        assert!(text.contains("▲▲▲") && text.contains("▶ DUO (2)") && text.contains("←/→ connector"));
-    }
+
 }

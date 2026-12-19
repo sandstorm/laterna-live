@@ -215,8 +215,8 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
 - [x] Setup: DeckLink wizard on the web page (live/setup.rs).
-- [ ] Check the wizard on the page with the real card (profile switch and back, outputs return after cancel); then drop the
-      terminal `decklink-setup`?
+- [ ] Check the wizard on the page with the real card (profile switch and back, outputs return after cancel). (The
+      terminal `decklink-setup` is gone since 2026-12-19.)
 - [ ] Cross-feed: an ME's program as a source of another ME.
 - [ ] Shared sources only between MEs of the same frame size; MEs of different sizes each render their own.
 - [x] Frame timing per stage and cost per patch on the web page; per-patch frame rate caps with hold / crossfade.
