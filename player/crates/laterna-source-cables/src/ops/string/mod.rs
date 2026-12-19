@@ -1,0 +1,71 @@
+//! Ops.String.*: strings.
+
+mod concat;
+mod concat_multi;
+mod gate_string;
+mod js_string;
+mod left_pad;
+mod number_to_string;
+mod or_string;
+mod random_string;
+mod split;
+mod string;
+mod string_compose;
+mod string_editor;
+mod string_length;
+mod string_new2old;
+mod string_old2new;
+mod string_to_number;
+mod switch_string;
+mod switch_string_boolean;
+mod switch_string_multi_port;
+mod uppercase;
+mod uuid;
+
+use crate::ops::Registry;
+use concat::{concat_v2, concat_v3};
+use concat_multi::concat_multi_v2;
+use gate_string::gate_string;
+use left_pad::left_pad_v2;
+use number_to_string::number_to_string_v2;
+use or_string::{or_string, or_string_v2};
+use random_string::random_string_v2;
+use split::split_v2;
+use string::{string_v2, string_v3};
+use string_compose::string_compose_v3;
+use string_editor::string_editor;
+use string_length::string_length_v2;
+use string_new2old::string_new2old;
+use string_old2new::string_old2new;
+use string_to_number::string_to_number;
+use switch_string::switch_string;
+use switch_string_boolean::switch_string_boolean;
+use switch_string_multi_port::switch_string_multi_port_v2;
+use uppercase::uppercase_v2;
+use uuid::uuid_op;
+
+pub(crate) fn register(r: &mut Registry) {
+    r.insert("Ops.String.Concat_v2", concat_v2);
+    r.insert("Ops.String.Concat_v3", concat_v3);
+    r.insert("Ops.String.ConcatMulti_v2", concat_multi_v2);
+    r.insert("Ops.String.GateString", gate_string);
+    r.insert("Ops.String.LeftPad_v2", left_pad_v2);
+    r.insert("Ops.String.NumberToString_v2", number_to_string_v2);
+    r.insert("Ops.String.OrString_v2", or_string_v2);
+    r.insert("Ops.String.OrString", or_string);
+    r.insert("Ops.String.RandomString_v2", random_string_v2);
+    r.insert("Ops.String.Split_v2", split_v2);
+    r.insert("Ops.String.String_v2", string_v2);
+    r.insert("Ops.String.String_v3", string_v3);
+    r.insert("Ops.String.StringCompose_v3", string_compose_v3);
+    r.insert("Ops.String.StringEditor", string_editor);
+    r.insert("Ops.String.StringLength_v2", string_length_v2);
+    r.insert("Ops.String.StringNew2Old", string_new2old);
+    r.insert("Ops.String.StringOld2New", string_old2new);
+    r.insert("Ops.String.StringToNumber", string_to_number);
+    r.insert("Ops.String.SwitchString", switch_string);
+    r.insert("Ops.String.SwitchStringBoolean", switch_string_boolean);
+    r.insert("Ops.String.SwitchStringMultiPort_v2", switch_string_multi_port_v2);
+    r.insert("Ops.String.Uppercase_v2", uppercase_v2);
+    r.insert("Ops.String.UUID", uuid_op);
+}

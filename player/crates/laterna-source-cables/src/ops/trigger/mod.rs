@@ -1,0 +1,85 @@
+//! Ops.Trigger.* (and Ops.Sequence): trigger flow: sequences, repeat, count, gate, once, delays, send/receive.
+
+mod delayed_trigger;
+mod gate_trigger;
+mod if_equals_then;
+mod interval;
+mod number_by_trigger_multi_port;
+mod repeat;
+mod route_trigger;
+mod sequence_multi_port;
+mod sequence;
+mod set_number_on_trigger;
+mod switch_trigger;
+mod timed_sequence;
+mod trigger_button;
+mod trigger_counter_loop;
+mod trigger_counter;
+mod trigger_if_decreased;
+mod trigger_if_increased;
+mod trigger_limiter;
+mod trigger_on_change_array;
+mod trigger_on_change_string;
+mod trigger_once;
+mod trigger_receive;
+mod trigger_send;
+mod trigger_string;
+
+pub(crate) use trigger_on_change_string::TriggerOnChange;
+
+use crate::ops::Registry;
+use delayed_trigger::delayed_trigger;
+use gate_trigger::gate_trigger;
+use if_equals_then::if_equals_then;
+use interval::interval;
+use number_by_trigger_multi_port::number_by_trigger_multi_port_v2;
+use repeat::repeat_v2;
+use route_trigger::{route_trigger, route_trigger_v2};
+use sequence::sequence;
+use sequence_multi_port::sequence_multi_port_v2;
+use set_number_on_trigger::set_number_on_trigger;
+use switch_trigger::switch_trigger;
+use timed_sequence::timed_sequence;
+use trigger_button::{trigger_button, trigger_extender};
+use trigger_counter::trigger_counter;
+use trigger_counter_loop::trigger_counter_loop;
+use trigger_if_decreased::trigger_if_decreased;
+use trigger_if_increased::trigger_if_increased;
+use trigger_limiter::trigger_limiter;
+use trigger_on_change_array::trigger_on_change_array;
+use trigger_on_change_string::trigger_on_change_string;
+use trigger_once::trigger_once;
+use trigger_receive::trigger_receive;
+use trigger_send::trigger_send;
+use trigger_string::{trigger_number, trigger_string};
+
+pub(crate) fn register(r: &mut Registry) {
+    r.insert("Ops.Sequence", sequence);
+    r.insert("Ops.Trigger.DelayedTrigger", delayed_trigger);
+    r.insert("Ops.Trigger.GateTrigger", gate_trigger);
+    r.insert("Ops.Trigger.IfEqualsThen", if_equals_then);
+    r.insert("Ops.Trigger.Interval", interval);
+    r.insert("Ops.Trigger.NumberByTriggerMultiPort_v2", number_by_trigger_multi_port_v2);
+    r.insert("Ops.Trigger.Repeat_v2", repeat_v2);
+    r.insert("Ops.Trigger.RouteTrigger_v2", route_trigger_v2);
+    r.insert("Ops.Trigger.RouteTrigger", route_trigger);
+    r.insert("Ops.Trigger.Sequence", sequence);
+    r.insert("Ops.Trigger.SequenceMultiPort_v2", sequence_multi_port_v2);
+    r.insert("Ops.Trigger.SetNumberOnTrigger", set_number_on_trigger);
+    r.insert("Ops.Trigger.SwitchTrigger", switch_trigger);
+    r.insert("Ops.Trigger.TimedSequence", timed_sequence);
+    r.insert("Ops.Trigger.TriggerButton", trigger_button);
+    r.insert("Ops.Trigger.TriggerCounter", trigger_counter);
+    r.insert("Ops.Trigger.TriggerCounterLoop", trigger_counter_loop);
+    r.insert("Ops.Trigger.TriggerExtender", trigger_extender);
+    r.insert("Ops.Trigger.TriggerIfDecreased", trigger_if_decreased);
+    r.insert("Ops.Trigger.TriggerIfIncreased", trigger_if_increased);
+    r.insert("Ops.Trigger.TriggerLimiter", trigger_limiter);
+    r.insert("Ops.Trigger.TriggerNumber", trigger_number);
+    r.insert("Ops.Trigger.TriggerOnce", trigger_once);
+    r.insert("Ops.Trigger.TriggerOnChangeArray", trigger_on_change_array);
+    r.insert("Ops.Trigger.TriggerOnChangeString", trigger_on_change_string);
+    r.insert("Ops.Trigger.TriggerReceive", trigger_receive);
+    r.insert("Ops.Trigger.TriggerSend", trigger_send);
+    r.insert("Ops.Trigger.TriggerString", trigger_string);
+}
